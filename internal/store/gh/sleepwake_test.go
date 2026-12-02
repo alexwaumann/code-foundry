@@ -647,6 +647,7 @@ func TestStoreWakeRecovery(t *testing.T) {
 		s.mu.Lock()
 		s.pauseUntil = s.opts.Now().Add(10 * time.Minute)
 		s.pauseErr = rlErr
+		s.pollFailures = 4 // polls that failed before sleep
 		s.mu.Unlock()
 
 		sampleMu.Lock()
@@ -658,6 +659,12 @@ func TestStoreWakeRecovery(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 		if n := f.count("Poll"); n != 1 {
 			t.Errorf("polls = %d, want 1 (rate-limit pause must not be bypassed)", n)
+		}
+		s.mu.Lock()
+		failures := s.pollFailures
+		s.mu.Unlock()
+		if failures != 0 {
+			t.Errorf("pollFailures after wake = %d, want 0 (the poll's backoff starts over)", failures)
 		}
 		if _, err := s.PullRequest(context.Background(), "o/r", 1); !errors.Is(err, ErrRateLimited) {
 			t.Errorf("read during rate-limit pause after wake: err = %v, want ErrRateLimited", err)

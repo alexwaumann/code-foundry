@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -162,9 +163,17 @@ func TestParseGraphQLResponse(t *testing.T) {
 			checkRateLimit(t, err, tt.rl)
 		})
 	}
-	for _, body := range []string{"not json", `{"data":null}`, `{}`} {
+	for _, body := range []string{`{"data":null}`, `{}`} {
 		if _, err := parseGraphQLResponse(httpResult{status: 200, body: []byte(body)}); err == nil || isGlobal(err) {
 			t.Errorf("%s: err = %v, want a non-global error", body, err)
+		}
+	}
+	// A 2xx body that is not JSON (empty, cut short, a proxy's page) did not come whole
+	// from GitHub: the network, so the poll retries on the network backoff.
+	for _, body := range []string{"", `{"data":{"viewer":{"lo`, "<html>Sign in</html>", "not json"} {
+		_, err := parseGraphQLResponse(httpResult{status: 200, body: []byte(body)})
+		if !errors.Is(err, ErrNetwork) || !strings.Contains(err.Error(), fmt.Sprintf("HTTP 200, %d bytes", len(body))) {
+			t.Errorf("%q: err = %v, want ErrNetwork naming the status and size", body, err)
 		}
 	}
 	// FORBIDDEN fails the request as permission denied, not globally.
@@ -459,6 +468,16 @@ func TestHTTPRunnerNetworkFailures(t *testing.T) {
 		}
 		if _, err := r.REST(context.Background(), "x", nil); !errors.Is(err, ErrNetwork) {
 			t.Errorf("REST err = %v, want ErrNetwork", err)
+		}
+	})
+
+	// Something in between (a proxy before the VPN is up) answers 200 with nothing.
+	t.Run("empty 200", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+		t.Cleanup(srv.Close)
+		r := NewHTTPRunner(HTTPOptions{BaseURL: srv.URL, Tokens: tokens})
+		if _, err := r.GraphQL(context.Background(), "q", nil); !errors.Is(err, ErrNetwork) {
+			t.Errorf("err = %v, want ErrNetwork", err)
 		}
 	})
 
