@@ -90,6 +90,15 @@ describe("wakeLines", () => {
     expect(first({ title: "t", json: JSON.stringify({ ...answer, answers: undefined, skipped: true }) })).toMatchObject({ detail: "skipped", summary: "Should the body drag too?" });
   });
 
+  it.each([
+    ["allowed", { decision: "allow" }, "ok", "allowed", "Write"],
+    ["allowed for the session", { decision: "allow_session" }, "ok", "allowed for the session", "Write"],
+    ["denied with a reason", { decision: "deny", message: "not that file\nplease" }, "attention", "denied", "Write: not that file"],
+  ] as const)("the user's choice for a permission prompt passed up: %s", (_n, over, tone, detail, summary) => {
+    const answer = { kind: "answer", thread: "s-w", name: "Docs", question: "", asked: "permission", tool: "Write", ...over };
+    expect(first({ title: "t", json: JSON.stringify(answer) })).toMatchObject({ tone, threadId: "s-w", name: "Docs", detail, summary });
+  });
+
   it("a single wake is one line", () => {
     expect(wakeLines({ title: "t", json: thread({ status: "idle" }) })).toHaveLength(1);
   });

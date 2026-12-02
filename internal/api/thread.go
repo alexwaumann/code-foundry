@@ -369,7 +369,7 @@ func itemToProto(it thread.Item) *v1.ThreadItem {
 				State: requestStates[r.State], Decision: r.Decision, Message: r.Message, Answers: r.Answers,
 			}
 			if u := r.PassedUp; u != nil {
-				rp.PassedUp = &v1.PassedUpQuestion{FromThreadId: u.From, FromName: u.FromName, ThreadAsk: u.Kind == thread.PassUpAsk, Assuming: u.Assuming}
+				rp.PassedUp = &v1.PassedUpQuestion{FromThreadId: u.From, FromName: u.FromName, ThreadAsk: u.Kind == thread.PassUpAsk, Assuming: u.Assuming, ByApp: u.Auto}
 			}
 			if it.Kind == thread.KindQuestion {
 				p.Payload = &v1.ThreadItem_Question{Question: rp}

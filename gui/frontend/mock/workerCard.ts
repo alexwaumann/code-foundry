@@ -19,19 +19,25 @@
  * - passup-working: as passup, but the lead works on after passing it up (its turn is still
  *   running: a reply streaming), so it is in Needs you and working
  *   (Thread.busy_under_pass_up); thread.interrupt stops it and leaves the question open.
+ * - passup-permission: as needs, but the lead's answer to W3's permission prompt was refused
+ *   and its turn ended, so the app passed the prompt up to the user (mock/passUp.ts,
+ *   docs/notes/pass-up-permission.md): the lead is in Needs you with it, docked in its pane.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { MessageOrigin, ToolCallStatus, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
-import { passUpItem, PASSUP_REQUEST } from "./passUp";
+import { PASSUP_PERMISSION, passUpItem, passUpPermissionItem, PASSUP_REQUEST } from "./passUp";
 
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
 type Over = Partial<ItemInit> & { at?: Date; until?: Date };
 
-export type WorkerCardState = "live" | "needs" | "frozen" | "passup" | "passup-working";
-export const WORKER_CARD_STATES: readonly WorkerCardState[] = ["live", "needs", "frozen", "passup", "passup-working"];
+export type WorkerCardState = "live" | "needs" | "frozen" | "passup" | "passup-working" | "passup-permission";
+export const WORKER_CARD_STATES: readonly WorkerCardState[] = ["live", "needs", "frozen", "passup", "passup-working", "passup-permission"];
 
 /** The scenarios with W2's question passed up to the user. */
 export const passedUp = (state: WorkerCardState): boolean => state === "passup" || state === "passup-working";
+
+/** The scenarios where W3 waits on a permission prompt. */
+const asksPermission = (state: WorkerCardState): boolean => state === "needs" || state === "passup-permission";
 
 export const LEAD = "s-wl-lead";
 /** The workers in spawn order: id, name. */
@@ -65,7 +71,7 @@ export function workerPlans(state: WorkerCardState): WorkerPlan[] {
   return [
     { ...w1, createdMin: START - 0.5, state: "done", atMin: 17 },
     { ...w2, createdMin: START - 0.5, state: passedUp(state) ? "working" : "done", atMin: passedUp(state) ? START - 0.5 : 11 },
-    { ...w3, createdMin: START - 0.5, state: state === "frozen" ? "done" : state === "needs" ? "needs" : "working", atMin: state === "frozen" ? 2 : state === "needs" ? 1 : START - 0.5 },
+    { ...w3, createdMin: START - 0.5, state: state === "frozen" ? "done" : asksPermission(state) ? "needs" : "working", atMin: state === "frozen" ? 2 : asksPermission(state) ? 1 : START - 0.5 },
   ];
 }
 
@@ -154,6 +160,17 @@ export function scriptLead(s: WorkerCardScript, state: WorkerCardState): void {
   s.it({ case: "assistantText", value: { text: "#798 is merged: every gutter between collapsed panes drags now." } }, { at: sec(11, 25) });
   end(s, sec(11, 26), 26, 0.21);
 
+  if (state === "passup-permission") {
+    // The lead's answer was refused where it runs; its turn ended, and the app passed the prompt up.
+    const p = PASSUP_PERMISSION;
+    s.it(wakeItem(workerWake(w3, ago(1), { status: "needs_attention", reason: "permission: Bash rm -rf dist" }, "")), { at: ago(1) });
+    s.tool("Bash", { command: `code-foundry thread respond --id ${w3.id} --request ${p.workerRequest} allow` },
+      { output: "Permission to use Bash with command code-foundry thread respond has been denied.", status: ToolCallStatus.ERROR }, { at: sec(1, 4), until: sec(1, 5) });
+    s.it({ case: "assistantText", value: { text: "My answer to the code block worker's `rm -rf dist` was refused." } }, { at: sec(1, 8) });
+    end(s, sec(1, 9), 9, 0.05);
+    s.it(passUpPermissionItem(), { id: `p-${p.request}`, at: sec(1, 10) });
+    return;
+  }
   if (state === "needs") {
     s.it(wakeItem(workerWake(w3, ago(1), { status: "needs_attention", reason: "permission: Bash rm -rf dist" }, "")), { at: ago(1) });
     s.it({ case: "assistantText", value: { text: "The code block worker wants to run `rm -rf dist` in its checkout: that is yours to allow, in its thread." } }, { at: sec(1, 8) });

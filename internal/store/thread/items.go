@@ -740,7 +740,11 @@ func requestSummary(it Item) string {
 	if name == "" {
 		name = r.ToolName
 	}
-	return strings.TrimSpace(name + " " + what)
+	out := strings.TrimSpace(name + " " + what)
+	if p := r.PassedUp; p != nil {
+		return "From " + cmp.Or(p.FromName, p.From) + ": " + out
+	}
+	return out
 }
 
 func cloneItem(it Item) Item {

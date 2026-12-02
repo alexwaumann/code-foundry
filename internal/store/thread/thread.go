@@ -751,11 +751,11 @@ type Store interface {
 	// Ask sends id's question to the thread that created it, which it does not wait on
 	// (ask.go). It answers the creator and whether the same question was just sent.
 	Ask(ctx context.Context, id, question, assuming string) (Thread, bool, error)
-	// PassUp passes worker's question up to the user for lead, a thread above it
-	// (passup.go): requestID, a pending question of the worker's, else its oldest pending
-	// question, else its latest thread ask the lead has not answered. The question becomes
-	// an ask on the lead; Respond on it answers the worker and tells the lead. Never a
-	// permission prompt; once per question. ErrFailedPrecondition for the refusals.
+	// PassUp passes worker's question or permission prompt up to the user for lead, a thread above it
+	// (passup.go, passup_permission.go): requestID, a pending request of the worker's, else
+	// its oldest pending question or permission prompt, else its latest thread ask the lead
+	// has not answered. It becomes an ask on the lead; Respond on it answers the worker and
+	// tells the lead. Once per request. ErrFailedPrecondition for the refusals.
 	PassUp(ctx context.Context, lead, worker, requestID string) (PassUpResult, error)
 	// SetBudget sets the thread's spending limit (0 clears it). A budget above the
 	// thread's cost re-arms the budget stop (budget.go). Any state.

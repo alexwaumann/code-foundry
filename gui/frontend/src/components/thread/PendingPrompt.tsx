@@ -24,7 +24,7 @@ import {
   type PromptShape,
   type QuestionPick,
 } from "@/lib/threadRequest";
-import { askerName, askTitle, passedUpLine } from "@/lib/passUp";
+import { askerName, askTitle, passedUpLine, passedUpPermissionLine } from "@/lib/passUp";
 import { parseObject, relPath, str } from "@/lib/toolSummary";
 import { useThreadsStore } from "@/stores/threads";
 import { useAgentInputOf, useThreadItem } from "@/stores/thread";
@@ -113,8 +113,14 @@ function AskingAgent({ toolUseId }: { toolUseId: string }) {
 
 /** A pending permission prompt: what Claude wants to do and why it asks; Allow / Allow for session / Deny (with an optional reason). */
 function PermissionPrompt({ r, keysRef, refocus }: PromptProps) {
-  const { threadId, cwd } = useThreadCtx();
-  const permissionMode = useThreadsStore((s) => s.byId[threadId]?.permissionMode ?? "");
+  const { threadId, cwd: ownCwd } = useThreadCtx();
+  // A worker's prompt this thread passed up (docs/notes/pass-up-permission.md): its paths and mode are the worker's.
+  const passed = r.passedUp;
+  const from = passed?.threadId ?? "";
+  const fromName = useThreadsStore((s) => (from ? s.byId[from]?.name : undefined));
+  const fromCwd = useThreadsStore((s) => (from ? s.byId[from]?.worktreePath : undefined));
+  const cwd = passed ? (fromCwd ?? ownCwd) : ownCwd;
+  const permissionMode = useThreadsStore((s) => s.byId[from || threadId]?.permissionMode ?? "");
   const input = parseObject(r.inputJson);
   const command = str(input, "command");
   const path = str(input, "file_path") || str(input, "notebook_path") || str(input, "url");
@@ -190,6 +196,11 @@ function PermissionPrompt({ r, keysRef, refocus }: PromptProps) {
           </span>
         )}
       </div>
+      {passed && (
+        <p className="pend-sub text-body-sm text-cf-text-muted" data-testid="thread-permission-passed-up">
+          {passedUpPermissionLine(askerName(passed.threadId, fromName, passed.name), passed)}
+        </p>
+      )}
       {command ? (
         <div className="cmdbox selectable">
           <span className="text-cf-text-muted">$ </span>

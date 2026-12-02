@@ -1602,7 +1602,8 @@ type ThreadRequestItem struct {
 	Message string `protobuf:"bytes,14,opt,name=message,proto3" json:"message,omitempty"`
 	// A question's answers: question -> chosen label(s), several joined with ", ".
 	Answers map[string]string `protobuf:"bytes,15,rep,name=answers,proto3" json:"answers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Set on a lead's question that is its worker's, passed up to the user (PassUp).
+	// Set on a lead's question or permission request that is its worker's, passed up to the
+	// user (PassUp).
 	PassedUp      *PassedUpQuestion `protobuf:"bytes,16,opt,name=passed_up,json=passedUp,proto3" json:"passed_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1750,16 +1751,21 @@ func (x *ThreadRequestItem) GetPassedUp() *PassedUpQuestion {
 	return nil
 }
 
-// A worker's question its lead passed up to the user: the question item is on the lead,
-// and its answer goes to the worker.
+// A worker's question or permission prompt its lead passed up to the user: the item is on
+// the lead (a question, or a permission request: the item's kind), and its answer goes to
+// the worker.
 type PassedUpQuestion struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	FromThreadId string                 `protobuf:"bytes,1,opt,name=from_thread_id,json=fromThreadId,proto3" json:"from_thread_id,omitempty"`
 	// The worker's name when it was passed up.
 	FromName string `protobuf:"bytes,2,opt,name=from_name,json=fromName,proto3" json:"from_name,omitempty"`
-	// A thread ask (the worker keeps working on `assuming`); else its question tool's prompt.
-	ThreadAsk     bool   `protobuf:"varint,3,opt,name=thread_ask,json=threadAsk,proto3" json:"thread_ask,omitempty"`
-	Assuming      string `protobuf:"bytes,4,opt,name=assuming,proto3" json:"assuming,omitempty"`
+	// A thread ask (the worker keeps working on `assuming`); else its question tool's prompt
+	// or its permission prompt.
+	ThreadAsk bool   `protobuf:"varint,3,opt,name=thread_ask,json=threadAsk,proto3" json:"thread_ask,omitempty"`
+	Assuming  string `protobuf:"bytes,4,opt,name=assuming,proto3" json:"assuming,omitempty"`
+	// The app passed it up, not the lead: a permission prompt the lead did not answer
+	// (docs/notes/pass-up-permission.md).
+	ByApp         bool `protobuf:"varint,5,opt,name=by_app,json=byApp,proto3" json:"by_app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1820,6 +1826,13 @@ func (x *PassedUpQuestion) GetAssuming() string {
 		return x.Assuming
 	}
 	return ""
+}
+
+func (x *PassedUpQuestion) GetByApp() bool {
+	if x != nil {
+		return x.ByApp
+	}
+	return false
 }
 
 // The end of a turn (Claude's result).
@@ -2351,7 +2364,7 @@ type ThreadPendingRequest struct {
 	// One line: "Write hello.txt", or the question ("From <worker>: <question>" for one
 	// passed up).
 	Summary string `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
-	// A worker's question its lead passed up to the user: the worker.
+	// A worker's question or permission prompt its lead passed up to the user: the worker.
 	FromThreadId  string `protobuf:"bytes,6,opt,name=from_thread_id,json=fromThreadId,proto3" json:"from_thread_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6585,8 +6598,8 @@ type PassUpQuestionRequest struct {
 	LeadThreadId string `protobuf:"bytes,1,opt,name=lead_thread_id,json=leadThreadId,proto3" json:"lead_thread_id,omitempty"`
 	// The worker whose question goes up to the user.
 	WorkerId string `protobuf:"bytes,2,opt,name=worker_id,json=workerId,proto3" json:"worker_id,omitempty"`
-	// A pending question of the worker's; empty: its oldest pending question, else its
-	// latest thread ask the lead has not answered. Never a permission prompt.
+	// A pending question or permission prompt of the worker's; empty: its oldest pending
+	// one, else its latest thread ask the lead has not answered.
 	RequestId     string `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6647,12 +6660,14 @@ type PassUpQuestionResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Worker *Thread                `protobuf:"bytes,1,opt,name=worker,proto3" json:"worker,omitempty"`
 	// The question was the worker's thread ask (it keeps working); else its question tool's
-	// prompt (it waits).
+	// prompt or its permission prompt (it waits).
 	ThreadAsk bool `protobuf:"varint,2,opt,name=thread_ask,json=threadAsk,proto3" json:"thread_ask,omitempty"`
 	// Its first question's text.
 	Question string `protobuf:"bytes,3,opt,name=question,proto3" json:"question,omitempty"`
 	// The question item on the lead, which the user answers (Respond on the lead).
-	Item          *ThreadItem `protobuf:"bytes,4,opt,name=item,proto3" json:"item,omitempty"`
+	Item *ThreadItem `protobuf:"bytes,4,opt,name=item,proto3" json:"item,omitempty"`
+	// It was the worker's permission prompt: item is a permission request.
+	Permission    bool `protobuf:"varint,5,opt,name=permission,proto3" json:"permission,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6713,6 +6728,13 @@ func (x *PassUpQuestionResponse) GetItem() *ThreadItem {
 		return x.Item
 	}
 	return nil
+}
+
+func (x *PassUpQuestionResponse) GetPermission() bool {
+	if x != nil {
+		return x.Permission
+	}
+	return false
 }
 
 var File_codefoundry_v1_thread_proto protoreflect.FileDescriptor
@@ -6816,13 +6838,14 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\tpassed_up\x18\x10 \x01(\v2 .codefoundry.v1.PassedUpQuestionR\bpassedUp\x1a:\n" +
 	"\fAnswersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x90\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa7\x01\n" +
 	"\x10PassedUpQuestion\x12$\n" +
 	"\x0efrom_thread_id\x18\x01 \x01(\tR\ffromThreadId\x12\x1b\n" +
 	"\tfrom_name\x18\x02 \x01(\tR\bfromName\x12\x1d\n" +
 	"\n" +
 	"thread_ask\x18\x03 \x01(\bR\tthreadAsk\x12\x1a\n" +
-	"\bassuming\x18\x04 \x01(\tR\bassuming\"\x92\x04\n" +
+	"\bassuming\x18\x04 \x01(\tR\bassuming\x12\x15\n" +
+	"\x06by_app\x18\x05 \x01(\bR\x05byApp\"\x92\x04\n" +
 	"\vTurnEndItem\x12\x18\n" +
 	"\asubtype\x18\x01 \x01(\tR\asubtype\x12\x19\n" +
 	"\bis_error\x18\x02 \x01(\bR\aisError\x12 \n" +
@@ -7184,13 +7207,16 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\x0elead_thread_id\x18\x01 \x01(\tR\fleadThreadId\x12\x1b\n" +
 	"\tworker_id\x18\x02 \x01(\tR\bworkerId\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x03 \x01(\tR\trequestId\"\xb3\x01\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\"\xd3\x01\n" +
 	"\x16PassUpQuestionResponse\x12.\n" +
 	"\x06worker\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06worker\x12\x1d\n" +
 	"\n" +
 	"thread_ask\x18\x02 \x01(\bR\tthreadAsk\x12\x1a\n" +
 	"\bquestion\x18\x03 \x01(\tR\bquestion\x12.\n" +
-	"\x04item\x18\x04 \x01(\v2\x1a.codefoundry.v1.ThreadItemR\x04item*\xa8\x01\n" +
+	"\x04item\x18\x04 \x01(\v2\x1a.codefoundry.v1.ThreadItemR\x04item\x12\x1e\n" +
+	"\n" +
+	"permission\x18\x05 \x01(\bR\n" +
+	"permission*\xa8\x01\n" +
 	"\x0fMessageDelivery\x12 \n" +
 	"\x1cMESSAGE_DELIVERY_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17MESSAGE_DELIVERY_QUEUED\x10\x01\x12\x19\n" +

@@ -61,7 +61,7 @@ import { SETUP_PROMPT, type SetupMessage } from "./setup";
 import { refuseSlashCommand, slashCommandsFixture, type SlashCommandInit } from "./slashCommands";
 import { scriptServers, shellSummary, type ShellCall } from "./shells";
 import { answerReply, scriptReplies } from "./replies";
-import { answerWake, PASSUP_QUESTION, PASSUP_REQUEST, PASSUP_WORKER, workerAnswer } from "./passUp";
+import { answerWake, PASSUP_PERMISSION, PASSUP_PERMISSION_SUMMARY, PASSUP_QUESTION, PASSUP_REQUEST, PASSUP_WORKER, permissionAnswerWake, workerAnswer } from "./passUp";
 
 export { MOCK_ATTACHMENT };
 
@@ -684,6 +684,48 @@ export class MockThreadLogs {
     this.source({ event: { case: "pending", value: { threadId: id, seq: BigInt(l.seq), pending: l.pending } } });
   }
 
+  /**
+   * A worker's permission prompt the app passed up to lead `id` (mock/passUp.ts
+   * PASSUP_PERMISSION): its pending request with from_thread_id, the lead's status the prompt.
+   */
+  seedPassUpPermission(id: string): void {
+    const l = this.log(id);
+    const p = PASSUP_PERMISSION;
+    const item = l.items.find((x) => x.payload?.case === "permission" && x.payload.value.requestId === p.request);
+    if (!item) throw new Error(`thread ${id} has no passed-up permission prompt`);
+    l.pending = [{ requestId: p.request, itemId: item.id ?? "", question: false, toolName: "Bash", summary: PASSUP_PERMISSION_SUMMARY, fromThreadId: p.worker.id }];
+    this.world.passUp(id, `permission: ${PASSUP_PERMISSION_SUMMARY}`);
+    this.source({ event: { case: "pending", value: { threadId: id, seq: BigInt(l.seq), pending: l.pending } } });
+  }
+
+  /** respond for a passed-up permission prompt: as the daemon (passup.go answerPassUp, passup_permission.go). */
+  private answerPassUpPermission(id: string, p: PendingInit, req: ItemInit, decision: "allow" | "allow-session" | "deny", message: string): ItemInit {
+    if (req.payload?.case !== "permission") throw new Error("not a permission prompt");
+    const deny = decision === "deny";
+    const word = deny ? "deny" : decision === "allow-session" ? "allow_session" : "allow";
+    const resolved = {
+      ...req,
+      updatedAt: timestampFromDate(new Date()),
+      payload: { case: "permission", value: { ...req.payload.value, state: deny ? ThreadRequestState.DENIED : ThreadRequestState.ALLOWED, decision: word, message: deny ? message : "" } },
+    } as ItemInit;
+    this.update(id, resolved);
+    this.setPending(id, this.log(id).pending.filter((x) => x.requestId !== p.requestId));
+    this.world.passUp(id, null);
+    this.calls.push(`pass-up answered ${p.fromThreadId ?? ""} ${word}`);
+    // The worker's prompt is answered: it works on (or reads the denial).
+    if (p.fromThreadId) this.world.setStatus(p.fromThreadId, ThreadStatus.BUSY, "working");
+    const wake = permissionAnswerWake(word, deny ? message : "");
+    const gen = this.generation;
+    void (async () => {
+      await sleep(150);
+      if (gen !== this.generation) return;
+      this.append(id, this.item(id, { case: "userMessage", value: { text: wake.text, attachments: [], origin: MessageOrigin.WAKE, wakeTitle: wake.title, wakeJson: wake.json } }));
+      this.append(id, this.item(id, { case: "assistantText", value: { text: "[nothing new]" } }));
+      this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", durationMs: 3000n, numTurns: 1, costUsd: 0.02, turnCostUsd: 0.02, model: "claude-sonnet-5-5", stopReason: "end_turn" } }));
+    })();
+    return resolved;
+  }
+
   /** respond for a passed-up question: as the daemon (internal/store/thread/passup.go answerPassUp). */
   private answerPassUp(id: string, p: PendingInit, req: ItemInit, deny: boolean, answers: Record<string, string>): ItemInit {
     if (req.payload?.case !== "question") throw new Error("not a question");
@@ -730,6 +772,7 @@ export class MockThreadLogs {
       if (missing) throw new Error(`no answer for question "${missing.question}"`);
     }
     if (isQuestion && r.passedUp) return this.answerPassUp(id, p, req, deny, answers);
+    if (r.passedUp) return this.answerPassUpPermission(id, p, req, decision, message);
     const resolved = {
       ...req,
       updatedAt: timestampFromDate(new Date()),

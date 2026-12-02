@@ -79,12 +79,22 @@ function askLine(p: Obj, json: string): WakeLine {
   return { tone: "attention", threadId: id, name: str(p.name) || id, detail: "asks", summary: firstLine(str(p.question)), json, createdBy: "" };
 }
 
+/** What the user chose for a passed-up permission prompt (`"asked": "permission"`), as the wake line's word. */
+const PERMISSION_WORD: Readonly<Record<string, string>> = { allow: "allowed", allow_session: "allowed for the session", deny: "denied" };
+
 /**
  * What the user answered to a worker's question this thread passed up (`{"kind": "answer", ...}`,
- * docs/notes/pass-up-question.md): the worker's line, "answered" with the answer, or "skipped".
+ * docs/notes/pass-up-question.md): the worker's line, "answered" with the answer, or "skipped";
+ * for a permission prompt (docs/notes/pass-up-permission.md), what the user chose, with the
+ * tool (and a deny's reason).
  */
 function answerLine(p: Obj, json: string): WakeLine {
   const id = str(p.thread);
+  if (p.asked === "permission") {
+    const decision = str(p.decision);
+    return { tone: decision === "deny" ? "attention" : "ok", threadId: id, name: str(p.name) || id, detail: PERMISSION_WORD[decision] ?? "answered",
+      summary: firstLine([str(p.tool), str(p.message)].filter(Boolean).join(": ")), json, createdBy: "" };
+  }
   const answers = obj(p.answers);
   const said = answers ? Object.values(answers).filter((v): v is string => typeof v === "string") : [];
   const skipped = p.skipped === true;

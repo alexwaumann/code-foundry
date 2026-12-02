@@ -137,11 +137,16 @@ func PassUpLine(worker string) string {
 }
 
 // pendingText is the request a thread waits on, and the command that answers it; lead:
-// the reader created the thread, so a question may also be passed up (PassUpLine).
+// the reader created the thread, so a question may also be passed up (PassUpLine), and a
+// permission prompt it cannot answer (PassUpPermissionLine).
 func pendingText(id string, p *wakePending, lead bool) string {
 	text := requestText(id, p)
-	if lead && p.Kind == "question" {
+	switch {
+	case !lead:
+	case p.Kind == "question":
 		text += "\n" + PassUpLine(id)
+	default:
+		text += "\n" + PassUpPermissionLine(id, p.RequestID)
 	}
 	return text
 }
