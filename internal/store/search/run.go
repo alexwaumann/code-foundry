@@ -716,6 +716,7 @@ func (s *Store) Report(ctx context.Context, searchID, threadID, item, quote, why
 	}
 	hit.ThreadName, hit.Archived = q.Thread.Name, !q.Thread.ArchivedAt.IsZero()
 	s.publish(Changed{ID: searchID, Version: got.Version, Kind: EventHit, Hit: hit})
+	hit.QuoteTrimmed = q.Trimmed
 	return hit, s.opts.MaxHits - len(got.Hits), nil
 }
 

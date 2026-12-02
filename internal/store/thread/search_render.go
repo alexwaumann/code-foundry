@@ -110,37 +110,44 @@ func linkAt(r []rune, i int) (textEnd, end int, ok bool) {
 	return j, k + 1, true
 }
 
-// indexRunes is the first index of needle in hay, -1 when none.
+// indexRunes is the first index of needle in hay, -1 when none. strings.Index, linear
+// for a long needle, so a long quote in a long message stays fast.
 func indexRunes(hay, needle []rune) int {
 	if len(needle) == 0 {
 		return -1
 	}
-outer:
-	for i := 0; i+len(needle) <= len(hay); i++ {
-		for j := range needle {
-			if hay[i+j] != needle[j] {
-				continue outer
-			}
-		}
-		return i
+	h := string(hay)
+	k := strings.Index(h, string(needle))
+	if k < 0 {
+		return -1
 	}
-	return -1
+	return utf8.RuneCountInString(h[:k])
 }
 
 // quoteSpan is where quote q (cleanQuote'd) is in src, the item's text as the extractor
 // gives it (line breaks kept), as source rune indices [from, to): (markdown, a reply) in
 // the rendered text first, else as it is (white space aside), else in quoteForm on both
-// sides. ok is false when it is in none.
+// sides, else (a reply) in the rendered text in quoteForm on both sides. The last is for a
+// quote that drops some markdown and keeps the rest: a list's bullets or a table's pipes
+// left out (the rendered text has none) while ** or backticks stay (quoteForm drops
+// them). ok is false when it is in none.
 func quoteSpan(src []rune, q string, markdown bool) (from, to int, ok bool) {
 	flat := squeeze(identity(src))
+	var rendered mapped
+	if markdown {
+		rendered = squeeze(renderedText(src))
+	}
 	var tries []func() (mapped, []rune)
 	if markdown {
-		tries = append(tries, func() (mapped, []rune) { return squeeze(renderedText(src)), []rune(q) })
+		tries = append(tries, func() (mapped, []rune) { return rendered, []rune(q) })
 	}
 	tries = append(tries,
 		func() (mapped, []rune) { return flat, []rune(q) },
 		func() (mapped, []rune) { return formMapped(flat), []rune(quoteForm(q)) },
 	)
+	if markdown {
+		tries = append(tries, func() (mapped, []rune) { return formMapped(rendered), []rune(quoteForm(q)) })
+	}
 	for _, try := range tries {
 		m, want := try()
 		if k := indexRunes(m.r, want); k >= 0 {

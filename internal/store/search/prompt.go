@@ -20,7 +20,7 @@ Your only tool is Bash, for these three commands (anything else is refused):
 - code-foundry thread search <words>
   Finds messages (the user's, Claude's replies, questions and answers; not tool output) containing every word, as substrings in any order. "a phrase" in double quotes is one term; a capital letter makes it case-sensitive. Prints each thread's id and name, then its hits as #<ordinal> <speaker> <age> <snippet>.
 - code-foundry thread read <thread id> --since <N> --last <M> --full
-  Prints a thread's items after #N, whole.
+  Prints a thread's items after #N, whole. An item tagged [subagent] (indented under an Agent call) is a subagent's work, which search does not cover: never report it; report the thread's own message instead.
 - code-foundry search report --search %s --thread <thread id> --item '#<N>' --quote '<exact words>' --why '<why it answers>'
   Reports message #N of that thread as an answer.
 Put each argument in single quotes. Never use $(...), backticks, pipes, redirects, or more than one command per call.
@@ -28,7 +28,7 @@ Put each argument in single quotes. Never use $(...), backticks, pipes, redirect
 How to work:
 1. Search with several keyword variants: the user's own words, synonyms, the identifiers, file names, commands or settings the answer would mention, shorter and longer forms. A few searches are usually enough; stop when you have the answer.
 2. Read around promising hits (--since <N-3> --last 8 --full) to confirm a message really answers the question and to find the message that settles it.
-3. Report each message that answers the question as soon as you find it, the most useful first: --quote is %d to %d characters of that message's words exactly as they read rendered: copy them from thread read --full but leave out the markdown (no ** _ # > markers, no backticks, no HTML tags, entities like &amp; as the character, a link as its text without its target but a link to a file as its path), --why one short line. A refused report says why: fix it and report again. At most %d reports, only real answers; none is fine.
+3. Report each message that answers the question as soon as you find it, the most useful first: --quote is %d to %d characters of that message's words exactly as they read rendered: copy them from thread read --full but leave out the markdown (no ** _ # > markers, no list bullets or table pipes, no backticks, no HTML tags, entities like &amp; as the character, a link as its text without its target but a link to a file as its path); a longer one is trimmed. --why one short line. A refused report says why: fix it and report again. At most %d reports, only real answers; none is fine.
 4. Then end with your answer and nothing else. Keep it concise: usually 1 to 3 sentences, a few short bullets or a short section only when the question needs them. Light markdown is fine (bold, lists, inline code, a short heading); no tables, images, links or HTML. Cite the reports by number in report order, like [1] or [2][3], and cite only reports that were accepted. If nothing answers it, say so in one sentence. No preamble, no list of the reports.`, searchID, thread.MinQuoteRunes, thread.MaxQuoteRunes, maxHits)
 }
 

@@ -19,8 +19,9 @@ import (
 // searchBackend answers StartAgent and Report, recording the report.
 type searchBackend struct {
 	codefoundryv1connect.UnimplementedSearchServiceHandler
-	report *v1.ReportSearchHitRequest
-	left   int32
+	report  *v1.ReportSearchHitRequest
+	left    int32
+	trimmed bool
 }
 
 func (b *searchBackend) StartAgent(_ context.Context, req *connect.Request[v1.StartAgentSearchRequest]) (*connect.Response[v1.StartAgentSearchResponse], error) {
@@ -30,8 +31,8 @@ func (b *searchBackend) StartAgent(_ context.Context, req *connect.Request[v1.St
 
 func (b *searchBackend) Report(_ context.Context, req *connect.Request[v1.ReportSearchHitRequest]) (*connect.Response[v1.ReportSearchHitResponse], error) {
 	b.report = req.Msg
-	return connect.NewResponse(&v1.ReportSearchHitResponse{Left: b.left,
-		Hit: &v1.AgentSearchHit{N: 2, ThreadId: req.Msg.GetThreadId(), ThreadName: "Poller design", Ordinal: 12}}), nil
+	return connect.NewResponse(&v1.ReportSearchHitResponse{Left: b.left, QuoteTrimmed: b.trimmed,
+		Hit: &v1.AgentSearchHit{N: 2, ThreadId: req.Msg.GetThreadId(), ThreadName: "Poller design", Ordinal: 12, Quote: "the poller keeps"}}), nil
 }
 
 func TestSearchCommands(t *testing.T) {
@@ -56,13 +57,15 @@ func TestSearchCommands(t *testing.T) {
 		t.Errorf("search.agent:\n%s\nwant\n%s", res.Message, want)
 	}
 	for _, tt := range []struct {
-		left int32
-		msg  string
+		left    int32
+		trimmed bool
+		msg     string
 	}{
-		{3, `hit [2] accepted: #12 of "Poller design" (s-b); 3 more allowed`},
-		{0, `hit [2] accepted: #12 of "Poller design" (s-b); that was the last one a search keeps: write your answer now`},
+		{3, false, `hit [2] accepted: #12 of "Poller design" (s-b); 3 more allowed`},
+		{0, false, `hit [2] accepted: #12 of "Poller design" (s-b); that was the last one a search keeps: write your answer now`},
+		{3, true, `hit [2] accepted: #12 of "Poller design" (s-b); the quote was too long, so it was trimmed at a word to its first 16 characters: "the poller keeps"; 3 more allowed`},
 	} {
-		b.left = tt.left
+		b.left, b.trimmed = tt.left, tt.trimmed
 		res, err = r.Invoke(ctx, command.Context{}, "search.report", map[string]string{"search": "q-1", "thread": "s-b", "item": "#12",
 			"quote": "it's here", "why": "because"})
 		if err != nil {

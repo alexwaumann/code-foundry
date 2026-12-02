@@ -155,3 +155,40 @@ func TestPathChipListsMatchTheGUI(t *testing.T) {
 		}
 	}
 }
+
+// indexRunes counts runes, not bytes, before the match.
+func TestIndexRunes(t *testing.T) {
+	for _, c := range []struct {
+		hay, needle string
+		want        int
+	}{
+		{"é → poll_interval", "poll", 4},
+		{"abc", "abc", 0},
+		{"abc", "abd", -1},
+		{"abc", "", -1},
+		{"", "a", -1},
+	} {
+		if got := indexRunes([]rune(c.hay), []rune(c.needle)); got != c.want {
+			t.Errorf("indexRunes(%q, %q) = %d, want %d", c.hay, c.needle, got, c.want)
+		}
+	}
+}
+
+// A quote that drops a list's bullets but keeps its bold maps back onto the source.
+func TestQuoteSpanMixedMarkdown(t *testing.T) {
+	src := []rune("Rules:\n\n- **Do not refetch** on reruns.\n- Keep the `etag`.")
+	from, to, ok := quoteSpan(src, "**Do not refetch** on reruns. Keep the `etag`", true)
+	if !ok {
+		t.Fatal("no match")
+	}
+	if got := renderedQuote(src, from, to, true); got != "Do not refetch on reruns. Keep the etag" {
+		t.Errorf("rendered = %q", got)
+	}
+	if _, _, ok := quoteSpan(src, "**Do not refetch** on reruns. Keep the `etags`", true); ok {
+		t.Error("a word not in the message matched")
+	}
+	// A user's message is not markdown: no rendered stage.
+	if _, _, ok := quoteSpan(src, "**Do not refetch** on reruns. Keep the `etag`", false); ok {
+		t.Error("a user message matched without its bullets")
+	}
+}

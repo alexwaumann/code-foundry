@@ -21,9 +21,14 @@ import (
 // whole text: a word or two would match almost any message.
 const MinQuoteRunes = 12
 
-// MaxQuoteRunes bounds a quote: a hit quotes the part that answers, not the message. The
+// MaxQuoteRunes bounds a stored quote, as it reads (renderedQuote): a hit quotes the part
+// that answers, not the message. A longer one is trimmed, not refused (trimQuote). The
 // run's prompt and search.report's help say the same range.
 const MaxQuoteRunes = 300
+
+// MaxQuoteInputRunes bounds the quote as given (markdown and all), checked before it is
+// matched, so a huge one cannot make matching slow.
+const MaxQuoteInputRunes = 3000
 
 // QuotedItem is the message a verified quote is from.
 type QuotedItem struct {
@@ -38,15 +43,19 @@ type QuotedItem struct {
 	// GUI's citation finds in the reply; the text itself for the rest. White space runs
 	// are one space.
 	Quote string
+	// Trimmed: the quote read longer than MaxQuoteRunes, so Quote is its start.
+	Trimmed bool
 }
 
 // VerifyQuote checks a reported hit: thread threadID is in the default search scope,
 // item (its id, or its ordinal "#12"/"12") is one of the thread's own indexed messages,
 // and quote occurs in its searchable text, either as it is, with markdown markers left
-// out of both (quoteForm), or, for Claude's reply, in its rendered text, tried first
-// (quoteSpan). The quote it returns is the matched part as it reads (renderedQuote), and
-// that must read in the message as shown, at least MinQuoteRunes long unless it is the
-// whole message: a quote of a link's hidden target matches the source but shows nothing.
+// out of both (quoteForm), or, for Claude's reply, in its rendered text, tried first, or
+// in its rendered text with the markers left out of both (quoteSpan). The quote it returns
+// is the matched part as it reads (renderedQuote), and that must read in the message as
+// shown, at least MinQuoteRunes long unless it is the whole message: a quote of a link's
+// hidden target matches the source but shows nothing. Past MaxQuoteRunes as it reads, it
+// is cut at a word (Trimmed); past MaxQuoteInputRunes as given, it is refused unmatched.
 // Every refusal is ErrInvalidArgument (ErrNotFound for an unknown thread or item) with
 // words a model can act on.
 func (m *Manager) VerifyQuote(ctx context.Context, threadID, item, quote string) (QuotedItem, error) {
@@ -54,8 +63,8 @@ func (m *Manager) VerifyQuote(ctx context.Context, threadID, item, quote string)
 	switch {
 	case q == "":
 		return QuotedItem{}, fmt.Errorf("%w: a quote is required: copy the words from the message that answer the question", ErrInvalidArgument)
-	case utf8.RuneCountInString(q) > MaxQuoteRunes:
-		return QuotedItem{}, fmt.Errorf("%w: the quote is %d characters; quote at most %d, the part that answers", ErrInvalidArgument, utf8.RuneCountInString(q), MaxQuoteRunes)
+	case utf8.RuneCountInString(q) > MaxQuoteInputRunes:
+		return QuotedItem{}, fmt.Errorf("%w: the quote is %d characters, too long to check; quote at most %d, the part that answers", ErrInvalidArgument, utf8.RuneCountInString(q), MaxQuoteRunes)
 	}
 	snap := m.Snapshot()
 	t, ok := snap.Thread(threadID)
@@ -74,7 +83,7 @@ func (m *Manager) VerifyQuote(ctx context.Context, threadID, item, quote string)
 		return QuotedItem{}, err
 	}
 	if it.ParentToolUseID != "" {
-		return QuotedItem{}, fmt.Errorf("%w: #%d is a subagent's message, which search does not cover: report the thread's own message", ErrInvalidArgument, it.Ordinal)
+		return QuotedItem{}, fmt.Errorf("%w: #%d is a subagent's message ([subagent] in thread read), which search does not cover: quote the main thread's own message instead (no [subagent] tag), such as Claude's reply after the subagent finished", ErrInvalidArgument, it.Ordinal)
 	}
 	raw, sp, indexed := itemRawSearchText(it)
 	text := strings.Join(strings.Fields(raw), " ")
@@ -107,7 +116,28 @@ func (m *Manager) VerifyQuote(ctx context.Context, threadID, item, quote string)
 		return QuotedItem{}, fmt.Errorf("%w: as #%d of thread %s shows it, the quote reads only %q (a link's target or markup is not shown); quote at least %d characters of the words as they read rendered (or the whole message)",
 			ErrInvalidArgument, it.Ordinal, t.ID, stored, MinQuoteRunes)
 	}
-	return QuotedItem{Thread: t, ItemID: it.ID, Ordinal: it.Ordinal, Kind: it.Kind, Speaker: sp, CreatedAt: it.CreatedAt, Quote: stored}, nil
+	// The limit is on the quote as it reads, not as given: markers do not count. A longer
+	// one is cut at its last word within the limit, still a run of the message as shown.
+	stored, trimmed := trimQuote(stored)
+	return QuotedItem{Thread: t, ItemID: it.ID, Ordinal: it.Ordinal, Kind: it.Kind, Speaker: sp, CreatedAt: it.CreatedAt, Quote: stored, Trimmed: trimmed}, nil
+}
+
+// trimQuote is s cut to at most MaxQuoteRunes runes at its last space within them (a
+// prefix of s, so it reads in the message wherever s does), or at the limit when the
+// runes from MinQuoteRunes to MaxQuoteRunes have no space. trimmed is whether it was cut.
+func trimQuote(s string) (string, bool) {
+	r := []rune(s)
+	if len(r) <= MaxQuoteRunes {
+		return s, false
+	}
+	cut := MaxQuoteRunes
+	for i := MaxQuoteRunes; i >= MinQuoteRunes; i-- {
+		if r[i] == ' ' {
+			cut = i
+			break
+		}
+	}
+	return strings.TrimRight(string(r[:cut]), " "), true
 }
 
 // findItem reads thread id's item by its id, or by its ordinal ("#12" or "12").

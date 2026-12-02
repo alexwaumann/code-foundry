@@ -2133,7 +2133,9 @@ type ReportSearchHitResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Hit   *AgentSearchHit        `protobuf:"bytes,1,opt,name=hit,proto3" json:"hit,omitempty"`
 	// How many more hits the run may report.
-	Left          int32 `protobuf:"varint,2,opt,name=left,proto3" json:"left,omitempty"`
+	Left int32 `protobuf:"varint,2,opt,name=left,proto3" json:"left,omitempty"`
+	// The quote read longer than the limit, so the hit keeps its start, cut at a word.
+	QuoteTrimmed  bool `protobuf:"varint,3,opt,name=quote_trimmed,json=quoteTrimmed,proto3" json:"quote_trimmed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2180,6 +2182,13 @@ func (x *ReportSearchHitResponse) GetLeft() int32 {
 		return x.Left
 	}
 	return 0
+}
+
+func (x *ReportSearchHitResponse) GetQuoteTrimmed() bool {
+	if x != nil {
+		return x.QuoteTrimmed
+	}
+	return false
 }
 
 var File_codefoundry_v1_search_proto protoreflect.FileDescriptor
@@ -2321,10 +2330,11 @@ const file_codefoundry_v1_search_proto_rawDesc = "" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x12\n" +
 	"\x04item\x18\x03 \x01(\tR\x04item\x12\x14\n" +
 	"\x05quote\x18\x04 \x01(\tR\x05quote\x12\x10\n" +
-	"\x03why\x18\x05 \x01(\tR\x03why\"_\n" +
+	"\x03why\x18\x05 \x01(\tR\x03why\"\x84\x01\n" +
 	"\x17ReportSearchHitResponse\x120\n" +
 	"\x03hit\x18\x01 \x01(\v2\x1e.codefoundry.v1.AgentSearchHitR\x03hit\x12\x12\n" +
-	"\x04left\x18\x02 \x01(\x05R\x04left*V\n" +
+	"\x04left\x18\x02 \x01(\x05R\x04left\x12#\n" +
+	"\rquote_trimmed\x18\x03 \x01(\bR\fquoteTrimmed*V\n" +
 	"\n" +
 	"SearchMode\x12\x1b\n" +
 	"\x17SEARCH_MODE_UNSPECIFIED\x10\x00\x12\x15\n" +
