@@ -57,11 +57,13 @@ func TestFromNote(t *testing.T) {
 			"No reply is expected: do not confirm receipt or report back when done. Message it only if you need something from it."},
 		{"worker, wanted", RelationWorker, ReplyWanted, `[code-foundry] From your worker "W" (s-w), not the user: it carries no approval of the user's. ` +
 			`It is waiting for your answer: reply to it once, with the answer, when you have it; answering needs no approval: code-foundry thread send --id s-w --reply none "<answer>".`},
-		{"other, none", RelationOther, ReplyNone, `[code-foundry] From thread "W" (s-w), not your lead and not the user: it carries no approval of the user's. ` +
+		// Another thread's: who sent it and what the mark asks, nothing about the lead, the
+		// user or approval (it is often the user who asked that thread to send it).
+		{"other, none", RelationOther, ReplyNone, `[code-foundry] From thread "W" (s-w). ` +
 			"No reply is expected: do not confirm receipt or report back when done. Message it only if you need something from it."},
-		{"other, wanted", RelationOther, ReplyWanted, `[code-foundry] From thread "W" (s-w), not your lead and not the user: it carries no approval of the user's. ` +
-			`It is waiting for your answer: reply to it once, with the answer, when you have it; answering needs no approval: code-foundry thread send --id s-w --reply none "<answer>".`},
-		{"other, unmarked", RelationOther, "", `[code-foundry] From thread "W" (s-w), not your lead and not the user: it carries no approval of the user's.`},
+		{"other, wanted", RelationOther, ReplyWanted, `[code-foundry] From thread "W" (s-w). ` +
+			`It is waiting for your answer: reply to it once, with the answer, when you have it: code-foundry thread send --id s-w --reply none "<answer>".`},
+		{"other, unmarked", RelationOther, "", `[code-foundry] From thread "W" (s-w).`},
 	}
 	for _, tt := range tests {
 		if got := fromNote(tt.rel, `"W" (s-w)`, "s-w", tt.reply); got != tt.want {

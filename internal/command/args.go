@@ -75,8 +75,9 @@ type ArgSpec struct {
 	// `code-foundry settings set <key> <value>`.
 	Positional bool
 	// DefaultToCwd makes the CLI send its working directory when the flag is not
-	// given (Path args only). A Claude session runs the CLI from its worktree, so
-	// `code-foundry thread checkouts` finds the thread from its checkout.
+	// given (Path args, and ProjectID args, which take a path inside the project). A
+	// Claude session runs the CLI from its worktree, so `code-foundry thread checkouts`
+	// finds the thread from its checkout, and `project github publish` its project.
 	DefaultToCwd bool
 	// DefaultToThreadEnv makes the CLI send $CODE_FOUNDRY_THREAD (the thread its Claude
 	// runs in) when the flag is not given; --flag= opts out (String args only). Unlike
@@ -145,8 +146,8 @@ func (s ArgSpec) validate() error {
 		return fmt.Errorf("unknown context field %d", s.Context)
 	case s.Context != NoContext && s.Type != String && s.Type != Path:
 		return errors.New("context-bound arg must be a string or path")
-	case s.DefaultToCwd && s.Type != Path:
-		return errors.New("only a path arg can default to the working directory")
+	case s.DefaultToCwd && s.Type != Path && s.ID != ProjectID:
+		return errors.New("only a path or project arg can default to the working directory")
 	case s.DefaultToThreadEnv && (s.Type != String || s.Context != NoContext || s.Default != ""):
 		return errors.New("only a string arg without a context or default can default to $CODE_FOUNDRY_THREAD")
 	case s.PageShowsSize && s.Type != String:

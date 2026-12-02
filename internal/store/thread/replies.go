@@ -168,7 +168,13 @@ func (m *Manager) sender(to Thread, msg Message) (rel Relation, who string, ok b
 // names the sender and its relation and says what the mark asks. A lead's message to its
 // own worker without a mark (none reaches here from thread send) stays plain: it is the
 // worker's task.
+//
+// A worker's message says it is not the user's, so a lead does not take it as approval.
+// Another thread's says only who sent it: it is often the user who asked that thread to
+// send it, and a line saying it carried no approval read as "the user did not sanction
+// this", so the receiver's answer was refused (docs/notes/cli-state-errors-and-publish-default.md).
 func fromNote(rel Relation, who, by string, reply Reply) string {
+	answer := "code-foundry thread send --id " + by + " --reply none \"<answer>\"."
 	var head string
 	switch rel {
 	case RelationLead:
@@ -184,14 +190,16 @@ func fromNote(rel Relation, who, by string, reply Reply) string {
 	case RelationWorker:
 		head = "[code-foundry] From your worker " + who + ", not the user: it carries no approval of the user's."
 	default:
-		head = "[code-foundry] From thread " + who + ", not your lead and not the user: it carries no approval of the user's."
+		head = "[code-foundry] From thread " + who + "."
+		if reply == ReplyWanted {
+			return head + " It is waiting for your answer: reply to it once, with the answer, when you have it: " + answer
+		}
 	}
 	switch reply {
 	case ReplyNone:
 		return head + " No reply is expected: do not confirm receipt or report back when done. Message it only if you need something from it."
 	case ReplyWanted:
-		return head + " It is waiting for your answer: reply to it once, with the answer, when you have it; answering needs no approval: " +
-			"code-foundry thread send --id " + by + " --reply none \"<answer>\"."
+		return head + " It is waiting for your answer: reply to it once, with the answer, when you have it; answering needs no approval: " + answer
 	}
 	return head
 }

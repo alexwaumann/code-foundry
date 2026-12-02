@@ -41,7 +41,7 @@ and `--ids` archive exactly the threads they name.
 ## Archived and snoozed threads are the user's decision
 
 An archived thread you did not create, directly or through a thread you created, is
-the user's: `thread send`, unarchive, pin and snooze on it are refused (exit 2). Read it
+the user's: `thread send`, unarchive, pin and snooze on it are refused (exit 1). Read it
 (`thread read <id>`), or tell the user it is archived and ask them to unarchive it.
 
 The user's snooze holds the same way: your message to a snoozed thread is delivered, it

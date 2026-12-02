@@ -39,6 +39,16 @@ type contextFlags struct {
 	terminal, thread, project, worktree, workspace string
 }
 
+// overrides reports whether an explicit --context-* flag stands in for a context-bound
+// arg that defaults to the working directory: a path arg is the worktree, a string arg
+// the project (project.github.publish).
+func (cf *contextFlags) overrides(s *v1.ArgSpec) bool {
+	if s.GetType() == v1.ArgType_ARG_TYPE_PATH {
+		return cf.worktree != ""
+	}
+	return cf.project != ""
+}
+
 // addContextFlags adds the --context-* flags. --context-thread defaults to
 // $CODE_FOUNDRY_THREAD, which the daemon sets in every thread's Claude process, so a
 // thread's agent running `code-foundry terminal new` or `action run` acts for its own
@@ -306,8 +316,9 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 	}
 	vals := make(map[string]string, len(flags))
 	for _, f := range flags {
-		// A worktree arg defaulting to the cwd gives way to an explicit --context-worktree.
-		if !f.set && f.spec.GetDefaultToCwd() && !(f.spec.GetContextBound() && cf.worktree != "") {
+		// A worktree arg defaulting to the cwd gives way to an explicit --context-worktree,
+		// a project arg (a string: id, name or path) to --context-project.
+		if !f.set && f.spec.GetDefaultToCwd() && !(f.spec.GetContextBound() && cf.overrides(f.spec)) {
 			wd, err := cl.getwd()
 			if err != nil {
 				return fmt.Errorf("--%s defaults to the working directory: %w", f.spec.GetName(), err)
@@ -449,10 +460,14 @@ func (cl *cli) badFlag(name string) {
 	fmt.Fprintf(cl.stderr, "Run `code-foundry help %s` for usage; a value that starts with - goes after --.\n", name)
 }
 
-// invokeFailed reports a failed Invoke. Caller mistakes (bad args, unknown command,
-// unavailable in this context) exit 2 with a pointer to help; a command's own failure
-// (CommandFailed: a plugin's error, its plugin down) prints its message and exits 1, as
-// does anything else.
+// invokeFailed reports a failed Invoke. A usage mistake (InvalidArgument: a bad or
+// missing arg, a context-bound arg with no default) exits 2 with a pointer to help. A
+// state the command ran into (FailedPrecondition, NotFound: a thread that is not running,
+// a worktree in use, something already done, an id that matches nothing now, a command
+// unavailable here) and a command's own failure (CommandFailed: a plugin's error, its
+// plugin down) print the message and exit 1: nothing in help would fix them. Anything
+// else exits 1 too. An unknown command and a bad flag never get here: lookup and the
+// flag parser report them, exit 2.
 func (cl *cli) invokeFailed(name string, err error) error {
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
@@ -468,10 +483,13 @@ func (cl *cli) invokeFailed(name string, err error) error {
 		return errReported
 	}
 	switch ce.Code() {
-	case connect.CodeInvalidArgument, connect.CodeNotFound, connect.CodeFailedPrecondition:
+	case connect.CodeInvalidArgument:
 		fmt.Fprintf(cl.stderr, "code-foundry %s: %s\n", name, msg)
 		fmt.Fprintf(cl.stderr, "Run `code-foundry help %s` for usage.\n", name)
 		return errUsage
+	case connect.CodeNotFound, connect.CodeFailedPrecondition:
+		fmt.Fprintf(cl.stderr, "code-foundry %s: %s\n", name, msg)
+		return errReported
 	case connect.CodeDeadlineExceeded:
 		// thread.wait's timeout: --json still prints an object (timedOut).
 		return &timeoutError{name: name, msg: msg}

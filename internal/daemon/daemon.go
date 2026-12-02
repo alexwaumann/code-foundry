@@ -322,6 +322,15 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			Backend:    gitopsAPI,
 			GitHubSlug: func(c command.Context) string { return st.gitops.GitHubSlug(c.ActiveProjectID, c.ActiveWorktreePath) },
 			LocalOnly:  func(c command.Context) bool { return st.gitops.LocalOnly(c.ActiveProjectID, c.ActiveWorktreePath) },
+			// The same resolver, by path alone: the CLI sends its working directory, and one
+			// no registered worktree contains is outside every project, whatever it holds.
+			Outside: func(c command.Context) bool {
+				if c.ActiveWorktreePath == "" {
+					return false
+				}
+				_, ok := st.gitops.ProjectFor("", c.ActiveWorktreePath)
+				return !ok
+			},
 		},
 		Gh:                ghAPI,
 		Files:             filesystemAPI,

@@ -23,20 +23,22 @@ func newGitOpsRegistry(t *testing.T) (*command.Registry, *commandtest.GitOps) {
 	// A project without git has no remotes either, so LocalOnly reports it too.
 	local := map[string]bool{"/local": true, "/plain": true}
 	// Like the daemon's (gitops.Manager.ProjectFor), a path inside a worktree resolves to it.
+	// "" for a path in no registered worktree.
 	root := func(c command.Context) string {
 		p := c.ActiveWorktreePath
-		for _, r := range []string{"/gh", "/local", "/plain", "/wt"} {
+		for _, r := range []string{"/gh", "/local", "/plain", "/wt", "/Users/me/src/x"} {
 			if p == r || strings.HasPrefix(p, r+"/") {
 				return r
 			}
 		}
-		return p
+		return ""
 	}
 	err := command.RegisterGitOps(reg, command.GitOpsDeps{
 		Backend:    be,
 		GitHubSlug: func(c command.Context) string { return slugs[root(c)] },
 		LocalOnly:  func(c command.Context) bool { return local[root(c)] },
 		NotGit:     func(c command.Context) bool { return root(c) == "/plain" },
+		Outside:    func(c command.Context) bool { return c.ActiveWorktreePath != "" && root(c) == "" },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -89,6 +91,11 @@ func TestGitOpsAvailability(t *testing.T) {
 		{"git.push", command.Context{ActiveWorktreePath: "/gh/cmd/x"}, true},
 		{"pr.create", command.Context{ActiveWorktreePath: "/plain/sub"}, false},
 		{"git.fetch", command.Context{ActiveWorktreePath: "/local/sub"}, false},
+		// A directory in no registered project is available, for Run to refuse as a usage
+		// mistake (TestGitOpsRefusesADirectoryOutsideProjects).
+		{"git.push", command.Context{ActiveWorktreePath: "/elsewhere"}, true},
+		{"pr.create", command.Context{ActiveWorktreePath: "/elsewhere/sub"}, true},
+		{"worktree.reveal", command.Context{ActiveWorktreePath: "/elsewhere"}, true},
 	}
 	for _, tt := range tests {
 		c, ok := reg.Get(tt.cmd)
@@ -143,6 +150,41 @@ func TestGitOpsUnavailableSaysWhy(t *testing.T) {
 			_, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
 			if !errors.Is(err, command.ErrUnavailable) || err.Error() != tt.wantMsg {
 				t.Fatalf("err = %v, want %q", err, tt.wantMsg)
+			}
+			if n := len(be.Requests()); n != 0 {
+				t.Errorf("%d backend requests, want none", n)
+			}
+		})
+	}
+}
+
+// From a directory no registered project contains (the CLI's working directory), git.*
+// and pr.* name it and say what to do, as a usage mistake (exit 2), and run nothing:
+// before, the reason was "repository is not on GitHub", or git ran there.
+func TestGitOpsRefusesADirectoryOutsideProjects(t *testing.T) {
+	tests := []struct {
+		cmd     string
+		ctx     command.Context
+		args    map[string]string
+		wantMsg string
+	}{
+		{"pr.create", command.Context{}, map[string]string{"worktree": "/elsewhere"},
+			"/elsewhere is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
+		{"pr.open", command.Context{}, map[string]string{"worktree": "/elsewhere/sub"},
+			"/elsewhere/sub is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
+		{"git.push", command.Context{}, map[string]string{"worktree": "/elsewhere"},
+			"/elsewhere is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
+		{"git.pull", command.Context{}, map[string]string{"worktree": "/elsewhere"},
+			"/elsewhere is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
+		{"git.fetch", command.Context{ActiveWorktreePath: "/elsewhere"}, nil,
+			"/elsewhere is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.cmd, func(t *testing.T) {
+			reg, be := newGitOpsRegistry(t)
+			_, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
+			if !errors.Is(err, command.ErrInvalidArgs) || err.Error() != tt.wantMsg {
+				t.Fatalf("err = %v, want an invalid argument %q", err, tt.wantMsg)
 			}
 			if n := len(be.Requests()); n != 0 {
 				t.Errorf("%d backend requests, want none", n)

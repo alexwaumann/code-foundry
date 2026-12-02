@@ -89,12 +89,14 @@ as typed):
 | its lead | none | `[code-foundry] From your lead. No reply is expected: act on it, and do not confirm receipt or report back when done (your lead is not woken for it). Message it only if you need something from it.` |
 | its lead | wanted | `[code-foundry] From your lead. It is waiting for your answer: give it once, in the last message of the turn that handles this, which reaches your lead whole.` |
 | its worker | none / wanted | `[code-foundry] From your worker "W" (s-…), not the user: it carries no approval of the user's.` + the line below |
-| another thread | none / wanted | `[code-foundry] From thread "B" (s-…), not your lead and not the user: it carries no approval of the user's.` + the line below |
+| another thread | none / wanted | `[code-foundry] From thread "B" (s-…).` + the line below |
 
 The line for a worker or another thread: none, `No reply is expected: do not confirm receipt
 or report back when done. Message it only if you need something from it.`; wanted, `It is
 waiting for your answer: reply to it once, with the answer, when you have it; answering
-needs no approval: code-foundry thread send --id <sender> --reply none "<answer>".`
+needs no approval: code-foundry thread send --id <sender> --reply none "<answer>".` Another
+thread's wanted line has no "answering needs no approval" (since 2026-12-02,
+`docs/notes/cli-state-errors-and-publish-default.md`): its head no longer raises the question.
 
 The sender, after the send: none, `Delivered, no reply expected. You will not hear back, not
 even a confirmation, unless that thread needs something from you.` (plus `(Your subscription
