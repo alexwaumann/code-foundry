@@ -46,7 +46,7 @@ func (h *Thread) Ask(ctx context.Context, req *connect.Request[v1.AskThreadReque
 	return connect.NewResponse(&v1.AskThreadResponse{Creator: threadToProto(creator), Repeated: repeated}), nil
 }
 
-// PassUp passes a worker's question up to the user for its lead.
+// PassUp passes a worker's question or permission prompt up to the user for its lead.
 func (h *Thread) PassUp(ctx context.Context, req *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error) {
 	m := req.Msg
 	res, err := h.store.PassUp(ctx, m.GetLeadThreadId(), m.GetWorkerId(), m.GetRequestId())
@@ -55,6 +55,7 @@ func (h *Thread) PassUp(ctx context.Context, req *connect.Request[v1.PassUpQuest
 	}
 	return connect.NewResponse(&v1.PassUpQuestionResponse{
 		Worker: threadToProto(res.Worker), ThreadAsk: res.Kind == thread.PassUpAsk, Question: res.Question, Item: itemToProto(res.Item),
+		Permission: res.Kind == thread.PassUpPermission,
 	}), nil
 }
 

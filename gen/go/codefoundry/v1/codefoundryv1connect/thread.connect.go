@@ -353,13 +353,16 @@ type ThreadServiceClient interface {
 	// A created thread asks its creator something and keeps working: the creator gets a
 	// wake (docs/notes/thread-ask.md), and answers with Send.
 	Ask(context.Context, *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error)
-	// PassUp passes a worker's question up to the user for its lead (a thread above it):
-	// the worker's pending question-tool prompt or its thread ask becomes a question on the
-	// lead (ThreadRequestItem.passed_up), which Needs you lists as the lead's. Respond on it
+	// PassUp passes a worker's question or permission prompt up to the user for its lead (a
+	// thread above it): the worker's pending question-tool prompt or its thread ask becomes a
+	// question on the lead, its pending permission prompt a permission request on the lead
+	// (ThreadRequestItem.passed_up), which Needs you lists as the lead's. Respond on it
 	// answers the worker as if the user had answered it there (a thread ask: a message from
-	// the lead), and the lead gets a wake saying what the user answered. FAILED_PRECONDITION
-	// for a permission prompt, a thread the lead did not create, a question no longer open
-	// or already passed up. docs/notes/pass-up-question.md.
+	// the lead), and the lead gets a wake saying what the user answered. The daemon also
+	// passes a permission prompt up itself when the lead ended a turn it was told of it in
+	// without answering (passed_up.by_app). FAILED_PRECONDITION for a thread the lead did not
+	// create, a request no longer open or already passed up. docs/notes/pass-up-question.md,
+	// docs/notes/pass-up-permission.md.
 	PassUp(context.Context, *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error)
 	// SetBudget sets the thread's spending limit (Thread.budget_usd; 0 clears it). A
 	// budget above the thread's cost re-arms the budget stop. Any state. Persisted.
@@ -1492,13 +1495,16 @@ type ThreadServiceHandler interface {
 	// A created thread asks its creator something and keeps working: the creator gets a
 	// wake (docs/notes/thread-ask.md), and answers with Send.
 	Ask(context.Context, *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error)
-	// PassUp passes a worker's question up to the user for its lead (a thread above it):
-	// the worker's pending question-tool prompt or its thread ask becomes a question on the
-	// lead (ThreadRequestItem.passed_up), which Needs you lists as the lead's. Respond on it
+	// PassUp passes a worker's question or permission prompt up to the user for its lead (a
+	// thread above it): the worker's pending question-tool prompt or its thread ask becomes a
+	// question on the lead, its pending permission prompt a permission request on the lead
+	// (ThreadRequestItem.passed_up), which Needs you lists as the lead's. Respond on it
 	// answers the worker as if the user had answered it there (a thread ask: a message from
-	// the lead), and the lead gets a wake saying what the user answered. FAILED_PRECONDITION
-	// for a permission prompt, a thread the lead did not create, a question no longer open
-	// or already passed up. docs/notes/pass-up-question.md.
+	// the lead), and the lead gets a wake saying what the user answered. The daemon also
+	// passes a permission prompt up itself when the lead ended a turn it was told of it in
+	// without answering (passed_up.by_app). FAILED_PRECONDITION for a thread the lead did not
+	// create, a request no longer open or already passed up. docs/notes/pass-up-question.md,
+	// docs/notes/pass-up-permission.md.
 	PassUp(context.Context, *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error)
 	// SetBudget sets the thread's spending limit (Thread.budget_usd; 0 clears it). A
 	// budget above the thread's cost re-arms the budget stop. Any state. Persisted.

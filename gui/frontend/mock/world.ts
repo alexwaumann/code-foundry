@@ -1635,6 +1635,11 @@ export class World {
       this.logs.seedPassUp(WORKER_LEAD);
       lead.statusChangedAt = ago(3);
     }
+    if (state === "passup-permission") {
+      // W3's permission prompt, passed up by the app: the lead's in Needs you (mock/passUp.ts).
+      this.logs.seedPassUpPermission(WORKER_LEAD);
+      lead.statusChangedAt = ago(1);
+    }
     this.publishThread(lead);
     return WORKER_LEAD;
   }

@@ -67,7 +67,11 @@ describe("toThreadItemView", () => {
     expect(v({ case: "question", value: { requestId: "r", state: ThreadRequestState.PENDING, answers: { Q: "A" } } })).toMatchObject({ kind: "question", request: { requestId: "r", state: "pending", answers: { Q: "A" } } });
     expect(v({ case: "question", value: { requestId: "r", state: ThreadRequestState.PENDING } })).not.toHaveProperty("request.passedUp");
     expect(v({ case: "question", value: { requestId: "pu-1", state: ThreadRequestState.PENDING, passedUp: { fromThreadId: "s-w", fromName: "Resize", threadAsk: true, assuming: "only the gutters" } } })).toMatchObject({
-      request: { requestId: "pu-1", passedUp: { threadId: "s-w", name: "Resize", threadAsk: true, assuming: "only the gutters" } },
+      request: { requestId: "pu-1", passedUp: { threadId: "s-w", name: "Resize", threadAsk: true, assuming: "only the gutters", byApp: false } },
+    });
+    expect(v({ case: "permission", value: { requestId: "pu-2", toolName: "Write", state: ThreadRequestState.PENDING, passedUp: { fromThreadId: "s-w", fromName: "Docs", byApp: true } } })).toMatchObject({
+      kind: "permission",
+      request: { requestId: "pu-2", toolName: "Write", passedUp: { threadId: "s-w", name: "Docs", threadAsk: false, assuming: "", byApp: true } },
     });
     expect(v({ case: "turnEnd", value: { subtype: "success", durationMs: 1234n, costUsd: 0.5, inputTokens: 3n, errors: ["e"] } })).toMatchObject({ kind: "turnEnd", durationMs: 1234, costUsd: 0.5, inputTokens: 3, errors: ["e"] });
     expect(v({ case: "compaction", value: { trigger: "manual", preTokens: 10n, postTokens: 2n } })).toMatchObject({ kind: "compaction", preTokens: 10, postTokens: 2 });

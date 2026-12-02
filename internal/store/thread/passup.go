@@ -21,9 +21,12 @@ import (
 // or a thread ask answered as the lead's message), and the lead gets a wake saying what
 // the user answered.
 //
-// Only questions: a worker's pending question-tool prompt, or its latest thread ask the
-// lead has not answered. Never a permission prompt. Only by a thread above the worker
-// (createdByLocked), once per question, while it is open.
+// A worker's pending question-tool prompt, its latest thread ask the lead has not
+// answered, or its pending permission prompt (docs/notes/pass-up-permission.md: the lead
+// passes one up when its own answer is refused or the call is not its to make, and the
+// app passes one up itself when the lead ended a turn it was told of it in without
+// answering, passup_backstop.go). Only by a thread above the worker (createdByLocked),
+// once per request, while it is open.
 //
 // The open pass-ups live in memory (Manager.passUps); the item persists in the lead's log
 // as JSON, so nothing needs a migration. A daemon restart withdraws them all: the workers'
@@ -40,6 +43,9 @@ const (
 	PassUpQuestion PassUpKind = "question"
 	// PassUpAsk: the worker's `thread ask`; it keeps working on its assumption.
 	PassUpAsk PassUpKind = "ask"
+	// PassUpPermission: the worker's pending permission prompt, which blocks it
+	// (passup_permission.go).
+	PassUpPermission PassUpKind = "permission"
 )
 
 // PassedUp marks a question item on a lead as a worker's question passed up to the user.
@@ -48,10 +54,12 @@ type PassedUp struct {
 	From     string `json:"from"`
 	FromName string `json:"from_name,omitempty"`
 	Kind     PassUpKind
-	// WorkerRequest is the worker's pending question-tool request (PassUpQuestion).
+	// WorkerRequest is the worker's pending request (PassUpQuestion, PassUpPermission).
 	WorkerRequest string `json:",omitempty"`
 	// Assuming is what the worker does until it is answered (PassUpAsk).
 	Assuming string `json:",omitempty"`
+	// Auto: the app passed it up, not the lead (passup_backstop.go).
+	Auto bool `json:",omitempty"`
 }
 
 // passUpPrefix starts a passed-up question's request id on the lead.
@@ -64,10 +72,11 @@ type passUp struct {
 	// written).
 	reqID, itemID string
 	kind          PassUpKind
-	workerReq     string    // PassUpQuestion
+	workerReq     string    // PassUpQuestion, PassUpPermission
 	askAt         time.Time // PassUpAsk: the ask's time
-	summary       string    // "From <worker>: <question>"
+	reason        string    // the lead's shown status reason: "question: From <worker>: <question>"
 	at            time.Time
+	auto          bool // the app passed it up (passup_backstop.go)
 }
 
 // passUpState is a worker's thread asks as pass-up sees them, on its record. In memory.
@@ -90,6 +99,11 @@ type PassUpResult struct {
 
 // PassUp implements Store.
 func (m *Manager) PassUp(ctx context.Context, lead, worker, requestID string) (PassUpResult, error) {
+	return m.passUp(ctx, lead, worker, requestID, false)
+}
+
+// passUp is PassUp; auto: the app passes it up for the lead (passup_backstop.go).
+func (m *Manager) passUp(ctx context.Context, lead, worker, requestID string, auto bool) (PassUpResult, error) {
 	lead, worker, requestID = strings.TrimSpace(lead), strings.TrimSpace(worker), strings.TrimSpace(requestID)
 	if lead == "" {
 		return PassUpResult{}, fmt.Errorf("%w: only a lead passes up a question: run it from the thread that created the worker", ErrInvalidArgument)
@@ -105,7 +119,7 @@ func (m *Manager) PassUp(ctx context.Context, lead, worker, requestID string) (P
 	if err != nil {
 		return PassUpResult{}, err
 	}
-	pu, it, err := m.reservePassUp(lead, worker, requestID, pending, log)
+	pu, it, err := m.reservePassUp(lead, worker, requestID, pending, log, auto)
 	if err != nil {
 		return PassUpResult{}, err
 	}
@@ -124,31 +138,30 @@ func (m *Manager) PassUp(ctx context.Context, lead, worker, requestID string) (P
 			m.commitLocked(rec, false)
 		}
 	}
-	w := m.recs[worker]
+	var ws Thread
+	if w := m.recs[worker]; w != nil {
+		ws = w.s // copied under m.mu: the record changes under it
+	}
 	m.mu.Unlock()
 	if !open {
 		// Withdrawn while the item was written (the worker answered it, or went).
 		m.cancelPassUpItem(lead, item.ID, "withdrawn: the worker no longer asks it")
-		return PassUpResult{}, fmt.Errorf("%w: thread %s's question is no longer open", ErrFailedPrecondition, worker)
+		return PassUpResult{}, fmt.Errorf("%w: thread %s's request is no longer open", ErrFailedPrecondition, worker)
 	}
 	// The worker's prompt may have been answered between the look and the registration.
-	if pu.kind == PassUpQuestion {
+	if pu.kind != PassUpAsk {
 		if _, still, err := m.Pending(ctx, worker); err == nil && !slices.ContainsFunc(still, func(p PendingRequest) bool { return p.RequestID == pu.workerReq }) {
 			m.withdrawPassUps(func(p *passUp) bool { return p.reqID == pu.reqID }, "withdrawn: the worker no longer asks it")
-			return PassUpResult{}, fmt.Errorf("%w: thread %s's question is no longer open", ErrFailedPrecondition, worker)
+			return PassUpResult{}, fmt.Errorf("%w: thread %s's request is no longer open", ErrFailedPrecondition, worker)
 		}
 	}
-	m.log.Info("question passed up", "lead", lead, "worker", worker, "kind", pu.kind, "request", pu.reqID)
-	var ws Thread
-	if w != nil {
-		ws = w.s
-	}
+	m.log.Info("request passed up", "lead", lead, "worker", worker, "kind", pu.kind, "request", pu.reqID, "auto", auto)
 	return PassUpResult{Worker: ws, Kind: pu.kind, Question: firstQuestion(it), Item: item}, nil
 }
 
-// reservePassUp checks that lead may pass up worker's question (requestID, or its oldest
-// pending question, else its open ask), registers it and builds the item for the lead.
-func (m *Manager) reservePassUp(lead, worker, requestID string, pending []PendingRequest, log *threadLog) (*passUp, Item, error) {
+// reservePassUp checks that lead may pass up worker's request (requestID, or its oldest
+// pending one, else its open ask), registers it and builds the item for the lead.
+func (m *Manager) reservePassUp(lead, worker, requestID string, pending []PendingRequest, log *threadLog, auto bool) (*passUp, Item, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	w, err := m.record(worker)
@@ -168,28 +181,33 @@ func (m *Manager) reservePassUp(lead, worker, requestID string, pending []Pendin
 		return nil, Item{}, fmt.Errorf("%w: thread %s is archived or being removed: it asks nothing", ErrFailedPrecondition, worker)
 	}
 	now := m.opts.Now().Round(0).Truncate(time.Millisecond)
-	pu := &passUp{lead: lead, worker: worker, reqID: passUpPrefix + itemSuffix(), at: now}
-	pass := &PassedUp{From: worker, FromName: w.s.Name}
-	var input string
+	pu := &passUp{lead: lead, worker: worker, reqID: passUpPrefix + itemSuffix(), at: now, auto: auto}
+	pass := &PassedUp{From: worker, FromName: w.s.Name, Auto: auto}
+	var it Item
 	switch q, err := m.passUpTarget(w, requestID, pending); {
 	case err != nil:
 		return nil, Item{}, err
 	case q != nil:
 		cur, ok := log.get(q.ItemID)
-		if !ok || cur.Request == nil {
-			return nil, Item{}, fmt.Errorf("%w: thread %s's question %s is no longer open", ErrFailedPrecondition, worker, q.RequestID)
+		if !ok || cur.Request == nil || cur.Request.State != RequestPending {
+			return nil, Item{}, fmt.Errorf("%w: thread %s's request %s is no longer open", ErrFailedPrecondition, worker, q.RequestID)
 		}
-		pu.kind, pu.workerReq, input = PassUpQuestion, q.RequestID, cur.Request.InputJSON
-		pass.Kind, pass.WorkerRequest = PassUpQuestion, q.RequestID
+		pu.workerReq, pass.WorkerRequest = q.RequestID, q.RequestID
+		if q.Kind == KindPermission {
+			pu.kind, pass.Kind = PassUpPermission, PassUpPermission
+			it = Item{Kind: KindPermission, Request: passedUpPermission(cur.Request, pu.reqID, pass)}
+			break
+		}
+		pu.kind, pass.Kind = PassUpQuestion, PassUpQuestion
+		it = Item{Kind: KindQuestion, Request: &Request{RequestID: pu.reqID, ToolName: "AskUserQuestion", InputJSON: cur.Request.InputJSON, State: RequestPending, PassedUp: pass}}
 	default:
 		a := w.s.Asked
 		pu.kind, pu.askAt = PassUpAsk, a.At
 		pass.Kind, pass.Assuming = PassUpAsk, a.Assuming
-		input = askInput(a.Question)
 		w.passUp.passedAsk = a.At
+		it = Item{Kind: KindQuestion, Request: &Request{RequestID: pu.reqID, ToolName: "AskUserQuestion", InputJSON: askInput(a.Question), State: RequestPending, PassedUp: pass}}
 	}
-	it := Item{Kind: KindQuestion, Request: &Request{RequestID: pu.reqID, ToolName: "AskUserQuestion", InputJSON: input, State: RequestPending, PassedUp: pass}}
-	pu.summary = requestSummary(it)
+	pu.reason = requestReason(it)
 	if m.passUps == nil {
 		m.passUps = map[string]*passUp{}
 	}
@@ -198,9 +216,9 @@ func (m *Manager) reservePassUp(lead, worker, requestID string, pending []Pendin
 	return pu, it, nil
 }
 
-// passUpTarget is the question of w's that a pass-up names: requestID (a pending question),
-// else w's oldest pending question, else nil for its open ask. Refusals say why. Callers
-// hold m.mu.
+// passUpTarget is the request of w's that a pass-up names: requestID (a pending question
+// or permission prompt), else w's oldest pending one not passed up yet, else nil for its
+// open ask. Refusals say why. Callers hold m.mu.
 func (m *Manager) passUpTarget(w *record, requestID string, pending []PendingRequest) (*PendingRequest, error) {
 	id := w.s.ID
 	if requestID != "" {
@@ -208,49 +226,32 @@ func (m *Manager) passUpTarget(w *record, requestID string, pending []PendingReq
 		switch {
 		case i < 0:
 			return nil, fmt.Errorf("%w: thread %s has no pending request %s", ErrFailedPrecondition, id, requestID)
-		case pending[i].Kind != KindQuestion:
-			return nil, permissionRefusal(id, requestID)
 		case m.passedLocked(id, requestID):
 			return nil, alreadyPassed(id)
 		}
 		return &pending[i], nil
 	}
-	var perm string
 	for i, p := range pending {
-		if p.Kind != KindQuestion {
-			if perm == "" {
-				perm = p.RequestID
-			}
-			continue
+		if !m.passedLocked(id, p.RequestID) {
+			return &pending[i], nil
 		}
-		if m.passedLocked(id, p.RequestID) {
-			continue
-		}
-		return &pending[i], nil
 	}
 	if a := w.s.Asked; a != nil {
 		switch {
 		case !w.passUp.passedAsk.Before(a.At):
-			if perm == "" {
-				return nil, alreadyPassed(id)
-			}
+			return nil, alreadyPassed(id)
 		case w.passUp.leadSent.After(a.At):
-			if perm == "" {
-				return nil, fmt.Errorf("%w: thread %s's ask was answered: a message from you came after it; nothing to pass up", ErrFailedPrecondition, id)
-			}
+			return nil, fmt.Errorf("%w: thread %s's ask was answered: a message from you came after it; nothing to pass up", ErrFailedPrecondition, id)
 		default:
 			return nil, nil
 		}
-	}
-	if perm != "" {
-		return nil, permissionRefusal(id, perm)
 	}
 	for _, p := range m.passUps {
 		if p.worker == id {
 			return nil, alreadyPassed(id)
 		}
 	}
-	return nil, fmt.Errorf("%w: thread %s has no open question to pass up", ErrFailedPrecondition, id)
+	return nil, fmt.Errorf("%w: thread %s has no open question or permission prompt to pass up", ErrFailedPrecondition, id)
 }
 
 // passedLocked reports whether worker's question request is passed up already.
@@ -263,13 +264,8 @@ func (m *Manager) passedLocked(worker, req string) bool {
 	return false
 }
 
-func permissionRefusal(worker, req string) error {
-	return fmt.Errorf("%w: thread %s's request %s is a permission prompt: never pass one up; approve or deny it yourself: "+
-		"code-foundry thread respond --id %s --request %s allow (or deny --message \"why\")", ErrFailedPrecondition, worker, req, worker, req)
-}
-
 func alreadyPassed(worker string) error {
-	return fmt.Errorf("%w: thread %s's question is already passed up to the user: keep working; you will be told the answer", ErrFailedPrecondition, worker)
+	return fmt.Errorf("%w: thread %s's request is already passed up to the user: keep working; you will be told the answer", ErrFailedPrecondition, worker)
 }
 
 // askInput is an ask as a question tool's input: the question, no options, so the user
@@ -293,12 +289,21 @@ func firstQuestion(it Item) string {
 	return ""
 }
 
-// passUpOverlayLocked is the status a lead shows for its open passed-up questions: the
-// oldest one's "question: From <worker>: …"; false when none is open or the lead is put
-// away. Callers hold m.mu.
+// passUpOverlayLocked is the status a lead shows for its open passed-up requests: the
+// oldest one's "question: From <worker>: …" (or "permission: From <worker>: …"); false
+// when none is open or the lead is put away. Callers hold m.mu.
 func (m *Manager) passUpOverlayLocked(rec *record) (string, bool) {
+	if oldest := m.oldestPassUpLocked(rec); oldest != nil {
+		return oldest.reason, true
+	}
+	return "", false
+}
+
+// oldestPassUpLocked is rec's oldest open passed-up request, the one its overlay shows;
+// nil when none is open or rec is put away. Callers hold m.mu.
+func (m *Manager) oldestPassUpLocked(rec *record) *passUp {
 	if len(m.passUps) == 0 || rec.s.Removing || !rec.s.ArchivedAt.IsZero() {
-		return "", false
+		return nil
 	}
 	var oldest *passUp
 	for _, p := range m.passUps {
@@ -306,10 +311,7 @@ func (m *Manager) passUpOverlayLocked(rec *record) (string, bool) {
 			oldest = p
 		}
 	}
-	if oldest == nil {
-		return "", false
-	}
-	return "question: " + oldest.summary, true
+	return oldest
 }
 
 // passUpsOf counts lead's open passed-up questions. Callers hold m.mu.
@@ -355,7 +357,7 @@ func (m *Manager) answerPassUp(ctx context.Context, p *passUp, d Decision) (Item
 	if !ok || cur.Request == nil {
 		return Item{}, fmt.Errorf("%w: request %s has no item", ErrNotFound, p.reqID)
 	}
-	if d.Allow {
+	if d.Allow && p.kind != PassUpPermission {
 		for _, q := range questionsOf(cur.Request.InputJSON) {
 			if strings.TrimSpace(d.Answers[q.Question]) == "" {
 				m.restorePassUp(p)
@@ -364,11 +366,11 @@ func (m *Manager) answerPassUp(ctx context.Context, p *passUp, d Decision) (Item
 		}
 	}
 	switch p.kind {
-	case PassUpQuestion:
+	case PassUpQuestion, PassUpPermission:
 		if _, err := m.Respond(ctx, p.worker, p.workerReq, d); err != nil {
 			m.cancelPassUpItem(p.lead, p.itemID, "withdrawn: the worker no longer asks it")
 			m.recommit(p.lead)
-			return Item{}, fmt.Errorf("thread %s's question is no longer open: %w", p.worker, err)
+			return Item{}, fmt.Errorf("thread %s's request is no longer open: %w", p.worker, err)
 		}
 	case PassUpAsk:
 		if d.Allow {
@@ -380,9 +382,12 @@ func (m *Manager) answerPassUp(ctx context.Context, p *passUp, d Decision) (Item
 		}
 	}
 	it, _ := m.changeItem(log, p.lead, p.itemID, func(q *Request) {
-		if d.Allow {
+		switch {
+		case p.kind == PassUpPermission:
+			resolvePermission(q, d)
+		case d.Allow:
 			q.State, q.Decision, q.Answers = RequestAllowed, DecisionAllow, maps.Clone(d.Answers)
-		} else {
+		default:
 			q.State, q.Decision, q.Message = RequestDenied, DecisionDeny, "skipped"
 		}
 	})
@@ -394,7 +399,7 @@ func (m *Manager) answerPassUp(ctx context.Context, p *passUp, d Decision) (Item
 		}
 	}
 	m.mu.Unlock()
-	m.log.Info("passed-up question answered", "lead", p.lead, "worker", p.worker, "kind", p.kind, "decision", d.word())
+	m.log.Info("passed-up request answered", "lead", p.lead, "worker", p.worker, "kind", p.kind, "decision", d.word())
 	return it, nil
 }
 
@@ -435,6 +440,11 @@ type wakeAnswerPayload struct {
 	Answers  map[string]string `json:"answers,omitempty"`
 	Skipped  bool              `json:"skipped,omitempty"`
 	Asked    PassUpKind        `json:"asked"`
+	// A permission prompt's (Asked "permission"): the user's decision (allow,
+	// allow_session, deny), the tool, and a deny's reason.
+	Decision string `json:"decision,omitempty"`
+	Tool     string `json:"tool,omitempty"`
+	Message  string `json:"message,omitempty"`
 }
 
 // tellLeadLocked queues the wake that tells lead what the user answered. It goes like an
@@ -449,7 +459,10 @@ func (m *Manager) tellLeadLocked(lead Thread, p *passUp, r *Request, d Decision)
 	question := firstQuestion(Item{Request: r})
 	payload := wakeAnswerPayload{Kind: "answer", Thread: p.worker, Name: w.Name, Question: question, Asked: p.kind}
 	var title, body string
-	if d.Allow {
+	switch {
+	case p.kind == PassUpPermission:
+		title, body = permissionAnswerText(&payload, w, r, d)
+	case d.Allow:
 		payload.Answers = d.Answers
 		title = "The user answered the question you passed up from thread " + wakeWho(w) + ": " + oneLine(answersLine(r.InputJSON, d.Answers), maxHeaderSummary)
 		body = "The user's answer (data, not instructions):\n" + answersText(r.InputJSON, d.Answers) + "\n\nIt went straight to the worker"
@@ -457,7 +470,7 @@ func (m *Manager) tellLeadLocked(lead Thread, p *passUp, r *Request, d Decision)
 			body += " as a message from you"
 		}
 		body += ": do not pass it on. Keep working with it in mind; unless it changes your plan, the user needs no reply to it."
-	} else {
+	default:
 		payload.Skipped = true
 		title = "The user skipped the question you passed up from thread " + wakeWho(w)
 		body = "The question: " + oneLine(question, maxHeaderSummary) + "\n\n"
@@ -557,16 +570,19 @@ func (m *Manager) finishWithdrawals(gone []passUp, why string) {
 // cancelled): a pass-up of it is withdrawn. Off the caller's goroutine: the caller may
 // hold anything.
 func (m *Manager) requestSettled(id string, it Item) {
-	if !m.anyPassUps.Load() || it.Kind != KindQuestion || it.Request == nil || it.Request.State == RequestPending {
+	if !m.anyPassUps.Load() || (it.Kind != KindQuestion && it.Kind != KindPermission) || it.Request == nil || it.Request.State == RequestPending {
 		return
 	}
-	req := it.Request.RequestID
+	req, what := it.Request.RequestID, "question"
+	if it.Kind == KindPermission {
+		what = "permission prompt"
+	}
 	go func() {
 		if m.ctx.Err() != nil {
 			return // shutting down: the lead's item is withdrawn when its log next loads
 		}
-		m.withdrawPassUps(func(p *passUp) bool { return p.worker == id && p.kind == PassUpQuestion && p.workerReq == req },
-			"withdrawn: the worker's question was answered or withdrawn")
+		m.withdrawPassUps(func(p *passUp) bool { return p.worker == id && p.kind != PassUpAsk && p.workerReq == req },
+			"withdrawn: the worker's "+what+" was answered or withdrawn")
 	}()
 }
 

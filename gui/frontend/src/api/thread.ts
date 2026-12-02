@@ -60,19 +60,21 @@ export interface ThreadRequestView {
   message: string;
   /** A question's answers: question -> chosen label(s), several joined with ", ". */
   answers: Readonly<Record<string, string>>;
-  /** Set on a lead's question that is its worker's, passed up to the user (docs/notes/pass-up-question.md). */
+  /** Set on a lead's question or permission request that is its worker's, passed up to the user (docs/notes/pass-up-question.md, pass-up-permission.md). */
   passedUp?: PassedUpView;
 }
 
-/** A worker's question its lead passed up to the user: the item is on the lead, its answer goes to the worker. */
+/** A worker's question or permission prompt its lead passed up to the user: the item is on the lead, its answer goes to the worker. */
 export interface PassedUpView {
   /** The worker. */
   threadId: string;
   /** Its name when it was passed up (the threads store has the current one). */
   name: string;
-  /** A thread ask (it keeps working on `assuming`); else its question tool's prompt (it waits). */
+  /** A thread ask (it keeps working on `assuming`); else its question tool's prompt or its permission prompt (it waits). */
   threadAsk: boolean;
   assuming: string;
+  /** The app passed it up, not the lead: a permission prompt the lead did not answer. */
+  byApp: boolean;
 }
 
 interface ItemBase {
@@ -288,7 +290,7 @@ function toRequestView(r: ThreadRequestItem): ThreadRequestView {
     decision: r.decision,
     message: r.message,
     answers: { ...r.answers },
-    ...(r.passedUp ? { passedUp: { threadId: r.passedUp.fromThreadId, name: r.passedUp.fromName, threadAsk: r.passedUp.threadAsk, assuming: r.passedUp.assuming } } : {}),
+    ...(r.passedUp ? { passedUp: { threadId: r.passedUp.fromThreadId, name: r.passedUp.fromName, threadAsk: r.passedUp.threadAsk, assuming: r.passedUp.assuming, byApp: r.passedUp.byApp } } : {}),
   };
 }
 

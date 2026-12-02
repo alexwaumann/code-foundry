@@ -339,6 +339,7 @@ func (m *Manager) drain(subscriber string) {
 			m.mu.Lock()
 			m.releaseHeldLocked(subscriber)
 			m.rewaitLocked([]string{subscriber})
+			m.checkLeadLocked(subscriber) // a worker's prompt no wake told it of (passup_backstop.go)
 			m.mu.Unlock()
 			return
 		}

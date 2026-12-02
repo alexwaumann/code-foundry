@@ -241,25 +241,6 @@ func TestPassUpQuestionTool(t *testing.T) {
 	}
 }
 
-// A permission prompt is never passed up.
-func TestPassUpRefusesAPermission(t *testing.T) {
-	e := newFixtureEnv(t, "write-allow")
-	lead := e.stopped("lead")
-	w := e.create(CreateOptions{Name: "Writer", InitialPrompt: "write", CreatedBy: lead.ID})
-	e.waitFor(w.ID, "its permission", func(s Thread) bool { return strings.HasPrefix(s.StatusReason, "permission:") })
-	p := e.items(w.ID).Pending[0]
-	for _, req := range []string{"", p.RequestID} {
-		_, err := e.m.PassUp(e.ctx(), lead.ID, w.ID, req)
-		if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "permission prompt: never pass one up") ||
-			!strings.Contains(err.Error(), "thread respond --id "+w.ID) {
-			t.Errorf("request %q: %v", req, err)
-		}
-	}
-	if n := len(passUpItems(e.items(lead.ID).Items)); n != 0 {
-		t.Errorf("%d items on the lead", n)
-	}
-}
-
 // What withdraws an open passed-up question, and that the lead's own process ending does not.
 func TestPassUpWithdrawn(t *testing.T) {
 	tests := []struct {
@@ -469,6 +450,7 @@ func TestPassUpLines(t *testing.T) {
 		{"a question to its lead", pendingText("s-1", q, true), true},
 		{"a question to another", pendingText("s-1", q, false), false},
 		{"a permission to its lead", pendingText("s-1", perm, true), false},
+		{"a permission to another", pendingText("s-1", perm, false), false},
 		{"an ask", askWake(Thread{ID: "s-1"}, "Which?", "a", time.Now()).Text, true},
 	} {
 		if has := strings.Contains(tt.got, PassUpLine("s-1")); has != tt.want {
@@ -477,5 +459,10 @@ func TestPassUpLines(t *testing.T) {
 	}
 	if !strings.Contains(PassUpLine("s-1"), "code-foundry thread pass-up s-1") {
 		t.Error(PassUpLine("s-1"))
+	}
+	// A permission prompt to its lead carries the command that passes it up, to another not.
+	if !strings.Contains(pendingText("s-1", perm, true), "code-foundry thread pass-up s-1 --request r") ||
+		strings.Contains(pendingText("s-1", perm, false), "pass-up") {
+		t.Error(pendingText("s-1", perm, true))
 	}
 }

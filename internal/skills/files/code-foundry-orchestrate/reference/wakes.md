@@ -42,15 +42,17 @@ Each permission prompt or question wakes you on its own, with the tool's input (
 that, not the child's description), a question's options and the `thread respond` line
 that answers it. Supervised children: `reference/patterns.md` §5.
 
-## A worker's question
+## A worker's question or permission prompt
 
 A worker's question is yours to answer. Answer it when you know the answer or can infer
 what the user wants. Pass it up (`code-foundry thread pass-up <worker>`) only for a product
-decision you are genuinely unsure of; then keep working. Never pass up a permission prompt:
-approve or deny it yourself.
+decision you are genuinely unsure of; then keep working. A permission prompt: approve or deny
+it yourself; if your answer is refused, or the call is not yours to make, pass it up with the
+`thread pass-up` line the wake prints. A prompt you end your turn without answering, the app
+passes up for you.
 
 Passed up, it is your question to the user, in Needs you: their answer goes straight to the
-worker (its question tool answered, or a `thread ask` answered as your message), and a wake
+worker (its prompt answered, or a `thread ask` answered as your message), and a wake
 tells you what they said. Do not pass the answer on; reply `[nothing new]` unless it changes
 your plan. Never ask the user with a question tool of your own: it holds back your other
 children.

@@ -8,7 +8,7 @@ import { PromptDiff } from "@/components/thread/PromptDiff";
 import { useThreadPlace } from "@/components/thread/useThreadPlace";
 import { shellTokens } from "@/lib/highlight";
 import { askTarget } from "@/lib/needsAsk";
-import { askerName, askTitle, passedUpLine } from "@/lib/passUp";
+import { askerName, askTitle, passedUpLine, passedUpPermissionLine } from "@/lib/passUp";
 import { statusLine } from "@/lib/statusLine";
 import { statusBadge } from "@/lib/statusRegistry";
 import { permissionTitle, questionsOf } from "@/lib/threadRequest";
@@ -81,7 +81,9 @@ function GoToThread({ threadId, anchor }: { threadId: string; anchor: string }) 
  */
 export function NeedsCardBody({ threadId, anchor, read = true, requestId = null }: { threadId: string; anchor: string; read?: boolean; requestId?: string | null }) {
   const ask = useAskView(threadId, read, requestId);
-  const cwd = useThreadsStore((s) => s.byId[threadId]?.worktreePath ?? "");
+  // A worker's request passed up: its paths are the worker's (docs/notes/pass-up-permission.md).
+  const pathsOf = ask.pending?.fromThreadId || threadId;
+  const cwd = useThreadsStore((s) => s.byId[pathsOf]?.worktreePath ?? "");
   const line = useThreadsStore(useShallow((s) => statusLine(s.byId[threadId])));
   const { pending, request } = ask;
   const question = pending?.question ?? false;
@@ -152,6 +154,11 @@ export function NeedsCardBody({ threadId, anchor, read = true, requestId = null 
     );
     body = (
       <>
+        {from && (
+          <p className="pend-sub text-body-sm text-cf-text-muted" data-testid="needs-card-passed-up">
+            {passedUpPermissionLine(askerName(from, fromName, request.passedUp?.name), request.passedUp)}
+          </p>
+        )}
         <div className="cmdbox selectable" data-testid="needs-card-target" data-kind={target?.kind ?? "none"}>
           {target?.kind === "command" ? (
             <>

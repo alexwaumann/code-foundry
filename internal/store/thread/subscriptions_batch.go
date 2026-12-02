@@ -280,10 +280,12 @@ func (m *Manager) deliverThreadWakes(subscriber string, batch []delivery) {
 	if t, ok := m.Snapshot().Thread(subscriber); ok && t.Kind != KindResident {
 		msg = withReplyNote(msg)
 	}
-	if _, err := m.Send(ctx, subscriber, msg); err != nil {
+	it, err := m.Send(ctx, subscriber, msg)
+	if err != nil {
 		m.log.Warn("wake not delivered", "thread", subscriber, "subscriptions", subs, "err", err)
 		return
 	}
+	m.noteTold(subscriber, parts, it) // its workers' permission prompts (passup_backstop.go)
 	m.log.Info("woke thread", "thread", subscriber, "subscriptions", subs, "wakes", len(parts), "wake", msg.WakeTitle)
 }
 

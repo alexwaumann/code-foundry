@@ -1,8 +1,9 @@
 /**
- * A worker's question its lead passed up to the user (docs/notes/pass-up-question.md): to the
- * user it is the lead's question, so it sits where the lead's own do (Needs you, the hover card,
- * the popup, the docked card), with the worker's name in the title and one line saying it was
- * passed up. Pure.
+ * A worker's question or permission prompt its lead passed up to the user
+ * (docs/notes/pass-up-question.md, docs/notes/pass-up-permission.md): to the user it is the
+ * lead's, so it sits where the lead's own do (Needs you, the hover card, the popup, the docked
+ * card), with the worker's name in the title (a question) or the line under it (a permission
+ * prompt, whose title says what it wants to do), and one line saying it was passed up. Pure.
  */
 import type { PassedUpView } from "@/api/thread";
 import type { WorkerNow } from "@/lib/workerRuns";
@@ -17,6 +18,14 @@ export function askTitle(asker: string | null, count: number): string {
 export function passedUpLine(p: Pick<PassedUpView, "threadAsk" | "assuming"> | undefined): string {
   const assuming = p?.threadAsk ? p.assuming.replace(/\s+/g, " ").trim().replace(/\.$/, "") : "";
   return assuming ? `Passed up by this thread. Until you answer, it assumes: ${assuming}.` : "Passed up by this thread.";
+}
+
+/**
+ * The line under a passed-up permission prompt's title: which worker asks, and who passed it up
+ * (the lead, or the app when the lead did not answer it).
+ */
+export function passedUpPermissionLine(asker: string, p: Pick<PassedUpView, "byApp"> | undefined): string {
+  return p?.byApp ? `${asker} asks. Passed up by the app: this thread did not answer it.` : `${asker} asks. Passed up by this thread.`;
 }
 
 /** The worker's name for a title: its name now, else the one it had when passed up, else its id. */

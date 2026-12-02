@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadRequestState } from "../src/gen/codefoundry/v1/thread_pb";
-import { PASSUP_QUESTION, PASSUP_REQUEST, PASSUP_WORKER } from "./passUp";
+import { PASSUP_PERMISSION, PASSUP_PERMISSION_SUMMARY, PASSUP_QUESTION, PASSUP_REQUEST, PASSUP_WORKER } from "./passUp";
 import { World } from "./world";
 
 /** The worker card's passup scenario (docs/notes/pass-up-question.md) and the mock's answer to it. */
@@ -52,5 +52,31 @@ describe("a passed-up question in the mock", () => {
     expect(w.threads.get(w.addWorkerCard("passup-working"))).toMatchObject({ busyUnderPassUp: true });
     await w.invoke("thread.interrupt", { activeThreadId: lead } as UiContext, { id: lead });
     expect(w.threads.get(w.addWorkerCard("passup-working"))).toMatchObject({ busyUnderPassUp: true });
+  });
+});
+
+/** The worker card's passup-permission scenario (docs/notes/pass-up-permission.md) and the mock's answer to it. */
+describe("a passed-up permission prompt in the mock", () => {
+  it.each([
+    ["allow", "allow", ThreadRequestState.ALLOWED],
+    ["allow-session", "allow_session", ThreadRequestState.ALLOWED],
+    ["deny", "deny", ThreadRequestState.DENIED],
+  ] as const)("the lead shows it in Needs you; thread.respond %s answers it as the daemon does", async (decision, word, state) => {
+    const w = new World();
+    const lead = w.addWorkerCard("passup-permission");
+    const p = PASSUP_PERMISSION;
+    expect(w.threads.get(lead)).toMatchObject({ status: ThreadStatus.NEEDS_ATTENTION, statusReason: `permission: ${PASSUP_PERMISSION_SUMMARY}` });
+    const snap = w.logs.snapshotValue(lead);
+    expect(snap.pending).toMatchObject([{ requestId: p.request, fromThreadId: p.worker.id, question: false, toolName: "Bash" }]);
+    const item = snap.items.find((x) => x.payload?.case === "permission");
+    expect(item?.payload?.case === "permission" && item.payload.value.passedUp).toMatchObject({ fromThreadId: p.worker.id, byApp: true });
+
+    await w.invoke("thread.respond", { activeThreadId: lead } as UiContext, { id: lead, request: p.request, decision, ...(decision === "deny" ? { message: "not yet" } : {}) });
+    expect(w.logs.snapshotValue(lead).pending).toEqual([]);
+    expect(w.threads.get(lead)?.statusReason).not.toContain("permission:");
+    expect(w.threads.get(p.worker.id)).toMatchObject({ status: ThreadStatus.BUSY });
+    expect(w.logs.calls).toContain(`pass-up answered ${p.worker.id} ${word}`);
+    const answered = w.logs.snapshotValue(lead).items.find((x) => x.payload?.case === "permission");
+    expect(answered?.payload?.case === "permission" && answered.payload.value).toMatchObject({ state, decision: word, message: decision === "deny" ? "not yet" : "" });
   });
 });

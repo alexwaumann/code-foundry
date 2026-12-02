@@ -259,7 +259,7 @@ code-foundry thread new --project 8c3d5e7f9a1b --new-worktree --permission super
 
 On a wake about a permission, judge the tool `input` against the task and
 answer with `code-foundry thread respond --id <child> allow --request <request_id>` (or
-`deny --message "<why>"`). Approvals are routine: approve and end the turn with no text
+`deny --message "<why>"`); if that is refused, pass it up (`reference/wakes.md`). Approvals are routine: approve and end the turn with no text
 to the user; tell them about a denial or something you found, once. Add to the prompt
 "when an edit is denied, apply the reason before you retry; never resend the same
 edit". When a child asks a question while others wait for permission, first answer

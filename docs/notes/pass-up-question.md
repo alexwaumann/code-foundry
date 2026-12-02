@@ -11,7 +11,8 @@ and sketch 5 section 4, with the brief winning where they differ. Code:
 
 - One new verb for the lead, `thread pass-up <worker> [--request <id>]`. Questions only (the
   worker's pending question-tool prompt, or its `thread ask`), never a permission prompt;
-  only the lead's own workers; only an open question; only once.
+  only the lead's own workers; only an open question; only once. (Since 2026-12-02 it takes
+  a permission prompt too, and the app passes one up itself: `pass-up-permission.md`.)
 - To the user it is a question from the lead: the lead is in Needs you with a Question line
   "From <worker>: <question>" (the worker stays out of Needs you), the hover card and the
   popup say "<worker> has a question" with one line under the title ("Passed up by this
@@ -23,7 +24,9 @@ and sketch 5 section 4, with the brief winning where they differ. Code:
 - The model is told, in the agreed words: "A worker's question is yours to answer. Answer it
   when you know the answer or can infer what the user wants. Pass it up (thread pass-up) only
   for a product decision you are genuinely unsure of; then keep working. Never pass up a
-  permission prompt: approve or deny it yourself."
+  permission prompt: approve or deny it yourself." (Replaced on 2026-12-02 by "A permission
+  prompt: approve or deny it yourself; if your answer is refused, or the call is not yours to
+  make, pass it up": `pass-up-permission.md`.)
 
 ## Decisions made here
 
@@ -58,6 +61,8 @@ and sketch 5 section 4, with the brief winning where they differ. Code:
   refusal says to approve or deny it and prints the `thread respond` line), an archived or
   removed worker or lead, and nothing open are each refused with FailedPrecondition.
   Without `--request` it takes the worker's oldest pending question, else its latest ask.
+  (Since 2026-12-02 a permission prompt is no longer refused, and without `--request` it takes
+  the oldest pending question or permission prompt: `pass-up-permission.md`.)
 - **Answering** is `Respond` on the lead with the item's request id (`pu-…`): the GUI's cards
   run `thread.respond --id <lead> --request pu-… --answer {…}` as for any question.
   `answerPassUp` claims the pass-up, then a question-tool one is `Respond` on the worker with
@@ -172,7 +177,7 @@ Interrupt still there.
   refused, no answer refused, the answer as the lead's `--reply none` message, the wake with
   `kind: answer`, the overlay gone); skipped (nothing to the worker, the skipped wake); a
   question-tool prompt (same input, the worker's control response with the answer, its item
-  answered, the wake); a permission refused with and without `--request`; withdrawn when
+  answered, the wake); a permission refused with and without `--request` (that test is gone since `pass-up-permission.md`); withdrawn when
   answered in the worker's thread, its process closed, it archived, removed, the lead
   archived, and no wake to the lead; the lead's process ending keeps it and a restart withdraws
   it (no overlay saved); a snoozed lead keeps its snooze time through the answer and the wake;

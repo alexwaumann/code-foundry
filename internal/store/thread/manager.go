@@ -415,6 +415,9 @@ type Manager struct {
 	// before.
 	passUps    map[string]*passUp
 	anyPassUps atomic.Bool
+	// permWatch are the workers' pending permission prompts the app passes up when their
+	// leads do not answer them (passup_backstop.go), by worker; guarded by mu.
+	permWatch map[string]*permWatch
 }
 
 type record struct {
@@ -708,6 +711,7 @@ func (m *Manager) commitLocked(rec *record, persist bool) {
 	m.observeLocked(rec.s) // wake subscriptions (subscriptions.go)
 	m.rewaitLocked(subscribers)
 	m.releaseHeldLocked(rec.s.ID) // a lead's held wake (subscriptions_hold.go)
+	m.backstopLocked(rec)         // a worker's permission prompt its lead left (passup_backstop.go)
 }
 
 func (m *Manager) record(id string) (*record, error) {

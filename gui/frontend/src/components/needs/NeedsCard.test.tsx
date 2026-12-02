@@ -11,7 +11,7 @@ const readAskItems = vi.hoisted(() => vi.fn());
 vi.mock("@/api/threadSearch", async (orig) => ({ ...(await orig<typeof import("@/api/threadSearch")>()), readAskItems }));
 
 const { NeedsCardBody, NeedsHoverCard } = await import("./NeedsCard");
-const { CF, thread } = await import("@/test/projectsWorld");
+const { CF, FIX, thread } = await import("@/test/projectsWorld");
 const { useThreadStore } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useProjectsStore } = await import("@/stores/projects");
@@ -160,7 +160,7 @@ describe("the hover card's contents", () => {
   it("a worker's question passed up: titled with the worker's name, a line saying it was passed up and what the worker assumes", async () => {
     const PASSED: ThreadPendingView = { requestId: "pu-1", itemId: "q-1", question: true, toolName: "AskUserQuestion", summary: "From Resize: Should the body drag too?", fromThreadId: "s-w" };
     const input = JSON.stringify({ questions: [{ question: "Should the body drag too?", header: "", multiSelect: false, options: [] }] });
-    waiting("s-lead", PASSED, [questionItem({ requestId: "pu-1", inputJson: input, passedUp: { threadId: "s-w", name: "Resize", threadAsk: true, assuming: "only the gutters" } })]);
+    waiting("s-lead", PASSED, [questionItem({ requestId: "pu-1", inputJson: input, passedUp: { threadId: "s-w", name: "Resize", threadAsk: true, assuming: "only the gutters", byApp: false } })]);
     useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-w": thread("s-w", { name: "Resize across collapsed panes", createdBy: "s-lead" }) } }));
     render(<NeedsCardBody threadId="s-lead" anchor="sidebar:s-lead" />);
     await waitFor(() => {
@@ -174,7 +174,7 @@ describe("the hover card's contents", () => {
 
   it("a passed-up question-tool prompt: the line says only who passed it up", async () => {
     const PASSED: ThreadPendingView = { ...ASK, requestId: "pu-2", summary: "From Port: Which part?", fromThreadId: "s-w" };
-    waiting("s-lead", PASSED, [questionItem({ requestId: "pu-2", inputJson: JSON.stringify(QUESTION), passedUp: { threadId: "s-w", name: "Port", threadAsk: false, assuming: "" } })]);
+    waiting("s-lead", PASSED, [questionItem({ requestId: "pu-2", inputJson: JSON.stringify(QUESTION), passedUp: { threadId: "s-w", name: "Port", threadAsk: false, assuming: "", byApp: false } })]);
     render(<NeedsCardBody threadId="s-lead" anchor="sidebar:s-lead" />);
     await waitFor(() => {
       expect(screen.getByTestId("needs-card-question").textContent).toContain("The cell grid · The cursor");
@@ -182,6 +182,22 @@ describe("the hover card's contents", () => {
     // The worker is not in the store (removed meanwhile): the name it had when passed up.
     expect(screen.getByTestId("needs-card-body").querySelector(".pend-h")?.textContent).toBe("Port has a question");
     expect(screen.getByTestId("needs-card-passed-up").textContent).toBe("Passed up by this thread.");
+  });
+
+  it("a worker's permission prompt passed up by the app: its command, a line naming the worker and the app, its paths the worker's; Allow answers it on this thread", async () => {
+    const PASSED: ThreadPendingView = { requestId: "pu-3", itemId: "perm-1", question: false, toolName: "Write", summary: "From Docs: Write README.md", fromThreadId: "s-w" };
+    waiting("s-lead", PASSED, [permItem({ requestId: "pu-3", toolName: "Write", displayName: "Write", inputJson: JSON.stringify({ file_path: `${FIX}/README.md`, content: "hi" }),
+      passedUp: { threadId: "s-w", name: "Docs", threadAsk: false, assuming: "", byApp: true } })]);
+    useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-w": thread("s-w", { name: "Document the resize", createdBy: "s-lead", worktreePath: FIX }) } }));
+    render(<NeedsCardBody threadId="s-lead" anchor="sidebar:s-lead" />);
+    const allow = await screen.findByTestId("needs-card-allow");
+    expect(screen.getByTestId("needs-card-passed-up").textContent).toBe("Document the resize asks. Passed up by the app: this thread did not answer it.");
+    expect(screen.getByTestId("needs-card-body").getAttribute("data-ask")).toBe("permission");
+    expect(screen.getByTestId("needs-card-target").textContent).toBe("README.md");
+    fireEvent.click(allow);
+    await waitFor(() => {
+      expect(runs).toEqual([{ name: "thread.respond", args: { id: "s-lead", request: "pu-3", decision: "allow" } }]);
+    });
   });
 
   it("more than one open request: the oldest, and how many more", async () => {

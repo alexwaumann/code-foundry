@@ -460,7 +460,7 @@ describe("a passed-up question", () => {
   function passedUp(threadAsk: boolean): World {
     ord = 0;
     const input = JSON.stringify({ questions: [{ question: ASKED, header: "", multiSelect: false, options: threadAsk ? [] : [{ label: "Only the gutters", description: "" }, { label: "The body too", description: "" }] }] });
-    const item = question("q-pu", { requestId: "pu-1", inputJson: input, passedUp: { threadId: "s-w", name: "Resize", threadAsk, assuming: threadAsk ? "only the gutters" : "" } });
+    const item = question("q-pu", { requestId: "pu-1", inputJson: input, passedUp: { threadId: "s-w", name: "Resize", threadAsk, assuming: threadAsk ? "only the gutters" : "", byApp: false } });
     return { items: [text("t0", "Three workers are running."), item], pending: [{ requestId: "pu-1", itemId: item.id, question: true, toolName: "AskUserQuestion", summary: `From Resize: ${ASKED}`, fromThreadId: "s-w" }] };
   }
 
@@ -498,5 +498,68 @@ describe("a passed-up question", () => {
     mount(world("question"));
     expect(q().querySelector(".pend-h")?.textContent).toContain("Claude has 2 questions");
     expect(screen.queryByTestId("thread-question-passed-up")).toBeNull();
+  });
+});
+
+/**
+ * A worker's permission prompt passed up to this thread (docs/notes/pass-up-permission.md): it
+ * docks as the worker's own prompt does, with the same choices, a line naming the worker and
+ * who passed it up, the worker's paths and mode; each choice runs thread.respond on this thread
+ * with its request id (the daemon sends it to the worker).
+ */
+describe("a passed-up permission prompt", () => {
+  function passedUp(byApp: boolean): World {
+    ord = 0;
+    const item = perm("p-pu", { requestId: "pu-9", toolName: "Bash", displayName: "Bash", inputJson: JSON.stringify({ command: PUSH }), suggestionsJson: PUSH_RULES,
+      passedUp: { threadId: "s-w", name: "Push", threadAsk: false, assuming: "", byApp } });
+    return { items: [text("t0", "Three workers are running."), item], pending: [{ requestId: "pu-9", itemId: item.id, question: false, toolName: "Bash", summary: `From Push: Bash ${PUSH}`, fromThreadId: "s-w" }] };
+  }
+  const worker = () => {
+    useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-w": thread("s-w", { name: "Push the badge fix", createdBy: "s-r1", permissionMode: "supervised" }) } }));
+  };
+
+  it("passed up by the app: the command, the worker's line, its mode's hint, and the worker's three choices", () => {
+    worker();
+    mount(passedUp(true));
+    expect(prompt().textContent).toContain("Allow Claude to run this command?");
+    expect(prompt().textContent).toContain(PUSH);
+    expect(screen.getByTestId("thread-permission-passed-up").textContent).toBe("Push the badge fix asks. Passed up by the app: this thread did not answer it.");
+    expect(screen.queryByTestId("thread-permission-hint")?.textContent ?? "").not.toBe("Accept edits asks before commands");
+    expect(screen.getByTestId("thread-permission-allow")).toBeTruthy();
+    expect(screen.getByTestId("thread-permission-allow-session")).toBeTruthy();
+    expect(screen.getByTestId("thread-permission-deny")).toBeTruthy();
+  });
+
+  it.each([
+    ["Allow", "thread-permission-allow", "allow"],
+    ["Allow for session", "thread-permission-allow-session", "allow-session"],
+  ] as const)("%s runs thread.respond on this thread with the pass-up's request id", async (_n, testId, decision) => {
+    worker();
+    mount(passedUp(false));
+    expect(screen.getByTestId("thread-permission-passed-up").textContent).toBe("Push the badge fix asks. Passed up by this thread.");
+    fireEvent.click(screen.getByTestId(testId));
+    await waitFor(() => {
+      expect(responds()).toHaveLength(1);
+    });
+    expect(responds()[0]).toMatchObject({ id: "s-r1", request: "pu-9", decision });
+  });
+
+  it("Deny with a reason goes the same way", async () => {
+    mount(passedUp(true));
+    // The worker is not in the store (removed meanwhile): the name it had when passed up.
+    expect(screen.getByTestId("thread-permission-passed-up").textContent).toBe("Push asks. Passed up by the app: this thread did not answer it.");
+    fireEvent.click(screen.getByTestId("thread-permission-deny"));
+    flushFrames();
+    fireEvent.change(screen.getByTestId("thread-deny-reason"), { target: { value: "not before review" } });
+    fireEvent.click(screen.getByTestId("thread-deny-submit"));
+    await waitFor(() => {
+      expect(responds()).toHaveLength(1);
+    });
+    expect(responds()[0]).toMatchObject({ id: "s-r1", request: "pu-9", decision: "deny", message: "not before review" });
+  });
+
+  it("the thread's own prompt has no line", () => {
+    mount(world("permission"));
+    expect(screen.queryByTestId("thread-permission-passed-up")).toBeNull();
   });
 });

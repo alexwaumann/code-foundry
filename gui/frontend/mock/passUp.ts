@@ -43,3 +43,44 @@ export function passUpItem(): { case: "question"; value: { requestId: string; to
       passedUp: { fromThreadId: PASSUP_WORKER.id, fromName: PASSUP_WORKER.name, threadAsk: true, assuming: PASSUP_ASSUMING } },
   };
 }
+
+/**
+ * A worker's permission prompt the app passed up to its lead (docs/notes/pass-up-permission.md),
+ * for the worker card's "passup-permission" scenario: s-wl-3 "Code block header" asks to run
+ * `rm -rf dist`, the lead's answer was refused and its turn ended, so the app passed the prompt
+ * up. The mock's thread.respond answers it as the daemon does (passup.go answerPassUp): the
+ * item resolves, the worker works on, and the lead gets a wake saying what the user chose.
+ */
+export const PASSUP_PERMISSION = {
+  worker: { id: "s-wl-3", name: "Code block header" },
+  request: "pu-mock-rm",
+  workerRequest: "req-wl3-rm",
+  command: "rm -rf dist",
+} as const;
+
+/** The pending line's summary and the lead's shown reason (items.go requestSummary). */
+export const PASSUP_PERMISSION_SUMMARY = `From ${PASSUP_PERMISSION.worker.name}: Bash ${PASSUP_PERMISSION.command}`;
+
+/** The permission item on the lead, pending, as the app writes it (passup_permission.go passedUpPermission). */
+export function passUpPermissionItem(): { case: "permission"; value: { requestId: string; toolName: string; displayName: string; description: string; inputJson: string; suggestionsJson: string; state: ThreadRequestState; passedUp: { fromThreadId: string; fromName: string; byApp: boolean } } } {
+  const p = PASSUP_PERMISSION;
+  return {
+    case: "permission",
+    value: {
+      requestId: p.request, toolName: "Bash", displayName: "Bash", description: p.command,
+      inputJson: JSON.stringify({ command: p.command, description: "Remove the old build output" }),
+      suggestionsJson: JSON.stringify([{ type: "addRules", rules: [{ toolName: "Bash", ruleContent: "rm -rf dist" }], behavior: "allow", destination: "session" }]),
+      state: ThreadRequestState.PENDING,
+      passedUp: { fromThreadId: p.worker.id, fromName: p.worker.name, byApp: true },
+    },
+  };
+}
+
+/** The wake that tells the lead what the user chose (passup_permission.go permissionAnswerText). */
+export function permissionAnswerWake(decision: "allow" | "allow_session" | "deny", message: string): { text: string; title: string; json: string } {
+  const w = PASSUP_PERMISSION.worker;
+  const verb = decision === "deny" ? "denied" : decision === "allow_session" ? "allowed for the session" : "allowed";
+  const title = `The user ${verb} thread "${w.name}" (${w.id})'s permission prompt (passed up to them): Bash ${PASSUP_PERMISSION.command}`;
+  const json = JSON.stringify({ kind: "answer", thread: w.id, name: w.name, question: "", asked: "permission", decision, tool: "Bash", ...(message ? { message } : {}) }, null, 2);
+  return { text: `[code-foundry wake] ${title}`, title, json };
+}
