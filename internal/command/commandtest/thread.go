@@ -41,6 +41,9 @@ type Thread struct {
 	// SubscribeErr is Subscribe's error (after the call is recorded); SubscribeErrAfter
 	// its error for a request with after_ordinal only.
 	SubscribeErr, SubscribeErrAfter error
+	// UnsubscribeErrs are Unsubscribe's errors by subscription id (after the call is
+	// recorded): a removal that fails after the id was listed.
+	UnsubscribeErrs map[string]error
 	// Reused is Create's answer flag (a repeated request_id); Hints its collision hints.
 	Reused bool
 	Hints  []string

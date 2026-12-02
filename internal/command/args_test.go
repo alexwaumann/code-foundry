@@ -179,6 +179,7 @@ func TestRepeatableArgValidation(t *testing.T) {
 		{"a path flag", ArgSpec{Name: "a", Type: Path, Repeatable: true}, true},
 		{"a positional path", ArgSpec{Name: "a", Type: Path, Repeatable: true, Positional: true}, true},
 		{"a positional string stays refused", ArgSpec{Name: "a", Type: String, Repeatable: true, Positional: true}, false},
+		{"a positional id list", ArgSpec{Name: "a", Type: String, ID: SubscriptionID, IDList: true, Repeatable: true, Positional: true}, true},
 		{"an int", ArgSpec{Name: "a", Type: Int, Repeatable: true}, false},
 		{"with a context", ArgSpec{Name: "a", Type: Path, Repeatable: true, Context: ContextWorktree}, false},
 	}

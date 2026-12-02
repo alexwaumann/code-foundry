@@ -68,6 +68,9 @@ func (s *Thread) Unsubscribe(_ context.Context, r *connect.Request[v1.Unsubscrib
 		return nil, err
 	}
 	m := r.Msg
+	if err := s.UnsubscribeErrs[m.GetSubscriptionId()]; err != nil {
+		return nil, err
+	}
 	out := &v1.UnsubscribeThreadResponse{}
 	s.Subscriptions = slices.DeleteFunc(s.Subscriptions, func(sub *v1.ThreadSubscription) bool {
 		hit := sub.GetId() == m.GetSubscriptionId() || (m.GetSubscriptionId() == "" && sub.GetSubscriberThreadId() == m.GetSubscriberThreadId() &&

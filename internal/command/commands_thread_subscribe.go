@@ -390,12 +390,13 @@ func threadUnsubscribe(b ThreadBackend) Command {
 		Page:      PageState,
 		NoPalette: true,
 		Title:     "Unsubscribe Thread from Wakes",
-		Description: "Remove a wake subscription by id, or every subscription of a thread (default: the thread this runs in) " +
-			"to a target.",
+		Description: "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none " +
+			"is removed; exit 1 if a removal fails), or every subscription of a thread (default: the thread this runs in) to a target.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "subscription", Type: String, Positional: true, ID: SubscriptionID, Description: "Subscription id (sub-…)" + IDHelp},
+			{Name: "subscription", Type: String, Positional: true, Repeatable: true, ID: SubscriptionID, IDList: true,
+				Description: "Subscription id (sub-…), or several separated by spaces or commas" + IDHelp},
 			{Name: "id", Type: String, Context: ContextThread, ID: ThreadID, Description: "With a target: the subscribed thread (default: the thread this runs in)" + IDHelp},
 			{Name: "thread", Type: String, ID: ThreadID, Description: "Remove the subscriptions to this thread" + IDHelp},
 			{Name: "run", Type: String, ID: RunID, Description: "Remove the subscriptions to this action run" + IDHelp},
@@ -404,7 +405,17 @@ func threadUnsubscribe(b ThreadBackend) Command {
 			{Name: "timers", Type: Bool, Description: "Remove every timer (at, every) of the thread"},
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			req := &v1.UnsubscribeThreadRequest{SubscriptionId: strings.TrimSpace(a.String("subscription"))}
+			ids := splitList(a.String("subscription"))
+			if len(ids) > 1 {
+				if a.String("thread") != "" || a.String("run") != "" || a.String("pr") != "" || a.String("plugin") != "" || a.Bool("timers") {
+					return Result{}, InvalidArg("subscription", "give subscription ids or a target, not both")
+				}
+				return unsubscribeEach(ctx, b, ids)
+			}
+			req := &v1.UnsubscribeThreadRequest{}
+			if len(ids) == 1 {
+				req.SubscriptionId = ids[0]
+			}
 			if req.SubscriptionId == "" {
 				thread, run, pr, plugin, err := subscribeTargetArgs(a, boolCount(a.Bool("timers")))
 				if err != nil {

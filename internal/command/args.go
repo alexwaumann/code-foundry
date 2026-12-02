@@ -91,10 +91,13 @@ type ArgSpec struct {
 	ID IDKind
 	// IDList makes an ID arg a comma-separated list of ids: Invoke resolves each entry
 	// and hands Run the full ids joined by commas (blanks dropped). Not context-bound.
+	// A repeatable one's newlines separate entries too, so `thread unsubscribe a b`
+	// and `thread unsubscribe a,b` hand Run the same list.
 	IDList bool
 	// Repeatable lets the CLI take the flag more than once; it sends the values joined
 	// by newlines (thread.subscribe's --arg k=v). String and path args only; a path's
-	// values each resolve as one would. A positional one takes every bare word too.
+	// values each resolve as one would. A positional one takes every bare word too: a
+	// path, or an id list (thread.unsubscribe's subscription ids).
 	Repeatable bool
 	// Rest makes the last positional arg take every bare word left on the CLI, joined
 	// by spaces: `memory add always open PRs as drafts` needs no quotes. String
@@ -149,8 +152,8 @@ func (s ArgSpec) validate() error {
 		return errors.New("only a string arg can be an id, of a known kind")
 	case s.IDList && (s.ID == NoID || s.Context != NoContext):
 		return errors.New("an id list needs an id kind and no context")
-	case s.Repeatable && ((s.Type != String && s.Type != Path) || s.Context != NoContext || (s.Positional && s.Type != Path)):
-		return errors.New("only a string flag or a path arg without a context can be repeated")
+	case s.Repeatable && ((s.Type != String && s.Type != Path) || s.Context != NoContext || (s.Positional && s.Type != Path && !s.IDList)):
+		return errors.New("only a string flag, a path arg or an id list without a context can be repeated")
 	case s.Rest && (s.Type != String || !s.Positional):
 		return errors.New("only a string positional arg can take the rest of the words")
 	}
