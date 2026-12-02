@@ -6,19 +6,24 @@
  *    linked the task by an older title; the worker's wake, a branch check (`git -C $W …`)
  *    and `ember task done --branch`, a reply.
  * 1. The 0.20 release notes and a wails bump: the board, two reads, a note between tool
- *    calls (folded into the run: only a turn's last text is the reply), two workers started
+ *    calls (folded with the turn: only a turn's last text is its reply), two workers started
  *    in one Bash call (prompts in heredocs), a reply with both task links.
  * 2. A wake from the blocked wails worker, a read, a short reply.
  * 3. A follow-up taken as a piece of the notes, the change sent to the notes worker.
+ * 3b. A question the user steered mid-turn (read: the turn splits at it, "Worked for" /
+ *    "Continued for", docs/notes/steer-segments.md).
  * 4. A progress wake from the notes API lead that Ember only thought about, then replied to
- *    (its row says what woke it), with paths: an absolute one under the code-foundry
+ *    (its header says what woke it), with paths: an absolute one under the code-foundry
  *    checkout (a chip), a relative one and a git range (plain code).
  * 5. A timer with a note, a reply with no tool.
  *
- * Seven runs of work, seven task links, four wakes.
+ * Seven turns with work and a quiet one (a wake Ember only thought about shows nothing),
+ * one split at a steer, seven task links, four wakes. `scriptEmberLive` adds a turn still
+ * running with a message queued behind it (POST /__mock/ember?enabled=true&live=true).
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { MessageOrigin, ToolCallStatus, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { MessageDelivery, MessageOrigin, ToolCallStatus, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
 type Over = Partial<ItemInit> & { at?: Date; until?: Date };
@@ -180,6 +185,18 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
   );
   end(ago(30, 15), 15_000);
 
+  // 3b. A question, steered mid-turn once Ember had looked at the board: the turn splits at it.
+  s.it({ case: "userMessage", value: { text: "Which of the open tasks could ship this week?", attachments: [] } }, { at: ago(20) });
+  bash("code-foundry ember board", "# Task board\n\n## Doing\n\n- t-1a2b3c4d Add release notes for 0.20 …\n- t-4c5d6e7f Validate notes API input …", ago(20, 5));
+  s.tool("Read", { file_path: `${CF}/docs/release-notes/0.20.md` }, { output: "# 0.20 (draft)\n…" }, { at: ago(20, 9), until: ago(20, 10) });
+  s.it(
+    { case: "userMessage", value: { text: "Leave the notes API out; it needs a review first.", attachments: [], delivery: MessageDelivery.READ, readAt: timestampFromDate(ago(19, 30)) } },
+    { at: ago(19, 25) },
+  );
+  bash("code-foundry thread read --id s-ember-notes --last 1", "Drafting: 31 of 42 PRs written up.", ago(19, 34), 3);
+  text("The release notes can ship this week: the draft has 31 of its 42 PRs written up. The notes API stays out, as you said.\n\n[Add release notes for 0.20](cf-task://t-1a2b3c4d)", ago(19, 50));
+  end(ago(19, 51), 111_000);
+
   // 4. The notes API lead reports progress: Ember only thinks, then says where things are.
   const leadAt = ago(3);
   const leadTitle = 'Thread "Lead: notes API input validation" (s-ember-lead) reported progress: Schema done; handlers in two threads.';
@@ -197,4 +214,21 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
   s.it({ case: "thinking", value: { text: "The notes worker is still drafting; say so." } }, { at: ago(1, 1), until: ago(1, 3) });
   text("Your check on the release notes: the worker is still drafting. I'll tell you when it reports.", ago(1, 4));
   end(ago(1, 5), 5_000);
+}
+
+/**
+ * Ember on a turn right now (POST /__mock/ember?enabled=true&live=true, after the chat
+ * above): the user asked something, Ember read the board and runs a check, and a second
+ * message waits in Claude Code's queue behind it (dotted, with Cancel). The resident
+ * thread is busy and connected while this shows (mock/world.ts addResident).
+ */
+export function scriptEmberLive(s: EmberChatScript, now = Date.now()): void {
+  const ago = (sec: number) => new Date(now - sec * 1000);
+  const { bash } = helpers(s);
+  s.it({ case: "userMessage", value: { text: "Does the notes worker's draft build with the docs site?", attachments: [] } }, { at: ago(40) });
+  bash("code-foundry ember board", "# Task board\n\n## Doing\n\n- t-1a2b3c4d Add release notes for 0.20 …", ago(36));
+  s.tool("Read", { file_path: `${CF}/docs/release-notes/0.20.md` }, { output: "# 0.20 (draft)\n…" }, { at: ago(31), until: ago(30) });
+  s.tool("Read", { file_path: `${CF}/docs/site/config.yaml` }, { output: "nav:\n  - release-notes/\n…" }, { at: ago(28), until: ago(27) });
+  s.tool("Bash", { command: "make -C docs site" }, { status: ToolCallStatus.RUNNING }, { at: ago(20) });
+  s.it({ case: "userMessage", value: { text: "And tell me which PRs it still lacks.", attachments: [], queued: true, delivery: MessageDelivery.QUEUED } }, { at: ago(8) });
 }

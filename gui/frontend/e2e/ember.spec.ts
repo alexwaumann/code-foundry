@@ -4,7 +4,7 @@ import { dragSelect, mockPost, openApp, openStreams, resetMock } from "./fixture
 /**
  * Ember in the GUI (docs/notes/ember-3-gui.md) over the mock's Ember (mock/ember.ts, its
  * chat mock/emberChat.ts): the pinned row above New thread while ember.enabled is on, the
- * chat with its "Worked for" rows and task links, the Board panel, and the worker-model
+ * chat with its turns (a thread's, docs/notes/ember-thread-parity.md) and task links, the Board panel, and the worker-model
  * chips. Ember is off after a reset; POST /__mock/ember?enabled=true turns it on. The
  * board's "Validate notes API input" task is a lead (s-ember-lead, waiting on its team)
  * with three workers below it (docs/notes/ember-fixes-1-gui.md).
@@ -60,33 +60,34 @@ test("the row sits 8px under the menu pane, above the first thread row", async (
 
 // The arrows reaching the row from the thread list (Home, Enter, ↓ and ↑ back): src/components/sidebar/Sidebar.test.tsx ("Ember's row").
 
-// What each run did in Ember's words and when it ended: src/lib/ember.test.ts (workSummary, workMs);
-// the fold and one run opening in place: src/components/ember/EmberTimeline.test.tsx; Show work's
-// store choice: src/components/ember/EmberPane.test.tsx. What is left is the virtualized chat.
-test("work folds into Worked for rows; one opens in place after a wheel up; Show work mounts every run open", async ({ page }) => {
+// What each turn did in Ember's words: src/lib/ember.test.ts (workSummary); the turns as a thread's (wakes without
+// notes, the header's summary, the gutter without Fork, the restart line): src/lib/ember.test.ts (buildEmberRows) and
+// src/components/ember/EmberTimeline.test.tsx; Show work's store choice: src/components/ember/EmberPane.test.tsx.
+// What is left is the virtualized chat.
+test("turns fold as a thread's; one opens in place after a wheel up; Show work mounts every turn open", async ({ page }) => {
   await enable();
   await openApp(page);
   await openChat(page);
-  const work = pane(page).getByTestId("ember-work");
-  await expect(work).toHaveCount(7);
-  await wheelTo(page, work.nth(1));
-  await work.nth(1).getByRole("button").click();
-  await expect(work.nth(1)).toHaveAttribute("data-expanded", "true");
-  await expect(pane(page).getByTestId("thread-wake-note")).toHaveCount(1);
-  await expect(work.nth(0)).not.toHaveAttribute("data-expanded", "true");
+  const heads = pane(page).getByTestId("thread-turn-header");
+  const turn = heads.filter({ hasText: "started 2 workers" });
+  await wheelTo(page, turn);
+  await turn.getByRole("button").click();
+  await expect(turn.getByRole("button")).toHaveAttribute("aria-expanded", "true");
+  await expect(pane(page).getByTestId("thread-wake-note")).toHaveCount(0);
+  await expect(heads.filter({ hasText: "wake from Bump wails" }).getByRole("button")).toHaveAttribute("aria-expanded", "false");
   await page.getByTestId("ember-show-work").click();
   await expect(page.getByTestId("ember-show-work")).toHaveAttribute("aria-pressed", "true");
-  // Every row on screen (the open runs push the rest out of the virtualized list).
-  const expanded = () => work.evaluateAll((els) => els.map((e) => e.hasAttribute("data-expanded")));
-  await expect.poll(async () => (await expanded()).every(Boolean)).toBe(true);
+  // Every header on screen (the open turns push the rest out of the virtualized list).
+  const open = () => heads.locator("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-expanded") === "true"));
+  await expect.poll(async () => (await open()).every(Boolean)).toBe(true);
   await page.getByTestId("ember-show-work").click();
-  await expect.poll(async () => (await expanded()).some(Boolean)).toBe(false);
+  await expect.poll(async () => (await open()).some(Boolean)).toBe(false);
 });
 
-// Only a turn's last text being the reply (Copy reply, its task links), text between tool calls folding
-// into the run and opening with it: src/components/ember/EmberTimeline.test.tsx; the rule: src/lib/ember.test.ts.
+// Only a turn's reply showing in its fold (Copy reply in the gutter, its task links), text between tool calls opening
+// with the turn: src/components/ember/EmberTimeline.test.tsx; the rule: src/lib/ember.test.ts.
 
-test("Ember's reply can be cited; Go to source opens the run a folded text is in", async ({ page }) => {
+test("Ember's reply can be cited; Go to source opens the turn a folded text is in", async ({ page }) => {
   await enable();
   await openApp(page);
   await openChat(page);
@@ -98,21 +99,20 @@ test("Ember's reply can be cited; Go to source opens the run a folded text is in
   await expect(page.getByTestId("cite-comment")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(chips).toHaveText(["the worker is still…"]);
-  // A text folded into a run is citable once the run is open, and its chip opens the run again.
-  const work = pane(page).getByTestId("ember-work");
-  const run = work.nth(2);
-  await wheelTo(page, run);
-  await run.getByRole("button").click();
+  // A text the turn's fold hides is citable once the turn is open, and its chip opens the turn again.
+  const turn = pane(page).getByTestId("thread-turn-header").filter({ hasText: "started 2 workers" }).getByRole("button");
+  await wheelTo(page, turn);
+  await turn.click();
   const note = pane(page).getByTestId("thread-text").filter({ hasText: "both can start now" });
   await dragSelect(page, note, "both can start now");
   await page.getByTestId("cite-button").click();
   await page.keyboard.press("Enter");
   await expect(chips).toHaveCount(2);
-  await run.getByRole("button").click();
+  await turn.click();
   await expect(note).toHaveCount(0);
   await chips.nth(1).click();
   await expect(page.getByTestId("cite-popover")).toBeVisible();
-  await expect(run).toHaveAttribute("data-expanded", "true");
+  await expect(turn).toHaveAttribute("aria-expanded", "true");
   await expect(note).toHaveCount(1);
 });
 
@@ -167,7 +167,7 @@ test("a worker waiting on the user: cmd+shift+n goes to Ember first (its row is 
 // A task link's board title, glyph, tooltip and branch, and a rename reaching every link: unit-tested in
 // src/components/ember/TaskPointer.test.tsx.
 
-// A restart that cut Ember's turn (the line after the cut run, Interrupted on the row, the line staying once
+// A restart that cut Ember's turn (the line above the cut turn's gutter, Interrupted on the row, the line staying once
 // Ember picks up): src/components/ember/EmberTimeline.test.tsx; finding the cut: src/lib/ember.test.ts (restartCuts).
 
 // The board's ages, a done piece's outcome and branch, Worker for a repeated title and a lead's names: unit-tested in

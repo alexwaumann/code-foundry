@@ -1161,6 +1161,7 @@ export class World {
   }
 
   reset(): void {
+    this.emberLive = false;
     this.pages.reset();
     for (const t of this.terms.values()) t.attach.publish("end");
     this.terms.clear();
@@ -1238,6 +1239,9 @@ export class World {
   private emberSettingsKey(): string {
     return `${this.settings.value("ember.enabled")}|${this.settings.value("ember.epoch_context_tokens")}`;
   }
+
+  /** Ember's resident thread is added on a turn (POST /__mock/ember?enabled=true&live=true): mock/emberChat.ts scriptEmberLive. */
+  emberLive = false;
 
   /** ember.enabled on adds the resident thread and its workers; a change to what the board shows republishes it. */
   private emberSettingsChanged(): void {
@@ -1727,10 +1731,13 @@ export class World {
     const id = "s-resident-ember";
     if (!this.threads.has(id)) {
       const ago = (min: number) => new Date(Date.now() - min * 60_000);
+      // On a turn (emberLive): connected and busy, its chat ending in the running turn.
+      const live = this.emberLive
+        ? { state: ThreadState.CONNECTED, disconnectReason: "", status: ThreadStatus.BUSY, statusReason: "working", statusChangedAt: ago(1), lastActivityAt: ago(0) }
+        : { state: ThreadState.DISCONNECTED, disconnectReason: "idle", status: ThreadStatus.IDLE, statusReason: "at prompt", statusChangedAt: ago(4), lastActivityAt: ago(4) };
       const s = this.addThread({ id, projectId: "", worktreePath: `${HOME}/.code-foundry/residents/ember`, name: "Ember", model: "claude-opus-4-8[1m]", effort: "high",
-        state: ThreadState.DISCONNECTED, disconnectReason: "idle", status: ThreadStatus.IDLE, statusReason: "at prompt", statusChangedAt: ago(4), createdAt: ago(600),
-        lastActivityAt: ago(4), resident: "ember", epoch: 2, held: true });
-      this.logs.seedEmber(id);
+        ...live, createdAt: ago(600), resident: "ember", epoch: 2, held: true });
+      this.logs.seedEmber(id, this.emberLive);
       this.publishThread(s);
       this.ember.changed();
     }
