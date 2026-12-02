@@ -414,6 +414,59 @@ func TestGitHubSlug(t *testing.T) {
 	}
 }
 
+// ProjectFor resolves a path inside a worktree (the CLI's working directory) to the
+// worktree's project, so a non-git project's subdirectory still reads as not git.
+func TestProjectFor(t *testing.T) {
+	w := newWorld(t, Options{})
+	mkdir := func(p string) string {
+		t.Helper()
+		if err := os.MkdirAll(p, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	sub := mkdir(filepath.Join(w.a, "cmd", "x"))
+	plain := resolved(t, t.TempDir())
+	plainSub := mkdir(filepath.Join(plain, "notes"))
+	w.projects.Put(project.Project{ID: "rp", Path: plain, Name: "plain", Git: false,
+		Worktrees: []project.Worktree{{ProjectID: "rp", Path: plain, IsMain: true}}})
+	// A worktree nested inside another project's checkout: the longest one wins.
+	nested := mkdir(filepath.Join(w.a, ".worktrees", "n"))
+	nestedSub := mkdir(filepath.Join(nested, "pkg"))
+	w.projects.Put(project.Project{ID: "rn", Path: nested, Name: "nested", Git: true,
+		Worktrees: []project.Worktree{{ProjectID: "rn", Path: nested, IsMain: true}}})
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(w.a, link); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name, projectID, path string
+		want                  string
+	}{
+		{"worktree", "", w.a, "ra"},
+		{"subdirectory", "", sub, "ra"},
+		{"through a symlink", "", filepath.Join(link, "cmd", "x"), "ra"},
+		{"non-git project", "", plain, "rp"},
+		{"non-git subdirectory", "", plainSub, "rp"},
+		{"nested worktree", "", nested, "rn"},
+		{"nested worktree subdirectory", "", nestedSub, "rn"},
+		{"path wins over id", "rp", sub, "ra"},
+		{"sibling with a shared prefix", "", w.a + "-other", ""},
+		{"unregistered path falls back to id", "rp", w.b, "rp"},
+		{"id only", "ra", "", "ra"},
+		{"nothing", "", "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, ok := w.m.ProjectFor(tt.projectID, tt.path)
+			if r.ID != tt.want || ok != (tt.want != "") {
+				t.Errorf("ProjectFor(%q, %q) = %q, %v; want %q", tt.projectID, tt.path, r.ID, ok, tt.want)
+			}
+		})
+	}
+}
+
 func TestLocalOnly(t *testing.T) {
 	w := newWorld(t, Options{})
 	local := resolved(t, t.TempDir())

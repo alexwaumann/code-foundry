@@ -202,6 +202,11 @@ func (cl *cli) lookupIn(cmds []*v1.Command, args []string) (*v1.Command, []strin
 	}
 	if cmd == nil {
 		if group := groupCommands(cmds, words); len(group) > 0 {
+			if wantsHelp(args[len(words):]) {
+				// `pr --help`: asked for, so stdout and success, like `pr create --help`.
+				writeGroup(cl.stdout, strings.Join(words, " "), group)
+				return nil, nil, errHelp
+			}
 			// `code-foundry thread`: a group, not a command; say what is in it.
 			writeGroup(cl.stderr, strings.Join(words, " "), group)
 			return nil, nil, errUsage

@@ -29,8 +29,8 @@ func (f *showGroupCommands) List(ctx context.Context, req *connect.Request[v1.Li
 	return res, nil
 }
 
-// A group name lists its commands: `help thread` (E4 4.10: "unknown command") on stdout,
-// a bare `thread` on stderr with exit 2. A group whose bare name runs its .show lists its
+// A group name lists its commands: `help thread` (E4 4.10: "unknown command") and
+// `thread --help` on stdout, a bare `thread` on stderr with exit 2. A group whose bare name runs its .show lists its
 // commands for `help theme` and `theme --help` (theme-fuzz-daemon, model 7); a domain with
 // only a .show still prints that command's help.
 func TestHelpGroup(t *testing.T) {
@@ -52,6 +52,12 @@ func TestHelpGroup(t *testing.T) {
 	}{
 		{name: "help of a group", args: []string{"help", "thread"}, wantStdout: group},
 		{name: "a group alone", args: []string{"thread"}, wantErr: errUsage, wantStderr: group},
+		// Help asked for on a group (an agent's `pr --help`) is stdout and exit 0.
+		{name: "a group, --help", args: []string{"thread", "--help"}, wantStdout: group},
+		{name: "a group, -h", args: []string{"thread", "-h"}, wantStdout: group},
+		{name: "a group, -help", args: []string{"thread", "-help"}, wantStdout: group},
+		{name: "a group, help after --", args: []string{"thread", "--", "--help"}, wantErr: errUsage, wantStderr: group},
+		{name: "a group, another flag", args: []string{"thread", "--json"}, wantErr: errUsage, wantStderr: group},
 		{name: "help of an unknown word", args: []string{"help", "bogus"}, wantErr: errUsage,
 			wantStderr: "code-foundry: unknown command \"bogus\" (run `code-foundry commands` to list commands)\n"},
 		{name: "help of a group with a show", args: []string{"help", "theme"}, wantStdout: themes},
