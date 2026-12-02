@@ -70,6 +70,13 @@ func TestCLIThreadEnvDefaultAndArgSources(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "empty.json"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// A file literally named file:foo, and a foo it must win over.
+	if err := os.WriteFile(filepath.Join(dir, "file:foo"), []byte("named file:foo"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "foo"), []byte("named foo"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	inThread := map[string]string{paths.EnvThread: "s-parent"}
 	t.Setenv("HOME", dir)
 	tests := []struct {
@@ -97,6 +104,20 @@ func TestCLIThreadEnvDefaultAndArgSources(t *testing.T) {
 		{name: "data from stdin", stdin: `{"s":true}`, args: []string{"thread", "report", "done", "--data", "-"},
 			want: map[string]string{"status": "done", "data": `{"s":true}`}},
 		{name: "a missing file", args: []string{"thread", "report", "done", "--data", "@nope.json"}, wantErr: "--data: open"},
+		// Agents read the old help's "@file:" as a prefix: it is taken off when file:… is missing.
+		{name: "@file: before an absolute path", args: []string{"thread", "report", "done", "--data", "@file:" + filepath.Join(dir, "r.json")},
+			want: map[string]string{"status": "done", "data": `{"n": 1}` + "\n"}},
+		{name: "@file: before a path under ~", args: []string{"thread", "report", "done", "--data", "@file:~/r.json"},
+			want: map[string]string{"status": "done", "data": `{"n": 1}` + "\n"}},
+		{name: "@file: before a path relative to the cwd", args: []string{"thread", "report", "done", "--data", "@file:r.json"},
+			want: map[string]string{"status": "done", "data": `{"n": 1}` + "\n"}},
+		{name: "a file named file:foo wins", args: []string{"thread", "report", "done", "--data", "@file:foo"},
+			want: map[string]string{"status": "done", "data": "named file:foo"}},
+		{name: "@file: before a missing path", args: []string{"thread", "report", "done", "--data", "@file:nope.json"},
+			wantErr: "nope.json: no such file or directory (pass @<path>, with no file: before the path)"},
+		{name: "@file: alone is a missing file", args: []string{"thread", "report", "done", "--data", "@file:"}, wantErr: "--data: open"},
+		{name: "@file: with spaces naming no file is text", args: []string{"thread", "new", "--created-by=", "--prompt", "@file:nope.txt explain this"},
+			want: map[string]string{"prompt": "@file:nope.txt explain this", "created-by": ""}},
 		// Empty is no value to the daemon, which would say the arg is missing.
 		{name: "empty stdin", args: []string{"thread", "report", "done", "--data", "-"}, wantErr: "--data -: stdin was empty"},
 		{name: "an empty file", args: []string{"thread", "report", "done", "--data", "@empty.json"}, wantErr: "--data @empty.json: the file is empty"},

@@ -30,7 +30,7 @@ func threadNewLike(r *Registry, b ThreadBackend, e Emitter, o threadLifecycleOpt
 			{Name: "model", Type: Enum, Enum: ThreadModels, Description: "As thread new's"},
 			{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "As thread new's"},
 			{Name: "permission", Type: Enum, Enum: ThreadPermissions, Default: "auto", Description: "As thread new's"},
-			{Name: "prompt", Type: String, FileOrStdin: true, Description: "The first message (@file, -: stdin)"},
+			{Name: "prompt", Type: String, FileOrStdin: true, Description: "The first message" + FileInput},
 			{Name: "composer-prompt", Type: String, Description: "The GUI composer's text of prompt with its tag tokens, kept on the first message for display (the GUI sets it)"},
 			backgroundSetupArg, draftJSONArg,
 			{Name: "attachments", Type: String, Description: "Comma-separated image or PDF paths from StageAttachment, appended to the prompt"},

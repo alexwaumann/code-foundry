@@ -410,7 +410,7 @@ export class MockThemes {
       {
         cmd: cmd("theme.save", "Save Theme File", "Validate a theme file and save it as one of your themes. --apply also makes it the dark or light theme, per its scheme.", [
           { name: "file", type: ArgType.PATH, required: false, description: "The theme file (JSON) to read" },
-          { name: "data", type: ArgType.STRING, required: false, description: "The theme file itself, its JSON (-: stdin, @file: a file); instead of --file" },
+          { name: "data", type: ArgType.STRING, required: false, description: "The theme file itself, its JSON (@<path>: read from that file, -: stdin); instead of --file" },
           { name: "apply", type: ArgType.BOOL, required: false, description: "Also set it as the dark or light theme, per its scheme" },
           { name: "replace", type: ArgType.BOOL, required: false, description: "From a thread: replace a theme with this id that the thread did not make" },
         ]),

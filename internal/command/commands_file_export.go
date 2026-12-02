@@ -94,8 +94,8 @@ func RegisterFileExport(r *Registry, d FileExportDeps) error {
 		Args: []ArgSpec{
 			{Name: "path", Type: String, Required: true, Positional: true,
 				Description: "A file name, or a path relative to the checkout that stays inside it, in a folder that exists; no name may start with a dot"},
-			{Name: "text", Type: String, FileOrStdin: true, PageShowsSize: true, Description: "The contents, as text (@file: from a file, -: stdin)"},
-			{Name: "base64", Type: String, FileOrStdin: true, PageShowsSize: true, Description: "The contents, as base64, for a file that is not text (@file: from a file, -: stdin)"},
+			{Name: "text", Type: String, FileOrStdin: true, PageShowsSize: true, Description: "The contents, as text" + FileInput},
+			{Name: "base64", Type: String, FileOrStdin: true, PageShowsSize: true, Description: "The contents, as base64, for a file that is not text" + FileInput},
 			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID,
 				Description: "Thread whose checkout it goes in (default: the thread this runs in, $CODE_FOUNDRY_THREAD)" + IDHelp},
 			exportReplacesArg,
