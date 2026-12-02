@@ -32,6 +32,9 @@ type Fake struct {
 	// KeptWorktrees is what CancelSetup answers, and SetupDraft what DiscardSetup does.
 	KeptWorktrees []string
 	SetupDraft    thread.SetupDraft
+	// BeforeRespond, when set, runs at the start of Respond: a test resolves the request
+	// there to stand for an answer landing between a caller's read and its own.
+	BeforeRespond func()
 	mu            sync.Mutex
 	next          int
 	staged        int
@@ -904,6 +907,9 @@ func (f *Fake) Send(_ context.Context, id string, msg thread.Message) (thread.It
 // Respond records "Respond <id> <request> allow|allow-session|deny" and resolves the
 // pending request item (ErrNotFound when there is none).
 func (f *Fake) Respond(_ context.Context, id, requestID string, d thread.Decision) (thread.Item, error) {
+	if f.BeforeRespond != nil {
+		f.BeforeRespond()
+	}
 	verb := "deny"
 	if d.Allow {
 		verb = "allow"

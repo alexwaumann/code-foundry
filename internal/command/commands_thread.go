@@ -235,7 +235,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					Description: "allow, allow-session (allow and keep Claude's suggested rule for the session), or deny"},
 				{Name: "request", Type: String, Description: "Request id (default: the oldest pending request)"},
 				{Name: "answer", Type: String, Description: `A question's answer: an option label (one question) or {"question": "label", ...}`},
-				{Name: "message", Type: String, Description: "With deny: the reason Claude sees"},
+				{Name: "message", Type: String, FileOrStdin: true, Description: "With deny: the reason Claude sees (@<path>: read from that file, -: stdin)"},
 				{Name: "interrupt", Type: Bool, Description: "With deny: also stop the turn"},
 			},
 			When: hasThread,
@@ -254,15 +254,23 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 						break
 					}
 				}
+				decision := threadDecisions[a.String("decision")]
 				if pending == nil {
-					if req != "" {
-						return Result{}, InvalidArg("request", "thread %s has no pending request %s", id, req)
+					if req == "" {
+						// Nothing about the arguments is wrong: the command's own failure, exit 1.
+						return Result{}, Failed(fmt.Errorf("thread %s has no pending request", id))
 					}
-					return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("thread %s has no pending request", id))
+					// Answered or cancelled already (an agent retrying its own answer), or
+					// never this thread's.
+					if it := requestItem(snap, req); it != nil && requestResolved(it) {
+						return respondedBefore(snap, it, decision, a.String("answer"))
+					}
+					return Result{}, InvalidArg("request", "thread %s has no request %s%s", id, req, pendingIDs(snap.GetPending()))
 				}
 				msg := &v1.RespondThreadRequest{
-					ThreadId: id, RequestId: pending.GetRequestId(), Decision: threadDecisions[a.String("decision")],
-					Message: a.String("message"), Interrupt: a.Bool("interrupt"),
+					ThreadId: id, RequestId: pending.GetRequestId(), Decision: decision,
+					// Trimmed: a reason piped in (--message -) ends with a newline.
+					Message: strings.TrimSpace(a.String("message")), Interrupt: a.Bool("interrupt"),
 				}
 				if pending.GetQuestion() && msg.Decision != v1.ThreadDecision_THREAD_DECISION_DENY {
 					questions := questionTexts(snap, pending.GetItemId())
@@ -271,6 +279,16 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					}
 				}
 				res, err := b.Respond(ctx, connect.NewRequest(msg))
+				if c := connect.CodeOf(err); c == connect.CodeNotFound || c == connect.CodeFailedPrecondition {
+					// Resolved between the read above and the answer (another answer, Claude
+					// withdrew it, the thread closed): read again and say so as above.
+					if again, lerr := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id})); lerr == nil {
+						snap := again.Msg.GetSnapshot()
+						if it := requestItem(snap, pending.GetRequestId()); it != nil && requestResolved(it) {
+							return respondedBefore(snap, it, decision, a.String("answer"))
+						}
+					}
+				}
 				if err != nil {
 					return Result{}, err
 				}

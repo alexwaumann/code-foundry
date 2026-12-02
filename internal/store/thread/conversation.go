@@ -232,7 +232,8 @@ func (m *Manager) Respond(ctx context.Context, id, requestID string, d Decision)
 		return Item{}, err
 	}
 	if r == nil {
-		return Item{}, fmt.Errorf("%w: no pending request %s on thread %s: Claude is not running", ErrFailedPrecondition, requestID, id)
+		log, _ := m.thread(ctx, id) // nil: the bare message
+		return Item{}, notPending(ErrFailedPrecondition, log, id, requestID, ": Claude is not running")
 	}
 	if d.Interrupt && !d.Allow {
 		// A deny that stops the turn stops like Interrupt: the user's queued messages are
