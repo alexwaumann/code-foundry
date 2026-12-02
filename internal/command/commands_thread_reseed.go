@@ -34,9 +34,9 @@ func threadReseedCmd(b ThreadBackend, idArg ArgSpec) Command {
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			idArg,
-			{Name: "system-prompt", Type: String, FileOrStdin: true, Description: "Appended to Claude's system prompt, at most 64 KiB (@file: from a file, -: stdin)"},
+			{Name: "system-prompt", Type: String, FileOrStdin: true, Description: "Appended to Claude's system prompt, at most 64 KiB" + FileInput},
 			{Name: "add-dir", Type: String, Repeatable: true, Description: "A directory Claude may read (--add-dir), absolute or ~/…"},
-			{Name: "prefix", Type: String, FileOrStdin: true, Description: "Put before the first message of the new session, at most 256 KiB (@file: from a file, -: stdin)"},
+			{Name: "prefix", Type: String, FileOrStdin: true, Description: "Put before the first message of the new session, at most 256 KiB" + FileInput},
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {

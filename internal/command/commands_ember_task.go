@@ -56,7 +56,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 			NoKeybinding: true,
 			Args: []ArgSpec{
 				{Name: "title", Type: String, Required: true, Positional: true, Description: "One line, at most 200 characters"},
-				{Name: "detail", Type: String, FileOrStdin: true, Description: "What it takes, at most 4000 characters (@file: from a file, -: stdin)"},
+				{Name: "detail", Type: String, FileOrStdin: true, Description: "What it takes, at most 4000 characters" + FileInput},
 				{Name: "parent", Type: String, ID: EmberTaskID, Description: "The top-level task it is part of"},
 				threadArg, stateArg,
 			},
@@ -88,7 +88,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 			Args: []ArgSpec{
 				idArg,
 				{Name: "title", Type: String, Description: "New title"},
-				{Name: "detail", Type: String, FileOrStdin: true, Description: "New detail (@file: from a file, -: stdin)"},
+				{Name: "detail", Type: String, FileOrStdin: true, Description: "New detail" + FileInput},
 				stateArg, threadArg,
 				{Name: "outcome", Type: String, Description: "What came of it, or why it stopped (at most 2000 characters)"},
 			},

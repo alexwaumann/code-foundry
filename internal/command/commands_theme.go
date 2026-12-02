@@ -311,7 +311,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			NoKeybinding: true,
 			Args: []ArgSpec{
 				{Name: "file", Type: Path, Description: "The theme file (JSON) to read"},
-				{Name: "data", Type: String, FileOrStdin: true, Description: "The theme file itself, its JSON (-: stdin, @file: a file); instead of --file"},
+				{Name: "data", Type: String, FileOrStdin: true, Description: "The theme file itself, its JSON" + FileInput + "; instead of --file"},
 				{Name: "apply", Type: Bool, Description: "Also set it as the dark or light theme, per its scheme"},
 				{Name: "replace", Type: Bool, Description: "From a thread: replace a theme with this id that the thread did not make (once the user asked to change it)"},
 			},

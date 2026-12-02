@@ -140,8 +140,8 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 				"Refused in a thread another thread started.",
 			Category:     "Settings",
 			NoKeybinding: true,
-			Args: []ArgSpec{{Name: "text", Type: String, Required: true, Positional: true, Rest: true,
-				Description: "The preference, one line (several words need no quotes)"}},
+			Args: []ArgSpec{{Name: "text", Type: String, Required: true, Positional: true, Rest: true, FileOrStdin: true,
+				Description: "The preference, one line (several words need no quotes)" + FileInput}},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				c, err := memoryCaller(ctx, d.Threads, uctx)
 				if err != nil {

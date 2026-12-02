@@ -35,8 +35,8 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 			Args: []ArgSpec{slug, number,
 				{Name: "verdict", Type: Enum, Enum: []string{"approve", "request-changes", "comment"}, Required: true,
 					Description: "The review: approve, request-changes, or comment"},
-				{Name: "body", Type: String, Positional: true,
-					Description: "The review's text (Markdown); required for request-changes and comment"},
+				{Name: "body", Type: String, Positional: true, FileOrStdin: true,
+					Description: "The review's text (Markdown); required for request-changes and comment" + FileInput},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if err := checkPullRequestArgs(a); err != nil {
@@ -61,7 +61,7 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 			Description: "Post a comment on a pull request's conversation (not a review).",
 			Category:    "Pull Request",
 			Args: []ArgSpec{slug, number,
-				{Name: "body", Type: String, Required: true, Positional: true, Description: "The comment's text (Markdown)"},
+				{Name: "body", Type: String, Required: true, Positional: true, FileOrStdin: true, Description: "The comment's text (Markdown)" + FileInput},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if err := checkPullRequestArgs(a); err != nil {

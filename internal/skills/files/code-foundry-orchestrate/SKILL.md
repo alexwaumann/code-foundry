@@ -36,7 +36,7 @@ ones you create stay out of it: they are yours to answer.
    code-foundry thread new --projects <project id> --new-worktree \
      --name "Fix the login redirect" --brief "What and why, at most 500 characters" \
      --labels bug,auth --notify --request-id fix-login-redirect \
-     --prompt "The whole task: goal, files it owns, how to verify, push."
+     --prompt @/abs/task.md
    ```
 
    Its branch follows settings
@@ -62,8 +62,8 @@ ones you create stay out of it: they are yours to answer.
 2. **Wait; do not poll** (no loops of `thread get` or `sleep`). One of:
    - `code-foundry thread wait <id> --for 30m` returns when the child finishes, fails, or
      asks you something: answer with the `thread respond` line it prints, then wait again.
-   - `code-foundry thread send --id <id> "..." --wait --for 30m` sends a follow-up and
-     waits the same way (the user cannot reach you meanwhile: for work longer than a
+   - `code-foundry thread send --id <id> @/abs/msg.md --wait --for 30m` sends a follow-up
+     and waits the same way (the user cannot reach you meanwhile: for work longer than a
      minute, prefer `--notify`, or run the wait as a background Bash task).
    - End your turn. `--notify` sends you a `[code-foundry wake]` message when the child
      settles, until the wake that says it finished: that one is its last, and your next
@@ -73,8 +73,7 @@ ones you create stay out of it: they are yours to answer.
    - For a pull request's CI or review: `code-foundry thread subscribe --pr <owner/name#N>
      --until checks_done --repeat` (or `--until review --repeat`), then end your turn (§4).
 
-   Pick ONE. With `--notify`, end your turn: no `thread wait` too, or every child wakes
-   you twice. A timed-out wait exits 1.
+   Pick ONE. With `--notify`, end your turn: no `thread wait` too, or every child wakes you twice.
 
    A wake says the child's state, quotes its last message whole, gives what git says about
    its branch, and when it needs you, the pending permission prompt or question with the
@@ -86,8 +85,7 @@ ones you create stay out of it: they are yours to answer.
    restarts, interrupts, following up from a wake turn (never `send --wait` there).
 3. **Collect.** `code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD` prints one
    line per child (`finished`: its turn ended, with the head of its last message; `-`: not
-   yet). `thread read <id>` prints
-   its last 20 items (`--since <nextSince>` reads on); answer with `thread respond --id`.
+   yet). `thread read <id>` prints its last 20 items (`--since <nextSince>` reads on); answer with `thread respond --id`.
 4. **Check the batch before the roll-up**: for each pair of branches that touch one
    file, whether they fit together (`reference/patterns.md` §8: pairwise `git merge-tree`,
    other open threads' branches included); tell the user what overlaps or conflicts.
@@ -125,6 +123,7 @@ To discard a child's work: `reference/patterns.md` §7.
   to your own thread**: always pass `--id <child>` to `thread send`/`respond`/`interrupt`.
 - `thread send` to another thread takes `--reply wanted` (you need its answer: it wakes
   you) or `--reply none` (it neither confirms nor reports back): `reference/messages.md`.
+- Long or multi-line text: write a file (Write tool), pass `@<path>`.
 - Ids (`s-...`, `r-...`, `sub-...`) take a unique suffix of 4+ characters.
 - `--request-id <task-key>` makes `thread new` safe to retry: the same key returns the
   first thread (for 24 hours) and starts nothing. `--budget 5` caps a child's cost in USD.

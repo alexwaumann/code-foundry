@@ -203,7 +203,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			Category:    "Pull Request",
 			Args: []ArgSpec{cwdWT,
 				{Name: "title", Type: String, Description: "Title (default: the last commit's subject)"},
-				{Name: "body", Type: String, Description: "Description"},
+				{Name: "body", Type: String, FileOrStdin: true, Description: "Description (Markdown)" + FileInput},
 				{Name: "draft", Type: Bool, Description: "Open as a draft"},
 				{Name: "base", Type: String, Description: "Base branch (default: the repository's default branch)"},
 			},

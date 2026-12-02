@@ -84,7 +84,7 @@ type ArgSpec struct {
 	// the one the user is viewing.
 	DefaultToThreadEnv bool
 	// FileOrStdin makes the CLI read the value from a file when it is @<path>, or from
-	// stdin when it is - (String args only).
+	// stdin when it is - (String args only). Its Description says so with FileInput.
 	FileOrStdin bool
 	// ID makes the arg an id of that kind: Invoke replaces a unique suffix of one with
 	// the full id before Run (resolve.go). String args only.
@@ -110,6 +110,11 @@ type ArgSpec struct {
 	// file's contents, which would not fit the dialog (String args only).
 	PageShowsSize bool
 }
+
+// FileInput is how a FileOrStdin arg's description says it reads a file or stdin; every
+// one carries it (registry_test.go), so the wording cannot drift. It spells the form out:
+// "@file:" read as a prefix, and agents typed `@file:/tmp/msg.txt`.
+const FileInput = " (@<path>: read from that file, -: stdin)"
 
 // positional is s taking a bare word on the CLI too: `thread archive 8f3a`.
 func positional(s ArgSpec) ArgSpec {

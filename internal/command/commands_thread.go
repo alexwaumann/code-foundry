@@ -150,7 +150,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			Category: "Thread",
 			Args: []ArgSpec{
 				idArg,
-				{Name: "text", Type: String, Required: true, Positional: true, FileOrStdin: true, Description: "The message (@file: from a file, -: stdin)"},
+				{Name: "text", Type: String, Required: true, Positional: true, FileOrStdin: true, Description: "The message" + FileInput},
 				{Name: "attachments", Type: String, Description: "Comma-separated image or PDF paths from StageAttachment"},
 				{Name: "composer-text", Type: String, Description: "The GUI composer's text with its tag tokens, kept on the message for display (the GUI sets it)"},
 				// Inside a thread the message is that thread's, not the user's: prompt history

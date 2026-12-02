@@ -263,8 +263,8 @@ func threadReportCmd(b ThreadBackend, idArg ArgSpec) Command {
 		Args: []ArgSpec{
 			idArg,
 			{Name: "status", Type: Enum, Enum: ThreadReportStatuses, Required: true, Positional: true, Description: "done, blocked, failed or progress"},
-			{Name: "summary", Type: String, Positional: true, Description: "What happened, in at most 1000 characters (a longer one is cut)"},
-			{Name: "data", Type: String, FileOrStdin: true, Description: "A JSON object of results, at most 16 KiB (@file: from a file, -: stdin)"},
+			{Name: "summary", Type: String, Positional: true, FileOrStdin: true, Description: "What happened, in at most 1000 characters (a longer one is cut)" + FileInput},
+			{Name: "data", Type: String, FileOrStdin: true, Description: "A JSON object of results, at most 16 KiB" + FileInput},
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
@@ -300,8 +300,8 @@ func threadAskCmd(b ThreadBackend, idArg ArgSpec) Command {
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			idArg,
-			{Name: "question", Type: String, Required: true, Positional: true, Description: "What you need to know, in at most 4000 characters"},
-			{Name: "assuming", Type: String, Required: true, Description: "What you do until an answer comes, in at most 4000 characters"},
+			{Name: "question", Type: String, Required: true, Positional: true, FileOrStdin: true, Description: "What you need to know, in at most 4000 characters" + FileInput},
+			{Name: "assuming", Type: String, Required: true, FileOrStdin: true, Description: "What you do until an answer comes, in at most 4000 characters" + FileInput},
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {

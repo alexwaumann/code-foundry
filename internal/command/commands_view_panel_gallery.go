@@ -76,7 +76,7 @@ func (d ViewDeps) panelGalleryCommand() Command {
 			{Name: "title", Type: String, Required: true,
 				Description: fmt.Sprintf("The tab's title, at most %d characters; the same title updates the same tab", maxGalleryTitle)},
 			{Name: "images", Type: String, Required: true, FileOrStdin: true,
-				Description: fmt.Sprintf(`The images in order, a JSON array: [{"path":"/tmp/a.png","caption":"Before"},{"path":"b.png"}] (-: stdin, @file: a file). `+
+				Description: fmt.Sprintf(`The images in order, a JSON array: [{"path":"/tmp/a.png","caption":"Before"},{"path":"b.png"}]`+FileInput+". "+
 					"Each path is absolute, ~/…, or relative to the thread's checkout, under the home directory or in a temp folder (/tmp, $TMPDIR). "+
 					"At most %d images; a caption is optional, at most %d characters", maxGalleryImages, maxGalleryCaption)},
 			openThreadArg, openFocusArg, openPaneArg,
