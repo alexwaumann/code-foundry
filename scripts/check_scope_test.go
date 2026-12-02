@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -29,7 +30,9 @@ func frontendPhaseRuns(t *testing.T, env []string, changed ...string) bool {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("/bin/bash", script, "frontend", "--files", list)
-	cmd.Env = append(os.Environ(), env...)
+	// The caller's own CHECK_ALL (CHECK_ALL=1 make check runs this test) would decide every case.
+	base := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "CHECK_ALL=") })
+	cmd.Env = append(base, env...)
 	err = cmd.Run()
 	if err == nil {
 		return true
