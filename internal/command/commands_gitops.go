@@ -48,6 +48,11 @@ type GitOpsDeps struct {
 	// pr.open are unavailable there, explained as such rather than as a missing remote. Nil means
 	// never.
 	NotGit NotGitFunc
+	// Outside reports a worktree path in no registered project (a directory the CLI ran
+	// from that the app does not know): git.* and pr.* refuse it as a usage mistake that
+	// names the directory, as terminal.new and action.* do, rather than say it has no
+	// remote or is not on GitHub, or run git there. Nil means never.
+	Outside func(Context) bool
 	// Link links the pull request pr.create opens (or finds open) to the thread that ran
 	// it (pr_link_caller.go). Nil links nothing.
 	Link PullRequestLinkBackend
@@ -55,6 +60,12 @@ type GitOpsDeps struct {
 
 // noRemote is why remote operations are unavailable in a local-only repository.
 const noRemote = "repository has no remote"
+
+// outsideErr is how git.* and pr.* refuse a directory no registered project contains:
+// an *ArgError on --worktree (exit 2), naming the directory and what to do instead.
+func outsideErr(c Context) error {
+	return InvalidArg("worktree", "%s %s: run it inside a project's worktree, or pass --worktree", c.ActiveWorktreePath, notInProject)
+}
 
 func hasActiveWorktree(c Context) bool { return c.ActiveWorktreePath != "" }
 
@@ -116,8 +127,26 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 		localOnly = func(Context) bool { return false }
 	}
 	notGit := d.NotGit.or()
-	hasRemote := func(c Context) bool { return hasActiveWorktree(c) && !notGit(c) && !localOnly(c) }
-	hasGitHub := func(c Context) bool { return hasRemote(c) && slug(c) != "" }
+	outside := d.Outside
+	if outside == nil {
+		outside = func(Context) bool { return false }
+	}
+	// A directory outside every project is available, so that Run refuses it as a usage
+	// mistake (outsideErr) rather than the registry as unavailable. Only the CLI sends one.
+	isOutside := func(c Context) bool { return hasActiveWorktree(c) && outside(c) }
+	hasRemote := func(c Context) bool {
+		return isOutside(c) || (hasActiveWorktree(c) && !notGit(c) && !localOnly(c))
+	}
+	hasGitHub := func(c Context) bool { return isOutside(c) || (hasRemote(c) && slug(c) != "") }
+	// guard runs a git.* or pr.* command once its worktree is known to be in a project.
+	guard := func(run func(context.Context, Context, Args) (Result, error)) func(context.Context, Context, Args) (Result, error) {
+		return func(ctx context.Context, c Context, a Args) (Result, error) {
+			if isOutside(c) {
+				return Result{}, outsideErr(c)
+			}
+			return run(ctx, c, a)
+		}
+	}
 	// whyNoGitHub explains an unavailable pr.* command once a worktree is known.
 	whyNoGitHub := func(c Context) string {
 		switch {
@@ -161,10 +190,10 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			Args:           []ArgSpec{cwdWT},
 			When:           hasRemote,
 			WhyUnavailable: whyNoRemote,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.Fetch(ctx, connect.NewRequest(&v1.GitFetchRequest{WorktreePath: a.Path("worktree")}))
 				return opResult(res, err)
-			},
+			}),
 		},
 		Command{
 			Name:        "git.pull",
@@ -176,10 +205,10 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			},
 			When:           hasRemote,
 			WhyUnavailable: whyNoRemote,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.Pull(ctx, connect.NewRequest(&v1.GitPullRequest{WorktreePath: a.Path("worktree"), Rebase: a.Bool("rebase")}))
 				return opResult(res, err)
-			},
+			}),
 		},
 		Command{
 			Name:        "git.push",
@@ -191,10 +220,10 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			},
 			When:           hasRemote,
 			WhyUnavailable: whyNoRemote,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.Push(ctx, connect.NewRequest(&v1.GitPushRequest{WorktreePath: a.Path("worktree"), ForceWithLease: a.Bool("force-with-lease")}))
 				return opResult(res, err)
-			},
+			}),
 		},
 		Command{
 			Name:        "pr.create",
@@ -209,7 +238,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			},
 			When:           hasGitHub,
 			WhyUnavailable: whyNoGitHub,
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			Run: guard(func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				res, err := b.CreatePullRequest(ctx, connect.NewRequest(&v1.CreatePullRequestRequest{
 					WorktreePath: a.Path("worktree"), Title: a.String("title"), Body: a.String("body"), Draft: a.Bool("draft"), Base: a.String("base"),
 				}))
@@ -219,7 +248,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 				}
 				line, link := linkCallerPR(ctx, d.Link, uctx, res.Msg.GetOp().GetUrl())
 				return withThreadLink(r, line, link), nil
-			},
+			}),
 		},
 		Command{
 			Name:           "pr.open",
@@ -230,10 +259,10 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			Args:           []ArgSpec{cwdWT},
 			When:           hasGitHub,
 			WhyUnavailable: whyNoGitHub,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.OpenPullRequest(ctx, connect.NewRequest(&v1.OpenPullRequestRequest{WorktreePath: a.Path("worktree")}))
 				return opResult(res, err)
-			},
+			}),
 		},
 		Command{
 			Name:        "worktree.open.editor",

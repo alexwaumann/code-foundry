@@ -97,11 +97,13 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"unknown flag", []string{"ui.notify", "--nope"}, errUsage, "", "flag provided but not defined: -nope"},
 		{"stray positional", []string{"ui.notify", "--title", "x", "extra"}, errUsage, "", "unexpected arguments [extra]"},
 		{"no thread outside one", []string{"thread", "get"}, errUsage, "", "thread.get: missing --id (default: the active thread; there is none)"},
-		{"git fetch defaults to the working directory", []string{"git", "fetch"}, errUsage, "", "/work"},
+		{"git fetch defaults to the working directory", []string{"git", "fetch"}, errUsage, "",
+			"code-foundry git.fetch: /work is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
 		{"workspace list", []string{"workspace", "list"}, nil, "no workspaces", ""},
-		{"thread checkouts defaults to the working directory", []string{"thread", "checkouts"}, errUsage, "", "no thread has a checkout holding /work"},
+		// Not found: a state, not a usage mistake (exit 1, no pointer to help).
+		{"thread checkouts defaults to the working directory", []string{"thread", "checkouts"}, errReported, "", "no thread has a checkout holding /work\n"},
 		{"kebab-case verb with a positional", []string{"workspace", "add-project", "api"}, errUsage, "", "code-foundry workspace.add-project: name the workspace"},
-		{"explicit --cwd wins", []string{"thread", "checkouts", "--cwd", "/elsewhere"}, errUsage, "", "no thread has a checkout holding /elsewhere"},
+		{"explicit --cwd wins", []string{"thread", "checkouts", "--cwd", "/elsewhere"}, errReported, "", "no thread has a checkout holding /elsewhere"},
 		{"project add prints the CLI hint", []string{"project", "add"}, nil, "code-foundry project add <folder>", ""},
 		{"project add resolves a relative folder against the working directory", []string{"project", "add", "rel"}, errUsage, "",
 			"code-foundry project.add: /work/rel does not exist"},
@@ -114,9 +116,10 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"project create refuses a dot name", []string{"project", "create", ".hidden"}, errUsage, "",
 			`code-foundry project.create: a project name cannot start with "."`},
 		// The test daemon's config home is under /tmp, outside the home directory.
-		{"project create keeps projects under home", []string{"project", "create", "demo"}, errUsage, "", "outside your home directory"},
-		{"project github publish needs a project", []string{"project", "github", "publish", "--owner", "me", "--visibility", "public"}, errUsage, "",
-			"project.github.publish: missing --project (default: the active project; there is none)"},
+		{"project create keeps projects under home", []string{"project", "create", "demo"}, errReported, "", "outside your home directory"},
+		// The working directory's project (none here): the resolver names the directory.
+		{"project github publish defaults to the working directory", []string{"project", "github", "publish", "--owner", "me", "--visibility", "public"}, errUsage, "",
+			"code-foundry project.github.publish: /work is not inside a registered project (code-foundry project list)\nRun `code-foundry help project.github.publish` for usage.\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -157,7 +160,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 
 	t.Run("unknown terminal is a clean not-found error", func(t *testing.T) {
 		r := runCLI(c, "terminal.kill", "--id", "t1", "--yes")
-		if !errors.Is(r.err, errUsage) || !strings.Contains(r.stderr, "terminal not found: t1") {
+		if !errors.Is(r.err, errReported) || !strings.Contains(r.stderr, "terminal not found: t1") || strings.Contains(r.stderr, "for usage") {
 			t.Fatalf("err = %v\nstderr: %s", r.err, r.stderr)
 		}
 	})

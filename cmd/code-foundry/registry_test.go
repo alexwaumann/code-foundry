@@ -30,6 +30,14 @@ func TestInvokeFailed(t *testing.T) {
 	}{
 		{"caller mistake", connect.NewError(connect.CodeInvalidArgument, errors.New("bad")), errUsage, "",
 			"code-foundry project.create: bad\nRun `code-foundry help project.create` for usage.\n"},
+		{"a missing arg: exit 2 with the pointer", connect.NewError(connect.CodeInvalidArgument, errors.New("project.create: missing --project (default: the active project; there is none)")),
+			errUsage, "", "code-foundry project.create: missing --project (default: the active project; there is none)\nRun `code-foundry help project.create` for usage.\n"},
+		{"a state: exit 1, no pointer", connect.NewError(connect.CodeFailedPrecondition, errors.New("failed precondition: worktree /wt/a is in use: thread s-1; --force removes it anyway")),
+			errReported, "", "code-foundry project.create: worktree /wt/a is in use: thread s-1; --force removes it anyway\n"},
+		{"unavailable here: exit 1, no pointer", connect.NewError(connect.CodeFailedPrecondition, errors.New("project.create: not available in this context: project already has an origin remote")),
+			errReported, "", "code-foundry project.create: not available in this context: project already has an origin remote\n"},
+		{"not found: exit 1, no pointer", connect.NewError(connect.CodeNotFound, errors.New("no thread id ends in \"3ec0\"")),
+			errReported, "", "code-foundry project.create: no thread id ends in \"3ec0\"\n"},
 		{"one line from the tool", connect.NewError(connect.CodeUnknown, errors.New("GraphQL: Name already exists on this account")), nil,
 			"project.create: GraphQL: Name already exists on this account (unknown)", ""},
 		{"several lines from the tool, as is", connect.NewError(connect.CodeUnknown, errors.New("To https://github.com/me/x.git\n ! [rejected] main -> main\nerror: failed to push")),
@@ -75,5 +83,33 @@ func TestUiContextSaysItIsTheCLI(t *testing.T) {
 		if got.GetOrigin() != v1.CallOrigin_CALL_ORIGIN_CLI {
 			t.Errorf("thread %q: Origin = %v", cf.thread, got.GetOrigin())
 		}
+	}
+}
+
+// A context-bound arg that defaults to the working directory gives way to the matching
+// --context-* flag: a worktree path to --context-worktree, project.github.publish's
+// project (a string) to --context-project.
+func TestContextFlagsOverrideTheWorkingDirectory(t *testing.T) {
+	path := &v1.ArgSpec{Name: "worktree", Type: v1.ArgType_ARG_TYPE_PATH, DefaultToCwd: true, ContextBound: true}
+	project := &v1.ArgSpec{Name: "project", Type: v1.ArgType_ARG_TYPE_STRING, DefaultToCwd: true, ContextBound: true}
+	tests := []struct {
+		name string
+		cf   contextFlags
+		spec *v1.ArgSpec
+		want bool
+	}{
+		{"no flags: the worktree is the cwd", contextFlags{}, path, false},
+		{"--context-worktree: the worktree", contextFlags{worktree: "/wt"}, path, true},
+		{"--context-project leaves the worktree", contextFlags{project: "r1"}, path, false},
+		{"no flags: the project is the cwd's", contextFlags{}, project, false},
+		{"--context-project: the project", contextFlags{project: "r1"}, project, true},
+		{"--context-worktree leaves the project", contextFlags{worktree: "/wt"}, project, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.cf.overrides(tt.spec); got != tt.want {
+				t.Errorf("overrides = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

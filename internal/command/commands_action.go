@@ -504,7 +504,7 @@ func projectRef(ctx context.Context, projects ProjectBackend, ref string, strict
 		if id, _, ok := ownerWorktree(res.Msg.GetProjects(), "", "", realPath(p)); ok {
 			return id, nil
 		}
-		return "", InvalidArg("project", "%s %s", ref, notInProject)
+		return "", InvalidArg("project", "%s %s (code-foundry project list)", ref, notInProject)
 	}
 	if !strict {
 		return ref, nil

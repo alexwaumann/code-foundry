@@ -102,7 +102,11 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				"some visibilities; gh's error is shown as is.",
 			Category: "Project",
 			Args: []ArgSpec{
-				{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp},
+				// From the CLI the working directory's project: the thread prompt points an agent
+				// at this verb from its worktree. Only this project verb defaults so; the others
+				// change or remove what they name, and stay explicit.
+				{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, DefaultToCwd: true,
+					Description: ProjectRefHelp + " (CLI default: the working directory's project)"},
 				{Name: "owner", Type: String, Required: true, Description: "GitHub user or organization"},
 				{Name: "name", Type: String, Description: "Repository name on GitHub (default: the project's name)"},
 				{Name: "visibility", Type: Enum, Required: true, Enum: []string{"public", "internal", "private"},

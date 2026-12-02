@@ -87,8 +87,8 @@ func TestCLIConfirm(t *testing.T) {
 		{"prompt answered no", []string{"terminal", "kill", "--id", "t1"}, "n\n", true, errCancelled, "Kill terminal t1? Its process is terminated. [y/N] "},
 		{"prompt answered with enter", []string{"terminal", "kill", "--id", "t1"}, "\n", true, errCancelled, "canceled"},
 		// Confirmed, the command runs and reaches the store, which has no terminal t1.
-		{"prompt answered yes", []string{"terminal", "kill", "--id", "t1"}, "y\n", true, errUsage, "terminal not found: t1"},
-		{"--yes skips the prompt", []string{"terminal", "kill", "--id", "t1", "--yes"}, "", true, errUsage, "terminal not found: t1"},
+		{"prompt answered yes", []string{"terminal", "kill", "--id", "t1"}, "y\n", true, errReported, "terminal not found: t1"},
+		{"--yes skips the prompt", []string{"terminal", "kill", "--id", "t1", "--yes"}, "", true, errReported, "terminal not found: t1"},
 		{"worktree remove asks", []string{"project", "worktree", "remove", "--project", "r1", "--path", "/wt/x"}, "", false, errUsage,
 			"Remove worktree /wt/x? This deletes files on disk."},
 		{"--yes on a command without confirmation is unknown", []string{"settings", "path", "--yes"}, "", false, errUsage, "flag provided but not defined: -yes"},

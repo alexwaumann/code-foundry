@@ -35,7 +35,10 @@ func TestRegisterValidation(t *testing.T) {
 		{"double hyphen", valid(func(c *Command) { c.Name = "test.new--thing" }), "name must match"},
 		{"trailing hyphen", valid(func(c *Command) { c.Name = "test.thing-" }), "name must match"},
 		{"default to cwd on a path", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "cwd", Type: Path, DefaultToCwd: true}} }), ""},
-		{"default to cwd on a string", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "cwd", Type: String, DefaultToCwd: true}} }), "only a path arg"},
+		{"default to cwd on a string", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "cwd", Type: String, DefaultToCwd: true}} }), "only a path or project arg"},
+		{"default to cwd on a project", valid(func(c *Command) {
+			c.Args = []ArgSpec{{Name: "project", Type: String, ID: ProjectID, DefaultToCwd: true}}
+		}), ""},
 		{"default to the thread env on a string", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "by", Type: String, DefaultToThreadEnv: true}} }), ""},
 		{"default to the thread env on a path", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "by", Type: Path, DefaultToThreadEnv: true}} }), "only a string arg"},
 		{"default to the thread env with a context", valid(func(c *Command) {

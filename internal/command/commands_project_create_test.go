@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
@@ -110,4 +111,92 @@ func TestProjectCreateUnconfigured(t *testing.T) {
 		}
 	}
 	t.Error("project.github.publish unavailable with a project and no predicates")
+}
+
+// From the CLI, project.github.publish defaults to the working directory's project (the
+// CLI sends it as --project; the project ref resolver takes a path inside a worktree), so
+// an agent runs it from its worktree. When, and so the not-git and has-origin reasons,
+// see the project the path resolves to.
+func TestProjectPublishFromWorkingDirectory(t *testing.T) {
+	projects := []*v1.Project{
+		{Id: "r1", Name: "demo", Worktrees: []*v1.Worktree{{Path: "/src/demo"}, {Path: "/wt/demo-feat"}}},
+		{Id: "r-origin", Name: "shop", Worktrees: []*v1.Worktree{{Path: "/src/shop"}}},
+	}
+	tests := []struct {
+		name     string
+		cwd      string
+		wantErr  string
+		wantCode connect.Code
+		wantCall string
+	}{
+		{name: "a worktree root", cwd: "/wt/demo-feat",
+			wantCall: `project_id:"r1" owner:"me" visibility:REPOSITORY_VISIBILITY_PUBLIC`},
+		{name: "a subdirectory of the main checkout", cwd: "/src/demo/cmd/x",
+			wantCall: `project_id:"r1" owner:"me" visibility:REPOSITORY_VISIBILITY_PUBLIC`},
+		{name: "a project with origin says so", cwd: "/src/shop/web", wantErr: "project already has an origin remote"},
+		{name: "outside every project names the directory", cwd: "/tmp/scratch",
+			wantErr: "/tmp/scratch is not inside a registered project", wantCode: connect.CodeInvalidArgument},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := command.NewRegistry()
+			b := &commandtest.NewProjects{}
+			hasOrigin := func(c command.Context) bool { return c.ActiveProjectID == "r-origin" }
+			if err := command.RegisterProject(reg, &commandtest.Project{Projects: projects}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := command.RegisterNewProjects(reg, command.NewProjectDeps{Backend: b, HasOrigin: hasOrigin}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := reg.Invoke(context.Background(), command.Context{}, "project.github.publish",
+				map[string]string{"project": tt.cwd, "owner": "me", "visibility": "public"})
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want containing %q", err, tt.wantErr)
+				}
+				if tt.wantCode == connect.CodeInvalidArgument && !errors.Is(err, command.ErrInvalidArgs) {
+					t.Errorf("err = %v, want an invalid argument", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			var call string
+			if reqs := b.Requests(); len(reqs) > 0 {
+				call = strings.Join(strings.Fields(fmt.Sprint(reqs[0])), " ")
+			}
+			if call != tt.wantCall {
+				t.Errorf("request = %q, want %q", call, tt.wantCall)
+			}
+		})
+	}
+}
+
+// Only project.github.publish defaults to the working directory: the other project verbs
+// change or remove what they name, and take it explicitly.
+func TestOnlyPublishDefaultsToTheWorkingDirectory(t *testing.T) {
+	reg := command.NewRegistry()
+	if err := command.RegisterProject(reg, &commandtest.Project{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RegisterNewProjects(reg, command.NewProjectDeps{Backend: &commandtest.NewProjects{}}); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, c := range reg.List(command.Context{}, true) {
+		if !strings.HasPrefix(c.Name, "project.") {
+			continue
+		}
+		for _, a := range c.Args {
+			if a.Name != "project" {
+				continue
+			}
+			n++
+			if a.DefaultToCwd != (c.Name == "project.github.publish") {
+				t.Errorf("%s --project DefaultToCwd = %v", c.Name, a.DefaultToCwd)
+			}
+		}
+	}
+	if n < 5 {
+		t.Errorf("%d project verbs with --project, want the lot", n)
+	}
 }

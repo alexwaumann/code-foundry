@@ -453,6 +453,8 @@ func TestProjectFor(t *testing.T) {
 		{"nested worktree subdirectory", "", nestedSub, "rn"},
 		{"path wins over id", "rp", sub, "ra"},
 		{"sibling with a shared prefix", "", w.a + "-other", ""},
+		// The daemon's git.* and pr.* "outside every project" rule (GitOpsDeps.Outside).
+		{"a directory no project contains", "", mkdir(filepath.Join(resolved(t, t.TempDir()), "sub")), ""},
 		{"unregistered path falls back to id", "rp", w.b, "rp"},
 		{"id only", "ra", "", "ra"},
 		{"nothing", "", "", ""},

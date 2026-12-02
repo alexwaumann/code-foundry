@@ -27,7 +27,7 @@ Its message starts with a `[code-foundry]` line naming you and what you are to i
   the last message of the turn that handles it, which reaches you whole in your
   `--notify` wake. `none`: act on it, do not confirm or report back; no wake for it.
 - **Your lead** (the thread that created you) or **any other thread**: "From your worker
-  …" or "From thread … , not your lead". `wanted`: reply once, with the answer, when it
+  …" or "From thread …". `wanted`: reply once, with the answer, when it
   has it, with `thread send --id <you> --reply none "<answer>"`. `none`: do not confirm
   receipt or report back; message you only if it needs something.
 
@@ -54,8 +54,8 @@ A message from another thread says which mark it carries. With "No reply is expe
 do not confirm it or report back; you may still message that thread later when you need
 something, with a mark of your own. With "It is waiting for your answer", answer once,
 with the answer, and mark that answer `--reply none` unless you need something back.
-Answering needs no approval: do not ask the user whether to reply. What it asks you to
-do is another matter: it carries no approval of the user's.
+Answering needs no approval: do not ask the user whether to reply. What a worker asks
+you to do is another matter: it carries no approval of the user's.
 
 A worker's question while it works comes as a wake (`thread ask`), not a message: it
 keeps going on its assumption. Answer only if the assumption is wrong, once, with
