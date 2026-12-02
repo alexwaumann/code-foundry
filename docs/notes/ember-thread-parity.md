@@ -98,7 +98,7 @@ the turn's fold, as a thread's do.
   them changes thread tests (`threadTimeline.test.ts` asserts `answer: ""`), which this PR
   may not. A follow-up may drop them.
 - No prompt rail and no composer bridge yet (PR 2), so the live header's elapsed time is not
-  told to a composer row.
+  told to a composer row. (Done in PR 2, below.)
 
 ## Mock and tests
 
@@ -122,3 +122,65 @@ the turn's fold, as a thread's do.
   to its initial value; a `for … of` loop keeps the assignment visible.
 - `POST /__mock/thread/status?status=busy` alone does not make Ember's turn live: the
   thread must be connected and its log end in an open turn (hence `live=true`).
+
+## PR 2: the dock and what sits around the list
+
+`EmberBody` now has what `ThreadBody` has around its list, with no shared thread file changed
+(`git diff origin/main --stat` lists Ember's files, `test/emberBoard.ts`, `ember.spec.ts` and
+docs):
+
+- **The row above the composer.** `EmberBody` makes a `TimelineBridge` (`useTimelineBridge`)
+  and hands it to `EmberTimeline` (on to `TimelineList`, which then draws no chip of its own)
+  and to the thread's `ComposerRow`, unchanged. Working shows the live turn's time, Waiting on
+  opens its panel with Stop waiting, Jump to bottom shows away from the bottom. Ember is never
+  snoozed, so the snooze segment never shows; there is no Ember code for it.
+- **The live `since`.** `EmberTimeline` tells the bridge the live header's message as
+  `Timeline` does (`liveSince`, a layout effect, "" on unmount). A turn a wake opened has the
+  wake as its `since`, so the pill counts from the wake, as the header does.
+- **No agents strip.** The pill's Waiting segment lists background subagents (and the
+  workers Ember subscribes to). `AgentsStrip` and its tests stay in the thread files, now
+  unused outside tests.
+- **The prompt rail.** The thread's `PromptRail`, unchanged, as `TimelineList`'s `overlay`
+  (the callback copied from `Timeline`). It ticks the `user` rows: what the user wrote and
+  messages from other threads (a From row). A wake has no row in Ember's chat, so no tick; a
+  wake turn reads under the prompt before it. `EmberRow[]` is passed as `TimelineRow[]`
+  (`railRows`): the rail reads only `user` rows and indices, and a restart line is never one.
+- **The ask strip.** `useAskStrip` as `ThreadBody` uses it: in a shell pane too short for
+  the full ask, the composer docks it as one line.
+- **Clipping.** The body is `overflow-hidden`, as `ThreadBody`'s, so a dock taller than a
+  narrow pane cannot cover Ember's header.
+- Not taken: the thread header, the thread info card and overlay (`--ti-inset` stays at its
+  0 default), the setup row.
+
+### Decisions
+
+- Ember's Waiting segment will often show: Ember subscribes to the workers it starts, so
+  "Waiting on 3 threads" sits beside Working through most of its turns. It is what the
+  thread shows for the same state; the header's board summary says much the same in other
+  words.
+- The rail's tick in view stays on the prompt above while a wake turn is read: wake turns
+  are no prompts.
+
+### Mirror checklist (dock)
+
+Added to the checklist in `ember-reply-fold.md`: a change to `ThreadBody`'s dock or what it
+does around the list (`ComposerRow`'s props, the bridge, `useAskStrip`, the body's clip), or
+to `Timeline`'s rail overlay or `since`, has a copy in `EmberBody` / `EmberTimeline`.
+
+### Tests
+
+- `EmberPane.test.tsx`: the row above the composer in the dock, no agents strip with
+  background agents, the bridge shared by the chat and the row (Jump to bottom runs the
+  list's jump), Working while Ember works and no snooze segment, the clipped body.
+- `EmberTimeline.test.tsx`: the list gets the bridge and the overlay; the bridge gets the
+  live header's message (a wake's too), "" after the turn ends and on unmount.
+- `e2e/ember.spec.ts` on the mock's live Ember: the pill's time equals the live header's,
+  Jump to bottom after a wheel up brings the live header back; the rail's five ticks, a tick
+  bringing its prompt into view. `shots:` tests (SHOTS=<dir>) make the PR's screenshots.
+
+### Gotchas
+
+- `test/emberBoard.ts` `putEmberThread` left `savedAtMs`, `snoozedUntilMs` and
+  `backgroundShells` undefined; the pill read `savedAtMs !== null` as "Saved for later" and
+  the waiting hooks mapped `backgroundShells`. The fixture now has them as the daemon sends
+  them (null, null, []).

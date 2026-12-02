@@ -1,20 +1,23 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Eye, Loader2 } from "lucide-react";
-import { AgentsStrip } from "@/components/thread/AgentsStrip";
 import { CiteLayer } from "@/components/thread/cite/CiteLayer";
 import { FindBar } from "@/components/thread/find/FindBar";
 import { FindLayer } from "@/components/thread/find/FindLayer";
 import { useElementHeight, useThreadActivity } from "@/components/thread/activity";
 import { PathPlaceContext, ThreadContext } from "@/components/thread/context";
+import { ComposerRow } from "@/components/thread/ComposerRow";
 import { ThreadComposer } from "@/components/thread/ThreadComposer";
+import { useTimelineBridge } from "@/components/thread/timelineBridge";
 import { Button } from "@/components/ui/button";
 import { PaneHeader } from "@/components/window/PaneHeader";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
 import { clearFoldChoices, holdEmberBoard, useEmberEnabled, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
 import { toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
+import { useAskStrip } from "@/shell/askStrip";
 import { useCurrentTarget } from "@/shell/host";
+import { useShellPane } from "@/shell/paneContext";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadFindOpen } from "@/stores/threadFind";
 import { useThreadsStore } from "@/stores/threads";
@@ -119,18 +122,34 @@ export function EmberPathPlace({ children }: { children: ReactNode }) {
  * thread's Watch (ThreadPane's WatchedThread holds the stream) and turns, drawn as a
  * thread's (EmberTimeline: the thread's rows with Ember's layer), with its own header (the
  * flame, "Ember", the board's summary, Board and Show work), empty state and path place,
- * the thread composer, the cite layer and the find bar. Not ThreadBody: no thread info card,
- * no setup row, no prompt rail yet. Holds the board stream while shown.
+ * then what ThreadBody has around its list (docs/notes/ember-thread-parity.md, PR 2): the
+ * prompt rail, the row above the composer (ComposerRow: Working, Waiting on, Jump to bottom;
+ * the snooze segment never shows, Ember is never snoozed), the short pane's ask strip, the
+ * clipped body, the thread composer, the cite layer and the find bar. Not ThreadBody's
+ * header, thread info card or setup row. Holds the board stream while shown.
  */
 export function EmberBody({ threadId }: { threadId: string }) {
   useEffect(() => holdEmberBoard(), []);
   const cwd = useThreadsStore((s) => s.byId[threadId]?.worktreePath ?? "");
   const flame = useFlameState(threadId);
   const { loaded, empty, catchingUp, watchError, open, busy, working, timelineWorking, timelineStrips } = useThreadActivity(threadId);
-  const [dockRef, dockHeight] = useElementHeight();
+  const [dockAttach, dockHeight] = useElementHeight();
+  const bridge = useTimelineBridge();
   const bodyRef = useRef<HTMLDivElement>(null);
+  const dockEl = useRef<HTMLDivElement>(null);
+  const dockRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      dockEl.current = el;
+      dockAttach(el);
+    },
+    [dockAttach],
+  );
   const ctx = useMemo(() => ({ threadId, cwd }), [threadId, cwd]);
   const findOpen = useThreadFindOpen(threadId);
+  // A shell pane too short for the full ask draws it as one line above the composer (shell/askStrip.ts), as a thread's does.
+  const shellPane = useShellPane();
+  const askKey = open.map((p) => p.requestId).join(" ");
+  const askStrip = useAskStrip(shellPane !== null && open.length > 0, bodyRef, dockEl, askKey);
   return (
     <ThreadContext.Provider value={ctx}>
       <section className="cf-thread flex min-h-0 min-w-0 flex-1 flex-col outline-none" tabIndex={-1} aria-label="Ember" data-thread-id={threadId} data-testid="ember-pane" data-region="content">
@@ -144,7 +163,14 @@ export function EmberBody({ threadId }: { threadId: string }) {
             <HeaderActions threadId={threadId} />
           </span>
         </PaneHeader>
-        <div className="relative flex min-h-0 flex-1 flex-col" ref={bodyRef} style={findOpen ? ({ "--ti-find": "var(--ti-find-open)" } as CSSProperties) : undefined}>
+        {/* Clipped, as ThreadBody's: in a pane narrower than a thread's minimum the composer's footer stacks and the dock would cover the header. */}
+        <div
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+          ref={bodyRef}
+          data-testid="ember-pane-body"
+          data-ask-strip={askStrip || undefined}
+          style={findOpen ? ({ "--ti-find": "var(--ti-find-open)" } as CSSProperties) : undefined}
+        >
           {/* A page Ember showed expands over this body only (InlineHtml PaneOverlay). */}
           <PaneOverlay key={threadId} scope={threadId} threadId={threadId}>
             {loaded && catchingUp && (
@@ -164,11 +190,28 @@ export function EmberBody({ threadId }: { threadId: string }) {
               </div>
             )}
             <EmberPathPlace>
-              <EmberTimeline key={threadId} threadId={threadId} working={timelineWorking} strips={timelineStrips} bottomInset={dockHeight} pinnedLayer={findOpen ? <FindBar threadId={threadId} /> : undefined} />
+              <EmberTimeline
+                key={threadId}
+                threadId={threadId}
+                working={timelineWorking}
+                strips={timelineStrips}
+                bottomInset={dockHeight}
+                bridge={bridge}
+                pinnedLayer={findOpen ? <FindBar threadId={threadId} /> : undefined}
+              />
             </EmberPathPlace>
             <div className="dock" ref={dockRef}>
-              <AgentsStrip threadId={threadId} />
-              <ThreadComposer key={threadId} threadId={threadId} pending={open} busy={busy} placeholder={PLACEHOLDER} busyPlaceholder={BUSY_PLACEHOLDER} />
+              {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
+              <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
+              <ThreadComposer
+                key={threadId}
+                threadId={threadId}
+                pending={open}
+                busy={busy}
+                askStrip={askStrip && shellPane ? shellPane.paneId : null}
+                placeholder={PLACEHOLDER}
+                busyPlaceholder={BUSY_PLACEHOLDER}
+              />
             </div>
             {/* Ember's reply can be quoted into the composer, as a thread's answer can (docs/notes/citations.md). */}
             <CiteLayer key={`cite:${threadId}`} threadId={threadId} paneRef={bodyRef} />

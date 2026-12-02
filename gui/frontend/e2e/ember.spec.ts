@@ -116,6 +116,88 @@ test("Ember's reply can be cited; Go to source opens the turn a folded text is i
   await expect(note).toHaveCount(1);
 });
 
+// The dock (docs/notes/ember-thread-parity.md, PR 2): the row sitting above the composer with the chat's bridge, no
+// agents strip, Working while Ember works and never a snooze segment, the bridge told the live turn's message:
+// src/components/ember/EmberPane.test.tsx and EmberTimeline.test.tsx; the segments' rules: ComposerRow.test.tsx.
+// What is left is the live list.
+
+/** Ember live (`live=true`: a running turn with a queued message), its chat open. */
+async function openLive(page: Page): Promise<void> {
+  await mockPost("ember?enabled=true&live=true");
+  await openApp(page);
+  await emberRow(page).click();
+  await expect(pane(page)).toBeVisible();
+  await expect(pane(page).locator('[data-testid="thread-turn-header"][data-live]')).toBeVisible();
+}
+
+/** Wheels the chat up by `px`, so the list stops following its bottom. */
+async function wheelUp(page: Page, px: number): Promise<void> {
+  const box = await page.getByTestId("thread-timeline").boundingBox();
+  if (!box) throw new Error("no timeline");
+  await page.mouse.move(box.x + 300, box.y + 200);
+  await page.mouse.wheel(0, -px);
+}
+
+const jumpShown = (page: Page) => pane(page).locator('[data-testid="thread-jump-bottom"][data-shown]');
+
+test("live, the pill says Working with the live header's time; away from the bottom it adds Jump to bottom, which brings the chat back", async ({ page }) => {
+  await openLive(page);
+  const working = pane(page).getByTestId("pill-working");
+  await expect(working).toBeVisible();
+  // The pill's time is the header's (the same message, the same clock): read together.
+  const times = () =>
+    pane(page).evaluate((el) => {
+      const head = el.querySelector('[data-testid="thread-turn-header"][data-live]');
+      const spans = head ? [...head.querySelectorAll(".tabular-nums")] : [];
+      const headTime = spans.at(-1)?.textContent ?? "";
+      const pill = el.querySelector('[data-testid="pill-working"]')?.textContent ?? "";
+      return { headTime, pillTime: pill.replace("Working", "").trim() };
+    });
+  await expect
+    .poll(async () => {
+      const t = await times();
+      return t.headTime !== "" && t.headTime === t.pillTime;
+    })
+    .toBe(true);
+  await expect(jumpShown(page)).toHaveCount(0);
+
+  await wheelUp(page, 900);
+  await expect(jumpShown(page)).toBeVisible();
+  await expect(working).toBeVisible();
+  await expect(pane(page).locator('[data-testid="thread-turn-header"][data-live]')).toHaveCount(0);
+  await jumpShown(page).click();
+  await expect(jumpShown(page)).toHaveCount(0);
+  await expect(pane(page).locator('[data-testid="thread-turn-header"][data-live]')).toBeInViewport();
+});
+
+test("the prompt rail ticks what the user wrote, not the wakes; a tick brings its prompt to the top", async ({ page }) => {
+  await openLive(page);
+  const ticks = pane(page).getByRole("navigation", { name: "Prompts" }).getByTestId("prompt-rail-tick");
+  await expect(ticks).toHaveCount(5);
+  await expect(ticks.nth(0)).toHaveAttribute("aria-label", /^Prompt 1 of 5: TestSendSpawnFailure fails/);
+  await expect(ticks.nth(4)).toHaveAttribute("data-current", "true");
+  await ticks.nth(0).click();
+  await expect(ticks.nth(0)).toHaveAttribute("data-current", "true");
+  await expect(pane(page).getByTestId("thread-user").filter({ hasText: "TestSendSpawnFailure fails" })).toBeInViewport();
+  await expect(jumpShown(page)).toBeVisible();
+});
+
+/** SHOTS=<dir>: the chat live at its bottom (the pill's Working), and scrolled up (Jump to bottom); dark and light. */
+for (const scheme of ["dark", "light"] as const) {
+  test(`shots: Ember's dock, ${scheme}`, async ({ page, browserName }) => {
+    const dir = process.env.SHOTS;
+    test.skip(!dir || browserName !== "webkit", "SHOTS=<dir> with WebKit only");
+    await page.emulateMedia({ colorScheme: scheme });
+    await openLive(page);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${String(dir)}/ember-dock-live-${scheme}.png` });
+    await wheelUp(page, 900);
+    await expect(jumpShown(page)).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${String(dir)}/ember-dock-away-${scheme}.png` });
+  });
+}
+
 // A task link's words, its click to the board at its task and its live state: unit-tested in
 // src/components/ember/TaskPointer.test.tsx, EmberPane.test.tsx and BoardSurface.test.tsx.
 

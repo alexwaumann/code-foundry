@@ -286,6 +286,10 @@ export function putEmberThread(o: Partial<ThreadView> = {}, others: ThreadView[]
     linkedPullRequests: [],
     usage: [],
     agentRuns: [],
+    backgroundShells: [],
+    backgroundAgentsRunning: 0,
+    snoozedUntilMs: null,
+    savedAtMs: null,
     ...o,
   } as unknown as ThreadView;
   const all = [ember, ...others];

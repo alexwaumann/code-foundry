@@ -12,8 +12,9 @@ in the layout, and in it one pill of segments. Frontend only, apart from two moc
   (`composer-pill`), centred, its segments left to right: **Working**, **Snooze**, **Waiting**,
   **Stop waiting** (idle only), **Jump to bottom**. Only the ones that apply; none, an empty row.
   Mounted in `ThreadPane`'s and `InlineThread`'s docks (the Needs-you popup and plugin thread nodes)
-  in place of the two strips. Ember's chat and the subagent view keep the floating chip: they have
-  no row (`TimelineList` draws the chip only without a `bridge`).
+  in place of the two strips. The subagent view keeps the floating chip: it has no row
+  (`TimelineList` draws the chip only without a `bridge`). Ember's chat had none either until
+  2026-12-02 (`ember-thread-parity.md`, PR 2), when it took the row.
 - `lib/composerPill.ts` (pure): `pillSegments` (which segments), `segmentForm` / `pillWidth` /
   `pillStep` (the shortening), the snooze and waiting words.
 - `components/thread/pillData.ts`: the hooks the pill reads (`usePillSnooze`, `useWaitData`,
