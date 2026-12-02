@@ -1,17 +1,25 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ThreadView } from "@/api/threads";
+import type { TimelineBridge } from "@/components/thread/timelineBridge";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { EMBER_THREAD, EmberWorld, putEmberThread, setEmberEnabled } from "@/test/emberBoard";
 
 // The board stream is the store's; the test publishes boards itself. The chat's rows, its
 // composer and its cite layer are their own components' (and ember.spec.ts's): stand-ins
-// here, the composer saying which prompt it shows.
+// here, the composer saying which prompt it shows, the chat keeping the bridge it was handed.
+const timeline = vi.hoisted(() => ({ bridge: undefined as TimelineBridge | undefined }));
 vi.mock("@/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/stores/ember")>()), holdEmberBoard: () => () => undefined }));
-vi.mock("./EmberTimeline", () => ({ EmberTimeline: () => <div data-testid="ember-timeline" /> }));
+vi.mock("./EmberTimeline", () => ({
+  EmberTimeline: ({ bridge }: { bridge?: TimelineBridge }) => {
+    timeline.bridge = bridge;
+    return <div data-testid="ember-timeline" />;
+  },
+}));
 vi.mock("@/components/thread/ThreadComposer", () => ({
   ThreadComposer: ({ placeholder, busyPlaceholder }: { placeholder: string; busyPlaceholder: string }) => <div data-testid="thread-composer" data-placeholder={placeholder} data-busy-placeholder={busyPlaceholder} />,
 }));
 vi.mock("@/components/thread/cite/CiteLayer", () => ({ CiteLayer: () => null }));
-vi.mock("@/components/thread/AgentsStrip", () => ({ AgentsStrip: () => null }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 const { EmberBody } = await import("./EmberPane");
@@ -20,6 +28,7 @@ const { openEmberBoard } = await import("@/stores/emberPanel");
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { layoutTabs } = await import("@/test/layoutTabs");
 const { useThreadStore } = await import("@/stores/thread");
+const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
 
 /**
@@ -46,6 +55,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   useEmberStore.setState({ board: null, error: null, focus: null });
+  timeline.bridge = undefined;
 });
 
 describe("EmberBody's header", () => {
@@ -152,5 +162,68 @@ describe("EmberBody's header", () => {
     expect(useThreadStore.getState().expanded[EMBER_THREAD]).toEqual({ "t:tool-1": true });
     fireEvent.click(show);
     expect(useUiStore.getState().emberShowWork).toBe(false);
+  });
+});
+
+/**
+ * The dock (docs/notes/ember-thread-parity.md, PR 2): the thread's row above the composer
+ * (ComposerRow) with the bridge the chat was handed, in place of the agents strip. The
+ * segments' own rules are ComposerRow.test.tsx's; the Working time on a live turn and Jump to
+ * bottom after a scroll are e2e (ember.spec.ts).
+ */
+describe("EmberBody's dock", () => {
+  const ember = (o: Partial<ThreadView>) => {
+    act(() => {
+      useThreadsStore.setState((s) => ({ byId: { ...s.byId, [EMBER_THREAD]: { ...(s.byId[EMBER_THREAD] as ThreadView), ...o } } }));
+    });
+  };
+  const showBody = () =>
+    render(
+      <TooltipProvider>
+        <EmberBody threadId={EMBER_THREAD} />
+      </TooltipProvider>,
+    );
+
+  it("the row sits above the composer in the dock; background agents draw no strip", () => {
+    ember({ state: "connected", status: "idle", backgroundAgentsRunning: 2 });
+    showBody();
+    const row = screen.getByTestId("composer-row");
+    expect(row.parentElement?.className).toBe("dock");
+    expect(row.nextElementSibling).toBe(screen.getByTestId("thread-composer"));
+    expect(screen.queryByTestId("agents-strip")).toBeNull();
+    // Idle, nothing waited on, at the bottom: an empty row.
+    expect(screen.queryByTestId("composer-pill")).toBeNull();
+  });
+
+  it("the chat and the row share one bridge: away from the bottom the row shows Jump to bottom, which runs the list's jump", () => {
+    showBody();
+    const bridge = timeline.bridge;
+    expect(bridge).toBeDefined();
+    if (!bridge) return;
+    const jump = vi.fn();
+    bridge.setJump(jump);
+    act(() => {
+      bridge.setAway(true);
+    });
+    fireEvent.click(screen.getByTestId("thread-jump-bottom"));
+    expect(jump).toHaveBeenCalledOnce();
+    act(() => {
+      bridge.setAway(false);
+    });
+    expect(screen.queryByTestId("thread-jump-bottom")).toBeNull();
+  });
+
+  it("while Ember works the pill says Working; never a snooze segment", () => {
+    ember({ state: "connected", status: "busy" });
+    showBody();
+    expect(screen.getByTestId("pill-working").textContent).toContain("Working");
+    expect(screen.queryByTestId("pill-snooze")).toBeNull();
+    ember({ status: "idle" });
+    expect(screen.queryByTestId("pill-working")).toBeNull();
+  });
+
+  it("the body clips what overflows it, as a thread's", () => {
+    showBody();
+    expect(screen.getByTestId("ember-pane-body").className).toContain("overflow-hidden");
   });
 });

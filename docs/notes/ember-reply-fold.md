@@ -93,6 +93,11 @@ renderer stays separate, so when a thread feature lands in `ThreadBody`, `Timeli
   still wraps what it renders;
 - a `TimelineList` change: Ember passes `turns` (and `turnOf`) as a thread's timeline does,
   so a change gated on them reaches it; check that it should.
+- a change to `ThreadBody`'s dock or what it does around the list (`ComposerRow`'s props,
+  the `TimelineBridge`, `useAskStrip`, the body's clip): `EmberBody` (`components/ember/
+  EmberPane.tsx`) has its own copy of the wiring;
+- a change to `Timeline`'s rail overlay or the live `since` it tells the bridge: Ember's
+  copies are `EmberTimeline`'s `overlay` and `liveSince`.
 
 ## Mock and tests
 

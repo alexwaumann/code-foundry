@@ -5,13 +5,28 @@ import type { ThreadItemView } from "@/api/thread";
 import type { ThreadView } from "@/api/threads";
 
 // The list is the thread timeline's virtualized one (Timeline.tsx); here every row renders.
-// It registers its unfold as the real list does (stores/cite), for the find bar and cite layer.
+// It registers its unfold as the real list does (stores/cite), for the find bar and cite layer,
+// and says whether it was handed a bridge (no chip of its own then) and an overlay (the prompt rail).
 vi.mock("@/components/thread/Timeline", async () => {
   const { useEffect, useRef } = await import("react");
   const { registerTimeline } = await import("@/stores/cite");
   type Row = { key: string; type: string };
   return {
-    TimelineList: ({ threadId, rows, renderRow, unfold }: { threadId: string; rows: Row[]; renderRow: (r: never) => ReactNode; unfold?: (rows: readonly Row[], itemId: string) => boolean }) => {
+    TimelineList: ({
+      threadId,
+      rows,
+      renderRow,
+      unfold,
+      bridge,
+      overlay,
+    }: {
+      threadId: string;
+      rows: Row[];
+      renderRow: (r: never) => ReactNode;
+      unfold?: (rows: readonly Row[], itemId: string) => boolean;
+      bridge?: object;
+      overlay?: unknown;
+    }) => {
       const latest = useRef(rows);
       latest.current = rows;
       useEffect(
@@ -28,7 +43,7 @@ vi.mock("@/components/thread/Timeline", async () => {
         [threadId, unfold],
       );
       return (
-        <div data-testid="ember-list">
+        <div data-testid="ember-list" data-bridge={bridge ? "" : undefined} data-overlay={overlay ? "" : undefined}>
           {rows.map((r) => (
             <div key={r.key} data-row-type={r.type}>
               {renderRow(r as never)}
@@ -47,6 +62,7 @@ const { EmberTimeline } = await import("./EmberTimeline");
 const { EmberRow } = await import("./EmberRow");
 const { EmberPathPlace } = await import("./EmberPane");
 const { ThreadContext } = await import("@/components/thread/context");
+const { TimelineBridge } = await import("@/components/thread/timelineBridge");
 const { useThreadStore } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
@@ -79,11 +95,11 @@ function setLog(items: ThreadItemView[]): void {
   });
 }
 
-function show(working = false) {
+function show(working = false, bridge?: InstanceType<typeof TimelineBridge>) {
   return render(
     <ThreadContext.Provider value={{ threadId: EMBER_THREAD, cwd: DIR }}>
       <EmberPathPlace>
-        <EmberTimeline threadId={EMBER_THREAD} working={working} strips={working} bottomInset={0} />
+        <EmberTimeline threadId={EMBER_THREAD} working={working} strips={working} bottomInset={0} bridge={bridge} />
       </EmberPathPlace>
     </ThreadContext.Provider>,
   );
@@ -171,6 +187,37 @@ describe("EmberTimeline", () => {
     expect(within(head).getByTestId("ember-work-summary").textContent).toBe("ran 1 command");
     expect(head.querySelector(".animate-spin, .lucide-loader-circle")).toBeNull();
     expect(screen.queryByTestId("thread-turn-gutter")).toBeNull();
+  });
+
+  it("the row above the composer: the list gets the bridge and the prompt rail; the bridge is told the live turn's message, and none once it ends or the chat goes", () => {
+    setLog([user("u1", "List the open PRs."), bash("b1", "gh pr list")]);
+    const bridge = new TimelineBridge();
+    const view = show(true, bridge);
+    const list = screen.getByTestId("ember-list");
+    expect(list.hasAttribute("data-bridge")).toBe(true);
+    expect(list.hasAttribute("data-overlay")).toBe(true);
+    expect(bridge.getSince()).toBe("u1");
+    setLog([user("u1", "List the open PRs."), bash("b1", "gh pr list"), text("t1", "Two open."), end("e1")]);
+    view.rerender(
+      <ThreadContext.Provider value={{ threadId: EMBER_THREAD, cwd: DIR }}>
+        <EmberPathPlace>
+          <EmberTimeline threadId={EMBER_THREAD} working={false} strips={false} bottomInset={0} bridge={bridge} />
+        </EmberPathPlace>
+      </ThreadContext.Provider>,
+    );
+    expect(bridge.getSince()).toBe("");
+    // A wake's live turn: its header's message is the wake, which has no row of its own.
+    setLog([user("u1", "List the open PRs."), text("t1", "Two open."), end("e1"), wakeFrom("w1", "Release notes"), bash("b2", "gh pr list")]);
+    view.rerender(
+      <ThreadContext.Provider value={{ threadId: EMBER_THREAD, cwd: DIR }}>
+        <EmberPathPlace>
+          <EmberTimeline threadId={EMBER_THREAD} working strips bottomInset={0} bridge={bridge} />
+        </EmberPathPlace>
+      </ThreadContext.Provider>,
+    );
+    expect(bridge.getSince()).toBe("w1");
+    view.unmount();
+    expect(bridge.getSince()).toBe("");
   });
 
   it("paths in a reply: an absolute one under a project is a chip that opens the File tab; relative ones and git ranges stay code", () => {

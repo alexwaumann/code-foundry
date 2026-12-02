@@ -1,4 +1,4 @@
-import { createContext, memo, useContext, useMemo, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ChevronRight, GitBranch, RotateCcw, SquareKanban } from "lucide-react";
 import type { ThreadItemView } from "@/api/thread";
@@ -8,7 +8,9 @@ import { KeepRowContext, TextMarkdownContext, useThreadCtx } from "@/components/
 import { GutterCopy } from "@/components/thread/GutterCopy";
 import { TimelineRowView } from "@/components/thread/rows";
 import { Shimmer } from "@/components/thread/Shimmer";
-import { TimelineList } from "@/components/thread/Timeline";
+import { PromptRail } from "@/components/thread/PromptRail";
+import { TimelineList, type TimelineOverlay } from "@/components/thread/Timeline";
+import type { TimelineBridge } from "@/components/thread/timelineBridge";
 import { useTurnActive } from "@/components/thread/turnActivity";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow, useNowSelect } from "@/lib/clock";
@@ -134,6 +136,26 @@ function unfoldTurnOf(threadId: string): (rows: readonly EmberRow[], itemId: str
 const NO_IDS: readonly string[] = [];
 
 /**
+ * The live header's message, the start of the turn's elapsed time, for the row above the
+ * composer (Timeline.tsx's, copied): "" with no live turn.
+ */
+function liveSince(rows: readonly EmberRow[]): string {
+  const live = rows.find((r) => r.type === "header" && r.live);
+  return live?.type === "header" ? live.since : "";
+}
+
+/**
+ * The thread's prompt rail over Ember's rows (Timeline.tsx's overlay, copied). The rail reads
+ * only the `user` rows (and their index, for the row's offset); a restart line is no
+ * TimelineRow but is never one of those, so Ember's rows stand in for the thread's as they are.
+ * A turn a wake opened has no user row, so no tick: the rail lists what the user wrote and
+ * what other threads sent (a From row).
+ */
+function railRows(rows: readonly EmberRow[]): readonly TimelineRow[] {
+  return rows as readonly TimelineRow[];
+}
+
+/**
  * Ember's conversation (docs/notes/ember-thread-parity.md): its turns read as a thread's
  * ("Worked for" folds, the live header and strips, the gutter, steers and queued messages,
  * the thread's user bubbles), drawn by the thread's list and row views, with Ember's quirks:
@@ -147,16 +169,34 @@ export function EmberTimeline({
   working,
   strips,
   bottomInset,
+  bridge,
   pinnedLayer,
 }: {
   threadId: string;
   working: boolean;
   strips: boolean;
   bottomInset: number;
+  /** The row above the composer (ComposerRow): Jump to bottom is its, and it is told the live turn's message; the list draws no chip. */
+  bridge?: TimelineBridge | undefined;
   pinnedLayer?: ReactNode;
 }) {
   const { rows, turnOf, stretches } = useEmberRows(threadId, working, strips);
   const unfold = useMemo(() => unfoldTurnOf(threadId), [threadId]);
+  const overlay = useCallback(
+    (o: TimelineOverlay<EmberRow>) => <PromptRail threadId={threadId} list={o.list} rows={railRows(o.rows)} bottomInset={o.bottomInset} />,
+    [threadId],
+  );
+  // The live header's message, told to the row for its Working time (Timeline.tsx's, copied).
+  const since = useMemo(() => liveSince(rows), [rows]);
+  useLayoutEffect(() => {
+    bridge?.setSince(since);
+  }, [bridge, since]);
+  useLayoutEffect(
+    () => () => {
+      bridge?.setSince("");
+    },
+    [bridge],
+  );
   const info = useMemo<EmberRowsInfo>(() => {
     const breaks = new Set<string>();
     rows.forEach((r, i) => {
@@ -177,7 +217,9 @@ export function EmberTimeline({
           turnOf={turnOf}
           place={threadId}
           unfold={unfold}
+          overlay={overlay}
           pinnedLayer={pinnedLayer}
+          bridge={bridge}
         />
       </TextMarkdownContext.Provider>
     </EmberRowsContext.Provider>
