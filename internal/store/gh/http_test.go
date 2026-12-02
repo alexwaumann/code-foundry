@@ -62,25 +62,36 @@ func TestClassifyHTTP(t *testing.T) {
 		want    error // nil: an unclassified error (per-repo backoff)
 		rl      *wantRL
 		message string
+		took    time.Duration
 	}{
-		{"bad credentials", 401, nil, "@http_401_bad_credentials.json", ErrNotAuthenticated, nil, "Bad credentials (HTTP 401)"},
+		{"bad credentials", 401, nil, "@http_401_bad_credentials.json", ErrNotAuthenticated, nil, "Bad credentials (HTTP 401)", 0},
 		{"secondary with retry-after", 403, header("Retry-After", "30"), secondary, ErrRateLimited,
-			&wantRL{secondary: true, retryAfter: 30 * time.Second}, "secondary rate limit"},
-		{"secondary without retry-after", 403, nil, secondary, ErrRateLimited, &wantRL{secondary: true}, ""},
+			&wantRL{secondary: true, retryAfter: 30 * time.Second}, "secondary rate limit", 0},
+		{"secondary without retry-after", 403, nil, secondary, ErrRateLimited, &wantRL{secondary: true}, "", 0},
 		{"primary by header", 403, header("X-Ratelimit-Remaining", "0", "X-Ratelimit-Reset", "1791000000"),
-			`{"message":"API rate limit exceeded for user ID 1."}`, ErrRateLimited, &wantRL{resetAt: 1791000000}, ""},
-		{"primary by message", 403, nil, `{"message":"API rate limit exceeded for user ID 1."}`, ErrRateLimited, &wantRL{}, ""},
-		{"429", 429, nil, "", ErrRateLimited, &wantRL{secondary: true}, "Too Many Requests (HTTP 429)"},
+			`{"message":"API rate limit exceeded for user ID 1."}`, ErrRateLimited, &wantRL{resetAt: 1791000000}, "", 0},
+		{"primary by message", 403, nil, `{"message":"API rate limit exceeded for user ID 1."}`, ErrRateLimited, &wantRL{}, "", 0},
+		{"429", 429, nil, "", ErrRateLimited, &wantRL{secondary: true}, "Too Many Requests (HTTP 429)", 0},
 		{"403 retry-after only", 403, header("Retry-After", "5"), `{"message":"slow down"}`, ErrRateLimited,
-			&wantRL{secondary: true, retryAfter: 5 * time.Second}, ""},
+			&wantRL{secondary: true, retryAfter: 5 * time.Second}, "", 0},
 		{"403 permissions", 403, header("X-Ratelimit-Remaining", "4999"),
-			`{"message":"Resource not accessible by integration"}`, ErrPermissionDenied, nil, "Resource not accessible by integration (HTTP 403)"},
-		{"404", 404, nil, `{"message":"Not Found"}`, ErrNotFound, nil, "Not Found (HTTP 404)"},
-		{"502 graphql timeout", 502, nil, "", ErrServerTimeout, nil, "Bad Gateway (HTTP 502)"},
-		{"504", 504, nil, "", ErrServerTimeout, nil, ""},
-		{"503", 503, nil, "<html>unicorn</html>", ErrNetwork, nil, "Service Unavailable (HTTP 503)"},
-		{"500", 500, nil, `{"message":"Server Error"}`, nil, nil, "Server Error (HTTP 500)"},
-		{"422 search validation", 422, nil, `{"message":"Validation Failed"}`, nil, nil, "Validation Failed (HTTP 422)"},
+			`{"message":"Resource not accessible by integration"}`, ErrPermissionDenied, nil, "Resource not accessible by integration (HTTP 403)", 0},
+		{"404", 404, nil, `{"message":"Not Found"}`, ErrNotFound, nil, "Not Found (HTTP 404)", 0},
+		{"502 graphql timeout", 502, nil, "", ErrServerTimeout, nil, "Bad Gateway (HTTP 502)", 0},
+		{"504", 504, nil, "", ErrServerTimeout, nil, "", 0},
+		// GitHub's query timeout takes its 10s; a gateway error that comes back at once
+		// is something in between that could not reach GitHub.
+		{"502 after 10s is the timeout", 502, nil, "", ErrServerTimeout, nil, "Bad Gateway (HTTP 502)", 10400 * time.Millisecond},
+		{"502 at once is the network", 502, nil, "<html>proxy</html>", ErrNetwork, nil, "Bad Gateway (HTTP 502) after 200ms", 180 * time.Millisecond},
+		{"504 at once is the network", 504, nil, "", ErrNetwork, nil, "Gateway Timeout (HTTP 504) after 1.2s", 1200 * time.Millisecond},
+		{"502 just under the floor", 502, nil, "", ErrNetwork, nil, "", gatewayTimeoutFloor - time.Millisecond},
+		{"502 at the floor", 502, nil, "", ErrServerTimeout, nil, "", gatewayTimeoutFloor},
+		{"520 from a proxy", 520, nil, "", ErrNetwork, nil, "(HTTP 520)", 0},
+		{"530 from a proxy", 530, nil, "", ErrNetwork, nil, "(HTTP 530)", 11 * time.Second},
+		{"531 is not known", 531, nil, "", nil, nil, "(HTTP 531)", 0},
+		{"503", 503, nil, "<html>unicorn</html>", ErrNetwork, nil, "Service Unavailable (HTTP 503)", 0},
+		{"500", 500, nil, `{"message":"Server Error"}`, nil, nil, "Server Error (HTTP 500)", 0},
+		{"422 search validation", 422, nil, `{"message":"Validation Failed"}`, nil, nil, "Validation Failed (HTTP 422)", 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -88,7 +99,7 @@ func TestClassifyHTTP(t *testing.T) {
 			if f, ok := strings.CutPrefix(tt.body, "@"); ok {
 				body = fixture(t, f)
 			}
-			err := classifyHTTP(httpResult{status: tt.status, header: cmpHeader(tt.header), body: body})
+			err := classifyHTTP(httpResult{status: tt.status, header: cmpHeader(tt.header), body: body, took: tt.took})
 			if err == nil {
 				t.Fatal("nil error")
 			}
@@ -468,6 +479,41 @@ func TestHTTPRunnerNetworkFailures(t *testing.T) {
 		}
 		if _, err := r.REST(context.Background(), "x", nil); !errors.Is(err, ErrNetwork) {
 			t.Errorf("REST err = %v, want ErrNetwork", err)
+		}
+	})
+
+	// Something in between answers 502 at once: not GitHub's 10s query timeout, so the
+	// poll does not answer it by asking for less.
+	t.Run("502 at once", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadGateway)
+		}))
+		t.Cleanup(srv.Close)
+		r := NewHTTPRunner(HTTPOptions{BaseURL: srv.URL, Tokens: tokens})
+		_, err := r.GraphQL(context.Background(), "q", nil)
+		if !errors.Is(err, ErrNetwork) || errors.Is(err, ErrServerTimeout) {
+			t.Errorf("err = %v, want ErrNetwork", err)
+		}
+	})
+
+	// The same 502 after GitHub's 10s is its query timeout.
+	t.Run("502 after 10s", func(t *testing.T) {
+		var mu sync.Mutex
+		now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			now = now.Add(10400 * time.Millisecond)
+			mu.Unlock()
+			w.WriteHeader(http.StatusBadGateway)
+		}))
+		t.Cleanup(srv.Close)
+		r := NewHTTPRunner(HTTPOptions{BaseURL: srv.URL, Tokens: tokens, Now: func() time.Time {
+			mu.Lock()
+			defer mu.Unlock()
+			return now
+		}})
+		if _, err := r.GraphQL(context.Background(), "q", nil); !errors.Is(err, ErrServerTimeout) {
+			t.Errorf("err = %v, want ErrServerTimeout", err)
 		}
 	})
 
