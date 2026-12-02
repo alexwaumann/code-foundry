@@ -316,7 +316,9 @@ func (g *fakeGitHub) poll(doc string, vars map[string]any, data map[string]any, 
 		if m[1] == "" {
 			ask.global = append(ask.global, label)
 		} else {
-			slug := vars[m[1]+"o"].(string) + "/" + vars[m[1]+"n"].(string)
+			// The repository is in the search itself: a split poll sends the counts
+			// without the repository blocks and their variables (poll_split.go).
+			slug, _, _ := strings.Cut(strings.TrimPrefix(vars[name].(string), "repo:"), " ")
 			ask.repos[slug] = append(ask.repos[slug], label)
 		}
 	}

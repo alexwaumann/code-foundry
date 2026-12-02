@@ -523,7 +523,7 @@ func (r *HTTPRunner) sendOnce(ctx context.Context, method, u string, body []byte
 // NOT_FOUND and RATE_LIMITED with HTTP 200); with data as well (and not rate limited)
 // the data comes back with a *PartialError. Non-2xx without an errors array is
 // classified by status, and so is a 502 or 504 with one: GitHub's timeout, which the
-// poll answers by shrinking the query. A 2xx body that is not JSON is ErrNetwork.
+// poll answers by splitting the query (poll_split.go). A 2xx body that is not JSON is ErrNetwork.
 func parseGraphQLResponse(res httpResult) (json.RawMessage, error) {
 	if res.status == http.StatusBadGateway || res.status == http.StatusGatewayTimeout {
 		return nil, classifyHTTP(res)

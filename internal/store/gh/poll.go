@@ -88,17 +88,13 @@ func (s *Store) poll(ctx context.Context) error {
 }
 
 func (s *Store) runPoll(ctx context.Context, cfg Config, plan *pollPlan, idle bool) error {
-	doc, vars, err := plan.build()
-	if err != nil {
-		return s.pollFailed(ctx, cfg, err, false)
-	}
-	data, fpSeq, pollStart, err := s.callDocMeta(ctx, queryPoll, doc, vars)
+	data, fpSeq, pollStart, err := s.callPlan(ctx, queryPoll, plan)
 	var partial *PartialError
 	if err != nil && !errors.As(err, &partial) {
-		// GitHub gives up on queries that need >10s of server time. Retry soon with
-		// smaller searches; the sizes stick.
-		shrunk := isServerTimeout(err) && s.shrinkSearches(plan)
-		return s.pollFailed(ctx, cfg, err, shrunk)
+		// GitHub gives up on queries that need >10s of server time. Retry at once with
+		// one search per request, then with smaller searches (poll_split.go).
+		less := isServerTimeout(err) && s.pollTimedOut(queryPoll, plan)
+		return s.pollFailed(ctx, cfg, err, less)
 	}
 	res, err := decodePoll(plan, data, partial)
 	if err != nil {
@@ -1025,16 +1021,16 @@ type statsPart struct {
 
 // fetchClosedStats runs one closed-month stats request.
 func (s *Store) fetchClosedStats(ctx context.Context, cp *pollPlan) (*pollResult, error) {
-	doc, vars, err := cp.build()
-	if err != nil {
-		return nil, err
-	}
 	slugs := make([]string, len(cp.repos))
 	for i, r := range cp.repos {
 		slugs[i] = r.slug
 	}
 	s.log.Debug("gh closed-month stats", "global_months", len(cp.stats.months), "repos", slugs)
-	data, err := s.callDoc(ctx, queryPollStats, doc, vars)
+	data, _, _, err := s.callPlan(ctx, queryPollStats, cp)
+	if isServerTimeout(err) && s.pollTimedOut(queryPollStats, cp) {
+		// Its counts are searches too: once more, a few per request (poll_split.go).
+		data, _, _, err = s.callPlan(ctx, queryPollStats, cp)
+	}
 	var partial *PartialError
 	if err != nil && !errors.As(err, &partial) {
 		return nil, err

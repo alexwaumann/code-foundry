@@ -199,6 +199,7 @@ type Store struct {
 	forUser     bool            // running a job someone waits for: its reads may use the allowance
 	ahead       int             // jobs run ahead of due scheduled work since its last request (yield.go)
 	searchFirst map[string]int  // per-section search size after 502/504 shrinking
+	splitPoll   map[string]bool // documents (queryPoll, queryPollProjects) going out one search per request (poll_split.go)
 	detailBatch int             // open PRs per detail request after 502/504 shrinking
 	recheck     map[string]int  // PR id -> detail refetches left while mergeable is UNKNOWN
 	appearing   map[string]bool // PR ids whose appearance waits for their detail (pr_changes.go)
@@ -279,6 +280,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 		inflight:    map[string]*job{},
 		branches:    branchStates{m: map[branchKey]BranchPullRequests{}},
 		searchFirst: map[string]int{},
+		splitPoll:   map[string]bool{},
 		detailBatch: opts.DetailBatch,
 		recheck:     map[string]int{},
 		appearing:   map[string]bool{},
@@ -840,7 +842,7 @@ func (s *Store) callDocMeta(ctx context.Context, name, doc string, vars map[stri
 	if !onReadLane {
 		s.cycle.requests++
 		if name == queryPoll {
-			s.cycle.pollDur = end.Sub(start)
+			s.cycle.pollDur += end.Sub(start) // a split poll is several requests
 		}
 		if rl != nil {
 			s.cycle.cost += rl.Cost

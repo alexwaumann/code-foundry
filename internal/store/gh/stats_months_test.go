@@ -3,6 +3,7 @@ package gh
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -565,12 +566,13 @@ func TestPollStatsSixMonths(t *testing.T) {
 	checkAsk("within the interval", 0, "[]", nil)
 
 	// A failed closed-month request: the current month still applies, the closed months
-	// stay as they were (ClosedAt too), and the next stats poll asks for them again.
+	// stay as they were (ClosedAt too), and the next stats poll asks for them again. (A
+	// timeout is asked again at once, split: TestClosedStatsSplitOnTimeout.)
 	clk.advance(25 * time.Hour)
 	w = monthWindows(clk.now(), statsMonths)
 	all, cur = fmt.Sprint(labelsOf(w)), fmt.Sprint(labelsOf(w[:1]))
 	closedBefore := s2.Snapshot().Dashboard.Stats.ClosedAt
-	g.failNext("PollStats", fmt.Errorf("HTTP 504: %w", ErrServerTimeout))
+	g.failNext("PollStats", errors.New("github graphql: boom"))
 	pollOnce(t, s2, f2)
 	checkAsk("closed request failed", 1, cur, map[string]string{"o/r": cur})
 	if st := s2.Snapshot().Dashboard.Stats; !st.ClosedAt.Equal(closedBefore) || st.LastError != "" || len(st.Months) != statsMonths {

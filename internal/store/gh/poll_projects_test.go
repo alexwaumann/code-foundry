@@ -357,13 +357,17 @@ func TestPollProjects(t *testing.T) {
 		t.Errorf("after recovery = %+v", p)
 	}
 
-	// A 502/504 halves the project searches for the next cycles.
+	// After a 502/504 the next cycle asks for the project searches one request each, at
+	// full size (poll_split.go).
 	g.failNext("PollProjects", fmt.Errorf("x: %w", ErrServerTimeout))
 	pollOnce(t, s, f)
 	from = f.ncalls()
 	pollOnce(t, s, f)
-	if doc := f.docSince(from, "PollProjects"); !strings.Contains(doc, "s_project_open: search(query: $q_project_open, type: ISSUE, first: 25)") {
+	if doc := f.docSince(from, "PollProjects"); !strings.Contains(doc, "s_project_open: search(query: $q_project_open, type: ISSUE, first: 50)") || strings.Contains(doc, "s_project_merged") {
 		t.Errorf("after a timeout the projects document is:\n%s", doc)
+	}
+	if n := f.countSince(from, "PollProjects"); n != 2 {
+		t.Errorf("PollProjects requests after a timeout = %d, want 2", n)
 	}
 
 	// Untracking everything empties the lists without a request.

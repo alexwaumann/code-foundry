@@ -256,19 +256,14 @@ func (s *Store) pollProjects(ctx context.Context, cfg Config) {
 		next.LastError = err.Error()
 		s.setProjects(ctx, next)
 	}
-	doc, vars, err := plan.build()
-	if err != nil {
-		failed(err)
-		return
-	}
-	data, fpSeq, pollStart, err := s.callDocMeta(ctx, queryPollProjects, doc, vars)
+	data, fpSeq, pollStart, err := s.callPlan(ctx, queryPollProjects, &plan)
 	if isRefused(err) {
 		return // a job let in just now brought the pause on: as above
 	}
 	var partial *PartialError
 	if err != nil && !errors.As(err, &partial) {
 		if isServerTimeout(err) {
-			s.shrinkSearches(&plan) // the next cycle asks for less
+			s.pollTimedOut(queryPollProjects, &plan) // the next cycle asks for less
 		}
 		failed(err)
 		return
