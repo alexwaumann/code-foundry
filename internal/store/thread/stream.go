@@ -849,7 +849,7 @@ func (r *runner) respond(id string, d Decision) (Item, error) {
 	st := r.st
 	req, ok := st.pending[id]
 	if !ok {
-		return Item{}, fmt.Errorf("%w: no pending request %s on thread %s", ErrNotFound, id, r.id)
+		return Item{}, notPending(ErrNotFound, st.log, r.id, id, "")
 	}
 	cur, _ := st.log.get("perm-" + id)
 	if req.IsQuestion() {
@@ -866,7 +866,7 @@ func (r *runner) respond(id string, d Decision) (Item, error) {
 		// Withdrawn by Claude before its cancel was handled here: the item says so, not
 		// what the user picked.
 		r.onAskGone(id)
-		return Item{}, fmt.Errorf("%w: Claude withdrew request %s", ErrNotFound, id)
+		return Item{}, notPending(ErrNotFound, st.log, r.id, id, ": Claude withdrew it")
 	} else if err != nil {
 		r.log().debug("answer permission request", "request", id, "err", err)
 	}
