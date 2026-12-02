@@ -223,15 +223,14 @@ export function focusEmberTask(id: string): void {
 // ---------- Show work ----------
 
 /**
- * Drops the user's choices on a chat's work rows (keys `w:…`, stores/thread.ts expanded),
- * so "Show work" decides every one of them again.
+ * Drops the user's fold choices on a chat's turns (stores/thread.ts folds), so "Show work"
+ * decides every one of them again (lib/ember emberFold).
  */
-export function clearWorkRowChoices(threadId: string): void {
+export function clearFoldChoices(threadId: string): void {
   useThreadStore.setState((s) => {
-    const cur = s.expanded[threadId];
-    if (!cur) return s;
-    const kept = Object.fromEntries(Object.entries(cur).filter(([k]) => !k.startsWith("w:")));
-    return { expanded: { ...s.expanded, [threadId]: kept } };
+    if (!(threadId in s.folds)) return s;
+    const { [threadId]: _drop, ...folds } = s.folds;
+    return { folds };
   });
 }
 

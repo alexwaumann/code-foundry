@@ -16,13 +16,10 @@ import {
   modelList,
   restartCuts,
   rowTitle,
-  runEndMs,
-  runMs,
   shellSegments,
   splitTaskLinks,
   timerRows,
   toggleModel,
-  turnEndAfter,
   unclosed,
   unclosedTasks,
   unclosedWords,
@@ -34,9 +31,9 @@ import {
   workerRows,
   workerWords,
   workingThreads,
-  workMs,
   workSummary,
   type EmberRow,
+  type EmberRowOptions,
 } from "./ember";
 import type { TimelineItem } from "./threadTimeline";
 
@@ -111,20 +108,26 @@ describe("splitTaskLinks", () => {
   });
 });
 
-/** Timeline items from short specs: "u:id", "w:id" (a wake), "t:id" (text), "b:id" (Bash), "r:id" (Read), "e:id" (turn end), "h:id" (thinking), "p:id:tool" (pending permission on a tool), "q:id" (pending question), "x:id" (inline page), "m:id" (theme card). */
-function items(...specs: string[]): { list: TimelineItem[]; wakes: Set<string> } {
-  const wakes = new Set<string>();
-  const list = specs.flatMap((s): TimelineItem[] => {
+/**
+ * Timeline items from short specs: "u:id", "w:id" (a wake; "w:id:worker" a worker's), "s:id"
+ * (a steer the user sent, read), "t:id" (text), "n:id" (the "[nothing new]" marker), "b:id"
+ * (Bash), "r:id" (Read), "e:id" (turn end), "h:id" (thinking), "x:id" (inline page).
+ */
+function items(...specs: string[]): TimelineItem[] {
+  return specs.flatMap((s, i): TimelineItem[] => {
     const [k = "", id = "", ref = ""] = s.split(":");
     const base = { id, name: "", parentToolUseId: "", toolUseId: "", toolStatus: "" as const, requestState: "" as const, streaming: false };
     switch (k) {
       case "u":
-        return [{ ...base, kind: "user" }];
+        return [{ ...base, kind: "user", at: NOW + i * 1000 }];
       case "w":
-        wakes.add(id);
-        return [{ ...base, kind: "user" }];
+        return [{ ...base, kind: "user", from: ref ? `w:t/${ref}/done/s-ember` : "w:x", at: NOW + i * 1000 }];
+      case "s":
+        return [{ ...base, kind: "user", delivery: "read", readAt: NOW + i * 1000, at: NOW + i * 1000 }];
       case "t":
         return [{ ...base, kind: "text" }];
+      case "n":
+        return [{ ...base, kind: "text", quiet: true }];
       case "b":
         return [{ ...base, kind: "tool", name: "Bash", toolUseId: id, toolStatus: "done" }];
       case "r":
@@ -133,23 +136,28 @@ function items(...specs: string[]): { list: TimelineItem[]; wakes: Set<string> }
         return [{ ...base, kind: "turnEnd" }];
       case "h":
         return [{ ...base, kind: "thinking" }];
-      case "p":
-        return [{ ...base, kind: "permission", name: "Bash", toolUseId: ref, requestState: "pending" }];
-      case "q":
-        return [{ ...base, kind: "question", requestState: "pending" }];
       case "x":
         return [{ ...base, kind: "html" }];
-      case "m":
-        return [{ ...base, kind: "theme" }];
       default:
         return [];
     }
   });
-  return { list, wakes };
 }
 
-function shape(rows: EmberRow[]): string[] {
-  return rows.map((r) => (r.type === "work" ? `work(${r.ids.join(",")})${r.live ? " live" : ""}${r.expanded ? " open" : ""}` : `${r.type}:${"id" in r ? r.id : r.key}`));
+/** A row in a few words: its type and id (or key), a header's state, a gutter at rest. */
+function shape(rows: readonly EmberRow[]): string[] {
+  return rows.map((r) => {
+    switch (r.type) {
+      case "header":
+        return `header:${r.key}${r.live ? " live" : r.folded ? " folded" : ""}`;
+      case "gutter":
+        return `gutter:${r.key}${r.latest ? " latest" : ""}`;
+      case "restart":
+        return `restart:${r.key}`;
+      default:
+        return `${r.type}:${"id" in r ? r.id : r.key}`;
+    }
+  });
 }
 
 describe("restartCuts", () => {
@@ -187,87 +195,51 @@ describe("restartCuts", () => {
 });
 
 describe("buildEmberRows", () => {
-  const opts = (wakes: Set<string>, o: Partial<Parameters<typeof buildEmberRows>[1]> = {}) => ({ wake: (id: string) => wakes.has(id), expanded: () => undefined, showWork: false, working: false, ...o });
+  const opts = (o: Partial<EmberRowOptions> = {}): EmberRowOptions => ({ self: "s-ember", fold: () => undefined, showWork: false, working: false, ...o });
+  const build = (specs: string[], o: Partial<EmberRowOptions> = {}) => buildEmberRows(items(...specs), opts(o));
+  const turn = ["u:u1", "b:b1", "t:t1", "e:e1"];
+  const done = ["user:u1", "header:h:u1 folded", "text:t1", "gutter:f:u1"];
 
-  it("folds every run between visible messages, wakes included; a reply's own turn end is no run", () => {
-    const { list, wakes } = items("u:u1", "b:b1", "r:r1", "t:t1", "e:e1", "w:w1", "b:b2", "t:t2", "e:e2", "u:u2", "t:t3", "e:e3");
-    expect(shape(buildEmberRows(list, opts(wakes)))).toEqual(["user:u1", "work(b1,r1)", "text:t1", "work(e1,w1,b2)", "text:t2", "user:u2", "text:t3"]);
-  });
-
-  it("opens runs with Show work, the user's choice winning; open runs are followed by their rows", () => {
-    const { list, wakes } = items("u:u1", "b:b1", "t:t1", "e:e1", "u:u2", "b:b2", "t:t2", "e:e2");
-    const rows = buildEmberRows(list, opts(wakes, { showWork: true, expanded: (k) => (k === "w:b2" ? false : undefined) }));
-    expect(shape(rows)).toEqual(["user:u1", "work(b1) open", "tool:b1", "text:t1", "user:u2", "work(b2)", "text:t2"]);
-  });
-
-  it("shows a tool waiting on a permission, splitting the run", () => {
-    const { list, wakes } = items("u:u1", "b:b1", "b:b2", "p:x:b2");
-    expect(shape(buildEmberRows(list, opts(wakes)))).toEqual(["user:u1", "work(b1)", "tool:b2"]);
-  });
-
-  it("makes the trailing run live while working, and a live row alone before any work", () => {
-    const a = items("u:u1", "b:b1");
-    expect(shape(buildEmberRows(a.list, opts(a.wakes, { working: true })))).toEqual(["user:u1", "work(b1) live"]);
-    const b = items("u:u1");
-    const rows = buildEmberRows(b.list, opts(b.wakes, { working: true }));
-    expect(shape(rows)).toEqual(["user:u1", "work() live"]);
-    expect(rows[1]?.key).toBe("w:live:u1");
-  });
-
-  it("draws no row for a wake Ember only thought about; one it replied to keeps its row; thinking alone still is a run", () => {
-    const { list, wakes } = items("u:u1", "h:h1", "t:t1", "e:e1", "w:w1", "h:h2", "t:t2", "e:e2", "w:w2", "b:b1", "t:t3", "e:e3", "w:w3", "h:h3", "e:e4", "u:u2");
-    expect(shape(buildEmberRows(list, opts(wakes)))).toEqual(["user:u1", "work(h1)", "text:t1", "work(e1,w1,h2)", "text:t2", "work(e2,w2,b1)", "text:t3", "user:u2"]);
-    // While it is live, the row stands: Ember may still run a tool.
-    const live = items("u:u1", "t:t1", "e:e1", "w:w1", "h:h1");
-    expect(shape(buildEmberRows(live.list, opts(live.wakes, { working: true })))).toEqual(["user:u1", "text:t1", "work(e1,w1,h1) live"]);
-  });
-
-  it("ends a run where the app's restart cut it, with a restart line", () => {
-    const { list, wakes } = items("u:u1", "h:h1", "b:b1", "e:e1", "u:u2", "t:t1", "e:e2");
-    const rows = buildEmberRows(list, opts(wakes, { cuts: new Map([["e1", 1234]]) }));
-    expect(shape(rows)).toEqual(["user:u1", "work(h1,b1,e1)", "restart:r:e1", "user:u2", "text:t1"]);
-    expect(rows[2]).toEqual({ type: "restart", key: "r:e1", atMs: 1234 });
-    // A cut with nothing run before it still says so.
-    const bare = items("u:u1", "e:e1");
-    expect(shape(buildEmberRows(bare.list, opts(bare.wakes, { cuts: new Map([["e1", null]]) })))).toEqual(["user:u1", "restart:r:e1"]);
-  });
-
-  it("shows only a turn's last text, once the turn ended or waits on the user; the rest is work", () => {
-    const cases: { name: string; specs: string[]; working?: boolean; want: string[] }[] = [
-      { name: "text, tool, final text", specs: ["u:u1", "t:t1", "b:b1", "t:t2", "e:e1"], want: ["user:u1", "work(t1,b1)", "text:t2"] },
-      { name: "a live turn's trailing text", specs: ["u:u1", "b:b1", "t:t1"], working: true, want: ["user:u1", "work(b1,t1) live"] },
-      { name: "a trailing text with no turn end, not working", specs: ["u:u1", "b:b1", "t:t1"], want: ["user:u1", "work(b1,t1)"] },
-      { name: "text before a pending question", specs: ["u:u1", "b:b1", "t:t1", "q:q1"], want: ["user:u1", "work(b1)", "text:t1", "question:q1"] },
-      { name: "text before a tool waiting on a permission", specs: ["u:u1", "t:t1", "b:b1", "p:x:b1"], want: ["user:u1", "text:t1", "tool:b1"] },
-      { name: "two texts before a turn end", specs: ["u:u1", "t:t1", "t:t2", "e:e1"], want: ["user:u1", "work(t1)", "text:t2"] },
-      { name: "a reply, its turn end, then a wake", specs: ["u:u1", "b:b1", "t:t1", "e:e1", "w:w1", "b:b2"], want: ["user:u1", "work(b1)", "text:t1", "work(e1,w1,b2)"] },
-      { name: "a text a later message follows before any turn end", specs: ["u:u1", "t:t1", "u:u2", "t:t2", "e:e1"], want: ["user:u1", "work(t1)", "user:u2", "text:t2"] },
-      { name: "a page shows and closes the run", specs: ["u:u1", "b:b1", "x:x1", "b:b2", "t:t1", "e:e1"], want: ["user:u1", "work(b1)", "html:x1", "work(b2)", "text:t1"] },
-      { name: "a page after the reply leaves it the reply", specs: ["u:u1", "b:b1", "t:t1", "x:x1", "e:e1"], want: ["user:u1", "work(b1)", "text:t1", "html:x1"] },
-      { name: "a theme card shows; the text after it stays the reply", specs: ["u:u1", "t:t1", "m:m1", "t:t2", "e:e1"], want: ["user:u1", "work(t1)", "theme:m1", "text:t2"] },
+  it("draws a thread's turns, with Ember's quirks on top", () => {
+    const cases: { name: string; specs: string[]; o?: Partial<EmberRowOptions>; want: string[] }[] = [
+      { name: "a turn as a thread's: message, folded header, the reply, the gutter", specs: turn, want: ["user:u1", "header:h:u1 folded", "text:t1", "gutter:f:u1 latest"] },
+      { name: "a wake opens its turn with no row of its own", specs: [...turn, "w:w1", "r:r1", "t:t2", "e:e2"], want: [...done, "header:h:w1 folded", "text:t2", "gutter:f:w1 latest"] },
+      { name: "a worker's wake: no worker card either", specs: [...turn, "w:w1:s-notes", "b:b2", "t:t2", "e:e2"], want: [...done, "header:h:w1 folded", "text:t2", "gutter:f:w1 latest"] },
+      { name: "a wake Ember only thought about shows nothing; the gutter before it shows at rest", specs: [...turn, "w:w1", "h:h1", "e:e2"], want: [...done.slice(0, 3), "gutter:f:u1 latest"] },
+      { name: "a wake turn that said only the marker shows nothing", specs: [...turn, "w:w1", "b:b2", "n:n1", "e:e2"], want: [...done.slice(0, 3), "gutter:f:u1 latest"] },
+      { name: "a wake turn with a page keeps the page, not the marker", specs: [...turn, "w:w1", "x:x1", "n:n1", "e:e2"], want: [...done, "header:h:w1 folded", "html:x1", "gutter:f:w1 latest"] },
+      { name: "a wake turn still running shows its live header", specs: [...turn, "w:w1", "h:h1"], o: { working: true }, want: [...done, "header:h:w1 live", "thinking:th:h1"] },
+      { name: "a wake mid-turn has no steer row", specs: ["u:u1", "b:b1", "w:w1", "b:b2", "t:t1", "e:e1"], want: ["user:u1", "header:h:u1 folded", "text:t1", "gutter:f:u1 latest"] },
+      { name: "the user's steer splits the turn, as a thread's", specs: ["u:u1", "b:b1", "s:s1", "b:b2", "t:t1", "e:e1"], want: ["user:u1", "header:h:u1 folded", "steer:s1", "header:h:u1:s1 folded", "text:t1", "gutter:f:u1 latest"] },
+      { name: "Show work opens every turn", specs: turn, o: { showWork: true }, want: ["user:u1", "header:h:u1", "tool:b1", "text:t1", "gutter:f:u1 latest"] },
+      { name: "the user's fold wins over Show work", specs: turn, o: { showWork: true, fold: (k) => (k === "u1" ? true : undefined) }, want: ["user:u1", "header:h:u1 folded", "text:t1", "gutter:f:u1 latest"] },
+      { name: "a restart cut: its line above the turn's gutter", specs: turn, o: { cuts: new Map([["e1", 1234]]) }, want: ["user:u1", "header:h:u1 folded", "text:t1", "restart:r:e1", "gutter:f:u1 latest"] },
+      { name: "a cut with nothing to fold: the line in place of its header", specs: ["u:u1", "e:e1"], o: { cuts: new Map([["e1", null]]) }, want: ["user:u1", "restart:r:e1", "gutter:f:u1 latest"] },
+      { name: "live: the thread's live header", specs: ["u:u1", "b:b1"], o: { working: true }, want: ["user:u1", "header:h:u1 live", "tool:b1"] },
     ];
-    for (const c of cases) {
-      const { list, wakes } = items(...c.specs);
-      expect(shape(buildEmberRows(list, opts(wakes, { working: c.working ?? false }))), c.name).toEqual(c.want);
-    }
+    for (const c of cases) expect(shape(build(c.specs, c.o).rows), c.name).toEqual(c.want);
   });
 
-  it("draws the reply as the thread's text row and a page open", () => {
-    const { list, wakes } = items("u:u1", "x:x1", "t:t1", "e:e1");
-    const rows = buildEmberRows(list, opts(wakes));
-    expect(rows[1]).toEqual({ type: "html", key: "x1", id: "x1", page: "", later: "" });
-    expect(rows[2]).toEqual({ type: "text", key: "t1", id: "t1", final: true, answer: "t1" });
+  it("puts the restart line in its turn for the gutter's hover", () => {
+    const { rows, turnOf } = build(["u:u1", "b:b1", "e:e1"], { cuts: new Map([["e1", 5]]) });
+    expect(rows.find((r) => r.type === "restart")).toEqual({ type: "restart", key: "r:e1", atMs: 5 });
+    expect(turnOf).toEqual(["", "u1", "u1", "u1"]);
   });
 
-  it("keys a run by its first item, so it holds as the run grows", () => {
-    const a = items("u:u1", "b:b1");
-    const b = items("u:u1", "b:b1", "b:b2");
-    expect(buildEmberRows(a.list, opts(a.wakes))[1]?.key).toBe("w:b1");
-    expect(buildEmberRows(b.list, opts(b.wakes))[1]?.key).toBe("w:b1");
+  it("gives each header the items its summary counts, the wake that opened it included", () => {
+    const { stretches } = build([...turn, "w:w1", "b:b2", "t:t2", "e:e2"]);
+    expect(stretches.get("h:u1")).toEqual(["u1", "b1", "t1", "e1"]);
+    expect(stretches.get("h:w1")).toEqual(["w1", "b2", "t2", "e2"]);
+    // A turn split at a steer: each stretch its own.
+    const split = build(["u:u1", "b:b1", "s:s1", "b:b2", "t:t1", "e:e1"]).stretches;
+    expect(split.get("h:u1")).toEqual(["u1", "b1"]);
+    expect(split.get("h:u1:s1")).toEqual(["s1", "b2", "t1", "e1"]);
+    // Live: to the last item.
+    expect(build(["u:u1", "b:b1"], { working: true }).stretches.get("h:u1")).toEqual(["u1", "b1"]);
   });
 });
 
-describe("workSummary and workMs", () => {
+describe("workSummary", () => {
   const at = (sec: number) => NOW + sec * 1000;
   const bash = (id: string, command: string, sec: number, secs = 1): ThreadItemView =>
     ({ id, kind: "tool", name: "Bash", inputJson: JSON.stringify({ command }), status: "done", output: "", isError: false, resultJson: "", toolUseId: id, ordinal: 0, parentToolUseId: "", createdAtMs: at(sec), updatedAtMs: at(sec + secs), streaming: false });
@@ -275,7 +247,6 @@ describe("workSummary and workMs", () => {
     ({ id, kind: "tool", name: "Read", inputJson: "{}", status: "done", output: "", isError: false, resultJson: "", toolUseId: id, ordinal: 0, parentToolUseId: "", createdAtMs: at(sec), updatedAtMs: at(sec + 1), streaming: false });
   const wake = (id: string, sec: number): ThreadItemView =>
     ({ id, kind: "user", text: "", attachments: [], composerText: "", wake: { title: "", json: "" }, ordinal: 0, parentToolUseId: "", createdAtMs: at(sec), updatedAtMs: at(sec), streaming: false });
-  const end = (id: string, sec: number): ThreadItemView => ({ id, kind: "turnEnd", ordinal: 0, parentToolUseId: "", createdAtMs: at(sec), updatedAtMs: at(sec), streaming: false }) as unknown as ThreadItemView;
 
   it("says what the run did, in Ember's words", () => {
     const run = [
@@ -362,34 +333,10 @@ describe("workSummary and workMs", () => {
     expect(workSummary([from("w1", "A", 0), from("w2", "B", 1)])).toBe("2 wakes");
   });
 
-  it("ends a run at its last item", () => {
-    expect(runEndMs([bash("1", "x", 0, 3), end("e", 10)])).toBe(at(10));
-    expect(runEndMs([])).toBeNull();
+  it("says when, as a message's time: the date on another day", () => {
     const time = new Date(at(0)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     expect(clockTime(at(0), at(0))).toBe(time);
-    // Another day's carries its date.
     expect(clockTime(at(0), at(0) + 2 * 24 * 3600_000)).toMatch(new RegExp(`.+ ${time}$`));
-  });
-
-  it("sums its segments, a turn end and a wake closing one", () => {
-    // 0..10 s, then a turn end; an hour later a wake and 5 s more.
-    const run = [bash("1", "x", 0, 10), end("e", 10), wake("w", 3600), bash("2", "y", 3601, 4)];
-    expect(workMs(run, null)).toBe(15_000);
-    // Live: the last segment runs to now.
-    expect(workMs([bash("1", "x", 0, 2)], at(30))).toBe(30_000);
-  });
-
-  it("takes a run without tools from its turn's duration", () => {
-    const think = { id: "h", kind: "thinking", text: "", ordinal: 0, parentToolUseId: "", createdAtMs: at(0), updatedAtMs: at(0), streaming: false } as ThreadItemView;
-    const text = { id: "t", kind: "text", text: "Done.", ordinal: 0, parentToolUseId: "", createdAtMs: at(1), updatedAtMs: at(1), streaming: false } as ThreadItemView;
-    const e = { ...end("e", 1), durationMs: 42_000 } as ThreadItemView;
-    const log = { byId: { h: think, t: text, e }, order: ["h", "t", "e"] };
-    expect(turnEndAfter(log, "h")).toBe(42_000);
-    expect(turnEndAfter(log, "missing")).toBeNull();
-    expect(runMs([think], 42_000)).toBe(42_000);
-    // With a tool, its spans; with no turn end yet, the span it has.
-    expect(runMs([bash("1", "x", 0, 3)], 42_000)).toBe(3000);
-    expect(runMs([think], null)).toBe(0);
   });
 });
 
