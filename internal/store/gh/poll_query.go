@@ -24,8 +24,9 @@ const (
 )
 
 // Search sizes. The fingerprint costs ~11ms of server time per PR plus ~0.4s per search
-// (measured 2026-10 on a busy account: 4 searches, 98 PRs, 2.9-3.5s). A 502/504 halves
-// every section (sticky, floor minSearchFirst).
+// (measured 2026-10 on a busy account: 4 searches, 98 PRs, 2.9-3.5s). A 502/504 first
+// splits the poll into one request per search; one on a single search halves every
+// section (floor minSearchFirst) until the poll is one request again (poll_split.go).
 const (
 	searchFirstOpen   = 50
 	searchFirstMerged = 50
@@ -152,7 +153,13 @@ type pollPlan struct {
 	// projects names the document PollProjects: the project-wide searches
 	// (poll_projects.go), sections only.
 	projects bool
+	// only, when set, limits the document to these top-level aliases (plus the viewer
+	// and the rate limit): one request of a split poll (poll_split.go).
+	only map[string]bool
 }
+
+// wants reports whether the document carries the top-level field alias.
+func (p *pollPlan) wants(alias string) bool { return p.only == nil || p.only[alias] }
 
 // repoAlias is the alias of plan.repos[i].
 func repoAlias(i int) string { return fmt.Sprintf("r%d", i) }
@@ -175,10 +182,13 @@ func (p *pollPlan) build() (string, map[string]any, error) {
 		return "$" + name
 	}
 	body.WriteString("  rateLimit { ...RateLimitFields }\n  viewer { ...ViewerFields }\n")
-	if p.searchAs != "" {
+	if p.searchAs != "" && p.wants("searchAs") {
 		fmt.Fprintf(&body, "  searchAs: user(login: %s) { id login }\n", declare("searchAs", "String!", p.searchAs))
 	}
 	for _, sec := range p.sections {
+		if !p.wants(sectionAlias(sec.name)) {
+			continue
+		}
 		frag := "PullRequestIdentity"
 		if sec.checks {
 			frag = "PullRequestFingerprint"
@@ -190,8 +200,8 @@ func (p *pollPlan) build() (string, map[string]any, error) {
 	var since, until []string
 	if p.stats != nil && p.stats.author != "" {
 		var deep []monthWindow
-		for _, r := range p.repos {
-			if len(r.months) > len(deep) {
+		for i, r := range p.repos {
+			if p.wants(repoAlias(i)) && len(r.months) > len(deep) {
 				deep = r.months
 			}
 		}
@@ -209,6 +219,9 @@ func (p *pollPlan) build() (string, map[string]any, error) {
 	}
 	for i, r := range p.repos {
 		a := repoAlias(i)
+		if !p.wants(a) {
+			continue
+		}
 		owner, name := splitSlug(r.slug)
 		fmt.Fprintf(&body, "  %s: repository(owner: %s, name: %s) {\n", a, declare(a+"o", "String!", owner), declare(a+"n", "String!", name))
 		if r.defaultBranch {
@@ -236,15 +249,21 @@ func (p *pollPlan) build() (string, map[string]any, error) {
 	}
 	if st := p.stats; st != nil {
 		for k, w := range st.months {
+			if !p.wants(monthAlias(k)) {
+				continue
+			}
 			fmt.Fprintf(&body, "  %s: search(query: %s, type: ISSUE, first: 0) { issueCount }\n", monthAlias(k), declare(monthAlias(k), "String!", st.mergedQuery(w, "")))
 		}
 		for i, r := range p.repos {
 			for k, w := range r.months {
 				a := repoMergedAlias(i, k)
+				if !p.wants(a) {
+					continue
+				}
 				fmt.Fprintf(&body, "  %s: search(query: %s, type: ISSUE, first: 0) { issueCount }\n", a, declare(a, "String!", st.mergedQuery(w, r.slug)))
 			}
 		}
-		if st.login != "" && len(st.months) > 0 {
+		if st.login != "" && len(st.months) > 0 && p.wants("contributions") {
 			fmt.Fprintf(&body, "  contributions: user(login: %s) {", declare("statsLogin", "String!", st.login))
 			for k, w := range st.months {
 				fmt.Fprintf(&body, " c%d: contributionsCollection(from: %s, to: %s) { totalCommitContributions }", k,

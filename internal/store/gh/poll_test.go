@@ -404,18 +404,30 @@ func TestPollDetailBatchesAndServerTimeout(t *testing.T) {
 		t.Errorf("detail batch sizes = %v, want [4 2 2 1]", sizes)
 	}
 
-	// A poll timeout halves the searches and retries at once.
+	// A poll timeout retries at once with one search per request, at full size
+	// (poll_split_test.go).
 	g.failNext("Poll", fmt.Errorf("%w: HTTP 504", ErrServerTimeout))
+	from := f.ncalls()
 	if err := s.Refresh(context.Background(), "o/r"); err == nil {
 		t.Error("timed-out poll: want its error")
 	}
 	waitFor(t, "retry", func() bool {
 		calls, _ := f.snapshot()
-		c := calls[len(calls)-1]
-		return c.op == "Poll" && strings.Contains(fmt.Sprint(c.vars), "q_authored")
+		for _, c := range calls[from+1:] {
+			if c.op == "Poll" && strings.Contains(c.doc, "s_merged: search(") {
+				return true
+			}
+		}
+		return false
 	})
-	if s.searchFirst[sectionAuthored] != searchFirstOpen/2 {
-		t.Errorf("search sizes = %v", s.searchFirst)
+	calls, _ = f.snapshot()
+	for _, c := range calls[from+1:] {
+		if c.op != "Poll" {
+			continue
+		}
+		if n := strings.Count(c.doc, ": search(query:"); n > 1 || strings.Contains(c.doc, fmt.Sprintf("first: %d)", searchFirstOpen/2)) {
+			t.Errorf("the retry has %d searches in one request:\n%s", n, c.doc)
+		}
 	}
 }
 
