@@ -433,7 +433,17 @@ type httpResult struct {
 	// truncated: the body was longer than sendOpts.limit, and body holds the first
 	// limit bytes.
 	truncated bool
+	// took is how long the answer took, from the send to the end of the body (zero when
+	// not measured).
+	took time.Duration
 }
+
+// gatewayTimeoutFloor is the least time a 502 or 504 that is GitHub's own query timeout
+// takes: GitHub gives up after ~10s of computing (measured 10.4-10.7s). One that comes
+// back sooner was not a query running out of time. It came from something in between
+// that could not reach GitHub (a proxy or VPN that is not up yet after a reconnect), or
+// from GitHub's front end failing: the network, either way.
+const gatewayTimeoutFloor = 5 * time.Second
 
 // sendOpts varies a request from the JSON default.
 type sendOpts struct {
@@ -511,7 +521,7 @@ func (r *HTTPRunner) sendOnce(ctx context.Context, method, u string, body []byte
 		"dur", end.Sub(start).Round(time.Millisecond).String(), "reused_conn", reused.Load(),
 		"proto", resp.Proto, "bytes", len(b),
 		"rl_resource", h.Get("X-Ratelimit-Resource"), "rl_remaining", h.Get("X-Ratelimit-Remaining"))
-	res := httpResult{status: resp.StatusCode, header: h, body: b}
+	res := httpResult{status: resp.StatusCode, header: h, body: b, took: end.Sub(start)}
 	if int64(len(b)) > limit {
 		res.body, res.truncated = b[:limit], true
 	}
@@ -559,7 +569,9 @@ func parseGraphQLResponse(res httpResult) (json.RawMessage, error) {
 	return resp.Data, nil
 }
 
-// classifyHTTP maps a non-2xx response to the store's typed errors. Rate limits follow
+// classifyHTTP maps a non-2xx response to the store's typed errors. A 502 or 504 is
+// GitHub's query timeout only when it took as long as one (gatewayTimeoutFloor); a
+// quicker one, and the 52x a proxy answers with, are the network. Rate limits follow
 // GitHub's documented signals: x-ratelimit-remaining: 0 is the primary limit (wait for
 // x-ratelimit-reset); a "secondary rate limit" message, retry-after, or 429 is a
 // secondary limit.
@@ -580,8 +592,16 @@ func classifyHTTP(res httpResult) error {
 	case http.StatusNotFound:
 		return fmt.Errorf("%w: %s", ErrNotFound, msg)
 	case http.StatusBadGateway, http.StatusGatewayTimeout:
+		if res.took > 0 && res.took < gatewayTimeoutFloor {
+			return fmt.Errorf("%w: %s after %s", ErrNetwork, msg, res.took.Round(100*time.Millisecond))
+		}
 		return fmt.Errorf("%w: %s", ErrServerTimeout, msg)
 	case http.StatusServiceUnavailable:
+		return fmt.Errorf("%w: %s", ErrNetwork, msg)
+	}
+	// 520-530 are not GitHub's: a CDN or proxy in between reporting that it could not
+	// get an answer from its origin.
+	if res.status >= 520 && res.status <= 530 {
 		return fmt.Errorf("%w: %s", ErrNetwork, msg)
 	}
 	return fmt.Errorf("github: %s", msg)

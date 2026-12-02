@@ -67,5 +67,25 @@ minutes at a time.
 
 - Tests that answer `PollStats` or `Poll` from variables: a counts-only request has no
   repository variables (`r0o`, `r0n`). The fake reads the repository from the search text.
-- GitHub being this slow is not predictable from here: it was over within about 15
-  minutes on 2026-12-02 and took 90 on 2026-10-22.
+- GitHub being this slow is not a short blip. On 2026-12-02 an unsplit poll kept getting
+  a 502 on every try from 09:03 to at least 10:46, and at 10:50 each search still took
+  about 2s (8.5s for the four). It took 90 minutes on 2026-10-22. So a poll can stay
+  split for hours, at 5 requests a cycle.
+
+## Where the evidence is from
+
+Everything measured above (the log, the timings, the live run) is from the development
+machine and its GitHub account. The report came from another machine, on a corporate
+network and another account, whose log was not read. The message it showed
+(`github timed out computing the query: Bad Gateway`) is only produced for a 502 or 504
+on a request, so one of two things happened there:
+
+1. GitHub's 10s limit, as measured here. The split answers it.
+2. A proxy or VPN gateway answering 502 itself after a reconnect, before it can reach
+   GitHub. The split does nothing for that, and before
+   `fix-gh-fast-gateway-error-is-network.md` it was treated as (1): searches halved, then
+   the poll's backoff of up to 15 minutes, which no wake clears.
+
+The line that tells them apart is the debug `github http` line (or the time between two
+`gh poll failed` lines that follow a retry): a 502 after ~10.4s is GitHub's, one after
+milliseconds is not.
