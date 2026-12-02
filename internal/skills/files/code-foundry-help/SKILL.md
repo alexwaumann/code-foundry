@@ -46,7 +46,7 @@ workspace's projects goes in its `CLAUDE.md` (Workspaces, below). When the user 
 
 1. Check `reference/settings.md` first. When a setting covers it, offer that instead.
 2. Otherwise save it in the user's words, one line, without asking, and follow it too:
-   `code-foundry memory add "<preference>"`, not your own memory files.
+   `code-foundry memory add "<preference>"` (threads the user started only), not your own memory files.
 3. Confirm in one line, as the command does: "Remembered: …". New threads follow it;
    threads already open get it on their next message after a restart.
 4. When it contradicts a saved one, remove the old entry first: `code-foundry memory remove <number or its text>`.

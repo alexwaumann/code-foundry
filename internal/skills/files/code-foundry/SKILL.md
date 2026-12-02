@@ -23,7 +23,7 @@ pages, tabs, buttons, Settings labels; never skill or command names.
 | The user wants | Read (your Skill tool, or the SKILL.md `--group skills` lists; `reference/` is next to this file) or run |
 |---|---|
 | How to do something, a setting or keybinding | the code-foundry-help skill |
-| A standing preference ("always open PRs as drafts") | `code-foundry memory add <text>`; for a set of projects, one repo, or a skill for them: `reference/scopes.md` |
+| A standing preference ("always open PRs as drafts") | `code-foundry memory add <text>` (not child threads); for a set of projects, one repo or a skill: `reference/scopes.md` |
 | What it cost, token usage | `code-foundry usage.show` (`--all` for every thread) |
 | A thread's model, effort or permission mode | `thread get --json` reads them; `thread.set-model '<id>'` (ids: its `--help`), `thread.set-effort <level>`, `thread.set-mode <mode>` change them. The app replaces /model, /effort, /fast, /mcp, /rename and /clear: the composer's pickers, the MCP panel, Rename Thread, a new thread |
 | What changed in this thread | The branch's commits since its base (`baseRef` in `thread get --json`, else origin's default branch) plus uncommitted work, not uncommitted work alone |

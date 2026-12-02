@@ -37,9 +37,9 @@ const MaxWorkspaceInstructions = 32 << 10
 // other threads, answering questions about the app, building plugins
 // (docs/notes/agent-skills.md, control-4-capabilities.md). Then the routing a thread
 // needs when no skill fires, as on ordinary task-shaped prompts: where preferences
-// (the app memory, a workspace's folder, Claude's own memory files:
-// docs/notes/workspaces-v2-5-skills.md), cost, showing things, pull requests and slash
-// commands go in this app
+// (a workspace's folder, Claude's own memory files: docs/notes/workspaces-v2-5-skills.md;
+// the app memory is in UserThreadPrompt, since a created thread may not write it), cost,
+// showing things, pull requests and slash commands go in this app
 // (docs/notes/control-7-skill-routing.md), how to write a path so its chip opens the
 // file (absolute or against the cwd, which the chip resolves against:
 // docs/notes/model-paths.md), and where thread new puts a thread, stated without a
@@ -49,7 +49,7 @@ const MaxWorkspaceInstructions = 32 << 10
 // sentence holds the orchestration rule (docs/notes/orch-skill-v2.md). Static: it
 // never varies per spawn. Every request of every thread carries it: keep it short.
 const ThreadPrompt = "This thread runs inside code-foundry. Its skill code-foundry says what the app can do and which of its other skills to read (code-foundry-help, code-foundry-orchestrate to delegate work to other threads, code-foundry-plugin to build plugins). " +
-	"how you should act in every project (always, never, keep answers short) goes to code-foundry memory add <their words> at once, without asking; a rule or skill for a workspace's projects: the folder code-foundry thread checkouts prints (CLAUDE.md, .claude/skills), not a repo; what you learn about the user, a project or its code goes in your memory files; asked what you remember, give both; " +
+	"A rule or skill for a workspace's projects: the folder code-foundry thread checkouts prints (CLAUDE.md, .claude/skills), not a repo; what you learn about the user, a project or its code goes in your memory files; asked what you remember, give them and memory show; " +
 	"cost: code-foundry usage.show; " +
 	"show: code-foundry view.open.file, diff or pr (a tab beside you; --focus only if asked); " +
 	"secrets: view.open.file --edit --note, not chat; " +
@@ -66,13 +66,23 @@ const ThreadPrompt = "This thread runs inside code-foundry. Its skill code-found
 // holds whatever the brief says.
 const CreatedThreadPrompt = "Another thread created this one. The last message of each of your turns reaches it whole, " +
 	"with your branch, push state and diffstat read from git, so end each turn with what you did and how you checked it, " +
-	"caveats first, and do not repeat the task. If you are blocked or failed, first run " +
+	"caveats first, and do not repeat the task. A standing preference you hear goes in that message too. " +
+	"If you are blocked or failed, first run " +
 	"`code-foundry thread report blocked \"why\"` (or `failed`). " +
 	"A decision that would change the work and is not yours to make: " +
 	"`code-foundry thread ask \"question\" --assuming \"what you do until an answer comes\"`, then keep working; " +
 	"its answer arrives as a message, at your next tool call or, once your turn has ended, as a new turn. " +
 	"Never wait for it with sleep, a timer or polling: with nothing left to do, end your turn. " +
 	"Do not ask about what you can settle yourself."
+
+// UserThreadPrompt is what a thread the user started gets after ThreadPrompt, in
+// CreatedThreadPrompt's place: where a standing preference goes. Only such a thread may
+// write the app memory (memoryCaller in internal/command/commands_memory.go refuses a
+// created one, which could otherwise add a line to every thread's prompt), so a created
+// thread is told to put the preference in its last message instead. "At once, without
+// asking" is what fixed the under-trigger (docs/notes/control-8-memory-scope.md,
+// child-thread-memory-prompt.md).
+const UserThreadPrompt = "How you act everywhere (always, never, keep answers short): code-foundry memory add <their words> at once, without asking."
 
 // ReplyPrompt is what every thread but a resident gets after ThreadPrompt: the GUI shows
 // only a turn's last message at rest and folds the text before it away with the work
@@ -85,7 +95,8 @@ const ReplyPrompt = "The user sees only the last message of each turn; everythin
 	"restated even if you already said it earlier in the turn."
 
 // ownAppend is the part of s's system prompt that is its own: ReplyPrompt unless s is a
-// resident, CreatedThreadPrompt for a created thread, then Thread.SystemPromptAppend.
+// resident, CreatedThreadPrompt for a created thread and UserThreadPrompt for any other,
+// then Thread.SystemPromptAppend.
 func ownAppend(s Thread) string {
 	var parts []string
 	if s.Kind != KindResident {
@@ -93,6 +104,8 @@ func ownAppend(s Thread) string {
 	}
 	if s.CreatedBy != "" {
 		parts = append(parts, CreatedThreadPrompt)
+	} else {
+		parts = append(parts, UserThreadPrompt)
 	}
 	if s.SystemPromptAppend != "" {
 		parts = append(parts, s.SystemPromptAppend)
