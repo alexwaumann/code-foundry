@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { PaneHeader } from "@/components/window/PaneHeader";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
-import { clearWorkRowChoices, holdEmberBoard, useEmberEnabled, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
+import { clearFoldChoices, holdEmberBoard, useEmberEnabled, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
 import { toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
 import { useCurrentTarget } from "@/shell/host";
 import { useProjectsStore } from "@/stores/projects";
@@ -47,7 +47,7 @@ function HeaderStatus() {
   );
 }
 
-/** Board (the Board surface beside the chat) and Show work (every work row open). */
+/** Board (the Board surface beside the chat) and Show work (every turn open). */
 function HeaderActions({ threadId }: { threadId: string }) {
   const enabled = useEmberEnabled();
   const panelKey = useCurrentTarget();
@@ -84,7 +84,7 @@ function HeaderActions({ threadId }: { threadId: string }) {
           e.preventDefault();
         }}
         onClick={() => {
-          clearWorkRowChoices(threadId);
+          clearFoldChoices(threadId);
           useUiStore.getState().setEmberShowWork(!showWork);
         }}
       >
@@ -115,17 +115,18 @@ export function EmberPathPlace({ children }: { children: ReactNode }) {
 }
 
 /**
- * Ember's chat in the content pane (docs/notes/ember-3-gui.md): its thread's Watch and
- * timeline machinery (ThreadPane's WatchedThread holds the stream), with its own header
- * (the flame, "Ember", the board's summary, Board and Show work) and rows (EmberTimeline),
- * the thread composer and the cite layer. Intentionally not ThreadBody: features a thread
- * gains are mirrored here by hand (docs/notes/ember-reply-fold.md). Holds the board stream while shown.
+ * Ember's chat in the content pane (docs/notes/ember-3-gui.md, ember-thread-parity.md): its
+ * thread's Watch (ThreadPane's WatchedThread holds the stream) and turns, drawn as a
+ * thread's (EmberTimeline: the thread's rows with Ember's layer), with its own header (the
+ * flame, "Ember", the board's summary, Board and Show work), empty state and path place,
+ * the thread composer, the cite layer and the find bar. Not ThreadBody: no thread info card,
+ * no setup row, no prompt rail yet. Holds the board stream while shown.
  */
 export function EmberBody({ threadId }: { threadId: string }) {
   useEffect(() => holdEmberBoard(), []);
   const cwd = useThreadsStore((s) => s.byId[threadId]?.worktreePath ?? "");
   const flame = useFlameState(threadId);
-  const { loaded, empty, catchingUp, watchError, open, busy, working, timelineWorking } = useThreadActivity(threadId);
+  const { loaded, empty, catchingUp, watchError, open, busy, working, timelineWorking, timelineStrips } = useThreadActivity(threadId);
   const [dockRef, dockHeight] = useElementHeight();
   const bodyRef = useRef<HTMLDivElement>(null);
   const ctx = useMemo(() => ({ threadId, cwd }), [threadId, cwd]);
@@ -163,7 +164,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
               </div>
             )}
             <EmberPathPlace>
-              <EmberTimeline key={threadId} threadId={threadId} working={timelineWorking} bottomInset={dockHeight} pinnedLayer={findOpen ? <FindBar threadId={threadId} /> : undefined} />
+              <EmberTimeline key={threadId} threadId={threadId} working={timelineWorking} strips={timelineStrips} bottomInset={dockHeight} pinnedLayer={findOpen ? <FindBar threadId={threadId} /> : undefined} />
             </EmberPathPlace>
             <div className="dock" ref={dockRef}>
               <AgentsStrip threadId={threadId} />
@@ -171,7 +172,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
             </div>
             {/* Ember's reply can be quoted into the composer, as a thread's answer can (docs/notes/citations.md). */}
             <CiteLayer key={`cite:${threadId}`} threadId={threadId} paneRef={bodyRef} />
-            {/* The find bar searches the chat as it does a thread, opening the work row a match is folded in. */}
+            {/* The find bar searches the chat as it does a thread, opening the turn a match is folded in. */}
             <FindLayer key={`find:${threadId}`} threadId={threadId} paneRef={bodyRef} />
           </PaneOverlay>
         </div>

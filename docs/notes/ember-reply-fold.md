@@ -43,9 +43,9 @@ Other rules:
 - `workSummary` says nothing about the folded texts. There is no "wrote N notes": a user
   asked for no phrase.
 
-**No streaming.** A reply does not stream in Ember's chat. It appears when its turn ends:
-until the turn end arrives, the text could still be a note between tool calls. This is
-deliberate. An open run still streams its texts.
+**No streaming** (superseded 2026-12-02, `ember-thread-parity.md`). Ember's chat now has a
+thread's turns: a running turn's text streams as a thread's does, and the fold to the reply
+happens when the turn ends.
 
 ## Separate from ThreadBody
 
@@ -75,16 +75,24 @@ version (`unfoldIn`) opens the work row whose ids hold the item, as the user's o
 
 ## Checklist: mirror thread features by hand
 
-When a thread feature lands in `ThreadBody`, `Timeline` or `buildRows`, check whether Ember's
-chat needs it too:
+Since `ember-thread-parity.md`, `buildEmberRows` builds its rows with the thread's
+`buildTurns` and `buildRows`, so a change to those reaches Ember's chat on its own. The
+renderer stays separate, so when a thread feature lands in `ThreadBody`, `Timeline`,
+`rows.tsx` or the builders, check whether Ember's chat needs it too:
 
-- a new item kind: decide visible or work in `buildEmberRows`' `visible`, and whether it
-  closes a run or can be the reply;
-- a new row type: `estimate` and `renderRow` in `EmberTimeline.tsx`;
+- a change to `HeaderRow` / `TurnHead` or `GutterRow` (`rows.tsx`): mirror it in
+  `EmberHeaderRow` / `EmberGutterRow` (`components/ember/EmberTimeline.tsx`);
+- a change to `Timeline` itself (not `TimelineList`): its prompt rail, the bridge's live
+  `since`, `unfoldTurnOf`, the row estimates: Ember's copies are in `EmberTimeline.tsx`;
+- a new `TimelineOptions` field or a new transform after `buildRows` (like `workerRuns`):
+  decide whether `buildEmberRows` passes or applies it;
+- a new item kind or row type: check Ember's wake and quiet-turn rules (`lib/ember.ts`) and
+  `estimate` / `renderRow` in `EmberTimeline.tsx`;
 - a body-level layer like `CiteLayer`: mount it in `EmberBody`;
 - a `TextRow` change: it reaches Ember through the reply row; check `TextMarkdownContext`
   still wraps what it renders;
-- a `TimelineList` change gated on `turns`: decide whether Ember (`turns` false) needs it.
+- a `TimelineList` change: Ember passes `turns` (and `turnOf`) as a thread's timeline does,
+  so a change gated on them reaches it; check that it should.
 
 ## Mock and tests
 

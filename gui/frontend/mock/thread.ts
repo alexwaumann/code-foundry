@@ -51,7 +51,7 @@ import {
   type ThemeItemSchema,
 } from "../src/gen/codefoundry/v1/thread_pb";
 import { scriptAgents, type AgentRunInit } from "./agents";
-import { scriptEmberChat } from "./emberChat";
+import { scriptEmberChat, scriptEmberLive } from "./emberChat";
 import type { WorkerCardScript } from "./workerCard";
 import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
@@ -1393,7 +1393,8 @@ export class MockThreadLogs {
     if (!live) l.seq = l.items.length;
   }
 
-  seedEmber(id: string): void {
+  /** Ember's chat (mock/emberChat.ts); `live`: a turn still running at its end, a message queued behind it. */
+  seedEmber(id: string, live = false): void {
     this.logs.delete(id);
     this.agents.delete(id);
     this.shells.delete(id);
@@ -1408,6 +1409,7 @@ export class MockThreadLogs {
       return it({ case: "toolCall", value: { toolUseId, name, inputJson: JSON.stringify(input), status: ToolCallStatus.DONE, ...value } }, { id: toolUseId, ...over });
     };
     scriptEmberChat({ it, tool });
+    if (live) scriptEmberLive({ it, tool });
     l.seq = l.items.length;
   }
 

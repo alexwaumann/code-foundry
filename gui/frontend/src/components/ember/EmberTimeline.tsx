@@ -1,54 +1,42 @@
-import { memo, useContext, useMemo, type ReactNode } from "react";
+import { createContext, memo, useContext, useMemo, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ChevronRight, GitBranch, RotateCcw, SquareKanban } from "lucide-react";
 import type { ThreadItemView } from "@/api/thread";
 import { StatusCircle } from "@/components/status/StatusCircle";
 import { ThreadMarkdown } from "@/components/thread/Code";
 import { KeepRowContext, TextMarkdownContext, useThreadCtx } from "@/components/thread/context";
+import { GutterCopy } from "@/components/thread/GutterCopy";
 import { TimelineRowView } from "@/components/thread/rows";
 import { Shimmer } from "@/components/thread/Shimmer";
 import { TimelineList } from "@/components/thread/Timeline";
+import { useTurnActive } from "@/components/thread/turnActivity";
 import { Tip } from "@/components/ui/tooltip";
-import { useNow } from "@/lib/clock";
-import { formatDuration } from "@/lib/duration";
-import {
-  buildEmberRows,
-  clockTime,
-  restartCuts,
-  runEndMs,
-  runMs,
-  splitTaskLinks,
-  turnEndAfter,
-  WORK_ROW_HEIGHT,
-  workMs,
-  workSummary,
-  type EmberRow,
-  type RestartRow,
-  type WorkRow,
-} from "@/lib/ember";
-import { decodeTimelineKey } from "@/lib/threadTimeline";
+import { useNow, useNowSelect } from "@/lib/clock";
+import { formatDuration, type DurationUnits } from "@/lib/duration";
+import { buildEmberRows, clockTime, restartCuts, splitTaskLinks, workSummary, type EmberRow, type EmberRows, type RestartRow } from "@/lib/ember";
+import { sentTime } from "@/lib/format";
+import { canonicalModelName } from "@/lib/models";
+import { buildTurns, decodeTimelineKey, foldingTurn, turnCostLabel, type TimelineRow } from "@/lib/threadTimeline";
+import { tookText } from "@/lib/toolSummary";
+import { useCopied } from "@/lib/useCopied";
 import { cn } from "@/lib/utils";
 import { useLinkBranch, useLinkMeta, useLinkTitle, useLinkWaiting } from "@/stores/ember";
 import { openEmberBoard } from "@/stores/emberPanel";
-import { setRowExpanded, useThreadStore, useTimelineKeys } from "@/stores/thread";
+import { useModelChoices } from "@/stores/settings";
+import { getThreadItems, setTurnFolded, structOf, useDeferredTurns, useThreadItem, useThreadStore, useTimelineKeys, useTurnFolds } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
 
-const NO_EXPANDED: Readonly<Record<string, boolean>> = {};
+/*
+ * Ember's chat draws a thread's rows (lib/ember buildEmberRows builds them with the thread's
+ * builders) with the thread's row views, except three of its own: the turn's header (the
+ * thread's, plus Ember's summary of the work), its gutter (the thread's, with no Fork from
+ * here) and the restart line. The header and the gutter mirror rows.tsx HeaderRow and
+ * GutterRow by hand (docs/notes/ember-thread-parity.md): a change to those belongs here too.
+ */
 
-/** The ids of the thread's wake messages (the daemon's, folded with the work). */
-function useWakeIds(threadId: string): string[] {
-  return useThreadStore(
-    useShallow((s) => {
-      const log = s.logs[threadId];
-      if (!log) return [];
-      return log.order.filter((id) => {
-        const it = log.byId[id];
-        return it?.kind === "user" && it.wake !== undefined;
-      });
-    }),
-  );
-}
+/** A ticking or whole-second time: "12s", "1m 4s", "1h 5m" (rows.tsx's). */
+const ELAPSED: DurationUnits = { hours: true, minutes: true, seconds: true };
 
 /**
  * The turn ends where the app's restart cut Ember's turn (lib/ember restartCuts), as
@@ -64,41 +52,51 @@ function useRestartCuts(threadId: string): string[] {
 }
 
 /** The chat's rows (lib/ember buildEmberRows) from the items' structure; text deltas do not rebuild them. */
-function useEmberRows(threadId: string, working: boolean): EmberRow[] {
+function useEmberRows(threadId: string, working: boolean, strips: boolean): EmberRows {
   const keys = useTimelineKeys(threadId);
-  const wakes = useWakeIds(threadId);
-  const cutList = useRestartCuts(threadId);
-  const expanded = useThreadStore((s) => s.expanded[threadId] ?? NO_EXPANDED);
+  const folds = useTurnFolds(threadId);
+  const deferred = useDeferredTurns(threadId);
   const showWork = useUiStore((s) => s.emberShowWork);
+  const cutList = useRestartCuts(threadId);
   return useMemo(() => {
-    const wake = new Set(wakes);
     const cuts = new Map(
       cutList.map((c) => {
         const [id = "", at = ""] = c.split(" ");
         return [id, at === "" ? null : Number(at)] as const;
       }),
     );
-    return buildEmberRows(keys.map(decodeTimelineKey), { wake: (id) => wake.has(id), cuts, expanded: (k) => expanded[k], showWork, working });
-  }, [keys, wakes, cutList, expanded, showWork, working]);
+    return buildEmberRows(keys.map(decodeTimelineKey), { self: threadId, fold: (k) => folds[k], showWork, deferred: (e) => deferred[e] === true, working, strips, cuts });
+  }, [keys, threadId, folds, showWork, deferred, working, strips, cutList]);
 }
+
+/** What Ember's own rows read beside their row: each header's items (its summary's), and the gutters that end a turn a wake opens. */
+interface EmberRowsInfo {
+  stretches: ReadonlyMap<string, readonly string[]>;
+  /** Gutters with a header next (a turn a wake opened, with no message row): they carry the space between turns. */
+  breaks: ReadonlySet<string>;
+}
+
+const EmberRowsContext = createContext<EmberRowsInfo>({ stretches: new Map(), breaks: new Set() });
 
 /** A thread's name (a worker Ember sent a change to), from the thread list; "" when unknown. */
 function threadName(id: string): string {
   return useThreadsStore.getState().byId[id]?.name ?? "";
 }
 
+/** A first guess of a row's height before it is measured (Timeline.tsx's estimate, for the rows Ember has). */
 function estimate(r: EmberRow | undefined): number {
   switch (r?.type) {
     case "user":
       return 72;
+    case "steer":
     case "text":
       return 64;
+    case "system":
+      return 46;
     case "html":
       return r.later ? 26 : 470;
     case "theme":
       return 132;
-    case "work":
-      return WORK_ROW_HEIGHT;
     case "restart":
       return 28;
     default:
@@ -108,8 +106,10 @@ function estimate(r: EmberRow | undefined): number {
 
 function renderRow(row: EmberRow) {
   switch (row.type) {
-    case "work":
-      return <WorkRowView row={row} />;
+    case "header":
+      return <EmberHeaderRow row={row} />;
+    case "gutter":
+      return <EmberGutterRow row={row} />;
     case "restart":
       return <RestartRowView row={row} />;
     default:
@@ -117,32 +117,70 @@ function renderRow(row: EmberRow) {
   }
 }
 
-/** The work row a folded item is in, opened for the cite layer's Go to source; false when no work row has it. */
-function unfoldIn(threadId: string): (rows: readonly EmberRow[], itemId: string) => boolean {
-  return (rows, itemId) => {
-    const w = rows.find((r) => r.type === "work" && r.ids.includes(itemId));
-    if (w?.type !== "work") return false;
-    setRowExpanded(threadId, w.key, true);
+/**
+ * Unfolds the turn whose fold hides an item, for the find bar and the cite layer's Go to
+ * source; false when no fold hides it. Read from the items, not the rows on screen, so it
+ * holds right after a fold changed in the same tick (Timeline.tsx unfoldTurnOf's, copied).
+ */
+function unfoldTurnOf(threadId: string): (rows: readonly EmberRow[], itemId: string) => boolean {
+  return (_rows, itemId) => {
+    const turn = foldingTurn(buildTurns(getThreadItems(threadId).map(structOf)), itemId);
+    if (turn === "") return false;
+    setTurnFolded(threadId, turn, false);
     return true;
   };
 }
 
+const NO_IDS: readonly string[] = [];
+
 /**
- * Ember's conversation (docs/notes/ember-3-gui.md, ember-reply-fold.md): the thread
- * timeline's list and rows, with Ember's rows (lib/ember buildEmberRows): the user's
- * messages and Ember's reply show, and every run of work between them is one "Worked for"
- * row, open while "Show work" is on or the user opened it. Its text rows are the thread's
- * (TextRow: Copy reply, code actions, citable), their task links as pointer lines. It is
- * its thread's only body (ThreadPane routes Ember's thread here, never to ThreadBody), so
- * it is the one list the cite layer finds for the thread.
+ * Ember's conversation (docs/notes/ember-thread-parity.md): its turns read as a thread's
+ * ("Worked for" folds, the live header and strips, the gutter, steers and queued messages,
+ * the thread's user bubbles), drawn by the thread's list and row views, with Ember's quirks:
+ * its rows (lib/ember buildEmberRows), each header's summary of the work, no Fork from here,
+ * and its task links as pointer lines (TextMarkdownContext). It is its thread's only body
+ * (ThreadPane routes Ember's thread here, never to ThreadBody), so it is the one list the
+ * cite layer finds for the thread.
  */
-export function EmberTimeline({ threadId, working, bottomInset, pinnedLayer }: { threadId: string; working: boolean; bottomInset: number; pinnedLayer?: ReactNode }) {
-  const rows = useEmberRows(threadId, working);
-  const unfold = useMemo(() => unfoldIn(threadId), [threadId]);
+export function EmberTimeline({
+  threadId,
+  working,
+  strips,
+  bottomInset,
+  pinnedLayer,
+}: {
+  threadId: string;
+  working: boolean;
+  strips: boolean;
+  bottomInset: number;
+  pinnedLayer?: ReactNode;
+}) {
+  const { rows, turnOf, stretches } = useEmberRows(threadId, working, strips);
+  const unfold = useMemo(() => unfoldTurnOf(threadId), [threadId]);
+  const info = useMemo<EmberRowsInfo>(() => {
+    const breaks = new Set<string>();
+    rows.forEach((r, i) => {
+      if (r.type === "gutter" && rows[i + 1]?.type === "header") breaks.add(r.key);
+    });
+    return { stretches, breaks };
+  }, [rows, stretches]);
   return (
-    <TextMarkdownContext.Provider value={emberMarkdown}>
-      <TimelineList threadId={threadId} rows={rows} bottomInset={bottomInset} renderRow={renderRow} estimateRow={estimate} place={threadId} citable unfold={unfold} pinnedLayer={pinnedLayer} />
-    </TextMarkdownContext.Provider>
+    <EmberRowsContext.Provider value={info}>
+      <TextMarkdownContext.Provider value={emberMarkdown}>
+        <TimelineList
+          threadId={threadId}
+          rows={rows}
+          bottomInset={bottomInset}
+          renderRow={renderRow}
+          estimateRow={estimate}
+          turns
+          turnOf={turnOf}
+          place={threadId}
+          unfold={unfold}
+          pinnedLayer={pinnedLayer}
+        />
+      </TextMarkdownContext.Provider>
+    </EmberRowsContext.Provider>
   );
 }
 
@@ -156,9 +194,11 @@ export function EmberMarkdown({ text }: { text: string }) {
   return parts.map((p, i) => (p.kind === "md" ? <ThreadMarkdown key={i}>{p.text}</ThreadMarkdown> : <TaskPointer key={i} id={p.id} name={p.title} />));
 }
 
-type ItemLog = { byId: Readonly<Record<string, ThreadItemView>>; order: readonly string[] } | undefined;
+// ---------- the turn's header and gutter (rows.tsx HeaderRow and GutterRow, mirrored) ----------
 
-/** The run's items, as the thread's Watch has them. */
+type ItemLog = { byId: Readonly<Record<string, ThreadItemView>> } | undefined;
+
+/** The items, as the thread's Watch has them. */
 function runItems(log: ItemLog, ids: readonly string[]): ThreadItemView[] {
   if (!log) return [];
   return ids.flatMap((id) => {
@@ -167,86 +207,184 @@ function runItems(log: ItemLog, ids: readonly string[]): ThreadItemView[] {
   });
 }
 
-/** A finished run's time (lib/ember runMs): its tools' spans, else its turn's duration. */
-function finishedMs(log: ItemLog, ids: readonly string[]): number {
-  const run = runItems(log, ids);
-  const first = ids[0];
-  // Only a run without tools looks for its turn's end (a walk of the log).
-  const turn = log && first !== undefined && !run.some((it) => it.kind === "tool") ? turnEndAfter(log, first) : null;
-  return runMs(run, turn);
+/**
+ * When a turn's work started (epoch ms): its opening message's time (`since`, the header's);
+ * null when unknown or `on` is false (rows.tsx useTurnStart, without the setup Ember never has).
+ */
+function useTurnStart(threadId: string, since: string, on: boolean): number | null {
+  return useThreadStore((s) => (on && since ? (s.logs[threadId]?.byId[since]?.createdAtMs ?? null) : null));
 }
 
-/** The live row's clock: ticks while live, frozen otherwise. */
-function LiveElapsed({ threadId, ids }: { threadId: string; ids: readonly string[] }) {
-  const now = useNow(1000);
-  const ms = useThreadStore((s) => workMs(runItems(s.logs[threadId], ids), now));
-  const d = ms < 1000 ? "" : formatDuration(ms, { hours: true, minutes: true, seconds: true });
-  return d ? (
-    <>
-      <span className="sep">·</span>
-      <span className="tabular-nums">{d}</span>
-    </>
-  ) : null;
+/** A stretch's length ("3m 10s", "0s" under 50ms); "" when unknown (rows.tsx spanText). */
+function spanText(ms: number | null): string {
+  return ms === null ? "" : tookText(Math.max(0, ms)) || "0s";
+}
+
+function stepsLabel(steps: number): string {
+  return `${String(steps)} ${steps === 1 ? "step" : "steps"}`;
+}
+
+/** A header's or gutter's words with a "·" between them; the first one red when `red` (rows.tsx Parts). */
+function Parts({ parts, red }: { parts: readonly string[]; red?: boolean }) {
+  return parts.map((p, i) => (
+    <span key={i} className="contents">
+      {i > 0 && <span className="sep">·</span>}
+      <span className={red && i === 0 ? "t-red" : undefined}>{p}</span>
+    </span>
+  ));
 }
 
 /**
- * A run of work folded into one line (the turn header's look, thread.css .thead):
- * "Worked for 2m · read 5 files, created 2 threads, updated the board" behind a chevron
- * that opens the run's ordinary rows below it, in place. Live (Ember is on it): the working
- * circle, "Working" shimmering as a thread's live header's does, what it did so far and the
- * time it has taken.
+ * What a turn's work was, in Ember's words (lib/ember workSummary: "wake from Notes, read 5
+ * files, created 2 threads, updated the board"), after its header's own words, cut to the
+ * line's width.
  */
-const WorkRowView = memo(function WorkRowView({ row }: { row: WorkRow }) {
+const HeaderSummary = memo(function HeaderSummary({ ids }: { ids: readonly string[] }) {
   const { threadId } = useThreadCtx();
-  const keep = useContext(KeepRowContext);
-  const summary = useThreadStore((s) => workSummary(runItems(s.logs[threadId], row.ids), threadName));
-  const ms = useThreadStore((s) => (row.live ? 0 : finishedMs(s.logs[threadId], row.ids)));
-  const endMs = useThreadStore((s) => (row.live ? null : runEndMs(runItems(s.logs[threadId], row.ids))));
-  const now = useNow(60_000);
-  const took = ms < 1000 ? "" : formatDuration(ms, { hours: true, minutes: true, seconds: true });
-  const lead = row.live ? null : took ? `Worked for ${took}` : "Worked";
-  // When the run ended (the reply after it came), right-aligned like a user message's time.
-  const time = endMs === null ? null : (
-    <span className="ml-auto shrink-0 pl-3 text-caption-sm text-cf-text-muted tabular-nums" data-testid="ember-work-time">
-      {clockTime(endMs, now)}
-    </span>
-  );
-  const body = (
+  const summary = useThreadStore((s) => workSummary(runItems(s.logs[threadId], ids), threadName));
+  if (!summary) return null;
+  return (
     <>
-      <span className="ico">{row.live ? <StatusCircle tone="working" aria-hidden /> : <ChevronRight aria-hidden />}</span>
-      {row.live ? <Shimmer>Working</Shimmer> : <span>{lead}</span>}
-      {summary && (
-        <>
-          <span className="sep">·</span>
-          <span className="min-w-0 truncate" data-testid="ember-work-summary">
-            {summary}
-          </span>
-        </>
-      )}
-      {row.live && <LiveElapsed threadId={threadId} ids={row.ids} />}
+      <span className="sep">·</span>
+      <span className="min-w-0 truncate" data-testid="ember-work-summary">
+        {summary}
+      </span>
     </>
   );
-  if (row.ids.length === 0)
+});
+
+/**
+ * A turn's header (rows.tsx HeaderRow and TurnHead, mirrored): finished, "Worked for 4m 8s"
+ * ("Interrupted after 40s", "Failed after 3s" in red; "Worked for" / "Continued for" over the
+ * stretches of a turn split at steers) behind a chevron that folds the turn's work, keeping
+ * its place on screen; plain with nothing to fold. Live, the working circle, "Working"
+ * shimmering, the steps so far and the time since the turn's message. Then Ember's summary
+ * of the work (HeaderSummary). One element for both forms, so the live line turns into the
+ * finished one in place.
+ */
+const EmberHeaderRow = memo(function EmberHeaderRow({ row }: { row: Extract<TimelineRow, { type: "header" }> }) {
+  const { threadId } = useThreadCtx();
+  const keep = useContext(KeepRowContext);
+  const ids = useContext(EmberRowsContext).stretches.get(row.key) ?? NO_IDS;
+  const { live, seg } = row;
+  const it = useThreadItem(threadId, row.id);
+  const start = useTurnStart(threadId, row.since, live || seg !== undefined);
+  // A finished turn's header is fixed: only the live one ticks.
+  const now = useNowSelect(1000, (n) => (live ? n : 0));
+  const from = seg?.from ?? start;
+  const summary = <HeaderSummary ids={ids} />;
+  if (live) {
+    const parts = ["Working"];
+    if (row.steps > 0) parts.push(stepsLabel(row.steps));
+    if (from !== null) parts.push(formatDuration(now - from, ELAPSED));
     return (
-      <div className="thead" data-testid="ember-work" data-live>
-        <span className="line max-w-full text-caption">{body}</span>
+      <div className="thead" data-testid="thread-turn-header" data-live>
+        <span className="line max-w-full text-caption" data-testid="thread-working">
+          <span className="ico">
+            <StatusCircle tone="working" aria-hidden />
+          </span>
+          {parts.map((p, i) => (
+            <span key={i} className="contents">
+              {i > 0 && <span className="sep">·</span>}
+              {i === 0 ? <Shimmer>{p}</Shimmer> : <span className="tabular-nums">{p}</span>}
+            </span>
+          ))}
+          {summary}
+        </span>
       </div>
     );
+  }
+  const end = it?.kind === "turnEnd" ? it : undefined;
+  let parts: string[];
+  let red = false;
+  if (seg && seg.to !== null) {
+    // A stretch before a steer: it ended when Claude read the steer.
+    const took = spanText(from === null ? null : seg.to - from);
+    const what = seg.index === 0 ? "Worked" : "Continued";
+    parts = [took ? `${what} for ${took}` : what];
+  } else {
+    if (!end) return null;
+    const took = seg ? spanText(seg.from === null || end.createdAtMs === null ? null : end.createdAtMs - seg.from) : tookText(end.durationMs);
+    const failedAs = end.subtype && end.subtype !== "success" ? ` (${end.subtype.replace(/_/g, " ")})` : "";
+    const what = end.interrupted ? "Interrupted" : end.isError ? `Failed${failedAs}` : seg ? "Continued" : "Worked";
+    parts = [took ? `${what}${end.interrupted || end.isError ? " after" : " for"} ${took}` : what];
+    red = end.isError;
+  }
   return (
-    <div className="thead" data-testid="ember-work" data-live={row.live || undefined} data-expanded={row.expanded || undefined}>
-      <button
-        type="button"
-        className="fold max-w-full text-caption"
-        aria-expanded={row.expanded}
-        aria-label={row.expanded ? "Hide this work" : "Show this work"}
-        onClick={() => {
-          keep(row.key);
-          setRowExpanded(threadId, row.key, !row.expanded);
-        }}
-      >
-        {body}
-      </button>
-      {time}
+    <div className="thead" data-testid="thread-turn-header" data-folded={row.folded || undefined}>
+      {row.foldable ? (
+        <button
+          type="button"
+          className="fold max-w-full text-caption"
+          aria-expanded={!row.folded}
+          aria-label={`${row.folded ? "Show" : "Hide"} this turn's work`}
+          onClick={() => {
+            keep(row.key);
+            setTurnFolded(threadId, seg?.fold ?? row.turn, !row.folded);
+          }}
+        >
+          <span className="ico">
+            <ChevronRight aria-hidden />
+          </span>
+          <Parts parts={parts} red={red} />
+          {summary}
+        </button>
+      ) : (
+        <span className="line max-w-full text-caption" data-testid="thread-turn-header-line">
+          <Parts parts={parts} red={red} />
+          {summary}
+        </span>
+      )}
+    </div>
+  );
+});
+
+/** The text of a thread's text items (`ids` joined by "\n"), joined by blank lines: what Copy reply copies (rows.tsx replyText). */
+function replyText(threadId: string, ids: string): string {
+  const want = new Set(ids.split("\n"));
+  return getThreadItems(threadId)
+    .flatMap((x) => (want.has(x.id) && x.kind === "text" && !x.apiError ? [x.text] : []))
+    .join("\n\n");
+}
+
+/**
+ * A finished turn's gutter (rows.tsx GutterRow, mirrored, docs/notes/turn-gutter.md): Copy
+ * reply, then its steps, cost, model and the time it ended; no Fork from here (Ember's
+ * thread is never forked). Always laid out at its fixed height; its contents show at rest
+ * on the latest turn, on an older one while it is hovered or has the keyboard, and while
+ * Copy shows its check. Before a turn a wake opened it carries the space between turns.
+ */
+const EmberGutterRow = memo(function EmberGutterRow({ row }: { row: Extract<TimelineRow, { type: "gutter" }> }) {
+  const { threadId } = useThreadCtx();
+  const it = useThreadItem(threadId, row.id);
+  const active = useTurnActive(row.turn);
+  const models = useModelChoices();
+  const { copied, copy } = useCopied();
+  const brk = useContext(EmberRowsContext).breaks.has(row.key);
+  const shown = row.latest || active || copied;
+  const end = it?.kind === "turnEnd" ? it : undefined;
+  const info: string[] = [];
+  // A turn split at steers: its headers say each stretch, the gutter the whole (docs/notes/steer-segments.md).
+  const total = row.split && end ? tookText(end.durationMs) : "";
+  if (total) info.push(`${total} total`);
+  if (row.steps > 0) info.push(stepsLabel(row.steps));
+  const cost = end ? turnCostLabel(end.turnCostUsd) : "";
+  if (cost) info.push(cost);
+  if (end?.model) info.push(canonicalModelName(models, end.model));
+  const at = sentTime(end?.createdAtMs ?? null);
+  if (at) info.push(at);
+  return (
+    <div data-turn-end={brk || undefined}>
+      <div className="tgut text-caption" data-testid="thread-turn-gutter" data-shown={shown || undefined}>
+        <div className="in">
+          {row.reply && <GutterCopy label="Copy reply" copied={copied} copy={copy} text={() => replyText(threadId, row.reply)} testId="thread-copy-reply" />}
+          {info.length > 0 && (
+            <span className="info">
+              <Parts parts={info} />
+            </span>
+          )}
+        </div>
+      </div>
     </div>
   );
 });
@@ -299,8 +437,8 @@ export function TaskPointer({ id, name }: { id: string; name: string }) {
 }
 
 /**
- * Where the app's restart cut Ember's turn (lib/ember restartCuts): "Code Foundry restarted
- * at 01:26 while Ember was working", a muted line in place of a bare error.
+ * Where the app's restart cut Ember's turn (lib/ember emberRows): "Code Foundry restarted at 01:26
+ * while Ember was working", a muted line at the cut turn's end, above its gutter.
  */
 const RestartRowView = memo(function RestartRowView({ row }: { row: RestartRow }) {
   const now = useNow(60_000);
