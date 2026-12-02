@@ -310,8 +310,11 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 				return ok && st.newProjects.Deletable(r.Path)
 			},
 		},
+		// Resolved like GitHubSlug and LocalOnly (the longest worktree containing the path),
+		// so a git or pr command run from a subdirectory of a non-git project says it is not
+		// a git repository rather than that it has no remote or is not on GitHub.
 		NotGit: func(c command.Context) bool {
-			r, ok := st.project.Snapshot().Owner(c.ActiveProjectID, c.ActiveWorktreePath)
+			r, ok := st.gitops.ProjectFor(c.ActiveProjectID, c.ActiveWorktreePath)
 			return ok && !r.Git
 		},
 		Thread: threadAPI,

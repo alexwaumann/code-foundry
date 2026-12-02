@@ -251,18 +251,22 @@ func (m *Manager) lookup(path string) (project.Project, project.Worktree, bool) 
 
 // GitHubSlug implements Store.
 func (m *Manager) GitHubSlug(projectID, worktreePath string) string {
-	r, _ := m.projectFor(projectID, worktreePath)
+	r, _ := m.ProjectFor(projectID, worktreePath)
 	return r.GitHubSlug
 }
 
 // LocalOnly implements Store.
 func (m *Manager) LocalOnly(projectID, worktreePath string) bool {
-	r, ok := m.projectFor(projectID, worktreePath)
+	r, ok := m.ProjectFor(projectID, worktreePath)
 	return ok && IsLocalOnly(r)
 }
 
-// projectFor returns the registered project containing worktreePath, else project projectID.
-func (m *Manager) projectFor(projectID, worktreePath string) (project.Project, bool) {
+// ProjectFor returns the registered project with the longest worktree containing
+// worktreePath (symlinks resolved), else project projectID. A path inside a worktree, as
+// the CLI sends for a command run from a subdirectory, resolves like the worktree itself.
+// GitHubSlug, LocalOnly and the daemon's not-git rule all resolve a path through it, so a
+// git or pull request command's reasons agree on which project a path is in.
+func (m *Manager) ProjectFor(projectID, worktreePath string) (project.Project, bool) {
 	if m.opts.Projects == nil {
 		return project.Project{}, false
 	}

@@ -144,8 +144,10 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 		return ""
 	}
 	wt := ArgSpec{Name: "worktree", Type: Path, Required: true, Context: ContextWorktree, Description: "Worktree path"}
-	// git.* and worktree.* run from a worktree on the CLI act on it (pr.* match the
-	// worktree exactly, so a subdirectory would read as not on GitHub).
+	// git.*, pr.* and worktree.* run from a worktree on the CLI act on it; a subdirectory
+	// resolves to the worktree containing it (gitops.Manager.ProjectFor), and the backend
+	// runs git there, which finds the worktree's top level itself. It is the directory,
+	// never the calling thread's worktree: a workspace thread may be working in another repo.
 	cwdWT := wt
 	cwdWT.DefaultToCwd = true
 	cwdWT.Description = "Worktree path (CLI default: the working directory)"
@@ -199,7 +201,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			Title:       "Create Pull Request",
 			Description: "Push the branch and open a GitHub pull request for it (gh pr create). The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.",
 			Category:    "Pull Request",
-			Args: []ArgSpec{wt,
+			Args: []ArgSpec{cwdWT,
 				{Name: "title", Type: String, Description: "Title (default: the last commit's subject)"},
 				{Name: "body", Type: String, Description: "Description"},
 				{Name: "draft", Type: Bool, Description: "Open as a draft"},
@@ -225,7 +227,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			Title:          "Open Pull Request in Browser",
 			Description:    "Open the current branch's pull request on GitHub.",
 			Category:       "Pull Request",
-			Args:           []ArgSpec{wt},
+			Args:           []ArgSpec{cwdWT},
 			When:           hasGitHub,
 			WhyUnavailable: whyNoGitHub,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
