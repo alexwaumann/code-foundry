@@ -523,7 +523,7 @@ func (r *HTTPRunner) sendOnce(ctx context.Context, method, u string, body []byte
 // NOT_FOUND and RATE_LIMITED with HTTP 200); with data as well (and not rate limited)
 // the data comes back with a *PartialError. Non-2xx without an errors array is
 // classified by status, and so is a 502 or 504 with one: GitHub's timeout, which the
-// poll answers by shrinking the query.
+// poll answers by shrinking the query. A 2xx body that is not JSON is ErrNetwork.
 func parseGraphQLResponse(res httpResult) (json.RawMessage, error) {
 	if res.status == http.StatusBadGateway || res.status == http.StatusGatewayTimeout {
 		return nil, classifyHTTP(res)
@@ -546,7 +546,12 @@ func parseGraphQLResponse(res httpResult) (json.RawMessage, error) {
 		return nil, classifyHTTP(res)
 	}
 	if jsonErr != nil {
-		return nil, fmt.Errorf("github graphql: decode response: %w", jsonErr)
+		// GitHub always answers /graphql with a JSON object, so a 2xx whose body is empty,
+		// cut short or not JSON came from something in between (a proxy or VPN that is not
+		// up yet after wake, a captive portal) or lost its end on the way. That is the
+		// network: retried on the network backoff and cleared by the next wake.
+		return nil, fmt.Errorf("%w: the answer was not GitHub's (HTTP %d, %d bytes): %w",
+			ErrNetwork, res.status, len(res.body), jsonErr)
 	}
 	if len(resp.Data) == 0 || string(resp.Data) == "null" {
 		return nil, errors.New("github graphql: response has no data")

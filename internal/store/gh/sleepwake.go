@@ -152,7 +152,8 @@ func (s *Store) checkWakeSkew() {
 // onWake recovers from a detected system sleep/wake transition:
 //  1. Drops stale idle HTTP connections (and arms HTTPRunner's brief post-wake retry grace).
 //  2. Clears any stale transient ErrNetwork pause (never rate-limit or auth pauses).
-//  3. Schedules an immediate poll when foreground and not auth/rate-limit paused.
+//  3. Forgets the poll's failure count, so its backoff starts over.
+//  4. Schedules an immediate poll when foreground and not auth/rate-limit paused.
 func (s *Store) onWake(jump time.Duration) {
 	if cd, ok := s.opts.Runner.(ConnectionDropper); ok {
 		cd.CloseIdleConnections()
@@ -174,6 +175,9 @@ func (s *Store) onWake(jump time.Duration) {
 			s.pauseUntil = s.pauseUntil.Round(0)
 		}
 	}
+	// A poll that failed before or during sleep says nothing about the network now: the
+	// poll after wake backs off from one interval again, not from where it left off.
+	s.pollFailures = 0
 	pollNow := false
 	if !s.authBad && s.pausedLocked() == nil && pres == PresenceForeground {
 		s.pollAgain = true
