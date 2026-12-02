@@ -241,7 +241,9 @@ type memoryCallerInfo struct {
 
 // memoryCaller is the thread a memory change comes from: the CLI's thread
 // ($CODE_FOUNDRY_THREAD; ActiveView is empty only there), none for the user's own
-// terminal or the GUI. A thread another thread started is refused (PermissionDenied).
+// terminal or the GUI. A thread another thread started is refused (PermissionDenied),
+// saying where the preference goes instead: its reply to its creator, which its system
+// prompt also says (thread.CreatedThreadPrompt).
 // A thread the store no longer has (a stale environment) counts as the user's, with
 // its id recorded and no name.
 func memoryCaller(ctx context.Context, threads MemoryThreads, uctx Context) (memoryCallerInfo, error) {
@@ -263,7 +265,7 @@ func memoryCaller(ctx context.Context, threads MemoryThreads, uctx Context) (mem
 	if creator := s.GetCreatedBy(); creator != "" {
 		slog.Warn("memory: change refused from a thread another thread started", "thread", by, "created_by", creator)
 		return memoryCallerInfo{}, connect.NewError(connect.CodePermissionDenied, fmt.Errorf(
-			"%w: thread %s was started by thread %s; tell that thread instead", errMemoryChildThread, by, creator))
+			"%w: thread %s was started by thread %s; put the preference in your reply to it instead", errMemoryChildThread, by, creator))
 	}
 	return memoryCallerInfo{origin: memory.Origin{ThreadID: by, ThreadName: s.GetName()}, label: threadNameOrID(s)}, nil
 }

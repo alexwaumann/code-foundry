@@ -259,7 +259,7 @@ func TestMemoryCaller(t *testing.T) {
 		{name: "a duplicate shows nothing", uctx: cli("s-user"), cmd: "memory.add", args: map[string]string{"text": "keep it short."},
 			wantLeft: []string{"Keep it short"}},
 		{name: "a child thread cannot add", uctx: cli("s-child"), cmd: "memory.add", args: map[string]string{"text": "Use tabs"},
-			wantCode: connect.CodePermissionDenied, errHas: "memory is written from the user's own threads only: thread s-child was started by thread s-user",
+			wantCode: connect.CodePermissionDenied, errHas: "memory is written from the user's own threads only: thread s-child was started by thread s-user; put the preference in your reply to it instead",
 			wantLeft: []string{"Keep it short"}},
 		{name: "a child thread cannot remove", uctx: cli("s-child"), cmd: "memory.remove", args: map[string]string{"entry": "1"},
 			wantCode: connect.CodePermissionDenied, errHas: "the user's own threads only", wantLeft: []string{"Keep it short"}},
