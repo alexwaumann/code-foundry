@@ -1266,9 +1266,12 @@ the new command goes without it, reported on its row.
   `components/ember/Flame.tsx`, in its idle, thinking, working or attention state; "Ember"
   and a status line; the thread list's arrows reach it) opens Ember's chat as a tab in the
   focused pane. The chat is the resident thread's own WatchThread and timeline list (ThreadPane routes a
-  resident `ember` thread to `components/ember/EmberPane.tsx`) with its own rows
-  (`lib/ember.ts` `buildEmberRows`): the user's messages and Ember's text show, and every
-  run of work between them (tool calls, subagents, wakes) folds into one "Worked for" row;
+  resident `ember` thread to `components/ember/EmberPane.tsx`) with its own renderer
+  (`components/ember/EmberTimeline.tsx`) and rows (`lib/ember.ts` `buildEmberRows`): a
+  thread's turns, built with the thread's exported builders and drawn mostly by the
+  thread's row views, with Ember's quirks on top (no wake rows, quiet wake turns hidden, a
+  summary of the work on each turn's header, no Fork from here, restart lines;
+  `docs/notes/ember-thread-parity.md`). No thread file knows of it;
   task links (`[Title](cf-task://t-…)`) render as pointer lines that open the Board
   surface (`surfaces/ember.ts`, a tab linked to Ember's thread) at the task. One shared
   `EmberService.WatchBoard` (`stores/ember.ts`) feeds the row, the chat header and the
