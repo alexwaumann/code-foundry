@@ -219,6 +219,7 @@ func (r *Registry) resolveIDs(ctx context.Context, specs []ArgSpec, args Args, e
 
 // resolveIDList resolves each entry of v, an IDList arg, listing the ids once (only
 // when an entry is a suffix): the full ids joined by commas, blanks and repeats dropped.
+// Newlines separate entries as commas do: a repeatable list's words arrive joined by them.
 // One entry that does not resolve fails them all, so a typo acts on none, and a list of
 // only blanks is an *ArgError.
 func (r *Registry) resolveIDList(ctx context.Context, s ArgSpec, v string) (string, error) {
@@ -228,7 +229,7 @@ func (r *Registry) resolveIDList(ctx context.Context, s ArgSpec, v string) (stri
 		listed bool
 		out    []string
 	)
-	for _, ref := range splitList(v) {
+	for _, ref := range splitList(strings.ReplaceAll(v, "\n", ",")) {
 		full := ref
 		if list != nil && needsResolve(s.ID, ref) {
 			if !listed {

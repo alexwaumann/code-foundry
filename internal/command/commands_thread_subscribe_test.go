@@ -303,3 +303,118 @@ func waitHint(id string) string {
 	return "\n" + id + " is now waiting and may be out of the user's sight; if they need to look at something meanwhile, run " +
 		"code-foundry thread look \"<what to look at>\" (it does nothing when the thread is on their screen)."
 }
+
+// thread.unsubscribe takes several ids, as one comma-separated word or as several words
+// (which the CLI joins by newlines, a repeatable arg's separator): each resolves, and a
+// full id must be listed, before any is removed; a removal that fails after that is
+// reported beside the others and exits 1. One id keeps the single call and its answer.
+func TestThreadUnsubscribeSeveral(t *testing.T) {
+	const (
+		settled = v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_SETTLED
+		fired   = v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_FIRED
+		target  = v1.ThreadSubscriptionTarget_THREAD_SUBSCRIPTION_TARGET_THREAD
+		timer   = v1.ThreadSubscriptionTarget_THREAD_SUBSCRIPTION_TARGET_TIMER
+	)
+	listed := []*v1.ThreadSubscription{
+		{Id: "sub-aaaa00000001", SubscriberThreadId: "s-me", Target: target, TargetId: "s-c", Condition: settled},
+		{Id: "sub-aaaa00000002", SubscriberThreadId: "s-me", Target: timer, TargetId: "every:30m", TargetName: "every 30m", Condition: fired, Repeat: true},
+		{Id: "sub-bbbb00000003", SubscriberThreadId: "s-other", Target: target, TargetId: "s-me", Condition: settled},
+	}
+	const (
+		line1 = "removed sub-aaaa00000001: s-me wakes when thread s-c is settled (once)"
+		line2 = "removed sub-aaaa00000002: s-me wakes every 30m (repeat)"
+		line3 = "removed sub-bbbb00000003: s-other wakes when thread s-me is settled (once)"
+		json1 = `{"id":"sub-aaaa00000001","subscriberThreadId":"s-me","target":"THREAD_SUBSCRIPTION_TARGET_THREAD","targetId":"s-c",` +
+			`"condition":"THREAD_SUBSCRIPTION_CONDITION_SETTLED"}`
+		json3 = `{"id":"sub-bbbb00000003","subscriberThreadId":"s-other","target":"THREAD_SUBSCRIPTION_TARGET_THREAD","targetId":"s-me",` +
+			`"condition":"THREAD_SUBSCRIPTION_CONDITION_SETTLED"}`
+	)
+	tests := []struct {
+		name     string
+		ctx      command.Context
+		arg      string
+		extra    map[string]string
+		failOn   map[string]error
+		wantErr  error
+		wantCode connect.Code
+		wantMsg  string
+		wantExit int
+		wantJSON string   // spaces removed
+		wantGone []string // the ids removed (every request after the listings)
+	}{
+		{name: "one id, as before", arg: "sub-aaaa00000001", wantMsg: line1,
+			wantJSON: `{"removed":[` + json1 + `]}`, wantGone: []string{"sub-aaaa00000001"}},
+		{name: "one suffix", arg: "00000001", wantMsg: line1, wantGone: []string{"sub-aaaa00000001"}},
+		{name: "a comma list", arg: "sub-aaaa00000001,sub-bbbb00000003", wantMsg: line1 + "\n" + line3,
+			wantJSON: `{"removed":[` + json1 + `,` + json3 + `],"failed":[]}`, wantGone: []string{"sub-aaaa00000001", "sub-bbbb00000003"}},
+		{name: "several words", arg: "sub-aaaa00000001\nsub-aaaa00000002\nsub-bbbb00000003", wantMsg: line1 + "\n" + line2 + "\n" + line3,
+			wantGone: []string{"sub-aaaa00000001", "sub-aaaa00000002", "sub-bbbb00000003"}},
+		{name: "words holding comma lists", arg: "sub-aaaa00000001,sub-aaaa00000002\nsub-bbbb00000003", wantMsg: line1 + "\n" + line2 + "\n" + line3,
+			wantGone: []string{"sub-aaaa00000001", "sub-aaaa00000002", "sub-bbbb00000003"}},
+		{name: "suffixes", arg: "00000001 , 00000003", wantMsg: line1 + "\n" + line3, wantGone: []string{"sub-aaaa00000001", "sub-bbbb00000003"}},
+		{name: "duplicates are removed once", arg: "sub-aaaa00000001\n00000001,sub-aaaa00000001\nsub-bbbb00000003", wantMsg: line1 + "\n" + line3,
+			wantGone: []string{"sub-aaaa00000001", "sub-bbbb00000003"}},
+		{name: "a duplicate of one id is one id", arg: "sub-aaaa00000001,00000001", wantMsg: line1,
+			wantJSON: `{"removed":[` + json1 + `]}`, wantGone: []string{"sub-aaaa00000001"}},
+		{name: "an unknown suffix removes nothing", arg: "sub-aaaa00000001,99999999", wantCode: connect.CodeNotFound},
+		{name: "an unknown full id removes nothing", arg: "sub-aaaa00000001\nsub-ffff00000009", wantCode: connect.CodeNotFound},
+		{name: "a removal that fails is reported beside the others", arg: "sub-aaaa00000001,sub-aaaa00000002,sub-bbbb00000003",
+			failOn:   map[string]error{"sub-aaaa00000002": connect.NewError(connect.CodeNotFound, errors.New("no such subscription"))},
+			wantMsg:  line1 + "\n" + line3 + "\nfailed on 1 subscription:\n  sub-aaaa00000002: not_found: no such subscription",
+			wantExit: 1, wantGone: []string{"sub-aaaa00000001", "sub-aaaa00000002", "sub-bbbb00000003"},
+			wantJSON: `{"removed":[` + json1 + `,` + json3 + `],"failed":[{"id":"sub-aaaa00000002","error":"not_found:nosuchsubscription"}]}`},
+		{name: "several ids and a target", ctx: command.Context{ActiveThreadID: "s-me"}, arg: "sub-aaaa00000001,sub-aaaa00000002",
+			extra: map[string]string{"thread": "s-c"}, wantErr: command.ErrInvalidArgs},
+		{name: "several ids and timers", ctx: command.Context{ActiveThreadID: "s-me"}, arg: "sub-aaaa00000001\nsub-aaaa00000002",
+			extra: map[string]string{"timers": "true"}, wantErr: command.ErrInvalidArgs},
+		{name: "one id and a target", ctx: command.Context{ActiveThreadID: "s-me"}, arg: "sub-aaaa00000001",
+			extra: map[string]string{"pr": "acme/web#7"}, wantErr: command.ErrInvalidArgs},
+		{name: "only commas", arg: " , ", wantErr: command.ErrInvalidArgs},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := command.NewRegistry()
+			b := &commandtest.Thread{Subscriptions: slices.Clone(listed), UnsubscribeErrs: tt.failOn}
+			if err := command.RegisterThread(reg, b); err != nil {
+				t.Fatal(err)
+			}
+			args := map[string]string{"subscription": tt.arg}
+			for k, v := range tt.extra {
+				args[k] = v
+			}
+			res, err := reg.Invoke(context.Background(), tt.ctx, "thread.unsubscribe", args)
+			var gone []string
+			for _, m := range b.Requests() {
+				if u, ok := m.(*v1.UnsubscribeThreadRequest); ok {
+					gone = append(gone, u.GetSubscriptionId())
+				}
+			}
+			switch {
+			case tt.wantCode != 0:
+				if connect.CodeOf(err) != tt.wantCode {
+					t.Fatalf("err = %v, want code %v", err, tt.wantCode)
+				}
+			case !errors.Is(err, tt.wantErr):
+				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+			}
+			if !slices.Equal(gone, tt.wantGone) {
+				t.Errorf("removed %q, want %q", gone, tt.wantGone)
+			}
+			if err != nil {
+				return
+			}
+			if res.Message != tt.wantMsg {
+				t.Errorf("message =\n%s\nwant\n%s", res.Message, tt.wantMsg)
+			}
+			if res.ExitCode != tt.wantExit {
+				t.Errorf("exit = %d, want %d", res.ExitCode, tt.wantExit)
+			}
+			if tt.wantJSON != "" {
+				got, err := res.EncodeJSON()
+				if got = strings.Join(strings.Fields(got), ""); err != nil || got != tt.wantJSON {
+					t.Errorf("JSON =\n%s\nwant\n%s", got, tt.wantJSON)
+				}
+			}
+		})
+	}
+}
