@@ -55,11 +55,12 @@ const { EMBER_THREAD, EmberWorld, putEmberThread, setEmberEnabled } = await impo
 const { closeThreadFind, openThreadFind, openThreadFindItem, useThreadFindStore } = await import("@/stores/threadFind");
 
 /**
- * Ember's chat (EmberTimeline: lib/ember buildEmberRows drawn with the thread's rows) over
- * small conversations like the mock's (mock/emberChat.ts): only a turn's last text is the
- * reply, the rest folds into its "Worked for" row; paths in a reply; the line where a
- * restart cut Ember's turn. The row rules are lib/ember.test.ts's; the virtualized list,
- * the wheel and Show work's every run on screen are e2e (ember.spec.ts).
+ * Ember's chat (EmberTimeline: lib/ember buildEmberRows, a thread's turns with Ember's
+ * quirks, drawn with the thread's rows and Ember's header and gutter) over small
+ * conversations like the mock's (mock/emberChat.ts): a turn folds as a thread's, its header
+ * saying what the work was; paths in a reply; the line where a restart cut Ember's turn.
+ * The row rules are lib/ember.test.ts's; the virtualized list, the wheel and Show work's
+ * every turn on screen are e2e (ember.spec.ts).
  */
 
 const DIR = "/Users/dev/.code-foundry/ember";
@@ -67,7 +68,10 @@ const base = { parentToolUseId: "", createdAtMs: Date.now() - 60_000, updatedAtM
 const user = (id: string, text: string, o: Partial<Extract<ThreadItemView, { kind: "user" }>> = {}): ThreadItemView => ({ ...base, id, ordinal: 1, kind: "user", text, attachments: [], composerText: "", ...o });
 const text = (id: string, t: string): ThreadItemView => ({ ...base, id, ordinal: 1, kind: "text", text: t });
 const bash = (id: string, command: string): ThreadItemView => ({ ...base, id, ordinal: 1, kind: "tool", toolUseId: id, name: "Bash", inputJson: JSON.stringify({ command }), status: "done", output: "", isError: false, resultJson: "" });
-const end = (id: string, o: object = {}): ThreadItemView => ({ ...base, id, ordinal: 1, kind: "turnEnd", subtype: "success", interrupted: false, durationMs: 5_000, ...o }) as unknown as ThreadItemView;
+const end = (id: string, o: object = {}): ThreadItemView =>
+  ({ ...base, id, ordinal: 1, kind: "turnEnd", subtype: "success", interrupted: false, isError: false, durationMs: 5_000, turnCostUsd: 0.18, model: "claude-opus-4-8", ...o }) as unknown as ThreadItemView;
+const wakeFrom = (id: string, name: string): ThreadItemView =>
+  user(id, `[code-foundry wake] Thread "${name}" (s-ember-notes) is idle.`, { wake: { title: `Thread "${name}" (s-ember-notes) is idle.`, json: JSON.stringify({ kind: "thread", thread: { id: "s-ember-notes", name, created_by: EMBER_THREAD } }) } });
 
 function setLog(items: ThreadItemView[]): void {
   act(() => {
@@ -79,7 +83,7 @@ function show(working = false) {
   return render(
     <ThreadContext.Provider value={{ threadId: EMBER_THREAD, cwd: DIR }}>
       <EmberPathPlace>
-        <EmberTimeline threadId={EMBER_THREAD} working={working} bottomInset={0} />
+        <EmberTimeline threadId={EMBER_THREAD} working={working} strips={working} bottomInset={0} />
       </EmberPathPlace>
     </ThreadContext.Provider>,
   );
@@ -101,8 +105,11 @@ afterEach(() => {
   openFileInPanel.mockClear();
 });
 
+const headers = () => screen.getAllByTestId("thread-turn-header");
+const rowTypes = () => [...screen.getByTestId("ember-list").children].map((r) => r.getAttribute("data-row-type"));
+
 describe("EmberTimeline", () => {
-  it("only a turn's last text is the reply (Copy reply, task links as pointer lines); text between tool calls folds into the run and opens with it", () => {
+  it("a turn reads as a thread's: its header says what the work was, the reply alone shows, Copy reply in the gutter with no Fork; the header opens the work", () => {
     setLog([
       user("u1", "Validate the notes API input, and the same for thread read."),
       text("t1", "Two pieces, both can start now."),
@@ -111,30 +118,59 @@ describe("EmberTimeline", () => {
       end("e1"),
     ]);
     show();
+    expect(rowTypes()).toEqual(["user", "header", "text", "gutter"]);
+    const head = headers()[0] as HTMLElement;
+    expect(head.textContent).toBe("Worked for 5.0s·started 1 worker");
+    expect(within(head).getByTestId("ember-work-summary").className).toContain("truncate");
     expect(replies().map((r) => r.textContent.includes("On it. Two pieces"))).toEqual([true]);
     expect(texts().some((t) => t.textContent.includes("both can start now"))).toBe(false);
-    const reply = replies()[0] as HTMLElement;
-    expect(within(reply).getAllByTestId("ember-task-link")).toHaveLength(2);
-    expect(within(reply).getByTestId("thread-copy-answer")).toBeTruthy();
-    // Its run opens to it, among the tool rows, not as a reply (no Copy reply).
-    const work = screen.getAllByTestId("ember-work");
-    expect(work).toHaveLength(1);
-    fireEvent.click(within(work[0] as HTMLElement).getByRole("button"));
-    expect(screen.getByTestId("ember-work").getAttribute("data-expanded")).toBe("true");
+    expect(within(replies()[0] as HTMLElement).getAllByTestId("ember-task-link")).toHaveLength(2);
+    // The gutter: Copy reply, steps, cost, model; no Fork from here.
+    const gutter = screen.getByTestId("thread-turn-gutter");
+    expect(gutter.hasAttribute("data-shown")).toBe(true);
+    expect(within(gutter).getByTestId("thread-copy-reply")).toBeTruthy();
+    expect(within(gutter).queryByTestId("thread-fork-here")).toBeNull();
+    expect(gutter.textContent).toContain("1 step·$0.18");
+    // The header opens the turn's work: the text between tool calls among its rows, not the reply.
+    fireEvent.click(within(head).getByRole("button"));
+    expect(headers()[0]?.querySelector("button")?.getAttribute("aria-expanded")).toBe("true");
     const note = texts().find((t) => t.textContent.includes("both can start now"));
-    expect(note).toBeDefined();
     expect(note?.hasAttribute("data-final")).toBe(false);
-    expect(note && within(note).queryByTestId("thread-copy-answer")).toBeNull();
+    expect(rowTypes()).toEqual(["user", "header", "text", "tool", "text", "gutter"]);
   });
 
-  it("live, its work line is a live turn header's: the working circle and Working shimmering, no spinner", () => {
+  it("a wake opens its turn with no wake note: its header names it; a wake Ember only thought about shows nothing", () => {
+    setLog([
+      user("u1", "Write the release notes."),
+      text("t1", "Started a worker on it."),
+      end("e1"),
+      wakeFrom("w1", "Release notes"),
+      bash("b1", "code-foundry ember task done t-1 'Notes up' --branch cf/notes"),
+      text("t2", "The release notes are up."),
+      end("e2"),
+      wakeFrom("w2", "Release notes"),
+      { ...base, id: "h1", ordinal: 1, kind: "thinking", text: "Nothing to say." },
+      end("e3"),
+    ]);
+    show();
+    expect(screen.queryByTestId("thread-wake-note")).toBeNull();
+    expect(screen.queryByTestId("thread-worker-card")).toBeNull();
+    expect(rowTypes()).toEqual(["user", "header", "text", "gutter", "header", "text", "gutter"]);
+    expect(screen.getAllByTestId("ember-work-summary").map((e) => e.textContent)).toEqual(["wake from Release notes, closed 1 task"]);
+    // The turn before a wake's carries the space between turns.
+    expect(screen.getAllByTestId("thread-turn-gutter")[0]?.parentElement?.hasAttribute("data-turn-end")).toBe(true);
+  });
+
+  it("live, its header is a thread's live one with Ember's summary: the working circle, Working shimmering, no spinner", () => {
     setLog([user("u1", "List the open PRs."), bash("b1", "gh pr list")]);
     show(true);
-    const work = screen.getByTestId("ember-work");
-    expect(work.hasAttribute("data-live")).toBe(true);
-    expect(work.querySelector('.ico svg[data-status-circle="working"]')?.getAttribute("class")).toContain("animate-status-working");
-    expect(work.querySelector('.shimmer[data-shimmer="head"]')?.textContent).toBe("Working");
-    expect(work.querySelector(".animate-spin, .lucide-loader-circle")).toBeNull();
+    const head = headers()[0] as HTMLElement;
+    expect(head.hasAttribute("data-live")).toBe(true);
+    expect(head.querySelector('.ico svg[data-status-circle="working"]')?.getAttribute("class")).toContain("animate-status-working");
+    expect(head.querySelector('.shimmer[data-shimmer="head"]')?.textContent).toBe("Working");
+    expect(within(head).getByTestId("ember-work-summary").textContent).toBe("ran 1 command");
+    expect(head.querySelector(".animate-spin, .lucide-loader-circle")).toBeNull();
+    expect(screen.queryByTestId("thread-turn-gutter")).toBeNull();
   });
 
   it("paths in a reply: an absolute one under a project is a chip that opens the File tab; relative ones and git ranges stay code", () => {
@@ -149,7 +185,7 @@ describe("EmberTimeline", () => {
     expect(openFileInPanel).toHaveBeenCalledWith("current", expect.objectContaining({ path: "/Users/dev/src/code-foundry/README.md" }));
   });
 
-  it("a restart that cut Ember's turn: a line after the cut run, Interrupted on the row; the line stays once Ember picks up again", () => {
+  it("a restart that cut Ember's turn: a line above the cut turn's gutter, Interrupted on the row; the line stays once Ember picks up again", () => {
     const cut = [user("u1", "Add release notes for 0.20."), bash("b1", "code-foundry ember task start --title 'Release notes'"), end("e1", { subtype: "process_ended", interrupted: true, createdAtMs: Date.now() - 30_000 })];
     act(() => {
       useThreadsStore.setState((s) => ({ byId: { ...s.byId, [EMBER_THREAD]: { ...(s.byId[EMBER_THREAD] as ThreadView), status: "error", statusReason: "interrupted" } } }));
@@ -161,8 +197,8 @@ describe("EmberTimeline", () => {
     const line = () => screen.getAllByTestId("ember-restart");
     expect(line()).toHaveLength(1);
     expect(line()[0]?.textContent).toMatch(/^Code Foundry restarted at \S.* while Ember was working$/);
-    const rows = [...screen.getByTestId("ember-list").children].map((r) => r.getAttribute("data-row-type"));
-    expect(rows).toEqual(["user", "work", "restart"]);
+    expect(rowTypes()).toEqual(["user", "header", "restart", "gutter"]);
+    expect(headers()[0]?.textContent).toBe("Interrupted after 5.0s·started 1 worker");
     expect(screen.getByTestId("ember-row-status").textContent).toBe("Interrupted");
     expect(screen.getByTestId("ember-row-status").className).toContain("text-cf-warning-text");
 
@@ -172,13 +208,14 @@ describe("EmberTimeline", () => {
     act(() => {
       useThreadsStore.setState((s) => ({ byId: { ...s.byId, [EMBER_THREAD]: { ...(s.byId[EMBER_THREAD] as ThreadView), status: "busy", statusReason: "" } } }));
     });
-    setLog([...cut, user("w1", "[code-foundry wake] The app restarted.", { wake }), bash("b2", "code-foundry ember task start --title 'Release notes'"), end("e2")]);
+    setLog([...cut, user("w1", "[code-foundry wake] The app restarted.", { wake }), bash("b2", "code-foundry ember task start --title 'Release notes'"), text("t1", "Picked it up again."), end("e2")]);
     expect(screen.getByTestId("ember-row-status").textContent).not.toBe("Interrupted");
     expect(line()).toHaveLength(1);
-    expect([...screen.getByTestId("ember-list").children].map((r) => r.getAttribute("data-row-type"))).toEqual(["user", "work", "restart", "work"]);
+    expect(rowTypes()).toEqual(["user", "header", "restart", "gutter", "header", "text", "gutter"]);
+    expect(screen.getAllByTestId("ember-work-summary")[1]?.textContent).toBe("restart, started 1 worker");
   });
 
-  it("find: a match in a text folded into the work row opens the row, and moving on or closing puts it back", () => {
+  it("find: a match in a text the turn's fold hides opens the turn, and moving on or closing puts it back", () => {
     setLog([
       user("u1", "Validate the notes API input."),
       text("t1", "Checking the handler first."),
@@ -187,7 +224,7 @@ describe("EmberTimeline", () => {
       end("e1"),
     ]);
     show();
-    const work = () => String(screen.getByTestId("ember-work").getAttribute("data-expanded") === "true");
+    const work = () => String(headers()[0]?.querySelector("button")?.getAttribute("aria-expanded") === "true");
     const folded = () => !texts().some((t) => t.textContent.includes("Checking the handler"));
     expect(work()).toBe("false");
     expect(folded()).toBe(true);
@@ -197,7 +234,7 @@ describe("EmberTimeline", () => {
     });
     expect(work()).toBe("true");
     expect(folded()).toBe(false);
-    // On to the reply, which shows anyway: the work row folds again.
+    // On to the reply, which shows anyway: the turn folds again.
     act(() => {
       openThreadFindItem(EMBER_THREAD, "t2");
     });

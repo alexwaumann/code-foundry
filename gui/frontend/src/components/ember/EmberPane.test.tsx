@@ -140,13 +140,15 @@ describe("EmberBody's header", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("Show work opens every work row and drops the user's own choices on them", () => {
-    useThreadStore.setState({ expanded: { [EMBER_THREAD]: { "w:run-1": true, "w:run-2": false, "t:tool-1": true } } });
+  it("Show work opens every turn and drops the user's own fold choices on them", () => {
+    useThreadStore.setState({ folds: { [EMBER_THREAD]: { "u-1": true, "u-2": false }, "s-other": { "u-9": true } }, expanded: { [EMBER_THREAD]: { "t:tool-1": true } } });
     render(<EmberBody threadId={EMBER_THREAD} />);
     const show = screen.getByTestId("ember-show-work");
     fireEvent.click(show);
     expect(show.getAttribute("aria-pressed")).toBe("true");
     expect(useUiStore.getState().emberShowWork).toBe(true);
+    expect(useThreadStore.getState().folds[EMBER_THREAD]).toBeUndefined();
+    expect(useThreadStore.getState().folds["s-other"]).toEqual({ "u-9": true });
     expect(useThreadStore.getState().expanded[EMBER_THREAD]).toEqual({ "t:tool-1": true });
     fireEvent.click(show);
     expect(useUiStore.getState().emberShowWork).toBe(false);

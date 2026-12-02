@@ -759,17 +759,17 @@ export function buildEmberRows(items: readonly TimelineItem[], opts: EmberRowOpt
   const turnOf = rowTurns(rows);
   const kept: TimelineRow[] = [];
   let droppedLatest = false;
-  rows.forEach((r, i) => {
+  for (const [i, r] of rows.entries()) {
     const turn = turnOf[i] ?? "";
-    if ((r.type === "user" || r.type === "steer") && isWake(r.from)) return;
+    if ((r.type === "user" || r.type === "steer") && isWake(r.from)) continue;
     if (silent.has(turn)) {
       if (r.type === "gutter" && r.latest) droppedLatest = true;
-      return;
+      continue;
     }
-    if (r.type === "text" && r.quiet && woke.has(turn)) return;
-    if (r.type === "header" && !r.live && !r.foldable && cut.has(r.turn)) return;
+    if (r.type === "text" && r.quiet && woke.has(turn)) continue;
+    if (r.type === "header" && !r.live && !r.foldable && cut.has(r.turn)) continue;
     kept.push(r);
-  });
+  }
   if (droppedLatest) {
     // The latest turn left nothing: the latest gutter left shows at rest, unless a turn runs after it.
     let last = kept.length - 1;
