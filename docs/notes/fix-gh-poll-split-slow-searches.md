@@ -67,5 +67,7 @@ minutes at a time.
 
 - Tests that answer `PollStats` or `Poll` from variables: a counts-only request has no
   repository variables (`r0o`, `r0n`). The fake reads the repository from the search text.
-- GitHub being this slow is not predictable from here: it was over within about 15
-  minutes on 2026-12-02 and took 90 on 2026-10-22.
+- GitHub being this slow is not a short blip. On 2026-12-02 the unsplit poll of a daemon
+  without this fix got a 502 on every try from 09:03 to at least 10:46, with the page at
+  "updated 1h ago"; at 10:50 each search still took about 2s (8.5s for the four). It took
+  90 minutes on 2026-10-22. So a poll can stay split for hours, at 5 requests a cycle.
