@@ -104,6 +104,9 @@ type Hit struct {
 	// (never stored).
 	ThreadName string `json:"-"`
 	Archived   bool   `json:"-"`
+	// QuoteTrimmed: the reported quote read longer than thread.MaxQuoteRunes, so Quote is
+	// its start (Report's answer only, never stored).
+	QuoteTrimmed bool `json:"-"`
 }
 
 // StepKind is what a step did.

@@ -83,3 +83,35 @@ func TestThreadReadAPIError(t *testing.T) {
 		t.Errorf("message =\n%s\nwant\n%s", res.Message, want)
 	}
 }
+
+// TestThreadReadSubagent: a subagent's items are tagged [subagent], not only indented, so
+// a reader (agent search's run) does not take one for the thread's own message.
+func TestThreadReadSubagent(t *testing.T) {
+	reg, fake := newThreadRegistry(t)
+	fake.PutItems("s1",
+		thread.Item{ID: "i1", Kind: thread.KindUserMessage, Text: "look into the poller"},
+		thread.Item{ID: "i2", Kind: thread.KindToolCall, Tool: &thread.ToolCall{Name: "Agent", InputJSON: `{"description":"poller"}`, Status: thread.ToolDone}},
+		thread.Item{ID: "i3", Kind: thread.KindAssistantText, Text: "The poller refetches\non every rerun.", ParentToolUseID: "toolu_1"},
+		thread.Item{ID: "i4", Kind: thread.KindToolCall, Tool: &thread.ToolCall{Name: "Read", InputJSON: `{"file_path":"poll.go"}`, Status: thread.ToolDone, Output: "package poll"}, ParentToolUseID: "toolu_1"},
+		thread.Item{ID: "i5", Kind: thread.KindAssistantText, Text: "It refetches on every rerun."},
+	)
+	for _, full := range []string{"false", "true"} {
+		res, err := reg.Invoke(context.Background(), command.Context{}, "thread.read", map[string]string{"id": "s1", "full": full})
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := "The poller refetches …"
+		if full == "true" {
+			text = "The poller refetches\non every rerun."
+		}
+		want := "#1 you: look into the poller\n" +
+			`#2 tool Agent [done] {"description":"poller"}` + "\n" +
+			"    #3 [subagent] claude: " + text + "\n" +
+			`    #4 [subagent] tool Read [done] {"file_path":"poll.go"}` + "\n" +
+			"        → package poll\n" +
+			"#5 claude: It refetches on every rerun."
+		if res.Message != want {
+			t.Errorf("full=%s: message =\n%s\nwant\n%s", full, res.Message, want)
+		}
+	}
+}

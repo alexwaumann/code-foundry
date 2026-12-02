@@ -67,8 +67,13 @@ func (f *fakeThreads) VerifyQuote(_ context.Context, threadID, item, quote strin
 	if !ok {
 		return thread.QuotedItem{}, fmt.Errorf("%w: no thread %q", thread.ErrNotFound, threadID)
 	}
+	// A quote longer than the limit is trimmed, as VerifyQuote does.
+	trimmed := len(quote) > thread.MaxQuoteRunes
+	if trimmed {
+		quote = quote[:thread.MaxQuoteRunes]
+	}
 	return thread.QuotedItem{Thread: t, ItemID: threadID + "-item-" + strings.TrimPrefix(item, "#"), Ordinal: 4, Kind: thread.KindAssistantText,
-		Speaker: thread.SpeakerAssistant, CreatedAt: time.UnixMilli(1000), Quote: quote}, nil
+		Speaker: thread.SpeakerAssistant, CreatedAt: time.UnixMilli(1000), Quote: quote, Trimmed: trimmed}, nil
 }
 
 func (f *fakeThreads) Create(_ context.Context, o thread.CreateOptions) (thread.Thread, error) {
@@ -185,8 +190,13 @@ func TestAgentSearchRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if hit.N != 1 || hit.ThreadName != "Poller design" || hit.Why != "says so" || hit.Ordinal != 4 || left != MaxHits-1 {
+	if hit.N != 1 || hit.ThreadName != "Poller design" || hit.Why != "says so" || hit.Ordinal != 4 || left != MaxHits-1 || hit.QuoteTrimmed {
 		t.Errorf("hit = %+v, left %d", hit, left)
+	}
+	// A quote over the limit as it reads is trimmed, and the report says so.
+	long, _, err := h.s.Report(context.Background(), e.ID, "s-aaa", "#9", strings.Repeat("x", thread.MaxQuoteRunes+20), "long")
+	if err != nil || !long.QuoteTrimmed || len(long.Quote) != thread.MaxQuoteRunes {
+		t.Errorf("long quote = %+v, %v", long, err)
 	}
 	if err := os.WriteFile(gate, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -203,7 +213,7 @@ func TestAgentSearchRun(t *testing.T) {
 	if !slices.Equal(texts, want) {
 		t.Errorf("steps = %q, want %q", texts, want)
 	}
-	if got.Searches() != 1 || got.ThreadsRead() != 1 || len(got.Hits) != 1 {
+	if got.Searches() != 1 || got.ThreadsRead() != 1 || len(got.Hits) != 2 || got.Hits[1].QuoteTrimmed {
 		t.Errorf("searches %d, read %d, hits %d", got.Searches(), got.ThreadsRead(), len(got.Hits))
 	}
 	sp := h.spawn(t)
@@ -828,7 +838,7 @@ func TestPromoteTwice(t *testing.T) {
 func TestPromptTexts(t *testing.T) {
 	p := systemPrompt("q-0123456789ab", 8)
 	for _, w := range []string{fmt.Sprintf("%d to %d characters", thread.MinQuoteRunes, thread.MaxQuoteRunes), "as they read rendered",
-		"no backticks", "a link to a file as its path", "--search q-0123456789ab", "At most 8 reports",
+		"no backticks", "a link to a file as its path", "tagged [subagent]", "a longer one is trimmed", "--search q-0123456789ab", "At most 8 reports",
 		"Light markdown is fine", "no tables, images, links or HTML", "like [1] or [2][3]", "cite only reports that were accepted"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("system prompt lacks %q", w)

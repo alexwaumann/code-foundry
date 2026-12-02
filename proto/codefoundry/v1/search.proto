@@ -330,4 +330,6 @@ message ReportSearchHitResponse {
   AgentSearchHit hit = 1;
   // How many more hits the run may report.
   int32 left = 2;
+  // The quote read longer than the limit, so the hit keeps its start, cut at a word.
+  bool quote_trimmed = 3;
 }

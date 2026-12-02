@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // VerifyQuote: the quote must occur in the message's searchable text (white space and
@@ -27,6 +28,10 @@ func TestVerifyQuote(t *testing.T) {
 		Item{ID: "pr", Kind: KindAssistantText, Text: "Merged in [PR](https://github.com/alexwaumann/code-foundry/pull/503) yesterday, after review."},
 		Item{ID: "chip", Kind: KindAssistantText, Text: "The loop lives in [run.go](internal/store/search/run.go) for now; the key is <kbd>check_count</kbd> &amp; the SHA."},
 		Item{ID: "ok", Kind: KindAssistantText, Text: "**OK.**"},
+		// Realistic replies for quotes that keep some markdown and drop the rest.
+		Item{ID: "list", Kind: KindAssistantText, Text: "The poller follows two rules:\n\n- **Do not refetch** on CI reruns.\n- Keep the `etag` between polls; see [the note](https://x/poller).\n\n1. Run `make gen`.\n2. Commit the **generated** code."},
+		Item{ID: "table", Kind: KindAssistantText, Text: "| Setting | Default |\n|---|---|\n| `poll_interval` | **30s** |\n| `max_retries` | 5 |"},
+		Item{ID: "long", Kind: KindAssistantText, Text: "We settled it: " + longReply},
 	)
 	e.putItems(child.ID, Item{ID: "child-u", Kind: KindUserMessage, Text: "the child says do not refetch"})
 	e.putItems(owned.ID, Item{ID: "owned-u", Kind: KindUserMessage, Text: "the plugin says do not refetch"})
@@ -39,6 +44,7 @@ func TestVerifyQuote(t *testing.T) {
 		want                      error
 		words                     string
 		quoted                    string
+		trimmed                   bool
 	}{
 		// Stored as the reply reads rendered, whichever form the quote came in.
 		{name: "exact raw markdown", thread: top.ID, item: "md", quote: "**Do not refetch** on CI reruns", quoted: "Do not refetch on CI reruns"},
@@ -64,7 +70,7 @@ func TestVerifyQuote(t *testing.T) {
 		{name: "wrong item", thread: top.ID, item: "user", quote: "Do not refetch on CI reruns", want: ErrInvalidArgument, words: "The message begins: \"should the poller refetch on reruns?\""},
 		{name: "unknown item", thread: top.ID, item: "nope", quote: "Do not refetch on CI reruns", want: ErrNotFound, words: "has no message nope"},
 		{name: "tool call", thread: top.ID, item: "tool", quote: "Do not refetch", want: ErrInvalidArgument, words: "is a tool call, not a message"},
-		{name: "subagent's", thread: top.ID, item: "sub", quote: "a subagent says do not refetch", want: ErrInvalidArgument, words: "subagent"},
+		{name: "subagent's", thread: top.ID, item: "sub", quote: "a subagent says do not refetch", want: ErrInvalidArgument, words: "[subagent]"},
 		{name: "wake", thread: top.ID, item: "wake", quote: "a wake about refetching", want: ErrInvalidArgument, words: "not a message"},
 		{name: "hidden child", thread: child.ID, item: "child-u", quote: "the child says do not refetch", want: ErrInvalidArgument, words: "not one of the threads search covers"},
 		{name: "plugin's thread", thread: owned.ID, item: "owned-u", quote: "the plugin says do not refetch", want: ErrInvalidArgument, words: "not one of the threads"},
@@ -88,7 +94,26 @@ func TestVerifyQuote(t *testing.T) {
 		{name: "a refused reply shows its rendered text", thread: top.ID, item: "chip", quote: "lives in run.go and the key is check_count & the SHA", want: ErrInvalidArgument,
 			words: `The message begins: "The loop lives in internal/store/search/run.go for now; the key is check_count & the SHA."`},
 		{name: "a whole short reply", thread: top.ID, item: "ok", quote: "OK.", quoted: "OK."},
-		{name: "too long", thread: top.ID, item: "md", quote: strings.Repeat("x", MaxQuoteRunes+1), want: ErrInvalidArgument, words: "at most"},
+		// Some markers kept, others dropped: matched against the rendered text with the
+		// markers left out of both, stored as the reply reads.
+		{name: "bullets dropped, bold and backticks kept", thread: top.ID, item: "list", quote: "**Do not refetch** on CI reruns. Keep the `etag` between polls",
+			quoted: "Do not refetch on CI reruns. Keep the etag between polls"},
+		{name: "bullets dropped, raw link kept", thread: top.ID, item: "list", quote: "between polls; see [the note](https://x/poller). Run `make gen`.",
+			quoted: "between polls; see the note. Run make gen."},
+		{name: "numbers dropped, bold kept", thread: top.ID, item: "list", quote: "Run make gen. Commit the **generated** code.", quoted: "Run make gen. Commit the generated code."},
+		{name: "bullets kept, bold and backticks dropped", thread: top.ID, item: "list", quote: "- Do not refetch on CI reruns. - Keep the etag between polls",
+			quoted: "Do not refetch on CI reruns. Keep the etag between polls"},
+		{name: "pipes dropped, backticks and bold kept", thread: top.ID, item: "table", quote: "`poll_interval` **30s** `max_retries` 5", quoted: "poll_interval 30s max_retries 5"},
+		{name: "pipes kept, backticks and bold dropped", thread: top.ID, item: "table", quote: "| poll_interval | 30s |", quoted: "poll_interval 30s"},
+		{name: "mixed markdown, wrong words", thread: top.ID, item: "list", quote: "**Do not refetch** on CI reruns. Keep the `etag` across polls", want: ErrInvalidArgument, words: "does not occur"},
+		{name: "mixed markdown, another reply's words", thread: top.ID, item: "table", quote: "**Do not refetch** on CI reruns. Keep the `etag`", want: ErrInvalidArgument, words: "does not occur"},
+		{name: "mixed markdown, case differs", thread: top.ID, item: "table", quote: "`POLL_INTERVAL` **30s**", want: ErrInvalidArgument, words: "does not occur"},
+		// Length is the stored quote's: one that reads under the limit is taken, a longer
+		// one is cut at a word, and a huge one is refused before matching.
+		{name: "long raw, short rendered", thread: top.ID, item: "long", quote: longMarkdownQuote, quoted: strings.Join(strings.Fields(stripMarkers(longMarkdownQuote)), " ")},
+		{name: "too long as it reads: trimmed at a word", thread: top.ID, item: "long", quote: "We settled it: " + longReply, quoted: trimmedLong, trimmed: true},
+		{name: "too long to match", thread: top.ID, item: "md", quote: strings.Repeat("x ", MaxQuoteInputRunes), want: ErrInvalidArgument, words: "at most"},
+		{name: "too long and not in the message", thread: top.ID, item: "long", quote: "We settled it: " + longReply + " and more", want: ErrInvalidArgument, words: "does not occur"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -108,7 +133,55 @@ func TestVerifyQuote(t *testing.T) {
 			if tt.quoted != "" && q.Quote != tt.quoted {
 				t.Errorf("quote = %q, want %q", q.Quote, tt.quoted)
 			}
+			if q.Trimmed != tt.trimmed {
+				t.Errorf("trimmed = %v, want %v", q.Trimmed, tt.trimmed)
+			}
+			if n := utf8.RuneCountInString(q.Quote); n > MaxQuoteRunes {
+				t.Errorf("stored quote is %d runes", n)
+			}
 		})
+	}
+}
+
+// longReply is a reply whose rendered text runs past MaxQuoteRunes; longMarkdownQuote is
+// over MaxQuoteRunes as written but under it as it reads.
+var (
+	longReply = strings.Repeat("the **poller** keeps its `etag` between polls and ", 12) + "stops."
+	// 6 repeats: 305 runes as written, 269 as it reads.
+	longMarkdownQuote = strings.Repeat("the **poller** keeps its `etag` between polls and ", 6) + "stops"
+	trimmedLong       = trimmedWant("We settled it: " + strings.Repeat("the poller keeps its etag between polls and ", 12) + "stops.")
+)
+
+func stripMarkers(s string) string { return strings.NewReplacer("**", "", "`", "").Replace(s) }
+
+// trimmedWant is s cut at the last space within MaxQuoteRunes.
+func trimmedWant(s string) string {
+	r := []rune(s)[:MaxQuoteRunes+1]
+	i := len(r) - 1
+	for r[i] != ' ' {
+		i--
+	}
+	return string(r[:i])
+}
+
+// trimQuote cuts at the last space within MaxQuoteRunes, never under MinQuoteRunes.
+func TestTrimQuote(t *testing.T) {
+	word := strings.Repeat("a", MaxQuoteRunes+5)
+	for _, c := range []struct {
+		name, in, want string
+		trimmed        bool
+	}{
+		{name: "short", in: "short enough", want: "short enough"},
+		{name: "at the limit", in: strings.Repeat("x", MaxQuoteRunes), want: strings.Repeat("x", MaxQuoteRunes)},
+		{name: "a space right at the limit", in: strings.Repeat("x", MaxQuoteRunes) + " more", want: strings.Repeat("x", MaxQuoteRunes), trimmed: true},
+		{name: "at a word", in: strings.Repeat("é", MaxQuoteRunes-3) + " abcdef", want: strings.Repeat("é", MaxQuoteRunes-3), trimmed: true},
+		{name: "one long word", in: word, want: word[:MaxQuoteRunes], trimmed: true},
+		{name: "a space too early", in: "We " + word, want: ("We " + word)[:MaxQuoteRunes], trimmed: true},
+	} {
+		got, trimmed := trimQuote(c.in)
+		if got != c.want || trimmed != c.trimmed {
+			t.Errorf("%s: trimQuote = %q, %v; want %q, %v", c.name, got, trimmed, c.want, c.trimmed)
+		}
 	}
 }
 

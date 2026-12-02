@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
@@ -259,7 +260,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				{Name: "search", Type: String, Required: true, Description: "The search's id"},
 				{Name: "thread", Type: String, Required: true, Description: "The thread's id"},
 				{Name: "item", Type: String, Required: true, Description: "The message: #N as thread search and thread read print it, or its item id"},
-				{Name: "quote", Type: String, Required: true, Description: "The message's words exactly as they read rendered, without markdown markers, backticks or link targets (" + searchQuoteRange + " characters)"},
+				{Name: "quote", Type: String, Required: true, Description: "The message's words exactly as they read rendered, without markdown markers, backticks or link targets (" + searchQuoteRange + " characters); a longer one is trimmed at a word"},
 				{Name: "why", Type: String, Required: true, Description: "One short line: why it answers the question"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
@@ -270,6 +271,10 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				}
 				h := res.Msg.GetHit()
 				msg := fmt.Sprintf("hit [%d] accepted: #%d of %s", h.GetN(), h.GetOrdinal(), cmpName(h.GetThreadName(), h.GetThreadId()))
+				if res.Msg.GetQuoteTrimmed() {
+					// Not refused: the hit keeps the quote's start (thread.MaxQuoteRunes, as it reads).
+					msg += fmt.Sprintf("; the quote was too long, so it was trimmed at a word to its first %d characters: %q", utf8.RuneCountInString(h.GetQuote()), h.GetQuote())
+				}
 				if res.Msg.GetLeft() == 0 {
 					msg += "; that was the last one a search keeps: write your answer now"
 				} else {

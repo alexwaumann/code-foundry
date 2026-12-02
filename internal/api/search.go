@@ -313,7 +313,7 @@ func (h *Search) Report(ctx context.Context, req *connect.Request[v1.ReportSearc
 	if err != nil {
 		return nil, searchError(err)
 	}
-	return connect.NewResponse(&v1.ReportSearchHitResponse{Hit: searchHitToProto(hit), Left: int32(left)}), nil
+	return connect.NewResponse(&v1.ReportSearchHitResponse{Hit: searchHitToProto(hit), Left: int32(left), QuoteTrimmed: hit.QuoteTrimmed}), nil
 }
 
 func searchError(err error) error {

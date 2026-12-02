@@ -594,9 +594,11 @@ func describeRequest(it *v1.ThreadItem) string {
 	return out
 }
 
-// FormatThreadItems renders a thread's items as a readable log, one entry per item
-// (indented under the Agent call for a subagent's). full prints whole texts, tool
-// inputs and outputs; otherwise each is cut to one line.
+// FormatThreadItems renders a thread's items as a readable log, one entry per item. A
+// subagent's is indented under the Agent call and tagged [subagent] after its #N, so a
+// reader cannot take it for the thread's own (agent search's run quoted one, which search
+// does not cover). full prints whole texts, tool inputs and outputs; otherwise each is cut
+// to one line.
 func FormatThreadItems(snap *v1.ThreadItemsSnapshot, full bool) string {
 	var sb strings.Builder
 	line := func(s string) string {
@@ -613,11 +615,11 @@ func FormatThreadItems(snap *v1.ThreadItemsSnapshot, full bool) string {
 		return first
 	}
 	for _, it := range snap.GetItems() {
-		indent := ""
+		indent, tag := "", ""
 		if it.GetParentToolUseId() != "" {
-			indent = "    "
+			indent, tag = "    ", "[subagent] "
 		}
-		prefix := fmt.Sprintf("%s#%d ", indent, it.GetOrdinal())
+		prefix := fmt.Sprintf("%s#%d %s", indent, it.GetOrdinal(), tag)
 		var body string
 		switch {
 		case it.GetUserMessage() != nil:
