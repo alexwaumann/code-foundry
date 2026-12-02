@@ -61,10 +61,15 @@ jobs:
     if: github.event_name != 'pull_request'
     # macOS only: the gui package links Wails (cgo + WebKit), and the product is macOS-only.
     runs-on: macos-latest
-    timeout-minutes: 20
+    # The suite takes about 19 minutes on the 3-core runner with a cold build cache
+    # (docs/notes/ci-go-test-timeout.md); the limit is there to stop a hang, not to cut a
+    # full run short.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-ghostty
+        with:
+          go-cache: test
       - run: make go-test
 
   go-lint:
@@ -74,6 +79,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-ghostty
+        with:
+          go-cache: lint
       - run: make go-lint
 
   frontend:

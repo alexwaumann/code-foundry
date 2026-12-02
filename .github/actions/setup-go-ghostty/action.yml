@@ -1,20 +1,52 @@
 name: setup-go-ghostty
 description: Go toolchain from go.mod plus the cached prebuilt libghostty-vt, the whisper.cpp build and the ripgrep binary (shared by ci and release).
+inputs:
+  go-cache:
+    description: >-
+      Name of a Go build and module cache that this job saves again on every commit
+      (ci's go-test and go-lint). Empty: setup-go's own cache, saved once per go.sum.
+    default: ""
 runs:
   using: composite
   steps:
     # Reads the `toolchain` directive (go1.26.x) from go.mod.
     - uses: actions/setup-go@v7
+      id: setup-go
       with:
         go-version-file: go.mod
         # Go bakes the pkg-config link paths of libghostty-vt and whisper.cpp into compiled
         # cgo packages without keying on them. The Makefile names both pins in
         # CGO_CPPFLAGS, which Go does key on; keying the cache on the pins as well drops
         # entries no pin uses any more.
+        cache: ${{ inputs.go-cache == '' }}
         cache-dependency-path: |
           go.sum
           scripts/ghostty-vt.sh
           scripts/whisper-cpp.sh
+
+    # setup-go's cache is saved once per go.sum and never again, so a job that builds the
+    # whole tree recompiles every package changed since go.sum last did (two weeks of
+    # merges, in the sweep that first timed out). A named cache is saved under the commit
+    # and restored from the newest earlier save, so a sweep compiles only what changed
+    # since the sweep before it. Go drops build cache entries unused for five days, which
+    # bounds what is saved. The pins are in the key for the reason given above.
+    - name: go cache paths
+      if: inputs.go-cache != ''
+      id: go-paths
+      shell: bash
+      run: |
+        echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+        echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v6
+      if: inputs.go-cache != ''
+      with:
+        path: |
+          ${{ steps.go-paths.outputs.build }}
+          ${{ steps.go-paths.outputs.mod }}
+        key: go-${{ inputs.go-cache }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('scripts/ghostty-vt.sh', 'scripts/whisper-cpp.sh') }}-${{ github.sha }}
+        restore-keys: |
+          go-${{ inputs.go-cache }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('scripts/ghostty-vt.sh', 'scripts/whisper-cpp.sh') }}-
 
     # libghostty-vt (static), the official prebuilt release, cached on its version and
     # sha256 (the key). The script installs into a per-user cache dir outside the
