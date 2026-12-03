@@ -3,6 +3,7 @@
  * The page is a page of the command palette (components/palette/GotoThread.tsx).
  */
 import type { GotoThreadCandidate } from "@/lib/gotoThread";
+import { inSidebar } from "@/lib/inSidebar";
 import { isSnoozed } from "@/lib/snooze";
 import { threadRowModel } from "@/lib/threadRow";
 import { spaceOfThread, useLayoutStore } from "./layout";
@@ -36,8 +37,9 @@ export function openGotoThread(threadId: string): void {
 }
 
 /**
- * The page's candidates as the stores hold them now: the user's threads (ThreadsData.order,
- * owned ones left out), each with its place as the sidebar names it (the workspace set's
+ * The page's candidates as the stores hold them now: the user's top-level threads
+ * (ThreadsData.order, owned ones left out; a thread another thread created is its creator's
+ * and is not listed, as in the sidebar: lib/inSidebar), each with its place as the sidebar names it (the workspace set's
  * label, the project, or "No project"; lib/threadRow), whether it is in the window's current
  * space, and its linked pull requests' numbers. A getter, not a hook: the page ranks once
  * when it opens and again when a thread is added or removed, so working threads do not
@@ -51,7 +53,7 @@ export function gotoCandidatesNow(): GotoThreadCandidate[] {
   const out: GotoThreadCandidate[] = [];
   for (const id of order) {
     const t = byId[id];
-    if (t === undefined) continue;
+    if (t === undefined || !inSidebar(t, byId)) continue;
     const m = threadRowModel({ ...t, projectCount: t.projectIds.length }, projects, workspaces);
     out.push({
       id,
