@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PullRequestView } from "@/api/gh";
-import { PR_ROWS, prCandidates, prEnterPicks, prItems, prPool, prScore, THREAD_ROWS, threadCandidates, threadItems, threadScore, type ThreadCandidate } from "./tagCandidates";
+import { knownPullRequests, type KnownPr, type LinkedPrRef } from "./knownPrs";
+import { PR_ROWS, prCandidates, prEnterPicks, prItems, prScore, THREAD_ROWS, threadCandidates, threadItems, threadScore, type ThreadCandidate } from "./tagCandidates";
 
 const thread = (id: string, name: string, o: Partial<ThreadCandidate> = {}): ThreadCandidate => ({
   id,
@@ -13,7 +14,11 @@ const thread = (id: string, name: string, o: Partial<ThreadCandidate> = {}): Thr
 });
 
 const pr = (slug: string, number: number, title: string, o: Partial<PullRequestView> = {}): PullRequestView =>
-  ({ repoSlug: slug, number, title, state: "open", draft: false, updatedAtMs: 0, partial: false, ...o }) as PullRequestView;
+  ({ repoSlug: slug, number, title, state: "open", draft: false, updatedAtMs: 0, partial: false, url: "", ...o }) as PullRequestView;
+
+/** The known list of these reads and links (lib/knownPrs.ts). */
+const known = (prs: readonly PullRequestView[], linked: readonly LinkedPrRef[] = []): KnownPr[] => knownPullRequests([prs], linked);
+const link = (slug: string, number: number): LinkedPrRef => ({ slug, number, url: `https://github.com/${slug}/pull/${String(number)}` });
 
 describe("threadScore", () => {
   it.each([
@@ -95,20 +100,8 @@ describe("prScore", () => {
   });
 });
 
-describe("prPool", () => {
-  it("keeps the asked repositories' pull requests once each (any case), skips partial ones", () => {
-    const a = pr("Alex/CF", 1, "one");
-    const dup = pr("alex/cf", 1, "one again");
-    const other = pr("other/x", 2, "two");
-    const partial = pr("alex/cf", 3, "", { partial: true });
-    const b = pr("alex/cf", 4, "four");
-    expect(prPool([[a, other], [dup, partial, b]], ["alex/cf"])).toEqual([a, b]);
-    expect(prPool([[a]], [])).toEqual([]);
-  });
-});
-
 describe("prCandidates", () => {
-  const pool = [
+  const pool = known([
     pr("o/r", 120, "chore: bump", { state: "merged", updatedAtMs: 90 }),
     pr("o/r", 12, "feat: resize", { updatedAtMs: 10 }),
     pr("o/r", 125, "fix: resize race", { updatedAtMs: 50 }),
@@ -116,7 +109,7 @@ describe("prCandidates", () => {
     pr("o/r", 127, "x", { state: "closed", updatedAtMs: 99 }),
     pr("o/r", 128, "y", { updatedAtMs: 1 }),
     pr("o/r", 129, "z", { updatedAtMs: 2 }),
-  ];
+  ]);
   const numbers = (query: string) => prCandidates(pool, query).map((p) => p.number);
 
   it("the exact number first, then numbers starting with it: open ones, then the most recently updated; at most five", () => {
@@ -132,17 +125,44 @@ describe("prCandidates", () => {
     expect(numbers("999")).toEqual([]);
     expect(numbers("")).toEqual([]);
   });
+
+  it("every repository; among equal matches the draft's own repositories first (any case)", () => {
+    const both = known([pr("other/x", 7, "a", { updatedAtMs: 99 }), pr("o/r", 7, "b", { updatedAtMs: 1 }), pr("o/r", 70, "c", { updatedAtMs: 50 })]);
+    const keys = (own: readonly string[]) => prCandidates(both, "7", own).map((k) => k.key);
+    expect(keys([])).toEqual(["other/x#7", "o/r#7", "o/r#70"]);
+    expect(keys(["O/R"])).toEqual(["o/r#7", "other/x#7", "o/r#70"]);
+  });
+
+  it("a linked pull request nothing has read matches by number only", () => {
+    const pool = known([pr("o/r", 41, "fix: linked")], [link("o/r", 42)]);
+    expect(prCandidates(pool, "4").map((k) => [k.number, k.pr === null])).toEqual([
+      [41, false],
+      [42, true],
+    ]);
+    expect(prCandidates(pool, "linked").map((k) => k.number)).toEqual([41]);
+  });
 });
 
 describe("prItems", () => {
   it("#N, the title with the typed text emphasized, a pull request tag", () => {
-    expect(prItems([pr("Alex/CF", 7, "Fix the Resize race")], "resize", false)).toEqual([
+    expect(prItems(known([pr("Alex/CF", 7, "Fix the Resize race")]), "resize")).toEqual([
       { key: "alex/cf#7", label: "#7", detail: "Fix the Resize race", emphasis: [[8, 14]], tag: { tagKind: "pr", slug: "alex/cf", number: 7 } },
     ]);
   });
 
-  it("a number query emphasizes nothing; several repositories show theirs as the hint", () => {
-    expect(prItems([pr("o/r", 7, "x")], "7", true)).toEqual([{ key: "o/r#7", label: "#7", hint: "o/r", detail: "x", tag: { tagKind: "pr", slug: "o/r", number: 7 } }]);
+  it("a number query emphasizes nothing; rows spanning several repositories show theirs as the hint", () => {
+    expect(prItems(known([pr("o/r", 7, "x"), pr("p/q", 7, "y")]), "7").map((i) => [i.key, i.hint, i.detail, i.emphasis])).toEqual([
+      ["o/r#7", "o/r", "x", undefined],
+      ["p/q#7", "p/q", "y", undefined],
+    ]);
+  });
+
+  it("a row with no title yet names its repository: as the detail in one repository, as the hint across several", () => {
+    expect(prItems(known([], [link("o/r", 42)]), "42").map((i) => [i.label, i.hint, i.detail])).toEqual([["#42", undefined, "o/r"]]);
+    expect(prItems(known([pr("p/q", 42, "y")], [link("o/r", 42)]), "42").map((i) => [i.label, i.hint, i.detail])).toEqual([
+      ["#42", "p/q", "y"],
+      ["#42", "o/r", ""],
+    ]);
   });
 });
 

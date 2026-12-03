@@ -4,6 +4,11 @@ Status: branch `cf/composer-thread-pr-tags`. Two tag kinds next to the skill (`/
 (`@`) tags of `composer-tags-1-daemon.md` … `composer-tags-4-files.md`: other threads under
 `@`, pull requests after `#`. Decisions by Alex, 2026-10-18.
 
+> Since 2026-12-03 the `#` candidates, the no-project `#` and the pull request tag's
+> tooltip follow `docs/notes/known-pull-requests.md` (one shared list over every
+> repository, project-wide lists, linked pull requests); the bullets below marked
+> *superseded* describe the first version.
+
 ## What landed
 
 | Path | What |
@@ -12,7 +17,7 @@ Status: branch `cf/composer-thread-pr-tags`. Two tag kinds next to the skill (`/
 | `gui/frontend/src/lib/prompt.ts` | `thread` and `pr` tags: tokens, labels, `threadLabel`, projection; neither is project-scoped (`tagProject` "") |
 | `gui/frontend/src/lib/completion.ts` | `#` trigger (`findTrigger`) |
 | `gui/frontend/src/lib/tagCandidates.ts` | matching, ranking, caps and rows for threads and pull requests (pure) |
-| `gui/frontend/src/components/compose/useRefSources.ts` | `useMentionSource` (threads + files under `@`), `usePrSource`, `usePrPool`, `useProjectSlugs` |
+| `gui/frontend/src/components/compose/useRefSources.ts` | `useMentionSource` (threads + files under `@`), `usePrSource`, `useProjectSlugs` (`usePrPool` replaced by `stores/knownPrs.ts`) |
 | `gui/frontend/src/components/compose/useTagInfo.ts` | what a thread or pull request chip shows (shared by the composer and the bubble) |
 | `components/compose/{TagView,tagContext,tagStyle,useCompletion}.ts(x)`, `thread/UserBubble.tsx`, `lib/userMessage.ts` | chips, node attrs (`slug`, `number`), accents, `quietEmpty`, bubble pieces |
 | `gui/frontend/e2e/composer-{threads,prs}.spec.ts` | mock e2e |
@@ -52,12 +57,12 @@ Status: branch `cf/composer-thread-pr-tags`. Two tag kinds next to the skill (`/
   the same query the file search answered, so both groups move together while the debounced
   search catches up. Empty text "No threads or files match". Composers without a project
   (and a daemon without SearchFiles) now get `@` for threads alone ("No threads match");
-  `#` stays off there (no repository).
+  `#` stays off there (no repository). *Superseded: `#` is on there now.*
 * **Pull request token** `[#123](cf-pr://<owner>/<repo>/123)`, slug lower case (the gh
   store's normalisation); projection `owner/repo#123`, which gh and Claude both read. A
   letter, digit or underscore right against the chip gets a space on that side
   (`see`+chip would have projected `seeowner/repo#123`, chip+`s` `owner/repo#123s`).
-* **Pull request candidates**: the draft's projects' GitHub slugs (primary, Also in, or
+* **Pull request candidates** (*superseded*: see known-pull-requests.md): the draft's projects' GitHub slugs (primary, Also in, or
   workspace members). The pool is what the GUI already reads: the viewer's dashboards
   (`GetDashboard`, "tracked": authored, review requested, reviewed, merged in the last 7
   days) plus any branch list already cached for a thread or worktree on screen. Nothing new

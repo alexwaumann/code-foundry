@@ -76,13 +76,12 @@ import { useWorkspacesStore } from "@/stores/workspaces";
 
 const SEP = "\u0001";
 
-/** What starts a completion in the prompt: "/" for skills, "@" for threads and files, "#" for pull requests. */
-const TRIGGERS: readonly TriggerChar[] = ["/", "@", "#"];
 /**
- * Without a project "/" and "@" for threads only: files would come from the home
- * directory, which is never indexed, and there is no repository for "#".
+ * What starts a completion in the prompt: "/" for skills, "@" for threads and files, "#" for
+ * pull requests. Without a project too: "@" then lists threads only (files would come from
+ * the home directory, which is never indexed), and "#" every repository's pull requests.
  */
-const HOME_TRIGGERS: readonly TriggerChar[] = ["/", "@"];
+const TRIGGERS: readonly TriggerChar[] = ["/", "@", "#"];
 const NO_TRIGGERS: readonly TriggerChar[] = [];
 
 /** Model and effort the composer starts with: the settings defaults, else the registry's (Sonnet 5, medium). */
@@ -569,7 +568,7 @@ function ComposerCard({
               onPasteFiles={attach}
               onPreviewChip={(id, el) => openPreview(draftKey, id, el)}
               // The open picker filters on the text: no completion meanwhile.
-              triggers={picker.card.open ? NO_TRIGGERS : home ? HOME_TRIGGERS : TRIGGERS}
+              triggers={picker.card.open ? NO_TRIGGERS : TRIGGERS}
               onTrigger={completion.onTrigger}
               onCompletionKey={completion.onKey}
               completionAria={picker.aria ?? completion.aria}

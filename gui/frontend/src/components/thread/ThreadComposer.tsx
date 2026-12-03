@@ -51,12 +51,12 @@ import { TranscriptDeletedNote } from "./TranscriptDeleted";
 import { AskStrip } from "@/components/needs/AskStrip";
 import { PendingPrompts, type PromptKeys } from "./PendingPrompt";
 
-const TRIGGERS: readonly TriggerChar[] = ["/", "@", "#"];
 /**
- * A thread without a project: "/" and "@" for other threads only (files would come from
- * its cwd, the home directory, which is never indexed; no repository for "#").
+ * "/", "@" and "#", in a thread without a project too: "@" then lists other threads only
+ * (files would come from its cwd, the home directory, which is never indexed), and "#"
+ * every repository's pull requests.
  */
-const HOME_TRIGGERS: readonly TriggerChar[] = ["/", "@"];
+const TRIGGERS: readonly TriggerChar[] = ["/", "@", "#"];
 const NO_TRIGGERS: readonly TriggerChar[] = [];
 
 /**
@@ -389,7 +389,7 @@ export function ThreadComposer({
               onPasteFiles={attach}
               onPreviewChip={(id, el) => openPreview(draftKey, id, el)}
               // The open picker filters on the text: no completion meanwhile.
-              triggers={picker.card.open ? NO_TRIGGERS : sources.noProject ? HOME_TRIGGERS : TRIGGERS}
+              triggers={picker.card.open ? NO_TRIGGERS : TRIGGERS}
               onTrigger={completion.onTrigger}
               onCompletionKey={completion.onKey}
               completionAria={picker.aria ?? completion.aria}

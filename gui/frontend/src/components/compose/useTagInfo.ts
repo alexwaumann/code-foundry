@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { prStateLook } from "@/components/prs/prState";
 import { useNow } from "@/lib/clock";
@@ -7,7 +6,7 @@ import { statusLine, statusText } from "@/lib/statusLine";
 import { NO_PROJECT } from "@/lib/threadRow";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
-import { usePrPool } from "./useRefSources";
+import { useKnownPullRequest } from "@/stores/knownPrs";
 import { PR_ACCENT } from "./tagStyle";
 
 /** What a thread tag shows (the composer's and the sent bubble's): its current name, project and status. */
@@ -39,7 +38,7 @@ export function useThreadTagInfo(id: string, label: string): ThreadTagInfo {
 
 /** What a pull request tag shows: its title and its state's accent (the PR rows' colour). */
 interface PrTagInfo {
-  /** "" when the pull request is not among those the GUI knows. */
+  /** "" when no read the GUI holds has it (unknown, or only a partial poll row). */
   title: string;
   /** The `--chip-accent` class for its state (unknown: muted). */
   accent: string;
@@ -48,9 +47,8 @@ interface PrTagInfo {
 }
 
 export function usePrTagInfo(slug: string, number: number): PrTagInfo {
-  const slugs = useMemo(() => [slug.toLowerCase()], [slug]);
-  const pool = usePrPool(slugs, true);
-  const pr = pool.find((p) => p.number === number);
+  // The shared list's read of it (stores/knownPrs.ts), so the tooltip says what the `#` card said.
+  const pr = useKnownPullRequest(slug, number);
   const look = prStateLook(pr?.state ?? null, pr?.draft ?? false);
   return { title: pr?.title ?? "", accent: PR_ACCENT[look.tone], state: look.label };
 }

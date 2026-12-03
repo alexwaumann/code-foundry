@@ -50,7 +50,7 @@ export function fresher<T extends Pick<PullRequestView, "updatedAtMs">>(a: T | n
 /**
  * The pull request with `key` (pullRequestKey) in the lists, the first list that has it
  * winning; null when none does. A poll's partial entry (only its fingerprint known) does
- * not count, as in the composer's pool (lib/tagCandidates `prPool`).
+ * not count: the tag reads complete rows (a picker keeps one when nothing else has it, lib/knownPrs).
  */
 export function findLinkedPr(lists: readonly (readonly PullRequestView[])[], key: string): PullRequestView | null {
   for (const list of lists) {
