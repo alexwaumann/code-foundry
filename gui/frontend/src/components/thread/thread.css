@@ -998,8 +998,12 @@ html[data-thread-width="full"] {
    docs/notes/worker-card.md): a title line (a fold toggle once frozen), then a line per
    worker that opens its thread: the mark and the name, which takes the width, the state's
    word and how long it worked at the right. */
+.cf-thread {
+  /* The space above a worker card: its pinned line's track starts that far under the row's top (Timeline StickTrack). */
+  --wcard-top: 6px;
+}
 .cf-thread .wcard {
-  margin: 6px 0 12px;
+  margin: var(--wcard-top) 0 12px;
   border: 1px solid var(--cf-border);
   border-radius: 10px;
   overflow: hidden;
@@ -1041,6 +1045,82 @@ html[data-thread-width="full"] {
 }
 .cf-thread .wcard .wh[aria-expanded="true"] .chev {
   transform: rotate(90deg);
+}
+/* While it works: the working circle before the title. */
+.cf-thread .wcard .wh .mk {
+  flex: none;
+  width: 11px;
+  height: 11px;
+}
+/* The pinned line's chevron (WorkerPin), at the end; its place is kept empty in the flow, so pinning moves nothing. */
+.cf-thread .wcard .wh .pc {
+  display: flex;
+  flex: none;
+  width: 12px;
+}
+.cf-thread .wcard .wh .pc .chev.up,
+.cf-thread .wcard .wh[aria-expanded="true"] .pc .chev.up {
+  transform: rotate(180deg);
+}
+.cf-thread .wcard .wh[aria-expanded] .pc .chev:not(.up) {
+  transform: none;
+}
+/* The card's own title while the list draws it as the pinned line, exactly over it. */
+.cf-thread .wcard .wh-under {
+  visibility: hidden;
+}
+/* ---------- the live card's title line, kept in sight (WorkerPin.tsx, lib/workerPin.ts,
+   docs/notes/worker-card-under-header.md). The track runs from the card's title line to the
+   list's end and takes no pointer; the line in it sticks under the scroll area's top edge
+   (under the find bar while that is open: --wpin-top, ThreadPane). It is the card's top: the same box as
+   the card's (its border, the title line), its own bottom border lying on the card's first
+   line's top one, opaque so the card's lines go under it. Its bottom corners round as the card's last
+   line slides under it (--pin-r). Under the find bar and the thread info card (the list's
+   pinned layer, z-index 10). */
+.cf-thread .stick-track {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  /* Nothing above the card's title line: the skirt below only covers what went under the pinned line. */
+  clip-path: inset(0 -32px -32px -32px);
+}
+.cf-thread .wcard.wpin {
+  position: sticky;
+  top: var(--wpin-top, 0px);
+  margin: 0;
+  overflow: visible;
+  border-radius: 10px 10px var(--pin-r, 0px) var(--pin-r, 0px);
+  background: var(--cf-surface);
+  pointer-events: auto;
+}
+/* Held under the find bar (--wpin-top), what scrolled under the line would show again in the
+   band above it: the skirt covers that band, up to the card's title line (the track's clip). */
+.cf-thread .wcard.wpin::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: calc(100% + 1px);
+  height: var(--wpin-top, 0px);
+  background: var(--cf-surface);
+}
+.cf-thread .wpin > .wh {
+  border-radius: 9px 9px max(0px, calc(var(--pin-r, 0px) - 1px)) max(0px, calc(var(--pin-r, 0px) - 1px));
+}
+.cf-thread .wpin[data-open] > .wh {
+  border-radius: 9px 9px 0 0;
+}
+.cf-thread .wpin[data-open] {
+  border-radius: 10px;
+  box-shadow: 0 6px 16px oklch(0 0 0 / 12%);
+}
+.dark .cf-thread:not(:where(.light *)) .wpin[data-open] {
+  box-shadow: 0 6px 16px oklch(0 0 0 / 45%);
+}
+.cf-thread .wpin-lines {
+  max-height: min(60vh, 400px);
+  overflow-y: auto;
+  border-radius: 0 0 9px 9px;
 }
 .cf-thread .wcard .wl {
   display: grid;

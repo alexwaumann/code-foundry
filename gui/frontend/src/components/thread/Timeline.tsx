@@ -9,15 +9,17 @@ import { registerTimeline } from "@/stores/cite";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkers } from "@/stores/lineage";
 import { workerRuns } from "@/lib/workerRuns";
+import { pinIndex } from "@/lib/workerPin";
 import { heldScroll, spacerAfterGrowth } from "@/lib/timelineHold";
 import { keepTimelinePlace, placeRow, placeTop, timelinePlace, type TimelinePlace } from "@/lib/timelinePlace";
 import { scrollIntent, type ScrollSample } from "@/lib/scrollIntent";
-import { FoldInPlaceContext, HoldTopContext, KeepRowContext } from "./context";
+import { FoldInPlaceContext, HoldTopContext, KeepRowContext, PinnedCardContext } from "./context";
 import { PromptRail } from "./PromptRail";
 import { RowBoundary } from "./RowError";
 import { TimelineRowView } from "./rows";
 import type { TimelineBridge } from "./timelineBridge";
 import { createTurnActivity, TurnActivityContext, turnActivityHandlers } from "./turnActivity";
+import { WorkerPin } from "./WorkerPin";
 import { cn } from "@/lib/utils";
 
 /** Within this many px of the bottom the list follows new content. */
@@ -149,6 +151,11 @@ export function Timeline({
   pinnedLayer?: ReactNode;
 }) {
   const rows = useRows(threadId, working, strips);
+  // The live worker card's title line, kept in sight at the top (WorkerPin, docs/notes/worker-card-under-header.md).
+  const pinAt = useMemo(() => pinIndex(rows), [rows]);
+  const pinRow = rows[pinAt];
+  const pinKey = pinRow?.key ?? "";
+  const stick = useMemo(() => (pinRow?.type === "workers" ? { index: pinAt, offset: "var(--wcard-top)", node: <WorkerPin row={pinRow} /> } : undefined), [pinAt, pinRow]);
   const overlay = useCallback(
     (o: TimelineOverlay<TimelineRow>) => <PromptRail threadId={threadId} list={o.list} rows={o.rows} bottomInset={o.bottomInset} />,
     [threadId],
@@ -170,20 +177,23 @@ export function Timeline({
     [bridge],
   );
   return (
-    <TimelineList
-      threadId={threadId}
-      rows={rows}
-      bottomInset={bottomInset}
-      renderRow={renderTimelineRow}
-      turns
-      turnOf={turnOf}
-      place={threadId}
-      unfold={unfold}
-      inset={inset}
-      overlay={rail ? overlay : undefined}
-      pinnedLayer={pinnedLayer}
-      bridge={bridge}
-    />
+    <PinnedCardContext.Provider value={pinKey}>
+      <TimelineList
+        threadId={threadId}
+        rows={rows}
+        bottomInset={bottomInset}
+        renderRow={renderTimelineRow}
+        turns
+        turnOf={turnOf}
+        place={threadId}
+        unfold={unfold}
+        inset={inset}
+        overlay={rail ? overlay : undefined}
+        pinnedLayer={pinnedLayer}
+        bridge={bridge}
+        stick={stick}
+      />
+    </PinnedCardContext.Provider>
   );
 }
 
@@ -203,6 +213,22 @@ function unfoldTurnOf(threadId: string): (rows: readonly TimelineRow[], itemId: 
 
 function renderTimelineRow(row: TimelineRow) {
   return <TimelineRowView row={row} />;
+}
+
+/** TimelineList's `stick` track: from the row's measured top (plus the offset) to the list's end, the row's insets left and right. */
+function StickTrack({ v, stick, inset }: { v: { getTotalSize(): number; measurementsCache: VirtualItem[] }; stick: { index: number; offset: string; node: ReactNode }; inset: number }) {
+  const total = v.getTotalSize();
+  const start = measurements(v)[stick.index]?.start;
+  if (start === undefined) return null;
+  return (
+    <div
+      className="stick-track"
+      data-testid="thread-stick-track"
+      style={{ left: inset, right: inset, top: `calc(${String(start)}px + ${stick.offset})`, height: `calc(${String(total - start)}px - ${stick.offset})` }}
+    >
+      {stick.node}
+    </div>
+  );
 }
 
 /** A row of a TimelineList: its stable key and its type (the estimate's and the turn spacing's). */
@@ -249,6 +275,7 @@ export function TimelineList<R extends ListRow>({
   overlay,
   pinnedLayer,
   bridge,
+  stick,
 }: {
   threadId: string;
   rows: readonly R[];
@@ -288,6 +315,14 @@ export function TimelineList<R extends ListRow>({
   pinnedLayer?: ReactNode;
   /** Jump to bottom is the composer row's (ComposerRow): the list tells it when it is away and draws no chip. */
   bridge?: TimelineBridge | undefined;
+  /**
+   * What stands in for a row's top line and sticks under the list's top edge once that row
+   * scrolls above it (the live worker card's title, WorkerPin): drawn first in the rows'
+   * column, in a track from the row's top plus `offset` (a CSS length) to the list's end,
+   * placed from the virtualizer's measurements, so it is there whether the row is mounted or
+   * not. It sticks natively (`position: sticky` inside the track), with no frame of lag.
+   */
+  stick?: { index: number; offset: string; node: ReactNode } | undefined;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -745,15 +780,16 @@ export function TimelineList<R extends ListRow>({
             </div>
           )}
           <div ref={innerRef} className="col" role="log" aria-label="Conversation" style={{ position: "relative", height: v.getTotalSize() }} {...activityHandlers}>
+            {stick && <StickTrack v={v} stick={stick} inset={inset} />}
             {v.getVirtualItems().map((vi) => {
               const row = rows[vi.index];
               if (!row) return null;
               // The last row of a turn before the next one gets the space between turns.
               const next = rows[vi.index + 1];
               // Not the setup's row: it takes no height until its lines show, and a space there would move the message below.
-              // A card and the other threads' lines under it are one block: the space goes above the first of them.
+              // A card and the other threads' lines under it are one block: after a turn's end, the space goes above the first of them (under a turn's header they are inside the turn).
               const block = (t: string | undefined) => t === "workers" || t === "peer";
-              const turnEnd = row.type !== "user" && row.type !== "system" && row.type !== "setup" && (next?.type === "user" || next?.type === "system" || (block(next?.type) && !block(row.type)));
+              const turnEnd = row.type !== "user" && row.type !== "system" && row.type !== "setup" && (next?.type === "user" || next?.type === "system" || (block(next?.type) && row.type === "gutter"));
               return (
                 <div
                   key={vi.key}

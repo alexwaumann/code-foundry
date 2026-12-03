@@ -6,7 +6,9 @@
  * a **run** is the turns of this thread that its workers started (their wakes, a worker's
  * `thread ask`, a worker's `thread send`) after a turn the user started and up to the
  * user's next message. In place of each of those turns' note and header the run has one
- * card where it begins (right after the user's turn), and the replies stack under it:
+ * card, the first thing under the user's turn's header (from the moment the turn started
+ * its first worker, or at once for workers carried over), and the replies stack under the
+ * turn's own reply:
  * a turn of the run that ended with a message leaves that message and its gutter (whose
  * steps count opens the turn's work); one with nothing for the user leaves nothing.
  *
@@ -252,9 +254,11 @@ export function workerRuns(rows: TimelineRow[], ctx: RunContext): TimelineRow[] 
     const ex = exchanges(seg, peerOf, roleOf, answers);
     const isRun = (b: Block) => b.role === "worker" || ex.run.has(b);
     const runs = seg.blocks.filter((b) => b.role === "worker");
-    // Where the card goes: after the user's turn once it ended (or something came after it); with no user turn, at the run.
-    const after = seg.anchor && (seg.anchor.ended || seg.blocks.length > 0) ? seg.anchor : null;
-    const at = after ?? runs[0] ?? null;
+    // Where the card goes: right under the user's turn's (first) header, from the moment it has a line; with no user turn, at the run.
+    const anchorRows = seg.anchor ? seg.anchor.rows.filter((r) => !ex.hidden.has(r)) : [];
+    const head = seg.anchor ? cardPlace(anchorRows, seg.anchor === lastBlock && !seg.anchor.ended) : -1;
+    const after = seg.anchor && head >= 0 ? seg.anchor : null;
+    const at = seg.anchor ? after : (runs[0] ?? null);
     let card: WorkersRow | null = null;
     if (at) {
       const lines = cardLines(events, ctx.workers, known, start, live ? null : end, live);
@@ -274,8 +278,8 @@ export function workerRuns(rows: TimelineRow[], ctx: RunContext): TimelineRow[] 
     }
     // The other threads' lines: under the turn that first sent (once it ended, or something came after it), or above the turn an answer opened.
     const segKey = seg.anchor ? seg.anchor.turn || (seg.anchor.rows[0]?.key ?? "") : "";
-    const peerRows = (b: Block, before: boolean): TimelineRow[] => {
-      if (!before && !b.ended && b === lastBlock) return [];
+    const peerRows = (b: Block, before: boolean, now = false): TimelineRow[] => {
+      if (!now && !before && !b.ended && b === lastBlock) return [];
       return ex.order.flatMap((id) => {
         const place = ex.place.get(id);
         if (place?.block !== b || place.before !== before) return [];
@@ -286,9 +290,12 @@ export function workerRuns(rows: TimelineRow[], ctx: RunContext): TimelineRow[] 
       });
     };
     const shown = (r: TimelineRow) => !ex.hidden.has(r);
-    if (seg.anchor) out.push(...seg.anchor.rows.filter(shown));
-    if (card && after) out.push(card);
-    if (seg.anchor) out.push(...peerRows(seg.anchor, false));
+    if (card && after) {
+      // The card, then the other threads' lines the turn started (directly under it), then the turn's work.
+      out.push(...anchorRows.slice(0, head), card, ...peerRows(after, false, true), ...anchorRows.slice(head));
+    } else if (seg.anchor) {
+      out.push(...anchorRows, ...peerRows(seg.anchor, false));
+    }
     for (const b of seg.blocks) {
       if (card && !after && b === at) out.push(card);
       out.push(...peerRows(b, true));
@@ -310,6 +317,23 @@ export function workerRuns(rows: TimelineRow[], ctx: RunContext): TimelineRow[] 
     if (g?.type === "gutter" && !out.slice(last + 1).some((r) => r.type === "header" && r.live)) out[last] = { ...g, latest: true };
   }
   return out;
+}
+
+/**
+ * Where a run's card goes in its user turn's rows (by index): right under the turn's
+ * header, the first one of a turn split at steers, so it is the first thing under
+ * "Working" while the turn runs and stays there when it ends (and when a steer splits it).
+ * A turn with no header (it never ran: stopped before Claude started it) has it under its
+ * messages; the open turn at the end that has no header yet (Claude has not started it) has
+ * none until it does (-1), or the header would come in above the card and move it.
+ */
+function cardPlace(rows: readonly TimelineRow[], open: boolean): number {
+  const h = rows.findIndex((r) => r.type === "header");
+  if (h >= 0) return h + 1;
+  if (open) return -1;
+  let i = 0;
+  while (i < rows.length && (rows[i]?.type === "user" || rows[i]?.type === "setup")) i++;
+  return i;
 }
 
 /** A run's exchanges with other threads (lib/peerLines). */

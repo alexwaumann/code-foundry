@@ -66,7 +66,10 @@ included). Frozen: the freeze time.
   `reply_item_id`, from any run). Otherwise it is a From row and opens a turn of its own, which
   is no run turn. A message from this thread's creator still counts as the user's, and a
   worker's is the card's.
-* **Where a line goes**: under the turn that first sent to that thread, once that turn ended
+* **Where a line goes** (with a worker card, corrected 2026-12-03 by
+  `worker-card-under-header.md`: a line the user's turn started goes directly under the card,
+  under the turn's header, from the moment the turn sends; with no card, as follows):
+  under the turn that first sent to that thread, once that turn ended
   (or something came after it), as the card waits for the user's turn to end; a line that
   starts with an answer from an earlier run goes above the turn that answer opened. With a
   card at the same place, the card first.

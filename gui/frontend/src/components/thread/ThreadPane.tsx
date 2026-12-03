@@ -115,7 +115,8 @@ function ThreadBody({ threadId }: { threadId: string }) {
     <ThreadContext.Provider value={ctx}>
       <section className="cf-thread flex min-h-0 min-w-0 flex-1 flex-col outline-none" tabIndex={-1} aria-label="Thread" data-thread-id={threadId} data-testid="thread-pane" data-region="content">
         {shellPane && !shellPane.headed && <ThreadHeader threadId={threadId} paneId={shellPane.paneId} />}
-        {/* The find bar (thread.find) sits where the card starts, which moves down under it (--ti-find), inline or floating.
+        {/* The find bar (thread.find) sits where the card starts, which moves down under it (--ti-find), inline or floating;
+            so does the live worker card's pinned line (--wpin-top, WorkerPin).
             Clipped: in a pane narrower than a thread's minimum (200% zoom in a small window) the composer's
             footer stacks and its dock grows taller than this box; it would cover the header above. */}
         <div
@@ -123,7 +124,7 @@ function ThreadBody({ threadId }: { threadId: string }) {
           ref={rowRef}
           data-testid="thread-pane-body"
           data-info-room={infoFits ? "" : undefined}
-          style={findOpen ? ({ "--ti-find": "var(--ti-find-open)" } as CSSProperties) : undefined}
+          style={findOpen ? ({ "--ti-find": "var(--ti-find-open)", "--wpin-top": "calc(var(--ti-find-open) + 12px)" } as CSSProperties) : undefined}
         >
           {/* The card lays over this column's right side (inside the list's scroller): the list, the dock, the chips and the page modal keep clear of it (--ti-inset) and the list's scrollbar stays at the pane's edge. */}
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" ref={bodyRef} data-ask-strip={askStrip || undefined} style={{ "--ti-inset": infoOpen && infoFits ? "var(--ti-card)" : "0px" } as CSSProperties}>

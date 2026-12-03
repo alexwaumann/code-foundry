@@ -1,5 +1,5 @@
 import { memo, useContext } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { StatusCircle } from "@/components/status/StatusCircle";
 import { Tip } from "@/components/ui/tooltip";
 import { useNowSelect } from "@/lib/clock";
@@ -8,11 +8,12 @@ import { sentTime } from "@/lib/format";
 import { rowToneClasses, rowToneDotClasses, statusTimeUnits } from "@/lib/statusRegistry";
 import type { WorkerLine, WorkersRow } from "@/lib/threadTimeline";
 import { cardTitle, WORKER_STATES } from "@/lib/workerRuns";
+import { pinnable } from "@/lib/workerPin";
 import { cn } from "@/lib/utils";
 import { openThread } from "@/stores/openThread";
 import { setTurnFolded } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
-import { KeepRowContext, useThreadCtx } from "./context";
+import { KeepRowContext, PinnedCardContext, useThreadCtx } from "./context";
 
 /** How long, in the sidebar's style ("4s", "12m", "1h 4m"). */
 function took(ms: number): string {
@@ -30,26 +31,16 @@ function took(ms: number): string {
 export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: WorkersRow }) {
   const { threadId } = useThreadCtx();
   const keep = useContext(KeepRowContext);
-  const ticking = row.live && row.end === null && row.start !== null;
-  const now = useNowSelect(1000, (n) => (ticking ? n : 0));
-  const right = row.live ? (row.start === null ? "" : took((row.end ?? now) - row.start)) : sentTime(row.end);
+  // The list draws this card's title line itself, pinned (WorkerPin): it lies over this one, which stays empty.
+  const drawnByList = useContext(PinnedCardContext) === row.key;
   const title = cardTitle(row);
   const open = row.live || !row.folded;
-  const head = (
-    <>
-      {!row.live && <ChevronRight className="chev" aria-hidden />}
-      <span className="ttl">{title}</span>
-      {right && (
-        <span className="rt" data-testid="thread-workers-time">
-          {right}
-        </span>
-      )}
-    </>
-  );
   return (
-    <div className="wcard" data-testid="thread-workers" data-live={row.live || undefined} data-folded={!open || undefined}>
+    <div className="wcard" data-testid="thread-workers" data-live={row.live || undefined} data-folded={!open || undefined} data-pin-source={drawnByList || undefined}>
       {row.live ? (
-        <div className="wh text-caption">{head}</div>
+        <div className={cn("wh text-caption", drawnByList && "wh-under")} aria-hidden={drawnByList || undefined}>
+          <CardHead row={row} pinned={false} />
+        </div>
       ) : (
         <button
           type="button"
@@ -61,7 +52,7 @@ export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: Workers
             setTurnFolded(threadId, row.key, open);
           }}
         >
-          {head}
+          <CardHead row={row} pinned={false} />
         </button>
       )}
       {open && row.lines.map((l) => <WorkerLineRow key={l.id} line={l} live={row.live} />)}
@@ -70,11 +61,37 @@ export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: Workers
 });
 
 /**
+ * A card's title line's contents: once frozen, the fold's chevron; while it works, the
+ * working circle; the title; the time at the right; and on a card that can pin, the
+ * pinned line's chevron at the end, its place kept empty in the flow so pinning moves
+ * nothing (WorkerPin).
+ */
+export function CardHead({ row, pinned, open = false }: { row: WorkersRow; pinned: boolean; open?: boolean }) {
+  const ticking = row.live && row.end === null && row.start !== null;
+  const now = useNowSelect(1000, (n) => (ticking ? n : 0));
+  const right = row.live ? (row.start === null ? "" : took((row.end ?? now) - row.start)) : sentTime(row.end);
+  const working = pinnable(row);
+  return (
+    <>
+      {!row.live && <ChevronRight className="chev" aria-hidden />}
+      {working && <StatusCircle tone="working" className="mk" aria-hidden />}
+      <span className="ttl">{cardTitle(row)}</span>
+      {right && (
+        <span className="rt" data-testid="thread-workers-time">
+          {right}
+        </span>
+      )}
+      {working && <span className="pc">{pinned && <ChevronDown className={cn("chev", open && "up")} aria-hidden />}</span>}
+    </>
+  );
+}
+
+/**
  * A worker's line: its state's mark, its name (the width is its; a tooltip only when cut),
  * its state's word and how long it has worked (this stretch). The line opens the worker's
  * thread, as a lineage row does.
  */
-function WorkerLineRow({ line, live }: { line: WorkerLine; live: boolean }) {
+export function WorkerLineRow({ line, live, onOpen }: { line: WorkerLine; live: boolean; onOpen?: () => void }) {
   const { threadId } = useThreadCtx();
   const name = useThreadsStore((s) => s.byId[line.id]?.name ?? null);
   const ticking = live && line.until === null && line.since !== null;
@@ -112,6 +129,7 @@ function WorkerLineRow({ line, live }: { line: WorkerLine; live: boolean }) {
       onClick={() => {
         // A worker opens as a preview from its lead, as the wake note's link does (stores/openThread.ts).
         openThread(line.id, { from: threadId });
+        onOpen?.();
       }}
     >
       {body}

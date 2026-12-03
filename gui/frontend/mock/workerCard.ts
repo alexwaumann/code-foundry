@@ -22,6 +22,13 @@
  * - passup-permission: as needs, but the lead's answer to W3's permission prompt was refused
  *   and its turn ended, so the app passed the prompt up to the user (mock/passUp.ts,
  *   docs/notes/pass-up-permission.md): the lead is in Needs you with it, docked in its pane.
+ * - running: the user's first turn still runs and no worker exists yet (the lead is reading).
+ *   Each step starts the next worker in that turn (W1, W2, W3: a `thread new` row and the
+ *   thread); the fourth ends the turn with its reply (scriptRunningStep).
+ * - next-turn: as live, then the user's next message just now; the lead works on it, so the
+ *   new turn runs with W3 carried over.
+ * - long: as live, then a long tail of turns W3's questions started, each with a reply (W3
+ *   keeps working), so at the bottom the live card is far above. A step adds one more.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { MessageOrigin, ToolCallStatus, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
@@ -30,8 +37,14 @@ import { PASSUP_PERMISSION, passUpItem, passUpPermissionItem, PASSUP_REQUEST } f
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
 type Over = Partial<ItemInit> & { at?: Date; until?: Date };
 
-export type WorkerCardState = "live" | "needs" | "frozen" | "passup" | "passup-working" | "passup-permission";
-export const WORKER_CARD_STATES: readonly WorkerCardState[] = ["live", "needs", "frozen", "passup", "passup-working", "passup-permission"];
+export type WorkerCardState = "live" | "needs" | "frozen" | "passup" | "passup-working" | "passup-permission" | "running" | "next-turn" | "long";
+export const WORKER_CARD_STATES: readonly WorkerCardState[] = ["live", "needs", "frozen", "passup", "passup-working", "passup-permission", "running", "next-turn", "long"];
+
+/** The scenarios whose lead is working when they are set up. */
+export const leadWorks = (state: WorkerCardState): boolean => state === "running" || state === "next-turn" || state === "passup-working";
+
+/** How many turns W3's questions started in "long". */
+export const LONG_ROUNDS = 24;
 
 /** The scenarios with W2's question passed up to the user. */
 export const passedUp = (state: WorkerCardState): boolean => state === "passup" || state === "passup-working";
@@ -68,6 +81,8 @@ const START = 26;
 /** The workers' states for a scenario. */
 export function workerPlans(state: WorkerCardState): WorkerPlan[] {
   const [w1, w2, w3] = WORKERS;
+  // The steps start them.
+  if (state === "running") return [];
   return [
     { ...w1, createdMin: START - 0.5, state: "done", atMin: 17 },
     { ...w2, createdMin: START - 0.5, state: passedUp(state) ? "working" : "done", atMin: passedUp(state) ? START - 0.5 : 11 },
@@ -112,6 +127,12 @@ export function scriptLead(s: WorkerCardScript, state: WorkerCardState): void {
   const [w1, w2, w3] = WORKERS;
   const bash = (command: string, output: string, at: Date) => s.tool("Bash", { command }, { output }, { at, until: new Date(at.getTime() + 1500) });
   const sec = (min: number, plus: number) => new Date(ago(min).getTime() + plus * 1000);
+
+  if (state === "running") {
+    s.it({ case: "userMessage", value: { text: RUNNING_PROMPT, attachments: [] } }, { at: ago(0.5) });
+    s.tool("Read", { file_path: "/Users/alex/code-foundry/internal/gh/poll.go" }, { output: "package gh\n…" }, { at: sec(0.5, 4), until: sec(0.5, 5) });
+    return;
+  }
 
   // The user's turn: three workers made.
   s.it({ case: "userMessage", value: { text: "Get the workers going on the three fixes: the PR row's project name, resizing across collapsed panes, and the code block header.", attachments: [] } }, { at: ago(START) });
@@ -177,6 +198,17 @@ export function scriptLead(s: WorkerCardScript, state: WorkerCardState): void {
     end(s, sec(1, 9), 9, 0.05);
     return;
   }
+  if (state === "next-turn") {
+    // The user's next message, just sent: the lead works on it (no turn end yet).
+    s.it({ case: "userMessage", value: { text: "While the code block one runs, also bump the cache key.", attachments: [] } }, { at: sec(0, -6) });
+    bash("rg -n cacheKey internal/gh", "internal/gh/cache.go:14: const cacheKey = \"v3\"", sec(0, -3));
+    return;
+  }
+  if (state === "long") {
+    // W3 keeps asking; each answer is a reply under the card.
+    for (let i = 0; i < LONG_ROUNDS; i++) scriptRound(s, i, sec(10, (i * 9 * 60) / LONG_ROUNDS));
+    return;
+  }
   if (state !== "frozen") return;
 
   // The user steps in: the card freezes; W3 carries over.
@@ -197,4 +229,35 @@ export function scriptStep(s: WorkerCardScript): void {
   s.tool("Bash", { command: "gh pr merge 801 --merge" }, { output: "✓ Merged pull request #801" }, { at: new Date(now + 1000), until: new Date(now + 2000) });
   s.it({ case: "assistantText", value: { text: "#801 is merged. All three fixes are in: #797, #798 and #801." } }, { at: new Date(now + 3000) });
   end(s, new Date(now + 4000), 4, 0.07);
+}
+
+/** The user's prompt in "running". */
+export const RUNNING_PROMPT = "Split the three fixes across worker threads: the PR row's project name, resizing across collapsed panes, and the code block header.";
+
+/** One of "long"'s turns: W3 asks at `at`, the lead answers it and says so. */
+export function scriptRound(s: WorkerCardScript, i: number, at: Date): void {
+  const w3 = WORKERS[2];
+  const plus = (secs: number) => new Date(at.getTime() + secs * 1000);
+  s.it(wakeItem(askWake(w3, at, `Question ${String(i + 1)}: should the header keep its copy button when the block is folded?`, "yes")), { at });
+  s.tool("Bash", { command: `code-foundry thread send --id ${w3.id} "Yes, keep it."` }, { output: `sent to thread ${w3.id}` }, { at: plus(3), until: plus(4) });
+  s.it(
+    { case: "assistantText", value: { text: `Answered the code block worker's question ${String(i + 1)}: the header keeps its copy button when the block is folded, as the other headers do.` } },
+    { at: plus(6) },
+  );
+  end(s, plus(7), 7, 0.02);
+}
+
+/**
+ * The step in "running" (World.stepWorkerCard): 0..2 start W1..W3 in the user's turn (the
+ * lead's `thread new` row; the world adds the thread), 3 ends the turn with its reply.
+ */
+export function scriptRunningStep(s: WorkerCardScript, step: number): void {
+  const now = Date.now();
+  const w = WORKERS[step];
+  if (w) {
+    s.tool("Bash", { command: `code-foundry thread new --notify --name "${w.name}" --prompt "…"` }, { output: `created thread ${w.name} (${w.id})` }, { at: new Date(now), until: new Date(now + 500) });
+    return;
+  }
+  s.it({ case: "assistantText", value: { text: "Three workers are running, one per fix. I'll review and merge each as it reports." } }, { at: new Date(now) });
+  end(s, new Date(now + 500), 45, 0.42);
 }

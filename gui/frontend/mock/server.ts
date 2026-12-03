@@ -38,13 +38,15 @@
  *                                                 for later (Auto) and old saves archived, one card per kind; mock/autoTidy.ts)
  *   POST /__mock/snooze-holds                     (snoozed s-8 working, and a snoozed thread asking for
  *        a permission: docs/notes/snooze-holds-archive-refuses.md)
- *   POST /__mock/workers?state=live|needs|frozen|passup|passup-working|passup-permission  (a lead with three workers for the worker card: s-wl-lead and
+ *   POST /__mock/workers?state=live|needs|frozen|passup|passup-working|passup-permission|running|next-turn|long  (a lead with three workers for the worker card: s-wl-lead and
  *                                                 s-wl-1..3; mock/workerCard.ts, World.addWorkerCard; passup: s-wl-2's
  *                                                 thread ask passed up to the user, the lead in Needs you with it,
  *                                                 answered through thread.respond: mock/passUp.ts; passup-working: the lead
  *                                                 works on under it, Interrupt stops it; passup-permission: s-wl-3's
  *                                                 permission prompt passed up by the app after the lead's answer was refused)
- *   POST /__mock/workers/step                     (its working worker finishes now and the lead's turn for it lands)
+ *   POST /__mock/workers/step                     (its working worker finishes now and the lead's turn for it lands;
+ *                                                 running: the next worker starts in the user's turn, then it ends;
+ *                                                 long: one more reply lands at the bottom)
  *   POST /__mock/peers?state=waiting|replied|asked-back|workers|frozen  (two lead threads talking, both sides:
  *                                                 s-pl-a sender, s-pl-b receiver; mock/peerLines.ts, World.addPeerLines)
  *   POST /__mock/peers/step                       (s-pl-b answers now: s-pl-a's line changes in place)

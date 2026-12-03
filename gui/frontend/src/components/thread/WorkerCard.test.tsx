@@ -5,8 +5,9 @@ import { sentTime } from "@/lib/format";
 import type { TimelineRow, WorkersRow } from "@/lib/threadTimeline";
 import { useThreadStore } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
-import { ThreadContext } from "./context";
+import { PinnedCardContext, ThreadContext } from "./context";
 import { TimelineRowView } from "./rows";
+import { PinnedLine, WorkerPin } from "./WorkerPin";
 import { cardTitle } from "@/lib/workerRuns";
 
 const { openThread } = vi.hoisted(() => ({ openThread: vi.fn() }));
@@ -124,6 +125,194 @@ describe("the worker card", () => {
       if (line) fireEvent.click(line);
     });
     expect(openThread).toHaveBeenCalledWith("W3", { from: "L" });
+  });
+});
+
+describe("the live card's title line", () => {
+  it("while it works: the working circle, the title, the time, and an empty place for the pinned line's chevron", () => {
+    const c = show(live);
+    const head = c.querySelector(".wh");
+    expect(head?.querySelector("[data-status-circle]")).not.toBeNull();
+    expect(head?.querySelector(".pc")?.childElementCount).toBe(0);
+    // Nothing runs: no circle, nothing to pin.
+    cleanup();
+    const done = show({ ...live, end: NOW - 6 * M, lines: [{ id: "W1", state: "finished", since: NOW - 25 * M, until: NOW - 6 * M }] });
+    expect(done.querySelector(".wh [data-status-circle]")).toBeNull();
+    expect(done.querySelector(".wh .pc")).toBeNull();
+  });
+
+  it("is left empty (not removed: nothing moves) when the list draws it as the pinned line", () => {
+    const c = render(
+      <ThreadContext.Provider value={{ threadId: "L", cwd: "/w" }}>
+        <PinnedCardContext.Provider value="w:u1">
+          <TimelineRowView row={live} />
+        </PinnedCardContext.Provider>
+      </ThreadContext.Provider>,
+    ).container;
+    const head = c.querySelector(".wh");
+    expect(head?.classList.contains("wh-under")).toBe(true);
+    expect(head?.getAttribute("aria-hidden")).toBe("true");
+    expect(c.querySelector("[data-pin-source]")).not.toBeNull();
+    // Its lines stay.
+    expect(lines(c)).toHaveLength(5);
+  });
+});
+
+describe("the pinned line", () => {
+  function pinned(o: { pinned: boolean; open: boolean }) {
+    const onToggle = vi.fn();
+    const onLine = vi.fn();
+    const c = render(
+      <ThreadContext.Provider value={{ threadId: "L", cwd: "/w" }}>
+        <PinnedLine row={live} listId="pl" onToggle={onToggle} onLine={onLine} {...o} />
+      </ThreadContext.Provider>,
+    ).container;
+    return { c, onToggle, onLine };
+  }
+
+  it("in the flow: the card's title line as it is, no button, no chevron", () => {
+    const { c } = pinned({ pinned: false, open: false });
+    expect(c.querySelector("button")).toBeNull();
+    expect(c.querySelector(".ttl")?.textContent).toBe("Working with 5 threads");
+    expect(c.querySelector('[data-testid="thread-workers-time"]')?.textContent).toBe("26m");
+    expect(c.querySelector("[data-status-circle]")).not.toBeNull();
+    expect(c.querySelector(".pc")?.childElementCount).toBe(0);
+  });
+
+  it("pinned: a button with the circle, title, time and a chevron; a click toggles it", () => {
+    const { c, onToggle } = pinned({ pinned: true, open: false });
+    const b = c.querySelector<HTMLButtonElement>("button.wh");
+    expect(b?.getAttribute("aria-expanded")).toBe("false");
+    expect(b?.getAttribute("aria-label")).toBe("Show the threads: Working with 5 threads");
+    expect(b?.querySelector(".pc .chev")).not.toBeNull();
+    expect(c.querySelector('[data-testid="thread-workers-pin"]')?.getAttribute("data-pinned")).toBe("true");
+    expect(lines(c)).toEqual([]);
+    act(() => {
+      if (b) fireEvent.click(b);
+    });
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("opened: the card's own lines under it; a line opens its thread and folds the lines", () => {
+    const { c, onLine } = pinned({ pinned: true, open: true });
+    const b = c.querySelector<HTMLButtonElement>("button.wh");
+    expect(b?.getAttribute("aria-expanded")).toBe("true");
+    expect(b?.getAttribute("aria-controls")).toBe("pl");
+    expect(b?.querySelector(".pc .chev.up")).not.toBeNull();
+    expect(lines(c)).toEqual([
+      "PR row project name | finished |  | 8m | bg-cf-success | BUTTON",
+      "Resize across collapsed panes | failed | error | 14m | bg-cf-error | BUTTON",
+      "Code block header | working |  | 3m | circle | BUTTON",
+      "Docs | needs you | warning | 20m | bg-cf-warning | BUTTON",
+      "Removed thread | finished |  | 3m | bg-cf-success | DIV",
+    ]);
+    act(() => {
+      const line = c.querySelector<HTMLButtonElement>('[data-thread="W4"]');
+      if (line) fireEvent.click(line);
+    });
+    expect(openThread).toHaveBeenCalledWith("W4", { from: "L" });
+    expect(onLine).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("WorkerPin: when the lines fold", () => {
+  /** The pane's list as WorkerPin finds it: the scroller, the track, the line; `title` is where the card's title is on screen (the line sticks at 0). */
+  function mount(title: { top: number }) {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = this.classList.contains("stick-track") ? title.top : this.getAttribute("data-testid") === "thread-workers-pin" ? Math.max(title.top, 0) : 0;
+      return { top, bottom: top + 32, left: 0, right: 0, width: 0, height: 32, x: 0, y: top, toJSON: () => ({}) };
+    });
+    const r = render(
+      <ThreadContext.Provider value={{ threadId: "L", cwd: "/w" }}>
+        <div data-testid="thread-timeline">
+          <div className="stick-track">
+            <WorkerPin row={live} />
+          </div>
+        </div>
+        <p data-testid="elsewhere">elsewhere</p>
+      </ThreadContext.Provider>,
+    );
+    const toggle = () => r.container.querySelector<HTMLButtonElement>("button.wh");
+    const open = () => {
+      act(() => {
+        const b = toggle();
+        if (b) fireEvent.click(b);
+      });
+      expect(r.container.querySelectorAll('[data-testid="thread-workers-pin-lines"] [data-testid="thread-worker"]')).toHaveLength(5);
+    };
+    const folded = () => r.container.querySelector('[data-testid="thread-workers-pin-lines"]') === null;
+    return { ...r, toggle, open, folded };
+  }
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("pinned by where it is: the card's title above the edge", () => {
+    const m = mount({ top: -100 });
+    expect(m.toggle()).not.toBeNull();
+    cleanup();
+    vi.restoreAllMocks();
+    expect(mount({ top: 120 }).toggle()).toBeNull();
+  });
+
+  it("a second click, Escape (the focus back on it), a click elsewhere, a wheel over the list and a line fold them", () => {
+    const m = mount({ top: -100 });
+    m.open();
+    act(() => {
+      const b = m.toggle();
+      if (b) fireEvent.click(b);
+    });
+    expect(m.folded()).toBe(true);
+
+    m.open();
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "Escape" });
+    });
+    expect(m.folded()).toBe(true);
+    expect(document.activeElement).toBe(m.toggle());
+
+    m.open();
+    act(() => {
+      fireEvent.pointerDown(m.getByTestId("elsewhere"));
+    });
+    expect(m.folded()).toBe(true);
+
+    m.open();
+    // A click on one of its own lines is not elsewhere: the line opens its thread, then they fold.
+    act(() => {
+      const line = m.container.querySelector<HTMLButtonElement>('[data-testid="thread-workers-pin-lines"] [data-thread="W1"]');
+      if (line) {
+        fireEvent.pointerDown(line);
+        fireEvent.click(line);
+      }
+    });
+    expect(openThread).toHaveBeenCalledWith("W1", { from: "L" });
+    expect(m.folded()).toBe(true);
+
+    m.open();
+    act(() => {
+      fireEvent.wheel(m.getByTestId("thread-timeline"));
+    });
+    expect(m.folded()).toBe(true);
+  });
+
+  it("folds when the card comes back into view (the line lets go)", () => {
+    const where = { top: -100 };
+    const m = mount(where);
+    m.open();
+    where.top = 50;
+    act(() => {
+      m.getByTestId("thread-timeline").dispatchEvent(new Event("scroll"));
+    });
+    expect(m.toggle()).toBeNull();
+    expect(m.folded()).toBe(true);
+    // Pinned again, they stay folded.
+    where.top = -100;
+    act(() => {
+      m.getByTestId("thread-timeline").dispatchEvent(new Event("scroll"));
+    });
+    expect(m.toggle()).not.toBeNull();
+    expect(m.folded()).toBe(true);
   });
 });
 
