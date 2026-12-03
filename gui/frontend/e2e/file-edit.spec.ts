@@ -221,15 +221,16 @@ test("a dirty file put away with its thread keeps its edits: cmd+w on the thread
   await startEditing(page);
   await page.keyboard.type("x");
   await expect(status(page)).toHaveText("Unsaved");
-  // The thread's own tab closes the thread from its space, its linked tabs with it.
+  // The thread's own tab closes the thread from its space, its linked tabs with it (the next
+  // thread opens in its place: docs/notes/next-thread-after-close.md).
   await page.locator('[data-testid="shell-tab"][data-kind="thread"] [role="tab"]').first().click();
   await page.keyboard.press("Meta+w");
-  await expect(page.getByTestId("thread-pane")).toHaveCount(0);
+  await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toHaveCount(0);
   await expect(file(page)).toHaveCount(0);
   await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
   // The thread again, and its file: the edits are there, still unsaved, nothing written.
   await row(page, "s:s-1").click();
-  await expect(page.getByTestId("thread-pane")).toBeVisible();
+  await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toBeVisible();
   await page.evaluate(`__cfModule("/src/stores/filePanel.ts").then((m) => m.openFileInPanel("current", ${JSON.stringify({ project: "repo-cf", base: CF, path: ".env" })}))`);
   await expect(status(page)).toHaveText("Unsaved");
   await expect(line(page, 1)).toContainText("xSECRET=1");
