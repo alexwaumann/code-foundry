@@ -108,6 +108,8 @@ export interface Result {
   collapsed?: boolean;
   /** What conforming to Options.mode changed (modes.go conform). */
   conformed?: Conformed;
+  /** The thread whose tab took the closed one's place (next_thread.go). */
+  next?: string;
 }
 
 /** The settings an op runs with (internal/layout Options); smart swap is not ported. */
@@ -1286,7 +1288,24 @@ const ops = {
   },
 
   close_pane(t: Tx, o: Op): Result {
-    const { sp } = t.pane(str(o, "pane"));
+    const { sp, pane: target } = t.pane(str(o, "pane"));
+    const own = (target.tabs ?? []).filter((tb) => tb.kind === "thread");
+    const next = str(o, "next");
+    if (own.length > 0 && nextFits(t, sp, own.map((tb) => tb.thread ?? ""), next)) {
+      // Go's paneForNext (next_thread.go): the pane's tabs all close, next's is its one tab.
+      for (const tb of own) for (const p of panes(sp.root)) for (const x of [...(p.tabs ?? [])]) if (isLinked(x) && x.thread === tb.thread) ops.close_tab(t, { op: "close_tab", tab: x.id });
+      const gone = [...(target.tabs ?? [])];
+      const tb: Tab = { id: "", kind: "thread", thread: next };
+      target.tabs = [];
+      t.prepare(sp, tb);
+      target.tabs = [tb];
+      target.active = tb.id;
+      const mru = sp.mru ?? [];
+      const k = mru.findIndex((m) => gone.some((g) => g.id === m));
+      if (k >= 0) mru[k] = tb.id;
+      forget(sp, ...gone.map((g) => g.id));
+      return { space: sp.id, closed: [...own, ...gone.filter((g) => !own.includes(g))], next };
+    }
     const closed: Tab[] = [];
     // Each thread tab closes as close_thread closes it, first (the mock's: nothing is remembered).
     for (const tb of [...(t.pane(str(o, "pane")).pane.tabs ?? [])]) if (tb.kind === "thread") closed.push(...(ops.close_thread(t, { op: "close_thread", thread: tb.thread ?? "" }).closed ?? []));
@@ -1612,7 +1631,16 @@ const ops = {
         else if (isLinked(tb) && tb.thread === thread) linked.push(tb.id);
       }
     if (!own) return { space: sp.id };
+    // Go's next (next_thread.go): the window's next thread takes its place; next_only closes only then.
+    const next = str(o, "next");
+    const fits = nextFits(t, sp, [thread], next);
+    if (!fits && o.next_only === true) return {};
     for (const id of linked) ops.close_tab(t, { op: "close_tab", tab: id });
+    if (fits) {
+      const { pane } = t.tab(own.id);
+      nextInPlace(t, sp, pane, own.id, next);
+      return { space: sp.id, pane: pane.id, tab: own.id, closed: [own], next };
+    }
     return ops.close_tab(t, { op: "close_tab", tab: own.id });
   },
 
@@ -1905,11 +1933,35 @@ function composerInPlace(t: Tx, sp: Space, pane: Node, id: string): Tab | null {
 }
 
 /**
+ * Go's nextFits (internal/layout/next_thread.go): thread `next` can take the place of the closing
+ * threads' tab in sp: no other thread's own tab is open there, and next lives in sp, has no tab open
+ * and is not snoozed.
+ */
+function nextFits(t: Tx, sp: Space, closing: readonly string[], next: string): boolean {
+  if (!next || closing.includes(next) || t.spaceOf(next) !== sp.id || t.st.threads?.[next]?.snoozed === true) return false;
+  if (t.st.spaces.some((x) => panes(x.root).some((p) => (p.tabs ?? []).some((tb) => tb.kind === "thread" && tb.thread === next)))) return false;
+  return !panes(sp.root).some((p) => (p.tabs ?? []).some((tb) => tb.kind === "thread" && !closing.includes(tb.thread ?? "")));
+}
+
+/** Go's nextInPlace: next's tab in place of tab id in pane, in front when it was, in its MRU slot. The mock restores no set. */
+function nextInPlace(t: Tx, sp: Space, pane: Node, id: string, next: string): Tab {
+  const tb: Tab = { id: "", kind: "thread", thread: next };
+  t.prepare(sp, tb);
+  const tabs = pane.tabs ?? [];
+  tabs[tabIndex(pane, id)] = tb;
+  if (pane.active === id || !pane.active) pane.active = tb.id;
+  const mru = sp.mru ?? [];
+  const k = mru.indexOf(id);
+  if (k >= 0) mru[k] = tb.id;
+  return tb;
+}
+
+/**
  * The daemon's put-away of a thread's tabs (Go's snooze_thread for its space, archive_thread for every
  * space; docs/notes/put-away-undo.md): its linked tabs close, then its own tab, whose pane, when that
  * was its only tab, stays with New thread in its place. Returns where its tab was and that composer.
  */
-export function putAwayThread(st: State, thread: string, ids: IdSource, everySpace: boolean): { state: State; place: { space: string; pane: string; index: number; composer?: string } | null } {
+export function putAwayThread(st: State, thread: string, ids: IdSource, everySpace: boolean, next = ""): { state: State; place: { space: string; pane: string; index: number; composer?: string } | null } {
   const t = new Tx(structuredClone(st), ids, {});
   let place: { space: string; pane: string; index: number; composer?: string } | null = null;
   const home = t.spaceOf(thread);
@@ -1922,6 +1974,11 @@ export function putAwayThread(st: State, thread: string, ids: IdSource, everySpa
     const at = t.findTabOrNull(own.id);
     if (!at) continue;
     place = { space: sp.id, pane: at.pane.id, index: tabIndex(at.pane, own.id) };
+    // The next thread the window picked takes its place (Go's snooze_thread given next).
+    if (nextFits(t, sp, [thread], next)) {
+      nextInPlace(t, sp, at.pane, own.id, next);
+      continue;
+    }
     const c = composerInPlace(t, sp, at.pane, own.id);
     if (c) place.composer = c.id;
     else ops.close_tab(t, { op: "close_tab", tab: own.id });
@@ -2392,8 +2449,10 @@ export class MockLayout {
    * its tab and linked tabs close as close_thread closes them (their terminals run on), where its tab was
    * is kept for the wake, and the layout marks it snoozed. Not an op: no GUI sends it.
    */
-  threadSnoozed(thread: string): void {
-    const { state: next, place } = putAwayThread(this.st, thread, this.deps.ids ?? randomIds, false);
+  threadSnoozed(thread: string, nextThread = ""): void {
+    // The window's snooze with a next thread did it first (Go's glue skips a thread the layout knows snoozed).
+    if (this.st.threads?.[thread]?.snoozed === true) return;
+    const { state: next, place } = putAwayThread(this.st, thread, this.deps.ids ?? randomIds, false, nextThread);
     if (place) this.snoozedTabs.set(thread, place);
     ((next.threads ??= {})[thread] ??= { space: next.default_space }).snoozed = true;
     this.commit(next, "");

@@ -63,6 +63,10 @@ const DEFAULT_AREA = { width: 1180, height: 820 };
 
 const str = (name: string, description: string, extra: Partial<Arg> = {}): Arg => ({ name, type: ArgType.STRING, required: false, description, ...extra });
 const bool = (name: string, description: string): Arg => ({ name, type: ArgType.BOOL, required: false, description });
+/** --next on the verbs that close a thread (internal/command commands_thread_next.go). */
+export const nextArg: Arg = { name: "next", type: ArgType.STRING, required: false, description: "When this closes the last thread open in its space: the thread that opens in its place (the app sets it)" };
+/** The op's next, when the call gave one. */
+export const nextOf = (a: Record<string, string>): { next?: string } => (a.next ? { next: a.next } : {});
 const focusArg: Arg = { name: "focus", type: ArgType.BOOL, required: false, description: "Take the user's focus there; from inside a thread only when the user asked to be taken there" };
 const edges = ["left", "right", "top", "bottom"];
 const edgeArg = (name: string, description: string, extra: Partial<Arg> = {}): Arg => ({ name, type: ArgType.ENUM, required: false, description, enumValues: edges, ...extra });
@@ -238,12 +242,12 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
-      cmd: { name: "thread.close", title: "Close Thread Tab", category: CATEGORY, description: "Close a thread's tab from its space, with its linked tabs there.", keybindings: [], args: [str("id", "The thread (default: the active one)", { positional: true })] },
+      cmd: { name: "thread.close", title: "Close Thread Tab", category: CATEGORY, description: "Close a thread's tab from its space, with its linked tabs there.", keybindings: [], args: [str("id", "The thread (default: the active one)", { positional: true }), nextArg] },
       when: always,
       run: (ctx, a) => {
         const id = a.id || ctx?.activeThreadId || "";
         if (!id) refuse("invalid argument: name a thread");
-        return run({ op: "close_thread", thread: id }, () => `closed thread ${id}`);
+        return run({ op: "close_thread", thread: id, ...nextOf(a) }, () => `closed thread ${id}`);
       },
     },
     {
@@ -339,12 +343,12 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
-      cmd: { name: "tab.close", title: "Close Tab", category: CATEGORY, description: "Close a tab (default: the focused tab); the focus returns to what had it before. A thread's tab closes the thread from its space.", keybindings: ["cmd+w"], args: [str("tab", "The tab (default: the focused one)", { positional: true })] },
+      cmd: { name: "tab.close", title: "Close Tab", category: CATEGORY, description: "Close a tab (default: the focused tab); the focus returns to what had it before. A thread's tab closes the thread from its space.", keybindings: ["cmd+w"], args: [str("tab", "The tab (default: the focused one)", { positional: true }), nextArg] },
       when: always,
       run: (_c, a) => {
         const { sp, pane, tab } = resolveTab(L.state(), a.tab);
         const index = (pane.tabs ?? []).findIndex((t) => t.id === tab.id);
-        const out = run(tab.kind === "thread" ? { op: "close_thread", thread: tab.thread ?? "" } : { op: "close_tab", tab: tab.id }, () => `closed tab ${tab.id}`);
+        const out = run(tab.kind === "thread" ? { op: "close_thread", thread: tab.thread ?? "", ...nextOf(a) } : { op: "close_tab", tab: tab.id }, () => `closed tab ${tab.id}`);
         // A preview leaves no trace (internal/layout reopen.go).
         if (!tab.preview) remember(sp.id, { pane: pane.id, index, tabs: [structuredClone(tab)], whole: false });
         return out;
@@ -493,12 +497,12 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
-      cmd: { name: "pane.close", title: "Close Pane", category: CATEGORY, description: "Close a pane and its tabs (default: the focused pane). Each thread in it closes as thread.close closes it.", keybindings: ["cmd+shift+w"], args: [str("pane", "The pane (default: the focused one)", { positional: true })] },
+      cmd: { name: "pane.close", title: "Close Pane", category: CATEGORY, description: "Close a pane and its tabs (default: the focused pane). Each thread in it closes as thread.close closes it.", keybindings: ["cmd+shift+w"], args: [str("pane", "The pane (default: the focused one)", { positional: true }), nextArg] },
       when: always,
       run: (_c, a) => {
         const { sp, pane } = resolvePane(L.state(), a.pane);
         const tabs = structuredClone(pane.tabs ?? []).filter((t) => !t.preview);
-        const out = run({ op: "close_pane", pane: pane.id }, () => `closed pane ${pane.id}`);
+        const out = run({ op: "close_pane", pane: pane.id, ...nextOf(a) }, () => `closed pane ${pane.id}`);
         if (tabs.length > 0) remember(sp.id, { pane: pane.id, index: 0, tabs, whole: true });
         return out;
       },

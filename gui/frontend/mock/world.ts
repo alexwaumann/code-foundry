@@ -46,7 +46,7 @@ import { mcpCommands } from "./mcp";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./plugins";
 import { MockActions } from "./actions";
 import { MockLayout, panes as layoutPanes, type ThreadsOpenAs } from "./layout";
-import { layoutCommands } from "./layoutVerbs";
+import { layoutCommands, nextArg } from "./layoutVerbs";
 import { terminalShellCommands } from "./terminalVerbs";
 import { MockMemory } from "./memory";
 import { APP_SOURCE, MockNotifications } from "./notifications";
@@ -3173,6 +3173,31 @@ export class World {
     return `archived thread ${label}`;
   }
 
+  /**
+   * A put-away the window sent with --next (internal/command commands_thread_next.go): the layout part
+   * first, so the next thread takes the tab's place (a snooze as the glue's snooze would, an archive or
+   * a removal only when it fits); the glue then finds it done.
+   */
+  private putAwayFirst(id: string, next: string | undefined, kind: "close" | "snooze"): void {
+    if (!next) return;
+    const st = this.layout.state();
+    const open = st.spaces.some((sp) => layoutPanes(sp.root).some((p) => (p.tabs ?? []).some((tb) => tb.kind === "thread" && tb.thread === id)));
+    if (!open || st.threads?.[id]?.snoozed === true) return;
+    if (kind === "snooze") this.layout.threadSnoozed(id, next);
+    else this.layout.apply({ op: "close_thread", thread: id, next, next_only: true });
+  }
+
+  /** ids with the thread whose tab has the focus last (Go's focusedLast), when the window sent a next thread. */
+  private focusedLast(ids: string[], next: string | undefined): string[] {
+    if (!next) return ids;
+    const st = this.layout.state();
+    const sp = st.spaces.find((x) => x.id === st.current_space);
+    const pane = sp ? layoutPanes(sp.root).find((p) => p.id === sp.focus) : undefined;
+    const front = pane?.tabs?.find((tb) => tb.id === pane.active);
+    const f = front?.kind === "thread" ? (front.thread ?? "") : "";
+    return ids.includes(f) ? [...ids.filter((x) => x !== f), f] : ids;
+  }
+
   /** Removes one thread: closes Claude, removes its shells, stops its background runs, forgets it. */
   private removeOne(s: MockThread): void {
     if (s.state !== ThreadState.DISCONNECTED) this.stopThread(s.id, "closed", 0);
@@ -5385,6 +5410,7 @@ export class World {
           args: [
             { name: "ids", type: ArgType.STRING, required: false, description: "Comma-separated thread ids, to act on several" },
             { name: "archived", type: ArgType.BOOL, required: false, description: "Archive (true) or unarchive (false); default: the opposite of now" },
+            nextArg,
           ],
           // Like the daemon: only archiving a thread that is mid-turn or running background
           // work asks, or one that takes a working hidden child along (archiveOneConfirm);
@@ -5412,11 +5438,15 @@ export class World {
           if (ids.length > 0) {
             // Like the daemon given ids: archive each (archived=false unarchives each); no toggle.
             const archived = args.archived !== "false";
-            for (const id of ids) this.archiveThread(this.thread(id).id, archived);
+            for (const id of this.focusedLast(ids, args.next)) {
+              if (archived) this.putAwayFirst(this.thread(id).id, args.next, "close");
+              this.archiveThread(this.thread(id).id, archived);
+            }
             return eachMessage(archived ? "archived" : "unarchived", ids);
           }
           const s = activeThread(ctx);
           if (!s) throw new CommandError("unavailable", "no active thread");
+          if (archiving(s, args)) this.putAwayFirst(s.id, args.next, "close");
           return this.archiveThread(s.id, archiving(s, args));
         },
       },
@@ -5437,6 +5467,7 @@ export class World {
             { name: "arg", type: ArgType.STRING, required: false, description: "With until-plugin, a source arg as name=value" },
             { name: "clear", type: ArgType.BOOL, required: false, description: "Unsnooze instead" },
             { name: "ids", type: ArgType.STRING, required: false, description: "Comma-separated thread ids, to act on several" },
+            nextArg,
           ],
           // Like the daemon: a snooze never asks (it cuts nothing off).
         },
@@ -5446,8 +5477,9 @@ export class World {
           if (ids.length > 0) {
             if ([args.save === "true", args.until !== undefined, args.clear === "true"].filter(Boolean).length !== 1) throw new CommandError("invalid", "invalid until: give until, save or clear");
             const until = args.save === "true" ? null : snoozeUntil(args);
-            for (const id of ids) {
+            for (const id of this.focusedLast(ids, args.next)) {
               const t = this.thread(id);
+              if (args.save === "true" || until) this.putAwayFirst(t.id, args.next, "snooze");
               if (args.save === "true") this.saveThread(t.id);
               else this.snoozeThread(t.id, until);
             }
@@ -5461,9 +5493,12 @@ export class World {
           }
           if (args.save === "true") {
             if (args.until !== undefined || args.clear === "true") throw new CommandError("invalid", "invalid save: give until, save or clear, not two");
+            this.putAwayFirst(s.id, args.next, "snooze");
             return this.saveThread(s.id);
           }
-          return this.snoozeThread(s.id, snoozeUntil(args));
+          const until = snoozeUntil(args);
+          if (until) this.putAwayFirst(s.id, args.next, "snooze");
+          return this.snoozeThread(s.id, until);
         },
       },
       {
@@ -5562,7 +5597,7 @@ export class World {
       {
         cmd: {
           name: "thread.remove", title: "Remove Thread", category: "Thread", description: "Forget the thread (closes it first if connected)", keybindings: [],
-          args: [{ name: "ids", type: ArgType.STRING, required: false, description: "Comma-separated thread ids, to act on several" }],
+          args: [{ name: "ids", type: ArgType.STRING, required: false, description: "Comma-separated thread ids, to act on several" }, nextArg],
           // Like the daemon's DynamicConfirm: a thread in a worktree Code Foundry made says its clean worktrees go.
           confirm: (ctx, args) => {
             const ids = idsArg(args);
@@ -5579,8 +5614,9 @@ export class World {
         run: (ctx, args) => {
           const ids = idsArg(args);
           if (ids.length > 0) {
-            for (const id of ids) {
+            for (const id of this.focusedLast(ids, args.next)) {
               const t = this.thread(id);
+              this.putAwayFirst(t.id, args.next, "close");
               for (const c of this.archiveCascade(t.id)) this.removeOne(c);
               this.removeOne(t);
             }
@@ -5589,6 +5625,7 @@ export class World {
           const s = activeThread(ctx);
           if (!s) throw new CommandError("unavailable", "no active thread");
           // Like the daemon: the threads below it go first, in tree order, then the thread.
+          this.putAwayFirst(s.id, args.next, "close");
           for (const c of this.archiveCascade(s.id)) this.removeOne(c);
           this.removeOne(s);
           return `Removed ${s.name || s.id}`;

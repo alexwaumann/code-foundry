@@ -63,6 +63,8 @@ export interface PutAway extends PutAwayAction {
   focused: string;
   /** Where each thread's tab was, for the threads that had one open. */
   places: Record<string, TabPlace>;
+  /** The thread the window opened in the place of the last one put away (stores/nextThread.ts); absent: none. */
+  next?: string;
 }
 
 function idsOf(args: Readonly<Record<string, string>>, ctx: UiContextView): string[] {
@@ -190,7 +192,24 @@ async function undo(p: PutAway): Promise<void> {
     for (const id of p.ids) await reopen(id, p.places[id], p.focused === id);
     return;
   }
-  if (p.focused) await focusWhenBack(p.focused);
+  // A snooze whose place the next thread took (stores/nextThread.ts): the woken thread goes back
+  // there with the focus it had. Under Tabs the next thread stays open beside it; under Panes and
+  // Single, where the wake cannot share the pane, it replaces the next thread as any open does.
+  const took = p.ids.filter((id) => nextHolds(p, id));
+  for (const id of took) await reopen(id, p.places[id], p.focused === id);
+  if (p.focused && !took.includes(p.focused)) await focusWhenBack(p.focused);
+}
+
+/** Whether the next thread's tab is in the pane thread id's tab was put away from. */
+function nextHolds(p: PutAway, id: string): boolean {
+  const s = useLayoutStore.getState();
+  const pane = p.next ? s.panes[p.places[id]?.pane ?? ""] : undefined;
+  return (
+    pane?.tabIds.some((t) => {
+      const tab = s.tabs[t];
+      return tab?.kind === "thread" && tab.thread === p.next;
+    }) ?? false
+  );
 }
 
 function threadTab(s: LayoutState, id: string): TabEntry | undefined {
@@ -247,7 +266,7 @@ async function focusWhenBack(id: string): Promise<void> {
 }
 
 /** What the window shows of the threads a command is about to put away. */
-function snapshot(a: PutAwayAction): PutAway {
+function snapshot(a: PutAwayAction, next = ""): PutAway {
   const byId = useThreadsStore.getState().byId;
   const s = useLayoutStore.getState();
   const front = s.loaded ? focusedTab(s) : null;
@@ -262,6 +281,7 @@ function snapshot(a: PutAwayAction): PutAway {
     names: a.ids.map((id) => byId[id]?.name || id),
     focused: front?.kind === "thread" && a.ids.includes(front.thread) ? front.thread : "",
     places,
+    ...(next ? { next } : {}),
   };
 }
 
@@ -270,7 +290,7 @@ export function startPutAwayUndo(): () => void {
   return watchCommands((name, args, ctx) => {
     const a = putAwayOf(name, args, ctx);
     if (!a) return null;
-    const p = snapshot(a);
+    const p = snapshot(a, args.next);
     return () => {
       showUndo(p);
       return true;
