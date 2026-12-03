@@ -42,7 +42,7 @@ function shape(rows: readonly TimelineRow[]): string[] {
       case "gutter":
         return `gutter:${r.turn}${r.fold ? `(${r.fold})` : ""}${r.latest ? " latest" : ""}`;
       case "header":
-        return r.id ? `header:${r.turn}` : "live";
+        return r.live ? "live" : `header:${r.turn}`;
       case "text":
         return `${r.final ? "final" : "text"}:${r.id}`;
       default:
@@ -106,7 +106,7 @@ describe("other threads' lines in the run (workerRuns)", () => {
       name: "other threads next to its workers in one run: the card first, the lines under it; turns of both stack",
       items: [user("u1", 0), tool("t-new"), sent("n1", 1, "P/w/replied/m1"), text("r0"), end("e0"), wake("k1", 4, "W1"), text("r1"), end("e1"), msg("m1", 6, "P"), text("r2"), end("e2")],
       c: ctx([{ id: "W1", createdAtMs: 0.5 * M, state: "finished", sinceMs: 4 * M }]),
-      want: ["user:u1", "header:u1", "final:r0", "gutter:u1", "card(W1)", "line(p:u1:P live success: replied from 1)", "final:r1", "gutter:k1(none)", "final:r2", "gutter:m1(none) latest"],
+      want: ["user:u1", "header:u1", "card(W1)", "line(p:u1:P live success: replied from 1)", "final:r0", "gutter:u1", "final:r1", "gutter:k1(none)", "final:r2", "gutter:m1(none) latest"],
     },
     {
       name: "the user steps in: the line freezes at their message; a new message to the same thread starts a new line in the new run",
@@ -150,7 +150,14 @@ describe("other threads' lines in the run (workerRuns)", () => {
       want: ["user:u1", "header:u1", "final:r0", "gutter:u1", "user:m1", "header:m1", "final:r1", "gutter:m1 latest", "line(p:u1:P live success: answered from 3)"],
     },
     {
-      name: "no line while the turn that sent still runs",
+      name: "with workers, the line is directly under the card from the moment the turn sends, while it runs",
+      items: [user("u1", 0), tool("t-new"), sent("n1", 1, "P/w/waiting/"), tool("t2")],
+      c: ctx([{ id: "W1", createdAtMs: 0.5 * M, state: "working", sinceMs: 0.5 * M }]),
+      working: true,
+      want: ["user:u1", "live", "card(W1)", "line(p:u1:P live warning: asked · waiting for a reply from 1)", "tool:t-new", "tool:t2"],
+    },
+    {
+      name: "no line while the turn that sent still runs (no card)",
       items: [user("u1", 0), tool("t1"), sent("n1", 1, "P/w/waiting/"), tool("t2")],
       working: true,
       want: ["user:u1", "live", "tool:t1", "tool:t2"],
@@ -159,7 +166,7 @@ describe("other threads' lines in the run (workerRuns)", () => {
       name: "its creator's message is the user's and its worker's is the card's, next to a line",
       items: [msg("c1", 0, "C"), sent("n1", 1, "P/n//"), text("r0"), end("e0"), item("m1", "user", { at: 3 * M, from: "m:W1" }), text("r1"), end("e1")],
       c: ctx([{ id: "W1", createdAtMs: 0.5 * M, state: "finished", sinceMs: 3 * M }], { creator: "C" }),
-      want: ["user:c1", "header:c1", "final:r0", "gutter:c1", "card(W1)", "line(p:c1:P live info: told · no reply needed from 1)", "final:r1", "gutter:m1(none) latest"],
+      want: ["user:c1", "header:c1", "card(W1)", "line(p:c1:P live info: told · no reply needed from 1)", "final:r0", "gutter:c1", "final:r1", "gutter:m1(none) latest"],
     },
   ];
   it.each(cases)("$name", ({ items, c, working, want }) => {

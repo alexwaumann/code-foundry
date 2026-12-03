@@ -732,7 +732,9 @@ export function buildRows(turns: readonly TimelineTurn[], opts: TimelineOptions)
 /**
  * The turn each row belongs to for the gutter's hover (by index; "" for none): a turn's
  * rows from its header to its gutter. Its user message(s), a system note between turns
- * and the setup row belong to none. A turn of a worker run (lib/workerRuns) has no header:
+ * and the setup row belong to none. A worker card and the other threads' lines under a
+ * turn's header are that turn's; anywhere else (after a gutter) they are none's, as what
+ * comes after a gutter is. A turn of a worker run (lib/workerRuns) has no header:
  * its rows count from the row after the one before them (a gutter, a card, a message) to
  * its gutter.
  */
@@ -740,7 +742,7 @@ export function rowTurns(rows: readonly TimelineRow[]): string[] {
   let cur = "";
   const out = rows.map((r) => {
     if (r.type === "header") cur = r.turn;
-    else if (r.type === "user" || r.type === "setup" || r.type === "workers" || r.type === "peer") cur = "";
+    else if (r.type === "user" || r.type === "setup") cur = "";
     const t = cur;
     if (r.type === "gutter") cur = "";
     return t;

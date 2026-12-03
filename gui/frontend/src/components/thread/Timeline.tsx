@@ -751,9 +751,9 @@ export function TimelineList<R extends ListRow>({
               // The last row of a turn before the next one gets the space between turns.
               const next = rows[vi.index + 1];
               // Not the setup's row: it takes no height until its lines show, and a space there would move the message below.
-              // A card and the other threads' lines under it are one block: the space goes above the first of them.
+              // A card and the other threads' lines under it are one block: after a turn's end, the space goes above the first of them (under a turn's header they are inside the turn).
               const block = (t: string | undefined) => t === "workers" || t === "peer";
-              const turnEnd = row.type !== "user" && row.type !== "system" && row.type !== "setup" && (next?.type === "user" || next?.type === "system" || (block(next?.type) && !block(row.type)));
+              const turnEnd = row.type !== "user" && row.type !== "system" && row.type !== "setup" && (next?.type === "user" || next?.type === "system" || (block(next?.type) && row.type === "gutter"));
               return (
                 <div
                   key={vi.key}
