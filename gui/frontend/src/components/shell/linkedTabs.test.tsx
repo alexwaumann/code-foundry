@@ -263,7 +263,7 @@ describe("the row under a linked tab's strip", () => {
     const t = useLayoutStore.getState().tabs["t-d"];
     if (!t) throw new Error("tab");
     render(<LinkedRow tab={t} />);
-    expect(rowOf().textContent).toBe("Diff of Refactor sidebar tree");
+    expect(screen.getByTestId("shell-linked-row-link").textContent).toBe("Diff of Refactor sidebar tree");
     expect(rowOf().hasAttribute("data-live")).toBe(true);
     fireEvent.click(screen.getByTestId("shell-linked-row-link"));
     await settle();
@@ -281,7 +281,7 @@ describe("the row under a linked tab's strip", () => {
     expect(runs).toEqual([{ name: "thread.open", args: { id: "s-1", pane: "p-2", focus: "true" }, thread: "" }]);
   });
 
-  it("of a linked terminal reads Terminal of the thread, with the directory hint at its right once the shell left", () => {
+  it("of a linked terminal reads Terminal of the thread, with Reset at its right once the shell left (the folder in its tooltip, not on the row)", () => {
     const t = useLayoutStore.getState().tabs["t-term"];
     if (!t) throw new Error("tab");
     const term = { id: "t-x", argv: ["/bin/zsh"], cwd: "/w/api", cols: 80, rows: 24, title: "", state: "running", exitCode: 0, startedAtMs: null, exitedAtMs: null, altScreen: false, labels: { kind: "shell", thread: "s-1" }, liveCwd: "/w/api", foreground: "", lastCommand: "" };
@@ -293,8 +293,10 @@ describe("the row under a linked tab's strip", () => {
       useTerminalsStore.setState({ byId: { "t-x": { ...term, liveCwd: "/tmp" } } as never });
     });
     const end = screen.getByTestId("shell-linked-row-end");
-    expect(within(end).getByTestId("terminal-cwd-hint").textContent).toContain("thread is in /w/api");
-    expect(within(end).getByTestId("terminal-cwd-reset")).toBeTruthy();
+    expect(within(end).queryByTestId("terminal-cwd-hint")).toBeNull();
+    expect(end.textContent).toBe("Reset");
+    expect(within(end).getByTestId("terminal-cwd-reset").hasAttribute("data-tip")).toBe(true);
+    expect(rowOf().textContent).not.toContain("/w/api");
   });
 
   it("follows a rename, and draws nothing for an unlinked tab", () => {

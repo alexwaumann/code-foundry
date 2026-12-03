@@ -48,6 +48,20 @@ function ContextMenuRadioItem({ className, children, onPointerLeave, ...props }:
   )
 }
 
+/** An on/off item: a check at the left while it is on (shadcn's checkbox item, drawn as the radio item's check). */
+function ContextMenuCheckboxItem({ className, children, onPointerLeave, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
+  return (
+    <ContextMenuPrimitive.CheckboxItem data-slot="context-menu-checkbox-item" className={cn(itemClass, "pl-7.5", className)} onPointerLeave={itemLeaveWhileClosing(onPointerLeave)} {...props}>
+      <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
+        <ContextMenuPrimitive.ItemIndicator>
+          <CheckIcon className="size-3.5" />
+        </ContextMenuPrimitive.ItemIndicator>
+      </span>
+      {children}
+    </ContextMenuPrimitive.CheckboxItem>
+  )
+}
+
 function ContextMenuSub({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Sub>) {
   return <ContextMenuPrimitive.Sub data-slot="context-menu-sub" {...props} />
 }
@@ -90,6 +104,7 @@ function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span
 }
 
 export {
+  ContextMenuCheckboxItem,
   ContextMenu,
   ContextMenuTrigger,
   ContextMenuContent,

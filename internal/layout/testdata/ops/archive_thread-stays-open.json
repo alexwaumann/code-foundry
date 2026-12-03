@@ -1,0 +1,86 @@
+{
+  "doc": "Archiving a thread leaves its linked tab with Closes with thread off open.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-l","kind":"thread","thread":"th-l"},{"id":"t-j","kind":"projects"}],
+              "active": "t-l"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-l",
+                  "params": {"project":"pj","worktree":"w-th-l"},
+                  "stays": true
+                },
+                {
+                  "id": "t-s",
+                  "kind": "pullrequest",
+                  "thread": "th-l",
+                  "params": {"slug":"o/r","number":"8"}
+                }
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"archive_thread","thread":"th-l"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {"t":"pane","id":"p-a","tabs":[{"id":"t-j","kind":"projects"}],"active":"t-j"},
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-l",
+                  "params": {"project":"pj","worktree":"w-th-l"},
+                  "stays": true
+                }
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"closed":["t-l","t-s"]}
+}

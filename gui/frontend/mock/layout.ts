@@ -32,6 +32,8 @@ export interface Tab {
   name?: string;
   /** A preview: the space's one tab of an archived, snoozed or child thread that the next preview replaces (internal/layout preview.go). */
   preview?: boolean;
+  /** "Closes with thread" off: it stays when its owners close (internal/layout Tab.Stays; closes_with.go). */
+  stays?: boolean;
 }
 
 export type Dir = "row" | "col";
@@ -137,13 +139,18 @@ function owners(t: Tx, thread: string): string[] {
  * `opening`); "" when it stays (Go's closesWith; docs/notes/linked-tabs-ownership.md).
  */
 function closesWith(t: Tx, sp: Space, tb: Tab, closing: readonly string[], opening = ""): string {
-  if (!isLinked(tb)) return "";
+  if (!isLinked(tb) || tb.stays) return "";
   let wth = "";
   for (const o of owners(t, tb.thread ?? "")) {
     if (closing.includes(o)) wth ||= o;
-    else if (o === opening || panes(sp.root).some((p) => (p.tabs ?? []).some((x) => x.kind === "thread" && x.thread === o))) return "";
+    else if (o === opening || threadOpenIn(sp, o)) return "";
   }
   return wth;
+}
+
+/** Whether thread's own tab is open in sp. */
+function threadOpenIn(sp: Space, thread: string): boolean {
+  return panes(sp.root).some((p) => (p.tabs ?? []).some((x) => x.kind === "thread" && x.thread === thread));
 }
 
 /** layout.threads_open_as: a thread opens as a tab, in place of its pane's thread, or in place of the space's one thread pane. */
@@ -1408,6 +1415,15 @@ const ops = {
     return { space: sp.id, pane: pane.id, tab: tab.id };
   },
 
+  /** internal/layout closes_with.go: a linked tab's "Closes with thread" switch. */
+  set_closes_with_thread(t: Tx, o: Op): Result {
+    const at = t.tab(str(o, "tab"));
+    if (!isLinked(at.tab)) fail("invalid_argument", `tab ${at.tab.id} is not linked to a thread`);
+    if (o.on === true) delete at.tab.stays;
+    else at.tab.stays = true;
+    return { space: at.sp.id, pane: at.pane.id, tab: at.tab.id };
+  },
+
   /** internal/layout preview.go: a preview tab, or a thread's tab, kept. */
   keep_tab(t: Tx, o: Op): Result {
     const tab = str(o, "tab");
@@ -1740,6 +1756,10 @@ const ops = {
     const behind = str(o, "behind");
     const keep = behind && o.focus !== true ? t.findTabOrNull(behind) : null;
     const shown = keep?.pane.active === behind ? keep.pane : null;
+    // "Closes with thread" starts off for the user's new linked tab while no owner of it is open in the
+    // space (Go's OpenSurface.User); an open tab keeps its own.
+    delete tb.stays;
+    if (o.user === true && isLinked(tb) && !owners(t, tb.thread ?? "").some((own) => threadOpenIn(sp, own))) tb.stays = true;
     const res = place(t, sp, chosen, tb, o.focus === true, areaOf(o));
     if (shown && res.pane === shown.id && tabIndex(shown, behind) >= 0) shown.active = behind;
     return res;
@@ -1998,8 +2018,9 @@ export function putAwayThread(st: State, thread: string, ids: IdSource, everySpa
     if (!everySpace && sp.id !== home) continue;
     // Its own tabs, and the linked tabs that close with it by ownership (a descendant's: Go keeps those in
     // their thread's set; the mock remembers nothing). The next thread taking its place counts as open.
+    // A linked tab with "Closes with thread" off stays open, an archive too.
     const opening = !everySpace && nextFits(t, sp, [thread], next) ? next : "";
-    const mine = panes(sp.root).flatMap((p) => (p.tabs ?? []).filter((tb) => (tb.thread === thread && (everySpace || tb.kind === "thread")) || closesWith(t, sp, tb, [thread], opening) === thread));
+    const mine = panes(sp.root).flatMap((p) => (p.tabs ?? []).filter((tb) => (tb.thread === thread && !tb.stays && (everySpace || tb.kind === "thread")) || closesWith(t, sp, tb, [thread], opening) === thread));
     const own = mine.find((tb) => tb.kind === "thread");
     for (const tb of mine) if (tb !== own) ops.close_tab(t, { op: "close_tab", tab: tb.id });
     if (!own) continue;
@@ -2070,7 +2091,7 @@ function edgeName(e: LayoutEdge): Edge | undefined {
 }
 
 export function tabMsg(t: Tab): TabInit {
-  return { id: t.id, kind: t.kind, threadId: t.thread ?? "", key: t.key ?? "", params: t.params ?? {}, title: t.title ?? "", name: t.name ?? "", preview: t.preview === true };
+  return { id: t.id, kind: t.kind, threadId: t.thread ?? "", key: t.key ?? "", params: t.params ?? {}, title: t.title ?? "", name: t.name ?? "", preview: t.preview === true, stays: t.stays === true };
 }
 
 function nodeMsg(n: Node): NodeInit {
@@ -2453,6 +2474,9 @@ export class MockLayout {
   apply(op: Op, clientId = "", opts: Options = {}): { rev: number; result: Result } {
     this.applied.push({ op, clientId });
     op = withArea(op, this.viewport);
+    // The daemon's commands say who asked an open (Go's OpenSurface.User): the user's calls take the focus, a
+    // thread's keep it; a window's LayoutService call is the user's.
+    if (op.op === "open_surface" && op.user === undefined) op = { ...op, user: opts.keep_focus !== true };
     const smart = this.deps.smartPlacement?.() ?? true;
     const mode = this.deps.threadsOpenAs?.() ?? "tabs";
     const { state, result } = applyOp(this.st, op, this.deps.ids ?? randomIds, { no_smart_placement: !smart, mode, creators: this.deps.creators?.(), ...opts });

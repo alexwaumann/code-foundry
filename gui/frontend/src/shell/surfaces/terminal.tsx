@@ -21,5 +21,5 @@ export const terminalSurface: ShellSurface = {
   render: (tab) => <TerminalTabBody tab={tab} />,
   tabMenu: (tab) => <TerminalTabMenu tab={tab} />,
   linkedNoun: "Terminal",
-  linkedRowEnd: (tab) => <TerminalCwdHint terminalId={tab.params.terminal ?? ""} />,
+  linkedRowEnd: (tab) => <TerminalCwdHint terminalId={tab.params.terminal ?? ""} compact />,
 };

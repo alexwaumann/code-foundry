@@ -15,7 +15,8 @@ func tabIDArg(desc string) ArgSpec {
 	return ArgSpec{Name: "tab", Type: String, ID: TabID, Description: desc + IDHelp}
 }
 
-// tabCommands are tab.focus, tab.move, tab.close, tab.reopen, tab.keep, tab.rename, tab.auto-name, tab.next and tab.previous.
+// tabCommands are tab.focus, tab.move, tab.close, tab.reopen, tab.keep, tab.rename, tab.auto-name,
+// tab.closes-with-thread, tab.next and tab.previous.
 func (l layout) tabCommands() []Command {
 	return []Command{
 		{
@@ -140,6 +141,7 @@ func (l layout) tabCommands() []Command {
 				return l.renameTab(ctx, uctx, a, "", true)
 			},
 		},
+		l.closesWithThreadCommand(),
 		l.tabStep("tab.next", "Next Tab", "the next tab", 1, "cmd+shift+]"),
 		l.tabStep("tab.previous", "Previous Tab", "the previous tab", -1, "cmd+shift+["),
 	}

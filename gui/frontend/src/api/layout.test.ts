@@ -79,9 +79,9 @@ describe("the layout source's events", () => {
                 sizes: [0.7, 0.3],
                 kids: [
                   // A preview tab says so; any other tab is kept (preview false).
-                  { t: "pane", id: "p-a", active: "t-a", tabs: [{ id: "t-a", kind: "thread", thread: "th-a", key: "thread:th-a", params: {}, title: "", name: "", preview: true }] },
+                  { t: "pane", id: "p-a", active: "t-a", tabs: [{ id: "t-a", kind: "thread", thread: "th-a", key: "thread:th-a", params: {}, title: "", name: "", preview: true, stays: false }] },
                   // An unset active tab is the first; a pane the user collapsed says so (absent: open).
-                  { t: "pane", id: "p-t", active: "t-t", collapsed: true, tabs: [{ id: "t-t", kind: "terminal", thread: "th-a", key: "term:x", params: { terminal: "x" }, title: "", name: "build", preview: false }] },
+                  { t: "pane", id: "p-t", active: "t-t", collapsed: true, tabs: [{ id: "t-t", kind: "terminal", thread: "th-a", key: "term:x", params: { terminal: "x" }, title: "", name: "build", preview: false, stays: false }] },
                 ],
               },
             },
@@ -96,7 +96,7 @@ describe("the layout source's events", () => {
               rememberedPaneId: "p-a",
               remembered: [
                 {
-                  tab: { id: "t-d", kind: "diff", thread: "th-a", key: "", params: {}, title: "", name: "", preview: false },
+                  tab: { id: "t-d", kind: "diff", thread: "th-a", key: "", params: {}, title: "", name: "", preview: false, stays: false },
                   paneId: "p-x",
                   index: 1,
                   active: true,

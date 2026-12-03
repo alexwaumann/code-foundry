@@ -113,6 +113,7 @@ These draw inside the page's card, never over the app: give the page room for a 
 - `ContextMenuTrigger`: the area.
 - `ContextMenuContent`: the menu.
 - `ContextMenuItem`: an entry; `onSelect`; `variant` destructive.
+- `ContextMenuCheckboxItem`: an on/off entry, a check while on; `checked` + `onCheckedChange`.
 - `ContextMenuRadioGroup`: one-pick entries; `value` + `onValueChange`.
 - `ContextMenuRadioItem`: one of them, a check at the picked one; `value`.
 - `ContextMenuSub`: a submenu.

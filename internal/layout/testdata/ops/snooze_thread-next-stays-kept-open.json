@@ -1,0 +1,120 @@
+{
+  "doc": "Snoozing the last thread open with next: next's tab takes its place, and its linked tab with \"Closes with thread\" off stays open; the one with the switch on joins its remembered set.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-s",
+                  "kind": "diff",
+                  "thread": "th-a",
+                  "params": {"project":"pj","worktree":"w-th-a"},
+                  "stays": true
+                },
+                {
+                  "id": "t-d",
+                  "kind": "pullrequest",
+                  "thread": "th-a",
+                  "params": {"slug":"o/r","number":"8"}
+                }
+              ],
+              "active": "t-s"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"snooze_thread","thread":"th-a","next":"th-n"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-n"}],
+              "active": "t-n1"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-s",
+                  "kind": "diff",
+                  "thread": "th-a",
+                  "params": {"project":"pj","worktree":"w-th-a"},
+                  "stays": true
+                }
+              ],
+              "active": "t-s"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-a": {
+        "space": "sp-a",
+        "remembered": {
+          "pane": "p-a",
+          "tabs": [
+            {
+              "tab": {
+                "id": "t-d",
+                "kind": "pullrequest",
+                "thread": "th-a",
+                "params": {"number":"8","slug":"o/r"}
+              },
+              "pane": "p-b",
+              "index": 1,
+              "adjacent": true
+            }
+          ]
+        },
+        "snoozed": true,
+        "snoozed_tab": {
+          "space": "sp-a",
+          "pane": "p-a",
+          "index": 0,
+          "active": true,
+          "beside": {"neighbours":["p-b"],"edge":"left","frac":0.5}
+        }
+      }
+    }
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-a","closed":["t-a"],"kept":["t-d"],"next":"th-n"}
+}
