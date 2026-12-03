@@ -196,7 +196,7 @@ describe("Go to Pull Request", () => {
 describe("the command list's jump to Go to Pull Request", () => {
   it("# as the first character: the page with the query, its chip, and ⌫ back to commands", async () => {
     await openCommands();
-    expect(input().placeholder).toBe("Type a command, or a pull request number…");
+    expect(input().placeholder).toBe("Type a command…");
     type("#");
     expect(palette().dataset.mode).toBe("pullrequests");
     expect(input().value).toBe("#");

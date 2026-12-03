@@ -70,8 +70,8 @@ Request / cmd+K then a number), on the shell Go to Thread built
 - **Input methods.** While composing, the field is never swapped: a change during a
   composition does not jump; `compositionend` checks the committed text if the composition
   began on the empty field. Full-width digits from an IME are not `\d` and do not jump.
-- The command list's placeholder is the sketch's "Type a command, or a pull request
-  number…", so the jump can be found.
+- The command list's placeholder stays "Type a command…". It briefly said "Type a
+  command, or a pull request number…" (the sketch's); a user asked for the plain one back.
 
 ## Gotchas
 
