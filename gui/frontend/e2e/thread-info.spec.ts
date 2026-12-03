@@ -722,7 +722,7 @@ test("the MCP row: its value lines up with Usage's, its menu opens under the row
 
 // The git group's row order, the pull requests' order and which lineage rows the capped
 // list holds: ThreadInfoCard.test.tsx, LineageGroup.test.tsx and lib/threadInfo.test.ts.
-test("capped lists: eight pull requests in a box five rows tall, ten previous agents in one six rows tall; each scrolls and fades the edge with more", async ({ page }) => {
+test("capped lists: nine pull requests in a box five rows tall, ten previous agents in one six rows tall; each scrolls and fades the edge with more", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1100 });
   await openWithCard(page, "lists");
   const c = card(page);
@@ -731,12 +731,12 @@ test("capped lists: eight pull requests in a box five rows tall, ten previous ag
 
   const list = c.getByTestId("ti-pr-list");
   const prs = list.getByTestId("ti-pr");
-  await expect(prs).toHaveCount(8);
+  await expect(prs).toHaveCount(9);
   const prHeights = await heights(prs);
   // TALL_ROW_PX (Row.tsx) is the drawn row: the box is exactly five of them.
   expect(prHeights.every((h) => h === 42)).toBe(true);
   expect((await box(list)).height).toBe(5 * 42);
-  expect((await box(list)).scrollHeight).toBe(8 * 42);
+  expect((await box(list)).scrollHeight).toBe(9 * 42);
   await expect(list).toHaveAttribute("data-fade-bottom", "true");
   await expect(list).not.toHaveAttribute("data-fade-top");
 
@@ -752,7 +752,9 @@ test("capped lists: eight pull requests in a box five rows tall, ten previous ag
   // A wheel over the box scrolls it to its end: only the top fades then.
   await list.hover();
   await page.mouse.wheel(0, 600);
-  await expect.poll(async () => (await box(list)).scrollTop).toBe(3 * 42);
+  await expect.poll(async () => (await box(list)).scrollTop).toBe(4 * 42);
+  // A closed pull request is the last row, after the merged ones.
+  await expect(prs.last()).toHaveAttribute("data-state", "closed");
   await expect(list).toHaveAttribute("data-fade-top", "true");
   await expect(list).not.toHaveAttribute("data-fade-bottom");
 
@@ -776,7 +778,7 @@ for (const scheme of ["dark", "light"] as const) {
       await page.setViewportSize({ width: 1280, height: 1500 });
       await openWithCard(page, "lists");
       const c = card(page);
-      await expect(c.getByTestId("ti-pr")).toHaveCount(8);
+      await expect(c.getByTestId("ti-pr")).toHaveCount(9);
       await c.getByTestId("ti-previous").click();
       await page.mouse.move(640, 1400);
       await page.waitForTimeout(350);

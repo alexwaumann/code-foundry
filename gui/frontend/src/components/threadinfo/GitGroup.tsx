@@ -11,6 +11,7 @@ import {
   GitBranch,
   GitMerge,
   GitPullRequest,
+  GitPullRequestClosed,
   GitPullRequestDraft,
   LoaderCircle,
   TriangleAlert,
@@ -184,6 +185,7 @@ const PR_ICON: Record<PrRow["state"], ReactNode> = {
   open: <GitPullRequest className="text-cf-success-text" />,
   draft: <GitPullRequestDraft className="text-cf-text-muted" />,
   merged: <GitMerge className="text-cf-highlight-text" />,
+  closed: <GitPullRequestClosed className="text-cf-error-text" />,
 };
 
 const CHECK_ICON: Record<"ok" | "failed" | "running", ReactNode> = {

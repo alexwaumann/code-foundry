@@ -2241,6 +2241,7 @@ export class World {
           [84, "Sort linked pull requests by state", { head: "cf/pr-sort", state: "open", checks: "ok", review: "approved" }],
           [59, "Fingerprint the PR badge", { head: "cf/pr-badge", state: "merged", ageMs: 50 * 3_600_000 }],
           [41, "Thread info card", { head: "cf/thread-info", state: "merged", ageMs: 90 * 3_600_000 }],
+          [37, "Spike a canvas card", { head: "cf/canvas-card", state: "closed", ageMs: 120 * 3_600_000 }],
         ];
         for (const [n, title, o] of more) this.gh.addCardPullRequest(slug, n, title, o);
         const linked = new Set(s.linkedPullRequests.map((l) => l.number));

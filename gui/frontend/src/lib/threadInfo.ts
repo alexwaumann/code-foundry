@@ -176,9 +176,9 @@ export function chooseAction(picks: readonly MemberPick[], cwdProjectId: string)
 }
 
 /** A pull request row's state, by icon and colour only. */
-export type PrRowState = "open" | "draft" | "merged";
+export type PrRowState = "open" | "draft" | "merged" | "closed";
 
-/** The second line's status: an icon (none for draft and merged) and its word. */
+/** The second line's status: an icon (none for draft, merged and closed) and its word. */
 export type PrCheck = {
   icon: "ok" | "failed" | "running" | null;
   word: string;
@@ -208,6 +208,7 @@ export interface PrInput {
 /** The status on a pull request row's second line (prCheck). */
 export function prCheck(pr: Pick<PullRequestView, "state" | "draft" | "checks" | "review" | "reviewRequests">): PrCheck {
   if (pr.state === "merged") return { icon: null, word: "merged" };
+  if (pr.state === "closed") return { icon: null, word: "closed" };
   if (pr.draft) return { icon: null, word: "draft" };
   const c = pr.checks.state;
   if (c === "failure" || c === "error") return { icon: "failed", word: "checks failing" };
@@ -221,16 +222,17 @@ export function prCheck(pr: Pick<PullRequestView, "state" | "draft" | "checks" |
   return { icon: ok, word: "no review" };
 }
 
-/** The pull request rows' order by state: drafts (still being written), then open, then merged. */
+/** The pull request rows' order by state: drafts (still being written), then open, then merged, then closed unmerged. */
 const STATE_ORDER: Readonly<Record<PrRowState, number>> = {
   draft: 0,
   open: 1,
   merged: 2,
+  closed: 3,
 };
 
 /**
- * The card's pull request rows: one per linked pull request, never a closed one (nor one
- * not read yet: its state is unknown). By state first (drafts, then open, then merged);
+ * The card's pull request rows: one per linked pull request (but not one not read yet:
+ * its state is unknown). By state first (drafts, then open, then merged, then closed);
  * in a state the cwd's project first, then the set's order (other repositories last);
  * then newest number first. `projects` maps a lower-case GitHub slug to the
  * member's id and name; `memberOrder` is the thread's set. Each row names its project: every
@@ -245,7 +247,7 @@ export function prRows(
   cwdProjectId: string,
 ): PrRow[] {
   const several = memberOrder.length > 1;
-  const known = inputs.filter((i): i is PrInput & { pr: PullRequestView } => i.pr !== null && (i.pr.state === "open" || i.pr.state === "merged"));
+  const known = inputs.filter((i): i is PrInput & { pr: PullRequestView } => i.pr !== null && (i.pr.state === "open" || i.pr.state === "merged" || i.pr.state === "closed"));
   const rank = (slug: string): number => {
     const p = projects.get(slug.toLowerCase());
     if (!p) return memberOrder.length + 1;
@@ -253,7 +255,7 @@ export function prRows(
   };
   const rows = known.map((i): PrRow & { rank: number } => {
     const pr = i.pr;
-    const state: PrRowState = pr.state === "merged" ? "merged" : pr.draft ? "draft" : "open";
+    const state: PrRowState = pr.state === "merged" ? "merged" : pr.state === "closed" ? "closed" : pr.draft ? "draft" : "open";
     const base =
       pr.state === "open"
         ? known.find(

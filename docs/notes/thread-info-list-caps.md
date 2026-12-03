@@ -11,7 +11,7 @@ from mockups rendered in the real app (the card with the layout injected).
 * **Pull request order** (`lib/threadInfo.ts` `prRows`): state first (draft, open,
   merged; `STATE_ORDER`), then the project (the cwd's first, then the set's order, then
   repositories no member has: the existing `rank`), then number, newest first. Before,
-  the project came first and draft and open tied. Closed pull requests stay hidden.
+  the project came first and draft and open tied. A pull request closed without a merge is shown too, last, with the closed icon in the error colour and the word "closed" (a follow-up: the links keep closed ones, and a user wanted the whole list; before, the card dropped them).
 * **Pull request cap**: the rows sit in a scroll box at most five two-line rows tall
   (5 x 42px = 210px).
 * **Previous agents cap**: the live rows (working, needs you) and the Previous agents row
@@ -79,8 +79,8 @@ under Previous agents with the finished child and the scripted failed run;
   `ti-pr-list`; ws9's order by state then project.
 * `LineageGroup.test.tsx`: the open fold's rows inside `ti-previous-list` (156px), the
   live rows and the fold's own row outside it, no list while folded.
-* `e2e/thread-info.spec.ts` "capped lists": eight 42px rows in a 210px box with
-  `scrollHeight` 336, the bottom fading; Tab to the sixth row scrolls it into the box and
+* `e2e/thread-info.spec.ts` "capped lists": nine 42px rows in a 210px box with
+  `scrollHeight` 378, the closed one last, the bottom fading; Tab to the sixth row scrolls it into the box and
   the top fades; a wheel to the end leaves only the top faded; ten 26px previous rows in a
   156px box. The SHOTS spec beside it makes the PR's screenshots.
 

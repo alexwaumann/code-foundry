@@ -157,7 +157,7 @@ describe("prRows", () => {
   ]);
   const input = (slug: string, p: PullRequestView | null): PrInput => ({ slug, number: p?.number ?? 9, url: `u${String(p?.number ?? 9)}`, pr: p });
 
-  it("drops closed and unloaded ones, open before merged, the cwd's project first in each, every row named in a set of several", () => {
+  it("drops unloaded ones, open before merged before closed, the cwd's project first in each, every row named in a set of several", () => {
     const rows = prRows(
       [input("acme/lib", pr(51, { state: "merged" })), input("acme/lib", pr(57)), input("acme/api", pr(398, { state: "merged" })), input("acme/api", pr(412)), input("acme/api", pr(400, { state: "closed" })), input("acme/api", null)],
       projects,
@@ -169,6 +169,7 @@ describe("prRows", () => {
       [57, "open", "auth-lib"],
       [398, "merged", "api"],
       [51, "merged", "auth-lib"],
+      [400, "closed", "api"],
     ]);
   });
 
