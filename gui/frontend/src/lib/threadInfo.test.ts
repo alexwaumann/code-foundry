@@ -26,11 +26,14 @@ import {
   serverAddress,
   shellCount,
   splitLineage,
+  splitPrRows,
   USD_SHOWN,
   type GitStateRow,
   type LineageRow,
   type MemberPick,
   type PrInput,
+  type PrRow,
+  type PrRowState,
 } from "./threadInfo";
 
 function st(o: Partial<GitStatusView> = {}): GitStatusView {
@@ -220,6 +223,31 @@ describe("prRows", () => {
   ])("%s, a repository no member has by its slug", (_name, members, want) => {
     const rows = prRows([input("acme/api", pr(412)), input("other/x", pr(5))], projects, members, "api");
     expect(rows.map((r) => r.project)).toEqual(want);
+  });
+});
+
+describe("splitPrRows", () => {
+  const row = (number: number, state: PrRowState): PrRow => ({
+    slug: "acme/api",
+    number,
+    url: `u${String(number)}`,
+    title: `t${String(number)}`,
+    state,
+    check: { icon: null, word: state },
+    stackedOn: null,
+    project: "",
+  });
+  const nums = (rows: readonly PrRow[]) => rows.map((r) => r.number);
+  it.each<[string, PrRow[], number[], number[]]>([
+    ["none", [], [], []],
+    ["all four states, in prRows' order", [row(96, "draft"), row(91, "open"), row(84, "open"), row(63, "merged"), row(59, "merged"), row(37, "closed")], [96, 91, 84], [63, 59, 37]],
+    ["only draft and open: nothing folded", [row(96, "draft"), row(91, "open")], [96, 91], []],
+    ["only merged and closed: only the fold", [row(63, "merged"), row(37, "closed")], [], [63, 37]],
+    ["closed alone", [row(37, "closed")], [], [37]],
+  ])("%s", (_name, rows, active, finished) => {
+    const split = splitPrRows(rows);
+    expect(nums(split.active)).toEqual(active);
+    expect(nums(split.finished)).toEqual(finished);
   });
 });
 

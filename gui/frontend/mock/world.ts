@@ -2182,9 +2182,9 @@ export class World {
    *           24678, python3 on 9399) and two shells that do not (mock/shells.ts);
    *   child-server single running Debug daemon, and its child s-ti-kid-srv running Dev
    *           with the servers state's shells (their servers roll up to the parent);
-   *   lists   single after a long day: eight linked PRs (two drafts, three open, three
-   *           merged) and ten finished agents under Previous agents, so both capped lists
-   *           scroll (docs/notes/thread-info-list-caps.md).
+   *   lists   single after a long day: nine linked PRs (two drafts, three open, three
+   *           merged, one closed) and ten finished agents, so the Merged and closed fold
+   *           and Previous agents both hold several rows (docs/notes/thread-info-pr-fold.md).
    */
   addThreadInfo(scenario: string): string {
     const ago = (min: number) => new Date(Date.now() - min * 60_000);

@@ -66,7 +66,7 @@ that help most when driving by hand:
   thread s-r1 in that state; `thread/delta?text=…` and `thread/finish` stream a reply into it.
 - `thread/status?id=s-1&status=busy|idle|attention[&reason=…]`, `thread/stop?id=…&reason=crashed`:
   a sidebar thread's status or end.
-- `thread-info?scenario=single|ws9|archived|home|child-server|lists`: the thread info card's fixtures (`lists`: nine PRs and ten finished agents, for the capped lists).
+- `thread-info?scenario=single|ws9|archived|home|child-server|lists`: the thread info card's fixtures (`lists`: nine PRs and ten finished agents, for the Merged and closed and Previous agents folds).
 - `threads?project=repo-cf&count=30&status=idle`, `lineage`, `status-kinds`, `welcome`, `empty`:
   more threads, a lineage, one thread per status, a first run, a fresh install.
 - `workspace?name=login&projects=repo-cf,repo-gp`, `leftovers?project=repo-cf`: workspaces and

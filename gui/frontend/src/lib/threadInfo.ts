@@ -279,6 +279,18 @@ export function prRows(
   return rows.map(({ rank: _rank, ...r }) => r);
 }
 
+/**
+ * The pull request rows split for the git group (GitGroup): the draft and open ones, which
+ * always show, and the merged and closed ones, folded under "Merged and closed". Each keeps
+ * prRows' order, so the fold reads merged, then closed.
+ */
+export function splitPrRows(rows: readonly PrRow[]): { active: PrRow[]; finished: PrRow[] } {
+  return {
+    active: rows.filter((r) => r.state === "draft" || r.state === "open"),
+    finished: rows.filter((r) => r.state === "merged" || r.state === "closed"),
+  };
+}
+
 /** "+N" after the cwd's name: the set's other projects, when no named workspace names them. */
 export function moreProjects(setSize: number, named: boolean): string {
   return !named && setSize > 1 ? `+${String(setSize - 1)}` : "";
