@@ -260,7 +260,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
             />
           ) : undefined
         }
-        placeholder={spec ? spec.description || `${spec.name}${spec.type === "path" ? " (path)" : ""}` : "Type a command, or a pull request number…"}
+        placeholder={spec ? spec.description || `${spec.name}${spec.type === "path" ? " (path)" : ""}` : "Type a command…"}
         leading={
           prompt && spec ? (
             <span className="flex shrink-0 items-center gap-1 text-body-sm whitespace-nowrap">
