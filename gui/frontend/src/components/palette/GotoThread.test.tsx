@@ -65,6 +65,13 @@ afterEach(() => {
 });
 
 describe("Go to Thread", () => {
+  it("lists top-level threads only: a thread another thread created is left out", async () => {
+    useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-4": { ...(s.byId["s-4"] as (typeof s.byId)[string]), createdBy: "s-5" } } }));
+    await openPage();
+    expect(ids()).not.toContain("s-4");
+    expect(ids()).toContain("s-5");
+  });
+
   it("opens on its page with the field focused and every thread but the archived one, snoozed last", async () => {
     await openPage();
     expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "threads" });

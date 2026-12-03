@@ -44,8 +44,12 @@ first of two pages. Go to Pull Request comes next, on the same shell.
   first cut re-ranked only on the `order` list; driving it on a dev daemon showed a thread
   archived while the page was open staying listed.
 - Enter or a click: `closeQuietly` then `openThread`, as a Find dialog thread name and a
-  sidebar click open one (a thread in another space switches to it; a snoozed or child
-  thread opens as the preview tab, as from the sidebar).
+  sidebar click open one (a thread in another space switches to it; a snoozed thread
+  opens as the preview tab, as from the sidebar).
+- Top-level threads only (a user asked, after the first cut listed every thread): a thread
+  another thread created is left out by the sidebar's own rule (`lib/inSidebar`), so a
+  child whose creator was removed is listed, as it is in the sidebar. Children are reached
+  through their creator's thread info card.
 - The pointer highlights a row on `pointermove`, never `mouseenter`, so a pointer resting
   where the dialog opens does not take the highlight.
 
