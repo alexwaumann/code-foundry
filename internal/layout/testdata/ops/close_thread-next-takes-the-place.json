@@ -1,0 +1,80 @@
+{
+  "doc": "Closing the last thread open in its space with next (the window's pick): next's tab takes the closed tab's place in the strip, in front and with the focus it had; the pane stays. Recorded as a close: reopening puts the tab back in that pane.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {"id":"t-b","kind":"prs"},
+                {"id":"t-a","kind":"thread","thread":"th-a"},
+                {"id":"t-c","kind":"projects"}
+              ],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-o",
+              "tabs": [{"id":"t-s","kind":"pullrequest","params":{"slug":"o/r","number":"5"}}],
+              "active": "t-s"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-a","t-s"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"close_thread","thread":"th-a","next":"th-n","record":true},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {"id":"t-b","kind":"prs"},
+                {"id":"t-n1","kind":"thread","thread":"th-n"},
+                {"id":"t-c","kind":"projects"}
+              ],
+              "active": "t-n1"
+            },
+            {
+              "t": "pane",
+              "id": "p-o",
+              "tabs": [{"id":"t-s","kind":"pullrequest","params":{"number":"5","slug":"o/r"}}],
+              "active": "t-s"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-n1","t-s"],
+        "closed": [{"pane":"p-a","tabs":[{"id":"t-a","kind":"thread","thread":"th-a"}],"index":1}]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-a","closed":["t-a"],"next":"th-n"}
+}

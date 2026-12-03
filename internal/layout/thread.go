@@ -565,11 +565,19 @@ func (t *tx) putAway(sp *Space, thread, threadPane string, w, h float64) []*Tab 
 // open and where; opening the thread again restores them. Terminals closed this way keep
 // running (Result.Kept). The focus returns as close_tab's. Record puts the thread's tab in its
 // space's reopen history (reopen.go): the user closed it; reopening it opens the thread.
+//
+// Next is the thread the window shows next when this was the last thread open in the space
+// (next_thread.go): its tab takes the closed tab's place, the pane kept (Result.Next). It is
+// ignored while another thread's tab is open there. NextOnly closes only when Next takes the
+// place, and otherwise changes nothing: a put-away from the app (an archive, a removal) closes
+// the tab so first, and the put-away's own op then finds it gone.
 type CloseThread struct {
-	Thread string  `json:"thread"`
-	W      float64 `json:"w,omitempty"`
-	H      float64 `json:"h,omitempty"`
-	Record bool    `json:"record,omitempty"`
+	Thread   string  `json:"thread"`
+	W        float64 `json:"w,omitempty"`
+	H        float64 `json:"h,omitempty"`
+	Record   bool    `json:"record,omitempty"`
+	Next     string  `json:"next,omitempty"`
+	NextOnly bool    `json:"next_only,omitempty"`
 }
 
 // OpName implements Op.
@@ -581,6 +589,12 @@ func (o *CloseThread) apply(t *tx) (Result, error) {
 		return Result{}, fmt.Errorf("thread %q has no open tab: %w", o.Thread, ErrNotFound)
 	}
 	w, h := viewport(o.W, o.H)
+	if o.Next != "" || o.NextOnly {
+		res, ok, err := t.closeForNext(o.Thread, id, o.Next, w, h, o.Record)
+		if ok || err != nil || o.NextOnly {
+			return res, err
+		}
+	}
 	res := t.closeThread(o.Thread, id, w, h, o.Record)
 	return res, nil
 }
@@ -785,10 +799,14 @@ func runningTerminals(r *Remembered) []*Tab {
 // (ThreadState.SnoozedTab), so the snooze ending puts it back there (set_snoozed). The
 // layout then knows the thread is snoozed (ThreadState.Snoozed): its tab, opened before
 // then, shows only its conversation (docs/notes/snooze-without-teardown.md).
+//
+// Next is the thread the window shows next when this was the last thread open in the space: its
+// tab takes the snoozed tab's place instead of the composer (next_thread.go, Result.Next).
 type SnoozeThread struct {
 	Thread string  `json:"thread"`
 	W      float64 `json:"w,omitempty"`
 	H      float64 `json:"h,omitempty"`
+	Next   string  `json:"next,omitempty"`
 }
 
 // OpName implements Op.
@@ -811,7 +829,13 @@ func (o *SnoozeThread) apply(t *tx) (Result, error) {
 		if len(p.Tabs) == 1 {
 			away.Beside = BesideInfo(sp.Root, p.ID)
 		}
-		if c := t.composerInPlace(sp, p, id); c != nil {
+		res = Result{Space: sp.ID, Pane: p.ID, Tab: id, Closed: []*Tab{tb}, Kept: kept}
+		if t.nextFits(sp, []string{o.Thread}, o.Next) {
+			// The next thread takes its place (next_thread.go); the wake puts it back beside.
+			if err := t.nextInPlace(sp, p, id, o.Next, w, h, &res); err != nil {
+				return Result{}, err
+			}
+		} else if c := t.composerInPlace(sp, p, id); c != nil {
 			away.Composer = c.ID // the pane stays, showing New thread (keep_pane.go)
 		} else {
 			wasFocused := focusedTab(sp) == id
@@ -821,7 +845,6 @@ func (o *SnoozeThread) apply(t *tx) (Result, error) {
 				refocus(sp)
 			}
 		}
-		res = Result{Space: sp.ID, Pane: p.ID, Tab: id, Closed: []*Tab{tb}, Kept: kept}
 	} else if sp := t.st.Space(t.st.SpaceOf(o.Thread)); sp != nil {
 		res = Result{Space: sp.ID, Kept: t.putAway(sp, o.Thread, "", w, h)}
 	}

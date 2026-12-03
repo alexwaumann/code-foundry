@@ -1,0 +1,81 @@
+{
+  "doc": "Under Panes the woken thread's tab cannot share the next thread's pane: conform keeps the pane's active thread and closes the woken one's tab (a wake never takes the focus). The window's Undo opens it again in that pane (thread.open --pane), which replaces.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-n"}],
+              "active": "t-n1"
+            },
+            {"t":"pane","id":"p-o","tabs":[{"id":"t-b","kind":"prs"}],"active":"t-b"}
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-n1","t-b"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-a": {
+        "space": "sp-a",
+        "snoozed": true,
+        "snoozed_tab": {
+          "space": "sp-a",
+          "pane": "p-a",
+          "index": 0,
+          "active": true,
+          "beside": {"neighbours":["p-o"],"edge":"left","frac":0.6}
+        }
+      }
+    }
+  },
+  "op": {"op":"set_snoozed","thread":"th-a"},
+  "options": {"mode":"panes"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-n"}],
+              "active": "t-n1"
+            },
+            {"t":"pane","id":"p-o","tabs":[{"id":"t-b","kind":"prs"}],"active":"t-b"}
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-n1","t-b"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {
+    "space": "sp-a",
+    "pane": "p-a",
+    "tab": "t-n2",
+    "closed": ["t-n2"],
+    "conformed": {"thread_tabs":1,"composers":0,"panes":0,"moved":0,"spaces":1}
+  }
+}

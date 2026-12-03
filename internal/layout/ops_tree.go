@@ -595,11 +595,16 @@ func (o *CloseTab) apply(t *tx) (Result, error) {
 // its space are remembered (Result.Kept), wherever they are. W and H are the pane area that
 // measures where they were (default DefaultW x DefaultH). Record puts the pane, with the tabs
 // it still holds once those are remembered, in its space's reopen history (reopen.go).
+//
+// Next is the thread the window shows next when the pane held the last threads open in the
+// space (next_thread.go): the pane's tabs all close and Next's tab is its one tab, so the pane
+// stays where it is (Result.Next). It is ignored while a thread's tab is open in another pane.
 type ClosePane struct {
 	Pane   string  `json:"pane"`
 	W      float64 `json:"w,omitempty"`
 	H      float64 `json:"h,omitempty"`
 	Record bool    `json:"record,omitempty"`
+	Next   string  `json:"next,omitempty"`
 }
 
 // OpName implements Op.
@@ -616,14 +621,23 @@ func (o *ClosePane) apply(t *tx) (Result, error) {
 	// Each thread's linked tabs are put away first, then its tab closes (closeThread, in two
 	// steps): the pane as it is between the two is what the reopen history keeps.
 	var threads []*Tab
-	for _, tb := range slices.Clone(pane.Tabs) {
+	var own []string
+	for _, tb := range pane.Tabs {
 		if tb.Kind == "thread" {
-			res.Kept = append(res.Kept, t.putAway(sp, tb.Thread, pane.ID, w, h)...)
-			threads = append(threads, tb)
+			threads, own = append(threads, tb), append(own, tb.Thread)
 		}
+	}
+	next := len(threads) > 0 && t.nextFits(sp, own, o.Next)
+	for _, tb := range threads {
+		res.Kept = append(res.Kept, t.putAway(sp, tb.Thread, pane.ID, w, h)...)
 	}
 	if o.Record {
 		recordPane(sp, pane, active)
+	}
+	if next {
+		closed, err := t.paneForNext(sp, pane, o.Next, w, h, &res)
+		res.Closed = append(threads, slices.DeleteFunc(closed, func(c *Tab) bool { return slices.Contains(threads, c) })...)
+		return res, err
 	}
 	for _, tb := range threads {
 		_, p, _ := t.st.FindTab(tb.ID)
