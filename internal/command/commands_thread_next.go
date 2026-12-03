@@ -20,7 +20,7 @@ import (
 // nextThreadArg is --next.
 var nextThreadArg = ArgSpec{
 	Name: "next", Type: String, ID: ThreadID,
-	Description: "When this closes the last thread open in its space: the thread that opens in its place (the app sets it)" + IDHelp,
+	Description: "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it)" + IDHelp,
 }
 
 // putAwayNext is a ThreadBackend whose put-aways do their layout part first, with next: an

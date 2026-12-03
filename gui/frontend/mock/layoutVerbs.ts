@@ -64,7 +64,7 @@ const DEFAULT_AREA = { width: 1180, height: 820 };
 const str = (name: string, description: string, extra: Partial<Arg> = {}): Arg => ({ name, type: ArgType.STRING, required: false, description, ...extra });
 const bool = (name: string, description: string): Arg => ({ name, type: ArgType.BOOL, required: false, description });
 /** --next on the verbs that close a thread (internal/command commands_thread_next.go). */
-export const nextArg: Arg = { name: "next", type: ArgType.STRING, required: false, description: "When this closes the last thread open in its space: the thread that opens in its place (the app sets it)" };
+export const nextArg: Arg = { name: "next", type: ArgType.STRING, required: false, description: "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it)" };
 /** The op's next, when the call gave one. */
 export const nextOf = (a: Record<string, string>): { next?: string } => (a.next ? { next: a.next } : {});
 const focusArg: Arg = { name: "focus", type: ArgType.BOOL, required: false, description: "Take the user's focus there; from inside a thread only when the user asked to be taken there" };
