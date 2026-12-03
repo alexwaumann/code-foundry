@@ -444,15 +444,18 @@ describe("ThreadInfoCard: other scenarios", () => {
       expect(screen.queryByTestId("ti-branch")).toBeNull();
     });
 
-    it("only closed pull requests: no group, so no empty divider", async () => {
+    it("closed pull requests keep their rows, marked closed", async () => {
       const id = seedArchivedCleaned();
       card.prDetails.set(`${SLUG}#78`, pullRequest({ repoSlug: SLUG, number: 78, state: "closed" }));
       card.prDetails.set(`${SLUG}#63`, pullRequest({ repoSlug: SLUG, number: 63, state: "closed" }));
       await renderCard(id);
-      await act(async () => {
-        await new Promise((r) => setTimeout(r, 0));
+      await waitFor(() => {
+        expect(screen.getAllByTestId("ti-pr").map((r) => [r.dataset.number, r.dataset.state])).toEqual([
+          ["78", "closed"],
+          ["63", "closed"],
+        ]);
       });
-      expect(screen.queryByTestId("ti-git-group")).toBeNull();
+      expect(screen.getAllByTestId("ti-pr-line").map((l) => l.textContent)).toEqual(["#78closed", "#63closed"]);
     });
 
     it("a detail that cannot be read: the row comes from the dashboard, as the sidebar's does", async () => {
