@@ -6143,6 +6143,19 @@ export class World {
         when: always,
         run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "thread.goto" } } }))}`,
       },
+      {
+        // internal/command pr.goto: from anywhere, no chord.
+        cmd: {
+          name: "pr.goto",
+          title: "Go to Pull Request",
+          category: "View",
+          description: "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first.",
+          keybindings: [],
+          args: [],
+        },
+        when: always,
+        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "pr.goto" } } }))}`,
+      },
       // internal/command canFindInThread: a thread view; the CLI always.
       ...(
         [

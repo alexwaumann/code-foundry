@@ -64,9 +64,11 @@ export type FocusRegion = "sidebar" | "content" | "palette";
  * (composer.history; components/palette/PromptsPicker.tsx), or the file finder over
  * `palette.threadId` (file.find; components/palette/FileFinder.tsx; its Text mode,
  * `palette.fileMode`, is file.find.text), the Find dialog over every thread (search.open;
- * components/search/SearchDialog.tsx), or Go to Thread (thread.goto; components/palette/GotoThread.tsx).
+ * components/search/SearchDialog.tsx), Go to Thread (thread.goto; components/palette/GotoThread.tsx),
+ * or Go to Pull Request (pr.goto, or a number typed in the command list;
+ * components/palette/GotoPullRequest.tsx).
  */
-export type PalettePage = "commands" | "projects" | "runin" | "prompts" | "files" | "search" | "threads";
+export type PalettePage = "commands" | "projects" | "runin" | "prompts" | "files" | "search" | "threads" | "pullrequests";
 
 /** The file finder's modes: file names (Go to File, cmd+P) or their text (Search in Files, cmd+shift+P). */
 export type FileFinderMode = "files" | "text";
@@ -135,7 +137,18 @@ interface UiState {
    * `context`: the command context the palette lists and invokes in, instead of the
    * selection's (a Projects page row's action on its own project).
    */
-  palette: { open: boolean; query: string; commandName: string | null; page: PalettePage; returnTo: FocusRegion; threadId?: string; context?: UiContextView; fileMode?: FileFinderMode };
+  palette: {
+    open: boolean;
+    query: string;
+    commandName: string | null;
+    page: PalettePage;
+    returnTo: FocusRegion;
+    threadId?: string;
+    context?: UiContextView;
+    fileMode?: FileFinderMode;
+    /** Go to Pull Request reached by typing a number in the command list: its field shows the page's chip and Backspace on it empty goes back. */
+    fromCommands?: boolean;
+  };
   /** Incremented to ask the composer to take focus. */
   composerFocusSeq: number;
   /** Thread whose sidebar row is in inline-rename mode. */
@@ -183,6 +196,15 @@ interface UiState {
   openSearchPalette: () => void;
   /** Opens the palette on Go to Thread (thread.goto's presenter). */
   openThreadsPalette: () => void;
+  /** Opens the palette on Go to Pull Request (pr.goto's presenter). */
+  openPullRequestsPalette: () => void;
+  /**
+   * The open command list becomes Go to Pull Request with `query` (its first characters: a
+   * number, or "#"); the context it was opened with is kept for the way back (backToCommands).
+   */
+  jumpToPullRequests: (query: string) => void;
+  /** Go to Pull Request reached from the command list goes back to it, empty. */
+  backToCommands: () => void;
   /**
    * Closes the palette. The keyboard goes back to the region it came from (a thread's prompt for
    * the content), where a command run from the palette may have moved that target first.
@@ -411,6 +433,24 @@ export const useUiStore = create<UiState>()(
       openThreadsPalette: () => {
         noteReturn(get().palette.open);
         set((s) => ({ palette: { open: true, query: "", commandName: null, page: "threads", returnTo: returnRegion(s) } }));
+      },
+      openPullRequestsPalette: () => {
+        noteReturn(get().palette.open);
+        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "pullrequests", returnTo: returnRegion(s) } }));
+      },
+      jumpToPullRequests: (query) => {
+        set((s) =>
+          s.palette.open && s.palette.page === "commands"
+            ? { palette: { open: true, query, commandName: null, page: "pullrequests", returnTo: s.palette.returnTo, fromCommands: true, ...(s.palette.context ? { context: s.palette.context } : {}) } }
+            : s,
+        );
+      },
+      backToCommands: () => {
+        set((s) =>
+          s.palette.open && s.palette.page === "pullrequests" && s.palette.fromCommands
+            ? { palette: { open: true, query: "", commandName: null, page: "commands", returnTo: s.palette.returnTo, ...(s.palette.context ? { context: s.palette.context } : {}) } }
+            : s,
+        );
       },
       focusComposer: () => {
         set((s) => ({ composerFocusSeq: s.composerFocusSeq + 1 }));

@@ -50,7 +50,7 @@ var pageState = []string{
 	"notification.clear", "notification.dismiss", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
 	"page.allow", "page.disallow",
 	"plugin.act", "plugin.browse", "plugin.disable", "plugin.reload", "plugin.restart",
-	"plugin.surface", "pr.close", "pr.draft", "pr.open", "pr.ready", "pr.refresh", "pr.reopen", "project.add",
+	"plugin.surface", "pr.close", "pr.draft", "pr.goto", "pr.open", "pr.ready", "pr.refresh", "pr.reopen", "project.add",
 	"project.create", "project.files.include", "project.refresh", "project.rename", "project.unregister", "search.clear",
 	"search.find", "search.forget", "search.open", "search.open-hit", "search.promote",
 	"search.report", "search.seen", "search.stop", "settings.reset", "settings.reveal",

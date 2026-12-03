@@ -12,6 +12,7 @@ import { PromptsPicker } from "./PromptsPicker";
 import { RunInPicker } from "./RunInPicker";
 import { FileFinder } from "./FileFinder";
 import { GotoThread } from "./GotoThread";
+import { GotoPullRequest } from "./GotoPullRequest";
 import { SearchDialog } from "@/components/search/SearchDialog";
 import { inPalette, invokeStarted, isStartable, presentCommand, presentInPalette } from "@/keys/bindings";
 import { formatChord } from "@/keys/chord";
@@ -19,6 +20,7 @@ import { argChoices, groupByCategory, previousArg, promptedArgs, startPrompt, su
 import { rankCommands } from "@/palette/rank";
 import { refreshCommands, useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
+import { jumpsToPullRequests } from "@/stores/gotoPullRequest";
 import { useSearchDialogStore } from "@/stores/searchDialog";
 import { requestPaneFocus } from "@/stores/shellView";
 import { takePaletteRestore, useUiStore } from "@/stores/ui";
@@ -177,6 +179,20 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
     setQuery(v);
     setArgError(null);
   };
+  // An input method composing: what it shows is not typed yet, so the list stays the command
+  // list until it commits (compositionend), and the field is not swapped under it.
+  const composing = useRef<{ fromEmpty: boolean } | null>(null);
+  // The command list's field, empty, given its first characters: "#", or a digit no command
+  // matches, makes the palette Go to Pull Request with them (docs/notes/palette-go-to-pull-request.md).
+  const jumpIfNumber = (typed: string) => {
+    if (prompt || !jumpsToPullRequests(typed, available)) return false;
+    useUiStore.getState().jumpToPullRequests(typed);
+    return true;
+  };
+  const onQueryInput = (v: string) => {
+    if (composing.current === null && query === "" && jumpIfNumber(v)) return;
+    changeQuery(v);
+  };
 
   const { paths, host, handleKey, chooseFolder } = usePathCompletion({
     query,
@@ -220,13 +236,21 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
         }
         handleKey(e);
       }}
+      onCompositionStart={() => {
+        composing.current = { fromEmpty: query === "" };
+      }}
+      onCompositionEnd={(e) => {
+        const fromEmpty = composing.current?.fromEmpty === true;
+        composing.current = null;
+        if (fromEmpty && e.target instanceof HTMLInputElement) jumpIfNumber(e.target.value);
+      }}
       data-testid="palette"
       data-mode={prompt ? "args" : "commands"}
     >
       <CommandInput
         autoFocus
         value={query}
-        onValueChange={changeQuery}
+        onValueChange={onQueryInput}
         trailing={
           isPath && host ? (
             <PickFolderButton
@@ -236,7 +260,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
             />
           ) : undefined
         }
-        placeholder={spec ? spec.description || `${spec.name}${spec.type === "path" ? " (path)" : ""}` : "Type a command…"}
+        placeholder={spec ? spec.description || `${spec.name}${spec.type === "path" ? " (path)" : ""}` : "Type a command, or a pull request number…"}
         leading={
           prompt && spec ? (
             <span className="flex shrink-0 items-center gap-1 text-body-sm whitespace-nowrap">
@@ -358,7 +382,7 @@ export function CommandPalette() {
     const pane = back.closest<HTMLElement>('[data-testid="shell-pane"]')?.dataset.paneId;
     if (pane) requestPaneFocus(pane);
   }, [open]);
-  const title = page === "projects" ? "New thread" : page === "runin" ? "Run thread in" : page === "prompts" ? "Previous prompts" : page === "files" ? (textMode ? "Search in files" : "Go to file") : page === "search" ? "Search threads" : page === "threads" ? "Go to thread" : "Command palette";
+  const title = page === "projects" ? "New thread" : page === "runin" ? "Run thread in" : page === "prompts" ? "Previous prompts" : page === "files" ? (textMode ? "Search in files" : "Go to file") : page === "search" ? "Search threads" : page === "threads" ? "Go to thread" : page === "pullrequests" ? "Go to pull request" : "Command palette";
   const description =
     page === "projects"
       ? "Pick the project for a new thread"
@@ -374,7 +398,9 @@ export function CommandPalette() {
               ? "Find threads by name and messages, and open one at the match"
               : page === "threads"
                 ? "Pick a thread to open it"
-                : "Run a command in the current context";
+                : page === "pullrequests"
+                  ? "Pick a pull request to open it"
+                  : "Run a command in the current context";
   return (
     <Dialog
       open={open}
@@ -405,6 +431,8 @@ export function CommandPalette() {
           <SearchDialog key={searchTargetSeq} />
         ) : page === "threads" ? (
           <GotoThread />
+        ) : page === "pullrequests" ? (
+          <GotoPullRequest />
         ) : (
           <PaletteBody key={`${query}\u0000${commandName ?? ""}`} initialQuery={query} initialCommand={commandName} initialContext={context} close={close} />
         )}
