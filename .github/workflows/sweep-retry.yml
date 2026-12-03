@@ -1,0 +1,35 @@
+name: sweep-retry
+
+# Re-runs a red sweep whose red jobs never got a runner (scripts/sweep-retry.sh,
+# docs/notes/sweep-retry.md). GitHub gives up on a hosted macOS job that no runner picked
+# up in about 15 minutes; the sweep is then red with nothing tested, and tips stop. A run
+# cannot re-run itself, so this is its own workflow, started when the ci workflow finishes.
+#
+# The re-run is asked for with the workflow's own token. Its result is another finished
+# ci run, which starts this workflow again (the next attempt, or nothing if a job really
+# failed) and, when green, the release workflow.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write # gh run rerun
+
+jobs:
+  retry:
+    # Only a red sweep: not a pull request's run, not a manual one, not a pending run a
+    # newer merge replaced (cancelled, with no jobs).
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: scripts/sweep-retry.sh

@@ -83,7 +83,9 @@ trap 'rm -f "$body"' EXIT
     echo
     echo "**$name**"
     echo
-    if [ -n "$lines" ]; then
+    if [[ " $RESULTS " == *" $name=abandoned "* ]]; then
+      echo "It never got a runner, so nothing was tested. The sweep-retry workflow re-runs such jobs (\`scripts/sweep-retry.sh\`), unless a newer sweep covers this one or the run is out of attempts."
+    elif [ -n "$lines" ]; then
       echo '```'
       echo "$lines"
       echo '```'

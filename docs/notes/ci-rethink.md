@@ -103,6 +103,8 @@ tree, with fast follow-up instead of a gate in between.
 - While a flaky test keeps main red, tips stop. That is intended: a new flake gets fixed
   instead of ignored. The flake fixes landed before this change for that reason.
 - A re-run of a failed sweep that turns green fires `workflow_run` again, so it publishes.
+- A sweep job that never got a runner is re-run by the sweep-retry workflow
+  (`docs/notes/sweep-retry.md`); it is not a verdict on the tree.
 - `workflow_run` uses the workflow file on main, and its `branches` filter is the
   triggering run's branch, so pull request runs never start a release run.
 - The `attested` job needs the PR head checked out (not the merge commit): the status

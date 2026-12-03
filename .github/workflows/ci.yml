@@ -13,6 +13,8 @@ name: ci
 #                  the next one covers every merge that landed meanwhile. A green sweep
 #                  starts the tip release (release.yml). A red one opens or updates the
 #                  one "main-red" issue, which the next green sweep closes (`report`).
+#                  A sweep that is red only because a job never got a runner is
+#                  re-run by sweep-retry.yml.
 #   manual         `gh workflow run ci.yml --ref <branch>` runs the sweep's jobs on any
 #                  branch, for a clean-machine run on request.
 

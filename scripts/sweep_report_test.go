@@ -108,6 +108,13 @@ func TestSweepReport(t *testing.T) {
 			noBody:    []string{"last green sweep"},
 		},
 		{
+			name: "a job that never got a runner says so", results: "go-test=success go-lint=abandoned frontend=success",
+			env:       []string{"FAKE_JOBS=8 go-lint\n"},
+			wantCalls: []string{"issue create"},
+			wantBody:  []string{"| go-lint | abandoned |", "**go-lint**\n\nIt never got a runner, so nothing was tested."},
+			noBody:    []string{"No failing test found"},
+		},
+		{
 			name: "an API error never reaches the report", results: red,
 			env:       []string{"FAKE_GREEN=aaaaaaaaabbbbbbbbb\n", "FAKE_COMPARE_FAILS=1"},
 			wantCalls: []string{"issue create"},
