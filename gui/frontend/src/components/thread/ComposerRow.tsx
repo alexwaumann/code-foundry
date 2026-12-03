@@ -339,7 +339,7 @@ export function ComposerRow({ threadId, working, bridge }: { threadId: string; w
   };
 
   return (
-    <div ref={rowRef} className="composer-row relative flex h-9 items-start justify-center text-caption-sm text-cf-text" data-testid="composer-row">
+    <div ref={rowRef} className="composer-row relative flex items-start justify-center text-caption-sm text-cf-text" data-testid="composer-row">
       <Measurer ref={measureRef} segs={segs} d={d} />
       {segs.length > 0 && (
         <div

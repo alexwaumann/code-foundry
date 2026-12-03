@@ -89,6 +89,23 @@ turn's header and keeps the live card's title in sight once replies pile up unde
   band above it; an opaque skirt above the line covers that band, and the track clips at the
   card's title, so the skirt never hides the rows above the card (the turn's header and the
   message scroll out the top as usual).
+* **The gap above it (2026-12-03)**: a user asked that the pinned line not touch the thread's
+  top edge. It rests 8px below it (sketch 4 "Proposed"), the same gap as between the composer
+  row's pill and the composer card (`composer-row-pill.md`, "8px, not 4"). One token,
+  `--float-gap` on `.cf-thread`, is read by both: the composer row's height (`1.75rem` pill plus
+  the gap, in `thread.css` rather than `h-9`) and `--wpin-top`'s default. The gap is solid:
+  the skirt that already covered the band under the find bar covers it, so text scrolling up
+  goes under the line and does not show again above it. With the find bar open `--wpin-top` is
+  unchanged (`0.75rem + --ti-find-open`, 58px): the bar's bottom is at 50px, so the line was
+  already 8px below it, level with the info card's first section. The hand-off is the same
+  native sticky; it now happens when the card's title reaches 8px below the edge, and
+  `pinState` needed nothing (it compares where the line is drawn with where the flow has the
+  title, whatever the offset). With the line held away from the edge, a letter scrolling under
+  it peeked through the corners outside its rounded top (the skirt is a rectangle above the
+  line's outline): `::after` fills those corners with the surface, outside the outline only,
+  and takes no pointer, since it lies over the title's top 10px and the band's `::before`
+  must not swallow clicks on the button (the walk's title check caught a first try that made
+  `::before` reach into the line).
 * **Only at the top**: the card can only be above the viewport (turns grow downward and replies
   pile up under it). Below the viewport the line is below too, at the card's place.
 
@@ -103,6 +120,8 @@ turn's header and keeps the live card's title in sight once replies pile up unde
   Here it is the card's own top, at the card's width, with no shadow at rest (a shadow
   appearing at the hand-off would read as a second element); the opened lines have a shadow.
 * With the find bar open the line sits under the bar, not at the very top.
+* Sketch 4 draws the gap's band as plain; here it is the thread's surface too, and the corners
+  outside the line's rounded top are filled as well (the sketch's line has nothing under it).
 
 ## Mock and tests
 
@@ -123,8 +142,9 @@ turn's header and keeps the live card's title in sight once replies pile up unde
   from the card in view to the bottom and back, then a pixel at a time across the hand-off,
   checking at each step one visible title line that is what is under its own middle, the line
   moving no more than the scroll did, pinned exactly when the card's title is above the edge
-  (and otherwise lying on the card's own title, same left and width), and no row of the list
-  moving. Run at the default size, a 480px pane, with the thread info card open, full screen,
+  (and otherwise lying on the card's own title, same left and width), no row of the list
+  moving, the line resting 8px below the top edge (below the find bar while it is open), and,
+  pinned, every pixel of that gap below the card's title being the line's skirt, not a row. Run at the default size, a 480px pane, with the thread info card open, full screen,
   and with the find bar open (the line below it). A reply landing while pinned and following
   the bottom: the line's top the same in every frame. The opened lines on top of the rows and a
   wheel folding them. The first turn's card appearing under the running header, growing and

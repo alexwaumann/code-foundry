@@ -8,9 +8,9 @@ import { CardHead, WorkerLineRow } from "./WorkerCard";
  * The live worker card's title line as the thread's list draws it (lib/workerPin,
  * docs/notes/worker-card-under-header.md). The list puts it in a track from the card's
  * title line to its own end (TimelineList `stick`), where it is `position: sticky` under
- * the scroll area's top edge (below the find bar while that is open): in the flow it lies
+ * the scroll area's top edge, 8px below it (--wpin-top; below the find bar while that is open): in the flow it lies
  * exactly over the card's own title, which stays empty, and once the card scrolls above
- * the browser holds it at the edge while the card's lines go on under it. It never depends
+ * the browser holds it there while the card's lines go on under it. It never depends
  * on the card's row being mounted, which the virtualizer drops far off screen.
  *
  * Pinned, it shows a chevron and is a button: a click opens the card's lines under it, over
