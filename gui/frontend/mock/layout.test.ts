@@ -81,7 +81,7 @@ describe("the mock's layout ops against internal/layout's cases", () => {
     expect(skipped("the reopen history")).toEqual(["close_pane-record", "close_pane-record-preview", "close_tab-record", "close_tab-record-cap", "close_tab-record-empty-composer", "close_tab-record-last", "close_tab-record-preview"]);
     expect(skipped("smart swap")).toEqual(["close_tab-smart-swap-on-return", "focus_tab-smart-swap", "focus_tab-smart-swap-last", "focus_tab-smart-swap-mru"]);
     // remove_space puts a moved thread's linked tabs into its set (Result.kept).
-    expect(skipped("a remembered set")).toEqual(["close_pane-closes-threads", "open_surface-drops-remembered", "remove_space-default", "remove_space-keeps-linked-terminals"]);
+    expect(skipped("a remembered set")).toEqual(["close_pane-closes-threads", "close_pane-owner-lead-and-child", "open_surface-drops-remembered", "remove_space-default", "remove_space-keeps-linked-terminals"]);
     expect(skipped("placement rules 2 to 6").every((n) => /^open_surface-(rule[2-6]|kind)-/.test(n))).toBe(true);
     expect(skipped("linked tabs placed by the rules")).toEqual(["move_pane-thread-to-space"]);
   });

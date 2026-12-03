@@ -1050,6 +1050,11 @@ export class World {
     },
     smartPlacement: () => this.settings.value("layout.smart_placement") !== "false",
     threadsOpenAs: () => this.threadsOpenAs(),
+    creators: () => {
+      const out: Record<string, string> = {};
+      for (const t of this.threads.values()) if (t.createdBy && this.threads.has(t.createdBy)) out[t.id] = t.createdBy;
+      return out;
+    },
   });
   /** The setting layout.threads_open_as as the daemon reads it (unknown: tabs). */
   private threadsOpenAs(): ThreadsOpenAs {

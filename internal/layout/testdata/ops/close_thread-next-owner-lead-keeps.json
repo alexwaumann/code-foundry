@@ -1,0 +1,96 @@
+{
+  "doc": "Closing a child with next its lead: the lead's tab takes the child's place and owns the child's diff and the grandchild's (its creator chain runs up to the lead), so both stay. Without next the two would join the child's remembered set.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-c","kind":"thread","thread":"th-c"}],
+              "active": "t-c"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-c",
+                  "params": {"project":"pj","worktree":"w-th-c"}
+                },
+                {
+                  "id": "t-g",
+                  "kind": "diff",
+                  "thread": "th-g",
+                  "params": {"project":"pj","worktree":"w-th-g"}
+                }
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"close_thread","thread":"th-c","next":"th-l"},
+  "options": {"creators":{"th-c":"th-l","th-g":"th-c"}},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-l"}],
+              "active": "t-n1"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-c",
+                  "params": {"project":"pj","worktree":"w-th-c"}
+                },
+                {
+                  "id": "t-g",
+                  "kind": "diff",
+                  "thread": "th-g",
+                  "params": {"project":"pj","worktree":"w-th-g"}
+                }
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-c","closed":["t-c"],"next":"th-l"}
+}

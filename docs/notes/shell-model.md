@@ -279,6 +279,11 @@ when the first working version is whole. Nothing partial is released.
   is open in the same space: smart swap, closing with the thread, and restoring apply. Otherwise it is
   dormant: the row still names the thread and takes you to it. A linked tab may be dragged to another
   space by itself and waits there.
+- **Owners.** A linked tab's owners are its thread and every thread up that thread's creator chain
+  (the thread that created it, that thread's creator, and so on: a child's diff is its lead's too).
+  The link stays the thread that opened the tab; the row names the lead (docs/notes/linked-names-lead.md).
+  A thread whose creator was removed is its own lead; a creator cycle ends the walk. Closing,
+  restoring and moving go by owners (docs/notes/linked-tabs-ownership.md).
 - **Placement** of a linked surface opened by a key, a menu or the palette, in order:
   1. It is already open in this space: focus it.
   - **By kind** (smart placement on; `docs/notes/placement-by-kind.md`): a pane holds a tab of the
@@ -325,10 +330,19 @@ when the first working version is whole. Nothing partial is released.
   surface of the same type switches to this thread's, if that one is already open in that pane.
   Nothing is opened, moved or closed. On by default; a user setting. Under "Threads open as"
   Panes or Single it is on whatever the setting says (the setting's value is kept).
-- **Closing a thread** (its tab) closes the linked tabs in its space and remembers which were open and
-  where. Opening it again restores them: into their old panes when the thread is back in the pane it
-  was in, otherwise placed fresh beside it. A pane of theirs the user had collapsed comes back
-  collapsed. Terminals closed this way keep running. No settings.
+- **Closing a thread** (its tab) closes the linked tabs in its space that it owns and that, after the
+  close, have no owner with its own tab open in that space (a child's diff closes with its lead
+  unless the child's tab is open there; the child's diff stays while the lead's tab is open), and
+  remembers which were open and where. Tabs that close in one step with several of their owners
+  (a pane holding a lead and its child) go with the nearest. Opening the thread again restores them,
+  its descendants' tabs too: into their old panes when the thread is back in the pane it was in,
+  otherwise placed fresh beside it. A pane of theirs the user had collapsed comes back collapsed.
+  Terminals closed this way keep running. No settings. Every way a thread's tab leaves a space
+  follows this rule: closing it or its pane, a replace under Panes and Single (the thread taking
+  the pane counts as open: a child replacing its lead keeps its tabs), the next thread taking a
+  closed thread's place (it counts as open the same way: "Closing the last thread"), a preview replaced, a
+  snooze, moving the thread to another space (the tabs move with it instead of closing) and
+  removing the space.
 - **A thread whose tab is not open** can still have its surfaces opened from its sidebar menu
   (Open ▸ …); they go by kind first (smart placement on, ranked from the focused pane), else to
   the focused pane. For an open thread the same menu follows the placement
@@ -336,8 +350,11 @@ when the first working version is whole. Nothing partial is released.
   tab is not open goes the same way, by kind or else to the focused pane of the thread's space,
   behind the tab shown there when it lands in the focused pane, and the thread is told where; before any window has loaded the layout, the first load takes it
   into the thread's remembered set instead, and the thread is told that.
-- **Moving a thread** to another space takes the linked tabs that are in its space. Archiving closes
-  its linked tabs everywhere and ends its terminals. Snoozing (until a time, or saved for later)
+- **Moving a thread** to another space takes the linked tabs that are in its space and would close
+  with it there (above). Archiving closes its linked tabs everywhere and ends its terminals; the
+  tabs of threads it created that would close with it go to their own thread's remembered set
+  instead (their terminals keep running), as do the records of theirs its set held. Archiving
+  those threads too ends them. Snoozing (until a time, or saved for later)
   closes the thread's tab and its linked tabs exactly as closing the thread's tab does: the linked
   tabs join its remembered set and the terminals closed this way keep running, as do its quick
   terminal and Claude itself (docs/notes/snooze-without-teardown.md). When the thread stops being
@@ -370,7 +387,8 @@ when the first working version is whole. Nothing partial is released.
   one replaced. With no such thread, the space shows New thread as before. While another thread's
   tab is open in the space, the focus returns as it always does (the most recently focused tab,
   which may be a page rather than that thread). The opened thread brings back its remembered set as
-  any open does. A close from elsewhere (the CLI, another window, a plugin, a thread putting itself
+  any open does, and counts as open for the closed thread's linked tabs: those it owns stay (a
+  child's diff stays when its lead takes the child's place), as for a replace under Panes. A close from elsewhere (the CLI, another window, a plugin, a thread putting itself
   away) opens nothing. Undo after a put-away puts the thread back in its place with the focus it
   had: under Tabs beside the thread that took it, under Panes and Single in place of it. Under
   Panes and Single a snooze's own wake cannot share that pane, so it leaves the woken thread closed

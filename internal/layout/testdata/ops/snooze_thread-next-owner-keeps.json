@@ -1,0 +1,119 @@
+{
+  "doc": "Snoozing a lead with next its child: the child's tab takes the lead's place and counts as open, so the child's diff stays; the lead's own diff joins its remembered set.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-l","kind":"thread","thread":"th-l"}],
+              "active": "t-l"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-c",
+                  "params": {"project":"pj","worktree":"w-th-c"}
+                },
+                {
+                  "id": "t-e",
+                  "kind": "diff",
+                  "thread": "th-l",
+                  "params": {"project":"pj","worktree":"w-th-l"}
+                }
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"snooze_thread","thread":"th-l","next":"th-c"},
+  "options": {"creators":{"th-c":"th-l","th-g":"th-c"}},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-c"}],
+              "active": "t-n1"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-c",
+                  "params": {"project":"pj","worktree":"w-th-c"}
+                }
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-l": {
+        "space": "sp-a",
+        "remembered": {
+          "pane": "p-a",
+          "tabs": [
+            {
+              "tab": {
+                "id": "t-e",
+                "kind": "diff",
+                "thread": "th-l",
+                "params": {"project":"pj","worktree":"w-th-l"}
+              },
+              "pane": "p-b",
+              "index": 1,
+              "adjacent": true
+            }
+          ]
+        },
+        "snoozed": true,
+        "snoozed_tab": {
+          "space": "sp-a",
+          "pane": "p-a",
+          "index": 0,
+          "active": true,
+          "beside": {"neighbours":["p-b"],"edge":"left","frac":0.5}
+        }
+      }
+    }
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-l","closed":["t-l"],"kept":["t-e"],"next":"th-c"}
+}

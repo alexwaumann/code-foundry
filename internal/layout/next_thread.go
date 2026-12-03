@@ -73,7 +73,8 @@ func (t *tx) closeForNext(thread, id, next string, w, h float64, record bool) (R
 	if !t.nextFits(sp, []string{thread}, next) {
 		return Result{}, false, nil
 	}
-	kept := t.putAway(sp, thread, p.ID, w, h)
+	// Next's tab takes the place, so it counts as open: a linked tab it owns stays (owners.go).
+	kept := t.putAway(sp, thread, p.ID, w, h, going{closing: []string{thread}, opening: next})
 	_, p, _ = t.st.FindTab(id)
 	if record {
 		recordTab(sp, p, tb)

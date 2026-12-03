@@ -22,6 +22,9 @@ type Fake struct {
 	// Mode is the setting layout.threads_open_as the ops run under ("": tabs). Set it before
 	// the fake is used.
 	Mode core.Mode
+	// Creators is the thread-to-creator map the ops run with (core.Options.Creators). Set it
+	// before the fake is used.
+	Creators map[string]string
 
 	mu       sync.Mutex
 	ids      core.SeqIDs
@@ -80,7 +83,7 @@ func (f *Fake) Apply(ctx context.Context, op core.Op, opts layout.ApplyOptions) 
 	}
 	vp := f.viewport()
 	core.WithArea(op, vp.Width, vp.Height)
-	next, res, err := core.ApplyWith(f.snap.State, op, &f.ids, core.Options{KeepFocus: opts.KeepFocus, Mode: f.Mode, W: vp.Width, H: vp.Height})
+	next, res, err := core.ApplyWith(f.snap.State, op, &f.ids, core.Options{KeepFocus: opts.KeepFocus, Mode: f.Mode, W: vp.Width, H: vp.Height, Creators: f.Creators})
 	if err != nil {
 		return layout.Commit{}, err
 	}

@@ -212,7 +212,14 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 	if s.layout, err = layout.New(ctx, layout.Options{DB: s.db, Bus: s.bus, Log: log.With("store", "layout"),
 		SmartSwap:      func() bool { return s.settings.Settings().Layout.SmartSwap },
 		SmartPlacement: func() bool { return s.settings.Settings().Layout.SmartPlacement },
-		ThreadsOpenAs:  func() string { return s.settings.Settings().Layout.ThreadsOpenAs }}); err != nil {
+		ThreadsOpenAs:  func() string { return s.settings.Settings().Layout.ThreadsOpenAs },
+		// The thread store opens after this one; until it does every thread is its own lead.
+		Creators: layoutCreators(func() *thread.Snapshot {
+			if s.thread == nil {
+				return nil
+			}
+			return s.thread.Snapshot()
+		})}); err != nil {
 		return nil, err
 	}
 	convertLayoutOnModeChange(s.settings, s.layout, log.With("store", "layout"))

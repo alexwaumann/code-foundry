@@ -2,6 +2,7 @@ package layout
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -196,7 +197,7 @@ func (o *OpenThread) apply(t *tx) (Result, error) {
 		if preview {
 			var op *Node
 			if op, old = previewIn(sp); old != nil {
-				kept = t.putAway(sp, old.Thread, op.ID, w, h)
+				kept = t.putAway(sp, old.Thread, op.ID, w, h, going{closing: []string{old.Thread}, opening: o.Thread})
 			}
 		}
 		if ps := Panes(sp.Root); len(ps) == 1 && len(ps[0].Tabs) == 1 && ps[0].Tabs[0].Kind == "compose" && draftOf(ps[0].Tabs[0]) == "" {
@@ -380,7 +381,13 @@ func (t *tx) restore(sp *Space, thread string, w, h float64, res *Result) error 
 	wasActive := map[string]bool{}
 	var order []string
 	for _, it := range rest {
-		r, err := t.place(sp, nil, it.tab, false, w, h)
+		// A descendant's tab put away with the thread is placed from the thread's pane while its
+		// own thread's tab is not open here (owners.go).
+		anchor := it.tab.Thread
+		if asp, _, _ := t.st.FindTab(threadTabID(t.st, anchor)); asp != sp {
+			anchor = thread
+		}
+		r, err := t.placeBy(sp, nil, it.tab, false, w, h, anchor)
 		if err != nil {
 			return err
 		}
@@ -497,39 +504,56 @@ func groupRun(lca *Node, ids []string, edge Edge, newID func() string) *Node {
 }
 
 // dropRemembered forgets the remembered tab of thread with that key: it was opened again by
-// itself, so the thread's next open must not bring a second copy.
+// itself, so the next open of the thread it was put away with (thread, or a thread up its
+// creator chain: owners.go) must not bring a second copy.
 func (t *tx) dropRemembered(thread, key string) {
-	ts := t.st.Threads[thread]
-	if ts == nil || ts.Remembered == nil {
-		return
-	}
-	ts.Remembered.Tabs = slices.DeleteFunc(ts.Remembered.Tabs, func(rt RememberedTab) bool {
-		_, k, err := Identify(rt.Tab)
-		return err == nil && k == key
-	})
-	if len(ts.Remembered.Tabs) == 0 {
-		ts.Remembered = nil
+	for _, id := range slices.Sorted(maps.Keys(t.st.Threads)) {
+		ts := t.st.Threads[id]
+		if ts == nil || ts.Remembered == nil {
+			continue
+		}
+		ts.Remembered.Tabs = slices.DeleteFunc(ts.Remembered.Tabs, func(rt RememberedTab) bool {
+			if id != thread && (rt.Tab == nil || rt.Tab.Thread != thread) {
+				return false
+			}
+			_, k, err := Identify(rt.Tab)
+			return err == nil && k == key
+		})
+		if len(ts.Remembered.Tabs) == 0 {
+			ts.Remembered = nil
+		}
 	}
 }
 
-// putAway takes thread's linked tabs in space sp out of the layout into its remembered set,
-// in layout order, recording where each was: its pane and index, whether it was active,
-// whether its pane was the thread's pane or beside it (threadPane, measured in a w x h pane
-// area before anything moves), and, when it was its pane's last tab, where that pane sat.
-// Records already remembered are kept before the new ones. It returns the tabs it took.
-func (t *tx) putAway(sp *Space, thread, threadPane string, w, h float64) []*Tab {
-	L := Rects(sp.Root, w, h)
+// putAway takes the linked tabs in space sp that close with thread (owners.go closesWith: its
+// own and its descendants', when no owner of them stays open in sp; g says who else leaves in
+// the same step) out of the layout into thread's remembered set, in layout order, recording
+// where each was: its pane and index, whether it was active, whether its pane was the thread's
+// pane or beside it (threadPane, measured in a w x h pane area before anything moves), and,
+// when it was its pane's last tab, where that pane sat. Records already remembered are kept
+// before the new ones. It returns the tabs it took.
+func (t *tx) putAway(sp *Space, thread, threadPane string, w, h float64, g going) []*Tab {
+	if !slices.Contains(g.closing, thread) {
+		g.closing = append([]string{thread}, g.closing...)
+	}
 	var linked []*Tab
 	for _, p := range Panes(sp.Root) {
 		for _, tb := range p.Tabs {
-			if tb.IsLinked() && tb.Thread == thread {
+			if t.closesWith(sp, tb, g) == thread {
 				linked = append(linked, tb)
 			}
 		}
 	}
+	return t.remember(sp, thread, threadPane, linked, w, h)
+}
+
+// remember takes linked tabs, in space sp, out of the layout into thread's remembered set, as
+// putAway describes. It returns them.
+func (t *tx) remember(sp *Space, thread, threadPane string, linked []*Tab, w, h float64) []*Tab {
 	if len(linked) == 0 {
 		return nil
 	}
+	L := Rects(sp.Root, w, h)
 	ts := threadState(t.st, thread)
 	if ts.Remembered == nil {
 		ts.Remembered = &Remembered{}
@@ -603,7 +627,7 @@ func (o *CloseThread) apply(t *tx) (Result, error) {
 // where it is once they are put away, in its space's reopen history.
 func (t *tx) closeThread(thread, id string, w, h float64, record bool) Result {
 	sp, p, tb := t.st.FindTab(id)
-	kept := t.putAway(sp, thread, p.ID, w, h)
+	kept := t.putAway(sp, thread, p.ID, w, h, alone(thread))
 	_, p, _ = t.st.FindTab(id)
 	if record {
 		recordTab(sp, p, tb)
@@ -618,7 +642,8 @@ func (t *tx) closeThread(thread, id string, w, h float64, record bool) Result {
 }
 
 // MoveThreadToSpace moves a thread to another space with the linked tabs that are in its
-// space; linked tabs dragged to some other space stay there. An open thread's tab opens in
+// space and close with it there (owners.go: its own and its descendants', unless an owner of
+// them stays open in the old space); linked tabs dragged to some other space stay there. An open thread's tab opens in
 // the target space's focused pane (as its active tab, without switching spaces) and its linked
 // tabs are placed by the rules beside it; a thread with no tab open takes its linked tabs to
 // the target's focused pane. A linked tab whose identity is already open in the target is
@@ -655,7 +680,7 @@ func (o *MoveThreadToSpace) apply(t *tx) (Result, error) {
 		wasFocused := false
 		for _, p := range Panes(from.Root) {
 			for _, tb := range p.Tabs {
-				if tb.IsLinked() && tb.Thread == o.Thread {
+				if t.closesWith(from, tb, alone(o.Thread)) == o.Thread {
 					linked = append(linked, tb)
 				}
 			}
@@ -726,6 +751,12 @@ func (o *MoveThreadToSpace) apply(t *tx) (Result, error) {
 // (keep_pane.go). Terminals of its remembered set, which kept running, are in Result.Ended.
 // An archived thread lives in no space: it falls back to the default space, and unarchiving
 // moves it where it belongs.
+//
+// The tabs of threads it created, directly or further down, are not the archived thread's
+// to end (owners.go): those that would close with it (no other owner open in their space) go
+// into the remembered set of the thread that opened them (Result.Kept; their terminals keep
+// running), and the records of theirs its own set held move there too. Archiving them as
+// well ("archive them all") then ends those terminals with them.
 type ArchiveThread struct {
 	Thread string `json:"thread"`
 }
@@ -739,7 +770,24 @@ func (o *ArchiveThread) apply(t *tx) (Result, error) {
 	}
 	res := Result{}
 	for _, sp := range t.st.Spaces {
-		// Its linked tabs first, then its own: a pane left holding only the thread's own tab
+		// Its descendants' tabs that would close with it go to their own threads' sets first.
+		var kin []string
+		byThread := map[string][]*Tab{}
+		for _, p := range Panes(sp.Root) {
+			for _, tb := range p.Tabs {
+				if tb.Thread != o.Thread && t.closesWith(sp, tb, alone(o.Thread)) == o.Thread {
+					if _, ok := byThread[tb.Thread]; !ok {
+						kin = append(kin, tb.Thread)
+					}
+					byThread[tb.Thread] = append(byThread[tb.Thread], tb)
+				}
+			}
+		}
+		w, h := viewport(0, 0)
+		for _, th := range kin {
+			res.Kept = append(res.Kept, t.remember(sp, th, "", byThread[th], w, h)...)
+		}
+		// Its linked tabs, then its own: a pane left holding only the thread's own tab
 		// stays, with New thread in its place (keep_pane.go).
 		var gone, linked, own []*Tab
 		for _, p := range Panes(sp.Root) {
@@ -771,6 +819,20 @@ func (o *ArchiveThread) apply(t *tx) (Result, error) {
 		res.Closed = append(res.Closed, gone...)
 	}
 	if ts := t.st.Threads[o.Thread]; ts != nil {
+		if r := ts.Remembered; r != nil {
+			// A descendant's records go to the set of the thread that opened them.
+			r.Tabs = slices.DeleteFunc(r.Tabs, func(rt RememberedTab) bool {
+				if rt.Tab == nil || rt.Tab.Thread == o.Thread || rt.Tab.Thread == "" {
+					return false
+				}
+				to := threadState(t.st, rt.Tab.Thread)
+				if to.Remembered == nil {
+					to.Remembered = &Remembered{}
+				}
+				to.Remembered.Tabs = append(to.Remembered.Tabs, rt)
+				return true
+			})
+		}
 		res.Ended = runningTerminals(ts.Remembered)
 		delete(t.st.Threads, o.Thread)
 	}
@@ -822,7 +884,11 @@ func (o *SnoozeThread) apply(t *tx) (Result, error) {
 	if id := threadTabID(t.st, o.Thread); id != "" {
 		sp, p, tb := t.st.FindTab(id)
 		active := p.Active == id
-		kept := t.putAway(sp, o.Thread, p.ID, w, h)
+		next, g := t.nextFits(sp, []string{o.Thread}, o.Next), alone(o.Thread)
+		if next {
+			g.opening = o.Next // its tab takes the place, so it counts as open (owners.go)
+		}
+		kept := t.putAway(sp, o.Thread, p.ID, w, h, g)
 		_, p, _ = t.st.FindTab(id)
 		// Its place once its linked tabs are out, as close_thread records it for reopening.
 		away = &SnoozedTab{Space: sp.ID, Pane: p.ID, Index: p.TabIndex(id), Active: active}
@@ -830,7 +896,7 @@ func (o *SnoozeThread) apply(t *tx) (Result, error) {
 			away.Beside = BesideInfo(sp.Root, p.ID)
 		}
 		res = Result{Space: sp.ID, Pane: p.ID, Tab: id, Closed: []*Tab{tb}, Kept: kept}
-		if t.nextFits(sp, []string{o.Thread}, o.Next) {
+		if next {
 			// The next thread takes its place (next_thread.go); the wake puts it back beside.
 			if err := t.nextInPlace(sp, p, id, o.Next, w, h, &res); err != nil {
 				return Result{}, err
@@ -846,7 +912,7 @@ func (o *SnoozeThread) apply(t *tx) (Result, error) {
 			}
 		}
 	} else if sp := t.st.Space(t.st.SpaceOf(o.Thread)); sp != nil {
-		res = Result{Space: sp.ID, Kept: t.putAway(sp, o.Thread, "", w, h)}
+		res = Result{Space: sp.ID, Kept: t.putAway(sp, o.Thread, "", w, h, alone(o.Thread))}
 	}
 	ts := threadState(t.st, o.Thread)
 	ts.Snoozed = true

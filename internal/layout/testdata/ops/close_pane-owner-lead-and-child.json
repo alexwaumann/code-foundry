@@ -1,0 +1,77 @@
+{
+  "doc": "A pane holding the lead and its child closes both in one step: the child's diff goes with the nearest owner that closed, the child.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {"id":"t-l","kind":"thread","thread":"th-l"},
+                {"id":"t-c","kind":"thread","thread":"th-c"}
+              ],
+              "active": "t-l"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-c",
+                  "params": {"project":"pj","worktree":"w-th-c"}
+                }
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"close_pane","pane":"p-a"},
+  "options": {"creators":{"th-c":"th-l"}},
+  "want": {
+    "v": 1,
+    "spaces": [{"id":"sp-a","name":"Space A","root":null}],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-c": {
+        "space": "sp-a",
+        "remembered": {
+          "pane": "p-a",
+          "tabs": [
+            {
+              "tab": {
+                "id": "t-d",
+                "kind": "diff",
+                "thread": "th-c",
+                "params": {"project":"pj","worktree":"w-th-c"}
+              },
+              "pane": "p-b",
+              "index": 0,
+              "active": true,
+              "adjacent": true,
+              "beside": {"neighbours":["p-a"],"edge":"right","frac":0.5}
+            }
+          ]
+        }
+      }
+    }
+  },
+  "result": {"space":"sp-a","closed":["t-l","t-c"],"kept":["t-d"]}
+}
