@@ -134,7 +134,7 @@ func (l layout) paneCommands() []Command {
 			Description: "Close a pane and its tabs (default: the focused pane). Each thread in it closes as thread.close closes " +
 				"it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its " +
 				"space's reopen history (tab.reopen).",
-			Args:        []ArgSpec{positional(paneIDArg("pane", "The pane (default: the focused one; from inside a thread, required)"))},
+			Args:        []ArgSpec{positional(paneIDArg("pane", "The pane (default: the focused one; from inside a thread, required)")), nextThreadArg},
 			Keybindings: []string{"cmd+shift+w"},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				snap, err := l.state()
@@ -146,11 +146,11 @@ func (l layout) paneCommands() []Command {
 					return Result{}, err
 				}
 				// A close by the user is recorded for tab.reopen; a model's is not.
-				c, err := l.apply(ctx, &core.ClosePane{Pane: p.ID, Record: uctx.FromUser()}, !uctx.FromUser())
+				c, err := l.apply(ctx, &core.ClosePane{Pane: p.ID, Record: uctx.FromUser(), Next: a.String("next")}, !uctx.FromUser())
 				if err != nil {
 					return Result{}, err
 				}
-				return layoutResult(uctx, c, fmt.Sprintf("closed pane %s (%s)", p.ID, plural(len(c.Result.Closed), "tab"))), nil
+				return layoutResult(uctx, c, fmt.Sprintf("closed pane %s (%s)", p.ID, plural(len(c.Result.Closed), "tab"))+nextMessage(c.Result)), nil
 			},
 		},
 		{

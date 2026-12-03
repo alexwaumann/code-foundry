@@ -24,7 +24,7 @@ var SnoozeDefaults = []string{"1h", "3h", "tomorrow", "next-week", SnoozeSave}
 const SnoozeDefaultFallback = "tomorrow"
 
 func threadSnoozeDefault(b ThreadBackend, idArg ArgSpec) Command {
-	snooze := threadSnooze(b, idArg)
+	snooze := threadSnooze(b, idArg, nil)
 	// as is thread.snooze's args for this call: the thread and the preset as until, or save.
 	as := func(a Args) Args {
 		vals := map[string]any{"id": a.String("id")}

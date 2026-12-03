@@ -215,14 +215,14 @@ func (l layout) threadCommands() []Command {
 			Name: "thread.close", Title: "Close Thread Tab", Category: layoutCategory, Page: PageState,
 			Description: "Close a thread's tab from its space, with its linked tabs there; they are remembered and come back " +
 				"when the thread opens again. The thread itself goes on (it is not archived); its terminals keep running.",
-			Args: []ArgSpec{layoutThreadArg(false)},
+			Args: []ArgSpec{layoutThreadArg(false), nextThreadArg},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				id, err := l.threadID(ctx, uctx, a)
 				if err != nil {
 					return Result{}, err
 				}
 				// A close by the user is recorded for tab.reopen; a model's is not.
-				c, err := l.apply(ctx, &core.CloseThread{Thread: id, Record: uctx.FromUser()}, !uctx.FromUser())
+				c, err := l.apply(ctx, &core.CloseThread{Thread: id, Record: uctx.FromUser(), Next: a.String("next")}, !uctx.FromUser())
 				if err != nil {
 					return Result{}, err
 				}
@@ -230,6 +230,7 @@ func (l layout) threadCommands() []Command {
 				if n := len(c.Result.Kept); n > 0 {
 					msg += fmt.Sprintf("; %s remembered", plural(n, "linked tab"))
 				}
+				msg += nextMessage(c.Result)
 				return layoutResult(uctx, c, msg), nil
 			},
 		},

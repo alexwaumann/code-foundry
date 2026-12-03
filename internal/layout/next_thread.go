@@ -106,3 +106,6 @@ func (t *tx) paneForNext(sp *Space, p *Node, next string, w, h float64, res *Res
 	forget(sp, ids...)
 	return closed, t.nextOpened(sp, tb, w, h, res)
 }
+
+// ThreadTab is the id of thread's own tab in st, or "" when it is not open.
+func ThreadTab(st *State, thread string) string { return threadTabID(st, thread) }

@@ -55,7 +55,7 @@ func (l layout) tabCommands() []Command {
 			Description: "Close a tab (default: the focused tab); the focus returns to what had it before. A thread's tab closes " +
 				"the thread from its space as thread.close does (it is never archived). Closed by the user (the app, or the CLI " +
 				"outside a thread), it goes in its space's reopen history (tab.reopen).",
-			Args:        []ArgSpec{positional(tabIDArg("The tab (default: the focused one; from inside a thread, required)"))},
+			Args:        []ArgSpec{positional(tabIDArg("The tab (default: the focused one; from inside a thread, required)")), nextThreadArg},
 			Keybindings: []string{"cmd+w"},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				snap, err := l.state()
@@ -69,7 +69,7 @@ func (l layout) tabCommands() []Command {
 				// A close by the user is recorded for tab.reopen; a model's is not.
 				var op core.Op = &core.CloseTab{Tab: tb.ID, Record: uctx.FromUser()}
 				if tb.Kind == "thread" {
-					op = &core.CloseThread{Thread: tb.Thread, Record: uctx.FromUser()}
+					op = &core.CloseThread{Thread: tb.Thread, Record: uctx.FromUser(), Next: a.String("next")}
 				}
 				c, err := l.apply(ctx, op, !uctx.FromUser())
 				if err != nil {
@@ -79,6 +79,7 @@ func (l layout) tabCommands() []Command {
 				if n := len(c.Result.Kept); n > 0 {
 					msg += fmt.Sprintf("; %s of its thread remembered", plural(n, "linked tab"))
 				}
+				msg += nextMessage(c.Result)
 				return layoutResult(uctx, c, msg), nil
 			},
 		},

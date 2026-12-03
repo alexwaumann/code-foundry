@@ -394,7 +394,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 			Title:        "Remove Thread",
 			Description:  "Forget a thread, stopping Claude first if it runs.",
 			Category:     "Thread",
-			Args:         []ArgSpec{positional(optionalID(idArg)), threadIDsArg},
+			Args:         []ArgSpec{positional(optionalID(idArg)), threadIDsArg, nextThreadArg},
 			When:         hasThreadOrCLI,
 			Confirm:      "Remove thread {id}? " + removeOneWhat,
 			ConfirmLabel: "Remove",
@@ -412,7 +412,12 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if err != nil {
 					return Result{}, err
 				}
+				// The thread the window shows next (commands_thread_next.go).
+				b := withNext(b, o.layout, c, a.String("next"))
 				if a.Has("ids") {
+					if a.String("next") != "" {
+						ids = focusedLast(o.layout, ids)
+					}
 					return removeThreads(ctx, b, ids), nil
 				}
 				id := ids[0]
@@ -430,8 +435,8 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		threadPrompts(b),
 		threadSearch(b),
 		threadPin(b, idArg),
-		threadArchive(b, idArg),
-		threadSnooze(b, idArg),
+		threadArchive(b, idArg, o.layout),
+		threadSnooze(b, idArg, o.layout),
 		threadSnoozeDefault(b, idArg),
 		threadSnoozeClear(b, idArg),
 		threadSnoozeEvents(b, idArg),
