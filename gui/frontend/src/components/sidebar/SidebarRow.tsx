@@ -119,6 +119,20 @@ function Elapsed({ at, className }: { at: number; className?: string }) {
 }
 
 /**
+ * A thread's status icon in its tone (lib/statusRegistry statusBadge), as line 1 draws it
+ * (RowStatus) and the palette's Go to Thread rows reuse it; nothing for an idle thread. It
+ * tilts when the thread starts calling on the user (lib/arrivals.ts).
+ */
+export function RowStatusIcon({ id }: { id: string }) {
+  const line = useThreadsStore(useShallow((st) => statusLine(st.byId[id])));
+  const badge = statusBadge(line);
+  const Icon = badge.icon;
+  const { className: tiltClass, place: tiltPlace } = useThreadTilt(id, Icon);
+  if (Icon === null) return null;
+  return <Icon className={cn("size-3.5 shrink-0", badge.toneClass, tiltClass)} ref={tiltPlace} aria-hidden data-testid="row-status-icon" data-kind={line.kind} />;
+}
+
+/**
  * Line 1's right side (lib/statusRegistry statusBadge): the status's icon in its tone, then
  * for working, waiting and setting up a plain space and the time since the status changed in
  * the same tone; for an idle thread only the time since its last activity, muted. The word
@@ -130,14 +144,12 @@ export function RowStatus({ id }: { id: string }) {
   const line = useThreadsStore(useShallow((st) => statusLine(st.byId[id])));
   const at = useThreadsStore((st) => statusTimeAt(line, st.byId[id]));
   const badge = statusBadge(line);
-  const Icon = badge.icon;
-  const { className: tiltClass, place: tiltPlace } = useThreadTilt(id, Icon);
-  if (Icon === null) {
+  if (badge.icon === null) {
     return at === null ? null : <Elapsed at={at} className="text-caption-sm text-cf-sidebar-muted-foreground" />;
   }
   return (
     <span className={cn("flex min-w-0 items-center gap-[3px] text-caption-sm font-medium", badge.toneClass)} data-testid="row-status" data-kind={line.kind}>
-      <Icon className={cn("size-3.5 shrink-0", tiltClass)} ref={tiltPlace} aria-hidden data-testid="row-status-icon" />
+      <RowStatusIcon id={id} />
       <span className={cn(!badge.rowWord && "sr-only")} data-testid="row-status-word">
         {badge.word}
       </span>

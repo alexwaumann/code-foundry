@@ -6058,6 +6058,19 @@ export class World {
         when: always,
         run: (_c, a) => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "search.open", params: a.id ? { id: a.id } : {} } } }))}`,
       },
+      {
+        // internal/command thread.goto: from anywhere, no chord.
+        cmd: {
+          name: "thread.goto",
+          title: "Go to Thread",
+          category: "View",
+          description: "Jump to a thread by name, project or linked pull request number: every thread that is not archived, the current space's first, snoozed ones last.",
+          keybindings: [],
+          args: [],
+        },
+        when: always,
+        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "thread.goto" } } }))}`,
+      },
       // internal/command canFindInThread: a thread view; the CLI always.
       ...(
         [

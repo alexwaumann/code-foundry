@@ -18,6 +18,7 @@ import { toggleThreadInfo } from "./threadInfoOverlay";
 import { presentPromptHistory } from "./historyComposers";
 import { presentFileFinder, presentTextFinder } from "./fileFinder";
 import { presentSearch } from "./threadSearch";
+import { presentGotoThread } from "./gotoThread";
 import { presentFileFind } from "./fileFind";
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
@@ -203,6 +204,9 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // search.open: the palette's Find dialog over every thread, whatever the window shows,
       // on the agent search in `id` when it names one.
       return presentSearch(params?.id);
+    case "thread.goto":
+      // thread.goto: the palette's Go to Thread page, whatever the window shows.
+      return presentGotoThread();
     case "project.add":
       // project.add without a folder from the CLI or a page: the Add Project dialog, which
       // leaves the window where it is once the project is added (a page asked for it).
