@@ -1,0 +1,81 @@
+{
+  "doc": "A child's linked tab closes with its lead (docs/notes/linked-tabs-ownership.md): the lead's tab closes, the child's tab is not open in the space, so the child's diff joins the lead's remembered set. The diff's thread stays the child.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-l","kind":"thread","thread":"th-l"}],
+              "active": "t-l"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-c",
+                  "params": {"project":"pj","worktree":"w-th-c"}
+                },
+                {"id":"t-p","kind":"prs"}
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"close_thread","thread":"th-l"},
+  "options": {"creators":{"th-c":"th-l"}},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {"t":"pane","id":"p-b","tabs":[{"id":"t-p","kind":"prs"}],"active":"t-p"},
+        "focus": "p-b"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-l": {
+        "space": "sp-a",
+        "remembered": {
+          "pane": "p-a",
+          "tabs": [
+            {
+              "tab": {
+                "id": "t-d",
+                "kind": "diff",
+                "thread": "th-c",
+                "params": {"project":"pj","worktree":"w-th-c"}
+              },
+              "pane": "p-b",
+              "index": 0,
+              "active": true,
+              "adjacent": true
+            }
+          ]
+        }
+      }
+    }
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-l","closed":["t-l"],"kept":["t-d"]}
+}

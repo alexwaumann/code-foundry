@@ -133,7 +133,7 @@ func (o *RemoveSpace) apply(t *tx) (Result, error) {
 				k = t.closeThread(th, id, w, h, false).Kept
 			}
 		}
-		k = append(k, t.putAway(sp, th, "", w, h)...)
+		k = append(k, t.putAway(sp, th, "", w, h, alone(th))...)
 		for _, tb := range k {
 			kept[tb] = true
 		}

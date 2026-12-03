@@ -621,15 +621,19 @@ func (o *ClosePane) apply(t *tx) (Result, error) {
 	// Each thread's linked tabs are put away first, then its tab closes (closeThread, in two
 	// steps): the pane as it is between the two is what the reopen history keeps.
 	var threads []*Tab
-	var own []string
+	var g going // every thread of the pane closes in this one step
 	for _, tb := range pane.Tabs {
 		if tb.Kind == "thread" {
-			threads, own = append(threads, tb), append(own, tb.Thread)
+			threads = append(threads, tb)
+			g.closing = append(g.closing, tb.Thread)
 		}
 	}
-	next := len(threads) > 0 && t.nextFits(sp, own, o.Next)
+	next := len(threads) > 0 && t.nextFits(sp, g.closing, o.Next)
+	if next {
+		g.opening = o.Next // its tab takes the pane's place, so it counts as open
+	}
 	for _, tb := range threads {
-		res.Kept = append(res.Kept, t.putAway(sp, tb.Thread, pane.ID, w, h)...)
+		res.Kept = append(res.Kept, t.putAway(sp, tb.Thread, pane.ID, w, h, g)...)
 	}
 	if o.Record {
 		recordPane(sp, pane, active)

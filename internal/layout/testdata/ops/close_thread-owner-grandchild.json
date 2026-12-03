@@ -1,0 +1,64 @@
+{
+  "doc": "Ownership goes up the whole creator chain: a grandchild's terminal closes with the lead (neither the grandchild nor its parent has a tab open) and keeps running (kept).",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-l","kind":"thread","thread":"th-l"}],
+              "active": "t-l"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-t","kind":"terminal","thread":"th-g","params":{"terminal":"term-1"}}
+              ],
+              "active": "t-t"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"close_thread","thread":"th-l"},
+  "options": {"creators":{"th-c":"th-l","th-g":"th-c"}},
+  "want": {
+    "v": 1,
+    "spaces": [{"id":"sp-a","name":"Space A","root":null}],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-l": {
+        "space": "sp-a",
+        "remembered": {
+          "pane": "p-a",
+          "tabs": [
+            {
+              "tab": {"id":"t-t","kind":"terminal","thread":"th-g","params":{"terminal":"term-1"}},
+              "pane": "p-b",
+              "index": 0,
+              "active": true,
+              "adjacent": true,
+              "beside": {"neighbours":["p-a"],"edge":"right","frac":0.5}
+            }
+          ]
+        }
+      }
+    }
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-l","closed":["t-l"],"kept":["t-t"]}
+}

@@ -7,8 +7,9 @@
  * the same cases (internal/layout/testdata/ops, mock/layout.test.ts). The rules are not ported:
  * placement, a thread's remembered set, smart swap. A linked surface opens "focused if open, else
  * in the first pane holding its thread's linked tabs, else in a new pane right of its thread";
- * opening a thread puts its tab in the focused pane; closing one closes its linked tabs in its
- * space and remembers nothing; moving a thread is not run. Daemon rules are tested in Go; a
+ * opening a thread puts its tab in the focused pane; closing one closes the linked tabs in its
+ * space that close with it by ownership (its own and its descendants' while no owner of them stays
+ * open, Options.creators) and remembers nothing; moving a thread is not run. Daemon rules are tested in Go; a
  * browser test seeds the tree it needs (POST /__mock/layout).
  */
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -119,6 +120,30 @@ export interface Options {
   no_smart_placement?: boolean;
   /** The setting layout.threads_open_as (internal/layout modes.go); absent: tabs. */
   mode?: ThreadsOpenAs;
+  /** Each thread's creator, while it exists (internal/layout Options.Creators; owners.go). */
+  creators?: Record<string, string>;
+}
+
+/** A thread and its creators, nearest first, up Options.creators; a cycle stops (Go's owners). */
+function owners(t: Tx, thread: string): string[] {
+  const chain = [thread];
+  for (let up = t.opts.creators?.[thread] ?? ""; up !== "" && !chain.includes(up); up = t.opts.creators?.[up] ?? "") chain.push(up);
+  return chain;
+}
+
+/**
+ * The thread among `closing` that linked tab tb closes with as their tabs close in sp: the nearest of its
+ * owners that is closing, when none of its owners stays open in sp (its tab there and not closing, or
+ * `opening`); "" when it stays (Go's closesWith; docs/notes/linked-tabs-ownership.md).
+ */
+function closesWith(t: Tx, sp: Space, tb: Tab, closing: readonly string[], opening = ""): string {
+  if (!isLinked(tb)) return "";
+  let wth = "";
+  for (const o of owners(t, tb.thread ?? "")) {
+    if (closing.includes(o)) wth ||= o;
+    else if (o === opening || panes(sp.root).some((p) => (p.tabs ?? []).some((x) => x.kind === "thread" && x.thread === o))) return "";
+  }
+  return wth;
 }
 
 /** layout.threads_open_as: a thread opens as a tab, in place of its pane's thread, or in place of the space's one thread pane. */
@@ -895,8 +920,9 @@ function openPanes(t: Tx, o: Op, thread: string): Result {
     const was = occupant(sp, into);
     if (was) {
       if (was.kind === "thread") {
-        // Its linked tabs in the space close with it (the mock remembers nothing).
-        for (const p of panes(sp.root)) for (const x of [...(p.tabs ?? [])]) if (isLinked(x) && x.thread === was.thread) closed.push(...(ops.close_tab(t, { op: "close_tab", tab: x.id }).closed ?? []));
+        // Its linked tabs in the space close with it, by ownership (the mock remembers nothing).
+        const going = [was.thread ?? ""];
+        for (const p of panes(sp.root)) for (const x of [...(p.tabs ?? [])]) if (closesWith(t, sp, x, going, thread)) closed.push(...(ops.close_tab(t, { op: "close_tab", tab: x.id }).closed ?? []));
       }
       const tabs = into.tabs ?? [];
       tabs[tabIndex(into, was.id)] = tb;
@@ -1292,8 +1318,10 @@ const ops = {
     const own = (target.tabs ?? []).filter((tb) => tb.kind === "thread");
     const next = str(o, "next");
     if (own.length > 0 && nextFits(t, sp, own.map((tb) => tb.thread ?? ""), next)) {
-      // Go's paneForNext (next_thread.go): the pane's tabs all close, next's is its one tab.
-      for (const tb of own) for (const p of panes(sp.root)) for (const x of [...(p.tabs ?? [])]) if (isLinked(x) && x.thread === tb.thread) ops.close_tab(t, { op: "close_tab", tab: x.id });
+      // Go's paneForNext (next_thread.go): the pane's tabs all close, next's is its one tab. Linked tabs
+      // close by ownership, every thread of the pane closing in the one step and next counting as open.
+      const closing = own.map((tb) => tb.thread ?? "");
+      for (const p of panes(sp.root)) for (const x of [...(p.tabs ?? [])]) if (closesWith(t, sp, x, closing, next)) ops.close_tab(t, { op: "close_tab", tab: x.id });
       const gone = [...(target.tabs ?? [])];
       const tb: Tab = { id: "", kind: "thread", thread: next };
       target.tabs = [];
@@ -1624,16 +1652,17 @@ const ops = {
     const thread = str(o, "thread");
     const sp = t.space(t.spaceOf(thread));
     let own: Tab | null = null;
+    // Go's next (next_thread.go): the window's next thread takes its place, counting as open for the
+    // linked tabs it owns; next_only closes only then.
+    const next = str(o, "next");
+    const fits = nextFits(t, sp, [thread], next);
     const linked: string[] = [];
     for (const p of panes(sp.root))
       for (const tb of p.tabs ?? []) {
         if (tb.kind === "thread" && tb.thread === thread) own = tb;
-        else if (isLinked(tb) && tb.thread === thread) linked.push(tb.id);
+        else if (closesWith(t, sp, tb, [thread], fits ? next : "") === thread) linked.push(tb.id);
       }
     if (!own) return { space: sp.id };
-    // Go's next (next_thread.go): the window's next thread takes its place; next_only closes only then.
-    const next = str(o, "next");
-    const fits = nextFits(t, sp, [thread], next);
     if (!fits && o.next_only === true) return {};
     for (const id of linked) ops.close_tab(t, { op: "close_tab", tab: id });
     if (fits) {
@@ -1961,13 +1990,16 @@ function nextInPlace(t: Tx, sp: Space, pane: Node, id: string, next: string): Ta
  * space; docs/notes/put-away-undo.md): its linked tabs close, then its own tab, whose pane, when that
  * was its only tab, stays with New thread in its place. Returns where its tab was and that composer.
  */
-export function putAwayThread(st: State, thread: string, ids: IdSource, everySpace: boolean, next = ""): { state: State; place: { space: string; pane: string; index: number; composer?: string } | null } {
-  const t = new Tx(structuredClone(st), ids, {});
+export function putAwayThread(st: State, thread: string, ids: IdSource, everySpace: boolean, opts: Options = {}, next = ""): { state: State; place: { space: string; pane: string; index: number; composer?: string } | null } {
+  const t = new Tx(structuredClone(st), ids, opts);
   let place: { space: string; pane: string; index: number; composer?: string } | null = null;
   const home = t.spaceOf(thread);
   for (const sp of t.st.spaces) {
     if (!everySpace && sp.id !== home) continue;
-    const mine = panes(sp.root).flatMap((p) => (p.tabs ?? []).filter((tb) => tb.thread === thread && (everySpace || tb.kind === "thread" || isLinked(tb))));
+    // Its own tabs, and the linked tabs that close with it by ownership (a descendant's: Go keeps those in
+    // their thread's set; the mock remembers nothing). The next thread taking its place counts as open.
+    const opening = !everySpace && nextFits(t, sp, [thread], next) ? next : "";
+    const mine = panes(sp.root).flatMap((p) => (p.tabs ?? []).filter((tb) => (tb.thread === thread && (everySpace || tb.kind === "thread")) || closesWith(t, sp, tb, [thread], opening) === thread));
     const own = mine.find((tb) => tb.kind === "thread");
     for (const tb of mine) if (tb !== own) ops.close_tab(t, { op: "close_tab", tab: tb.id });
     if (!own) continue;
@@ -2370,6 +2402,8 @@ export class MockLayout {
       smartPlacement?: () => boolean;
       /** The setting layout.threads_open_as, read at every op as the daemon does; absent: tabs. */
       threadsOpenAs?: () => ThreadsOpenAs;
+      /** Each thread's creator while it exists, read at every op as the daemon does (Options.creators). */
+      creators?: () => Record<string, string>;
     },
   ) {}
 
@@ -2421,7 +2455,7 @@ export class MockLayout {
     op = withArea(op, this.viewport);
     const smart = this.deps.smartPlacement?.() ?? true;
     const mode = this.deps.threadsOpenAs?.() ?? "tabs";
-    const { state, result } = applyOp(this.st, op, this.deps.ids ?? randomIds, { no_smart_placement: !smart, mode, ...opts });
+    const { state, result } = applyOp(this.st, op, this.deps.ids ?? randomIds, { no_smart_placement: !smart, mode, creators: this.deps.creators?.(), ...opts });
     this.commit(state, clientId);
     const rev = this.revision;
     this.deps.applied?.(op, result);
@@ -2452,7 +2486,7 @@ export class MockLayout {
   threadSnoozed(thread: string, nextThread = ""): void {
     // The window's snooze with a next thread did it first (Go's glue skips a thread the layout knows snoozed).
     if (this.st.threads?.[thread]?.snoozed === true) return;
-    const { state: next, place } = putAwayThread(this.st, thread, this.deps.ids ?? randomIds, false, nextThread);
+    const { state: next, place } = putAwayThread(this.st, thread, this.deps.ids ?? randomIds, false, { creators: this.deps.creators?.() }, nextThread);
     if (place) this.snoozedTabs.set(thread, place);
     ((next.threads ??= {})[thread] ??= { space: next.default_space }).snoozed = true;
     this.commit(next, "");
@@ -2464,7 +2498,7 @@ export class MockLayout {
    */
   threadArchived(thread: string): void {
     this.snoozedTabs.delete(thread);
-    const next = putAwayThread(this.st, thread, this.deps.ids ?? randomIds, true).state;
+    const next = putAwayThread(this.st, thread, this.deps.ids ?? randomIds, true, { creators: this.deps.creators?.() }).state;
     if (next.threads) next.threads = Object.fromEntries(Object.entries(next.threads).filter(([id]) => id !== thread));
     this.commit(next, "");
   }

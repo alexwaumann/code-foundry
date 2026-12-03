@@ -132,6 +132,13 @@ func (o *OpenSurface) apply(t *tx) (Result, error) {
 // (the focused pane, rule 6) it goes to the most recently focused pane of other tabs, else to a
 // new pane on that pane's right (surfacePane).
 func (t *tx) place(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64) (Result, error) {
+	return t.placeBy(sp, chosen, tb, focus, w, h, tb.Thread)
+}
+
+// placeBy is place with the rules measured from the pane of thread anchor's tab instead of tb's
+// thread's (rules 3 to 6 and the kind rules' ranking): a descendant's tab coming back with the
+// lead it was put away with, while its own thread's tab is not open (restore).
+func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64, anchor string) (Result, error) {
 	panes := t.opts.Mode.Panes()
 	if panes && chosen != nil && tb.Kind != "compose" && holdsThread(chosen) {
 		chosen = nil
@@ -175,7 +182,7 @@ func (t *tx) place(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64) (
 		}
 		return put(chosen, chosen.TabIndex(chosen.Active)+1, "pane")
 	}
-	tsp, tp, _ := t.st.FindTab(threadTabID(t.st, tb.Thread))
+	tsp, tp, _ := t.st.FindTab(threadTabID(t.st, anchor))
 	if !tb.IsLinked() || tp == nil || tsp != sp {
 		tp = nil // the thread's pane is not in this space: the kind rules rank from the focused pane
 	}
@@ -250,7 +257,7 @@ func (t *tx) place(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64) (
 	}
 
 	// Rule 6: the thread's own pane, right after the thread's tab.
-	return put(tp, tp.TabIndex(threadTabID(t.st, tb.Thread))+1, "6")
+	return put(tp, tp.TabIndex(threadTabID(t.st, anchor))+1, "6")
 }
 
 // placeExisting is rule 1: the identity is already open. The caller's pane takes an unlinked

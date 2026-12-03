@@ -61,10 +61,9 @@ the ids of the space's tab threads that pass `createdUnder` with `useShallow`.
 
 ## Not changed, for the lead to decide
 
-Placement and put-away still follow `tab.thread`: `thread.space.move` on the lead takes only its
-own linked tabs, so a child's tabs stay in the old space (their row then reads dormant, "in
-<space>"); closing the lead does not put away its children's tabs (`hostShell` keeps tabs whose
-`thread` is the closed one).
+Placement still follows `tab.thread`. Put-away and moving a thread no longer do: since
+`linked-tabs-ownership.md` a child's tabs close, come back and move with its lead (the owners
+rule), and the daemon gets the creator chain from the thread store.
 
 ## Tests
 

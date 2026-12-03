@@ -27,6 +27,6 @@ func writeLayoutConventions(w io.Writer) {
 	p("  again (a file's path, a pull request, a checkout's diff) uses the open tab. Arrange by hand (`tab move`, `pane")
 	p("  move`, `pane resize`) only when the user asked for an arrangement. `pane move --space` moves a pane whole, in one")
 	p("  step: the threads whose tabs it holds go to that space too, their other linked tabs placed beside them.")
-	p("- `thread close` closes a thread's tab from its space (never archives it); its linked tabs are remembered and")
-	p("  come back with `thread open`.")
+	p("- `thread close` closes a thread's tab from its space (never archives it); its linked tabs, and those of threads")
+	p("  it created whose own tabs are not open there, are remembered and come back with `thread open`.")
 }

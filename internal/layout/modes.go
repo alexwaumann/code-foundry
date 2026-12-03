@@ -187,7 +187,11 @@ func (t *tx) replaceIn(sp *Space, p *Node, tb *Tab, w, h float64, res *Result) {
 		return
 	}
 	if old.Kind == "thread" {
-		res.Kept = append(res.Kept, t.putAway(sp, old.Thread, p.ID, w, h)...)
+		g := alone(old.Thread)
+		if tb.Kind == "thread" {
+			g.opening = tb.Thread // its own tabs, and its descendants', stay with it
+		}
+		res.Kept = append(res.Kept, t.putAway(sp, old.Thread, p.ID, w, h, g)...)
 		_, p, _ = t.st.FindTab(old.ID)
 	}
 	p.Tabs[p.TabIndex(old.ID)] = tb
@@ -348,7 +352,7 @@ func (o *OpenThread) openPanes(t *tx, preview, snoozed bool) (Result, error) {
 	res := Result{Space: sp.ID}
 	if pp, old := previewIn(sp); preview && old != nil && pp != into {
 		// The space's previous preview goes (in place, by replaceIn, when it is into's).
-		res.Kept = append(res.Kept, t.putAway(sp, old.Thread, pp.ID, w, h)...)
+		res.Kept = append(res.Kept, t.putAway(sp, old.Thread, pp.ID, w, h, going{closing: []string{old.Thread}, opening: o.Thread})...)
 		_, pp, _ = t.st.FindTab(old.ID)
 		wasFocused := focusedTab(sp) == old.ID
 		detach(sp, pp, old.ID)

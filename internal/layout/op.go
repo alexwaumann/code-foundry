@@ -90,6 +90,11 @@ type Options struct {
 	// W and H are the pane area conform measures in (default DefaultW x DefaultH).
 	W float64 `json:"w,omitempty"`
 	H float64 `json:"h,omitempty"`
+	// Creators maps a thread to the thread that created it, for every thread whose creator
+	// still exists (an archived creator counts; a removed one is left out, so its child is its
+	// own lead). Ownership of linked tabs walks it (owners.go); nil: every thread is its own
+	// lead. The layout store fills it from the thread store at every op.
+	Creators map[string]string `json:"creators,omitempty"`
 }
 
 var registry = map[string]func() Op{}

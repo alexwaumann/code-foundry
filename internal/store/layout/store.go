@@ -38,6 +38,11 @@ type Options struct {
 	// and when the layout loads (a layout stored under another mode is converted then); nil
 	// or an unknown value: tabs.
 	ThreadsOpenAs func() string
+	// Creators maps each thread to the thread that created it, for threads whose creator still
+	// exists (core.Options.Creators: linked tabs close with their thread's creators too), read
+	// at every op; nil: every thread is its own lead. The caller keeps it cheap (the daemon
+	// builds it once per thread snapshot). Never mutated.
+	Creators func() map[string]string
 }
 
 // Manager is the Store backed by SQLite.
@@ -215,7 +220,15 @@ func (m *Manager) coreOptions(opts ApplyOptions) core.Options {
 	return core.Options{KeepFocus: opts.KeepFocus,
 		NoSmartSwap:      m.opts.SmartSwap != nil && !m.opts.SmartSwap(),
 		NoSmartPlacement: m.opts.SmartPlacement != nil && !m.opts.SmartPlacement(),
-		Mode:             m.mode(), W: vp.Width, H: vp.Height}
+		Mode:             m.mode(), W: vp.Width, H: vp.Height, Creators: m.creators()}
+}
+
+// creators is Options.Creators now; nil without one.
+func (m *Manager) creators() map[string]string {
+	if m.opts.Creators == nil {
+		return nil
+	}
+	return m.opts.Creators()
 }
 
 // ImportLegacy implements Store.
