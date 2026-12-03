@@ -220,7 +220,7 @@ describe("WorkerPin: when the lines fold", () => {
   function mount(title: { top: number }) {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
       const top = this.classList.contains("stick-track") ? title.top : this.getAttribute("data-testid") === "thread-workers-pin" ? Math.max(title.top, 0) : 0;
-      return { top, bottom: top + 32, left: 0, right: 0, width: 0, height: 32, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+      return { top, bottom: top + 32, left: 0, right: 0, width: 0, height: 32, x: 0, y: top, toJSON: () => ({}) };
     });
     const r = render(
       <ThreadContext.Provider value={{ threadId: "L", cwd: "/w" }}>

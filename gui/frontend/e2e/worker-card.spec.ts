@@ -4,11 +4,14 @@ import { openRowThread } from "./shell-threads";
 import { fullScreenSurface } from "./shell-surfaces";
 
 /**
- * The worker card (docs/notes/worker-card.md) over the mock's lead with three workers
- * (mock/workerCard.ts). What a component test cannot show: the card updating in place in
- * the virtualized list moves no row above it and is not remounted, and a frozen card folds
- * and opens in the list. Grouping, lines and states are unit tested (lib/workerRuns.test.ts,
- * components/thread/WorkerCard.test.tsx). SHOTS=<dir> saves the PR's screenshots, dark and light.
+ * The worker card (docs/notes/worker-card.md, worker-card-under-header.md) over the mock's
+ * lead with three workers (mock/workerCard.ts). What a component test cannot show: the card
+ * updating in place in the virtualized list moves no row above it and is not remounted, a
+ * frozen card folds and opens in the list, and the live card's pinned title line hands off
+ * to and from the card with no jump while the list scrolls. Grouping, lines, states, the pin
+ * decision and what folds the pinned line's lines are unit tested (lib/workerRuns.test.ts,
+ * lib/workerPin.test.ts, components/thread/WorkerCard.test.tsx). SHOTS=<dir> saves the PR's
+ * screenshots, dark and light.
  */
 
 test.beforeEach(async () => {
@@ -382,3 +385,58 @@ test.describe("placement under the turn's header", () => {
     await expect(cards.last().getByTestId("thread-worker")).toHaveCount(1);
   });
 });
+
+/**
+ * SHOTS=<dir>: the PR's before and after screenshots, dark and light, at 2x: the first
+ * turn with two threads just started, that turn ended, a worker reported, the next turn just
+ * started, the bottom of a long thread (the pinned line) and the pinned line opened (1280x1100). Waits only
+ * on text both before and after have, so it runs against main too.
+ */
+test.describe("placement screenshots", () => {
+  test.use({ deviceScaleFactor: 2 });
+  for (const scheme of ["dark", "light"] as const) placementShots(scheme);
+});
+
+function placementShots(scheme: "dark" | "light"): void {
+  test(`placement screenshots (${scheme})`, async ({ page }) => {
+    test.skip(!process.env.SHOTS, "only for the PR's screenshots");
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const pane = page.getByTestId("thread-pane");
+    const snap = async (name: string) => {
+      await page.mouse.move(1270, 890);
+      // The list settles at the bottom and the clock ticks over: two frames.
+      await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+      });
+      await page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png`, scale: "device" });
+    };
+    await mockPost("workers?state=running");
+    await openApp(page);
+    await openRowThread(page, "s-wl-lead");
+    await mockPost("workers/step");
+    await mockPost("workers/step");
+    await expect(pane.getByText('--name "Resize across collapsed panes"')).toBeVisible();
+    await snap("first-turn-started");
+    await mockPost("workers/step");
+    await mockPost("workers/step");
+    await expect(pane.getByText("Three workers are running")).toBeVisible();
+    await snap("turn-ended");
+    await openLeadOnly(page, "live", scheme);
+    await expect(pane.getByText("#798 is merged")).toBeVisible();
+    await snap("worker-reported");
+    await openLeadOnly(page, "next-turn", scheme);
+    await expect(pane.getByText("also bump the cache key")).toBeVisible();
+    await snap("next-turn-started");
+    await openLeadOnly(page, "long", scheme);
+    await expect(pane.getByText("question 24:", { exact: false })).toBeVisible();
+    await snap("long-bottom");
+    const toggle = pane.getByTestId("thread-workers-pin").getByRole("button");
+    if ((await toggle.count()) > 0) {
+      await toggle.click();
+      await expect(pane.getByTestId("thread-workers-pin-lines")).toBeVisible();
+      await snap("pinned-open");
+    }
+  });
+}
