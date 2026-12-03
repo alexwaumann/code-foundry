@@ -34,6 +34,7 @@ import {
   operationStep,
   prRows,
   rebasePrompt,
+  splitPrRows,
   RESOLVE_PROMPT,
   type PrInput,
   type PrRow,
@@ -51,8 +52,7 @@ import { threadContext } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { detailKey, worktreeDetailResource } from "@/stores/worktreeDetail";
 import { openCheckoutDiff } from "@/stores/filePanel";
-import { CappedList } from "./CappedList";
-import { DiffCounts, Group, HOVER_CARD, Row, RowMore, SubLine, TALL_ROW_PX } from "./Row";
+import { DiffCounts, Group, HOVER_CARD, Row, RowMore, SubLine } from "./Row";
 import { useMembers } from "./useMembers";
 
 const SEP = "\u0000";
@@ -194,8 +194,13 @@ const CHECK_ICON: Record<"ok" | "failed" | "running", ReactNode> = {
   running: <LoaderCircle className="animate-spin text-cf-warning-text" aria-hidden />,
 };
 
-/** One linked pull request: title; #n and its status (→ #base when stacked); its project (every row's in a thread of several projects, none for its own in a thread of one; prRows). A click opens its tab; the ellipsis offers GitHub and Copy URL. */
-function PrRowView({ row }: { row: PrRow }) {
+/**
+ * One linked pull request: title; #n and its status (→ #base when stacked); its project
+ * (every row's in a thread of several projects, none for its own in a thread of one; prRows).
+ * A click opens its tab; the ellipsis offers GitHub and Copy URL. `sub`: a row of the
+ * "Merged and closed" fold, indented to the text column as Previous agents' rows are.
+ */
+function PrRowView({ row, sub = false }: { row: PrRow; sub?: boolean }) {
   const ref = { slug: row.slug, number: row.number };
   const warm = usePrPrefetch(pullRequestKey(row.slug, row.number));
   return (
@@ -203,6 +208,7 @@ function PrRowView({ row }: { row: PrRow }) {
       {...warm}
       icon={PR_ICON[row.state]}
       tall
+      sub={sub}
       onActivate={() => void openPullRequestInPanel(ref)}
       trailing={
         <RowMore label="Pull request options" testId="ti-pr-more" menuTestId="ti-pr-menu">
@@ -507,15 +513,48 @@ function ChangesSubRow({ d }: { d: MemberChanges }) {
   );
 }
 
-/** The pull requests shown before the list scrolls: five two-line rows' height (CappedList). */
-const PR_ROWS = 5;
+/**
+ * The pull request rows (lib/threadInfo splitPrRows): the draft and open ones in full, then
+ * "Merged and closed" folding the rest, as Lineage's Previous agents folds the finished
+ * runs: a muted row with the count, closed until clicked, its rows indented under it
+ * (merged, then closed). The pull requests that still need something always show; the ones
+ * done pile up over a long thread, and the fold keeps them from growing the card. No fold
+ * without a merged or closed one.
+ */
+function PrRows({ rows }: { rows: readonly PrRow[] }) {
+  const { active, finished } = useMemo(() => splitPrRows(rows), [rows]);
+  const [open, setOpen] = useState(false);
+  const key = (r: PrRow) => `${r.slug}#${String(r.number)}`;
+  return (
+    <>
+      {active.map((r) => (
+        <PrRowView key={key(r)} row={r} />
+      ))}
+      {finished.length > 0 && (
+        <Row
+          icon={<GitMerge />}
+          meta={finished.length}
+          chevron={open ? "open" : "closed"}
+          onActivate={() => {
+            setOpen((o) => !o);
+          }}
+          aria-expanded={open}
+          testId="ti-pr-fold"
+        >
+          <span className="text-cf-text-muted">Merged and closed</span>
+        </Row>
+      )}
+      {open && finished.map((r) => <PrRowView key={key(r)} row={r} sub />)}
+    </>
+  );
+}
 
 /**
  * The git group: the branch, the git state row, Changes, then the pull requests. The first
  * three need the cwd's checkout and say what the checkout is doing now; the pull requests
  * do not: they are the thread's own links, outlive the worktree an archive cleans up, and
- * pile up over a long thread, so they come last, in a list five rows tall that scrolls
- * (CappedList). Absent with neither. `readOnly` (a subagent's card): no git state row, whose
+ * pile up over a long thread, so they come last, the merged and closed ones folded (PrRows).
+ * Absent with neither. `readOnly` (a subagent's card): no git state row, whose
  * Push, Pull, Rebase, Fix and Resolve act on the checkout or send the thread a prompt. What
  * is left only shows or copies.
  */
@@ -529,13 +568,7 @@ export function GitGroup({ threadId, readOnly = false }: { threadId: string; rea
       {checkout && <BranchRow threadId={threadId} />}
       {checkout && !readOnly && <GitStateRowView threadId={threadId} />}
       {checkout && <ChangesRow threadId={threadId} />}
-      {prs.length > 0 && (
-        <CappedList rows={PR_ROWS} rowPx={TALL_ROW_PX} testId="ti-pr-list">
-          {prs.map((r) => (
-            <PrRowView key={`${r.slug}#${String(r.number)}`} row={r} />
-          ))}
-        </CappedList>
-      )}
+      <PrRows rows={prs} />
     </Group>
   );
 }

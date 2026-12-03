@@ -148,7 +148,7 @@
  *   sets and thread.new-like return the collision hints as warnings (mock/projectSets.ts);
  *   thread.workspace sets a thread's workspace reference; thread.project.add and .remove change a
  *   thread's set (its workspace reference goes; a dirty member's removal asks first).
- *   POST /__mock/thread-info?scenario=single|archived|ws9|home|child-server|lists   (the thread info card's fixtures; World.addThreadInfo)
+ *   POST /__mock/thread-info?scenario=single|archived|ws9|home|child-server|lists   (the thread info card's fixtures, lists: a long day's PRs and agents for the folds; World.addThreadInfo)
  *   POST /__mock/multi-thread?projects=repo-cf,repo-gp[&project=repo-gp&branch=feat/x&name=multi&workspace=login&createdBy=s-ti-1]
  *                                                 (a worktree-mode thread over several projects, its worktrees made)
  *   POST /__mock/empty                            (a fresh install: no projects, threads or terminals)

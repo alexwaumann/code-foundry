@@ -1,5 +1,11 @@
 # Thread info card: capped pull request and Previous agents lists
 
+**Superseded** by docs/notes/thread-info-pr-fold.md: the caps below are gone. A user found
+scroll boxes inside the card awkward, so the card is the only scroller again; merged and
+closed pull requests fold under a "Merged and closed" row, and Previous agents opens in full.
+`CappedList`, `SUB_ROW_PX`/`TALL_ROW_PX` and `useEdges`'s `content` argument were removed.
+The git group order and the pull request sort below still hold. The rest is history.
+
 Status: done on branch `feat/thread-info-pr-list` (one PR, GUI only). Agreed with a user
 from mockups rendered in the real app (the card with the layout injected).
 

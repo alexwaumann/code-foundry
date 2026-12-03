@@ -92,21 +92,24 @@ describe("LineageGroup's links", () => {
   });
 });
 
-describe("LineageGroup's capped Previous agents", () => {
-  it("the open fold's rows sit in the capped list; the live rows and the fold's own row do not", () => {
+describe("LineageGroup's Previous agents", () => {
+  it("the open fold's rows follow its row in full, in the group itself; the live rows come before it", () => {
     const done = Array.from({ length: 9 }, (_, i) => thread(`done-${String(i)}`, { createdBy: "lead", status: "attention", statusReason: "finished", createdAtMs: i }));
     put([thread("lead"), thread("live", { createdBy: "lead", status: "busy" }), thread("asks", { createdBy: "lead", status: "attention", statusReason: "question: which?" }), ...done]);
     render(<LineageGroup threadId="lead" />);
-    // Folded: no list.
-    expect(screen.queryByTestId("ti-previous-list")).toBeNull();
+    expect(screen.getByTestId("ti-previous-meta").textContent).toBe("9");
+    for (const t of done) expect(row(t.id)).toBeNull();
     fireEvent.click(screen.getByTestId("ti-previous"));
-    const list = screen.getByTestId("ti-previous-list");
-    // Six sub-rows tall, then it scrolls.
-    expect(list.style.maxHeight).toBe("156px");
-    expect([...list.querySelectorAll<HTMLElement>("[data-testid='ti-lineage-row']")].map((r) => r.dataset.id)).toEqual(done.map((t) => t.id).reverse());
-    for (const id of ["live", "asks"]) expect(list.contains(row(id))).toBe(false);
-    expect(list.contains(screen.getByTestId("ti-previous"))).toBe(false);
+    const group = screen.getByTestId("ti-lineage");
+    // Every row a direct child of the group (a LineageItem's wrapper): nothing scrolls inside the card.
+    const rows = [...group.querySelectorAll<HTMLElement>("[data-testid='ti-lineage-row'], [data-testid='ti-previous']")];
+    const ids = rows.map((r) => r.dataset.id ?? "previous");
+    expect(ids.slice(0, 3).sort()).toEqual(["asks", "live", "previous"]);
+    expect(ids[2]).toBe("previous");
+    expect(ids.slice(3)).toEqual(done.map((t) => t.id).reverse());
+    for (const r of rows) expect(r.closest("[data-testid='ti-lineage'] > *")?.parentElement).toBe(group);
+    expect(group.querySelector("[style*='max-height']")).toBeNull();
     fireEvent.click(screen.getByTestId("ti-previous"));
-    expect(screen.queryByTestId("ti-previous-list")).toBeNull();
+    for (const t of done) expect(row(t.id)).toBeNull();
   });
 });

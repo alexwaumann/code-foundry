@@ -138,34 +138,45 @@ describe("ThreadInfoCard: one project", () => {
     expect(byTest(c, "ti-action-project")).toBeNull();
   });
 
-  it("the git group: the branch 3 ahead, #78 then merged #63 unnamed, the changes; a click copies the branch and opens the tabs", async () => {
+  it("the git group: the branch 3 ahead, #78, merged #63 unnamed under Merged and closed, the changes; a click copies the branch and opens the tabs", async () => {
     const id = seedSingle();
     await renderCard(id);
     const c = cardEl();
     expect(screen.getByTestId("ti-branch").dataset.branch).toBe("cf/sidebar-tree");
     expect(screen.getByTestId("ti-branch-ahead").textContent).toBe("3");
+    // The open one shows; the merged one is folded, counted on the fold's row.
     await waitFor(() => {
-      expect(screen.getAllByTestId("ti-pr")).toHaveLength(2);
+      expect(screen.getByTestId("ti-pr-fold-meta").textContent).toBe("1");
     });
     const prs = screen.getAllByTestId("ti-pr");
-    expect(prs[0]?.dataset.number).toBe("78");
+    expect(prs.map((r) => r.dataset.number)).toEqual(["78"]);
     expect(parts(within(prs[0] as HTMLElement).getByTestId("ti-pr-line"))).toBe("#78 review requested");
-    expect(prs[1]?.dataset.state).toBe("merged");
     expect(byTest(c, "ti-pr-project")).toBeNull();
     await waitFor(() => {
       expect(screen.queryByTestId("ti-changes-meta")?.textContent).toBe("+42−9· 4 files");
     });
-    // The checkout's rows first (branch, Push, Changes), then the pull requests in their own capped list.
+    // The checkout's rows first (branch, Push, Changes), then the pull requests, then the fold.
     const group = screen.getByTestId("ti-git-group");
-    expect([...group.querySelectorAll("[data-testid='ti-branch'], [data-testid='ti-git'], [data-testid='ti-changes'], [data-testid='ti-pr']")].map((e) => e.getAttribute("data-testid"))).toEqual([
-      "ti-branch",
-      "ti-git",
-      "ti-changes",
-      "ti-pr",
-      "ti-pr",
-    ]);
-    expect(within(screen.getByTestId("ti-pr-list")).getAllByTestId("ti-pr")).toEqual(prs);
-    expect(byTest(screen.getByTestId("ti-pr-list"), "ti-git")).toBeNull();
+    const order = () =>
+      [...group.querySelectorAll("[data-testid='ti-branch'], [data-testid='ti-git'], [data-testid='ti-changes'], [data-testid='ti-pr'], [data-testid='ti-pr-fold']")].map(
+        (e) => `${String(e.getAttribute("data-testid"))}${e.getAttribute("data-number") ?? ""}`,
+      );
+    expect(order()).toEqual(["ti-branch", "ti-git", "ti-changes", "ti-pr78", "ti-pr-fold"]);
+    const fold = screen.getByTestId("ti-pr-fold");
+    expect(fold.textContent).toContain("Merged and closed");
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByTestId("ti-pr-fold-chevron").dataset.open).toBeUndefined();
+    // Open: the merged row under the fold, a sub-row; closed again, gone.
+    fireEvent.click(fold);
+    expect(fold.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("ti-pr-fold-chevron").dataset.open).toBe("");
+    expect(order()).toEqual(["ti-branch", "ti-git", "ti-changes", "ti-pr78", "ti-pr-fold", "ti-pr63"]);
+    const merged = byTest(c, "ti-pr", '[data-number="63"]') as HTMLElement;
+    expect(merged.dataset.state).toBe("merged");
+    expect(merged.className).toContain("pl-7.5");
+    expect(prs[0]?.className).not.toContain("pl-7.5");
+    fireEvent.click(fold);
+    expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["78"]);
 
     // Changes opens the cwd's Changes tab, its own title; a pull request its PR tab.
     fireEvent.click(screen.getByTestId("ti-changes"));
@@ -343,11 +354,13 @@ describe("ThreadInfoCard: other scenarios", () => {
     });
     expect(document.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
 
-    // Pull requests over four projects: drafts, open, merged, the cwd's first in each; every one named with its project (the cwd's too); a stacked one names its base.
+    // Pull requests over four projects: drafts, open, then merged under the fold, the cwd's first in each; every one named with its project (the cwd's too); a stacked one names its base.
     await waitFor(() => {
-      expect(screen.getAllByTestId("ti-pr")).toHaveLength(7);
+      expect(screen.getByTestId("ti-pr-fold-meta").textContent).toBe("2");
     });
     const pr = (n: number) => byTest(cardEl(), "ti-pr", `[data-number="${String(n)}"]`) as HTMLElement;
+    expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["19", "412", "58", "57", "1088"]);
+    fireEvent.click(screen.getByTestId("ti-pr-fold"));
     expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["19", "412", "58", "57", "1088", "398", "51"]);
     expect(within(pr(412)).getByTestId("ti-pr-project").textContent).toBe("api");
     expect(oneLine(within(pr(58)).getByTestId("ti-pr-stacked"))).toBe("#57");
@@ -415,8 +428,10 @@ describe("ThreadInfoCard: other scenarios", () => {
     it("an archived thread whose worktree was cleaned up: the pull requests, and no row that needs the checkout", async () => {
       await renderCard(seedArchivedCleaned());
       await waitFor(() => {
-        expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["78", "63"]);
+        expect(screen.getByTestId("ti-pr-fold-meta").textContent).toBe("1");
       });
+      fireEvent.click(screen.getByTestId("ti-pr-fold"));
+      expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["78", "63"]);
       expect(screen.queryByTestId("ti-branch")).toBeNull();
       expect(screen.queryByTestId("ti-git")).toBeNull();
       expect(screen.queryByTestId("ti-changes")).toBeNull();
@@ -431,6 +446,8 @@ describe("ThreadInfoCard: other scenarios", () => {
         expect(screen.getByTestId("ti-pr-title").textContent).toBe("Include the head SHA");
       });
       expect(screen.queryByTestId("ti-branch")).toBeNull();
+      // Nothing merged or closed: no fold.
+      expect(screen.queryByTestId("ti-pr-fold")).toBeNull();
     });
 
     it("a thread with no project keeps a child's pull request, named by its repository", async () => {
@@ -444,11 +461,16 @@ describe("ThreadInfoCard: other scenarios", () => {
       expect(screen.queryByTestId("ti-branch")).toBeNull();
     });
 
-    it("closed pull requests keep their rows, marked closed", async () => {
+    it("closed pull requests keep their rows, marked closed; with nothing draft or open, the fold's row alone shows", async () => {
       const id = seedArchivedCleaned();
       card.prDetails.set(`${SLUG}#78`, pullRequest({ repoSlug: SLUG, number: 78, state: "closed" }));
       card.prDetails.set(`${SLUG}#63`, pullRequest({ repoSlug: SLUG, number: 63, state: "closed" }));
       await renderCard(id);
+      await waitFor(() => {
+        expect(screen.getByTestId("ti-pr-fold-meta").textContent).toBe("2");
+      });
+      expect(screen.queryAllByTestId("ti-pr")).toHaveLength(0);
+      fireEvent.click(screen.getByTestId("ti-pr-fold"));
       await waitFor(() => {
         expect(screen.getAllByTestId("ti-pr").map((r) => [r.dataset.number, r.dataset.state])).toEqual([
           ["78", "closed"],
@@ -466,8 +488,10 @@ describe("ThreadInfoCard: other scenarios", () => {
       });
       await renderCard(id);
       await waitFor(() => {
-        expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["78", "63"]);
+        expect(screen.getByTestId("ti-pr-fold-meta").textContent).toBe("1");
       });
+      fireEvent.click(screen.getByTestId("ti-pr-fold"));
+      expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["78", "63"]);
       expect(screen.getAllByTestId("ti-pr-title")[0]?.textContent).toBe("From the dashboard");
     });
 
@@ -492,8 +516,10 @@ describe("ThreadInfoCard: other scenarios", () => {
       const watchSpy = vi.spyOn(pullRequestDetailResource, "watch");
       try {
         await renderCard(id);
+        // 101-103 open; 104 and 105 merged, under the fold.
         await waitFor(() => {
-          expect(screen.getAllByTestId("ti-pr")).toHaveLength(5);
+          expect(screen.getAllByTestId("ti-pr")).toHaveLength(3);
+          expect(screen.getByTestId("ti-pr-fold-meta").textContent).toBe("2");
         });
         expect(watchSpy.mock.calls.map((c) => c[0])).toEqual([`${SLUG}#104`, `${SLUG}#105`]);
         expect(oneLine(screen.getByTestId("ti-pr-stacked"))).toBe("#101");

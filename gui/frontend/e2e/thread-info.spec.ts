@@ -720,77 +720,52 @@ test("the MCP row: its value lines up with Usage's, its menu opens under the row
   await expect(menu).toHaveCount(0);
 });
 
-// The git group's row order, the pull requests' order and which lineage rows the capped
-// list holds: ThreadInfoCard.test.tsx, LineageGroup.test.tsx and lib/threadInfo.test.ts.
-test("capped lists: nine pull requests in a box five rows tall, ten previous agents in one six rows tall; each scrolls and fades the edge with more", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 1100 });
+// The fold's rows, count, order and open state, and Previous agents' rows in full:
+// ThreadInfoCard.test.tsx, LineageGroup.test.tsx and lib/threadInfo.test.ts. Only the indent is
+// geometry: a fold's tall rows put their icon where the fold row's text starts, as
+// Previous agents' rows do, and nothing inside the card scrolls.
+test("the Merged and closed fold: its rows indent to the fold row's text, as Previous agents' do; nothing in the card scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1500 });
   await openWithCard(page, "lists");
   const c = card(page);
-  const heights = (rows: Locator) => rows.evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect().height));
-  const box = (l: Locator) => l.evaluate((e) => ({ height: e.getBoundingClientRect().height, scrollHeight: e.scrollHeight, scrollTop: e.scrollTop, bottom: e.getBoundingClientRect().bottom }));
-
-  const list = c.getByTestId("ti-pr-list");
-  const prs = list.getByTestId("ti-pr");
-  await expect(prs).toHaveCount(9);
-  const prHeights = await heights(prs);
-  // TALL_ROW_PX (Row.tsx) is the drawn row: the box is exactly five of them.
-  expect(prHeights.every((h) => h === 42)).toBe(true);
-  expect((await box(list)).height).toBe(5 * 42);
-  expect((await box(list)).scrollHeight).toBe(9 * 42);
-  await expect(list).toHaveAttribute("data-fade-bottom", "true");
-  await expect(list).not.toHaveAttribute("data-fade-top");
-
-  // Tab from the fifth row's ellipsis to the sixth row brings it into the box.
-  await prs.nth(4).getByTestId("ti-pr-more").focus();
-  await page.keyboard.press("Tab");
-  await expect(prs.nth(5)).toBeFocused();
-  const sixth = await prs.nth(5).evaluate((e) => e.getBoundingClientRect().bottom);
-  expect(sixth).toBeLessThanOrEqual((await box(list)).bottom);
-  expect((await box(list)).scrollTop).toBeGreaterThan(0);
-  await expect(list).toHaveAttribute("data-fade-top", "true");
-
-  // A wheel over the box scrolls it to its end: only the top fades then.
-  await list.hover();
-  await page.mouse.wheel(0, 600);
-  await expect.poll(async () => (await box(list)).scrollTop).toBe(4 * 42);
-  // A closed pull request is the last row, after the merged ones.
-  await expect(prs.last()).toHaveAttribute("data-state", "closed");
-  await expect(list).toHaveAttribute("data-fade-top", "true");
-  await expect(list).not.toHaveAttribute("data-fade-bottom");
-
-  // Previous agents: the live rows stay out; the open fold's rows scroll in a box six rows tall.
+  const left = (l: Locator) => l.evaluate((e) => e.getBoundingClientRect().left);
+  const fold = c.getByTestId("ti-pr-fold");
+  await expect(c.getByTestId("ti-pr")).toHaveCount(5);
+  await fold.click();
+  await expect(c.getByTestId("ti-pr")).toHaveCount(9);
+  const sub = c.locator("[data-testid='ti-pr'][data-state='merged']").first();
+  const foldText = await left(fold.getByText("Merged and closed"));
+  expect(Math.abs((await left(sub.locator("svg").first())) - foldText)).toBeLessThan(1);
   await c.getByTestId("ti-previous").click();
-  const prev = c.getByTestId("ti-previous-list");
-  const done = prev.getByTestId("ti-lineage-row");
-  await expect(done).toHaveCount(10);
-  expect((await heights(done)).every((h) => h === 26)).toBe(true);
-  expect((await box(prev)).height).toBe(6 * 26);
-  await expect(prev).toHaveAttribute("data-fade-bottom", "true");
+  const prev = c.getByTestId("ti-lineage-row").last();
+  expect(Math.abs((await left(prev.locator("[data-state]").first())) - (await left(c.getByTestId("ti-previous").getByText("Previous agents"))))).toBeLessThan(1);
+  // No scroller inside the card: every element's content fits it.
+  const inner = await page.getByTestId("thread-info-card").evaluate((card) =>
+    [...card.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 1 && ["auto", "scroll"].includes(getComputedStyle(e).overflowY)).length,
+  );
+  expect(inner).toBe(0);
 });
 
-/** SHOTS=<dir>: the capped lists (scenario lists), the Previous agents fold open, then the pull requests scrolled to their end; WebKit at 2x, dark and light. */
+/** SHOTS=<dir>: scenario lists' card folded, then Merged and closed and Previous agents open; WebKit at 2x, dark and light. */
 for (const scheme of ["dark", "light"] as const) {
-  test.describe(`capped lists screenshots (${scheme})`, () => {
+  test.describe(`pull request fold screenshots (${scheme})`, () => {
     test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("a long thread's pull requests and previous agents", async ({ page }, info) => {
+    test("a long thread's pull requests and previous agents, folded and open", async ({ page }, info) => {
       const shots = process.env.SHOTS;
       test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
       await page.setViewportSize({ width: 1280, height: 1500 });
       await openWithCard(page, "lists");
       const c = card(page);
-      await expect(c.getByTestId("ti-pr")).toHaveCount(9);
-      await c.getByTestId("ti-previous").click();
+      await expect(c.getByTestId("ti-pr-fold")).toBeVisible();
       await page.mouse.move(640, 1400);
       await page.waitForTimeout(350);
-      await c.screenshot({ path: `${String(shots)}/caps-${scheme}.png` });
-      const list = c.getByTestId("ti-pr-list");
-      if ((await list.count()) === 0) return;
-      await list.evaluate((e) => {
-        e.scrollTop = e.scrollHeight;
-      });
-      await expect(list).toHaveAttribute("data-fade-top", "true");
-      await page.waitForTimeout(200);
-      await c.screenshot({ path: `${String(shots)}/caps-scrolled-${scheme}.png` });
+      await c.screenshot({ path: `${String(shots)}/fold-${scheme}.png` });
+      await c.getByTestId("ti-pr-fold").click();
+      await c.getByTestId("ti-previous").click();
+      await expect(c.getByTestId("ti-pr")).toHaveCount(9);
+      await page.mouse.move(640, 1400);
+      await page.waitForTimeout(350);
+      await c.screenshot({ path: `${String(shots)}/fold-open-${scheme}.png` });
     });
   });
 }
@@ -838,6 +813,8 @@ for (const scheme of ["dark", "light"] as const) {
       await row(page, `s:${id}`).click();
       await toggle(page).click();
       const prs = card(page).getByTestId("ti-pr");
+      // The open one, and the merged one under Merged and closed.
+      await card(page).getByTestId("ti-pr-fold").click();
       await expect(prs).toHaveCount(2);
       await expect(card(page).getByTestId("ti-branch")).toHaveCount(0);
       await page.mouse.move(640, 700);
