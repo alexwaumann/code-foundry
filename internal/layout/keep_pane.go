@@ -6,7 +6,8 @@ import "slices"
 // composer takes the tab's place instead of the pane closing, so the window keeps its panes and
 // shows New thread where the thread was (docs/notes/put-away-undo.md). A pane with other tabs
 // shows its next one, as closing a tab does. A user's close (close_thread, close_tab) still
-// closes the pane.
+// closes the pane, unless it names the next thread to show (next_thread.go): that thread then
+// takes the place, as it does for a put-away given one.
 
 // composerInPlace puts the space's empty composer in place of tab id, its pane p's only tab,
 // and returns it; tab id is then out of the layout (the caller forgets nothing more). A new

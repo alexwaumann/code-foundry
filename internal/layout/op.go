@@ -63,6 +63,10 @@ type Result struct {
 	// would not fit the pane area open (fit.go), or the new pane a thread or a surface opened in
 	// under Panes or Single (modes.go) opened folded for want of room.
 	Collapsed bool `json:"collapsed,omitempty"`
+	// Next is the thread whose tab took the place of the thread tab the op closed, the last
+	// thread open in its space (next_thread.go): close_thread, close_pane and snooze_thread
+	// given Next.
+	Next string `json:"next,omitempty"`
 	// Conformed counts what conforming the layout to Options.Mode changed (modes.go conform):
 	// set only when it changed something.
 	Conformed *Conformed `json:"conformed,omitempty"`

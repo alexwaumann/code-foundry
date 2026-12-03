@@ -261,6 +261,37 @@ describe("Undo", () => {
     expect(applyLayoutOp).not.toHaveBeenCalled();
   });
 
+  // docs/notes/next-thread-after-close.md: the window opened the next thread in the put-away one's place.
+  it("puts an unarchived thread back in its place where the next thread took it, with the focus (Tabs: beside it; Panes: in place of it, as an open replaces)", async () => {
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-1", "thread", "s-1")]), "p-1")]));
+    await runCommandForResult("thread.archive", { id: "s-1", archived: "true", next: "s-2" }, { ctx });
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-2", "thread", "s-2")]), "p-1")], 2));
+    invokeCommand.mockClear();
+    runUndo();
+    await vi.waitFor(() => {
+      expect(invoked()).toEqual([
+        { name: "thread.archive", args: { archived: "false", id: "s-1" } },
+        { name: "thread.open", args: { id: "s-1", pane: "p-1", index: "0", focus: "true" } },
+      ]);
+    });
+  });
+
+  it("puts a woken thread back in the place the next thread took, with the focus, without waiting for the wake", async () => {
+    await seedLayout(layoutOf([space(row("r", [pane("p-1", [tab("t-1", "thread", "s-1")]), pane("p-2", [tab("t-p", "prs")])]), "p-1")]));
+    await runCommandForResult("thread.snooze", { id: "s-1", until: new Date(TOMORROW_9).toISOString(), next: "s-2" }, { ctx });
+    expect(lastUndo().title).toBe("Snoozed until tomorrow, 9:00 AM");
+    await seedLayout(layoutOf([space(row("r", [pane("p-1", [tab("t-2", "thread", "s-2")]), pane("p-2", [tab("t-p", "prs")])]), "p-1")], 2));
+    invokeCommand.mockClear();
+    runUndo();
+    await vi.waitFor(() => {
+      expect(invoked()).toEqual([
+        { name: "thread.snooze", args: { clear: "true", id: "s-1" } },
+        { name: "thread.open", args: { id: "s-1", pane: "p-1", index: "0", focus: "true" } },
+      ]);
+    });
+    expect(invoked().some((c) => c.name === "tab.focus")).toBe(false);
+  });
+
   it("leaves an unarchived thread closed when its tab was not open", async () => {
     await archiveThread("s-1", true);
     invokeCommand.mockClear();

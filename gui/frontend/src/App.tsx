@@ -41,6 +41,7 @@ import { useUiStore, type FocusRegion } from "@/stores/ui";
 import { startViewSync } from "@/stores/views";
 import { startFileEditGuards } from "@/stores/fileEditGuards";
 import { startArchiveCleanup } from "@/stores/archiveCleanup";
+import { startNextThread } from "@/stores/nextThread";
 import { startPutAwayUndo } from "@/stores/putAwayUndo";
 import { startWelcomeSync } from "@/stores/welcome";
 import { startArrivals } from "@/stores/arrivals";
@@ -78,6 +79,7 @@ function startApp(): () => void {
     startViewSync(),
     startArchiveCleanup(),
     startPutAwayUndo(),
+    startNextThread(),
     startFileEditGuards(),
     startWelcomeSync(),
     startUpdateSync(),

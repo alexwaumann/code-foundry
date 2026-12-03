@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
 // threadArchive is thread.archive: archive a thread (Claude closed, its shells
@@ -22,7 +23,7 @@ import (
 // With ids it acts on several threads (commands_thread_bulk.go), with descendants-of on
 // a thread's subtree (commands_thread_descendants.go).
 // See docs/notes/archive-threads-1-daemon.md and docs/notes/thread-lifecycle.md.
-func threadArchive(b ThreadBackend, idArg ArgSpec) Command {
+func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.archive",
 		Page:  PageState,
@@ -42,6 +43,7 @@ func threadArchive(b ThreadBackend, idArg ArgSpec) Command {
 			{Name: "archived", Type: Bool, Description: "Archive (true) or unarchive (false); default: the opposite of now (with ids: archive)"},
 			descendantsArg("archive the threads below it (not it, unless include-root)"),
 			includeRootArg,
+			nextThreadArg,
 		},
 		When:         hasThreadOrCLI,
 		Confirm:      "Archive thread {id}? Claude is still working; archiving ends the turn.",
@@ -69,7 +71,13 @@ func threadArchive(b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
+			// The thread the window shows next (commands_thread_next.go).
+			next := a.String("next")
+			b := withNext(b, l, c, next)
 			if a.Has("ids") {
+				if next != "" {
+					ids = focusedLast(l, ids)
+				}
 				return archiveThreads(ctx, b, c, ids, a), nil
 			}
 			id := ids[0]

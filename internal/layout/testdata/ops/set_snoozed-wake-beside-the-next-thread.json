@@ -1,0 +1,77 @@
+{
+  "doc": "A thread whose snooze let the next thread take its place wakes back into its pane at its old place, beside that thread, without the focus: the focused pane keeps showing the next thread.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-n"}],
+              "active": "t-n1"
+            },
+            {"t":"pane","id":"p-o","tabs":[{"id":"t-b","kind":"prs"}],"active":"t-b"}
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-n1","t-b"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-a": {
+        "space": "sp-a",
+        "snoozed": true,
+        "snoozed_tab": {
+          "space": "sp-a",
+          "pane": "p-a",
+          "index": 0,
+          "active": true,
+          "beside": {"neighbours":["p-o"],"edge":"left","frac":0.6}
+        }
+      }
+    }
+  },
+  "op": {"op":"set_snoozed","thread":"th-a"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {"id":"t-n2","kind":"thread","thread":"th-a"},
+                {"id":"t-n1","kind":"thread","thread":"th-n"}
+              ],
+              "active": "t-n1"
+            },
+            {"t":"pane","id":"p-o","tabs":[{"id":"t-b","kind":"prs"}],"active":"t-b"}
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-n1","t-b"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-n2"}
+}

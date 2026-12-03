@@ -1,0 +1,91 @@
+{
+  "doc": "Next's remembered set comes back as an open brings it back: into its old pane, which is still here.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {"t":"pane","id":"p-o","tabs":[{"id":"t-b","kind":"prs"}],"active":"t-b"}
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-a","t-b"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-n": {
+        "space": "sp-a",
+        "remembered": {
+          "pane": "p-a",
+          "tabs": [
+            {
+              "tab": {
+                "id": "t-d",
+                "kind": "diff",
+                "thread": "th-n",
+                "params": {"project":"pj","worktree":"w"}
+              },
+              "pane": "p-o",
+              "index": 1,
+              "adjacent": true
+            }
+          ]
+        }
+      }
+    }
+  },
+  "op": {"op":"close_thread","thread":"th-a","next":"th-n"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-n"}],
+              "active": "t-n1"
+            },
+            {
+              "t": "pane",
+              "id": "p-o",
+              "tabs": [
+                {"id":"t-b","kind":"prs"},
+                {"id":"t-d","kind":"diff","thread":"th-n","params":{"project":"pj","worktree":"w"}}
+              ],
+              "active": "t-b"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-n1","t-b"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {"th-n":{"space":"sp-a"}}
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-a","closed":["t-a"],"back":["t-d"],"next":"th-n"}
+}

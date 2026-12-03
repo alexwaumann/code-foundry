@@ -1,0 +1,79 @@
+{
+  "doc": "Under Panes a thread pane's thread closed with next: next takes the pane, the pane of other tabs beside stays as it is.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-o",
+              "tabs": [{"id":"t-b","kind":"prs"},{"id":"t-c","kind":"projects"}],
+              "active": "t-b"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-a","t-b"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"close_thread","thread":"th-a","next":"th-n","record":true},
+  "options": {"mode":"panes"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-n"}],
+              "active": "t-n1"
+            },
+            {
+              "t": "pane",
+              "id": "p-o",
+              "tabs": [{"id":"t-b","kind":"prs"},{"id":"t-c","kind":"projects"}],
+              "active": "t-b"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-n1","t-b"],
+        "closed": [
+          {
+            "pane": "p-a",
+            "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+            "beside": {"neighbours":["p-o"],"edge":"left","frac":0.6}
+          }
+        ]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-a","closed":["t-a"],"next":"th-n"}
+}

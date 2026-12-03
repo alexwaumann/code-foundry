@@ -197,6 +197,24 @@ export function watchCommands(w: CommandWatcher): () => void {
   };
 }
 
+/**
+ * Adds args to a command this window runs for the user (runCommandForResult without a `caller`, as
+ * CommandWatcher), read from the window as it is before the command runs: the thread to show next
+ * after a close (stores/nextThread.ts). It answers the args to add, or null. It runs before the
+ * watchers, so they see them.
+ */
+export type CommandAmender = (name: string, args: Readonly<Record<string, string>>, ctx: UiContextView) => Record<string, string> | null;
+
+const amenders = new Set<CommandAmender>();
+
+/** Adds a CommandAmender; returns its removal. */
+export function amendCommands(a: CommandAmender): () => void {
+  amenders.add(a);
+  return () => {
+    amenders.delete(a);
+  };
+}
+
 /** Where a command was run from, for its success toast (docs/notes/toast-success-rule.md). */
 export interface CommandSource {
   /**
@@ -233,6 +251,7 @@ export async function runCommandForResult(
   const title = useCommandsStore.getState().commands.find((c) => c.name === name)?.title ?? name;
   try {
     const ctx = opts.ctx ?? getUiContext();
+    if (opts.caller === undefined) for (const a of amenders) args = { ...args, ...a(name, args, ctx) };
     // A plugin's call (`caller`) is not the user's: what it would end is kept, not asked about.
     const done = opts.caller === undefined ? [...watchers].flatMap((w) => w(name, args, ctx) ?? []) : [];
     const guarded = opts.caller === undefined ? guardCommand(name, args, ctx) : true;

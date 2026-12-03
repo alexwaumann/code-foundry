@@ -283,3 +283,42 @@ describe("the mock's LayoutService", () => {
     });
   });
 });
+
+describe("the mock's next thread (internal/layout next_thread.go)", () => {
+  // s-1 alone in p-1 (focused), the Pull Requests page in p-2.
+  const alone = (): State =>
+    decodeState({
+      v: 1,
+      spaces: [
+        {
+          id: "sp-a",
+          name: "Main",
+          root: { t: "split", id: "s-r", dir: "row", sizes: [0.5, 0.5], kids: [{ t: "pane", id: "p-1", tabs: [{ id: "t-1", kind: "thread", thread: "s-1" }], active: "t-1" }, { t: "pane", id: "p-2", tabs: [{ id: "t-p", kind: "prs" }], active: "t-p" }] },
+          focus: "p-1",
+          mru: ["t-1", "t-p"],
+        },
+      ],
+      current_space: "sp-a",
+      default_space: "sp-a",
+    });
+  const p1 = (st: State) => (st.spaces[0]?.root?.kids?.[0]?.tabs ?? []).map((t) => `${t.kind}:${t.thread ?? ""}`);
+
+  it("close_thread: the next thread takes the place, the pane kept; next_only closes only then", () => {
+    expect(p1(applyOp(alone(), { op: "close_thread", thread: "s-1", next: "s-2" }, seqIds()).state)).toEqual(["thread:s-2"]);
+    expect(applyOp(alone(), { op: "close_thread", thread: "s-1", next: "s-2" }, seqIds()).result.next).toBe("s-2");
+    const busy = alone();
+    busy.spaces[0]?.root?.kids?.[1]?.tabs?.push({ id: "t-3", kind: "thread", thread: "s-3" });
+    expect(canon(applyOp(busy, { op: "close_thread", thread: "s-1", next: "s-2", next_only: true }, seqIds()).state)).toBe(canon(busy));
+  });
+
+  it("a snooze given a next thread puts it in place of the composer; the glue's own snooze then changes nothing", () => {
+    const events: LayoutEventInit[] = [];
+    const layout = new MockLayout({ publish: (ev) => events.push(ev), ids: seqIds() });
+    layout.seed(alone());
+    layout.threadSnoozed("s-1", "s-2");
+    expect(p1(layout.state())).toEqual(["thread:s-2"]);
+    const rev = layout.rev;
+    layout.threadSnoozed("s-1");
+    expect(layout.rev).toBe(rev);
+  });
+});

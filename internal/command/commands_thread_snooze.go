@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
 // threadSnooze is thread.snooze: snooze a thread until a time (unarchived and listed apart
@@ -21,7 +22,7 @@ import (
 // docs/notes/snooze-threads-1-daemon.md.
 // With ids it acts on several threads (commands_thread_bulk.go): the sidebar's bulk
 // menu and its Snoozed header as a drop target (docs/notes/sidebar-bulk-select.md).
-func threadSnooze(b ThreadBackend, idArg ArgSpec) Command {
+func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.snooze",
 		Page:  PageState,
@@ -48,6 +49,7 @@ func threadSnooze(b ThreadBackend, idArg ArgSpec) Command {
 			{Name: "arg", Type: String, Repeatable: true, Description: "With until-plugin, a source arg as name=value; " +
 				"the rest default from the source and this thread (its id, pull request, project)"},
 			{Name: "clear", Type: Bool, Description: "Unsnooze instead"},
+			nextThreadArg,
 		},
 		When: hasThreadOrCLI,
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
@@ -60,7 +62,13 @@ func threadSnooze(b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
+			// The thread the window shows next (commands_thread_next.go).
+			next := a.String("next")
+			b := withNext(b, l, c, next)
 			if a.Has("ids") {
+				if next != "" {
+					ids = focusedLast(l, ids)
+				}
 				return snoozeThreads(ctx, b, c, ids, req), nil
 			}
 			req.Id = ids[0]
