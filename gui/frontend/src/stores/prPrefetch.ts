@@ -55,6 +55,15 @@ function prefetch(key: string): void {
   });
 }
 
+/**
+ * Reads key's detail now, with no dwell but within the same caps and backoff: for a picker
+ * row naming a pull request nothing has read (a linked one with no title,
+ * stores/knownPrs.ts). Nothing when the detail is read or on its way.
+ */
+export function prefetchPullRequest(key: string): void {
+  prefetch(key);
+}
+
 /** Starts key's dwell, replacing any other. */
 export function armPrefetch(key: string, el: Element | null = null): void {
   disarm();

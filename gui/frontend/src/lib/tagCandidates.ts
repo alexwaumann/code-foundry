@@ -2,12 +2,13 @@
  * What the composer offers to tag besides skills and files (docs/notes/composer-thread-pr-tags.md):
  * other threads under `@` (a "Threads" group above "Files") and pull requests after `#`.
  * Both come from what the GUI already holds: the thread list (stores/threads.ts) and the
- * pull requests the daemon polls (stores/gh.ts: the dashboards and the branches on
- * screen). Pure: matching, ranking, caps and rows.
+ * pull requests it knows (lib/knownPrs.ts, the one list every picker reads). Pure:
+ * matching, ranking, caps and rows.
  */
 import type { PullRequestView } from "@/api/gh";
 import type { ThreadView } from "@/api/threads";
 import type { CompletionItem } from "./completion";
+import { knownTitle, type KnownPr } from "./knownPrs";
 import { threadLabel } from "./prompt";
 import { isSnoozed } from "./snooze";
 
@@ -71,31 +72,6 @@ export function threadItems(rows: readonly ThreadRow[]): CompletionItem[] {
 
 // ---- pull requests ---------------------------------------------------------------------
 
-/** The pull request key the pool deduplicates on: "owner/repo#123", lower case. */
-export function prKey(slug: string, number: number): string {
-  return `${slug.toLowerCase()}#${String(number)}`;
-}
-
-/**
- * The pull requests the GUI knows in the given repositories ("owner/repo", any case),
- * from several lists (the dashboards, the branches' lists), each once: the first list
- * that has it wins.
- */
-export function prPool(lists: readonly (readonly PullRequestView[])[], slugs: readonly string[]): PullRequestView[] {
-  const want = new Set(slugs.map((s) => s.toLowerCase()));
-  const seen = new Set<string>();
-  const out: PullRequestView[] = [];
-  for (const list of lists) {
-    for (const pr of list) {
-      const key = prKey(pr.repoSlug, pr.number);
-      if (!want.has(pr.repoSlug.toLowerCase()) || seen.has(key) || pr.partial) continue;
-      seen.add(key);
-      out.push(pr);
-    }
-  }
-  return out;
-}
-
 /**
  * How well a pull request matches what was typed after "#" (case-insensitive): digits
  * match the number (6 exactly, 5 as its start); text matches the title (4 its start, 3 a
@@ -115,40 +91,53 @@ export function prScore(pr: Pick<PullRequestView, "number" | "title">, query: st
   return title.includes(q) ? 2 : 0;
 }
 
-/** The pool's matches for a query: best first, then open ones, then the most recently updated; at most `cap`. */
-export function prCandidates(pool: readonly PullRequestView[], query: string, cap = PR_ROWS): PullRequestView[] {
+/** The repository order of a candidate: the draft's own repositories first. */
+const ownFirst = (k: KnownPr, own: ReadonlySet<string>): number => (own.has(k.slug) ? 1 : 0);
+
+/**
+ * The known pull requests (lib/knownPrs.ts) a `#` query matches, in every repository: best
+ * match first; among equal matches the draft's own repositories (`own`, "owner/repo" any
+ * case), then open ones, then the most recently updated, then the highest number; at most
+ * `cap`. One nothing has read (a linked pull request with no title yet) matches by number.
+ */
+export function prCandidates(pool: readonly KnownPr[], query: string, own: readonly string[] = [], cap = PR_ROWS): KnownPr[] {
+  const mine = new Set(own.map((s) => s.toLowerCase()));
   return pool
-    .map((pr) => ({ pr, score: prScore(pr, query) }))
+    .map((k) => ({ k, score: prScore({ number: k.number, title: knownTitle(k) }, query) }))
     .filter((h) => h.score > 0)
     .sort(
       (a, b) =>
         b.score - a.score ||
-        Number(b.pr.state === "open") - Number(a.pr.state === "open") ||
-        (b.pr.updatedAtMs ?? 0) - (a.pr.updatedAtMs ?? 0) ||
-        b.pr.number - a.pr.number,
+        ownFirst(b.k, mine) - ownFirst(a.k, mine) ||
+        Number(b.k.pr?.state === "open") - Number(a.k.pr?.state === "open") ||
+        (b.k.pr?.updatedAtMs ?? 0) - (a.k.pr?.updatedAtMs ?? 0) ||
+        b.k.number - a.k.number ||
+        a.k.slug.localeCompare(b.k.slug),
     )
     .slice(0, cap)
-    .map((h) => h.pr);
+    .map((h) => h.k);
 }
 
 /**
- * The `#` card's rows: #N, the title muted with the typed text emphasized, and with
- * more than one repository the repository as the hint. A pick inserts a pull request tag.
+ * The `#` card's rows: #N, the title muted with the typed text emphasized, and when the
+ * rows span more than one repository the repository as the hint. A row with no title yet
+ * (nothing has read it) shows its repository there instead. A pick inserts a pull request tag.
  */
-export function prItems(prs: readonly PullRequestView[], query: string, multiRepo: boolean): CompletionItem[] {
+export function prItems(rows: readonly KnownPr[], query: string): CompletionItem[] {
   const q = query.toLowerCase();
-  return prs.map((pr) => {
-    const lower = pr.title.toLowerCase();
+  const multiRepo = new Set(rows.map((k) => k.slug)).size > 1;
+  return rows.map((k) => {
+    const title = knownTitle(k);
+    const lower = title.toLowerCase();
     // A title whose lower case is longer ("İ") would shift the offsets: no emphasis then.
-    const at = q === "" || lower.length !== pr.title.length ? -1 : lower.indexOf(q);
-    const slug = pr.repoSlug.toLowerCase();
+    const at = q === "" || lower.length !== title.length ? -1 : lower.indexOf(q);
     return {
-      key: prKey(slug, pr.number),
-      label: `#${String(pr.number)}`,
-      ...(multiRepo ? { hint: slug } : {}),
-      detail: pr.title,
+      key: k.key,
+      label: `#${String(k.number)}`,
+      ...(multiRepo ? { hint: k.slug } : {}),
+      detail: title === "" && !multiRepo ? k.slug : title,
       ...(at >= 0 ? { emphasis: [[at, at + q.length] as const] } : {}),
-      tag: { tagKind: "pr", slug, number: pr.number },
+      tag: { tagKind: "pr", slug: k.slug, number: k.number },
     };
   });
 }

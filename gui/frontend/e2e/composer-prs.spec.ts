@@ -1,10 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { composeProject, invocations, mockPost, openApp, openTooltip, resetMock, row } from "./fixtures";
 
-// Pull request tags after "#" (docs/notes/composer-thread-pr-tags.md): the card lists the
-// draft's repositories' pull requests the daemon polls (the mock's dashboards for
+// Pull request tags after "#" (docs/notes/composer-thread-pr-tags.md,
+// docs/notes/known-pull-requests.md): the card lists the pull requests the GUI knows in
+// every repository, the draft's own first (the mock's dashboards for
 // alexwaumann/code-foundry: #142 and #145 authored, #139 awaiting review, #133 reviewed,
-// #138 and #136 merged), by number or title, at most five. Only a pick makes a tag: a
+// #138 and #136 merged; its project-wide lists add #137 and #135 merged), by number or
+// title, at most five. Only a pick makes a tag: a
 // number nothing has stays text and Enter sends; Enter picks only the exact number or a
 // row the arrow keys moved to (Tab and a click always pick). Set SHOTS=<dir> for screenshots.
 
@@ -31,7 +33,7 @@ test("#13: open pull requests first, then merged; #139 + Enter inserts the tag; 
   await openApp(page);
   await composeProject(page);
   await page.keyboard.type("review #13");
-  await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#136"]);
+  await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#137", "#136"]);
   await expect(rows(page).nth(0)).toContainText("feat(thread): JSONL transcript discovery");
   await expect(card(page).getByRole("listbox")).toHaveAttribute("aria-label", "Pull requests");
   await shot(page, "pr-card");
@@ -61,7 +63,7 @@ test("#13 + Enter sends as typed while #139 is listed", async ({ page }) => {
   await openApp(page);
   await composeProject(page);
   await page.keyboard.type("fixes #13");
-  await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#136"]);
+  await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#137", "#136"]);
   await page.keyboard.press("Enter");
   await expect.poll(newThreads).toBe(1);
   const args = (await invocations()).at(-1)?.args;
@@ -73,13 +75,13 @@ test("arrow down + Enter inserts the highlighted pull request; Tab inserts the f
   await openApp(page);
   await composeProject(page);
   await page.keyboard.type("#13");
-  await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#136"]);
+  await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#137", "#136"]);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(card(page)).toHaveCount(0);
   await expect(value(page)).toHaveAttribute("data-value", "[#133](cf-pr://alexwaumann/code-foundry/133) ");
   await page.keyboard.type("#13");
-  await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#136"]);
+  await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#137", "#136"]);
   await page.keyboard.press("Tab");
   await expect(value(page)).toHaveAttribute("data-value", `[#133](cf-pr://alexwaumann/code-foundry/133) ${PR139} `);
   await expect.poll(newThreads).toBe(0);
@@ -96,15 +98,26 @@ test("by title; typing on to a number nothing has closes the card without a word
   await expect(card(page)).toHaveCount(0);
   for (let i = 0; i < "jsonlzz".length; i++) await page.keyboard.press("Backspace");
   await page.keyboard.type("14");
-  await expect(labels(page)).toHaveText(["#142", "#145"]);
+  await expect(labels(page)).toHaveText(["#14", "#142", "#148", "#149", "#145"]);
   await page.keyboard.press("Escape");
   await expect(card(page)).toHaveCount(0);
   await expect(value(page)).toHaveAttribute("data-value", "#14");
 });
 
-// "a second project: both repositories' pull requests, the repository as the hint":
-// src/components/compose/usePrSource.test.tsx (both repositories, the hint on the card); adding a project
-// to the draft is src/stores/compose.test.ts's; picking a tag into the real editor is the tests above.
+// Every repository, the draft's own first, the hint across repositories, the project-wide
+// lists, branch lists, details, linked pull requests and a composer with no project:
+// src/components/compose/usePrSource.test.tsx and src/lib/{knownPrs,tagCandidates}.test.ts.
+test("a pull request another thread links and one from another repository, each row naming its repository", async ({ page }) => {
+  await mockPost("thread-info?scenario=ws9"); // a thread linking acme/web#1088 and others, which no list the GUI reads holds
+  await openApp(page);
+  await composeProject(page);
+  await page.keyboard.type("#10");
+  await expect(labels(page)).toHaveText(["#10", "#1088"]);
+  await expect(card(page).getByTestId("completion-hint")).toHaveText(["alexwaumann/ghostty-playground", "acme/web"]);
+  // The linked one's title comes from its detail, read once while it is listed.
+  await expect(rows(page).nth(1)).toContainText("Use refresh tokens");
+  await shot(page, "pr-card-repos");
+});
 
 // The bubble's chip (#138 in the merged colour, its title and owner/repo#N as the tooltip):
 // src/components/thread/UserBubble.test.tsx ("a pull request tag is a chip ...").

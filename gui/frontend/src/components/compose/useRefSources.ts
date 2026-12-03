@@ -1,11 +1,11 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { PullRequestView } from "@/api/gh";
+import type { KnownPr } from "@/lib/knownPrs";
 import type { CompletionGroup } from "@/lib/completion";
-import { prCandidates, prEnterPicks, prItems, prPool, threadCandidates, threadItems, type ThreadRow } from "@/lib/tagCandidates";
+import { prCandidates, prEnterPicks, prItems, threadCandidates, threadItems, type ThreadRow } from "@/lib/tagCandidates";
 import { statusLine, statusText } from "@/lib/statusLine";
 import { NO_PROJECT } from "@/lib/threadRow";
-import { branchPullRequestsResource, DASHBOARD_KEY, dashboardResource } from "@/stores/gh";
+import { useKnownPullRequests, useReadUntitled } from "@/stores/knownPrs";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import type { EditorTrigger } from "./PromptEditor";
@@ -13,13 +13,13 @@ import type { CompletionSource } from "./useCompletion";
 
 /**
  * The completion sources for thread and pull request tags (docs/notes/composer-thread-pr-tags.md):
- * `@` offers other threads above the files, `#` the pull requests the daemon polls.
+ * `@` offers other threads above the files, `#` the pull requests the GUI knows.
  * Hooks only; matching and rows are lib/tagCandidates.ts.
  */
 
 const SEP = "\u0001";
 const NONE: readonly string[] = [];
-const NO_PRS: readonly PullRequestView[] = [];
+const NO_ROWS: readonly KnownPr[] = [];
 
 /** What a thread is doing, in the sidebar's words, without a time: "Working", "Needs input · Bash", "Idle". */
 function statusWords(t: Parameters<typeof statusLine>[0]): string {
@@ -88,7 +88,7 @@ export function useMentionSource(trigger: EditorTrigger | null, files: Completio
   };
 }
 
-/** The draft's GitHub repositories ("owner/repo", lower case), from its projects. */
+/** The draft's GitHub repositories ("owner/repo", lower case), from its projects: `#` ranks them first. */
 export function useProjectSlugs(projectIds: readonly string[]): readonly string[] {
   return useProjectsStore(
     useShallow((s) => [...new Set(projectIds.map((id) => s.byId[id]?.githubSlug.toLowerCase() ?? "").filter((slug) => slug !== ""))]),
@@ -96,44 +96,33 @@ export function useProjectSlugs(projectIds: readonly string[]): readonly string[
 }
 
 /**
- * The pull requests the GUI knows in some repositories: the viewer's dashboards
- * (authored, review requested, reviewed, merged lately; GhService.GetDashboard, watched
- * while `watch`) and any branch's list already read for a thread or worktree on screen.
- * Nothing new is polled.
- */
-export function usePrPool(slugs: readonly string[], watch: boolean): readonly PullRequestView[] {
-  const on = watch && slugs.length > 0;
-  useEffect(() => (on ? dashboardResource.watch(DASHBOARD_KEY) : undefined), [on]);
-  const dashboard = dashboardResource.store((s) => s.entries[DASHBOARD_KEY]?.data ?? null);
-  const branches = branchPullRequestsResource.store(
-    useShallow((s) =>
-      Object.entries(s.entries).flatMap(([key, e]) => {
-        const slug = key.slice(0, key.indexOf("\u0000")).toLowerCase();
-        return slugs.includes(slug) && e.data ? [e.data.pullRequests] : [];
-      }),
-    ),
-  );
-  return useMemo(() => {
-    if (slugs.length === 0) return NO_PRS;
-    const lists = dashboard ? [dashboard.authored, dashboard.reviewRequested, dashboard.reviewed, dashboard.recentlyMerged] : [];
-    return prPool([...branches, ...lists], slugs);
-  }, [dashboard, branches, slugs]);
-}
-
-/**
- * `#`: the draft's repositories' pull requests the daemon polls (usePrPool), matched by
- * number or title, at most five. A query nothing matches shows no card at all (quiet), so
- * "#1 priority" or an issue number stays text and Enter still sends; only a pick makes
- * a tag, and Enter picks only on intent (arrow keys, or the exact number: prEnterPicks), so
- * "fixes #18" + Enter sends as typed while #187 is listed. No card until the pool has loaded.
+ * `#`: the pull requests the GUI knows in every repository (stores/knownPrs.ts, the one
+ * list every picker reads; watched only while "#" is live), matched by number or title, the
+ * draft's own repositories (`slugs`) first among equal matches, at most five. A query
+ * nothing matches shows no card at all (quiet), so "#1 priority" or an issue number stays
+ * text and Enter still sends; only a pick makes a tag, and Enter picks only on intent (arrow
+ * keys, or the exact number: prEnterPicks), so "fixes #18" + Enter sends as typed while #187
+ * is listed. No card until the list has loaded. A listed row with no title yet has its
+ * detail read once (useReadUntitled).
  */
 export function usePrSource(trigger: EditorTrigger | null, slugs: readonly string[]): CompletionSource {
   const query = trigger?.char === "#" ? trigger.query : null;
-  const pool = usePrPool(slugs, query !== null);
+  const known = useKnownPullRequests(query !== null);
+  const rows = useMemo(() => (query === null ? NO_ROWS : prCandidates(known.list, query, slugs)), [known.list, query, slugs]);
+  useReadUntitled(rows);
   const groups = useMemo<CompletionGroup[]>(() => {
-    if (query === null) return [];
-    const items = prItems(prCandidates(pool, query), query, slugs.length > 1);
-    return items.length > 0 ? [{ key: "prs", heading: null, items }] : [];
-  }, [pool, query, slugs]);
-  return { char: "#", label: "Pull requests", available: pool.length > 0, groups, query, searching: false, emptyText: "", quietEmpty: true, enterPicks: prEnterPicks };
+    if (query === null || rows.length === 0) return [];
+    return [{ key: "prs", heading: null, items: prItems(rows, query) }];
+  }, [rows, query]);
+  return {
+    char: "#",
+    label: "Pull requests",
+    available: known.loaded && known.list.length > 0,
+    groups,
+    query,
+    searching: false,
+    emptyText: "",
+    quietEmpty: true,
+    enterPicks: prEnterPicks,
+  };
 }
