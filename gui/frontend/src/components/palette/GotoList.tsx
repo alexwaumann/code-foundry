@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useRef, type ReactNode } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { SearchIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Kbd } from "@/components/ui/kbd";
@@ -16,7 +16,9 @@ import { cn } from "@/lib/utils";
  * ↑ ↓ (and ctrl+N / ctrl+P) move the highlight, wrapping; Enter or a click opens the
  * highlighted row; Escape is the dialog's (it closes the palette and hands the keyboard
  * back). A new query highlights the first row. The pointer highlights a row when it moves
- * over it, never by resting where the dialog opened.
+ * over it, never by resting where the dialog opened. A page reached from another (Go to Pull
+ * Request from the command list) names itself in a chip before the field, and Backspace on
+ * the empty field goes back (`back`).
  */
 
 /** Every row is one line of this height (px), which the virtualizer counts on. */
@@ -74,9 +76,18 @@ export interface GotoListProps<T> {
   empty: string;
   /** data-testid of the shell; data-mode is the page. */
   page: string;
+  /** In place of the search icon: the page's chip, when it was reached from another page. */
+  lead?: ReactNode;
+  /** Backspace on the empty field runs `run`; the footer names it ("⌫ back to commands"). */
+  back?: { label: string; run: () => void };
+  /**
+   * Draws something for the rows on screen now (not the virtualizer's overscan), for a page
+   * that reads what its shown rows lack (Go to Pull Request's untitled rows). Renders nothing visible.
+   */
+  onScreen?: (shown: readonly T[]) => ReactNode;
 }
 
-export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryChange, placeholder, label, empty, page }: GotoListProps<T>) {
+export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryChange, placeholder, label, empty, page, lead, back, onScreen }: GotoListProps<T>) {
   const keys = items.map(keyOf);
   const first = keys[0] ?? "";
   // The highlight: the user's row while the query is the same and the row is listed, else the first.
@@ -84,6 +95,13 @@ export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryCh
   const listId = useId();
   const optionId = (key: string) => `${listId}-${key}`;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Opened with a query (typed into the command list before it became this page): the caret
+  // goes after it, so the next key adds to it rather than replacing a selection.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (el && el.value !== "") el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns unstable functions by design.
   const v = useVirtualizer({
     count: items.length,
@@ -118,14 +136,23 @@ export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryCh
     if (e.key === "Enter") {
       e.preventDefault();
       open(selected);
+      return;
+    }
+    if (back && e.key === "Backspace" && query === "") {
+      e.preventDefault();
+      back.run();
     }
   };
+  // The rows on screen: the virtualizer's visible range, without its overscan.
+  const range = onScreen ? v.range : null;
+  const shown = onScreen ? (range ? items.slice(range.startIndex, range.endIndex + 1) : v.getVirtualItems().flatMap((vi) => items[vi.index] ?? [])) : [];
 
   return (
     <div className="flex flex-col" data-testid="palette" data-mode={page}>
       <div className="flex h-11 items-center gap-2 border-b px-3">
-        <SearchIcon className="size-4 shrink-0 opacity-50" aria-hidden />
+        {lead ?? <SearchIcon className="size-4 shrink-0 opacity-50" aria-hidden />}
         <input
+          ref={inputRef}
           autoFocus
           value={query}
           onChange={(e) => {
@@ -194,11 +221,18 @@ export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryCh
           <Kbd size="sm">⏎</Kbd>
           open
         </span>
+        {back && (
+          <span className="flex items-center gap-1.5">
+            <Kbd size="sm">⌫</Kbd>
+            {back.label}
+          </span>
+        )}
         <span className="flex items-center gap-1.5">
           <Kbd size="sm">esc</Kbd>
           close
         </span>
       </div>
+      {onScreen?.(shown)}
     </div>
   );
 }

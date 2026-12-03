@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { UiContextView } from "@/api/command";
 import { HOME, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, sidebarWidthAt, takePaletteRestore, viewNames, useUiStore, type FocusRegion } from "./ui";
 
 describe("ui persistence", () => {
@@ -184,6 +185,29 @@ describe("closePalette", () => {
     useUiStore.getState().openThreadsPalette();
     dialog.remove();
     expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "threads", returnTo: "sidebar" });
+    useUiStore.getState().closePalette(true);
+    expect(takePaletteRestore()).toBe(prompt);
+    prompt.remove();
+  });
+
+  it("a number typed in the command list goes to Go to Pull Request and back, keeping where Escape returns and the context", () => {
+    const prompt = document.createElement("textarea");
+    document.body.append(prompt);
+    prompt.focus();
+    useUiStore.setState({ focus: "sidebar" });
+    const context = { activeThreadId: "s-1" } as UiContextView;
+    useUiStore.getState().openPalette("", null, context);
+    useUiStore.getState().jumpToPullRequests("#1");
+    expect(useUiStore.getState().palette).toEqual({ open: true, query: "#1", commandName: null, page: "pullrequests", returnTo: "sidebar", fromCommands: true, context });
+    useUiStore.getState().backToCommands();
+    expect(useUiStore.getState().palette).toEqual({ open: true, query: "", commandName: null, page: "commands", returnTo: "sidebar", context });
+    // pr.goto's page has no way back; a jump from any page but the command list does nothing.
+    useUiStore.getState().openPullRequestsPalette();
+    useUiStore.getState().backToCommands();
+    expect(useUiStore.getState().palette).toMatchObject({ page: "pullrequests", returnTo: "sidebar" });
+    expect(useUiStore.getState().palette.fromCommands).toBeUndefined();
+    useUiStore.getState().jumpToPullRequests("2");
+    expect(useUiStore.getState().palette.query).toBe("");
     useUiStore.getState().closePalette(true);
     expect(takePaletteRestore()).toBe(prompt);
     prompt.remove();

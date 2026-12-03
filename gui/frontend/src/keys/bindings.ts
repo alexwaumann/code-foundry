@@ -23,6 +23,7 @@ import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "@/stores/threadFind";
 import { presentSearch } from "@/stores/threadSearch";
 import { presentGotoThread } from "@/stores/gotoThread";
+import { presentGotoPullRequest } from "@/stores/gotoPullRequest";
 import { presentDictationToggle } from "@/stores/dictation";
 import { cancelSetup } from "@/stores/setupActions";
 import { presentSnooze } from "@/stores/snoozeDialog";
@@ -536,6 +537,9 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // Window-local: the palette's Go to Thread page (stores/gotoThread.ts), from any view. The
   // CLI's reaches every window through ShowView.
   "thread.goto": () => presentGotoThread(),
+  // Window-local: the palette's Go to Pull Request page (stores/gotoPullRequest.ts), from any
+  // view. The CLI's reaches every window through ShowView.
+  "pr.goto": () => presentGotoPullRequest(),
   // Window-local: dictation into the focused composer, else the one dictating (it stops),
   // else the content pane's (stores/dictation.ts). The CLI's reaches every window through ShowView.
   "dictation.toggle": () => presentDictationToggle(),

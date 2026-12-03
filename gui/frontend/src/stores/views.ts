@@ -19,6 +19,7 @@ import { presentPromptHistory } from "./historyComposers";
 import { presentFileFinder, presentTextFinder } from "./fileFinder";
 import { presentSearch } from "./threadSearch";
 import { presentGotoThread } from "./gotoThread";
+import { presentGotoPullRequest } from "./gotoPullRequest";
 import { presentFileFind } from "./fileFind";
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
@@ -207,6 +208,9 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "thread.goto":
       // thread.goto: the palette's Go to Thread page, whatever the window shows.
       return presentGotoThread();
+    case "pr.goto":
+      // pr.goto: the palette's Go to Pull Request page, whatever the window shows.
+      return presentGotoPullRequest();
     case "project.add":
       // project.add without a folder from the CLI or a page: the Add Project dialog, which
       // leaves the window where it is once the project is added (a page asked for it).

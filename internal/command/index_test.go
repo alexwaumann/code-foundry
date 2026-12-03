@@ -14,7 +14,9 @@ import (
 //   - The thread info card and its menus: action.last, thread.placement.check,
 //     thread.shell.stop, view.thread-info, worktree.editors.
 //   - GUI pickers, where agents call the verb behind them: composer.history, thread.move.open
-//     (thread.move), thread.new-like (thread new --like), thread.workspace (workspace new).
+//     (thread.move), thread.new-like (thread new --like), thread.workspace (workspace new),
+//     pr.goto (the palette's Go to Pull Request; agents read pull requests with pr.* and gh;
+//     listing it put the guide over its budget).
 //   - The user's own moves around the window: the keys (pane.focus.<direction>,
 //     pane.move.<direction>, pane.split, tab.next, tab.previous; a model names panes and tabs
 //     by id with pane.move and tab.move), full screen (pane.fullscreen: window state),
@@ -46,7 +48,7 @@ var noIndex = []string{
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
 	"notification.seen", "notification.snooze", "notification.withdraw", "page.allow", "page.disallow", "page.get",
 	"pane.focus", "pane.focus.down", "pane.focus.left", "pane.focus.right", "pane.focus.up", "pane.fullscreen", "pane.move.down",
-	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "space.move", "tab.auto-name", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
+	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "pr.goto", "space.move", "tab.auto-name", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
 	"terminal.cycle", "terminal.quick", "thread.look", "thread.message.cancel", "thread.message.resend",
 	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.placement.check", "thread.prompts",
 	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.clear", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",
