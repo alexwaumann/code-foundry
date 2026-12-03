@@ -1,5 +1,13 @@
 # Thread info card: the wheel chains to the conversation natively
 
+> Superseded in part by `docs/notes/thread-info-own-scroll.md`: the card (and the find bar)
+> left the scroller, so a wheel over the card no longer chains to the conversation; the
+> pinned layer, `--timeline-h`, `--timeline-sb` and `overflow-x-hidden` are gone, the wheel
+> over the card is no input to the list, and the card is after the composer in Tab order.
+> Still current: the symptom and why forwarding went, and the `inList` portal filter for
+> rows' own menus. (`thread-info-scroll.md`, named below, was removed in an audit; its
+> placement contract lives on in `thread.css` and the own-scroll note.)
+
 Status: done on branch `cf/thread-info-wheel-native` (one PR, GUI only). Replaces the
 wheel part of `docs/notes/thread-info-scroll.md`; the card's place, the `--ti-inset`
 contract and the scrollbar are unchanged.

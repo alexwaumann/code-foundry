@@ -539,6 +539,9 @@ test("the card lays over the conversation: the list and composer keep clear, the
   const timeline = page.getByTestId("thread-timeline");
   const body = await box(page.getByTestId("thread-pane-body"));
   const c = await box(card(page));
+  // The card is the scroller's sibling, not inside it, and its aside is exactly its box (docs/notes/thread-info-own-scroll.md).
+  await expect(timeline.getByTestId("thread-info")).toHaveCount(0);
+  expect(await box(page.getByTestId("thread-info"))).toEqual(await box(card(page)));
   // The list's scroller spans the body, its thin scrollbar in the card's 12px gutter; the rows and the composer end left of the card.
   const t = await box(timeline);
   expect(Math.abs(t.x + t.width - (body.x + body.width))).toBeLessThan(1);
@@ -580,44 +583,6 @@ test("a conversation too short to scroll: no scrollbar, and the card keeps 12px 
   expect((await box(card(page))).x).toBe(before.x);
 });
 
-test("a wheel over a card shorter than the pane scrolls the conversation, which stays up", async ({ page }) => {
-  await openLongWithCard(page);
-  const timeline = page.getByTestId("thread-timeline");
-  const c = await box(card(page));
-  const top = () => timeline.evaluate((el) => el.scrollTop);
-  const before = await top();
-  await wheelAt(page, c.x + c.width / 2, c.y + c.height / 2, -150);
-  await expect.poll(top).toBeLessThan(before - 200);
-  // The reader's own scroll: the list unpins (no snap back, after a resize hold's 400 ms too).
-  await page.waitForTimeout(700);
-  expect(await top()).toBeLessThan(before - 200);
-  await expect(timeline).not.toHaveAttribute("data-at-bottom");
-  const jump = page.getByTestId("thread-jump-bottom");
-  await expect(jump).toHaveAttribute("data-shown", "true");
-  expect(await page.getByTestId("thread-info").evaluate((el) => el.scrollTop)).toBe(0);
-  // The chip centres on the conversation, left of the card.
-  const j = await box(jump);
-  expect(j.x + j.width).toBeLessThan(c.x);
-  // Down over the card goes back to the bottom.
-  await wheelAt(page, c.x + c.width / 2, c.y + c.height / 2, 400, 4);
-  await expect(timeline).toHaveAttribute("data-at-bottom", "true");
-});
-
-test("a card taller than the pane scrolls itself under the wheel", async ({ page }) => {
-  await openWithCard(page, "ws9");
-  // The pull requests are a capped list of their own (five rows): a short window keeps the card taller than the pane.
-  await page.setViewportSize({ width: 1300, height: 480 });
-  const aside = page.getByTestId("thread-info");
-  await expect.poll(() => aside.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
-  const timeline = page.getByTestId("thread-timeline");
-  const tlTop = await timeline.evaluate((el) => el.scrollTop);
-  // Over the place group at the card's top, not over the pull requests' own scroller.
-  const a = await box(aside);
-  await wheelAt(page, a.x + a.width / 2, a.y + 60, 100);
-  await expect.poll(() => aside.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
-  expect(await timeline.evaluate((el) => el.scrollTop)).toBe(tlTop);
-});
-
 /** A long conversation of forty turns (the mock's long state, s-r1), most rows unmounted, with the card shown over its right, at the bottom. */
 async function openVeryLongWithCard(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 900 });
@@ -643,7 +608,72 @@ async function edgesCovered(page: Page): Promise<{ top: boolean; bottom: boolean
   });
 }
 
-test("a wheel over the card leaves no gap: the rows under the list's top and bottom edges are mounted, scrolling up and down", async ({ page }) => {
+test("a wheel over a card shorter than the pane moves nothing: not the card, not the conversation, which stays pinned", async ({ page }) => {
+  await openVeryLongWithCard(page);
+  const timeline = page.getByTestId("thread-timeline");
+  const aside = page.getByTestId("thread-info");
+  const c = await box(card(page));
+  expect(await aside.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  const top = () => timeline.evaluate((el) => el.scrollTop);
+  const before = await top();
+  await wheelAt(page, c.x + c.width / 2, c.y + c.height / 2, -150, 6);
+  await page.waitForTimeout(300);
+  expect(await top()).toBe(before);
+  await expect(timeline).toHaveAttribute("data-at-bottom", "true");
+  // Scrolled up by a wheel over the conversation, the list stays where it is under a wheel over the card either way.
+  await wheelAt(page, c.x / 2, c.y + c.height / 2, -150, 6);
+  await expect(timeline).not.toHaveAttribute("data-at-bottom");
+  const up = await top();
+  await wheelAt(page, c.x + c.width / 2, c.y + c.height / 2, -150, 4);
+  await wheelAt(page, c.x + c.width / 2, c.y + c.height / 2, 150, 4);
+  await page.waitForTimeout(300);
+  expect(await top()).toBe(up);
+  expect(await aside.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("a wheel in the strips around a short card scrolls the conversation: above it and below it", async ({ page }) => {
+  await openVeryLongWithCard(page);
+  const timeline = page.getByTestId("thread-timeline");
+  const c = await box(card(page));
+  const top = () => timeline.evaluate((el) => el.scrollTop);
+  // The aside's 12px above the card takes no pointer events.
+  const before = await top();
+  await wheelAt(page, c.x + c.width / 2, c.y - 6, -150);
+  await expect.poll(top).toBeLessThan(before - 200);
+  await expect(page.getByTestId("thread-jump-bottom")).toHaveAttribute("data-shown", "true");
+  const mid = await top();
+  await wheelAt(page, c.x + c.width / 2, c.y + c.height + 60, 100);
+  await expect.poll(top).toBeGreaterThan(mid + 100);
+});
+
+test("a card taller than the pane scrolls itself under the wheel, and at its end nothing else moves", async ({ page }) => {
+  await openVeryLongWithCard(page);
+  // A short window keeps the card taller than the pane.
+  await page.setViewportSize({ width: 1300, height: 340 });
+  const aside = page.getByTestId("thread-info");
+  await expect.poll(() => aside.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(60);
+  const timeline = page.getByTestId("thread-timeline");
+  // Up the conversation first, so a wheel chained to it could move it either way.
+  const a = await box(aside);
+  await wheelAt(page, a.x / 2, a.y + 30, -150, 4);
+  await expect(timeline).not.toHaveAttribute("data-at-bottom");
+  await page.waitForTimeout(300);
+  const tlTop = await timeline.evaluate((el) => el.scrollTop);
+  // Over the place group at the card's top: down to the card's end and well past it.
+  await wheelAt(page, a.x + a.width / 2, a.y + 40, 100, 8);
+  await expect.poll(() => aside.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(1);
+  await wheelAt(page, a.x + a.width / 2, a.y + 40, 100, 4);
+  await page.waitForTimeout(300);
+  expect(await timeline.evaluate((el) => el.scrollTop)).toBe(tlTop);
+  // Back up to the card's top and past it. (With a pass-through aside around the card,
+  // WebKit handed the wheels past the card's top to the list under the pointer.)
+  await wheelAt(page, a.x + a.width / 2, a.y + 40, -100, 12);
+  await expect.poll(() => aside.evaluate((el) => el.scrollTop)).toBe(0);
+  await page.waitForTimeout(300);
+  expect(await timeline.evaluate((el) => el.scrollTop)).toBe(tlTop);
+});
+
+test("a wheel under the card leaves no gap: the rows under the list's top and bottom edges are mounted, scrolling up and down", async ({ page }) => {
   await openVeryLongWithCard(page);
   const timeline = page.getByTestId("thread-timeline");
   const c = await box(card(page));
@@ -653,15 +683,15 @@ test("a wheel over the card leaves no gap: the rows under the list's top and bot
   // Far more than the pane, and most rows unmounted: the virtualizer has to mount what the wheel brings in.
   expect(total).toBeGreaterThan(t.height * 5);
   // Toward older content, at a trackpad's pace.
-  await wheelAt(page, c.x + c.width / 2, c.y + c.height / 2, -120, 12);
+  await wheelAt(page, c.x + c.width / 2, c.y + c.height + 60, -120, 12);
   const up = await edgesCovered(page);
   expect(up.fromBottom).toBeGreaterThan(1000);
   expect(up).toMatchObject({ top: true, bottom: true });
   await expect(page.getByTestId("thread-jump-bottom")).toHaveAttribute("data-shown", "true");
   // Further up, then toward newer content, short of the bottom.
-  await wheelAt(page, c.x + c.width / 2, c.y + c.height / 2, -120, 12);
+  await wheelAt(page, c.x + c.width / 2, c.y + c.height + 60, -120, 12);
   const higher = await timeline.evaluate((el) => el.scrollTop);
-  await wheelAt(page, c.x + c.width / 2, c.y + c.height / 2, 120, 8);
+  await wheelAt(page, c.x + c.width / 2, c.y + c.height + 60, 120, 8);
   const down = await edgesCovered(page);
   expect(down.scrollTop).toBeGreaterThan(higher + 500);
   expect(down.fromBottom).toBeGreaterThan(300);
@@ -824,6 +854,59 @@ for (const scheme of ["dark", "light"] as const) {
       await expect(page.getByTestId("pr-inner-bar")).toBeVisible();
       await page.waitForTimeout(350);
       await page.screenshot({ path: `${String(shots)}/archived-card-pr-${scheme}.png` });
+    });
+  });
+}
+
+/**
+ * SHOTS=<dir>: the card over a long conversation, scrolled up, then with the find bar open
+ * above it; WebKit, 1280x800 at 2x, dark and light. Each shot also writes the boxes of the
+ * card, the find bar, the list, the dock and Jump to bottom (`place-*.json`), to compare
+ * the card's place before and after a change (docs/notes/thread-info-own-scroll.md).
+ */
+for (const scheme of ["dark", "light"] as const) {
+  test.describe(`card place screenshots (${scheme})`, () => {
+    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
+    test("the card beside a long conversation, and under the find bar", async ({ page }, info) => {
+      const shots = process.env.SHOTS;
+      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
+      const fs = await import("node:fs/promises");
+      await openVeryLongWithCard(page);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const timeline = page.getByTestId("thread-timeline");
+      await wheelAt(page, 300, 400, -150, 8);
+      await expect(timeline).not.toHaveAttribute("data-at-bottom");
+      const boxes = () =>
+        page.evaluate(() => {
+          const r = (sel: string) => {
+            const b = document.querySelector(sel)?.getBoundingClientRect();
+            return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : null;
+          };
+          const tl = document.querySelector<HTMLElement>('[data-testid="thread-timeline"]');
+          return {
+            body: r('[data-testid="thread-pane-body"]'),
+            card: r('[data-testid="thread-info-card"]'),
+            aside: r('[data-testid="thread-info"]'),
+            find: r('[data-testid="thread-find"]'),
+            timeline: r('[data-testid="thread-timeline"]'),
+            scrollbar: tl ? tl.offsetWidth - tl.clientWidth : null,
+            log: r('[data-testid="thread-timeline"] [role="log"]'),
+            dock: r('[data-testid="thread-pane-body"] .dock'),
+            jump: r('[data-testid="composer-jump-bottom"], [data-testid="thread-jump-bottom"]'),
+          };
+        });
+      await page.mouse.move(400, 300);
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: `${String(shots)}/place-${scheme}.png` });
+      await fs.writeFile(`${String(shots)}/place-${scheme}.json`, JSON.stringify(await boxes(), null, 1));
+      await page.getByTestId("composer-input").click();
+      await page.keyboard.press("Meta+f");
+      await expect(page.getByTestId("thread-find")).toBeVisible();
+      await page.keyboard.type("turn");
+      await page.mouse.move(400, 300);
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: `${String(shots)}/place-find-${scheme}.png` });
+      await fs.writeFile(`${String(shots)}/place-find-${scheme}.json`, JSON.stringify(await boxes(), null, 1));
     });
   });
 }

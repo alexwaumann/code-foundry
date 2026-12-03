@@ -185,7 +185,8 @@ In vitest, an inline `<StrictMode>` element does not replay effects under RTL 16
 
 ## Layout
 
-- The bar sits in the timeline's pinned layer (the card's layer), `top-3`, the card's x and
+- The bar sits beside the timeline's scroller as the card does (in the pinned layer until
+  `docs/notes/thread-info-own-scroll.md`), `top-3`, the card's x and
   width; the card (and the floating overlay on a narrow pane) moves down by `--ti-find`
   (`--ti-find-open`, 46px: the 38px bar and an 8px gap), set on the pane body while the bar
   is open. Card closed or not fitting: the bar takes the same spot (308px wide, the

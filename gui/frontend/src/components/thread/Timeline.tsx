@@ -20,7 +20,6 @@ import { TimelineRowView } from "./rows";
 import type { TimelineBridge } from "./timelineBridge";
 import { createTurnActivity, TurnActivityContext, turnActivityHandlers } from "./turnActivity";
 import { WorkerPin } from "./WorkerPin";
-import { cn } from "@/lib/utils";
 
 /** Within this many px of the bottom the list follows new content. */
 const PIN_SLACK = 48;
@@ -39,8 +38,8 @@ const HOVERED_FRAME = "iframe:hover";
 
 /**
  * Whether an event happened in the list's own DOM. React bubbles events from portals (a
- * row's or the thread info card's menu or hover card) through the list: those scroll
- * themselves, not the list, and are no input to it.
+ * row's menu or hover card) through the list: those scroll themselves, not the list, and
+ * are no input to it.
  */
 function inList(e: SyntheticEvent<HTMLElement>): boolean {
   return e.target instanceof Node && e.currentTarget.contains(e.target);
@@ -135,7 +134,6 @@ export function Timeline({
   bottomInset,
   inset,
   rail = false,
-  pinnedLayer,
   bridge,
 }: {
   threadId: string;
@@ -147,8 +145,6 @@ export function Timeline({
   bridge?: TimelineBridge | undefined;
   /** The prompt rail in the left gutter (PromptRail): the content pane's thread only, not the inline view. */
   rail?: boolean;
-  /** A layer inside the scroller, pinned to its top (TimelineList's pinnedLayer): the thread info card. */
-  pinnedLayer?: ReactNode;
 }) {
   const rows = useRows(threadId, working, strips);
   // The live worker card's title line, kept in sight at the top (WorkerPin, docs/notes/worker-card-under-header.md).
@@ -189,7 +185,6 @@ export function Timeline({
         unfold={unfold}
         inset={inset}
         overlay={rail ? overlay : undefined}
-        pinnedLayer={pinnedLayer}
         bridge={bridge}
         stick={stick}
       />
@@ -273,7 +268,6 @@ export function TimelineList<R extends ListRow>({
   turnOf,
   inset = 40,
   overlay,
-  pinnedLayer,
   bridge,
   stick,
 }: {
@@ -302,17 +296,6 @@ export function TimelineList<R extends ListRow>({
   inset?: number | undefined;
   /** A layer over the list, outside the scroller (the thread's prompt rail in the left gutter). */
   overlay?: ((o: TimelineOverlay<R>) => ReactNode) | undefined;
-  /**
-   * A layer inside the scroller, before the rows, in a box pinned to the list's top
-   * (`position: sticky`) that takes no height and no pointer events of its own: it never
-   * moves, and a wheel over what it draws chains to the list natively (the thread info
-   * card, docs/notes/thread-info-wheel-native.md). The box carries `--timeline-h`, the
-   * list's client height, for what it draws to fit in, and `--timeline-sb`, the width its
-   * scrollbar takes (0 while the list does not scroll: WebKit's `scrollbar-gutter: stable`
-   * reserves nothing for a custom scrollbar), so what it draws over the list's right
-   * padding can keep a fixed distance from the pane's edge.
-   */
-  pinnedLayer?: ReactNode;
   /** Jump to bottom is the composer row's (ComposerRow): the list tells it when it is away and draws no chip. */
   bridge?: TimelineBridge | undefined;
   /**
@@ -329,7 +312,6 @@ export function TimelineList<R extends ListRow>({
   const [activity] = useState(createTurnActivity);
   const tracksTurns = turnOf !== undefined;
   const activityHandlers = useMemo(() => (tracksTurns ? turnActivityHandlers(activity) : undefined), [activity, tracksTurns]);
-  const pinnedRef = useRef<HTMLDivElement>(null);
   // The place this list was left at, read once: it mounts there, unpinned, instead of at the bottom.
   const [left] = useState<TimelinePlace<R> | undefined>(() => (place === undefined ? undefined : timelinePlace<R>(place)));
   const pinned = useRef(left === undefined);
@@ -623,25 +605,6 @@ export function TimelineList<R extends ListRow>({
       ro.disconnect();
     };
   }, [toBottom, restoreHeld, noteScroll, applyPlace]);
-  // The pinned layer's box knows the list's height (--timeline-h) and its scrollbar's width
-  // (--timeline-sb), set on the element so a resize re-renders nothing. The scrollbar
-  // appearing narrows the content box, so the observer sees it.
-  const pinnedLayerShown = pinnedLayer != null;
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    const box = pinnedRef.current;
-    if (!pinnedLayerShown || !el || !box) return;
-    const measure = () => {
-      box.style.setProperty("--timeline-h", `${String(el.clientHeight)}px`);
-      box.style.setProperty("--timeline-sb", `${String(el.offsetWidth - el.clientWidth)}px`);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-    };
-  }, [pinnedLayerShown]);
   // Away from the bottom, the row at the top of the viewport (and how far it starts above
   // the viewport's top) is the anchor a change of rows keeps in place.
   // Kept as the list's place for its next mount (lib/timelinePlace.ts), except while the
@@ -715,7 +678,7 @@ export function TimelineList<R extends ListRow>({
       <HoldTopContext.Provider value={holdTop}>
         <div
           ref={scrollRef}
-          className={cn("scroller min-h-0 flex-1 overflow-y-auto", pinnedLayerShown && "overflow-x-hidden")}
+          className="scroller min-h-0 flex-1 overflow-y-auto"
           data-testid="thread-timeline"
           data-at-bottom={atBottom || undefined}
           onWheel={(e) => {
@@ -774,11 +737,6 @@ export function TimelineList<R extends ListRow>({
             noteScroll();
           }}
         >
-          {pinnedLayerShown && (
-            <div ref={pinnedRef} className="pointer-events-none sticky top-0 z-10 h-0 overflow-visible" data-testid="thread-timeline-pinned">
-              {pinnedLayer}
-            </div>
-          )}
           <div ref={innerRef} className="col" role="log" aria-label="Conversation" style={{ position: "relative", height: v.getTotalSize() }} {...activityHandlers}>
             {stick && <StickTrack v={v} stick={stick} inset={inset} />}
             {v.getVirtualItems().map((vi) => {

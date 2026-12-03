@@ -1,4 +1,4 @@
-import { createContext, memo, useCallback, useContext, useLayoutEffect, useMemo, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useLayoutEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ChevronRight, GitBranch, RotateCcw, SquareKanban } from "lucide-react";
 import type { ThreadItemView } from "@/api/thread";
@@ -170,7 +170,6 @@ export function EmberTimeline({
   strips,
   bottomInset,
   bridge,
-  pinnedLayer,
 }: {
   threadId: string;
   working: boolean;
@@ -178,7 +177,6 @@ export function EmberTimeline({
   bottomInset: number;
   /** The row above the composer (ComposerRow): Jump to bottom is its, and it is told the live turn's message; the list draws no chip. */
   bridge?: TimelineBridge | undefined;
-  pinnedLayer?: ReactNode;
 }) {
   const { rows, turnOf, stretches } = useEmberRows(threadId, working, strips);
   const unfold = useMemo(() => unfoldTurnOf(threadId), [threadId]);
@@ -218,7 +216,6 @@ export function EmberTimeline({
           place={threadId}
           unfold={unfold}
           overlay={overlay}
-          pinnedLayer={pinnedLayer}
           bridge={bridge}
         />
       </TextMarkdownContext.Provider>
