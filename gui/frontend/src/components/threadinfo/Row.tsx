@@ -236,6 +236,15 @@ export function RowMore({ label, testId, menuTestId, children }: { label: string
   );
 }
 
+/*
+ * Row heights as Row's classes draw them. A capped list counts its height in these
+ * (CappedList); e2e/thread-info.spec.ts checks them against the drawn rows.
+ */
+/** A fold's sub-row: `h-6.5`. */
+export const SUB_ROW_PX = 26;
+/** A tall row of two lines: `py-1` around a text-caption line (18px) and a text-caption-sm line (16px). A third line makes it taller. */
+export const TALL_ROW_PX = 42;
+
 /** A row's second (or third) line: small and muted. */
 export function SubLine({ children, className, testId }: { children: ReactNode; className?: string; testId?: string }) {
   return (

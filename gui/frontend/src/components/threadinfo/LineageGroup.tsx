@@ -26,7 +26,8 @@ import { useThreadStore } from "@/stores/thread";
 import { interruptThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
-import { Group, HOVER_CARD, Row } from "./Row";
+import { CappedList } from "./CappedList";
+import { Group, HOVER_CARD, Row, SUB_ROW_PX } from "./Row";
 import { openThread } from "@/stores/openThread";
 
 const DOT: Record<LineageRowState, string> = {
@@ -224,7 +225,14 @@ function LineageLabel({ threadId }: { threadId: string }) {
   );
 }
 
-/** The rows under the label: the live ones, then "Previous agents" folding the finished ones. */
+/** The finished rows shown before the open fold scrolls (CappedList). */
+const PREVIOUS_ROWS = 6;
+
+/**
+ * The rows under the label: the live ones, then "Previous agents" folding the finished ones.
+ * The live rows and the fold's row always show in full; the open fold's rows, which pile up
+ * over a long thread, sit in a list six rows tall that scrolls (CappedList).
+ */
 function LineageRows({ threadId, rows, inert = false }: { threadId: string; rows: readonly string[]; inert?: boolean }) {
   const { live, previous } = useMemo(() => splitLineage(rows.map((r) => JSON.parse(r) as LineageRow)), [rows]);
   const [open, setOpen] = useState(false);
@@ -247,7 +255,13 @@ function LineageRows({ threadId, rows, inert = false }: { threadId: string; rows
           <span className="text-cf-text-muted">Previous agents</span>
         </Row>
       )}
-      {open && previous.map((r) => <LineageItem key={`${r.kind}:${r.id}`} threadId={threadId} row={r} sub inert={inert} />)}
+      {open && (
+        <CappedList rows={PREVIOUS_ROWS} rowPx={SUB_ROW_PX} testId="ti-previous-list">
+          {previous.map((r) => (
+            <LineageItem key={`${r.kind}:${r.id}`} threadId={threadId} row={r} sub inert={inert} />
+          ))}
+        </CappedList>
+      )}
     </>
   );
 }

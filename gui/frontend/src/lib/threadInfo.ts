@@ -221,17 +221,18 @@ export function prCheck(pr: Pick<PullRequestView, "state" | "draft" | "checks" |
   return { icon: ok, word: "no review" };
 }
 
+/** The pull request rows' order by state: drafts (still being written), then open, then merged. */
 const STATE_ORDER: Readonly<Record<PrRowState, number>> = {
-  open: 0,
   draft: 0,
-  merged: 1,
+  open: 1,
+  merged: 2,
 };
 
 /**
  * The card's pull request rows: one per linked pull request, never a closed one (nor one
- * not read yet: its state is unknown). Grouped by project, the cwd's
- * first, then the set's order (other repositories last); in a project open and draft ones
- * before merged ones, newest number first. `projects` maps a lower-case GitHub slug to the
+ * not read yet: its state is unknown). By state first (drafts, then open, then merged);
+ * in a state the cwd's project first, then the set's order (other repositories last);
+ * then newest number first. `projects` maps a lower-case GitHub slug to the
  * member's id and name; `memberOrder` is the thread's set. Each row names its project: every
  * row when the set has several projects (named workspace or not), so no row leaves the reader
  * to work out which project it is; in a thread of one project, none for that project's own.
@@ -272,7 +273,7 @@ export function prRows(
       rank: rank(i.slug),
     };
   });
-  rows.sort((a, b) => a.rank - b.rank || STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.number - a.number);
+  rows.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.rank - b.rank || b.number - a.number);
   return rows.map(({ rank: _rank, ...r }) => r);
 }
 

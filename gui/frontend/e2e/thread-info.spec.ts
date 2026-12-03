@@ -605,13 +605,15 @@ test("a wheel over a card shorter than the pane scrolls the conversation, which 
 
 test("a card taller than the pane scrolls itself under the wheel", async ({ page }) => {
   await openWithCard(page, "ws9");
-  await page.setViewportSize({ width: 1300, height: 600 });
+  // The pull requests are a capped list of their own (five rows): a short window keeps the card taller than the pane.
+  await page.setViewportSize({ width: 1300, height: 480 });
   const aside = page.getByTestId("thread-info");
   await expect.poll(() => aside.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
   const timeline = page.getByTestId("thread-timeline");
   const tlTop = await timeline.evaluate((el) => el.scrollTop);
+  // Over the place group at the card's top, not over the pull requests' own scroller.
   const a = await box(aside);
-  await wheelAt(page, a.x + a.width / 2, a.y + a.height / 2, 100);
+  await wheelAt(page, a.x + a.width / 2, a.y + 60, 100);
   await expect.poll(() => aside.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
   expect(await timeline.evaluate((el) => el.scrollTop)).toBe(tlTop);
 });
@@ -717,6 +719,79 @@ test("the MCP row: its value lines up with Usage's, its menu opens under the row
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 });
+
+// The git group's row order, the pull requests' order and which lineage rows the capped
+// list holds: ThreadInfoCard.test.tsx, LineageGroup.test.tsx and lib/threadInfo.test.ts.
+test("capped lists: eight pull requests in a box five rows tall, ten previous agents in one six rows tall; each scrolls and fades the edge with more", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await openWithCard(page, "lists");
+  const c = card(page);
+  const heights = (rows: Locator) => rows.evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect().height));
+  const box = (l: Locator) => l.evaluate((e) => ({ height: e.getBoundingClientRect().height, scrollHeight: e.scrollHeight, scrollTop: e.scrollTop, bottom: e.getBoundingClientRect().bottom }));
+
+  const list = c.getByTestId("ti-pr-list");
+  const prs = list.getByTestId("ti-pr");
+  await expect(prs).toHaveCount(8);
+  const prHeights = await heights(prs);
+  // TALL_ROW_PX (Row.tsx) is the drawn row: the box is exactly five of them.
+  expect(prHeights.every((h) => h === 42)).toBe(true);
+  expect((await box(list)).height).toBe(5 * 42);
+  expect((await box(list)).scrollHeight).toBe(8 * 42);
+  await expect(list).toHaveAttribute("data-fade-bottom", "true");
+  await expect(list).not.toHaveAttribute("data-fade-top");
+
+  // Tab from the fifth row's ellipsis to the sixth row brings it into the box.
+  await prs.nth(4).getByTestId("ti-pr-more").focus();
+  await page.keyboard.press("Tab");
+  await expect(prs.nth(5)).toBeFocused();
+  const sixth = await prs.nth(5).evaluate((e) => e.getBoundingClientRect().bottom);
+  expect(sixth).toBeLessThanOrEqual((await box(list)).bottom);
+  expect((await box(list)).scrollTop).toBeGreaterThan(0);
+  await expect(list).toHaveAttribute("data-fade-top", "true");
+
+  // A wheel over the box scrolls it to its end: only the top fades then.
+  await list.hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(async () => (await box(list)).scrollTop).toBe(3 * 42);
+  await expect(list).toHaveAttribute("data-fade-top", "true");
+  await expect(list).not.toHaveAttribute("data-fade-bottom");
+
+  // Previous agents: the live rows stay out; the open fold's rows scroll in a box six rows tall.
+  await c.getByTestId("ti-previous").click();
+  const prev = c.getByTestId("ti-previous-list");
+  const done = prev.getByTestId("ti-lineage-row");
+  await expect(done).toHaveCount(10);
+  expect((await heights(done)).every((h) => h === 26)).toBe(true);
+  expect((await box(prev)).height).toBe(6 * 26);
+  await expect(prev).toHaveAttribute("data-fade-bottom", "true");
+});
+
+/** SHOTS=<dir>: the capped lists (scenario lists), the Previous agents fold open, then the pull requests scrolled to their end; WebKit at 2x, dark and light. */
+for (const scheme of ["dark", "light"] as const) {
+  test.describe(`capped lists screenshots (${scheme})`, () => {
+    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
+    test("a long thread's pull requests and previous agents", async ({ page }, info) => {
+      const shots = process.env.SHOTS;
+      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
+      await page.setViewportSize({ width: 1280, height: 1500 });
+      await openWithCard(page, "lists");
+      const c = card(page);
+      await expect(c.getByTestId("ti-pr")).toHaveCount(8);
+      await c.getByTestId("ti-previous").click();
+      await page.mouse.move(640, 1400);
+      await page.waitForTimeout(350);
+      await c.screenshot({ path: `${String(shots)}/caps-${scheme}.png` });
+      const list = c.getByTestId("ti-pr-list");
+      if ((await list.count()) === 0) return;
+      await list.evaluate((e) => {
+        e.scrollTop = e.scrollHeight;
+      });
+      await expect(list).toHaveAttribute("data-fade-top", "true");
+      await page.waitForTimeout(200);
+      await c.screenshot({ path: `${String(shots)}/caps-scrolled-${scheme}.png` });
+    });
+  });
+}
 
 /** SHOTS=<dir>: a child thread's Lineage card with its place, and a run's without one, WebKit, 1280x800 at 2x, dark and light. */
 for (const scheme of ["dark", "light"] as const) {

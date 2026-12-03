@@ -267,6 +267,32 @@ export function scriptAgents(s: AgentsScript, now = Date.now()): AgentRunInit[] 
   ];
 }
 
+/**
+ * Finished runs for a long thread's Previous agents (the thread info card's "lists"
+ * scenario, World.addThreadInfo): one per [description, seconds it ran, failed], started a
+ * minute apart from `fromSec` seconds ago, newest last.
+ */
+export function finishedRuns(runs: readonly (readonly [string, number, boolean])[], fromSec: number, now = Date.now()): AgentRunInit[] {
+  return runs.map(([description, sec, failed], i) => {
+    const start = now - (fromSec - i * 60) * 1000;
+    return {
+      id: `a-done-${String(i + 1)}`,
+      description,
+      agentType: "Explore",
+      model: "haiku",
+      background: true,
+      spawnDepth: 1,
+      status: failed ? ThreadAgentStatus.FAILED : ThreadAgentStatus.DONE,
+      totalTokens: 4_000n,
+      toolUses: 5n,
+      durationMs: BigInt(sec * 1000),
+      ...(failed ? { error: FAILED_ERROR } : null),
+      startedAt: ts(new Date(start)),
+      endedAt: ts(new Date(start + sec * 1000)),
+    };
+  });
+}
+
 /** Thread.agents_running (every running run) and background_agents_running (the thread's own background ones). */
 export function agentCounts(runs: readonly AgentRunInit[]): { agentsRunning: number; backgroundAgentsRunning: number } {
   const running = runs.filter((r) => r.status === ThreadAgentStatus.RUNNING);

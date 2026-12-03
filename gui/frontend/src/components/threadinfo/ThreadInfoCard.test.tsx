@@ -155,6 +155,17 @@ describe("ThreadInfoCard: one project", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("ti-changes-meta")?.textContent).toBe("+42−9· 4 files");
     });
+    // The checkout's rows first (branch, Push, Changes), then the pull requests in their own capped list.
+    const group = screen.getByTestId("ti-git-group");
+    expect([...group.querySelectorAll("[data-testid='ti-branch'], [data-testid='ti-git'], [data-testid='ti-changes'], [data-testid='ti-pr']")].map((e) => e.getAttribute("data-testid"))).toEqual([
+      "ti-branch",
+      "ti-git",
+      "ti-changes",
+      "ti-pr",
+      "ti-pr",
+    ]);
+    expect(within(screen.getByTestId("ti-pr-list")).getAllByTestId("ti-pr")).toEqual(prs);
+    expect(byTest(screen.getByTestId("ti-pr-list"), "ti-git")).toBeNull();
 
     // Changes opens the cwd's Changes tab, its own title; a pull request its PR tab.
     fireEvent.click(screen.getByTestId("ti-changes"));
@@ -332,12 +343,12 @@ describe("ThreadInfoCard: other scenarios", () => {
     });
     expect(document.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
 
-    // Pull requests over four projects: the cwd's first, every one named with its project (the cwd's too); a stacked one names its base.
+    // Pull requests over four projects: drafts, open, merged, the cwd's first in each; every one named with its project (the cwd's too); a stacked one names its base.
     await waitFor(() => {
       expect(screen.getAllByTestId("ti-pr")).toHaveLength(7);
     });
     const pr = (n: number) => byTest(cardEl(), "ti-pr", `[data-number="${String(n)}"]`) as HTMLElement;
-    expect(screen.getAllByTestId("ti-pr")[0]?.dataset.number).toBe("412");
+    expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["19", "412", "58", "57", "1088", "398", "51"]);
     expect(within(pr(412)).getByTestId("ti-pr-project").textContent).toBe("api");
     expect(oneLine(within(pr(58)).getByTestId("ti-pr-stacked"))).toBe("#57");
     expect(within(pr(58)).getByTestId("ti-pr-project").textContent).toBe("auth-lib");

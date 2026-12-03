@@ -50,7 +50,8 @@ import { threadContext } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { detailKey, worktreeDetailResource } from "@/stores/worktreeDetail";
 import { openCheckoutDiff } from "@/stores/filePanel";
-import { DiffCounts, Group, HOVER_CARD, Row, RowMore, SubLine } from "./Row";
+import { CappedList } from "./CappedList";
+import { DiffCounts, Group, HOVER_CARD, Row, RowMore, SubLine, TALL_ROW_PX } from "./Row";
 import { useMembers } from "./useMembers";
 
 const SEP = "\u0000";
@@ -504,10 +505,15 @@ function ChangesSubRow({ d }: { d: MemberChanges }) {
   );
 }
 
+/** The pull requests shown before the list scrolls: five two-line rows' height (CappedList). */
+const PR_ROWS = 5;
+
 /**
- * The git group. The branch, git state and Changes rows need the cwd's checkout; the pull
- * requests do not: they are the thread's own links, and outlive the worktree an archive
- * cleans up. Absent with neither. `readOnly` (a subagent's card): no git state row, whose
+ * The git group: the branch, the git state row, Changes, then the pull requests. The first
+ * three need the cwd's checkout and say what the checkout is doing now; the pull requests
+ * do not: they are the thread's own links, outlive the worktree an archive cleans up, and
+ * pile up over a long thread, so they come last, in a list five rows tall that scrolls
+ * (CappedList). Absent with neither. `readOnly` (a subagent's card): no git state row, whose
  * Push, Pull, Rebase, Fix and Resolve act on the checkout or send the thread a prompt. What
  * is left only shows or copies.
  */
@@ -519,11 +525,15 @@ export function GitGroup({ threadId, readOnly = false }: { threadId: string; rea
   return (
     <Group testId="ti-git-group">
       {checkout && <BranchRow threadId={threadId} />}
-      {prs.map((r) => (
-        <PrRowView key={`${r.slug}#${String(r.number)}`} row={r} />
-      ))}
       {checkout && !readOnly && <GitStateRowView threadId={threadId} />}
       {checkout && <ChangesRow threadId={threadId} />}
+      {prs.length > 0 && (
+        <CappedList rows={PR_ROWS} rowPx={TALL_ROW_PX} testId="ti-pr-list">
+          {prs.map((r) => (
+            <PrRowView key={`${r.slug}#${String(r.number)}`} row={r} />
+          ))}
+        </CappedList>
+      )}
     </Group>
   );
 }

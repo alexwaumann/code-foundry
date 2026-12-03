@@ -157,7 +157,7 @@ describe("prRows", () => {
   ]);
   const input = (slug: string, p: PullRequestView | null): PrInput => ({ slug, number: p?.number ?? 9, url: `u${String(p?.number ?? 9)}`, pr: p });
 
-  it("drops closed and unloaded ones, puts the cwd's project first, open before merged, newest first, every row named in a set of several", () => {
+  it("drops closed and unloaded ones, open before merged, the cwd's project first in each, every row named in a set of several", () => {
     const rows = prRows(
       [input("acme/lib", pr(51, { state: "merged" })), input("acme/lib", pr(57)), input("acme/api", pr(398, { state: "merged" })), input("acme/api", pr(412)), input("acme/api", pr(400, { state: "closed" })), input("acme/api", null)],
       projects,
@@ -166,10 +166,37 @@ describe("prRows", () => {
     );
     expect(rows.map((r) => [r.number, r.state, r.project])).toEqual([
       [412, "open", "api"],
-      [398, "merged", "api"],
       [57, "open", "auth-lib"],
+      [398, "merged", "api"],
       [51, "merged", "auth-lib"],
     ]);
+  });
+
+  const three = new Map([
+    ["acme/api", { id: "api", name: "api" }],
+    ["acme/lib", { id: "lib", name: "auth-lib" }],
+    ["acme/web", { id: "web", name: "web" }],
+  ]);
+  const mix = [
+    input("acme/web", pr(1088, { state: "merged" })),
+    input("acme/lib", pr(57)),
+    input("other/x", pr(5, { draft: true })),
+    input("acme/api", pr(398, { state: "merged" })),
+    input("acme/web", pr(1090, { draft: true })),
+    input("acme/api", pr(412)),
+    input("acme/lib", pr(60, { draft: true })),
+    input("acme/api", pr(420)),
+    input("acme/lib", pr(51, { state: "merged" })),
+    input("acme/api", pr(401, { draft: true })),
+  ];
+  it.each<[string, string[], string, number[]]>([
+    ["one project: by state, its own first, then the repositories it does not have, newest first", ["api"], "api", [401, 1090, 60, 5, 420, 412, 57, 398, 1088, 51]],
+    ["several, cwd api: by state, then api, the set's order, other repositories", ["api", "lib", "web"], "api", [401, 60, 1090, 5, 420, 412, 57, 398, 51, 1088]],
+    ["several, cwd web: web first in each state, then the set's order", ["api", "lib", "web"], "web", [1090, 401, 60, 5, 420, 412, 57, 1088, 398, 51]],
+    ["several, set order lib before api", ["lib", "api", "web"], "web", [1090, 60, 401, 5, 57, 420, 412, 1088, 51, 398]],
+  ])("state first, then the project, then the number: %s", (_name, members, cwd, want) => {
+    const projects = new Map([...three].filter(([, p]) => members.includes(p.id)));
+    expect(prRows(mix, projects, members, cwd).map((r) => r.number)).toEqual(want);
   });
 
   it("names the pull request a stacked one sits on, only when that one is linked and open", () => {
