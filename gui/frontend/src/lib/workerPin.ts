@@ -3,7 +3,7 @@
  * (docs/notes/worker-card-under-header.md). The thread pane draws it (WorkerPin.tsx) in a
  * track that runs from the card's title line to the list's end, as `position: sticky`: it
  * sits exactly over the card's own title while the card is in view, and the browser stops
- * it at the top edge once the card scrolls above, so the hand-off has no frame of lag in
+ * it 8px below the top edge (--wpin-top) once the card's title would go above that, so the hand-off has no frame of lag in
  * either direction. What is decided here is only how it looks there: whether it is pinned
  * (the chevron, a button that opens the lines) and how round its bottom corners are.
  */
@@ -31,7 +31,7 @@ export function pinIndex(rows: readonly TimelineRow[]): number {
 export interface PinGeometry {
   /** The card's title line's top where the flow has it (the track's top). */
   title: number;
-  /** The pinned line's top as drawn: the title's, or the top edge once the title is above it. */
+  /** The pinned line's top as drawn: the title's, or where it rests (8px below the top edge) once the title is above that. */
   pin: number;
   /** The pinned line's height, its borders included. */
   height: number;
@@ -40,7 +40,7 @@ export interface PinGeometry {
 }
 
 export interface PinState {
-  /** The line is held at the top edge (the card's title is above it): it shows its chevron and opens the lines. */
+  /** The line is held where it rests (the card's title is above it): it shows its chevron and opens the lines. */
   pinned: boolean;
   /**
    * Its bottom corners' radius: square while the card's lines go on under it (it is the top

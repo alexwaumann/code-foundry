@@ -118,8 +118,10 @@ test("screenshots: light, and a worker that needs the user", async ({ page }) =>
 interface Look {
   scrollTop: number;
   maxScroll: number;
-  /** The top edge the line sticks under, on screen. */
+  /** Where the line rests once pinned (its sticky top), on screen. */
   edge: number;
+  /** What it rests below, on screen: the scroll area's top edge, or the find bar's bottom while that is open. */
+  above: number;
   /** The card's title line's top in the flow (the pinned line's track). */
   track: number;
   /** The pinned line's top on screen. */
@@ -130,6 +132,12 @@ interface Look {
   /** The real card's top and left/width when mounted (it is under the pinned line in the flow). */
   card: { top: number; left: number; width: number } | null;
   pinBox: { left: number; width: number };
+  /**
+   * Each point of the gap between `above` and the pinned line that is below the card's title in the flow (above
+   * that, the rows above the card show, as they should), and whether what is there is the pinned line's skirt
+   * (the line's own element: a pseudo-element hits as its element) rather than a row of the thread.
+   */
+  gap: { y: number; skirt: boolean }[];
   /** Each mounted row's offset in the list (its transform), by index. */
   rows: Record<string, string>;
 }
@@ -153,16 +161,27 @@ async function look(page: Page): Promise<Look> {
     const card = sc.querySelector<HTMLElement>("[data-pin-source]")?.getBoundingClientRect();
     const rows: Record<string, string> = {};
     for (const r of sc.querySelectorAll<HTMLElement>("[data-index]")) rows[r.dataset.index ?? ""] = r.style.transform;
+    const find = document.querySelector<HTMLElement>('[data-testid="thread-pane"] [data-testid="thread-find"]');
+    const above = find ? find.getBoundingClientRect().bottom : box.top;
+    const trackTop = track.getBoundingClientRect().top;
+    const gap: { y: number; skirt: boolean }[] = [];
+    for (let y = Math.ceil(above) + 0.5; y < p.top; y += 1) {
+      if (y <= trackTop) continue;
+      const hit = document.elementFromPoint(p.left + p.width / 2, y);
+      gap.push({ y, skirt: hit === pin });
+    }
     return {
       scrollTop: sc.scrollTop,
       maxScroll: sc.scrollHeight - sc.clientHeight,
       edge: box.top + parseFloat(getComputedStyle(pin).top),
-      track: track.getBoundingClientRect().top,
+      above,
+      track: trackTop,
       pin: p.top,
       pinned: pin.dataset.pinned === "true",
       titles,
       card: card ? { top: card.top, left: card.left, width: card.width } : null,
       pinBox: { left: p.left, width: p.width },
+      gap,
       rows,
     };
   });
@@ -183,6 +202,10 @@ function checkStep(prev: Look | null, cur: Look): void {
   const at = `at scrollTop ${String(cur.scrollTop)}`;
   // (a) Exactly one title line shows.
   expect(cur.titles, at).toBe(1);
+  // It rests 8px (--float-gap, the composer pill's gap) below the top edge, or below the find bar.
+  expect(Math.abs(cur.edge - (cur.above + 8)), at).toBeLessThan(0.5);
+  // Pinned, nothing of the thread shows in that gap: what scrolled under the line is under its skirt.
+  if (cur.pinned) for (const g of cur.gap) expect(g.skirt, `${at}: the gap at y ${String(g.y)}`).toBe(true);
   // (c) Pinned exactly when the card's title would be above the top edge; held there, else on the card's own title.
   expect(cur.pinned, at).toBe(cur.track < cur.edge - 0.5);
   expect(Math.abs(cur.pin - Math.max(cur.track, cur.edge)), at).toBeLessThan(0.5);
@@ -220,7 +243,7 @@ async function walk(page: Page): Promise<void> {
     at = next;
   }
   const from = Math.max(0, at - 160);
-  const seen = { pinned: 0, free: 0 };
+  const seen = { pinned: 0, free: 0, gap: 0 };
   const STEP = 37;
   let prev: Look | null = null;
   const visit = async (top: number) => {
@@ -229,6 +252,8 @@ async function walk(page: Page): Promise<void> {
     expect(Math.abs(cur.scrollTop - top)).toBeLessThan(1);
     checkStep(prev, cur);
     seen[cur.pinned ? "pinned" : "free"]++;
+    // Held at rest with the card's title above the whole gap: all of the gap's 8 pixels were looked at.
+    if (cur.pinned && cur.gap.length >= 8) seen.gap++;
     prev = cur;
   };
   await visit(from);
@@ -242,6 +267,7 @@ async function walk(page: Page): Promise<void> {
   // Both sides of the hand-off were seen.
   expect(seen.pinned).toBeGreaterThan(10);
   expect(seen.free).toBeGreaterThan(8);
+  expect(seen.gap).toBeGreaterThan(10);
 }
 
 test.describe("the pinned line", () => {
@@ -276,7 +302,7 @@ test.describe("the pinned line", () => {
     await walk(page);
   });
 
-  test("sits under the find bar while it is open", async ({ page }) => {
+  test("sits 8px under the find bar while it is open", async ({ page }) => {
     await openLong(page);
     await page.getByTestId("thread-pane").getByTestId("thread-timeline").click({ position: { x: 5, y: 300 } });
     await page.keyboard.press("Meta+f");
@@ -285,7 +311,7 @@ test.describe("the pinned line", () => {
     const pin = page.getByTestId("thread-workers-pin");
     await expect(pin).toHaveAttribute("data-pinned", "true");
     const [f, p] = await Promise.all([find.boundingBox(), pin.boundingBox()]);
-    expect(p?.y ?? 0).toBeGreaterThanOrEqual((f?.y ?? 0) + (f?.height ?? 0));
+    expect(Math.abs((p?.y ?? 0) - ((f?.y ?? 0) + (f?.height ?? 0) + 8))).toBeLessThan(0.5);
     await walk(page);
   });
 
@@ -389,7 +415,8 @@ test.describe("placement under the turn's header", () => {
 /**
  * SHOTS=<dir>: the PR's before and after screenshots, dark and light, at 2x: the first
  * turn with two threads just started, that turn ended, a worker reported, the next turn just
- * started, the bottom of a long thread (the pinned line) and the pinned line opened (1280x1100). Waits only
+ * started, the bottom of a long thread (the pinned line), the pinned line opened and the find bar open (1280x1100),
+ * and the top of the thread close up with the pinned line, with and without the find bar. Waits only
  * on text both before and after have, so it runs against main too.
  */
 test.describe("placement screenshots", () => {
@@ -412,6 +439,12 @@ function placementShots(scheme: "dark" | "light"): void {
       });
       await page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png`, scale: "device" });
     };
+    // The top of the thread's scroll area, close up: the gap above the pinned line.
+    const snapTop = async (name: string) => {
+      const box = await pane.getByTestId("thread-timeline").boundingBox();
+      if (!box) throw new Error("no thread list");
+      await page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png`, scale: "device", clip: { x: box.x, y: box.y - 40, width: box.width, height: 200 } });
+    };
     await mockPost("workers?state=running");
     await openApp(page);
     await openRowThread(page, "s-wl-lead");
@@ -432,11 +465,19 @@ function placementShots(scheme: "dark" | "light"): void {
     await openLeadOnly(page, "long", scheme);
     await expect(pane.getByText("question 24:", { exact: false })).toBeVisible();
     await snap("long-bottom");
+    await snapTop("pin-top");
     const toggle = pane.getByTestId("thread-workers-pin").getByRole("button");
     if ((await toggle.count()) > 0) {
       await toggle.click();
       await expect(pane.getByTestId("thread-workers-pin-lines")).toBeVisible();
       await snap("pinned-open");
+      await page.keyboard.press("Escape");
     }
+    // The find bar open: the line rests under it.
+    await pane.getByTestId("thread-timeline").click({ position: { x: 5, y: 300 } });
+    await page.keyboard.press("Meta+f");
+    await expect(pane.getByTestId("thread-find")).toBeVisible();
+    await snap("long-find");
+    await snapTop("pin-top-find");
   });
 }
