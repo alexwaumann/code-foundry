@@ -352,8 +352,29 @@ when the first working version is whole. Nothing partial is released.
   front and with the focus the tab had (moved from another pane that holds other tabs too; when it
   is alone in a pane of its own, the space already shows it and the pane closes as before). A pane
   with other tabs shows its next one. When the snooze ends, the tab goes back in place of that
-  composer while nothing was typed in it, else beside it. The window opens no other thread
-  (docs/notes/put-away-undo.md).
+  composer while nothing was typed in it, else beside it (docs/notes/put-away-undo.md). When it
+  was the last thread open in the space and the user put it away from the window, the next thread
+  takes its place instead ("Closing the last thread").
+- **Closing the last thread.** When the user's own action in the window closes a thread's tab or
+  its pane in the current space (cmd+w, a tab's ×, Close in a menu, cmd+shift+w, archive, snooze,
+  save for later, remove, one thread or several), and no other thread's tab is still open in the
+  space, the window opens another thread in its place: the same pane, the same place in the strip,
+  in front and with the focus when the closed tab had them. The pane neither closes nor moves, and
+  no New thread composer shows in between. Which thread, from the sidebar as drawn at that moment:
+  1. a thread under Needs you (its set and scope), the one that has waited longest;
+  2. else a finished thread the user has not read, the newest;
+  3. else the Active row below the closed thread, else the row above.
+  Only threads of the space count (an ask in another space is skipped, even with Needs you showing
+  every space); never a child thread, a snoozed or archived one, a draft, or a thread being closed.
+  Several put away at once are all gone for the pick, and the one whose tab had the focus is the
+  one replaced. With no such thread, the space shows New thread as before. While another thread's
+  tab is open in the space, the focus returns as it always does (the most recently focused tab,
+  which may be a page rather than that thread). The opened thread brings back its remembered set as
+  any open does. A close from elsewhere (the CLI, another window, a plugin, a thread putting itself
+  away) opens nothing. Undo after a put-away puts the thread back in its place with the focus it
+  had: under Tabs beside the thread that took it, under Panes and Single in place of it. Under
+  Panes and Single a snooze's own wake cannot share that pane, so it leaves the woken thread closed
+  (docs/notes/next-thread-after-close.md).
 - **The thread's header** in a pane holds the branch chip, the thread info toggle and one three-dot
   menu with submenus (Open, Move to space, rename, snooze, archive, close).
 - **Thread info is per thread.** The toggle (and cmd+shift+i, for the focused tab's thread) shows or

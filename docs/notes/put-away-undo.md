@@ -46,7 +46,10 @@ putting away the thread a pane showed should not rearrange the window: the pane 
 * `thread.snooze --clear` / `thread.archive --archived false`, `id` for one, `ids` for several,
   quiet (the rows show it), in the first thread's context. Neither shows an undo toast.
 * **Focus.** Before the command runs, the watcher records whether one of the threads' tab was the
-  current space's focused tab. After a snooze's undo it waits (2 s at most) for the daemon to put
+  current space's focused tab. When the window's next thread took the put-away thread's place
+  (the command carried `next`), Undo opens the thread again in that pane at its old place
+  (`thread.open --pane --index`, with `--focus` when it had it) instead of waiting for the wake:
+  under Tabs it goes beside the next thread, under Panes and Single in place of it. After a snooze's undo it waits (2 s at most) for the daemon to put
   the tab back, then `tab.focus` (the wake never takes the focus, snooze-without-teardown.md);
   after 2 s, `thread.open --focus`.
 * **Archive.** An archive forgets the layout's state of the thread, so the window records where each
@@ -69,7 +72,10 @@ it from running, as for the other cmd chords the window handles.
 * `snooze_thread` and `archive_thread` close the thread's linked tabs first; then, when its own tab
   is its pane's only tab, `composerInPlace` puts the space's empty composer in its place: in front,
   in its MRU slot (so a focused pane keeps the focus, on New thread), the pane kept. A pane with
-  other tabs shows its next one, as a close does. No other thread opens.
+  other tabs shows its next one, as a close does. No other thread opens, unless the window's user
+  put away the last thread open in the space: the window's next thread then takes the place
+  instead of the composer (docs/notes/next-thread-after-close.md, which supersedes this for that
+  case).
 * A space has at most one empty composer. One open in another pane among other tabs moves here
   (as a pane's "+" moves it). One that is alone in its pane stays there and the thread's pane closes
   as before: the space already shows New thread, and moving it would close that pane instead.
@@ -78,6 +84,7 @@ it from running, as for the other cmd chords the window handles.
   (a draft, same tab id) the thread's tab goes back at its old index, beside it. `Beside` is still
   recorded, for a pane the user closed meanwhile.
 * A user's close (close_thread, close_tab, close_pane) still closes the pane: only put-aways keep it.
+  Since next-thread-after-close.md a close given a next thread keeps it too, with that thread.
 * It is the layout's rule, so it holds for the CLI and other windows. `archiveCleanup` no longer
   selects HOME once the layout has loaded: that opened a composer beside the thread's tab before the
   layout closed it. Before the layout loads, it still does.
