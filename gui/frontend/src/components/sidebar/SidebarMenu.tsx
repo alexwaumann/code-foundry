@@ -1,17 +1,24 @@
 import { Plus } from "lucide-react";
 import { CommandButton } from "@/components/command/CommandButton";
 import { SearchNav } from "@/components/search/SearchNav";
+import { formatChord } from "@/keys/chord";
 import { cn } from "@/lib/utils";
+import { useCommandChord } from "@/stores/commands";
 import { useUiStore } from "@/stores/ui";
+import { MENU_HOVER, MENU_PRESS } from "./menuLook";
 
 /**
  * New thread (thread.new) as the first row of the sidebar's menu, above search and drawn like
- * it: a muted plus, the row's text role, the rows' hover, and
- * the selected colour while the new-thread composer shows. Runs exactly what the palette
- * does (the project picker). docs/notes/sidebar-new-thread-row.md.
+ * it: a muted plus, the row's text role, and the selected colour while the new-thread composer
+ * shows. It answers the pointer as a button (menuLook: hover at the selected strength, the plus
+ * brightening, a stronger press) and names its key at the right end in plain text, the command's
+ * own binding, so a rebind follows and an unbound command shows none. Runs exactly what the
+ * palette does (the project picker). docs/notes/sidebar-new-thread-row.md,
+ * docs/notes/sidebar-new-thread-hover.md.
  */
 export function SidebarNewThread() {
   const current = useUiStore((s) => s.selection.kind === "compose");
+  const chord = useCommandChord("thread.new");
   return (
     <CommandButton
       command="thread.new"
@@ -19,15 +26,20 @@ export function SidebarNewThread() {
       whenUnavailable="disable"
       current={current}
       className={cn(
-        "h-7 w-full shrink-0 justify-start gap-2 px-2 text-body-sm font-normal text-cf-sidebar-foreground hover:text-cf-sidebar-foreground has-[>svg]:px-2 [--wails-draggable:no-drag]",
-        current
-          ? "bg-cf-sidebar-row-selected hover:bg-cf-sidebar-row-selected dark:hover:bg-cf-sidebar-row-selected"
-          : "hover:bg-cf-sidebar-row-hover dark:hover:bg-cf-sidebar-row-hover",
+        "group/new h-7 w-full shrink-0 justify-start gap-2 px-2 text-body-sm font-normal text-cf-sidebar-foreground hover:text-cf-sidebar-foreground has-[>svg]:px-2 [--wails-draggable:no-drag]",
+        current ? "bg-cf-sidebar-row-selected" : "",
+        MENU_HOVER,
+        MENU_PRESS,
       )}
       data-testid="sidebar-new-thread"
     >
-      <Plus aria-hidden className="size-4 shrink-0 text-cf-icon-muted" />
+      <Plus aria-hidden className={cn("size-4 shrink-0 group-hover/new:text-cf-sidebar-foreground", current ? "text-cf-sidebar-foreground" : "text-cf-icon-muted")} />
       <span className="min-w-0 flex-1 truncate text-left">New thread</span>
+      {chord && (
+        <span aria-hidden className="shrink-0 text-caption-sm text-cf-sidebar-muted-foreground/70 group-hover/new:text-cf-sidebar-muted-foreground" data-testid="sidebar-new-thread-key">
+          {formatChord(chord)}
+        </span>
+      )}
     </CommandButton>
   );
 }

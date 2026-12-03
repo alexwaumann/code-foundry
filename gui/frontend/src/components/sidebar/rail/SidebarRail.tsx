@@ -10,14 +10,17 @@ import { UpdateTile } from "@/components/update/UpdateIndicator";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Tip } from "@/components/ui/tooltip";
 import { startCommandNamed } from "@/keys/bindings";
+import { formatChord } from "@/keys/chord";
 import type { ShellRow } from "@/lib/shellSections";
 import { searchRow } from "@/lib/searchActivity";
 import type { HeaderRow, FooterSection, Row } from "@/lib/tree";
 import { cn } from "@/lib/utils";
 import { holdEmberBoard, useFlameState, useShownEmberThreadId } from "@/stores/ember";
 import { EMBER_ROW_KEY, openEmber } from "@/stores/emberPanel";
+import { useCommandChord } from "@/stores/commands";
 import { useSearchActivityStore } from "@/stores/searchActivity";
 import { useUiStore } from "@/stores/ui";
+import { MENU_HOVER, MENU_PRESS } from "../menuLook";
 import { PaletteButton, SettingsButton, UsageButton } from "../SidebarStatus";
 import { useSidebarDashboard } from "../useLinkedPrs";
 import { useShellListRows } from "../shell/listRows";
@@ -57,7 +60,12 @@ function RailSeparator() {
 /** The footer's buttons on the rail: the 26px target around their own 14px glyph (the expanded footer's, as the sketch has them). */
 const RAIL_BUTTON = "h-[26px] w-7 rounded-md";
 
-/** The menu pane's two buttons, the expanded pane's look (surface, divider border, pane radius). */
+/**
+ * The menu pane's two buttons, the expanded pane's look (surface, divider border, pane radius).
+ * Both answer the pointer as the expanded rows do (menuLook: selected-strength hover, the muted
+ * glyph brightening, a stronger press), and their tooltips name the key in plain text after the
+ * name, as the footer's palette and settings do (docs/notes/sidebar-new-thread-hover.md).
+ */
 function RailMenu() {
   const composing = useUiStore((s) => s.selection.kind === "compose");
   return (
@@ -66,10 +74,11 @@ function RailMenu() {
       <CommandButton
         command="thread.new"
         icon={Plus}
+        withKey
         tooltipSide="right"
         whenUnavailable="disable"
         current={composing}
-        className={cn("h-7 w-full rounded-lg text-cf-sidebar-foreground [&_svg]:size-4", composing ? "bg-cf-sidebar-row-selected hover:bg-cf-sidebar-row-selected dark:hover:bg-cf-sidebar-row-selected" : "hover:bg-cf-sidebar-row-hover dark:hover:bg-cf-sidebar-row-hover")}
+        className={cn("h-7 w-full rounded-lg hover:text-cf-sidebar-foreground [&_svg]:size-4", composing ? "bg-cf-sidebar-row-selected text-cf-sidebar-foreground" : "text-cf-icon-muted", MENU_HOVER, MENU_PRESS)}
         data-testid="rail-new-thread"
       />
       <RailSearch />
@@ -79,21 +88,22 @@ function RailMenu() {
 
 /**
  * Search: the normal thread find (search.open). While an agent search has something to say (the
- * expanded menu's search row, SearchNav), a dot marks it, the tooltip says what the row says, and
- * a click opens that search.
+ * expanded menu's search row, SearchNav), a dot marks it, the tooltip says what the row says (no
+ * key: it names that search, not the command), and a click opens that search.
  */
 function RailSearch() {
   const dialogOpen = useUiStore((s) => s.palette.open && s.palette.page === "search");
   const row = useSearchActivityStore(useShallow((s) => searchRow(s.activity)));
   const active = dialogOpen ? null : row;
   const label = active ? active.label : "Search Threads";
+  const chord = useCommandChord("search.open");
   return (
-    <Tip label={label} side="right">
+    <Tip label={!active && chord ? `${label} ${formatChord(chord)}` : label} side="right">
       <button
         type="button"
         tabIndex={-1}
         aria-label={label}
-        className="relative flex h-7 w-full items-center justify-center rounded-lg text-cf-icon-muted outline-none hover:bg-cf-sidebar-row-hover hover:text-cf-sidebar-foreground"
+        className={cn("relative flex h-7 w-full items-center justify-center rounded-lg text-cf-icon-muted outline-none hover:text-cf-sidebar-foreground", MENU_HOVER, MENU_PRESS)}
         data-testid="rail-search"
         data-state={active?.kind}
         onMouseDown={(e) => {

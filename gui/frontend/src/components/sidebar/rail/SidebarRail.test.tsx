@@ -38,6 +38,8 @@ const { startSelectionBridge } = await import("@/stores/selectionBridge");
 const { resetNeeds, useNeedsStore } = await import("@/stores/needs");
 const { useThreadStore } = await import("@/stores/thread");
 const { railGroupHeight } = await import("./railLook");
+const { applySearchActivity, useSearchActivityStore } = await import("@/stores/searchActivity");
+const { tooltipText } = await import("@/test/tooltip");
 
 /**
  * The collapsed sidebar's rail (docs/notes/sidebar-rail.md): which icons it draws for which rows
@@ -403,6 +405,39 @@ describe("the rail's menu and footer", () => {
     expect(within(footer).queryByTestId("status-help")).toBeNull();
     expect(within(footer).getByTestId("status")).toBeTruthy();
     expect(within(footer).queryByTestId("version")).toBeNull();
+  });
+
+  const bind = (name: string, keybindings: string[]) => {
+    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === name ? { ...c, keybindings } : c)) }));
+  };
+
+  // The footer's palette and settings already name their key this way (SidebarStatus.test.tsx).
+  it("New thread's and search's tooltips name the key after the name, in plain text, following a rebind", () => {
+    bind("thread.new", ["cmd+n"]);
+    bind("search.open", ["cmd+shift+f"]);
+    show();
+    expect(tooltipText(screen.getByTestId("rail-new-thread"))).toBe("New Thread ⌘N");
+    expect(tooltipText(screen.getByTestId("rail-search"))).toBe("Search Threads ⇧⌘F");
+    cleanup();
+    bind("thread.new", ["cmd+alt+n"]);
+    show();
+    expect(tooltipText(screen.getByTestId("rail-new-thread"))).toBe("New Thread ⌥⌘N");
+  });
+
+  it("an unbound command's tooltip is the name alone", () => {
+    show();
+    expect(tooltipText(screen.getByTestId("rail-new-thread"))).toBe("New Thread");
+    expect(tooltipText(screen.getByTestId("rail-search"))).toBe("Search Threads");
+  });
+
+  it("while a search has something to say, search's tooltip is that search's words, no key", () => {
+    bind("search.open", ["cmd+shift+f"]);
+    act(() => {
+      applySearchActivity({ runningId: "q-r", unseenId: "", unseenStatus: "done", unseenHits: 0 });
+    });
+    show();
+    expect(tooltipText(screen.getByTestId("rail-search"))).toBe("Searching…");
+    useSearchActivityStore.setState({ activity: null });
   });
 
   it("search opens the thread find", async () => {

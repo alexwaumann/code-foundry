@@ -346,6 +346,31 @@ describe("Sidebar: the menu pane", () => {
     expect(list().hasAttribute("data-shell-list")).toBe(true);
   });
   const current = () => [...screen.getByTestId("sidebar-menu").querySelectorAll('[aria-current="page"]')].map((e) => e.getAttribute("data-testid"));
+  const bindNew = (keybindings: string[]) => {
+    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "thread.new" ? { ...c, keybindings } : c)) }));
+  };
+  const newKey = () => screen.queryByTestId("sidebar-new-thread-key");
+
+  // thread.new is rebindable: the row shows its own binding as plain text, never a key chip.
+  it.each([
+    ["bound by default", ["cmd+n"], "⌘N"],
+    ["rebound", ["cmd+shift+n", "cmd+n"], "⇧⌘N"],
+  ])("New thread names its key at the right end: %s", (_case, keybindings, want) => {
+    bindNew(keybindings);
+    render(<Sidebar />);
+    expect(newKey()?.textContent).toBe(want);
+    expect(newKey()?.tagName).toBe("SPAN");
+    expect(screen.getByTestId("sidebar-menu").querySelector("kbd")).toBeNull();
+    // The key is shown, not part of the button's name.
+    expect(screen.getByRole("button", { name: "New thread" })).toBe(screen.getByTestId("sidebar-new-thread"));
+  });
+
+  it("New thread shows no key while thread.new has none", () => {
+    bindNew([]);
+    render(<Sidebar />);
+    expect(screen.getByTestId("sidebar-new-thread").textContent).toBe("New thread");
+    expect(newKey()).toBeNull();
+  });
 
 });
 

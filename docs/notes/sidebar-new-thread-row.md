@@ -12,8 +12,10 @@
   (ghost variant, classes overriding the ghost hover and the button's `text-label`
   weight) so availability (`whenUnavailable="disable"`) and the keep-focus behaviour are
   unchanged.
-* **No chord hint.** The `⌘N` chip is gone with the button; the palette and the help page
-  show chords. `e2e/layout.spec.ts` now asserts no `<kbd>` on the fresh app at all.
+* **No chord hint** (reversed 2026-12-03). The `⌘N` chip went with the button; the palette
+  and the help page showed chords. A user later found the row did not feel like a button and
+  asked for its key: the row now shows `⌘N` as plain text at its right end (never a key
+  chip) and hovers at the selected strength. See docs/notes/sidebar-new-thread-hover.md.
 * **One group.** Pull Requests had the group's `mt-1.5`; it now has the rows' `mt-0.5`
   like Projects, so the three rows sit 2px apart and New thread carries the group's gap
   from the toolbar (or from Ember's pinned row when Ember is on).
