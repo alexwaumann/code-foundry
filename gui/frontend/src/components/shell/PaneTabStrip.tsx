@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactElement, type Ref } from "react";
 import { Maximize2, Minimize2, X } from "lucide-react";
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Tip } from "@/components/ui/tooltip";
 import { PANE_HEADER_HEIGHT } from "@/components/window/titleBand";
 import { rowToneDotClasses, statusRegistry } from "@/lib/statusRegistry";
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { focusTabNow } from "@/shell/commands";
 import { keepPreviewTab } from "@/shell/preview";
 import { closeTabAsked } from "@/shell/closeTab";
+import { hasClosesSwitch } from "@/shell/closesWithThread";
 import { fitTabs, TAB_ICON_WIDTH, type TabFit } from "@/shell/geometry/tabFit";
 import { shellBodyDomId, shellTabDomId } from "@/shell/domIds";
 import { usePaneDrag, useTabDrag } from "@/shell/drag/draggable";
@@ -18,6 +19,7 @@ import { dropTabCut, setTabCut } from "@/shell/tabCut";
 import { takeRenameAfterMenu, useTabRenameStore } from "@/shell/terminalActions";
 import { useLeadThread, useThreadName } from "@/shell/useThreadName";
 import { usePane, useTab, type TabEntry } from "@/stores/layout";
+import { ClosesWithThreadItem } from "./ClosesWithThreadItem";
 import { PanePlusMenu } from "./PanePlusMenu";
 import { Kbd } from "@/components/ui/kbd";
 import { toggleFullscreen } from "@/shell/fullscreen";
@@ -157,7 +159,16 @@ export function LinkedTip({ tab, tabName, cut }: { tab: TabEntry; tabName: strin
  */
 export function TabContextMenu({ tab, children, wrap = (trigger) => trigger }: { tab: TabEntry; children: ReactElement; wrap?: (trigger: ReactElement) => ReactElement }) {
   const surface = shellSurfaceOf(tab.kind);
-  const menu = surface.tabMenu;
+  const own = surface.tabMenu;
+  // A linked tab's menu ends with its "Closes with thread" switch, whatever its surface lists.
+  const closes = hasClosesSwitch(tab);
+  const menu = own || closes ? (t: TabEntry) => (
+    <>
+      {own?.(t)}
+      {own && closes && <ContextMenuSeparator />}
+      {closes && <ClosesWithThreadItem tabId={t.id} />}
+    </>
+  ) : undefined;
   if (!menu) return wrap(children);
   return (
     <ContextMenu>

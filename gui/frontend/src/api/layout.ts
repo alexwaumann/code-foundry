@@ -43,6 +43,12 @@ export interface LayoutTabView {
    * one of its surfaces). At most one per space (docs/notes/shell-model.md, "Preview tabs").
    */
   preview: boolean;
+  /**
+   * "Closes with thread" is off for this linked tab: it stays where it is when its thread (and the
+   * threads up its creator chain) close. Absent or false: it closes and comes back with them
+   * (docs/notes/tab-closes-with-thread.md).
+   */
+  stays?: boolean;
 }
 
 /** A pane: one tile with a tab strip. Always has a tab. */
@@ -177,7 +183,7 @@ const edges: Record<LayoutEdgeName, LayoutEdge> = {
 };
 
 function toTab(t: LayoutTab | undefined): LayoutTabView {
-  return { id: t?.id ?? "", kind: t?.kind ?? "", thread: t?.threadId ?? "", key: t?.key ?? "", params: { ...t?.params }, title: t?.title ?? "", name: t?.name ?? "", preview: t?.preview ?? false };
+  return { id: t?.id ?? "", kind: t?.kind ?? "", thread: t?.threadId ?? "", key: t?.key ?? "", params: { ...t?.params }, title: t?.title ?? "", name: t?.name ?? "", preview: t?.preview ?? false, stays: t?.stays ?? false };
 }
 
 /** A node; null for an empty one (no case, a pane without tabs, a split without kids), which normal form never sends. */

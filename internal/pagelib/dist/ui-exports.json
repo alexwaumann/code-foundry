@@ -21,6 +21,7 @@
  "CommandSeparator",
  "CommandShortcut",
  "ContextMenu",
+ "ContextMenuCheckboxItem",
  "ContextMenuContent",
  "ContextMenuItem",
  "ContextMenuLabel",

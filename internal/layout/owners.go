@@ -33,8 +33,8 @@ type going struct {
 // tb stays open in sp (its own tab open there and not closing, or g.opening). "" when tb stays:
 // it is not linked, no owner of it is closing, or an owner stays open.
 func (t *tx) closesWith(sp *Space, tb *Tab, g going) string {
-	if !tb.IsLinked() {
-		return ""
+	if !tb.IsLinked() || tb.Stays {
+		return "" // a tab with "Closes with thread" off stays where it is
 	}
 	with := ""
 	for _, o := range t.owners(tb.Thread) {
@@ -54,6 +54,16 @@ func (t *tx) closesWith(sp *Space, tb *Tab, g going) string {
 		}
 	}
 	return with
+}
+
+// ownerOpen reports whether an owner of a linked tab of thread has its own tab open in sp.
+func (t *tx) ownerOpen(sp *Space, thread string) bool {
+	for _, o := range t.owners(thread) {
+		if osp, _, _ := t.st.FindTab(threadTabID(t.st, o)); osp != nil && osp == sp {
+			return true
+		}
+	}
+	return false
 }
 
 // alone is a step in which only thread's tab closes.

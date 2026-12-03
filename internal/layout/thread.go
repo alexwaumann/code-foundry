@@ -752,6 +752,9 @@ func (o *MoveThreadToSpace) apply(t *tx) (Result, error) {
 // An archived thread lives in no space: it falls back to the default space, and unarchiving
 // moves it where it belongs.
 //
+// A linked tab with "Closes with thread" off (Tab.Stays) stays open: the user kept it (a
+// terminal of the thread ends anyway, with the thread's other shells, and its tab goes then).
+//
 // The tabs of threads it created, directly or further down, are not the archived thread's
 // to end (owners.go): those that would close with it (no other owner open in their space) go
 // into the remembered set of the thread that opened them (Result.Kept; their terminals keep
@@ -793,8 +796,8 @@ func (o *ArchiveThread) apply(t *tx) (Result, error) {
 		for _, p := range Panes(sp.Root) {
 			for _, tb := range p.Tabs {
 				switch {
-				case tb.Thread != o.Thread:
-					continue
+				case tb.Thread != o.Thread, tb.Stays:
+					continue // a tab with "Closes with thread" off stays open
 				case tb.Kind == "thread":
 					own = append(own, tb)
 				default:

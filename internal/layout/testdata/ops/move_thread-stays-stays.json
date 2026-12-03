@@ -1,0 +1,91 @@
+{
+  "doc": "Moving a thread to another space leaves its tab with Closes with thread off behind.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-l","kind":"thread","thread":"th-l"}],
+              "active": "t-l"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-l",
+                  "params": {"project":"pj","worktree":"w-th-l"},
+                  "stays": true
+                },
+                {"id":"t-p","kind":"prs"}
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      },
+      {
+        "id": "sp-b",
+        "name": "Space B",
+        "root": {"t":"pane","id":"p-z","tabs":[{"id":"t-j","kind":"projects"}],"active":"t-j"},
+        "focus": "p-z"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"move_thread","thread":"th-l","space":"sp-b"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-b",
+          "tabs": [
+            {
+              "id": "t-d",
+              "kind": "diff",
+              "thread": "th-l",
+              "params": {"project":"pj","worktree":"w-th-l"},
+              "stays": true
+            },
+            {"id":"t-p","kind":"prs"}
+          ],
+          "active": "t-d"
+        },
+        "focus": "p-b"
+      },
+      {
+        "id": "sp-b",
+        "name": "Space B",
+        "root": {
+          "t": "pane",
+          "id": "p-z",
+          "tabs": [{"id":"t-j","kind":"projects"},{"id":"t-l","kind":"thread","thread":"th-l"}],
+          "active": "t-l"
+        },
+        "focus": "p-z"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {"th-l":{"space":"sp-b"}}
+  },
+  "result": {"space":"sp-b","pane":"p-z","tab":"t-l"}
+}

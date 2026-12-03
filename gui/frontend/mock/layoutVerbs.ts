@@ -363,6 +363,23 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
+      cmd: {
+        name: "tab.closes-with-thread",
+        title: "Closes with Thread",
+        category: CATEGORY,
+        description: "Set whether a tab linked to a thread closes and comes back with that thread, or stays where it is when the thread closes. Without --on it toggles.",
+        keybindings: [],
+        noPalette: true,
+        args: [str("tab", "The linked tab (default: the focused one)", { positional: true }), bool("on", "On (true) or off (false); default: the opposite of now")],
+      },
+      when: always,
+      run: (_c, a) => {
+        const { tab } = resolveTab(L.state(), a.tab);
+        const on = a.on === undefined || a.on === "" ? tab.stays === true : a.on === "true";
+        return run({ op: "set_closes_with_thread", tab: tab.id, on }, () => (on ? `tab ${tab.id} now closes with its thread` : `tab ${tab.id} now stays open when its thread closes`));
+      },
+    },
+    {
       cmd: { name: "tab.reopen", title: "Reopen Closed Tab", category: CATEGORY, description: "Reopen the most recently closed tab or pane of a space (default: the current one).", keybindings: ["cmd+shift+t"], args: [str("space", "The space (default: the current one)"), focusArg] },
       when: always,
       run: (_c, a) => {

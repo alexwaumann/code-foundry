@@ -163,6 +163,11 @@ message LayoutTab {
   // preview in its space replaces until something keeps it (internal/layout/preview.go). At
   // most one per space. Ignored in an op: only thread.open --preview makes one.
   bool preview = 8;
+  // "Closes with thread" is off for this linked tab: it stays where it is when its thread
+  // (and the threads up its creator chain) close; it is still linked. False, the default,
+  // closes and comes back with them. Ignored in an op: open_surface sets the starting value
+  // and set_closes_with_thread changes it (docs/notes/tab-closes-with-thread.md).
+  bool stays = 9;
 }
 
 // ThreadLayout is what the layout stores for one thread.
@@ -362,6 +367,7 @@ message LayoutOp {
     SnoozeThreadOp snooze_thread = 6;
     KeepTabOp keep_tab = 7;
     SetSnoozedOp set_snoozed = 8;
+    SetClosesWithThreadOp set_closes_with_thread = 9;
 
     AddTabOp add_tab = 10;
     SplitPaneOp split_pane = 11;
@@ -468,6 +474,13 @@ message SnoozeThreadOp {
 message KeepTabOp {
   string tab_id = 1;
   string thread_id = 2;
+}
+
+// SetClosesWithThreadOp turns "Closes with thread" on or off for a linked tab
+// (LayoutTab.stays is its inverse). A thread's own tab and an unlinked tab are refused.
+message SetClosesWithThreadOp {
+  string tab_id = 1;
+  bool on = 2;
 }
 
 // SetSnoozedOp tells the layout whether a thread is snoozed (the daemon's own glue sends it).

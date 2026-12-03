@@ -67,12 +67,17 @@ func viewport(w, h float64) (float64, float64) {
 // Behind is a tab the user is working in (typing in its editor): when the tab lands in the
 // pane showing it, it waits behind it there, as in the focused pane; anywhere else it shows as
 // usual. Focus overrides it.
+//
+// User says the user asked (a window, or the CLI outside a thread): a linked tab it opens new
+// while no owner of it has its own tab open in the space starts with "Closes with thread" off
+// (Tab.Stays; docs/notes/tab-closes-with-thread.md). Every other new linked tab starts on.
 type OpenSurface struct {
 	Space  string  `json:"space,omitempty"`
 	Pane   string  `json:"pane,omitempty"`
 	Tab    *Tab    `json:"tab"`
 	Focus  bool    `json:"focus,omitempty"`
 	Behind string  `json:"behind,omitempty"`
+	User   bool    `json:"user,omitempty"`
 	W      float64 `json:"w,omitempty"`
 	H      float64 `json:"h,omitempty"`
 }
@@ -117,6 +122,9 @@ func (o *OpenSurface) apply(t *tx) (Result, error) {
 	if _, bp, _ := t.st.FindTab(o.Behind); o.Behind != "" && !o.Focus && bp != nil && bp.Active == o.Behind {
 		keep = bp
 	}
+	// The starting value of "Closes with thread" (decided before the tab is placed: placing it
+	// does not open an owner). A tab that is already open keeps its own (placeExisting).
+	tb.Stays = o.User && tb.IsLinked() && !t.ownerOpen(sp, tb.Thread)
 	res, err := t.place(sp, pane, tb, o.Focus, w, h)
 	if err == nil && keep != nil && res.Pane == keep.ID && keep.TabIndex(o.Behind) >= 0 {
 		keep.Active = o.Behind

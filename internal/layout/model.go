@@ -97,6 +97,11 @@ type Tab struct {
 	// preview in its space replaces until something keeps it (preview.go). At most one per
 	// space; thread tabs only.
 	Preview bool `json:"preview,omitempty"`
+	// Stays: "Closes with thread" is off for this linked tab (owners.go): it stays where it is
+	// when its owners' tabs close, move or are replaced, and is never put away. Still linked.
+	// False (the default, and every tab stored before the flag) closes and comes back with
+	// its thread (docs/notes/tab-closes-with-thread.md).
+	Stays bool `json:"stays,omitempty"`
 }
 
 // Node is a pane (T == NodePane: Tabs, Active) or a split (T == NodeSplit: Dir, Kids, Sizes).

@@ -55,7 +55,7 @@ func (o uiOptions) focusTerminalTab(ctx context.Context, id, pane string) (strin
 		return fmt.Sprintf("opened thread %s's quick terminal %s; ", thread, id), nil
 	}
 	tb := &core.Tab{Kind: "terminal", Thread: thread, Params: map[string]string{core.TerminalParam: id}}
-	c, err := l.apply(ctx, &core.OpenSurface{Pane: pane, Tab: tb, Focus: true}, false)
+	c, err := l.apply(ctx, &core.OpenSurface{Pane: pane, Tab: tb, Focus: true, User: true}, false) // it takes the focus: the user asked
 	if err != nil {
 		return "", err
 	}

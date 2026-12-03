@@ -42,12 +42,13 @@ const (
 type tabs struct{ store layoutstore.Store }
 
 // open opens tb by the placement rules, or in pane when one is given (a pane's "+" menu),
-// taking the user's focus when focus.
-func (o tabs) open(ctx context.Context, tb *core.Tab, pane string, focus bool) (*core.Result, error) {
+// taking the user's focus when focus. User says the user asked (the starting value of a linked
+// tab's "Closes with thread", core.OpenSurface.User).
+func (o tabs) open(ctx context.Context, tb *core.Tab, pane string, focus, user bool) (*core.Result, error) {
 	if o.store == nil {
 		return nil, errNoLayout
 	}
-	c, err := layout{store: o.store}.apply(ctx, &core.OpenSurface{Tab: tb, Pane: pane, Focus: focus}, !focus)
+	c, err := layout{store: o.store}.apply(ctx, &core.OpenSurface{Tab: tb, Pane: pane, Focus: focus, User: user}, !focus)
 	if err != nil {
 		return nil, fmt.Errorf("could not open its tab: %w", err)
 	}
@@ -158,7 +159,7 @@ func showTab(ctx context.Context, o tabs, t ThreadGetter, e Emitter, uctx Contex
 		}
 	}
 	focus := wantsFocus(uctx, a)
-	c, err := o.open(ctx, itemTab(kind, id, params), a.String("pane"), focus)
+	c, err := o.open(ctx, itemTab(kind, id, params), a.String("pane"), focus, uctx.FromUser())
 	if err != nil {
 		return Result{}, err
 	}
@@ -254,7 +255,7 @@ func withAliases(cmds ...Command) []Command {
 // pageTab opens a page's tab (the Pull Requests or Projects page, one per space) in the current
 // space, or in --pane's. params nil keeps what an open tab shows; empty replaces it.
 func (d ViewDeps) pageTab(ctx context.Context, uctx Context, a Args, kind string, params map[string]string) (*core.Result, error) {
-	return tabs{d.Layout}.open(ctx, &core.Tab{Kind: kind, Params: maps.Clone(params)}, a.String("pane"), wantsFocus(uctx, a))
+	return tabs{d.Layout}.open(ctx, &core.Tab{Kind: kind, Params: maps.Clone(params)}, a.String("pane"), wantsFocus(uctx, a), uctx.FromUser())
 }
 
 // PageTabResult is a page verb's JSON: the app windows connected, and where its tab is.
@@ -332,7 +333,7 @@ func (d ViewDeps) threadDiffCommand() Command {
 				return Result{}, err
 			}
 			want := itemTab(tabDiff, thread, params)
-			var op core.Op = &core.OpenSurface{Tab: want, Focus: true}
+			var op core.Op = &core.OpenSurface{Tab: want, Focus: true, User: uctx.FromUser()}
 			open := openDiff(snap.State, want)
 			if open != "" {
 				// Focus it as it is: the user's choices in it (a file, the sides) stay.

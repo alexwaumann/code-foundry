@@ -1,0 +1,87 @@
+{
+  "doc": "Closing the pane of the last thread open with next: next's tab is the pane's one tab, and the thread's linked tab in another pane with \"Closes with thread\" off stays open.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"},{"id":"t-p","kind":"prs"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-s",
+                  "kind": "diff",
+                  "thread": "th-a",
+                  "params": {"project":"pj","worktree":"w-th-a"},
+                  "stays": true
+                },
+                {"id":"t-q","kind":"projects"}
+              ],
+              "active": "t-s"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"close_pane","pane":"p-a","next":"th-n"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-n"}],
+              "active": "t-n1"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-s",
+                  "kind": "diff",
+                  "thread": "th-a",
+                  "params": {"project":"pj","worktree":"w-th-a"},
+                  "stays": true
+                },
+                {"id":"t-q","kind":"projects"}
+              ],
+              "active": "t-s"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","closed":["t-a","t-p"],"next":"th-n"}
+}

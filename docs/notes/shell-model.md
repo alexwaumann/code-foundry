@@ -284,6 +284,22 @@ when the first working version is whole. Nothing partial is released.
   The link stays the thread that opened the tab; the row names the lead (docs/notes/linked-names-lead.md).
   A thread whose creator was removed is its own lead; a creator cycle ends the walk. Closing,
   restoring and moving go by owners (docs/notes/linked-tabs-ownership.md).
+- **Closes with thread**, one switch per linked tab, at the right end of the row under the strip
+  (the words "Closes with thread" and a small switch) and as a checked item in the tab's context
+  menu (`tab.closes-with-thread`). On: the tab closes and comes back with its owners, as below.
+  Off: it stays where it is when they close, are replaced, snoozed, archived or moved to another
+  space; it is still linked (the row names the thread and takes you there, smart swap is
+  unchanged), it is just never put away. It starts on when the tab opens while an owner of it has
+  its tab open in that space (whoever opened it); off when the user opens it while none does (a
+  pull request from the Pull Requests page or a closed thread's menu that happens to be linked).
+  A thread's own call for a surface while its tab is not open starts on. A tab switched off and
+  later closed by the user is just closed; a thread reopening restores only what was put away
+  with it (docs/notes/tab-closes-with-thread.md).
+- **The row as the pane narrows.** One rule, in the order things give way: the thread's name is cut
+  with an ellipsis (its full name in a tooltip only while cut), down to a minimum; then "Closes
+  with thread" drops its words and keeps the switch, which then names itself in a tooltip; only
+  then is the name cut further. The kind ("Pull request of"), the status dot, "· in <space>", a
+  terminal's Reset and the switch never drop.
 - **Placement** of a linked surface opened by a key, a menu or the palette, in order:
   1. It is already open in this space: focus it.
   - **By kind** (smart placement on; `docs/notes/placement-by-kind.md`): a pane holds a tab of the
@@ -330,14 +346,15 @@ when the first working version is whole. Nothing partial is released.
   surface of the same type switches to this thread's, if that one is already open in that pane.
   Nothing is opened, moved or closed. On by default; a user setting. Under "Threads open as"
   Panes or Single it is on whatever the setting says (the setting's value is kept).
-- **Closing a thread** (its tab) closes the linked tabs in its space that it owns and that, after the
-  close, have no owner with its own tab open in that space (a child's diff closes with its lead
+- **Closing a thread** (its tab) closes the linked tabs in its space that it owns, that have Closes
+  with thread on and that, after the close, have no owner with its own tab open in that space (a
+  child's diff closes with its lead
   unless the child's tab is open there; the child's diff stays while the lead's tab is open), and
   remembers which were open and where. Tabs that close in one step with several of their owners
   (a pane holding a lead and its child) go with the nearest. Opening the thread again restores them,
   its descendants' tabs too: into their old panes when the thread is back in the pane it was in,
   otherwise placed fresh beside it. A pane of theirs the user had collapsed comes back collapsed.
-  Terminals closed this way keep running. No settings. Every way a thread's tab leaves a space
+  Terminals closed this way keep running. No setting, only the per-tab switch. Every way a thread's tab leaves a space
   follows this rule: closing it or its pane, a replace under Panes and Single (the thread taking
   the pane counts as open: a child replacing its lead keeps its tabs), the next thread taking a
   closed thread's place (it counts as open the same way: "Closing the last thread"), a preview replaced, a
@@ -351,7 +368,7 @@ when the first working version is whole. Nothing partial is released.
   behind the tab shown there when it lands in the focused pane, and the thread is told where; before any window has loaded the layout, the first load takes it
   into the thread's remembered set instead, and the thread is told that.
 - **Moving a thread** to another space takes the linked tabs that are in its space and would close
-  with it there (above). Archiving closes its linked tabs everywhere and ends its terminals; the
+  with it there (above). Archiving closes its linked tabs everywhere (not those with Closes with thread off) and ends its terminals; the
   tabs of threads it created that would close with it go to their own thread's remembered set
   instead (their terminals keep running), as do the records of theirs its set held. Archiving
   those threads too ends them. Snoozing (until a time, or saved for later)
@@ -480,8 +497,9 @@ A user setting (`layout.threads_open_as`, Appearance › Panes) says how a threa
   It pushes the content up while the composer and part of the conversation still fit, and overlays the
   bottom of the pane when they do not. Its header shows its directory; when that differs from the
   thread's, a quiet hint offers Reset, which starts a fresh shell in the thread's directory. It never
-  resets by itself. The hint is right-aligned and the path shortens so Reset is always visible. Linked
-  terminal tabs show the same hint in the row under the strip.
+  resets by itself. The hint is right-aligned and the path shortens so Reset is always visible. A linked
+  terminal tab's row under the strip shows Reset alone (no path), with the thread's folder in its
+  tooltip.
 - **Terminal tabs** are named by what runs in them, with an icon; idle, by shell and folder. A manual
   name sticks until the automatic name is asked for again.
 - **Closing a terminal's tab by itself ends the terminal**, linked or not. A terminal whose tab
