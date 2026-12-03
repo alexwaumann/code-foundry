@@ -11,6 +11,7 @@ import { ProjectPicker } from "@/components/compose/ProjectPicker";
 import { PromptsPicker } from "./PromptsPicker";
 import { RunInPicker } from "./RunInPicker";
 import { FileFinder } from "./FileFinder";
+import { GotoThread } from "./GotoThread";
 import { SearchDialog } from "@/components/search/SearchDialog";
 import { inPalette, invokeStarted, isStartable, presentCommand, presentInPalette } from "@/keys/bindings";
 import { formatChord } from "@/keys/chord";
@@ -357,7 +358,7 @@ export function CommandPalette() {
     const pane = back.closest<HTMLElement>('[data-testid="shell-pane"]')?.dataset.paneId;
     if (pane) requestPaneFocus(pane);
   }, [open]);
-  const title = page === "projects" ? "New thread" : page === "runin" ? "Run thread in" : page === "prompts" ? "Previous prompts" : page === "files" ? (textMode ? "Search in files" : "Go to file") : page === "search" ? "Search threads" : "Command palette";
+  const title = page === "projects" ? "New thread" : page === "runin" ? "Run thread in" : page === "prompts" ? "Previous prompts" : page === "files" ? (textMode ? "Search in files" : "Go to file") : page === "search" ? "Search threads" : page === "threads" ? "Go to thread" : "Command palette";
   const description =
     page === "projects"
       ? "Pick the project for a new thread"
@@ -371,7 +372,9 @@ export function CommandPalette() {
               : "Pick a file of the thread to open in a tab beside it"
             : page === "search"
               ? "Find threads by name and messages, and open one at the match"
-              : "Run a command in the current context";
+              : page === "threads"
+                ? "Pick a thread to open it"
+                : "Run a command in the current context";
   return (
     <Dialog
       open={open}
@@ -400,6 +403,8 @@ export function CommandPalette() {
           <FileFinder threadId={runInThread} />
         ) : page === "search" ? (
           <SearchDialog key={searchTargetSeq} />
+        ) : page === "threads" ? (
+          <GotoThread />
         ) : (
           <PaletteBody key={`${query}\u0000${commandName ?? ""}`} initialQuery={query} initialCommand={commandName} initialContext={context} close={close} />
         )}

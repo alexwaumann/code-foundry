@@ -22,6 +22,7 @@ import { canSearchFile, fileFindTabAt, handOffFileFind, presentFileFind } from "
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "@/stores/threadFind";
 import { presentSearch } from "@/stores/threadSearch";
+import { presentGotoThread } from "@/stores/gotoThread";
 import { presentDictationToggle } from "@/stores/dictation";
 import { cancelSetup } from "@/stores/setupActions";
 import { presentSnooze } from "@/stores/snoozeDialog";
@@ -532,6 +533,9 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // any view, on the search `id` names (the sidebar's search row). The CLI's reaches every
   // window through ShowView.
   "search.open": (args) => presentSearch(args?.id),
+  // Window-local: the palette's Go to Thread page (stores/gotoThread.ts), from any view. The
+  // CLI's reaches every window through ShowView.
+  "thread.goto": () => presentGotoThread(),
   // Window-local: dictation into the focused composer, else the one dictating (it stops),
   // else the content pane's (stores/dictation.ts). The CLI's reaches every window through ShowView.
   "dictation.toggle": () => presentDictationToggle(),

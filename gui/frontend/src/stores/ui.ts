@@ -63,10 +63,10 @@ export type FocusRegion = "sidebar" | "content" | "palette";
  * the member picker of "Run in…" (for `palette.threadId`), the previous prompts
  * (composer.history; components/palette/PromptsPicker.tsx), or the file finder over
  * `palette.threadId` (file.find; components/palette/FileFinder.tsx; its Text mode,
- * `palette.fileMode`, is file.find.text), or the Find dialog over every thread (search.open;
- * components/search/SearchDialog.tsx).
+ * `palette.fileMode`, is file.find.text), the Find dialog over every thread (search.open;
+ * components/search/SearchDialog.tsx), or Go to Thread (thread.goto; components/palette/GotoThread.tsx).
  */
-export type PalettePage = "commands" | "projects" | "runin" | "prompts" | "files" | "search";
+export type PalettePage = "commands" | "projects" | "runin" | "prompts" | "files" | "search" | "threads";
 
 /** The file finder's modes: file names (Go to File, cmd+P) or their text (Search in Files, cmd+shift+P). */
 export type FileFinderMode = "files" | "text";
@@ -181,6 +181,8 @@ interface UiState {
   setFileFinderMode: (mode: FileFinderMode) => void;
   /** Opens the palette on the Find dialog over every thread (search.open's presenter). */
   openSearchPalette: () => void;
+  /** Opens the palette on Go to Thread (thread.goto's presenter). */
+  openThreadsPalette: () => void;
   /**
    * Closes the palette. The keyboard goes back to the region it came from (a thread's prompt for
    * the content), where a command run from the palette may have moved that target first.
@@ -273,9 +275,28 @@ let paletteReturn: HTMLElement | null = null;
 /** The element a closed palette hands the keyboard back to, until the palette takes it (takePaletteRestore). */
 let pendingRestore: HTMLElement | null = null;
 
+/**
+ * What the palette had to hand back when it last closed without handing it (a pick): the
+ * element and the region. A page that a picked command's presenter reopens the palette on
+ * (Search Threads, Go to Thread picked in the list) opens while the keyboard is still in the
+ * closing list's own field; that opening takes these, so Escape on the page hands the
+ * keyboard to what had it before the list.
+ */
+let lastReturn: { el: HTMLElement | null; to: FocusRegion } | null = null;
+
+/** Whether the keyboard is still inside the palette's dialog (it is closing, or just closed). */
+function inPalette(): boolean {
+  const el = typeof document === "undefined" ? null : document.activeElement;
+  return el instanceof Element && el.closest('[data-region="palette"]') !== null;
+}
+
 /** As the palette opens (not when it switches page): where the keyboard was. */
 function noteReturn(open: boolean): void {
   if (open) return;
+  if (lastReturn && inPalette()) {
+    paletteReturn = lastReturn.el;
+    return;
+  }
   const el = typeof document === "undefined" ? null : document.activeElement;
   paletteReturn = el instanceof HTMLElement && el !== document.body ? el : null;
 }
@@ -287,6 +308,12 @@ function noteReturn(open: boolean): void {
 export function keyboardElement(): Element | null {
   if (useUiStore.getState().palette.open) return paletteReturn;
   return typeof document === "undefined" ? null : document.activeElement;
+}
+
+/** The region an opening palette hands the keyboard back to: the open palette's, a reopening's (lastReturn), else the focused one. */
+function returnRegion(s: UiState): FocusRegion {
+  if (s.palette.open) return s.palette.returnTo;
+  return lastReturn && inPalette() ? lastReturn.to : s.focus;
 }
 
 /** The element closePalette(true) hands the keyboard back to, once (the palette's close takes it). */
@@ -356,30 +383,34 @@ export const useUiStore = create<UiState>()(
       },
       openPalette: (query = "", commandName = null, context) => {
         noteReturn(get().palette.open);
-        set((s) => ({ palette: { open: true, query, commandName, page: "commands", returnTo: s.palette.open ? s.palette.returnTo : s.focus, ...(context ? { context } : {}) } }));
+        set((s) => ({ palette: { open: true, query, commandName, page: "commands", returnTo: returnRegion(s), ...(context ? { context } : {}) } }));
       },
       openProjectPicker: (returnTo) => {
         noteReturn(get().palette.open);
-        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "projects", returnTo: returnTo ?? (s.palette.open ? s.palette.returnTo : s.focus) } }));
+        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "projects", returnTo: returnTo ?? returnRegion(s) } }));
       },
       openRunInPicker: (threadId, returnTo) => {
         noteReturn(get().palette.open);
-        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "runin", threadId, returnTo: returnTo ?? (s.palette.open ? s.palette.returnTo : s.focus) } }));
+        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "runin", threadId, returnTo: returnTo ?? returnRegion(s) } }));
       },
       openPromptsPalette: () => {
         noteReturn(get().palette.open);
-        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "prompts", returnTo: s.palette.open ? s.palette.returnTo : s.focus } }));
+        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "prompts", returnTo: returnRegion(s) } }));
       },
       openFilesPalette: (threadId, mode = "files") => {
         noteReturn(get().palette.open);
-        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "files", threadId, fileMode: mode, returnTo: s.palette.open ? s.palette.returnTo : s.focus } }));
+        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "files", threadId, fileMode: mode, returnTo: returnRegion(s) } }));
       },
       setFileFinderMode: (mode) => {
         set((s) => (s.palette.page === "files" && s.palette.fileMode !== mode ? { palette: { ...s.palette, fileMode: mode } } : s));
       },
       openSearchPalette: () => {
         noteReturn(get().palette.open);
-        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "search", returnTo: s.palette.open ? s.palette.returnTo : s.focus } }));
+        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "search", returnTo: returnRegion(s) } }));
+      },
+      openThreadsPalette: () => {
+        noteReturn(get().palette.open);
+        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "threads", returnTo: returnRegion(s) } }));
       },
       focusComposer: () => {
         set((s) => ({ composerFocusSeq: s.composerFocusSeq + 1 }));
@@ -390,6 +421,7 @@ export const useUiStore = create<UiState>()(
         const back = paletteReturn;
         paletteReturn = null;
         pendingRestore = restore && back?.isConnected ? back : null;
+        lastReturn = !restore && get().palette.open ? { el: back, to: get().palette.returnTo } : null;
         const exact = pendingRestore !== null;
         set((s) => {
           const to = s.palette.returnTo;

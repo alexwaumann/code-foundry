@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOME, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, sidebarWidthAt, viewNames, useUiStore, type FocusRegion } from "./ui";
+import { HOME, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, sidebarWidthAt, takePaletteRestore, viewNames, useUiStore, type FocusRegion } from "./ui";
 
 describe("ui persistence", () => {
   it("migrating drops the old global panelWidth, the tree's collapsed rows and the sidebar width saved before v4, and keeps the rest", async () => {
@@ -163,6 +163,45 @@ describe("closePalette", () => {
     const want = { prompt: 0, sidebar: 0, content: 0, [bumped]: 1 };
     expect(seqs()).toEqual(want);
     expect(useUiStore.getState().palette.open).toBe(false);
+  });
+
+  it("a page a picked command's presenter reopens the palette on hands Escape's keyboard to what had it before the list", async () => {
+    const prompt = document.createElement("textarea");
+    document.body.append(prompt);
+    prompt.focus();
+    useUiStore.setState({ focus: "sidebar" });
+    useUiStore.getState().openPalette();
+    // The list's field takes the keyboard; a pick closes the list and its presenter reopens on a page
+    // while the closing list's field still has the keyboard.
+    const dialog = document.createElement("div");
+    dialog.dataset.region = "palette";
+    const field = document.createElement("input");
+    dialog.append(field);
+    document.body.append(dialog);
+    field.focus();
+    useUiStore.getState().closePalette();
+    await Promise.resolve();
+    useUiStore.getState().openThreadsPalette();
+    dialog.remove();
+    expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "threads", returnTo: "sidebar" });
+    useUiStore.getState().closePalette(true);
+    expect(takePaletteRestore()).toBe(prompt);
+    prompt.remove();
+  });
+
+  it("an opening with the keyboard outside the palette notes it afresh", () => {
+    const first = document.createElement("textarea");
+    const other = document.createElement("textarea");
+    document.body.append(first, other);
+    first.focus();
+    useUiStore.getState().openPalette();
+    useUiStore.getState().closePalette();
+    other.focus();
+    useUiStore.getState().openThreadsPalette();
+    useUiStore.getState().closePalette(true);
+    expect(takePaletteRestore()).toBe(other);
+    first.remove();
+    other.remove();
   });
 });
 

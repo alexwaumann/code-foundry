@@ -34,6 +34,7 @@ func TestViewCommandsEmitShowView(t *testing.T) {
 		{command: "file.search.next", view: command.ViewFileSearchNext},
 		{command: "file.search.previous", view: command.ViewFileSearchPrevious},
 		{command: "search.open", view: command.ViewSearch},
+		{command: "thread.goto", view: command.ViewThreadGoto},
 	}
 	for _, tt := range tests {
 		t.Run(tt.command, func(t *testing.T) {

@@ -59,7 +59,7 @@ var pageState = []string{
 	"terminal.quick", "terminal.remove", "terminal.reset", "theme.delete", "theme.duplicate", "theme.edit", "theme.pick", "theme.reset",
 	"theme.restore", "theme.save", "theme.set-dark", "theme.set-light", "theme.set-scheme",
 	"thread.agent.open", "thread.agent.up", "thread.archive", "thread.budget", "thread.find",
-	"thread.find.next", "thread.find.previous", "thread.flag.clear", "thread.focus", "thread.fork",
+	"thread.find.next", "thread.find.previous", "thread.flag.clear", "thread.focus", "thread.fork", "thread.goto",
 	"thread.label", "thread.move.open", "thread.needs.next", "thread.next", "thread.pin", "thread.pr.link",
 	"thread.previous", "thread.regenerate-name", "thread.remove", "thread.rename", "thread.report",
 	"thread.setup.cancel", "thread.setup.discard", "thread.shell.stop", "thread.snooze", "thread.snooze.clear", "thread.snooze.default", "thread.unread", "thread.look",
