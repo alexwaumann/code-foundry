@@ -60,3 +60,11 @@ export const TextMarkdownContext = createContext<((text: string) => ReactNode) |
  * outside such a body: no Expand.
  */
 export const PaneOverlayContext = createContext<string | null>(null);
+
+/**
+ * The row key of the worker card whose title line the thread's list draws itself as the
+ * pinned line (WorkerPin.tsx, docs/notes/worker-card-under-header.md): that line lies
+ * exactly over the card's own title in the flow, so the card leaves its own empty
+ * (visibility only: nothing moves) and the title shows once. "" for none.
+ */
+export const PinnedCardContext = createContext("");

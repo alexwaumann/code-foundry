@@ -55,7 +55,7 @@ import { MockSkills } from "./skills";
 import { EMBER_THREAD, emberWorkers, MockEmber } from "./ember";
 import { MockDictation } from "./dictation";
 import { MockSearches } from "./agentSearch";
-import { LEAD as WORKER_LEAD, WORKERS, passedUp, scriptLead, scriptStep, workerPlans, type WorkerCardState } from "./workerCard";
+import { LEAD as WORKER_LEAD, WORKERS, leadWorks, passedUp, scriptLead, scriptRound, scriptRunningStep, scriptStep, workerPlans, type WorkerCardState } from "./workerCard";
 import { A as PEER_A, B as PEER_B, C as PEER_C, W as PEER_W, scriptReceiver, scriptSender, stepReceiver, stepSender, type PeerLinesState } from "./peerLines";
 import { CRASH_STDERR, MockThreadLogs, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
@@ -976,6 +976,8 @@ export class World {
   });
   /** The ember.* settings the board shows, as last published (emberSettingsChanged). */
   private emberSettings = "";
+  /** The worker card scenario last set up and how many steps it took (addWorkerCard, stepWorkerCard). */
+  private workerCard: { state: WorkerCardState; step: number } = { state: "live", step: 0 };
   /** The backdrops folder (mock/backdrops.ts); imports select through settings. */
   readonly backdrops = new MockBackdrops(this.settings);
   /** Actions and their runs (mock/actions.ts); terminal runs are kind=action terminals here. */
@@ -1615,6 +1617,12 @@ export class World {
    */
   addWorkerCard(state: WorkerCardState): string {
     const ago = (min: number) => new Date(Date.now() - min * 60_000);
+    this.workerCard = { state, step: 0 };
+    // A scenario that starts with fewer workers than the last one set up: the others go.
+    for (const w of WORKERS) {
+      if (workerPlans(state).some((p) => p.id === w.id)) continue;
+      if (this.threads.delete(w.id)) this.threadListEvents.publish({ event: { case: "removedId", value: w.id } });
+    }
     for (const p of workerPlans(state)) {
       const status = p.state === "working" ? ThreadStatus.BUSY : ThreadStatus.NEEDS_ATTENTION;
       const statusReason = p.state === "working" ? "working" : p.state === "needs" ? "permission: Bash rm -rf dist" : "finished";
@@ -1630,8 +1638,8 @@ export class World {
     this.logs.script(WORKER_LEAD, (sc) => {
       scriptLead(sc, state);
     });
-    if (state === "passup-working") {
-      // It works on after passing the question up: its turn is still running.
+    if (leadWorks(state)) {
+      // Its turn is still running: the user's (running, next-turn), or on after passing a question up (passup-working).
       this.setStatus(lead, ThreadStatus.BUSY, "working");
     }
     if (passedUp(state)) {
@@ -1654,6 +1662,39 @@ export class World {
    * in place and one more reply stacks under it.
    */
   stepWorkerCard(): void {
+    const { state, step } = this.workerCard;
+    this.workerCard = { state, step: step + 1 };
+    if (state === "running") {
+      const plan = WORKERS[step];
+      if (plan) {
+        // The lead starts the next worker in the user's turn: the `thread new` row, then the thread.
+        this.logs.script(WORKER_LEAD, (sc) => {
+          scriptRunningStep(sc, step);
+        }, true);
+        const t = this.addThread({ id: plan.id, projectId: "repo-cf", worktreePath: CF, name: plan.name, model: "claude-sonnet-5-5[1m]", effort: "medium", status: ThreadStatus.BUSY,
+          statusReason: "working", statusChangedAt: new Date(), createdAt: new Date(), lastActivityAt: new Date(), createdBy: WORKER_LEAD, createdByName: "Ship the three fixes", held: true });
+        this.publishThread(t);
+        return;
+      }
+      if (step === WORKERS.length) {
+        this.logs.script(WORKER_LEAD, (sc) => {
+          scriptRunningStep(sc, step);
+        }, true);
+        const lead = this.threads.get(WORKER_LEAD);
+        if (lead) {
+          this.setStatus(lead, ThreadStatus.IDLE, "at prompt");
+          this.publishThread(lead);
+        }
+      }
+      return;
+    }
+    if (state === "long") {
+      // One more of W3's questions answered: a reply lands at the bottom, W3 works on.
+      this.logs.script(WORKER_LEAD, (sc) => {
+        scriptRound(sc, 100 + step, new Date());
+      }, true);
+      return;
+    }
     const w = this.threads.get(WORKERS[2].id);
     if (w) {
       this.setStatus(w, ThreadStatus.NEEDS_ATTENTION, "finished");

@@ -10,6 +10,13 @@ Update 2026-11-19 (`other-thread-lines.md`): a run also holds the turns that mes
 other lead threads started inside an exchange; those threads get a line each under the card,
 and a message from one outside an exchange is a From row.
 
+Update 2026-12-03 (`worker-card-under-header.md`): the card is no longer placed after the
+user's turn, and no longer missing while that turn runs. It is the first thing under the
+turn's header from the moment the first worker exists (at once on a later turn, for the
+workers carried over), and it stays there when the turn ends. The live card's title line also
+stays in sight: pinned at the top of the thread once the card scrolls above. The two bullets
+below that said otherwise are corrected in place.
+
 This corrects `agents-3-lineage-gui.md` ("Wake messages render as a lineage note"),
 `orch-wakes-content.md` (GUI: one "Woken by" line per wake of a batch) and `turn-gutter.md`
 (every finished turn has a header): inside a worker run, wakes and headers are not drawn. They
@@ -20,7 +27,8 @@ still are everywhere else.
 * A **run** is the turns of a thread its own workers started (their wakes, a worker's `thread
   ask`, a worker's `thread send`), after a turn the user started and up to the user's next
   message.
-* **One card** where the run begins (right after the user's turn), updating in place. Title
+* **One card**, the first thing under the user's turn's header ("Working", then "Worked for"),
+  updating in place (corrected 2026-12-03; it used to sit after the turn's reply). Title
   "Working with N threads" while any line is live, "Worked with N threads" otherwise; at its
   right the run's elapsed time while it is the current card, the time the user's next message
   froze it once frozen (`sentTime`, the bubbles' format). One line per worker: its name (the
@@ -70,8 +78,9 @@ still are everywhere else.
   freezes the card above it at the steer's time.
 * **A worker's wake that lands mid-turn** is left out inside a run turn (its worker is in the
   card); inside the user's own turn it stays as a note, since that turn is drawn as before.
-* **No card while the user's own turn still runs**: the card appears once that turn ended or a
-  later turn exists, so the live turn's rows never stream above it.
+* ~~No card while the user's own turn still runs~~ (corrected 2026-12-03,
+  `worker-card-under-header.md`): the card is under the running turn's header from its first
+  worker on; the turn's work streams below it, so nothing above it moves.
 * **A live run turn** shows its work as strips, with no note and no header; when it ends it
   folds to its reply like any turn. The pill above the composer says the lead works.
 * **The fold toggle of a stacked reply is its gutter's steps count** ("› 3 steps", the header's
