@@ -259,7 +259,7 @@ const SubRowView = memo(function SubRowView({ row, threadId, runId }: { row: Sub
  * a progress tick or a text delta does not rebuild it), why it failed and its report. A
  * finished run folds its work like a finished turn: what it answered stays.
  */
-function SubagentList({ threadId, runId, toolUseId, status, bottomInset, pinnedLayer }: { threadId: string; runId: string; toolUseId: string; status: AgentRunView["status"]; bottomInset: number; pinnedLayer: ReactNode }) {
+function SubagentList({ threadId, runId, toolUseId, status, bottomInset }: { threadId: string; runId: string; toolUseId: string; status: AgentRunView["status"]; bottomInset: number }) {
   const keys = useRunTimelineKeys(threadId, toolUseId);
   const nodes = useMemo(() => runNodes(keys.map(decodeTimelineKey)), [keys]);
   const report = useReportShown(threadId, runId, lastTextId(nodes));
@@ -277,7 +277,7 @@ function SubagentList({ threadId, runId, toolUseId, status, bottomInset, pinnedL
     ];
   }, [nodes, report, failure, folded]);
   const render = useMemo(() => (row: SubRow) => <SubRowView row={row} threadId={threadId} runId={runId} />, [threadId, runId]);
-  return <TimelineList threadId={threadId} rows={rows} bottomInset={bottomInset} renderRow={render} estimateRow={estimateSubRow} pinnedLayer={pinnedLayer} />;
+  return <TimelineList threadId={threadId} rows={rows} bottomInset={bottomInset} renderRow={render} estimateRow={estimateSubRow} />;
 }
 
 /** The dock's composer stand-in, on the run's record (its own subscription: a progress tick stays here). */
@@ -337,7 +337,7 @@ export function SubagentPane({ threadId, runId }: { threadId: string; runId: str
           </span>
         </PaneHeader>
         <div className="relative flex min-h-0 flex-1" ref={rowRef} data-testid="subagent-body">
-          {/* As a thread's body (ThreadPane): the card lays over this column's right side, inside the list's scroller. */}
+          {/* As a thread's body (ThreadPane): the card lays over this column's right side, beside the list's scroller. */}
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" style={{ "--ti-inset": infoOpen && infoFits ? "var(--ti-card)" : "0px" } as CSSProperties}>
             {/* A run's own modal scope: the thread's page modal stays with the thread's body. */}
             <PaneOverlay scope={`${threadId}/${runId}`} threadId={threadId}>
@@ -349,12 +349,12 @@ export function SubagentPane({ threadId, runId }: { threadId: string; runId: str
                   toolUseId={toolUseId}
                   status={status}
                   bottomInset={dockHeight}
-                  pinnedLayer={infoOpen && infoFits ? <ThreadInfoCard threadId={threadId} runId={runId} /> : undefined}
                 />
               )}
               <div className="dock" ref={dockRef}>
                 <RunComposer threadId={threadId} runId={runId} />
               </div>
+              {infoOpen && infoFits && <ThreadInfoCard threadId={threadId} runId={runId} />}
             </PaneOverlay>
           </div>
           {!infoFits && <ThreadInfoOverlay threadId={threadId} runId={runId} />}

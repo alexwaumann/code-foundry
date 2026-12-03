@@ -197,7 +197,6 @@ export function EmberBody({ threadId }: { threadId: string }) {
                 strips={timelineStrips}
                 bottomInset={dockHeight}
                 bridge={bridge}
-                pinnedLayer={findOpen ? <FindBar threadId={threadId} /> : undefined}
               />
             </EmberPathPlace>
             <div className="dock" ref={dockRef}>
@@ -213,6 +212,8 @@ export function EmberBody({ threadId }: { threadId: string }) {
                 busyPlaceholder={BUSY_PLACEHOLDER}
               />
             </div>
+            {/* Beside the list's scroller, not in it, as a thread's (docs/notes/thread-info-own-scroll.md). */}
+            <FindBar threadId={threadId} />
             {/* Ember's reply can be quoted into the composer, as a thread's answer can (docs/notes/citations.md). */}
             <CiteLayer key={`cite:${threadId}`} threadId={threadId} paneRef={bodyRef} />
             {/* The find bar searches the chat as it does a thread, opening the turn a match is folded in. */}

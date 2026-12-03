@@ -20,6 +20,8 @@ vi.mock("./Timeline", () => ({
   ),
 }));
 vi.mock("./ThreadComposer", () => ({ ThreadComposer: () => <div data-testid="thread-composer" /> }));
+// The inline card is the list's sibling (docs/notes/thread-info-own-scroll.md); its groups are ThreadInfoCard.test.tsx's.
+vi.mock("@/components/threadinfo/ThreadInfoCard", async (orig) => ({ ...(await orig<typeof import("@/components/threadinfo/ThreadInfoCard")>()), ThreadInfoCard: () => <aside data-testid="thread-info" /> }));
 const runCommand = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommand }));
 vi.mock("@/stores/thread", async (orig) => ({ ...(await orig<typeof import("@/stores/thread")>()), startThreadWatch: () => () => undefined }));

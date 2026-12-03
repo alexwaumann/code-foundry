@@ -126,7 +126,7 @@ function ThreadBody({ threadId }: { threadId: string }) {
           data-info-room={infoFits ? "" : undefined}
           style={findOpen ? ({ "--ti-find": "var(--ti-find-open)", "--wpin-top": "calc(var(--ti-find-open) + 12px)" } as CSSProperties) : undefined}
         >
-          {/* The card lays over this column's right side (inside the list's scroller): the list, the dock, the chips and the page modal keep clear of it (--ti-inset) and the list's scrollbar stays at the pane's edge. */}
+          {/* The card lays over this column's right side, beside the list's scroller (not in it): the list, the dock, the chips and the page modal keep clear of it (--ti-inset) and the list's scrollbar stays at the pane's edge. */}
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" ref={bodyRef} data-ask-strip={askStrip || undefined} style={{ "--ti-inset": infoOpen && infoFits ? "var(--ti-card)" : "0px" } as CSSProperties}>
             {/* The page modal (an inline page's Expand) covers this body only: the header, sidebar and other panes stay usable. */}
             <PaneOverlay key={threadId} scope={threadId} threadId={threadId}>
@@ -147,7 +147,6 @@ function ThreadBody({ threadId }: { threadId: string }) {
                   No messages yet.
                 </p>
               )}
-              {/* The thread info card (view.thread-info) is drawn inside the list's scroller, over its right padding: a wheel over it scrolls the list natively. */}
               <Timeline
                 key={threadId}
                 threadId={threadId}
@@ -156,19 +155,15 @@ function ThreadBody({ threadId }: { threadId: string }) {
                 bottomInset={dockHeight}
                 bridge={bridge}
                 rail
-                pinnedLayer={
-                  findOpen || (infoOpen && infoFits) ? (
-                    <>
-                      <FindBar threadId={threadId} narrow={!infoFits} />
-                      {infoOpen && infoFits && <ThreadInfoCard threadId={threadId} />}
-                    </>
-                  ) : undefined
-                }
               />
               <div className="dock" ref={dockRef}>
                 <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
                 <ThreadComposer key={threadId} threadId={threadId} pending={open} busy={busy} askStrip={askStrip && shellPane ? shellPane.paneId : null} />
               </div>
+              {/* The find bar and the thread info card (view.thread-info): the list's siblings, not in its scroller, so a wheel over them never scrolls the conversation (docs/notes/thread-info-own-scroll.md).
+                  After the composer in Tab order, as the card's column is beside the conversation's. */}
+              <FindBar threadId={threadId} narrow={!infoFits} />
+              {infoOpen && infoFits && <ThreadInfoCard threadId={threadId} />}
               <CiteLayer key={`cite:${threadId}`} threadId={threadId} paneRef={bodyRef} />
               <FindLayer key={`find:${threadId}`} threadId={threadId} paneRef={bodyRef} />
             </PaneOverlay>
