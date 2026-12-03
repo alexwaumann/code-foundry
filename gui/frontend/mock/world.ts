@@ -38,7 +38,7 @@ import { snoozePresets } from "../src/lib/snooze";
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
 export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as const;
-import { agentCounts, agentsCommands, listRuns, type AgentRunInit } from "./agents";
+import { agentCounts, agentsCommands, finishedRuns, listRuns, type AgentRunInit } from "./agents";
 import { backgroundRun, waitingReason } from "./liveCount";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupMessage, setupRowState, setupScript, type SetupHold, type SetupMessage } from "./setup";
 import { shellCommands } from "./shells";
@@ -2135,7 +2135,10 @@ export class World {
    *   servers s-ti-srv "Serve the docs preview": two servers listening (pnpm on 5173 and
    *           24678, python3 on 9399) and two shells that do not (mock/shells.ts);
    *   child-server single running Debug daemon, and its child s-ti-kid-srv running Dev
-   *           with the servers state's shells (their servers roll up to the parent).
+   *           with the servers state's shells (their servers roll up to the parent);
+   *   lists   single after a long day: eight linked PRs (two drafts, three open, three
+   *           merged) and ten finished agents under Previous agents, so both capped lists
+   *           scroll (docs/notes/thread-info-list-caps.md).
    */
   addThreadInfo(scenario: string): string {
     const ago = (min: number) => new Date(Date.now() - min * 60_000);
@@ -2185,6 +2188,38 @@ export class World {
         const s = single();
         this.archiveThread(s.id, true);
         this.dropWorktree(s.worktreePath);
+        return s.id;
+      }
+      case "lists": {
+        const s = single();
+        const slug = this.projectRef("repo-cf").githubSlug;
+        const more: [number, string, Parameters<GhWorld["addCardPullRequest"]>[3]][] = [
+          [96, "Poll linked PRs from the summary cache", { head: "cf/summary-poll", state: "draft" }],
+          [94, "Unlink a pull request from its thread", { head: "cf/unlink-pr", state: "draft" }],
+          [91, "Cap the thread info lists", { head: "cf/ti-caps", state: "open", checks: "running" }],
+          [84, "Sort linked pull requests by state", { head: "cf/pr-sort", state: "open", checks: "ok", review: "approved" }],
+          [59, "Fingerprint the PR badge", { head: "cf/pr-badge", state: "merged", ageMs: 50 * 3_600_000 }],
+          [41, "Thread info card", { head: "cf/thread-info", state: "merged", ageMs: 90 * 3_600_000 }],
+        ];
+        for (const [n, title, o] of more) this.gh.addCardPullRequest(slug, n, title, o);
+        const linked = new Set(s.linkedPullRequests.map((l) => l.number));
+        s.linkedPullRequests = [...s.linkedPullRequests, ...more.filter(([n]) => !linked.has(n)).map(([n]) => ({ slug, number: n, url: `https://github.com/${slug}/pull/${String(n)}`, linkedAt: ago(10) }))];
+        if (!this.logs.agentsOf(s.id).some((r) => r.id === "a-done-1")) {
+          const done = finishedRuns(
+            [
+              ["Survey panel surfaces", 129, false],
+              ["Read the agents proto", 38, false],
+              ["Find the bus subscribers", 52, false],
+              ["Check the usage_runs schema", 64, true],
+              ["Trace the task frames", 47, false],
+              ["List the header toggles", 29, false],
+              ["Map the card's groups", 71, false],
+            ],
+            3_000,
+          );
+          this.logs.setAgents(s.id, [...this.logs.agentsOf(s.id), ...done]);
+        }
+        this.publishThread(s);
         return s.id;
       }
       case "child-server": {
@@ -2266,7 +2301,7 @@ export class World {
         return s.id;
       }
       default:
-        throw new CommandError("invalid", "scenario must be single, archived, ws9, home or child-server");
+        throw new CommandError("invalid", "scenario must be single, archived, ws9, home, child-server or lists");
     }
   }
 

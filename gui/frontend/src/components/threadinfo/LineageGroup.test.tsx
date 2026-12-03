@@ -91,3 +91,22 @@ describe("LineageGroup's links", () => {
     expect(select).toHaveBeenLastCalledWith({ kind: "thread", id: "lead" }, { focusPrompt: true });
   });
 });
+
+describe("LineageGroup's capped Previous agents", () => {
+  it("the open fold's rows sit in the capped list; the live rows and the fold's own row do not", () => {
+    const done = Array.from({ length: 9 }, (_, i) => thread(`done-${String(i)}`, { createdBy: "lead", status: "attention", statusReason: "finished", createdAtMs: i }));
+    put([thread("lead"), thread("live", { createdBy: "lead", status: "busy" }), thread("asks", { createdBy: "lead", status: "attention", statusReason: "question: which?" }), ...done]);
+    render(<LineageGroup threadId="lead" />);
+    // Folded: no list.
+    expect(screen.queryByTestId("ti-previous-list")).toBeNull();
+    fireEvent.click(screen.getByTestId("ti-previous"));
+    const list = screen.getByTestId("ti-previous-list");
+    // Six sub-rows tall, then it scrolls.
+    expect(list.style.maxHeight).toBe("156px");
+    expect([...list.querySelectorAll<HTMLElement>("[data-testid='ti-lineage-row']")].map((r) => r.dataset.id)).toEqual(done.map((t) => t.id).reverse());
+    for (const id of ["live", "asks"]) expect(list.contains(row(id))).toBe(false);
+    expect(list.contains(screen.getByTestId("ti-previous"))).toBe(false);
+    fireEvent.click(screen.getByTestId("ti-previous"));
+    expect(screen.queryByTestId("ti-previous-list")).toBeNull();
+  });
+});
