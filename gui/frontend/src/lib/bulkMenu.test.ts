@@ -13,15 +13,17 @@ const setupDone: BulkThreadFacts = { ...live, setup: setup("done") };
 describe("bulkMenuItems", () => {
   it.each([
     { name: "live threads: snooze, archive, move, remove", threads: [live, live], want: { snooze: true, unsnooze: false, unread: false, archive: "archive", move: true, remove: true } },
-    { name: "all archived: unarchive", threads: [archived, archived], want: { snooze: true, unsnooze: false, unread: false, archive: "unarchive", move: true, remove: true } },
-    { name: "archived and not: neither", threads: [archived, live], want: { snooze: true, unsnooze: false, unread: false, archive: null, move: true, remove: true } },
+    { name: "all archived, no tab open: unarchive, no move", threads: [archived, archived], want: { snooze: true, unsnooze: false, unread: false, archive: "unarchive", move: false, remove: true } },
+    { name: "archived and not: neither; the archived one with no tab: no move", threads: [archived, live], want: { snooze: true, unsnooze: false, unread: false, archive: null, move: false, remove: true } },
+    { name: "an archived one with its tab open: move", threads: [{ ...archived, tabOpen: true }, live], want: { snooze: true, unsnooze: false, unread: false, archive: null, move: true, remove: true } },
+    { name: "all archived with their tabs open: move", threads: [{ ...archived, tabOpen: true }, { ...archived, tabOpen: true }], want: { snooze: true, unsnooze: false, unread: false, archive: "unarchive", move: true, remove: true } },
     { name: "all snoozed or saved: unsnooze too", threads: [snoozed, saved], want: { snooze: true, unsnooze: true, unread: false, archive: "archive", move: true, remove: true } },
     { name: "one not snoozed: no unsnooze", threads: [snoozed, live], want: { snooze: true, unsnooze: false, unread: false, archive: "archive", move: true, remove: true } },
     { name: "one being set up: no snooze", threads: [live, settingUp], want: { snooze: false, unsnooze: false, unread: false, archive: "archive", move: true, remove: true } },
     { name: "a finished setup snoozes", threads: [live, setupDone], want: { snooze: true, unsnooze: false, unread: false, archive: "archive", move: true, remove: true } },
     { name: "all idle at their prompt: mark as unread", threads: [atPrompt, atPrompt], want: { snooze: true, unsnooze: false, unread: true, archive: "archive", move: true, remove: true } },
     { name: "one not idle at its prompt: no mark as unread", threads: [atPrompt, live], want: { snooze: true, unsnooze: false, unread: false, archive: "archive", move: true, remove: true } },
-    { name: "an archived one idle at its prompt: no mark as unread", threads: [atPrompt, { ...atPrompt, archivedAtMs: 1 }], want: { snooze: true, unsnooze: false, unread: false, archive: null, move: true, remove: true } },
+    { name: "an archived one idle at its prompt: no mark as unread", threads: [atPrompt, { ...atPrompt, archivedAtMs: 1, tabOpen: true }], want: { snooze: true, unsnooze: false, unread: false, archive: null, move: true, remove: true } },
     { name: "nothing selected: nothing", threads: [], want: { snooze: false, unsnooze: false, unread: false, archive: null, move: false, remove: false } },
   ])("$name", ({ threads, want }) => {
     expect(bulkMenuItems(threads)).toEqual(want);

@@ -72,6 +72,7 @@ import {
   loadBranches,
   restoreAttachments,
   settleStaging,
+  takeDraft,
   updateDraft,
   useComposeStore,
   type AttachmentRecord,
@@ -303,9 +304,62 @@ function followSpace(now: string): void {
   if (now && own && (!cur || (cur.phase === "idle" && isDraftEmpty(cur)))) moveEntry(SPACE_KEY + now, HOME_KEY);
 }
 
+/**
+ * The unsent drafts of threads archived while the list was watched, by thread id, their
+ * attachments' object URLs alive: the put-away toast's Undo puts one back (restoreArchivedDraft).
+ * Memory only, and only the last PARK_MAX; nothing else brings one back (archiving drops the text,
+ * docs/notes/put-away-undo.md).
+ */
+const parked = new Map<string, Draft>();
+/** How many archived threads' drafts are parked at most; the oldest goes first. */
+export const PARK_MAX = 20;
+
+function revokeDraft(d: Pick<Draft, "attachments">): void {
+  for (const a of d.attachments) if (a.url) URL.revokeObjectURL(a.url);
+}
+
+function unpark(id: string): void {
+  const d = parked.get(id);
+  if (!d) return;
+  parked.delete(id);
+  revokeDraft(d);
+}
+
+function park(id: string, d: Draft | null): void {
+  unpark(id);
+  if (!d) return;
+  parked.set(id, d);
+  for (const old of parked.keys()) {
+    if (parked.size <= PARK_MAX) break;
+    unpark(old);
+  }
+}
+
+/**
+ * Puts back the draft thread id had when it was archived (the put-away toast's Undo), unless
+ * something was typed into its composer since: then that stays and the old one goes. Once.
+ */
+export function restoreArchivedDraft(id: string): void {
+  const d = parked.get(id);
+  if (!d) return;
+  parked.delete(id);
+  const key = threadDraftKey(id);
+  const cur = useComposeStore.getState().drafts[key];
+  if (cur && !isDraftEmpty(cur)) {
+    revokeDraft(d);
+    return;
+  }
+  updateDraft(key, d);
+}
+
+function clearParked(): void {
+  for (const id of [...parked.keys()]) unpark(id);
+}
+
 /** Forgets what is in flight: drafts being started, waiting labels and clears (tests). */
 export function resetComposerDrafts(): void {
   homeSpace = "";
+  clearParked();
   for (const t of [...labelTimers.values(), ...clearTimers.values()]) clearTimeout(t);
   labelTimers.clear();
   clearTimers.clear();
@@ -645,6 +699,7 @@ function listedIds(s: Pick<LayoutState, "spaces">): Set<string> {
 export function startComposerDrafts(): () => void {
   homeSpace = "";
   restored.clear();
+  clearParked();
   const stored = readStored();
   const restore = (key: string, kept: string, rec: DraftRecord | undefined) => {
     if (useComposeStore.getState().drafts[key]) return;
@@ -679,17 +734,21 @@ export function startComposerDrafts(): () => void {
   window.addEventListener("pagehide", write);
   // A thread removed, or archived while the list is watched, takes its unsent text with it (once
   // the list is in: before, every thread is unknown). Archiving is the change, not the state: an
-  // archived thread opened and typed into keeps its text (sending it unarchives the thread).
+  // archived thread opened and typed into keeps its text (sending it unarchives the thread). An
+  // archived thread's draft is parked for the put-away toast's Undo (restoreArchivedDraft).
   let lastById: ThreadsData["byId"] | null = null;
   const pruneThreads = (s: Pick<ThreadsData, "byId"> & { loaded: boolean }) => {
     if (!s.loaded) return;
     const was = lastById;
     lastById = s.byId;
+    for (const id of [...parked.keys()]) if (!s.byId[id]) unpark(id);
+    for (const [id, t] of Object.entries(s.byId)) {
+      if (t.archivedAtMs === null || was?.[id]?.archivedAtMs !== null) continue;
+      const d = takeDraft(threadDraftKey(id));
+      park(id, d && !isDraftEmpty(d) ? d : null);
+    }
     for (const key of Object.keys(useComposeStore.getState().drafts)) {
-      if (!key.startsWith(THREAD_KEY)) continue;
-      const id = key.slice(THREAD_KEY.length);
-      const t = s.byId[id];
-      if (!t || (t.archivedAtMs !== null && was?.[id]?.archivedAtMs === null)) clearDraft(key);
+      if (key.startsWith(THREAD_KEY) && !s.byId[key.slice(THREAD_KEY.length)]) clearDraft(key);
     }
   };
   const prune = (s: LayoutState) => {

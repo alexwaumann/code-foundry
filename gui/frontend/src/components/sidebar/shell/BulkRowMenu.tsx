@@ -4,6 +4,7 @@ import { ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSepar
 import { SpaceIcon } from "@/components/shell/SpaceIcon";
 import { SnoozePresetItems } from "@/components/snooze/SnoozeMenu";
 import { bulkMenuItems, bulkSpaceChoices } from "@/lib/bulkMenu";
+import { openThreadTab } from "@/shell/drag/threadSource";
 import { archiveThreads, markThreadsUnread, moveThreadsToNewSpace, moveThreadsToSpace, removeThreads, snoozeThreads } from "@/stores/bulkThreadActions";
 import { spaceOfThread, useLayoutStore } from "@/stores/layout";
 import { useThreadsStore } from "@/stores/threads";
@@ -67,8 +68,9 @@ function BulkSpaceItems({ ids }: { ids: readonly string[] }) {
  * once for all of them where the single one asks, and drops the selection once it ran.
  */
 export function BulkRowMenu({ ids }: { ids: readonly string[] }) {
-  const facts = useThreadsStore(useShallow((s) => ids.flatMap((id) => (s.byId[id] ? [s.byId[id]] : []))));
-  const items = bulkMenuItems(facts);
+  const threads = useThreadsStore(useShallow((s) => ids.map((id) => s.byId[id])));
+  const open = useLayoutStore(useShallow((s) => ids.map((id) => openThreadTab(s, id) !== undefined)));
+  const items = bulkMenuItems(threads.flatMap((t, i) => (t ? [{ ...t, tabOpen: open[i] ?? false }] : [])));
   return (
     <ContextMenuContent data-testid="bulk-menu" data-count={ids.length}>
       <ContextMenuLabel className="text-caption text-cf-text-muted" data-testid="bulk-menu-count">

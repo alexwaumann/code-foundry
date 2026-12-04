@@ -46,7 +46,11 @@ should hold only what the user works on now, so clearing several threads must be
   The menu offers only what applies to every one, by the row menu's rules: no Snooze ▸ while one is
   being set up, Unsnooze only when all are snoozed or saved, Save for later left out once one is
   saved, Archive or Unarchive only when all are alike. Move to space ▸ marks a space "here" (and
-  disables it) only when every one lives there, and moves only those that do not.
+  disables it) only when every one lives there, and moves only those that do not. It is not
+  offered while one of them is archived with no tab open (`lib/threadSpace.ts livesInNoSpace`, the
+  drag's rule): such a thread lives in no space, the move had no visible effect, and unarchiving
+  put it in the current space anyway. The single row menu follows the same rule; an archived thread
+  whose tab is open keeps the item.
 - **One command, one question.** Every bulk action is one registry command given `ids`
   (`thread.archive` and `thread.remove` had it; `thread.snooze` and `thread.space.move` gained it).
   The daemon's DynamicConfirm asks once: archive and snooze name the count and the busy ones, remove

@@ -30,6 +30,9 @@ const { resetLayout } = await import("./layout");
 const { handleKeyDown, installKeybindings } = await import("@/keys/bindings");
 const { useUiStore } = await import("./ui");
 const { layoutOf, pane, row, seedLayout, space, tab } = await import("@/test/shellLayout");
+const { resetComposerDrafts, startComposerDrafts } = await import("@/shell/composerDrafts");
+const { getDraft, updateDraft, useComposeStore } = await import("./compose");
+const { threadDraftKey } = await import("@/lib/threadDraft");
 
 // Wednesday 2026-11-18, 2:12 PM local.
 const NOW = new Date(2026, 10, 18, 14, 12).getTime();
@@ -114,6 +117,16 @@ describe("the toast's words", () => {
     [["a", "b", "c", "d", "e"], "a, b and 3 more"],
   ])("description of %j: %s", (names, want) => {
     expect(undoDescription(names)).toBe(want);
+  });
+
+  it.each([
+    { names: ["Alpha Lead"], workers: 1, want: "Alpha Lead and its worker thread" },
+    { names: ["Alpha Lead"], workers: 2, want: "Alpha Lead and its 2 worker threads" },
+    { names: ["a", "b"], workers: 1, want: "a and b and 1 worker thread" },
+    { names: ["a", "b", "c"], workers: 2, want: "a, b and 1 more and 2 worker threads" },
+    { names: ["a", "b"], workers: 0, want: "a and b" },
+  ])("description of $names with $workers workers: $want", ({ names, workers, want }) => {
+    expect(undoDescription(names, workers)).toBe(want);
   });
 });
 
@@ -291,6 +304,102 @@ describe("Undo", () => {
       ]);
     });
     expect(invoked().some((c) => c.name === "tab.focus")).toBe(false);
+  });
+
+  describe("what an archive took with it", () => {
+    /** s-1 leads: w-1 and w-3 are its workers, w-2 is w-1's; w-3 was archived before. s-2 stands alone. */
+    beforeEach(() => {
+      const t = (id: string, name: string, more: Partial<ThreadView>) => ({ ...thread(id, name), createdBy: "", pinned: false, ...more });
+      useThreadsStore.setState({
+        byId: {
+          "s-1": t("s-1", "Alpha Lead", { pinned: true }),
+          "s-2": t("s-2", "Write docs", {}),
+          "w-1": t("w-1", "Worker one", { createdBy: "s-1" }),
+          "w-2": t("w-2", "Sub-worker", { createdBy: "w-1" }),
+          "w-3": t("w-3", "Old worker", { createdBy: "s-1", archivedAtMs: 1 }),
+        },
+        order: ["s-1", "s-2", "w-1", "w-2", "w-3"],
+      });
+    });
+    /** The daemon's archive as the window hears of it: these threads are archived now. */
+    const archivedNow = (...ids: string[]) => {
+      const byId = { ...useThreadsStore.getState().byId };
+      for (const id of ids) byId[id] = { ...byId[id], archivedAtMs: 7 } as ThreadView;
+      useThreadsStore.setState({ byId });
+    };
+
+    it("brings back the workers it archived, never one archived before, then the pin; the toast names them", async () => {
+      await archiveThread("s-1", true);
+      expect(lastUndo().description).toMatchObject({ props: { children: "Alpha Lead and its 2 worker threads" } });
+      archivedNow("s-1", "w-1", "w-2");
+      invokeCommand.mockClear();
+      runUndo();
+      await vi.waitFor(() => {
+        expect(invoked()).toEqual([
+          { name: "thread.archive", args: { archived: "false", ids: "s-1,w-1,w-2" } },
+          { name: "thread.pin", args: { id: "s-1", pinned: "true" } },
+        ]);
+      });
+    });
+
+    it("leaves out a worker no longer archived when Undo runs (unarchived meanwhile, or its archive failed)", async () => {
+      await archiveThread("s-1", true);
+      archivedNow("s-1", "w-1");
+      invokeCommand.mockClear();
+      runUndo();
+      await vi.waitFor(() => {
+        expect(invoked()).toContainEqual({ name: "thread.archive", args: { archived: "false", ids: "s-1,w-1" } });
+      });
+    });
+
+    it("pins nothing that was not pinned; a worker picked with its lead is listed once", async () => {
+      await archiveThreads(["s-2", "w-1"], true);
+      expect(lastUndo().description).toMatchObject({ props: { children: "Write docs and Worker one and 1 worker thread" } });
+      archivedNow("s-2", "w-1", "w-2");
+      invokeCommand.mockClear();
+      runUndo();
+      await vi.waitFor(() => {
+        expect(invoked()).toEqual([{ name: "thread.archive", args: { archived: "false", ids: "s-2,w-1,w-2" } }]);
+      });
+    });
+
+    it("a snooze's Undo wakes the thread alone: no workers, no pin", async () => {
+      await snoozeThread("s-1", TOMORROW_9);
+      expect(lastUndo().description).toMatchObject({ props: { children: "Alpha Lead" } });
+      invokeCommand.mockClear();
+      runUndo();
+      await vi.waitFor(() => {
+        expect(invoked()).toEqual([{ name: "thread.snooze", args: { clear: "true", id: "s-1" } }]);
+      });
+    });
+  });
+
+  it("puts the unsent draft back before the thread's tab opens again", async () => {
+    useThreadsStore.setState({ loaded: true });
+    const stopDrafts = startComposerDrafts();
+    try {
+      await seedLayout(layoutOf([space(pane("p-1", [tab("t-1", "thread", "s-1")]), "p-1")]));
+      updateDraft(threadDraftKey("s-1"), { text: "one more thing" });
+      await archiveThread("s-1", true);
+      // The archive's event, after the command's answer (the toast shows on the answer).
+      useThreadsStore.setState({ byId: { ...useThreadsStore.getState().byId, "s-1": thread("s-1", "Fix the login bug", true) } });
+      expect(useComposeStore.getState().drafts[threadDraftKey("s-1")]).toBeUndefined();
+      await seedLayout(layoutOf([space(pane("p-1", [tab("t-c", "compose")]), "p-1")], 2));
+      let atOpen = "";
+      applyLayoutOp.mockImplementationOnce(() => {
+        atOpen = getDraft(threadDraftKey("s-1")).text;
+        return Promise.resolve({ rev: 0 });
+      });
+      runUndo();
+      await vi.waitFor(() => {
+        expect(applyLayoutOp).toHaveBeenCalled();
+      });
+      expect(atOpen).toBe("one more thing");
+    } finally {
+      stopDrafts();
+      resetComposerDrafts();
+      useComposeStore.setState({ drafts: {} });
+    }
   });
 
   it("leaves an unarchived thread closed when its tab was not open", async () => {

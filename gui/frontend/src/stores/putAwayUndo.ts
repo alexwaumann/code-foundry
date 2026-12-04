@@ -15,7 +15,10 @@
  * Undo runs thread.snooze --clear or thread.archive --archived false (with ids for several). A
  * woken thread's tab comes back where the snooze closed it (the daemon's layout, in place of the
  * New thread tab the snooze left when nothing was typed in it); an unarchived thread's tab is
- * opened again here, where it was. The thread whose tab had the focus gets it back.
+ * opened again here, where it was. The thread whose tab had the focus gets it back. An archive's
+ * Undo also brings back what the archive took with it: the worker threads it archived (those
+ * below the thread that were live then and are still archived), the pin, and the unsent draft
+ * (shell/composerDrafts.ts restoreArchivedDraft).
  */
 import { createElement } from "react";
 import { AlarmClock, Archive, Bookmark } from "lucide-react";
@@ -24,6 +27,8 @@ import { applyLayoutOp } from "@/api/layout";
 import { dismissNotice, notify } from "@/lib/notify";
 import { snoozeUntilPhrase } from "@/lib/snooze";
 import { focusTabNow, runLayoutCommand } from "@/shell/commands";
+import { createdUnder } from "@/lib/inSidebar";
+import { restoreArchivedDraft } from "@/shell/composerDrafts";
 import { runCommandForResult, watchCommands } from "./commands";
 import { useLayoutStore, type LayoutState, type TabEntry } from "./layout";
 import { focusedTab } from "./selectionBridge";
@@ -65,6 +70,10 @@ export interface PutAway extends PutAwayAction {
   places: Record<string, TabPlace>;
   /** The thread the window opened in the place of the last one put away (stores/nextThread.ts); absent: none. */
   next?: string;
+  /** An archive's threads that were pinned then (the archive unpins them). */
+  pinned?: string[];
+  /** An archive's worker threads: every thread below one of `ids`, not one of them, live then (the archive takes them with it). */
+  workers?: string[];
 }
 
 function idsOf(args: Readonly<Record<string, string>>, ctx: UiContextView): string[] {
@@ -112,12 +121,17 @@ export function undoTitle(p: PutAwayAction, now: number): string {
   }
 }
 
-/** The thread's name; for several, the first two and how many more ("a, b and 3 more"). */
-export function undoDescription(names: readonly string[]): string {
+/**
+ * The thread's name; for several, the first two and how many more ("a, b and 3 more"). With
+ * workers the archive took along: "Lead and its 2 worker threads" for one thread, "a and b and
+ * 2 worker threads" for several.
+ */
+export function undoDescription(names: readonly string[], workers = 0): string {
   const [a = "", b = "", ...rest] = names;
-  if (names.length <= 1) return a;
-  if (names.length === 2) return `${a} and ${b}`;
-  return `${a}, ${b} and ${String(rest.length)} more`;
+  const picked = names.length <= 1 ? a : names.length === 2 ? `${a} and ${b}` : `${a}, ${b} and ${String(rest.length)} more`;
+  if (workers === 0) return picked;
+  const counted = workers === 1 ? "worker thread" : `${String(workers)} worker threads`;
+  return names.length <= 1 ? `${picked} and its ${counted}` : `${picked} and ${workers === 1 ? "1 " : ""}${counted}`;
 }
 
 const ICONS = { snooze: AlarmClock, save: Bookmark, archive: Archive } as const;
@@ -153,7 +167,7 @@ export function showUndo(p: PutAway, now = Date.now()): void {
     position: "bottom-left",
     icon: createElement(ICONS[p.kind]),
     title: undoTitle(p, now),
-    description: createElement("span", { className: "block truncate", "data-undo-names": "" }, undoDescription(p.names)),
+    description: createElement("span", { className: "block truncate", "data-undo-names": "" }, undoDescription(p.names, p.workers?.length ?? 0)),
     action: {
       label: "Undo",
       chord: UNDO_CHORD,
@@ -201,8 +215,15 @@ export function undoCommands(p: PutAwayAction): { name: string; args: Record<str
 
 async function undo(p: PutAway): Promise<void> {
   const { name, args } = undoCommands(p);
-  if (!(await onIds(name, args, p.ids))) return;
+  // An archive's workers come back with it in the same command: those still archived (one
+  // unarchived meanwhile, or whose archive failed, is left as it is).
+  const workers = (p.workers ?? []).filter(isArchived);
+  if (!(await onIds(name, args, [...p.ids, ...workers]))) return;
   if (p.kind === "archive") {
+    // After the unarchive, so it only pins (thread.pin --pinned true on an archived thread unarchives it).
+    for (const id of p.pinned ?? []) await runCommandForResult("thread.pin", { id, pinned: "true" }, { ctx: threadContext(id), quiet: true });
+    // Before the tabs open, so each opens with its text.
+    for (const id of p.ids) restoreArchivedDraft(id);
     for (const id of p.ids) await reopen(id, p.places[id], p.focused === id);
     return;
   }
@@ -296,6 +317,19 @@ function snapshot(a: PutAwayAction, next = ""): PutAway {
     focused: front?.kind === "thread" && a.ids.includes(front.thread) ? front.thread : "",
     places,
     ...(next ? { next } : {}),
+    ...(a.kind === "archive" ? archiveTakes(a.ids) : {}),
+  };
+}
+
+/** What archiving ids takes beyond their tabs: their pins, and the live threads below them (the daemon's cascade, the createdBy tree). */
+function archiveTakes(ids: readonly string[]): Pick<PutAway, "pinned" | "workers"> {
+  const byId = useThreadsStore.getState().byId;
+  const picked = new Set(ids);
+  return {
+    pinned: ids.filter((id) => byId[id]?.pinned === true),
+    workers: Object.values(byId)
+      .filter((t) => !picked.has(t.id) && t.archivedAtMs === null && ids.some((root) => createdUnder(byId, t.id, root)))
+      .map((t) => t.id),
   };
 }
 

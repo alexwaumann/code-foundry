@@ -58,6 +58,29 @@ putting away the thread a pane showed should not rearrange the window: the pane 
   else `thread.open --pane --index` (quiet; refused when the pane moved space), else plain
   `thread.open`. A thread with no tab open stays closed, as an unarchive leaves it. Its process and
   terminals the archive ended do not come back (accepted).
+* **What the archive took with it** (a fuzz pass found Undo left these behind). Before the command
+  runs, the watcher also records which of the threads were pinned, and their workers: every thread
+  below one of them in the `createdBy` tree (`createdUnder`, the daemon's cascade rule) that is live
+  then and not itself picked. Undo unarchives the picked threads and those workers still archived
+  in one `thread.archive --archived false --ids` (a worker archived before, or unarchived meanwhile,
+  or whose archive failed, is left as it is), then `thread.pin --pinned true` for each pinned one
+  (after the unarchive, so it only pins), then puts each picked thread's unsent draft back, before
+  its tab opens. The toast's description names the workers: "Alpha Lead and its 2 worker threads",
+  "a and b and 1 worker thread"; the title still counts what the user picked. Workers' tabs are not
+  reopened. All of it is in the window: no proto or daemon change.
+* **The draft is parked, not cleared** (`shell/composerDrafts.ts`). On a thread's change into
+  archived the prune takes its non-empty draft out with its attachments' object URLs alive
+  (`takeDraft`) into a memory map; `restoreArchivedDraft(id)` (Undo only) puts it back unless
+  something was typed into the thread since, then the parked one is revoked. Once per archive, the
+  last 20 at most (oldest revoked), emptied on start, revoked when the thread leaves the list. Any
+  other unarchive (a menu, the CLI) still brings no text back: archiving drops unsent text, as
+  `fuzz-2026-11-15-drafts.md` says. The archive's event reaches the window before the toast can be
+  clicked (the toast shows on the command's answer, which follows the commit); checked against a
+  dev daemon. Should the event come after Undo, the restore finds nothing and the text is lost, as
+  before.
+* **Accepted limits.** A worker started below the thread while the archive ran (the daemon's
+  second cascade pass) is not in the window's record and stays archived after Undo. A window
+  reload within the toast's five seconds loses the parked draft (memory only).
 
 ## Keys (keys/bindings.ts, "Key precedence" item 0)
 

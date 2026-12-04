@@ -4,13 +4,15 @@
  * (components/thread/ThreadMenuItems.tsx): no Snooze ▸ while one of them is still being set up,
  * Unsnooze only when all are snoozed (or saved), Mark as unread only when every one can be marked
  * (lib/markUnread.ts), Unarchive instead of Archive when all are archived, neither when they are
- * mixed. Move to space ▸ and Remove apply to any thread.
+ * mixed. Move to space ▸ for any thread that lives in a space: not while one of them is archived
+ * with no tab open (lib/threadSpace.ts, the drag's rule). Remove applies to any thread.
  */
 import { canMarkUnread, type MarkUnreadFacts } from "./markUnread";
 import { isSnoozed } from "./snooze";
+import { livesInNoSpace } from "./threadSpace";
 
-/** What the rules read of one selected thread (stores/threads' entry). */
-export type BulkThreadFacts = MarkUnreadFacts;
+/** What the rules read of one selected thread (stores/threads' entry, and whether its tab is open: absent, not open). */
+export type BulkThreadFacts = MarkUnreadFacts & { tabOpen?: boolean };
 
 export interface BulkMenuItems {
   snooze: boolean;
@@ -30,7 +32,7 @@ export function bulkMenuItems(threads: readonly BulkThreadFacts[]): BulkMenuItem
     unsnooze: all(isSnoozed),
     unread: all(canMarkUnread),
     archive: all((t) => !archived(t)) ? "archive" : all(archived) ? "unarchive" : null,
-    move: threads.length > 0,
+    move: all((t) => !livesInNoSpace(archived(t), t.tabOpen === true)),
     remove: threads.length > 0,
   };
 }

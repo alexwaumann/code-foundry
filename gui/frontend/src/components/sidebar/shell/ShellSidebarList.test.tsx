@@ -444,6 +444,20 @@ describe("the shell sidebar list", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { name: "an Archived row with no tab open has no Move to space ▸ (it lives in no space)", open: false },
+    { name: "an Archived row whose tab is open keeps Move to space ▸", open: true },
+  ])("$name", async ({ open }) => {
+    useUiStore.setState({ archivedCollapsed: false });
+    setThreads(thread({ id: "s-1" }), thread({ id: "s-7", name: "Old", archivedAtMs: 1 }));
+    const tabs = open ? [tab("t-1", "thread", "s-1"), tab("t-7", "thread", "s-7")] : [tab("t-1", "thread", "s-1")];
+    await seedLayout({ ...layoutOf([space(pane("p-1", tabs), "p-1")]), rev: 2 });
+    render(<ShellSidebarList bodyHeight={800} />);
+    fireEvent.contextMenu(rowOf("s:s-7"));
+    const menu = await screen.findByTestId("row-menu");
+    expect(within(menu).queryByTestId("row-menu-move-to-space") !== null).toBe(open);
+  });
+
   it("lists the current space's threads and follows a space switch; Needs you keeps every space's asks", async () => {
     const two = (current: string) => ({
       ...layoutOf([space(pane("p-1", [tab("t-1", "thread", "s-1")]), "p-1"), space(null, "", { id: "sp-b", name: "Review" })]),
@@ -860,12 +874,12 @@ describe("selecting several rows (docs/notes/sidebar-bulk-select.md)", () => {
     {
       name: "archived and snoozed together: no Archive or Unarchive, no Unsnooze",
       threads: [thread({ id: "s-7", name: "Old", archivedAtMs: 1 }), thread({ id: "s-8", name: "Later", snoozedUntilMs: Date.now() + 3_600_000 })],
-      want: ["Snooze", "Move to space", "Remove"],
+      want: ["Snooze", "Remove"],
     },
     {
-      name: "all archived: Unarchive",
+      name: "all archived, no tab open: Unarchive, no Move to space (they live in no space)",
       threads: [thread({ id: "s-7", name: "Old", archivedAtMs: 1 }), thread({ id: "s-8", name: "Older", archivedAtMs: 2 })],
-      want: ["Snooze", "Move to space", "Unarchive", "Remove"],
+      want: ["Snooze", "Unarchive", "Remove"],
     },
     {
       name: "all snoozed: Unsnooze",
