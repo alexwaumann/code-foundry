@@ -205,10 +205,19 @@ function inFooter(row: ShellRow): boolean {
  * thread row, drafts and headers skipped. On the collapsed rail (`rail`) only the Needs you and
  * Active icons are on screen, so the footers' rows (in cards behind their section icons) are not
  * walked; the rail is drawn with every section open (listRows.ts `expandAll`), and so are its rows
- * here.
+ * here. The one source for the jump and for the numbers the sidebar shows while cmd is held
+ * (docs/notes/sidebar-jump-numbers.md).
  */
 export function jumpOrder(rows: readonly ShellRow[], rail = false): string[] {
   return rows.flatMap((r) => (r.kind === "thread" && !(rail && inFooter(r)) ? [r.threadId] : []));
+}
+
+/** How many threads cmd+1..9 reach. */
+export const JUMP_KEYS = 9;
+
+/** The number cmd+N jumps to, by thread id: the first nine of `order` (jumpOrder), 1 to 9. */
+export function jumpDigits(order: readonly string[]): ReadonlyMap<string, number> {
+  return new Map(order.slice(0, JUMP_KEYS).map((id, i) => [id, i + 1]));
 }
 
 /**

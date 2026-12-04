@@ -10,6 +10,7 @@ import { useThreadDrag } from "@/shell/drag/draggable";
 import { useThreadTilt, type Tilt } from "@/stores/arrivals";
 import { useNeedsStore } from "@/stores/needs";
 import { useThreadsStore } from "@/stores/threads";
+import { JumpHint } from "../JumpHint";
 import { RowTooltipsEnabled } from "../rowTooltips";
 import { ThreadTooltip } from "../SidebarRow";
 import { railDraftLook, railThreadLook, railTileClass, type RailLook } from "./railLook";
@@ -28,6 +29,8 @@ interface RailRowProps<R> {
   row: R;
   selected: boolean;
   cursor: boolean;
+  /** cmd+N's number while cmd is held, for the first nine icons cmd+1..9 reach; else null. */
+  jump?: number | null;
   onActivate: (row: ShellRow) => void;
 }
 
@@ -47,7 +50,7 @@ function PinMark({ id }: { id: string }) {
   );
 }
 
-const RailThreadRow = memo(function RailThreadRow({ row, selected, cursor, onActivate }: RailRowProps<ShellThreadRow>) {
+const RailThreadRow = memo(function RailThreadRow({ row, selected, cursor, jump = null, onActivate }: RailRowProps<ShellThreadRow>) {
   const id = row.threadId;
   const needs = row.section === "needs";
   const cards = useContext(RowTooltipsEnabled);
@@ -71,14 +74,19 @@ const RailThreadRow = memo(function RailThreadRow({ row, selected, cursor, onAct
       data-row-key={row.key}
       data-section={row.section}
       data-cursor={cursor || undefined}
+      data-jump={jump ?? undefined}
       data-testid="rail-row"
       className={cn(railTileClass(selected, cursor), dragging && "opacity-60")}
       onClick={() => {
         onActivate(row);
       }}
     >
-      <Glyph look={look} tilt={tilt} />
-      <PinMark id={id} />
+      {/* While cmd+1..9's number shows, it takes the icon's place: the icon and its pin are hidden, not removed. */}
+      <span className={cn("contents", jump !== null && "invisible")} data-testid="rail-row-glyph">
+        <Glyph look={look} tilt={tilt} />
+        <PinMark id={id} />
+      </span>
+      {jump !== null && <JumpHint n={jump} className="inset-0 m-auto" />}
     </div>
   );
   if (!needs) return <ThreadTooltip id={id}>{body}</ThreadTooltip>;
@@ -117,8 +125,8 @@ const RailDraftRow = memo(function RailDraftRow({ row, selected, cursor, onActiv
 });
 
 /** One row of Needs you or Active as its icon; headers are not drawn on the rail. */
-export function RailRowView({ row, selected, cursor, onActivate }: RailRowProps<ShellRow>) {
+export function RailRowView({ row, selected, cursor, jump = null, onActivate }: RailRowProps<ShellRow>) {
   if (row.kind === "draft") return <RailDraftRow row={row} selected={selected} cursor={cursor} onActivate={onActivate} />;
   if (row.kind !== "thread" || row.section === "working" || row.section === "snoozed" || row.section === "archived") return null;
-  return <RailThreadRow row={row} selected={selected} cursor={cursor} onActivate={onActivate} />;
+  return <RailThreadRow row={row} selected={selected} cursor={cursor} jump={jump} onActivate={onActivate} />;
 }

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildShellSections, jumpOrder, shellRows, shellThreadOrder, type ShellListOptions, type ShellListThread } from "./shellSections";
+import { buildShellSections, jumpDigits, jumpOrder, shellRows, shellThreadOrder, type ShellListOptions, type ShellListThread } from "./shellSections";
 
-/** cmd+1..9's order: the expanded list's rows as drawn, or the rail's icons. */
+/**
+ * cmd+1..9's order and the numbers the sidebar shows while cmd is held
+ * (docs/notes/sidebar-jump-numbers.md): one order for both, the expanded list's rows as drawn or
+ * the rail's icons.
+ */
 
 const t = (id: string, o: Partial<ShellListThread> = {}): ShellListThread => ({ id, pinned: false, group: "idle", archivedAtMs: null, snoozedUntilMs: null, spaceId: "A", ...o });
 
@@ -37,5 +41,21 @@ describe("shellThreadOrder", () => {
 
   it("the rail: every Needs you and Active icon, whatever the expanded list has collapsed, and no footer row", () => {
     expect(shellThreadOrder(WORLD, { ...OPTS, needsCollapsed: true, activeCollapsed: true, snoozedCollapsed: false }, true)).toEqual(["ask-a", "pin-a", "done-a", "idle-a"]);
+  });
+});
+
+describe("jumpDigits", () => {
+  it("numbers the first nine, 1 to 9, and nothing after", () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `t-${String(i + 1)}`);
+    const d = jumpDigits(ids);
+    expect([...d.entries()]).toEqual(ids.slice(0, 9).map((id, i) => [id, i + 1]));
+    expect(d.has("t-10")).toBe(false);
+  });
+
+  it("fewer than nine: each one its place", () => {
+    expect([...jumpDigits(["a", "b"]).entries()]).toEqual([
+      ["a", 1],
+      ["b", 2],
+    ]);
   });
 });

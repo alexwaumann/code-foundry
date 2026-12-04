@@ -34,6 +34,8 @@ import { openNeedsPopup, useNeedsStore } from "@/stores/needs";
 import { useOpenRequests } from "@/stores/thread";
 import { useRowMultiSelected } from "@/stores/sidebarSelection";
 import { MultiSelectEnabled, type ClickMods } from "./multiSelect";
+import { JumpHint } from "../JumpHint";
+import { HIDDEN_UNDER_JUMP } from "../jumpHints";
 
 /**
  * The shell sidebar's rows (docs/notes/shell-model.md, "Sidebar"; docs/notes/shell-16-sidebar.md):
@@ -51,10 +53,22 @@ function threadFill(selected: boolean, picked: boolean): string {
   return selected ? "bg-cf-sidebar-row-selected text-cf-sidebar-foreground" : "text-cf-sidebar-foreground/90 hover:bg-cf-sidebar-row-hover";
 }
 
+/** A thread row's fill as a layer under cmd+1..9's number (JumpHint `under`): the same as threadFill's background. */
+function fillUnder(selected: boolean, picked: boolean): string {
+  if (picked) return "bg-cf-accent-surface";
+  return selected ? "bg-cf-sidebar-row-selected" : "group-hover/row:bg-cf-sidebar-row-hover";
+}
+
+/** cmd+1..9's number at a row's right, centred on the row, while cmd is held (JumpHint). */
+function RowJumpHint({ n, selected, picked }: { n: number | null; selected: boolean; picked: boolean }) {
+  if (n === null) return null;
+  return <JumpHint n={n} under={fillUnder(selected, picked)} className="top-1/2 right-2 -translate-y-1/2" />;
+}
+
 /** A row's box: the classic row's colours, the lines stacked. */
 function rowClass(selected: boolean, cursor: boolean, draft = false, picked = false): string {
   return cn(
-    "group/row flex h-full cursor-default flex-col rounded-md px-2 py-1 text-body-sm select-none",
+    "group/row relative flex h-full cursor-default flex-col rounded-md px-2 py-1 text-body-sm select-none",
     // A draft keeps a light amber tint at all times, stronger on hover and when selected (docs/notes/shell-model.md, "Drafts").
     draft ? (selected ? "bg-cf-warning/20 text-cf-sidebar-foreground" : "bg-cf-warning-surface text-cf-sidebar-foreground/90 hover:bg-cf-warning/15") : threadFill(selected, picked),
     cursor && "group-focus:ring-1 group-focus:ring-cf-focus group-focus:ring-inset",
@@ -310,7 +324,7 @@ function NeedsLines({ id, anchor }: { id: string; anchor: string }) {
     <span className="flex min-w-0 flex-col" data-testid="thread-body" data-needs>
       <span className="flex h-4 min-w-0 items-center text-caption-sm" data-testid="row-line-1">
         <PlaceLabel id={id} />
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-1.5">
+        <span className={cn("ml-auto flex shrink-0 items-center gap-1.5 pl-1.5", HIDDEN_UNDER_JUMP)}>
           <AskWorking id={id} />
           <AskKind id={id} />
         </span>
@@ -335,6 +349,8 @@ interface RowProps<R> {
   row: R;
   selected: boolean;
   cursor: boolean;
+  /** cmd+N's number while cmd is held, for the first nine threads cmd+1..9 reach; else null or absent. */
+  jump?: number | null;
   /** The row's click; a thread row passes its modifier keys (cmd and shift select: ThreadListbox). */
   onActivate: (row: R, mods?: ClickMods) => void;
 }
@@ -344,7 +360,7 @@ interface RowProps<R> {
  * while the thread lives in the current space, and onto a space tab whatever its space. Live rows
  * keep the classic hover card; a Needs you row has the inbox's (components/needs/NeedsCard.tsx).
  */
-export const ShellThreadRowView = memo(function ShellThreadRowView({ row, selected, cursor, onActivate }: RowProps<ShellThreadRow>) {
+export const ShellThreadRowView = memo(function ShellThreadRowView({ row, selected, cursor, jump = null, onActivate }: RowProps<ShellThreadRow>) {
   const id = row.threadId;
   const needs = row.section === "needs";
   const anchor = `sidebar:${id}`;
@@ -368,6 +384,7 @@ export const ShellThreadRowView = memo(function ShellThreadRowView({ row, select
       data-cursor={cursor || undefined}
       data-elsewhere={elsewhere || undefined}
       data-picked={picked || undefined}
+      data-jump={jump ?? undefined}
       className={cn(rowClass(selected, cursor, false, picked), dragging && "opacity-60")}
       onClick={(e) => {
         onActivate(row, e);
@@ -377,6 +394,7 @@ export const ShellThreadRowView = memo(function ShellThreadRowView({ row, select
       }}
     >
       {needs ? <NeedsLines id={id} anchor={anchor} /> : <ThreadLines id={id} cursor={cursor} />}
+      <RowJumpHint n={jump} selected={selected} picked={picked} />
     </div>
   );
   if (!needs) return <ThreadTooltip id={id}>{body}</ThreadTooltip>;
@@ -395,7 +413,7 @@ export const ShellThreadRowView = memo(function ShellThreadRowView({ row, select
  * space tab only while its tab is open (shell/drag/threadSource.ts). A drop never unarchives or
  * unsnoozes. A click opens the thread as before.
  */
-export const ShellQuietRowView = memo(function ShellQuietRowView({ row, selected, cursor, onActivate }: RowProps<ShellThreadRow>) {
+export const ShellQuietRowView = memo(function ShellQuietRowView({ row, selected, cursor, jump = null, onActivate }: RowProps<ShellThreadRow>) {
   const id = row.threadId;
   const { setNodeRef, listeners, describedBy, dragging } = useThreadDrag(id);
   const picked = usePicked(id);
@@ -413,8 +431,9 @@ export const ShellQuietRowView = memo(function ShellQuietRowView({ row, selected
         data-section={row.section}
         data-cursor={cursor || undefined}
         data-picked={picked || undefined}
+        data-jump={jump ?? undefined}
         className={cn(
-          "group/row flex h-full cursor-default items-center gap-1.5 rounded-md px-2 text-body-sm select-none",
+          "group/row relative flex h-full cursor-default items-center gap-1.5 rounded-md px-2 text-body-sm select-none",
           threadFill(selected, picked),
           cursor && "group-focus:ring-1 group-focus:ring-cf-focus group-focus:ring-inset",
           dragging && "opacity-60",
@@ -427,6 +446,7 @@ export const ShellQuietRowView = memo(function ShellQuietRowView({ row, selected
         }}
       >
         <SingleLineLabel id={id} section={row.section === "archived" ? "archived" : "snoozed"} />
+        <RowJumpHint n={jump} selected={selected} picked={picked} />
       </div>
     </ThreadTooltip>
   );

@@ -25,6 +25,7 @@ import { PaletteButton, SettingsButton, UsageButton } from "../SidebarStatus";
 import { useSidebarDashboard } from "../useLinkedPrs";
 import { pullRequestsTip, useNeedsReviewCount } from "../useNeedsReviewCount";
 import { useShellListRows } from "../shell/listRows";
+import { useJumpDigits } from "../jumpHints";
 import { ThreadListbox } from "../shell/ThreadListbox";
 import { RailGroup, type RailScrollTo } from "./RailGroup";
 import { RAIL_NEEDS_MAX, RAIL_WIDTH, railSeparatorsBefore, railTileClass, type RailGroupName } from "./railLook";
@@ -207,8 +208,10 @@ function splitMain(main: readonly ShellRow[]): { needs: ShellRow[]; active: Shel
  * too, since only it knows which groups show.
  */
 function RailList() {
-  const { main, headers, footers } = useShellListRows({ expandAll: true });
+  const { rows, main, headers, footers } = useShellListRows({ expandAll: true });
   const { needs, active } = splitMain(main);
+  // While cmd is held: the number cmd+1..9 selects, on the icons they reach (the rail's order).
+  const jumps = useJumpDigits(rows, true);
   const ember = useShownEmberThreadId() !== "";
   const separators = railSeparatorsBefore({
     ember,
@@ -233,13 +236,13 @@ function RailList() {
             {needs.length > 0 && (
               <>
                 {separators.needs && <RailSeparator />}
-                <RailGroup rows={needs} selectedKey={selectedKey} cursorKey={cursorKey} onActivate={activate} scrollTo={scrollNeeds} maxIcons={RAIL_NEEDS_MAX} testId="rail-needs" />
+                <RailGroup rows={needs} selectedKey={selectedKey} cursorKey={cursorKey} jumps={jumps} onActivate={activate} scrollTo={scrollNeeds} maxIcons={RAIL_NEEDS_MAX} testId="rail-needs" />
               </>
             )}
             {active.length > 0 && (
               <>
                 {separators.active && <RailSeparator />}
-                <RailGroup rows={active} selectedKey={selectedKey} cursorKey={cursorKey} onActivate={activate} scrollTo={scrollActive} testId="rail-active" />
+                <RailGroup rows={active} selectedKey={selectedKey} cursorKey={cursorKey} jumps={jumps} onActivate={activate} scrollTo={scrollActive} testId="rail-active" />
               </>
             )}
           </>

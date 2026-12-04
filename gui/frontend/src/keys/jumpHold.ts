@@ -1,0 +1,102 @@
+/**
+ * cmd held alone shows cmd+1..9's numbers on the sidebar's threads (docs/notes/sidebar-jump-numbers.md).
+ *
+ * The numbers show once cmd (Meta) has been held for JUMP_HOLD_MS with no other modifier and no
+ * other key, so a chord (cmd+c, cmd+k, ctrl+cmd+1) never flashes them. Any other key, another
+ * modifier, a pointer press (cmd+click selects rows), cmd's release, the window losing focus or
+ * the page being hidden hides them at once; after a chord they wait for cmd to be pressed again.
+ */
+import { create } from "zustand";
+import { useUiStore } from "@/stores/ui";
+
+type UiState = ReturnType<typeof useUiStore.getState>;
+
+/** How long cmd is held alone before the numbers show. */
+export const JUMP_HOLD_MS = 250;
+
+interface JumpHoldState {
+  /** cmd has been held alone for JUMP_HOLD_MS and nothing has cancelled it since. */
+  held: boolean;
+}
+
+export const useJumpHoldStore = create<JumpHoldState>(() => ({ held: false }));
+
+/**
+ * Whether cmd+1..9 jump to the sidebar's threads: not while the project picker is open, which
+ * takes them for its rows. keys/bindings.ts handleKeyDown asks this before it runs a jump.
+ */
+export function digitsJumpToThreads(ui: Pick<UiState, "palette">): boolean {
+  return !(ui.palette.open && ui.palette.page === "projects");
+}
+
+/**
+ * Whether the numbers may show: cmd+1..9 jump (digitsJumpToThreads), and nothing sits over the
+ * sidebar or edits a row: no palette (any page; the project picker is one), no rename field.
+ */
+function hintsAllowed(ui: Pick<UiState, "palette" | "renamingThreadId">): boolean {
+  return digitsJumpToThreads(ui) && !ui.palette.open && ui.renamingThreadId === null;
+}
+
+/** Whether a modal dialog or sheet is open over the window (Radix marks an open one data-state="open"). */
+function modalOpen(doc: Document): boolean {
+  return doc.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]') !== null;
+}
+
+/** Whether the sidebar shows cmd+1..9's numbers now. */
+export function useJumpHintsOn(): boolean {
+  const held = useJumpHoldStore((s) => s.held);
+  const allowed = useUiStore((s) => hintsAllowed(s));
+  return held && allowed;
+}
+
+/** Installs the cmd-hold listeners on the window (capture phase, ahead of the key handler's). */
+export function installJumpHold(target: Window = window): () => void {
+  const doc = target.document;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const cancel = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (useJumpHoldStore.getState().held) useJumpHoldStore.setState({ held: false });
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    // cmd pressed alone: start the wait (a repeat of the held key changes nothing).
+    if (e.key === "Meta" && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+      if (e.repeat || timer !== null || useJumpHoldStore.getState().held) return;
+      timer = setTimeout(() => {
+        timer = null;
+        // A sheet or dialog over the window: cmd+1..9 would jump behind it.
+        if (!modalOpen(doc)) useJumpHoldStore.setState({ held: true });
+      }, JUMP_HOLD_MS);
+      return;
+    }
+    cancel();
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    // cmd's release; or, should it have been missed, any release without cmd.
+    if (e.key === "Meta" || !e.metaKey) cancel();
+  };
+  // A pointer that moves without cmd: its release was missed (another app had the keyboard).
+  const onPointerMove = (e: PointerEvent) => {
+    if (!e.metaKey && (timer !== null || useJumpHoldStore.getState().held)) cancel();
+  };
+  const onVisibility = () => {
+    cancel();
+  };
+  target.addEventListener("keydown", onKeyDown, { capture: true });
+  target.addEventListener("keyup", onKeyUp, { capture: true });
+  target.addEventListener("pointerdown", cancel, { capture: true });
+  target.addEventListener("pointermove", onPointerMove, { capture: true });
+  target.addEventListener("blur", cancel);
+  doc.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    cancel();
+    target.removeEventListener("keydown", onKeyDown, { capture: true });
+    target.removeEventListener("keyup", onKeyUp, { capture: true });
+    target.removeEventListener("pointerdown", cancel, { capture: true });
+    target.removeEventListener("pointermove", onPointerMove, { capture: true });
+    target.removeEventListener("blur", cancel);
+    doc.removeEventListener("visibilitychange", onVisibility);
+  };
+}
