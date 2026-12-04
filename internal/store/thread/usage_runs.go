@@ -409,8 +409,10 @@ type spawnInfo struct {
 type threadUsage struct {
 	notBefore time.Time
 	now       func() time.Time
-	watchDir  func(dir string) // fsnotify a subagents/ directory with an open run; may be nil
-	idleClose time.Duration
+	// watchFile and unwatchFile add an open run's file to the tailer's watcher and
+	// remove it (a file, never its subagents/ directory: transcript.go). Either may be nil.
+	watchFile, unwatchFile func(path string)
+	idleClose              time.Duration
 
 	files  []*fileUsage
 	runs   map[string]*runUsage // by agent id
@@ -648,9 +650,6 @@ func (u *threadUsage) open(r *runUsage, at time.Time) {
 	r.info.Open = true
 	r.lastGrowth = u.now()
 	u.changed = true
-	if u.watchDir != nil {
-		u.watchDir(r.dir)
-	}
 }
 
 // close drains r one last time and stops following it, for a record at at. Its fold
@@ -664,7 +663,7 @@ func (u *threadUsage) close(r *runUsage, at time.Time, end runEnd) {
 		r.stateAt = at
 	}
 	u.transcriptLife(r, end)
-	r.tail.closeFile()
+	u.closeTail(r)
 	if r.info.Open {
 		r.info.Open = false
 		u.changed = true
@@ -724,6 +723,12 @@ func (u *threadUsage) poll() {
 		u.discover(false)
 	}
 	for _, r := range u.openRuns() {
+		// Watched here, not in open: a run is often opened from its meta file before its
+		// .jsonl exists, so the watch is retried until the file is there (a no-op once
+		// watched), and a rescan's closed runs (drained, never polled) are not watched.
+		if u.watchFile != nil {
+			u.watchFile(r.tail.path)
+		}
 		u.drain(r)
 	}
 }
@@ -848,10 +853,19 @@ func (u *threadUsage) closeIdle(atPrompt bool) {
 	}
 }
 
-// closeAll drops every file handle (the runner is done).
+// closeAll drops every file handle and watch (the runner is done, or a rescan replaced
+// this threadUsage).
 func (u *threadUsage) closeAll() {
 	for _, r := range u.runs {
-		r.tail.closeFile()
+		u.closeTail(r)
+	}
+}
+
+// closeTail stops reading r's file and watching it.
+func (u *threadUsage) closeTail(r *runUsage) {
+	r.tail.closeFile()
+	if u.unwatchFile != nil && r.tail.path != "" {
+		u.unwatchFile(r.tail.path)
 	}
 }
 

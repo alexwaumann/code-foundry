@@ -298,7 +298,7 @@ func (r *runner) publishUsage() {
 func (r *runner) rescan(s Thread, cid, path string, limit int64) {
 	start := time.Now()
 	u := newThreadUsage(r.usage.notBefore, r.usage.now, r.usage.idleClose)
-	u.watchDir = r.usage.watchDir
+	u.watchFile, u.unwatchFile = r.usage.watchFile, r.usage.unwatchFile
 	var saved map[string][]UsageBucket
 	loadSaved := func() map[string][]UsageBucket {
 		if saved == nil {

@@ -807,7 +807,10 @@ reason, so the layout glue closes the thread's tabs first (§14). A snooze remov
   copy of its parent's (never live: pending requests cancelled, running tools ended),
   then the note "Forked from <parent>" (`fork.go`, `docs/notes/fork-copies-history.md`).
   Transcript tailing (naming, usage, PR links, `/clear`) reads Claude's own JSONL beside
-  the stream (`docs/notes/rendered-threads-1-daemon.md`). Each turn end carries the turn's own cost
+  the stream (`docs/notes/rendered-threads-1-daemon.md`). It watches files only (the
+  transcript and open subagent runs' files), never a folder: kqueue opens an fd per entry of a
+  watched folder; a transcript not there yet is found by the tick or at turn end
+  (`docs/notes/transcript-fds.md`). Each turn end carries the turn's own cost
   (Claude reports running totals per process; a process's first turn is measured from
   what Claude restores on `--resume`, the resumed transcript's last `cost-state` record,
   read at spawn; unset when the totals do not fit) and the model that replied

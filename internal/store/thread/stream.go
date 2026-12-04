@@ -234,7 +234,7 @@ func (m *Manager) spawnStream(ctx context.Context, s Thread, r *runner, argv, en
 	st.events = st.conn.Events()
 	r.tail = newTailer(m.opts.Paths, r.cwd)
 	r.tail.follow(r.launch.claudeID(), r.launch.resume != "" && !r.launch.fork)
-	r.usage.watchDir = r.tail.watch
+	r.usage.watchFile, r.usage.unwatchFile = r.tail.watch, r.tail.unwatch
 	now := m.opts.Now()
 	r.activity, r.pubActivity, r.savedActivity = now, now, now
 	r.startedAt = now
@@ -325,7 +325,8 @@ func (r *runner) run() {
 			r.onAttended()
 		case <-st.focusSig:
 			r.onFocused()
-		case <-r.tail.events():
+		case ev := <-r.tail.events():
+			r.tail.forget(ev)
 			r.pollTranscript()
 		case err := <-r.tail.errors():
 			r.log().debug("transcript watcher", "err", err)
@@ -574,6 +575,10 @@ func (r *runner) onStreamEvent(ev claudestream.Event) {
 			r.m.recordContext(r.id, last.tokens, last.model)
 		}
 		r.recordTurnReport(e) // turnreport.go
+		// The turn's lines are written: a first transcript the tick has not found yet is
+		// read now, so its name and usage do not wait for the tick (only the file is
+		// watched, never its folder; transcript.go).
+		r.pollTranscript()
 		r.putAwayAtTurnEnd(e) // putaway.go
 	case *claudestream.CommandsChanged:
 		r.onSlashCommands(e.Commands, true)

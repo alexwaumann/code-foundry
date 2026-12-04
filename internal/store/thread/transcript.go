@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 
 	"github.com/fsnotify/fsnotify"
 
@@ -45,8 +44,15 @@ type tailer struct {
 	moved bool
 	lineSplitter
 
-	w       *fsnotify.Watcher // nil if fsnotify is unavailable; polling still works
-	watched map[string]bool
+	// w wakes the runner when a followed file changes: the transcript once it is open,
+	// and each open subagent run's file (usage_runs.go). Files only, never a directory:
+	// on macOS fsnotify is kqueue, where watching a directory opens an fd for it and for
+	// every entry in it (Claude's projects root has one folder per working directory
+	// ever used, a project folder one transcript per conversation). A file not there yet
+	// is found by the runner's tick or at turn end. nil if fsnotify is unavailable;
+	// polling still works.
+	w       *fsnotify.Watcher
+	watched map[string]bool // paths added to w
 }
 
 func newTailer(paths ClaudePaths, cwd string) *tailer {
@@ -98,17 +104,27 @@ func (t *tailer) relocated(cwd string) {
 	t.moved = true
 }
 
+// closeFile stops reading the transcript and watching it. t.path stays (relocated
+// compares it).
 func (t *tailer) closeFile() {
 	if t.f != nil {
+		t.unwatch(t.path)
 		_ = t.f.Close()
 		t.f = nil
 	}
 }
 
+// close closes the file and the watcher. It returns once fsnotify's reader has ended
+// (Events closed): fsnotify's kqueue Close (v1.10.1) can close a watch's fd number a
+// second time after it returned, when the reader is dropping the watch of a file just
+// removed, and by then the number can be a file opened since (settings.Store.Close).
+// Nothing else reads Events by now: the runner's loop has ended, or never ran.
 func (t *tailer) close() {
 	t.closeFile()
 	if t.w != nil {
 		_ = t.w.Close()
+		for range t.w.Events { // drained until the reader ends
+		}
 	}
 }
 
@@ -118,7 +134,6 @@ func (t *tailer) poll() (lines [][]byte, discovered bool) {
 	if t.id == "" {
 		return nil, false
 	}
-	t.ensureWatches()
 	if t.f == nil {
 		p, ok := t.paths.transcriptPath(t.cwd, t.id)
 		if !ok {
@@ -132,7 +147,7 @@ func (t *tailer) poll() (lines [][]byte, discovered bool) {
 			// The same transcript at its new path: read on where the old one stopped.
 			t.moved = false
 			t.f, t.path = f, p
-			t.watch(filepath.Dir(p))
+			t.watch(p)
 			lines, err := readAppended(t.f, &t.off, &t.lineSplitter, lines)
 			if err != nil {
 				t.closeFile()
@@ -145,8 +160,8 @@ func (t *tailer) poll() (lines [][]byte, discovered bool) {
 				t.off, t.skipped = fi.Size(), fi.Size()
 			}
 		}
-		t.watch(filepath.Dir(p))
 	}
+	t.watch(t.path) // a no-op once watched; re-arms a watch fsnotify dropped (forget)
 	if fi, err := t.f.Stat(); err == nil && fi.Size() < t.off {
 		t.off, t.lineSplitter = 0, lineSplitter{} // truncated or replaced
 	}
@@ -186,29 +201,33 @@ func (t *lineSplitter) split(lines [][]byte, data []byte) [][]byte {
 	return t.s.Split(lines, data)
 }
 
-// ensureWatches watches the project dir, or the projects root until the project dir
-// exists, so the file's creation is noticed without waiting for the next tick.
-func (t *tailer) ensureWatches() {
-	if t.w == nil {
+// watch adds path, a file, to the watcher. Retried on later calls while it fails (the
+// file is not there yet); a no-op once watched.
+func (t *tailer) watch(path string) {
+	if t.w == nil || t.watched[path] {
 		return
 	}
-	dir := t.paths.projectDir(t.cwd)
-	if t.watched[dir] {
-		return
+	if err := t.w.Add(path); err == nil {
+		t.watched[path] = true
 	}
-	if _, err := os.Stat(dir); err == nil {
-		t.watch(dir)
-		return
-	}
-	t.watch(filepath.Join(t.paths.Dir, "projects"))
 }
 
-func (t *tailer) watch(dir string) {
-	if t.w == nil || t.watched[dir] {
+// unwatch removes path from the watcher. The error is ignored: fsnotify drops the
+// watch of a removed or renamed file itself.
+func (t *tailer) unwatch(path string) {
+	if t.w == nil || !t.watched[path] {
 		return
 	}
-	if err := t.w.Add(dir); err == nil {
-		t.watched[dir] = true
+	_ = t.w.Remove(path)
+	delete(t.watched, path)
+}
+
+// forget notes an event's effect on the watch list: kqueue drops a watched file that
+// is removed or renamed, so it is no longer watched, and a file made again at that
+// path is added again by the next watch of it.
+func (t *tailer) forget(ev fsnotify.Event) {
+	if ev.Has(fsnotify.Remove) || ev.Has(fsnotify.Rename) {
+		delete(t.watched, ev.Name)
 	}
 }
 
