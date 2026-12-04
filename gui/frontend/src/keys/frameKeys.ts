@@ -1,0 +1,101 @@
+/**
+ * The app's chords pressed in a page frame (docs/notes/page-frame-keys.md). Keys in a frame never
+ * reach the app's document, so the script the daemon writes into every page (internal/preview/
+ * frame.js) posts a chord with cmd or ctrl, and an Escape the page left alone, as
+ * `{ type: "cf:chord", key, code, meta, ctrl, alt, shift }`. The page shares its realm with that
+ * script and can post the same message itself, so every one is taken as forged: HtmlFrame hears
+ * it only from its own frame while the user is in it, and replays only what frameChordAllowed
+ * says, which is decided here by the command the chord runs, never by the chord: a rebinding
+ * moves the allowance with its command, and a command the user bound to an allowed chord is
+ * refused.
+ */
+import { useCommandsStore } from "@/stores/commands";
+import { useLayoutStore } from "@/stores/layout";
+import { normalizeChord } from "./chord";
+import { commandBindings, isViewActionChord } from "./bindings";
+
+/** The longest key or code a chord message may carry (frame.js MAX_KEY). */
+const MAX_KEY = 32;
+
+/**
+ * A chord message from a frame's script: the init of the key-down it stands for, or null for
+ * any other message.
+ */
+export function frameChordOf(data: unknown): KeyboardEventInit | null {
+  if (typeof data !== "object" || data === null) return null;
+  const m = data as Record<string, unknown>;
+  if (m.type !== "cf:chord") return null;
+  const { key, code, meta, ctrl, alt, shift } = m;
+  if (typeof key !== "string" || typeof code !== "string" || key === "" || key.length > MAX_KEY || code.length > MAX_KEY) return null;
+  if (typeof meta !== "boolean" || typeof ctrl !== "boolean" || typeof alt !== "boolean" || typeof shift !== "boolean") return null;
+  return { key, code, metaKey: meta, ctrlKey: ctrl, altKey: alt, shiftKey: shift };
+}
+
+/**
+ * The view actions (keys/bindings.ts viewActions) a frame may run: the palette (empty), the
+ * sidebar, the thread jumps and the space switches. Not the zoom chords, which save a setting.
+ */
+const FRAME_VIEW_CHORDS: ReadonlySet<string> = new Set(
+  ["cmd+k", "cmd+b", ...Array.from({ length: 9 }, (_, i) => `cmd+${String(i + 1)}`), ...Array.from({ length: 9 }, (_, i) => `cmd+ctrl+${String(i + 1)}`)].map((c) => normalizeChord(c) ?? c),
+);
+
+/**
+ * The commands a frame's chord may run, besides pane.focus.<direction>: each only changes what
+ * the window shows (which page, sheet, thread, tab or pane is in front), takes no argument the
+ * page could choose, and moves nothing the daemon keeps but the layout. tab.close only under
+ * tabCloseAllowed.
+ */
+export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
+  "view.back",
+  "view.forward",
+  "view.settings",
+  "view.help",
+  "view.usage",
+  "view.thread-info",
+  "search.open",
+  "thread.goto",
+  "pr.goto",
+  "file.find",
+  "file.find.text",
+  "thread.next",
+  "thread.previous",
+  "thread.needs.next",
+  "tab.next",
+  "tab.previous",
+  "pane.fullscreen",
+  "tab.close",
+]);
+
+/** What Escape may run besides nothing: back out of a subagent's view. */
+const ESCAPE_COMMANDS: ReadonlySet<string> = new Set(["thread.agent.up"]);
+
+/** The tabs cmd+w may close from a frame: the page's own File tab, or the thread tab its card is in. Never a terminal's. */
+const CLOSABLE_KINDS: ReadonlySet<string> = new Set(["file", "thread"]);
+
+/** tab.close from the frame in pane `paneId`: only that pane has the focus, and its tab is a file's or a thread's. */
+function tabCloseAllowed(paneId: string): boolean {
+  const s = useLayoutStore.getState();
+  const pane = s.panes[paneId];
+  if (!pane || pane.spaceId !== s.currentSpaceId || s.spaces[pane.spaceId]?.focus !== paneId) return false;
+  const tab = s.tabs[pane.active];
+  return tab !== undefined && CLOSABLE_KINDS.has(tab.kind);
+}
+
+function commandAllowed(name: string, paneId: string): boolean {
+  if (name === "tab.close") return tabCloseAllowed(paneId);
+  return FRAME_COMMANDS.has(name) || name.startsWith("pane.focus.");
+}
+
+/**
+ * Whether the app replays `chord` from a page frame: a frame in pane `paneId` (null: one in no
+ * pane, the lightbox or a popup, which gets Escape only). The chord is looked up as
+ * handleKeyDown will look it up in the same moment, so what is allowed here is what runs.
+ */
+export function frameChordAllowed(chord: string, paneId: string | null): boolean {
+  const c = commandBindings(useCommandsStore.getState().commands).get(chord);
+  if (chord === "escape") return c === undefined || ESCAPE_COMMANDS.has(c.name) || (paneId !== null && commandAllowed(c.name, paneId));
+  if (paneId === null) return false;
+  // A view action wins over any command bound to its chord: only the listed ones (not zoom).
+  if (isViewActionChord(chord)) return FRAME_VIEW_CHORDS.has(chord);
+  return c !== undefined && commandAllowed(c.name, paneId);
+}

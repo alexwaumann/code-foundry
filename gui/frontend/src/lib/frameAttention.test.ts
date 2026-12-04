@@ -87,4 +87,37 @@ describe("watchFrameAttention", () => {
     expect(none.present()).toBe(false);
     none.stop();
   });
+
+  describe("onEnter (the frame's pane takes the focus)", () => {
+    let entered: ReturnType<typeof vi.fn<() => void>>;
+    let watched: FrameAttention;
+    beforeEach(() => {
+      entered = vi.fn<() => void>();
+      watched = watchFrameAttention(() => frame, entered);
+    });
+    afterEach(() => {
+      watched.stop();
+    });
+
+    it("hears the pointer taking the focus in", () => {
+      hover = true;
+      enterFrame();
+      expect(entered).toHaveBeenCalledTimes(1);
+    });
+
+    it("hears Tab taking the focus in", () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+      enterFrame();
+      expect(entered).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not hear a frame that took the focus for itself, nor focus going to another app", () => {
+      typeInComposer();
+      enterFrame();
+      hover = true;
+      vi.spyOn(document, "hasFocus").mockReturnValue(false);
+      window.dispatchEvent(new FocusEvent("blur"));
+      expect(entered).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -39,6 +39,8 @@ app's state now shows the user the call and "Asked by" first, and only a yes run
   compares. A second-stage question from `Run` is as it was.
 - **`ui.palette.open` from a page** opens the palette empty: the palette takes the keyboard
   and Enter runs its first row, so what fills it is the user's to type.
+  A page the user has not allowed can open it the same way, with a forged cmd+k while the
+  user is in its frame (`page-frame-keys.md`): accepted for the same reason.
   The other verbs that fill a control (`composer.stage`, `thread.new-like`'s composer
   prompt) lead to a message to Claude, which a page can send anyway.
 - **The dialog.** Each key or pointer press or release restarts the 600 ms wait, so a run of

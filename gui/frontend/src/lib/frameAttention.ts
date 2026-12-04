@@ -13,8 +13,12 @@ export interface FrameAttention {
   stop: () => void;
 }
 
-/** Watches the frame `frame` returns (the element changes when the page reloads). */
-export function watchFrameAttention(frame: () => HTMLIFrameElement | null): FrameAttention {
+/**
+ * Watches the frame `frame` returns (the element changes when the page reloads). `onEnter` hears
+ * the user entering it (by the pointer or Tab): the host's own focus change, which no page can
+ * make (docs/notes/page-frame-keys.md: the frame's pane takes the focus).
+ */
+export function watchFrameAttention(frame: () => HTMLIFrameElement | null, onEnter?: () => void): FrameAttention {
   let entered = false;
   let tabAt = Number.NEGATIVE_INFINITY;
   const onKey = (e: KeyboardEvent) => {
@@ -26,6 +30,7 @@ export function watchFrameAttention(frame: () => HTMLIFrameElement | null): Fram
     const el = frame();
     if (!el || !document.hasFocus() || document.activeElement !== el) return;
     entered = el.matches(":hover") || performance.now() - tabAt < TAB_MS;
+    if (entered) onEnter?.();
   };
   const onFocus = () => {
     if (document.activeElement !== frame()) entered = false;

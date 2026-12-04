@@ -26,7 +26,9 @@
 // reloads (docs/notes/page-frame-states.md). It says where the page is scrolled to
 // ({ type: "cf:scroll" }) and goes back there when the app's ping hands that back, so a page
 // loaded again where it was shown before opens where the reader left it
-// (docs/notes/pages-tab-polish.md). No bridge is needed: a page that never loads
+// (docs/notes/pages-tab-polish.md). The app's chords pressed in the page (cmd or ctrl, and
+// an Escape the page left alone) go to the app as { type: "cf:chord", ... }, which runs the
+// few that only change what the window shows (docs/notes/page-frame-keys.md). No bridge is needed: a page that never loads
 // /cf/bridge.js gets this too.
 (function () {
   if (window.parent === window || window.__cfFrame) return;
@@ -139,6 +141,51 @@
     var ua = navigator.userActivation;
     return (ua && ua.isActive) || performance.now() - pressedAt < GESTURE_MS;
   }
+
+  // The app's chords pressed in the page (docs/notes/page-frame-keys.md): keys in the frame
+  // never reach the app's document, so cmd+k, cmd+w, a space's or a pane's chord, and Escape
+  // out of full screen did nothing once the user clicked into a page. In the bubble phase,
+  // after the page's own handlers: a chord the page took (preventDefault) is the page's. A
+  // key with cmd or ctrl goes as { type: "cf:chord", key, code, meta, ctrl, alt, shift },
+  // but never the page's own editing keys (copy, paste, cut, select all, undo and redo, find,
+  // cmd with an arrow, Backspace, Delete, Home, End, Tab or Enter), nor a ctrl key in a text
+  // field (a field's own line editing); and a plain Escape, unless the page's bridge sends its
+  // own (cf:key). Nothing typed without cmd or ctrl leaves the page. The app takes this only
+  // while the user is in the frame, and runs only the chords its own list names: the page
+  // can post the same message itself, so this list is the user's comfort, not a guard.
+  var MAX_KEY = 32;
+  var MODIFIERS = { Meta: 1, Control: 1, Alt: 1, Shift: 1, CapsLock: 1, Fn: 1, OS: 1 };
+  var EDITING_CODES = { KeyC: 1, KeyV: 1, KeyX: 1, KeyA: 1, KeyZ: 1 };
+  var EDITING_KEYS = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, Backspace: 1, Delete: 1, Home: 1, End: 1, Tab: 1 };
+  function textField(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var n = el.localName;
+    return n === "input" || n === "textarea" || n === "select" || !!el.isContentEditable;
+  }
+  // Whether a key with cmd or ctrl is one the page edits with, never the app's.
+  function pageEditing(e) {
+    if (e.ctrlKey && !e.metaKey) return textField(e.target);
+    if (e.ctrlKey || e.altKey) return false;
+    if (EDITING_CODES[e.code]) return true;
+    if (e.code === "KeyF" && !e.shiftKey) return true;
+    if (EDITING_KEYS[e.key]) return true;
+    return e.key === "Enter" && !e.shiftKey;
+  }
+  function chordMsg(key, code, meta, ctrl, alt, shift) {
+    return { type: "cf:chord", key: key, code: code, meta: meta, ctrl: ctrl, alt: alt, shift: shift };
+  }
+  window.addEventListener("keydown", function (e) {
+    if (!e.isTrusted || e.defaultPrevented || e.isComposing || e.repeat) return;
+    var key = String(e.key || "");
+    var code = String(e.code || "");
+    if (!key || MODIFIERS[key] || key.length > MAX_KEY || code.length > MAX_KEY) return;
+    if (e.metaKey || e.ctrlKey) {
+      if (pageEditing(e)) return;
+    } else if (key !== "Escape" || e.altKey || e.shiftKey || window.__cfKeys) {
+      return;
+    }
+    post(chordMsg(key, code, !!e.metaKey, !!e.ctrlKey, !!e.altKey, !!e.shiftKey));
+  });
 
   // In the bubble phase, after the page's own handlers: a click the page took for itself
   // (a router, a button drawn as a link) is the page's.
@@ -685,6 +732,8 @@
       if (u) open(u);
     } else if (m.type === "cf:unsupported" && typeof m.what === "string") {
       report(m.what, m.text);
+    } else if (m.type === "cf:chord" && typeof m.key === "string" && typeof m.code === "string" && m.key.length <= MAX_KEY && m.code.length <= MAX_KEY) {
+      post(chordMsg(m.key, m.code, m.meta === true, m.ctrl === true, m.alt === true, m.shift === true));
     }
   });
 })();

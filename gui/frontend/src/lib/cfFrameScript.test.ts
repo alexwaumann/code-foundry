@@ -221,14 +221,22 @@ function load(opts: { at?: string; embedded?: boolean; navigation?: object; nest
     trusted = true;
     document.dispatchEvent(new Event(type, { bubbles: true }));
   };
+  /** A key-down on `at` (the page's body by default), the user's unless `by` says a script's. */
+  const key = (init: KeyboardEventInit, at: EventTarget = document.body, by: "user" | "script" = "user") => {
+    trusted = by === "user";
+    const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+    at.dispatchEvent(e);
+    return e;
+  };
   return {
     message,
     scroller,
     hand,
+    key,
     frames,
     frame,
     opened,
-    win: win as { open: (u?: string, name?: string) => unknown; alert: (t?: unknown) => void; confirm: (t?: unknown) => boolean; prompt: (t?: unknown) => string | null; __cfFrame?: boolean },
+    win: win as { open: (u?: string, name?: string) => unknown; alert: (t?: unknown) => void; confirm: (t?: unknown) => boolean; prompt: (t?: unknown) => string | null; __cfFrame?: boolean; __cfKeys?: boolean },
     posted,
     notes,
     link,
@@ -922,5 +930,98 @@ describe("the page's scroll (docs/notes/pages-tab-polish.md)", () => {
     } finally {
       clock.mockRestore();
     }
+  });
+});
+
+describe("the app's chords pressed in the page (docs/notes/page-frame-keys.md)", () => {
+  const chord = (key: string, code: string, mods: { meta?: boolean; ctrl?: boolean; alt?: boolean; shift?: boolean } = {}) => ({
+    type: "cf:chord",
+    key,
+    code,
+    meta: mods.meta ?? false,
+    ctrl: mods.ctrl ?? false,
+    alt: mods.alt ?? false,
+    shift: mods.shift ?? false,
+  });
+  const chords = (f: ReturnType<typeof load>) => f.posted.filter((m) => m.type === "cf:chord");
+
+  it("sends a chord with cmd or ctrl to the app", () => {
+    const f = load();
+    f.key({ key: "k", code: "KeyK", metaKey: true });
+    f.key({ key: "w", code: "KeyW", metaKey: true });
+    f.key({ key: "[", code: "BracketLeft", metaKey: true });
+    f.key({ key: "1", code: "Digit1", metaKey: true, ctrlKey: true });
+    f.key({ key: "Enter", code: "Enter", metaKey: true, shiftKey: true });
+    f.key({ key: "ArrowLeft", code: "ArrowLeft", metaKey: true, ctrlKey: true });
+    expect(chords(f)).toEqual([
+      chord("k", "KeyK", { meta: true }),
+      chord("w", "KeyW", { meta: true }),
+      chord("[", "BracketLeft", { meta: true }),
+      chord("1", "Digit1", { meta: true, ctrl: true }),
+      chord("Enter", "Enter", { meta: true, shift: true }),
+      chord("ArrowLeft", "ArrowLeft", { meta: true, ctrl: true }),
+    ]);
+  });
+
+  it("keeps the page's own editing keys, what is typed, a lone modifier and a script's key", () => {
+    const f = load();
+    for (const [k, code] of [["c", "KeyC"], ["v", "KeyV"], ["x", "KeyX"], ["a", "KeyA"], ["z", "KeyZ"], ["f", "KeyF"]] as const) f.key({ key: k, code, metaKey: true });
+    f.key({ key: "z", code: "KeyZ", metaKey: true, shiftKey: true });
+    for (const k of ["ArrowLeft", "ArrowUp", "Backspace", "Delete", "Home", "End", "Tab", "Enter"]) f.key({ key: k, code: k, metaKey: true });
+    f.key({ key: "ArrowRight", code: "ArrowRight", metaKey: true, shiftKey: true });
+    f.key({ key: "´", code: "KeyE", altKey: true });
+    f.key({ key: "a", code: "KeyA" });
+    f.key({ key: "A", code: "KeyA", shiftKey: true });
+    f.key({ key: "Meta", code: "MetaLeft", metaKey: true });
+    f.key({ key: "Control", code: "ControlLeft", ctrlKey: true });
+    f.key({ key: "k", code: "KeyK", metaKey: true }, document.body, "script");
+    f.key({ key: "k", code: "KeyK", metaKey: true, repeat: true });
+    f.key({ key: "k", code: "KeyK", metaKey: true, isComposing: true });
+    expect(chords(f)).toEqual([]);
+  });
+
+  it("keeps a ctrl key typed in a text field (its own line editing), not one outside", () => {
+    const f = load();
+    const input = document.body.appendChild(document.createElement("input"));
+    f.key({ key: "a", code: "KeyA", ctrlKey: true }, input);
+    f.key({ key: "a", code: "KeyA", ctrlKey: true });
+    expect(chords(f)).toEqual([chord("a", "KeyA", { ctrl: true })]);
+  });
+
+  it("leaves a chord the page took for itself", () => {
+    const f = load();
+    const own = document.body.appendChild(document.createElement("div"));
+    own.addEventListener("keydown", (e) => {
+      e.preventDefault();
+    });
+    f.key({ key: "k", code: "KeyK", metaKey: true }, own);
+    expect(chords(f)).toEqual([]);
+  });
+
+  it("sends an Escape the page left alone, unless its bridge sends its own", () => {
+    const f = load();
+    f.key({ key: "Escape", code: "Escape" });
+    f.key({ key: "Escape", code: "Escape", shiftKey: true });
+    const menu = document.body.appendChild(document.createElement("div"));
+    menu.addEventListener("keydown", (e) => {
+      e.preventDefault();
+    });
+    f.key({ key: "Escape", code: "Escape" }, menu);
+    expect(chords(f)).toEqual([chord("Escape", "Escape")]);
+    f.win.__cfKeys = true;
+    f.key({ key: "Escape", code: "Escape" });
+    expect(chords(f)).toHaveLength(1);
+  });
+
+  it("sends on a chord from a frame of its own, field by field, and nothing of anyone else's", () => {
+    const f = load();
+    const inner = {};
+    f.frames.push(inner);
+    f.message({ ...chord("w", "KeyW", { meta: true }), extra: "x" }, inner);
+    f.message({ ...chord("k", "KeyK"), meta: "yes" }, inner);
+    f.message(chord("k".repeat(40), "KeyK", { meta: true }), inner);
+    f.message({ type: "cf:chord", key: 1, code: "KeyK" }, inner);
+    f.message(chord("b", "KeyB", { meta: true }), {});
+    expect(chords(f)).toEqual([chord("w", "KeyW", { meta: true }), chord("k", "KeyK")]);
   });
 });
