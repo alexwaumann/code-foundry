@@ -105,7 +105,8 @@ func groupCommand(pg int) string {
 	return ""
 }
 
-// commandLine is pid's argv from kern.procargs2, quoted for a shell (quoteArgs).
+// commandLine is pid's argv from kern.procargs2, or the title the process wrote over it,
+// quoted for a shell (commandFromArgv).
 func commandLine(pid int) (string, error) {
 	b, err := unix.SysctlRaw("kern.procargs2", pid)
 	if err != nil {
@@ -115,7 +116,37 @@ func commandLine(pid int) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("pid %d: %w", pid, err)
 	}
-	return quoteArgs(argv), nil
+	return commandFromArgv(argv), nil
+}
+
+// commandFromArgv is argv as a shell line (quoteArgs), except for a process that has
+// set its title (Node's process.title, which npm and npx set to "npm run dev"): the
+// title is copied over the start of the argument memory and the rest is zero-filled,
+// so argv reads ["npm run dev", "", "", ""]. That shape is taken as a title only when
+// the zero-filled tail is there, the title has two words or more, its first word is not
+// a path (a real "/My Tools/x" run with an empty argument stays one word), and it is
+// printable UTF-8. The title's words are then quoted one by one: it is text the program
+// chose, and "Run again" types it into a shell. Arguments that needed quoting come back
+// split ("a b" as a b); a shell hook could keep them, which facts.go rules out.
+func commandFromArgv(argv []string) string {
+	if len(argv) < 2 || !utf8.ValidString(argv[0]) {
+		return quoteArgs(argv)
+	}
+	for _, a := range argv[1:] {
+		if a != "" {
+			return quoteArgs(argv)
+		}
+	}
+	for _, r := range argv[0] {
+		if r < 0x20 || r == 0x7f {
+			return quoteArgs(argv)
+		}
+	}
+	fields := strings.Fields(argv[0])
+	if len(fields) < 2 || strings.Contains(fields[0], "/") {
+		return quoteArgs(argv)
+	}
+	return quoteArgs(fields)
 }
 
 // parseProcargs reads kern.procargs2: argc (a 32-bit int), the executable's path and its
