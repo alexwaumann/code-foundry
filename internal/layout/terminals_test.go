@@ -82,3 +82,62 @@ func TestHeldTerminals(t *testing.T) {
 		t.Error("Holds: a running remembered terminal is held, a fresh one and an unknown one are not")
 	}
 }
+
+// A restart's restore (docs/notes/terminal-restore.md): replace_terminal and set_quick carry the
+// command the old shell was running to the "Run again" line; without one they leave it be.
+func TestTerminalRestoreRan(t *testing.T) {
+	base := func() *State {
+		st, _, err := Decode([]byte(ringState), &SeqIDs{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.Threads = map[string]*ThreadState{
+			"th-a": {Space: "sp-a", Quick: &Quick{Open: true, Height: 200, Ran: "old"}},
+			"th-r": {Space: "sp-a", Remembered: &Remembered{Tabs: []RememberedTab{
+				{Tab: &Tab{ID: "t-r", Kind: "terminal", Thread: "th-r", Params: map[string]string{"terminal": "tr"}}},
+			}}},
+		}
+		return st
+	}
+	for _, tc := range []struct {
+		name string
+		op   Op
+		// check reads the result's state: what should hold
+		check func(st *State) bool
+	}{
+		{"open tab gets ran", &ReplaceTerminal{Old: "tx", New: "nx", Ran: "sleep 600"}, func(st *State) bool {
+			_, _, tb := st.FindTab("t-x")
+			return tb.Params[TerminalParam] == "nx" && tb.Params[RanParam] == "sleep 600"
+		}},
+		{"no ran leaves the params", &ReplaceTerminal{Old: "tx", New: "nx"}, func(st *State) bool {
+			_, _, tb := st.FindTab("t-x")
+			_, has := tb.Params[RanParam]
+			return tb.Params[TerminalParam] == "nx" && !has
+		}},
+		{"remembered tab gets ran", &ReplaceTerminal{Old: "tr", New: "nr", Ran: "make dev"}, func(st *State) bool {
+			tb := st.Threads["th-r"].Remembered.Tabs[0].Tab
+			return tb.Params[TerminalParam] == "nr" && tb.Params[RanParam] == "make dev"
+		}},
+		{"quick ran set", &SetQuick{Thread: "th-a", Open: true, Ran: "npm run dev"}, func(st *State) bool {
+			q := st.Threads["th-a"].Quick
+			return q.Open && q.Height == 200 && q.Ran == "npm run dev"
+		}},
+		{"quick ran kept without one", &SetQuick{Thread: "th-a", Open: true}, func(st *State) bool {
+			return st.Threads["th-a"].Quick.Ran == "old"
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := base()
+			got, _, err := Apply(st, tc.op, &SeqIDs{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := Check(got); err != nil {
+				t.Fatal(err)
+			}
+			if !tc.check(got) {
+				t.Errorf("%s: not as expected: %+v", tc.op.OpName(), got.Threads)
+			}
+		})
+	}
+}

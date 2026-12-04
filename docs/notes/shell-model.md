@@ -511,6 +511,13 @@ A user setting (`layout.threads_open_as`, Appearance › Panes) says how a threa
   thread. (A layout saved before docs/notes/snooze-without-teardown.md may still hold terminals an
   older build's snooze ended: those come back as fresh shells with their idle name and one line
   with the last command and "Run again", which never reruns by itself.)
+- **After a daemon restart** (an update, a crash, a reboot) a shell's tab stays where it was and gets
+  a fresh shell in the folder the old one was last in (the thread's checkout, or the home directory
+  for a free shell, when that folder is gone). What is on screen starts at once (tabs open in the
+  current space, the quick terminal of a thread shown there); the rest when first shown. A command
+  that was running comes back as the "Run again" line; a shell at its prompt comes back with none.
+  Output, history and environment are not kept; action runs and plugins' terminals are not
+  restored (docs/notes/terminal-restore.md).
 
 ## Sidebar
 
@@ -663,8 +670,9 @@ One empty space, showing the composer. No thread is opened for the user. Every t
 sidebar with its old side panel tabs and terminals stored as its remembered set, so they come back
 when the thread is opened. A terminal that is still running when the import runs keeps running: a
 thread's first bottom terminal becomes its quick terminal and the others become linked terminal
-tabs. An update restarts the daemon, which ends its terminals, as it always has; a terminal that no
-longer exists is not carried over, and no fresh shell is started in its place.
+tabs. A terminal that no longer exists when the import runs is not carried over, and no fresh shell
+is started in its place; after the import, an update's daemon restart brings each shell tab back as
+a fresh shell in its last folder ("Terminals", docs/notes/terminal-restore.md).
 
 ## Not in this change
 
