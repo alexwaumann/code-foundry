@@ -1,6 +1,6 @@
 /**
- * The citation flow's shared state (docs/notes/citations.md): which composer chip's
- * comment is being edited, and the hand-offs between the pieces that do not share a
+ * The citation flow's shared state (docs/notes/citations.md): per thread, which composer
+ * chip's comment is being edited and the open comment popover with its text; and the hand-offs between the pieces that do not share a
  * React tree: the thread's cite layer inserts a new citation into the composer
  * (registerCiteTarget), a composer chip or a sent chip asks the cite layer to go to the
  * quote's source (requestEdit, requestFlash), and the cite layer asks the timeline to
@@ -10,9 +10,39 @@ import { create } from "zustand";
 import type { CitationBody } from "@/lib/citation";
 import type { PromptTag } from "@/lib/prompt";
 
+/** Where a cite surface hangs: a span of an answer's plain text, centred on a pointer x (px from the body's left) or the span's end. */
+export interface CiteAnchor {
+  itemId: string;
+  start: number;
+  end: number;
+  x: number | "end";
+}
+
+/**
+ * An open comment popover (docs/notes/citations.md, "The comment stays open"). It lives here,
+ * not in the cite layer, so it outlives the layer: a thread tab switched away and back, or the
+ * thread moved to another pane, shows it again with its text. Memory only.
+ */
+export interface OpenComment {
+  /** Null: hangs above the composer chip being edited (its quote is not in the thread). */
+  anchor: CiteAnchor | null;
+  body: CitationBody;
+  /** The draft citation being edited; null for a new one. */
+  editId: string | null;
+  /** The tint its span is painted in: the held selection (new) or the mark (an edit). */
+  tint: "cf-cite-held" | "cf-cite-mark";
+}
+
 export interface CiteState {
-  /** The composer chip whose comment the cite layer edits (the chip gets a ring). */
-  editing: { draftKey: string; citationId: string } | null;
+  /**
+   * Per draft key (one per thread): the composer chip whose comment is being edited, asked
+   * for (its quote being found) or open (the chip gets a ring).
+   */
+  editing: Readonly<Record<string, string>>;
+  /** Per draft key: the open comment popover, at most one per thread. */
+  comments: Readonly<Record<string, OpenComment>>;
+  /** Per draft key: what is typed in the open comment popover. */
+  texts: Readonly<Record<string, string>>;
   /**
    * A sent chip's "Go to source": the cite layer scrolls to the quote and flashes it.
    * `hold` (the search dialog's hit) keeps the mark until the next click or key.
@@ -20,20 +50,68 @@ export interface CiteState {
   flash: { threadId: string; cite: CitationBody; seq: number; hold?: boolean } | null;
 }
 
-export const useCiteStore = create<CiteState>()(() => ({ editing: null, flash: null }));
+export const useCiteStore = create<CiteState>()(() => ({ editing: {}, comments: {}, texts: {}, flash: null }));
 
-/** A composer chip was clicked: edit its comment, at its source when that is on screen. */
-export function requestEdit(draftKey: string, citationId: string): void {
-  useCiteStore.setState({ editing: { draftKey, citationId } });
+function without<T>(rec: Readonly<Record<string, T>>, key: string): Readonly<Record<string, T>> {
+  if (!(key in rec)) return rec;
+  const next = { ...rec };
+  Reflect.deleteProperty(next, key);
+  return next;
 }
 
-export function endEdit(): void {
-  useCiteStore.setState((s) => (s.editing ? { editing: null } : s));
+/** Edit a composer chip's comment (the thread's cite layer finds its quote and opens the popover there). See citeComment editChip for a click. */
+export function requestEdit(draftKey: string, citationId: string): void {
+  useCiteStore.setState((s) => (s.editing[draftKey] === citationId ? s : { editing: { ...s.editing, [draftKey]: citationId } }));
+}
+
+/** No chip of this draft is being edited any more. */
+export function endEdit(draftKey: string): void {
+  useCiteStore.setState((s) => (draftKey in s.editing ? { editing: without(s.editing, draftKey) } : s));
+}
+
+/** The chip being edited in a draft (asked for or open); undefined for none. */
+export function getEditing(draftKey: string): string | undefined {
+  return useCiteStore.getState().editing[draftKey];
+}
+
+export function useEditing(draftKey: string): string | null {
+  return useCiteStore((s) => s.editing[draftKey] ?? null);
 }
 
 /** Whether a composer chip is the one being edited. */
 export function useEditingCitation(draftKey: string, citationId: string): boolean {
-  return useCiteStore((s) => s.editing?.draftKey === draftKey && s.editing.citationId === citationId);
+  return useCiteStore((s) => s.editing[draftKey] === citationId);
+}
+
+/** Opens a thread's comment popover (replacing any open one) with this text in its field. */
+export function openComment(draftKey: string, comment: OpenComment, text: string): void {
+  useCiteStore.setState((s) => ({ comments: { ...s.comments, [draftKey]: comment }, texts: { ...s.texts, [draftKey]: text } }));
+}
+
+/** What is typed in a thread's comment popover. */
+export function setCommentText(draftKey: string, text: string): void {
+  useCiteStore.setState((s) => (draftKey in s.comments ? { texts: { ...s.texts, [draftKey]: text } } : s));
+}
+
+/** Closes a thread's comment popover, its text with it (the chip edit, if it was one, stays asked for: see citeComment). */
+export function dropComment(draftKey: string): void {
+  useCiteStore.setState((s) => (draftKey in s.comments || draftKey in s.texts ? { comments: without(s.comments, draftKey), texts: without(s.texts, draftKey) } : s));
+}
+
+export function getOpenComment(draftKey: string): OpenComment | undefined {
+  return useCiteStore.getState().comments[draftKey];
+}
+
+export function getCommentText(draftKey: string): string {
+  return useCiteStore.getState().texts[draftKey] ?? "";
+}
+
+export function useOpenComment(draftKey: string): OpenComment | null {
+  return useCiteStore((s) => s.comments[draftKey] ?? null);
+}
+
+export function useCommentText(draftKey: string): string {
+  return useCiteStore((s) => s.texts[draftKey] ?? "");
 }
 
 let flashSeq = 0;

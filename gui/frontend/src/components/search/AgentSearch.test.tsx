@@ -201,7 +201,7 @@ beforeEach(() => {
   seedWorld();
   addThreads(thread("s-a", { name: "Poll checks by fingerprint" }), thread("s-b", { name: "gh granular events" }), thread("s-new", { name: "PR poller CI rerun refetch decision" }));
   useSearchDialogStore.setState({ mode: "agent", session: null, pending: null });
-  useCiteStore.setState({ flash: null, editing: null });
+  useCiteStore.setState({ flash: null, editing: {}, comments: {}, texts: {} });
   watches.clear();
   startAgentSearch.mockReset();
   search.mockReset();

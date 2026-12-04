@@ -170,20 +170,14 @@ test("a selection that leaves its answer, or one in a bubble, shows no Cite butt
   await expect(citeButton(page)).toHaveCount(0);
 });
 
-test("Escape and a click outside cancel; an empty comment is fine", async ({ page }) => {
+// A click outside leaves it open (cite/CiteLayer.test.tsx; across panes: cite-stays-open.spec.ts).
+test("Escape cancels; an empty comment is fine", async ({ page }) => {
   await openThread(page);
   await dragSelect(page, answer(page), "412 tests pass");
   await citeButton(page).click();
   await expect(comment(page)).toBeFocused();
   await page.keyboard.type("never mind");
   await page.keyboard.press("Escape");
-  await expect(popover(page)).toHaveCount(0);
-  await expect(chips(page)).toHaveCount(0);
-
-  await dragSelect(page, answer(page), "412 tests pass");
-  await citeButton(page).click();
-  await expect(comment(page)).toBeFocused();
-  await page.getByTestId("thread-header").click({ position: { x: 300, y: 10 } });
   await expect(popover(page)).toHaveCount(0);
   await expect(chips(page)).toHaveCount(0);
 

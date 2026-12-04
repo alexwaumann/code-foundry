@@ -9,6 +9,7 @@ import {
   locateQuote,
   newCitationId,
   parseCiteLink,
+  pinCite,
   placeCite,
   quoteAt,
   splitCiteLinks,
@@ -221,5 +222,33 @@ describe("placeCite", () => {
   it("room: down to the pane's bottom below, up to its top above", () => {
     expect(placeCite({ ...base, first: line(100), last: line(120), x: 640 }).room).toBe(800 - 12 - 146);
     expect(placeCite({ ...base, first: line(600), last: line(630), x: 640 }).room).toBe(600 - 6 - 44 - 12);
+  });
+});
+
+describe("pinCite", () => {
+  // A body from 0 to 800: the top limit 8 (or 52 under the pinned running-threads line), the
+  // bottom limit 700 (above the pill) or 744 (above the composer, no pill).
+  it.each([
+    ["at the quote: as placed", { natural: 300, height: 120, minTop: 8, maxBottom: 700 }, { top: 300, pin: null, room: 692 }],
+    ["touching the top limit: still at the quote", { natural: 8, height: 120, minTop: 8, maxBottom: 700 }, { top: 8, pin: null }],
+    ["quote gone above: rests at the top", { natural: -40, height: 120, minTop: 8, maxBottom: 700 }, { top: 8, pin: "top" }],
+    ["quote gone above, under the pinned running-threads line", { natural: 30, height: 120, minTop: 52, maxBottom: 700 }, { top: 52, pin: "top", room: 648 }],
+    ["quote gone below: rests above the pill", { natural: 650, height: 120, minTop: 8, maxBottom: 700 }, { top: 580, pin: "bottom" }],
+    ["quote gone below, no pill: above the composer", { natural: 650, height: 120, minTop: 8, maxBottom: 744 }, { top: 624, pin: "bottom" }],
+    ["touching the bottom limit: still at the quote", { natural: 580, height: 120, minTop: 8, maxBottom: 700 }, { top: 580, pin: null }],
+    ["row not mounted, above", { natural: "top" as const, height: 120, minTop: 52, maxBottom: 700 }, { top: 52, pin: "top" }],
+    ["row not mounted, below", { natural: "bottom" as const, height: 120, minTop: 8, maxBottom: 700 }, { top: 580, pin: "bottom" }],
+    ["taller than the span, quote below: the top wins", { natural: 200, height: 900, minTop: 8, maxBottom: 700 }, { top: 8, pin: "bottom", room: 692 }],
+    ["short pane, quote below: the top wins", { natural: "bottom" as const, height: 120, minTop: 40, maxBottom: 100 }, { top: 40, pin: "bottom", room: 60 }],
+    ["limits crossed: no room", { natural: 50, height: 120, minTop: 120, maxBottom: 100 }, { top: 120, pin: "top", room: 0 }],
+  ])("%s", (_name, input, want) => {
+    expect(pinCite(input)).toMatchObject(want);
+  });
+
+  it("slides to the edge and stays: the top follows the natural one, then holds, with no jump", () => {
+    const tops = [400, 300, 200, 100, 8, -100, -400].map((natural) => pinCite({ natural, height: 120, minTop: 8, maxBottom: 700 }).top);
+    expect(tops).toEqual([400, 300, 200, 100, 8, 8, 8]);
+    const lows = [400, 500, 580, 600, 2000].map((natural) => pinCite({ natural, height: 120, minTop: 8, maxBottom: 700 }).top);
+    expect(lows).toEqual([400, 500, 580, 580, 580]);
   });
 });
