@@ -49,7 +49,7 @@ option A ("words and a switch") and round 2 section 2 (the row with long names).
 ## The row
 
 `components/shell/LinkedRow.tsx`: "Pull request of ● thread · in Space", then the surface's end
-slot, then "Closes with thread" and shadcn's `Switch` (size sm) at the right end. The words are the
+slot, then "Closes with thread" and shadcn's `Switch` (default size) at the right end. The words are the
 switch's `<label>`, so a press on them flips it too. The tab's context menu ends with a checkbox
 item, "Closes with thread", checked while on (`ClosesWithThreadItem`, shadcn's
 `ContextMenuCheckboxItem`, added to `components/ui/context-menu.tsx`); a linked tab whose surface
@@ -90,13 +90,15 @@ is right. The quick terminal's header keeps its hint as it was.
 
 ## Differences from the sketches
 
-- The switch is shadcn's `Switch` at size sm (24x14) where the sketch drew a 22x13 one; its colours
-  are the theme's (`bg-primary` on, `bg-input` off), not the sketch's accent.
+- The switch is shadcn's `Switch` at its default size (32x18), the size of every other switch in
+  the app, where the sketch drew a 22x13 one. It shipped at size sm (24x14) first, the only sm
+  switch anywhere, and a user found it ugly: the thumb fills the track's height at that size. Its
+  colours are the theme's (`bg-primary` on, `bg-input` off), not the sketch's accent.
 - The terminal at 480px in sketch 2 showed the folder hint ("…/gui/frontend") with its words dropped;
   the hint text is gone (the brief), so the words stay at 480px and drop only where Reset, the name
   and the words no longer fit (the 300px terminal pane).
-- The whole switch area is one hover target, as the sketch's `.tg`; its hover is the row link's
-  `bg-cf-control-hover/50`, not a separate tint.
+- The words and the switch have no hover tint (the sketch's `.tg` had one, and so did the first
+  version): the pair reads as a Settings switch with its label, and the pointer cursor is the cue.
 
 ## Tests
 
