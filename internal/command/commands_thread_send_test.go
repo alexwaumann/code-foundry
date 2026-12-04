@@ -98,7 +98,10 @@ func TestThreadSendReplyMark(t *testing.T) {
 		{name: "the user's message needs none", args: map[string]string{"id": "s1", "text": "hi"}, wantCall: "Send s1 hi"},
 		{name: "the app's message needs none", ctx: command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, args: map[string]string{"text": "hi"},
 			wantCall: "Send s1 hi"},
-		{name: "a thread to itself needs none", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"text": "hi"}, wantCall: "Send s1 hi"},
+		{name: "a thread to itself needs none", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"id": "s1", "text": "hi"}, wantCall: "Send s1 hi"},
+		// With no --id the context default is the sender itself: refused, it meant another thread.
+		{name: "a thread with no --id", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"text": "hi", "reply": "none"},
+			wantErr: "not sending to the thread this runs in (s1) without --id"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

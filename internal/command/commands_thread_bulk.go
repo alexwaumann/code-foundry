@@ -60,6 +60,18 @@ func notSelf(c Context, a Args, verb string) error {
 	return InvalidArg("id", "not %s the thread this runs in (%s) without --id; pass --id %s to mean it", verb, id, id)
 }
 
+// notSelfSend refuses a CLI thread.send from inside a thread with no --id: the context
+// default is the sender itself, and a message to itself arrives as if the user typed it
+// (no thread note, no reply mark), when the agent meant another thread. An explicit
+// --id <own id> and every GUI call pass.
+func notSelfSend(c Context, a Args) error {
+	id := a.String("id")
+	if c.ActiveView != "" || a.Given("id") || id == "" || id != askingThread(c) {
+		return nil
+	}
+	return InvalidArg("id", "not sending to the thread this runs in (%s) without --id; name the thread the message is for with --id", id)
+}
+
 // ThreadsResult is the --json answer of thread.remove and thread.archive given ids:
 // the threads done, and those that failed with why.
 type ThreadsResult struct {

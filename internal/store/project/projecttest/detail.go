@@ -33,7 +33,7 @@ func (f *Fake) WorktreeDetail(_ context.Context, projectID, path string) (projec
 		return d, nil
 	}
 	if _, ok := f.snap.Worktree(projectID, path); !ok {
-		return project.WorktreeDetail{}, fmt.Errorf("%w: worktree %q in project %q", project.ErrNotFound, path, projectID)
+		return project.WorktreeDetail{}, fmt.Errorf("%w: no worktree %q in project %s", project.ErrNotFound, path, projectID)
 	}
 	return project.WorktreeDetail{ProjectID: projectID, Path: path}, nil
 }
@@ -51,7 +51,7 @@ func (f *Fake) CompareWorktree(_ context.Context, req project.CompareRequest) (p
 	defer f.mu.Unlock()
 	f.Calls = append(f.Calls, fmt.Sprintf("CompareWorktree %s %s %d:%s %d:%s %v", req.ProjectID, req.Path, req.Base.Kind, req.Base.Ref, req.Head.Kind, req.Head.Ref, req.Paths))
 	if _, ok := f.snap.Worktree(req.ProjectID, req.Path); !ok {
-		return project.WorktreeCompare{}, fmt.Errorf("%w: worktree %q in project %q", project.ErrNotFound, req.Path, req.ProjectID)
+		return project.WorktreeCompare{}, fmt.Errorf("%w: no worktree %q in project %s", project.ErrNotFound, req.Path, req.ProjectID)
 	}
 	return f.compare, nil
 }
@@ -69,7 +69,7 @@ func (f *Fake) CompareCommits(_ context.Context, req project.CompareCommitsReque
 	defer f.mu.Unlock()
 	f.Calls = append(f.Calls, fmt.Sprintf("CompareCommits %s %s %d:%s %d:%s", req.ProjectID, req.Path, req.Base.Kind, req.Base.Ref, req.Head.Kind, req.Head.Ref))
 	if _, ok := f.snap.Worktree(req.ProjectID, req.Path); !ok {
-		return project.CompareLog{}, fmt.Errorf("%w: worktree %q in project %q", project.ErrNotFound, req.Path, req.ProjectID)
+		return project.CompareLog{}, fmt.Errorf("%w: no worktree %q in project %s", project.ErrNotFound, req.Path, req.ProjectID)
 	}
 	return f.compareLog, nil
 }
@@ -87,7 +87,7 @@ func (f *Fake) CompareCommitBody(_ context.Context, req project.CompareCommitReq
 	defer f.mu.Unlock()
 	f.Calls = append(f.Calls, fmt.Sprintf("CompareCommitBody %s %s %s", req.ProjectID, req.Path, req.SHA))
 	if _, ok := f.snap.Worktree(req.ProjectID, req.Path); !ok {
-		return project.CompareCommitMessage{}, fmt.Errorf("%w: worktree %q in project %q", project.ErrNotFound, req.Path, req.ProjectID)
+		return project.CompareCommitMessage{}, fmt.Errorf("%w: no worktree %q in project %s", project.ErrNotFound, req.Path, req.ProjectID)
 	}
 	return f.commitMessage, nil
 }
@@ -99,7 +99,7 @@ func (f *Fake) CompareFile(_ context.Context, req project.CompareFileRequest) (p
 	defer f.mu.Unlock()
 	f.Calls = append(f.Calls, fmt.Sprintf("CompareFile %s %s %s %s", req.ProjectID, req.Path, req.File, req.OldPath))
 	if _, ok := f.snap.Worktree(req.ProjectID, req.Path); !ok {
-		return project.CompareSides{}, fmt.Errorf("%w: worktree %q in project %q", project.ErrNotFound, req.Path, req.ProjectID)
+		return project.CompareSides{}, fmt.Errorf("%w: no worktree %q in project %s", project.ErrNotFound, req.Path, req.ProjectID)
 	}
 	return f.compareSides, nil
 }

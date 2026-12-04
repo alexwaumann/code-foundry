@@ -15,6 +15,9 @@ func TestThreadStatusWordWaiting(t *testing.T) {
 	}{
 		{idle, "waiting on 2 child threads", "waiting (on 2 children)"},
 		{idle, "waiting on 1 child thread", "waiting (on 1 child)"},
+		{idle, "waiting on 1 thread", "waiting (on 1 thread)"},
+		{idle, "waiting on 2 threads", "waiting (on 2 threads)"},
+		{idle, "waiting on 2 child threads and 1 thread", "waiting (on 2 children and 1 thread)"},
 		{idle, "waiting", "waiting"},
 		{idle, "waiting on 1 subagent", "waiting (on 1 subagent)"},
 		{idle, "waiting on 2 shells", "waiting (on 2 shells)"},

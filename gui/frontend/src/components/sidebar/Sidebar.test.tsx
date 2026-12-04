@@ -113,6 +113,12 @@ describe("Sidebar: the thread list", () => {
     expect(list().querySelectorAll("[data-row-key]")).toHaveLength(0);
     expect(screen.getByTestId("thread-list-empty").textContent).toBe("Cannot list threads: deadline exceeded. Retrying…");
   });
+
+  it("an unreachable daemon's message, a sentence already, reads with one period before Retrying", () => {
+    useThreadsStore.setState({ byId: {}, order: [], loaded: false, error: "Code Foundry's daemon is not reachable." });
+    render(<Sidebar />);
+    expect(screen.getByTestId("thread-list-empty").textContent).toBe("Cannot list threads: Code Foundry's daemon is not reachable. Retrying…");
+  });
 });
 
 describe("Sidebar: the Working footer", () => {

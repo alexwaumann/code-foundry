@@ -88,6 +88,7 @@ func TestWorking(t *testing.T) {
 		{"starting", starting, unknown, "", true},
 		{"a lead waiting on its workers", connected, idle, "waiting on 2 child threads", true},
 		{"a stopped lead waiting on its workers", stopped, idle, "waiting on 1 child thread", true},
+		{"a worker waiting on a thread it asked", connected, idle, "waiting on 1 thread", true},
 		{"finished, reported done", connected, attention, "finished", false},
 		{"idle at its prompt", connected, idle, "at prompt", false},
 		{"stopped after its turn", stopped, idle, "at prompt", false},

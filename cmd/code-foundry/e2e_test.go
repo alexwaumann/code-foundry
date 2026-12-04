@@ -117,6 +117,14 @@ func TestCLIAgainstDaemon(t *testing.T) {
 			`code-foundry project.create: a project name cannot start with "."`},
 		// The test daemon's config home is under /tmp, outside the home directory.
 		{"project create keeps projects under home", []string{"project", "create", "demo"}, errReported, "", "outside your home directory"},
+		// A project ref written as a relative path is sent absolute (the resolver matches a
+		// path only when absolute); a name is sent as is, and its NotFound reads as a sentence.
+		{"--project . is the working directory", []string{"project", "refresh", "--project", "."}, errUsage, "",
+			"code-foundry project.refresh: /work is not inside a registered project"},
+		{"--project ../x is beside it", []string{"project", "refresh", "--project", "../x"}, errUsage, "",
+			"code-foundry project.refresh: /x is not inside a registered project"},
+		{"an unknown project name", []string{"project", "refresh", "--project", "nope"}, errReported, "",
+			"code-foundry project.refresh: no project \"nope\"\n"},
 		// The working directory's project (none here): the resolver names the directory.
 		{"project github publish defaults to the working directory", []string{"project", "github", "publish", "--owner", "me", "--visibility", "public"}, errUsage, "",
 			"code-foundry project.github.publish: /work is not inside a registered project (code-foundry project list)\nRun `code-foundry help project.github.publish` for usage.\n"},

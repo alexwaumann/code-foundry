@@ -318,7 +318,7 @@ export function BoardSurface() {
       </header>
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {!loaded ? (
-          <p className="text-caption text-cf-text-muted">{error ? `Cannot load the board: ${error}. Retrying…` : "Loading the board…"}</p>
+          <p className="text-caption text-cf-text-muted">{error ? `Cannot load the board: ${error.replace(/\.+$/, "")}. Retrying…` : "Loading the board…"}</p>
         ) : empty ? (
           <div className="flex flex-col items-center gap-3 pt-10 text-center" data-testid="ember-board-empty">
             <Flame state="idle" size="hero" />

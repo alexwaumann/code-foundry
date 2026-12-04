@@ -61,7 +61,7 @@ func (g *Git) Rename(ctx context.Context, id, name string) (Project, error) {
 	defer g.renameMu.Unlock()
 	st := g.project(id)
 	if st == nil {
-		return Project{}, fmt.Errorf("%w: project %q", ErrNotFound, id)
+		return Project{}, errNoProject(id)
 	}
 	name, err := CheckName(g.Snapshot(), id, name)
 	if err != nil {
@@ -73,12 +73,12 @@ func (g *Git) Rename(ctx context.Context, id, name string) (Project, error) {
 			return Project{}, fmt.Errorf("project: rename %s: %w", id, err)
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return Project{}, fmt.Errorf("%w: project %q", ErrNotFound, id)
+			return Project{}, errNoProject(id)
 		}
 		g.mu.Lock()
 		if g.projects[id] != st { // unregistered meanwhile
 			g.mu.Unlock()
-			return Project{}, fmt.Errorf("%w: project %q", ErrNotFound, id)
+			return Project{}, errNoProject(id)
 		}
 		next := *st.meta.Load()
 		next.Name = name
@@ -89,7 +89,7 @@ func (g *Git) Rename(ctx context.Context, id, name string) (Project, error) {
 	}
 	r, ok := g.Snapshot().Project(id)
 	if !ok {
-		return Project{}, fmt.Errorf("%w: project %q", ErrNotFound, id)
+		return Project{}, errNoProject(id)
 	}
 	return r, nil
 }

@@ -31,6 +31,8 @@ func testCLIRefusesEmptyIDs(t *testing.T, c *client.Client) {
 		{"--created-by= still opts out", []string{"thread", "new", "--created-by=", "--context-thread="}, errUsage, "a worktree, project, or workspace is required"},
 		{"no --id at all is not the caller's own thread", []string{"thread", "archive", "--yes"}, errUsage,
 			"not archiving the thread this runs in (s-000000000001) without --id"},
+		{"thread send with no --id is not to the caller itself", []string{"thread", "send", "--reply", "none", "hi"}, errUsage,
+			"not sending to the thread this runs in (s-000000000001) without --id"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -89,8 +89,9 @@ func (ix *teamIndex) team(root string) Team {
 }
 
 // working reports whether a thread in state st with status and reason is working for
-// the board: on a turn (busy while its process runs), starting, or waiting on its own
-// child threads (a lead whose workers run: "waiting on 2 child threads"). Not working:
+// the board: on a turn (busy while its process runs), starting, or waiting on other
+// threads (a lead whose workers run: "waiting on 2 child threads"; a thread it asked
+// something: "waiting on 1 thread"). Not working:
 // a busy status left on a thread with no process (closing, stopped), and "waiting"
 // alone, which names no child thread (only a wake queued to it, which a failed start
 // may hold for a long time: wakebackoff.go). An idle worker is idle, whatever its task.

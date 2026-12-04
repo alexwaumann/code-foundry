@@ -733,7 +733,7 @@ func (g *Git) Unregister(ctx context.Context, id string) error {
 	}
 	g.mu.Unlock()
 	if n, _ := res.RowsAffected(); n == 0 && !inMem {
-		return fmt.Errorf("%w: project %q", ErrNotFound, id)
+		return errNoProject(id)
 	}
 	if routed {
 		g.fs.sync(ctx) // the stream may drop the project's directories
@@ -757,7 +757,7 @@ func (g *Git) Refresh(ctx context.Context, id string) error {
 	if id == "" {
 		ids = g.projectIDs()
 	} else if g.project(id) == nil {
-		return fmt.Errorf("%w: project %q", ErrNotFound, id)
+		return errNoProject(id)
 	}
 	for _, id := range ids {
 		if err := g.refresh(ctx, id); err != nil {
@@ -800,10 +800,13 @@ func (g *Git) republishMainFreshness(projectID string) {
 func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (Worktree, error) {
 	st := g.project(opts.ProjectID)
 	if st == nil {
-		return Worktree{}, fmt.Errorf("%w: project %q", ErrNotFound, opts.ProjectID)
+		return Worktree{}, errNoProject(opts.ProjectID)
 	}
 	m := st.meta.Load()
 	if err := requireGit(m); err != nil {
+		return Worktree{}, err
+	}
+	if err := requireFolder(m); err != nil {
 		return Worktree{}, err
 	}
 	if opts.Branch == "" {
@@ -1182,7 +1185,7 @@ func splitRemoteRef(remotes []string, ref string) (remote, branch string) {
 func (g *Git) ListRefs(ctx context.Context, projectID string) (Refs, error) {
 	st := g.project(projectID)
 	if st == nil {
-		return Refs{}, fmt.Errorf("%w: project %q", ErrNotFound, projectID)
+		return Refs{}, errNoProject(projectID)
 	}
 	m := st.meta.Load()
 	if err := requireGit(m); err != nil {
@@ -1223,7 +1226,7 @@ func (g *Git) refExists(ctx context.Context, dir, ref string) bool {
 func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) error {
 	st := g.project(opts.ProjectID)
 	if st == nil {
-		return fmt.Errorf("%w: project %q", ErrNotFound, opts.ProjectID)
+		return errNoProject(opts.ProjectID)
 	}
 	m := st.meta.Load()
 	if err := requireGit(m); err != nil {
@@ -1235,7 +1238,7 @@ func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) er
 	}
 	wt, ok := g.Snapshot().Worktree(m.ID, path)
 	if !ok {
-		return fmt.Errorf("%w: worktree %q in project %s", ErrNotFound, opts.Path, m.ID)
+		return errNoWorktree(opts.Path, m.Name)
 	}
 	if wt.IsMain {
 		return fmt.Errorf("%w: cannot remove the main worktree", ErrInvalidArgument)

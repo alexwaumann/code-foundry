@@ -19,7 +19,7 @@ import (
 func (g *Git) AbandonWorktree(ctx context.Context, opts AbandonWorktreeOptions) error {
 	st := g.project(opts.ProjectID)
 	if st == nil {
-		return fmt.Errorf("%w: project %q", ErrNotFound, opts.ProjectID)
+		return errNoProject(opts.ProjectID)
 	}
 	m := st.meta.Load()
 	if err := requireGit(m); err != nil {

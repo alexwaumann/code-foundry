@@ -197,7 +197,7 @@ export function ShellSidebarList({ bodyHeight }: { bodyHeight: number }) {
   };
 
   const loadError = streamError ?? listError;
-  const emptyText = loaded ? null : loadError ? `Cannot list threads: ${loadError}. Retrying…` : "Loading…";
+  const emptyText = loaded ? null : loadError ? `Cannot list threads: ${loadError.replace(/\.+$/, "")}. Retrying…` : "Loading…";
   return (
     <ThreadListbox rows={rows} scrollToRow={scrollToRow} testId="thread-list" multiSelect>
       {({ selectedKey, cursorKey, activate }) => {
