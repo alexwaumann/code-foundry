@@ -207,6 +207,48 @@ describe("a pull request's diff tab", () => {
   });
 });
 
+/** A diff of `n` one-line changes, src/f00.ts on: over the 20 files a list gets its filter at. */
+const manyFiles = (n: number): string =>
+  Array.from({ length: n }, (_, i) => {
+    const path = `src/f${String(i).padStart(2, "0")}.ts`;
+    return `diff --git a/${path} b/${path}\nindex 1111111..2222222 100644\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-a\n+b\n`;
+  }).join("");
+
+describe("the file filter, over 20 files", () => {
+  const type = (value: string) => {
+    fireEvent.change(screen.getByTestId("diff-filter"), { target: { value } });
+  };
+
+  it("narrows the column; a miss says so; clearing lists them all again", async () => {
+    answer = (_n, head) => Promise.resolve(diffFor(head, manyFiles(25)));
+    await openDiff();
+    expect(rows()).toHaveLength(25);
+    type("f24");
+    await settle();
+    expect(screen.getByTestId<HTMLInputElement>("diff-filter").value).toBe("f24");
+    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining("f24.ts")]);
+    type("nothing-here");
+    await settle();
+    expect(screen.getByTestId("diff-filter-none").textContent).toBe("No files match");
+    type("");
+    await settle();
+    expect(rows()).toHaveLength(25);
+  });
+
+  it("narrows the files control's list when the tab is narrow", async () => {
+    width.px = 600;
+    answer = (_n, head) => Promise.resolve(diffFor(head, manyFiles(25)));
+    await openDiff();
+    fireEvent.click(screen.getByTestId("pr-diff-files"));
+    await settle();
+    const menu = screen.getByTestId("pr-diff-files-menu");
+    expect(within(menu).getAllByRole("option")).toHaveLength(25);
+    fireEvent.change(within(menu).getByTestId("diff-filter"), { target: { value: "f1" } });
+    await settle();
+    expect(within(menu).getAllByRole("option")).toHaveLength(10);
+  });
+});
+
 describe("before there is a diff to show", () => {
   it("loading: the sides, no files control", async () => {
     // Never answers, but lets go when the tab does: a read left in flight would hold the next test's.
