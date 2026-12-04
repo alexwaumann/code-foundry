@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUp,
   CircleCheck,
+  CircleDot,
   CircleX,
   FileDiff,
   Download,
@@ -13,7 +14,6 @@ import {
   GitPullRequest,
   GitPullRequestClosed,
   GitPullRequestDraft,
-  LoaderCircle,
   TriangleAlert,
   Upload,
   WandSparkles,
@@ -188,10 +188,11 @@ const PR_ICON: Record<PrRow["state"], ReactNode> = {
   closed: <GitPullRequestClosed className="text-cf-error-text" />,
 };
 
+/** A pull request's checks, as the Pull Requests list marks them (prs/PrBits.tsx ChecksBadge): running is the still circle dot, not a spinner. */
 const CHECK_ICON: Record<"ok" | "failed" | "running", ReactNode> = {
-  ok: <CircleCheck className="text-cf-success-text" aria-hidden />,
-  failed: <CircleX className="text-cf-error-text" aria-hidden />,
-  running: <LoaderCircle className="animate-spin text-cf-warning-text" aria-hidden />,
+  ok: <CircleCheck className="text-cf-success-text" aria-hidden data-check="ok" />,
+  failed: <CircleX className="text-cf-error-text" aria-hidden data-check="failed" />,
+  running: <CircleDot className="text-cf-warning-text" aria-hidden data-check="running" />,
 };
 
 /**
