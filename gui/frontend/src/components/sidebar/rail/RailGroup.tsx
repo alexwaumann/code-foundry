@@ -13,6 +13,8 @@ interface RailGroupProps {
   rows: readonly ShellRow[];
   selectedKey: string | null;
   cursorKey: string | null;
+  /** cmd+1..9's numbers by thread id while cmd is held (useJumpDigits); null while they do not show. */
+  jumps: ReadonlyMap<string, number> | null;
   onActivate: (row: ShellRow) => void;
   scrollTo: RefObject<RailScrollTo | null>;
   /** At most this many icons tall, then it scrolls (Needs you); absent: it takes the height left (Active). */
@@ -24,7 +26,7 @@ interface RailGroupProps {
  * One group of the rail's icons in its own scroll container (docs/notes/sidebar-rail.md):
  * virtualized, never a scrollbar, and the edge that has more to scroll to fades out.
  */
-export function RailGroup({ rows, selectedKey, cursorKey, onActivate, scrollTo, maxIcons, testId }: RailGroupProps) {
+export function RailGroup({ rows, selectedKey, cursorKey, jumps, onActivate, scrollTo, maxIcons, testId }: RailGroupProps) {
   const ref = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns unstable functions by design.
   const virtualizer = useVirtualizer({
@@ -58,7 +60,7 @@ export function RailGroup({ rows, selectedKey, cursorKey, onActivate, scrollTo, 
           if (!row) return null;
           return (
             <div key={row.key} data-index={vi.index} className="absolute inset-x-0 top-0 flex justify-center" style={{ height: RAIL_TILE, transform: `translateY(${String(vi.start)}px)` }}>
-              <RailRowView row={row} selected={row.key === selectedKey} cursor={row.key === cursorKey} onActivate={onActivate} />
+              <RailRowView row={row} selected={row.key === selectedKey} cursor={row.key === cursorKey} jump={row.kind === "thread" ? (jumps?.get(row.threadId) ?? null) : null} onActivate={onActivate} />
             </div>
           );
         })}

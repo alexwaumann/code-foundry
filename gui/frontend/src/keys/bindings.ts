@@ -44,6 +44,7 @@ import { openNextNeedsPopup } from "@/stores/needs";
 import { dismissUndo, runUndo, UNDO_CHORD, undoShowing } from "@/stores/putAwayUndo";
 import { notify } from "@/lib/notify";
 import { chordFromEvent, normalizeChord, terminalYieldable } from "./chord";
+import { digitsJumpToThreads } from "./jumpHold";
 
 /**
  * GUI-local view actions. They change only what the window shows (palette, sidebar,
@@ -58,7 +59,11 @@ export interface ViewAction {
   run: () => void;
 }
 
-/** Selects the Nth thread in sidebar order: only rows on screen count (not a collapsed section's, but for the open thread's, nor hidden threads). */
+/**
+ * Selects the Nth thread in sidebar order: only rows on screen count (not a collapsed section's,
+ * but for the open thread's, nor hidden threads); on the collapsed rail, its icons. Holding cmd
+ * shows each row's N (keys/jumpHold.ts; docs/notes/sidebar-jump-numbers.md).
+ */
 function jumpTo(n: number): void {
   const id = sidebarThreadOrder()[n - 1];
   if (id !== undefined) useUiStore.getState().select({ kind: "thread", id }, { focusPrompt: true });
@@ -679,8 +684,7 @@ export function handleKeyDown(e: KeyboardEvent): void {
     return;
   }
   // The project picker takes cmd+1..9 for its rows (the picker handles them itself).
-  const palette = useUiStore.getState().palette;
-  if (palette.open && palette.page === "projects" && /^cmd\+[1-9]$/.test(chord)) return;
+  if (!digitsJumpToThreads(useUiStore.getState()) && /^cmd\+[1-9]$/.test(chord)) return;
   const action = viewActionMap.get(chord);
   if (action) {
     e.preventDefault();

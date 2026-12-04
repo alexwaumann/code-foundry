@@ -14,7 +14,7 @@ import { useUiStore } from "./ui";
  * page, next selects the first row and previous the last. A hidden thread selected starts
  * from its creator's row, as cmd+shift+a does. Only rows on screen count: those of a
  * collapsed section and hidden threads do not, the open thread's row under a collapsed
- * header does (cmd+1..9's order; Ember's row is not in it). The selection goes
+ * header does; on the collapsed rail, its icons (cmd+1..9's order; Ember's row is not in it). The selection goes
  * through `select`, so it lands in the window's history. Returns whether one was selected.
  */
 export function jumpToNeighbour(by: 1 | -1): boolean {

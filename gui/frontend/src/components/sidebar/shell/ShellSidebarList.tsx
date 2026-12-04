@@ -14,6 +14,7 @@ import { ThreadListbox } from "./ThreadListbox";
 import type { ClickMods } from "./multiSelect";
 import { useEdges } from "./useEdges";
 import { edgeMask } from "../rail/railLook";
+import { useJumpDigits } from "../jumpHints";
 
 /**
  * The shell's thread list (docs/notes/shell-model.md, "Sidebar"; docs/notes/shell-16-sidebar.md),
@@ -52,18 +53,20 @@ interface RowViewProps {
   row: ShellRow;
   selected: boolean;
   cursor: boolean;
+  /** cmd+N's number on this row while cmd is held (JumpHint); null for none. */
+  jump: number | null;
   onActivate: (row: ShellRow, mods?: ClickMods) => void;
 }
 
-function RowView({ row, selected, cursor, onActivate }: RowViewProps) {
+function RowView({ row, selected, cursor, jump, onActivate }: RowViewProps) {
   switch (row.kind) {
     case "header":
       return row.section === "needs" || row.section === "active" ? <MainHeaderView row={row} /> : <SidebarRow row={row as Row} selected={false} cursor={false} onActivate={onActivate} />;
     case "draft":
       return <DraftRowView row={row} selected={selected} cursor={cursor} onActivate={onActivate} />;
     case "thread":
-      if (row.section === "snoozed" || row.section === "archived") return <ShellQuietRowView row={row} selected={selected} cursor={cursor} onActivate={onActivate} />;
-      return <ShellThreadRowView row={row} selected={selected} cursor={cursor} onActivate={onActivate} />;
+      if (row.section === "snoozed" || row.section === "archived") return <ShellQuietRowView row={row} selected={selected} cursor={cursor} jump={jump} onActivate={onActivate} />;
+      return <ShellThreadRowView row={row} selected={selected} cursor={cursor} jump={jump} onActivate={onActivate} />;
   }
 }
 
@@ -71,6 +74,8 @@ interface PanelRowsProps {
   rows: readonly ShellRow[];
   selectedKey: string | null;
   cursorKey: string | null;
+  /** cmd+1..9's numbers by thread id while cmd is held (useJumpDigits); null while they do not show. */
+  jumps?: ReadonlyMap<string, number> | null;
   onActivate: (row: ShellRow, mods?: ClickMods) => void;
   scrollTo: RefObject<ScrollTo | null>;
   maxHeight?: number;
@@ -87,7 +92,7 @@ interface PanelRowsProps {
 }
 
 /** One panel's rows in its own scroll container, virtualized; each row is measured as drawn. */
-export function PanelRows({ rows, selectedKey, cursorKey, onActivate, scrollTo, maxHeight, gap, paddingStart, paddingEnd, fade = false, testId, children }: PanelRowsProps) {
+export function PanelRows({ rows, selectedKey, cursorKey, jumps = null, onActivate, scrollTo, maxHeight, gap, paddingStart, paddingEnd, fade = false, testId, children }: PanelRowsProps) {
   const ref = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns unstable functions by design.
   const virtualizer = useVirtualizer({
@@ -135,7 +140,7 @@ export function PanelRows({ rows, selectedKey, cursorKey, onActivate, scrollTo, 
                 data-index={vi.index}
                 style={{ position: "absolute", top: 0, left: 0, right: 0, height: fixed ? estimate(row) : undefined, transform: `translateY(${String(vi.start)}px)` }}
               >
-                <RowView row={row} selected={row.key === selectedKey} cursor={row.key === cursorKey} onActivate={onActivate} />
+                <RowView row={row} selected={row.key === selectedKey} cursor={row.key === cursorKey} jump={row.kind === "thread" ? (jumps?.get(row.threadId) ?? null) : null} onActivate={onActivate} />
               </div>
             );
           })}
@@ -169,6 +174,8 @@ function FooterHeaderBox({ section, children }: { section: FooterSection; childr
 
 export function ShellSidebarList({ bodyHeight }: { bodyHeight: number }) {
   const { rows, main, headers, footers } = useShellListRows();
+  // While cmd is held: the number cmd+1..9 selects, on the rows they reach.
+  const jumps = useJumpDigits(rows);
   const scrollMain = useRef<ScrollTo>(null);
   const scrollWorking = useRef<ScrollTo>(null);
   const scrollSnoozed = useRef<ScrollTo>(null);
@@ -207,6 +214,7 @@ export function ShellSidebarList({ bodyHeight }: { bodyHeight: number }) {
                 rows={footers[section]}
                 selectedKey={selectedKey}
                 cursorKey={cursorKey}
+                jumps={jumps}
                 onActivate={activate}
                 scrollTo={panels[section].scrollTo}
                 maxHeight={cap}
@@ -224,6 +232,7 @@ export function ShellSidebarList({ bodyHeight }: { bodyHeight: number }) {
               rows={main}
               selectedKey={selectedKey}
               cursorKey={cursorKey}
+              jumps={jumps}
               onActivate={activate}
               scrollTo={scrollMain}
               gap={ROW_GAP}

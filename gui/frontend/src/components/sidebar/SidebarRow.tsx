@@ -30,6 +30,7 @@ import { useModelChoices } from "@/stores/settings";
 import { useUiStore } from "@/stores/ui";
 import { ThreadPlaceRows, TipRow } from "@/components/thread/ThreadPlaceRows";
 import { rowHasBranchLine, useThreadPlace } from "@/components/thread/useThreadPlace";
+import { HIDDEN_UNDER_JUMP } from "./jumpHints";
 import { RowTooltipsEnabled } from "./rowTooltips";
 import { TipWaiting } from "./TipWaiting";
 import { LinkedPrsBadge } from "./LinkedPrsBadge";
@@ -251,11 +252,15 @@ function RowActions({ id, cursor }: { id: string; cursor: boolean }) {
  * The right end of a row's last line: what `children` shows at rest, and on hover the row's
  * actions (RowActions) in its place, keeping at least their own width so they never cover the
  * text before them. They stay while one of them has the keyboard or the snooze menu is open
- * (RowActions sets data-shown, which the slot reads with :has).
+ * (RowActions sets data-shown, which the slot reads with :has). All of it is hidden, keeping its
+ * place, while cmd+1..9's number shows on the row (JumpHint).
  */
 export function HoverSlot({ id, cursor, children }: { id: string; cursor: boolean; children?: ReactNode }) {
   return (
-    <span className="group/slot relative ml-auto flex shrink-0 items-center justify-end pl-1.5 group-hover/row:min-w-[97px] has-[>[data-shown]]:min-w-[97px]" data-testid="row-hover-slot">
+    <span
+      className={cn("group/slot relative ml-auto flex shrink-0 items-center justify-end pl-1.5 group-hover/row:min-w-[97px] has-[>[data-shown]]:min-w-[97px]", HIDDEN_UNDER_JUMP)}
+      data-testid="row-hover-slot"
+    >
       <span className="flex min-w-0 items-center gap-2 group-hover/row:invisible group-has-[>[data-shown]]/slot:invisible">{children}</span>
       <RowActions id={id} cursor={cursor} />
     </span>
@@ -892,14 +897,17 @@ export function SingleLineLabel({ id, section }: { id: string; section: "archive
           <span className={nameClass(name, provisional, true)} data-testid="thread-name" data-provisional={provisional || undefined}>
             {name || id}
           </span>
-          {section === "archived" ? (
-            <ArchivedAge id={id} />
-          ) : (
-            <>
-              <SnoozedWork id={id} />
-              <SnoozeLeft id={id} />
-            </>
-          )}
+          {/* Its time, kept in place but hidden under cmd+1..9's number (display: contents adds no box). */}
+          <span className={cn("contents", HIDDEN_UNDER_JUMP)} data-testid="row-quiet-end">
+            {section === "archived" ? (
+              <ArchivedAge id={id} />
+            ) : (
+              <>
+                <SnoozedWork id={id} />
+                <SnoozeLeft id={id} />
+              </>
+            )}
+          </span>
         </>
       )}
     </span>

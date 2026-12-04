@@ -12,6 +12,7 @@ import { spaceOfThread, useLayoutStore } from "./layout";
 import { useSettingsStore, useSettingValue } from "./settings";
 import { useShellSidebarStore } from "./shellSidebar";
 import { useThreadsStore } from "./threads";
+import { useUiStore } from "./ui";
 
 /** The setting the Needs you section's scope is stored in. */
 export const NEEDS_SCOPE_KEY = "sidebar.needs_scope";
@@ -58,9 +59,12 @@ export function getShellListOptions(): ShellListOptions {
   };
 }
 
-/** Thread ids in the sidebar's order as drawn. */
+/**
+ * Thread ids in the sidebar's order as drawn: the expanded list's, or the rail's icons while the
+ * sidebar is collapsed to it (lib/shellSections.ts shellThreadOrder).
+ */
 export function sidebarThreadOrder(): string[] {
-  return shellThreadOrder(getShellListThreads(), getShellListOptions());
+  return shellThreadOrder(getShellListThreads(), getShellListOptions(), !useUiStore.getState().sidebarExpanded);
 }
 
 /** The Needs you list's ids read imperatively (cmd+shift+a). */
