@@ -702,6 +702,9 @@ function isEditable(el: Element | null): boolean {
   return editableText || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
 }
 
+/** What handles F2 itself (a rename or edit of its own): handleKeyDown leaves the key to it. */
+const F2_OWNER = '[data-shell-list], [data-testid="space-tab"], [aria-keyshortcuts~="F2"], [data-keys-local]';
+
 /** An open layer that takes Escape for itself: a menu, a popover, a select's list. */
 const ESCAPE_LAYER = '[role="menu"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="select-content"][data-state="open"]';
 
@@ -746,8 +749,9 @@ function undoTakes(chord: string, target: Element | null): boolean {
  *  4. A focused text field (palette input, rename field) consumes everything else, except
  *     the cmd chords of the commands it yields to (back, forward, settings, dictation and
  *     search; see fieldYielded) outside the palette.
- *  5. F2 renames the selected thread (the cursor row inside the tree); command
- *     keybindings from CommandService.List for the current context.
+ *  5. Command keybindings from CommandService.List for the current context; then F2 renames
+ *     the selected thread (in the sidebar's list, a space tab or an editable plugin row, the
+ *     element's own F2 does; see F2_OWNER).
  */
 export function handleKeyDown(e: KeyboardEvent): void {
   if (e.isComposing || e.defaultPrevented) return;
@@ -826,17 +830,19 @@ export function handleKeyDown(e: KeyboardEvent): void {
     }
     return;
   }
-  // In the tree, F2 renames the row under the cursor (Sidebar handles it).
-  if (chord === "f2" && !target?.closest('[role="tree"]') && beginRename()) {
-    e.preventDefault();
-    e.stopPropagation();
-    return;
-  }
   const cmd = commandBindings(useCommandsStore.getState().commands).get(chord);
   if (cmd && chordFires(chord, target)) {
     e.preventDefault();
     e.stopPropagation();
     startCommand(cmd);
+    return;
+  }
+  // F2 renames the selected thread, after a command the user bound to f2 (where a bare key fires:
+  // chordFires). Not where the keyboard is on something F2 renames itself: the sidebar's list (the
+  // row under its cursor; ThreadListbox), a space tab, an editable plugin row, a [data-keys-local].
+  if (chord === "f2" && !target?.closest(F2_OWNER) && beginRename()) {
+    e.preventDefault();
+    e.stopPropagation();
     return;
   }
   if (/^(cmd|ctrl|alt)\+/.test(chord)) startWhenListed(e, chord);

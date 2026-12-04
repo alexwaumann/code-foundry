@@ -377,10 +377,38 @@ describe("handleKeyDown precedence", () => {
     expect(useUiStore.getState().palette.open).toBe(false);
   });
 
-  it("F2 renames the selected thread outside the tree", () => {
+  it("F2 renames the selected thread outside the sidebar's list", () => {
     useThreadsStore.setState({ byId: { s1: thread("s1") }, order: ["s1"] });
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
+    const e = press(outside, { key: "F2", code: "F2" });
+    expect(e.defaultPrevented).toBe(true);
+    expect(useUiStore.getState().renamingThreadId).toBe("s1");
+  });
+
+  it.each([
+    ["the sidebar's list (the row under its cursor)", '<div role="listbox" tabindex="0" data-shell-list></div>'],
+    ["a space tab", '<div role="tab" tabindex="0" data-testid="space-tab" data-space-id="sp-1"></div>'],
+    ["an editable plugin row", '<div role="group" tabindex="0" aria-keyshortcuts="F2 Alt+ArrowUp Alt+ArrowDown"></div>'],
+  ])("F2 on %s is that element's own: no rename of the selected thread", (_name, html) => {
+    useThreadsStore.setState({ byId: { s1: thread("s1") }, order: ["s1"] });
+    useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
+    document.body.insertAdjacentHTML("beforeend", html);
+    const e = press(document.body.lastElementChild as HTMLElement, { key: "F2", code: "F2" });
+    expect(e.defaultPrevented).toBe(false);
+    expect(useUiStore.getState().renamingThreadId).toBeNull();
+  });
+
+  it("a command the user bound to f2 wins in the content pane; elsewhere the rename is the fallback", () => {
+    useThreadsStore.setState({ byId: { s1: thread("s1") }, order: ["s1"] });
+    useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
+    useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "user.thing", keybindings: ["f2"] })] }));
+    document.body.insertAdjacentHTML("beforeend", '<div data-region="content"><div id="body" tabindex="0"></div></div>');
+    press(document.getElementById("body") as HTMLElement, { key: "F2", code: "F2" });
+    expect(runCommandForResult).toHaveBeenCalledWith("user.thing", {}, expect.anything());
+    expect(useUiStore.getState().renamingThreadId).toBeNull();
+    runCommandForResult.mockClear();
     press(outside, { key: "F2", code: "F2" });
+    expect(runCommandForResult).not.toHaveBeenCalled();
     expect(useUiStore.getState().renamingThreadId).toBe("s1");
   });
 
