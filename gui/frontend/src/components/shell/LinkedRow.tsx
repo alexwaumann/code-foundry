@@ -118,13 +118,13 @@ export function LinkedRow({ tab }: { tab: TabEntry }) {
 /** The switch's look: its words (when they fit) and the switch, without the behaviour (the probe draws it too). */
 function ToggleBody({ on, words, probe = false, children }: { on: boolean; words: boolean; probe?: boolean; children?: ReactNode }) {
   return (
-    <span className={cn("flex h-6 shrink-0 items-center rounded-md px-1.5 text-caption", on ? "text-cf-text" : "text-cf-text-muted")}>
+    <span className={cn("flex h-6 shrink-0 items-center px-1.5 text-caption", on ? "text-cf-text" : "text-cf-text-muted")}>
       {words && (
         <span className="pr-1.5 whitespace-nowrap" data-fit={probe ? "words" : undefined} data-testid={probe ? undefined : "shell-linked-row-closes-words"}>
           {CLOSES_WITH_THREAD}
         </span>
       )}
-      {children ?? <span className="h-3.5 w-6 shrink-0" />}
+      {children ?? <span className="h-[1.15rem] w-8 shrink-0" />}
     </span>
   );
 }
@@ -135,11 +135,10 @@ function ToggleBody({ on, words, probe = false, children }: { on: boolean; words
  */
 function ClosesToggle({ tabId, on, words }: { tabId: string; on: boolean; words: boolean }) {
   return (
-    <label className="flex shrink-0 cursor-pointer rounded-md hover:bg-cf-control-hover/50" data-testid="shell-linked-row-closes" data-on={on || undefined}>
+    <label className="flex shrink-0 cursor-pointer" data-testid="shell-linked-row-closes" data-on={on || undefined}>
       <ToggleBody on={on} words={words}>
         <Tip label={words ? "" : CLOSES_WITH_THREAD} side="bottom">
           <Switch
-            size="sm"
             checked={on}
             aria-label={CLOSES_WITH_THREAD}
             data-testid="shell-linked-row-closes-switch"
