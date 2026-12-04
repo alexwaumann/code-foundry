@@ -33,19 +33,38 @@
  * kept with it, by citation id, and go back to the draft whose text names them: without its body
  * a quote's chip is a dead "Quote" and is left out of the message.
  *
+ * So are a kept text's picks (docs/notes/draft-picks-restart.md): its model, effort, permission,
+ * Work in, Branch from, project set, workspace and primary, in a record beside the text (same kind,
+ * same id; DraftRecord, an object so the next thing a draft keeps is a field of it). Only the
+ * picks the user made: one left at its default (null; the default permission) is not stored and
+ * comes back null, so it keeps following the settings. A thread's composer has none (its model,
+ * effort and permission are the thread's own, set on the thread), so nothing is kept for it.
+ * Picks without text are no draft and are not kept, as before. A pick put back that no longer
+ * exists goes back to its default once its list is in, never before (settleRestored, with the
+ * rules Edit uses, lib/setupDraft keptPlace, keptModel and keptBranches); one the user changed
+ * meanwhile is left alone.
+ *
  * Attachments are not kept across a reload (their files are not), as for every composer.
  */
 import { create } from "zustand";
 import { CITE_SCHEME, type Citation } from "@/lib/citation";
-import { DRAFT_KEY, HOME_KEY, SPACE_KEY } from "@/lib/compose";
+import { DEFAULT_PERMISSION, DRAFT_KEY, HOME_KEY, SPACE_KEY, type ComposeTarget } from "@/lib/compose";
 import { draftLabel } from "@/lib/draftLabel";
+import { keptBranches, keptModel, keptPlace, parsePicks, type BranchList, type DraftPicks } from "@/lib/setupDraft";
 import { threadDraftKey } from "@/lib/threadDraft";
-import { clearDraft, getDraft, isDraftEmpty, updateDraft, useComposeStore } from "@/stores/compose";
+import { clearDraft, draftSet, getDraft, isDraftEmpty, loadBranches, updateDraft, useComposeStore, type Draft } from "@/stores/compose";
 import { useLayoutStore, type LayoutState } from "@/stores/layout";
+import { useProjectsStore } from "@/stores/projects";
+import { useSettingsStore } from "@/stores/settings";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
+import { useWorkspacesStore } from "@/stores/workspaces";
 import { runLayoutCommand } from "./commands";
 
-/** localStorage: `{ v: 1, texts: { [draftId]: text }, threads: { [threadId]: text }, spaces: { [spaceId]: text }, cites: { [citationId]: Citation } }`. */
+/**
+ * localStorage: `{ v: 1, texts: { [draftId]: text }, threads: { [threadId]: text }, spaces: { [spaceId]: text },
+ * cites: { [citationId]: Citation }, records: { texts | threads | spaces: { [id]: DraftRecord } } }`. `records` came
+ * later: a document without it reads as no picks, and an older window reading this one ignores it.
+ */
 export const STORAGE_KEY = "code-foundry.shellDrafts";
 /** How often a draft's label may change while the user types. */
 export const LABEL_MS = 500;
@@ -85,6 +104,7 @@ export function newDraftId(): string {
 
 /** Moves a compose store entry to another key as it is (its attachments' object URLs stay alive). */
 function moveEntry(from: string, to: string): void {
+  followRestored(from, to);
   useComposeStore.setState((s) => {
     const d = s.drafts[from];
     if (!d) return s;
@@ -118,11 +138,13 @@ async function start(tabId: string, fromKey: string, fallbackKey = fromKey): Pro
   const id = newDraftId();
   // The text gets its own key first, and the tab reads it from there at once.
   if (fromKey.startsWith(DRAFT_KEY)) moveEntry(fromKey, DRAFT_KEY + id);
-  else
+  else {
+    followRestored(fromKey, DRAFT_KEY + id);
     useComposeStore.setState((s) => {
       const d = s.drafts[fromKey];
       return d ? { drafts: { ...s.drafts, [DRAFT_KEY + id]: d } } : s;
     });
+  }
   setPending(tabId, id);
   const label = draftLabel(getDraft(DRAFT_KEY + id).text);
   sentLabels.set(id, label);
@@ -257,18 +279,69 @@ export function resetComposerDrafts(): void {
   clearTimers.clear();
   clearing.clear();
   sentLabels.clear();
+  restored.clear();
   usePendingStore.setState({ byTab: {} });
+}
+
+/** The kinds of kept text, as the stored document names their maps. */
+type Kind = "texts" | "threads" | "spaces";
+const KINDS: readonly Kind[] = ["texts", "threads", "spaces"];
+
+/** The picks a draft made: each one not at its default. */
+export type StoredPicks = { [K in keyof DraftPicks]?: NonNullable<DraftPicks[K]> };
+
+/**
+ * What is kept beside a text, under the same kind and id. An object, so the next thing a draft
+ * keeps is one more field here rather than another format.
+ */
+export interface DraftRecord {
+  picks?: StoredPicks;
 }
 
 /**
  * What is stored: the drafts' text by draft id, the threads' unsent text by thread id, each
- * space's No project text by space id, and the bodies of the quotes those texts name by citation id.
+ * space's No project text by space id, the bodies of the quotes those texts name by citation id,
+ * and each text's record (its picks) by the same kind and id.
  */
 export interface StoredTexts {
   texts: Record<string, string>;
   threads: Record<string, string>;
   spaces: Record<string, string>;
   cites: Record<string, Citation>;
+  records: Record<Kind, Record<string, DraftRecord>>;
+}
+
+const PICK_KEYS = ["model", "effort", "permission", "worktree", "base", "projects", "workspace", "primary"] as const satisfies readonly (keyof DraftPicks)[];
+
+/** The picks of a draft that are not the default (null, or the default permission). */
+function picksOf(d: { readonly [K in keyof DraftPicks]: DraftPicks[K] }): StoredPicks {
+  const out: StoredPicks = {};
+  for (const k of PICK_KEYS) {
+    const v = d[k];
+    if (v === null || (k === "permission" && v === DEFAULT_PERMISSION)) continue;
+    Object.assign(out, { [k]: v });
+  }
+  return out;
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** The stored records of the texts there are; a pick that makes no sense is left out, and a record left with nothing goes. */
+function recordsOf(v: unknown, texts: Pick<StoredTexts, Kind>): StoredTexts["records"] {
+  const out: StoredTexts["records"] = { texts: {}, threads: {}, spaces: {} };
+  const m = isObject(v) ? v : {};
+  for (const kind of KINDS) {
+    const byId = m[kind];
+    if (!isObject(byId)) continue;
+    for (const [id, raw] of Object.entries(byId)) {
+      if (!(id in texts[kind]) || !isObject(raw)) continue;
+      const picks = isObject(raw.picks) ? picksOf(parsePicks(raw.picks)) : {};
+      if (Object.keys(picks).length > 0) out[kind][id] = { picks };
+    }
+  }
+  return out;
 }
 
 const CITE_STRINGS = ["threadId", "itemId", "text", "comment", "prefix", "suffix"] as const;
@@ -305,10 +378,11 @@ function textsOf(v: unknown): Record<string, string> {
 /** The stored text; empty maps when there is none or it cannot be read. */
 export function readStored(): StoredTexts {
   try {
-    const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as { texts?: unknown; threads?: unknown; spaces?: unknown; cites?: unknown } | null;
-    return { texts: textsOf(v?.texts), threads: textsOf(v?.threads), spaces: textsOf(v?.spaces), cites: citesOf(v?.cites) };
+    const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as { texts?: unknown; threads?: unknown; spaces?: unknown; cites?: unknown; records?: unknown } | null;
+    const texts = { texts: textsOf(v?.texts), threads: textsOf(v?.threads), spaces: textsOf(v?.spaces) };
+    return { ...texts, cites: citesOf(v?.cites), records: recordsOf(v?.records, texts) };
   } catch {
-    return { texts: {}, threads: {}, spaces: {}, cites: {} };
+    return { texts: {}, threads: {}, spaces: {}, cites: {}, records: { texts: {}, threads: {}, spaces: {} } };
   }
 }
 
@@ -321,7 +395,7 @@ function writeStored(s: StoredTexts): void {
   try {
     // No text, so no quote either: cites only ever holds what a kept text names.
     if (Object.keys(s.texts).length === 0 && Object.keys(s.threads).length === 0 && Object.keys(s.spaces).length === 0) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, texts: s.texts, threads: s.threads, spaces: s.spaces, cites: s.cites }));
+    else localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, texts: s.texts, threads: s.threads, spaces: s.spaces, cites: s.cites, records: s.records }));
   } catch {
     // Storage blocked or full: the drafts stay for this session.
   }
@@ -329,26 +403,144 @@ function writeStored(s: StoredTexts): void {
 
 const THREAD_KEY = threadDraftKey("");
 
+/** Where a compose store key's text is stored: its kind and id; null for a text that is not kept. */
+function storedAt(key: string, d: Draft): [Kind, string] | null {
+  if (key.startsWith(DRAFT_KEY)) return ["texts", key.slice(DRAFT_KEY.length)];
+  if (key.startsWith(THREAD_KEY)) return ["threads", key.slice(THREAD_KEY.length)];
+  if (key.startsWith(SPACE_KEY)) return ["spaces", key.slice(SPACE_KEY.length)];
+  if (key === HOME_KEY && homeSpace && d.phase === "idle") return ["spaces", homeSpace];
+  return null;
+}
+
 /**
  * The drafts', the threads' and the spaces' No project text in the compose store: by id, empty
  * ones left out; with the bodies of the quotes each kept text names (a token copied from another
- * composer names a body that composer's draft has).
+ * composer names a body that composer's draft has), and the picks each one made.
  */
 function storedTexts(): StoredTexts {
-  const out: StoredTexts = { texts: {}, threads: {}, spaces: {}, cites: {} };
+  const out: StoredTexts = { texts: {}, threads: {}, spaces: {}, cites: {}, records: { texts: {}, threads: {}, spaces: {} } };
   const drafts = Object.entries(useComposeStore.getState().drafts);
   const bodies = drafts.flatMap(([, d]) => Object.values(d.citations));
   for (const [key, d] of drafts) {
     if (d.text.trim() === "") continue;
-    if (key.startsWith(DRAFT_KEY)) out.texts[key.slice(DRAFT_KEY.length)] = d.text;
-    else if (key.startsWith(THREAD_KEY)) out.threads[key.slice(THREAD_KEY.length)] = d.text;
-    else if (key.startsWith(SPACE_KEY)) out.spaces[key.slice(SPACE_KEY.length)] = d.text;
-    else if (key === HOME_KEY && homeSpace && d.phase === "idle") out.spaces[homeSpace] = d.text;
-    else continue;
+    const at = storedAt(key, d);
+    if (!at) continue;
+    const [kind, id] = at;
+    out[kind][id] = d.text;
+    // The record goes with the text that is kept (a space's own key and HOME_KEY can both hold one).
+    const picks = picksOf(d);
+    const { [id]: _was, ...others } = out.records[kind];
+    out.records[kind] = Object.keys(picks).length > 0 ? { ...others, [id]: { picks } } : others;
     if (!d.text.includes(CITE_SCHEME)) continue;
     for (const c of bodies) if (names(d.text, c.id)) out.cites[c.id] ??= c;
   }
   return out;
+}
+
+/** A text put back with picks, until each has been checked against what exists now. */
+interface Restored {
+  /** The picks as put back: one the draft no longer has the user changed, and it is theirs. */
+  picks: StoredPicks;
+  /** The place picks checked (keptPlace), once the projects and workspaces are in. */
+  place: boolean;
+  /** The model checked (keptModel), once the models offered are in. */
+  model: boolean;
+  /** The branch picks: to check, their branches being listed, checked. */
+  branches: "todo" | "loading" | "done";
+}
+
+/** By compose store key (moving with the text: a space's text to HOME_KEY and back, a text that becomes a draft). */
+const restored = new Map<string, Restored>();
+let settling = false;
+
+function followRestored(from: string, to: string): void {
+  const r = restored.get(from);
+  if (!r) return;
+  restored.delete(from);
+  restored.set(to, r);
+}
+
+function same(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * What a kept text's composer starts from: a draft's, its listed params (null while it is not
+ * listed); No project for a space's text; null for a thread's.
+ */
+function targetOfKey(key: string, layout: Pick<LayoutState, "spaces">): ComposeTarget | null {
+  if (key === HOME_KEY || key.startsWith(SPACE_KEY)) return { kind: "home" };
+  if (!key.startsWith(DRAFT_KEY)) return null;
+  const id = key.slice(DRAFT_KEY.length);
+  for (const sp of Object.values(layout.spaces)) {
+    const p = sp.drafts.find((x) => x.id === id)?.params;
+    if (!p) continue;
+    if (p.like) return { kind: "like", threadId: p.like };
+    if (p.workspace) return { kind: "workspace", workspaceId: p.workspace };
+    return p.project ? { kind: "project", projectId: p.project } : { kind: "home" };
+  }
+  return null;
+}
+
+/**
+ * Checks the picks put back against what exists now, each once its list is in (not before: a
+ * project not loaded yet is not a project removed). A pick that is gone goes back to its default;
+ * a pick the user changed since is left alone. Branches are listed (ListRefs) only for a text whose
+ * Branch from or Work in branch was put back.
+ */
+function settleRestored(): void {
+  if (settling || restored.size === 0) return;
+  settling = true;
+  try {
+    const projects = useProjectsStore.getState();
+    const workspaces = useWorkspacesStore.getState();
+    const offered = useSettingsStore.getState().modelChoices;
+    for (const [key, r] of [...restored]) {
+      const d = useComposeStore.getState().drafts[key];
+      if (!d) {
+        restored.delete(key);
+        continue;
+      }
+      const patch: Partial<Draft> = {};
+      const still = (k: keyof DraftPicks) => r.picks[k] !== undefined && same(d[k], r.picks[k]);
+      const take = (kept: Partial<DraftPicks>) => {
+        for (const k of PICK_KEYS) {
+          const v = kept[k];
+          if (v !== undefined && still(k) && !same(v, d[k])) Object.assign(patch, { [k]: v });
+        }
+      };
+      if (!r.place && projects.loaded && workspaces.loaded) {
+        r.place = true;
+        take(keptPlace(d, { projects: projects.byId, workspaces: workspaces.byId }));
+      }
+      if (!r.model && offered) {
+        r.model = true;
+        take({ model: keptModel(d.model, offered) });
+      }
+      const now = { ...d, ...patch };
+      if (r.place && r.branches !== "done") {
+        const wants = (still("base") && now.base !== null) || (still("worktree") && now.worktree?.kind === "branch");
+        const target = wants ? targetOfKey(key, useLayoutStore.getState()) : null;
+        // Only a project's or a workspace's composer makes worktrees; a draft not listed yet waits.
+        if (!wants || (target && target.kind !== "project" && target.kind !== "workspace")) r.branches = "done";
+        else if (target) {
+          const gitIds = draftSet(target, now).projectIds.filter((id) => projects.byId[id]?.git === true);
+          const refs = useComposeStore.getState().refs;
+          if (gitIds.every((id) => refs[id]?.status === "ready" || refs[id]?.status === "error")) {
+            r.branches = "done";
+            take(keptBranches(now, gitIds.map((id): BranchList => (refs[id]?.status === "ready" ? (refs[id] ?? null) : null))));
+          } else if (r.branches === "todo") {
+            r.branches = "loading";
+            void loadBranches(gitIds.filter((id) => !refs[id]));
+          }
+        }
+      }
+      if (Object.keys(patch).length > 0) updateDraft(key, patch);
+      if (r.place && r.model && r.branches === "done") restored.delete(key);
+    }
+  } finally {
+    settling = false;
+  }
 }
 
 /** The draft ids the layout lists in any space. */
@@ -363,13 +555,19 @@ function listedIds(s: Pick<LayoutState, "spaces">): Set<string> {
  */
 export function startComposerDrafts(): () => void {
   homeSpace = "";
+  restored.clear();
   const stored = readStored();
-  const restore = (key: string, text: string) => {
-    if (!useComposeStore.getState().drafts[key]) updateDraft(key, { text, citations: citesFor(text, stored.cites) });
+  const restore = (key: string, text: string, rec: DraftRecord | undefined) => {
+    if (useComposeStore.getState().drafts[key]) return;
+    const picks = rec?.picks ?? {};
+    updateDraft(key, { text, citations: citesFor(text, stored.cites), ...picks });
+    if (Object.keys(picks).length === 0) return;
+    const place = picks.worktree !== undefined || picks.base !== undefined || picks.projects !== undefined || picks.workspace !== undefined || picks.primary !== undefined;
+    restored.set(key, { picks, place: !place, model: picks.model === undefined, branches: "todo" });
   };
-  for (const [id, text] of Object.entries(stored.texts)) restore(DRAFT_KEY + id, text);
-  for (const [id, text] of Object.entries(stored.threads)) restore(threadDraftKey(id), text);
-  for (const [id, text] of Object.entries(stored.spaces)) restore(SPACE_KEY + id, text);
+  for (const [id, text] of Object.entries(stored.texts)) restore(DRAFT_KEY + id, text, stored.records.texts[id]);
+  for (const [id, text] of Object.entries(stored.threads)) restore(threadDraftKey(id), text, stored.records.threads[id]);
+  for (const [id, text] of Object.entries(stored.spaces)) restore(SPACE_KEY + id, text, stored.records.spaces[id]);
   let last = JSON.stringify(storedTexts());
   let timer: ReturnType<typeof setTimeout> | undefined;
   const persist = () => {
@@ -423,13 +621,25 @@ export function startComposerDrafts(): () => void {
   };
   prune(useLayoutStore.getState());
   pruneThreads(useThreadsStore.getState());
-  const stopCompose = useComposeStore.subscribe(persist);
-  const stopLayout = useLayoutStore.subscribe(prune);
+  settleRestored();
+  const settle = () => {
+    settleRestored();
+  };
+  const stopCompose = useComposeStore.subscribe(() => {
+    persist();
+    settleRestored();
+  });
+  const stopLayout = useLayoutStore.subscribe((s) => {
+    prune(s);
+    settleRestored();
+  });
   const stopThreads = useThreadsStore.subscribe(pruneThreads);
+  const stopLists = [useProjectsStore.subscribe(settle), useWorkspacesStore.subscribe(settle), useSettingsStore.subscribe(settle)];
   return () => {
     stopCompose();
     stopLayout();
     stopThreads();
+    for (const s of stopLists) s();
     clearTimeout(timer);
     // The last change is written, not lost to the timer.
     writeStored(storedTexts());

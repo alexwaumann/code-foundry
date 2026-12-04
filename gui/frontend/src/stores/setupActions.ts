@@ -11,9 +11,8 @@ import type { ThreadView } from "@/api/threads";
 import { newCitationId } from "@/lib/citation";
 import { draftKey, type ComposeTarget } from "@/lib/compose";
 import { appendToDraft, draftOfSent, sentAttachmentNames, type SentMessage } from "@/lib/failedPrompt";
-import { WORKSPACE_PRIMARY } from "@/lib/projectSet";
 import { tildify } from "@/lib/path";
-import { parseDiscardedSetup, parseSetupDraft, remapAttachmentChips, SETUP_DRAFT_VERSION, encodeSetupDraft, type DiscardedSetup, type SetupDraft, type SetupDraftAttachment } from "@/lib/setupDraft";
+import { keptPlace, parseDiscardedSetup, parseSetupDraft, remapAttachmentChips, SETUP_DRAFT_VERSION, encodeSetupDraft, type DiscardedSetup, type SetupDraft, type SetupDraftAttachment } from "@/lib/setupDraft";
 import { readAttachmentFile } from "./attachments";
 import { runCommandForResult } from "./commands";
 import { addStagedAttachments, getDraft, isDraftEmpty, putCitation, showComposer, takeDraft, targetName, updateDraft, type Draft } from "./compose";
@@ -141,15 +140,7 @@ function nearestTarget(ids: readonly string[]): ComposeTarget {
 /** The draft's place fields, kept to what still exists; the target's defaults for a target it no longer has. */
 function placeOf(snap: SetupDraft, same: boolean): Partial<Draft> {
   if (!same) return { worktree: null, base: null, projects: null, workspace: null, primary: null };
-  const projects = useProjectsStore.getState().byId;
-  const workspaces = useWorkspacesStore.getState().byId;
-  const kept = snap.projects?.filter((id) => id in projects) ?? null;
-  const workspace = snap.workspace && !(snap.workspace in workspaces) ? "" : snap.workspace;
-  const worktree = snap.worktree;
-  const onDisk = worktree?.kind !== "existing" || Object.values(projects).some((p) => p.worktrees.some((w) => w.path === worktree.path));
-  const primary = snap.primary;
-  const primaryKept = primary === null || primary === WORKSPACE_PRIMARY ? workspace !== "" || primary === null : (kept ?? []).includes(primary) || primary in projects;
-  return { worktree: onDisk ? worktree : null, base: kept?.length === snap.projects?.length ? snap.base : null, projects: kept, workspace, primary: primaryKept ? primary : null };
+  return keptPlace(snap, { projects: useProjectsStore.getState().byId, workspaces: useWorkspacesStore.getState().byId });
 }
 
 interface ReadBack {
