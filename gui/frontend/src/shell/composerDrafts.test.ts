@@ -180,6 +180,36 @@ describe("a compose tab's draft", () => {
     expect(readStored().threads).toEqual({});
   });
 
+  it("keeps the bodies of the quotes a kept text names, and puts each back in its draft", async () => {
+    const cite = (id: string, text: string) => ({ id, threadId: "s-1", itemId: "i-1", text, comment: "why?", start: 0, end: text.length, prefix: "", suffix: "" });
+    useThreadsStore.setState({ byId: { "s-1": { id: "s-1", archivedAtMs: null }, "s-2": { id: "s-2", archivedAtMs: null } }, order: ["s-1", "s-2"], loaded: true } as never);
+    stop = startComposerDrafts();
+    const kept = cite("c000000000001", "the quoted words");
+    // c…2's token was deleted from the text: its body is not stored. s-2's text names s-1's quote (a copied token).
+    updateDraft(threadDraftKey("s-1"), { text: `See [Assistant quote](cf-cite://${kept.id}) here`, citations: { [kept.id]: kept, c000000000002: cite("c000000000002", "gone") } });
+    updateDraft(threadDraftKey("s-2"), { text: `[Assistant quote](cf-cite://${kept.id})` });
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(readStored().cites).toEqual({ [kept.id]: kept });
+    stop();
+    useComposeStore.setState({ drafts: {} });
+    stop = startComposerDrafts();
+    expect(getDraft(threadDraftKey("s-1")).citations).toEqual({ [kept.id]: kept });
+    expect(getDraft(threadDraftKey("s-2")).citations).toEqual({ [kept.id]: kept });
+    // Sent: the bodies go with the text.
+    clearDraft(threadDraftKey("s-1"));
+    clearDraft(threadDraftKey("s-2"));
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("ignores a stored quote body that is not well formed", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, threads: { "s-1": "[Assistant quote](cf-cite://c1)" }, cites: { c1: { text: "no source" }, c2: "x" } }));
+    expect(readStored().cites).toEqual({});
+    useThreadsStore.setState({ byId: { "s-1": { id: "s-1", archivedAtMs: null } }, order: ["s-1"], loaded: true } as never);
+    stop = startComposerDrafts();
+    expect(getDraft(threadDraftKey("s-1")).citations).toEqual({});
+  });
+
   it("drops a thread's unsent text when the thread is archived or removed, once the threads are known", async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, texts: {}, threads: { "s-1": "keep", "s-2": "typed while archived", "s-3": "removed" } }));
     useThreadsStore.setState({ byId: {}, order: [], loaded: false } as never);
@@ -200,7 +230,7 @@ describe("a compose tab's draft", () => {
     expect(useComposeStore.getState().drafts[threadDraftKey("s-1")]).toBeUndefined();
     expect(useComposeStore.getState().drafts[threadDraftKey("s-2")]).toBeUndefined();
     await act(() => vi.advanceTimersByTimeAsync(500));
-    expect(readStored()).toEqual({ texts: {}, threads: {}, spaces: {} });
+    expect(readStored()).toEqual({ texts: {}, threads: {}, spaces: {}, cites: {} });
   });
 
   it("keeps text typed into an archived thread's composer while other threads change", async () => {

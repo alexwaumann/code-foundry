@@ -29,9 +29,14 @@
  *   lib/threadDraft threadDraftKey, which the floating composer shares): put back at start, gone
  *   once sent (the send clears it) and dropped when the thread is archived or removed.
  *
+ * The bodies of the quotes a kept text names (its `cf-cite://<id>` tokens, Draft.citations) are
+ * kept with it, by citation id, and go back to the draft whose text names them: without its body
+ * a quote's chip is a dead "Quote" and is left out of the message.
+ *
  * Attachments are not kept across a reload (their files are not), as for every composer.
  */
 import { create } from "zustand";
+import { CITE_SCHEME, type Citation } from "@/lib/citation";
 import { DRAFT_KEY, HOME_KEY, SPACE_KEY } from "@/lib/compose";
 import { draftLabel } from "@/lib/draftLabel";
 import { threadDraftKey } from "@/lib/threadDraft";
@@ -40,7 +45,7 @@ import { useLayoutStore, type LayoutState } from "@/stores/layout";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
 import { runLayoutCommand } from "./commands";
 
-/** localStorage: `{ v: 1, texts: { [draftId]: text }, threads: { [threadId]: text }, spaces: { [spaceId]: text } }`. */
+/** localStorage: `{ v: 1, texts: { [draftId]: text }, threads: { [threadId]: text }, spaces: { [spaceId]: text }, cites: { [citationId]: Citation } }`. */
 export const STORAGE_KEY = "code-foundry.shellDrafts";
 /** How often a draft's label may change while the user types. */
 export const LABEL_MS = 500;
@@ -255,11 +260,40 @@ export function resetComposerDrafts(): void {
   usePendingStore.setState({ byTab: {} });
 }
 
-/** What is stored: the drafts' text by draft id, the threads' unsent text by thread id, and each space's No project text by space id. */
+/**
+ * What is stored: the drafts' text by draft id, the threads' unsent text by thread id, each
+ * space's No project text by space id, and the bodies of the quotes those texts name by citation id.
+ */
 export interface StoredTexts {
   texts: Record<string, string>;
   threads: Record<string, string>;
   spaces: Record<string, string>;
+  cites: Record<string, Citation>;
+}
+
+const CITE_STRINGS = ["threadId", "itemId", "text", "comment", "prefix", "suffix"] as const;
+
+/** The stored quote bodies, the well-formed ones only, each under its own id. */
+function citesOf(v: unknown): Record<string, Citation> {
+  const m = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
+  const out: Record<string, Citation> = {};
+  for (const [id, raw] of Object.entries(m)) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const c = raw as Record<string, unknown>;
+    if (CITE_STRINGS.some((k) => typeof c[k] !== "string") || typeof c.start !== "number" || typeof c.end !== "number") continue;
+    out[id] = { ...(c as unknown as Citation), id };
+  }
+  return out;
+}
+
+/** Whether a text has the token of a citation id. */
+function names(text: string, id: string): boolean {
+  return text.includes(`${CITE_SCHEME}${id})`);
+}
+
+/** The stored quote bodies a text names. */
+function citesFor(text: string, cites: Record<string, Citation>): Record<string, Citation> {
+  return Object.fromEntries(Object.entries(cites).filter(([id]) => names(text, id)));
 }
 
 /** One map of the stored document, its non-empty strings only. */
@@ -271,10 +305,10 @@ function textsOf(v: unknown): Record<string, string> {
 /** The stored text; empty maps when there is none or it cannot be read. */
 export function readStored(): StoredTexts {
   try {
-    const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as { texts?: unknown; threads?: unknown; spaces?: unknown } | null;
-    return { texts: textsOf(v?.texts), threads: textsOf(v?.threads), spaces: textsOf(v?.spaces) };
+    const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as { texts?: unknown; threads?: unknown; spaces?: unknown; cites?: unknown } | null;
+    return { texts: textsOf(v?.texts), threads: textsOf(v?.threads), spaces: textsOf(v?.spaces), cites: citesOf(v?.cites) };
   } catch {
-    return { texts: {}, threads: {}, spaces: {} };
+    return { texts: {}, threads: {}, spaces: {}, cites: {} };
   }
 }
 
@@ -285,8 +319,9 @@ export function readStoredTexts(): Record<string, string> {
 
 function writeStored(s: StoredTexts): void {
   try {
+    // No text, so no quote either: cites only ever holds what a kept text names.
     if (Object.keys(s.texts).length === 0 && Object.keys(s.threads).length === 0 && Object.keys(s.spaces).length === 0) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, texts: s.texts, threads: s.threads, spaces: s.spaces }));
+    else localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, texts: s.texts, threads: s.threads, spaces: s.spaces, cites: s.cites }));
   } catch {
     // Storage blocked or full: the drafts stay for this session.
   }
@@ -294,15 +329,24 @@ function writeStored(s: StoredTexts): void {
 
 const THREAD_KEY = threadDraftKey("");
 
-/** The drafts', the threads' and the spaces' No project text in the compose store: by id, empty ones left out. */
+/**
+ * The drafts', the threads' and the spaces' No project text in the compose store: by id, empty
+ * ones left out; with the bodies of the quotes each kept text names (a token copied from another
+ * composer names a body that composer's draft has).
+ */
 function storedTexts(): StoredTexts {
-  const out: StoredTexts = { texts: {}, threads: {}, spaces: {} };
-  for (const [key, d] of Object.entries(useComposeStore.getState().drafts)) {
+  const out: StoredTexts = { texts: {}, threads: {}, spaces: {}, cites: {} };
+  const drafts = Object.entries(useComposeStore.getState().drafts);
+  const bodies = drafts.flatMap(([, d]) => Object.values(d.citations));
+  for (const [key, d] of drafts) {
     if (d.text.trim() === "") continue;
     if (key.startsWith(DRAFT_KEY)) out.texts[key.slice(DRAFT_KEY.length)] = d.text;
     else if (key.startsWith(THREAD_KEY)) out.threads[key.slice(THREAD_KEY.length)] = d.text;
     else if (key.startsWith(SPACE_KEY)) out.spaces[key.slice(SPACE_KEY.length)] = d.text;
     else if (key === HOME_KEY && homeSpace && d.phase === "idle") out.spaces[homeSpace] = d.text;
+    else continue;
+    if (!d.text.includes(CITE_SCHEME)) continue;
+    for (const c of bodies) if (names(d.text, c.id)) out.cites[c.id] ??= c;
   }
   return out;
 }
@@ -320,15 +364,12 @@ function listedIds(s: Pick<LayoutState, "spaces">): Set<string> {
 export function startComposerDrafts(): () => void {
   homeSpace = "";
   const stored = readStored();
-  for (const [id, text] of Object.entries(stored.texts)) {
-    if (!useComposeStore.getState().drafts[DRAFT_KEY + id]) updateDraft(DRAFT_KEY + id, { text });
-  }
-  for (const [id, text] of Object.entries(stored.threads)) {
-    if (!useComposeStore.getState().drafts[threadDraftKey(id)]) updateDraft(threadDraftKey(id), { text });
-  }
-  for (const [id, text] of Object.entries(stored.spaces)) {
-    if (!useComposeStore.getState().drafts[SPACE_KEY + id]) updateDraft(SPACE_KEY + id, { text });
-  }
+  const restore = (key: string, text: string) => {
+    if (!useComposeStore.getState().drafts[key]) updateDraft(key, { text, citations: citesFor(text, stored.cites) });
+  };
+  for (const [id, text] of Object.entries(stored.texts)) restore(DRAFT_KEY + id, text);
+  for (const [id, text] of Object.entries(stored.threads)) restore(threadDraftKey(id), text);
+  for (const [id, text] of Object.entries(stored.spaces)) restore(SPACE_KEY + id, text);
   let last = JSON.stringify(storedTexts());
   let timer: ReturnType<typeof setTimeout> | undefined;
   const persist = () => {
