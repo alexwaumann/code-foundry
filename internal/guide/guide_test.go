@@ -83,6 +83,19 @@ func TestGuide(t *testing.T) {
 			t.Errorf("the guide lacks %q", want)
 		}
 	}
+	// The contract lines say what the CLI does: a not-found or a refusal exits 1 (only bad usage
+	// exits 2), and some --json answers are snake_case.
+	flat := strings.Join(strings.Fields(guide), " ")
+	for _, wrong := range []string{"or a refusal", "Every command takes `--json`"} {
+		if strings.Contains(flat, wrong) {
+			t.Errorf("the guide still says %q", wrong)
+		}
+	}
+	for _, want := range []string{"snake_case", "not found or refused", "2 bad usage."} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("the guide lacks %q", want)
+		}
+	}
 	// Thread detail is the topic's: the retry key, the children, where a child goes.
 	for _, want := range []string{"--request-id", "thread list --created-by", "thread reports --created-by", "thread fork --id <id>"} {
 		if strings.Contains(guide, want) {
