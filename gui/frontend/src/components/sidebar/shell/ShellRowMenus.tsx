@@ -4,8 +4,11 @@ import { MoveToSpaceItems, ThreadSurfaceItems } from "@/components/shell/ThreadS
 import { contextMenuKit } from "@/components/thread/menuKit";
 import type { LinkedAction } from "@/shell/linked";
 import { runLinked } from "@/shell/linkedRun";
+import { livesInNoSpace } from "@/lib/threadSpace";
 import { discardDraft, openDraft } from "@/shell/drafts";
+import { openThreadTab } from "@/shell/drag/threadSource";
 import { spaceOfThread, useLayoutStore } from "@/stores/layout";
+import { useThreadsStore } from "@/stores/threads";
 import { RowMenu } from "../RowMenu";
 import { OpenBesideItem } from "./OpenBesideItem";
 
@@ -14,13 +17,15 @@ import { OpenBesideItem } from "./OpenBesideItem";
  * OpenBesideItem; then the thread's diff per checkout, its pull
  * requests, its terminal tabs and New terminal tab: the thread header's items, ThreadSurfaceItems),
  * Move to space ▸ (the header's MoveToSpaceItems: thread.space.move, its linked tabs go along; or
- * New space), then the classic row's items (RowMenu: rename, pin, snooze, archive, …, fork, remove) without its old
+ * New space; not for an archived thread with no tab open, which lives in no space: lib/threadSpace.ts), then the classic row's items (RowMenu: rename, pin, snooze, archive, …, fork, remove) without its old
  * "New terminal here" (Open ▸ has New terminal tab). For a thread whose tab is open the items follow the placement rules;
  * for a closed one they open in the focused pane (the daemon's rule for a thread not open).
  * Plugins will add thread actions here.
  */
 export function ShellRowMenu({ id }: { id: string }) {
   const spaceId = useLayoutStore((s) => spaceOfThread(s, id));
+  const archived = useThreadsStore((s) => (s.byId[id]?.archivedAtMs ?? null) !== null);
+  const tabOpen = useLayoutStore((s) => openThreadTab(s, id) !== undefined);
   // An item that moved the keyboard (into a tab) keeps it there when the menu closes.
   const moved = useRef(false);
   const pick = (a: LinkedAction) => {
@@ -46,12 +51,14 @@ export function ShellRowMenu({ id }: { id: string }) {
               <ThreadSurfaceItems threadId={id} spaceId={spaceId} kit={contextMenuKit} onPick={pick} />
             </ContextMenuSubContent>
           </ContextMenuSub>
-          <ContextMenuSub>
-            <ContextMenuSubTrigger data-testid="row-menu-move-to-space">Move to space</ContextMenuSubTrigger>
-            <ContextMenuSubContent className="min-w-44" data-testid="row-menu-move-to-space-spaces">
-              <MoveToSpaceItems threadId={id} kit={contextMenuKit} />
-            </ContextMenuSubContent>
-          </ContextMenuSub>
+          {!livesInNoSpace(archived, tabOpen) && (
+            <ContextMenuSub>
+              <ContextMenuSubTrigger data-testid="row-menu-move-to-space">Move to space</ContextMenuSubTrigger>
+              <ContextMenuSubContent className="min-w-44" data-testid="row-menu-move-to-space-spaces">
+                <MoveToSpaceItems threadId={id} kit={contextMenuKit} />
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+          )}
           <ContextMenuSeparator />
         </>
       }

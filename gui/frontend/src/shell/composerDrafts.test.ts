@@ -1,5 +1,5 @@
 import { act } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 
 // The draft verbs as the shell runs them (shell/commands.ts runLayoutCommand).
@@ -14,7 +14,7 @@ vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/
 const stages = vi.hoisted(() => [] as ((path: string) => void)[]);
 vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), stageAttachment: () => new Promise<string>((r) => stages.push(r)) }));
 
-const { CLEAR_MS, LABEL_MS, STORAGE_KEY, composerTextChanged, readStored, readStoredTexts, resetComposerDrafts, startComposerDrafts } = await import("./composerDrafts");
+const { CLEAR_MS, LABEL_MS, PARK_MAX, STORAGE_KEY, composerTextChanged, readStored, readStoredTexts, resetComposerDrafts, restoreArchivedDraft, startComposerDrafts } = await import("./composerDrafts");
 const { addAttachments, clearDraft, getDraft, updateDraft, useComposeStore } = await import("@/stores/compose");
 const { beforeRestart } = await import("@/stores/beforeRestart");
 const { chipToken } = await import("@/lib/prompt");
@@ -248,6 +248,82 @@ describe("a compose tab's draft", () => {
     expect(useComposeStore.getState().drafts[threadDraftKey("s-2")]).toBeUndefined();
     await act(() => vi.advanceTimersByTimeAsync(500));
     expect(readStored()).toEqual({ texts: {}, threads: {}, spaces: {}, cites: {}, records: { texts: {}, threads: {}, spaces: {} } });
+  });
+
+  describe("an archived thread's draft, parked for the put-away toast's Undo", () => {
+    const image = (url: string) => ({ id: "a1", name: "shot.png", type: "image/png", size: 4, file: null, kind: "image", url, stagedPath: "/tmp/shot.png", pages: null }) as never;
+    const live = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { id, archivedAtMs: null }]));
+    const setById = (byId: Record<string, { id: string; archivedAtMs: number | null }>) => {
+      act(() => {
+        useThreadsStore.setState({ byId, order: Object.keys(byId), loaded: true } as never);
+      });
+    };
+    let revoke: MockInstance<(url: string) => void>;
+    beforeEach(() => {
+      revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+      setById(live("s-1", "s-2"));
+      stop = startComposerDrafts();
+    });
+    afterEach(() => {
+      revoke.mockRestore();
+    });
+    const drafts = () => useComposeStore.getState().drafts;
+
+    it("puts the text and attachments back, their object URLs alive", () => {
+      updateDraft(threadDraftKey("s-1"), { text: "half a thought", attachments: [image("blob:one")] });
+      setById({ ...live("s-2"), "s-1": { id: "s-1", archivedAtMs: 9 } });
+      // Gone from the composer as before (archiving drops the text).
+      expect(drafts()[threadDraftKey("s-1")]).toBeUndefined();
+      restoreArchivedDraft("s-1");
+      expect(getDraft(threadDraftKey("s-1")).text).toBe("half a thought");
+      expect(getDraft(threadDraftKey("s-1")).attachments.map((a) => a.url)).toEqual(["blob:one"]);
+      expect(revoke).not.toHaveBeenCalled();
+      // Once: a second restore finds nothing.
+      updateDraft(threadDraftKey("s-1"), { text: "" });
+      restoreArchivedDraft("s-1");
+      expect(getDraft(threadDraftKey("s-1")).text).toBe("");
+    });
+
+    it("keeps what was typed into the thread since, and lets the old draft go", () => {
+      updateDraft(threadDraftKey("s-1"), { text: "old", attachments: [image("blob:old")] });
+      setById({ ...live("s-2"), "s-1": { id: "s-1", archivedAtMs: 9 } });
+      updateDraft(threadDraftKey("s-1"), { text: "new" });
+      restoreArchivedDraft("s-1");
+      expect(getDraft(threadDraftKey("s-1")).text).toBe("new");
+      expect(revoke).toHaveBeenCalledWith("blob:old");
+    });
+
+    it("an archive with no draft drops one parked before", () => {
+      updateDraft(threadDraftKey("s-1"), { text: "first", attachments: [image("blob:first")] });
+      setById({ ...live("s-2"), "s-1": { id: "s-1", archivedAtMs: 9 } });
+      setById(live("s-1", "s-2"));
+      setById({ ...live("s-2"), "s-1": { id: "s-1", archivedAtMs: 10 } });
+      expect(revoke).toHaveBeenCalledWith("blob:first");
+      restoreArchivedDraft("s-1");
+      expect(drafts()[threadDraftKey("s-1")]).toBeUndefined();
+    });
+
+    it("a removed thread's parked draft goes", () => {
+      updateDraft(threadDraftKey("s-1"), { text: "gone", attachments: [image("blob:gone")] });
+      setById({ ...live("s-2"), "s-1": { id: "s-1", archivedAtMs: 9 } });
+      setById(live("s-2"));
+      expect(revoke).toHaveBeenCalledWith("blob:gone");
+      restoreArchivedDraft("s-1");
+      expect(drafts()[threadDraftKey("s-1")]).toBeUndefined();
+    });
+
+    it(`keeps the last ${String(PARK_MAX)}: one more lets the oldest go`, () => {
+      const ids = Array.from({ length: PARK_MAX + 1 }, (_, i) => `t-${String(i)}`);
+      setById(live(...ids));
+      for (const id of ids) updateDraft(threadDraftKey(id), { text: `draft ${id}`, attachments: [image(`blob:${id}`)] });
+      // Archived one by one, oldest first.
+      for (let i = 0; i < ids.length; i++) setById(Object.fromEntries(ids.map((id, j) => [id, { id, archivedAtMs: j <= i ? 1 : null }])));
+      expect(revoke.mock.calls).toEqual([["blob:t-0"]]);
+      restoreArchivedDraft("t-0");
+      expect(drafts()[threadDraftKey("t-0")]).toBeUndefined();
+      restoreArchivedDraft("t-1");
+      expect(getDraft(threadDraftKey("t-1")).text).toBe("draft t-1");
+    });
   });
 
   it("keeps text typed into an archived thread's composer while other threads change", async () => {

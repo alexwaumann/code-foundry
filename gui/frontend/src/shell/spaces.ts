@@ -10,6 +10,7 @@
 import { plainRects } from "@/shell/geometry/rects";
 import type { GeoNode, Rect } from "@/shell/geometry/types";
 import type { DragSource } from "@/shell/drag/targets";
+import { livesInNoSpace } from "@/lib/threadSpace";
 import { openThreadTab } from "@/shell/drag/threadSource";
 import { spaceOfThread, type LayoutState } from "@/stores/layout";
 
@@ -62,7 +63,7 @@ function spaceOfSource(source: DragSource, s: Pick<LayoutState, "panes" | "tabs"
  * that went.
  */
 export function spaceDropCommands(source: DragSource, space: string, s: Pick<LayoutState, "panes" | "tabs" | "threads" | "defaultSpaceId">): SpaceCommand[] | null {
-  if (source.kind === "thread" && source.archived && !openThreadTab(s, source.thread)) return null;
+  if (source.kind === "thread" && livesInNoSpace(source.archived === true, openThreadTab(s, source.thread) !== undefined)) return null;
   const from = spaceOfSource(source, s);
   if (!from || from === space) return null;
   if (source.kind === "thread") return [{ name: "thread.space.move", args: { id: source.thread, space } }];

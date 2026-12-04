@@ -10,6 +10,7 @@
  * (it belongs to none). Once its tab is open it is like any other: the row drags as that tab
  * in its space, and a space tab moves the tab there (`thread.space.move`).
  */
+import { livesInNoSpace } from "@/lib/threadSpace";
 import { spaceOfThread, type LayoutState, type TabEntry } from "@/stores/layout";
 import type { DragSource } from "./targets";
 
@@ -37,6 +38,6 @@ export function rowDragSource(src: DragSource | null, s: Layout, spaceId: string
  * thread of another space (a Needs you row, an archived thread open there) goes to a space tab only.
  */
 export function threadDropsInGrid(src: Extract<DragSource, { kind: "thread" }>, s: Layout, spaceId: string): boolean {
-  if (src.archived && !openThreadTab(s, src.thread)) return true;
+  if (livesInNoSpace(src.archived === true, openThreadTab(s, src.thread) !== undefined)) return true;
   return spaceOfThread(s, src.thread) === spaceId;
 }
