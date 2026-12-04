@@ -1,7 +1,8 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Composer } from "@/components/compose/Composer";
-import { draftKey, type ComposeTarget } from "@/lib/compose";
+import { DRAFT_KEY, draftKey, type ComposeTarget } from "@/lib/compose";
 import { composerTextChanged, usePendingDraft } from "@/shell/composerDrafts";
+import { useComposeStore } from "@/stores/compose";
 import { composeSelectionOf } from "@/stores/selectionBridge";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkspacesStore } from "@/stores/workspaces";
@@ -10,7 +11,8 @@ import type { TabEntry } from "@/stores/layout";
 /**
  * The new-thread composer of a compose tab, for what its params say it starts from (project,
  * workspace, like; none: home). A draft tab's text is its own (its `draft` param, or the one being
- * started for it); what the user types starts, relabels and clears the draft (shell/composerDrafts.ts).
+ * started for it); what the user types or attaches starts, relabels and clears the draft
+ * (shell/composerDrafts.ts).
  */
 export function ComposeTab({ tab }: { tab: TabEntry }) {
   const likeProject = useThreadsStore((s) => (tab.params.like ? (s.byId[tab.params.like]?.projectId ?? "") : ""));
@@ -36,6 +38,15 @@ export function ComposeTab({ tab }: { tab: TabEntry }) {
   useEffect(() => {
     if (!draft && !home) composerTextChanged(tab.id, "", targetKey);
   }, [tab.id, draft, home, targetKey]);
+  // An attachment added or removed (pasted, dropped, picked, its × or a file gone) changes the
+  // draft as text does: the first one starts it, and the last one of a draft without text going clears it.
+  const attachments = useComposeStore((s) => s.drafts[draft ? DRAFT_KEY + draft : targetKey]?.attachments.length ?? 0);
+  const seen = useRef(attachments);
+  useEffect(() => {
+    if (seen.current === attachments) return;
+    seen.current = attachments;
+    composerTextChanged(tab.id, draft, targetKey);
+  }, [attachments, tab.id, draft, targetKey]);
   return (
     // One composer per tab: a heading pick that moves the tab to another target keeps its editor
     // (the draft's text, the caret, an IME composition), as a draft's id arriving does.

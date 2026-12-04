@@ -167,6 +167,7 @@
  *   branch), or no-project (a thread in the home directory with no project or workspace).
  *   GET  /__mock/attachments                      (StageAttachment uploads: path, name, type, size, pages)
  *   POST /__mock/attachments/hold?on=true|false   (StageAttachment waits until on=false: a send mid-upload)
+ *   POST /__mock/attachments/read-hold?on=true|false   (ReadAttachment waits until on=false: a draft's bytes loading)
  *   FilesystemService.ListSkills / SearchFiles: mock/filesystem.ts (project skills review and
  *        deploy in every project, user skill commit; DEFAULT_FILES in every project)
  *   POST /__mock/files?project=repo-cf&path=a.ts&path=src/b.ts   (that project's files; no path:
@@ -399,6 +400,15 @@ let stageHold: (() => void)[] | null = null;
 function releaseStageHold(): void {
   const held = stageHold ?? [];
   stageHold = null;
+  for (const go of held) go();
+}
+
+/** While set, ReadAttachment calls wait here (POST /__mock/attachments/read-hold?on=true); on=false lets them go. */
+let readHold: (() => void)[] | null = null;
+
+function releaseReadHold(): void {
+  const held = readHold ?? [];
+  readHold = null;
   for (const go of held) go();
 }
 
@@ -703,7 +713,10 @@ function routes(router: ConnectRouter): void {
     },
     // The scripted thread's image (mock/thread.ts); a staged PDF reads back as its bytes, a
     // staged image as that same PNG.
-    readAttachment: (req) => {
+    readAttachment: async (req) => {
+      // Held (POST /__mock/attachments/read-hold): the read waits until it is let go.
+      const held = readHold;
+      if (held) await new Promise<void>((r) => held.push(r));
       const pdf = world.attachmentBytes.get(req.path);
       if (pdf) return { data: pdf, mimeType: "application/pdf" };
       if (req.path === MOCK_ATTACHMENT || world.attachments.has(req.path)) return { data: new Uint8Array(MOCK_ATTACHMENT_PNG), mimeType: "image/png" };
@@ -1619,6 +1632,11 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       else stageHold ??= [];
       json(res, 200, { held: stageHold !== null });
       break;
+    case "POST /__mock/attachments/read-hold":
+      if (q.get("on") === "false") releaseReadHold();
+      else readHold ??= [];
+      json(res, 200, { held: readHold !== null });
+      break;
     case "GET /__mock/update":
       json(res, 200, updateSummary());
       break;
@@ -1741,6 +1759,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     case "POST /__mock/reset":
       releaseStageHold();
+      releaseReadHold();
       world.reset();
       resetClones();
       resetCompletion();

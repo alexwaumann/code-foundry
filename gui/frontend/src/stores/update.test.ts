@@ -17,6 +17,7 @@ const { useCommandsStore } = await import("./commands");
 const { useHealthStore } = await import("./health");
 const { applyUpdateEvent, isOldDaemon, runUpdateAction, startUpdateSync, useUpdateStore } = await import("./update");
 const { presentCommand } = await import("@/keys/bindings");
+const { onBeforeRestart } = await import("./beforeRestart");
 
 function cmd(name: string): CommandView {
   return { name } as CommandView;
@@ -42,6 +43,22 @@ describe("runUpdateAction('restart')", () => {
     expect(calls()).toEqual([["app.restart", true]]);
     expect(relaunchApp).not.toHaveBeenCalled();
     expect(useUpdateStore.getState()).toMatchObject({ restarting: { install: "" }, dialogOpen: true, pending: null, error: null });
+  });
+
+  it("waits for what must be saved first (the drafts' attachments being staged)", async () => {
+    useCommandsStore.setState({ commands: [cmd("app.restart")] });
+    let save: () => void = () => undefined;
+    const off = onBeforeRestart(() => new Promise<void>((r) => (save = r)));
+    try {
+      const done = runUpdateAction("restart");
+      await Promise.resolve();
+      expect(calls()).toEqual([]);
+      save();
+      await expect(done).resolves.toBe(true);
+      expect(calls()).toEqual([["app.restart", true]]);
+    } finally {
+      off();
+    }
   });
 
   it("from downloaded, remembers the version app.restart installs (the status moves on before it returns)", async () => {

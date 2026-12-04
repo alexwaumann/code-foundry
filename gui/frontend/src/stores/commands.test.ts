@@ -24,6 +24,7 @@ vi.mock("@/api/gitops", () => ({
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 const { invokeConfirmed, runCommand } = await import("./commands");
+const { onBeforeRestart } = await import("./beforeRestart");
 
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "p1", activeWorktreePath: "/w/a", activeView: "projects", activeWorkspaceId: "" };
 const first = new NeedsConfirm({ command: "project.worktree.remove", title: "Remove Worktree", message: "Remove worktree /w/a? This deletes files on disk." });
@@ -83,6 +84,37 @@ describe("invokeConfirmed second-stage confirmation", () => {
     invokeCommand.mockRejectedValueOnce(second);
     await expect(invokeConfirmed("plugin.act", { key: "rm" }, ctx)).rejects.toBe(second);
     expect(useConfirmStore.getState().pending).toBeNull();
+  });
+});
+
+describe("invokeConfirmed before a restart", () => {
+  beforeEach(() => {
+    invokeCommand.mockReset();
+    invokeCommand.mockResolvedValue(ok);
+  });
+
+  it.each(["app.restart", "app.relaunch", "daemon.restart"])("%s waits for what must be saved first", async (name) => {
+    let save: () => void = () => undefined;
+    const off = onBeforeRestart(() => new Promise<void>((r) => (save = r)));
+    try {
+      const done = invokeConfirmed(name, {}, ctx);
+      await Promise.resolve();
+      expect(invokeCommand).not.toHaveBeenCalled();
+      save();
+      await expect(done).resolves.toBe(ok);
+      expect(invokeCommand).toHaveBeenCalledTimes(1);
+    } finally {
+      off();
+    }
+  });
+
+  it("any other command waits for nothing", async () => {
+    const off = onBeforeRestart(() => new Promise<void>(() => undefined));
+    try {
+      await expect(invokeConfirmed("thread.new", {}, ctx)).resolves.toBe(ok);
+    } finally {
+      off();
+    }
   });
 });
 

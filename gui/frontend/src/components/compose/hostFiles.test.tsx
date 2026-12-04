@@ -98,7 +98,7 @@ describe("native drops on the composer", () => {
     });
     expect(staged).toEqual(["/Users/me/shot one.png"]);
     const a = getDraft("web").attachments[0];
-    expect(a?.file.name).toBe("shot one.png");
+    expect(a?.name).toBe("shot one.png");
     expect(a?.stagedPath).toBe("/h/att/1.png");
     await waitFor(() => {
       expect(getDraft("web").text).toBe(`/src/web/notes.txt "/Users/me/my dir" ![shot one.png](cf-attachment://${a?.id ?? ""}) `);
@@ -111,7 +111,7 @@ describe("native drops on the composer", () => {
     const card = screen.getByTestId("composer-card");
     drop(["/Users/me/shot.png", "/Users/me/my notes.txt", "/Users/me/spec.pdf", "/Users/me/src"], dropId(card));
     await waitFor(() => {
-      expect(getDraft("web").attachments.map((a) => [a.file.name, a.kind])).toEqual([
+      expect(getDraft("web").attachments.map((a) => [a.name, a.kind])).toEqual([
         ["shot.png", "image"],
         ["spec.pdf", "pdf"],
       ]);
@@ -177,7 +177,7 @@ describe("the attach button in the host", () => {
     fireEvent.click(button);
     expect(host.pickFiles).toHaveBeenCalledWith("/src/web");
     await waitFor(() => {
-      expect(getDraft("web").attachments.map((a) => [a.file.name, a.kind, a.pages])).toEqual([["spec.pdf", "pdf", 1]]);
+      expect(getDraft("web").attachments.map((a) => [a.name, a.kind, a.pages])).toEqual([["spec.pdf", "pdf", 1]]);
     });
     expect(getDraft("web").text).toContain("/src/web/main.go");
   });

@@ -42,7 +42,7 @@ const twoDrafts = (focus: "p-a" | "p-b", rev = 1) =>
     rev,
   );
 
-const image = () => ({ id: "att-1", file: new File(["x"], "a.png", { type: "image/png" }), kind: "image" as const, url: "", stagedPath: null, pages: null, thumb: null });
+const image = () => ({ id: "att-1", name: "a.png", type: "image/png", size: 1, file: new File(["x"], "a.png", { type: "image/png" }), kind: "image" as const, url: "", stagedPath: null, pages: null, thumb: null });
 
 beforeEach(async () => {
   resetDaemon();

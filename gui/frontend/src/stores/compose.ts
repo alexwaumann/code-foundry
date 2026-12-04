@@ -1,8 +1,9 @@
 /**
  * New-thread drafts, one per project, one per workspace and one without a project (keyed
  * by draftKey in lib/compose.ts: the project id, "ws:<workspace id>", or "home:"), so switching the selection away
- * and back keeps what was typed and attached. Kept in memory only (not persisted): the
- * files behind the attachments do not survive a reload anyway. Also caches each project's
+ * and back keeps what was typed and attached. Kept in memory here; the window shell keeps the
+ * drafts, threads' and spaces' texts across a restart (shell/composerDrafts.ts), with a record of
+ * each staged attachment (attachmentRecords, restoreAttachments). Also caches each project's
  * branches (ProjectService.ListRefs) for the Work in and Branch from pickers.
  *
  * The draft's text is the prompt with inline tags as tokens (lib/prompt.ts: attachment
@@ -17,9 +18,15 @@
  * the first PDF) a moment after it is added; the inline cap and the "reads it page by
  * page" notice apply then (settlePdf).
  *
- * Sending stages the attachments (ThreadService.StageAttachment) and invokes the
- * thread.new registry command, like every other user action.
+ * Every attachment is staged (ThreadService.StageAttachment) as it is attached: a dropped or
+ * picked path at once, a pasted or browser-picked file in the background (stageSoon; a PDF
+ * once counted), quietly, again when the daemon answers after it did not. One put back after a
+ * restart has no bytes (file and url null) until a composer showing it reads them back
+ * (loadDraftAttachments); one the daemon no longer has leaves the draft with the notice.
+ * Sending (stageForSend) reads those first, stages what is not staged yet (never twice), and
+ * invokes the thread.new registry command, like every other user action.
  */
+import { useEffect } from "react";
 import { create } from "zustand";
 import { applyLayoutOp } from "@/api/layout";
 import { listRefs, type ProjectView } from "@/api/project";
@@ -33,6 +40,7 @@ import {
   inlineCapNotice,
   longPdfNotice,
   MAX_ATTACHMENTS,
+  notStagedNotice,
   sentInline,
   DEFAULT_PERMISSION,
   defaultWorktree,
@@ -51,6 +59,7 @@ import {
 } from "@/lib/compose";
 import { unshownHints } from "@/lib/collisionHints";
 import { pdfSummary } from "@/lib/pdf";
+import { remapAttachmentChips } from "@/lib/setupDraft";
 import { resolveSet, toggled, WORKSPACE_PRIMARY, type ResolvedSet, type SetDefaults } from "@/lib/projectSet";
 import { NO_PROJECT } from "@/lib/threadRow";
 import { sentComposerText } from "@/lib/userMessage";
@@ -62,6 +71,7 @@ import { readAttachmentFile } from "./attachments";
 import { invokeConfirmed, refreshCommands } from "./commands";
 import { requestConfirm, type ConfirmRequest } from "./confirm";
 import { getUiContext } from "./context";
+import { useHealthStore } from "./health";
 import { useLayoutStore } from "./layout";
 import { useProjectsStore } from "./projects";
 import { noteSentFrom, setupDraftJson } from "./setupActions";
@@ -73,16 +83,38 @@ import { useWorkspacesStore } from "./workspaces";
 
 export interface DraftAttachment {
   id: string;
-  file: File;
+  /** The file's name, MIME type and size: known before its bytes for one put back after a restart. */
+  name: string;
+  type: string;
+  size: number;
+  /**
+   * The bytes; null for one put back after a restart (restoreAttachments) until they are read
+   * back from the daemon (loadDraftAttachments). Always there while stagedPath is null.
+   */
+  file: File | null;
   kind: "image" | "pdf";
-  /** Object URL of the file (an image's thumbnail, the preview); revoked when the attachment goes away. */
-  url: string;
-  /** Daemon path once staged; a retry after a failed send reuses it. */
+  /** Object URL of the file (an image's thumbnail, the preview), null while file is; revoked when the attachment goes away. */
+  url: string | null;
+  /** Daemon path once staged (at once in the background, or on send); a send and a draft kept across a restart use it. */
   stagedPath: string | null;
   /** A PDF's page count: null while it is counted, or when pdf.js could not read it. Always null for an image. */
   pages: number | null;
   /** A PDF's first page as a data URL PDF_THUMB_WIDTH px wide; null until rendered (or when it did not render), and for an image. */
   thumb: string | null;
+}
+
+/**
+ * What a draft keeps of an attachment across a restart (shell/composerDrafts.ts): enough to show
+ * its tile and chip and to send it, its bytes being the daemon's staged file at `path`.
+ */
+export interface AttachmentRecord {
+  id: string;
+  path: string;
+  name: string;
+  type: string;
+  size: number;
+  kind: "image" | "pdf";
+  pages: number | null;
 }
 
 /** The width a PDF's first-page thumbnail is rendered at (the 64px tile at 2x). */
@@ -361,14 +393,30 @@ export function isDraftEmpty(d: Pick<Draft, "text" | "attachments">): boolean {
 
 let nextAttachmentId = 1;
 
+/** A new attachment id: a1, a2, … (the text's chips name it: `cf-attachment://a3`). */
+function newAttachmentId(): string {
+  return `a${String(nextAttachmentId++)}`;
+}
+
+/** New ids from here on come after `id` (one put back after a restart), so none repeats it. */
+function reserveAttachmentId(id: string): void {
+  const n = /^a(\d+)$/.exec(id)?.[1];
+  if (n !== undefined) nextAttachmentId = Math.max(nextAttachmentId, Number(n) + 1);
+}
+
+/** Revokes an attachment's object URL (none while its bytes are not loaded). */
+function revoke(a: Pick<DraftAttachment, "url">): void {
+  if (a.url) URL.revokeObjectURL(a.url);
+}
+
 /** A file with no type but a .pdf name (some drags and pastes) typed as a PDF. */
 function withPdfType(file: File): File {
   if (file.type !== "" || !/\.pdf$/i.test(file.name)) return file;
   return new File([file], file.name, { type: PDF_MIME_TYPE, lastModified: file.lastModified });
 }
 
-function inlineOf(a: DraftAttachment) {
-  return { kind: a.kind, size: a.file.size, pages: a.pages };
+function inlineOf(a: Pick<DraftAttachment, "kind" | "size" | "pages">) {
+  return { kind: a.kind, size: a.size, pages: a.pages };
 }
 
 /** The bytes a draft's attachments send inline so far (lib/compose sentInline). */
@@ -380,26 +428,130 @@ function withNotice(notice: string | null, add: string): string {
   return notice ? `${notice} · ${add}` : add;
 }
 
+/** A new attachment of a file in hand (a new id, its object URL). */
+function attachmentOf(file: File, stagedPath: string | null, pages: number | null): DraftAttachment {
+  return {
+    id: newAttachmentId(),
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    file,
+    kind: file.type === PDF_MIME_TYPE ? "pdf" : "image",
+    url: URL.createObjectURL(file),
+    stagedPath,
+    pages,
+    thumb: null,
+  };
+}
+
+/** The draft that holds an attachment now (a draft can have moved to another key meanwhile), and the attachment. */
+function findAttachment(id: string): { key: string; a: DraftAttachment } | null {
+  for (const [key, d] of Object.entries(useComposeStore.getState().drafts)) {
+    const a = d.attachments.find((x) => x.id === id);
+    if (a) return { key, a };
+  }
+  return null;
+}
+
+/** Patches an attachment in every draft that holds it (a draft being started is under two keys for a moment). */
+function patchAttachment(id: string, patch: Partial<DraftAttachment>): void {
+  useComposeStore.setState((s) => {
+    let drafts: Record<string, Draft> | null = null;
+    for (const [key, d] of Object.entries(s.drafts)) {
+      if (!d.attachments.some((a) => a.id === id)) continue;
+      drafts ??= { ...s.drafts };
+      drafts[key] = { ...d, attachments: d.attachments.map((a) => (a.id === id ? { ...a, ...patch } : a)) };
+    }
+    return drafts ? { drafts } : s;
+  });
+}
+
+/** Stages in flight, by attachment id: a pasted file's in the background, or a send's. */
+const stages = new Map<string, Promise<string>>();
+/** Background work that ends in a stage (a PDF counted first), for settleStaging. */
+const background = new Set<Promise<unknown>>();
+/** PDFs being counted (pdf.js): staged once the count is known, which goes with the file. */
+const counting = new Set<string>();
+
+function track(p: Promise<unknown>): void {
+  background.add(p);
+  const done = () => {
+    background.delete(p);
+  };
+  p.then(done, done);
+}
+
+/**
+ * Stages an attachment's file (ThreadService.StageAttachment) once: a stage under way is waited
+ * for, never started again. The path goes onto the attachment wherever it is by then.
+ */
+function stage(a: DraftAttachment): Promise<string> {
+  if (a.stagedPath !== null) return Promise.resolve(a.stagedPath);
+  const running = stages.get(a.id);
+  if (running) return running;
+  if (!a.file) return Promise.reject(new Error(`${a.name}: not loaded`));
+  const p = stageAttachment(a.file, a.pages).then((path) => {
+    if (findAttachment(a.id)?.a.stagedPath === null) patchAttachment(a.id, { stagedPath: path });
+    return path;
+  });
+  stages.set(a.id, p);
+  const done = () => {
+    if (stages.get(a.id) === p) stages.delete(a.id);
+  };
+  p.then(done, done);
+  return p;
+}
+
+/**
+ * Stages a pasted or picked file in the background, so a draft kept across a restart has it on
+ * the daemon (shell/composerDrafts.ts keeps only staged ones). Quiet when it fails (the daemon
+ * unreachable, a file it refuses): it is staged again when the daemon is back, and on send, which
+ * says why it failed. A PDF waits for its count.
+ */
+function stageSoon(id: string): Promise<void> {
+  const at = findAttachment(id);
+  if (!at || at.a.stagedPath !== null || !at.a.file || counting.has(id)) return Promise.resolve();
+  const p = stage(at.a).then(
+    () => undefined,
+    () => undefined,
+  );
+  track(p);
+  return p;
+}
+
+// The daemon answers again: what was pasted while it could not be reached is staged now.
+useHealthStore.subscribe((s, prev) => {
+  if (s.status !== "ok" || prev.status === "ok") return;
+  for (const d of Object.values(useComposeStore.getState().drafts)) for (const a of d.attachments) void stageSoon(a.id);
+});
+
+/**
+ * Waits for the background stages under way (and the PDF counts before them), at most `ms`:
+ * a restart saves the drafts after them (shell/composerDrafts.ts saveComposerDrafts).
+ */
+export async function settleStaging(ms: number): Promise<void> {
+  const all = Promise.allSettled([...background, ...stages.values()]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([all, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
+  clearTimeout(timer);
+}
+
 /**
  * Adds pasted, dropped or picked files; rejects other types, oversized files, more than
  * 10, and images over the inline cap. Returns the ones added (the editor puts chips for
- * them into the text). Each PDF is then counted and its first page rendered (settlePdf).
+ * them into the text). Each is staged in the background at once (a PDF once it is counted
+ * and its first page rendered: settlePdf), so the draft keeps it across a restart.
  */
 export function addAttachments(key: string, files: readonly File[]): DraftAttachment[] {
   if (files.length === 0) return [];
   const d = getDraft(key);
   const { accepted, rejected } = checkAttachments(files.map(withPdfType), { count: d.attachments.length, inlineBytes: draftInlineBytes(d.attachments) }, ATTACHMENT_LIMITS);
-  const added = accepted.map<DraftAttachment>((file) => ({
-    id: `a${String(nextAttachmentId++)}`,
-    file,
-    kind: file.type === PDF_MIME_TYPE ? "pdf" : "image",
-    url: URL.createObjectURL(file),
-    stagedPath: null,
-    pages: null,
-    thumb: null,
-  }));
+  const added = accepted.map((file) => attachmentOf(file, null, null));
   updateDraft(key, { attachments: [...d.attachments, ...added], notice: rejected.length > 0 ? rejected.join(" · ") : null });
-  for (const a of added) if (a.kind === "pdf") void summarizePdf(a);
+  for (const a of added) {
+    if (a.kind === "pdf") track(summarizePdf(a).then(() => stageSoon(a.id)));
+    else void stageSoon(a.id);
+  }
   return added;
 }
 
@@ -456,16 +608,8 @@ export async function addAttachmentPaths(key: string, paths: readonly string[]):
   const d = getDraft(key);
   const { accepted, rejected } = checkAttachments(staged, { count: d.attachments.length, inlineBytes: draftInlineBytes(d.attachments) }, ATTACHMENT_LIMITS);
   notices.push(...rejected);
-  const added = accepted.map<DraftAttachment>((a) => ({
-    id: `a${String(nextAttachmentId++)}`,
-    file: a.file,
-    kind: a.type === PDF_MIME_TYPE ? "pdf" : "image",
-    url: URL.createObjectURL(a.file),
-    stagedPath: a.stagedPath,
-    pages: a.pages,
-    thumb: null,
-  }));
-  for (const a of added) if (a.pages !== null && a.pages > MAX_INLINE_PDF_PAGES) notices.push(longPdfNotice(a.file.name, a.pages));
+  const added = accepted.map((a) => attachmentOf(a.file, a.stagedPath, a.pages));
+  for (const a of added) if (a.pages !== null && a.pages > MAX_INLINE_PDF_PAGES) notices.push(longPdfNotice(a.name, a.pages));
   updateDraft(key, { attachments: [...d.attachments, ...added], notice: notices.length > 0 ? notices.join(" · ") : null });
   for (const a of added) if (a.kind === "pdf") void summarizePdf(a);
   return added;
@@ -479,22 +623,164 @@ export async function addAttachmentPaths(key: string, paths: readonly string[]):
  */
 export function addStagedAttachments(key: string, files: readonly { file: File; stagedPath: string }[]): DraftAttachment[] {
   if (files.length === 0) return [];
-  const added = files.map<DraftAttachment>(({ file, stagedPath }) => {
-    const pdf = file.type === PDF_MIME_TYPE;
-    return { id: `a${String(nextAttachmentId++)}`, file, kind: pdf ? "pdf" : "image", url: URL.createObjectURL(file), stagedPath, pages: pdf ? stagedPdfPages(stagedPath) : null, thumb: null };
-  });
+  const added = files.map(({ file, stagedPath }) => attachmentOf(file, stagedPath, file.type === PDF_MIME_TYPE ? stagedPdfPages(stagedPath) : null));
   updateDraft(key, { attachments: [...getDraft(key).attachments, ...added] });
   for (const a of added) if (a.kind === "pdf") void summarizePdf(a);
   return added;
 }
 
+/**
+ * What a draft keeps of its attachments across a restart: a record of each one staged (one not
+ * staged yet is kept once it is).
+ */
+export function attachmentRecords(list: readonly DraftAttachment[]): AttachmentRecord[] {
+  return list.flatMap((a) => (a.stagedPath === null ? [] : [{ id: a.id, path: a.stagedPath, name: a.name, type: a.type, size: a.size, kind: a.kind, pages: a.pages }]));
+}
+
+/** The attachment ids any draft has now. */
+function attachmentIdsInUse(): Set<string> {
+  return new Set(Object.values(useComposeStore.getState().drafts).flatMap((d) => d.attachments.map((a) => a.id)));
+}
+
+/**
+ * Attachments put back from their records (a draft kept across a restart: shell/composerDrafts.ts),
+ * before their bytes: a tile, a chip and a send need only the record, the daemon having the file;
+ * the bytes load once a composer shows the draft (loadDraftAttachments). Each keeps its id, so the
+ * text's chips still name it, unless a draft has that id already: it then gets a new one and the
+ * text's chips follow (the text returned). No id made later repeats one put back.
+ */
+export function restoreAttachments(records: readonly AttachmentRecord[], text: string): { attachments: DraftAttachment[]; text: string } {
+  for (const r of records) reserveAttachmentId(r.id);
+  const used = attachmentIdsInUse();
+  const renamed = new Map<string, string>();
+  const attachments = records.map((r): DraftAttachment => {
+    let id = r.id;
+    if (used.has(id)) {
+      id = newAttachmentId();
+      renamed.set(r.id, id);
+    }
+    used.add(id);
+    return { id, name: r.name, type: r.type, size: r.size, file: null, kind: r.kind, url: null, stagedPath: r.path, pages: r.pages, thumb: null };
+  });
+  return { attachments, text: renamed.size > 0 ? remapAttachmentChips(text, (id) => renamed.get(id) ?? id) : text };
+}
+
+/** Gives an attachment put back after a restart its bytes, read back from the daemon (and a PDF its thumbnail). */
+function takeBytes(a: DraftAttachment, blob: Blob): void {
+  const now = findAttachment(a.id)?.a;
+  if (!now || now.file) return;
+  const file = new File([blob], a.name, { type: blob.type || a.type });
+  patchAttachment(a.id, { file, url: URL.createObjectURL(file) });
+  if (a.kind === "pdf") void summarizePdf({ ...now, file });
+}
+
+/**
+ * Attachments put back after a restart whose staged file the daemon no longer has (it removes
+ * them after 7 days) leave every draft that holds them, with the notice the app gives for this.
+ * Their chips stay in the text and show as removed.
+ */
+function dropGone(gone: readonly DraftAttachment[]): void {
+  if (gone.length === 0) return;
+  const ids = new Set(gone.map((a) => a.id));
+  for (const [key, d] of Object.entries(useComposeStore.getState().drafts)) {
+    const out = d.attachments.filter((a) => ids.has(a.id));
+    if (out.length === 0) continue;
+    for (const a of out) revoke(a);
+    updateDraft(key, { attachments: d.attachments.filter((a) => !ids.has(a.id)), notice: withNotice(d.notice, notStagedNotice(out.map((a) => a.name))) });
+  }
+}
+
+/** Attachments whose bytes are being read back, by id. */
+const loading = new Set<string>();
+
+/**
+ * Reads back the bytes of a draft's attachments put back after a restart, while a composer shows
+ * the draft (its tiles: useDraftAttachmentBytes): the tile's image, the preview and a PDF's
+ * thumbnail come from them. One the daemon no longer has leaves the draft (dropGone). The daemon
+ * not answering changes nothing: the next try is when it answers again.
+ */
+export async function loadDraftAttachments(key: string): Promise<void> {
+  const todo = getDraft(key).attachments.filter((a) => a.file === null && a.stagedPath !== null && !loading.has(a.id));
+  if (todo.length === 0) return;
+  for (const a of todo) loading.add(a.id);
+  try {
+    const blobs = await Promise.all(todo.map((a) => readAttachmentFile(a.stagedPath ?? "").catch(() => undefined)));
+    todo.forEach((a, i) => {
+      const blob = blobs[i];
+      if (blob) takeBytes(a, blob);
+    });
+    dropGone(todo.filter((_, i) => blobs[i] === null));
+  } finally {
+    for (const a of todo) loading.delete(a.id);
+  }
+}
+
+/**
+ * Reads back the bytes of a draft's attachments put back after a restart while a component that
+ * shows them is mounted (a composer's tiles: loadDraftAttachments), and again once the daemon
+ * answers after it did not.
+ */
+export function useDraftAttachmentBytes(key: string): void {
+  const unread = useComposeStore((s) => (s.drafts[key]?.attachments ?? []).some((a) => a.file === null));
+  const online = useHealthStore((s) => s.status === "ok");
+  useEffect(() => {
+    if (unread && online) void loadDraftAttachments(key);
+  }, [key, unread, online]);
+}
+
+/**
+ * Gets a draft's attachments ready to send. Those put back after a restart whose bytes are not
+ * read yet are read first: one the daemon no longer has leaves the draft with the notice and
+ * nothing is sent (false), so a message never goes out without what the user saw attached. Then
+ * each one not staged is (a stage under way is waited for, not started twice). Rejects when the
+ * daemon cannot be reached, or refuses a file.
+ */
+export async function stageForSend(key: string): Promise<boolean> {
+  const unread = getDraft(key).attachments.filter((a) => a.file === null);
+  if (unread.length > 0) {
+    const blobs = await Promise.all(unread.map((a) => readAttachmentFile(a.stagedPath ?? "")));
+    unread.forEach((a, i) => {
+      const blob = blobs[i];
+      if (blob) takeBytes(a, blob);
+    });
+    const gone = unread.filter((_, i) => blobs[i] === null);
+    if (gone.length > 0) {
+      dropGone(gone);
+      return false;
+    }
+  }
+  for (const a of getDraft(key).attachments.filter((x) => x.stagedPath === null)) await stage(a);
+  return true;
+}
+
+/**
+ * A send the daemon refused because an attachment's staged file is gone (it names the path; a
+ * draft kept for days can hold one): one whose bytes are here is staged anew by the next send,
+ * one without leaves the draft with the notice. The error line for that refusal, or null for any
+ * other.
+ */
+export function refusedAttachments(key: string, err: unknown): string | null {
+  const msg = err instanceof Error ? err.message : "";
+  if (!msg.includes("is not a staged attachment")) return null;
+  const stale = getDraft(key).attachments.filter((a) => a.stagedPath !== null && msg.includes(a.stagedPath));
+  if (stale.length === 0) return null;
+  const again = stale.filter((a) => a.file !== null);
+  for (const a of again) patchAttachment(a.id, { stagedPath: null });
+  dropGone(stale.filter((a) => a.file === null));
+  return again.length > 0 ? `${again.map((a) => a.name).join(", ")}: no longer staged; send again to attach ${again.length > 1 ? "them" : "it"} anew` : "";
+}
+
 /** Counts a PDF's pages and renders its thumbnail (pdf.js, loaded on the first PDF: lib/pdf.ts). */
 async function summarizePdf(a: DraftAttachment): Promise<void> {
+  if (!a.file) return;
+  counting.add(a.id);
   try {
     settlePdf(a.id, await pdfSummary(a.file, PDF_THUMB_WIDTH));
   } catch {
     // Not a PDF pdf.js reads: no count and no thumbnail. The daemon still takes it (it
     // counts with pdfinfo, else estimates) and checks the inline cap on send.
+  } finally {
+    counting.delete(a.id);
   }
 }
 
@@ -507,22 +793,21 @@ async function summarizePdf(a: DraftAttachment): Promise<void> {
  * one gets the "reads it page by page" notice.
  */
 export function settlePdf(id: string, info: { pages: number; thumb: string | null }): void {
-  const drafts = useComposeStore.getState().drafts;
-  const key = Object.keys(drafts).find((k) => drafts[k]?.attachments.some((a) => a.id === id));
-  const d = key === undefined ? undefined : drafts[key];
-  const a = d?.attachments.find((x) => x.id === id);
-  if (key === undefined || !d || !a) return;
+  const at = findAttachment(id);
+  if (!at) return;
+  const { key, a } = at;
+  const d = getDraft(key);
   const settled: DraftAttachment = { ...a, pages: info.pages, thumb: info.thumb };
   const others = d.attachments.filter((x) => x.id !== id);
-  if (d.phase === "idle" && a.stagedPath === null && sentInline(inlineOf(settled), MAX_INLINE_PDF_PAGES) && draftInlineBytes(others) + a.file.size > MESSAGE_INLINE_MAX_BYTES) {
-    URL.revokeObjectURL(a.url);
-    updateDraft(key, { attachments: others, text: removeReferences(d.text, id), notice: withNotice(d.notice, inlineCapNotice(a.file.name, MESSAGE_INLINE_MAX_BYTES)) });
+  if (d.phase === "idle" && a.stagedPath === null && sentInline(inlineOf(settled), MAX_INLINE_PDF_PAGES) && draftInlineBytes(others) + a.size > MESSAGE_INLINE_MAX_BYTES) {
+    revoke(a);
+    updateDraft(key, { attachments: others, text: removeReferences(d.text, id), notice: withNotice(d.notice, inlineCapNotice(a.name, MESSAGE_INLINE_MAX_BYTES)) });
     return;
   }
   updateDraft(key, {
     attachments: d.attachments.map((x) => (x.id === id ? settled : x)),
     // A PDF staged by path had its count, and this notice, from the staged name already.
-    notice: a.pages === null && info.pages > MAX_INLINE_PDF_PAGES ? withNotice(d.notice, longPdfNotice(a.file.name, info.pages)) : d.notice,
+    notice: a.pages === null && info.pages > MAX_INLINE_PDF_PAGES ? withNotice(d.notice, longPdfNotice(a.name, info.pages)) : d.notice,
   });
 }
 
@@ -531,7 +816,7 @@ export function removeAttachment(key: string, id: string): void {
   const d = getDraft(key);
   const gone = d.attachments.find((a) => a.id === id);
   if (!gone) return;
-  URL.revokeObjectURL(gone.url);
+  revoke(gone);
   updateDraft(key, { attachments: d.attachments.filter((a) => a !== gone), text: removeReferences(d.text, id), notice: null });
 }
 
@@ -576,7 +861,7 @@ export function useCitation(key: string, id: string): Citation | undefined {
 export function clearDraft(key: string): void {
   const d = useComposeStore.getState().drafts[key];
   if (!d) return;
-  for (const a of d.attachments) URL.revokeObjectURL(a.url);
+  for (const a of d.attachments) revoke(a);
   useComposeStore.setState((s) => {
     const { [key]: _gone, ...drafts } = s.drafts;
     return { drafts };
@@ -722,7 +1007,7 @@ export function convertGoneLikeDraft(threadId: string): boolean {
     error: null,
   };
   useComposeStore.setState((s) => {
-    if (!keep) for (const a of s.drafts[toKey]?.attachments ?? []) URL.revokeObjectURL(a.url);
+    if (!keep) for (const a of s.drafts[toKey]?.attachments ?? []) revoke(a);
     const { [fromKey]: _gone, ...drafts } = s.drafts;
     return { drafts: { ...drafts, [toKey]: moved }, preview: null };
   });
@@ -801,7 +1086,7 @@ export async function switchDraftTarget(from: ComposeTarget, to: ComposeTarget):
   const moved = movedDraft(cur, members);
   useComposeStore.setState((s) => {
     // The replaced draft's attachments go away with it.
-    for (const a of s.drafts[toKey]?.attachments ?? []) URL.revokeObjectURL(a.url);
+    for (const a of s.drafts[toKey]?.attachments ?? []) revoke(a);
     const { [fromKey]: _moved, ...drafts } = s.drafts;
     return { drafts: { ...drafts, [toKey]: moved }, preview: null };
   });
@@ -1013,13 +1298,12 @@ export async function sendDraft(target: ComposeTarget, defaults: { model: string
     updateDraft(key, { error: NO_SET });
     return false;
   }
-  const pending = d.attachments.filter((a) => a.stagedPath === null);
+  const pending = d.attachments.filter((a) => a.stagedPath === null || a.file === null);
   updateDraft(key, { phase: pending.length > 0 ? "attaching" : "starting", error: null, notice: null });
   try {
-    for (const a of pending) {
-      const path = await stageAttachment(a.file, a.pages);
-      const cur = getDraft(key);
-      updateDraft(key, { attachments: cur.attachments.map((x) => (x.id === a.id ? { ...x, stagedPath: path } : x)) });
+    if (!(await stageForSend(key))) {
+      updateDraft(key, { phase: "idle" });
+      return false;
     }
     updateDraft(key, { phase: "starting" });
     const cur = getDraft(key);
@@ -1034,7 +1318,7 @@ export async function sendDraft(target: ComposeTarget, defaults: { model: string
       cur.text,
       (id) => {
         const a = staged.get(id);
-        return a?.stagedPath ? { name: a.file.name, ref: a.stagedPath, kind: a.kind } : undefined;
+        return a?.stagedPath ? { name: a.name, ref: a.stagedPath, kind: a.kind } : undefined;
       },
       cite,
     );
@@ -1080,7 +1364,8 @@ export async function sendDraft(target: ComposeTarget, defaults: { model: string
     if (id && ui.selection.kind === "compose" && draftKey(composeTarget(ui.selection)) === key) ui.select({ kind: "thread", id }, { focusPrompt: true });
     return true;
   } catch (err) {
-    updateDraft(key, { phase: "idle", error: sendErrorMessage(err) });
+    const stale = refusedAttachments(key, err);
+    updateDraft(key, { phase: "idle", error: stale === null ? sendErrorMessage(err) : stale || null });
     return false;
   } finally {
     void refreshCommands();

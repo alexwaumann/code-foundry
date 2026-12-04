@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe("attachments (compose.spec.ts)", () => {
-  it("picked, rejected, removed without a confirm while unreferenced, staged on send in the draft's order", async () => {
+  it("picked, rejected, removed without a confirm while unreferenced, staged as picked and sent in the draft's order", async () => {
     render(<SelectedComposer />);
     await settle();
     await pick(png("shot.png"), new File(["hi"], "notes.txt", { type: "text/plain" }));
@@ -70,11 +70,14 @@ describe("attachments (compose.spec.ts)", () => {
       updateDraft("repo-cf", { text: "Match these screenshots" });
     });
     await send();
+    // Each was staged as it was picked (other.png too, before it was removed); the send stages none again.
     expect(composerDaemon.staged.map((a) => [a.name, a.mimeType, a.size])).toEqual([
       ["shot.png", "image/png", 68],
+      ["other.png", "image/png", 68],
       ["third.png", "image/png", 68],
     ]);
-    expect(lastInvocation("thread.new")?.args.attachments).toBe(composerDaemon.staged.map((a) => a.path).join(","));
+    const path = (name: string) => composerDaemon.staged.find((a) => a.name === name)?.path ?? "";
+    expect(lastInvocation("thread.new")?.args.attachments).toBe(`${path("shot.png")},${path("third.png")}`);
   });
 
   it("the preview: from the thumbnail, its name, size and image; Esc and × close it and focus returns; × on the tile opens none", async () => {
@@ -157,7 +160,7 @@ describe("PDFs (compose.spec.ts)", () => {
 
     await pick(pdf("notes.pdf", 900));
     const [spec, notes] = getDraft("repo-cf").attachments;
-    const chip = (a: typeof spec) => (a ? tagToken({ tagKind: "image", name: a.file.name, id: a.id }) : "");
+    const chip = (a: typeof spec) => (a ? tagToken({ tagKind: "image", name: a.name, id: a.id }) : "");
     act(() => {
       updateDraft("repo-cf", { text: `Summarize ${chip(spec)} and ${chip(notes)}` });
     });

@@ -322,7 +322,8 @@ test("image chips: inserted at the caret, one unit for arrows and Backspace, × 
   await expect(chips).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("thread.new");
-  const [up] = await staged();
+  // Each pasted image was staged as it was pasted (image.png too, before it was removed).
+  const up = (await staged()).find((a) => a.name === "logo.png");
   const args = (await invocations()).at(-1)?.args;
   expect(args?.prompt).toBe(`Compare with the header and [Image: logo.png; ref=${up?.path ?? ""}] please`);
   expect(args?.attachments).toBe(up?.path);

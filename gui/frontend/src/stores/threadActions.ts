@@ -12,9 +12,8 @@
  */
 import { notify } from "@/lib/notify";
 import { isFailedPrecondition, isNotFound } from "@/api/errors";
-import { stageAttachment } from "@/api/threads";
 import { sendErrorMessage } from "@/api/stream";
-import type { ComposePermission } from "@/lib/compose";
+import { notStagedNotice, type ComposePermission } from "@/lib/compose";
 import type { PermissionDecision } from "@/lib/threadRequest";
 import { projectPrompt } from "@/lib/prompt";
 import { newCitationId } from "@/lib/citation";
@@ -23,7 +22,7 @@ import { sentComposerText } from "@/lib/userMessage";
 import { threadDraftKey } from "@/lib/threadDraft";
 import { readAttachmentFile } from "./attachments";
 import { invokeConfirmed, refreshCommands, runCommand, runCommandForResult, useCommandsStore, type CommandSource } from "./commands";
-import { addStagedAttachments, clearDraft, findCitation, getDraft, isDraftEmpty, NOTHING_TO_SEND, putCitation, updateDraft } from "./compose";
+import { addStagedAttachments, clearDraft, findCitation, getDraft, isDraftEmpty, NOTHING_TO_SEND, putCitation, refusedAttachments, stageForSend, updateDraft } from "./compose";
 import { getUiContext } from "./context";
 import { holdFailedNotice } from "./failedNotice";
 import { focusCiteTarget } from "./cite";
@@ -172,15 +171,15 @@ export async function sendThreadDraft(threadId: string): Promise<boolean> {
   const key = threadDraftKey(threadId);
   const d = getDraft(key);
   if (d.phase !== "idle" || isDraftEmpty(d)) return false;
-  const pending = d.attachments.filter((a) => a.stagedPath === null);
+  const pending = d.attachments.filter((a) => a.stagedPath === null || a.file === null);
   updateDraft(key, { phase: pending.length > 0 ? "attaching" : "starting", error: null, notice: null });
   // The composer's failed-prompt notice goes with any message sent (back if this fails).
   const release = holdFailedNotice(threadId);
   try {
-    for (const a of pending) {
-      const path = await stageAttachment(a.file, a.pages);
-      const cur = getDraft(key);
-      updateDraft(key, { attachments: cur.attachments.map((x) => (x.id === a.id ? { ...x, stagedPath: path } : x)) });
+    if (!(await stageForSend(key))) {
+      release();
+      updateDraft(key, { phase: "idle" });
+      return false;
     }
     updateDraft(key, { phase: "starting" });
     const cur = getDraft(key);
@@ -190,7 +189,7 @@ export async function sendThreadDraft(threadId: string): Promise<boolean> {
       cur.text,
       (id) => {
         const a = staged.get(id);
-        return a?.stagedPath ? { name: a.file.name, ref: a.stagedPath, kind: a.kind } : undefined;
+        return a?.stagedPath ? { name: a.name, ref: a.stagedPath, kind: a.kind } : undefined;
       },
       cite,
     ).trim();
@@ -213,7 +212,8 @@ export async function sendThreadDraft(threadId: string): Promise<boolean> {
     return true;
   } catch (err) {
     release();
-    updateDraft(key, { phase: "idle", error: sendErrorMessage(err) });
+    const stale = refusedAttachments(key, err);
+    updateDraft(key, { phase: "idle", error: stale === null ? sendErrorMessage(err) : stale || null });
     return false;
   } finally {
     void refreshCommands();
@@ -271,7 +271,7 @@ export async function editThreadMessage(threadId: string, m: SentMessage): Promi
   updateDraft(key, {
     text: appendToDraft(cur.text, draft.text),
     error: null,
-    notice: missing.length > 0 ? `${missing.join(", ")}: no longer staged; attach ${missing.length > 1 ? "them" : "it"} again` : cur.notice,
+    notice: missing.length > 0 ? notStagedNotice(missing) : cur.notice,
   });
   return true;
 }

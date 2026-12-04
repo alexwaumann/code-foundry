@@ -405,6 +405,11 @@ export function longPdfNotice(name: string, pages: number): string {
   return `${name} has ${String(pages)} pages; Claude reads it page by page`;
 }
 
+/** The notice for attachments whose staged files the daemon no longer has (it removes them after 7 days). */
+export function notStagedNotice(names: readonly string[]): string {
+  return `${names.join(", ")}: no longer staged; attach ${names.length > 1 ? "them" : "it"} again`;
+}
+
 /** "1 page", "12 pages". */
 export function pageCount(pages: number): string {
   return `${String(pages)} ${pages === 1 ? "page" : "pages"}`;

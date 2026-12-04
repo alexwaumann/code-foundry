@@ -16,8 +16,8 @@ export function AttachmentPreview({ draftKey }: { draftKey: string }) {
       testId="attachment-preview"
       attachmentId={att?.id}
       kind={att?.kind}
-      name={att?.file.name ?? ""}
-      size={att ? formatAttachmentSize(att.file.size) : ""}
+      name={att?.name ?? ""}
+      size={att ? formatAttachmentSize(att.size) : ""}
       pages={att?.pages ?? null}
       url={att?.url ?? null}
       file={att?.file ?? null}

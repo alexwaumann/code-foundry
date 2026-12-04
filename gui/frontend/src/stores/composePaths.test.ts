@@ -67,7 +67,7 @@ describe("addAttachmentPaths", () => {
     put("/Users/me/red square.png", "/h/att/1.png", "image/png");
     put("/Users/me/spec.pdf", "/h/att/2-3p.pdf", "application/pdf");
     const added = await addAttachmentPaths("k", ["/Users/me/red square.png", "/Users/me/spec.pdf"]);
-    expect(added.map((a) => [a.file.name, a.kind, a.stagedPath, a.pages])).toEqual([
+    expect(added.map((a) => [a.name, a.kind, a.stagedPath, a.pages])).toEqual([
       ["red square.png", "image", "/h/att/1.png", null],
       ["spec.pdf", "pdf", "/h/att/2-3p.pdf", 3],
     ]);
@@ -85,7 +85,7 @@ describe("addAttachmentPaths", () => {
     put("/a/ok.png", "/h/att/4.png", "image/png");
     daemon.refuse.set("/a/fake.png", new ConnectError('attachment type "text/plain; charset=utf-8" (want image/png, …)', Code.InvalidArgument));
     const added = await addAttachmentPaths("k", ["/a/fake.png", "/a/ok.png", "/a/gone.png"]);
-    expect(added.map((a) => a.file.name)).toEqual(["ok.png"]);
+    expect(added.map((a) => a.name)).toEqual(["ok.png"]);
     expect(getDraft("k").notice).toBe('fake.png: attachment type "text/plain; charset=utf-8" (want image/png, …) · gone.png: attachment "/a/gone.png" does not exist');
   });
 
@@ -103,7 +103,7 @@ describe("addAttachmentPaths", () => {
     put("/a/short.pdf", "/h/att/s-2p.pdf", "application/pdf", 15 * MB + 1);
     put("/a/long.pdf", "/h/att/l-30p.pdf", "application/pdf", 19 * MB);
     const added = await addAttachmentPaths("k", ["/a/big.png", "/a/short.pdf", "/a/long.pdf"]);
-    expect(added.map((a) => a.file.name)).toEqual(["big.png", "long.pdf"]);
+    expect(added.map((a) => a.name)).toEqual(["big.png", "long.pdf"]);
     expect(getDraft("k").notice).toBe("Attachments sent with one message must total under 24 MB; short.pdf not attached · long.pdf has 30 pages; Claude reads it page by page");
   });
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useShallow } from "zustand/react/shallow";
 import { ArrowUp, FolderGit2, Gauge, GitBranch, GitCommitHorizontal, Loader2, Paperclip, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { AttachmentPreview } from "./AttachmentPreview";
-import { PdfTile } from "./attachmentFaces";
+import { ImageTile, PdfTile } from "./attachmentFaces";
 import { attachLabel, useHostFiles } from "./useHostFiles";
 import { BranchIndicator } from "./BranchIndicator";
 import { CollisionBanner, CollisionTip } from "./CollisionBanner";
@@ -62,6 +62,7 @@ import {
   setPrimary,
   updateDraft,
   useDraft,
+  useDraftAttachmentBytes,
   type DraftAttachment,
   type DraftPhase,
 } from "@/stores/compose";
@@ -172,7 +173,7 @@ const PICK_A_PROJECT = "Pick a project";
 async function removeWithConfirm(key: string, a: DraftAttachment, refocus: () => void): Promise<void> {
   if (isReferenced(getDraft(key).text, a.id)) {
     const yes = await requestConfirm({
-      title: `Remove ${a.file.name} from the message?`,
+      title: `Remove ${a.name} from the message?`,
       message: "It is referenced in your text; removing it also removes every reference.",
       confirmLabel: "Remove",
       centered: true,
@@ -190,6 +191,8 @@ export const ATTACHMENT_ACCEPT = `image/*,${ATTACHMENT_MIME_TYPES.join(",")},.pd
 /** A draft's attachment tiles (preview on click, × to remove); also a thread's follow-up composer's. */
 export function Attachments({ draftKey, disabled, refocus }: { draftKey: string; disabled: boolean; refocus: () => void }) {
   const attachments = useDraft(draftKey, "attachments");
+  // Put back after a restart: the bytes come from the daemon while the tiles are on screen.
+  useDraftAttachmentBytes(draftKey);
   if (attachments.length === 0) return null;
   return (
     <ul className="flex flex-wrap gap-2 px-3 pt-3" aria-label="Attachments">
@@ -204,7 +207,7 @@ export function Attachments({ draftKey, disabled, refocus }: { draftKey: string;
         >
           <button
             type="button"
-            aria-label={previewLabel(a.file.name, a.kind, a.pages, formatAttachmentSize(a.file.size))}
+            aria-label={previewLabel(a.name, a.kind, a.pages, formatAttachmentSize(a.size))}
             aria-haspopup="dialog"
             data-testid="attachment-open"
             className="block size-full cursor-pointer rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 focus-visible:ring-inset"
@@ -212,12 +215,12 @@ export function Attachments({ draftKey, disabled, refocus }: { draftKey: string;
               openPreview(draftKey, a.id, e.currentTarget);
             }}
           >
-            {a.kind === "pdf" ? <PdfTile thumb={a.thumb} /> : <img src={a.url} alt={a.file.name} draggable={false} className="size-full object-cover" />}
+            {a.kind === "pdf" ? <PdfTile thumb={a.thumb} /> : <ImageTile url={a.url} name={a.name} />}
           </button>
           <button
             type="button"
             disabled={disabled}
-            aria-label={`Remove ${a.file.name}`}
+            aria-label={`Remove ${a.name}`}
             className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-black/70 text-white opacity-80 hover:opacity-100 focus-visible:opacity-100 disabled:hidden"
             onClick={() => {
               void removeWithConfirm(draftKey, a, refocus);
@@ -465,7 +468,7 @@ function ComposerCard({
   /** Pasted, dropped or picked files: thumbnails, and chips at the caret. */
   const attach = (files: File[]) => {
     const added = addAttachments(draftKey, files);
-    editorRef.current?.insertChips(added.map((a) => ({ id: a.id, name: a.file.name })));
+    editorRef.current?.insertChips(added.map((a) => ({ id: a.id, name: a.name })));
   };
   const refocus = () => editorRef.current?.focus();
   // The heading's picker (outside the card) focuses the prompt through this, at once: a

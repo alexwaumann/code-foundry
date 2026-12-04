@@ -4,13 +4,15 @@
  * and params; its text lives in the compose store like every composer's (stores/compose.ts), under
  * its own key (lib/compose DRAFT_KEY + id), so two drafts on one project never share it.
  *
- * - The first text the user types in a space's empty composer starts a draft: the text is copied
- *   to a new id's key and `composer.draft.start --tab --id --label` makes the tab that draft (the
- *   window chooses the id, so the text has its key before the daemon answers). Until the layout
- *   shows the tab's `draft` param, the tab reads the id from here (`pendingDraft`).
+ * - The first text the user types, or the first file attached, in a space's empty composer starts
+ *   a draft: the text and attachments are copied to a new id's key and `composer.draft.start --tab
+ *   --id --label` makes the tab that draft (the window chooses the id, so the text has its key
+ *   before the daemon answers). Until the layout shows the tab's `draft` param, the tab reads the
+ *   id from here (`pendingDraft`). A draft with no text is labelled by its first attachment's name.
  * - Later edits relabel it (`composer.draft.label`, at most every LABEL_MS, only when the label
- *   changed); deleting all its text clears it (`composer.draft.clear` after CLEAR_MS, if it is
- *   still empty): the tab is the space's empty composer again, or closes when there is one. Text
+ *   changed); deleting all its text and attachments clears it (`composer.draft.clear` after
+ *   CLEAR_MS, if it is still empty): the tab is the space's empty composer again, or closes when
+ *   there is one. Text
  *   typed while the clear is on its way is kept: once the layout shows the draft gone, a draft
  *   that is no longer empty starts again as a new draft on the same tab (or, its tab closed, goes
  *   to its target's composer), never dropped.
@@ -39,12 +41,20 @@
  * picks the user made: one left at its default (null; the default permission) is not stored and
  * comes back null, so it keeps following the settings. A thread's composer has none (its model,
  * effort and permission are the thread's own, set on the thread), so nothing is kept for it.
- * Picks without text are no draft and are not kept, as before. A pick put back that no longer
+ * Picks without text or an attachment are no draft and are not kept, as before. A pick put back that no longer
  * exists goes back to its default once its list is in, never before (settleRestored, with the
  * rules Edit uses, lib/setupDraft keptPlace, keptModel and keptBranches); one the user changed
  * meanwhile is left alone.
  *
- * Attachments are not kept across a reload (their files are not), as for every composer.
+ * So are a kept composer's attachments (docs/notes/draft-attachments-restart.md), every one of
+ * them, a chip in the text or not: each is staged on the daemon as it is attached (stores/compose
+ * stageSoon), and the record beside the text lists the staged ones (id, path, name, type, size,
+ * kind, pages; never the bytes). An attachment-only draft is kept too: its text is "" and its
+ * record has them. At start they are back from the record alone, so the chips name them and the
+ * draft sends at once; the bytes are read back from the daemon once a composer shows the draft
+ * (stores/compose loadDraftAttachments), and one the daemon no longer has leaves the draft with
+ * the notice. A restart from inside the app saves the drafts after the attachments still being
+ * staged (saveComposerDrafts, stores/beforeRestart), and so does the page going away.
  */
 import { create } from "zustand";
 import { CITE_SCHEME, type Citation } from "@/lib/citation";
@@ -52,7 +62,21 @@ import { DEFAULT_PERMISSION, DRAFT_KEY, HOME_KEY, SPACE_KEY, type ComposeTarget 
 import { draftLabel } from "@/lib/draftLabel";
 import { keptBranches, keptModel, keptPlace, parsePicks, type BranchList, type DraftPicks } from "@/lib/setupDraft";
 import { threadDraftKey } from "@/lib/threadDraft";
-import { clearDraft, draftSet, getDraft, isDraftEmpty, loadBranches, updateDraft, useComposeStore, type Draft } from "@/stores/compose";
+import { onBeforeRestart } from "@/stores/beforeRestart";
+import {
+  attachmentRecords,
+  clearDraft,
+  draftSet,
+  getDraft,
+  isDraftEmpty,
+  loadBranches,
+  restoreAttachments,
+  settleStaging,
+  updateDraft,
+  useComposeStore,
+  type AttachmentRecord,
+  type Draft,
+} from "@/stores/compose";
 import { useLayoutStore, type LayoutState } from "@/stores/layout";
 import { useProjectsStore } from "@/stores/projects";
 import { useSettingsStore } from "@/stores/settings";
@@ -63,13 +87,16 @@ import { runLayoutCommand } from "./commands";
 /**
  * localStorage: `{ v: 1, texts: { [draftId]: text }, threads: { [threadId]: text }, spaces: { [spaceId]: text },
  * cites: { [citationId]: Citation }, records: { texts | threads | spaces: { [id]: DraftRecord } } }`. `records` came
- * later: a document without it reads as no picks, and an older window reading this one ignores it.
+ * later: a document without it reads as no picks and no attachments, and an older window reading this one ignores
+ * it. A text is "" only for a draft of attachments alone (its record has them); an older window drops it.
  */
 export const STORAGE_KEY = "code-foundry.shellDrafts";
 /** How often a draft's label may change while the user types. */
 export const LABEL_MS = 500;
 /** How long an emptied draft waits before it is cleared (typing again keeps it). */
 export const CLEAR_MS = 600;
+/** How long a restart waits for attachments still being staged before it saves the drafts. */
+export const SAVE_WAIT_MS = 3000;
 
 interface PendingState {
   /** Tab id → the draft id it is becoming (start sent, the layout not yet showing it). */
@@ -92,6 +119,11 @@ function setPending(tabId: string, draft: string | null): void {
 
 function isPending(id: string): boolean {
   return Object.values(usePendingStore.getState().byTab).includes(id);
+}
+
+/** A draft's label: its text's (lib/draftLabel), else its first attachment's name. */
+export function labelOf(d: Pick<Draft, "text" | "attachments">): string {
+  return draftLabel(d.text) || draftLabel(d.attachments[0]?.name ?? "");
 }
 
 const B32 = "abcdefghijklmnopqrstuvwxyz234567";
@@ -146,7 +178,7 @@ async function start(tabId: string, fromKey: string, fallbackKey = fromKey): Pro
     });
   }
   setPending(tabId, id);
-  const label = draftLabel(getDraft(DRAFT_KEY + id).text);
+  const label = labelOf(getDraft(DRAFT_KEY + id));
   sentLabels.set(id, label);
   const res = await runLayoutCommand("composer.draft.start", { tab: tabId, id, ...(label ? { label } : {}) });
   if (res) {
@@ -175,7 +207,7 @@ function relabel(id: string): void {
         if (isPending(id)) relabel(id);
         return;
       }
-      const label = draftLabel(getDraft(DRAFT_KEY + id).text);
+      const label = labelOf(getDraft(DRAFT_KEY + id));
       if (label === "" || label === sentLabels.get(id)) return;
       sentLabels.set(id, label);
       void runLayoutCommand("composer.draft.label", { draft: id, label });
@@ -296,6 +328,8 @@ export type StoredPicks = { [K in keyof DraftPicks]?: NonNullable<DraftPicks[K]>
  */
 export interface DraftRecord {
   picks?: StoredPicks;
+  /** Its attachments that are staged, every one (a chip in the text or not), in order. */
+  attachments?: AttachmentRecord[];
 }
 
 /**
@@ -328,7 +362,26 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-/** The stored records of the texts there are; a pick that makes no sense is left out, and a record left with nothing goes. */
+/** The characters a chip's attachment id may have (lib/prompt's tag pattern). */
+const ATTACHMENT_ID = /^[A-Za-z0-9_-]+$/;
+
+/** A record's attachments, the well-formed ones only, each id once. */
+function attachmentsOf(v: unknown): AttachmentRecord[] {
+  if (!Array.isArray(v)) return [];
+  const seen = new Set<string>();
+  return v.flatMap((raw: unknown): AttachmentRecord[] => {
+    if (!isObject(raw)) return [];
+    const { id, path, name, type, size, kind, pages } = raw;
+    if (typeof id !== "string" || !ATTACHMENT_ID.test(id) || seen.has(id)) return [];
+    if (typeof path !== "string" || path === "" || typeof name !== "string" || typeof type !== "string") return [];
+    if (typeof size !== "number" || !Number.isFinite(size) || size < 0 || (kind !== "image" && kind !== "pdf")) return [];
+    if (pages !== null && !(typeof pages === "number" && Number.isInteger(pages) && pages > 0)) return [];
+    seen.add(id);
+    return [{ id, path, name, type, size, kind, pages }];
+  });
+}
+
+/** The stored records of the texts there are; a pick or an attachment that makes no sense is left out, and a record left with nothing goes. */
 function recordsOf(v: unknown, texts: Pick<StoredTexts, Kind>): StoredTexts["records"] {
   const out: StoredTexts["records"] = { texts: {}, threads: {}, spaces: {} };
   const m = isObject(v) ? v : {};
@@ -338,10 +391,19 @@ function recordsOf(v: unknown, texts: Pick<StoredTexts, Kind>): StoredTexts["rec
     for (const [id, raw] of Object.entries(byId)) {
       if (!(id in texts[kind]) || !isObject(raw)) continue;
       const picks = isObject(raw.picks) ? picksOf(parsePicks(raw.picks)) : {};
-      if (Object.keys(picks).length > 0) out[kind][id] = { picks };
+      const rec = recordOf(picks, attachmentsOf(raw.attachments));
+      if (rec) out[kind][id] = rec;
     }
   }
   return out;
+}
+
+/** A record of these picks and attachments; null when it would hold nothing. */
+function recordOf(picks: StoredPicks, attachments: AttachmentRecord[]): DraftRecord | null {
+  const rec: DraftRecord = {};
+  if (Object.keys(picks).length > 0) rec.picks = picks;
+  if (attachments.length > 0) rec.attachments = attachments;
+  return rec.picks || rec.attachments ? rec : null;
 }
 
 const CITE_STRINGS = ["threadId", "itemId", "text", "comment", "prefix", "suffix"] as const;
@@ -369,18 +431,23 @@ function citesFor(text: string, cites: Record<string, Citation>): Record<string,
   return Object.fromEntries(Object.entries(cites).filter(([id]) => names(text, id)));
 }
 
-/** One map of the stored document, its non-empty strings only. */
+/** One map of the stored document, its strings only. */
 function textsOf(v: unknown): Record<string, string> {
   const m = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
-  return Object.fromEntries(Object.entries(m).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== ""));
+  return Object.fromEntries(Object.entries(m).filter((e): e is [string, string] => typeof e[1] === "string"));
 }
 
 /** The stored text; empty maps when there is none or it cannot be read. */
 export function readStored(): StoredTexts {
   try {
     const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as { texts?: unknown; threads?: unknown; spaces?: unknown; cites?: unknown; records?: unknown } | null;
-    const texts = { texts: textsOf(v?.texts), threads: textsOf(v?.threads), spaces: textsOf(v?.spaces) };
-    return { ...texts, cites: citesOf(v?.cites), records: recordsOf(v?.records, texts) };
+    const all = { texts: textsOf(v?.texts), threads: textsOf(v?.threads), spaces: textsOf(v?.spaces) };
+    const recs = recordsOf(v?.records, all);
+    // An empty text is kept only for its record's attachments (a draft of attachments alone), with its record.
+    const kept = (kind: Kind) => Object.fromEntries(Object.entries(all[kind]).filter(([id, text]) => text !== "" || recs[kind][id]?.attachments));
+    const texts = { texts: kept("texts"), threads: kept("threads"), spaces: kept("spaces") };
+    const records = recordsOf(v?.records, texts);
+    return { ...texts, cites: citesOf(v?.cites), records };
   } catch {
     return { texts: {}, threads: {}, spaces: {}, cites: {}, records: { texts: {}, threads: {}, spaces: {} } };
   }
@@ -415,22 +482,25 @@ function storedAt(key: string, d: Draft): [Kind, string] | null {
 /**
  * The drafts', the threads' and the spaces' No project text in the compose store: by id, empty
  * ones left out; with the bodies of the quotes each kept text names (a token copied from another
- * composer names a body that composer's draft has), and the picks each one made.
+ * composer names a body that composer's draft has), and the picks and the staged attachments of
+ * each one. A draft of attachments alone is kept once one of them is staged.
  */
 function storedTexts(): StoredTexts {
   const out: StoredTexts = { texts: {}, threads: {}, spaces: {}, cites: {}, records: { texts: {}, threads: {}, spaces: {} } };
   const drafts = Object.entries(useComposeStore.getState().drafts);
   const bodies = drafts.flatMap(([, d]) => Object.values(d.citations));
   for (const [key, d] of drafts) {
-    if (d.text.trim() === "") continue;
+    if (isDraftEmpty(d)) continue;
     const at = storedAt(key, d);
     if (!at) continue;
+    const attachments = attachmentRecords(d.attachments);
+    if (d.text.trim() === "" && attachments.length === 0) continue;
     const [kind, id] = at;
     out[kind][id] = d.text;
     // The record goes with the text that is kept (a space's own key and HOME_KEY can both hold one).
-    const picks = picksOf(d);
+    const rec = recordOf(picksOf(d), attachments);
     const { [id]: _was, ...others } = out.records[kind];
-    out.records[kind] = Object.keys(picks).length > 0 ? { ...others, [id]: { picks } } : others;
+    out.records[kind] = rec ? { ...others, [id]: rec } : others;
     if (!d.text.includes(CITE_SCHEME)) continue;
     for (const c of bodies) if (names(d.text, c.id)) out.cites[c.id] ??= c;
   }
@@ -543,6 +613,25 @@ function settleRestored(): void {
   }
 }
 
+/** Writes the stored document now (startComposerDrafts sets it while it runs). */
+let saveNow: (() => void) | null = null;
+
+/**
+ * Saves the drafts now, after the attachments still being staged (at most `waitMs`): a restart
+ * from inside the app runs this first (stores/beforeRestart), so a file pasted just before it is
+ * kept. Nothing while the drafts are not kept here (startComposerDrafts not running).
+ */
+export async function saveComposerDrafts(waitMs = SAVE_WAIT_MS): Promise<void> {
+  if (!saveNow) return;
+  await settleStaging(waitMs);
+  // Still running: stopped meanwhile, the stop wrote it.
+  writeIfRunning();
+}
+
+function writeIfRunning(): void {
+  saveNow?.();
+}
+
 /** The draft ids the layout lists in any space. */
 function listedIds(s: Pick<LayoutState, "spaces">): Set<string> {
   return new Set(Object.values(s.spaces).flatMap((sp) => sp.drafts.map((d) => d.id)));
@@ -557,10 +646,12 @@ export function startComposerDrafts(): () => void {
   homeSpace = "";
   restored.clear();
   const stored = readStored();
-  const restore = (key: string, text: string, rec: DraftRecord | undefined) => {
+  const restore = (key: string, kept: string, rec: DraftRecord | undefined) => {
     if (useComposeStore.getState().drafts[key]) return;
     const picks = rec?.picks ?? {};
-    updateDraft(key, { text, citations: citesFor(text, stored.cites), ...picks });
+    // The attachments from their records: the chips name them at once, the bytes come later.
+    const { attachments, text } = restoreAttachments(rec?.attachments ?? [], kept);
+    updateDraft(key, { text, citations: citesFor(text, stored.cites), ...picks, ...(attachments.length > 0 ? { attachments } : {}) });
     if (Object.keys(picks).length === 0) return;
     const place = picks.worktree !== undefined || picks.base !== undefined || picks.projects !== undefined || picks.workspace !== undefined || picks.primary !== undefined;
     restored.set(key, { picks, place: !place, model: picks.model === undefined, branches: "todo" });
@@ -570,16 +661,22 @@ export function startComposerDrafts(): () => void {
   for (const [id, text] of Object.entries(stored.spaces)) restore(SPACE_KEY + id, text, stored.records.spaces[id]);
   let last = JSON.stringify(storedTexts());
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const write = () => {
+    clearTimeout(timer);
+    const now = storedTexts();
+    const json = JSON.stringify(now);
+    if (json === last) return;
+    last = json;
+    writeStored(now);
+  };
   const persist = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      const now = storedTexts();
-      const json = JSON.stringify(now);
-      if (json === last) return;
-      last = json;
-      writeStored(now);
-    }, 250);
+    timer = setTimeout(write, 250);
   };
+  saveNow = write;
+  // A restart from inside the app saves first, after the attachments being staged; a window closing or reloading saves what it has.
+  const stopRestart = onBeforeRestart(() => saveComposerDrafts());
+  window.addEventListener("pagehide", write);
   // A thread removed, or archived while the list is watched, takes its unsent text with it (once
   // the list is in: before, every thread is unknown). Archiving is the change, not the state: an
   // archived thread opened and typed into keeps its text (sending it unarchives the thread).
@@ -640,6 +737,9 @@ export function startComposerDrafts(): () => void {
     stopLayout();
     stopThreads();
     for (const s of stopLists) s();
+    stopRestart();
+    window.removeEventListener("pagehide", write);
+    if (saveNow === write) saveNow = null;
     clearTimeout(timer);
     // The last change is written, not lost to the timer.
     writeStored(storedTexts());

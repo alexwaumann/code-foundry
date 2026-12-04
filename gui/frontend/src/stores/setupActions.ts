@@ -9,7 +9,7 @@ import { notify } from "@/lib/notify";
 import { isFailedPrecondition } from "@/api/errors";
 import type { ThreadView } from "@/api/threads";
 import { newCitationId } from "@/lib/citation";
-import { draftKey, type ComposeTarget } from "@/lib/compose";
+import { draftKey, notStagedNotice, type ComposeTarget } from "@/lib/compose";
 import { appendToDraft, draftOfSent, sentAttachmentNames, type SentMessage } from "@/lib/failedPrompt";
 import { tildify } from "@/lib/path";
 import { keptPlace, parseDiscardedSetup, parseSetupDraft, remapAttachmentChips, SETUP_DRAFT_VERSION, encodeSetupDraft, type DiscardedSetup, type SetupDraft, type SetupDraftAttachment } from "@/lib/setupDraft";
@@ -26,7 +26,7 @@ export const SETUP_COMMANDS = { retry: "thread.setup.retry", cancel: "thread.set
 
 /** What a draft sends as draft_json: everything that puts it back, as lib/setupDraft says. */
 export function setupDraftJson(target: ComposeTarget, d: Draft): string {
-  const attachments = d.attachments.flatMap((a): SetupDraftAttachment[] => (a.stagedPath ? [{ id: a.id, path: a.stagedPath, name: a.file.name, kind: a.kind, pages: a.pages }] : []));
+  const attachments = d.attachments.flatMap((a): SetupDraftAttachment[] => (a.stagedPath ? [{ id: a.id, path: a.stagedPath, name: a.name, kind: a.kind, pages: a.pages }] : []));
   return encodeSetupDraft({
     v: SETUP_DRAFT_VERSION,
     target,
@@ -180,10 +180,6 @@ async function restoreSnapshot(key: string, snap: SetupDraft, text: string): Pro
   return { text: remapAttachmentChips(text, (id) => idOf.get(id)), missing: snap.attachments.filter((_, i) => !files[i]).map((a) => a.name || a.path) };
 }
 
-function missingNotice(names: readonly string[]): string {
-  return `${names.join(", ")}: no longer staged; attach ${names.length > 1 ? "them" : "it"} again`;
-}
-
 /**
  * Fills target `to`'s draft from what Discard gave back: the prompt (the snapshot's, else
  * the first message), the messages queued behind it, then whatever was typed in the
@@ -214,7 +210,7 @@ async function fillDraft(to: ComposeTarget, snap: SetupDraft | null, sameTarget:
   const attachments = [...cur.attachments, ...(typed?.attachments ?? [])];
   if (typed && typed.text.trim()) text = appendToDraft(text, typed.text);
   const citations = { ...cur.citations, ...typed?.citations };
-  if (missing.length > 0) notes.push(missingNotice(missing));
+  if (missing.length > 0) notes.push(notStagedNotice(missing));
   if (gone.keptWorktrees.length > 0) notes.push(keptNotice(gone.keptWorktrees));
   const options: Partial<Draft> = snap
     ? { ...(snap.model !== null && { model: snap.model }), ...(snap.effort !== null && { effort: snap.effort }), ...(snap.permission !== null && { permission: snap.permission }), ...placeOf(snap, sameTarget) }

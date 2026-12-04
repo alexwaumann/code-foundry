@@ -24,6 +24,16 @@ export function PdfTile({ thumb }: { thumb: string | null }) {
   );
 }
 
+/** An image tile's face: the image, or (its bytes still loading after a restart) its icon on the muted ground. */
+export function ImageTile({ url, name }: { url: string | null; name: string }) {
+  if (url) return <img src={url} alt={name} draggable={false} className="size-full object-cover" />;
+  return (
+    <span role="img" aria-label={name} className="flex size-full items-center justify-center bg-cf-surface-sunken">
+      <ImageIcon aria-hidden className="size-5 text-cf-text-muted" />
+    </span>
+  );
+}
+
 /**
  * An attachment chip's contents: the mini thumbnail (an image, or a PDF's first page; an
  * icon until there is one), the middle-truncated name, and a detail (size or pages).
