@@ -11,7 +11,7 @@ with one change: a multi-line comment field with Cancel and Save at the bottom r
 | `gui/frontend/src/lib/citation.ts` | pure: `Citation`/`CitationBody`, draft token, `citeLink` (projection), `parseCiteLink`, `splitCiteLinks`, `citeLabel`, `quoteAt`, `locateQuote` (re-anchoring), `citableItem`, `placeCite` (placement rules) |
 | `gui/frontend/src/lib/prompt.ts`, `lib/userMessage.ts` | the `cite` tag kind; projection and `sentComposerText` take a citation lookup; the bubble reads citation links from either text |
 | `gui/frontend/src/stores/compose.ts`, `stores/threadActions.ts` | `Draft.citations`, `putCitation`, `findCitation`, `useCitation`; both sends project citations |
-| `gui/frontend/src/stores/cite.ts` | the flow's shared state: the chip being edited, Go to source requests, the composer's cite target, the timeline's handle |
+| `gui/frontend/src/stores/cite.ts`, `stores/citeComment.ts` | the flow's shared state: per thread the chip being edited and the open comment with its text (since "The comment stays open" below), Go to source requests, the composer's cite target, the timeline's handle; save, cancel and a chip's click |
 | `gui/frontend/src/components/thread/cite/` | `CiteLayer` (Cite button and comment popover), `CiteChip` (the sent chip and its popover), `citeDom` (plain text, offsets, ranges, paint), `reveal` (unfold, scroll, find), `cite.css` (`::highlight`) |
 | `components/compose/{TagView,QuoteGlyph,tagContext,tagStyle,PromptEditor}.tsx` | the composer chip (amber, quote glyph, tooltip, click to edit, ring), `insertCite`, `focusCollapsed` |
 | `components/thread/{rows,Timeline,ThreadPane,ThreadComposer,UserBubble}.tsx` | `data-cite-item` on the thread's own answers, the timeline handle, the layer, the target, the bubble chip |
@@ -54,8 +54,11 @@ with one change: a multi-line comment field with Cancel and Save at the bottom r
   bottom, or up to its top, then it scrolls), so it does not jump while typing. Hidden
   while its line is out of view (above the body or under the composer). Recomputed every
   frame while shown, from the offsets, so it follows the scroll and a row that remounts.
-* **Radix**: both surfaces are the shadcn Popover with a virtual anchor (focus, Escape,
-  outside clicks, the zoom wrapper). The cite layer computes the top-left itself
+  (Since "The comment stays open" below, only the Cite button hides; the comment popover
+  rests at an edge instead.)
+* **Radix**: both surfaces were the shadcn Popover with a virtual anchor (focus, Escape,
+  outside clicks, the zoom wrapper); since "The comment stays open" only the Cite button
+  is, the comment popover is a plain portal. The cite layer computes the top-left itself
   (`avoidCollisions` off, `updatePositionStrategy="always"`); the sent chip's popover
   anchors at (chip left, bubble bottom) and lets Radix shift it inside the window.
 * **The chip** (`cite` tag kind): token `[Assistant quote](cf-cite://<citationId>)` in
@@ -85,7 +88,8 @@ with one change: a multi-line comment field with Cancel and Save at the bottom r
   token pasted from another thread, a compacted answer) the popover opens above the chip.
 * **Buttons**: Cancel (outline) and Save (primary, with the ⏎ glyph) for a new citation
   too, as Alex asked ("Cancel and Save"), rather than the sketch's "Cite ⏎". Enter saves,
-  Shift+Enter is a new line, Escape and a click outside cancel. The comment is optional.
+  Shift+Enter is a new line, Escape cancels (a click outside cancelled too until "The
+  comment stays open" below). The comment is optional.
 * **Projection** (T3's format): `[Assistant quote](cf-cite://v1/<threadId>/<itemId>?text=…&start=…&end=…&prefix=…&suffix=…&comment=…)`,
   every value percent-encoded including `!'()*`, `comment` left out when empty. Real item
   ids contain `/` (`msg_…/1`): ids are encoded too (`%2F`). It is both the message text
@@ -294,3 +298,91 @@ the second not found; the flash timer with the Cite button up; editing a chip wh
 is gone). All five component tests failed on the old code. `e2e/cite-panes.spec.ts` keeps
 only the real registry with two panes: pane 1's edit mark and pane 2's flash at once, and
 pane 1's mark staying when pane 2's flash ends (on the old code pane 1's mark was lost).
+
+## The comment stays open (2026-12-04)
+
+A user lost typed comments: they clicked into another pane to copy text to paste into the
+comment, and any click outside the popover cancelled it. Agreed from sketches with the user;
+built as agreed.
+
+Decisions:
+
+* **Only Save, Cancel or Escape in it close the comment popover.** A pointer down or focus
+  anywhere else (the same pane, another pane, another app, the composer) leaves it open with
+  its text, for a new quote and for a chip's edit alike. The Cite button (before the comment)
+  is as transient as before.
+* **The open comment is the thread's, not the layer's**: `stores/cite` keeps `comments`
+  (mode, citation body or edit id, anchor offsets, tint) and `texts` (what is typed) per draft
+  key, one per thread, and `editing` (the chip edit asked for or open) per draft key too, so
+  two panes each have their own. An inactive tab mounts nothing, so a layer mounting again (the
+  tab shown again, the thread moved to another pane) finds it and shows it at the quote with
+  the text, the quote painted, the field focused. Memory only: no restart persistence, and
+  sending does not save or close it.
+* **One at a time in a thread**: while it is open a selection in the thread shows no Cite
+  button (the mouseup's check returns early), and selecting and copying works normally,
+  including in the quoted answer. A click on a composer chip of the thread saves the open one
+  first (`stores/citeComment editChip`): a new quote with a comment becomes its chip, one with
+  nothing typed (trimmed) is dropped, an edit stores the comment as typed (trimmed, emptied
+  too); then the clicked chip's editor opens. The chip already being edited stays open.
+* **Resting at an edge** (`lib/citation pinCite`): the natural top (placeCite at the quote,
+  keeping the side it opened on) clamped into [top limit, bottom limit − height] every frame,
+  so it slides to the edge and stays, like a sticky element, and keeps its left. Top limit
+  (`reveal restTop`): 8px (`CITE_REST`, the thread's `--float-gap`) under the body's top, or
+  under the running-threads line when that is pinned (`[data-pinned]`, its opened lines too)
+  or the find bar, where they lie over it horizontally. Bottom limit (`reveal restBottom`): 8px
+  above the pill over the composer when there is one, else above the composer. `dockTop` counts
+  the composer row, which is always there at its height and empty without the pill, so it
+  stays as it was for the Cite button and the scroll and the rest uses its own measure.
+* **A row the list dropped**: far off screen the quoted row is not mounted, so there are no
+  line boxes. The edge comes from the row's place in the list (`quoteEdge`: the timeline
+  handle's `rowKeys` and `rowStart` against `scrollTop`); with no such row (its turn folded)
+  the last side known.
+* **Pinned, and only then**, a line over the field: the quote glyph, the quote on one line
+  (truncated, the full quote in a tooltip only when cut: `Tip whenTruncated`) and an arrow
+  toward it. It is one button ("Scroll to the quote: …"): `revealQuote`, then, when the quote
+  is in view but under the popover (resting at an edge over it), a scroll that clears it; the
+  keyboard goes back to the field (a press does not take it). The line is a sibling before the
+  form, so the field is the same element in both states: text and focus survive.
+* **The clamp counts the whole popover.** Below the quote, scrolling up rests it above the pill
+  once its own bottom reaches the limit, while the quote is still in view above it; the quote
+  then slides under it. That is the sticky element agreed ("slides to the edge and stays"),
+  and why the line's click scrolls the quote clear rather than only into view. Its field grows
+  up to the whole span between the limits, not to the room on its side, so it never squashes
+  as it nears an edge; a long comment near an edge can push it into resting there.
+* **No jump at the hand-off**: when the line comes or goes, the frame loop draws it at once
+  (`flushSync`) and places the new height in the same frame. Not from the effect's first,
+  synchronous placement (React cannot flush from an effect): that one sets it for the next
+  frame. The first placement stays synchronous so keys typed right after Cite are not lost
+  (deferring it a frame lost the first key in the e2e suite).
+* **Not a Radix popover any more**: Radix's dismissable layer closes on outside pointer downs
+  and focus, and its Escape listener (document, capture) calls `preventDefault` on any Escape
+  while it is the top layer, which would stop the composer's own Escape (ProseMirror ignores a
+  prevented event; `shell/fullscreen escapeLeaves` checks it too). The comment popover is a
+  plain portal on the body, placed by the frame loop (left and top, no virtual anchor), with
+  its own Escape listener (capture) that acts only when the key is in it. It traps no focus and
+  blocks no pointer.
+* **Stacking**: z-40, under menus, dialogs and the palette (z-50, portalled later), so the
+  pill's waiting list and snooze menu open over it (checked by hand in the drive). It hides
+  while its thread body is not laid out or a page lightbox covers the body.
+* A chip edit whose quote is not in the thread keeps its place above the chip, unpinned; it
+  stays open until Save, Cancel or Escape too.
+
+Not wanted (decided): an "unfinished comment" button by the composer, a docked comment strip,
+saving on send, restart persistence, moving an empty comment to a new selection.
+
+Gotchas:
+
+* The Cite button and the comment popover had one surface; they are two now (the button's
+  Radix popover, the comment's portal), each with its own ref for the mouseup's "inside" check.
+* Nothing outside the layer closed a pending chip edit's popover before; the layer's unmount
+  still ends an edit that is only asked for (its quote being found), and keeps one that is open.
+* A floating thread info card (the narrow pane's overlay, in the pane at z-30) is under the
+  popover where they overlap, as it was.
+
+Tests: `pinCite` table in `lib/citation.test.ts`; store transitions and the three chip-click
+cases in `stores/citeComment.test.ts`; `cite/CiteLayer.test.tsx` (outside pointer and focus,
+Escape in it and elsewhere, remount with text and paint, no Cite button while open, the chip
+click, the pinned line per edge and for an unmounted row, its click). `e2e/cite-stays-open.spec.ts`
+keeps the browser's part: a click and typing in another pane, a tab switched away and back, and
+pinning under the pinned running-threads line and above the pill with the line bringing the
+quote back. `e2e/citations.spec.ts` no longer clicks outside to cancel.
