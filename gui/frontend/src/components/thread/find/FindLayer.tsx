@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { matchIndex, matchRows, nearestInItem, rowOrder, startIndex, warmFind, type FindKey, type FindMatch, type FindPlace } from "@/lib/threadFind";
 import { cn } from "@/lib/utils";
 import { getTimeline } from "@/stores/cite";
@@ -96,6 +96,8 @@ function Layer({ threadId, paneRef }: { threadId: string; paneRef: RefObject<HTM
   // the overlay fallback, as the list scrolls (Custom Highlights move with their text).
   // The ticks follow the same refresh.
   const refresh = useRef<() => void>(() => undefined);
+  // This layer's paint owner: another pane's find bar paints the same names under its own.
+  const owner = `find${useId()}`;
   useEffect(() => {
     const pane = paneRef.current;
     const scroller = pane ? timelineIn(pane) : null;
@@ -104,7 +106,7 @@ function Layer({ threadId, paneRef }: { threadId: string; paneRef: RefObject<HTM
     const run = () => {
       raf = 0;
       const l = latest.current;
-      const painted = paintMatches(scroller, l.query, l.current);
+      const painted = paintMatches(scroller, l.query, l.current, owner);
       setTicks((prev) => {
         const next = ticksOf(threadId, l.matches, l.current, scroller, painted);
         return sameTicks(prev, next) ? prev : next;
@@ -128,9 +130,9 @@ function Layer({ threadId, paneRef }: { threadId: string; paneRef: RefObject<HTM
       ro.disconnect();
       if (onScroll) scroller.removeEventListener("scroll", schedule);
       refresh.current = () => undefined;
-      clearMatches();
+      clearMatches(owner);
     };
-  }, [threadId, paneRef]);
+  }, [threadId, paneRef, owner]);
   useEffect(() => {
     refresh.current();
   }, [query, matches, current]);

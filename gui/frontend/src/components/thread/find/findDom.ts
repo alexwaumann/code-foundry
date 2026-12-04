@@ -1,7 +1,7 @@
 import { matchOffsets, type FindKey } from "@/lib/threadFind";
 import { getTimeline } from "@/stores/cite";
 import { openThreadFindMessage } from "@/stores/threadFind";
-import { highlightsSupported, lineRects, paintAll, plainText, rangeOf, type PlainText } from "../cite/citeDom";
+import { highlightsSupported, lineRects, paintAll, plainText, rangeOf, type PaintOwner, type PlainText } from "../cite/citeDom";
 import { frame, scrollToQuote } from "../cite/reveal";
 import { foldHides } from "../foldDom";
 
@@ -38,9 +38,10 @@ export function timelineIn(pane: Element): HTMLElement | null {
 /**
  * Paints every match rendered under `scope`: the current one solid, the rest tinted. The
  * DOM is matched again (the same smart-case substring), so a row that just mounted is
- * painted; rows that do not render are not. Returns the painted ranges by match (paintedKey).
+ * painted; rows that do not render are not. `owner`: the find layer's paint owner (two
+ * panes' find bars paint at once). Returns the painted ranges by match (paintedKey).
  */
-export function paintMatches(scope: Element | null, query: string, current: FindKey | null): Map<string, Range> {
+export function paintMatches(scope: Element | null, query: string, current: FindKey | null, owner: PaintOwner): Map<string, Range> {
   const painted = new Map<string, Range>();
   const all: Range[] = [];
   const cur: Range[] = [];
@@ -61,8 +62,8 @@ export function paintMatches(scope: Element | null, query: string, current: Find
       });
     }
   }
-  paintAll("cf-find", all, allRects);
-  paintAll("cf-find-current", cur, curRects);
+  paintAll("cf-find", owner, all, allRects);
+  paintAll("cf-find-current", owner, cur, curRects);
   return painted;
 }
 
@@ -71,10 +72,10 @@ export function paintedKey(m: FindKey): string {
   return `${m.itemId}\u0000${String(m.nth)}`;
 }
 
-/** Clears the find's paint. */
-export function clearMatches(): void {
-  paintAll("cf-find", []);
-  paintAll("cf-find-current", []);
+/** Clears one find layer's paint. */
+export function clearMatches(owner: PaintOwner): void {
+  paintAll("cf-find", owner, []);
+  paintAll("cf-find-current", owner, []);
 }
 
 /**

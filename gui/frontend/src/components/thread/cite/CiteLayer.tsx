@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { CornerDownLeft, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -38,7 +38,11 @@ function itemOf(node: Node | null, timeline: Element): string | null {
   return item && timeline.contains(item) ? item.getAttribute(CITE_ITEM_ATTR) : null;
 }
 
-/** A Go to source in progress: live until the next one or the unmount; the timer (or a held mark's next click or key) ends its flash. */
+/**
+ * A Go to source in progress: live until the next one or the unmount; the timer (or a held
+ * mark's next click or key) ends its flash. Its mark is painted under the layer's flash
+ * owner, apart from the popover's, so neither clears the other's.
+ */
 interface FlashRun {
   live: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
@@ -48,11 +52,13 @@ interface FlashRun {
 
 const sameRange = (a: Range, b: Range) => a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
 
-function cancelFlash(run: FlashRun | null): void {
+/** Ends a Go to source run, its mark with it (a later run paints its own once its quote is found). */
+function cancelFlash(run: FlashRun | null, owner: string): void {
   if (!run) return;
   run.live = false;
   clearTimeout(run.timer);
   run.unlisten?.();
+  paint("cf-cite-mark", owner, null);
 }
 
 const HIDDEN: CitePlacement = { left: -10_000, top: -10_000, side: "below", visible: false, room: 0 };
@@ -72,6 +78,11 @@ const HIDDEN: CitePlacement = { left: -10_000, top: -10_000, side: "below", visi
  */
 export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: RefObject<HTMLElement | null> }) {
   const draftKey = threadDraftKey(threadId);
+  // This layer's paint owners (citeDom paint): the popover's span, and Go to source's flash.
+  // Another pane's layer paints the same names under its own.
+  const layerId = useId();
+  const owner = `cite${layerId}`;
+  const flashOwner = `${owner}:flash`;
   const [open, setOpen] = useState<CiteOpen | null>(null);
   const [visible, setVisible] = useState(false);
   const [comment, setComment] = useState("");
@@ -91,8 +102,8 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
     setOpen(null);
     setVisible(false);
     placement.current = HIDDEN;
-    paint("cf-cite-held", null);
-    paint("cf-cite-mark", null);
+    paint("cf-cite-held", owner, null);
+    paint("cf-cite-mark", owner, null);
     if (was?.editId) {
       endEdit();
       // Back to the prompt, the caret after the chip (the click left it selected).
@@ -198,7 +209,7 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
     const pane = paneRef.current;
     if (!flash || !pane) return;
     takeFlash(flash.seq);
-    cancelFlash(flashRun.current);
+    cancelFlash(flashRun.current, flashOwner);
     const run: FlashRun = { live: true, timer: undefined };
     flashRun.current = run;
     const alive = () => run.live;
@@ -208,9 +219,9 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
       const root = pane.querySelector(quoteItemSelector(flash.cite.itemId));
       if (!root || !alive()) return;
       const pt = plainText(root);
-      paint("cf-cite-mark", rangeOf(pt, at.start, at.end), lineRects(pt, at.start, at.end));
+      paint("cf-cite-mark", flashOwner, rangeOf(pt, at.start, at.end), lineRects(pt, at.start, at.end));
       const unmark = () => {
-        if (!openRef.current) paint("cf-cite-mark", null);
+        paint("cf-cite-mark", flashOwner, null);
       };
       if (flash.hold) {
         // Held (an agent search's hit): until the user clicks or types.
@@ -229,7 +240,7 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
       }
       run.timer = setTimeout(unmark, 1600);
     });
-  }, [flash, threadId, paneRef]);
+  }, [flash, threadId, paneRef, flashOwner]);
 
   // While shown: place it every frame (it follows the scroll and the field's growth),
   // hide it while its line is out of view, keep the span painted while commenting.
@@ -262,7 +273,7 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
             const r = rangeOf(pt, open.anchor.start, open.anchor.end);
             if (!highlightsSupported() || !r || !painted || !sameRange(painted, r)) {
               painted = r;
-              paint(open.tint, r, rects);
+              paint(open.tint, owner, r, rects);
             }
           }
         }
@@ -286,19 +297,22 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
     tick();
     return () => {
       cancelAnimationFrame(raf);
+      // What this open painted goes with it: the next one (another chip, its quote not in
+      // the thread) paints its own on its first tick, or nothing.
+      paint(open.tint, owner, null);
     };
-  }, [open, paneRef]);
+  }, [open, paneRef, owner]);
 
   // Unmounted (another thread, the thread gone): nothing stays painted or marked.
   useEffect(
     () => () => {
-      cancelFlash(flashRun.current);
-      paint("cf-cite-held", null);
-      paint("cf-cite-mark", null);
+      cancelFlash(flashRun.current, flashOwner);
+      paint("cf-cite-held", owner, null);
+      paint("cf-cite-mark", owner, null);
       // An edit of this draft's chip (open, or still finding its quote) ends with it.
       if (useCiteStore.getState().editing?.draftKey === draftKey) endEdit();
     },
-    [draftKey],
+    [draftKey, owner, flashOwner],
   );
 
   const toComment = () => {

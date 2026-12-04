@@ -13,6 +13,9 @@ import { currentMatchIndex, handoffMatches, handoffQuery, queryMatches } from "@
 /** The attribute on the preview's painted texts: "hit" (the selected message: its matches count, one is current) or "context". */
 export const DOC_ATTR = "data-search-doc";
 
+/** The search dialog's preview paints under one owner: there is one search dialog, one preview in it. */
+const PREVIEW_OWNER = "search-preview";
+
 /** What the preview shows: a hit (its message), or a thread whose name matched (its latest text from Claude). */
 export interface PreviewSubject {
   kind: "hit" | "thread";
@@ -66,8 +69,8 @@ export function paintPreview(root: HTMLElement | null, query: string): void {
       });
     }
   }
-  paintAll("cf-search", all, allRects);
-  paintAll("cf-search-current", cur, curRects);
+  paintAll("cf-search", PREVIEW_OWNER, all, allRects);
+  paintAll("cf-search-current", PREVIEW_OWNER, cur, curRects);
   const first = cur[0];
   if (root && first) {
     const box = first.getBoundingClientRect();
@@ -95,7 +98,7 @@ export function paintQuote(root: HTMLElement | null, quote: string): void {
       if (overlay) rects.push(...lineRects(pt, at.start, at.end));
     }
   }
-  paintAll("cf-search-quote", ranges, rects);
+  paintAll("cf-search-quote", PREVIEW_OWNER, ranges, rects);
   const first = ranges[0];
   if (root && first) {
     const box = first.getBoundingClientRect();
@@ -106,7 +109,7 @@ export function paintQuote(root: HTMLElement | null, quote: string): void {
 
 /** Clears the preview's paint (the dialog closes). */
 export function clearPreviewPaint(): void {
-  paintAll("cf-search", []);
-  paintAll("cf-search-current", []);
-  paintAll("cf-search-quote", []);
+  paintAll("cf-search", PREVIEW_OWNER, []);
+  paintAll("cf-search-current", PREVIEW_OWNER, []);
+  paintAll("cf-search-quote", PREVIEW_OWNER, []);
 }
