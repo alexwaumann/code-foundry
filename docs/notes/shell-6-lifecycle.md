@@ -310,7 +310,8 @@ the layout the same way. New proto cases only: an older GUI never sends them.
   seen. The first-load import should start from the spec's empty space (or reconcile those
   tabs) rather than show them.
 - **Restart**: no terminal survives a daemon restart, so the sweep closes their tabs. Bringing
-  them back as fresh shells, as after a snooze, is a possible follow-up; the spec does not ask.
+  them back as fresh shells, as after a snooze, is a possible follow-up; the spec does not ask. *Done*
+  (`terminal-restore.md`): a shell's tab gets a fresh shell in its last folder.
 - **A free shell with no tab** (one started before this PR, or through `TerminalService.Create`)
   is never ended by the layout; only its exit removes it.
 - **PR 23** (architecture doc): `internal/daemon/layout.go` and `Options.ShellsGoing` join the

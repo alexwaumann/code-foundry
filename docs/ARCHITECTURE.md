@@ -172,6 +172,8 @@ internal/
                            stopping process groups: what a thread left running in its worktree
   db/                      SQLite (modernc.org/sqlite, WAL) + migrations; refuses a database
                            migrated by a newer build (db.ErrNewerSchema)
+  termsave/                each shell's last folder and foreground command (terminal_restore), for
+                           its restore after a daemon restart (docs/notes/terminal-restore.md)
   client/                  Go client for the daemon API, used by CLI and the Wails host
   paths/                   XDG-ish paths: config dir, socket, token, db, logs, worktrees, projects
   guide/                   the agent guide and the skills' references, rendered from commands and settings
@@ -1503,7 +1505,8 @@ on a new epoch while the page is open and runs the `skill.*` commands for every 
 ## 12. Non-goals for v1
 
 * Cross-platform. macOS only.
-* Keeping PTYs alive across daemon restarts.
+* Keeping PTYs alive across daemon restarts (a shell's tab comes back as a fresh shell in its
+  last folder instead; §14).
 * Remote daemons. The protocol allows it; nothing implements it.
 * A custom terminal renderer. xterm.js is the renderer until measured otherwise.
 
@@ -1702,17 +1705,25 @@ what depends on the drawn frame (rails, full screen, tab fitting, drag targets, 
   build's snooze ended starts a fresh shell for each restored terminal tab; a
   thread unarchived, woken, renamed or pinned keeps its preview tab, and the layout is told when
   a thread wakes, or is snoozed without its mark (`set_snoozed`, also at start); a sweep at start and every minute drops what
-  the layout holds of terminals that are gone (no terminal survives a daemon restart); and
+  the layout holds of terminals that are gone; and
   when the bus dropped a layout or thread event for it, the glue catches up from the stores'
   snapshots (`docs/notes/shell-6-lifecycle.md`, `docs/notes/shell-review-fixes-daemon.md`).
+  No terminal survives a daemon restart, but a shell's tab does (`layout_restore.go`): the
+  glue keeps each held shell's and quick shell's last folder and foreground command in
+  `terminal_restore` (`internal/termsave`, written a second after they change), and at start
+  a held shell that is gone and has a row is not swept: its tab (or open quick terminal)
+  waits and gets a fresh login shell in that folder, at once when it is in the current space
+  (a quick terminal: when its thread is shown there), else when first shown;
+  `replace_terminal`'s and `set_quick`'s Go-only `ran` field gives it the "Run again" line
+  (`docs/notes/terminal-restore.md`).
 * **The first-load import** (`internal/layout/legacy.go`, `legacy_panel.go`,
   `internal/daemon/layout_import.go`): once per home, the first window sends the classic
   window's stored side panel and bottom panel values; the daemon runs a Go port of the old
   store's migrations (pinned to 57 captured cases), and each live thread's side panel tabs
   and terminals become its remembered set, its oldest running shell its quick terminal
   (labelled `slot=quick`). No thread is opened and no terminal ends: the first space stays
-  empty and shows the composer. Only terminals alive at import time come over; an update's
-  daemon restart has already ended the old ones. `legacy_import` in `layout_meta` makes it
+  empty and shows the composer. Only terminals alive at import time come over; one a daemon
+  restart ended before the import is not carried over. `legacy_import` in `layout_meta` makes it
   run once (`docs/notes/shell-18-legacy-import.md`, `docs/notes/shell-20-cutover.md`).
 * **The mock daemon** (`gui/frontend/mock/layout.ts`, `layoutVerbs.ts`) ports the tree,
   space and draft ops and runs them against the same JSON cases; placement rules 2 to 6,

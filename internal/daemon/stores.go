@@ -38,6 +38,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
+	"github.com/alexwaumann/code-foundry/internal/termsave"
 	"github.com/alexwaumann/code-foundry/internal/version"
 )
 
@@ -422,6 +423,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 	// After thread and terminal: the layout follows their lifecycles (layout.go).
 	if s.stopLayout, err = startLayoutGlue(ctx, layoutGlueOptions{
 		Log: log.With("store", "layout"), Layout: s.layout, Terminals: s.terminal, Bus: s.bus, Threads: s.thread.Snapshot,
+		Saves: termsave.New(s.db),
 	}); err != nil {
 		return nil, err
 	}

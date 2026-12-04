@@ -14,6 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/internal/termsave"
 )
 
 // The glue between the thread and terminal stores and the layout store
@@ -49,8 +50,9 @@ import (
 //     (Result.FreshQuick): a new quick shell for its thread.
 //
 // The glue's own ops carry no client id. A sweep at start and every layoutSweepEvery drops
-// what the layout holds of terminals that are gone (after a restart every terminal is), for
-// the terminal events the bus dropped. The sweep, like a terminal's removal, judges only what
+// what the layout holds of terminals that are gone, for the terminal events the bus dropped.
+// After a restart every terminal is gone: a shell the layout held comes back as a fresh shell
+// in the folder it was last in instead (layout_restore.go), and waits for it unswept. The sweep, like a terminal's removal, judges only what
 // the layout held after the last commit the glue acted on: a tab a later commit restored
 // still names its old, ended terminal until the glue starts its fresh shell, and is judged
 // after that (docs/notes/shell-25g-race-chord.md).
@@ -63,8 +65,8 @@ import (
 // layoutSweepEvery is how often the glue re-checks the layout's terminals.
 const layoutSweepEvery = 60 * time.Second
 
-// layoutGlueOptions configures startLayoutGlue. Every field but Log, Shell, SweepEvery and
-// Buffer is required.
+// layoutGlueOptions configures startLayoutGlue. Every field but Log, Shell, SweepEvery,
+// Buffer, Saves and SaveDelay is required.
 type layoutGlueOptions struct {
 	Log       *slog.Logger
 	Layout    layoutstore.Store
@@ -79,6 +81,11 @@ type layoutGlueOptions struct {
 	SweepEvery time.Duration
 	// Buffer is the buffer of the thread and layout subscriptions. Default 256.
 	Buffer int
+	// Saves keeps the shells' folders and foreground commands for a restart
+	// (layout_restore.go). Nil: nothing is saved, and after a restart nothing comes back.
+	Saves shellSaves
+	// SaveDelay is how long after a change the shells' facts are written. Default saveDelay.
+	SaveDelay time.Duration
 }
 
 type layoutGlue struct {
@@ -104,6 +111,14 @@ type layoutGlue struct {
 	// once the glue has acted on the commits after them (settle).
 	waiting      map[string]bool
 	waitingQuick map[string]bool
+	// pending are the held terminals a previous daemon took with it whose tabs wait for a fresh
+	// shell, by old terminal id, and pendingQuick the open quick terminals that do, by thread
+	// (layout_restore.go). written is what the terminal_restore table holds; saveC fires when
+	// it is due a write.
+	pending, pendingQuick map[string]termsave.Shell
+	written               map[string]termsave.Shell
+	saveTimer             *time.Timer
+	saveC                 <-chan time.Time
 
 	terms        <-chan terminal.Event
 	threadEvents *bus.Subscription[thread.Event]
@@ -119,6 +134,8 @@ func startLayoutGlue(ctx context.Context, opts layoutGlueOptions) (func(), error
 	}
 	g.sweep()
 	g.syncSnoozed()
+	g.restoreShown(true)
+	g.save(g.ctx)
 	g.wg.Go(g.run)
 	return g.stop, nil
 }
@@ -138,9 +155,13 @@ func newLayoutGlue(ctx context.Context, opts layoutGlueOptions) (*layoutGlue, er
 	if opts.Buffer <= 0 {
 		opts.Buffer = 256
 	}
+	if opts.SaveDelay <= 0 {
+		opts.SaveDelay = saveDelay
+	}
 	g := &layoutGlue{
 		opts: opts, labels: map[string]map[string]string{}, seen: map[string]threadSeen{},
 		waiting: map[string]bool{}, waitingQuick: map[string]bool{},
+		pending: map[string]termsave.Shell{}, pendingQuick: map[string]termsave.Shell{},
 	}
 	g.ctx, g.cancel = context.WithCancel(ctx)
 	// Subscribe before reading the state, so nothing between the two is missed.
@@ -161,6 +182,7 @@ func newLayoutGlue(ctx context.Context, opts layoutGlueOptions) (*layoutGlue, er
 		}
 	}
 	g.prev = opts.Layout.Snapshot().State
+	g.loadSaved()
 	return g, nil
 }
 
@@ -177,25 +199,36 @@ func (g *layoutGlue) run() {
 		case <-tick.C:
 			g.resync()
 			g.sweep()
+			g.restoreShown(false)
+			g.save(g.ctx)
 		case ev, ok := <-g.terms:
 			if !ok {
 				return
 			}
 			g.terminalEvent(ev)
+			g.markDirty()
 		case ev := <-g.threadEvents.C():
 			g.threadEvent(ev)
 			g.resync()
 		case ev := <-g.layoutEvents.C():
 			g.commit(ev)
 			g.resync()
+			g.restoreShown(false)
+			g.markDirty()
+		case <-g.saveC:
+			g.save(g.ctx)
 		}
 	}
 }
 
-// stop ends the glue and waits for terminals it is ending (they end with its context).
+// stop ends the glue and waits for terminals it is ending (they end with its context), then
+// writes the shells' facts as they are now: the daemon stops the glue before its terminals.
 func (g *layoutGlue) stop() {
 	g.cancel()
 	g.wg.Wait()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(g.ctx), 5*time.Second)
+	defer cancel()
+	g.save(ctx)
 }
 
 // loginShell is the user's login shell, as terminal.new starts it.
@@ -406,6 +439,9 @@ func (g *layoutGlue) gone(id string, labels map[string]string) {
 		g.quickGone(labels[termlabel.Thread])
 		return
 	}
+	if _, ok := g.pending[id]; ok {
+		return // a previous daemon's, waiting for its fresh shell (layout_restore.go)
+	}
 	if !core.Holds(g.state(), id) {
 		return
 	}
@@ -427,6 +463,9 @@ func (g *layoutGlue) gone(id string, labels map[string]string) {
 // ended, brought back with its thread's tab: its fresh shell is coming): that one waits
 // (settle).
 func (g *layoutGlue) quickGone(thread string) {
+	if _, ok := g.pendingQuick[thread]; ok {
+		return // waiting for its fresh shell after a restart (layout_restore.go)
+	}
 	if !quickOpen(g.state(), thread) || g.hasQuick(thread) {
 		return
 	}

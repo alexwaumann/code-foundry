@@ -21,20 +21,25 @@ func init() {
 // TerminalParam is the param of a terminal tab that names its terminal.
 const TerminalParam = "terminal"
 
-// RanParam is the param of a terminal tab restored as a fresh shell after a snooze: the
-// command its old shell was running, for its "Run again" line.
+// RanParam is the param of a terminal tab restored as a fresh shell (after an older build's
+// snooze, or after a daemon restart: docs/notes/terminal-restore.md): the command its old
+// shell was running, for its "Run again" line.
 const RanParam = "ran"
 
 // SetQuick opens or closes a thread's quick terminal (ThreadState.Quick), which is not a tab:
 // it is drawn under the thread's conversation in the thread's pane. Height, when above
 // zero, is its height in layout pixels; zero keeps the height it has. Either way it is no
 // longer one a snooze ended (Quick.Fresh): it is as this op says. Its "Run again" line
-// (Quick.Ran) stays unless ForgetRan.
+// (Quick.Ran) stays unless ForgetRan; Ran, when not empty, sets it.
 type SetQuick struct {
 	Thread    string  `json:"thread"`
 	Open      bool    `json:"open"`
 	Height    float64 `json:"height,omitempty"`
 	ForgetRan bool    `json:"forget_ran,omitempty"`
+	// Ran is the command a quick shell the daemon restored after a restart was running, for
+	// its "Run again" line (docs/notes/terminal-restore.md). Only the daemon's glue sets it:
+	// it is not in the proto.
+	Ran string `json:"ran,omitempty"`
 }
 
 // OpName implements Op.
@@ -65,6 +70,9 @@ func (o *SetQuick) apply(t *tx) (Result, error) {
 	if o.Height > 0 {
 		q.Height = o.Height
 	}
+	if o.Ran != "" {
+		q.Ran = o.Ran
+	}
 	ts.Quick = &q
 	if q == (Quick{}) {
 		ts.Quick = nil
@@ -84,10 +92,15 @@ func prune(st *State, thread string) {
 // ReplaceTerminal points every tab of terminal Old at terminal New: the open tab (it stays
 // where it is, with its name and its other params) and the remembered tabs that still run.
 // terminal.reset starts a fresh shell for an old one, and the daemon restores a snoozed
-// thread's terminals as fresh shells; the tab follows. Result.Tab is the open tab, if any.
+// thread's terminals as fresh shells, and a daemon restart's (docs/notes/terminal-restore.md);
+// the tab follows. Result.Tab is the open tab, if any.
 type ReplaceTerminal struct {
 	Old string `json:"old"`
 	New string `json:"new"`
+	// Ran, when not empty, is the command the old shell was running: the tabs that follow get
+	// it as their RanParam, for the "Run again" line. Only the daemon's glue sets it (a
+	// restart's restore): it is not in the proto.
+	Ran string `json:"ran,omitempty"`
 }
 
 // OpName implements Op.
@@ -106,6 +119,9 @@ func (o *ReplaceTerminal) apply(t *tx) (Result, error) {
 	retarget := func(tb *Tab) {
 		tb.Params = maps.Clone(tb.Params)
 		tb.Params[TerminalParam] = o.New
+		if o.Ran != "" {
+			tb.Params[RanParam] = o.Ran
+		}
 		_, tb.Key, _ = Identify(tb)
 	}
 	var res Result

@@ -22,6 +22,9 @@ type Fake struct {
 	bus *bus.Bus
 	// Now is the clock used for StartedAt/ExitedAt.
 	Now func() time.Time
+	// IDPrefix starts every id Create hands out (IDPrefix + "fake-N"): a second fake standing in
+	// for a restarted daemon's store must not reuse the first one's ids.
+	IDPrefix string
 
 	mu sync.Mutex
 	// obsMu serializes Observer calls. Attach/detach notifications take it before
@@ -54,7 +57,7 @@ func New(b *bus.Bus) *Fake {
 // Bus returns the bus the fake publishes on.
 func (f *Fake) Bus() *bus.Bus { return f.bus }
 
-// Create records spec and returns a running terminal with id "fake-N".
+// Create records spec and returns a running terminal with id IDPrefix + "fake-N".
 func (f *Fake) Create(_ context.Context, spec terminal.Spec) (terminal.Terminal, error) {
 	if len(spec.Argv) == 0 {
 		return terminal.Terminal{}, fmt.Errorf("%w: empty argv", terminal.ErrInvalidSpec)
@@ -70,7 +73,7 @@ func (f *Fake) Create(_ context.Context, spec terminal.Spec) (terminal.Terminal,
 	f.next++
 	t := &fakeTerm{
 		info: terminal.Terminal{
-			ID:        fmt.Sprintf("fake-%d", f.next),
+			ID:        fmt.Sprintf("%sfake-%d", f.IDPrefix, f.next),
 			Argv:      slices.Clone(spec.Argv),
 			Cwd:       spec.Cwd,
 			LiveCwd:   spec.Cwd,

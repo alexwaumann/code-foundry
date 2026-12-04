@@ -41,6 +41,7 @@ func TestLayoutWayBack(t *testing.T) {
 		`INSERT INTO page_consent (path, allowed, updated_at) VALUES ('/web/b.html', 1, 1)`,
 		`INSERT INTO gh_pr_diffs (repo_slug, number, head_sha, base_sha, diff, truncated, fetched_at) VALUES ('o/r', 1, 'a', 'b', 'diff', 0, 1)`,
 		`INSERT INTO project_snapshot_cache (project_id, snapshot_json, updated_at) VALUES ('web', '{"v":1}', 1)`,
+		`INSERT INTO terminal_restore (terminal_id, labels, cwd, foreground, updated_at) VALUES ('t-1', '{"kind":"shell"}', '/web', '', 1)`,
 	} {
 		if _, err := db.ExecContext(ctx, q); err != nil {
 			t.Fatal(err)
@@ -57,7 +58,7 @@ func TestLayoutWayBack(t *testing.T) {
 	if err := Migrate(ctx, db, old); err != nil {
 		t.Fatalf("an old build after the way back: %v", err)
 	}
-	for _, table := range []string{"layout_spaces", "layout_threads", "layout_meta", "project_include_ignored", "notifications", "thread_snooze_events", "snooze_recent_events", "thread_tidy", "page_owners", "page_consent", "page_storage_carry", "gh_pr_diffs", "project_snapshot_cache"} {
+	for _, table := range []string{"layout_spaces", "layout_threads", "layout_meta", "project_include_ignored", "notifications", "thread_snooze_events", "snooze_recent_events", "thread_tidy", "page_owners", "page_consent", "page_storage_carry", "gh_pr_diffs", "project_snapshot_cache", "terminal_restore"} {
 		var n int
 		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&n); err != nil || n != 0 {
 			t.Errorf("%s: %d, %v; want it gone", table, n, err)
