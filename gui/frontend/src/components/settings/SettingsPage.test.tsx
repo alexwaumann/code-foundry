@@ -425,7 +425,7 @@ describe("Keybindings", () => {
     fireEvent.click(recorder());
     expect(recorder().dataset.recording).toBe("true");
     fireEvent.keyDown(recorder(), { key: "k", code: "KeyK", metaKey: true });
-    expect(error()).toBe("cmd+k is reserved by the app");
+    expect(error()).toBe("⌘K is reserved by the app");
     expect(save.fn).not.toHaveBeenCalled();
 
     // A collision is the daemon's refusal (internal/store/settings): shown under the row.
@@ -433,7 +433,7 @@ describe("Keybindings", () => {
     fireEvent.click(recorder());
     fireEvent.keyDown(recorder(), { key: "t", code: "KeyT", metaKey: true });
     await waitFor(() => {
-      expect(error()).toContain("already bound to terminal.new");
+      expect(error()).toBe("⌘T is already bound to New Terminal");
     });
 
     fireEvent.click(recorder());
@@ -450,6 +450,14 @@ describe("Keybindings", () => {
     expect(useViewsStore.getState().settingsOpen).toBe(true);
     fireEvent.keyDown(recorder(), { key: "Escape", code: "Escape" });
     expect(useViewsStore.getState().settingsOpen).toBe(false);
+  });
+
+  it("a collision in the file reads with the chord's glyphs and both commands' titles", () => {
+    useSettingsStore.setState((s) => ({
+      snapshot: s.snapshot && { ...s.snapshot, issues: [{ key: "keybindings.thread.new", message: "cmd+t is already bound to terminal.new, project.nope" }] },
+    }));
+    open("keybindings");
+    expect(within(row("keybindings.thread.new")).getByTestId("setting-error").textContent).toBe("In the file: ⌘T is already bound to New Terminal, project.nope");
   });
 
   it("a command's title has its description and command name in a tooltip", async () => {

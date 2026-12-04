@@ -274,7 +274,7 @@ export function seedChildServer(): { parent: string; child: string; devRun: stri
 }
 
 const WS9 = ["api", "web", "auth-lib", "docs", "mobile", "infra", "billing", "notify", "cli"] as const;
-const wsPath = (n: string) => `${HOME}/src/${n}.worktrees/cf-auth-tokens`;
+export const wsPath = (n: string) => `${HOME}/src/${n}.worktrees/cf-auth-tokens`;
 
 /**
  * ws9: s-ti-ws "Roll out refresh tokens" in workspace "platform" over nine projects, cwd

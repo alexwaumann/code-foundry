@@ -1,4 +1,4 @@
-import { formatSize } from "../../fileKind";
+import { formatSize, linesLabel } from "../../fileKind";
 import { docOf, plainText } from "../logDoc";
 import { LogBody } from "../LogBody";
 import type { PreviewKind } from "../types";
@@ -15,10 +15,7 @@ const log: PreviewKind = {
   modes: [{ id: "rendered", label: "Rendered" }],
   read: "tail",
   Body: LogBody,
-  meta: ({ file }) => {
-    const n = docOf(file, true).lines;
-    return `${String(n)} ${n === 1 ? "line" : "lines"} · ${formatSize(file.size)} · Log`;
-  },
+  meta: ({ file }) => `${linesLabel(docOf(file, true).lines, file)} · ${formatSize(file.size)} · Log`,
   wrap: true,
   copy: ({ file }) => plainText(file.text ?? ""),
 };

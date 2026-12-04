@@ -5,6 +5,7 @@ import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/copy/CopyButton";
 import { Tip } from "@/components/ui/tooltip";
+import { WRAP_MAX_LINE } from "@/components/code/longLines";
 import { cn } from "@/lib/utils";
 import { setWrap, useCodeViewStore } from "@/stores/codeView";
 import { openInEditor, revealInFinder, type FilePlace } from "./fileActions";
@@ -61,17 +62,20 @@ export function FileHeader({
 }
 
 /** One icon button of the header's actions; the label is its tooltip and accessible name. */
-export function HeaderAction({ icon: Icon, label, onClick, testId, pressed }: { icon: LucideIcon | ComponentType<AppIconSlotProps>; label: string; onClick: () => void; testId?: string; pressed?: boolean }) {
+export function HeaderAction({ icon: Icon, label, onClick, testId, pressed, disabled = false, reason }: { icon: LucideIcon | ComponentType<AppIconSlotProps>; label: string; onClick: () => void; testId?: string; pressed?: boolean; disabled?: boolean; reason?: string }) {
+  // Disabled by aria-disabled, not `disabled`: a disabled button takes no pointer events, so
+  // its tooltip, which says why (`reason`), would never open.
   return (
-    <Tip label={label}>
+    <Tip label={disabled && reason ? `${label} (${reason})` : label}>
       <Button
         variant="ghost"
         size="icon-xs"
-        className={cn("text-cf-text-muted hover:text-cf-text", pressed && "bg-cf-control-hover text-cf-text")}
+        className={cn("text-cf-text-muted hover:text-cf-text", pressed && "bg-cf-control-hover text-cf-text", disabled && "opacity-50 hover:bg-transparent hover:text-cf-text-muted")}
         aria-label={label}
         aria-pressed={pressed}
+        aria-disabled={disabled || undefined}
         data-testid={testId}
-        onClick={onClick}
+        onClick={disabled ? undefined : onClick}
       >
         <Icon aria-hidden />
       </Button>
@@ -120,13 +124,17 @@ export function FileActions({ place, line, onRefresh, extra, contents, editor = 
 }
 
 /** The wrap toggle at the end of row two (codeView store `wrap`, for every code view); its pressed state shows on and off. */
-export function WrapToggle() {
+export function WrapToggle({ longLine = false }: { longLine?: boolean }) {
   const wrap = useCodeViewStore((s) => s.wrap);
+  // On a file with a line too long to wrap (components/code/longLines.ts) it is off and says
+  // why; the stored choice stays for the next file.
   return (
     <HeaderAction
       icon={WrapText}
       label="Wrap lines"
-      pressed={wrap}
+      pressed={wrap && !longLine}
+      disabled={longLine}
+      reason={`off here: a line is over ${WRAP_MAX_LINE.toLocaleString("en-US")} characters`}
       testId="file-wrap"
       onClick={() => {
         setWrap(!wrap);

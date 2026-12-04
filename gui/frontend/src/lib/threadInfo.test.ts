@@ -8,7 +8,9 @@ import {
   cacheSuffix,
   cardUsd,
   chooseAction,
+  conflictsLabel,
   contextPercent,
+  files,
   fixPrompt,
   foldUsd,
   gitButtonsBlocked,
@@ -44,8 +46,11 @@ describe("gitStateRow", () => {
   it.each<[string, GitStatusView | null, GitStateRow | null]>([
     ["no status yet", null, null],
     ["clean and in sync", st(), null],
-    ["conflicts first, even mid-rebase and diverged", st({ conflicted: 3, operation: "rebase", operationStep: 2, operationTotal: 5, ahead: 2, behind: 1 }), { kind: "conflicts", files: 3 }],
-    ["diverged before an operation", st({ ahead: 3, behind: 2, operation: "merge" }), { kind: "diverged", ahead: 3, behind: 2 }],
+    ["conflicts first, even mid-rebase and diverged, naming the rebase and its step", st({ conflicted: 3, operation: "rebase", operationStep: 2, operationTotal: 5, ahead: 2, behind: 1 }), { kind: "conflicts", files: 3, operation: "rebase", step: 2, total: 5 }],
+    ["conflicts in a merge, which has no step", st({ conflicted: 1, operation: "merge" }), { kind: "conflicts", files: 1, operation: "merge", step: 0, total: 0 }],
+    ["conflicts with no operation (a stash pop)", st({ conflicted: 2 }), { kind: "conflicts", files: 2, operation: "", step: 0, total: 0 }],
+    ["an operation before a diverged upstream", st({ ahead: 3, behind: 2, operation: "merge" }), { kind: "operation", operation: "merge", step: 0, total: 0 }],
+    ["diverged with no operation", st({ ahead: 3, behind: 2 }), { kind: "diverged", ahead: 3, behind: 2 }],
     ["a rebase with its step", st({ operation: "rebase", operationStep: 3, operationTotal: 7, ahead: 1 }), { kind: "operation", operation: "rebase", step: 3, total: 7 }],
     ["a merge without a step", st({ operation: "merge" }), { kind: "operation", operation: "merge", step: 0, total: 0 }],
     ["ahead only: push", st({ ahead: 3, baseBehind: 40 }), { kind: "push", ahead: 3 }],
@@ -62,8 +67,16 @@ describe("gitStateRow", () => {
     expect(operationLabel("rebase")).toBe("Rebase in progress");
     expect(operationLabel("merge")).toBe("Merge in progress");
     expect(operationLabel("cherry-pick")).toBe("Cherry-pick in progress");
+    expect(conflictsLabel("rebase")).toBe("Rebase conflicts");
+    expect(conflictsLabel("merge")).toBe("Merge conflicts");
+    expect(conflictsLabel("cherry-pick")).toBe("Cherry-pick conflicts");
+    expect(conflictsLabel("am")).toBe("Patch conflicts");
+    expect(conflictsLabel("")).toBe("Conflicts");
     expect(operationStep(3, 7)).toBe("3/7");
     expect(operationStep(0, 0)).toBe("");
+    expect(files(1)).toBe("1 file");
+    expect(files(2000)).toBe("2000 files");
+    expect(files(2000, true)).toBe("2000+ files");
   });
 
   it("puts the figures in the prompts", () => {

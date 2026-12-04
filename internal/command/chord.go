@@ -112,6 +112,7 @@ func ValidateBinding(s string) (string, error) {
 		return "", err
 	}
 	if slices.Contains(ReservedChords, c) {
+		// The GUI's keybindingMessage reads this sentence back (settings store_test.go pins it).
 		return "", fmt.Errorf("%s is reserved by the app", c)
 	}
 	bare := strings.TrimPrefix(c, "shift+")

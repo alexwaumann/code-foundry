@@ -26,6 +26,7 @@ import { fresher } from "@/components/sidebar/linkedPrTag";
 import { useSummaryPrViews } from "@/components/sidebar/useLinkedPrs";
 import {
   commits,
+  conflictsLabel,
   files,
   fixPrompt,
   gitButtonsBlocked,
@@ -308,11 +309,13 @@ function GitStateRowView({ threadId }: { threadId: string }) {
   const send = (text: string) => void runOnce(key, () => sendThreadPrompt(threadId, text));
   const git = (name: "git.push" | "git.pull") => () => void runOnce(key, () => runCommand(name, { worktree: cwd }, threadContext(threadId)));
   switch (row.kind) {
-    case "conflicts":
+    case "conflicts": {
+      // One row for both: the operation stopped on the conflicts names them, its step leads the meta.
+      const step = operationStep(row.step, row.total);
       return (
         <Row
           icon={<TriangleAlert className="text-cf-error-text" />}
-          meta={files(row.files)}
+          meta={step ? `${step} · ${files(row.files)}` : files(row.files)}
           trailing={
             <RowButton
               label="Resolve"
@@ -326,9 +329,10 @@ function GitStateRowView({ threadId }: { threadId: string }) {
           testId="ti-git"
           data-kind={row.kind}
         >
-          Conflicts
+          {conflictsLabel(row.operation)}
         </Row>
       );
+    }
     case "diverged":
       return (
         <Row
@@ -417,13 +421,17 @@ interface MemberChanges {
   added: number;
   deleted: number;
   count: number;
+  /** The daemon cut the list (filesTruncated): `count` is the cap, the line counts are the cut list's. */
+  truncated: boolean;
 }
 
 /**
  * Changes: added and deleted lines and files against the base, as the Diff tab counts
  * them (a click opens the cwd's Diff tab). With several projects:
  * the lines over all, the dirty projects counted, and a fold with a row per dirty project.
- * "No changes" when clean; nothing until every checkout's detail has been read.
+ * "No changes" when clean; nothing until every checkout's detail has been read. A list the
+ * daemon cut reads "2000+ files" with no line counts (they would be the cut list's), and the
+ * top row of several drops its line counts when any is cut.
  */
 function ChangesRow({ threadId }: { threadId: string }) {
   const { cwdProjectId, members, paths } = useMembers(threadId);
@@ -436,9 +444,9 @@ function ChangesRow({ threadId }: { threadId: string }) {
         const e = s.entries[k];
         const f = e?.data?.files;
         // Not read yet: "" (the row waits); a read that failed counts as no changes.
-        if (!f) return e?.error ? "0,0,0" : "";
+        if (!f) return e?.error ? "0,0,0,0" : "";
         const t = fileTotals(f);
-        return `${String(t.added)},${String(t.deleted)},${String(t.count)}`;
+        return `${String(t.added)},${String(t.deleted)},${String(t.count)},${e.data?.filesTruncated === true ? "1" : "0"}`;
       }),
     ),
   );
@@ -447,13 +455,14 @@ function ChangesRow({ threadId }: { threadId: string }) {
   // Nothing until every checkout's detail is read: not "No changes" first, then counts.
   if (keys.length === 0 || totals.some((t) => t === "")) return null;
   const dirty: MemberChanges[] = gitMembers.flatMap((id, i) => {
-    const [added = 0, deleted = 0, count = 0] = (totals[i] ?? "").split(",").map(Number);
-    return count > 0 ? [{ projectId: id, path: paths[id] ?? "", added, deleted, count }] : [];
+    const [added = 0, deleted = 0, count = 0, cut = 0] = (totals[i] ?? "").split(",").map(Number);
+    return count > 0 ? [{ projectId: id, path: paths[id] ?? "", added, deleted, count, truncated: cut === 1 }] : [];
   });
   const several = members.length > 1;
   const added = dirty.reduce((n, d) => n + d.added, 0);
   const deleted = dirty.reduce((n, d) => n + d.deleted, 0);
   const count = dirty.reduce((n, d) => n + d.count, 0);
+  const cut = dirty.some((d) => d.truncated);
   const openTab = () => {
     if (cwd) openCheckoutDiff("current", cwdProjectId, cwd, true);
   };
@@ -464,10 +473,13 @@ function ChangesRow({ threadId }: { threadId: string }) {
       </Row>
     );
   }
-  const meta = (
+  const label = several ? `${String(dirty.length)} ${dirty.length === 1 ? "project" : "projects"}` : files(count, cut);
+  const meta = cut ? (
+    <span>{label}</span>
+  ) : (
     <>
       <DiffCounts added={added} deleted={deleted} />
-      <span>· {several ? `${String(dirty.length)} ${dirty.length === 1 ? "project" : "projects"}` : files(count)}</span>
+      <span>· {label}</span>
     </>
   );
   return (
@@ -499,10 +511,14 @@ function ChangesSubRow({ d }: { d: MemberChanges }) {
     <Row
       sub
       meta={
-        <>
-          <DiffCounts added={d.added} deleted={d.deleted} />
-          <span>· {d.count}</span>
-        </>
+        d.truncated ? (
+          <span>{d.count}+</span>
+        ) : (
+          <>
+            <DiffCounts added={d.added} deleted={d.deleted} />
+            <span>· {d.count}</span>
+          </>
+        )
       }
       onActivate={() => {
         openCheckoutDiff("current", d.projectId, d.path);

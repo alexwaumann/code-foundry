@@ -38,8 +38,8 @@ function Totals({ view }: { view: ListedView }) {
   );
 }
 
-/** The files control: the counts, and the list as a menu (the only list when the tab is narrow). Picking a file closes it. */
-function FilesMenu({ view, rows, current, onPick }: { view: ListedView; rows: readonly FileRow[]; current: FileRow | null; onPick: (r: FileRow) => void }) {
+/** The files control: the counts, and the list as a menu (the only list when the tab is narrow). Picking a file closes it. Its filter is the rail's (`query`). */
+function FilesMenu({ view, rows, current, onPick, query, onQuery }: { view: ListedView; rows: readonly FileRow[]; current: FileRow | null; onPick: (r: FileRow) => void; query: string; onQuery: (q: string) => void }) {
   const [open, setOpen] = useState(false);
   const pick = useCallback(
     (r: FileRow) => {
@@ -57,7 +57,7 @@ function FilesMenu({ view, rows, current, onPick }: { view: ListedView; rows: re
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-80 flex-col overflow-hidden p-0" style={{ height: Math.min(MENU_H, 44 + rows.length * 30) }} data-testid="pr-diff-files-menu">
-        <FileList view={view} rows={rows} current={current} onPick={pick} rail height={MENU_H} query="" onQuery={noop} fold={undefined} onFold={noop} totals={false} className="w-full flex-1 border-r-0" />
+        <FileList view={view} rows={rows} current={current} onPick={pick} rail height={MENU_H} query={query} onQuery={onQuery} fold={undefined} onFold={noop} totals={false} className="w-full flex-1 border-r-0" />
       </PopoverContent>
     </Popover>
   );
@@ -145,6 +145,10 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
   const view = useMemo(() => (model ? prListedView(model) : null), [model]);
   const current = model ? pickRow(rows, target.file) : null;
   const listed = current !== null && rows.includes(current);
+  // The file list's filter, one for the column and the files control so they agree when the
+  // layout switches. Local, not a tab param: a keystroke does not write the layout, and another
+  // pull request starts empty (PrDiffView keys this by the pull request).
+  const [query, setQuery] = useState("");
 
   // What the tab shows is its params, kept over its newest ones: nothing about that opens or activates it.
   const keep = useCallback(
@@ -168,7 +172,7 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
   }, [target.slug, target.number]);
 
   const error = entry?.error ?? null;
-  const files = view && rows.length > 0 ? <FilesMenu view={view} rows={rows} current={listed ? current : null} onPick={pick} /> : null;
+  const files = view && rows.length > 0 ? <FilesMenu view={view} rows={rows} current={listed ? current : null} onPick={pick} query={query} onQuery={setQuery} /> : null;
   let body: ReactNode;
   if (!data || !model) {
     if (error && isTooLargeMessage(error)) {
@@ -205,7 +209,7 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
         )}
         {error && <NoticeBar testId="pr-diff-refresh-error">Could not refresh: {error}</NoticeBar>}
         <div className="flex min-h-0 flex-1">
-          {rail && <FileList view={view} rows={rows} current={listed ? current : null} onPick={pick} rail height={height} query="" onQuery={noop} fold={undefined} onFold={noop} totals={false} />}
+          {rail && <FileList view={view} rows={rows} current={listed ? current : null} onPick={pick} rail height={height} query={query} onQuery={setQuery} fold={undefined} onFold={noop} totals={false} />}
           <PrFile key={current.key} file={listed ? prFileOf(model, current) : undefined} row={current} loader={loader} url={url} onRefresh={refresh} />
         </div>
       </>
@@ -239,7 +243,7 @@ export function PrDiffView({ tabId, target, review }: { tabId: string; target: P
   return (
     <div ref={ref} className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="pr-diff" data-layout={rail ? "rail" : "menu"}>
       {ready ? (
-        <Loaded tabId={tabId} target={target} rail={rail} height={height} base={base} head={head} url={url} review={review} />
+        <Loaded key={key} tabId={tabId} target={target} rail={rail} height={height} base={base} head={head} url={url} review={review} />
       ) : (
         <>
           <Bar base={base} head={head} files={null} review={review} />

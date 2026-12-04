@@ -79,6 +79,18 @@ export function lineCount(text: string): number {
   return text.endsWith("\n") ? n - 1 : n;
 }
 
+/**
+ * "24644 lines", or for a cut read the part it is: "first 24644 lines" (the read stopped early,
+ * `truncated`) or "last 24644 lines" (a tail read, `truncatedStart`). The count is the read's, so
+ * a cut file must not read as if it were the whole file's.
+ */
+export function linesLabel(n: number, read: { truncated: boolean; truncatedStart?: boolean }): string {
+  const count = `${String(n)} ${n === 1 ? "line" : "lines"}`;
+  if (read.truncatedStart === true) return `last ${count}`;
+  if (read.truncated) return `first ${count}`;
+  return count;
+}
+
 /** The new side's 1-based line of the first change (an added line, else where lines were removed); null without hunks. */
 export function firstChangeLine(diff: Pick<FileDiffMetadata, "hunks">): number | null {
   for (const h of diff.hunks) {
