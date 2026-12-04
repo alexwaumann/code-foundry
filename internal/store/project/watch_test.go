@@ -101,6 +101,12 @@ func TestClassify(t *testing.T) {
 		{wkPlainRoot, ".git", n, actReconcile},
 		{wkPlainRoot, ".git", w, actNone},
 		{wkPlainRoot, "notes.txt", c | w, actNone},
+
+		// a project whose last reconcile failed: anything in its directory retries it
+		{wkErrorRoot, ".git", c, actReconcile},
+		{wkErrorRoot, "README.md", c | w, actReconcile},
+		{wkErrorRoot, "old", r, actReconcile},
+		{wkErrorRoot, "README.md", a, actNone},
 	}
 	for _, tt := range tests {
 		if got := classify(tt.kind, tt.name, tt.op); got != tt.want {
@@ -133,7 +139,7 @@ func TestDesiredWatches(t *testing.T) {
 
 // fakeRoutes is a routing table for two projects with fake roots: "p" at /h/p with a
 // managed worktree, a hand-made one outside every root, and one nested inside the
-// main checkout; "q" without git at /h/q.
+// main checkout; "q" without git at /h/q; "e" at /h/e, whose last reconcile failed.
 func fakeRoutes() map[string]watchTarget {
 	dirs := desiredWatches("p", "/h/p", "/h/p/.git", []watchWorktree{
 		{path: "/h/p", isMain: true},
@@ -142,6 +148,7 @@ func fakeRoutes() map[string]watchTarget {
 		{path: "/h/p/.claude/worktrees/agent", admin: "/h/p/.git/worktrees/agent"},
 	})
 	dirs["/h/q"] = watchTarget{kind: wkPlainRoot, projectID: "q", wtPath: "/h/q"}
+	dirs["/h/e"] = watchTarget{kind: wkErrorRoot, projectID: "e", wtPath: "/h/e"}
 	return dirs
 }
 
@@ -160,6 +167,7 @@ func TestEventKeys(t *testing.T) {
 	recP := jobKey{kind: jobReconcile, projectID: "p"}
 	upstreams := jobKey{kind: jobUpstreams, projectID: "p"}
 	recQ := jobKey{kind: jobReconcile, projectID: "q"}
+	recE := jobKey{kind: jobReconcile, projectID: "e"}
 	tests := []struct {
 		path  string
 		flags fsevents.EventFlags
@@ -224,6 +232,17 @@ func TestEventKeys(t *testing.T) {
 		{"/h/q/notes.txt", modified, nil},
 		{"/h/q/a/.git", dirNew, nil},
 
+		// a project whose last reconcile failed: its directory coming back (a re-clone
+		// creates it; a move back renames it) or anything written below it retries it
+		{"/h/e", dirNew, []jobKey{recE}},
+		{"/h/e", fsevents.ItemRenamed | fsevents.ItemIsDir, []jobKey{recE}},
+		{"/h/e", fsevents.ItemInodeMetaMod | fsevents.ItemIsDir, nil},
+		{"/h/e/.git", dirNew, []jobKey{recE}},
+		{"/h/e/.git/objects/ab/cdef", created, []jobKey{recE}},
+		{"/h/e/src/a/b.go", modified, []jobKey{recE}},
+		{"/h/e/README.md", attrs, nil},
+		{"/h/e", fsevents.RootChanged, []jobKey{recE}},
+
 		// outside every known directory (the managed root's owner/repo levels)
 		{"/w/o/p", dirNew, nil},
 		{"/w/o/p/feat2/x.go", created, nil},
@@ -237,7 +256,7 @@ func TestEventKeys(t *testing.T) {
 		{"/w", fsevents.MustScanSubDirs | fsevents.KernelDropped, []jobKey{recP, status("/w/o/p/feat")}},
 		{"/h/p/.claude", fsevents.MustScanSubDirs, []jobKey{recP, status("/h/p"), status("/h/p/.claude/worktrees/agent")}},
 		// covering or inside a git admin dir: every worktree of the project
-		{"/h", fsevents.MustScanSubDirs, []jobKey{recP, recQ, status("/h/p"), status("/h/p/.claude/worktrees/agent"), status("/w/o/p/feat"), status("/x/hand")}},
+		{"/h", fsevents.MustScanSubDirs, []jobKey{recE, recP, recQ, status("/h/p"), status("/h/p/.claude/worktrees/agent"), status("/w/o/p/feat"), status("/x/hand")}},
 		{"/h/p/.git/objects", fsevents.MustScanSubDirs, []jobKey{recP, status("/h/p"), status("/h/p/.claude/worktrees/agent"), status("/w/o/p/feat"), status("/x/hand")}},
 		{"/h/p/.git/worktrees/feat", fsevents.MustScanSubDirs, []jobKey{recP, status("/h/p"), status("/h/p/.claude/worktrees/agent"), status("/w/o/p/feat"), status("/x/hand")}},
 		// a project without git: the reconcile alone
@@ -278,6 +297,7 @@ func TestEventKeysTree(t *testing.T) {
 		{"rescan", "/h/p/src", fsevents.MustScanSubDirs | fsevents.UserDropped, false},
 		{"ignored .git file", "/w/o/p/feat/.git", modified, false},
 		{"plain project", "/h/q/notes.txt", modified, false},
+		{"failed project", "/h/e/notes.txt", modified, false},
 	}
 	dirs := fakeRoutes()
 	for _, tt := range tests {
@@ -294,7 +314,7 @@ func TestStreamRoots(t *testing.T) {
 	got := streamRoots(dirs, "/w")
 	// /h/p/.claude/worktrees/agent is inside /h/p, /w/o/p/feat inside /w; the git dirs
 	// are not stream paths.
-	want := []string{"/h/p", "/h/q", "/w", "/x/hand"}
+	want := []string{"/h/e", "/h/p", "/h/q", "/w", "/x/hand"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("streamRoots = %v, want %v", got, want)
 	}

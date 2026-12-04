@@ -354,3 +354,76 @@ func TestResolveMissing(t *testing.T) {
 		t.Errorf("resolveMissing(missing) = %q, want %q", got, want)
 	}
 }
+
+// A real FSEvents stream reports a missing project's directory coming back, so it
+// reconciles at once rather than at the next poll (the harness never polls): moved
+// away and back, deleted and cloned again, or its parent moved away and back.
+func TestStreamSeesAMissingProjectReturn(t *testing.T) {
+	requireFSEvents(t)
+	tests := []struct {
+		name string
+		// away takes the project at dir away; back brings it back.
+		away, back func(t *testing.T, f fixture, dir string)
+	}{
+		{
+			name: "moved back",
+			away: func(t *testing.T, _ fixture, dir string) { mustRename(t, dir, dir+"-moved") },
+			back: func(t *testing.T, _ fixture, dir string) { mustRename(t, dir+"-moved", dir) },
+		},
+		{
+			name: "cloned again",
+			away: func(t *testing.T, _ fixture, dir string) {
+				if err := os.RemoveAll(dir); err != nil {
+					t.Fatal(err)
+				}
+			},
+			back: func(t *testing.T, f fixture, dir string) { git(t, f.base, "clone", "-q", f.origin, dir) },
+		},
+		{
+			name: "parent moved back",
+			away: func(t *testing.T, _ fixture, dir string) {
+				mustRename(t, filepath.Dir(dir), filepath.Dir(dir)+"-moved")
+			},
+			back: func(t *testing.T, _ fixture, dir string) {
+				mustRename(t, filepath.Dir(dir)+"-moved", filepath.Dir(dir))
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			// The project one level down, so moving its parent moves nothing else.
+			dir := filepath.Join(f.base, "parent", "proj")
+			if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mustRename(t, f.project, dir)
+			rec := &streamRecorder{}
+			h := startHarness(t, "", Options{WorktreeRoot: filepath.Join(f.base, "wt"), streams: rec.source})
+			r, err := h.store.Register(context.Background(), dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec.waitRunning(t, "the project", func(p []string) bool { return slices.Contains(p, dir) })
+			rec.catchUp(t, filepath.Join(dir, ".git"))
+			tt.away(t, f, dir)
+			h.waitFor("project error", func(ev Event) bool {
+				u, ok := ev.(ProjectUpdated)
+				return ok && u.Project.ID == r.ID && u.Project.Error != ""
+			})
+			rec.waitRunning(t, "the missing project", func(p []string) bool { return slices.Contains(p, dir) })
+			tt.back(t, f, dir)
+			h.waitFor("project recovered", func(ev Event) bool {
+				u, ok := ev.(ProjectUpdated)
+				return ok && u.Project.ID == r.ID && u.Project.Error == "" && len(u.Project.Worktrees) == 1
+			})
+		})
+	}
+}
+
+func mustRename(t *testing.T, from, to string) {
+	t.Helper()
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -5,14 +5,18 @@ import (
 	"database/sql"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/fsnotify/fsevents"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/db"
@@ -636,6 +640,88 @@ func TestMissingProjectReportsErrorAndRecovers(t *testing.T) {
 		u, ok := ev.(ProjectUpdated)
 		return ok && u.Project.ID == r.ID && u.Project.Error == "" && len(u.Project.Worktrees) == 1
 	})
+}
+
+// A project whose directory went away keeps it in the stream, so its return reconciles
+// at once rather than at the next poll (the harness polls never here).
+func TestMissingProjectReturnsThroughTheStream(t *testing.T) {
+	tests := []struct {
+		name string
+		// back brings the project's directory back from moved and tells the store, as
+		// FSEvents would.
+		back func(t *testing.T, h *harness, f fixture, moved string)
+	}{
+		{"moved back", func(t *testing.T, h *harness, f fixture, moved string) {
+			if err := os.Rename(moved, f.project); err != nil {
+				t.Fatal(err)
+			}
+			h.fsChanged()
+		}},
+		{"re-cloned", func(t *testing.T, h *harness, f fixture, moved string) {
+			if err := os.RemoveAll(moved); err != nil {
+				t.Fatal(err)
+			}
+			git(t, f.base, "clone", "-q", f.origin, f.project)
+			h.fsChanged()
+		}},
+		{"root changed", func(t *testing.T, h *harness, f fixture, moved string) {
+			if err := os.Rename(moved, f.project); err != nil {
+				t.Fatal(err)
+			}
+			h.fake.events <- []fsevents.Event{{Path: f.project, Flags: fsevents.RootChanged | fsevents.ItemIsDir}}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			h := startHarness(t, "", Options{})
+			r, err := h.store.Register(context.Background(), f.project)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.waitStreamRunning("the project", func(p []string) bool { return slices.Contains(p, f.project) })
+			moved := f.project + "-moved"
+			if err := os.Rename(f.project, moved); err != nil {
+				t.Fatal(err)
+			}
+			h.fsChanged()
+			h.waitFor("project error", func(ev Event) bool {
+				u, ok := ev.(ProjectUpdated)
+				return ok && u.Project.ID == r.ID && u.Project.Error != "" && len(u.Project.Worktrees) == 0
+			})
+			h.waitStreamRunning("the missing project", func(p []string) bool { return slices.Contains(p, f.project) })
+			tt.back(t, h, f, moved)
+			h.waitFor("project recovered", func(ev Event) bool {
+				u, ok := ev.(ProjectUpdated)
+				return ok && u.Project.ID == r.ID && u.Project.Error == "" && len(u.Project.Worktrees) == 1
+			})
+		})
+	}
+}
+
+// A project that keeps failing warns once, not at every retry its watched directory
+// asks for.
+func TestReconcileFailureWarnsOnce(t *testing.T) {
+	f := newFixture(t)
+	logs := &syncBuffer{}
+	h := startHarness(t, "", Options{Log: slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelWarn}))})
+	ctx := context.Background()
+	r, err := h.store.Register(ctx, f.project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(f.project, f.project+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		_ = h.store.Refresh(ctx, r.ID)
+	}
+	if p, _ := h.store.Snapshot().Project(r.ID); p.Error == "" {
+		t.Fatal("project has no error")
+	}
+	if n := strings.Count(logs.String(), "reconcile failed"); n != 1 {
+		t.Errorf("warned %d times, want 1:\n%s", n, logs)
+	}
 }
 
 // countingRunner counts git subcommands.

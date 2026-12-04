@@ -1380,7 +1380,13 @@ func (g *Git) reconcile(ctx context.Context, id string) {
 		}
 		next.Error = err.Error()
 		listed = nil
-		g.log.Warn("reconcile failed", "project", id, "path", next.Path, "err", err)
+		// Warned once per failure: a failed project's directory stays watched, so a
+		// broken repository in a busy tree retries on every write.
+		if next.Error != prev.Error {
+			g.log.Warn("reconcile failed", "project", id, "path", next.Path, "err", err)
+		} else {
+			g.log.Debug("reconcile failed again", "project", id, "path", next.Path, "err", err)
+		}
 	}
 	// A project that gained (or lost) .git reseeds its worktree from the listing, so
 	// the first event after the flip already carries the branch.
@@ -1462,7 +1468,10 @@ func (g *Git) reconcile(ctx context.Context, id string) {
 	var want map[string]watchTarget
 	switch {
 	case next.Error != "":
-		// No routes: the poll retries the reconcile (a moved project, a deleted one).
+		// Only the project's directory, which may not exist: its return (a re-clone, a
+		// move back of it or of a parent) or a write below it reconciles again
+		// (wkErrorRoot). The poll stays the backstop.
+		want = map[string]watchTarget{next.Path: {kind: wkErrorRoot, projectID: id, wtPath: next.Path}}
 	case next.Git:
 		want = desiredWatches(id, next.Path, next.commonDir(), wwts)
 	default:
