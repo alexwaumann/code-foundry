@@ -17,6 +17,7 @@ import (
 	"unicode"
 
 	"github.com/alexwaumann/code-foundry/internal/model"
+	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
 // Namer names a thread from its first user message: a short natural title, such as
@@ -361,14 +362,15 @@ func isRateLimit(err error) bool {
 var slugJunk = regexp.MustCompile(`[^a-z0-9]+`)
 
 // slugify reduces a name or title to a kebab-case slug of at most 6 words (the
-// namer's longest title) and 60 characters, using the first non-empty line.
+// namer's longest title) and 60 characters, using the first non-empty line. Accented
+// letters are folded to ASCII first (workspace.Fold).
 func slugify(s string) string {
 	for _, line := range strings.Split(s, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
-		words := strings.FieldsFunc(slugJunk.ReplaceAllString(strings.ToLower(line), " "), func(r rune) bool { return r == ' ' })
+		words := strings.FieldsFunc(slugJunk.ReplaceAllString(strings.ToLower(workspace.Fold(line)), " "), func(r rune) bool { return r == ' ' })
 		if len(words) > 6 {
 			words = words[:6]
 		}

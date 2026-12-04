@@ -191,9 +191,10 @@ func nameFree(snap *Snapshot, name, except string) error {
 var slugJunk = regexp.MustCompile(`[^a-z0-9]+`)
 
 // Slug turns a name into a branch component: lowercase ASCII letters and digits
-// joined by single dashes, at most 60 bytes.
+// joined by single dashes, at most 60 bytes. Accented letters are folded first
+// ("café" → "cafe"); letters with no ASCII spelling are dropped.
 func Slug(name string) string {
-	s := strings.Trim(slugJunk.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	s := strings.Trim(slugJunk.ReplaceAllString(strings.ToLower(Fold(name)), "-"), "-")
 	if len(s) > 60 {
 		s = strings.TrimRight(s[:60], "-")
 	}
