@@ -897,10 +897,12 @@ func (r *runner) respond(id string, d Decision) (Item, error) {
 func (r *runner) onViewers() {
 	prev := r.viewers
 	r.viewers = r.m.viewerCount(r.id)
-	if r.viewers > prev {
-		r.st.sd.held = false // a new view sees a thread marked unread (unread.go)
+	if r.viewers > prev && !r.m.isFocused(r.id) {
+		// A new view sees a thread marked unread; the focused thread's own view coming
+		// back (a reload, a reconnect) does not (unread.go).
+		r.st.sd.held = false
 	}
-	if r.viewers > prev && r.m.attended() {
+	if r.viewers > prev && r.m.attended() && !r.st.sd.held {
 		r.acknowledge()
 		r.checkStatus()
 	}

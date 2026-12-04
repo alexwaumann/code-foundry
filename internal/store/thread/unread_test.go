@@ -13,18 +13,20 @@ import (
 func TestMarkUnread(t *testing.T) {
 	type step string
 	const (
-		watch      step = "watch"      // open a viewer (another one when one is open)
-		unwatch    step = "unwatch"    // close the last viewer opened
-		mark       step = "mark"       // MarkUnread
-		focus      step = "focus"      // the thread gains the focus (FocusGained)
-		attend     step = "attend"     // presence becomes attended
-		leave      step = "leave"      // presence stops being attended
-		send       step = "send"       // a message (the fixture answers only the first prompt: the turn runs on)
-		stop       step = "stop"       // close the thread: its runner detaches
-		restart    step = "restart"    // the daemon restarts
-		isFinished step = "finished"   // the status is (and stays) NeedsAttention "finished"
-		isIdle     step = "idle"       // the status becomes Idle "at prompt"
-		isWorking  step = "is working" // a message started a turn (a stopped thread starts)
+		watch      step = "watch"       // open a viewer (another one when one is open)
+		unwatch    step = "unwatch"     // close the last viewer opened
+		mark       step = "mark"        // MarkUnread
+		focus      step = "focus"       // the thread gains the focus (FocusChanged)
+		focusOther step = "focus other" // another thread gains the focus
+		focusNone  step = "focus none"  // no thread has the focus
+		attend     step = "attend"      // presence becomes attended
+		leave      step = "leave"       // presence stops being attended
+		send       step = "send"        // a message (the fixture answers only the first prompt: the turn runs on)
+		stop       step = "stop"        // close the thread: its runner detaches
+		restart    step = "restart"     // the daemon restarts
+		isFinished step = "finished"    // the status is (and stays) NeedsAttention "finished"
+		isIdle     step = "idle"        // the status becomes Idle "at prompt"
+		isWorking  step = "is working"  // a message started a turn (a stopped thread starts)
 	)
 	tests := []struct {
 		name  string
@@ -43,6 +45,15 @@ func TestMarkUnread(t *testing.T) {
 		{"stopped, viewed: held; a second view: seen", []step{stop, mark, isFinished, watch, isIdle}},
 		{"stopped, viewed: held; a message starts it", []step{stop, mark, isFinished, send, isWorking}},
 		{"stopped, no view: the focus with no view keeps it", []step{unwatch, stop, mark, focus, isFinished}},
+		// The focused thread's own view coming back (a reload, a reconnect after sleep) is
+		// not a new look: the hold stays until the focus leaves and returns.
+		{"running, viewed and focused: held; its view comes back: still held; the focus again: seen", []step{focus, mark, isFinished, unwatch, watch, isFinished, focusOther, focus, isIdle}},
+		{"running, viewed and focused, away: held; its view comes back, the user too: still held", []step{focus, mark, leave, unwatch, watch, attend, isFinished}},
+		{"stopped, viewed and focused: held; its view comes back: still held; the focus again: seen", []step{focus, stop, mark, isFinished, unwatch, watch, isFinished, focusNone, focus, isIdle}},
+		{"running, viewed, another thread focused: held; its view comes back: seen", []step{focusOther, mark, isFinished, unwatch, watch, isIdle}},
+		{"stopped, viewed, another thread focused: held; its view comes back: seen", []step{focusOther, stop, mark, isFinished, unwatch, watch, isIdle}},
+		{"running, focused, no view: marked; a view opens: seen", []step{focus, unwatch, mark, isFinished, watch, isIdle}},
+		{"stopped, focused, no view: marked; a view opens: seen", []step{focus, unwatch, stop, mark, isFinished, watch, isIdle}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -75,7 +86,11 @@ func TestMarkUnread(t *testing.T) {
 						t.Fatalf("MarkUnread answered %s %q, want finished", got.Status, got.StatusReason)
 					}
 				case focus:
-					e.m.FocusGained(s.ID)
+					e.m.FocusChanged(s.ID)
+				case focusOther:
+					e.m.FocusChanged("s-other")
+				case focusNone:
+					e.m.FocusChanged("")
 				case attend:
 					setAttended(e, att, true)
 				case leave:

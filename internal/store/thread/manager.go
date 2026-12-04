@@ -361,6 +361,8 @@ type Manager struct {
 	closed bool
 	// viewers counts each thread's item watchers (WatchItems).
 	viewers map[string]int
+	// focused is the window's focused thread (FocusChanged, unread.go), "" for none.
+	focused string
 	// seenHooks hear each time the user sees a thread (AddSeenHook, flags.go), by the id
 	// AddSeenHook gave each.
 	seenHooks  map[uint64]func(threadID string)
