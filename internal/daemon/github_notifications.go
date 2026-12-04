@@ -155,9 +155,20 @@ func githubNotifyInputOf(o githubNotifyOptions) ghNotifyInput {
 	return in
 }
 
-// reconcile posts the plan's cards and withdraws the source's other active cards whose
-// condition is known to be gone.
+// reconcile withdraws the source's active cards whose condition is known to be gone, then
+// posts the plan's cards: withdrawing first frees the slots of the source's cap that the
+// new cards need. The two sets never share a key (Withdraw is false for a posted key).
 func (n *githubNotifier) reconcile(ctx context.Context, plan ghPlan) {
+	if snap := n.store.Snapshot(); snap != nil {
+		for _, a := range snap.Notifications {
+			if a.Source != githubSource || !plan.Withdraw(a.Key) {
+				continue
+			}
+			if _, err := n.store.Withdraw(ctx, githubSource, a.Key); err != nil && !errors.Is(err, notification.ErrNotFound) {
+				n.log.Warn("github notification not withdrawn", "key", a.Key, "err", err)
+			}
+		}
+	}
 	refused := 0
 	for _, p := range plan.Posts {
 		_, err := n.store.Post(ctx, p)
@@ -176,18 +187,6 @@ func (n *githubNotifier) reconcile(ctx context.Context, plan ghPlan) {
 		n.log.Warn("github notifications: the source is full; the rest wait for room", "refused", refused, "max", notification.MaxActivePerSource)
 	}
 	n.full = refused > 0
-	snap := n.store.Snapshot()
-	if snap == nil {
-		return
-	}
-	for _, a := range snap.Notifications {
-		if a.Source != githubSource || !plan.Withdraw(a.Key) {
-			continue
-		}
-		if _, err := n.store.Withdraw(ctx, githubSource, a.Key); err != nil && !errors.Is(err, notification.ErrNotFound) {
-			n.log.Warn("github notification not withdrawn", "key", a.Key, "err", err)
-		}
-	}
 }
 
 // startGitHubNotifications evaluates once the projects have settled after the start (the
