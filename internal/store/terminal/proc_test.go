@@ -79,6 +79,21 @@ func TestGroupCommand(t *testing.T) {
 		t.Errorf("groupCommand(leader gone) = %q, want /bin/sleep 601", got)
 	}
 
+	// A process that sets its title, as npm does: the title is the command line.
+	if node, err := exec.LookPath("node"); err == nil {
+		titled := startGroup(t, node, "-e", `process.title = "npm run dev"; setInterval(() => {}, 1e4)`, "a", "b")
+		deadline := time.Now().Add(time.Minute)
+		got := ""
+		for got != "npm run dev" && time.Now().Before(deadline) {
+			if got = groupCommand(titled.Process.Pid); got != "npm run dev" {
+				time.Sleep(20 * time.Millisecond)
+			}
+		}
+		if got != "npm run dev" {
+			t.Errorf("groupCommand(titled) = %q, want npm run dev", got)
+		}
+	}
+
 	if got := groupCommand(0); got != "" {
 		t.Errorf("groupCommand(0) = %q", got)
 	}
@@ -100,6 +115,9 @@ func TestParseProcargs(t *testing.T) {
 		{name: "no padding", in: procargs(1, "/bin/ls\x00ls\x00"), want: []string{"ls"}},
 		{name: "an empty argument", in: procargs(3, "/bin/echo\x00echo\x00\x00x\x00"), want: []string{"echo", "", "x"}},
 		{name: "argc larger than what is there", in: procargs(5, "/bin/a\x00a\x00b"), want: []string{"a", "b"}},
+		// Node's process.title = "npm run dev" over "node /…/npm-cli.js run dev": the title
+		// at the start of the argument memory, the rest zero-filled, argc unchanged.
+		{name: "a process title", in: procargs(4, "/opt/homebrew/bin/node\x00\x00\x00npm run dev\x00"+strings.Repeat("\x00", 30)+"PATH=/bin\x00"), want: []string{"npm run dev", "", "", ""}},
 		{name: "too short", in: []byte{1, 0}, wantErr: true},
 		{name: "no path end", in: procargs(1, "/bin/a"), wantErr: true},
 		{name: "no arguments", in: procargs(0, "/bin/a\x00\x00"), wantErr: true},
@@ -144,6 +162,52 @@ func TestQuoteArgs(t *testing.T) {
 	wide := quoteArgs([]string{"echo", "'" + strings.Repeat("é", 3000)})
 	if !CommandCut(wide) || !utf8.ValidString(wide) {
 		t.Errorf("a cut wide line: cut %v, valid %v", CommandCut(wide), utf8.ValidString(wide))
+	}
+}
+
+func TestCommandFromArgv(t *testing.T) {
+	long := "npm run " + strings.Repeat("é", 3000)
+	tests := []struct {
+		name string
+		argv []string
+		want string
+	}{
+		{"npm run", []string{"npm run dev", "", "", ""}, "npm run dev"},
+		{"npx", []string{"npm exec http-server -p 0 -s", "", "", "", "", "", ""}, "npm exec http-server -p 0 -s"},
+		{"a title with a path argument", []string{"npm run ./script.js", "", ""}, "npm run ./script.js"},
+		{"a title padded with spaces", []string{"  npm  run dev ", ""}, "npm run dev"},
+		{"argv", []string{"sleep", "5"}, "sleep 5"},
+		{"one word and an empty argument", []string{"printf", ""}, "printf ''"},
+		{"a one-word title", []string{"vite", "", ""}, "vite '' ''"},
+		{"an empty argument before a real one", []string{"echo", "", "x"}, "echo '' x"},
+		{"a title with only one empty argument after it", []string{"a b", "", "c"}, "'a b' '' c"},
+		{"a path with a space and an empty argument", []string{"/My Tools/x", ""}, "'/My Tools/x' ''"},
+		{"a relative path with a space", []string{"./My Script", ""}, "'./My Script' ''"},
+		{"a path with a space alone", []string{"/Applications/My App.app/Contents/MacOS/My App"}, "'/Applications/My App.app/Contents/MacOS/My App'"},
+		{"a title with metacharacters", []string{"next-server (v15)", "", ""}, "next-server '(v15)'"},
+		{"a title with a command in it", []string{"evil; rm -rf /", ""}, "'evil;' rm -rf /"},
+		{"a title ending in an ellipsis", []string{"npm run …", ""}, "npm run '…'"},
+		{"a title with a control character", []string{"npm run\ndev", ""}, "'npm run\ndev' ''"},
+		{"a title with a tab", []string{"npm\trun", ""}, "'npm\trun' ''"},
+		{"an all-whitespace argv[0]", []string{"   ", ""}, "'   ' ''"},
+		{"invalid UTF-8", []string{"npm run \xff", ""}, "'npm run \xff' ''"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := commandFromArgv(tt.argv)
+			if got != tt.want {
+				t.Errorf("commandFromArgv(%q) = %q, want %q", tt.argv, got, tt.want)
+			}
+			if CommandCut(got) {
+				t.Errorf("CommandCut(%q) = true", got)
+			}
+		})
+	}
+
+	// A title over the cap is cut on a rune boundary, like any line.
+	cut := commandFromArgv([]string{long, "", ""})
+	if !CommandCut(cut) || !utf8.ValidString(cut) || !strings.HasPrefix(cut, "npm run 'é") || len(cut) > maxCommandLine+len(commandEllipsis) {
+		t.Errorf("a long title: cut %v, valid %v, %d bytes, prefix %q", CommandCut(cut), utf8.ValidString(cut), len(cut), cut[:12])
 	}
 }
 
