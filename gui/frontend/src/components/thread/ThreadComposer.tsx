@@ -228,6 +228,9 @@ export function ThreadComposer({
       // double-click on the sidebar row starts): leave it there.
       const now = document.activeElement;
       if (now !== before && now !== null && now !== document.body && !inRoot(now)) return true;
+      // A sidebar rename keeps it, even one that began before this request (F2 on a closed row
+      // opens the thread and renames it in one go): its field had the keyboard already.
+      if (useUiStore.getState().renamingThreadId !== null) return true;
       // A sheet or dialog over this pane has the keyboard, the request's own `before`
       // included (the palette ran a command that opened it, then asked the content): it stays there.
       if (heldByModal(now, rootRef.current)) return true;

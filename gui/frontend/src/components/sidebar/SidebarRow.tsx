@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode, type SyntheticEvent } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type SyntheticEvent } from "react";
 import { AlarmClock, ArrowRightLeft, BellRing, Bookmark, Bot, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CornerDownRight, GitBranch, House, Layers, OctagonX, Pin, SquareTerminal, type LucideIcon } from "lucide-react";
 import { SnoozeEventIcon } from "@/components/snooze/SnoozeEventIcon";
 import { dropdownMenuKit } from "@/components/thread/menuKit";
@@ -28,6 +28,8 @@ import { archiveThread, clearSnoozeEnded, renameThread } from "@/stores/threadAc
 import { useThreadsStore } from "@/stores/threads";
 import { useModelChoices } from "@/stores/settings";
 import { useUiStore } from "@/stores/ui";
+import { clearRenameDraft, noteRenameDraft, renameDraftOf, resumeRenameDraft } from "@/stores/renameDraft";
+import { renameRowListed } from "@/stores/sidebarRename";
 import { ThreadPlaceRows, TipRow } from "@/components/thread/ThreadPlaceRows";
 import { rowHasBranchLine, useThreadPlace } from "@/components/thread/useThreadPlace";
 import { HIDDEN_UNDER_JUMP } from "./jumpHints";
@@ -47,29 +49,79 @@ interface RowProps {
   onActivate: (row: Row) => void;
 }
 
+/** The longest name the daemon takes, in characters (internal/store/thread cleanName). */
+export const MAX_THREAD_NAME = 200;
+
+/** Mounted rename fields by thread id: a row moving between panels unmounts one and mounts the next. */
+const renameFields = new Map<string, number>();
+
+function selectionOf(el: HTMLInputElement): readonly [number, number] | null {
+  return el.selectionStart === null || el.selectionEnd === null ? null : [el.selectionStart, el.selectionEnd];
+}
+
+/**
+ * A rename whose field went away with no other to take over (its row left the list: the sidebar
+ * went to the rail, its section closed, the thread was removed) ends as a blur ends it: the typed
+ * text is committed. Checked once the commit that removed the field is done, so a row that moved
+ * to another panel (its new field already mounted) or is still listed (drawn once measured) keeps it.
+ */
+function endOrphanedRename(id: string): void {
+  if ((renameFields.get(id) ?? 0) > 0) return;
+  if (useUiStore.getState().renamingThreadId !== id) {
+    clearRenameDraft(id);
+    return;
+  }
+  if (renameRowListed(id)) return;
+  const draft = renameDraftOf(id);
+  useUiStore.getState().setRenaming(null);
+  const value = draft?.value.trim() ?? "";
+  const name = useThreadsStore.getState().byId[id]?.name;
+  if (name !== undefined && value && value !== draft?.opened && value !== name) void renameThread(id, value);
+}
+
 /**
  * Inline name editor; Enter or blur commits via thread.rename, Escape cancels. It commits
  * only an edit of the name it opened with: a name that changed meanwhile (the naming
  * model's title replacing a provisional name) is not overwritten by the untouched text.
  * Enter and Escape give focus back to what had it when the rename began; a blur leaves
- * focus where it went.
+ * focus where it went. The rename is held outside the field (stores/renameDraft.ts), so a field
+ * mounted again for the same rename (the row moved between panels) resumes its text and caret.
  */
 export function RenameField({ id, name }: { id: string; name: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
-  const opened = useRef(name);
   // Read on the first render: by the first effect, autoFocus has already moved focus here.
-  const [returnTo] = useState(() => document.activeElement);
+  const [draft] = useState(() => resumeRenameDraft(id, name, document.activeElement));
+  // Resumed untouched, it shows the name as it is now (the naming model's title may have landed).
+  const touched = draft.value !== draft.opened;
   useEffect(() => {
-    ref.current?.select();
-  }, []);
+    const el = ref.current;
+    // Resumed after typing, the caret is put back: a select-all would let the next key replace the text.
+    if (el && touched && draft.selection) el.setSelectionRange(draft.selection[0], draft.selection[1]);
+    else el?.select();
+  }, [draft, touched]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    renameFields.set(id, (renameFields.get(id) ?? 0) + 1);
+    return () => {
+      if (el && !done.current) noteRenameDraft(id, el.value, selectionOf(el));
+      renameFields.set(id, (renameFields.get(id) ?? 1) - 1);
+      queueMicrotask(() => {
+        endOrphanedRename(id);
+      });
+    };
+  }, [id]);
+  const note = (el: HTMLInputElement) => {
+    if (!done.current) noteRenameDraft(id, el.value, selectionOf(el));
+  };
   const finish = (commit: boolean, restoreFocus: boolean) => {
     if (done.current) return;
     done.current = true;
     const value = ref.current?.value.trim() ?? "";
     useUiStore.getState().setRenaming(null);
-    if (commit && value && value !== opened.current && value !== name) void renameThread(id, value);
+    if (commit && value && value !== draft.opened && value !== name) void renameThread(id, value);
     if (!restoreFocus) return;
+    const { returnTo } = draft;
     if (returnTo instanceof HTMLElement && returnTo !== document.body && returnTo.isConnected) returnTo.focus();
     else useUiStore.getState().focusSidebar();
   };
@@ -77,10 +129,17 @@ export function RenameField({ id, name }: { id: string; name: string }) {
     <input
       ref={ref}
       autoFocus
-      defaultValue={name}
+      defaultValue={touched ? draft.value : name}
+      maxLength={MAX_THREAD_NAME}
       aria-label="Thread name"
       data-testid="rename-input"
       className="h-[22px] min-w-0 flex-1 rounded-sm border border-cf-focus bg-cf-canvas px-1 text-body outline-none"
+      onChange={(e) => {
+        note(e.currentTarget);
+      }}
+      onSelect={(e) => {
+        note(e.currentTarget);
+      }}
       onClick={(e) => {
         e.stopPropagation();
       }}

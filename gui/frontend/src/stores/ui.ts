@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import type { UiContextView } from "@/api/command";
 import { sidebarToggleEnd } from "@/components/window/titleBand";
 import { bool, finite, persistedRecord } from "./persisted";
+import { clearRenameDraft, renameDraftOf } from "./renameDraft";
 
 /**
  * What the window shows: the focused tab's selection (stores/selectionBridge.ts writes it, and
@@ -241,10 +242,28 @@ export function clamp(n: number, lo: number, hi: number): number {
 }
 
 /**
+ * Starts a rename where the thread's row is drawn (stores/sidebarRename.ts revealAndRename, which
+ * the selection bridge installs: it reads the sidebar's rows, which this store cannot import).
+ */
+export type RenameRoute = (threadId: string) => void;
+
+let renameRoute: RenameRoute | null = null;
+
+/** Installs (or with null removes) the route renameInSidebar goes through. */
+export function setRenameRoute(route: RenameRoute | null): void {
+  renameRoute = route;
+}
+
+/**
  * Inline rename of a thread's sidebar row: the rename field lives in the expanded list's row, so
- * the rail gives way to it first.
+ * the rail gives way to it first. Through the installed route (the window shell's) the row's
+ * section opens too, and a thread with no row gets the palette's name prompt.
  */
 export function renameInSidebar(threadId: string): void {
+  if (renameRoute) {
+    renameRoute(threadId);
+    return;
+  }
   const ui = useUiStore.getState();
   if (!ui.sidebarExpanded) ui.toggleSidebar();
   ui.setRenaming(threadId);
@@ -392,6 +411,8 @@ export const useUiStore = create<UiState>()(
         set((s) => selectionUpdate(s, sel, { focusPrompt: opts?.focusPrompt }));
       },
       setRenaming: (renamingThreadId) => {
+        // The held text is this rename's only (stores/renameDraft.ts).
+        if (renamingThreadId === null || renameDraftOf(renamingThreadId) === null) clearRenameDraft();
         set({ renamingThreadId });
       },
       setFocus: (focus) => {

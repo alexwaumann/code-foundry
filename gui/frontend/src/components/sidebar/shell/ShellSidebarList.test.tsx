@@ -7,24 +7,49 @@ import type { ThreadView } from "@/api/threads";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 
 // jsdom lays nothing out: this stand-in draws every row at its estimate (the real measuring is e2e's).
-vi.mock("@tanstack/react-virtual", () => ({
-  useVirtualizer: (o: { count: number; estimateSize: (i: number) => number; getItemKey: (i: number) => string | number; gap?: number }) => {
-    const items: { index: number; key: string | number; start: number; size: number; end: number }[] = [];
-    let at = 0;
-    for (let i = 0; i < o.count; i++) {
-      const size = o.estimateSize(i);
-      items.push({ index: i, key: o.getItemKey(i), start: at, size, end: at + size });
-      at += size + (o.gap ?? 0);
-    }
-    return { getVirtualItems: () => items, getTotalSize: () => at, measure: () => undefined, measureElement: () => undefined, scrollToIndex: () => undefined, scrollToOffset: () => undefined };
-  },
-}));
+// With `virtual.window` set, a panel's window is its first that many rows, and the panel's
+// rangeExtractor picks what is drawn, as the real one does.
+const virtual = vi.hoisted(() => ({ window: Number.POSITIVE_INFINITY, scrolled: [] as number[] }));
+vi.mock("@tanstack/react-virtual", () => {
+  type Range = { startIndex: number; endIndex: number; overscan: number; count: number };
+  const defaultRangeExtractor = (r: Range) => {
+    const out: number[] = [];
+    for (let i = Math.max(r.startIndex - r.overscan, 0); i <= Math.min(r.endIndex + r.overscan, r.count - 1); i++) out.push(i);
+    return out;
+  };
+  return {
+    defaultRangeExtractor,
+    useVirtualizer: (o: { count: number; estimateSize: (i: number) => number; getItemKey: (i: number) => string | number; gap?: number; rangeExtractor?: (r: Range) => number[] }) => {
+      const items: { index: number; key: string | number; start: number; size: number; end: number }[] = [];
+      let at = 0;
+      for (let i = 0; i < o.count; i++) {
+        const size = o.estimateSize(i);
+        items.push({ index: i, key: o.getItemKey(i), start: at, size, end: at + size });
+        at += size + (o.gap ?? 0);
+      }
+      const shown =
+        Number.isFinite(virtual.window) && o.count > 0
+          ? (o.rangeExtractor ?? defaultRangeExtractor)({ startIndex: 0, endIndex: Math.min(virtual.window, o.count) - 1, overscan: 0, count: o.count }).flatMap((i) => items[i] ?? [])
+          : items;
+      return {
+        getVirtualItems: () => shown,
+        getTotalSize: () => at,
+        measure: () => undefined,
+        measureElement: () => undefined,
+        scrollToIndex: (i: number) => virtual.scrolled.push(i),
+        scrollToOffset: () => virtual.scrolled.push(0),
+      };
+    },
+  };
+});
 vi.mock("@/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/stores/ember")>()), holdEmberBoard: () => () => undefined }));
 // Every verb a row, a menu or a button runs (the layout verbs reach it through shell/commands.ts).
 const runs: { name: string; args: Record<string, string>; thread?: string }[] = [];
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
 const notify = vi.hoisted(() => vi.fn());
+const renameThread = vi.hoisted(() => vi.fn<(id: string, name: string) => Promise<boolean>>(() => Promise.resolve(true)));
+vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), renameThread }));
 vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify }));
 
 const { ShellSidebarList } = await import("./ShellSidebarList");
@@ -33,7 +58,7 @@ const { useThreadsStore } = await import("@/stores/threads");
 const { useProjectsStore } = await import("@/stores/projects");
 const { useSettingsStore } = await import("@/stores/settings");
 const { useShellSidebarStore } = await import("@/stores/shellSidebar");
-const { HOME, useUiStore } = await import("@/stores/ui");
+const { HOME, renameInSidebar, useUiStore } = await import("@/stores/ui");
 const { startSelectionBridge } = await import("@/stores/selectionBridge");
 const { resetNeeds, useNeedsStore } = await import("@/stores/needs");
 const { useThreadStore } = await import("@/stores/thread");
@@ -125,6 +150,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  virtual.window = Number.POSITIVE_INFINITY;
+  virtual.scrolled.length = 0;
   stop();
   cleanup();
   vi.clearAllMocks();
@@ -1135,4 +1162,61 @@ describe("dragging Snoozed and Archived rows", () => {
     expect(rowOf("s:s-8").className).not.toContain("opacity-60");
   });
 
+});
+
+describe("renaming a thread in the list (docs/notes/rename-flow.md)", () => {
+  const renames = () => renameThread.mock.calls;
+  const input = () => screen.getByTestId<HTMLInputElement>("rename-input");
+
+  it("a rename of a row outside the drawn window scrolls to it and draws it", () => {
+    virtual.window = 2;
+    render(<ShellSidebarList bodyHeight={800} />);
+    expect(rowOf("s:s-5")).toBeNull();
+    act(() => {
+      renameInSidebar("s-5");
+    });
+    expect(input().closest("[data-row-key]")?.getAttribute("data-row-key")).toBe("s:s-5");
+    expect(document.activeElement).toBe(input());
+    expect(virtual.scrolled.length).toBeGreaterThan(0);
+  });
+
+  it("the typed text, the caret and the focus survive a status change that moves the row to Working and to Needs you; Enter commits it once", () => {
+    render(<ShellSidebarList bodyHeight={800} />);
+    act(() => {
+      renameInSidebar("s-5");
+    });
+    fireEvent.change(input(), { target: { value: "Flaky WebKit run" } });
+    const busy = useThreadsStore.getState().byId["s-5"] as ThreadView;
+    act(() => {
+      useThreadsStore.setState((st) => ({ byId: { ...st.byId, "s-5": { ...busy, status: "busy", statusReason: "working", statusChangedAtMs: Date.now() } } }));
+    });
+    expect(within(screen.getByTestId("sidebar-working-rows")).getByTestId("rename-input")).toBe(input());
+    act(() => {
+      useThreadsStore.setState((st) => ({ byId: { ...st.byId, "s-5": { ...busy, status: "attention", statusReason: "permission", statusChangedAtMs: Date.now() } } }));
+    });
+    expect(input().closest("[data-row-key]")?.getAttribute("data-section")).toBe("needs");
+    expect(input().value).toBe("Flaky WebKit run");
+    expect(document.activeElement).toBe(input());
+    expect([input().selectionStart, input().selectionEnd]).not.toEqual([0, "Flaky WebKit run".length]);
+    expect(useUiStore.getState().renamingThreadId).toBe("s-5");
+    expect(renames()).toEqual([]);
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(useUiStore.getState().renamingThreadId).toBeNull();
+    expect(renames()).toEqual([["s-5", "Flaky WebKit run"]]);
+  });
+
+  it("collapsing the sidebar to the rail mid-rename ends the rename, committing the typed text", async () => {
+    const view = render(<ShellSidebarList bodyHeight={800} />);
+    act(() => {
+      renameInSidebar("s-5");
+    });
+    fireEvent.change(input(), { target: { value: "Flaky WebKit run" } });
+    act(() => {
+      useUiStore.getState().toggleSidebar();
+    });
+    view.unmount();
+    await settle();
+    expect(useUiStore.getState().renamingThreadId).toBeNull();
+    expect(renames()).toEqual([["s-5", "Flaky WebKit run"]]);
+  });
 });

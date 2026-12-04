@@ -15,6 +15,7 @@ const { threadDraftKey } = await import("@/stores/threadActions");
 const { useThreadStore } = await import("@/stores/thread");
 const { ThreadContext } = await import("./context");
 const { ThreadComposer } = await import("./ThreadComposer");
+const { useUiStore } = await import("@/stores/ui");
 
 /**
  * The thread's follow-up composer (ThreadComposer) over the mock's s-r1: its placeholder and
@@ -445,5 +446,30 @@ describe("a docked permission prompt", () => {
     await waitFor(() => {
       expect(invocationsOf("thread.respond").map((i) => i.args)).toEqual([{ id: "s-r1", request: "req-push", decision: "allow" }]);
     });
+  });
+});
+
+describe("a request for the prompt (docs/notes/rename-flow.md)", () => {
+  const frame = () => act(() => new Promise<void>((r) => requestAnimationFrame(() => {
+          r();
+        })));
+
+  it.each([
+    { name: "takes the keyboard from the field that had it", renaming: null, toPrompt: true },
+    { name: "leaves it in a sidebar rename's field, even one that had it before the request", renaming: "s-9", toPrompt: false },
+  ])("$name", async ({ renaming, toPrompt }) => {
+    const field = document.createElement("input");
+    document.body.append(field);
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    await frame();
+    field.focus();
+    act(() => {
+      useUiStore.setState((s) => ({ renamingThreadId: renaming, promptFocusSeq: s.promptFocusSeq + 1 }));
+    });
+    await frame();
+    expect(editor().contains(document.activeElement)).toBe(toPrompt);
+    expect(document.activeElement === field).toBe(!toPrompt);
+    field.remove();
+    useUiStore.setState({ renamingThreadId: null });
   });
 });

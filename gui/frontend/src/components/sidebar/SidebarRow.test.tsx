@@ -579,6 +579,77 @@ describe("SidebarRow rename field", () => {
     expect(screen.queryByTestId("rename-input")).toBeNull();
     expect(document.activeElement).toBe(list);
   });
+
+  it("caps the name at the daemon's 200 characters", () => {
+    expect(openRename({ name: "Login loop" }).maxLength).toBe(200);
+  });
+
+  describe("a field that goes away mid-rename (docs/notes/rename-flow.md)", () => {
+    const flush = () => act(() => new Promise<void>((r) => {
+          queueMicrotask(r);
+        }));
+
+    it("its row left the list (a status change into a collapsed Working): the typed text commits and the rename ends", async () => {
+      useUiStore.setState({ workingCollapsed: true });
+      onTestFinished(() => {
+        useUiStore.setState({ workingCollapsed: false });
+      });
+      const input = openRename({ name: "Login loop" });
+      fireEvent.change(input, { target: { value: "Login redirect loop" } });
+      useThreadsStore.setState({ byId: { "s-1": thread({ name: "Login loop", status: "busy", statusReason: "working" }) } });
+      cleanup();
+      await flush();
+      expect(useUiStore.getState().renamingThreadId).toBeNull();
+      expect(renameThread).toHaveBeenCalledWith("s-1", "Login redirect loop");
+    });
+
+    it("the thread was removed: nothing commits and the rename ends", async () => {
+      const input = openRename({ name: "Login loop" });
+      fireEvent.change(input, { target: { value: "Login redirect loop" } });
+      useThreadsStore.setState({ byId: {}, order: [] });
+      cleanup();
+      await flush();
+      expect(useUiStore.getState().renamingThreadId).toBeNull();
+      expect(renameThread).not.toHaveBeenCalled();
+    });
+
+    it("its row is still listed (drawn again once measured): the rename goes on, and the next field resumes it", async () => {
+      const list = document.createElement("div");
+      list.tabIndex = 0;
+      document.body.append(list);
+      onTestFinished(() => {
+        list.remove();
+      });
+      list.focus();
+      renderRow({ name: "fix the login redirect", nameProvisional: true });
+      act(() => {
+        useUiStore.setState({ renamingThreadId: "s-1" });
+      });
+      fireEvent.change(screen.getByTestId("rename-input"), { target: { value: "Login" } });
+      cleanup();
+      await flush();
+      expect(useUiStore.getState().renamingThreadId).toBe("s-1");
+      // The naming model's title lands meanwhile: an untouched commit would still not overwrite it.
+      renderRow({ name: "Fix login redirect loop", nameProvisional: false });
+      const input = screen.getByTestId<HTMLInputElement>("rename-input");
+      expect(input.value).toBe("Login");
+      expect(document.activeElement).toBe(input);
+      fireEvent.keyDown(input, { key: "Escape" });
+      expect(renameThread).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(list);
+    });
+
+    it("resumed untouched, it shows the name as it is now, and a blur commits nothing", async () => {
+      openRename({ name: "fix the login redirect", nameProvisional: true });
+      cleanup();
+      await flush();
+      renderRow({ name: "Fix login redirect loop", nameProvisional: false });
+      const input = screen.getByTestId<HTMLInputElement>("rename-input");
+      expect(input.value).toBe("Fix login redirect loop");
+      fireEvent.blur(input);
+      expect(renameThread).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("SidebarRow quiet content", () => {

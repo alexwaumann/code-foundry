@@ -1,9 +1,10 @@
-import { useImperativeHandle, useRef, type RefObject } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useCallback, useEffect, useImperativeHandle, useRef, type RefObject } from "react";
+import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { type ShellRow } from "@/lib/shellSections";
 import { cn } from "@/lib/utils";
 import { useEventsStore } from "@/stores/events";
 import { useThreadsStore } from "@/stores/threads";
+import { useUiStore } from "@/stores/ui";
 import { useShellDragStore } from "@/shell/drag/state";
 import { FOOTERS, type FooterSection, type Row } from "@/lib/tree";
 import { HEADER_HEIGHT, ONE_LINE_ROW, ROW_GAP, rowGap } from "../rowSizes";
@@ -38,6 +39,11 @@ type Panel = "main" | FooterSection;
 
 function panelOf(row: ShellRow): Panel {
   return row.section === "working" || row.section === "snoozed" || row.section === "archived" ? row.section : "main";
+}
+
+/** The row of the thread being renamed; undefined when none is (or it has no row here). */
+function renamingRow(rows: readonly ShellRow[], threadId: string | null): ShellRow | undefined {
+  return threadId === null ? undefined : rows.find((r) => r.kind === "thread" && r.threadId === threadId);
 }
 
 function estimate(row: ShellRow | undefined): number {
@@ -94,6 +100,18 @@ interface PanelRowsProps {
 /** One panel's rows in its own scroll container, virtualized; each row is measured as drawn. */
 export function PanelRows({ rows, selectedKey, cursorKey, jumps = null, onActivate, scrollTo, maxHeight, gap, paddingStart, paddingEnd, fade = false, testId, children }: PanelRowsProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // The row being renamed stays drawn when scrolled out of the window: its field keeps the
+  // rename, and its blur commits it as always (docs/notes/rename-flow.md).
+  const renaming = useUiStore((s) => s.renamingThreadId);
+  const renamingRowAt = rows.indexOf(renamingRow(rows, renaming) as ShellRow);
+  const rangeExtractor = useCallback(
+    (range: Range) => {
+      const shown = defaultRangeExtractor(range);
+      if (renamingRowAt < 0 || shown.includes(renamingRowAt)) return shown;
+      return [...shown, renamingRowAt].sort((a, b) => a - b);
+    },
+    [renamingRowAt],
+  );
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns unstable functions by design.
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -101,6 +119,7 @@ export function PanelRows({ rows, selectedKey, cursorKey, jumps = null, onActiva
     estimateSize: (i) => estimate(rows[i]),
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 10,
+    rangeExtractor,
     gap,
     paddingStart,
     paddingEnd,
@@ -195,6 +214,29 @@ export function ShellSidebarList({ bodyHeight }: { bodyHeight: number }) {
     const local = panel.rows.indexOf(row);
     if (local >= 0) panel.scrollTo.current?.(local);
   };
+
+  // A rename started off screen (cmd+R, a menu's Rename) brings its row into view, and again when
+  // the row moves to another panel; not on every list change, so the list stays put while typing.
+  const renaming = useUiStore((s) => s.renamingThreadId);
+  const renameRow = renamingRow(rows, renaming);
+  const renamePanel = renameRow === undefined ? null : panelOf(renameRow);
+  useEffect(() => {
+    if (renameRow === undefined) return;
+    scrollToRow(renameRow);
+    // TanStack Virtual corrects for a row resized above the scroll offset it last saw. The row just
+    // drawn for the field is measured again (its ResizeObserver) before the jump's scroll event
+    // reaches the virtualizer, and that correction undoes the jump. So once it has been measured
+    // (after the first frame's observers), it is scrolled to again.
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        scrollToRow(renameRow);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+    };
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [renaming, renamePanel]);
 
   const loadError = streamError ?? listError;
   const emptyText = loaded ? null : loadError ? `Cannot list threads: ${loadError}. Retrying…` : "Loading…";

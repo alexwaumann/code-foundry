@@ -28,7 +28,7 @@ const (
 	maxFirstMessage   = 1200
 	maxUserBlock      = 600
 	maxAssistantBlock = 300
-	maxNameInContext  = 200 // cleanName's limit
+	maxNameInContext  = 200 // bytes of the current name (cleanName allows maxName characters)
 )
 
 // maxNamingContext bounds threadNamingContext in bytes. The per-block caps keep every
