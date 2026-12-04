@@ -56,7 +56,7 @@ export function NotificationBell() {
             type="button"
             aria-label={label}
             className={cn(
-              "flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-label font-medium tabular-nums outline-none [--wails-draggable:no-drag] hover:bg-cf-control-hover focus-visible:ring-1 focus-visible:ring-cf-focus aria-expanded:bg-cf-control-hover",
+              "flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-body-sm font-medium tabular-nums outline-none [--wails-draggable:no-drag] hover:bg-cf-control-hover focus-visible:ring-1 focus-visible:ring-cf-focus aria-expanded:bg-cf-control-hover",
               badge ? "text-cf-text" : urgent ? "text-cf-warning-text" : "text-cf-text-secondary",
             )}
             data-testid="notification-bell"

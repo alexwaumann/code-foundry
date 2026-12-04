@@ -208,7 +208,7 @@ export function SpaceTabs({ renaming, onRenaming }: { renaming: string; onRenami
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} autoScroll={false} onDragEnd={onDragEnd}>
       <SortableContext items={[...order]} strategy={horizontalListSortingStrategy}>
-        <div role="tablist" aria-label="Spaces" className="ml-3 flex min-w-0 items-center gap-1 overflow-hidden" data-testid="space-tabs">
+        <div role="tablist" aria-label="Spaces" className="ml-2 flex min-w-0 items-center gap-1 overflow-hidden" data-testid="space-tabs">
           {order.map((id) => (
             <SpaceTab
               key={id}

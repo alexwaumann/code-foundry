@@ -30,9 +30,9 @@ describe("trafficLightGutter", () => {
 });
 
 describe("title band geometry", () => {
-  it("is the shell gap plus a pane header, centred on the header (gui/trafficlights_darwin.go has the same numbers)", () => {
+  it("is the top bar's controls with the shell gap above and below, centred on its middle (gui/trafficlights_darwin.go has the same numbers)", () => {
     expect(PANE_HEADER_HEIGHT).toBe(44);
-    expect(TITLE_BAND_HEIGHT).toBe(56);
-    expect(TITLE_BAND_CENTER).toBe(34);
+    expect(TITLE_BAND_HEIGHT).toBe(52);
+    expect(TITLE_BAND_CENTER).toBe(26);
   });
 });
