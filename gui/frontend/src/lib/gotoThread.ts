@@ -4,8 +4,8 @@
  *
  * One flat list of every thread that is not archived. Snoozed threads always come after the
  * rest; then the best match; then the threads in the current space; then the most recently
- * active. A query of digits (optionally after "#") finds the threads linked to pull requests
- * with that number instead of matching names.
+ * active. A query of digits finds the threads linked to pull requests with that number as well
+ * as names with those digits in them; after "#" it finds only the pull requests.
  */
 import { threadScore } from "./tagCandidates";
 
@@ -39,6 +39,11 @@ export function prQuery(query: string): string | null {
   return m?.[1] ?? null;
 }
 
+/** Whether a query asks for pull requests only: digits after "#". */
+function prOnly(query: string): boolean {
+  return prQuery(query) !== null && query.trim().startsWith("#");
+}
+
 /** The words' start offsets in a text (lower case letters and digits; as threadScore splits). */
 function wordStarts(lower: string): number[] {
   const starts: number[] = [];
@@ -62,24 +67,30 @@ export function nameMatch(name: string, query: string): readonly [number, number
   return at < 0 ? null : [at, at + q.length];
 }
 
+/** What of a thread's shown name (the id while unnamed) to emphasize for a query: none when the query asks for pull requests only (digits after "#"). */
+export function gotoMatch(name: string, query: string): readonly [number, number] | null {
+  return prOnly(query) ? null : nameMatch(name, query);
+}
+
 /**
  * How well a thread matches: the name as threadScore scores it (5 exact, 4 prefix, 3 word
- * prefix, 2 inside), 1 when only the place matches, 0 when nothing does. A pull request
- * query scores 2 for a linked pull request with exactly that number, 1 for one that starts
- * with it. An empty query matches every thread (1).
+ * prefix, 2 inside), 1 when only the place matches, 0 when nothing does. A query of bare
+ * digits also matches the linked pull requests: one with exactly that number scores 6, above
+ * any name (the number is the thread's own), one that starts with it 1, as a place. After
+ * "#" only the pull requests count: 2 exact, 1 prefix. An empty query matches every thread (1).
  */
 export function gotoScore(c: GotoThreadCandidate, query: string): number {
   const q = query.trim();
   if (q === "") return 1;
   const pr = prQuery(q);
-  if (pr !== null) {
-    const nums = c.prNumbers.map(String);
-    if (nums.includes(pr)) return 2;
-    return nums.some((n) => n.startsWith(pr)) ? 1 : 0;
-  }
+  const nums = pr === null ? [] : c.prNumbers.map(String);
+  const exactPr = pr !== null && nums.includes(pr);
+  const prefixPr = pr !== null && nums.some((n) => n.startsWith(pr));
+  if (prOnly(q)) return exactPr ? 2 : prefixPr ? 1 : 0;
+  if (exactPr) return 6;
   const name = threadScore(c.name || c.id, q);
   if (name > 0) return name;
-  return threadScore(c.place, q) > 0 ? 1 : 0;
+  return prefixPr || threadScore(c.place, q) > 0 ? 1 : 0;
 }
 
 /**
@@ -87,7 +98,6 @@ export function gotoScore(c: GotoThreadCandidate, query: string): number {
  * score, the current space's first, the most recently active first, then by id.
  */
 export function gotoThreads(candidates: Iterable<GotoThreadCandidate>, query: string): GotoThreadHit[] {
-  const pr = prQuery(query) !== null;
   const scored: { c: GotoThreadCandidate; score: number }[] = [];
   for (const c of candidates) {
     if (c.archived) continue;
@@ -102,5 +112,5 @@ export function gotoThreads(candidates: Iterable<GotoThreadCandidate>, query: st
       b.c.activityMs - a.c.activityMs ||
       a.c.id.localeCompare(b.c.id),
   );
-  return scored.map(({ c }) => ({ candidate: c, match: pr ? null : nameMatch(c.name || c.id, query) }));
+  return scored.map(({ c }) => ({ candidate: c, match: gotoMatch(c.name || c.id, query) }));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gotoScore, gotoThreads, nameMatch, prQuery, type GotoThreadCandidate } from "./gotoThread";
+import { gotoMatch, gotoScore, gotoThreads, nameMatch, prQuery, type GotoThreadCandidate } from "./gotoThread";
 
 function cand(id: string, over: Partial<GotoThreadCandidate> = {}): GotoThreadCandidate {
   return { id, name: id, place: "code-foundry", archived: false, snoozed: false, inCurrentSpace: true, activityMs: 0, prNumbers: [], ...over };
@@ -33,11 +33,17 @@ describe("gotoScore", () => {
     ["place only: weaker", cand("a", { name: "Fix the poll", place: "foundry-site" }), "site", 1],
     ["no project matches its place", cand("a", { name: "Scratch", place: "No project" }), "no proj", 1],
     ["unnamed: the id", cand("t-12ab", { name: "" }), "t-12", 4],
-    ["pr exact", cand("a", { prNumbers: [12, 940] }), "940", 2],
-    ["pr with #", cand("a", { prNumbers: [940] }), "#940", 2],
-    ["pr prefix", cand("a", { prNumbers: [9401] }), "940", 1],
-    ["pr not a substring", cand("a", { prNumbers: [1940] }), "940", 0],
-    ["digits never match names", cand("a", { name: "Release 940 notes" }), "940", 0],
+    ["digits: linked pr exact, above any name", cand("a", { prNumbers: [12, 940] }), "940", 6],
+    ["digits: pr prefix only", cand("a", { prNumbers: [9401] }), "940", 1],
+    ["digits: pr not a substring", cand("a", { prNumbers: [1940] }), "940", 0],
+    ["digits: in a name", cand("a", { name: "Fix issue 4521 login loop" }), "4521", 3],
+    ["digits: in a name linked to that pr", cand("a", { name: "Fix issue 4521 login loop", prNumbers: [4521] }), "4521", 6],
+    ["digits: a pr prefix, the name lacking them", cand("a", { name: "Fix the login", prNumbers: [45210] }), "4521", 1],
+    ["digits: exact name", cand("a", { name: "2026" }), "2026", 5],
+    ["digits: unnamed matches its id", cand("t-4521", { name: "" }), "4521", 3],
+    ["# pr exact", cand("a", { prNumbers: [940] }), "#940", 2],
+    ["# pr prefix", cand("a", { prNumbers: [9401] }), "#940", 1],
+    ["# never matches names", cand("a", { name: "Fix issue 4521 login loop" }), "#4521", 0],
     ["no linked pr", cand("a"), "#1", 0],
   ])("%s", (_name, c, q, want) => {
     expect(gotoScore(c, q)).toBe(want);
@@ -53,6 +59,16 @@ describe("nameMatch", () => {
     ["Palette", "  ", null],
   ] as const)("%j / %j", (name, q, want) => {
     expect(nameMatch(name, q)).toEqual(want);
+  });
+});
+
+describe("gotoMatch", () => {
+  it.each([
+    ["Fix 45 things", "#45", null],
+    ["Fix 45 things", "45", [4, 6]],
+    ["Fix #x", "#x", [4, 6]],
+  ] as const)("%j / %j", (name, q, want) => {
+    expect(gotoMatch(name, q)).toEqual(want);
   });
 });
 
@@ -87,7 +103,7 @@ describe("gotoThreads", () => {
     expect(ids(cs, "go")).toEqual(["prefix-there", "word-here", "a-tie", "b-tie", "word-there-new", "place-only", "snoozed-exact"]);
   });
 
-  it("a number finds the threads linked to that pull request, exact before prefix", () => {
+  it("a number after # finds only the threads linked to that pull request, exact before prefix", () => {
     const cs = [
       cand("prefix-new", { prNumbers: [9401], activityMs: 9 }),
       cand("exact-old", { prNumbers: [940], activityMs: 1 }),
@@ -95,7 +111,19 @@ describe("gotoThreads", () => {
       cand("named-940", { name: "940 things" }),
     ];
     expect(ids(cs, "#940")).toEqual(["exact-old", "prefix-new", "snoozed-exact"]);
-    expect(gotoThreads(cs, "940").every((h) => h.match === null)).toBe(true);
+    expect(gotoThreads(cs, "#940").every((h) => h.match === null)).toBe(true);
+  });
+
+  it("bare digits: the thread linked to that pull request, then names with them, then a pull request prefix", () => {
+    const cs = [
+      cand("prefix", { name: "Fix the login", prNumbers: [45210], activityMs: 9 }),
+      cand("named", { name: "Fix issue 4521 login loop", activityMs: 5 }),
+      cand("linked", { name: "Login loop", prNumbers: [4521], activityMs: 1 }),
+      cand("other", { name: "Unrelated" }),
+    ];
+    const hits = gotoThreads(cs, "4521");
+    expect(hits.map((h) => h.candidate.id)).toEqual(["linked", "named", "prefix"]);
+    expect(hits.map((h) => h.match)).toEqual([null, [10, 14], null]);
   });
 
   it("marks the match of a name match, and none for a place-only match", () => {
