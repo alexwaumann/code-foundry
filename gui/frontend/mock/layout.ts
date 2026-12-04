@@ -1320,6 +1320,28 @@ const ops = {
     return { space: sp.id, closed: [tab] };
   },
 
+  /**
+   * Go's close_other_tabs (internal/layout close_others.go): every tab of the tab's pane but it
+   * closes, threads among them first with their linked tabs (the mock remembers nothing, so they
+   * close; the tab kept stays). The tab kept is its pane's active tab and takes the focus when the
+   * focus was in its pane.
+   */
+  close_other_tabs(t: Tx, o: Op): Result {
+    const { sp, pane, tab: keep } = t.tab(str(o, "tab"));
+    const res: Result = { space: sp.id, pane: pane.id, tab: keep.id };
+    if ((pane.tabs ?? []).length <= 1) return res;
+    const here = sp.focus === pane.id;
+    const closing = (pane.tabs ?? []).filter((tb) => tb.id !== keep.id && tb.kind === "thread").map((tb) => tb.thread ?? "");
+    for (const p of panes(sp.root))
+      for (const x of [...(p.tabs ?? [])]) if (x.id !== keep.id && x.kind !== "thread" && p !== pane && closesWith(t, sp, x, closing)) ops.close_tab(t, { op: "close_tab", tab: x.id });
+    const gone = (pane.tabs ?? []).filter((tb) => tb.id !== keep.id);
+    pane.tabs = [keep];
+    pane.active = keep.id;
+    forget(sp, ...gone.map((tb) => tb.id));
+    if (here) focusTab(sp, pane, keep.id);
+    return { ...res, closed: gone };
+  },
+
   close_pane(t: Tx, o: Op): Result {
     const { sp, pane: target } = t.pane(str(o, "pane"));
     const own = (target.tabs ?? []).filter((tb) => tb.kind === "thread");
@@ -2204,6 +2226,8 @@ export function opFromProto(m: LayoutOp | undefined): Op {
       return { op: "close_tab", tab: c.value.tabId };
     case "closePane":
       return { op: "close_pane", pane: c.value.paneId };
+    case "closeOtherTabs":
+      return { op: "close_other_tabs", tab: c.value.tabId, record: c.value.record };
     case "setSizes":
       return { op: "set_sizes", split: c.value.splitId, sizes: [...c.value.sizes] };
     case "focusTab":
@@ -2391,7 +2415,7 @@ export class MockLayout {
    * in it (Go keeps it in the layout, internal/layout reopen.go): per space, newest first. A seed
    * or a reset forgets it.
    */
-  readonly closed = new Map<string, { pane: string; index: number; tabs: Tab[]; whole: boolean }[]>();
+  readonly closed = new Map<string, { pane: string; index: number; tabs: Tab[]; whole: boolean; at?: number[] }[]>();
   /** The first-load import ran (Layout.legacy_imported). A new database's layout has not. */
   legacyImported = false;
   /** Every ImportLegacy call, in order, with what the window sent. */

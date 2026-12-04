@@ -1991,6 +1991,7 @@ type LayoutOp struct {
 	//	*LayoutOp_SetTabParams
 	//	*LayoutOp_RenameTab
 	//	*LayoutOp_ReopenClosed
+	//	*LayoutOp_CloseOtherTabs
 	//	*LayoutOp_NewSpace
 	//	*LayoutOp_RenameSpace
 	//	*LayoutOp_RemoveSpace
@@ -2257,6 +2258,15 @@ func (x *LayoutOp) GetReopenClosed() *ReopenClosedOp {
 	return nil
 }
 
+func (x *LayoutOp) GetCloseOtherTabs() *CloseOtherTabsOp {
+	if x != nil {
+		if x, ok := x.Op.(*LayoutOp_CloseOtherTabs); ok {
+			return x.CloseOtherTabs
+		}
+	}
+	return nil
+}
+
 func (x *LayoutOp) GetNewSpace() *NewSpaceOp {
 	if x != nil {
 		if x, ok := x.Op.(*LayoutOp_NewSpace); ok {
@@ -2506,6 +2516,10 @@ type LayoutOp_ReopenClosed struct {
 	ReopenClosed *ReopenClosedOp `protobuf:"bytes,23,opt,name=reopen_closed,json=reopenClosed,proto3,oneof"`
 }
 
+type LayoutOp_CloseOtherTabs struct {
+	CloseOtherTabs *CloseOtherTabsOp `protobuf:"bytes,24,opt,name=close_other_tabs,json=closeOtherTabs,proto3,oneof"`
+}
+
 type LayoutOp_NewSpace struct {
 	NewSpace *NewSpaceOp `protobuf:"bytes,30,opt,name=new_space,json=newSpace,proto3,oneof"`
 }
@@ -2619,6 +2633,8 @@ func (*LayoutOp_SetTabParams) isLayoutOp_Op() {}
 func (*LayoutOp_RenameTab) isLayoutOp_Op() {}
 
 func (*LayoutOp_ReopenClosed) isLayoutOp_Op() {}
+
+func (*LayoutOp_CloseOtherTabs) isLayoutOp_Op() {}
 
 func (*LayoutOp_NewSpace) isLayoutOp_Op() {}
 
@@ -4077,6 +4093,63 @@ func (x *ClosePaneOp) GetRecord() bool {
 	return false
 }
 
+// CloseOtherTabsOp closes every tab of a tab's pane but that tab; each thread tab among them
+// closes as CloseThreadOp closes it (its linked tabs in its space are remembered, except the
+// tab kept).
+type CloseOtherTabsOp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The tab to keep.
+	TabId string `protobuf:"bytes,1,opt,name=tab_id,json=tabId,proto3" json:"tab_id,omitempty"`
+	// The user closed them: they go in their space's reopen history as one entry.
+	Record        bool `protobuf:"varint,2,opt,name=record,proto3" json:"record,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseOtherTabsOp) Reset() {
+	*x = CloseOtherTabsOp{}
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseOtherTabsOp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseOtherTabsOp) ProtoMessage() {}
+
+func (x *CloseOtherTabsOp) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseOtherTabsOp.ProtoReflect.Descriptor instead.
+func (*CloseOtherTabsOp) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *CloseOtherTabsOp) GetTabId() string {
+	if x != nil {
+		return x.TabId
+	}
+	return ""
+}
+
+func (x *CloseOtherTabsOp) GetRecord() bool {
+	if x != nil {
+		return x.Record
+	}
+	return false
+}
+
 // ReopenClosedOp reopens the newest entry of a space's reopen history (the tabs and panes the
 // user closed) that can still be reopened, and drops it with those before it that cannot.
 type ReopenClosedOp struct {
@@ -4092,7 +4165,7 @@ type ReopenClosedOp struct {
 
 func (x *ReopenClosedOp) Reset() {
 	*x = ReopenClosedOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[47]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4104,7 +4177,7 @@ func (x *ReopenClosedOp) String() string {
 func (*ReopenClosedOp) ProtoMessage() {}
 
 func (x *ReopenClosedOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[47]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4117,7 +4190,7 @@ func (x *ReopenClosedOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReopenClosedOp.ProtoReflect.Descriptor instead.
 func (*ReopenClosedOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{47}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ReopenClosedOp) GetSpaceId() string {
@@ -4145,7 +4218,7 @@ type SetSizesOp struct {
 
 func (x *SetSizesOp) Reset() {
 	*x = SetSizesOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[48]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4157,7 +4230,7 @@ func (x *SetSizesOp) String() string {
 func (*SetSizesOp) ProtoMessage() {}
 
 func (x *SetSizesOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[48]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4170,7 +4243,7 @@ func (x *SetSizesOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSizesOp.ProtoReflect.Descriptor instead.
 func (*SetSizesOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{48}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *SetSizesOp) GetSplitId() string {
@@ -4197,7 +4270,7 @@ type FocusTabOp struct {
 
 func (x *FocusTabOp) Reset() {
 	*x = FocusTabOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[49]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4209,7 +4282,7 @@ func (x *FocusTabOp) String() string {
 func (*FocusTabOp) ProtoMessage() {}
 
 func (x *FocusTabOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[49]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4222,7 +4295,7 @@ func (x *FocusTabOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusTabOp.ProtoReflect.Descriptor instead.
 func (*FocusTabOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{49}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *FocusTabOp) GetTabId() string {
@@ -4242,7 +4315,7 @@ type FocusPaneOp struct {
 
 func (x *FocusPaneOp) Reset() {
 	*x = FocusPaneOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[50]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4254,7 +4327,7 @@ func (x *FocusPaneOp) String() string {
 func (*FocusPaneOp) ProtoMessage() {}
 
 func (x *FocusPaneOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[50]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4267,7 +4340,7 @@ func (x *FocusPaneOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusPaneOp.ProtoReflect.Descriptor instead.
 func (*FocusPaneOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{50}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *FocusPaneOp) GetPaneId() string {
@@ -4289,7 +4362,7 @@ type SetTabParamsOp struct {
 
 func (x *SetTabParamsOp) Reset() {
 	*x = SetTabParamsOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[51]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4301,7 +4374,7 @@ func (x *SetTabParamsOp) String() string {
 func (*SetTabParamsOp) ProtoMessage() {}
 
 func (x *SetTabParamsOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[51]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4314,7 +4387,7 @@ func (x *SetTabParamsOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTabParamsOp.ProtoReflect.Descriptor instead.
 func (*SetTabParamsOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{51}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SetTabParamsOp) GetTabId() string {
@@ -4349,7 +4422,7 @@ type RenameTabOp struct {
 
 func (x *RenameTabOp) Reset() {
 	*x = RenameTabOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[52]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4361,7 +4434,7 @@ func (x *RenameTabOp) String() string {
 func (*RenameTabOp) ProtoMessage() {}
 
 func (x *RenameTabOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[52]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4374,7 +4447,7 @@ func (x *RenameTabOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameTabOp.ProtoReflect.Descriptor instead.
 func (*RenameTabOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{52}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *RenameTabOp) GetTabId() string {
@@ -4403,7 +4476,7 @@ type NewSpaceOp struct {
 
 func (x *NewSpaceOp) Reset() {
 	*x = NewSpaceOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[53]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4415,7 +4488,7 @@ func (x *NewSpaceOp) String() string {
 func (*NewSpaceOp) ProtoMessage() {}
 
 func (x *NewSpaceOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[53]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4428,7 +4501,7 @@ func (x *NewSpaceOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewSpaceOp.ProtoReflect.Descriptor instead.
 func (*NewSpaceOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{53}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *NewSpaceOp) GetName() string {
@@ -4455,7 +4528,7 @@ type RenameSpaceOp struct {
 
 func (x *RenameSpaceOp) Reset() {
 	*x = RenameSpaceOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[54]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4467,7 +4540,7 @@ func (x *RenameSpaceOp) String() string {
 func (*RenameSpaceOp) ProtoMessage() {}
 
 func (x *RenameSpaceOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[54]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4480,7 +4553,7 @@ func (x *RenameSpaceOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameSpaceOp.ProtoReflect.Descriptor instead.
 func (*RenameSpaceOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{54}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *RenameSpaceOp) GetSpaceId() string {
@@ -4510,7 +4583,7 @@ type RemoveSpaceOp struct {
 
 func (x *RemoveSpaceOp) Reset() {
 	*x = RemoveSpaceOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[55]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4522,7 +4595,7 @@ func (x *RemoveSpaceOp) String() string {
 func (*RemoveSpaceOp) ProtoMessage() {}
 
 func (x *RemoveSpaceOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[55]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4535,7 +4608,7 @@ func (x *RemoveSpaceOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSpaceOp.ProtoReflect.Descriptor instead.
 func (*RemoveSpaceOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{55}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *RemoveSpaceOp) GetSpaceId() string {
@@ -4562,7 +4635,7 @@ type ReorderSpacesOp struct {
 
 func (x *ReorderSpacesOp) Reset() {
 	*x = ReorderSpacesOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[56]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4574,7 +4647,7 @@ func (x *ReorderSpacesOp) String() string {
 func (*ReorderSpacesOp) ProtoMessage() {}
 
 func (x *ReorderSpacesOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[56]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4587,7 +4660,7 @@ func (x *ReorderSpacesOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderSpacesOp.ProtoReflect.Descriptor instead.
 func (*ReorderSpacesOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{56}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ReorderSpacesOp) GetSpaceIds() []string {
@@ -4606,7 +4679,7 @@ type SwitchSpaceOp struct {
 
 func (x *SwitchSpaceOp) Reset() {
 	*x = SwitchSpaceOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[57]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4618,7 +4691,7 @@ func (x *SwitchSpaceOp) String() string {
 func (*SwitchSpaceOp) ProtoMessage() {}
 
 func (x *SwitchSpaceOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[57]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4631,7 +4704,7 @@ func (x *SwitchSpaceOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchSpaceOp.ProtoReflect.Descriptor instead.
 func (*SwitchSpaceOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{57}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *SwitchSpaceOp) GetSpaceId() string {
@@ -4658,7 +4731,7 @@ type NewThreadOp struct {
 
 func (x *NewThreadOp) Reset() {
 	*x = NewThreadOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[58]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4670,7 +4743,7 @@ func (x *NewThreadOp) String() string {
 func (*NewThreadOp) ProtoMessage() {}
 
 func (x *NewThreadOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[58]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4683,7 +4756,7 @@ func (x *NewThreadOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewThreadOp.ProtoReflect.Descriptor instead.
 func (*NewThreadOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{58}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *NewThreadOp) GetSpaceId() string {
@@ -4728,7 +4801,7 @@ type StartDraftOp struct {
 
 func (x *StartDraftOp) Reset() {
 	*x = StartDraftOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[59]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4740,7 +4813,7 @@ func (x *StartDraftOp) String() string {
 func (*StartDraftOp) ProtoMessage() {}
 
 func (x *StartDraftOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[59]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4753,7 +4826,7 @@ func (x *StartDraftOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartDraftOp.ProtoReflect.Descriptor instead.
 func (*StartDraftOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{59}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *StartDraftOp) GetTabId() string {
@@ -4788,7 +4861,7 @@ type LabelDraftOp struct {
 
 func (x *LabelDraftOp) Reset() {
 	*x = LabelDraftOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[60]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4800,7 +4873,7 @@ func (x *LabelDraftOp) String() string {
 func (*LabelDraftOp) ProtoMessage() {}
 
 func (x *LabelDraftOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[60]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4813,7 +4886,7 @@ func (x *LabelDraftOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LabelDraftOp.ProtoReflect.Descriptor instead.
 func (*LabelDraftOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{60}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *LabelDraftOp) GetDraftId() string {
@@ -4841,7 +4914,7 @@ type ClearDraftOp struct {
 
 func (x *ClearDraftOp) Reset() {
 	*x = ClearDraftOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[61]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4853,7 +4926,7 @@ func (x *ClearDraftOp) String() string {
 func (*ClearDraftOp) ProtoMessage() {}
 
 func (x *ClearDraftOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[61]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4866,7 +4939,7 @@ func (x *ClearDraftOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearDraftOp.ProtoReflect.Descriptor instead.
 func (*ClearDraftOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{61}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ClearDraftOp) GetDraftId() string {
@@ -4886,7 +4959,7 @@ type DiscardDraftOp struct {
 
 func (x *DiscardDraftOp) Reset() {
 	*x = DiscardDraftOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[62]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4898,7 +4971,7 @@ func (x *DiscardDraftOp) String() string {
 func (*DiscardDraftOp) ProtoMessage() {}
 
 func (x *DiscardDraftOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[62]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4911,7 +4984,7 @@ func (x *DiscardDraftOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardDraftOp.ProtoReflect.Descriptor instead.
 func (*DiscardDraftOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{62}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *DiscardDraftOp) GetDraftId() string {
@@ -4932,7 +5005,7 @@ type OpenDraftOp struct {
 
 func (x *OpenDraftOp) Reset() {
 	*x = OpenDraftOp{}
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[63]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4944,7 +5017,7 @@ func (x *OpenDraftOp) String() string {
 func (*OpenDraftOp) ProtoMessage() {}
 
 func (x *OpenDraftOp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_layout_proto_msgTypes[63]
+	mi := &file_codefoundry_v1_layout_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4957,7 +5030,7 @@ func (x *OpenDraftOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenDraftOp.ProtoReflect.Descriptor instead.
 func (*OpenDraftOp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{63}
+	return file_codefoundry_v1_layout_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *OpenDraftOp) GetDraftId() string {
@@ -5121,7 +5194,7 @@ const file_codefoundry_v1_layout_proto_rawDesc = "" +
 	"\x14LegacyImportedThread\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x17\n" +
 	"\atab_ids\x18\x02 \x03(\tR\x06tabIds\x12*\n" +
-	"\x11quick_terminal_id\x18\x03 \x01(\tR\x0fquickTerminalId\"\xba\x14\n" +
+	"\x11quick_terminal_id\x18\x03 \x01(\tR\x0fquickTerminalId\"\x88\x15\n" +
 	"\bLayoutOp\x12?\n" +
 	"\vopen_thread\x18\x01 \x01(\v2\x1c.codefoundry.v1.OpenThreadOpH\x00R\n" +
 	"openThread\x12B\n" +
@@ -5154,7 +5227,8 @@ const file_codefoundry_v1_layout_proto_rawDesc = "" +
 	"\x0eset_tab_params\x18\x15 \x01(\v2\x1e.codefoundry.v1.SetTabParamsOpH\x00R\fsetTabParams\x12<\n" +
 	"\n" +
 	"rename_tab\x18\x16 \x01(\v2\x1b.codefoundry.v1.RenameTabOpH\x00R\trenameTab\x12E\n" +
-	"\rreopen_closed\x18\x17 \x01(\v2\x1e.codefoundry.v1.ReopenClosedOpH\x00R\freopenClosed\x129\n" +
+	"\rreopen_closed\x18\x17 \x01(\v2\x1e.codefoundry.v1.ReopenClosedOpH\x00R\freopenClosed\x12L\n" +
+	"\x10close_other_tabs\x18\x18 \x01(\v2 .codefoundry.v1.CloseOtherTabsOpH\x00R\x0ecloseOtherTabs\x129\n" +
 	"\tnew_space\x18\x1e \x01(\v2\x1a.codefoundry.v1.NewSpaceOpH\x00R\bnewSpace\x12B\n" +
 	"\frename_space\x18\x1f \x01(\v2\x1d.codefoundry.v1.RenameSpaceOpH\x00R\vrenameSpace\x12B\n" +
 	"\fremove_space\x18  \x01(\v2\x1d.codefoundry.v1.RemoveSpaceOpH\x00R\vremoveSpace\x12H\n" +
@@ -5279,6 +5353,9 @@ const file_codefoundry_v1_layout_proto_rawDesc = "" +
 	"\x06record\x18\x02 \x01(\bR\x06record\">\n" +
 	"\vClosePaneOp\x12\x17\n" +
 	"\apane_id\x18\x01 \x01(\tR\x06paneId\x12\x16\n" +
+	"\x06record\x18\x02 \x01(\bR\x06record\"A\n" +
+	"\x10CloseOtherTabsOp\x12\x15\n" +
+	"\x06tab_id\x18\x01 \x01(\tR\x05tabId\x12\x16\n" +
 	"\x06record\x18\x02 \x01(\bR\x06record\"M\n" +
 	"\x0eReopenClosedOp\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12 \n" +
@@ -5371,7 +5448,7 @@ func file_codefoundry_v1_layout_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_layout_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_codefoundry_v1_layout_proto_msgTypes = make([]protoimpl.MessageInfo, 69)
+var file_codefoundry_v1_layout_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
 var file_codefoundry_v1_layout_proto_goTypes = []any{
 	(LayoutDir)(0),                // 0: codefoundry.v1.LayoutDir
 	(LayoutEdge)(0),               // 1: codefoundry.v1.LayoutEdge
@@ -5422,28 +5499,29 @@ var file_codefoundry_v1_layout_proto_goTypes = []any{
 	(*SwapPaneOp)(nil),            // 46: codefoundry.v1.SwapPaneOp
 	(*CloseTabOp)(nil),            // 47: codefoundry.v1.CloseTabOp
 	(*ClosePaneOp)(nil),           // 48: codefoundry.v1.ClosePaneOp
-	(*ReopenClosedOp)(nil),        // 49: codefoundry.v1.ReopenClosedOp
-	(*SetSizesOp)(nil),            // 50: codefoundry.v1.SetSizesOp
-	(*FocusTabOp)(nil),            // 51: codefoundry.v1.FocusTabOp
-	(*FocusPaneOp)(nil),           // 52: codefoundry.v1.FocusPaneOp
-	(*SetTabParamsOp)(nil),        // 53: codefoundry.v1.SetTabParamsOp
-	(*RenameTabOp)(nil),           // 54: codefoundry.v1.RenameTabOp
-	(*NewSpaceOp)(nil),            // 55: codefoundry.v1.NewSpaceOp
-	(*RenameSpaceOp)(nil),         // 56: codefoundry.v1.RenameSpaceOp
-	(*RemoveSpaceOp)(nil),         // 57: codefoundry.v1.RemoveSpaceOp
-	(*ReorderSpacesOp)(nil),       // 58: codefoundry.v1.ReorderSpacesOp
-	(*SwitchSpaceOp)(nil),         // 59: codefoundry.v1.SwitchSpaceOp
-	(*NewThreadOp)(nil),           // 60: codefoundry.v1.NewThreadOp
-	(*StartDraftOp)(nil),          // 61: codefoundry.v1.StartDraftOp
-	(*LabelDraftOp)(nil),          // 62: codefoundry.v1.LabelDraftOp
-	(*ClearDraftOp)(nil),          // 63: codefoundry.v1.ClearDraftOp
-	(*DiscardDraftOp)(nil),        // 64: codefoundry.v1.DiscardDraftOp
-	(*OpenDraftOp)(nil),           // 65: codefoundry.v1.OpenDraftOp
-	nil,                           // 66: codefoundry.v1.LayoutDraft.ParamsEntry
-	nil,                           // 67: codefoundry.v1.LayoutTab.ParamsEntry
-	nil,                           // 68: codefoundry.v1.SnoozeThreadOp.RanEntry
-	nil,                           // 69: codefoundry.v1.SetTabParamsOp.ParamsEntry
-	nil,                           // 70: codefoundry.v1.NewThreadOp.ParamsEntry
+	(*CloseOtherTabsOp)(nil),      // 49: codefoundry.v1.CloseOtherTabsOp
+	(*ReopenClosedOp)(nil),        // 50: codefoundry.v1.ReopenClosedOp
+	(*SetSizesOp)(nil),            // 51: codefoundry.v1.SetSizesOp
+	(*FocusTabOp)(nil),            // 52: codefoundry.v1.FocusTabOp
+	(*FocusPaneOp)(nil),           // 53: codefoundry.v1.FocusPaneOp
+	(*SetTabParamsOp)(nil),        // 54: codefoundry.v1.SetTabParamsOp
+	(*RenameTabOp)(nil),           // 55: codefoundry.v1.RenameTabOp
+	(*NewSpaceOp)(nil),            // 56: codefoundry.v1.NewSpaceOp
+	(*RenameSpaceOp)(nil),         // 57: codefoundry.v1.RenameSpaceOp
+	(*RemoveSpaceOp)(nil),         // 58: codefoundry.v1.RemoveSpaceOp
+	(*ReorderSpacesOp)(nil),       // 59: codefoundry.v1.ReorderSpacesOp
+	(*SwitchSpaceOp)(nil),         // 60: codefoundry.v1.SwitchSpaceOp
+	(*NewThreadOp)(nil),           // 61: codefoundry.v1.NewThreadOp
+	(*StartDraftOp)(nil),          // 62: codefoundry.v1.StartDraftOp
+	(*LabelDraftOp)(nil),          // 63: codefoundry.v1.LabelDraftOp
+	(*ClearDraftOp)(nil),          // 64: codefoundry.v1.ClearDraftOp
+	(*DiscardDraftOp)(nil),        // 65: codefoundry.v1.DiscardDraftOp
+	(*OpenDraftOp)(nil),           // 66: codefoundry.v1.OpenDraftOp
+	nil,                           // 67: codefoundry.v1.LayoutDraft.ParamsEntry
+	nil,                           // 68: codefoundry.v1.LayoutTab.ParamsEntry
+	nil,                           // 69: codefoundry.v1.SnoozeThreadOp.RanEntry
+	nil,                           // 70: codefoundry.v1.SetTabParamsOp.ParamsEntry
+	nil,                           // 71: codefoundry.v1.NewThreadOp.ParamsEntry
 }
 var file_codefoundry_v1_layout_proto_depIdxs = []int32{
 	4,  // 0: codefoundry.v1.GetLayoutResponse.layout:type_name -> codefoundry.v1.Layout
@@ -5451,13 +5529,13 @@ var file_codefoundry_v1_layout_proto_depIdxs = []int32{
 	11, // 2: codefoundry.v1.Layout.threads:type_name -> codefoundry.v1.ThreadLayout
 	7,  // 3: codefoundry.v1.LayoutSpace.root:type_name -> codefoundry.v1.LayoutNode
 	6,  // 4: codefoundry.v1.LayoutSpace.drafts:type_name -> codefoundry.v1.LayoutDraft
-	66, // 5: codefoundry.v1.LayoutDraft.params:type_name -> codefoundry.v1.LayoutDraft.ParamsEntry
+	67, // 5: codefoundry.v1.LayoutDraft.params:type_name -> codefoundry.v1.LayoutDraft.ParamsEntry
 	8,  // 6: codefoundry.v1.LayoutNode.pane:type_name -> codefoundry.v1.LayoutPane
 	9,  // 7: codefoundry.v1.LayoutNode.split:type_name -> codefoundry.v1.LayoutSplit
 	10, // 8: codefoundry.v1.LayoutPane.tabs:type_name -> codefoundry.v1.LayoutTab
 	0,  // 9: codefoundry.v1.LayoutSplit.dir:type_name -> codefoundry.v1.LayoutDir
 	7,  // 10: codefoundry.v1.LayoutSplit.children:type_name -> codefoundry.v1.LayoutNode
-	67, // 11: codefoundry.v1.LayoutTab.params:type_name -> codefoundry.v1.LayoutTab.ParamsEntry
+	68, // 11: codefoundry.v1.LayoutTab.params:type_name -> codefoundry.v1.LayoutTab.ParamsEntry
 	12, // 12: codefoundry.v1.ThreadLayout.quick:type_name -> codefoundry.v1.QuickTerminal
 	13, // 13: codefoundry.v1.ThreadLayout.remembered:type_name -> codefoundry.v1.RememberedTab
 	10, // 14: codefoundry.v1.RememberedTab.tab:type_name -> codefoundry.v1.LayoutTab
@@ -5491,52 +5569,53 @@ var file_codefoundry_v1_layout_proto_depIdxs = []int32{
 	46, // 42: codefoundry.v1.LayoutOp.swap_pane:type_name -> codefoundry.v1.SwapPaneOp
 	47, // 43: codefoundry.v1.LayoutOp.close_tab:type_name -> codefoundry.v1.CloseTabOp
 	48, // 44: codefoundry.v1.LayoutOp.close_pane:type_name -> codefoundry.v1.ClosePaneOp
-	50, // 45: codefoundry.v1.LayoutOp.set_sizes:type_name -> codefoundry.v1.SetSizesOp
-	51, // 46: codefoundry.v1.LayoutOp.focus_tab:type_name -> codefoundry.v1.FocusTabOp
-	52, // 47: codefoundry.v1.LayoutOp.focus_pane:type_name -> codefoundry.v1.FocusPaneOp
-	53, // 48: codefoundry.v1.LayoutOp.set_tab_params:type_name -> codefoundry.v1.SetTabParamsOp
-	54, // 49: codefoundry.v1.LayoutOp.rename_tab:type_name -> codefoundry.v1.RenameTabOp
-	49, // 50: codefoundry.v1.LayoutOp.reopen_closed:type_name -> codefoundry.v1.ReopenClosedOp
-	55, // 51: codefoundry.v1.LayoutOp.new_space:type_name -> codefoundry.v1.NewSpaceOp
-	56, // 52: codefoundry.v1.LayoutOp.rename_space:type_name -> codefoundry.v1.RenameSpaceOp
-	57, // 53: codefoundry.v1.LayoutOp.remove_space:type_name -> codefoundry.v1.RemoveSpaceOp
-	58, // 54: codefoundry.v1.LayoutOp.reorder_spaces:type_name -> codefoundry.v1.ReorderSpacesOp
-	59, // 55: codefoundry.v1.LayoutOp.switch_space:type_name -> codefoundry.v1.SwitchSpaceOp
-	60, // 56: codefoundry.v1.LayoutOp.new_thread:type_name -> codefoundry.v1.NewThreadOp
-	61, // 57: codefoundry.v1.LayoutOp.start_draft:type_name -> codefoundry.v1.StartDraftOp
-	62, // 58: codefoundry.v1.LayoutOp.label_draft:type_name -> codefoundry.v1.LabelDraftOp
-	63, // 59: codefoundry.v1.LayoutOp.clear_draft:type_name -> codefoundry.v1.ClearDraftOp
-	64, // 60: codefoundry.v1.LayoutOp.discard_draft:type_name -> codefoundry.v1.DiscardDraftOp
-	65, // 61: codefoundry.v1.LayoutOp.open_draft:type_name -> codefoundry.v1.OpenDraftOp
-	35, // 62: codefoundry.v1.LayoutOp.set_quick:type_name -> codefoundry.v1.SetQuickOp
-	39, // 63: codefoundry.v1.LayoutOp.replace_terminal:type_name -> codefoundry.v1.ReplaceTerminalOp
-	40, // 64: codefoundry.v1.LayoutOp.drop_terminal:type_name -> codefoundry.v1.DropTerminalOp
-	36, // 65: codefoundry.v1.LayoutOp.set_info:type_name -> codefoundry.v1.SetInfoOp
-	37, // 66: codefoundry.v1.LayoutOp.set_collapsed:type_name -> codefoundry.v1.SetCollapsedOp
-	38, // 67: codefoundry.v1.LayoutOp.conform:type_name -> codefoundry.v1.ConformOp
-	1,  // 68: codefoundry.v1.OpenThreadOp.edge:type_name -> codefoundry.v1.LayoutEdge
-	10, // 69: codefoundry.v1.OpenSurfaceOp.tab:type_name -> codefoundry.v1.LayoutTab
-	68, // 70: codefoundry.v1.SnoozeThreadOp.ran:type_name -> codefoundry.v1.SnoozeThreadOp.RanEntry
-	10, // 71: codefoundry.v1.AddTabOp.tab:type_name -> codefoundry.v1.LayoutTab
-	1,  // 72: codefoundry.v1.SplitPaneOp.edge:type_name -> codefoundry.v1.LayoutEdge
-	10, // 73: codefoundry.v1.SplitPaneOp.tab:type_name -> codefoundry.v1.LayoutTab
-	1,  // 74: codefoundry.v1.MoveTabOp.edge:type_name -> codefoundry.v1.LayoutEdge
-	1,  // 75: codefoundry.v1.MovePaneOp.edge:type_name -> codefoundry.v1.LayoutEdge
-	69, // 76: codefoundry.v1.SetTabParamsOp.params:type_name -> codefoundry.v1.SetTabParamsOp.ParamsEntry
-	70, // 77: codefoundry.v1.NewThreadOp.params:type_name -> codefoundry.v1.NewThreadOp.ParamsEntry
-	2,  // 78: codefoundry.v1.LayoutService.Get:input_type -> codefoundry.v1.GetLayoutRequest
-	18, // 79: codefoundry.v1.LayoutService.Apply:input_type -> codefoundry.v1.ApplyLayoutRequest
-	20, // 80: codefoundry.v1.LayoutService.SetViewport:input_type -> codefoundry.v1.SetViewportRequest
-	22, // 81: codefoundry.v1.LayoutService.ImportLegacy:input_type -> codefoundry.v1.ImportLegacyRequest
-	3,  // 82: codefoundry.v1.LayoutService.Get:output_type -> codefoundry.v1.GetLayoutResponse
-	19, // 83: codefoundry.v1.LayoutService.Apply:output_type -> codefoundry.v1.ApplyLayoutResponse
-	21, // 84: codefoundry.v1.LayoutService.SetViewport:output_type -> codefoundry.v1.SetViewportResponse
-	23, // 85: codefoundry.v1.LayoutService.ImportLegacy:output_type -> codefoundry.v1.ImportLegacyResponse
-	82, // [82:86] is the sub-list for method output_type
-	78, // [78:82] is the sub-list for method input_type
-	78, // [78:78] is the sub-list for extension type_name
-	78, // [78:78] is the sub-list for extension extendee
-	0,  // [0:78] is the sub-list for field type_name
+	51, // 45: codefoundry.v1.LayoutOp.set_sizes:type_name -> codefoundry.v1.SetSizesOp
+	52, // 46: codefoundry.v1.LayoutOp.focus_tab:type_name -> codefoundry.v1.FocusTabOp
+	53, // 47: codefoundry.v1.LayoutOp.focus_pane:type_name -> codefoundry.v1.FocusPaneOp
+	54, // 48: codefoundry.v1.LayoutOp.set_tab_params:type_name -> codefoundry.v1.SetTabParamsOp
+	55, // 49: codefoundry.v1.LayoutOp.rename_tab:type_name -> codefoundry.v1.RenameTabOp
+	50, // 50: codefoundry.v1.LayoutOp.reopen_closed:type_name -> codefoundry.v1.ReopenClosedOp
+	49, // 51: codefoundry.v1.LayoutOp.close_other_tabs:type_name -> codefoundry.v1.CloseOtherTabsOp
+	56, // 52: codefoundry.v1.LayoutOp.new_space:type_name -> codefoundry.v1.NewSpaceOp
+	57, // 53: codefoundry.v1.LayoutOp.rename_space:type_name -> codefoundry.v1.RenameSpaceOp
+	58, // 54: codefoundry.v1.LayoutOp.remove_space:type_name -> codefoundry.v1.RemoveSpaceOp
+	59, // 55: codefoundry.v1.LayoutOp.reorder_spaces:type_name -> codefoundry.v1.ReorderSpacesOp
+	60, // 56: codefoundry.v1.LayoutOp.switch_space:type_name -> codefoundry.v1.SwitchSpaceOp
+	61, // 57: codefoundry.v1.LayoutOp.new_thread:type_name -> codefoundry.v1.NewThreadOp
+	62, // 58: codefoundry.v1.LayoutOp.start_draft:type_name -> codefoundry.v1.StartDraftOp
+	63, // 59: codefoundry.v1.LayoutOp.label_draft:type_name -> codefoundry.v1.LabelDraftOp
+	64, // 60: codefoundry.v1.LayoutOp.clear_draft:type_name -> codefoundry.v1.ClearDraftOp
+	65, // 61: codefoundry.v1.LayoutOp.discard_draft:type_name -> codefoundry.v1.DiscardDraftOp
+	66, // 62: codefoundry.v1.LayoutOp.open_draft:type_name -> codefoundry.v1.OpenDraftOp
+	35, // 63: codefoundry.v1.LayoutOp.set_quick:type_name -> codefoundry.v1.SetQuickOp
+	39, // 64: codefoundry.v1.LayoutOp.replace_terminal:type_name -> codefoundry.v1.ReplaceTerminalOp
+	40, // 65: codefoundry.v1.LayoutOp.drop_terminal:type_name -> codefoundry.v1.DropTerminalOp
+	36, // 66: codefoundry.v1.LayoutOp.set_info:type_name -> codefoundry.v1.SetInfoOp
+	37, // 67: codefoundry.v1.LayoutOp.set_collapsed:type_name -> codefoundry.v1.SetCollapsedOp
+	38, // 68: codefoundry.v1.LayoutOp.conform:type_name -> codefoundry.v1.ConformOp
+	1,  // 69: codefoundry.v1.OpenThreadOp.edge:type_name -> codefoundry.v1.LayoutEdge
+	10, // 70: codefoundry.v1.OpenSurfaceOp.tab:type_name -> codefoundry.v1.LayoutTab
+	69, // 71: codefoundry.v1.SnoozeThreadOp.ran:type_name -> codefoundry.v1.SnoozeThreadOp.RanEntry
+	10, // 72: codefoundry.v1.AddTabOp.tab:type_name -> codefoundry.v1.LayoutTab
+	1,  // 73: codefoundry.v1.SplitPaneOp.edge:type_name -> codefoundry.v1.LayoutEdge
+	10, // 74: codefoundry.v1.SplitPaneOp.tab:type_name -> codefoundry.v1.LayoutTab
+	1,  // 75: codefoundry.v1.MoveTabOp.edge:type_name -> codefoundry.v1.LayoutEdge
+	1,  // 76: codefoundry.v1.MovePaneOp.edge:type_name -> codefoundry.v1.LayoutEdge
+	70, // 77: codefoundry.v1.SetTabParamsOp.params:type_name -> codefoundry.v1.SetTabParamsOp.ParamsEntry
+	71, // 78: codefoundry.v1.NewThreadOp.params:type_name -> codefoundry.v1.NewThreadOp.ParamsEntry
+	2,  // 79: codefoundry.v1.LayoutService.Get:input_type -> codefoundry.v1.GetLayoutRequest
+	18, // 80: codefoundry.v1.LayoutService.Apply:input_type -> codefoundry.v1.ApplyLayoutRequest
+	20, // 81: codefoundry.v1.LayoutService.SetViewport:input_type -> codefoundry.v1.SetViewportRequest
+	22, // 82: codefoundry.v1.LayoutService.ImportLegacy:input_type -> codefoundry.v1.ImportLegacyRequest
+	3,  // 83: codefoundry.v1.LayoutService.Get:output_type -> codefoundry.v1.GetLayoutResponse
+	19, // 84: codefoundry.v1.LayoutService.Apply:output_type -> codefoundry.v1.ApplyLayoutResponse
+	21, // 85: codefoundry.v1.LayoutService.SetViewport:output_type -> codefoundry.v1.SetViewportResponse
+	23, // 86: codefoundry.v1.LayoutService.ImportLegacy:output_type -> codefoundry.v1.ImportLegacyResponse
+	83, // [83:87] is the sub-list for method output_type
+	79, // [79:83] is the sub-list for method input_type
+	79, // [79:79] is the sub-list for extension type_name
+	79, // [79:79] is the sub-list for extension extendee
+	0,  // [0:79] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_layout_proto_init() }
@@ -5577,6 +5656,7 @@ func file_codefoundry_v1_layout_proto_init() {
 		(*LayoutOp_SetTabParams)(nil),
 		(*LayoutOp_RenameTab)(nil),
 		(*LayoutOp_ReopenClosed)(nil),
+		(*LayoutOp_CloseOtherTabs)(nil),
 		(*LayoutOp_NewSpace)(nil),
 		(*LayoutOp_RenameSpace)(nil),
 		(*LayoutOp_RemoveSpace)(nil),
@@ -5599,14 +5679,14 @@ func file_codefoundry_v1_layout_proto_init() {
 	file_codefoundry_v1_layout_proto_msgTypes[39].OneofWrappers = []any{}
 	file_codefoundry_v1_layout_proto_msgTypes[41].OneofWrappers = []any{}
 	file_codefoundry_v1_layout_proto_msgTypes[43].OneofWrappers = []any{}
-	file_codefoundry_v1_layout_proto_msgTypes[51].OneofWrappers = []any{}
+	file_codefoundry_v1_layout_proto_msgTypes[52].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_layout_proto_rawDesc), len(file_codefoundry_v1_layout_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   69,
+			NumMessages:   70,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

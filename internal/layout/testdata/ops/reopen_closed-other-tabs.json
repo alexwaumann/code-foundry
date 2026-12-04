@@ -1,0 +1,92 @@
+{
+  "doc": "A close-others entry reopens as one: every tab back into its pane in its old order around the tab that stayed, the pane's old active tab focused.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Main",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-g","kind":"file","params":{"path":"/y"}},
+                {"id":"t-j","kind":"file","params":{"path":"/v"}}
+              ],
+              "active": "t-g"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a",
+        "mru": ["t-a","t-g","t-j"],
+        "closed": [
+          {
+            "pane": "p-b",
+            "tabs": [
+              {"id":"t-f","kind":"file","params":{"path":"/x"}},
+              {"id":"t-h","kind":"file","params":{"path":"/z"}},
+              {"id":"t-i","kind":"file","params":{"path":"/w"}}
+            ],
+            "index": 1,
+            "active": "t-h"
+          }
+        ]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"reopen_closed"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Main",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-f","kind":"file","params":{"path":"/x"}},
+                {"id":"t-g","kind":"file","params":{"path":"/y"}},
+                {"id":"t-h","kind":"file","params":{"path":"/z"}},
+                {"id":"t-i","kind":"file","params":{"path":"/w"}},
+                {"id":"t-j","kind":"file","params":{"path":"/v"}}
+              ],
+              "active": "t-h"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-b",
+        "mru": ["t-h","t-i","t-f","t-a","t-g","t-j"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-b","tab":"t-h"}
+}

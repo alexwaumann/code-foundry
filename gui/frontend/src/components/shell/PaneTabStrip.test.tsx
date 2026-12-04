@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import type { StatusLineKind } from "@/lib/statusLine";
@@ -14,6 +14,8 @@ vi.mock("@/shell/commands", () => ({
     return Promise.resolve(true);
   },
   focusPaneNow: () => Promise.resolve(true),
+  // The menu's Close and Close others wait for their commit before the keyboard follows (shell/tabMenuClose.ts).
+  afterRev: () => Promise.resolve(),
   runLayoutCommand: (name: string, args: Record<string, string>) => {
     calls.push([name, args.tab ?? ""]);
     return Promise.resolve({ rev: 2, changed: true });
@@ -279,5 +281,45 @@ describe("a preview tab (docs/notes/shell-model.md, \"Preview tabs\")", () => {
     pv.focus();
     fireEvent.click(pv);
     expect(calls).toEqual([["tab.focus", "t-pv"]]);
+  });
+});
+
+describe("every tab's context menu ends with Close and Close others (docs/notes/tab-close-others.md)", () => {
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  function openMenu(id: string): HTMLElement {
+    render(<PaneTabStrip paneId="p-1" focused />);
+    const el = tabs().find((t) => t.getAttribute("data-tab-id") === id);
+    if (!el) throw new Error(`no tab ${id}`);
+    fireEvent.contextMenu(el);
+    return screen.getByTestId("shell-tab-menu");
+  }
+  const items = (menu: HTMLElement) =>
+    [...menu.querySelectorAll('[role^="menuitem"], [role="separator"]')].map((e) => (e.getAttribute("role") === "separator" ? "—" : `${e.textContent}${e.getAttribute("aria-checked") === "true" ? " ✓" : ""}${e.hasAttribute("data-disabled") ? " (off)" : ""}`));
+
+  it.each([
+    ["an unlinked page", "t-prs", ["Close⌘W", "Close others"]],
+    ["a composer", "t-c", ["Close⌘W", "Close others"]],
+    ["a linked diff: its switch, then the closes", "t-d", ["Closes with thread ✓", "—", "Close⌘W", "Close others"]],
+  ])("%s", (_name, id, want) => {
+    expect(items(openMenu(id))).toEqual(want);
+  });
+
+  it("acts on the tab right-clicked, not the pane's active one", async () => {
+    fireEvent.click(within(openMenu("t-prs")).getByTestId("shell-tab-menu-close-others"));
+    await settle();
+    expect(calls).toEqual([["tab.close-others", "t-prs"]]);
+    cleanup();
+    calls.length = 0;
+    fireEvent.click(within(openMenu("t-c")).getByTestId("shell-tab-menu-close"));
+    await settle();
+    expect(calls).toEqual([["tab.close", "t-c"]]);
+  });
+
+  it("Close others is off for a tab alone in its pane", async () => {
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-prs", "prs")]), "p-1")]));
+    expect(items(openMenu("t-prs"))).toEqual(["Close⌘W", "Close others (off)"]);
   });
 });

@@ -118,6 +118,10 @@ func init() {
 	registerLayoutOp("close_pane", func(m *v1.LayoutOp) (core.Op, error) {
 		return &core.ClosePane{Pane: m.GetClosePane().GetPaneId(), Record: m.GetClosePane().GetRecord()}, nil
 	})
+	registerLayoutOp("close_other_tabs", func(m *v1.LayoutOp) (core.Op, error) {
+		o := m.GetCloseOtherTabs()
+		return &core.CloseOtherTabs{Tab: o.GetTabId(), Record: o.GetRecord()}, nil
+	})
 	registerLayoutOp("reopen_closed", func(m *v1.LayoutOp) (core.Op, error) {
 		o := m.GetReopenClosed()
 		return &core.ReopenClosed{Space: o.GetSpaceId(), Gone: append([]string(nil), o.GetGoneTabIds()...)}, nil

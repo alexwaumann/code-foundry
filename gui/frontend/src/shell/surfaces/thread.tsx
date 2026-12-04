@@ -33,7 +33,8 @@ export const threadSurface: ShellSurface = {
       <ThreadPane threadId={tab.thread} />
     </ThreadWithQuick>
   ),
-  tabMenu: (tab) => <ThreadTabMenu tab={tab} />,
+  tabMenu: (tab, closeOthers) => <ThreadTabMenu tab={tab} closeOthers={closeOthers} />,
+  tabMenuHasClose: true,
   tabMenuKeepsFocus: threadTabMenuKeepsFocus,
   useStatus: (tab) =>
     useThreadsStore((s) => {

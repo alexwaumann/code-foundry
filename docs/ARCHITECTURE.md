@@ -965,7 +965,7 @@ the CLI and a thread's model reach the same op:
 | layout | `layout.show` (`--json`), `space.list`, `tab.list` | read the layout: spaces, splits with sizes, panes, tabs, each thread's space and remembered tabs |
 | space | `space.new`, `.rename`, `.remove` (`--to` a space or `--archive` its threads; asks first), `.switch` (`--index n`), `.move` | the top bar's spaces |
 | pane | `pane.focus` and `.focus.<left/down/up/right>`, `.move.<dir>` (swap), `.move` (beside, into, the outer edge, another space), `.split`, `.close`, `.resize`, `.fullscreen`, `.collapse` | panes; the GUI passes the drawn neighbour as `--to` |
-| tab | `tab.focus`, `.move`, `.close`, `.next`, `.previous`, `.rename`, `.auto-name` | tabs; `tab.close` on a thread's tab is `thread.close` |
+| tab | `tab.focus`, `.move`, `.close`, `.close-others`, `.next`, `.previous`, `.rename`, `.auto-name` | tabs; `tab.close` on a thread's tab is `thread.close`; `tab.close-others` keeps one tab of its pane (one reopen entry; terminals among them ask) |
 | thread | `thread.open` (its tab, with its remembered tabs), `thread.close` (from its space, never archived), `thread.space.move`, `thread.new --compose <tab>` | a thread's own tab |
 | composer | `composer.new` (New thread in the shell), `composer.draft.start`, `.label`, `.clear`, `.discard`, `.open` | the composer tab and its drafts |
 | view.open | `view.open.file`, `.page`, `.diff`, `.pr`, `.gallery`, `.mcp` (`--thread`, `--pane`, `--focus`); `view.thread-diff`; `view.pullrequests`, `view.projects` | open a surface as a tab placed by the rules; the old `view.panel.<item>` names are unlisted aliases for one stable release |

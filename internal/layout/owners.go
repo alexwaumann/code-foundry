@@ -26,6 +26,7 @@ func (t *tx) owners(thread string) []string {
 type going struct {
 	closing []string
 	opening string
+	keep    string // a tab that stays open whatever closes (close_other_tabs)
 }
 
 // closesWith is the thread among g.closing whose remembered set linked tab tb joins as those
@@ -33,7 +34,7 @@ type going struct {
 // tb stays open in sp (its own tab open there and not closing, or g.opening). "" when tb stays:
 // it is not linked, no owner of it is closing, or an owner stays open.
 func (t *tx) closesWith(sp *Space, tb *Tab, g going) string {
-	if !tb.IsLinked() || tb.Stays {
+	if !tb.IsLinked() || tb.Stays || tb.ID == g.keep {
 		return "" // a tab with "Closes with thread" off stays where it is
 	}
 	with := ""

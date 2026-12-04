@@ -78,7 +78,7 @@ describe("the mock's layout ops against internal/layout's cases", () => {
     const skipped = (why: string) => cases.filter(({ c }) => notPorted(c) === why).map(({ name }) => name).sort();
     const ops = new Set(cases.filter(({ c }) => notPorted(c)?.endsWith("is a rule")).map(({ c }) => c.op.op));
     expect([...ops].sort()).toEqual(["archive_thread", "close_thread", "conform", "move_thread", "open_thread", "reopen_closed", "snooze_thread"]);
-    expect(skipped("the reopen history")).toEqual(["close_pane-record", "close_pane-record-preview", "close_tab-record", "close_tab-record-cap", "close_tab-record-empty-composer", "close_tab-record-last", "close_tab-record-preview"]);
+    expect(skipped("the reopen history")).toEqual(["close_other_tabs-record", "close_other_tabs-record-one", "close_other_tabs-with-thread", "close_pane-record", "close_pane-record-preview", "close_tab-record", "close_tab-record-cap", "close_tab-record-empty-composer", "close_tab-record-last", "close_tab-record-preview"]);
     expect(skipped("smart swap")).toEqual(["close_tab-smart-swap-on-return", "focus_tab-smart-swap", "focus_tab-smart-swap-last", "focus_tab-smart-swap-mru"]);
     // remove_space puts a moved thread's linked tabs into its set (Result.kept).
     expect(skipped("a remembered set")).toEqual(["close_pane-closes-threads", "close_pane-owner-lead-and-child", "open_surface-drops-remembered", "remove_space-default", "remove_space-keeps-linked-terminals"]);

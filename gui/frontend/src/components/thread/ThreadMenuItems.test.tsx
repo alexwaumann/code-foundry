@@ -126,11 +126,12 @@ describe("ThreadMenuItems: one list for the sidebar row and the thread header's 
     expect(entries(openRowMenu())).toEqual([...want, "—", "Fork", "Remove"]);
   });
 
-  it("a right click on the thread's tab shows the header's menu", () => {
+  it("a right click on the thread's tab shows the header's menu, with Close others after Close", () => {
     setThread({ projectIds: ["web", "api"] });
     const header = entries(openTitleMenu());
     cleanup();
-    expect(entries(openTabMenu())).toEqual(header);
+    const at = header.indexOf("Close⌘W") + 1;
+    expect(entries(openTabMenu())).toEqual([...header.slice(0, at), "Close others", ...header.slice(at)]);
   });
 
   it("Remove is in every menu: silent from the row's, toasted from the header's and the tab's", () => {

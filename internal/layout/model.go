@@ -160,7 +160,8 @@ type Closed struct {
 	// Whole: the user closed the pane with all its tabs.
 	Whole bool   `json:"whole,omitempty"`
 	Tabs  []*Tab `json:"tabs"`
-	// Index is a tab's place in its pane's strip.
+	// Index is a tab's place in its pane's strip; for several tabs (close_other_tabs), the
+	// place among them of the tab that stayed: those before it went before it.
 	Index int `json:"index,omitempty"`
 	// Active is the pane's active tab when it closed (Whole).
 	Active string `json:"active,omitempty"`
