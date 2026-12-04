@@ -80,30 +80,39 @@ for (const scheme of ["dark", "light"] as const) {
   });
 }
 
-test("keyboard: an empty editor's digits answer, a typed message keeps them, Escape hands focus back", async ({ page }) => {
+test("keyboard: the editor keeps its digits, Tab walks the card, Shift+Tab reaches the prompt whose digits answer, Escape hands focus back", async ({ page }) => {
   await openThread(page, "permission");
+  const prompt = composer(page).getByTestId("thread-permission");
   await editor(page).click();
-  await page.keyboard.type("x1");
-  await expect(page.getByTestId("composer-prompt")).toHaveAttribute("data-value", "x1");
-  await page.keyboard.press("Backspace");
-  await page.keyboard.press("Backspace");
+  // A message that starts with a digit stays a message (it once allowed the docked force-push).
+  await page.keyboard.type("1. run the tests");
+  await expect(page.getByTestId("composer-prompt")).toHaveAttribute("data-value", "1. run the tests");
   expect(await responds()).toEqual([]);
 
-  // The prompt focused: Escape returns to the editor.
-  await composer(page).getByTestId("thread-permission").focus();
+  // WebKit skips buttons on Tab: the card's own cycle reaches the pickers, and Shift+Tab comes back.
+  await page.keyboard.press("Tab");
+  await expect(composer(page).getByTestId("thread-model")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect.poll(() => editorFocused(page)).toBe(true);
+  for (let i = 0; i < "1. run the tests".length; i++) await page.keyboard.press("Backspace");
+  await expect(page.getByTestId("composer-prompt")).toHaveAttribute("data-value", "");
+
+  // Shift+Tab from the editor focuses the prompt; Escape returns to the editor.
+  await page.keyboard.press("Shift+Tab");
+  await expect(prompt).toBeFocused();
   await page.keyboard.press("Escape");
   await expect.poll(() => editorFocused(page)).toBe(true);
 
   // 3 opens the reason; Escape cancels it and nothing is sent.
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("3");
   await expect(composer(page).getByTestId("thread-deny-reason")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(composer(page).getByTestId("thread-deny-reason")).toHaveCount(0);
-  await expect(composer(page).getByTestId("thread-permission")).toBeFocused();
+  await expect(prompt).toBeFocused();
   expect(await responds()).toEqual([]);
 
-  // 2 from the (empty) editor: allow for the session.
-  await editor(page).click();
+  // 2 on the focused prompt: allow for the session, and the editor has the keyboard again.
   await page.keyboard.press("2");
   await expect.poll(responds).toEqual(["respond s-r1 allow-session req-push"]);
   await expect(page.getByTestId("composer-prompt")).toHaveAttribute("data-value", "");
@@ -112,7 +121,7 @@ test("keyboard: an empty editor's digits answer, a typed message keeps them, Esc
 
 // A failed answer bringing the prompt back with an error toast: src/stores/threadActions.test.ts ("a failed answer brings the prompt back once…"), src/stores/openRequests.test.ts and src/stores/commands.test.ts (the failure toast).
 
-// Parallel requests stacked oldest first, each answerable (the older by key from the editor), an
+// Parallel requests stacked oldest first, each answerable (the older by key while focused), an
 // Edit's change: unit-tested in src/components/thread/PendingPrompt.test.tsx.
 
 // The agent's label and answering: unit-tested in src/components/thread/PendingPrompt.test.tsx.
@@ -195,14 +204,14 @@ test("fields keep their keys: the Other field and the deny reason take digits an
 
   await openThread(page, "permission");
   const prompt = composer(page).getByTestId("thread-permission");
-  await editor(page).click();
+  await prompt.focus();
   await page.keyboard.press("3");
   const reason = prompt.getByTestId("thread-deny-reason");
   await expect(reason).toBeFocused();
   await page.keyboard.type("2 tests fail");
   await expect(reason).toHaveValue("2 tests fail");
-  // Back in the empty editor, 1 and 2 do not allow while the reason is open; 3 returns to it.
-  await editor(page).click();
+  // Back on the prompt, 1 and 2 do not allow while the reason is open; 3 returns to it.
+  await prompt.focus();
   await page.keyboard.press("1");
   await page.keyboard.press("2");
   await page.keyboard.press("3");

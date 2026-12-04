@@ -66,7 +66,11 @@ Keyboard (`promptKey`, table-tested):
   Other and focuses its field), **Enter** goes to the next question / submits (nothing until
   the current one has an answer), **Esc** skips.
 * From the editor: only while it is **empty** (text or images), digits and Enter go to the
-  oldest prompt; never Escape. A digit typed into a message stays in it.
+  oldest prompt when it is a **question**; never Escape. A digit typed into a message stays
+  in it. *Narrowed 2026-12-04 (docs/notes/composer-input-fixes.md):* a permission takes no
+  key from the editor, since one stray digit (the start of "1. run the tests") allowed a
+  force-push or made a session rule. A permission is answered with focus in it: a click, the
+  Needs you popup, or Shift+Tab from the editor (each prompt is a composer Tab stop).
 * **Escape interrupts** a running turn from the empty editor (ThreadComposer's `onEscape`)
   or anywhere else in the thread pane (the global `thread.interrupt` binding; the pane is
   focusable now, `tabIndex=-1`), only when nothing is pending and there is no text to lose.

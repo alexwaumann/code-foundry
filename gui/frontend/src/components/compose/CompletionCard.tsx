@@ -51,13 +51,14 @@ function Heading({ heading }: { heading: NonNullable<CompletionGroup["heading"]>
  * rest scroll. Rows are text only (bold label, a command's argument hint dimmer, muted
  * detail), grouped under project headings (a dot in the project's hue), "User", and a
  * running thread's "Skills" and "Claude Code"; the selected row has the accent
- * background and a ⏎. A mousedown keeps the focus in the prompt; a click inserts the
+ * background and the key that inserts it: ⏎, or ⇥ on the `#` card while Enter would send
+ * (useCompletion enterRow; the footer drops ⏎ then too). A mousedown keeps the focus in the prompt; a click inserts the
  * row. "No skills match" stands in for the rows when nothing matches, "Searching…" while
  * a slow answer is awaited. A file row's name is monospace and its path has the matched
  * characters emphasized.
  */
 export function CompletionCard({ completion, above = false }: { completion: Completion; /** Hang over the anchor instead of under it. */ above?: boolean }) {
-  const { show, label, groups, selected, listId, optionId, emptyText, select, insert } = completion;
+  const { show, label, groups, selected, enterRow, listId, optionId, emptyText, select, insert } = completion;
   const cardRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const active = show === "list" ? optionId(selected) : "";
@@ -131,8 +132,8 @@ export function CompletionCard({ completion, above = false }: { completion: Comp
                       </span>
                     )}
                     {on && (
-                      <span aria-hidden className="shrink-0 text-caption">
-                        ⏎
+                      <span aria-hidden className="shrink-0 text-caption" data-testid="completion-key">
+                        {enterRow === i ? "⏎" : "⇥"}
                       </span>
                     )}
                   </div>
@@ -148,8 +149,8 @@ export function CompletionCard({ completion, above = false }: { completion: Comp
           <Kbd size="sm">↑</Kbd>
           <Kbd size="sm">↓</Kbd> move
         </span>
-        <span className="flex items-center gap-1">
-          <Kbd size="sm">⏎</Kbd>
+        <span className="flex items-center gap-1" data-testid="completion-insert">
+          {enterRow !== null && <Kbd size="sm">⏎</Kbd>}
           <Kbd size="sm">⇥</Kbd> insert
         </span>
         <span className="flex items-center gap-1">

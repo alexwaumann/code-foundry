@@ -9,6 +9,7 @@ import { useComposerDictation } from "@/components/compose/useComposerDictation"
 import { PromptHistoryCard } from "@/components/compose/PromptHistoryCard";
 import { usePromptPicker } from "@/components/compose/usePromptHistory";
 import { ATTACHMENT_ACCEPT, Attachments, SEND_DISABLED } from "@/components/compose/Composer";
+import { cycleStops } from "@/components/compose/cycleStops";
 import { ClaudeMarkBrand } from "@/components/icons/ClaudeMark";
 import { ComposerPicker } from "@/components/compose/ComposerPicker";
 import { PromptEditor, type EditorTrigger, type PromptEditorHandle } from "@/components/compose/PromptEditor";
@@ -92,7 +93,8 @@ function useThreadSources(threadId: string) {
  * and PDF attachments, the model / effort / permission pickers, attach, Interrupt while Claude
  * works (the only Interrupt), and send. Pending permissions and questions dock into the
  * top of the card, oldest first (the card turns opaque); while the editor is empty its
- * digits (and a question's Enter) answer the oldest. Escape does not interrupt (it stopped
+ * digits and Enter answer the oldest when it is a question (a permission is answered with
+ * focus in it, Shift+Tab from the editor). Escape does not interrupt (it stopped
  * turns by accident); only the Interrupt button does. An effort change restarts Claude,
  * after the turn when one runs. The draft is the compose store's `thread:<id>`.
  */
@@ -321,6 +323,8 @@ export function ThreadComposer({
         className={cn("ccard", docked && "docked")}
         data-testid="thread-composer"
         data-dragging={dragging || undefined}
+        // Tab and Shift+Tab walk the prompts, the editor, the pickers, attach and send (WebKit skips buttons).
+        onKeyDown={cycleStops}
         // A native drop (Wails host) lands here by this id; the runtime marks the card
         // file-drop-target-active while a drag from the OS is over it (thread.css).
         {...hostFiles.dropTarget}
@@ -350,7 +354,7 @@ export function ThreadComposer({
         <div
           className="col-span-2 flex min-w-0 flex-col"
           onKeyDownCapture={(e) => {
-            // The oldest prompt takes an empty editor's digits and Enter (ahead of the editor).
+            // The oldest prompt, a question, takes an empty editor's digits and Enter (ahead of the editor).
             const take = promptKeys.current;
             if (!take || e.nativeEvent.isComposing || !(e.target instanceof HTMLElement) || !e.target.isContentEditable) return;
             if (take({ key: e.key, plain: !e.metaKey && !e.ctrlKey && !e.altKey, from: "editor", editorEmpty })) {
@@ -440,7 +444,7 @@ export function ThreadComposer({
           />
           <CompactChip threadId={threadId} />
           <div className="ml-auto flex items-center gap-0.5">
-            <DictationMic dictation={dictation} disabled={inputOff} />
+            <DictationMic dictation={dictation} disabled={inputOff} stop />
             {/* No tooltip while disabled: "Attach files" would not say why it cannot. */}
             <Tip label={inputOff ? null : attachLabel(hostFiles.hosted)}>
               <span className="flex">
@@ -448,6 +452,7 @@ export function ThreadComposer({
                   type="button"
                   disabled={inputOff}
                   aria-label={attachLabel(hostFiles.hosted)}
+                  data-compose-stop
                   data-testid="thread-attach"
                   className="flex size-7 items-center justify-center rounded-md text-cf-text-muted outline-none hover:bg-cf-control-hover hover:text-cf-text focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:pointer-events-none disabled:opacity-50"
                   onClick={() => {
@@ -479,6 +484,7 @@ export function ThreadComposer({
               type="button"
               className="intr"
               disabled={cancelling}
+              data-compose-stop
               data-testid="thread-setup-cancel"
               onClick={() => {
                 setCancelling(true);
@@ -495,6 +501,7 @@ export function ThreadComposer({
             <button
               type="button"
               className="intr"
+              data-compose-stop
               data-testid="thread-interrupt"
               onClick={() => {
                 void interruptThread(threadId);
@@ -511,6 +518,7 @@ export function ThreadComposer({
                 type="button"
                 disabled={sendOff}
                 aria-label={phase === "attaching" ? "Attaching files…" : sending ? "Sending…" : "Send"}
+                data-compose-stop
                 data-testid="thread-send"
                 data-phase={phase}
                 className={`flex size-8 items-center justify-center rounded-full bg-cf-accent text-cf-accent-foreground outline-none transition-all hover:bg-cf-accent/90 focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:pointer-events-none ${SEND_DISABLED}`}

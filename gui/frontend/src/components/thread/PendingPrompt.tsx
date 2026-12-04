@@ -36,10 +36,13 @@ import { PromptDiff } from "./PromptDiff";
 /**
  * The docked prompts (rendered threads PR 3, docs/notes/rendered-threads-3-interaction.md):
  * every pending permission request and question, oldest first, stacked at the top of the
- * composer card. Each is answerable by click or keyboard while it has focus; the oldest
- * also takes digits (and a question's Enter) from the composer's editor while the editor
- * is empty (`keysRef`, lib/threadRequest promptKey). An answer goes out through
- * thread.respond and the prompt leaves at once; it comes back if the answer fails.
+ * composer card. Each is answerable by click or keyboard while it has focus, and each is a
+ * composer Tab stop (Shift+Tab from the editor reaches it). The oldest, when a question, also
+ * takes digits and Enter from the composer's editor while the editor is empty (`keysRef`,
+ * lib/threadRequest promptKey); a permission takes no key from the editor, but still holds
+ * `keysRef` so the editor's digit cannot fall through to a question behind it. An answer
+ * goes out through thread.respond and the prompt leaves at once; it comes back if the
+ * answer fails.
  */
 
 /** Hands a key from the composer's editor to the oldest prompt; true when it took it. */
@@ -181,6 +184,7 @@ function PermissionPrompt({ r, keysRef, refocus }: PromptProps) {
       role="group"
       aria-label={`Permission request: ${r.displayName || r.toolName}`}
       data-keys-local=""
+      data-compose-stop=""
       data-testid="thread-permission"
       data-request-id={r.requestId}
       onKeyDown={onKeyDown}
@@ -362,6 +366,7 @@ function QuestionPrompt({ r, keysRef, refocus }: PromptProps) {
       role="group"
       aria-label={asker ? `Question from ${asker}` : questions.length === 1 ? "Claude's question" : "Claude's questions"}
       data-keys-local=""
+      data-compose-stop=""
       data-testid="thread-question"
       data-request-id={r.requestId}
       onKeyDown={onKeyDown}

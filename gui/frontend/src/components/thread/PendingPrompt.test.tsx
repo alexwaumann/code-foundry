@@ -108,7 +108,7 @@ interface World {
 }
 
 /** The mock's states, as the Watch's snapshot brings them. */
-function world(state: "permission" | "question" | "multi" | "parallel" | "subagent"): World {
+function world(state: "permission" | "question" | "multi" | "parallel" | "subagent" | "mixed"): World {
   ord = 0;
   const intro = text("t0", "All 412 tests pass.");
   switch (state) {
@@ -154,6 +154,12 @@ function world(state: "permission" | "question" | "multi" | "parallel" | "subage
           { requestId: "req-push", itemId: pushPerm.id, question: false, toolName: "Bash", summary: `Bash ${PUSH}` },
         ],
       };
+    }
+    case "mixed": {
+      // A permission docked ahead of a question: the editor's digit must reach neither.
+      const p = world("permission");
+      const qw = world("question");
+      return { items: [...p.items, ...qw.items.slice(1)], pending: [...p.pending, ...qw.pending] };
     }
     case "subagent": {
       const agent = tool("tu-agent", "Agent", { description: "Write the changelog entry", subagent_type: "general-purpose", prompt: "Add a CHANGELOG.md entry for the force-push fix." });
@@ -298,8 +304,53 @@ describe("the permission prompt", () => {
   });
 });
 
+describe("keys from the editor", () => {
+  it("an empty editor's digits do not answer a permission: nothing is sent and the prompt stays", () => {
+    mount(world("permission"));
+    for (const k of ["1", "2", "3", "Escape"]) expect(editorKey(k)).toBe(false);
+    expect(responds()).toEqual([]);
+    expect(prompt()).toBeTruthy();
+  });
+
+  it.each([
+    ["1", "allow"],
+    ["2", "allow-session"],
+  ])("the focused permission answers its %s", async (key, decision) => {
+    mount(world("permission"));
+    prompt().focus();
+    fireEvent.keyDown(prompt(), { key });
+    await waitFor(() => {
+      expect(responds()).toEqual([{ id: "s-r1", request: "req-push", decision }]);
+    });
+  });
+
+  it("the focused permission's 3 opens the deny reason", () => {
+    mount(world("permission"));
+    prompt().focus();
+    fireEvent.keyDown(prompt(), { key: "3" });
+    flushFrames();
+    expect(document.activeElement).toBe(screen.getByTestId("thread-deny-reason"));
+    expect(responds()).toEqual([]);
+  });
+
+  it("a permission docked ahead of a question: the editor's digit answers neither", () => {
+    mount(world("mixed"));
+    expect(screen.getByTestId("thread-prompts").getAttribute("data-count")).toBe("2");
+    expect(editorKey("1")).toBe(false);
+    expect(editorKey("Enter")).toBe(false);
+    expect(responds()).toEqual([]);
+    expect(radios().every((r) => r.getAttribute("aria-checked") !== "true")).toBe(true);
+  });
+
+  it("each prompt is a composer Tab stop", () => {
+    mount(world("mixed"));
+    expect(prompt().hasAttribute("data-compose-stop")).toBe(true);
+    expect(q().hasAttribute("data-compose-stop")).toBe(true);
+  });
+});
+
 describe("parallel requests", () => {
-  it("stack oldest first; an Edit says what it changes and shows the change; each is answerable, the older by key from the editor", async () => {
+  it("stack oldest first; an Edit says what it changes and shows the change; each is answerable, the older by key while focused", async () => {
     mount(world("parallel"));
     const stack = screen.getByTestId("thread-prompts");
     expect(stack.getAttribute("data-count")).toBe("2");
@@ -321,8 +372,11 @@ describe("parallel requests", () => {
     fireEvent.click(within(push).getByTestId("thread-permission-allow"));
     expect(screen.getByTestId("thread-prompts").getAttribute("data-count")).toBe("1");
     expect(responds()).toEqual([{ id: "s-r1", request: "req-push", decision: "allow" }]);
-    // Then the older by its key from the editor.
-    expect(editorKey("1")).toBe(true);
+    // Then the older by its key, focused (the editor's digits are not a permission's).
+    expect(editorKey("1")).toBe(false);
+    const older = screen.getByTestId("thread-permission");
+    older.focus();
+    fireEvent.keyDown(older, { key: "1" });
     await waitFor(() => {
       expect(responds()).toEqual([
         { id: "s-r1", request: "req-push", decision: "allow" },

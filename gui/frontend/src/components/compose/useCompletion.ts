@@ -144,6 +144,12 @@ export interface Completion {
   emptyText: string;
   /** Index into the flattened rows. */
   selected: number;
+  /**
+   * The row Enter inserts on the open card, for its key hints: `selected`, or for an
+   * `enterPicks` source with no arrow-key intent the row the query names. Null: Enter
+   * closes the card and sends (or the card is closed).
+   */
+  enterRow: number | null;
   listId: string;
   optionId: (index: number) => string;
   /** For the editor's aria-controls / aria-activedescendant while open. */
@@ -165,6 +171,17 @@ interface CardState {
 }
 
 const CLOSED: CardState = { key: "", memo: null, show: "none", selected: 0, moved: false };
+
+/**
+ * The row Enter inserts on an open card: the highlighted one, except that a source with
+ * `enterPicks` and no arrow-key intent takes the first row it accepts for the query (null:
+ * none, Enter closes the card and sends). The key and the card's hints both read it.
+ */
+function enterRowOf(rows: readonly CompletionItem[], c: Pick<CardState, "selected" | "moved">, query: string, picks: CompletionSource["enterPicks"]): number | null {
+  if (!picks || c.moved) return c.selected;
+  const i = rows.findIndex((item) => picks(item, query));
+  return i < 0 ? null : i;
+}
 
 /**
  * The completion card of a prompt editor: which trigger is at the caret (reported by the
@@ -242,10 +259,10 @@ export function useCompletion(
       setState((s) => ({ ...s, selected: (s.selected + (k === "down" ? 1 : n - 1)) % n, moved: true }));
       return true;
     }
-    if (k === "enter" && picks && !c.moved) {
-      // No intent to pick: the row the query names, else close and let Enter send.
-      const i = rows.findIndex((item) => picks(item, l.query));
-      if (i < 0) {
+    if (k === "enter") {
+      // An `enterPicks` source with no intent to pick and no row the query names: close and let Enter send.
+      const i = enterRowOf(rows, c, l.query, picks);
+      if (i === null) {
         setState((s) => ({ ...s, memo: dismissCard(l), show: "none" }));
         return false;
       }
@@ -264,6 +281,7 @@ export function useCompletion(
     groups: source.groups,
     emptyText: show === "searching" ? "Searching…" : source.emptyText,
     selected: cur.selected,
+    enterRow: open && live ? enterRowOf(items, cur, live.query, enterPicks) : null,
     listId,
     optionId,
     aria: open ? { controls: listId, active: optionId(cur.selected) } : null,

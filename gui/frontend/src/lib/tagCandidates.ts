@@ -7,7 +7,7 @@
  */
 import type { PullRequestView } from "@/api/gh";
 import type { ThreadView } from "@/api/threads";
-import type { CompletionItem } from "./completion";
+import type { CompletionGroup, CompletionItem } from "./completion";
 import { knownTitle, type KnownPr } from "./knownPrs";
 import { threadLabel } from "./prompt";
 import { isSnoozed } from "./snooze";
@@ -68,6 +68,26 @@ export function threadItems(rows: readonly ThreadRow[]): CompletionItem[] {
     const name = threadLabel(r.name, r.id);
     return { key: `thread:${r.id}`, label: name, detail: r.detail, tag: { tagKind: "thread", id: r.id, name } };
   });
+}
+
+/** A thread match at least this good (a word of its name starts with the query) is listed above the files. */
+export const THREAD_STRONG_MATCH = 3;
+
+/**
+ * The `@` card's groups: the threads (`rows`, best first) in a "Threads" group and the
+ * file search's groups, which get a "Files" heading once threads are listed (several
+ * projects keep their project headings). Threads lead for an empty query, with no file rows,
+ * or when the best one matches at least at a word start (`@res` → "Fix resize race" above
+ * resize.md); a thread whose name merely contains the query goes below the files, so
+ * `@read` + Enter picks README.md, not "Write thread docs".
+ */
+export function mentionGroups(rows: readonly ThreadRow[], query: string, fileGroups: readonly CompletionGroup[]): CompletionGroup[] {
+  if (rows.length === 0) return [...fileGroups];
+  const threads: CompletionGroup = { key: "\u0001threads", heading: { kind: "label", text: "Threads" }, items: threadItems(rows) };
+  const files = fileGroups.map((g) => (g.heading ? g : { ...g, heading: { kind: "label" as const, text: "Files" } }));
+  const best = rows[0];
+  const threadsLead = query === "" || !fileGroups.some((g) => g.items.length > 0) || (best !== undefined && threadScore(best.name || best.id, query) >= THREAD_STRONG_MATCH);
+  return threadsLead ? [threads, ...files] : [...files, threads];
 }
 
 // ---- pull requests ---------------------------------------------------------------------

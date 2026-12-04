@@ -79,7 +79,7 @@ const PILL_CLASS = "cf-dict-pill inline-flex h-7 shrink-0 items-center gap-2 rou
  * listening pill (pulsing dot, live levels, elapsed m:ss; a click stops), "Loading model…"
  * while a Start waits for the model, or the mic disabled with the engine's failure in its
  * tooltip. Nothing while dictation is off or has no model. `stop`: data-compose-stop for
- * the new-thread composer's Tab order.
+ * the composers' Tab order.
  */
 export function DictationMic({ dictation, disabled = false, className, stop = false }: { dictation: ComposerDictation; disabled?: boolean; className?: string; stop?: boolean }) {
   const { clientId, availability, phase } = dictation;

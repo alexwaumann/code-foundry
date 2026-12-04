@@ -10,6 +10,7 @@ import { ClaudeMarkBrand } from "@/components/icons/ClaudeMark";
 import { ComposerPicker } from "./ComposerPicker";
 import { placementCheckouts, usePlacement, usePlacementPickers, usePrimaryPicker, useProjectNames } from "./placement";
 import { CompletionCard } from "./CompletionCard";
+import { cycleStops } from "./cycleStops";
 import { DictationMic, DictationNote } from "./DictationMic";
 import { useComposerDictation } from "./useComposerDictation";
 import { PromptHistoryCard } from "./PromptHistoryCard";
@@ -236,23 +237,6 @@ export function Attachments({ draftKey, disabled, refocus }: { draftKey: string;
 
 function filesOf(list: FileList | null | undefined): File[] {
   return list ? Array.from(list) : [];
-}
-
-/**
- * Tab and Shift+Tab between the composer's stops (prompt, pickers, attach, send). WebKit
- * on macOS skips buttons on Tab unless "Keyboard navigation" is on in System Settings,
- * which would leave the pickers unreachable from the keyboard in the Wails window.
- * Past either end, Tab behaves normally.
- */
-function cycleStops(e: React.KeyboardEvent<HTMLElement>): void {
-  if (e.key !== "Tab" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-  const stops = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-compose-stop]")).filter((el) => !(el as HTMLButtonElement).disabled);
-  const i = stops.indexOf(document.activeElement as HTMLElement);
-  if (i < 0) return;
-  const next = stops[i + (e.shiftKey ? -1 : 1)];
-  if (!next) return;
-  e.preventDefault();
-  next.focus();
 }
 
 /** The send button with nothing to send: a neutral grey, not the faded accent. */

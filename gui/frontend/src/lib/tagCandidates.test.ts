@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PullRequestView } from "@/api/gh";
 import { knownPullRequests, type KnownPr, type LinkedPrRef } from "./knownPrs";
-import { PR_ROWS, prCandidates, prEnterPicks, prItems, prScore, THREAD_ROWS, threadCandidates, threadItems, threadScore, type ThreadCandidate } from "./tagCandidates";
+import type { CompletionGroup } from "./completion";
+import { mentionGroups, PR_ROWS, prCandidates, prEnterPicks, prItems, prScore, THREAD_ROWS, threadCandidates, threadItems, threadScore, type ThreadCandidate, type ThreadRow } from "./tagCandidates";
 
 const thread = (id: string, name: string, o: Partial<ThreadCandidate> = {}): ThreadCandidate => ({
   id,
@@ -77,6 +78,31 @@ describe("threadItems", () => {
     expect(threadItems([{ id: "s-1", name: 'Fix "the" race', detail: "code-foundry · Working" }])).toEqual([
       { key: "thread:s-1", label: "Fix the race", detail: "code-foundry · Working", tag: { tagKind: "thread", id: "s-1", name: "Fix the race" } },
     ]);
+  });
+});
+
+describe("mentionGroups", () => {
+  const row = (id: string, name: string): ThreadRow => ({ id, name, detail: "code-foundry · Idle" });
+  const fileGroup = (key: string, paths: string[], projectId = ""): CompletionGroup => ({
+    key,
+    heading: projectId ? { kind: "project", projectId } : null,
+    items: paths.map((p) => ({ key: `${key}/${p}`, label: p, detail: p, tag: { tagKind: "file" as const, projectId: key, path: p } })),
+  });
+  const order = (gs: CompletionGroup[]) => gs.map((g) => (g.heading?.kind === "label" ? g.heading.text : g.heading?.kind === "project" ? g.heading.projectId : null));
+  const first = (gs: CompletionGroup[]) => gs[0]?.items[0]?.label;
+
+  it.each<[string, ThreadRow[], string, CompletionGroup[], (string | null)[], string | undefined]>([
+    ["an empty query: threads first", [row("s-1", "Write thread docs")], "", [fileGroup("r", ["README.md"])], ["Threads", "Files"], "Write thread docs"],
+    ["a word-start thread beats the files", [row("s-3", "Fix resize race")], "res", [fileGroup("r", ["resize.md"])], ["Threads", "Files"], "Fix resize race"],
+    ["a thread containing the query lets the files lead", [row("s-1", "Write thread docs")], "read", [fileGroup("r", ["README.md"])], ["Files", "Threads"], "README.md"],
+    ["a weak thread and no file rows: threads only", [row("s-1", "Write thread docs")], "read", [], ["Threads"], "Write thread docs"],
+    ["a strong thread ahead of a weak one: threads first", [row("s-2", "Read the logs"), row("s-1", "Write thread docs")], "read", [fileGroup("r", ["README.md"])], ["Threads", "Files"], "Read the logs"],
+    ["files leading keep their project headings", [row("s-1", "Write thread docs")], "read", [fileGroup("a", ["README.md"], "a"), fileGroup("b", ["reader.go"], "b")], ["a", "b", "Threads"], "README.md"],
+    ["no threads: the files as they are", [], "read", [fileGroup("r", ["README.md"])], [null], "README.md"],
+  ])("%s", (_name, rows, query, files, want, top) => {
+    const gs = mentionGroups(rows, query, files);
+    expect(order(gs)).toEqual(want);
+    expect(first(gs)).toBe(top);
   });
 });
 

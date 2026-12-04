@@ -234,6 +234,30 @@ describe("useCompletion with a quiet source (the # pull requests)", () => {
     expect(t.insertTag).not.toHaveBeenCalled();
   });
 
+  it("enterRow says which row Enter inserts, the same rule the key follows", () => {
+    // #18 with #187 listed: Enter sends, no row.
+    const t = setup(HASH, prs([187, 188], "18"));
+    expect(t.c().enterRow).toBeNull();
+    // An arrow is intent: the highlighted row.
+    t.key("down");
+    expect(t.c().enterRow).toBe(1);
+    // The query changed after the arrow: intent is gone with it.
+    t.update(prs([187], "fix"), { ...HASH, query: "fix" });
+    expect(t.c().show).toBe("list");
+    expect(t.c().enterRow).toBeNull();
+    // #187 typed exactly: that row.
+    expect(setup({ ...HASH, query: "187", to: 8 }, prs([187, 1870], "187")).c().enterRow).toBe(0);
+    // A closed card: no row.
+    expect(setup({ ...HASH, query: "999" }, prs([], "999")).c().enterRow).toBeNull();
+  });
+
+  it("a source without enterPicks: Enter always inserts the highlighted row", () => {
+    const t = setup({ char: "/", query: "de", from: 0, to: 3 }, skills(3, "de"));
+    expect(t.c().enterRow).toBe(0);
+    t.key("up");
+    expect(t.c().enterRow).toBe(2);
+  });
+
   it("a pool not loaded yet: no card, Enter passes through", () => {
     const t = setup(HASH, { ...prs([], "18"), available: false });
     expect(t.c().show).toBe("none");
