@@ -54,6 +54,10 @@ func TestProjectBaseFromOrigin(t *testing.T) {
 		if got := fake.Creates[len(fake.Creates)-1]; got.BaseFromOrigin != tt.on {
 			t.Errorf("on=%v: store got BaseFromOrigin=%v", tt.on, got.BaseFromOrigin)
 		}
+		// The RPC's branch is the caller's own: the store asks origin for it first.
+		if got := fake.Creates[len(fake.Creates)-1]; !got.ProbeOrigin {
+			t.Errorf("on=%v: store got ProbeOrigin=false", tt.on)
+		}
 	}
 
 	// The request's base_from_origin (project worktree new --base-from-origin) overrides

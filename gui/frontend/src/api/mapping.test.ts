@@ -110,11 +110,11 @@ describe("project mapping", () => {
   });
 
   it("maps conflicts and the git operation in progress", () => {
-    const status = { conflicted: 2, dirty: true, operation: "rebase", operationStep: 3, operationTotal: 6 };
+    const status = { conflicted: 2, dirty: true, operation: "rebase", operationStep: 3, operationTotal: 6, operationBranch: "feat/x" };
     const r = toProjectView(create(ProjectSchema, { id: "r", worktrees: [{ projectId: "r", path: "/a", status }] }));
     expect(r.worktrees[0]?.status).toMatchObject(status);
     const idle = toProjectView(create(ProjectSchema, { id: "r", worktrees: [{ projectId: "r", path: "/a", status: {} }] }));
-    expect(idle.worktrees[0]?.status).toMatchObject({ conflicted: 0, operation: "", operationStep: 0, operationTotal: 0 });
+    expect(idle.worktrees[0]?.status).toMatchObject({ conflicted: 0, operation: "", operationStep: 0, operationTotal: 0, operationBranch: "" });
   });
 
   it("maps git, and tells a remoteless git repository from one without git", () => {

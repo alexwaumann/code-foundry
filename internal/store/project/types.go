@@ -113,7 +113,11 @@ type Status struct {
 	Operation      string
 	OperationStep  int
 	OperationTotal int
-	Error          string // last refresh error; other fields are stale when set
+	// OperationBranch is the branch a rebase in progress is rebasing (from its
+	// head-name file): HEAD is detached meanwhile, so the worktree's Branch is "".
+	// "" for any other operation and for a rebase of a detached HEAD.
+	OperationBranch string
+	Error           string // last refresh error; other fields are stale when set
 	// RefreshedAt is zero until the first refresh. After that, in a Snapshot it is the
 	// last refresh that changed something, or the last check once that is more than
 	// republishAfter newer (other refreshes that change nothing do not rebuild the
@@ -240,6 +244,14 @@ type CreateWorktreeOptions struct {
 	// first. The fetch is bounded; on failure it is logged and the existing (possibly
 	// stale) ref is used. Ignored when Branch already exists locally.
 	Fetch bool
+	// ProbeOrigin says Branch is the caller's own choice and nothing asked origin for
+	// it: when no ref here has it and no BaseRef is given, origin is asked for it (one
+	// bounded fetch, with Fetch only) before it is made new, so a branch only origin has,
+	// not fetched yet, is checked out rather than made anew from the base. A branch
+	// origin lacks is made new as before; an unreachable origin is logged, and the base
+	// is then not fetched either. ProjectService.CreateWorktree sets it; the thread store
+	// asks origin itself, and its generated names must not cost a fetch each.
+	ProbeOrigin bool
 	// Progress, when set, is told what CreateWorktree (or FetchBase) does as it does it,
 	// on the caller's goroutine. It must not block.
 	Progress func(WorktreeEvent)

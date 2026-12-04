@@ -233,6 +233,11 @@ message GitStatus {
   string operation = 14;
   int32 operation_step = 15;
   int32 operation_total = 16;
+  // The branch a rebase in progress is rebasing, from rebase-merge/head-name or
+  // rebase-apply/head-name ("feat/x"). HEAD is detached meanwhile, so the worktree's
+  // branch is empty and detached is true; this names the branch the user is on. Empty
+  // for any other operation and for a rebase of a detached HEAD.
+  string operation_branch = 17;
 }
 
 message RegisterProjectRequest {

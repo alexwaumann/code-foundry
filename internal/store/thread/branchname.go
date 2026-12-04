@@ -90,7 +90,8 @@ func (m *Manager) newBranchChoice(flag string) (branchChoice, error) {
 		bc.verbatim = flag
 	default:
 		if bc.hint = workspace.Slug(flag); bc.hint == "" {
-			return bc, fmt.Errorf("%w: branch %q has no letters or digits to make a slug of", ErrInvalidArgument, flag)
+			return bc, fmt.Errorf("%w: branch %q has no ASCII letters or digits to make a branch name from; "+
+				"type the whole branch with a slash (for example feat/%s) to use it as written", ErrInvalidArgument, flag, flag)
 		}
 	}
 	return bc, nil

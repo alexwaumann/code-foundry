@@ -102,6 +102,69 @@ func TestMergeFiles(t *testing.T) {
 	}
 }
 
+// An uncommitted rename of a file the branch changed is one entry, not the committed
+// old path beside the new one.
+func TestMergeFilesFoldsRenames(t *testing.T) {
+	tests := []struct {
+		name        string
+		committed   []nameStatus
+		uncommitted []nameStatus
+		untracked   []string
+		want        []FileChange
+	}{
+		{name: "edited on the branch, renamed in the tree",
+			committed:   []nameStatus{{status: "M", path: "a"}},
+			uncommitted: []nameStatus{{status: "R", oldPath: "a", path: "b"}},
+			want:        []FileChange{{Path: "b", OldPath: "a", Status: "R", Uncommitted: true}}},
+		{name: "added on the branch, renamed in the tree",
+			committed:   []nameStatus{{status: "A", path: "a"}},
+			uncommitted: []nameStatus{{status: "R", oldPath: "a", path: "b"}},
+			want:        []FileChange{{Path: "b", Status: "A", Uncommitted: true}}},
+		{name: "renamed on the branch, renamed again in the tree",
+			committed:   []nameStatus{{status: "R", oldPath: "a", path: "b"}},
+			uncommitted: []nameStatus{{status: "R", oldPath: "b", path: "c"}},
+			want:        []FileChange{{Path: "c", OldPath: "a", Status: "R", Uncommitted: true}}},
+		{name: "renamed on the branch, renamed back in the tree",
+			committed:   []nameStatus{{status: "R", oldPath: "a", path: "b"}},
+			uncommitted: []nameStatus{{status: "R", oldPath: "b", path: "a"}},
+			want:        []FileChange{{Path: "a", Status: "M", Uncommitted: true}}},
+		{name: "old path re-created and added",
+			committed:   []nameStatus{{status: "M", path: "a"}},
+			uncommitted: []nameStatus{{status: "R", oldPath: "a", path: "b"}, {status: "A", path: "a"}},
+			want: []FileChange{{Path: "a", Status: "A", Uncommitted: true},
+				{Path: "b", OldPath: "a", Status: "R", Uncommitted: true}}},
+		{name: "old path re-created and added, listed first",
+			committed:   []nameStatus{{status: "M", path: "a"}},
+			uncommitted: []nameStatus{{status: "A", path: "a"}, {status: "R", oldPath: "a", path: "b"}},
+			want: []FileChange{{Path: "a", Status: "A", Uncommitted: true},
+				{Path: "b", OldPath: "a", Status: "R", Uncommitted: true}}},
+		{name: "old path re-created untracked",
+			committed:   []nameStatus{{status: "M", path: "a"}},
+			uncommitted: []nameStatus{{status: "R", oldPath: "a", path: "b"}},
+			untracked:   []string{"a"},
+			want: []FileChange{{Path: "a", Status: "?", Uncommitted: true},
+				{Path: "b", OldPath: "a", Status: "R", Uncommitted: true}}},
+		{name: "a copy keeps its source",
+			committed:   []nameStatus{{status: "M", path: "a"}},
+			uncommitted: []nameStatus{{status: "C", oldPath: "a", path: "b"}},
+			want: []FileChange{{Path: "a", Status: "M"},
+				{Path: "b", OldPath: "a", Status: "C", Uncommitted: true}}},
+		{name: "a rename of a file the branch did not touch",
+			committed:   []nameStatus{{status: "M", path: "x"}},
+			uncommitted: []nameStatus{{status: "R", oldPath: "a", path: "b"}},
+			want: []FileChange{{Path: "b", OldPath: "a", Status: "R", Uncommitted: true},
+				{Path: "x", Status: "M"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, _ := mergeFiles(tt.committed, tt.uncommitted, nil, tt.untracked)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got %+v\nwant %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestCountLines(t *testing.T) {
 	dir := t.TempDir()
 	tests := []struct {
@@ -667,6 +730,41 @@ func TestWorktreeDetailFromStatus(t *testing.T) {
 	}
 	if !slices.Equal(d.Files, want) {
 		t.Errorf("files:\n got %+v\nwant %+v", d.Files, want)
+	}
+}
+
+// A file the branch edited in a commit and the working tree then renamed (git mv) is
+// listed once, under its new name.
+func TestWorktreeDetailRenameOfCommittedEdit(t *testing.T) {
+	f := newFixture(t)
+	writeFile(t, filepath.Join(f.project, "readme.txt"), "readme\none\ntwo\nthree\nfour\nfive\n")
+	git(t, f.project, "add", ".")
+	git(t, f.project, "commit", "-q", "-m", "files")
+	git(t, f.project, "push", "-q")
+	h := startHarness(t, "", Options{})
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	r, err := h.store.Register(ctx, f.project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wt, err := h.store.CreateWorktree(ctx, CreateWorktreeOptions{ProjectID: r.ID, Branch: "feat/mv"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := wt.Path
+	writeFile(t, filepath.Join(p, "readme.txt"), "readme\none\ntwo\nthree\nfour\nfive\nsix\n")
+	git(t, p, "commit", "-q", "-am", "edit")
+	git(t, p, "mv", "readme.txt", "renamed.txt")
+	if err := h.store.Refresh(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	d, err := h.store.WorktreeDetail(ctx, r.ID, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Files) != 1 || d.Files[0].Path != "renamed.txt" || d.Files[0].OldPath != "readme.txt" || d.Files[0].Status != "R" {
+		t.Errorf("files = %+v, want one R renamed.txt from readme.txt", d.Files)
 	}
 }
 

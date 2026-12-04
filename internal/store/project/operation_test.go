@@ -19,7 +19,13 @@ func TestReadOperation(t *testing.T) {
 		{"rebase merge backend", map[string]string{
 			"rebase-merge/msgnum": "3\n", "rebase-merge/end": "6\n",
 			"rebase-merge/onto": "0123abc\n", "rebase-merge/head-name": "refs/heads/feature\n",
-		}, operationInfo{Op: OpRebase, Step: 3, Total: 6}},
+		}, operationInfo{Op: OpRebase, Step: 3, Total: 6, Branch: "feature"}},
+		{"rebase merge backend on a branch with a slash", map[string]string{
+			"rebase-merge/msgnum": "1\n", "rebase-merge/end": "2\n", "rebase-merge/head-name": "refs/heads/a/b\n",
+		}, operationInfo{Op: OpRebase, Step: 1, Total: 2, Branch: "a/b"}},
+		{"rebase merge backend of a detached HEAD", map[string]string{
+			"rebase-merge/msgnum": "1\n", "rebase-merge/end": "2\n", "rebase-merge/head-name": "detached HEAD\n",
+		}, operationInfo{Op: OpRebase, Step: 1, Total: 2}},
 		{"rebase merge backend before the first pick", map[string]string{"rebase-merge/": ""}, operationInfo{Op: OpRebase}},
 		{"rebase merge backend with garbage counters", map[string]string{
 			"rebase-merge/msgnum": "x", "rebase-merge/end": "-2",
@@ -27,9 +33,18 @@ func TestReadOperation(t *testing.T) {
 		{"rebase apply backend", map[string]string{
 			"rebase-apply/next": "2\n", "rebase-apply/last": "4\n", "rebase-apply/rebasing": "",
 		}, operationInfo{Op: OpRebase, Step: 2, Total: 4}},
+		{"rebase apply backend with its branch", map[string]string{
+			"rebase-apply/next": "2\n", "rebase-apply/last": "4\n", "rebase-apply/rebasing": "", "rebase-apply/head-name": "refs/heads/a/b\n",
+		}, operationInfo{Op: OpRebase, Step: 2, Total: 4, Branch: "a/b"}},
+		{"rebase apply backend of a detached HEAD", map[string]string{
+			"rebase-apply/rebasing": "", "rebase-apply/head-name": "detached HEAD\n",
+		}, operationInfo{Op: OpRebase}},
 		{"am", map[string]string{
 			"rebase-apply/next": "1\n", "rebase-apply/last": "5\n", "rebase-apply/applying": "",
 		}, operationInfo{Op: OpAm, Step: 1, Total: 5}},
+		{"am names no branch", map[string]string{
+			"rebase-apply/applying": "", "rebase-apply/head-name": "refs/heads/main\n",
+		}, operationInfo{Op: OpAm}},
 		{"rebase wins over a merge step", map[string]string{
 			"rebase-merge/msgnum": "2", "rebase-merge/end": "2", "MERGE_HEAD": "abc\n",
 		}, operationInfo{Op: OpRebase, Step: 2, Total: 2}},
@@ -130,12 +145,13 @@ func TestOperationStateThroughWatcher(t *testing.T) {
 	h.fsChanged()
 	h.waitFor("rebase in progress", worktreeUpdated(w.Path, func(w Worktree) bool {
 		s := w.Status
-		return s.Operation == OpRebase && s.OperationStep == 1 && s.OperationTotal == 2 && s.Conflicted == 1
+		return s.Operation == OpRebase && s.OperationStep == 1 && s.OperationTotal == 2 && s.Conflicted == 1 &&
+			s.OperationBranch == "feat" && w.Detached && w.Branch == ""
 	}))
 	git(t, w.Path, "rebase", "--abort")
 	h.fsChanged()
 	h.waitFor("rebase cleared", worktreeUpdated(w.Path, func(w Worktree) bool {
-		return w.Status.Operation == "" && w.Status.OperationStep == 0 && w.Branch == "feat"
+		return w.Status.Operation == "" && w.Status.OperationStep == 0 && w.Status.OperationBranch == "" && w.Branch == "feat"
 	}))
 
 	// Main worktree: a conflicting merge.

@@ -630,8 +630,13 @@ type GitStatus struct {
 	Operation      string `protobuf:"bytes,14,opt,name=operation,proto3" json:"operation,omitempty"`
 	OperationStep  int32  `protobuf:"varint,15,opt,name=operation_step,json=operationStep,proto3" json:"operation_step,omitempty"`
 	OperationTotal int32  `protobuf:"varint,16,opt,name=operation_total,json=operationTotal,proto3" json:"operation_total,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The branch a rebase in progress is rebasing, from rebase-merge/head-name or
+	// rebase-apply/head-name ("feat/x"). HEAD is detached meanwhile, so the worktree's
+	// branch is empty and detached is true; this names the branch the user is on. Empty
+	// for any other operation and for a rebase of a detached HEAD.
+	OperationBranch string `protobuf:"bytes,17,opt,name=operation_branch,json=operationBranch,proto3" json:"operation_branch,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GitStatus) Reset() {
@@ -774,6 +779,13 @@ func (x *GitStatus) GetOperationTotal() int32 {
 		return x.OperationTotal
 	}
 	return 0
+}
+
+func (x *GitStatus) GetOperationBranch() string {
+	if x != nil {
+		return x.OperationBranch
+	}
+	return ""
 }
 
 type RegisterProjectRequest struct {
@@ -5173,7 +5185,7 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"\amanaged\x18\t \x01(\bR\amanaged\x12\x16\n" +
 	"\x06landed\x18\n" +
 	" \x01(\bR\x06landed\x12%\n" +
-	"\x0ecleanup_reason\x18\v \x01(\tR\rcleanupReason\"\xfb\x03\n" +
+	"\x0ecleanup_reason\x18\v \x01(\tR\rcleanupReason\"\xa6\x04\n" +
 	"\tGitStatus\x12\x1a\n" +
 	"\bupstream\x18\x01 \x01(\tR\bupstream\x12\x14\n" +
 	"\x05ahead\x18\x02 \x01(\x05R\x05ahead\x12\x16\n" +
@@ -5195,7 +5207,8 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"\x05error\x18\r \x01(\tR\x05error\x12\x1c\n" +
 	"\toperation\x18\x0e \x01(\tR\toperation\x12%\n" +
 	"\x0eoperation_step\x18\x0f \x01(\x05R\roperationStep\x12'\n" +
-	"\x0foperation_total\x18\x10 \x01(\x05R\x0eoperationTotal\",\n" +
+	"\x0foperation_total\x18\x10 \x01(\x05R\x0eoperationTotal\x12)\n" +
+	"\x10operation_branch\x18\x11 \x01(\tR\x0foperationBranch\",\n" +
 	"\x16RegisterProjectRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"L\n" +
 	"\x17RegisterProjectResponse\x121\n" +

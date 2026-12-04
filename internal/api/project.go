@@ -129,6 +129,7 @@ func (h *Project) CreateWorktree(ctx context.Context, req *connect.Request[v1.Cr
 	opts := project.CreateWorktreeOptions{
 		ProjectID: m.GetProjectId(), Branch: m.GetBranch(), BaseRef: m.GetBaseRef(),
 		Fetch: m.GetFetch(), BaseFromOrigin: h.fromOrigin(),
+		ProbeOrigin: true, // the branch is the caller's own: ask origin before making it new
 	}
 	if m.BaseFromOrigin != nil { // project worktree new --base-from-origin
 		opts.BaseFromOrigin = m.GetBaseFromOrigin()
@@ -303,7 +304,7 @@ func gitStatusToProto(s project.Status) *v1.GitStatus {
 		Conflicted: int32(s.Conflicted), Dirty: s.Dirty,
 		BaseRef: s.BaseRef, BaseAhead: int32(s.BaseAhead), BaseBehind: int32(s.BaseBehind),
 		Operation: s.Operation, OperationStep: int32(s.OperationStep), OperationTotal: int32(s.OperationTotal),
-		Error: s.Error,
+		OperationBranch: s.OperationBranch, Error: s.Error,
 	}
 	st.RefreshedAt = timestamp(s.RefreshedAt)
 	return st

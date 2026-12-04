@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -44,6 +45,49 @@ func TestResolveProjectByPathInAnotherCase(t *testing.T) {
 		got, err := ResolveProject(pf.Snapshot(), tt.ref)
 		if err != nil || got.ID != tt.want {
 			t.Errorf("ResolveProject(%q) = %q, %v; want %q", tt.ref, got.ID, err, tt.want)
+		}
+	}
+}
+
+// A slug folds accented Latin letters instead of dropping them, and stays ASCII.
+func TestSlug(t *testing.T) {
+	long := strings.Repeat("é", 70)
+	tests := []struct{ name, in, want string }{
+		{"plain", "Add Filter!", "add-filter"},
+		{"accent", "café menu", "cafe-menu"},
+		{"sharp s", "Größe", "grosse"},
+		{"letters with no mark", "Ærø", "aero"},
+		{"several", "naïve façade", "naive-facade"},
+		{"decomposed input", "cafe\u0301 menu", "cafe-menu"},
+		{"polish l", "Łódź", "lodz"},
+		{"no ascii form", "фича", ""},
+		{"no ascii form and a digit", "фича-2", "2"},
+		{"cap after folding", long, strings.Repeat("e", 60)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Slug(tt.in); got != tt.want {
+				t.Errorf("Slug(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFold(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"café", "cafe"},
+		{"CAFÉ", "CAFE"},
+		{"Straße", "Strasse"},
+		{"Œuvre", "OEuvre"},
+		{"Þór", "THor"},
+		{"ıi", "ii"},
+		{"фича", "фича"},
+		{"日本", "日本"},
+		{"plain-ascii 12", "plain-ascii 12"},
+	}
+	for _, tt := range tests {
+		if got := Fold(tt.in); got != tt.want {
+			t.Errorf("Fold(%q) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
 }

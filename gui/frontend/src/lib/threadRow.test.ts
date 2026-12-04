@@ -10,6 +10,8 @@ const projects: ProjectLookup & { order: string[] } = {
         { path: "/src/web", branch: "main", head: "aaaaaaa1", isMain: true },
         { path: "/wt/web/cf-login", branch: "cf/login", head: "bbbbbbb2", isMain: false },
         { path: "/wt/web/detached", branch: "", head: "c0ffee0012", isMain: false },
+        // Mid-rebase: HEAD is detached, the daemon names the branch being rebased.
+        { path: "/wt/web/rebasing", branch: "", head: "5a53c56789", isMain: false, status: { operationBranch: "chore/cafe-menu" } },
       ],
     },
     api: { name: "api", worktrees: [{ path: "/wt/api/cf-login", branch: "cf/login", head: "ddddddd4" }] },
@@ -58,6 +60,7 @@ describe("threadRowModel", () => {
       { project: "api", branch: "cf/login", set: "w-gone" },
     ],
     ["a detached head shows the short head", { projectId: "web", worktreePath: "/wt/web/detached", workspaceId: "", pendingWorktreePath: "" }, { project: "web", branch: "c0ffee0", worktree: true }],
+    ["mid-rebase shows the branch being rebased, not the head", { projectId: "web", worktreePath: "/wt/web/rebasing", workspaceId: "", pendingWorktreePath: "" }, { project: "web", branch: "chore/cafe-menu", worktree: true }],
     ["an unknown project falls back to its id and the path", { projectId: "gone", worktreePath: "/elsewhere/thing", workspaceId: "", pendingWorktreePath: "" }, { project: "gone", branch: "thing", worktree: false }],
     [
       "an older row without a project id inside a project is placed by its path",

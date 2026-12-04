@@ -87,6 +87,7 @@ Known directories per git project (`<common>` = `<main>/.git`):
 | `<common>/worktrees/<name>/logs` | `HEAD` → status(that worktree) |
 | each worktree root | **anything at any depth** except the root's `.git` → status(that worktree) |
 | a project without git (its directory) | `.git` created or renamed in → reconcile (`git init` outside the app). Nothing else |
+| a project whose last reconcile failed (its directory, which may not exist; in the stream's paths) | the directory itself created, removed, renamed or written, or **anything at any depth** below it → reconcile (re-cloned, moved back, a parent moved back, or a half-written `.git` still settling). Attribute-only → nothing. A rescan at it → the reconcile alone. Added 2026-12-04 (`fuzz-2026-12-04-project-git.md`) |
 | a known directory itself removed or renamed | → reconcile (worktree deleted by hand, project moved) |
 | `MustScanSubDirs` / `KernelDropped` / `UserDropped` / `RootChanged` / `Mount` / `Unmount` | → reconcile every project with a known directory at, above, or below the event path, and refresh the worktrees whose events may be lost: a worktree root at or below the path, or the one whose tree the path is in; every worktree of the project when a git admin dir is at or below the path or the path is inside one (`rescanKeys`, `project-rescan-idle-poll.md`) |
 
@@ -126,7 +127,9 @@ in a project without git.
   routed). Rare; the poll re-resolves the base each round.
 * Local branch refs moving without HEAD moving (`git branch -f other`). They do not
   change any worktree's status.
-* A project in error has no routes until the poll's reconcile recovers it.
+* ~~A project in error has no routes until the poll's reconcile recovers it.~~ Since
+  2026-12-04 a project in error keeps one route, its directory (`wkErrorRoot`), so its
+  return reconciles at once; the poll stays the backstop.
 
 ## Measurements
 

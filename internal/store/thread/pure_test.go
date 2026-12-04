@@ -203,6 +203,8 @@ func TestSlugify(t *testing.T) {
 		"Add README usage section for tests": "add-readme-usage-section-for-tests",
 		"":                                   "",
 		"!!!":                                "",
+		"Café menu für Jürgen":               "cafe-menu-fur-jurgen",
+		"фича":                               "",
 	}
 	for in, want := range tests {
 		if got := slugify(in); got != want {

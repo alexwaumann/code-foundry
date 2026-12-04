@@ -31,6 +31,7 @@ const (
 	wkLinkedLogs                        // <common>/worktrees/<name>/logs
 	wkRoot                              // a worktree's root directory
 	wkPlainRoot                         // a project without git: its directory (nogit.go)
+	wkErrorRoot                         // a project whose last reconcile failed: its directory, which may not exist
 )
 
 func (k watchKind) String() string {
@@ -51,6 +52,8 @@ func (k watchKind) String() string {
 		return "root"
 	case wkPlainRoot:
 		return "plain-root"
+	case wkErrorRoot:
+		return "error-root"
 	}
 	return fmt.Sprintf("watchKind(%d)", k)
 }
@@ -59,8 +62,10 @@ func (k watchKind) String() string {
 // only one on its direct entries. A worktree's files are its whole tree, and a
 // remote-tracking ref may live in a subdirectory (origin/alex/foo). The admin dirs'
 // subtrees (objects/, refs/heads/, logs/refs/, the contents of rebase-merge/) never
-// change a status on their own.
-func recursive(k watchKind) bool { return k == wkRoot || k == wkRemoteRefs }
+// change a status on their own. A failed project's directory counts whole: a re-clone's
+// first reconcile can run while .git is half written, and only the writes below it that
+// follow retry it.
+func recursive(k watchKind) bool { return k == wkRoot || k == wkRemoteRefs || k == wkErrorRoot }
 
 // watchTarget is what a known directory belongs to.
 type watchTarget struct {
@@ -179,6 +184,8 @@ func classify(kind watchKind, name string, o op) action {
 		if name == ".git" && o.has(opCreate|opRename) {
 			return actReconcile // `git init` run outside the app
 		}
+	case wkErrorRoot:
+		return actReconcile // the directory came back (re-cloned, moved back) or is being written
 	}
 	return actNone
 }
@@ -188,7 +195,8 @@ func classify(kind watchKind, name string, o op) action {
 // project's desiredWatches.
 //
 //   - A known directory itself removed or renamed: reconcile (a worktree deleted by
-//     hand, a project moved).
+//     hand, a project moved). A failed project's directory reconciles on any change
+//     to it but an attribute-only one: a re-clone creates it.
 //   - Otherwise the nearest known directory above path decides, through classify on
 //     path's base name. Nearest wins: <main>/.git/HEAD belongs to the common dir, not
 //     the main worktree, and a file in a worktree nested inside the main checkout
@@ -196,7 +204,7 @@ func classify(kind watchKind, name string, o op) action {
 //   - A path deeper than a direct entry counts only below a recursive kind.
 //   - No known directory above path: nothing.
 func route(dirs map[string]watchTarget, path string, o op) (watchTarget, action) {
-	if t, ok := dirs[path]; ok && o.has(opRemove|opRename) {
+	if t, ok := dirs[path]; ok && (o.has(opRemove|opRename) || (t.kind == wkErrorRoot && o != opChmod)) {
 		return t, actReconcile
 	}
 	name := filepath.Base(path)
@@ -308,7 +316,8 @@ func eventKeys(dirs map[string]watchTarget, path string, flags fsevents.EventFla
 //   - a git admin directory (the common dir, its logs, remote refs, worktrees/, a linked
 //     worktree's admin dir): every worktree of the project, since a dropped
 //     packed-refs, config or remote-ref event can change any of them;
-//   - a project without git: nothing beyond the reconcile.
+//   - a project without git, or one whose last reconcile failed: nothing beyond the
+//     reconcile.
 //
 // So a rescan at the managed worktree root refreshes the worktrees under it, not the
 // main checkouts, and one inside a worktree's node_modules refreshes that worktree.
@@ -336,7 +345,7 @@ func rescanKeys(dirs map[string]watchTarget, path string) []jobKey {
 			}
 		case t.kind == wkRoot:
 			c.statuses[t.wtPath] = true
-		case t.kind != wkPlainRoot:
+		case t.kind != wkPlainRoot && t.kind != wkErrorRoot:
 			c.all = true
 		}
 	}
@@ -351,7 +360,7 @@ func rescanKeys(dirs map[string]watchTarget, path string) []jobKey {
 			switch t := dirs[c.nearest]; t.kind {
 			case wkRoot:
 				c.statuses[t.wtPath] = true
-			case wkPlainRoot:
+			case wkPlainRoot, wkErrorRoot:
 			default:
 				c.all = true
 			}
@@ -477,12 +486,13 @@ func desiredWatches(projectID, mainPath, commonDir string, wts []watchWorktree) 
 }
 
 // streamRoots returns the stream's paths: the minimal set of directories, none inside
-// another, covering every worktree root and project directory in dirs plus extra (the
+// another, covering every worktree root and project directory in dirs (a failed
+// project's too, which may not exist: FSEvents reports it appearing) plus extra (the
 // managed worktree root). Sorted, so equal sets compare equal.
 func streamRoots(dirs map[string]watchTarget, extra ...string) []string {
 	var cand []string
 	for d, t := range dirs {
-		if t.kind == wkRoot || t.kind == wkPlainRoot {
+		if t.kind == wkRoot || t.kind == wkPlainRoot || t.kind == wkErrorRoot {
 			cand = append(cand, d)
 		}
 	}

@@ -118,10 +118,15 @@ func TestNewBranchChoice(t *testing.T) {
 	tests := []struct {
 		flag, wantVerbatim, wantHint string
 		wantErr                      error
+		wantMsg                      string
 	}{
 		{flag: ""},
 		{flag: " alex/JIRA-12 ", wantVerbatim: "alex/JIRA-12"},
 		{flag: "Add Filter!", wantHint: "add-filter"},
+		{flag: "café menu", wantHint: "cafe-menu"},
+		{flag: "feat/фича", wantVerbatim: "feat/фича"},
+		{flag: "фича", wantErr: ErrInvalidArgument,
+			wantMsg: `invalid argument: branch "фича" has no ASCII letters or digits to make a branch name from; type the whole branch with a slash (for example feat/фича) to use it as written`},
 		{flag: "!!!", wantErr: ErrInvalidArgument},
 		{flag: "-x/y", wantErr: ErrInvalidArgument},
 		{flag: "a b/c", wantErr: ErrInvalidArgument},
@@ -132,6 +137,9 @@ func TestNewBranchChoice(t *testing.T) {
 			bc, err := m.newBranchChoice(tt.flag)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+			}
+			if tt.wantMsg != "" && err.Error() != tt.wantMsg {
+				t.Errorf("err = %q, want %q", err, tt.wantMsg)
 			}
 			if err == nil && (bc.verbatim != tt.wantVerbatim || bc.hint != tt.wantHint || bc.cfg != DefaultBranchNaming()) {
 				t.Errorf("choice = %+v", bc)

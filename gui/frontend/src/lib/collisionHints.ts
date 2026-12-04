@@ -20,6 +20,8 @@ export interface HintWorktree {
   branch: string;
   head: string;
   isMain: boolean;
+  /** The branch a rebase in progress is rebasing (branch is "" meanwhile). */
+  status?: { operationBranch?: string };
 }
 
 export interface HintProject {
@@ -112,11 +114,11 @@ function branchWorktree(p: HintProject, branch: string): HintWorktree | undefine
   return p.worktrees.find((x) => !x.isMain && x.branch === branch);
 }
 
-/** The branch a checkout is on ("" for a plain folder, the short head when detached). */
+/** The branch a checkout is on ("" for a plain folder; mid-rebase the branch being rebased; the short head when detached). */
 function branchAt(p: HintProject | undefined, path: string): string {
   if (!p?.git) return "";
   const w = p.worktrees.find((x) => x.path === path);
-  return w ? w.branch || w.head.slice(0, 7) : "";
+  return w ? w.branch || w.status?.operationBranch || w.head.slice(0, 7) : "";
 }
 
 function samePath(a: string, b: string): boolean {

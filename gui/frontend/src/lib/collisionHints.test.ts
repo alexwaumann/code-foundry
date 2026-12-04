@@ -194,6 +194,12 @@ describe("unshownHints", () => {
 });
 
 describe("collisions", () => {
+  it("mid-rebase names the branch being rebased, not the detached head", () => {
+    const rebasing: HintProjects = {
+      web: { name: "web", git: true, path: "/src/web", worktrees: [{ path: "/src/web", branch: "", head: "5a53c5678", isMain: true, status: { operationBranch: "main" } }] },
+    };
+    expect(collisions({ checkouts: [{ projectId: "web", path: "/src/web" }], worktreeMode: false }, [thread({})], rebasing)[0]?.branch).toBe("main");
+  });
   it("names the project, the checkout's branch, the thread and whether it works", () => {
     expect(collisions({ checkouts: [{ projectId: "web", path: "/src/web" }], worktreeMode: false }, [thread({ working: true })], projects)).toEqual([
       { projectId: "web", project: "web", branch: "main", thread: "Fix login", working: true, folder: false },
