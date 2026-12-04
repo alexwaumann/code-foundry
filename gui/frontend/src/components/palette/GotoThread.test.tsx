@@ -152,6 +152,21 @@ describe("Go to Thread", () => {
     expect(rowOf("s-3").querySelector("[data-hit]")).toBeNull();
   });
 
+  it("digits in a thread's name find it, emphasized", async () => {
+    act(() => {
+      useThreadsStore.setState((s) => {
+        const t = s.byId["s-4"];
+        return t === undefined ? {} : { byId: { ...s.byId, "s-4": { ...t, name: "Fix issue 4521 login loop" } } };
+      });
+    });
+    await openPage();
+    type("4521");
+    expect(ids()).toEqual(["s-4"]);
+    expect(rowOf("s-4").querySelector("[data-hit]")?.textContent).toBe("4521");
+    type("#4521");
+    expect(ids()).toEqual([]);
+  });
+
   it("a click opens the thread; the pointer highlights only when it moves", async () => {
     await openPage();
     expect(rowOf("s-5").getAttribute("aria-selected")).toBe("true");

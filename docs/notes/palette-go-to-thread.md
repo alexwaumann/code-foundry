@@ -27,8 +27,10 @@ first of two pages. Go to Pull Request comes next, on the same shell.
   the id. An empty query is the same order with every score equal.
 - Matching: the name as `threadScore` scores it (exact 5, prefix 4, word prefix 3, inside 2;
   no subsequence), the place (project, set label or "No project") as a weaker 1. A query of
-  digits, optionally after `#`, matches only the linked pull requests' numbers: exact 2,
-  prefix 1. It never matches names, so "940" is never a thread called "Release 940".
+  bare digits also matches the linked pull requests' numbers: exact 6 (above any name), prefix
+  1 (as a place). Digits after `#` match only the pull requests: exact 2, prefix 1, no names.
+  This replaces "digits never match names" (a fuzz pass, docs/notes/fuzz-navigation.md): names
+  with issue numbers, ticket ids and years could not be found at all.
 - The emphasized run is the prefix, else the first word that starts with the query, else the
   first occurrence: the run the score came from. Accent colour, as the sketch.
 - Row: the sidebar row's status icon (`RowStatusIcon`, with its arrival tilt), the name, the

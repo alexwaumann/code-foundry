@@ -3,7 +3,7 @@ import { AlarmClock } from "lucide-react";
 import { RowStatusIcon } from "@/components/sidebar/SidebarRow";
 import { useThreadPlace } from "@/components/thread/useThreadPlace";
 import { isSnoozed } from "@/lib/snooze";
-import { gotoThreads, nameMatch, prQuery, type GotoThreadHit } from "@/lib/gotoThread";
+import { gotoMatch, gotoThreads, type GotoThreadHit } from "@/lib/gotoThread";
 import { gotoCandidatesNow, openGotoThread } from "@/stores/gotoThread";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
 import { GotoList, GotoRow, MatchedText } from "./GotoList";
@@ -27,8 +27,7 @@ function Place({ id }: { id: string }) {
 /** The thread's name (its id while unnamed) with the query's match emphasized; read live, so a rename shows at once. */
 function Name({ id, query }: { id: string; query: string }) {
   const name = useThreadsStore((s) => s.byId[id]?.name ?? "") || id;
-  const match = prQuery(query) === null ? nameMatch(name, query) : null;
-  return <MatchedText text={name} match={match} />;
+  return <MatchedText text={name} match={gotoMatch(name, query)} />;
 }
 
 /**

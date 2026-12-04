@@ -45,8 +45,11 @@ default stays `tabs` here.
   the selection bridge.
 - **Back and forward** are the GUI's focus history (`stores/focusHistory.ts`). An entry now carries
   its thread; under Panes and Single an entry whose thread tab is gone opens the thread again
-  (`thread.open`, which replaces), and two entries of one thread are the same place, so the new tab
-  id of a thread opened again does not push a new entry or drop the forward ones.
+  (`thread.open`, which replaces), and two entries of one thread are the same place (in any space:
+  an archived thread opens again in the current one), so the new tab id of a thread opened again
+  does not push a new entry or drop the forward ones. A removed thread's entry is skipped (once the
+  threads store has loaded), and a thread opened again is the preview tab when a click would open
+  it as one (archived, snoozed, saved, a child).
 - **The mock** (`mock/layout.ts`) ports a simplified version: `open_thread` replaces, `--beside`,
   `--from` and Single's refusal behave as in Go, `conform` converts, and the preview verb counts. It
   remembers no linked tabs (as its `close_thread` never did) and does no smart swap.
@@ -75,7 +78,7 @@ area (the first pane in an empty space).
 | New thread from a pane's "+" | composer in that pane | in that pane when it is a thread pane, else a new thread pane on its left | replaces the target's thread unless the space has no thread pane |
 | A draft's sidebar row | draft's tab where a thread opens | replaces the target's thread | same as Panes |
 | Sending a composer | the thread takes the composer's place | same | same |
-| Back / Forward | skips a closed thread's entry | opens it again, replacing | same as Panes |
+| Back / Forward | skips a closed thread's entry | opens it again, replacing (a preview when a click would open one); skips a removed thread's entry | same as Panes |
 | cmd+shift+t on a closed thread (tab or pane) | its old place | replaces its old pane's thread if that pane is a thread pane, else the target's | same as Panes |
 | Moving a thread to another space | tab in that space's focused pane | replaces that space's thread pane's thread | same as Panes |
 | A model or the "+" opening a linked surface | placement rules 1 to 6 | the rules skip thread panes; rule 6 and the focused pane go to the most recent pane of other tabs, else a new pane on the right (folded without room) | same as Panes |
