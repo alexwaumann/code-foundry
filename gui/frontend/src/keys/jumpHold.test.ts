@@ -137,9 +137,9 @@ describe("holding cmd", () => {
     expect(held()).toBe(false);
   });
 
-  it("not over an open dialog or sheet: cmd+1..9 would jump behind it", () => {
+  it("not over an open dialog: cmd+1..9 do not jump behind it", () => {
     const dialog = document.createElement("div");
-    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("data-slot", "dialog-content");
     dialog.setAttribute("data-state", "open");
     document.body.append(dialog);
     metaDown();
@@ -182,9 +182,25 @@ describe("where the numbers may show", () => {
     expect(result.current).toBe(false);
   });
 
-  it("the jump's own condition: only the project picker takes cmd+1..9", () => {
-    expect(digitsJumpToThreads({ palette: CLOSED })).toBe(true);
-    expect(digitsJumpToThreads({ palette: { ...CLOSED, open: true } })).toBe(true);
-    expect(digitsJumpToThreads({ palette: { ...CLOSED, open: true, page: "projects" } })).toBe(false);
+  it("the jump's own condition is the numbers': no palette, no rename, no dialog", () => {
+    const ui = { palette: CLOSED, renamingThreadId: null };
+    expect(digitsJumpToThreads(ui)).toBe(true);
+    expect(digitsJumpToThreads({ ...ui, palette: { ...CLOSED, open: true } })).toBe(false);
+    expect(digitsJumpToThreads({ ...ui, palette: { ...CLOSED, open: true, page: "projects" } })).toBe(false);
+    expect(digitsJumpToThreads({ ...ui, renamingThreadId: "s-1" })).toBe(false);
+    const dialog = document.createElement("div");
+    dialog.setAttribute("data-slot", "dialog-content");
+    dialog.setAttribute("data-state", "open");
+    document.body.append(dialog);
+    expect(digitsJumpToThreads(ui)).toBe(false);
+    dialog.remove();
+    // A popover is not a dialog over the window: the sidebar stays in view and the jump works.
+    const popover = document.createElement("div");
+    popover.setAttribute("role", "dialog");
+    popover.setAttribute("data-slot", "popover-content");
+    popover.setAttribute("data-state", "open");
+    document.body.append(popover);
+    expect(digitsJumpToThreads(ui)).toBe(true);
+    popover.remove();
   });
 });
