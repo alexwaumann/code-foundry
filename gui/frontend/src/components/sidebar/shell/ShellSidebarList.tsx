@@ -28,6 +28,12 @@ import { useJumpDigits } from "../jumpHints";
 
 /** The most of the sidebar body a footer (header and rows) takes before its rows scroll. */
 const FOOTER_CAPS: Readonly<Record<FooterSection, number>> = { working: 0.4, snoozed: 0.25, archived: 0.3 };
+/**
+ * The least of the sidebar body the main list (Needs you, Active) keeps while it has rows for it.
+ * The caps add up to more than the list has room for when two or three footers are open: then the
+ * footers give way (shorter than their caps, their rows scrolling), never Needs you and Active.
+ */
+const MAIN_MIN_SHARE = 0.25;
 
 /** A main header's estimated height: its 22px toggle on the bottom, with room above it. */
 const MAIN_HEADER_HEIGHT = 28;
@@ -79,6 +85,8 @@ interface PanelRowsProps {
   onActivate: (row: ShellRow, mods?: ClickMods) => void;
   scrollTo: RefObject<ScrollTo | null>;
   maxHeight?: number;
+  /** The main panel's floor: the most of it that the footers may not take (never more than its rows). */
+  minHeight?: number;
   gap: number;
   paddingStart: number;
   paddingEnd: number;
@@ -92,7 +100,7 @@ interface PanelRowsProps {
 }
 
 /** One panel's rows in its own scroll container, virtualized; each row is measured as drawn. */
-export function PanelRows({ rows, selectedKey, cursorKey, jumps = null, onActivate, scrollTo, maxHeight, gap, paddingStart, paddingEnd, fade = false, testId, children }: PanelRowsProps) {
+export function PanelRows({ rows, selectedKey, cursorKey, jumps = null, onActivate, scrollTo, maxHeight, minHeight, gap, paddingStart, paddingEnd, fade = false, testId, children }: PanelRowsProps) {
   const ref = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns unstable functions by design.
   const virtualizer = useVirtualizer({
@@ -118,8 +126,14 @@ export function PanelRows({ rows, selectedKey, cursorKey, jumps = null, onActiva
   return (
     <div
       ref={ref}
-      className={cn(footer ? "shrink-0 overflow-y-auto" : "min-h-0 flex-1 overflow-y-auto", fade && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
-      style={{ ...(footer ? { height: Math.max(0, Math.min(total, maxHeight)) } : null), ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : null) }}
+      // A footer's height is its basis: with room it is that tall; without (two or three footers
+      // open on a short window) it shrinks with the others and its rows scroll.
+      className={cn(footer ? "min-h-0 shrink overflow-y-auto" : "min-h-0 flex-1 overflow-y-auto", fade && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
+      style={{
+        ...(footer ? { height: Math.max(0, Math.min(total, maxHeight)) } : null),
+        ...(!footer && minHeight !== undefined ? { minHeight: Math.min(total, minHeight) } : null),
+        ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : null),
+      }}
       data-testid={testId}
       data-fade-top={(fade && edges.top) || undefined}
       data-fade-bottom={(fade && edges.bottom) || undefined}
@@ -199,14 +213,17 @@ export function ShellSidebarList({ bodyHeight }: { bodyHeight: number }) {
   const loadError = streamError ?? listError;
   const emptyText = loaded ? null : loadError ? `Cannot list threads: ${loadError}. Retrying…` : "Loading…";
   return (
-    <ThreadListbox rows={rows} scrollToRow={scrollToRow} testId="thread-list" multiSelect>
+    // Clipped: on a window too short for the main list's floor and the three headers, rows are cut
+    // inside the list, never drawn over the status row under it.
+    <ThreadListbox rows={rows} scrollToRow={scrollToRow} testId="thread-list" className="overflow-hidden" multiSelect>
       {({ selectedKey, cursorKey, activate }) => {
         const footer = (section: FooterSection) => {
           const header = headers[section];
           if (header === null) return null;
           const cap = bodyHeight > 0 ? Math.max(0, Math.floor(bodyHeight * FOOTER_CAPS[section]) - HEADER_HEIGHT) : Number.POSITIVE_INFINITY;
           return (
-            <div key={section} className="flex shrink-0 flex-col" data-testid={`sidebar-${section}`}>
+            // It may shrink (its header never does): see MAIN_MIN_SHARE.
+            <div key={section} className="flex min-h-0 flex-col" data-testid={`sidebar-${section}`}>
               <FooterHeaderBox section={section}>
                 <SidebarRow row={header} selected={false} cursor={false} onActivate={activate} />
               </FooterHeaderBox>
@@ -235,6 +252,7 @@ export function ShellSidebarList({ bodyHeight }: { bodyHeight: number }) {
               jumps={jumps}
               onActivate={activate}
               scrollTo={scrollMain}
+              minHeight={bodyHeight > 0 ? Math.floor(bodyHeight * MAIN_MIN_SHARE) : undefined}
               gap={ROW_GAP}
               paddingStart={0}
               paddingEnd={8}

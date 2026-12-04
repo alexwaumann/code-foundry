@@ -78,6 +78,15 @@ export function groupText(ids: readonly string[], names: DragNames): string {
   return `${String(ids.length)} threads (${names.thread(first)} and ${String(ids.length - 1)} more)`;
 }
 
+/**
+ * A dragged selection picked up: the places that take it. The grid only under Threads open as
+ * Tabs (`grid`; shell/drag/groupDrop.ts groupDropsInGrid).
+ */
+export function groupPickedUpText(what: string, grid: boolean): string {
+  const places = grid ? "a pane, a strip, an edge, a space tab or the Archived or Snoozed header" : "a space tab or the Archived or Snoozed header";
+  return `Picked up ${what}. Move them over ${places} and release to drop them there, or press Escape to cancel.`;
+}
+
 /** What a drop on a sidebar header does, as a phrase: over it, and once dropped. */
 export const HEADER_DROP = {
   archived: { label: "the Archived header", over: (them: string) => `dropping archives ${them}`, done: "archived" },

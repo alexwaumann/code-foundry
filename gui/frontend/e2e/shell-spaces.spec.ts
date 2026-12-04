@@ -264,6 +264,63 @@ test("Rename… in a space tab's menu keeps the name field once the menu has clo
   await expect(spaceTab(page, "sp-rel").getByTestId("space-tab-name")).toHaveText("Release 0.23");
 });
 
+/** `n` spaces, the last one current and holding MAIN's panes; the others empty. */
+function many(n: number): SpaceState[] {
+  return Array.from({ length: n }, (_, i) => (i === n - 1 ? { ...MAIN, name: `Workspace ${String(i + 1)}` } : { id: `sp-${String(i + 1)}`, name: `Workspace ${String(i + 1)}`, root: null }));
+}
+
+/** Whether the space tab lies wholly inside the strip (half a pixel of slack). */
+async function shown(page: Page, id: string): Promise<boolean> {
+  const [t, s] = [await boxOf(page, `[data-testid="space-tab"][data-space-id="${id}"]`), await boxOf(page, '[data-testid="space-tabs"]')];
+  return t.x >= s.x - 0.5 && t.x + t.w <= s.x + s.w + 0.5;
+}
+
+// More spaces than the bar has room for: the strip scrolls sideways (no scrollbar drawn), the
+// current tab is kept in view, and a tab scrolled out of it is no drop target.
+test("more spaces than room: the strip scrolls, the current one stays in view, and a hidden tab takes no drop", async ({ page }) => {
+  await seed(many(12), "sp-main");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${appPath}&shell=1`);
+  await expect(page.getByTestId("shell-grid")).toBeVisible();
+  const strip = page.getByTestId("space-tabs");
+  await expect(page.getByTestId("space-tab")).toHaveCount(12);
+  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect.poll(() => shown(page, "sp-main")).toBe(true);
+
+  // Dragged over "+" and over back and forward, no space tab under them is lit.
+  for (const over of ["top-bar-new-space", "top-bar-back"]) {
+    await lift(page, centre(await boxOf(page, '[data-testid="shell-tab"][data-tab-id="t-diff-s-1"]')), centre(await boxOf(page, `[data-testid="${over}"]`)));
+    await expect(page.locator('[data-testid="space-tab"][data-drop-target]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await drop(page);
+  }
+
+  // ctrl+cmd+1 switches to the first space, scrolled out of view: it comes into view.
+  await page.locator("body").click({ position: { x: 700, y: 400 } });
+  await page.keyboard.press("Control+Meta+1");
+  await expect(spaceTab(page, "sp-1")).toHaveAttribute("data-current", "true");
+  await expect.poll(() => shown(page, "sp-1")).toBe(true);
+  // A plain mouse wheel over the strip scrolls it sideways.
+  const before = await strip.evaluate((el) => el.scrollLeft);
+  const sb = await boxOf(page, '[data-testid="space-tabs"]');
+  await page.mouse.move(sb.x + sb.w / 2, sb.y + sb.h / 2);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before);
+});
+
+test("at the smallest window the current space is wholly in view", async ({ page }) => {
+  await seed(many(8), "sp-main");
+  await page.setViewportSize({ width: 940, height: 500 });
+  await page.goto(`${appPath}&shell=1`);
+  await expect(page.getByTestId("space-tab")).toHaveCount(8);
+  await expect.poll(() => shown(page, "sp-main")).toBe(true);
+  // Made narrower from a wider window, too.
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await spaceTab(page, "sp-main").click();
+  await page.setViewportSize({ width: 940, height: 500 });
+  await expect.poll(() => shown(page, "sp-main")).toBe(true);
+});
+
 /** SHOTS=<dir>: the top bar with three spaces and a badge, a tab over a space tab, the remove dialog, Move to space ▸; dark and light. */
 for (const scheme of ["dark", "light"] as const) {
   test(`spaces screenshots (${scheme})`, async ({ page }, info) => {

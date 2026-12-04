@@ -69,7 +69,12 @@ should hold only what the user works on now, so clearing several threads must be
   (`after`, resolved by `runSpaceDrop`). This is robust to linked tabs coming back and to the
   space's lone composer being replaced. A thread whose tab is open in this space moves as that tab
   (`tab.move`), any other opens (`thread.open`). The grid takes a group only when it takes every
-  one of them (a Needs you row of another space keeps it off the grid; space tabs still take it).
+  one of them (a Needs you row of another space keeps it off the grid; space tabs still take it),
+  and only under Threads open as Tabs: under Panes and Single a thread pane holds one thread, so
+  each next step replaced the one before and only the last thread stayed open. There the grid is
+  no target for a selection (no preview over it; the space tabs and the Archived and Snoozed
+  headers still take it), and the screen-reader pickup line names only those. Opening one pane per
+  thread from one drag would be a feature of its own (docs/notes/sidebar-strips-overflow.md).
   A drop is therefore N commands, run in order, each after the last one's commit; one op that opens
   several threads would need a new layout op, which this did not seem worth.
 - **Space tab drops**: one `thread.space.move --ids` with those not living there; no target when

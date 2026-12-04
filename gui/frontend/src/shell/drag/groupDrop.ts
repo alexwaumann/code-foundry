@@ -12,7 +12,8 @@
  *     by that first one), then each next one right after the one before, in that one's pane
  *     (`after`, resolved when it runs, from the layout the step before committed). So a drop is
  *     one command per thread and never one split per thread. The grid takes a group only when it
- *     takes every one of them.
+ *     takes every one of them, and only under Threads open as Tabs: under Panes and Single a
+ *     thread pane holds one thread, so each next one would replace the one before.
  *   - On a space tab, one `thread.space.move --ids` with those not living there already, when
  *     each of the others could go there.
  *   - On the Archived header, `thread.archive --ids` with those not archived; on the Snoozed
@@ -22,6 +23,7 @@
 import { isSnoozed } from "@/lib/snooze";
 import { spaceDropCommands, type SpaceCommand } from "@/shell/spaces";
 import { spaceOfThread, type LayoutState } from "@/stores/layout";
+import type { ThreadsOpenAs } from "@/shell/threadsOpenAs";
 import type { DragSource, DropTarget } from "./targets";
 import { openThreadTab, threadDropsInGrid } from "./threadSource";
 
@@ -69,9 +71,12 @@ function threadSource(thread: string, archived: boolean): Extract<DragSource, { 
   return archived ? { kind: "thread", thread, archived } : { kind: "thread", thread };
 }
 
-/** Whether the current space's grid takes every thread of the group (threadSource.ts's rule for each). */
-export function groupDropsInGrid(ids: readonly string[], s: Layout, spaceId: string, archived: (id: string) => boolean): boolean {
-  return ids.length > 0 && ids.every((id) => threadDropsInGrid(threadSource(id, archived(id)), s, spaceId));
+/**
+ * Whether the current space's grid takes every thread of the group (threadSource.ts's rule for
+ * each). Only under Tabs: under Panes and Single the steps would replace each other.
+ */
+export function groupDropsInGrid(ids: readonly string[], s: Layout, spaceId: string, archived: (id: string) => boolean, mode: ThreadsOpenAs = "tabs"): boolean {
+  return mode === "tabs" && ids.length > 0 && ids.every((id) => threadDropsInGrid(threadSource(id, archived(id)), s, spaceId));
 }
 
 /** The steps a group dropped on `target` in the current space runs (see the file's comment). */

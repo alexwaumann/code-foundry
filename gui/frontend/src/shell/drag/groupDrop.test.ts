@@ -97,6 +97,30 @@ describe("groupGridSteps", () => {
   });
 });
 
+describe("under Threads open as Panes and Single, the grid takes no group", () => {
+  // A thread pane holds one thread: each next step would replace the one before, so only the last
+  // would stay open (docs/notes/sidebar-bulk-select.md, "Grid drops": never one split per thread).
+  const targets: DropTarget[] = [
+    { kind: "pane", pane: "p-1" },
+    { kind: "strip", pane: "p-1", index: 1 },
+    { kind: "edge", pane: "p-1", edge: "right" },
+    { kind: "outer", edge: "bottom" },
+  ];
+  it.each([
+    { mode: "tabs" as const, grid: true },
+    { mode: "panes" as const, grid: false },
+    { mode: "single" as const, grid: false },
+  ])("$mode: grid $grid, a space tab still takes it", ({ mode, grid }) => {
+    expect(groupDropsInGrid(["s-act", "s-live", "s-two"], s, "sp-a", archived, mode)).toBe(grid);
+    for (const target of targets) {
+      const plan = groupDropPlan(["s-act", "s-snz"], target, "", s, "sp-a", archived, mode);
+      if (grid) expect(plan?.commands).toHaveLength(2);
+      else expect(plan).toBeNull();
+    }
+    expect(groupDropPlan(["s-act", "s-snz"], targets[0] ?? null, "sp-b", s, "sp-a", archived, mode)).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { ids: "s-act,s-snz", space: "sp-b" } }] });
+  });
+});
+
 describe("resolveStep", () => {
   it("places a step right after the tab of the thread before, in that tab's pane", () => {
     expect(resolveStep({ name: "thread.open", args: { id: "s-act", focus: "true" }, after: "s-live" }, s, "sp-a")).toEqual({

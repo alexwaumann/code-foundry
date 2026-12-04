@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { DndContext, PointerSensor, useSensor, useSensors, type Announcements, type DragMoveEvent, type DragStartEvent } from "@dnd-kit/core";
 import { PANE_HEADER_HEIGHT } from "@/components/window/titleBand";
 import { cn } from "@/lib/utils";
-import { cancelledText, DRAG_INSTRUCTIONS, droppedText, groupText, headerDroppedText, headerOverText, overText, pickedUpText, sourceText, targetText, type DragNames } from "@/shell/drag/announce";
+import { cancelledText, DRAG_INSTRUCTIONS, droppedText, groupPickedUpText, groupText, headerDroppedText, headerOverText, overText, pickedUpText, sourceText, targetText, type DragNames } from "@/shell/drag/announce";
+import { clipBox, type ClientBox } from "@/shell/drag/boxes";
 import { sourceOf } from "@/shell/drag/draggable";
 import { dropPreview, shellDropLayout, type DropLayout } from "@/shell/drag/drop";
 import { dropPlan, groupDropPlan } from "@/shell/drag/dropPlan";
@@ -12,7 +13,7 @@ import { fullscreenOn } from "@/shell/fullscreen";
 import { resetShellDrag, useShellDragStore } from "@/shell/drag/state";
 import { dropTarget, insertionBar, sameTarget, type DragScene, type DragSource, type DropTarget, type SceneModes, type StripTab } from "@/shell/drag/targets";
 import { modeDrop, modeDropDone, modeDropLabel, modeDropOver, type ModeDrop } from "@/shell/drag/modeDrop";
-import { THREADS_OPEN_AS_KEY, targetThreadPane, threadLikeKind, threadsOpenAsOf } from "@/shell/threadsOpenAs";
+import { THREADS_OPEN_AS_KEY, targetThreadPane, threadLikeKind, threadsOpenAsOf, type ThreadsOpenAs } from "@/shell/threadsOpenAs";
 import { useSettingsStore } from "@/stores/settings";
 import { rowDragSource, threadDropsInGrid } from "@/shell/drag/threadSource";
 import { panesOf, type GeoNode } from "@/shell/geometry/types";
@@ -26,15 +27,10 @@ import { useShellViewStore } from "@/stores/shellView";
 import { archiveThreads, saveThreadsForLater } from "@/stores/bulkThreadActions";
 import { clearSidebarSelection, selectedSidebarThreads, useSidebarSelectionStore } from "@/stores/sidebarSelection";
 
-/** A box in viewport px. */
-interface ClientBox {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-/** The top bar and its space tabs as drawn (viewport px): the tabs are drop targets, the rest of the bar is none. */
+/**
+ * The top bar and its space tabs as drawn (viewport px): the tabs are drop targets where they show
+ * in their strip (it scrolls when there are more than it has room for), the rest of the bar is none.
+ */
 interface TopBarBoxes {
   bar: ClientBox | null;
   spaces: { id: string; box: ClientBox }[];
@@ -43,7 +39,12 @@ interface TopBarBoxes {
 function measureTopBar(): TopBarBoxes {
   const bar = document.querySelector<HTMLElement>('[data-testid="top-bar"]');
   if (!bar) return { bar: null, spaces: [] };
-  const spaces = Array.from(bar.querySelectorAll<HTMLElement>('[data-testid="space-tab"]')).map((el) => ({ id: el.dataset.spaceId ?? "", box: el.getBoundingClientRect() }));
+  const strip = bar.querySelector<HTMLElement>('[data-testid="space-tabs"]')?.getBoundingClientRect();
+  const spaces = Array.from(bar.querySelectorAll<HTMLElement>('[data-testid="space-tab"]')).flatMap((el) => {
+    const r = el.getBoundingClientRect();
+    const box = strip ? clipBox(r, strip) : r;
+    return box ? [{ id: el.dataset.spaceId ?? "", box }] : [];
+  });
   return { bar: bar.getBoundingClientRect(), spaces };
 }
 
@@ -132,6 +133,9 @@ function sceneModes(spaceId: string, title: (tab: string) => string): SceneModes
   }
   return { mode, threadPanes, threadTabs, target: targetThreadPane(layout, spaceId) };
 }
+
+/** Threads open as, as the drag read it at its start (Tabs when the scene has no modes). */
+const modeOf = (s: Snapshot | null): ThreadsOpenAs => s?.scene.modes?.mode ?? "tabs";
 
 function snapshot(grid: HTMLElement | null, spaceId: string, row = false): Snapshot | null {
   const frame = useShellViewStore.getState().frame;
@@ -366,8 +370,9 @@ export function ShellDnd({ children }: { children: ReactNode }) {
     }
     // A thread of another space has no place in this grid: only a space tab takes it (an archived
     // one with no tab open lives in none, so it does: shell/drag/threadSource.ts).
-    // A dragged selection drops in the grid only when every one of its threads would.
-    const offGrid = st.group.length > 0 ? !groupDropsInGrid(st.group, useLayoutStore.getState(), spaceId, isArchived) : st.source.kind === "thread" && !threadDropsInGrid(st.source, useLayoutStore.getState(), spaceId);
+    // A dragged selection drops in the grid only when every one of its threads would, and only
+    // under Threads open as Tabs (a thread pane holds one thread: each would replace the one before).
+    const offGrid = st.group.length > 0 ? !groupDropsInGrid(st.group, useLayoutStore.getState(), spaceId, isArchived, modeOf(s)) : st.source.kind === "thread" && !threadDropsInGrid(st.source, useLayoutStore.getState(), spaceId);
     if (offGrid) {
       useShellDragStore.setState({ client, target: null, preview: null, bar: null });
       return;
@@ -454,7 +459,7 @@ export function ShellDnd({ children }: { children: ReactNode }) {
       return;
     }
     if (group.length > 0) {
-      const plan = groupDropPlan(group, target, space, useLayoutStore.getState(), spaceId, isArchived);
+      const plan = groupDropPlan(group, target, space, useLayoutStore.getState(), spaceId, isArchived, modeOf(snap.current));
       endedSpace.current = plan?.space ?? "";
       if (plan) {
         void (plan.space ? runSpaceDrop(plan.commands) : runGridDrop(plan.commands)).then((ok) => {
@@ -489,7 +494,7 @@ export function ShellDnd({ children }: { children: ReactNode }) {
       onDragStart: () => {
         const { source: src, group } = useShellDragStore.getState();
         if (!src) return undefined;
-        if (group.length > 1) return `Picked up ${what(src, group)}. Move them over a pane, a strip, an edge, a space tab or the Archived or Snoozed header and release to drop them there, or press Escape to cancel.`;
+        if (group.length > 1) return groupPickedUpText(what(src, group), modeOf(snap.current) === "tabs");
         return pickedUpText(src, names());
       },
       onDragMove: () => {
