@@ -240,3 +240,57 @@ quoting one answer read alike, and the comment is what tells them apart.
 * Tests: the label and the "shows it whole" rule are a table in `citation.test.ts`; the
   sent chip's text and label in `CiteChip.test.tsx`; `e2e/citations.spec.ts` only had its
   chip text updated.
+
+## Marks per thread (2026-12-04)
+
+A user reported quote highlights staying painted when they should be gone. Several thread
+bodies can be on screen at once (tiled panes), each with its own cite layer, and every
+layer painted the same `CSS.highlights` entries (`cf-cite-held`, `cf-cite-mark`; one
+overlay host per name in the fallback).
+
+Causes and fixes:
+
+* **Paint was app-wide.** One layer's paint replaced another's range, and one layer's
+  clear (a close, an unmount) cleared the other's; the layer whose range was replaced did
+  not repaint, because its frame loop repaints only when its own range changes. `paint` and
+  `paintAll` now take an owner: citeDom keeps each name's ranges per owner and sets the
+  registry entry to the union of all owners' ranges (a `Highlight` takes many), deleting it
+  when none remain; the overlay fallback keeps one host per owner. Clearing touches only
+  the caller's ranges. A cite layer paints its popover's span under `cite<useId>` and Go to
+  source's flash under `cite<useId>:flash`, so the flash's end no longer needs to ask
+  whether the popover is painting (the old `if (!openRef.current)` guard). Owners are per
+  mounted layer, not per thread id: two layers may briefly show one thread (Ember's chat
+  and a tab), and a layer moving between panes may mount before the old one unmounts.
+* **Go to source twice.** Cancelling the previous run stopped its timer and listeners but
+  left its mark; when the new quote was not found the old mark stayed for good. Cancelling
+  a run now clears its mark.
+* **Editing a chip whose quote is not in the thread.** With chip 1's popover open, a click
+  on chip 2 whose quote is gone opened the popover above the chip with no anchor; the frame
+  loop never painted, so chip 1's mark stayed until the popover closed. The frame loop's
+  cleanup now clears what its open painted; the next open paints its own on its first tick
+  (same commit, no flicker), or nothing.
+* **A flash's timer while the Cite button was up.** The timer skipped its clear whenever
+  anything was open, the Cite button included, and that flash mark stayed. Fixed by the
+  flash owner above.
+* **A close racing a frame tick in the overlay fallback.** A close from the mouseup's
+  deferred check commits on a later task; a frame between them repainted the overlay from
+  the stale open (the fallback repaints every tick) and nothing cleared it. The frame loop's
+  cleanup clearing its paint covers this too.
+* **The find bar in two panes.** `cf-find` / `cf-find-current` had the same collision
+  (each thread's find bar has its own layer): `paintMatches` and `clearMatches` take the
+  find layer's owner. The search dialog's preview (`cf-search*`) and the palette's text
+  preview (`cf-text-search*`) are one of a kind and paint under a fixed owner. File tabs'
+  find (`cf-file-find`) already kept its ranges per tab (`files/fileFindPaint.ts`).
+
+Checked and ruled out: a hidden tab's layer (an inactive tab mounts nothing, PaneView
+`SurfaceBody`, so its unmount was cause one, now owner-scoped); a reveal resolving after
+the unmount (the run's `live` flag; the edit effect's `live`); a held flash's listeners
+after a cancel (removed by `unlisten`); the popover's span over replaced text nodes (the
+frame loop repaints when the range changes, as before).
+
+Tests: `citeDom.test.ts` (two owners' union under one name, the overlay's host per owner),
+`CiteLayer.test.tsx` (two layers, one unmounting; both flashing; Go to source twice with
+the second not found; the flash timer with the Cite button up; editing a chip whose quote
+is gone). All five component tests failed on the old code. `e2e/cite-panes.spec.ts` keeps
+only the real registry with two panes: pane 1's edit mark and pane 2's flash at once, and
+pane 1's mark staying when pane 2's flash ends (on the old code pane 1's mark was lost).

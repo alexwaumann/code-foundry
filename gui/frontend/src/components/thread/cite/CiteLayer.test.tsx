@@ -76,7 +76,7 @@ const marked = () => (highlights.get("cf-cite-mark")?.ranges ?? []).map((r) => r
 
 /** Lets the layer's reveal promises and their frames settle. */
 async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) await act(async () => undefined);
+  for (let i = 0; i < 5; i++) await act(() => Promise.resolve());
 }
 
 describe("CiteLayer: a mark does not outlive what painted it", () => {
