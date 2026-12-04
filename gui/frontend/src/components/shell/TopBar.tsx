@@ -13,6 +13,9 @@ import { useUiStore } from "@/stores/ui";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { SpaceTabs } from "./SpaceTabs";
 
+/** The bar's one control size (titleBand.ts TOP_BAR_CONTROL_HEIGHT): a 28px box around a 16px icon, as the toggle and "+". */
+const HISTORY_BUTTON = "size-7 [&_svg]:size-4";
+
 /**
  * Back and forward through what was focused (view.back, view.forward; stores/focusHistory.ts),
  * across panes and spaces. Each dims when it would go nowhere.
@@ -21,9 +24,9 @@ function FocusHistoryButtons() {
   const back = useCanStepFocus(-1);
   const forward = useCanStepFocus(1);
   return (
-    <span className="flex shrink-0 items-center [--wails-draggable:no-drag]" data-testid="top-bar-history">
-      <CommandButton command="view.back" icon={ChevronLeft} disabled={!back} tooltipSide="bottom" data-testid="top-bar-back" />
-      <CommandButton command="view.forward" icon={ChevronRight} disabled={!forward} tooltipSide="bottom" data-testid="top-bar-forward" />
+    <span className="ml-2 flex shrink-0 items-center gap-0.5 [--wails-draggable:no-drag]" data-testid="top-bar-history">
+      <CommandButton command="view.back" icon={ChevronLeft} className={HISTORY_BUTTON} disabled={!back} tooltipSide="bottom" data-testid="top-bar-back" />
+      <CommandButton command="view.forward" icon={ChevronRight} className={HISTORY_BUTTON} disabled={!forward} tooltipSide="bottom" data-testid="top-bar-forward" />
     </span>
   );
 }
@@ -36,9 +39,10 @@ function FocusHistoryButtons() {
  * bell (components/notifications/NotificationBell.tsx).
  *
  * It is the window's drag band (Wails runtime, `--wails-draggable`): everything but its buttons
- * and tabs drags the window. It is the title band's height (titleBand.ts), its row centred where
- * the host puts the traffic lights; the panes start right under it. See
- * docs/notes/shell-15-spaces.md.
+ * and tabs drags the window. It is the title band's height (titleBand.ts): the shell gap above and
+ * below its 28px controls, the row centred on the traffic lights; the panes start right under it.
+ * Its groups (lights, name, toggle, history, tabs) sit 12px apart. See docs/notes/shell-15-spaces.md
+ * and docs/notes/top-bar-alignment.md.
  */
 export function TopBar() {
   const gutter = useUiStore((s) => trafficLightGutter(s.zoom));
@@ -47,9 +51,9 @@ export function TopBar() {
   return (
     <div className="flex shrink-0 bg-cf-chrome [--wails-draggable:drag]" style={{ height: TITLE_BAND_HEIGHT }} data-testid="top-bar">
       <div className="h-full shrink-0" style={{ width: gutter }} data-testid="traffic-light-gutter" aria-hidden />
-      <div className="flex h-full min-w-0 flex-1 items-center gap-1 pt-shell pr-shell pl-3">
+      <div className="flex h-full min-w-0 flex-1 items-center gap-1 pr-shell pl-3">
         {/* A fixed box, so the sidebar toggle's right edge is a constant the sidebar's width lines up with (titleBand.ts sidebarToggleEnd). */}
-        <span className="shrink-0 text-brand leading-none whitespace-nowrap text-cf-sidebar-foreground select-none" style={{ width: APP_NAME_WIDTH }} data-testid="top-bar-app-name">
+        <span className="shrink-0 text-brand whitespace-nowrap text-cf-sidebar-foreground select-none" style={{ width: APP_NAME_WIDTH }} data-testid="top-bar-app-name">
           Code Foundry
         </span>
         <span className="ml-2 flex shrink-0 items-center [--wails-draggable:no-drag]">

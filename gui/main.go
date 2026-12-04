@@ -98,9 +98,9 @@ func main() {
 
 	// Hidden-inset title bar: the traffic lights float over the web content (centred on
 	// y=26 in the 52pt title band, TITLE_BAND_HEIGHT in
-	// frontend/src/components/window/titleBand.ts). Nothing spans that band: the sidebar's
-	// top band and the pane headers fill it, and they drag the window through the Wails
-	// runtime (`--wails-draggable: drag`), so their buttons still click. The title stays
+	// frontend/src/components/window/titleBand.ts). The top bar fills that band and drags
+	// the window through the Wails runtime (`--wails-draggable: drag`), so its buttons
+	// still click. The title stays
 	// set for Mission Control and the app switcher even though the bar no longer shows it.
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Code Foundry",

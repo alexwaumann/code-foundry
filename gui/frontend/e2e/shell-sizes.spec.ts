@@ -168,6 +168,30 @@ test("the sidebar at its minimum lines its right edge up with the top bar's togg
   await expect.poll(edges).toEqual([249, 249]);
 });
 
+test("the top bar's row is one line: every control centred on the band, groups 12px apart, back on the first pane's left edge", async ({ page }) => {
+  await seed(LIMIT, "p-a", ["t-s-1"]);
+  await openShell(page, 1440, 900);
+  const box = async (id: string) => {
+    const b = await page.getByTestId(id).first().boundingBox();
+    return { x: b?.x ?? 0, r: (b?.x ?? 0) + (b?.width ?? 0), h: b?.height ?? 0, cy: (b?.y ?? 0) + (b?.height ?? 0) / 2 };
+  };
+  const bar = await box("top-bar");
+  expect(bar.h).toBe(52);
+  const gutter = await box("traffic-light-gutter");
+  const name = await box("top-bar-app-name");
+  const toggle = await box("top-bar-sidebar-toggle");
+  const back = await box("top-bar-back");
+  const forward = await box("top-bar-forward");
+  const tab = await box("space-tab");
+  const plus = await box("top-bar-new-space");
+  const bell = await box("notification-bell");
+  // The band's middle is where the host keeps the traffic lights (gui/trafficlights_darwin.go).
+  for (const b of [name, toggle, back, forward, tab, plus, bell]) expect(b.cy).toBe(26);
+  for (const b of [toggle, back, forward, tab, plus, bell]) expect(b.h).toBe(28);
+  expect([name.x - gutter.r, toggle.x - name.r, back.x - toggle.r, forward.x - back.r, tab.x - forward.r].map(Math.round)).toEqual([12, 12, 12, 2, 12]);
+  expect(Math.round(back.x)).toBe(Math.round((await boxOf(page, "p-a")).x));
+});
+
 /** SHOTS=<dir>: the scenes of docs/notes/shell-25f-sizes.md, dark and light; the same scenes on the tree before it. */
 for (const scheme of ["dark", "light"] as const) {
   test(`shell sizes screenshots (${scheme})`, async ({ page }, info) => {

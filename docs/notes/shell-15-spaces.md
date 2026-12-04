@@ -28,8 +28,9 @@ focused, across panes and spaces; ctrl+cmd+1…9 switch space. With the flag off
 
 ## Decisions
 
-- **The bar is the title band's height** (56 px: the shell gap, then a 44 px row centred where the
-  host puts the traffic lights) and starts with the traffic-light gutter. It is `bg-cf-chrome`, as the
+- **The bar is the title band's height** (52 px since `top-bar-alignment.md`: the shell gap above
+  and below its 28 px controls, the row centred where the host keeps the traffic lights; 56 px
+  with a row centred at 34 before) and starts with the traffic-light gutter. It is `bg-cf-chrome`, as the
   sidebar's band was. The grid starts right under it (`m-shell mt-0`), so the bar is the gap above
   the panes. It spans the window above the sidebar and is not aligned to it: the sidebar's own band
   (app name, back and forward) is not drawn while the shell draws (`useShellChrome`, also true while
