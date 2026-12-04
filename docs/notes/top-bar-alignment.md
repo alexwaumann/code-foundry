@@ -40,3 +40,32 @@ centre was on y=34, lights included. The row looked off for other reasons.
   centre tracks the row at every zoom.
 - The row's geometry is checked in `e2e/shell-sizes.spec.ts`; the lights against it only in the
   real window (`docs/notes/gui-drive.md`, "Host checks").
+
+## Follow-up: the lights at AppKit's position until the zoom changed
+
+A user at a zoom other than 100% found the lights off the row after launch; they moved onto
+it as soon as the zoom changed. Their position matched AppKit's own y=26: something laid
+the title bar out again after the host had placed them, and none of the window notifications
+the host listened to came with it. It did not reproduce on macOS 27 (after a relaunch at
+150% the lights were on the row), so the cause on that machine is not known.
+
+The fix does not depend on the cause: each button, and the title bar view they sit in, posts
+its frame changes (`postsFrameChangedNotifications`), and the host puts the buttons back on
+each one, then once more when the main queue next runs.
+
+- The second, deferred pass is needed: with only the immediate one, a resize left the zoom
+  button at AppKit's y (close and minimise were put back). AppKit placed it after the others
+  without a notification reaching the observer.
+- The window notifications stay, to find buttons AppKit makes anew.
+
+Checked in the real window (`make gui-drive`, the saved zoom at 150%, row centre 39):
+
+| Build | After launch | After a resize | After minimise and back |
+| --- | --- | --- | --- |
+| no observers at all | 39 | 26 | 26 |
+| frame observers only, immediate pass | 39 | mixed (zoom button at 26) | mixed |
+| frame observers only, with the deferred pass | 39 | 39 | 39 |
+| as shipped (both kinds) | 39 | 39 | 39 |
+
+Not checked: full screen and back, a display change, the window losing focus (the drive
+cannot do them), and the user's machine itself.
