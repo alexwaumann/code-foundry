@@ -292,6 +292,7 @@ a rescan that hits a read error (other than a missing file) publishes nothing
   then every `agent-*.jsonl` under them, into a fresh `threadUsage` that becomes the
   live one. `discoverTranscript` records each new id. `onTick` runs the safety net.
   Subagent directories of open runs are added to the tailer's fsnotify watcher.
+  (Since `docs/notes/transcript-fds.md`: the open runs' files, never their directories.)
 * `setUsage(id, usageUpdate)` writes the total, the dirty sources and the changed runs in
   one transaction, and publishes when the total or the runs changed.
 * Proto: `AgentRun` (id, description, agent_type, model, effort, background,
