@@ -55,11 +55,12 @@ type Fake struct {
 	removed map[string]thread.RemovedThread
 	// pageStorage is each thread's page storage (pagestorage.go).
 	pageStorage map[string]map[string]string
-	// createDefaults, residentTools and wakeNotes are the resident hooks
+	// createDefaults, residentTools, wakeNotes and gates are the resident hooks
 	// (residenthooks.go).
 	createDefaults thread.CreateDefaultsFunc
 	residentTools  map[string]thread.ResidentTools
 	wakeNotes      map[string]thread.WakeNoteFunc
+	gates          map[string]thread.ResidentGateFunc
 	// hints back CheckoutHints (checkouts.go).
 	hints     []string
 	placement *thread.PlacementReport
@@ -850,8 +851,12 @@ func (f *Fake) AppendItem(id string, it thread.Item) thread.Item {
 
 // Send records "Send <id> <text>" (" attachments=<a,b>" and " composer=<text>" when
 // set) and appends a user_message item. A disconnected thread becomes CONNECTED (the
-// Manager starts it). Sending unarchives and unsnoozes.
+// Manager starts it). Sending unarchives and unsnoozes. A resident whose gate refuses
+// (SetResidentGate) takes nothing: the gate's error, nothing recorded.
 func (f *Fake) Send(_ context.Context, id string, msg thread.Message) (thread.Item, error) {
+	if err := f.refuseResidentOff(id); err != nil {
+		return thread.Item{}, err
+	}
 	f.mu.Lock()
 	call := "Send " + id + " " + msg.Text
 	if len(msg.Attachments) > 0 {

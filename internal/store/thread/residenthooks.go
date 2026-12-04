@@ -8,8 +8,9 @@ import (
 
 // Hooks a resident agent's store sets on the thread store (docs/notes/ember-2-store.md),
 // so the thread store never imports it: the model and effort of the threads a resident
-// (or a thread below it) creates, the resident's own pre-allowed commands, and a note
-// its wakes end with (docs/notes/ember-fixes-3-board.md).
+// (or a thread below it) creates, the resident's own pre-allowed commands, a note its
+// wakes end with (docs/notes/ember-fixes-3-board.md), and a gate that keeps it stopped
+// while it is turned off (docs/notes/fuzz-daemon-rules.md).
 
 // CreateDefaultsFunc picks the model and effort of a thread createdBy creates without
 // choosing them (CreateOptions.Model empty or ModelDefaulted; likewise effort). needModel
@@ -116,4 +117,33 @@ func (m *Manager) withWakeNote(subscriber string, msg Message, about []string) M
 		msg.Text += "\n\n" + note
 	}
 	return msg
+}
+
+// ResidentGateFunc says whether a resident may take a message or start now: nil, or the
+// refusal (ErrFailedPrecondition and why) while it is turned off. It runs on the caller's
+// goroutine with none of the store's locks held, and must not call back into the store
+// but for Snapshot.
+type ResidentGateFunc func() error
+
+// SetResidentGate sets (nil: removes) the gate of the resident named name.
+func (m *Manager) SetResidentGate(name string, fn ResidentGateFunc) {
+	if fn == nil {
+		m.residentGates.Delete(name)
+		return
+	}
+	m.residentGates.Store(name, fn)
+}
+
+// refuseResidentOff is the gate's refusal for thread id when it is a resident whose gate
+// refuses; nil for any other thread.
+func (m *Manager) refuseResidentOff(id string) error {
+	t, ok := m.Snapshot().Thread(id)
+	if !ok || t.Kind != KindResident {
+		return nil
+	}
+	v, ok := m.residentGates.Load(t.ResidentName)
+	if !ok {
+		return nil
+	}
+	return v.(ResidentGateFunc)()
 }

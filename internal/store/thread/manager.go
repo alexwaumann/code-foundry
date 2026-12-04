@@ -413,6 +413,9 @@ type Manager struct {
 	// wakeNotes are each resident's wake notes (residenthooks.go): resident name ->
 	// WakeNoteFunc.
 	wakeNotes sync.Map
+	// residentGates are each resident's gates (residenthooks.go): resident name ->
+	// ResidentGateFunc.
+	residentGates sync.Map
 	// passUps are the open passed-up questions by their request id on the lead (passup.go);
 	// guarded by mu. anyPassUps is set once one was made, so a settled request costs nothing
 	// before.

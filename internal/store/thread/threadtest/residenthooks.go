@@ -80,3 +80,40 @@ func (f *Fake) WakeNote(name string, about []string) string {
 	}
 	return fn(about)
 }
+
+// SetResidentGate records a resident's gate (thread.Manager.SetResidentGate); Send
+// consults it.
+func (f *Fake) SetResidentGate(name string, fn thread.ResidentGateFunc) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.gates == nil {
+		f.gates = map[string]thread.ResidentGateFunc{}
+	}
+	if fn == nil {
+		delete(f.gates, name)
+		return
+	}
+	f.gates[name] = fn
+}
+
+// ResidentGate is the gate of resident name, nil when it has none.
+func (f *Fake) ResidentGate(name string) thread.ResidentGateFunc {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.gates[name]
+}
+
+// refuseResidentOff is the gate's refusal for thread id when it is a resident whose gate
+// refuses, as the store's. The gate runs without f.mu.
+func (f *Fake) refuseResidentOff(id string) error {
+	f.mu.Lock()
+	var fn thread.ResidentGateFunc
+	if s, err := f.get(id); err == nil && s.Kind == thread.KindResident {
+		fn = f.gates[s.ResidentName]
+	}
+	f.mu.Unlock()
+	if fn == nil {
+		return nil
+	}
+	return fn()
+}

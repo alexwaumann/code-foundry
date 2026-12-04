@@ -228,6 +228,47 @@ func TestEnable(t *testing.T) {
 	}
 }
 
+// While Ember is off its thread takes nothing: a store started with Ember off over an
+// existing resident refuses at once; on, it takes messages; off again, it refuses from
+// the moment the setting changes. Close removes the gate.
+func TestResidentGate(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	var r thread.Thread
+	e := newEnv(t, func(e *env) {
+		var err error
+		if r, _, err = e.threads.EnsureResident(ctx, Name, thread.ResidentOptions{Cwd: "/x"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	send := func() error {
+		_, err := e.threads.Send(ctx, r.ID, thread.Message{Text: "hello"})
+		return err
+	}
+	refused := func(when string) {
+		t.Helper()
+		if err := send(); !errors.Is(err, thread.ErrFailedPrecondition) || !strings.Contains(err.Error(), "Ember is off (code-foundry ember enable turns it on)") {
+			t.Errorf("%s: send = %v, want Ember is off", when, err)
+		}
+	}
+	refused("off at start")
+	if got := e.calls("Send"); len(got) != 0 {
+		t.Errorf("sends recorded = %q", got)
+	}
+	e.set(on)
+	if err := send(); err != nil {
+		t.Errorf("on: send = %v", err)
+	}
+	e.mu.Lock()
+	e.cfg.Enabled = false // not applied yet: the gate reads the setting itself
+	e.mu.Unlock()
+	refused("off, before the store applied it")
+	e.s.Close()
+	if e.threads.ResidentGate(Name) != nil {
+		t.Error("the gate stayed after Close")
+	}
+}
+
 // An enable that failed (its home could not be made) is tried again on the tick.
 func TestEnableRetriesAfterFailure(t *testing.T) {
 	t.Parallel()

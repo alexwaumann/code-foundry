@@ -139,8 +139,12 @@ type startOpts struct {
 // thread stays stopped and the next message tries again. Without o.first a failure is
 // the error (LastError has it too). errNotStopped when the thread is not stopped. A
 // conversation whose transcript is gone is never started: ErrTranscriptMissing, with or
-// without o.first, and nothing written (transcriptmissing.go).
+// without o.first, and nothing written (transcriptmissing.go). Nor is a resident turned
+// off (residenthooks.go): its gate's refusal, nothing written.
 func (m *Manager) startStopped(ctx context.Context, id string, o startOpts) (Item, error) {
+	if err := m.refuseResidentOff(id); err != nil {
+		return Item{}, err
+	}
 	m.mu.Lock()
 	rec, err := m.record(id)
 	switch {
