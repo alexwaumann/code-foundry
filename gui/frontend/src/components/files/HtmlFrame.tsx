@@ -10,6 +10,11 @@ import { activeThemeSlots, onThemePublished, subscribeThemeSlots, themeFrameMess
 import { cn } from "@/lib/utils";
 import { fileWatcher } from "@/stores/fileStamps";
 import { openUrl } from "@/stores/gh";
+import { useLayoutStore } from "@/stores/layout";
+import { focusPaneNow } from "@/shell/commands";
+import { useShellPane } from "@/shell/paneContext";
+import { chordFromEvent } from "@/keys/chord";
+import { frameChordAllowed, frameChordOf } from "@/keys/frameKeys";
 import { frameReport, grantFiles } from "./frameFiles";
 import { framePath, keepPageScroll, pageScrollNote, pageScrollOf } from "./pageScroll";
 import { isThemeAck, pageFrameNote, pageKey, pageOpenUrl, pageUnsupported, resizeHeight, themedUrl } from "./previewGrant";
@@ -56,6 +61,9 @@ export const FILES_RELOAD_MS = 150;
 
 /** The least time between two links a frame sends to the browser. */
 export const OPEN_GAP_MS = 500;
+
+/** The least time between two chords a frame's page has the app run (docs/notes/page-frame-keys.md). */
+export const CHORD_GAP_MS = 150;
 
 /**
  * How long after a `load` a frame waits for its document's answer to `cf:ping` before it
@@ -120,6 +128,18 @@ export const LEFT_WAIT_MS = 400;
  * origin. A change of owning thread reloads the frame (its sandbox changes with it).
  * `onKey` hears this frame's own `{ type: "cf:key", key: "Escape" }`, with its nonce only:
  * Escape the page left alone (the lightbox closes on it; docs/notes/page-library-fixes-b.md).
+ *
+ * The app's chords in the page (docs/notes/page-frame-keys.md): keys in the frame never reach
+ * the app's document. The user entering the frame (a click, Tab: the host's own focus change,
+ * lib/frameAttention.ts) focuses the pane it is in. The frame's script posts a chord with cmd
+ * or ctrl, and an Escape the page left alone, as `{ type: "cf:chord", ... }` (no nonce: the page
+ * can post it as well, so it is taken as forged). It is heard from this frame's own window only
+ * while the user is in the frame, outside a page check, at most one per CHORD_GAP_MS, and only
+ * when keys/frameKeys.ts frameChordAllowed lets its command run here (a frame in no pane: Escape
+ * only); then it is replayed as a key-down on the iframe element, which the app's key handling
+ * takes as a key pressed there. Escape (this message, or the bridge's `cf:key`) goes to `onKey`
+ * when the host gave one (the lightbox: it closes, full screen stays), else is replayed too
+ * (full screen ends).
  * `onPageErrors` hears the errors the bridge answered the frame's document with
  * (lib/pageErrors.ts; deduped, the latest few), and [] again on each load and on unmount.
  *
@@ -306,6 +326,13 @@ export function HtmlFrame({
   const host = useRef<BridgeHost | null>(null);
   const present = useRef<() => boolean>(() => false);
   const openedAt = useRef(Number.NEGATIVE_INFINITY);
+  const chordAt = useRef(Number.NEGATIVE_INFINITY);
+  // The shell pane the frame is in (none: the lightbox, a popup, a page check).
+  const paneId = useShellPane()?.paneId ?? null;
+  const paneRef = useRef(paneId);
+  useEffect(() => {
+    paneRef.current = paneId;
+  });
   const nameRef = useRef(name);
   const pagePathRef = useRef(pagePath);
   const askRef = useRef(onAsk);
@@ -323,7 +350,9 @@ export function HtmlFrame({
     pageRef.current = page;
   });
   useEffect(() => {
-    const attention = watchFrameAttention(() => frameRef.current);
+    const attention = watchFrameAttention(() => frameRef.current, () => {
+      focusOwnPane(paneRef.current);
+    });
     const first = pageRef.current;
     const h = createBridgeHost({
       threadId: thread,
@@ -374,6 +403,22 @@ export function HtmlFrame({
     const onMessage = (e: MessageEvent) => {
       const win = frameRef.current?.contentWindow;
       if (!win || e.source !== win || !origin || e.origin !== origin) return;
+      const chord = frameChordOf(e.data);
+      if (chord) {
+        const now = performance.now();
+        const name = chordFromEvent({ key: chord.key ?? "", code: chord.code ?? "", metaKey: chord.metaKey ?? false, ctrlKey: chord.ctrlKey ?? false, altKey: chord.altKey ?? false, shiftKey: chord.shiftKey ?? false });
+        if (check || !name || !present.current() || now - chordAt.current < CHORD_GAP_MS) return;
+        if (name === "escape" && keyRef.current) {
+          chordAt.current = now;
+          keyRef.current("Escape");
+          return;
+        }
+        if (!frameChordAllowed(name, paneRef.current)) return;
+        chordAt.current = now;
+        focusOwnPane(paneRef.current);
+        replayKey(frameRef.current, chord);
+        return;
+      }
       if (isThemeAck(e.data)) {
         if (nonceMatches(e.data, nonce, true)) acked.current = posted.current;
         return;
@@ -434,7 +479,15 @@ export function HtmlFrame({
       }
       const key = pageKey(e.data);
       if (key !== null) {
-        if (nonceMatches(e.data, nonce)) keyRef.current?.(key);
+        if (!nonceMatches(e.data, nonce)) return;
+        if (keyRef.current) {
+          keyRef.current(key);
+          return;
+        }
+        const now = performance.now();
+        if (check || !present.current() || now - chordAt.current < CHORD_GAP_MS || !frameChordAllowed("escape", paneRef.current)) return;
+        chordAt.current = now;
+        replayKey(frameRef.current, { key: "Escape", code: "Escape" });
         return;
       }
       if (nonceMatches(e.data, nonce)) host.current?.receive(e.data);
@@ -560,6 +613,26 @@ export function HtmlFrame({
       )}
     </div>
   );
+}
+
+/**
+ * The frame's pane takes the focus, as a press in the pane does (PaneView takeFocus): the
+ * keyboard went into its page. Nothing for a frame in no pane.
+ */
+function focusOwnPane(paneId: string | null): void {
+  if (paneId === null) return;
+  const s = useLayoutStore.getState();
+  const space = s.spaces[s.panes[paneId]?.spaceId ?? ""];
+  if (space && space.focus !== paneId) void focusPaneNow(paneId);
+}
+
+/**
+ * A key pressed in the frame's page, as a key-down on the iframe element: the app's key
+ * handling (keys/bindings.ts handleKeyDown, Shell's Escape out of full screen) takes it as a
+ * key pressed there. Only what frameChordAllowed let through comes here.
+ */
+function replayKey(frame: HTMLIFrameElement | null, init: KeyboardEventInit): void {
+  frame?.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
 }
 
 /** The origin a frame URL names; null for one that does not parse. */
