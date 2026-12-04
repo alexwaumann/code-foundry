@@ -20,7 +20,7 @@ import { ConflictBand, EditButtons, EditFailedBand, EditStatus } from "./FileEdi
 import { FileRequestBand } from "./FileRequestBand";
 import { FileActions, FileHeader, HeaderAction, HeaderMeta, ModeSwitch, WrapToggle } from "./FileHeader";
 import { findMissing } from "./findMissing";
-import { fileIconOf, formatSize, languageOf, lineCount, tailNotice, tooLargeHeading, truncatedNotice } from "./fileKind";
+import { fileIconOf, formatSize, languageOf, lineCount, linesLabel, tailNotice, tooLargeHeading, truncatedNotice } from "./fileKind";
 import { pickMode, previewKindOf, previewModes } from "./previews/registry";
 import { SOURCE, type PreviewBodyProps, type PreviewKind, type PreviewRead } from "./previews/types";
 import { FileFindBar } from "./FileFind";
@@ -224,7 +224,7 @@ export function FileTab({ target }: { target: FileTarget }) {
     <>Binary · {formatSize(file.size)}</>
   ) : (
     <>
-      {lines} {lines === 1 ? "line" : "lines"} · {formatSize(file.size)} · {kind?.source?.name ?? languageOf(abs)}
+      {linesLabel(lines, file)} · {formatSize(file.size)} · {kind?.source?.name ?? languageOf(abs)}
     </>
   );
 

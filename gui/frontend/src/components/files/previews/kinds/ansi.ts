@@ -1,5 +1,5 @@
 import { getFiletypeFromFileName } from "@pierre/diffs";
-import { formatSize } from "../../fileKind";
+import { formatSize, linesLabel } from "../../fileKind";
 import { hasAnsi } from "../ansi";
 import { docOf, plainText } from "../logDoc";
 import { AnsiBody } from "../LogBody";
@@ -17,10 +17,7 @@ const ansi: PreviewKind = {
   shows: (f) => f.text !== null && getFiletypeFromFileName(f.path) === "text",
   modes: [{ id: "rendered", label: "Rendered" }],
   Body: AnsiBody,
-  meta: ({ file }) => {
-    const n = docOf(file, false).lines;
-    return `${String(n)} ${n === 1 ? "line" : "lines"} · ${formatSize(file.size)} · Terminal output`;
-  },
+  meta: ({ file }) => `${linesLabel(docOf(file, false).lines, file)} · ${formatSize(file.size)} · Terminal output`,
   wrap: true,
   copy: ({ file }) => plainText(file.text ?? ""),
 };

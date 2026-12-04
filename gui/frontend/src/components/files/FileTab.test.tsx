@@ -292,6 +292,20 @@ describe("FileTab", () => {
     expect(await screen.findByTestId("file-markdown")).toBeTruthy();
   });
 
+  it("a cut read counts its own lines as the first or the last ones, not the file's", async () => {
+    const size = Math.round(4.2 * 1024 * 1024);
+    files.set(`${CF}/src/big.ts`, { text: "a;\nb;\n", binary: false, truncated: true, mime: "text/typescript", size });
+    const head = openIn("src/big.ts");
+    await screen.findByTestId("code-file");
+    expect(meta()).toBe("first 2 lines · 4.2 MB · TypeScript");
+    head.unmount();
+    // A .log is read from its end: its Rendered meta says the same.
+    files.set(`${CF}/big.log`, { text: "one\ntwo\nthree\n", binary: false, truncated: false, truncatedStart: true, mime: "text/plain", size });
+    openIn("big.log");
+    await screen.findByTestId("file-log");
+    expect(meta()).toBe("last 3 lines · 4.2 MB · Log");
+  });
+
   it("a TypeScript file at a line: its folder, lines · size · language, the line marked; another line marks that one", async () => {
     const text = Array.from({ length: 80 }, (_, i) => `export const l${String(i + 1)} = ${String(i)};`).join("\n") + "\n";
     files.set(`${CF}/src/app.ts`, { text, binary: false, mime: "text/typescript", size: 2048 });
@@ -1131,7 +1145,7 @@ describe("previews", () => {
     expect(reads).not.toContain(`${W}/logs/server.log`);
     expect(tab().dataset.kind).toBe("log");
     expect(within(screen.getByTestId("file-mode")).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Rendered", "Source"]);
-    expect(meta()).toBe("2 lines · 38.0 MB · Log");
+    expect(meta()).toBe("last 2 lines · 38.0 MB · Log");
     expect(screen.getByTestId("file-truncated-start").textContent).toBe("Showing the last 1 MiB of 38.0 MB");
     expect(screen.queryByTestId("file-truncated")).toBeNull();
     expect(screen.queryByTestId("file-copy-contents")).toBeNull();
