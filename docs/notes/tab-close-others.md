@@ -61,6 +61,11 @@ other tabs: a user with 30 to 49 tabs in a pane closed them one at a time.
   stands (the same order as closing a pane).
 - From a thread or the CLI no unsaved-edit question is asked: a dirty edit session outlives its
   tab (stores/fileEdit.ts `prune`).
+- Every tab having a menu made the pane header's tree the same shape for every kind, so a
+  pane whose active tab went from a thread to a composer reused `HeaderTitle`, whose title
+  and provisional hooks are each surface's own: React's hook-order error took the app down.
+  Before, a composer's bare row remounted the header and hid it. `ThreadPaneHeader` now keys
+  its row by the tab's kind; a thread to thread change still reuses the row.
 - The op is left out of property_test.go's generator so the chosen seeds keep their sequences.
 - The mock ports the op without remembered sets and keeps its reopen history in its verbs, with
   each tab's old index (`at`).

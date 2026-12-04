@@ -94,6 +94,25 @@ describe("a thread pane's header row", () => {
     expect(buttons()).toEqual(["Open", "Collapse pane", "Full screen"]);
   });
 
+  it("a header whose tab changes kind (thread to composer and back) keeps no hooks across it", async () => {
+    mode("panes");
+    await showing([tab("t-th", "thread", "s-1"), tab("t-c", "compose")]);
+    const { ThreadPaneHeader } = await import("./ThreadPaneHeader");
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { rerender } = render(<ThreadPaneHeader tabId="t-th" focused />);
+      expect(screen.getByTestId("thread-pane-header-name").textContent).toBe("Refactor sidebar tree");
+      rerender(<ThreadPaneHeader tabId="t-c" focused />);
+      expect(screen.getByTestId("thread-pane-header-name").textContent).toBe("New thread");
+      rerender(<ThreadPaneHeader tabId="t-th" focused />);
+      expect(screen.getByTestId("thread-pane-header-name").textContent).toBe("Refactor sidebar tree");
+      const hookErrors = errors.mock.calls.map((c) => c.map(String).join(" ")).filter((m) => /order of Hooks|more hooks|fewer hooks/.test(m));
+      expect(hookErrors).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it("a pane of other tabs, or of more than one tab, keeps its strip", async () => {
     mode("panes");
     await showing([tab("t-th", "thread", "s-1"), tab("t-d", "diff", "s-1")]);
