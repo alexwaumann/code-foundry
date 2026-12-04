@@ -149,9 +149,18 @@ func healthPlan(plugins []plugin.Plugin, keys []string) (posts []notification.Po
 	return posts, retire
 }
 
-// reconcilePluginHealth brings the plugins source's notifications in line with snap.
+// reconcilePluginHealth brings the plugins source's notifications in line with snap. It
+// retires before it posts, so a cleared card frees its slot of the source's cap for a new
+// one (healthPlan never puts a key in both).
 func reconcilePluginHealth(ctx context.Context, log *slog.Logger, store pluginHealthStore, snap *plugin.Snapshot) {
 	posts, retire := healthPlan(snap.Plugins, store.Keys(notification.SourcePlugins))
+	for _, k := range retire {
+		if ok, err := store.Retire(ctx, notification.SourcePlugins, k); err != nil {
+			log.Warn("plugin health notification not withdrawn", "plugin", k, "err", err)
+		} else if ok {
+			log.Info("plugin health notification withdrawn", "plugin", k)
+		}
+	}
 	for _, p := range posts {
 		r, err := store.Post(ctx, p)
 		switch {
@@ -159,13 +168,6 @@ func reconcilePluginHealth(ctx context.Context, log *slog.Logger, store pluginHe
 			log.Warn("plugin health notification not posted", "plugin", p.Key, "err", err)
 		case r.Outcome != notification.OutcomeUnchanged:
 			log.Info("plugin health notification", "plugin", p.Key, "outcome", r.Outcome, "title", p.Title)
-		}
-	}
-	for _, k := range retire {
-		if ok, err := store.Retire(ctx, notification.SourcePlugins, k); err != nil {
-			log.Warn("plugin health notification not withdrawn", "plugin", k, "err", err)
-		} else if ok {
-			log.Info("plugin health notification withdrawn", "plugin", k)
 		}
 	}
 }

@@ -96,6 +96,10 @@ func (m *Manager) send(ctx context.Context, id string, msg Message) (Item, error
 	if err != nil {
 		return Item{}, err
 	}
+	// A resident turned off takes nothing, a wake included: nothing written, nothing started.
+	if err := m.refuseResidentOff(id); err != nil {
+		return Item{}, err
+	}
 	rv := msg.sender()
 	if err := m.refuseArchivedSend(id, rv); err != nil {
 		return Item{}, err

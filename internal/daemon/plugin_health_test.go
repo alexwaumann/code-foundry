@@ -171,6 +171,38 @@ func TestHealthPlan(t *testing.T) {
 	}
 }
 
+// callOrder records the glue's calls to the notification store, in order.
+type callOrder struct {
+	keys  []string
+	calls []string
+}
+
+func (c *callOrder) Post(_ context.Context, p notification.Post) (notification.PostResult, error) {
+	c.calls = append(c.calls, "post "+p.Key)
+	return notification.PostResult{Outcome: notification.OutcomeUnchanged}, nil
+}
+
+func (c *callOrder) Retire(_ context.Context, _, key string) (bool, error) {
+	c.calls = append(c.calls, "retire "+key)
+	return true, nil
+}
+
+func (c *callOrder) Keys(string) []string { return c.keys }
+
+// A cleared card is retired before a new one is posted, so at the source's cap the
+// retire makes room for the post.
+func TestReconcilePluginHealthRetiresFirst(t *testing.T) {
+	store := &callOrder{keys: []string{"a"}}
+	snap := &plugin.Snapshot{Plugins: []plugin.Plugin{
+		helloPlugin(func(p *plugin.Plugin) { p.Name, p.State, p.LastError = "b", plugin.StateFailed, "boom" }),
+		helloPlugin(func(p *plugin.Plugin) { p.Name = "a" }),
+	}}
+	reconcilePluginHealth(context.Background(), slog.New(slog.DiscardHandler), store, snap)
+	if want := []string{"retire a", "post b"}; !slices.Equal(store.calls, want) {
+		t.Errorf("calls %v, want %v", store.calls, want)
+	}
+}
+
 // The glue on the real notification store: the start reconcile, post → update → withdraw,
 // no flapping across a retry, a dismissed card arriving again when the failure comes back
 // after a recovery, the user's disable and a removal withdrawing, and a plugin's release

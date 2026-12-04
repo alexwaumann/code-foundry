@@ -22,6 +22,8 @@ const { useUiStore } = await import("@/stores/ui");
 const { setMcpTab, useMcpTabsStore } = await import("@/stores/mcpTabs");
 const { useViewsStore } = await import("@/stores/views");
 const { openMcpSurface } = await import("@/stores/mcpPanel");
+const { McpSurface } = await import("@/components/mcp/McpSurface");
+const { PanelKeyContext } = await import("@/shell/panelKeyContext");
 
 const thread = (id: string, state = "connected") =>
   ({ id, name: `thread ${id}`, projectId: "web", worktreePath: "/src/web", workspaceId: "", pendingWorktreePath: "", state, status: "idle", linkedPullRequests: [], usage: [], agentRuns: [] }) as unknown as ThreadView;
@@ -309,6 +311,36 @@ describe("MCP surface", () => {
     expect(commands.run).toHaveBeenCalledWith("thread.mcp-reconnect", { id: "s-off", server: "linear" }, expect.objectContaining({ quiet: true }));
     fireEvent.click(screen.getByTestId("mcp-refresh"));
     expect(commands.run).toHaveBeenCalledWith("thread.mcp", { id: "s-off", refresh: "true" }, expect.objectContaining({ quiet: true }));
+  });
+
+  it("a linked tab shows its own thread whatever the selection; an unlinked one follows the selection", () => {
+    commands.run.mockResolvedValue({ message: "", resultJson: "{}" });
+    setMcp("s-off", { ...STATUS, servers: [server("other")] });
+    const linked = render(
+      <PanelKeyContext value="thread:s-r">
+        <McpSurface />
+      </PanelKeyContext>,
+    );
+    const shows = () => [screen.getByTestId("mcp-surface").getAttribute("data-thread"), cards().map((c) => c.getAttribute("data-server"))];
+    expect(shows()).toEqual(["s-r", ["github", "filesystem"]]);
+    act(() => {
+      useUiStore.setState({ selection: { kind: "view", name: "projects" } });
+    });
+    expect(shows()).toEqual(["s-r", ["github", "filesystem"]]);
+    act(() => {
+      useUiStore.setState({ selection: { kind: "thread", id: "s-off" } });
+    });
+    expect(shows()).toEqual(["s-r", ["github", "filesystem"]]);
+    fireEvent.click(screen.getByTestId("mcp-refresh"));
+    expect(commands.run).toHaveBeenCalledWith("thread.mcp", { id: "s-r", refresh: "true" }, expect.objectContaining({ quiet: true }));
+    linked.unmount();
+
+    render(<McpSurface />);
+    expect(shows()).toEqual(["s-off", ["other"]]);
+    act(() => {
+      useUiStore.setState({ selection: { kind: "view", name: "projects" } });
+    });
+    expect(screen.getByTestId("mcp-missing")).toBeTruthy();
   });
 });
 

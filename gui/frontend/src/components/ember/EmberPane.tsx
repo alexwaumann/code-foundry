@@ -14,7 +14,7 @@ import { PaneHeader } from "@/components/window/PaneHeader";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
 import { clearFoldChoices, holdEmberBoard, useEmberEnabled, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
-import { toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
+import { openEmberSettings, toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
 import { useAskStrip } from "@/shell/askStrip";
 import { useCurrentTarget } from "@/shell/host";
 import { useShellPane } from "@/shell/paneContext";
@@ -36,17 +36,29 @@ const TOGGLE_ON = "bg-cf-control-hover text-cf-text hover:bg-cf-control-hover da
 
 /**
  * "1 needs you · 2 threads working · 1 blocked · 1 queued" from the board, with an amber
- * dot while something waits on the user, a sky one while workers run.
+ * dot while something waits on the user, a sky one while workers run; "Off" while Ember is off.
  */
-function HeaderStatus() {
+function HeaderStatus({ enabled }: { enabled: boolean }) {
   const summary = useHeaderSummary();
   const dot = useHeaderDot();
   return (
     <span className="flex min-w-0 shrink items-center gap-1.5 px-1 text-caption whitespace-nowrap text-cf-text-muted" data-testid="ember-header-status">
-      {dot === "sky" && <span className="size-1.5 shrink-0 rounded-full bg-cf-info shadow-[0_0_0_2px_color-mix(in_oklab,var(--cf-info)_25%,transparent)]" data-dot="sky" aria-hidden />}
-      {dot === "amber" && <span className="size-1.5 shrink-0 rounded-full bg-cf-warning" data-dot="amber" aria-hidden />}
-      <span className="truncate">{summary || "Nothing in progress"}</span>
+      {enabled && dot === "sky" && <span className="size-1.5 shrink-0 rounded-full bg-cf-info shadow-[0_0_0_2px_color-mix(in_oklab,var(--cf-info)_25%,transparent)]" data-dot="sky" aria-hidden />}
+      {enabled && dot === "amber" && <span className="size-1.5 shrink-0 rounded-full bg-cf-warning" data-dot="amber" aria-hidden />}
+      <span className="truncate">{enabled ? summary || "Nothing in progress" : "Off"}</span>
     </span>
+  );
+}
+
+/** In the composer's place while Ember is off: the daemon refuses a message then (docs/notes/fuzz-daemon-rules.md). */
+function EmberOff() {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border bg-cf-surface-raised px-4 py-3" data-testid="ember-off">
+      <p className="text-body text-cf-text-muted">Ember is off.</p>
+      <Button type="button" variant="outline" size="sm" onClick={openEmberSettings}>
+        Open Ember settings
+      </Button>
+    </div>
   );
 }
 
@@ -126,10 +138,13 @@ export function EmberPathPlace({ children }: { children: ReactNode }) {
  * prompt rail, the row above the composer (ComposerRow: Working, Waiting on, Jump to bottom;
  * the snooze segment never shows, Ember is never snoozed), the short pane's ask strip, the
  * clipped body, the thread composer, the cite layer and the find bar. Not ThreadBody's
- * header, thread info card or setup row. Holds the board stream while shown.
+ * header, thread info card or setup row. Holds the board stream while shown. While Ember
+ * is off the conversation stays readable, the header says Off and a note with a way to
+ * its settings takes the composer's place.
  */
 export function EmberBody({ threadId }: { threadId: string }) {
   useEffect(() => holdEmberBoard(), []);
+  const enabled = useEmberEnabled();
   const cwd = useThreadsStore((s) => s.byId[threadId]?.worktreePath ?? "");
   const flame = useFlameState(threadId);
   const { loaded, empty, catchingUp, watchError, open, busy, working, timelineWorking, timelineStrips } = useThreadActivity(threadId);
@@ -158,7 +173,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
             <Flame state={flame} size="header" />
             <span className="text-label text-cf-text">Ember</span>
           </span>
-          <HeaderStatus />
+          <HeaderStatus enabled={enabled} />
           <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-cf-text-muted tabular-nums">
             <HeaderActions threadId={threadId} />
           </span>
@@ -183,7 +198,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
               </div>
             )}
             {!loaded && <p className="absolute inset-x-0 top-10 text-center text-body text-cf-text-muted">{watchError ? `Cannot load the conversation: ${watchError}` : "Loading the conversation…"}</p>}
-            {loaded && empty && !working && (
+            {loaded && empty && !working && enabled && (
               <div className="absolute inset-x-0 top-1/3 flex flex-col items-center gap-3 px-10 text-center" data-testid="ember-empty">
                 <Flame state="idle" size="hero" />
                 <p className="text-body text-cf-text-muted">Tell Ember what you want done. It plans the work, starts worker threads and reports back here.</p>
@@ -202,15 +217,19 @@ export function EmberBody({ threadId }: { threadId: string }) {
             <div className="dock" ref={dockRef}>
               {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
               <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
-              <ThreadComposer
-                key={threadId}
-                threadId={threadId}
-                pending={open}
-                busy={busy}
-                askStrip={askStrip && shellPane ? shellPane.paneId : null}
-                placeholder={PLACEHOLDER}
-                busyPlaceholder={BUSY_PLACEHOLDER}
-              />
+              {enabled ? (
+                <ThreadComposer
+                  key={threadId}
+                  threadId={threadId}
+                  pending={open}
+                  busy={busy}
+                  askStrip={askStrip && shellPane ? shellPane.paneId : null}
+                  placeholder={PLACEHOLDER}
+                  busyPlaceholder={BUSY_PLACEHOLDER}
+                />
+              ) : (
+                <EmberOff />
+              )}
             </div>
             {/* Beside the list's scroller, not in it, as a thread's (docs/notes/thread-info-own-scroll.md). */}
             <FindBar threadId={threadId} />

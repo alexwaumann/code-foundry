@@ -30,6 +30,7 @@ const { layoutTabs } = await import("@/test/layoutTabs");
 const { useThreadStore } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
+const { useViewsStore } = await import("@/stores/views");
 
 /**
  * Ember's chat header (docs/notes/ember-3-gui.md, ember-fixes-2-gui.md,
@@ -225,5 +226,41 @@ describe("EmberBody's dock", () => {
   it("the body clips what overflows it, as a thread's", () => {
     showBody();
     expect(screen.getByTestId("ember-pane-body").className).toContain("overflow-hidden");
+  });
+
+  it("while Ember is off: the conversation stays, the header says Off, a note with Open Ember settings takes the composer's place; on again, the composer is back", () => {
+    useViewsStore.setState({ settingsOpen: false, settingsPage: "" });
+    act(() => {
+      setEmberEnabled(false);
+    });
+    showBody();
+    expect(screen.getByTestId("ember-timeline")).toBeTruthy();
+    expect(summary().textContent).toBe("Off");
+    expect(dot()).toBeNull();
+    expect(screen.queryByTestId("thread-composer")).toBeNull();
+    expect(screen.queryByTestId("ember-board-toggle")).toBeNull();
+    const off = screen.getByTestId("ember-off");
+    expect(off.textContent).toContain("Ember is off.");
+    fireEvent.click(screen.getByRole("button", { name: "Open Ember settings" }));
+    expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "ember" });
+
+    act(() => {
+      setEmberEnabled(true);
+    });
+    expect(screen.queryByTestId("ember-off")).toBeNull();
+    expect(screen.getByTestId("thread-composer")).toBeTruthy();
+    expect(summary().textContent).not.toBe("Off");
+  });
+
+  it("an empty chat draws the prompt to tell Ember what to do, but not while Ember is off", () => {
+    act(() => {
+      useThreadStore.setState({ logs: { [EMBER_THREAD]: { seq: 1, byId: {}, order: [], pending: [], mcp: null, commands: [], agents: [] } } });
+    });
+    showBody();
+    expect(screen.getByTestId("ember-empty")).toBeTruthy();
+    act(() => {
+      setEmberEnabled(false);
+    });
+    expect(screen.queryByTestId("ember-empty")).toBeNull();
   });
 });

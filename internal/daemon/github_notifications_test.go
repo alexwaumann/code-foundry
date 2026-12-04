@@ -259,6 +259,75 @@ func TestGitHubNotificationsFull(t *testing.T) {
 	}
 }
 
+// At the cap, cards whose condition went make room for the same evaluation's new ones:
+// the withdrawals run before the posts.
+func TestGitHubNotificationsReplaceAtCap(t *testing.T) {
+	stale := withReviews(review(ghViewer, "APPROVED", "old0000"))
+	full := func() []gh.PullRequest {
+		var prs []gh.PullRequest
+		for i := 1; i <= notification.MaxActivePerSource; i++ {
+			prs = append(prs, ghTestPR(i))
+		}
+		return prs
+	}
+	tests := []struct {
+		name      string
+		next      func() gh.Dashboard
+		shown     []string
+		withdrawn []string
+		active    int
+	}{
+		{
+			name: "all replaced",
+			next: func() gh.Dashboard {
+				var prs []gh.PullRequest
+				for i := 1; i <= 5; i++ {
+					prs = append(prs, ghTestPR(1000+i))
+				}
+				return dash(prs, nil, nil, nil)
+			},
+			shown:     []string{key(1001, ghReviewRequested), key(1005, ghReviewRequested)},
+			withdrawn: []string{key(1, ghReviewRequested), key(100, ghReviewRequested)},
+			active:    5,
+		},
+		{
+			name: "one changes kind",
+			next: func() gh.Dashboard {
+				prs := full()[1:]
+				return dash(prs, []gh.PullRequest{ghTestPR(1, stale)}, nil, nil)
+			},
+			shown:     []string{key(1, ghReviewAgain), key(2, ghReviewRequested)},
+			withdrawn: []string{key(1, ghReviewRequested)},
+			active:    notification.MaxActivePerSource,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newGhWorld(t)
+			w.eval(dash(full(), nil, nil, nil))
+			if got := len(w.notes.Snapshot().Notifications); got != notification.MaxActivePerSource {
+				t.Fatalf("active = %d, want the cap", got)
+			}
+			w.eval(tt.next())
+			for _, k := range tt.shown {
+				w.want(k, notification.StatusShown)
+			}
+			for _, k := range tt.withdrawn {
+				w.want(k, notification.StatusWithdrawn)
+			}
+			if got := len(w.notes.Snapshot().Notifications); got != tt.active {
+				t.Errorf("active = %d, want %d", got, tt.active)
+			}
+			if got := w.warns.Load(); got != 0 {
+				t.Errorf("warnings = %d, want 0", got)
+			}
+			if w.n.full {
+				t.Error("full after the room was made")
+			}
+		})
+	}
+}
+
 func TestPickLinkedThreads(t *testing.T) {
 	at := notificationtest.T0
 	link := func(slug string, n int, src thread.LinkSource, d time.Duration) thread.LinkedPullRequest {

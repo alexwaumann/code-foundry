@@ -36,6 +36,7 @@ type Threads interface {
 	SetCreateDefaults(fn thread.CreateDefaultsFunc)
 	SetResidentTools(name string, t thread.ResidentTools)
 	SetResidentWakeNote(name string, fn thread.WakeNoteFunc)
+	SetResidentGate(name string, fn thread.ResidentGateFunc)
 }
 
 // Config is what the Ember store reads from the ember.* settings. The daemon maps the
@@ -219,6 +220,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	opts.Threads.SetResidentTools(Name, Tools)
 	opts.Threads.SetCreateDefaults(s.workerDefaults)
 	opts.Threads.SetResidentWakeNote(Name, s.wakeNote)
+	opts.Threads.SetResidentGate(Name, s.gate)
 	threadSub := bus.Subscribe[thread.Event](opts.Bus, 256)
 	subsSub := bus.Subscribe[thread.SubscriptionsChanged](opts.Bus, 64)
 	s.applySettings(ctx)
@@ -235,6 +237,17 @@ func (s *Store) Close() {
 	s.wg.Wait()
 	s.opts.Threads.SetCreateDefaults(nil)
 	s.opts.Threads.SetResidentWakeNote(Name, nil)
+	s.opts.Threads.SetResidentGate(Name, nil)
+}
+
+// gate keeps the resident stopped while Ember is off (thread.ResidentGateFunc): no
+// message, wake or start reaches it. It reads the setting itself, not s.enabled, so it
+// holds from the moment the setting changes and on a start with Ember already off.
+func (s *Store) gate() error {
+	if s.opts.Config().Enabled {
+		return nil
+	}
+	return fmt.Errorf("%w: Ember is off (code-foundry ember enable turns it on)", thread.ErrFailedPrecondition)
 }
 
 // Snapshot returns the current snapshot. Never nil.
