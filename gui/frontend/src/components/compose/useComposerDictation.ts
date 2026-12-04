@@ -31,9 +31,13 @@ export interface ComposerDictation {
  * the prompt while it listens. `insert` puts a phrase at the caret; `setMarker` shows the
  * dot where the next one lands. `primary`: a pane's own composer, which takes dictation without the
  * keyboard when the keyboard is in something of its thread (stores/dictation contextComposer).
+ * `clientKey` (default `draftKey`) names the session's client, and a change of it stops the session,
+ * so a composer whose draft key changes under it (the New thread composer's draft starting) passes
+ * a constant one.
  */
 export function useComposerDictation({
   draftKey,
+  clientKey,
   rootRef,
   primary,
   threadId,
@@ -41,6 +45,8 @@ export function useComposerDictation({
   setMarker,
 }: {
   draftKey: string;
+  /** What the client id is built from, when not the draft key; must not change while dictating. */
+  clientKey?: string;
   rootRef: RefObject<HTMLElement | null>;
   primary: boolean;
   /** The thread the composer writes to, so dictation finds it from that thread's terminal or diff. */
@@ -49,7 +55,7 @@ export function useComposerDictation({
   setMarker?: (on: boolean) => void;
 }): ComposerDictation {
   const id = useId();
-  const clientId = `${draftKey}@${id}`;
+  const clientId = `${clientKey ?? draftKey}@${id}`;
   const on = useDictationSettingOn();
   useHoldDictation(on);
   const availability = useDictationStore((s) => (on ? micAvailability(s.snapshot) : "hidden"));

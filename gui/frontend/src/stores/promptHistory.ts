@@ -28,6 +28,21 @@ export function insertPrompt(draftKey: string, p: SentPromptView): void {
   const d = draftOfSent({ text: p.text, composerText: p.composerText, attachments: [] }, () => undefined, newCitationId);
   for (const c of d.citations) putCitation(draftKey, c);
   updateDraft(draftKey, { text: d.text, error: null });
+  for (const cb of inserted) cb(draftKey);
+}
+
+const inserted = new Set<(draftKey: string) => void>();
+
+/**
+ * Calls `cb` with the draft key each time a picked prompt was put in a draft (the Up picker, the
+ * palette's Prompts page). The editor does not report it as typing, so a New thread tab listens
+ * here to start its draft (components/shell/ComposeTab.tsx). Returns the unsubscribe.
+ */
+export function onPromptInserted(cb: (draftKey: string) => void): () => void {
+  inserted.add(cb);
+  return () => {
+    inserted.delete(cb);
+  };
 }
 
 /** Copies a prompt's text. */

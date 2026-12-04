@@ -330,3 +330,28 @@ describe("onSent", () => {
     expect(onSent).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("two composers of one thread (the pane and the Needs you popup's inline thread)", () => {
+  it("closing the second hands citations back to the first", async () => {
+    const { insertCite } = await import("@/stores/cite");
+    const { rerender } = render(
+      <>
+        <ThreadComposer threadId="s-r1" pending={[]} busy={false} />
+        <ThreadComposer threadId="s-r1" pending={[]} busy={false} focusRequests={false} />
+      </>,
+    );
+    rerender(
+      <>
+        <ThreadComposer threadId="s-r1" pending={[]} busy={false} />
+      </>,
+    );
+    let ok = false;
+    act(() => {
+      ok = insertCite(KEY, "c0123456789ab");
+    });
+    expect(ok).toBe(true);
+    await waitFor(() => {
+      expect(draftText()).toContain("cf-cite://c0123456789ab");
+    });
+  });
+});

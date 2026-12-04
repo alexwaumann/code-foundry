@@ -26,6 +26,7 @@ import { addStagedAttachments, clearDraft, findCitation, getDraft, isDraftEmpty,
 import { getUiContext } from "./context";
 import { holdFailedNotice } from "./failedNotice";
 import { focusCiteTarget } from "./cite";
+import { releaseEdit } from "./citeComment";
 import { setAnswering } from "./thread";
 
 export const THREAD_COMMANDS = {
@@ -209,6 +210,8 @@ export async function sendThreadDraft(threadId: string): Promise<boolean> {
       return false;
     }
     clearDraft(key);
+    // A chip's comment open for editing went with the draft: the popover keeps its text.
+    releaseEdit(key);
     return true;
   } catch (err) {
     release();

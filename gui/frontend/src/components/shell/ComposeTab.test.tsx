@@ -9,6 +9,8 @@ vi.mock("@/components/compose/Composer", () => ({ Composer: () => null }));
 
 const { ComposeTab } = await import("./ComposeTab");
 const { updateDraft, useComposeStore } = await import("@/stores/compose");
+const { useLayoutStore } = await import("@/stores/layout");
+const { insertPrompt } = await import("@/stores/promptHistory");
 
 /**
  * A compose tab whose empty composer shows text it did not type (a heading pick in a space with
@@ -58,5 +60,70 @@ describe("ComposeTab", () => {
       updateDraft(key, { attachments: [] });
     });
     expect(composerTextChanged).toHaveBeenCalledTimes(2);
+  });
+
+  describe("text changed outside the editor", () => {
+    const prompt = { text: "Fix the flaky test", composerText: "" } as Parameters<typeof insertPrompt>[1];
+    /** The window's focused tab is `tabId` (the current space's focused pane shows it). */
+    const focus = (tabId: string) => {
+      useLayoutStore.setState({ currentSpaceId: "sp-1", spaces: { "sp-1": { focus: "p-1" } }, panes: { "p-1": { active: tabId } }, tabs: { [tabId]: { ...composeTab({ project: "repo-cf" }), id: tabId } } } as never);
+    };
+    afterEach(() => {
+      useLayoutStore.setState({ currentSpaceId: "", spaces: {}, panes: {}, tabs: {} } as never);
+    });
+
+    it("a draft's text changed or emptied in the store, not typed (a project switch dropping tags), is a change", () => {
+      updateDraft("draft:d-1", { text: "Check @a and @b" });
+      render(<ComposeTab tab={composeTab({ project: "repo-cf", draft: "d-1" })} />);
+      expect(composerTextChanged).not.toHaveBeenCalled();
+      act(() => {
+        updateDraft("draft:d-1", { text: "Check @a" });
+      });
+      expect(composerTextChanged).toHaveBeenCalledTimes(1);
+      expect(composerTextChanged).toHaveBeenLastCalledWith("t-c", "d-1", "repo-cf");
+      act(() => {
+        updateDraft("draft:d-1", { text: "" });
+      });
+      expect(composerTextChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it("an empty composer's target text written without the user (the welcome prefill) starts no draft", () => {
+      render(<ComposeTab tab={composeTab({})} />);
+      act(() => {
+        updateDraft("home:", { text: "Welcome to Code Foundry" });
+      });
+      expect(composerTextChanged).not.toHaveBeenCalled();
+    });
+
+    it("a prompt picked into the focused empty tab starts its draft, once; not into another tab's key or an unfocused tab", () => {
+      focus("t-c");
+      render(<ComposeTab tab={composeTab({ project: "repo-cf" })} />);
+      composerTextChanged.mockClear();
+      act(() => {
+        insertPrompt("repo-other", prompt);
+      });
+      expect(composerTextChanged).not.toHaveBeenCalled();
+      act(() => {
+        insertPrompt("repo-cf", prompt);
+      });
+      expect(composerTextChanged).toHaveBeenCalledTimes(1);
+      expect(composerTextChanged).toHaveBeenLastCalledWith("t-c", "", "repo-cf");
+      focus("t-other");
+      act(() => {
+        insertPrompt("repo-cf", prompt);
+      });
+      expect(composerTextChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it("the draft's key changing (its id arriving) calls nothing", () => {
+      updateDraft("repo-cf", { text: "typed" });
+      const { rerender } = render(<ComposeTab tab={composeTab({ project: "repo-cf" })} />);
+      composerTextChanged.mockClear();
+      act(() => {
+        updateDraft("draft:d-1", { text: "typed" });
+      });
+      rerender(<ComposeTab tab={composeTab({ project: "repo-cf", draft: "d-1" })} />);
+      expect(composerTextChanged).not.toHaveBeenCalled();
+    });
   });
 });

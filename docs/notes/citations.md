@@ -366,6 +366,13 @@ Decisions:
   while its thread body is not laid out or a page lightbox covers the body.
 * A chip edit whose quote is not in the thread keeps its place above the chip, unpinned; it
   stays open until Save, Cancel or Escape too.
+* **A send with a chip's edit open** sends the chip's saved comment (sending does not save)
+  and takes the chip with the draft. The popover stays open with its text, now a comment on a
+  new quote of the same passage ("Comment on a quote", the held tint); Save puts that chip in
+  the next message (`stores/citeComment releaseEdit`, from `sendThreadDraft`). An edit hanging
+  over the chip (its quote not in the thread) has nowhere left to show and closes, its text
+  with it. A chip's edit Saved after its chip went some other way (the thread removed) makes a
+  new chip the same way instead of dropping what was typed.
 
 Not wanted (decided): an "unfinished comment" button by the composer, a docked comment strip,
 saving on send, restart persistence, moving an empty comment to a new selection.

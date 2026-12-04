@@ -46,7 +46,10 @@ daemon's DictationService. The microphone itself is the Wails host's (PR 3).
   slot; the mic then hides until it gets one back). The settings section holds it at
   "core". The Session stream is "core" while dictating.
 * **Client ids** are `<draftKey>@<useId>`: two views of one thread (the pane and a
-  plugin's inline thread) are two clients, and phrases go to the one that pressed.
+  plugin's inline thread) are two clients, and phrases go to the one that pressed. The New
+  thread composer's is `compose@<useId>`: its draft key changes while it dictates (the first
+  phrase in an empty tab starts the tab's draft; a project switch in the heading), and a
+  changed id stops the session. Its Send after the flush reads the key the flushed phrase left.
 * **Switching composers**: Stop (flush) this window's session, or the session someone
   else holds (`snapshot.session`: another window, the CLI), then Start. Unmounting the
   dictating composer (switching threads) stops without flush: there is nowhere to land.
