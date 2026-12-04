@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Plus, Search } from "lucide-react";
+import { Folders, GitPullRequest, Plus, Search, type LucideIcon } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { CommandButton } from "@/components/command/CommandButton";
 import { EmberLine, EmberRowMenu } from "@/components/ember/EmberRow";
@@ -19,10 +19,11 @@ import { holdEmberBoard, useFlameState, useShownEmberThreadId } from "@/stores/e
 import { EMBER_ROW_KEY, openEmber } from "@/stores/emberPanel";
 import { useCommandChord } from "@/stores/commands";
 import { useSearchActivityStore } from "@/stores/searchActivity";
-import { useUiStore } from "@/stores/ui";
+import { isProjectsView, useUiStore } from "@/stores/ui";
 import { MENU_HOVER, MENU_PRESS } from "../menuLook";
 import { PaletteButton, SettingsButton, UsageButton } from "../SidebarStatus";
 import { useSidebarDashboard } from "../useLinkedPrs";
+import { pullRequestsTip, useNeedsReviewCount } from "../useNeedsReviewCount";
 import { useShellListRows } from "../shell/listRows";
 import { ThreadListbox } from "../shell/ThreadListbox";
 import { RailGroup, type RailScrollTo } from "./RailGroup";
@@ -31,7 +32,7 @@ import { RailArchived, RailSnoozed, RailWorking } from "./RailSections";
 
 /**
  * The collapsed sidebar: a 40px rail of icons that keeps the sidebar's whole feature set
- * (docs/notes/sidebar-rail.md). Top to bottom: New thread and search in a small pane, Ember's
+ * (docs/notes/sidebar-rail.md). Top to bottom: New thread, Pull Requests, Projects and search in a small pane, Ember's
  * flame, Needs you (at most four icons tall, then it scrolls), Active (the height left, scrolls),
  * then pinned to the bottom Working, Snoozed and Archived (each a card of its rows on hover), a
  * pending update's tile, and the footer's palette, usage and settings buttons and the daemon's dot.
@@ -61,28 +62,43 @@ function RailSeparator() {
 const RAIL_BUTTON = "h-[26px] w-7 rounded-md";
 
 /**
- * The menu pane's two buttons, the expanded pane's look (surface, divider border, pane radius).
- * Both answer the pointer as the expanded rows do (menuLook: selected-strength hover, the muted
- * glyph brightening, a stronger press), and their tooltips name the key in plain text after the
- * name, as the footer's palette and settings do (docs/notes/sidebar-new-thread-hover.md).
+ * The menu pane's buttons, the expanded pane's look (surface, divider border, pane radius): New
+ * thread, Pull Requests, Projects, then search, the expanded rows' order. Each answers the pointer
+ * as the expanded rows do (menuLook: selected-strength hover, the muted glyph brightening, a
+ * stronger press), and its tooltip names it and, in plain text after the name, the key its
+ * command is bound to (docs/notes/sidebar-new-thread-hover.md). The page buttons carry no count
+ * (no icon on the rail does); Pull Requests' tooltip says it (docs/notes/sidebar-page-rows.md).
  */
 function RailMenu() {
   const composing = useUiStore((s) => s.selection.kind === "compose");
+  const onPrs = useUiStore((s) => s.selection.kind === "view" && s.selection.name === "pullrequests");
+  const onProjects = useUiStore((s) => isProjectsView(s.selection));
+  const toReview = useNeedsReviewCount();
   return (
     <div className="mb-1.5 flex w-7 shrink-0 flex-col items-center rounded-pane border border-cf-divider bg-cf-surface p-px [--wails-draggable:no-drag]" data-testid="rail-menu">
       {/* New thread: the expanded row's command (thread.new), selected while the new-thread composer shows. */}
-      <CommandButton
-        command="thread.new"
-        icon={Plus}
-        withKey
-        tooltipSide="right"
-        whenUnavailable="disable"
-        current={composing}
-        className={cn("h-7 w-full rounded-lg hover:text-cf-sidebar-foreground [&_svg]:size-4", composing ? "bg-cf-sidebar-row-selected text-cf-sidebar-foreground" : "text-cf-icon-muted", MENU_HOVER, MENU_PRESS)}
-        data-testid="rail-new-thread"
-      />
+      <RailCommand command="thread.new" icon={Plus} current={composing} testId="rail-new-thread" />
+      <RailCommand command="view.pullrequests" icon={GitPullRequest} tooltip={pullRequestsTip(toReview)} current={onPrs} testId="rail-pullrequests" />
+      <RailCommand command="view.projects" icon={Folders} tooltip="Projects" current={onProjects} testId="rail-projects" />
       <RailSearch />
     </div>
+  );
+}
+
+/** One of the menu pane's command buttons: icon only, so its tooltip names it (the command's title unless `tooltip`), then its bound key. */
+function RailCommand({ command, icon, tooltip, current, testId }: { command: string; icon: LucideIcon; tooltip?: string; current: boolean; testId: string }) {
+  return (
+    <CommandButton
+      command={command}
+      icon={icon}
+      tooltip={tooltip}
+      withKey
+      tooltipSide="right"
+      whenUnavailable="disable"
+      current={current}
+      className={cn("h-7 w-full rounded-lg hover:text-cf-sidebar-foreground [&_svg]:size-4", current ? "bg-cf-sidebar-row-selected text-cf-sidebar-foreground" : "text-cf-icon-muted", MENU_HOVER, MENU_PRESS)}
+      data-testid={testId}
+    />
   );
 }
 

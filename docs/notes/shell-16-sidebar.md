@@ -129,7 +129,8 @@ sidebar sits under the top bar, which holds the app name and back and forward.
   pointer still. `ShellDnd` now reads the pointer from a window `pointermove` listener during a
   drag. Tab and pane drags are unchanged (their strips do not scroll).
 - **No Pull Requests or Projects rows** in the shell (`SidebarMenu pages={false}`); New thread and
-  the agent search row stay.
+  the agent search row stay. (Brought back as rows that run the page commands:
+  `docs/notes/sidebar-page-rows.md`.)
 - **Settings**: `layout.smart_swap` was only an op option; the store now asks
   `Options.SmartSwap` at every op, so the setting applies live. Both fields are on Appearance ›
   Panes and sidebar, in new groups `layout` and `sidebar` (the file's tables of those names).

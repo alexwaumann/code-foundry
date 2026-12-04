@@ -335,13 +335,13 @@ describe("Sidebar: Regenerate name", () => {
 });
 
 describe("Sidebar: the menu pane", () => {
-  it("has New thread, current on a composer, and no Pull Requests or Projects rows (they are tabs); no title band", () => {
+  it("has New thread, current on a composer, then the Pull Requests and Projects rows (SidebarMenu.test.tsx); no title band", () => {
     useUiStore.setState({ selection: { kind: "compose", projectId: "" } as never });
     render(<Sidebar />);
     expect(current()).toEqual(["sidebar-new-thread"]);
     expect(screen.getByTestId("sidebar-new-thread").className).toContain("bg-cf-sidebar-row-selected");
-    expect(screen.queryByTestId("nav-pullrequests")).toBeNull();
-    expect(screen.queryByTestId("nav-projects")).toBeNull();
+    expect(screen.getByTestId("nav-pullrequests")).toBeTruthy();
+    expect(screen.getByTestId("nav-projects")).toBeTruthy();
     expect(screen.queryByTestId("sidebar-band")).toBeNull();
     expect(list().hasAttribute("data-shell-list")).toBe(true);
   });
