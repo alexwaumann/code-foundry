@@ -151,6 +151,23 @@ describe("PaneView", () => {
       elsewhere.remove();
     });
 
+    it("a request waiting as the pane mounts leaves the keyboard in a dialog that opened since (the update dialog at launch)", async () => {
+      await showing("t-prs");
+      act(() => {
+        requestPaneFocus("p-1");
+      });
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      dialog.dataset.state = "open";
+      const button = document.createElement("button");
+      dialog.append(button);
+      document.body.append(dialog);
+      button.focus();
+      render(<PaneView paneId="p-1" rect={RECT} focused />);
+      expect(document.activeElement).toBe(button);
+      dialog.remove();
+    });
+
     it("folding to a rail or unfolding again does not replay it", async () => {
       await showing("t-prs");
       const { rerender } = render(<PaneView paneId="p-1" rect={RECT} focused />);

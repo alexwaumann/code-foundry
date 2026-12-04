@@ -48,7 +48,8 @@ export function SplitButton({
   /** Why the main part is disabled; null when it runs. */
   reason: string | null;
   busy: boolean;
-  onRun: () => void;
+  /** Gets the button pressed: a dialog it opens hands the keyboard back to it (WebKit does not focus a clicked button). */
+  onRun: (button: HTMLButtonElement) => void;
   /** The chevron's name (its tooltip and aria-label). */
   menuLabel: string;
   testId: string;
@@ -85,8 +86,8 @@ export function SplitButton({
           aria-describedby={reason ? reasonId : undefined}
           data-reason={reason ?? undefined}
           className={cn(part, reason !== null ? blockedLook : look, "min-w-0 grow justify-center gap-1.5 rounded-l-md px-2", size === "sm" && "shrink-0", reason !== null && "opacity-50", blocked && "cursor-default")}
-          onClick={() => {
-            if (!blocked) onRun();
+          onClick={(e) => {
+            if (!blocked) onRun(e.currentTarget);
           }}
         >
           {busy ? <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden data-testid={`${testId}-busy`} /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}

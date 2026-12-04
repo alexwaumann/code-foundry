@@ -1,7 +1,8 @@
 import { GitMerge } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { PullRequestDetailView } from "@/api/gh";
 import { DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { returnKeyboard } from "@/shell/keyboardReturn";
 import { closeMergeDialog, openMergeDialog, useMergeDialogOpen } from "@/stores/mergeDialog";
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
 import { mergePullRequest, useMergingMethod } from "@/stores/prPanel";
@@ -41,6 +42,8 @@ function ShownMergeButton({ prRef, detail, note, a }: { prRef: PrRef; detail: Pu
   const [deleteBranch, setDeleteBranch] = useState(true);
   const dialogId = useId();
   const dialogOpen = useMergeDialogOpen(dialogId);
+  // The button that opened the dialog gets the keyboard back as it closes (shell/keyboardReturn.ts).
+  const opener = useRef<HTMLButtonElement | null>(null);
   useEffect(
     () => () => {
       closeMergeDialog(dialogId);
@@ -61,7 +64,8 @@ function ShownMergeButton({ prRef, detail, note, a }: { prRef: PrRef; detail: Pu
         tone="success"
         reason={a.reason}
         busy={merging !== null}
-        onRun={() => {
+        onRun={(button) => {
+          opener.current = button;
           openMergeDialog(dialogId, prRef);
         }}
         menuLabel="Merge options"
@@ -140,6 +144,9 @@ function ShownMergeButton({ prRef, detail, note, a }: { prRef: PrRef; detail: Pu
         deleteBranch={deleteBranch}
         onDeleteBranch={setDeleteBranch}
         reason={a.reason}
+        onCloseAutoFocus={(e) => {
+          returnKeyboard(e, opener.current);
+        }}
         onConfirm={() => {
           closeMergeDialog(dialogId);
           void mergePullRequest(prRef, method, deleteBranch && del.deletable, pr.headSha, { asked: true });

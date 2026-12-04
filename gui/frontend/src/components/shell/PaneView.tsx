@@ -4,6 +4,7 @@ import { keyTarget } from "@/lib/keyTarget";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { PaneError } from "@/components/error/fallbacks";
 import { lastInputWasKeyboard } from "@/lib/inputModality";
+import { heldByModal } from "@/lib/modalFocus";
 import { cn } from "@/lib/utils";
 import { focusPaneNow } from "@/shell/commands";
 import type { PaneRect } from "@/shell/geometry/types";
@@ -92,6 +93,8 @@ function OpenPane({ paneId, rect, focused }: { paneId: string; rect: PaneRect; f
   const floating = useFloatingTarget(full ? floatingThreadOf(tab) : "");
   useEffect(() => {
     if (!bodyRef.current || !takeFocusRequest(request, "open")) return;
+    // A dialog that opened after the request (the update dialog over a launch) keeps the keyboard.
+    if (heldByModal(document.activeElement, bodyRef.current)) return;
     focusInto(bodyRef.current, kind);
     // Only a new request moves the keyboard, once; a tab switching under it or a remount does not.
     // oxlint-disable-next-line react/exhaustive-deps

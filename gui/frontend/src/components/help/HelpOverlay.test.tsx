@@ -142,3 +142,54 @@ describe("HelpOverlay", () => {
     });
   });
 });
+
+/** Help opens from a key or a menu, with no trigger: closing hands the keyboard back. */
+describe("HelpOverlay's keyboard on close", () => {
+  const made: Element[] = [];
+  afterEach(async () => {
+    for (const e of made.splice(0)) e.remove();
+    const { resetLayout } = await import("@/stores/layout");
+    resetLayout();
+  });
+  const field = (): HTMLInputElement => {
+    const input = document.createElement("input");
+    document.body.append(input);
+    made.push(input);
+    return input;
+  };
+
+  it.each([
+    ["Escape", () => { fireEvent.keyDown(screen.getByTestId("help-overlay"), { key: "Escape" }); }],
+    ["toggleHelp (cmd+/ again)", () => { toggleHelp(); }],
+    ["openHelp on another tab first, then the close button", () => { openHelp("shortcuts"); fireEvent.click(screen.getByTestId("help-close")); }],
+  ])("back to what had it: %s", async (_how, close) => {
+    render(<HelpOverlay />);
+    const input = field();
+    input.focus();
+    act(() => {
+      toggleHelp();
+    });
+    expect(input).not.toBe(document.activeElement);
+    act(close);
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(input);
+    });
+  });
+
+  it("opened with the keyboard on <body>: into the focused pane", async () => {
+    const { layoutOf, pane, seedLayout, space, tab: tabOf } = await import("@/test/shellLayout");
+    const { resetShellView, useShellViewStore } = await import("@/stores/shellView");
+    resetShellView();
+    await seedLayout(layoutOf([space(pane("p-1", [tabOf("t-1", "prs")]), "p-1")]));
+    render(<HelpOverlay />);
+    act(() => {
+      toggleHelp();
+    });
+    act(() => {
+      toggleHelp();
+    });
+    await vi.waitFor(() => {
+      expect(useShellViewStore.getState().focusRequest).toEqual({ paneId: "p-1", seq: 1 });
+    });
+  });
+});

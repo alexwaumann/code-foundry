@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LegacyImportView, LayoutView } from "@/api/layout";
-import { layoutOf, pane, space, tab } from "@/test/shellLayout";
+import { layoutOf, pane, row, space, tab } from "@/test/shellLayout";
 
 // The import's call (api/layout.ts importLegacy): recorded, answered or failed per test.
 const calls: [string, string][] = [];
@@ -20,7 +20,7 @@ vi.mock("@/components/needs/NeedsPopup", () => ({ NeedsPopup: () => null }));
 const { Shell } = await import("@/components/shell/Shell");
 const { LEGACY_BOTTOM_KEY, LEGACY_PANEL_KEY, importSettled, readLegacyStores, resetLegacyImport, runLegacyImport, skipLegacyImport, useLegacyImportStore } = await import("./legacyImport");
 const { applyLayoutEvent, resetLayout, useLayoutStore } = await import("@/stores/layout");
-const { resetShellView, useShellViewStore } = await import("@/stores/shellView");
+const { requestPaneFocus, resetShellView, useShellViewStore } = await import("@/stores/shellView");
 
 const PANEL = '{"state":{"byKey":{"thread:s-1":{"open":true,"groups":[]}}},"version":3}';
 const BOTTOM = '{"state":{"byKey":{"thread:s-1":{"open":true,"height":240}}},"version":1}';
@@ -154,6 +154,67 @@ describe("when the shell draws, without a view", () => {
     snapshot({ ...before, rev: 7 });
     expect(useLayoutStore.getState().legacyImported).toBe(false);
     expect(mode()).toBe("shell");
+  });
+});
+
+/**
+ * As the shell first draws (a launch, a reload), the current space's focused pane is asked for the
+ * keyboard once (the pane serves it as it mounts), unless something has it already.
+ */
+describe("the keyboard when the shell first draws", () => {
+  const twoPanes = (rev = 4, focus = "p-2"): LayoutView => ({
+    ...layoutOf([space(row("r", [pane("p-1", [tab("t-1", "prs")]), pane("p-2", [tab("t-2", "compose")])]), focus)], rev),
+    legacyImported: true,
+  });
+  const request = () => useShellViewStore.getState().focusRequest;
+
+  afterEach(() => {
+    document.body.querySelectorAll("[data-testid=start-extra]").forEach((el) => {
+      el.remove();
+    });
+  });
+
+  it("asks the current space's focused pane once, and not again on a later snapshot", () => {
+    snapshot(twoPanes());
+    expect(request()).toEqual({ paneId: "p-2", seq: 1 });
+    snapshot(twoPanes(5, "p-1"));
+    expect(request()).toEqual({ paneId: "p-2", seq: 1 });
+  });
+
+  /** Puts an element in the document for the case; removed after it. */
+  const add = (html: string): HTMLElement => {
+    const holder = document.createElement("div");
+    holder.dataset.testid = "start-extra";
+    holder.innerHTML = html;
+    document.body.append(holder);
+    return holder.firstElementChild as HTMLElement;
+  };
+
+  it.each([
+    ["an input has the keyboard", () => { add("<input />").focus(); }],
+    ["a dialog is open", () => { add('<div role="dialog" data-state="open"></div>'); }],
+    ["an alert dialog is open", () => { add('<div role="alertdialog" data-state="open"></div>'); }],
+    ["an earlier request is waiting (a CLI focus intent)", () => { requestPaneFocus("p-1"); }],
+  ] as const)("not when %s", (_when, setup) => {
+    setup();
+    const was = request();
+    snapshot(twoPanes());
+    expect(useShellViewStore.getState().mode).toBe("shell");
+    expect(request()).toEqual(was);
+  });
+
+  it("not when the space has no pane (its composer takes the keyboard itself)", () => {
+    snapshot({ ...before, legacyImported: true });
+    expect(useShellViewStore.getState().mode).toBe("shell");
+    expect(request().seq).toBe(0);
+  });
+
+  it("after the import answers, the answer's focused pane", async () => {
+    answer = () => Promise.resolve({ layout: twoPanes(5), imported: true });
+    snapshot(before);
+    expect(request().seq).toBe(0);
+    await runLegacyImport();
+    expect(request()).toEqual({ paneId: "p-2", seq: 1 });
   });
 });
 

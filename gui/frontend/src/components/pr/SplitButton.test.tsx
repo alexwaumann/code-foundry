@@ -28,4 +28,15 @@ describe("SplitButton", () => {
     expect(screen.queryByTestId("split-menu")).toBeNull();
     expect(screen.getByTestId("split-menu-button").getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("hands the pressed button to onRun: a dialog it opens gives the keyboard back to it", () => {
+    const onRun = vi.fn();
+    render(
+      <SplitButton label="Merge" tone="success" reason={null} busy={false} onRun={onRun} menuLabel="Merge options" testId="split">
+        {() => <span>menu body</span>}
+      </SplitButton>,
+    );
+    fireEvent.click(screen.getByTestId("split"));
+    expect(onRun).toHaveBeenCalledWith(screen.getByTestId("split"));
+  });
 });

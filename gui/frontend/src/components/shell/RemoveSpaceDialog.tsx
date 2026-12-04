@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { removeSpace } from "@/shell/spaceActions";
 import { defaultRemoveTarget, threadsOfSpace, type RemoveChoice } from "@/shell/spaces";
 import { useLayoutStore } from "@/stores/layout";
@@ -114,6 +115,8 @@ export function RemoveSpaceDialog() {
   const spaceId = useRemoveSpaceDialogStore((s) => s.spaceId);
   const seq = useRemoveSpaceDialogStore((s) => s.seq);
   const name = useLayoutStore((s) => s.spaces[spaceId]?.name ?? "");
+  // Opened from a menu or the palette, not a trigger: closing hands the keyboard back (shell/keyboardReturn.ts).
+  const { remember, onCloseAutoFocus } = useKeyboardReturn();
   return (
     <Dialog
       open={spaceId !== ""}
@@ -121,7 +124,7 @@ export function RemoveSpaceDialog() {
         if (!open) closeRemoveSpaceDialog();
       }}
     >
-      <DialogContent className="max-w-sm p-5" data-testid="remove-space-dialog" data-space-id={spaceId}>
+      <DialogContent className="max-w-sm p-5" data-testid="remove-space-dialog" data-space-id={spaceId} onOpenAutoFocus={remember} onCloseAutoFocus={onCloseAutoFocus}>
         <DialogTitle className="truncate">Remove space “{name}”?</DialogTitle>
         <DialogDescription className="sr-only">Its tabs and panes close; its threads move to another space or are archived.</DialogDescription>
         {spaceId && <Body key={seq} spaceId={spaceId} onDone={closeRemoveSpaceDialog} />}
