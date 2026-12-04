@@ -30,8 +30,9 @@ makes the worktree again, at the same path, and resumes the conversation.
 - **Trigger.** Only a start of a stopped thread (`startStopped`): a send (which still
   unarchives), Reconnect, `running()` (MCP status refresh, reconnect). An effort restart
   restarts a live process, whose worktree a cleanup never removes (the cleanup hold
-  skips worktrees with live threads), so it needs nothing. Fork of a thread whose
-  worktree is gone still refuses (not in the brief).
+  skips worktrees with live threads), so it needs nothing. A fork of a thread whose
+  worktree is gone makes it again too, through the parent's row before the fork's exists
+  (`Fork`, docs/notes/fork-and-file-tag-fixes.md); it refused until then.
 - **How** (`recreateWorktree`): through `ProjectSource.CreateWorktree` with
   `Fetch: true`:
   1. the local branch exists: `git worktree add <path> <branch>`;

@@ -253,6 +253,124 @@ func TestForkCopiesWorktreeOrigin(t *testing.T) {
 	}
 }
 
+// A fork of a thread whose worktree a cleanup removed makes it again, at the parent's
+// path, through the parent's row, before the fork exists: the fork's timeline says so,
+// the on-worktree-create hook runs for the fork, and neither row keeps the stale HEAD.
+// A cwd that cannot be made again, a refused turn and a failed recreation make nothing.
+func TestForkRecreatesRemovedWorktree(t *testing.T) {
+	tests := []struct {
+		name string
+		// refs as TestSendRecreatesRemovedWorktree's ("<b>" is the thread's branch).
+		refs []string
+		// lastHead is the branch the worktree had when it was removed ("": the created-for).
+		lastHead string
+		prepare  func(t *testing.T, e *env)
+		at       string
+		// wantBranch "<b>" is the created-for branch; wantNote a part of the fork's note.
+		wantBranch, wantNote string
+		wantErr              string
+	}{
+		{name: "branch still local", refs: []string{"refs/heads/<b>"},
+			wantBranch: "<b>", wantNote: "recreated from branch <b>. Untracked and ignored files"},
+		{name: "on its last HEAD", refs: []string{"refs/heads/<b>", "refs/heads/feat/y"}, lastHead: "feat/y",
+			wantBranch: "feat/y", wantNote: "recreated from branch feat/y, where this thread had moved from <b>."},
+		{name: "branch gone too", wantBranch: "<b>", wantNote: "no longer existed, so both were recreated from origin/main."},
+		{name: "outside the worktrees root keeps the refusal", refs: []string{"refs/heads/<b>"},
+			prepare: func(t *testing.T, e *env) { e.m.opts.WorktreeRoot = t.TempDir() },
+			wantErr: ": stat "},
+		{name: "a refused turn makes nothing", refs: []string{"refs/heads/<b>"}, at: "nope",
+			wantErr: "the thread has no item nope"},
+		{name: "a failed recreation makes no fork", refs: []string{"refs/heads/<b>"},
+			prepare: func(t *testing.T, e *env) {
+				if err := e.projects.Unregister(context.Background(), "r1"); err != nil {
+					t.Fatal(err)
+				}
+			},
+			wantErr: "its project r1 is no longer registered"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e, re := newRecreatingEnv(t)
+			s := e.create(CreateOptions{ProjectID: "r1", InitialPrompt: "first", NewWorktree: &NewWorktree{}})
+			e.waitItems(s.ID, "the first turn", turnCount(1))
+			b := s.Branch
+			cid := argOf(e.spec(s.ID).Argv, "--session-id")
+			e.writeTranscriptIn(s.WorktreePath, cid, userLine("hi"))
+			e.waitFor(s.ID, "discovered", func(s Thread) bool { return s.ClaudeSessionID == cid })
+			if err := e.m.Close(e.ctx(), s.ID); err != nil {
+				t.Fatal(err)
+			}
+			if tt.lastHead != "" {
+				e.m.RememberHead(project.Worktree{ProjectID: "r1", Path: s.WorktreePath, Branch: tt.lastHead})
+			}
+			if err := os.RemoveAll(s.WorktreePath); err != nil {
+				t.Fatal(err)
+			}
+			sub := func(v string) string { return strings.ReplaceAll(v, "<b>", b) }
+			refs := make([]string, len(tt.refs))
+			for i, r := range tt.refs {
+				refs[i] = sub(r)
+			}
+			re.refs.set(refs, nil)
+			if tt.prepare != nil {
+				tt.prepare(t, e)
+			}
+			before, err := e.m.List(e.ctx(), ListOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			creates := len(re.projects.created())
+
+			f, err := e.m.Fork(e.ctx(), s.ID, ForkOptions{At: tt.at})
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v; want %q", err, tt.wantErr)
+				}
+				after, err := e.m.List(e.ctx(), ListOptions{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(after) != len(before) {
+					t.Errorf("threads %d -> %d: a refused fork made one", len(before), len(after))
+				}
+				if n := len(re.projects.created()); n != creates {
+					t.Errorf("%d worktrees created for a refused fork", n-creates)
+				}
+				if _, err := os.Stat(s.WorktreePath); !os.IsNotExist(err) {
+					t.Errorf("worktree after a refused fork: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.WorktreePath != s.WorktreePath || f.ParentID != s.ID || len(f.LastHeads) != 0 {
+				t.Errorf("fork %+v", f)
+			}
+			if _, err := os.Stat(s.WorktreePath); err != nil {
+				t.Errorf("worktree not recreated: %v", err)
+			}
+			all := re.projects.created()
+			if len(all) != creates+1 || all[creates].Branch != sub(tt.wantBranch) {
+				t.Errorf("CreateWorktree calls %+v, want one on %s", all[creates:], sub(tt.wantBranch))
+			}
+			if p, err := e.m.Get(e.ctx(), s.ID); err != nil || len(p.LastHeads) != 0 {
+				t.Errorf("parent after the fork %+v, %v", p, err)
+			}
+			e.waitFor(f.ID, "fork connected", func(s Thread) bool { return s.State == StateConnected })
+			items := e.items(f.ID).Items
+			wantNote := sub(tt.wantNote)
+			if !slices.ContainsFunc(items, func(it Item) bool { return it.Kind == KindNote && strings.Contains(it.Text, wantNote) }) {
+				t.Errorf("want the note %q in the fork\n%s", wantNote, describeItems(items))
+			}
+			wantHook := []string{s.ID + " r1 " + s.WorktreePath, f.ID + " r1 " + s.WorktreePath}
+			if calls := re.hook.got(); !slices.Equal(calls, wantHook) {
+				t.Errorf("worktree-created calls %q, want %q", calls, wantHook)
+			}
+		})
+	}
+}
+
 // recreatingEnv is newWorktreeEnv with mutable refs, the worktree root set and the
 // worktree-created hook recorded.
 type recreatingEnv struct {

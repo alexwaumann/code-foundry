@@ -946,7 +946,9 @@ func (m *Manager) Fork(ctx context.Context, id string, o ForkOptions) (Thread, e
 		m.setTranscriptMissing(id, parent.ClaudeSessionID, parent.needsTranscript())
 		return Thread{}, ErrTranscriptMissing
 	}
-	if _, err := os.Stat(parent.WorktreePath); err != nil {
+	// A worktree a cleanup removed is made again below (recreate.go); any other missing
+	// cwd is refused before anything is made.
+	if _, err := os.Stat(parent.WorktreePath); err != nil && (!os.IsNotExist(err) || !m.recreatable(parent)) {
 		return Thread{}, fmt.Errorf("%w: worktree %s: %v", ErrFailedPrecondition, parent.WorktreePath, err)
 	}
 	// What the fork copies, and where its conversation ends (all of it without At).
@@ -964,6 +966,16 @@ func (m *Manager) Fork(ctx context.Context, id string, o ForkOptions) (Thread, e
 		}
 		pitems, l.at = pitems[:t.end+1], cut
 		note = forkTurnNoteText(parent, t)
+	}
+	// The fork runs in the parent's worktree: one a cleanup removed is made again first,
+	// as the parent's own start would (ensureWorktree updates the parent's row, which
+	// exists, so no fork is published before it is made).
+	rw, err := m.ensureWorktree(ctx, parent)
+	if err != nil {
+		return Thread{}, err
+	}
+	if rw != nil {
+		parent.LastHeads = withoutHead(parent.LastHeads, parent.ProjectID) // HEAD is live again
 	}
 	newID, err := newThreadID()
 	if err != nil {
@@ -1017,13 +1029,16 @@ func (m *Manager) Fork(ctx context.Context, id string, o ForkOptions) (Thread, e
 		return Thread{}, err
 	}
 	m.persistForkLog(ctx, newID, items)
-	if len(remade) > 0 || len(replaced) > 0 {
+	if rw != nil || len(remade) > 0 || len(replaced) > 0 {
 		// As a start's (startStopped): the notes in the fork's timeline, then the
 		// projects' on-worktree-create actions.
 		if log, err := m.thread(ctx, newID); err != nil {
 			m.log.Warn("note the recreated worktrees", "thread", newID, "err", err)
 		} else {
 			w := itemWriter{log: log, save: func(it Item) { m.saveItem(newID, it) }}
+			if rw != nil {
+				w.add(Item{ID: "note-" + itemSuffix(), Kind: KindNote, Text: rw.note()})
+			}
 			if len(remade) > 0 {
 				w.add(Item{ID: "note-" + itemSuffix(), Kind: KindNote, Text: remadeNote(remade, s.Branch)})
 			}
@@ -1032,6 +1047,9 @@ func (m *Manager) Fork(ctx context.Context, id string, o ForkOptions) (Thread, e
 			}
 		}
 		if m.opts.WorktreeCreated != nil {
+			if rw != nil {
+				m.opts.WorktreeCreated(newID, rw.projectID, rw.path)
+			}
 			for _, w := range remade {
 				m.opts.WorktreeCreated(newID, w.projectID, w.path)
 			}
