@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDraft, updateDraft } from "@/stores/compose";
+import type { ThreadItemView } from "@/api/thread";
+import { useDictationStore } from "@/stores/dictation";
 import { useSettingsStore } from "@/stores/settings";
 import { useThreadStore } from "@/stores/thread";
 import { threadDraftKey } from "@/stores/threadActions";
@@ -174,6 +176,111 @@ describe("the floating composer", () => {
     fireEvent.keyDown(screen.getByTestId("composer-input"), { key: "Escape" });
     expect(useShellViewStore.getState().floating.expanded).toBe(false);
     expect(useShellViewStore.getState().fullscreen).not.toBe("");
+  });
+
+  describe("⌘L is left alone", () => {
+    it("under a dialog: no expand, the keyboard stays", async () => {
+      await fullscreenDiff();
+      const dialog = document.createElement("div");
+      dialog.setAttribute("data-slot", "dialog-content");
+      dialog.setAttribute("data-state", "open");
+      dialog.innerHTML = "<button>OK</button>";
+      document.body.append(dialog);
+      const ok = dialog.querySelector("button") as HTMLButtonElement;
+      ok.focus();
+      try {
+        fireEvent.keyDown(ok, { key: "l", metaKey: true });
+        await settle();
+        expect(useShellViewStore.getState().floating.expanded).toBe(false);
+        expect(document.activeElement).toBe(ok);
+      } finally {
+        dialog.remove();
+      }
+    });
+
+    it("when a command the user bound to it already took it", async () => {
+      // The keymap's listener is installed first and prevents the chord it runs.
+      const prevent = (e: KeyboardEvent) => {
+        e.preventDefault();
+      };
+      window.addEventListener("keydown", prevent, { capture: true });
+      try {
+        await fullscreenDiff();
+        fireEvent.keyDown(window, { key: "l", metaKey: true });
+        await settle();
+        expect(useShellViewStore.getState().floating.expanded).toBe(false);
+      } finally {
+        window.removeEventListener("keydown", prevent, { capture: true });
+      }
+    });
+  });
+
+  describe("Escape goes to what inside has a use for it first", () => {
+    async function expanded(): Promise<void> {
+      await fullscreenDiff();
+      fireEvent.click(screen.getByTestId("floating-composer-pill"));
+      await settle();
+      expect(useShellViewStore.getState().floating.expanded).toBe(true);
+    }
+
+    it("the deny reason closes, the composer stays; Escape from the prompt then collapses it", async () => {
+      const perm: ThreadItemView = {
+        parentToolUseId: "",
+        createdAtMs: 1,
+        updatedAtMs: 1,
+        streaming: false,
+        id: "perm-1",
+        ordinal: 1,
+        kind: "permission",
+        request: { requestId: "req-1", toolName: "Bash", displayName: "Bash", title: "", description: "", toolUseId: "tu-1", agentId: "", blockedPath: "", decisionReason: "", inputJson: JSON.stringify({ command: "ls" }), suggestionsJson: "", state: "pending", decision: "", message: "", answers: {} },
+      };
+      act(() => {
+        useThreadStore.setState({ logs: { [ID]: { seq: 1, byId: { [perm.id]: perm }, order: [perm.id], pending: [{ requestId: "req-1", itemId: "perm-1", question: false, toolName: "Bash", summary: "Bash ls" }], mcp: null, commands: [], agents: [] } }, synced: { [ID]: true } });
+      });
+      await expanded();
+      fireEvent.click(screen.getByTestId("thread-permission-deny"));
+      await settle();
+      fireEvent.keyDown(screen.getByTestId("thread-deny-reason"), { key: "Escape" });
+      await settle();
+      expect(screen.queryByTestId("thread-deny-reason")).toBeNull();
+      expect(useShellViewStore.getState().floating.expanded).toBe(true);
+      fireEvent.keyDown(screen.getByTestId("composer-input"), { key: "Escape" });
+      expect(useShellViewStore.getState().floating.expanded).toBe(false);
+    });
+
+    it("an open completion card (empty: the editor names no listbox) is left to close first", async () => {
+      await expanded();
+      // The card as the prompt draws it for "@zzzz" with nothing found (no aria-controls on the editor).
+      const card = document.createElement("div");
+      card.setAttribute("data-testid", "completion-card");
+      screen.getByTestId("composer-input").parentElement?.append(card);
+      fireEvent.keyDown(screen.getByTestId("composer-input"), { key: "Escape" });
+      expect(useShellViewStore.getState().floating.expanded).toBe(true);
+      card.remove();
+    });
+
+    it("dictating: Escape is dictation's (it stops), the composer stays", async () => {
+      await expanded();
+      act(() => {
+        useDictationStore.setState({ active: { clientId: "c-1", phase: "listening", sessionId: "d-1", startedAtMs: 1 } });
+      });
+      try {
+        fireEvent.keyDown(screen.getByTestId("composer-input"), { key: "Escape" });
+        expect(useShellViewStore.getState().floating.expanded).toBe(true);
+      } finally {
+        act(() => {
+          useDictationStore.setState({ active: null });
+        });
+      }
+    });
+
+    it("collapsed, Escape on the pill is the window's", async () => {
+      await fullscreenDiff();
+      const pill = screen.getByTestId("floating-composer-pill");
+      const e = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      pill.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+    });
   });
 
   it("the pill and the chip are one button: a click toggles it both ways, and there is no other collapse control", async () => {

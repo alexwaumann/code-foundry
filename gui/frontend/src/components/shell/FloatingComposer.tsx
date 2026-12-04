@@ -4,10 +4,12 @@ import { useThreadActivity } from "@/components/thread/activity";
 import { ThreadContext } from "@/components/thread/context";
 import { ThreadComposer } from "@/components/thread/ThreadComposer";
 import "@/components/thread/thread.css";
+import { topModal } from "@/lib/modalFocus";
 import { cn } from "@/lib/utils";
 import { clampFloat } from "@/shell/fullscreen";
 import { useThreadName } from "@/shell/useThreadName";
 import { getDraft } from "@/stores/compose";
+import { useDictationStore } from "@/stores/dictation";
 import { requestPaneFocus, setFloating, useShellViewStore } from "@/stores/shellView";
 import { startThreadWatch } from "@/stores/thread";
 import { threadDraftKey } from "@/stores/threadActions";
@@ -17,11 +19,24 @@ import { ThreadDot } from "./ThreadDot";
 /** The chord that expands the floating composer and puts the keyboard in it (free in the keymap). */
 export const FLOATING_CHORD = "⌘L";
 
-/** Moves the keyboard into the composer's prompt once it is on screen. */
+/** Moves the keyboard into the composer's prompt once it is on screen; not when a dialog opened over the window meanwhile. */
 function focusPrompt(root: HTMLElement | null): void {
   requestAnimationFrame(() => {
+    if (topModal() !== null) return;
     root?.querySelector<HTMLElement>('[data-testid="composer-input"]')?.focus();
   });
+}
+
+/**
+ * What inside the expanded card has its own use for Escape, ahead of the collapse: a text field
+ * (a deny reason, a question's Other), a docked ask ([data-keys-local]), the prompt while its
+ * completion or history card is open (the editor names a listed card: aria-controls; an empty or
+ * searching one it does not), and dictation (Escape stops it).
+ */
+function escapeIsInner(t: Element, card: HTMLElement): boolean {
+  if (t.closest('input, textarea, select, [aria-controls], [data-keys-local]')) return true;
+  if (card.querySelector('[data-testid="completion-card"], [data-testid="prompt-history"]')) return true;
+  return useDictationStore.getState().active !== null;
 }
 
 /** How far a press moves before it is a drag of the composer rather than a click on its chip, in screen px. */
@@ -122,9 +137,12 @@ export function FloatingComposer({ threadId, paneId }: { threadId: string; paneI
   };
 
   // ⌘L: expand, or put the keyboard back in the prompt. Ahead of a focused terminal (capture).
+  // Not under a dialog or the palette, not in a keybinding recorder, and not when a command the
+  // user bound to ⌘L already took it (the keymap's listener runs first).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== "l" || e.isComposing) return;
+      if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== "l" || e.isComposing || e.defaultPrevented) return;
+      if ((e.target instanceof Element && e.target.closest("[data-key-recorder]")) || topModal() !== null) return;
       e.preventDefault();
       e.stopPropagation();
       setFloating({ expanded: true });
@@ -190,12 +208,13 @@ export function FloatingComposer({ threadId, paneId }: { threadId: string; paneI
       data-thread-id={threadId}
       onKeyDownCapture={(e) => {
         // Escape collapses to the pill (and full screen stays). Taken ahead of the prompt, whose
-        // editor marks every Escape handled; left to it while its completion or history card is
-        // open (the editor names the card: aria-controls). A picker's menu is portaled out of
-        // this element, so its Escape is its own.
+        // editor marks every Escape handled; left to what inside has its own use for it first
+        // (escapeIsInner), and to the window while collapsed (the pill has nothing to collapse).
+        // A picker's menu is portaled out of this element, so its Escape is its own.
         if (e.key !== "Escape" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing) return;
         const t = e.target instanceof Element ? e.target : null;
-        if (!t || !ref.current?.contains(t) || t.closest("[aria-controls]")) return;
+        const card = ref.current;
+        if (!expanded || !t || !card?.contains(t) || escapeIsInner(t, card)) return;
         e.preventDefault();
         e.stopPropagation();
         collapse();
