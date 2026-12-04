@@ -903,7 +903,11 @@ describe("handleKeyDown precedence", () => {
 
     it("a composer's prompt inside a sheet (a Needs you popup) does not close or archive the thread behind it", () => {
       open("sheet");
-      for (const init of [blocked[0]![1], blocked[2]![1]]) {
+      const closeAndArchive: KeyboardEventInit[] = [
+        { key: "w", code: "KeyW", metaKey: true },
+        { key: "A", code: "KeyA", metaKey: true, shiftKey: true },
+      ];
+      for (const init of closeAndArchive) {
         expect(press(inDialog("mp"), init).defaultPrevented).toBe(false);
       }
       expect(runCommandForResult).not.toHaveBeenCalled();
