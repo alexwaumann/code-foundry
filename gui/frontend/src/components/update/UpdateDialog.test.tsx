@@ -20,6 +20,8 @@ const { UpdateIndicator } = await import("./UpdateIndicator");
 const { runUpdateAction, useUpdateStore, useCutOffThreadIds } = await import("@/stores/update");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useCommandsStore } = await import("@/stores/commands");
+const { useFileEditStore } = await import("@/stores/fileEdit");
+const { answerConfirm, useConfirmStore } = await import("@/stores/confirm");
 
 function status(state: UpdateStateView, over: Partial<UpdateStatusView> = {}): UpdateStatusView {
   return {
@@ -194,6 +196,37 @@ describe("UpdateDialog", () => {
     // Back as the installed version: nothing pending, no chip.
     setStatus(status("idle", { currentVersion: "v0.2.0" }));
     expect(chip()).toBeNull();
+  });
+
+  it("forty busy threads: the heading counts them all and every one is in the list", () => {
+    setThreads(Array.from({ length: 40 }, (_, i) => thread(`s-${String(i)}`, `Job ${String(i)}`, working)));
+    show(status("downloaded"));
+    const box = within(dialog()).getByTestId("update-busy-threads");
+    expect(within(box).getByTestId("update-busy-heading").textContent).toBe("40 threads would be cut off");
+    expect(within(within(box).getByTestId("update-busy-list")).getAllByTestId("update-busy-thread")).toHaveLength(40);
+  });
+
+  it("an unsaved file asks before Install and restart now; Keep editing restarts nothing and closes the dialog", async () => {
+    useFileEditStore.setState({ sessions: { k: { panelKey: "", tabId: "file:/w/.env", path: "/w/.env", dirty: true, view: null } as never } });
+    try {
+      useCommandsStore.setState({ commands: [{ name: "app.restart" } as never] });
+      show(status("downloaded"));
+      fireEvent.click(within(dialog()).getByTestId("update-restart"));
+      await waitFor(() => {
+        expect(useConfirmStore.getState().pending).toMatchObject({ title: "Save changes to .env?", message: "Restarting Code Foundry closes this file. Unsaved edits are lost if you discard them." });
+      });
+      act(() => {
+        answerConfirm(false);
+      });
+      await waitFor(() => {
+        expect(useUpdateStore.getState().dialogOpen).toBe(false);
+      });
+      expect(calls()).toEqual([]);
+      expect(useUpdateStore.getState()).toMatchObject({ pending: null, restarting: null });
+    } finally {
+      useFileEditStore.setState({ sessions: {} });
+      useConfirmStore.setState({ pending: null });
+    }
   });
 
   it("downloaded with nothing running says nothing will be interrupted", () => {

@@ -9,6 +9,7 @@ import { predatesShell, predatesTunnel, type Restarting } from "@/lib/update";
 import { beforeRestart } from "./beforeRestart";
 import { invokeConfirmed, refreshCommands, useCommandsStore } from "./commands";
 import { getUiContext } from "./context";
+import { guardRestart } from "./fileEditGuards";
 import { useHealthStore } from "./health";
 import { restartCutsOff } from "@/lib/thread";
 import { useThreadsStore } from "./threads";
@@ -126,8 +127,17 @@ async function restartApp(): Promise<void> {
  * Runs an update action through the registry (like every user action). The dialog
  * renders progress from the status events; errors land in the dialog, not a toast.
  * Restart switches the dialog to "Restarting…" and keeps it open: the window goes away.
+ * A restart or relaunch first asks about unsaved File-tab edits (guardRestart, as the palette's
+ * app.restart does); Keep editing closes the dialog so the file is in front, and nothing runs.
  */
 export async function runUpdateAction(action: UpdateAction): Promise<boolean> {
+  if (action === "restart" || action === "relaunch") {
+    const asked = guardRestart();
+    if (asked !== true && !(await asked)) {
+      closeUpdateDialog();
+      return false;
+    }
+  }
   useUpdateStore.setState({ pending: action, error: null });
   try {
     if (action === "restart") {

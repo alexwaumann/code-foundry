@@ -1,5 +1,6 @@
 /**
- * A drop's verbs and where the keyboard goes after them (shell/spaceActions.ts runGridDrop).
+ * A drop's verbs and where the keyboard goes after them (shell/spaceActions.ts runGridDrop), and
+ * the unsaved-files question before removeSpace.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
@@ -19,7 +20,13 @@ vi.mock("@/shell/commands", () => ({
   afterRev: () => Promise.resolve(),
 }));
 
-const { runGridDrop } = await import("./spaceActions");
+// The unsaved-files question (fileEditGuards.ts guardRemoveSpace, tested there) and space.remove's call.
+const guardRemoveSpace = vi.hoisted(() => vi.fn<(space: string, archive: boolean) => true | Promise<boolean>>(() => true));
+vi.mock("@/stores/fileEditGuards", () => ({ guardRemoveSpace }));
+const invokeConfirmed = vi.hoisted(() => vi.fn(() => Promise.resolve({ message: "ok", resultJson: "" })));
+vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), invokeConfirmed }));
+
+const { removeSpace, runGridDrop } = await import("./spaceActions");
 const { resetLayout } = await import("@/stores/layout");
 const { resetShellView, useShellViewStore } = await import("@/stores/shellView");
 
@@ -50,5 +57,26 @@ describe("runGridDrop", () => {
     refused = new Set(["tab.move"]);
     await runGridDrop([{ name: "tab.move", args: { tab: "t-b", split: "right" } }]);
     expect(request().seq).toBe(0);
+  });
+});
+
+describe("removeSpace", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    ["moving its threads", { kind: "move", to: "sp-b" } as const, false],
+    ["archiving them", { kind: "archive" } as const, true],
+  ])("%s asks about unsaved files first; Keep editing removes nothing", async (_name, choice, archive) => {
+    guardRemoveSpace.mockReturnValueOnce(Promise.resolve(false));
+    await expect(removeSpace("sp-a", choice)).resolves.toBe(false);
+    expect(guardRemoveSpace).toHaveBeenCalledWith("sp-a", archive);
+    expect(invokeConfirmed).not.toHaveBeenCalled();
+  });
+
+  it("with nothing to ask it removes the space", async () => {
+    await expect(removeSpace("sp-a", { kind: "move", to: "sp-b" })).resolves.toBe(true);
+    expect(invokeConfirmed).toHaveBeenCalledWith("space.remove", { space: "sp-a", to: "sp-b" }, expect.anything(), undefined, expect.anything());
   });
 });
