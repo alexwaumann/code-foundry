@@ -13,9 +13,10 @@ import { CardHead, WorkerLineRow } from "./WorkerCard";
  * the browser holds it there while the card's lines go on under it. It never depends
  * on the card's row being mounted, which the virtualizer drops far off screen.
  *
- * Pinned, it shows a chevron and is a button: a click opens the card's lines under it, over
- * the thread (the same lines: one opens its thread); a second click, a scroll, Escape, a
- * click elsewhere or the card coming back into view folds them.
+ * Pinned, it shows a chevron at the right (the time moves left for it: CardHead) and is a
+ * button: a click opens the card's lines under it, over the thread (the same lines: one
+ * opens its thread); a second click, a scroll, Escape, a click elsewhere or the card coming
+ * back into view folds them.
  */
 export function WorkerPin({ row }: { row: WorkersRow }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -137,11 +138,11 @@ export function PinnedLine({
           aria-label={`${open ? "Hide" : "Show"} the threads: ${cardTitle(row)}`}
           onClick={onToggle}
         >
-          <CardHead row={row} pinned open={open} />
+          <CardHead row={row} open={open} />
         </button>
       ) : (
         <div className="wh text-caption">
-          <CardHead row={row} pinned={false} />
+          <CardHead row={row} />
         </div>
       )}
       {open && (

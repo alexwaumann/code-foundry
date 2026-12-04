@@ -72,9 +72,10 @@ turn's header and keeps the live card's title in sight once replies pile up unde
   its bottom corners' radius: square while the card's lines go on under it, round once they
   have all gone under, and in between as the last line's rounded bottom slides under it, so
   the outline never jumps. These are looks only; a frame of lag there is invisible.
-* **The title line's contents**: the working circle, the title, the elapsed time and, pinned,
-  a chevron at the end. The circle is on the live card's title in the flow too, and the
-  chevron's place is kept empty there, so pinning changes nothing but the chevron appearing.
+* **The title line's contents** (corrected 2026-12-04, `worker-card-title-line.md`): the
+  title and the elapsed time and, pinned, a chevron at the end, on the lines' right edge. No
+  working circle (it read as one more working thread) and no empty chevron place in the flow:
+  the time moves left for the chevron when the line pins.
 * **Opened**: a click on the pinned line shows the card's lines under it, over the thread (the
   same `WorkerLineRow`s; one opens its thread). A second click, Escape (focus back on the
   line), a pointer down elsewhere, a wheel or touch scroll over the list, a line's click, or
@@ -111,11 +112,10 @@ turn's header and keeps the live card's title in sight once replies pile up unde
 
 ## Departures from the sketches
 
-* Sketch 3 part 1 draws the live card's title without the working circle; here the circle is
-  there whenever the card is "Working", so the pinned line is exactly the card's title line and
-  pinning changes nothing but the chevron.
-* The live card keeps an empty 12px place for the pinned line's chevron at its right, so the
-  time never moves when the line pins.
+* Sketch 3 part 1 draws the live card's title without the working circle; here the circle was
+  there whenever the card was "Working", and the live card kept an empty 12px place for the
+  pinned line's chevron so the time never moved when the line pinned. Both were undone on
+  2026-12-04 (`worker-card-title-line.md`).
 * Sketch 3 part 2 draws the pinned line as a separate floating card with a margin and a shadow.
   Here it is the card's own top, at the card's width, with no shadow at rest (a shadow
   appearing at the hand-off would read as a second element); the opened lines have a shadow.
@@ -135,7 +135,7 @@ turn's header and keeps the live card's title in sight once replies pile up unde
   mid-turn, steers, runs stacking, the next turn with its carried card and the header-less
   wait, frozen cards per turn, the creator, rowTurns). `lib/peerLines.test.ts`: lines under
   the card, also while the turn runs. `lib/workerPin.test.ts`: `pinState` table,
-  `pinnable`, `pinIndex`. `WorkerCard.test.tsx`: the title's circle and chevron place, the
+  `pinnable`, `pinIndex`. `WorkerCard.test.tsx`: the title's parts (no circle; the chevron only on a toggle), the
   title left empty under the pinned line, the pinned line in the flow, pinned and opened, a
   line opening its thread, and every way the lines fold (WorkerPin with a stubbed layout).
 * e2e `worker-card.spec.ts`: the hand-off walk (`walk`): a long thread scrolled 37px at a time

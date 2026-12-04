@@ -54,6 +54,11 @@ const live: WorkersRow = {
   ],
 };
 
+/** What the first title line holds, in order: its parts' classes, a chevron by which way it points. */
+function headParts(c: HTMLElement) {
+  return [...(c.querySelector(".wh")?.children ?? [])].map((el) => (el.matches("svg.chev") ? (el.getAttribute("class")?.match(/lucide-(chevron-[a-z]+)/)?.[1] ?? "chevron") : el.getAttribute("class")));
+}
+
 /** Each line: name, the state's word, its time, and its mark (the working circle or the dot's tone). */
 function lines(c: HTMLElement) {
   return [...c.querySelectorAll<HTMLElement>('[data-testid="thread-worker"]')].map((l) => {
@@ -100,7 +105,10 @@ describe("the worker card", () => {
     const c = show(row);
     const head = c.querySelector<HTMLButtonElement>("button.wh");
     expect(head?.getAttribute("aria-expanded")).toBe("false");
+    expect(head?.getAttribute("aria-label")).toBe("Show the threads: Worked with 5 threads");
     expect(c.querySelector(".ttl")?.textContent).toBe("Worked with 5 threads");
+    // Words, the time, then the chevron pointing right, at the end.
+    expect(headParts(c)).toEqual(["ttl", "rt", "chevron-right"]);
     expect(c.querySelector('[data-testid="thread-workers-time"]')?.textContent).toBe(sentTime(NOW - 5 * M));
     expect(lines(c)).toEqual([]);
     act(() => {
@@ -111,6 +119,8 @@ describe("the worker card", () => {
     // Open (as the rows give it once folded is false): the lines, as they were.
     const open = show({ ...row, folded: false });
     expect(lines(open)).toHaveLength(5);
+    expect(open.querySelector("button.wh")?.getAttribute("aria-label")).toBe("Hide the threads: Worked with 5 threads");
+    expect(headParts(open)).toEqual(["ttl", "rt", "chevron-down"]);
     act(() => {
       const b = open.querySelector<HTMLButtonElement>("button.wh");
       if (b) fireEvent.click(b);
@@ -129,16 +139,13 @@ describe("the worker card", () => {
 });
 
 describe("the live card's title line", () => {
-  it("while it works: the working circle, the title, the time, and an empty place for the pinned line's chevron", () => {
+  it("words and the time only: no working circle (it read as one more working thread) and no chevron, working or not", () => {
     const c = show(live);
-    const head = c.querySelector(".wh");
-    expect(head?.querySelector("[data-status-circle]")).not.toBeNull();
-    expect(head?.querySelector(".pc")?.childElementCount).toBe(0);
-    // Nothing runs: no circle, nothing to pin.
+    expect(headParts(c)).toEqual(["ttl", "rt"]);
+    expect(c.querySelector(".wh [data-status-circle]")).toBeNull();
     cleanup();
     const done = show({ ...live, end: NOW - 6 * M, lines: [{ id: "W1", state: "finished", since: NOW - 25 * M, until: NOW - 6 * M }] });
-    expect(done.querySelector(".wh [data-status-circle]")).toBeNull();
-    expect(done.querySelector(".wh .pc")).toBeNull();
+    expect(headParts(done)).toEqual(["ttl", "rt"]);
   });
 
   it("is left empty (not removed: nothing moves) when the list draws it as the pinned line", () => {
@@ -175,16 +182,15 @@ describe("the pinned line", () => {
     expect(c.querySelector("button")).toBeNull();
     expect(c.querySelector(".ttl")?.textContent).toBe("Working with 5 threads");
     expect(c.querySelector('[data-testid="thread-workers-time"]')?.textContent).toBe("26m");
-    expect(c.querySelector("[data-status-circle]")).not.toBeNull();
-    expect(c.querySelector(".pc")?.childElementCount).toBe(0);
+    expect(headParts(c)).toEqual(["ttl", "rt"]);
   });
 
-  it("pinned: a button with the circle, title, time and a chevron; a click toggles it", () => {
+  it("pinned: a button with the title, the time and a chevron pointing right at the end; a click toggles it", () => {
     const { c, onToggle } = pinned({ pinned: true, open: false });
     const b = c.querySelector<HTMLButtonElement>("button.wh");
     expect(b?.getAttribute("aria-expanded")).toBe("false");
     expect(b?.getAttribute("aria-label")).toBe("Show the threads: Working with 5 threads");
-    expect(b?.querySelector(".pc .chev")).not.toBeNull();
+    expect(headParts(c)).toEqual(["ttl", "rt", "chevron-right"]);
     expect(c.querySelector('[data-testid="thread-workers-pin"]')?.getAttribute("data-pinned")).toBe("true");
     expect(lines(c)).toEqual([]);
     act(() => {
@@ -198,7 +204,8 @@ describe("the pinned line", () => {
     const b = c.querySelector<HTMLButtonElement>("button.wh");
     expect(b?.getAttribute("aria-expanded")).toBe("true");
     expect(b?.getAttribute("aria-controls")).toBe("pl");
-    expect(b?.querySelector(".pc .chev.up")).not.toBeNull();
+    expect(b?.getAttribute("aria-label")).toBe("Hide the threads: Working with 5 threads");
+    expect(headParts(c)).toEqual(["ttl", "rt", "chevron-down"]);
     expect(lines(c)).toEqual([
       "PR row project name | finished |  | 8m | bg-cf-success | BUTTON",
       "Resize across collapsed panes | failed | error | 14m | bg-cf-error | BUTTON",

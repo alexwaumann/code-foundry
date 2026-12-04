@@ -8,7 +8,6 @@ import { sentTime } from "@/lib/format";
 import { rowToneClasses, rowToneDotClasses, statusTimeUnits } from "@/lib/statusRegistry";
 import type { WorkerLine, WorkersRow } from "@/lib/threadTimeline";
 import { cardTitle, WORKER_STATES } from "@/lib/workerRuns";
-import { pinnable } from "@/lib/workerPin";
 import { cn } from "@/lib/utils";
 import { openThread } from "@/stores/openThread";
 import { setTurnFolded } from "@/stores/thread";
@@ -26,7 +25,8 @@ function took(ms: number): string {
  * time while it is the current one, "Worked with 3 threads" and the time the user's next
  * message froze it once frozen; then one line per worker. A frozen card shows only its
  * title line until the user opens it (not kept across visits: the thread's fold choices
- * are forgotten on leaving it); the current one has no fold.
+ * are forgotten on leaving it); the current one has no fold. The title line is a tinted
+ * band, words only (docs/notes/worker-card-title-line.md).
  */
 export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: WorkersRow }) {
   const { threadId } = useThreadCtx();
@@ -39,7 +39,7 @@ export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: Workers
     <div className="wcard" data-testid="thread-workers" data-live={row.live || undefined} data-folded={!open || undefined} data-pin-source={drawnByList || undefined}>
       {row.live ? (
         <div className={cn("wh text-caption", drawnByList && "wh-under")} aria-hidden={drawnByList || undefined}>
-          <CardHead row={row} pinned={false} />
+          <CardHead row={row} />
         </div>
       ) : (
         <button
@@ -52,7 +52,7 @@ export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: Workers
             setTurnFolded(threadId, row.key, open);
           }}
         >
-          <CardHead row={row} pinned={false} />
+          <CardHead row={row} open={open} />
         </button>
       )}
       {open && row.lines.map((l) => <WorkerLineRow key={l.id} line={l} live={row.live} />)}
@@ -61,27 +61,27 @@ export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: Workers
 });
 
 /**
- * A card's title line's contents: once frozen, the fold's chevron; while it works, the
- * working circle; the title; the time at the right; and on a card that can pin, the
- * pinned line's chevron at the end, its place kept empty in the flow so pinning moves
- * nothing (WorkerPin).
+ * A card's title line's contents: the title, the time at the right and, when the line is a
+ * fold toggle (a frozen card's, the live card's pinned line: `open` given), the chevron after
+ * the time, its right edge on the lines' times' (right while folded, down while open). Nothing
+ * before the title: a working circle there read as one more working thread. The live card in
+ * the flow has no chevron, so its time ends on the lines' times; pinned, the time moves left
+ * for the chevron (WorkerPin).
  */
-export function CardHead({ row, pinned, open = false }: { row: WorkersRow; pinned: boolean; open?: boolean }) {
+export function CardHead({ row, open }: { row: WorkersRow; open?: boolean }) {
   const ticking = row.live && row.end === null && row.start !== null;
   const now = useNowSelect(1000, (n) => (ticking ? n : 0));
   const right = row.live ? (row.start === null ? "" : took((row.end ?? now) - row.start)) : sentTime(row.end);
-  const working = pinnable(row);
+  const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <>
-      {!row.live && <ChevronRight className="chev" aria-hidden />}
-      {working && <StatusCircle tone="working" className="mk" aria-hidden />}
       <span className="ttl">{cardTitle(row)}</span>
       {right && (
         <span className="rt" data-testid="thread-workers-time">
           {right}
         </span>
       )}
-      {working && <span className="pc">{pinned && <ChevronDown className={cn("chev", open && "up")} aria-hidden />}</span>}
+      {open !== undefined && <Chevron className="chev" aria-hidden />}
     </>
   );
 }

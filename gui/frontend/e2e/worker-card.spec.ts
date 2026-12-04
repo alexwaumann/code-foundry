@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { infoCardOff, mockPost, openApp, resetMock } from "./fixtures";
 import { openRowThread } from "./shell-threads";
 import { fullScreenSurface } from "./shell-surfaces";
@@ -112,6 +112,78 @@ test("screenshots: light, and a worker that needs the user", async ({ page }) =>
   await mockPost("workers/step");
   await expect(page.getByText("All three fixes are in")).toBeVisible();
   await shot(page, "worker-card-stacked-light");
+});
+
+/** The right edges on screen of a card's (or the pinned line's) title time, its chevron (null without one) and each line's time. */
+async function rightEdges(el: Locator): Promise<{ time: number; chev: number | null; lines: number[] }> {
+  return el.evaluate((n) => ({
+    time: n.querySelector('.wh [data-testid="thread-workers-time"]')?.getBoundingClientRect().right ?? -1,
+    chev: n.querySelector(".wh .chev")?.getBoundingClientRect().right ?? null,
+    lines: [...n.querySelectorAll(".wl .tm")].map((t) => t.getBoundingClientRect().right),
+  }));
+}
+
+/** The title line's last thing (the time, or the chevron after it) ends on the lines' times' right edge. */
+function endsOnLines(e: { time: number; chev: number | null; lines: number[] }): void {
+  const end = e.chev ?? e.time;
+  expect(e.lines.length).toBeGreaterThan(0);
+  for (const r of e.lines) expect(Math.abs(end - r)).toBeLessThan(0.5);
+  if (e.chev !== null) expect(e.time).toBeLessThan(e.chev - 12);
+}
+
+test("the title line ends on the lines' right edge: the live card's time, the pinned line's and a frozen card's chevron", async ({ page }) => {
+  // What the title line holds in each state (no circle, which chevron): WorkerCard.test.tsx.
+  await openLead(page, "live");
+  const live = await rightEdges(page.getByTestId("thread-workers"));
+  expect(live.chev).toBeNull();
+  endsOnLines(live);
+
+  await openLong(page);
+  const pin = page.getByTestId("thread-workers-pin");
+  await pin.getByRole("button", { name: /threads: Working with 3 threads/ }).click();
+  await expect(page.getByTestId("thread-workers-pin-lines")).toBeVisible();
+  endsOnLines(await rightEdges(pin));
+
+  await openLead(page, "frozen");
+  const frozen = page.getByTestId("thread-workers").first();
+  await frozen.locator("button.wh").click();
+  await expect(frozen.getByTestId("thread-worker")).toHaveCount(3);
+  endsOnLines(await rightEdges(frozen));
+});
+
+/**
+ * SHOTS=<dir>: close-ups of the title line at 2x, dark and light: the live card, the pinned line
+ * folded and opened, a frozen card folded and opened. Waits only on what main has too, so it
+ * makes the PR's before shots as well.
+ */
+test.describe("title line screenshots", () => {
+  test.use({ deviceScaleFactor: 2 });
+  for (const scheme of ["dark", "light"] as const) {
+    test(`title line screenshots (${scheme})`, async ({ page }) => {
+      test.skip(!process.env.SHOTS, "only for the PR's screenshots");
+      const around = async (el: Locator, name: string) => {
+        await page.mouse.move(1270, 10);
+        const b = await el.boundingBox();
+        if (!b) throw new Error(`nothing to shoot for ${name}`);
+        await page.screenshot({ path: `${String(process.env.SHOTS)}/title-${name}-${scheme}.png`, scale: "device", clip: { x: b.x - 16, y: b.y - 16, width: b.width + 32, height: b.height + 32 } });
+      };
+      await openLead(page, "live", scheme);
+      await around(page.getByTestId("thread-workers"), "live");
+      await openLeadOnly(page, "long", scheme);
+      const pin = page.getByTestId("thread-workers-pin");
+      await expect(pin).toHaveAttribute("data-pinned", "true");
+      await around(pin, "pinned");
+      await pin.getByRole("button").first().click();
+      await expect(page.getByTestId("thread-workers-pin-lines")).toBeVisible();
+      await around(pin, "pinned-open");
+      await openLead(page, "frozen", scheme);
+      const frozen = page.getByTestId("thread-workers").first();
+      await around(frozen, "frozen");
+      await frozen.locator("button.wh").click();
+      await expect(frozen.getByTestId("thread-worker")).toHaveCount(3);
+      await around(frozen, "frozen-open");
+    });
+  }
 });
 
 /** One look at the thread pane: where the scroll is, the card's title line in the flow (the track), the pinned line, the visible title lines and each mounted row's place. */
