@@ -27,7 +27,8 @@ const notProvisional = (): boolean => false;
 function HeaderTitle({ tab }: { tab: TabEntry }) {
   const surface = shellSurfaceOf(tab.kind);
   const title = surface.useTitle(tab);
-  // A tab's kind never changes, so the hook its surface has (or none) is the same on every render.
+  // Each kind's surface has its own hooks, so this instance only ever sees one kind: ThreadPaneHeader
+  // keys the row by the tab's kind, and a pane whose active tab changes kind (thread to compose) mounts a new one.
   const provisional = (surface.useNameProvisional ?? notProvisional)(tab);
   return (
     <span
@@ -135,7 +136,8 @@ export function ThreadPaneHeader({ tabId, focused, fullscreen = false }: { tabId
   const tab = useTab(tabId);
   if (!tab) return null;
   return (
-    <TabContextMenu tab={tab}>
+    // Keyed by kind: the surfaces' hooks differ (HeaderTitle), and a thread to thread change still reuses the row.
+    <TabContextMenu key={tab.kind} tab={tab}>
       <HeaderBox tab={tab} focused={focused} fullscreen={fullscreen} />
     </TabContextMenu>
   );
