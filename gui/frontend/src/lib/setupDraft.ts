@@ -6,9 +6,14 @@
  * restarts and updates, and a thread made by the CLI has none. The prompt never depends on
  * it: Discard also returns the first message as sent, which is what a snapshot without one
  * falls back to.
+ *
+ * The rules of what a draft's picks keep when it is put back (keptPlace, keptModel,
+ * keptBranches) are here too: Edit and the window's stored drafts (shell/composerDrafts.ts)
+ * share them.
  */
 import type { Citation } from "./citation";
 import { PERMISSION_CHOICES, type ComposePermission, type ComposeTarget, type WorktreeChoice } from "./compose";
+import { WORKSPACE_PRIMARY } from "./projectSet";
 import { parsePrompt, serializePrompt, type PromptPiece } from "./prompt";
 import type { SentMessage } from "./failedPrompt";
 
@@ -98,6 +103,29 @@ function citationsOf(v: unknown): Record<string, Citation> {
   return Object.fromEntries(Object.entries(v).filter((e): e is [string, Citation] => isRecord(e[1]) && e[1].id === e[0] && typeof e[1].text === "string"));
 }
 
+/**
+ * The choices a draft carries beside its text (its pickers): a snapshot's, and those the window
+ * keeps for a draft across a restart (shell/composerDrafts.ts). null: not picked, the default.
+ */
+export type DraftPicks = Pick<SetupDraft, "model" | "effort" | "permission" | "worktree" | "base" | "projects" | "workspace" | "primary">;
+
+/** Where a draft's thread runs, of its picks: what keptPlace checks. */
+export type PlacePicks = Pick<DraftPicks, "worktree" | "base" | "projects" | "workspace" | "primary">;
+
+/** The picks of a stored object; a field that makes no sense reads as not set. */
+export function parsePicks(v: Record<string, unknown>): DraftPicks {
+  return {
+    model: stringOrNull(v.model),
+    effort: stringOrNull(v.effort),
+    permission: PERMISSION_CHOICES.find((p) => p.value === v.permission)?.value ?? null,
+    worktree: worktreeOf(v.worktree),
+    base: stringOrNull(v.base),
+    projects: Array.isArray(v.projects) ? v.projects.filter((p): p is string => typeof p === "string") : null,
+    workspace: stringOrNull(v.workspace),
+    primary: stringOrNull(v.primary),
+  };
+}
+
 /** A draft_json back; null when there is none or it cannot be read. A field that makes no sense reads as not set. */
 export function parseSetupDraft(json: string): SetupDraft | null {
   if (!json) return null;
@@ -110,21 +138,60 @@ export function parseSetupDraft(json: string): SetupDraft | null {
   if (!isRecord(v) || v.v !== SETUP_DRAFT_VERSION) return null;
   const target = targetOf(v.target);
   if (!target) return null;
-  const permission = PERMISSION_CHOICES.find((p) => p.value === v.permission)?.value ?? null;
   return {
     v: SETUP_DRAFT_VERSION,
     target,
     text: stringOrNull(v.text),
     attachments: attachmentsOf(v.attachments),
     citations: citationsOf(v.citations),
-    model: stringOrNull(v.model),
-    effort: stringOrNull(v.effort),
-    permission,
-    worktree: worktreeOf(v.worktree),
-    base: stringOrNull(v.base),
-    projects: Array.isArray(v.projects) ? v.projects.filter((p): p is string => typeof p === "string") : null,
-    workspace: stringOrNull(v.workspace),
-    primary: stringOrNull(v.primary),
+    ...parsePicks(v),
+  };
+}
+
+/** The projects and workspaces there are now: what a draft put back is checked against (keptPlace). */
+export interface PlaceWorld {
+  projects: Readonly<Record<string, { worktrees: readonly { path: string }[] }>>;
+  workspaces: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * A draft's place picks, kept to what still exists: a removed project leaves the set (and the
+ * base it shared goes), a removed workspace leaves no workspace (""), a worktree no longer on
+ * disk and a primary no longer in the set go back to the default. A pick not made (null) stays
+ * null. Call it only once both lists are in: before, everything looks gone.
+ */
+export function keptPlace(p: PlacePicks, world: PlaceWorld): PlacePicks {
+  const { projects, workspaces } = world;
+  const kept = p.projects?.filter((id) => id in projects) ?? null;
+  const workspace = p.workspace && !(p.workspace in workspaces) ? "" : p.workspace;
+  const worktree = p.worktree;
+  const onDisk = worktree?.kind !== "existing" || Object.values(projects).some((r) => r.worktrees.some((w) => w.path === worktree.path));
+  const primary = p.primary;
+  const primaryKept = primary === null || primary === WORKSPACE_PRIMARY ? workspace !== "" || primary === null : (kept ?? []).includes(primary) || primary in projects;
+  return { worktree: onDisk ? worktree : null, base: kept?.length === p.projects?.length ? p.base : null, projects: kept, workspace, primary: primaryKept ? primary : null };
+}
+
+/** A picked model, or null when it is no longer one of the models offered. */
+export function keptModel(model: string | null, offered: readonly { value: string }[]): string | null {
+  return model !== null && !offered.some((c) => c.value === model) ? null : model;
+}
+
+/** A git project's branches (ListRefs); null when they could not be listed. */
+export type BranchList = { branches: readonly string[]; defaultBranch: string } | null;
+
+/**
+ * A draft's branch picks, kept to the branches its set's git projects have now (one list per
+ * git project): Branch from goes back to the default branches unless every one has it, and an
+ * existing branch picked in Work in goes back to the default unless one has it. When a list
+ * could not be read nothing is known to be gone, and both stay.
+ */
+export function keptBranches(p: Pick<DraftPicks, "worktree" | "base">, lists: readonly BranchList[]): Pick<DraftPicks, "worktree" | "base"> {
+  if (lists.length === 0 || lists.some((l) => l === null)) return p;
+  const has = (l: BranchList, b: string) => l !== null && (l.defaultBranch === b || l.branches.includes(b));
+  const wt = p.worktree;
+  return {
+    base: p.base !== null && !lists.every((l) => has(l, p.base ?? "")) ? null : p.base,
+    worktree: wt?.kind === "branch" && !lists.some((l) => has(l, wt.name)) ? null : wt,
   };
 }
 

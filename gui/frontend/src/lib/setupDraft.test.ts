@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tagToken } from "./prompt";
-import { encodeSetupDraft, MAX_DRAFT_JSON_BYTES, parseDiscardedSetup, parseSetupDraft, remapAttachmentChips, SETUP_DRAFT_VERSION, type SetupDraft } from "./setupDraft";
+import { encodeSetupDraft, keptBranches, keptModel, keptPlace, MAX_DRAFT_JSON_BYTES, parseDiscardedSetup, parsePicks, parseSetupDraft, remapAttachmentChips, SETUP_DRAFT_VERSION, type PlacePicks, type SetupDraft } from "./setupDraft";
 
 const chip = (id: string) => tagToken({ tagKind: "image", id, name: "shot.png" });
 
@@ -98,5 +98,58 @@ describe("parseDiscardedSetup", () => {
 
   it.each(["", "nope", "null", "[]"])("gives nothing back for %j", (json) => {
     expect(parseDiscardedSetup(json)).toEqual({ draftJson: "", error: "", first: null, queued: [], keptWorktrees: [] });
+  });
+});
+
+describe("what a draft's picks keep when it is put back", () => {
+  const world = {
+    projects: { a: { worktrees: [{ path: "/a" }, { path: "/a-wt" }] }, b: { worktrees: [{ path: "/b" }] } },
+    workspaces: { w: {} },
+  };
+  const none: PlacePicks = { worktree: null, base: null, projects: null, workspace: null, primary: null };
+
+  it.each<[string, PlacePicks, PlacePicks]>([
+    ["nothing picked stays nothing picked", none, none],
+    ["all there: all kept", { worktree: { kind: "existing", path: "/a-wt" }, base: "dev", projects: ["a", "b"], workspace: "w", primary: "b" }, { worktree: { kind: "existing", path: "/a-wt" }, base: "dev", projects: ["a", "b"], workspace: "w", primary: "b" }],
+    ["a removed project leaves the set, and the base it shared goes", { ...none, base: "dev", projects: ["a", "gone"] }, { ...none, base: null, projects: ["a"] }],
+    ["a removed workspace leaves none, and its folder as primary goes", { ...none, workspace: "gone", primary: "workspace" }, { ...none, workspace: "", primary: null }],
+    ["a worktree no longer on disk goes back to the default", { ...none, worktree: { kind: "existing", path: "/old" } }, none],
+    ["a primary no longer registered goes back to the default", { ...none, projects: ["a"], primary: "gone" }, { ...none, projects: ["a"] }],
+    ["a new branch, in place and an existing branch are not checked here", { ...none, worktree: { kind: "branch", name: "x" } }, { ...none, worktree: { kind: "branch", name: "x" } }],
+  ])("%s", (_n, picks, want) => {
+    expect(keptPlace(picks, world)).toEqual(want);
+  });
+
+  it("a model no longer offered goes back to the default; none picked stays none", () => {
+    const offered = [{ value: "m1" }, { value: "m2" }];
+    expect(keptModel("m1", offered)).toBe("m1");
+    expect(keptModel("retired", offered)).toBeNull();
+    expect(keptModel(null, offered)).toBeNull();
+  });
+
+  const list = (defaultBranch: string, ...branches: string[]) => ({ defaultBranch, branches });
+  it.each<[string, Parameters<typeof keptBranches>[0], Parameters<typeof keptBranches>[1], ReturnType<typeof keptBranches>]>([
+    ["kept while every git project has the base, and one has the branch", { base: "dev", worktree: { kind: "branch", name: "feat" } }, [list("main", "dev", "feat"), list("main", "dev")], { base: "dev", worktree: { kind: "branch", name: "feat" } }],
+    ["a base one project lacks goes", { base: "dev", worktree: null }, [list("main", "dev"), list("main")], { base: null, worktree: null }],
+    ["a branch no project has goes", { base: null, worktree: { kind: "branch", name: "gone" } }, [list("main", "dev")], { base: null, worktree: null }],
+    ["a default branch counts", { base: "trunk", worktree: { kind: "branch", name: "trunk" } }, [list("trunk")], { base: "trunk", worktree: { kind: "branch", name: "trunk" } }],
+    ["a list that could not be read: nothing is known gone", { base: "dev", worktree: { kind: "branch", name: "gone" } }, [list("main"), null], { base: "dev", worktree: { kind: "branch", name: "gone" } }],
+    ["no git project: nothing to check", { base: "dev", worktree: null }, [], { base: "dev", worktree: null }],
+    ["other worktree picks are not branches", { base: null, worktree: { kind: "new" } }, [list("main")], { base: null, worktree: { kind: "new" } }],
+  ])("%s", (_n, picks, lists, want) => {
+    expect(keptBranches(picks, lists)).toEqual(want);
+  });
+
+  it("reads a picks object defensively: what makes no sense is not set", () => {
+    expect(parsePicks({ model: 5, effort: "high", permission: "bypassPermissions", worktree: { kind: "elsewhere" }, base: ["x"], projects: ["a", 3], workspace: null, primary: "a" })).toEqual({
+      model: null,
+      effort: "high",
+      permission: null,
+      worktree: null,
+      base: null,
+      projects: ["a"],
+      workspace: null,
+      primary: "a",
+    });
   });
 });
