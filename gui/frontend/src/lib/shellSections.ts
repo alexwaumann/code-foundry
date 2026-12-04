@@ -195,7 +195,28 @@ export function shellRows(sec: ShellSections): ShellRow[] {
   return [...sec.main, ...footers.flatMap((f) => sec[f])];
 }
 
-/** Thread ids in the shell sidebar's order, as on screen (cmd+1..9, thread.next and previous, cmd+shift+a). */
-export function shellThreadOrder(threads: readonly ShellListThread[], opts: ShellListOptions): string[] {
-  return shellRows(buildShellSections(threads, opts)).flatMap((r) => (r.kind === "thread" ? [r.threadId] : []));
+/** A footer's row: Working, Snoozed or Archived. */
+function inFooter(row: ShellRow): boolean {
+  return row.section === "working" || row.section === "snoozed" || row.section === "archived";
+}
+
+/**
+ * The thread ids cmd+1..9 and thread.next/previous walk, from the sidebar's rows as drawn: every
+ * thread row, drafts and headers skipped. On the collapsed rail (`rail`) only the Needs you and
+ * Active icons are on screen, so the footers' rows (in cards behind their section icons) are not
+ * walked; the rail is drawn with every section open (listRows.ts `expandAll`), and so are its rows
+ * here.
+ */
+export function jumpOrder(rows: readonly ShellRow[], rail = false): string[] {
+  return rows.flatMap((r) => (r.kind === "thread" && !(rail && inFooter(r)) ? [r.threadId] : []));
+}
+
+/**
+ * Thread ids in the shell sidebar's order, as on screen (cmd+1..9, thread.next and previous,
+ * cmd+shift+a): the expanded list's rows with its sections as collapsed, or (`rail`) the rail's
+ * icons, every Needs you and Active row and no footer's (jumpOrder).
+ */
+export function shellThreadOrder(threads: readonly ShellListThread[], opts: ShellListOptions, rail = false): string[] {
+  const shown = rail ? { ...opts, needsCollapsed: false, activeCollapsed: false } : opts;
+  return jumpOrder(shellRows(buildShellSections(threads, shown)), rail);
 }

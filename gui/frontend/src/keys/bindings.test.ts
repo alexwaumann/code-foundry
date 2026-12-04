@@ -7,6 +7,7 @@ import { registerFileFindHost, useFileFindStore, type FileFindHost } from "@/sto
 import { registerTerminalFindHost, useTerminalFindStore } from "@/stores/terminalFind";
 import { useThreadFindStore } from "@/stores/threadFind";
 import { useSubagentViewStore } from "@/stores/subagentView";
+import { useShellSidebarStore } from "@/stores/shellSidebar";
 import { useThreadsStore } from "@/stores/threads";
 import { HOME, useUiStore } from "@/stores/ui";
 import { useViewsStore } from "@/stores/views";
@@ -540,6 +541,27 @@ describe("handleKeyDown precedence", () => {
       expect(jumpTo(6)).toBe("c");
     });
 
+    describe("Needs you and Active collapsed in the expanded list", () => {
+      beforeEach(() => {
+        useShellSidebarStore.setState({ needsCollapsed: true, activeCollapsed: true });
+      });
+      afterEach(() => {
+        useShellSidebarStore.setState({ needsCollapsed: false, activeCollapsed: false });
+        useUiStore.setState({ sidebarExpanded: true });
+      });
+
+      it("expanded: their rows are skipped, Working's is cmd+1", () => {
+        expect(jumpTo(1)).toBe("a");
+        expect(jumpTo(2)).toBe("a");
+      });
+
+      it("on the rail: every Needs you and Active icon counts (the rail opens every section), Working's card does not", () => {
+        useUiStore.setState({ sidebarExpanded: false });
+        expect([1, 2, 3, 4, 5].map(jumpTo)).toEqual(["d", "f", "b", "e", "c"]);
+        expect(jumpTo(6)).toBe("c");
+      });
+    });
+
   });
 
   describe("cmd+shift+[ / cmd+shift+] step through the sidebar order", () => {
@@ -591,6 +613,17 @@ describe("handleKeyDown precedence", () => {
       expect(step(1)).toBe("f");
       expect(step(-1)).toBe("d");
       expect(step(1)).toBe("f");
+    });
+
+    it("on the rail: its icons, every Needs you and Active one, and no Working row", () => {
+      useShellSidebarStore.setState({ activeCollapsed: true });
+      useUiStore.setState({ sidebarExpanded: false });
+      try {
+        expect([1, 2, 3, 4, 5, 6].map(() => step(1))).toEqual(["d", "f", "b", "e", "c", "d"]);
+      } finally {
+        useShellSidebarStore.setState({ activeCollapsed: false });
+        useUiStore.setState({ sidebarExpanded: true });
+      }
     });
 
     it("does nothing with no rows", () => {
