@@ -169,6 +169,9 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			},
 			When: hasThread,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				if err := notSelfSend(uctx, a); err != nil {
+					return Result{}, err
+				}
 				var limit time.Duration
 				if a.Bool("wait") {
 					var err error
