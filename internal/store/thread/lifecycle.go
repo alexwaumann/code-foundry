@@ -248,6 +248,7 @@ func (m *Manager) startStopped(ctx context.Context, id string, o startOpts) (Ite
 		}
 	}
 	if launchErr != nil {
+		it = m.unsentStart(id, log, it)
 		return it, m.failStart(id, log, nil, launchErr)
 	}
 	m.update(id, false, func(r *record) {
@@ -265,9 +266,12 @@ func (m *Manager) startStopped(ctx context.Context, id string, o startOpts) (Ite
 		r.first = o.first
 	})
 	if err := m.spawn(ctx, id, l); errors.Is(err, ErrClosed) {
-		// The daemon is stopping: not a failure to tell in the timeline.
+		// The daemon is stopping: not a failure to tell in the timeline, but the message
+		// never went out.
+		it = m.unsentStart(id, log, it)
 		return it, m.failStart(id, nil, before, err)
 	} else if err != nil {
+		it = m.unsentStart(id, log, it)
 		return it, m.failStart(id, log, nil, err)
 	}
 	if m.opts.WorktreeCreated != nil {
@@ -316,6 +320,36 @@ func (m *Manager) failStart(id string, log *threadLog, before *Thread, err error
 		return nil
 	}
 	return err
+}
+
+// unsentStart marks it, the message a start that failed was to deliver, not sent
+// (Unsent: a failed delivery, items.go): Claude never got it, so the user can Re-send
+// or Cancel it (cancel.go), and `thread read` says so. Only that message: a PendingFirst
+// written just before it stays on the row for the next start. It returns the item as
+// marked; it as given when there is no log or no item.
+func (m *Manager) unsentStart(id string, log *threadLog, it Item) Item {
+	if log == nil || it.ID == "" {
+		return it
+	}
+	w := itemWriter{log: log, save: func(it Item) { m.saveItem(id, it) }}
+	if got, ok := w.markUnsent(it.ID); ok {
+		return got
+	}
+	return it
+}
+
+// markUnsent marks item id not sent: a delivery that failed before Claude read it (a
+// start that failed, a process that ended before its handshake). A queued one is left
+// to its queue's rules (consume, closeUnfinished). Nothing for "".
+func (w itemWriter) markUnsent(id string) (Item, bool) {
+	if id == "" {
+		return Item{}, false
+	}
+	return w.change(id, func(x *Item) {
+		if !x.Queued {
+			x.Unsent = true
+		}
+	})
 }
 
 // startFailure is the timeline's line for a start that failed: "Claude did not start:

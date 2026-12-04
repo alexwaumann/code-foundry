@@ -2,6 +2,8 @@ package thread
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -94,6 +96,10 @@ func TestFirstPromptSurvivesStop(t *testing.T) {
 			if users := userItems(e.items(s.ID).Items); !slices.Equal(users, []string{"write the tests"}) || got.PendingFirst.ItemID == "" {
 				t.Fatalf("before the next start: user items %q, pending first %+v", users, got.PendingFirst)
 			}
+			// It goes at the next start: not "not sent" meanwhile.
+			if it, _ := e.itemByID(s.ID, got.PendingFirst.ItemID); it.Unsent || it.Queued {
+				t.Fatalf("the kept first message: queued %v unsent %v", it.Queued, it.Unsent)
+			}
 			gate.open()
 			tt.start(e, s.ID)
 			e.sentUser(tt.want[len(tt.want)-1])
@@ -114,7 +120,8 @@ func TestFirstPromptSurvivesStop(t *testing.T) {
 	}
 }
 
-// Only the daemon's stop keeps it: a close while starting ends it, as before.
+// Only the daemon's stop keeps it: a close while starting ends it, as before, and its
+// message is not sent (Claude never got it), for the user to Re-send or Cancel.
 func TestFirstPromptGoesWithAClose(t *testing.T) {
 	gate := initGate(t)
 	e := newFixtureEnvAt(t, hangFixture(t), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
@@ -125,6 +132,36 @@ func TestFirstPromptGoesWithAClose(t *testing.T) {
 	}
 	if got := e.waitFor(s.ID, "closed", stopped); got.PendingFirst != nil {
 		t.Errorf("closed while starting: pending first %+v", got.PendingFirst)
+	}
+	if items := e.items(s.ID).Items; len(items) == 0 || items[0].Text != "write the tests" || !items[0].Unsent {
+		t.Errorf("closed while starting, want its message not sent:\n%s", describeItems(items))
+	}
+}
+
+// A message that started a stopped thread, its process still starting when the daemon
+// stops, is not kept (only a new thread's first message is, firstprompt.go): it is not
+// sent, for the user to Re-send.
+func TestSendBeforeTheHandshakeDaemonStops(t *testing.T) {
+	e := newEnv(t)
+	s := e.create(CreateOptions{NoProject: true, InitialPrompt: "first"})
+	e.waitItems(s.ID, "the first turn", turnCount(1))
+	if err := e.m.Close(e.ctx(), s.ID); err != nil {
+		t.Fatal(err)
+	}
+	gate := initGate(t)
+	t.Cleanup(gate.open)
+	e.restart(func(o *Options) { o.Env = append(o.Env, "CF_FAKE_CLAUDE_INIT_GATE="+gate.path) })
+	it, err := e.m.Send(e.ctx(), s.ID, Message{Text: "continue"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.restart()
+	got, _ := e.m.Get(e.ctx(), s.ID)
+	if got.PendingFirst != nil {
+		t.Errorf("pending first %+v, want none", got.PendingFirst)
+	}
+	if after, ok := e.itemByID(s.ID, it.ID); !ok || !after.Unsent || after.Queued {
+		t.Errorf("after the stop: %+v, want not sent", after)
 	}
 }
 
@@ -150,4 +187,40 @@ func TestFirstPromptQueuedItemOnce(t *testing.T) {
 	if got := userItems(e.items(s.ID).Items); !slices.Equal(got, []string{"first", "second", "third"}) {
 		t.Errorf("user items %q", got)
 	}
+}
+
+// The message that started a stopped thread, its write to Claude failing once the
+// handshake came (its staged image gone meanwhile), is not sent (runner.deliver).
+func TestFirstMessageWriteFailsIsUnsent(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "attachments")
+	withDir := func(o *Options) { o.AttachmentsDir = dir }
+	e := newEnv(t, withDir)
+	s := e.create(CreateOptions{NoProject: true, InitialPrompt: "first"})
+	e.waitItems(s.ID, "the first turn", turnCount(1))
+	if err := e.m.Close(e.ctx(), s.ID); err != nil {
+		t.Fatal(err)
+	}
+	gate := initGate(t)
+	t.Cleanup(gate.open)
+	e.restart(withDir, func(o *Options) { o.Env = append(o.Env, "CF_FAKE_CLAUDE_INIT_GATE="+gate.path) })
+	p, err := e.m.StageAttachment(e.ctx(), "a.png", "image/png", pngData, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it, err := e.m.Send(e.ctx(), s.ID, Message{Text: "look", Attachments: []string{p}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	gate.open()
+	e.waitItems(s.ID, "the message not sent", func(items []Item) bool {
+		for _, x := range items {
+			if x.ID == it.ID {
+				return x.Unsent && !x.Queued
+			}
+		}
+		return false
+	})
 }

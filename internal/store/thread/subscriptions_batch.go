@@ -220,15 +220,15 @@ func (m *Manager) deliverThreadWakes(subscriber string, batch []delivery) {
 		}
 		parts, subs = append(parts, p), append(subs, d.sub)
 	}
+	snap := m.Snapshot()
 	if rw != nil && rw.notice.self {
-		// The user's message its cut turn was handling (restartcut.go).
+		// The message its cut turn was handling (restartcut.go).
 		if items, err := m.Items(ctx, subscriber); err != nil {
 			m.log.Warn("restart notice: read the thread's items", "thread", subscriber, "err", err)
 		} else {
-			rw.ownTurn(items.Items)
+			rw.ownTurn(items.Items, snap.Thread)
 		}
 	}
-	snap := m.Snapshot()
 	parts = archivedTargets(snap, parts) // archive_wakes.go
 	// The last look before the Send: building read the items, off the locks.
 	parts = slices.DeleteFunc(parts, func(p threadWakePart) bool { return m.subs.takenBack(subscriber, p.sub.ID) })

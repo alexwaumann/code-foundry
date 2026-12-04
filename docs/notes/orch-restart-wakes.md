@@ -76,9 +76,10 @@ daemon, the GUI's wake note. Follows `agents-4-wake.md`, `wake-detail.md` and
   at that point (the trap of `removed-thread-signal.md`): every runner of the old
   daemon is gone and nothing has started except what a CLI call started meanwhile, whose
   target then does not meet the condition and only has its suppression cleared.
-* **"child threads"** in the notice are the subscription targets the stop interrupted,
-  whoever created them; children created without `--notify` are not counted (the
-  subscriber did not ask to hear about them).
+* **"child threads"** in the notice are the subscription targets the stop interrupted
+  that the subscriber created; children created without `--notify` are not counted (the
+  subscriber did not ask to hear about them). Targets it did not create are "threads you
+  asked", and a mix "the threads you wait on" (thread-delivery-fixes.md).
 * **No skill change.** Skill v3 (#240) already says "After the app restarts (a wake says
   so, or the user does) …".
 

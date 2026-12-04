@@ -473,6 +473,17 @@ func (r *runner) failStart(err error) {
 	r.beginClose()
 }
 
+// firstNotDelivered marks the first message not sent when the process goes before its
+// handshake (a start that failed, a close while starting): Claude never got it, and the
+// row lets go of it (maybeExited drops PendingFirst), so the user can Re-send or Cancel
+// it (cancel.go). Its item was written as sent (startStopped, Create); one still to be
+// written has nothing to mark.
+func (r *runner) firstNotDelivered() {
+	if f := r.st.first; f != nil && !r.st.initialized {
+		r.st.proj.w.markUnsent(f.itemID)
+	}
+}
+
 // deliver sends a message that waited for the handshake (the first prompt, or one
 // queued behind it) and reports whether it went out. When its item was written
 // already, a failure is told in the timeline.
@@ -480,8 +491,10 @@ func (r *runner) deliver(o *outgoing) bool {
 	if _, err := r.sendMessage(o); err != nil {
 		r.log().warn("send a message that waited for the handshake", "err", err)
 		if o.itemID != "" {
-			// Written queued (queue): Claude will never read it.
+			// Written queued (queue), or the first prompt, written as sent: Claude will
+			// never read it.
 			r.st.proj.w.consume(o.itemID, false)
+			r.st.proj.w.markUnsent(o.itemID)
 			r.st.proj.w.add(Item{ID: r.st.proj.nextID("err"), Kind: KindError, Text: "Claude did not get this message: " + err.Error()})
 		}
 		return false
@@ -897,10 +910,12 @@ func (r *runner) respond(id string, d Decision) (Item, error) {
 func (r *runner) onViewers() {
 	prev := r.viewers
 	r.viewers = r.m.viewerCount(r.id)
-	if r.viewers > prev {
-		r.st.sd.held = false // a new view sees a thread marked unread (unread.go)
+	if r.viewers > prev && !r.m.isFocused(r.id) {
+		// A new view sees a thread marked unread; the focused thread's own view coming
+		// back (a reload, a reconnect) does not (unread.go).
+		r.st.sd.held = false
 	}
-	if r.viewers > prev && r.m.attended() {
+	if r.viewers > prev && r.m.attended() && !r.st.sd.held {
 		r.acknowledge()
 		r.checkStatus()
 	}
@@ -1005,6 +1020,7 @@ func (r *runner) beginClose() {
 	st.restart = restartNone
 	st.setSwapping(false)
 	r.failHeld("the thread is closing")
+	r.firstNotDelivered()
 	st.first, st.queued = nil, nil // their items stay; Claude never got them
 	st.sd.pending = nil            // the requests die with the process; do not keep their status
 	r.closeStatus, r.closeReason = st.sd.Status()
@@ -1131,6 +1147,8 @@ func (r *runner) shutdown() {
 	if f := st.first; f != nil && f.first {
 		// Kept on the row for the next start (firstprompt.go).
 		r.log().warn("first message not delivered: the daemon stopped; it goes at the next start")
+	} else {
+		r.firstNotDelivered()
 	}
 	st.sd.pending = nil
 	r.failHeld("the daemon stopped")
@@ -1192,6 +1210,7 @@ func (r *runner) maybeExited() {
 		switch {
 		case !st.initialized:
 			r.startFailed = true
+			r.firstNotDelivered()
 			r.addErrorOnce("Claude did not start: " + why)
 		case midTurn:
 			// No one stopped it: crashed, not interrupted (disconnectedStatus), and the

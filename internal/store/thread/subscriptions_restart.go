@@ -59,13 +59,24 @@ type restartWakes struct {
 // restartNotice is the restart's own line: when, the watched threads the stop
 // interrupted, the subscriber's live subscriptions, and whether its own turn was cut.
 type restartNotice struct {
+	// subscriber is the thread told: an interrupted thread is its child when it created
+	// it (CreatedBy), and one it asked otherwise (restartLine).
+	subscriber    string
 	at            time.Time
 	interrupted   []Thread
 	subscriptions int
-	self          bool
-	// message is the user's message the cut turn was handling (one line, cut at
-	// maxRestartMessage runes); "" when the turn was a wake's, or unknown. Set when sent.
-	message string
+	// peers: a thread subscription of the subscriber is on a live thread that is not its
+	// child, so "none of your child threads" would leave it out.
+	peers bool
+	self  bool
+	// message is the message the cut turn was handling, the last one Claude read (one
+	// line, cut at maxRestartMessage runes); "" when the turn was a wake's, or unknown.
+	// from is its sender's label when another thread sent it ("" for the user's own),
+	// fromID that thread's id. Set when sent.
+	message, from, fromID string
+	// undelivered counts the user's messages queued behind the cut turn that Claude never
+	// got (cutTurnUndelivered): still "not sent", said but never quoted. Set when sent.
+	undelivered int
 }
 
 // maxRestartMessage bounds the user's message a restart notice quotes.
@@ -78,9 +89,13 @@ type wakeRestartPayload struct {
 	Interrupted   []wakeInterrupted `json:"interrupted"`
 	Subscriptions int               `json:"subscriptions"`
 	// OwnTurnInterrupted: the subscriber was working when the app stopped;
-	// OwnTurnMessage the user's message that turn was handling, when it was one.
-	OwnTurnInterrupted bool   `json:"own_turn_interrupted,omitempty"`
-	OwnTurnMessage     string `json:"own_turn_message,omitempty"`
+	// OwnTurnMessage the message that turn was handling, when it was the user's or another
+	// thread's (OwnTurnMessageFrom, that thread's id); UndeliveredMessages the user's
+	// messages queued behind it that it never got, still marked not sent.
+	OwnTurnInterrupted  bool   `json:"own_turn_interrupted,omitempty"`
+	OwnTurnMessage      string `json:"own_turn_message,omitempty"`
+	OwnTurnMessageFrom  string `json:"own_turn_message_from,omitempty"`
+	UndeliveredMessages int    `json:"undelivered_messages,omitempty"`
 }
 
 type wakeInterrupted struct {
@@ -210,6 +225,7 @@ func planRestartWakes(in restartInput, now time.Time) (plans []restartPlan, clea
 		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
 	})
 	held := map[string]int{}
+	peers := map[string]bool{}
 	fired := map[[2]string]bool{}
 	var fires = map[string][]restartFire{}
 	for _, sub := range subs {
@@ -226,6 +242,9 @@ func planRestartWakes(in restartInput, now time.Time) (plans []restartPlan, clea
 		t, ok := thread(sub.TargetID)
 		if !ok {
 			continue
+		}
+		if t.CreatedBy != sub.SubscriberID {
+			peers[sub.SubscriberID] = true
 		}
 		stopped := interruptedByStop(t)
 		var at time.Time
@@ -254,7 +273,7 @@ func planRestartWakes(in restartInput, now time.Time) (plans []restartPlan, clea
 	for _, id := range ids {
 		s, _ := thread(id)
 		p := restartPlan{subscriber: id, fires: fires[id],
-			notice: restartNotice{at: now, subscriptions: held[id], self: interruptedByStop(s)}}
+			notice: restartNotice{subscriber: id, at: now, subscriptions: held[id], peers: peers[id], self: interruptedByStop(s)}}
 		for _, f := range p.fires {
 			if f.stopped {
 				p.notice.interrupted = append(p.notice.interrupted, f.t)
@@ -275,7 +294,7 @@ func planRestartWakes(in restartInput, now time.Time) (plans []restartPlan, clea
 			continue
 		}
 		plans = append(plans, restartPlan{subscriber: id, selfOnly: true,
-			notice: restartNotice{at: now, subscriptions: held[id], self: true}})
+			notice: restartNotice{subscriber: id, at: now, subscriptions: held[id], peers: peers[id], self: true}})
 	}
 	return plans, clear
 }
@@ -369,52 +388,95 @@ func (rw *restartWakes) keepLive(snap *Snapshot, parts []threadWakePart) ([]thre
 }
 
 // ownTurn sets the notice's message from the subscriber's items when its own turn was
-// cut: the user's message that turn was handling (its last top-level user message, when
-// that is not a wake). Read when sent, off the locks.
-func (rw *restartWakes) ownTurn(items []Item) {
+// cut: the message that turn was handling (the last top-level user message Claude read,
+// when that is not a wake), who sent it when another thread did (thread, the snapshot's
+// lookup), and how many of the user's messages behind it Claude never got. Read when
+// sent, off the locks.
+func (rw *restartWakes) ownTurn(items []Item, thread func(string) (Thread, bool)) {
 	if !rw.notice.self {
 		return
 	}
-	if last, ok := lastUserMessage(items); ok && last.Origin == OriginUser {
-		rw.notice.message = oneLine(last.Text, maxRestartMessage)
+	rw.notice.undelivered = cutTurnUndelivered(items)
+	last, ok := lastReadUserMessage(items)
+	if !ok || last.Origin != OriginUser {
+		return
+	}
+	rw.notice.message = oneLine(last.Text, maxRestartMessage)
+	if last.SentBy != "" {
+		rw.notice.fromID, rw.notice.from = last.SentBy, "another thread"
+		if t, ok := thread(last.SentBy); ok {
+			rw.notice.from = "thread " + siblingLabel(t.ID, t.Name)
+		}
 	}
 }
 
 // restartLine is the notice's header sentence: "The app restarted at 10:45 CDT; 2 of
 // your child threads were interrupted: "A" (s-1), "B" (s-2); their sessions resume on
-// your next send." With "; your own turn was interrupted" when it was, and "while
-// handling the user's message: "…"" when the turn was one; a thread with no
-// subscriptions hears nothing about child threads.
+// your next send." With "; your own turn was interrupted" when it was, "while handling
+// the user's message: "…"" (or "a message from thread "X" (s-1)") when the turn was
+// one, and how many of the user's messages behind it were never delivered. Interrupted
+// threads the subscriber did not create are threads it asked, not its children; a
+// thread with no subscriptions hears nothing about either.
 func restartLine(n restartNotice) string {
 	line := "The app restarted at " + n.at.Format("15:04 MST")
 	if n.self {
 		line += "; your own turn was interrupted"
-		if n.message != "" {
+		switch {
+		case n.message == "":
+		case n.from == "":
 			line += " while handling the user's message: " + strconv.Quote(n.message)
+		default:
+			line += " while handling a message from " + n.from + ": " + strconv.Quote(n.message)
+		}
+		switch {
+		case n.undelivered == 1:
+			line += "; 1 later message from the user was not delivered to you and is still marked not sent: do not act on it unless it is sent again"
+		case n.undelivered > 1:
+			line += "; " + strconv.Itoa(n.undelivered) + " later messages from the user were not delivered to you and are still marked not sent: do not act on them unless they are sent again"
+		}
+	}
+	kids := 0
+	for _, t := range n.interrupted {
+		if t.CreatedBy == n.subscriber {
+			kids++
 		}
 	}
 	switch len(n.interrupted) {
 	case 0:
-		if n.subscriptions == 0 {
+		switch {
+		case n.subscriptions == 0:
 			return line + "."
+		case n.peers:
+			return line + "; none of the threads you wait on were interrupted."
 		}
 		return line + "; none of your child threads were interrupted."
 	case 1:
 		t := n.interrupted[0]
+		if kids == 0 {
+			return line + "; 1 thread you asked was interrupted: " + siblingLabel(t.ID, t.Name) + "; its session resumes on your next send."
+		}
 		return line + "; 1 of your child threads was interrupted: " + siblingLabel(t.ID, t.Name) + "; its session resumes on your next send."
 	}
 	names := make([]string, 0, len(n.interrupted))
 	for _, t := range n.interrupted {
 		names = append(names, siblingLabel(t.ID, t.Name))
 	}
-	return line + "; " + strconv.Itoa(len(n.interrupted)) + " of your child threads were interrupted: " + listNames(names) +
-		"; their sessions resume on your next send."
+	which := " of your child threads were interrupted: "
+	switch kids {
+	case 0:
+		which = " threads you asked were interrupted: "
+	case len(n.interrupted):
+	default:
+		which = " of the threads you wait on were interrupted: "
+	}
+	return line + "; " + strconv.Itoa(len(n.interrupted)) + which + listNames(names) + "; their sessions resume on your next send."
 }
 
 // restartPayload is the notice's JSON.
 func restartPayload(n restartNotice) wakeRestartPayload {
 	p := wakeRestartPayload{Kind: "restart", RestartedAt: wakeTime(n.at), Interrupted: []wakeInterrupted{},
-		Subscriptions: n.subscriptions, OwnTurnInterrupted: n.self, OwnTurnMessage: n.message}
+		Subscriptions: n.subscriptions, OwnTurnInterrupted: n.self, OwnTurnMessage: n.message, OwnTurnMessageFrom: n.fromID,
+		UndeliveredMessages: n.undelivered}
 	for _, t := range n.interrupted {
 		p.Interrupted = append(p.Interrupted, wakeInterrupted{ID: t.ID, Name: t.Name, Reason: t.DisconnectReason})
 	}

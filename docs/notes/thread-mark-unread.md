@@ -53,12 +53,20 @@ thread's detach or presence rise). The mark is held against the viewers there wh
   status it leaves is still "finished", so an idle stop or a close with the view open keeps it.
 - The runner reads the viewer count at the mark, so a viewer that opened just before it
   (its signal not yet handled) is one the hold is against, not a new one.
+- A mark made with no viewer (from the CLI, the window closed) is not held: there is no view
+  to hold it against, and the first view to open sees it, the focused thread's included.
 
 It ends, and the thread is then seen as any Done thread would be, on:
 
-- a new viewer (`addViewer` clears the record's hold; the runner's `onViewers` clears `held`
-  on a rise, attended or not, so a view opened while away is seen when the user comes back);
-- the thread gaining the focus (`Manager.FocusGained`);
+- a new viewer, unless the thread is the layout's focused thread (`addViewer` clears the
+  record's hold; the runner's `onViewers` clears `held` on a rise, attended or not, so a view
+  opened while away is seen when the user comes back). The focus ends the hold whenever it
+  arrives, so a focused thread still held has had the focus without a break since the mark,
+  and a viewer rising then is its own view coming back: a reload, a stream reconnect after
+  sleep (a fuzz pass found the mark lost on both). A second window opening the focused, held
+  thread therefore keeps the hold too; a thread showing in an unfocused pane still loses it
+  when its view reconnects (accepted: clicking that pane would end it anyway);
+- the thread gaining the focus (`Manager.FocusChanged`);
 - a message or a turn starting (`streamStatus.sent`, `turnStarted`), or a spawn (the
   runner's status starts afresh; `attach` clears the record's hold).
 
@@ -69,12 +77,13 @@ space's focused pane, each pane's active tab and the current space, and a focus 
 layout commit (`focus_tab`, `focus_pane`, `switch_space`, `open_thread` from a row click).
 So no frontend signal was added. `core.FocusedThread` (internal/layout/focused.go) is the
 thread whose own tab is the active tab of the current space's focused pane, and the daemon's
-glue `startThreadFocus` (internal/daemon/thread_focus.go) calls `FocusGained` after a commit
-when that changed to a thread. A commit that leaves the focus where it was tells nothing, so a
+glue `startThreadFocus` (internal/daemon/thread_focus.go) calls `FocusChanged` with it once at
+start and after each commit that changed it, "" (no thread) included: the store keeps it for
+the reconnect rule above. A commit that leaves the focus where it was tells nothing, so a
 thread marked while focused stays marked until the focus leaves and comes back (selecting its
 sidebar row while it is already focused is no commit, so it does not clear it). Ops a model
 runs with `KeepFocus` put the focus back, so they do not count. A dropped bus event is caught
-up from the snapshot. `FocusGained` with no viewer, or while away, ends the hold only; the
+up from the snapshot. `FocusChanged` with no viewer, or while away, ends the hold only; the
 thread is seen when a view and attention meet, as Done is.
 
 ## Presence rising holds the mark
@@ -104,9 +113,9 @@ that turn; here they have.
 
 ## Gotchas
 
-- The hold is in memory. After a daemon restart the GUI's thread views reconnect, which is a
-  new viewer, so a thread marked while showing is seen once the restarted daemon has a
-  view on it while attended. Not shown, it stays Done across restarts (the status is saved).
+- The hold is in memory. After a daemon restart the GUI's thread views reconnect with no
+  hold left to keep, so a thread marked while showing is seen once the restarted daemon has
+  a view on it while attended (the reconnect rule covers a reload, not a restart). Not shown, it stays Done across restarts (the status is saved).
 - The mock daemon marks and refuses like the daemon, but sees a thread only when a view opens
   (mock/thread.ts `seen`), so it holds while showing for free and has no focus rule.
 - cmd+shift+u was git.pull's chord until the git verbs lost theirs, and free since. A user

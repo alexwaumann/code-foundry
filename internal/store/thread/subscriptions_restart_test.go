@@ -135,6 +135,11 @@ func TestRestartWakeMessage(t *testing.T) {
 		return threadWakePart{sub: Subscription{ID: "sub-" + th.ID, Condition: CondSettled}, t: th, at: at.Add(-time.Second),
 			d: wakeDetail{afterRestart: true, appStopped: stopped}}
 	}
+	// The same two as children of s-p, the subscriber, and as threads it asked.
+	kidA, kidB := a, b
+	kidA.CreatedBy, kidB.CreatedBy = "s-p", "s-p"
+	peerA, peerB := a, b
+	peerA.CreatedBy, peerB.CreatedBy = "s-lead", "s-lead"
 	done := Thread{ID: "s-d", Name: "Lint", State: StateDisconnected, Status: StatusNeedsAttention, StatusReason: "finished",
 		Report: Report{Status: ReportDone, Summary: "clean", At: at.Add(-time.Minute)}}
 	tests := []struct {
@@ -163,6 +168,23 @@ func TestRestartWakeMessage(t *testing.T) {
 				`2 threads settled: Thread "Tests" (s-a) was interrupted when the app stopped. Report: progress — halfway. ` +
 				`Thread "Lint" (s-d) needs attention: finished. Report: done — clean.`,
 			[]string{"batch", "restart", "thread", "thread"}},
+		// Whose the interrupted threads are: the subscriber's children keep the wording
+		// above; a thread it asked is not its child.
+		{"its children", restartNotice{subscriber: "s-p", at: at, interrupted: []Thread{kidA, kidB}, subscriptions: 2}, nil,
+			`The app restarted at 10:45 UTC; 2 of your child threads were interrupted: "Tests" (s-a), "Docs" (s-b); their sessions resume on your next send.`,
+			[]string{"restart"}},
+		{"one thread it asked", restartNotice{subscriber: "s-p", at: at, interrupted: []Thread{peerA}, subscriptions: 1, peers: true}, nil,
+			`The app restarted at 10:45 UTC; 1 thread you asked was interrupted: "Tests" (s-a); its session resumes on your next send.`,
+			[]string{"restart"}},
+		{"two threads it asked", restartNotice{subscriber: "s-p", at: at, interrupted: []Thread{peerA, peerB}, subscriptions: 2, peers: true}, nil,
+			`The app restarted at 10:45 UTC; 2 threads you asked were interrupted: "Tests" (s-a), "Docs" (s-b); their sessions resume on your next send.`,
+			[]string{"restart"}},
+		{"a child and a thread it asked", restartNotice{subscriber: "s-p", at: at, interrupted: []Thread{kidA, peerB}, subscriptions: 2, peers: true}, nil,
+			`The app restarted at 10:45 UTC; 2 of the threads you wait on were interrupted: "Tests" (s-a), "Docs" (s-b); their sessions resume on your next send.`,
+			[]string{"restart"}},
+		{"none interrupted, it waits on a thread it asked", restartNotice{subscriber: "s-p", at: at, subscriptions: 2, peers: true, self: true}, nil,
+			"The app restarted at 10:45 UTC; your own turn was interrupted; none of the threads you wait on were interrupted.",
+			[]string{"restart"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -350,5 +372,42 @@ func TestRestartWakesSkipArchived(t *testing.T) {
 	w := wakes(items)[0]
 	if !strings.Contains(w.WakeTitle, "1 of your child threads was interrupted: \"Tests\"") || strings.Contains(w.WakeTitle, "Docs") {
 		t.Errorf("title = %s", w.WakeTitle)
+	}
+}
+
+// The restart's notice knows who it is for and whether a thread subscription of the
+// subscriber is on a thread it did not create, so its line can tell its children from
+// threads it asked (restartLine).
+func TestPlanRestartWakesPeers(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 3, 0, 0, 0, time.UTC)
+	cut := func(id, by string) Thread {
+		return Thread{ID: id, CreatedBy: by, State: StateDisconnected, Status: StatusError, StatusReason: ReasonInterrupted,
+			DisconnectReason: ReasonDaemonStopped, StatusChangedAt: t0}
+	}
+	threads := map[string]Thread{"p": {ID: "p"}, "kid": cut("kid", "p"), "peer": cut("peer", "other")}
+	lookup := func(id string) (Thread, bool) { th, ok := threads[id]; return th, ok }
+	sub := func(id, target string) Subscription {
+		return Subscription{ID: id, SubscriberID: "p", TargetKind: TargetThread, TargetID: target, Condition: CondSettled,
+			Repeat: true, CreatedAt: t0.Add(-time.Hour)}
+	}
+	tests := []struct {
+		name  string
+		subs  []Subscription
+		peers bool
+	}{
+		{"its child", []Subscription{sub("s1", "kid")}, false},
+		{"a thread it asked", []Subscription{sub("s1", "peer")}, true},
+		{"both", []Subscription{sub("s1", "kid"), sub("s2", "peer")}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plans, _ := planRestartWakes(restartInput{subs: tt.subs, thread: lookup}, t0.Add(time.Second))
+			if len(plans) != 1 {
+				t.Fatalf("plans = %+v", plans)
+			}
+			if n := plans[0].notice; n.subscriber != "p" || n.peers != tt.peers {
+				t.Errorf("notice subscriber %q peers %v, want p %v", n.subscriber, n.peers, tt.peers)
+			}
+		})
 	}
 }

@@ -39,6 +39,15 @@ before its state turns to starting.
 A user interrupt (turn end interrupted) and a close of a busy thread (process_ended, no error
 item, no error status) are deliberate, so they show nothing.
 
+A message never sent (delivery unsent) is passed over: its own bubble has Re-send and Cancel.
+Since thread-delivery-fixes.md the daemon marks the message of a start that failed not sent, so
+for "Claude did not start" the bubble replaces the notice (Cancel puts the text, tags and
+attachments back in the composer, which covers Edit). The walk then has to tell whose failure
+it collected: when a turn end comes between that message and the prompt before it, the error,
+the failed turn end and the status after it are the unsent message's and are dropped; a steer
+not sent inside the prompt's own turn (no turn end between) leaves them to the prompt. Rows
+written before the fix keep the notice (no migration).
+
 ## Edit and Send again
 
 - Send again (`stores/threadActions.ts resendThreadMessage`) invokes thread.send with the
@@ -68,8 +77,8 @@ when its item arrives, because the rule then finds a newer last prompt.
 ## Mock and e2e
 
 - The mock's `crashed` state now matches the daemon's Send to a stopped thread whose claude
-  did not start: the message's item (image chip, file tag, skill: `CRASHED_PROMPT`), the
-  error item, and the synthetic process_ended turn end (`turn-synth-<id>`). As with the real
+  did not start: the message's item (image chip, file tag, skill: `CRASHED_PROMPT`), not
+  sent (delivery unsent), the error item, and the synthetic process_ended turn end (`turn-synth-<id>`). As with the real
   daemon, the timeline therefore shows "Interrupted after 1.0s" above the error.
 - The mock's watch used to turn any status into idle "at prompt" once the log ended in a turn
   end. With the synthetic turn end, that wiped the crashed thread's "Error · did not start".
@@ -77,10 +86,11 @@ when its item arrives, because the rule then finds a newer last prompt.
   "at prompt" as a plainly ended turn).
 - `POST /__mock/thread/fail-turn[?subtype=…]`: the next message's turn ends with an is_error
   turn end (default error_during_execution) before any text.
-- `e2e/composer-failed-notice.spec.ts`: the notice in the crashed state (one line, tabbable
-  buttons, Send again's exact thread.send args, gone after the send and the reply), Edit
-  (tags, attachment tile, focus, appended after a draft, sent with the staged path), a failed
-  turn and a later send clearing it, and the screenshots (SHOTS=<dir>, WebKit, both schemes).
+- `e2e/composer-failed-notice.spec.ts`: the notice after a failed turn (one line, tabbable
+  buttons), Edit (focus, appended after a draft, gone after the send and the reply), and the
+  screenshots (SHOTS=<dir>, WebKit, both schemes; the crashed state's shot shows the not sent
+  bubble and no notice). Edit's tags and attachment are `draftOfSent`'s unit tests; the notice
+  cases used the crashed state until its message became not sent.
 
 ## Gotchas
 

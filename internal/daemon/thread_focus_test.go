@@ -11,19 +11,17 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 )
 
-type gainedFocus chan string
+type focusChanges chan string
 
-func (g gainedFocus) FocusGained(id string) { g <- id }
+func (g focusChanges) FocusChanged(id string) { g <- id }
 
-// The glue tells the thread store each time a thread becomes the one the user looks
-// at, and only then: a commit that leaves the focus where it was, or moves it to a tab
-// that is not a thread's own, tells nothing.
+// The glue tells the thread store the focused thread at start, then each time it
+// changes, to a thread or to none ("": a tab that is not a thread's own), and only then:
+// a commit that leaves the focus where it was tells nothing.
 func TestThreadFocus(t *testing.T) {
 	b := bus.New()
 	l := layouttest.New(b)
-	got := make(gainedFocus, 16)
-	stop := startThreadFocus(context.Background(), got, l, b)
-	defer stop()
+	got := make(focusChanges, 16)
 
 	// Two panes, s-1 in p-a and s-2 (with a diff of s-1 behind it) in p-b, a second space.
 	state := func(focus, activeB, current string) *core.State {
@@ -35,13 +33,16 @@ func TestThreadFocus(t *testing.T) {
 			{ID: "sp-two", Name: "Two", Root: &core.Node{T: core.NodePane, ID: "p-c"}, Focus: "p-c"},
 		}}
 	}
+	l.Put(state("p-a", "t-2", "sp-main")) // s-1 has the focus at start
+	stop := startThreadFocus(context.Background(), got, l, b)
+	defer stop()
 	for _, st := range []*core.State{
-		state("p-a", "t-2", "sp-main"), // s-1 gains the focus
 		state("p-a", "t-2", "sp-main"), // a commit that leaves it there
 		state("p-b", "t-2", "sp-main"), // its pane: s-2
 		state("p-b", "t-d", "sp-main"), // a diff in front: no thread
+		state("p-b", "t-d", "sp-main"), // still none: nothing
 		state("p-b", "t-2", "sp-main"), // s-2's tab again: it gains it again
-		state("p-b", "t-2", "sp-two"),  // another space
+		state("p-b", "t-2", "sp-two"),  // another space: none
 		state("p-b", "t-2", "sp-main"), // back: s-2
 		state("p-b", "t-3", "sp-main"), // the end marker
 	} {
@@ -59,7 +60,7 @@ func TestThreadFocus(t *testing.T) {
 			break
 		}
 	}
-	if want := []string{"s-1", "s-2", "s-2", "s-2", "s-3"}; !slices.Equal(calls, want) {
-		t.Errorf("FocusGained calls %v, want %v", calls, want)
+	if want := []string{"s-1", "s-2", "", "s-2", "", "s-2", "s-3"}; !slices.Equal(calls, want) {
+		t.Errorf("FocusChanged calls %v, want %v", calls, want)
 	}
 }

@@ -42,6 +42,48 @@ func lastUserMessage(items []Item) (Item, bool) {
 	return Item{}, false
 }
 
+// lastReadUserMessage is the last top-level user message in items that Claude read: not
+// one still queued or never delivered (Queued, Unsent), as lastTurn skips them. A
+// restart notice quotes it: the messages queued behind a cut turn sort after the one it
+// was handling (restartWakes.ownTurn).
+func lastReadUserMessage(items []Item) (Item, bool) {
+	for i := len(items) - 1; i >= 0; i-- {
+		if it := items[i]; it.Kind == KindUserMessage && it.ParentToolUseID == "" && !it.Queued && !it.Unsent {
+			return it, true
+		}
+	}
+	return Item{}, false
+}
+
+// cutTurnUndelivered counts the user's own messages (userOwn) of the turn items end in
+// that Claude never got: queued behind it when the stop cut it, or left not sent
+// (Queued, Unsent). It walks back from the end over the cut turn only: past the turn end
+// the stop wrote for it (synthetic, at most one), to the turn end or fork note before
+// it, so a message an earlier turn left not sent (a manual Interrupt) is not counted.
+// The notice says how many, and never resends or quotes them: the timeline still offers
+// Re-send for each.
+func cutTurnUndelivered(items []Item) int {
+	n, skipped := 0, false
+	for i := len(items) - 1; i >= 0; i-- {
+		it := items[i]
+		if it.ParentToolUseID != "" {
+			continue
+		}
+		if it.Kind == KindTurnEnd && isSynthTurn(it.Turn) && !skipped {
+			skipped = true
+			continue
+		}
+		if it.Kind == KindTurnEnd || isForkNote(it) {
+			break
+		}
+		skipped = true // the turn end the stop wrote is the last item, or there is none
+		if it.Kind == KindUserMessage && (it.Queued || it.Unsent) && userOwn(it) {
+			n++
+		}
+	}
+	return n
+}
+
 // reportedAtLoad reports whether row s, live when the daemon died and busy then (midTurn),
 // had filed its final report after its last message: New loads it finished, not
 // interrupted. Its items are read only when the report could qualify.

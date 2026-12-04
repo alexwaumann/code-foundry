@@ -8,8 +8,8 @@ import (
 )
 
 // A new thread whose claude never comes up keeps its first prompt: the timeline has
-// the user's message, then the error, then the daemon's turn end, also after a restart
-// (the items are persisted), so the user can copy or resend it.
+// the user's message, not sent, then the error, then the daemon's turn end, also after a
+// restart (the items are persisted), so the user can Re-send or Cancel it.
 func TestCreateStartFailureKeepsThePrompt(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -42,13 +42,16 @@ func TestCreateStartFailureKeepsThePrompt(t *testing.T) {
 				items := e.items(s.ID).Items
 				if len(items) != 3 || items[0].Kind != KindUserMessage || items[0].Text != "my long carefully written prompt" ||
 					items[1].Kind != KindError || !strings.HasPrefix(items[1].Text, tt.wantText) ||
-					items[2].ID != synthTurnPrefix+items[0].ID || items[0].Queued {
+					items[2].ID != synthTurnPrefix+items[0].ID || items[0].Queued || !items[0].Unsent {
 					t.Errorf("%s: want the prompt, %q, then the turn end:\n%s", when, tt.wantText, describeItems(items))
 				}
 			}
 			check("now")
 			e.restart()
 			check("after a restart")
+			if _, err := e.m.CancelMessage(e.ctx(), s.ID, e.items(s.ID).Items[0].ID); err != nil {
+				t.Errorf("cancel: %v", err)
+			}
 		})
 	}
 }

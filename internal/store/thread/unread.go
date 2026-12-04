@@ -17,10 +17,14 @@ import (
 // (streamStatus.held on a runner, record.unreadHold on a stopped thread, carried over
 // by detach) until:
 //
-//   - a new viewer opens it (addViewer; the runner's onViewers on a rise);
-//   - the thread gains the focus in the layout (FocusGained: the daemon's glue,
+//   - a new viewer opens it (addViewer; the runner's onViewers on a rise), unless the
+//     thread is the window's focused one: the focus ends the hold whenever it arrives,
+//     so a focused thread still held has had the focus since the mark, and a viewer
+//     rising then is its own view coming back (a reload, a stream reconnect after
+//     sleep), not a new look;
+//   - the thread gains the focus in the layout (FocusChanged: the daemon's glue,
 //     internal/daemon/thread_focus.go, calls it when the focused pane's active tab of the
-//     current space becomes the thread's);
+//     current space changes);
 //   - a message is sent or a turn starts (streamStatus.sent, turnStarted), or a spawn
 //     starts the thread afresh.
 //
@@ -83,7 +87,9 @@ func (m *Manager) markStopped(id string) (_ Thread, ok bool, _ error) {
 		return rec.s, true, err
 	}
 	rec.s.setStatus(StatusNeedsAttention, "finished", m.opts.Now())
-	rec.unreadHold = true
+	// Held only against a view there now: with none, the first one to open sees it, the
+	// focused thread's included (a mark from the CLI with the window closed).
+	rec.unreadHold = m.viewers[id] > 0
 	m.commitMarkedLocked(rec)
 	m.log.Info("thread marked unread", "thread", id)
 	return rec.s, true, nil
@@ -107,6 +113,9 @@ func (r *runner) onMarkUnread() (Thread, error) {
 		// new one (onViewers).
 		r.viewers = r.m.viewers[r.id]
 		r.st.sd.markUnread()
+		if r.viewers == 0 {
+			r.st.sd.held = false // no view to hold against (markStopped)
+		}
 		if r.debounce != nil {
 			r.debounce.Stop()
 			r.debounce = nil
@@ -211,13 +220,18 @@ func unreadRefusal(rec *record, st Status, reason string) error {
 	return fmt.Errorf("%w: thread %s is %s; only an idle thread at its prompt can be marked unread", ErrFailedPrecondition, s.ID, why)
 }
 
-// FocusGained tells the store the thread became the focused tab of the window's current
-// space (the daemon's layout glue). A mark held against the view that was there ends
-// (unread.go): the user looks at the thread again, so with a viewer while presence is
-// attended it is seen, as any Done thread would be.
-func (m *Manager) FocusGained(id string) {
+// FocusChanged tells the store which thread is the focused tab of the window's current
+// space, "" for none (the daemon's layout glue: at start, then on each change). The
+// thread that gains it ends a mark held against the view that was there (unread.go): the
+// user looks at the thread again, so with a viewer while presence is attended it is
+// seen, as any Done thread would be.
+func (m *Manager) FocusChanged(id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.focused = id
+	if id == "" {
+		return
+	}
 	rec, ok := m.recs[id]
 	if !ok {
 		return
@@ -230,6 +244,13 @@ func (m *Manager) FocusGained(id string) {
 	if m.seenStoppedLocked(rec) {
 		m.commitLocked(rec, true)
 	}
+}
+
+// isFocused reports whether id is the window's focused thread (FocusChanged).
+func (m *Manager) isFocused(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.focused == id
 }
 
 // focused tells the runner its thread gained the focus. Non-blocking.
