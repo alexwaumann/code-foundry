@@ -66,8 +66,9 @@ func (f NotGitFunc) whyNotGit(c Context) string {
 
 // unregisterConfirm is project.unregister's question about the project named name.
 func unregisterConfirm(name string) string {
-	return "Remove project " + name + " from Code Foundry? Nothing else on disk is deleted: only clean worktrees Code Foundry " +
-		"made that no thread uses (branches stay). Its threads lose their worktree."
+	return "Remove project " + name + " from Code Foundry? Its actions, display name, include patterns and workspace " +
+		"memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry " +
+		"made that no thread uses are deleted (branches stay). Its threads lose their worktree."
 }
 
 // RegisterProject registers project.list, project.unregister, project.worktree.new, project.worktree.remove,

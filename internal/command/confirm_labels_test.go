@@ -130,7 +130,9 @@ func TestTerminalKillConfirmNamesTheTerminal(t *testing.T) {
 // The project commands that ask name the project, not the id the GUI passes; an id with
 // no project stays an id.
 func TestProjectConfirmsNameTheProject(t *testing.T) {
-	const unregister = " from Code Foundry? Nothing else on disk is deleted: only clean worktrees Code Foundry made that no thread uses (branches stay). Its threads lose their worktree."
+	const unregister = " from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, " +
+		"and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are " +
+		"deleted (branches stay). Its threads lose their worktree."
 	tests := []struct {
 		name      string
 		cmd       string

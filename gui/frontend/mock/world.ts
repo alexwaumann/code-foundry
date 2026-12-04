@@ -5847,7 +5847,7 @@ export class World {
         cmd: {
           name: "project.unregister", title: "Remove Project", category: "Project", description: "Stop tracking a project", keybindings: [],
           args: [{ name: "project", type: ArgType.STRING, required: false, description: "Project id (default: the active project)" }],
-          confirm: (ctx, args) => `Stop tracking project ${args.project || (ctx?.activeProjectId ?? "")}? Its threads lose their worktree; clean worktrees Code Foundry made that no thread uses are removed (branches stay).`,
+          confirm: (ctx, args) => `Remove project ${args.project || (ctx?.activeProjectId ?? "")} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.`,
         },
         when: (ctx) => Boolean(ctx?.activeProjectId && this.projects.has(ctx.activeProjectId)),
         run: (ctx, args) => {
