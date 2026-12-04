@@ -40,7 +40,7 @@ still are everywhere else.
   and its gutter; one with nothing for the user leaves nothing. The lead's own questions and
   permission prompts show as before (they are its turn's rows).
 * **The user's next message freezes the card**: its lines stay as they were then, and it folds
-  to its title line with a chevron; a click opens it, and it is folded again on the next visit
+  to its title line with a chevron (at the right since 2026-12-04, `worker-card-title-line.md`); a click opens it, and it is folded again on the next visit
   (the thread's fold choices, which leaving the thread forgets). The current card has no fold.
 * **Carry-over**: under the user's new turn a new card lists every worker still running plus
   every one that did something since that message. A finished worker nobody touched again is

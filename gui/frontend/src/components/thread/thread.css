@@ -1005,7 +1005,9 @@ html[data-thread-width="full"] {
 /* ---------- the card a run of the thread's own workers reads as (WorkerCard.tsx,
    docs/notes/worker-card.md): a title line (a fold toggle once frozen), then a line per
    worker that opens its thread: the mark and the name, which takes the width, the state's
-   word and how long it worked at the right. */
+   word and how long it worked at the right. The title line is a tinted band, words only, its
+   time (or, on a toggle, its chevron) ending on the lines' times' right edge
+   (docs/notes/worker-card-title-line.md). */
 .cf-thread {
   /* The space above a worker card: its pinned line's track starts that far under the row's top (Timeline StickTrack). */
   --wcard-top: 6px;
@@ -1025,6 +1027,8 @@ html[data-thread-width="full"] {
   height: 30px;
   padding: 0 10px;
   text-align: left;
+  /* The band: a markdown table's header tint. Pinned, it lies over the line's opaque surface (.wpin), so it reads the same. */
+  background-color: var(--t-table-head);
 }
 .cf-thread .wcard .wh .ttl {
   color: var(--cf-text);
@@ -1038,40 +1042,18 @@ html[data-thread-width="full"] {
   white-space: nowrap;
 }
 .cf-thread .wcard button.wh:hover {
-  background: var(--t-hover);
+  background-image: linear-gradient(var(--t-hover), var(--t-hover));
 }
 .cf-thread .wcard button.wh:focus-visible,
 .cf-thread .wcard button.wl:focus-visible {
   outline: 2px solid color-mix(in oklab, var(--cf-focus) 60%, transparent);
   outline-offset: -2px;
 }
-.cf-thread .wcard .chev {
+/* A toggle's chevron, after the time at the right: right while folded, down while open (CardHead swaps the icon). */
+.cf-thread .wcard .wh .chev {
   flex: none;
   width: 12px;
   height: 12px;
-  transition: transform 0.12s;
-}
-.cf-thread .wcard .wh[aria-expanded="true"] .chev {
-  transform: rotate(90deg);
-}
-/* While it works: the working circle before the title. */
-.cf-thread .wcard .wh .mk {
-  flex: none;
-  width: 11px;
-  height: 11px;
-}
-/* The pinned line's chevron (WorkerPin), at the end; its place is kept empty in the flow, so pinning moves nothing. */
-.cf-thread .wcard .wh .pc {
-  display: flex;
-  flex: none;
-  width: 12px;
-}
-.cf-thread .wcard .wh .pc .chev.up,
-.cf-thread .wcard .wh[aria-expanded="true"] .pc .chev.up {
-  transform: rotate(180deg);
-}
-.cf-thread .wcard .wh[aria-expanded] .pc .chev:not(.up) {
-  transform: none;
 }
 /* The card's own title while the list draws it as the pinned line, exactly over it. */
 .cf-thread .wcard .wh-under {
