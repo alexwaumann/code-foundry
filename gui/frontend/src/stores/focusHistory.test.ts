@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LayoutNodeView } from "@/api/layout";
 import type { FocusHistoryState } from "./focusHistory";
+import { act, renderHook } from "@testing-library/react";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 
 // The verbs a step runs; focus_tab is applied at once by the slice (optimistic), as the real call does.
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
 
-const { canStepFocus, FOCUS_HISTORY_MAX, liveEntry, pushEntry, resetFocusHistory, startFocusHistory, stepFocus, stepIndex, useFocusHistoryStore } = await import("./focusHistory");
+const { canStepFocus, canStepFocusNow, FOCUS_HISTORY_MAX, liveEntry, pushEntry, resetFocusHistory, startFocusHistory, stepFocus, stepIndex, useCanStepFocus, useFocusHistoryStore } = await import("./focusHistory");
+const { useThreadsStore } = await import("./threads");
 const { resetLayout, useLayoutStore } = await import("./layout");
 const { useSettingsStore } = await import("./settings");
 const { useShellViewStore, resetShellView } = await import("./shellView");
@@ -69,7 +71,23 @@ afterEach(() => {
   stop();
   vi.clearAllMocks();
   resetLayout();
+  useSettingsStore.setState({ snapshot: null });
+  useThreadsStore.setState({ byId: {}, order: [], loaded: false });
 });
+
+/** The fields of a thread the steps read (previewOnOpen's), for the threads store. */
+function thread(id: string, o: { archived?: boolean; snoozed?: boolean; saved?: boolean; createdBy?: string } = {}) {
+  return { id, createdBy: o.createdBy ?? "", archivedAtMs: o.archived ? 1 : null, snoozedUntilMs: o.snoozed ? 9e12 : null, savedAtMs: o.saved ? 1 : null };
+}
+
+/** The threads store loaded with these threads. */
+function loadThreads(...ts: ReturnType<typeof thread>[]): void {
+  useThreadsStore.setState({ byId: Object.fromEntries(ts.map((t) => [t.id, t as never])), order: ts.map((t) => t.id), loaded: true });
+}
+
+const panes = () => {
+  useSettingsStore.setState({ snapshot: { values: { "layout.threads_open_as": "panes" } } as never });
+};
 
 const tabsOf = () => useFocusHistoryStore.getState().entries.map((e) => e.tab);
 
@@ -202,5 +220,102 @@ describe("back and forward", () => {
     expect(await stepFocus(1)).toBe(true);
     expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-3", focus: "true" } });
     useSettingsStore.setState({ snapshot: null });
+  });
+
+  // A removed thread's entry: reopening it would fail with an error toast, so it is skipped.
+  describe("removed threads under panes and single", () => {
+    const entry = (thread: string, tab = "t-gone") => ({ space: "sp-a", pane: "p-1", tab, thread });
+    const gone = (id: string) => id !== "s-gone";
+
+    it.each([
+      { name: "a thread that exists and is closed opens again", e: entry("s-0"), reopen: true, exists: gone, want: { space: "sp-a", pane: "", tab: "", thread: "s-0" } },
+      { name: "a removed thread is no place", e: entry("s-gone"), reopen: true, exists: gone, want: null },
+      { name: "a removed thread whose tab is still live is that tab", e: entry("s-gone", "t-a"), reopen: true, exists: gone, want: { space: "sp-a", pane: "p-1", tab: "t-a", thread: "s-gone" } },
+      { name: "without reopen a closed thread is no place", e: entry("s-0"), reopen: false, exists: gone, want: null },
+    ])("liveEntry: $name", ({ e, reopen, exists, want }) => {
+      expect(liveEntry(e, useLayoutStore.getState(), reopen, exists)).toEqual(want);
+    });
+
+    it("nothing counts as removed before the threads store has loaded", () => {
+      panes();
+      useFocusHistoryStore.setState({ entries: [entry("s-gone"), { space: "sp-a", pane: "p-1", tab: "t-a", thread: "s-1" }], index: 1 });
+      expect(canStepFocusNow(-1)).toBe(true);
+      loadThreads(thread("s-1"));
+      expect(canStepFocusNow(-1)).toBe(false);
+    });
+
+    it("back skips a removed thread in one press, and goes nowhere when only removed ones are behind", async () => {
+      panes();
+      // s-0, s-1, then s-3 focused in p-1; s-0 and s-1 were replaced, s-1 then removed.
+      LAYOUT.spaces = [space(pane("p-1", [tab("t-c", "thread", "s-3")]), "p-1", { id: "sp-a", name: "Main" }), LAYOUT.spaces[1] ?? space(null, "")];
+      await seedLayout({ ...LAYOUT, rev: 2, currentSpaceId: "sp-a" });
+      await flush();
+      useFocusHistoryStore.setState({ entries: [entry("s-0", "t-0"), entry("s-1", "t-1"), { space: "sp-a", pane: "p-1", tab: "t-c", thread: "s-3" }], index: 2 });
+      loadThreads(thread("s-0"), thread("s-1"), thread("s-3"));
+      const hook = renderHook(() => useCanStepFocus(-1));
+      expect(hook.result.current).toBe(true);
+      act(() => {
+        loadThreads(thread("s-0"), thread("s-3"));
+      });
+      expect(hook.result.current).toBe(true);
+
+      expect(await stepFocus(-1)).toBe(true);
+      expect(runs).toEqual([{ name: "thread.open", args: { id: "s-0", focus: "true" } }]);
+      expect(useFocusHistoryStore.getState().index).toBe(0);
+
+      // Only the removed s-1 behind s-3: back has nowhere to go, and the button follows the store.
+      useFocusHistoryStore.setState({ entries: [entry("s-1", "t-1"), { space: "sp-a", pane: "p-1", tab: "t-c", thread: "s-3" }], index: 1 });
+      act(() => {
+        loadThreads(thread("s-1"), thread("s-3"));
+      });
+      expect(hook.result.current).toBe(true);
+      expect(canStepFocusNow(-1)).toBe(true);
+      act(() => {
+        loadThreads(thread("s-3"));
+      });
+      expect(hook.result.current).toBe(false);
+      expect(canStepFocusNow(-1)).toBe(false);
+      expect(await stepFocus(-1)).toBe(false);
+      expect(runs).toHaveLength(1);
+      hook.unmount();
+    });
+
+    // As a click opens them (stores/openThread.ts previewOnOpen).
+    it.each([
+      { name: "an active top-level thread opens kept", t: thread("s-0"), preview: false },
+      { name: "an archived thread opens as the preview", t: thread("s-0", { archived: true }), preview: true },
+      { name: "a snoozed thread opens as the preview", t: thread("s-0", { snoozed: true }), preview: true },
+      { name: "a thread saved for later opens as the preview", t: thread("s-0", { saved: true }), preview: true },
+      { name: "a child opens as the preview", t: thread("s-0", { createdBy: "s-3" }), preview: true },
+    ])("reopening: $name", async ({ t, preview }) => {
+      panes();
+      LAYOUT.spaces = [space(pane("p-1", [tab("t-c", "thread", "s-3")]), "p-1", { id: "sp-a", name: "Main" }), LAYOUT.spaces[1] ?? space(null, "")];
+      await seedLayout({ ...LAYOUT, rev: 2, currentSpaceId: "sp-a" });
+      await flush();
+      useFocusHistoryStore.setState({ entries: [entry("s-0", "t-0"), { space: "sp-a", pane: "p-1", tab: "t-c", thread: "s-3" }], index: 1 });
+      loadThreads(t, thread("s-3"));
+      expect(await stepFocus(-1)).toBe(true);
+      expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-0", focus: "true", ...(preview ? { preview: "true" } : {}) } });
+    });
+
+    it("a thread opened again in another space than its entry's is still that entry, so forward stays", async () => {
+      panes();
+      // s-9 was focused in Review, then archived (its tab closed); s-3 is focused in Main.
+      LAYOUT.spaces = [space(pane("p-1", [tab("t-c", "thread", "s-3")]), "p-1", { id: "sp-a", name: "Main" }), space(pane("p-9", [tab("t-x", "prs")]), "p-9", { id: "sp-b", name: "Review" })];
+      await seedLayout({ ...LAYOUT, rev: 2, currentSpaceId: "sp-a" });
+      await flush();
+      useFocusHistoryStore.setState({ entries: [{ space: "sp-b", pane: "p-9", tab: "t-z", thread: "s-9" }, { space: "sp-a", pane: "p-1", tab: "t-c", thread: "s-3" }], index: 1 });
+      loadThreads(thread("s-9", { archived: true }), thread("s-3"));
+      expect(await stepFocus(-1)).toBe(true);
+      expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-9", focus: "true", preview: "true" } });
+      // The daemon opens s-9 in the current space, replacing s-3.
+      LAYOUT.spaces = [space(pane("p-1", [tab("t-e", "thread", "s-9")]), "p-1", { id: "sp-a", name: "Main" }), LAYOUT.spaces[1] ?? space(null, "")];
+      await seedLayout({ ...LAYOUT, rev: 3, currentSpaceId: "sp-a" });
+      await flush();
+      expect(useFocusHistoryStore.getState().index).toBe(0);
+      expect(useFocusHistoryStore.getState().entries).toHaveLength(2);
+      expect(await stepFocus(1)).toBe(true);
+      expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-3", focus: "true" } });
+    });
   });
 });

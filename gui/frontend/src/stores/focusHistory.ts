@@ -18,14 +18,19 @@
  * Under layout.threads_open_as panes or single a thread opened replaces the one its pane showed,
  * so back and forward are the thread history of the pane: an entry of a thread whose tab is gone
  * opens the thread again (thread.open, which replaces in turn), and an entry is that thread's
- * whatever tab id it has now (docs/notes/threads-open-as-1-rules.md).
+ * whatever tab id it has now, in whatever space (docs/notes/threads-open-as-1-rules.md). An entry
+ * of a removed thread is skipped (the threads store no longer lists it; nothing counts as gone
+ * before that store has loaded), and a thread opened again opens as the preview tab when a click
+ * would open it as one (stores/openThread.ts previewOnOpen: archived, snoozed, a child).
  */
 import { create } from "zustand";
 import { runLayoutCommand, focusTabNow } from "@/shell/commands";
 import { focusedTab } from "@/stores/selectionBridge";
 import { useLayoutStore, type LayoutState } from "@/stores/layout";
+import { previewOnOpen } from "@/stores/openThread";
 import { useSettingsStore } from "@/stores/settings";
 import { requestPaneFocus } from "@/stores/shellView";
+import { useThreadsStore } from "@/stores/threads";
 import { THREADS_OPEN_AS_KEY } from "@/shell/threadsOpenAs";
 
 /** The setting that makes an open replace a thread pane's thread (internal/layout modes.go). */
@@ -74,9 +79,24 @@ export function focusedEntry(s: LayoutView): FocusEntry | null {
   return e;
 }
 
-/** One place: the same tab, or the same thread's tab (a thread replaced and opened again has a new tab id). */
+/**
+ * One place: the same thread's tab in any space (a thread replaced and opened again has a new tab
+ * id, and an archived thread opened again opens in the current space), else the same tab of the
+ * same space.
+ */
 function sameEntry(a: FocusEntry | null | undefined, b: FocusEntry | null | undefined): boolean {
-  return !!a && !!b && a.space === b.space && (a.tab === b.tab || (!!a.thread && a.thread === b.thread));
+  return !!a && !!b && ((!!a.thread && a.thread === b.thread) || (a.space === b.space && a.tab === b.tab));
+}
+
+/** Whether a thread still exists; liveEntry asks it before opening a thread again. */
+export type ThreadExists = (thread: string) => boolean;
+
+const ALWAYS: ThreadExists = () => true;
+
+/** Whether a thread exists now: the threads store lists it, or has not loaded yet (nothing counts as gone before it has). */
+export function threadExistsNow(id: string): boolean {
+  const t = useThreadsStore.getState();
+  return !t.loaded || t.byId[id] !== undefined;
 }
 
 /** The history with `e` pushed (pure): the entries after the current one dropped, unless `e` is the current one. */
@@ -90,9 +110,9 @@ export function pushEntry(h: FocusHistoryState, e: FocusEntry): FocusHistoryStat
  * Where an entry's place is now: its tab's space and pane (a tab keeps its id when it moves), or
  * for a space without a tab, that space. Null when the tab or the space is gone. With `reopen`
  * (threads open as panes or single), a thread's entry whose tab is gone is its thread's tab open
- * now, else the thread to open again (tab "").
+ * now, else the thread to open again (tab ""), unless `exists` says the thread is gone.
  */
-export function liveEntry(e: FocusEntry, s: Pick<LayoutState, "spaces" | "panes" | "tabs">, reopen = false): FocusEntry | null {
+export function liveEntry(e: FocusEntry, s: Pick<LayoutState, "spaces" | "panes" | "tabs">, reopen = false, exists: ThreadExists = ALWAYS): FocusEntry | null {
   if (!e.tab && !e.thread) return s.spaces[e.space] ? e : null;
   const tab = e.tab ? s.tabs[e.tab] : undefined;
   const space = tab ? s.panes[tab.paneId]?.spaceId : undefined;
@@ -101,6 +121,7 @@ export function liveEntry(e: FocusEntry, s: Pick<LayoutState, "spaces" | "panes"
   const open = Object.values(s.tabs).find((t) => t.kind === "thread" && t.thread === e.thread);
   const at = open ? s.panes[open.paneId]?.spaceId : undefined;
   if (open && at) return { space: at, pane: open.paneId, tab: open.id, thread: e.thread };
+  if (!exists(e.thread)) return null;
   return { space: e.space, pane: "", tab: "", thread: e.thread };
 }
 
@@ -108,31 +129,43 @@ export function liveEntry(e: FocusEntry, s: Pick<LayoutState, "spaces" | "panes"
  * The index back (-1) or forward (1) would go to: the nearest entry that way that is live and is
  * not what is focused now. Null when there is none.
  */
-export function stepIndex(h: FocusHistoryState, s: LayoutView, by: 1 | -1, reopen = false): number | null {
+export function stepIndex(h: FocusHistoryState, s: LayoutView, by: 1 | -1, reopen = false, exists: ThreadExists = ALWAYS): number | null {
   const now = focusedEntry(s);
   for (let i = h.index + by; i >= 0 && i < h.entries.length; i += by) {
     const e = h.entries[i];
-    const live = e ? liveEntry(e, s, reopen) : null;
+    const live = e ? liveEntry(e, s, reopen, exists) : null;
     if (live && !sameEntry(live, now)) return i;
   }
   return null;
 }
 
-/** Whether back (-1) or forward (1) would go anywhere; it only reads, so a selector may call it. `reopen`: liveEntry's. */
-export function canStepFocus(h: FocusHistoryState, s: LayoutView, by: 1 | -1, reopen = false): boolean {
-  return stepIndex(h, s, by, reopen) !== null;
+/** Whether back (-1) or forward (1) would go anywhere; it only reads, so a selector may call it. `reopen`, `exists`: liveEntry's. */
+export function canStepFocus(h: FocusHistoryState, s: LayoutView, by: 1 | -1, reopen = false, exists: ThreadExists = ALWAYS): boolean {
+  return stepIndex(h, s, by, reopen, exists) !== null;
 }
 
 /** Whether back (-1) or forward (1) would go anywhere now, under the setting as it is. */
 export function canStepFocusNow(by: 1 | -1): boolean {
-  return canStepFocus(useFocusHistoryStore.getState(), useLayoutStore.getState(), by, replacesNow());
+  return canStepFocus(useFocusHistoryStore.getState(), useLayoutStore.getState(), by, replacesNow(), threadExistsNow);
 }
 
-/** Whether back (-1) or forward (1) would go anywhere, following the history, the layout and the setting. */
+/** The history's threads the threads store no longer lists, one per line ("" before it has loaded): a string, so a selector over it changes only when that set does. */
+function goneThreads(h: FocusHistoryState, t: { loaded: boolean; byId: Readonly<Record<string, unknown>> }): string {
+  if (!t.loaded) return "";
+  const gone = new Set<string>();
+  for (const e of h.entries) if (e.thread && t.byId[e.thread] === undefined) gone.add(e.thread);
+  return [...gone].join("\n");
+}
+
+/** Whether back (-1) or forward (1) would go anywhere, following the history, the layout, the setting and which of its threads are gone. */
 export function useCanStepFocus(by: 1 | -1): boolean {
   const h = useFocusHistoryStore((x) => x);
   const reopen = useSettingsStore((x) => threadsReplace(x.snapshot?.values[THREADS_OPEN_AS_KEY]));
-  return useLayoutStore((s) => canStepFocus(h, s, by, reopen));
+  const gone = useThreadsStore((t) => goneThreads(h, t));
+  return useLayoutStore((s) => {
+    const set = new Set(gone === "" ? [] : gone.split("\n"));
+    return canStepFocus(h, s, by, reopen, (id) => !set.has(id));
+  });
 }
 
 /** Records what the layout has focused now. */
@@ -153,9 +186,9 @@ export async function stepFocus(by: 1 | -1): Promise<boolean> {
   const s = useLayoutStore.getState();
   const h = useFocusHistoryStore.getState();
   const reopen = replacesNow();
-  const i = stepIndex(h, s, by, reopen);
+  const i = stepIndex(h, s, by, reopen, threadExistsNow);
   const e = i === null ? undefined : h.entries[i];
-  const live = e ? liveEntry(e, s, reopen) : null;
+  const live = e ? liveEntry(e, s, reopen, threadExistsNow) : null;
   if (i === null || !live) return false;
   // The index moves first: the focus the step causes is then the current entry, and is not pushed.
   useFocusHistoryStore.setState({ index: i });
@@ -165,8 +198,10 @@ export async function stepFocus(by: 1 | -1): Promise<boolean> {
     return ok;
   }
   if (live.thread) {
-    // Panes and single: the thread opens again, replacing the one its pane shows now.
-    return (await runLayoutCommand("thread.open", { id: live.thread, focus: "true" })) !== null;
+    // Panes and single: the thread opens again, replacing the one its pane shows now; as the
+    // preview tab when a click would open it as one (archived, snoozed, a child).
+    const preview: Record<string, string> = previewOnOpen(useThreadsStore.getState().byId, live.thread) ? { preview: "true" } : {};
+    return (await runLayoutCommand("thread.open", { id: live.thread, focus: "true", ...preview })) !== null;
   }
   return (await runLayoutCommand("space.switch", { space: live.space, focus: "true" })) !== null;
 }
