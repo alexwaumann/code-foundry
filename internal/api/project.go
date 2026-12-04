@@ -304,7 +304,7 @@ func gitStatusToProto(s project.Status) *v1.GitStatus {
 		Conflicted: int32(s.Conflicted), Dirty: s.Dirty,
 		BaseRef: s.BaseRef, BaseAhead: int32(s.BaseAhead), BaseBehind: int32(s.BaseBehind),
 		Operation: s.Operation, OperationStep: int32(s.OperationStep), OperationTotal: int32(s.OperationTotal),
-		Error: s.Error,
+		OperationBranch: s.OperationBranch, Error: s.Error,
 	}
 	st.RefreshedAt = timestamp(s.RefreshedAt)
 	return st

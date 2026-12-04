@@ -33,6 +33,8 @@ export interface GitStatusView {
   /** A rebase's (or am's) current patch, 1-based, and its last; 0 when unknown. */
   operationStep?: number;
   operationTotal?: number;
+  /** The branch a rebase in progress is rebasing (HEAD is detached meanwhile); "" otherwise. */
+  operationBranch?: string;
   /** Last status refresh error ("" when fine). */
   error?: string;
 }
@@ -113,6 +115,7 @@ const cleanStatus: GitStatusView = {
   operation: "",
   operationStep: 0,
   operationTotal: 0,
+  operationBranch: "",
   error: "",
 };
 
@@ -134,6 +137,7 @@ export function toGitStatusView(s: GitStatus | undefined): GitStatusView {
     operation: s.operation,
     operationStep: s.operationStep,
     operationTotal: s.operationTotal,
+    operationBranch: s.operationBranch,
     error: s.error,
   };
 }

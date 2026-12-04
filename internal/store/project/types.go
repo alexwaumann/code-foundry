@@ -113,7 +113,11 @@ type Status struct {
 	Operation      string
 	OperationStep  int
 	OperationTotal int
-	Error          string // last refresh error; other fields are stale when set
+	// OperationBranch is the branch a rebase in progress is rebasing (from its
+	// head-name file): HEAD is detached meanwhile, so the worktree's Branch is "".
+	// "" for any other operation and for a rebase of a detached HEAD.
+	OperationBranch string
+	Error           string // last refresh error; other fields are stale when set
 	// RefreshedAt is zero until the first refresh. After that, in a Snapshot it is the
 	// last refresh that changed something, or the last check once that is more than
 	// republishAfter newer (other refreshes that change nothing do not rebuild the

@@ -18,10 +18,13 @@ const (
 )
 
 // operationInfo is the git operation in progress in a worktree, read from marker files
-// in its git admin dir. Step and Total are 0 when git does not record them.
+// in its git admin dir. Step and Total are 0 when git does not record them. Branch is
+// the branch a rebase is rebasing (HEAD is detached meanwhile); "" for any other
+// operation, and for a rebase of a detached HEAD.
 type operationInfo struct {
 	Op          string
 	Step, Total int
+	Branch      string
 }
 
 // operationMarkers are the admin dir entries whose creation or removal starts or ends
@@ -49,14 +52,17 @@ func readOperation(adminDir string) operationInfo {
 	switch {
 	case isDir(at("rebase-merge")):
 		// The merge backend (the default, and every interactive rebase).
-		return operationInfo{Op: OpRebase, Step: readInt(at("rebase-merge", "msgnum")), Total: readInt(at("rebase-merge", "end"))}
+		return operationInfo{Op: OpRebase, Step: readInt(at("rebase-merge", "msgnum")), Total: readInt(at("rebase-merge", "end")),
+			Branch: readHeadName(at("rebase-merge", "head-name"))}
 	case isDir(at("rebase-apply")):
 		// The apply backend, shared with `git am`; "applying" marks an am thread.
-		op := OpRebase
+		info := operationInfo{Op: OpRebase, Step: readInt(at("rebase-apply", "next")), Total: readInt(at("rebase-apply", "last"))}
 		if exists(at("rebase-apply", "applying")) {
-			op = OpAm
+			info.Op = OpAm // HEAD stays on the branch: nothing to name
+		} else {
+			info.Branch = readHeadName(at("rebase-apply", "head-name"))
 		}
-		return operationInfo{Op: op, Step: readInt(at("rebase-apply", "next")), Total: readInt(at("rebase-apply", "last"))}
+		return info
 	case exists(at("MERGE_HEAD")):
 		return operationInfo{Op: OpMerge}
 	case exists(at("CHERRY_PICK_HEAD")):
@@ -92,6 +98,21 @@ func isDir(p string) bool {
 func exists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+// readHeadName is the branch a rebase's head-name file names ("refs/heads/feat" →
+// "feat"); "" when the file is missing or names no branch (a rebase of a detached HEAD
+// writes "detached HEAD").
+func readHeadName(p string) string {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return ""
+	}
+	name, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "refs/heads/")
+	if !ok {
+		return ""
+	}
+	return name
 }
 
 // readInt is the integer in file p, or 0 when it is missing or not a number.

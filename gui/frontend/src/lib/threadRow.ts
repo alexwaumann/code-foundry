@@ -12,7 +12,7 @@ import { basename, isWithin } from "./path";
 /** The slices of the projects store these helpers read. */
 export interface ProjectLookup {
   /** `git` false: a project without git, whose checkout has no branch (absent counts as git). */
-  byId: Readonly<Record<string, { name: string; git?: boolean; worktrees: readonly { path: string; branch: string; head: string; isMain?: boolean }[] } | undefined>>;
+  byId: Readonly<Record<string, { name: string; git?: boolean; worktrees: readonly { path: string; branch: string; head: string; isMain?: boolean; status?: { operationBranch?: string } }[] } | undefined>>;
 }
 
 
@@ -89,13 +89,14 @@ export function threadPlace(projects: ProjectLookup, s: Pick<ThreadPlaceInput, "
 }
 
 /**
- * Branch label for a worktree: its branch, else the short head (detached), else the
+ * Branch label for a worktree: its branch, else the branch a rebase in progress is
+ * rebasing (HEAD is detached meanwhile), else the short head (detached), else the
  * directory name. "" for a project without git, which has no branch to show.
  */
 export function worktreeBranch(projects: ProjectLookup, projectId: string, path: string): string {
   if (isNoGit(projects, projectId)) return "";
   const w = projects.byId[projectId]?.worktrees.find((x) => x.path === path);
-  return w?.branch || (w?.head ? w.head.slice(0, 7) : basename(path));
+  return w?.branch || w?.status?.operationBranch || (w?.head ? w.head.slice(0, 7) : basename(path));
 }
 
 /**

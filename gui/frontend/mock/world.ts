@@ -496,6 +496,8 @@ interface MockWorktree {
     operation?: string;
     operationStep?: number;
     operationTotal?: number;
+    /** The branch a rebase in progress is rebasing (HEAD is detached meanwhile). */
+    operationBranch?: string;
     /** The last status read failed. */
     error?: string;
   };
@@ -2314,7 +2316,7 @@ export class World {
         this.moveTo(s, "repo-api", path("api"));
         status(path("api"), { upstream: `origin/${branch}`, ahead: 3, behind: 1, baseAhead: 4 });
         status(path("web"), { upstream: `origin/${branch}`, ahead: 1, baseAhead: 1 });
-        status(path("mobile"), { operation: "rebase", operationStep: 3, operationTotal: 7 });
+        status(path("mobile"), { operation: "rebase", operationStep: 3, operationTotal: 7, operationBranch: branch });
         this.checkout(authLib, "cf/auth-tokens-2");
         this.gh.setCardDetail("repo-api", path("api"), [
           { path: "auth/refresh.go", added: 30, deleted: 6 },

@@ -1682,7 +1682,7 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 			Staged: info.Staged, Modified: info.Modified, Untracked: info.Untracked,
 			Conflicted: info.Conflicted,
 			Dirty:      info.Staged+info.Modified+info.Untracked+info.Conflicted > 0,
-			Operation:  op.Op, OperationStep: op.Step, OperationTotal: op.Total,
+			Operation:  op.Op, OperationStep: op.Step, OperationTotal: op.Total, OperationBranch: op.Branch,
 			RefreshedAt: now,
 		}
 		// Main is never a leftover or cleanup candidate; non-main worktrees evaluate

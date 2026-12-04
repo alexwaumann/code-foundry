@@ -119,7 +119,8 @@ function BranchRow({ threadId }: { threadId: string }) {
   const { copied, copy } = useCopied();
   const created = useThreadsStore((s) => (s.byId[threadId]?.createdWorktree ? s.byId[threadId].branch : ""));
   if (!wt) return null;
-  const branch = wt.detached ? wt.head.slice(0, 7) : wt.branch;
+  // Mid-rebase HEAD is detached: the branch being rebased, not the commit.
+  const branch = wt.detached ? wt.status.operationBranch || wt.head.slice(0, 7) : wt.branch;
   if (!branch) return null;
   const st = wt.status;
   const meta = !hasRemote ? (

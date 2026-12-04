@@ -4,7 +4,7 @@ import { dismissNotice } from "@/lib/notify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { card } from "@/test/cardFakes";
 import { invocationsOf, resetDaemon } from "@/test/daemonFakes";
-import { HOME, pullRequest, texts } from "@/test/projectsWorld";
+import { addWorktrees, HOME, pullRequest, status, texts, worktree } from "@/test/projectsWorld";
 import { activePanelTab, bucket, mcpServer, resetCard, seedChild, seedNoGit, seedServers, seedSingle, seedWs9, setLog, TREE, updateThread } from "@/test/threadInfoWorld";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { tooltipText } from "@/test/tooltip";
@@ -136,6 +136,20 @@ describe("ThreadInfoCard: one project", () => {
       expect(screen.getByTestId("ti-action").textContent).toContain("Dev");
     });
     expect(byTest(c, "ti-action-project")).toBeNull();
+  });
+
+  it("mid-rebase the branch row names the branch being rebased, not the detached head", async () => {
+    const id = seedSingle();
+    addWorktrees(
+      "repo-cf",
+      worktree("repo-cf", TREE, "", {
+        detached: true,
+        head: "5a53c5678901",
+        status: status({ upstream: "origin/cf/sidebar-tree", operation: "rebase", operationStep: 1, operationTotal: 3, operationBranch: "cf/sidebar-tree" }),
+      }),
+    );
+    await renderCard(id);
+    expect(screen.getByTestId("ti-branch").dataset.branch).toBe("cf/sidebar-tree");
   });
 
   it("the git group: the branch 3 ahead, #78, merged #63 unnamed under Merged and closed, the changes; a click copies the branch and opens the tabs", async () => {
