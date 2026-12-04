@@ -50,6 +50,12 @@ describe("useMentionSource (composer-threads.spec.ts)", () => {
     expect(s.label).toBe("Threads and files");
   });
 
+  it("@read with README.md and s-5 \"Write thread docs\" (only contains it): the file at row 0, the thread below", () => {
+    const s = mention("read", ["README.md"]);
+    expect(labels(s)).toEqual(["README.md", "Write thread docs"]);
+    expect(headings(s)).toEqual(["Files", "Threads"]);
+  });
+
   it("an archived thread is not offered: no threads or files match", () => {
     const s = mention("spike", []);
     expect(s.groups).toEqual([]);

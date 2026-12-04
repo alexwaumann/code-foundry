@@ -138,11 +138,14 @@ export interface PromptKey {
  * permission (1 Allow, 2 Allow for session or Deny, 3 Deny) or pick a question's option
  * (the last number is Other); Enter submits a question; Escape skips a question or, on a
  * permission, hands focus back to the editor. From the editor only an empty editor's
- * digits and Enter are taken (a digit typed into a message stays in it), never Escape.
+ * digits and Enter reach a question (a digit typed into a message stays in it), never
+ * Escape; a permission takes nothing from the editor (one stray digit, the start of
+ * "1. run the tests", ran a command or made a session rule). It is answered with focus in
+ * it: a click, the Needs you popup, or Shift+Tab from the editor.
  */
 export function promptKey(shape: PromptShape, k: PromptKey): PromptKeyAction | null {
   if (!k.plain) return null;
-  if (k.from === "editor" && (!k.editorEmpty || k.key === "Escape")) return null;
+  if (k.from === "editor" && (!k.editorEmpty || k.key === "Escape" || shape.kind === "permission")) return null;
   const digit = /^[1-9]$/.test(k.key) ? Number(k.key) : 0;
   if (shape.kind === "permission") {
     if (digit) {

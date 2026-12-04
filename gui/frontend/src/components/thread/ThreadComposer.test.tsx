@@ -12,6 +12,8 @@ const { thread } = await import("@/test/projectsWorld");
 const { updateDraft, useComposeStore } = await import("@/stores/compose");
 const { useThreadsStore } = await import("@/stores/threads");
 const { threadDraftKey } = await import("@/stores/threadActions");
+const { useThreadStore } = await import("@/stores/thread");
+const { ThreadContext } = await import("./context");
 const { ThreadComposer } = await import("./ThreadComposer");
 
 /**
@@ -40,6 +42,7 @@ afterEach(() => {
   vi.useRealTimers();
   useComposeStore.setState({ drafts: {} });
   useThreadsStore.setState({ byId: {}, order: [] });
+  useThreadStore.setState({ logs: {}, synced: {}, answering: {} });
 });
 
 describe("the follow-up prompt", () => {
@@ -352,6 +355,95 @@ describe("two composers of one thread (the pane and the Needs you popup's inline
     expect(ok).toBe(true);
     await waitFor(() => {
       expect(draftText()).toContain("cf-cite://c0123456789ab");
+    });
+  });
+});
+
+describe("Tab between the composer's stops", () => {
+  const ids = () => [document.activeElement?.getAttribute("data-testid")];
+  /** One Tab (or Shift+Tab) on what has focus; whether the composer took it. */
+  function tab(shift = false): boolean {
+    return !fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab", shiftKey: shift });
+  }
+
+  it("Tab from the prompt visits the pickers, attach and send in order; Shift+Tab walks back", () => {
+    updateDraft(KEY, { text: "hello" });
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    editor().focus();
+    expect(ids()).toEqual(["composer-input"]);
+    const seen: (string | null | undefined)[] = [];
+    for (let i = 0; i < 5; i++) {
+      expect(tab()).toBe(true);
+      seen.push(...ids());
+    }
+    expect(seen).toEqual(["thread-model", "thread-effort", "thread-permission-mode", "thread-attach", "thread-send"]);
+    // Past the last stop Tab is the browser's.
+    expect(tab()).toBe(false);
+    for (let i = 0; i < 5; i++) expect(tab(true)).toBe(true);
+    expect(ids()).toEqual(["composer-input"]);
+  });
+
+  it("skips a disabled Send, and Interrupt is a stop while Claude works", () => {
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy />);
+    screen.getByTestId("thread-attach").focus();
+    expect(tab()).toBe(true);
+    expect(ids()).toEqual(["thread-interrupt"]);
+    expect(screen.getByTestId("thread-send").hasAttribute("disabled")).toBe(true);
+    expect(tab()).toBe(false);
+  });
+
+  it("a read-only prompt is not a stop", () => {
+    put({ transcriptMissing: true });
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    expect(editor().getAttribute("aria-disabled")).toBe("true");
+    screen.getByTestId("thread-model").focus();
+    expect(tab(true)).toBe(false);
+    expect(ids()).toEqual(["thread-model"]);
+  });
+
+  it("a Tab something before it took (an open completion card) moves nothing", () => {
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    editor().focus();
+    const e = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    e.preventDefault();
+    editor().dispatchEvent(e);
+    expect(ids()).toEqual(["composer-input"]);
+  });
+});
+
+describe("a docked permission prompt", () => {
+  const base = { parentToolUseId: "", createdAtMs: 1, updatedAtMs: 1, streaming: false, ordinal: 1 };
+  const request = { requestId: "req-push", toolName: "Bash", displayName: "Bash", title: "", description: "", toolUseId: "tu", agentId: "", blockedPath: "", decisionReason: "", inputJson: JSON.stringify({ command: "git push --force" }), suggestionsJson: "", state: "pending", decision: "", message: "", answers: {} };
+  const pending = [{ requestId: "req-push", itemId: "perm", question: false, toolName: "Bash", summary: "Bash git push --force" }];
+  function mountDocked() {
+    const item = { ...base, id: "perm", kind: "permission" as const, request };
+    useThreadStore.setState({ logs: { "s-r1": { seq: 1, byId: { perm: item }, order: ["perm"], pending, mcp: null, commands: [], agents: [] } }, synced: { "s-r1": true } } as never);
+    render(
+      <ThreadContext.Provider value={{ threadId: "s-r1", cwd: "/w" }}>
+        <ThreadComposer threadId="s-r1" pending={pending} busy={false} />
+      </ThreadContext.Provider>,
+    );
+  }
+
+  it("an empty editor's 1 is the editor's: not prevented, nothing answered", () => {
+    mountDocked();
+    // jsdom has no isContentEditable; the card's capture handler reads it.
+    Object.defineProperty(editor(), "isContentEditable", { value: true });
+    editor().focus();
+    expect(fireEvent.keyDown(editor(), { key: "1" })).toBe(true);
+    expect(invocationsOf("thread.respond")).toEqual([]);
+    expect(screen.getByTestId("thread-permission")).toBeTruthy();
+  });
+
+  it("Shift+Tab from the editor focuses the prompt, where 1 allows", async () => {
+    mountDocked();
+    editor().focus();
+    expect(fireEvent.keyDown(editor(), { key: "Tab", shiftKey: true })).toBe(false);
+    const p = screen.getByTestId("thread-permission");
+    expect(document.activeElement).toBe(p);
+    fireEvent.keyDown(p, { key: "1" });
+    await waitFor(() => {
+      expect(invocationsOf("thread.respond").map((i) => i.args)).toEqual([{ id: "s-r1", request: "req-push", decision: "allow" }]);
     });
   });
 });

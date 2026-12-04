@@ -53,7 +53,11 @@ Status: branch `cf/composer-thread-pr-tags`. Two tag kinds next to the skill (`/
   the three most recent. Rows: the name, then `project · status` in the sidebar's words
   without a time ("Working", "Needs input · Bash", "Idle").
 * **The `@` card**: a "Threads" group above the files; once threads are listed the files
-  get a "Files" heading (several projects keep their project headings). Thread rows answer
+  get a "Files" heading (several projects keep their project headings). *Since 2026-12-04
+  (docs/notes/composer-input-fixes.md):* threads lead only for an empty query, with no file
+  rows, or when the best thread matches at a word start or better (`threadScore` >= 3,
+  `mentionGroups` in `lib/tagCandidates.ts`); a thread whose name merely contains the query
+  goes below the files, so `@read` + Enter picks README.md, not "Write thread docs". Thread rows answer
   the same query the file search answered, so both groups move together while the debounced
   search catches up. Empty text "No threads or files match". Composers without a project
   (and a daemon without SearchFiles) now get `@` for threads alone ("No threads match");
@@ -81,7 +85,8 @@ Status: branch `cf/composer-thread-pr-tags`. Two tag kinds next to the skill (`/
   without one, so `fixes #18` + Enter sends as typed while #187 is listed. Tab and a click
   always pick. The source's `enterPicks` (`prEnterPicks` in `lib/tagCandidates.ts`) is the
   rule; `useCompletion` tracks `moved` per card. `@` and `/` are unchanged (Enter picks
-  the highlighted row).
+  the highlighted row). Since 2026-12-04 the card's hints follow the rule: while Enter would
+  send, the highlighted row shows ⇥ and the footer only "⇥ insert" (`Completion.enterRow`).
 * **Accents.** Pull request: its state's colour as the PR rows show it (`prStateLook`:
   open emerald, merged violet, closed red, draft or unknown muted), `PR_ACCENT`. Thread:
   "sky", but `--info` (the theme's sky, the same token the Agents strip uses) is already
