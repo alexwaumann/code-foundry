@@ -360,6 +360,12 @@ describe("ThreadInfoCard: other scenarios", () => {
     });
     const pr = (n: number) => byTest(cardEl(), "ti-pr", `[data-number="${String(n)}"]`) as HTMLElement;
     expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["19", "412", "58", "57", "1088"]);
+    // Running checks are the still circle dot, as in the Pull Requests list: no spinner.
+    const check = (n: number) => within(pr(n)).getByTestId("ti-pr-line").querySelector("[data-check]");
+    expect(check(1088)?.getAttribute("data-check")).toBe("running");
+    expect(check(1088)?.classList.contains("lucide-circle-dot")).toBe(true);
+    expect(check(1088)?.classList.contains("animate-spin")).toBe(false);
+    expect(check(57)?.getAttribute("data-check")).toBe("failed");
     fireEvent.click(screen.getByTestId("ti-pr-fold"));
     expect(screen.getAllByTestId("ti-pr").map((r) => r.dataset.number)).toEqual(["19", "412", "58", "57", "1088", "398", "51"]);
     expect(within(pr(412)).getByTestId("ti-pr-project").textContent).toBe("api");
