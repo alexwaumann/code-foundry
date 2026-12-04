@@ -5,6 +5,7 @@ import { saveSettings, useSettingsStore, useSettingValue } from "@/stores/settin
 import type { SettingEditor } from "./editor";
 import { BoolEditor, EnumEditor, KeybindingEditor, TextEditor } from "./editors";
 import { keyEditors } from "./keyEditors";
+import { keybindingMessage } from "./model";
 
 const editors: Record<SettingFieldView["type"], SettingEditor> = {
   bool: BoolEditor,
@@ -40,7 +41,12 @@ export function useSettingField(field: SettingFieldView) {
 
   const Editor = keyEditors[field.key] ?? editors[field.type];
   const modified = value !== field.defaultValue;
-  const message = error ?? (fileIssue ? `In the file: ${fileIssue}` : null);
+  // A keybinding's refusal names the chord and commands as the page does, not as the file does.
+  const issue = error ?? (fileIssue || null);
+  const shown = useSettingsStore((s) =>
+    issue !== null && field.type === "keybinding" ? keybindingMessage(issue, (id) => s.schema?.fields.find((f) => f.key === `keybindings.${id}`)?.title) : issue,
+  );
+  const message = error !== null ? shown : shown !== null ? `In the file: ${shown}` : null;
   const editor = <Editor field={field} value={value} pending={pending} invalid={message !== null} commit={commit} setError={setError} />;
   return { value, restartPending, pending, commit, modified, message, editor };
 }

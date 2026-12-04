@@ -261,3 +261,22 @@ export function bucketKeybindings(
   }
   return { categories, empty, bound, total };
 }
+
+/**
+ * A keybinding's refusal in the app's words. The daemon writes "cmd+w is already bound to
+ * tab.close[, other.id]" (internal/store/settings/keybindings.go, for the CLI and
+ * settings.toml, which use ids) and "cmd+k is reserved by the app" (internal/command/chord.go;
+ * settings/validate.ts says the same); here the chord is glyphs and each command its title,
+ * `titleOf(id)`, or its id when it has none: "⌘W is already bound to Close Tab". Any other
+ * message is returned as it is.
+ */
+export function keybindingMessage(message: string, titleOf: (command: string) => string | undefined): string {
+  const bound = /^(\S+) is already bound to (.+)$/.exec(message);
+  if (bound) {
+    const titles = (bound[2] ?? "").split(", ").map((id) => titleOf(id) || id);
+    return `${formatChord(bound[1] ?? "")} is already bound to ${titles.join(", ")}`;
+  }
+  const reserved = /^(\S+) is reserved by the app$/.exec(message);
+  if (reserved) return `${formatChord(reserved[1] ?? "")} is reserved by the app`;
+  return message;
+}

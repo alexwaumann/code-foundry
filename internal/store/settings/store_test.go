@@ -158,6 +158,9 @@ func TestUpdateRejects(t *testing.T) {
 	}{
 		{"bad int", map[string]string{KeyFontSize: "big", KeyTheme: "dark"}, []Issue{{KeyFontSize, `want an integer, got "big"`}}},
 		{"unknown key", map[string]string{"threads.nope": "1"}, []Issue{{"threads.nope", "unknown setting"}}},
+		// The GUI reads these two sentences back (keybindingMessage in
+		// gui/frontend/src/components/settings/model.ts) to show glyphs and command
+		// titles: change their wording there too.
 		{"reserved chord", map[string]string{KeybindingKey("thread.new"): "cmd+b"},
 			[]Issue{{"keybindings.thread.new", "cmd+b is reserved by the app"}}},
 		{"keybinding for an unknown command", map[string]string{KeybindingKey("x.y"): "cmd+j"}, []Issue{{"keybindings.x.y", "unknown setting"}}},

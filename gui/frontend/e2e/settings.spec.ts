@@ -129,7 +129,7 @@ test("a recording recorder swallows cmd+k before the global keymap; the new chor
   const recorder = setting(page, "keybindings.thread.new").getByRole("button", { name: /shortcut/ });
   await recorder.click();
   await page.keyboard.press("Meta+k");
-  await expect(setting(page, "keybindings.thread.new").getByTestId("setting-error")).toHaveText("cmd+k is reserved by the app");
+  await expect(setting(page, "keybindings.thread.new").getByTestId("setting-error")).toHaveText("⌘K is reserved by the app");
   await expect(page.getByTestId("palette")).toHaveCount(0);
 
   await recorder.click();

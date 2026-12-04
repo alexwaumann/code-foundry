@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SettingFieldView, SettingPageView, SettingsSchemaView } from "@/api/settings";
 import { sectionAdvanced } from "./advancedFields";
-import { bucketKeybindings, explainedOptions, fieldRows, highlightParts, isBound, matchedOptions, matchField, pageSections, queryWords, searchGuiPages, searchSettings, settingsPages } from "./model";
+import { bucketKeybindings, explainedOptions, fieldRows, highlightParts, isBound, keybindingMessage, matchedOptions, matchField, pageSections, queryWords, searchGuiPages, searchSettings, settingsPages } from "./model";
 
 const base: Omit<SettingFieldView, "key" | "title" | "type" | "page" | "section"> = {
   description: "",
@@ -286,5 +286,19 @@ describe("explained enum options", () => {
     const s: SettingsSchemaView = { groups: [], pages, fields: [naming, prefix] };
     expect(searchSettings(s, ["projects.branch_prefix"]).hits[0]?.parent).toBe(naming);
     expect(searchSettings(s, ["projects.branch_naming"]).hits[0]?.parent).toBeUndefined();
+  });
+});
+
+describe("keybindingMessage", () => {
+  const titles: Record<string, string> = { "tab.close": "Close Tab", "pane.close": "Close Pane" };
+  const titleOf = (id: string) => titles[id];
+  it.each([
+    ["one owner", "cmd+w is already bound to tab.close", "⌘W is already bound to Close Tab"],
+    ["two owners", "cmd+shift+w is already bound to tab.close, pane.close", "⇧⌘W is already bound to Close Tab, Close Pane"],
+    ["an id with no title stays", "cmd+j is already bound to nope.nope", "⌘J is already bound to nope.nope"],
+    ["reserved", "cmd+k is reserved by the app", "⌘K is reserved by the app"],
+    ["anything else as it is", "not a chord: cmd+", "not a chord: cmd+"],
+  ])("%s", (_n, message, want) => {
+    expect(keybindingMessage(message, titleOf)).toBe(want);
   });
 });

@@ -77,6 +77,7 @@ func resolveKeybindings(raw map[string]string, cmds []CommandInfo) (over map[str
 				for _, n := range names {
 					if _, ok := over[n]; ok {
 						others := slices.DeleteFunc(slices.Clone(names), func(o string) bool { return o == n })
+						// Ids, for the CLI and settings.toml; the GUI's keybindingMessage reads this sentence back into titles (store_test.go pins it).
 						issues = append(issues, Issue{KeybindingKey(n), fmt.Sprintf("%s is already bound to %s", chord, strings.Join(others, ", "))})
 						drop = append(drop, n)
 					}
