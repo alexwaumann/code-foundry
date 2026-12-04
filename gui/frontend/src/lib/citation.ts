@@ -332,3 +332,45 @@ export function placeCite(p: CitePlaceInput): CitePlacement {
   if (side === "below") return { left, top: belowTop, side, visible, room: p.pane.bottom - CITE_EDGE - belowTop };
   return { left, top: aboveTop, side, visible, room: p.first.top - CITE_GAP - (p.pane.top + CITE_EDGE) };
 }
+
+/** Which edge the comment popover rests against while its quote is out of view (or under it). */
+export type CitePin = "top" | "bottom";
+
+/** The gap between the comment popover resting at an edge and that edge (the thread's --float-gap). */
+export const CITE_REST = 8;
+
+export interface CitePinInput {
+  /**
+   * Where the popover would be (placeCite's top at the quote), or the edge its quote is past
+   * when the quote's row is not on screen (the virtualized list dropped it).
+   */
+  natural: number | CitePin;
+  /** The popover's height. */
+  height: number;
+  /** The highest top it may take: under the thread body's top edge, the pinned running-threads line or the find bar. */
+  minTop: number;
+  /** The lowest bottom it may take: above the pill over the composer, else above the composer. */
+  maxBottom: number;
+}
+
+export interface CitePinned {
+  top: number;
+  /** The edge it rests against; null at the quote. */
+  pin: CitePin | null;
+  /** The height it may grow to: the whole span between the limits. */
+  room: number;
+}
+
+/**
+ * The comment popover's top, clamped into [minTop, maxBottom - height] like a sticky
+ * element: at its quote while that fits, else resting at the edge the quote went past (it
+ * slides there and stays, never jumps). The top wins when the span is shorter than the
+ * popover. The room is the whole span, so the popover never grows past the limits.
+ */
+export function pinCite(p: CitePinInput): CitePinned {
+  const room = Math.max(0, p.maxBottom - p.minTop);
+  const lowest = Math.max(p.minTop, p.maxBottom - p.height);
+  if (p.natural === "top" || (typeof p.natural === "number" && p.natural < p.minTop)) return { top: p.minTop, pin: "top", room };
+  if (p.natural === "bottom" || p.natural > lowest) return { top: lowest, pin: "bottom", room };
+  return { top: p.natural, pin: null, room };
+}

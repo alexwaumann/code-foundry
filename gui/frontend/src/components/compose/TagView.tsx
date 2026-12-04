@@ -4,7 +4,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { citeChipLabel, citeChipShowsComment } from "@/lib/citation";
 import { tagLabel } from "@/lib/prompt";
 import { cn } from "@/lib/utils";
-import { requestEdit, useEditingCitation } from "@/stores/cite";
+import { useEditingCitation } from "@/stores/cite";
+import { editChip } from "@/stores/citeComment";
 import { useCitation } from "@/stores/compose";
 import { useProjectsStore } from "@/stores/projects";
 import { useSkillDescription } from "@/stores/skills";
@@ -147,8 +148,8 @@ const EDITING =
  * Text quoted from one of Claude's answers (docs/notes/citations.md): the quote glyph and
  * the comment's first words (the quote's with no comment); the tooltip is the quote, then
  * the comment unless the chip shows it whole. A click scrolls to
- * the quote, paints it and opens the comment popover there (the thread's cite layer);
- * the chip has a ring meanwhile. A token whose body no draft has (pasted from a composer
+ * the quote, paints it and opens the comment popover there (the thread's cite layer),
+ * saving the thread's comment open before it; the chip has a ring meanwhile. A token whose body no draft has (pasted from a composer
  * that has sent it) shows dashed and is left out of the message.
  */
 function CiteTag({ id, selected }: { id: string; selected: boolean }) {
@@ -171,7 +172,7 @@ function CiteTag({ id, selected }: { id: string; selected: boolean }) {
           aria-label={c ? `Quote: ${c.text}${c.comment ? `. Comment: ${c.comment}` : ""}` : "Quote not found"}
           className={tagClass(selected, cn(TAG_ACCENT.cite, "cursor-pointer", !c && "border-dashed", EDITING))}
           onClick={() => {
-            if (c) requestEdit(draftKey, id);
+            if (c) editChip(draftKey, id);
           }}
         >
           <QuoteGlyph />

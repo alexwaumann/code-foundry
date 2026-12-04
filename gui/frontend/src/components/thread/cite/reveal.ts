@@ -1,4 +1,4 @@
-import { CITE_EDGE, locateQuote, type CitationBody } from "@/lib/citation";
+import { CITE_EDGE, CITE_REST, locateQuote, type CitationBody, type CitePin } from "@/lib/citation";
 import { getTimeline } from "@/stores/cite";
 import { messageFoldKey, setRowExpanded, useThreadStore } from "@/stores/thread";
 import { foldHides } from "../foldDom";
@@ -18,6 +18,50 @@ export function dockTop(pane: HTMLElement): number {
   const dock = pane.querySelector(".dock");
   const tops = dock ? Array.from(dock.children, (c) => c.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.top) : [];
   return tops.length > 0 ? Math.min(...tops) : pane.getBoundingClientRect().bottom;
+}
+
+/**
+ * The lowest the comment popover rests at, CITE_REST above what the dock shows: the pill over
+ * the composer when there is one, else the composer (the composer row is always there at its
+ * height, empty without the pill: dockTop counts it, this does not), or Ember's agents strip.
+ */
+export function restBottom(pane: HTMLElement): number {
+  const dock = pane.querySelector(".dock");
+  const tops: number[] = [];
+  for (const child of dock ? Array.from(dock.children) : []) {
+    const el = child.classList.contains("composer-row") ? child.querySelector('[data-testid="composer-pill"]') : child;
+    const r = el?.getBoundingClientRect();
+    if (r && r.height > 0) tops.push(r.top);
+  }
+  return (tops.length > 0 ? Math.min(...tops) : pane.getBoundingClientRect().bottom) - CITE_REST;
+}
+
+/**
+ * The highest the comment popover rests at, CITE_REST under the thread body's top, or under
+ * what rests over the top of the conversation where it would lie over it horizontally: the
+ * running-threads line pinned at the top (WorkerPin, its opened lines too) and the find bar.
+ */
+export function restTop(pane: HTMLElement, left: number, width: number): number {
+  let top = pane.getBoundingClientRect().top;
+  for (const el of pane.querySelectorAll('[data-testid="thread-workers-pin"][data-pinned], [data-testid="thread-find"]')) {
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && r.left < left + width && r.right > left) top = Math.max(top, r.bottom);
+  }
+  return top + CITE_REST;
+}
+
+/**
+ * Which edge a quote whose row is not mounted (the virtualizer dropped it, far off screen)
+ * is past: its row's place in the list against the list's scroll. Undefined when the
+ * thread's timeline does not have the row (its turn folded) or is not there.
+ */
+export function quoteEdge(threadId: string, itemId: string): CitePin | undefined {
+  const tl = getTimeline(threadId);
+  if (!tl) return undefined;
+  const i = tl.rowKeys().indexOf(itemId);
+  const start = i < 0 ? undefined : tl.rowStart(i);
+  if (start === undefined) return undefined;
+  return start < tl.scroller.scrollTop ? "top" : "bottom";
 }
 
 /**

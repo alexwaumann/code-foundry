@@ -1,34 +1,22 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { CornerDownLeft, Quote } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal, flushSync } from "react-dom";
+import { ArrowDown, ArrowUp, CornerDownLeft, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import { CITE_EDGE, CITE_GAP, citableItem, newCitationId, placeCite, quoteAt, type CitationBody, type CitePlacement, type CiteSide } from "@/lib/citation";
-import { findCitation, putCitation } from "@/stores/compose";
-import { endEdit, focusCiteTarget, insertCite, takeFlash, useCiteStore } from "@/stores/cite";
+import { Tip } from "@/components/ui/tooltip";
+import { CITE_EDGE, CITE_GAP, citableItem, pinCite, placeCite, quoteAt, type CitePin, type CitePlacement, type CiteSide } from "@/lib/citation";
+import { findCitation } from "@/stores/compose";
+import { endEdit, getEditing, getOpenComment, getTimeline, openComment, setCommentText, takeFlash, useCiteStore, useCommentText, useEditing, useOpenComment, type OpenComment } from "@/stores/cite";
+import { cancelComment, saveComment } from "@/stores/citeComment";
 import { threadDraftKey } from "@/stores/threadActions";
-import { CITE_ITEM_ATTR, citeItemSelector, clampToRoot, quoteItemSelector, highlightsSupported, lineRects, offsetOf, paint, plainText, rangeOf, type CitePaint } from "./citeDom";
-import { dockTop, frame, paneBox, revealQuote } from "./reveal";
+import { CITE_ITEM_ATTR, citeItemSelector, clampToRoot, quoteItemSelector, highlightsSupported, lineRects, offsetOf, paint, plainText, rangeOf } from "./citeDom";
+import { dockTop, frame, paneBox, quoteEdge, restBottom, restTop, revealQuote } from "./reveal";
 import "./cite.css";
 
-/** Where the floating surface hangs: a span of an answer's plain text, centred on a pointer x (px from the pane's left) or the span's end. */
-interface CiteAnchor {
-  itemId: string;
-  start: number;
-  end: number;
-  x: number | "end";
-}
-
-export interface CiteOpen {
+export interface CiteOpen extends OpenComment {
   /** button: the Cite button under a selection; comment: the comment popover. */
   mode: "button" | "comment";
-  /** Null: hangs above the composer chip being edited (its source is not on screen). */
-  anchor: CiteAnchor | null;
-  body: CitationBody;
-  /** The draft citation being edited; null for a new one. */
-  editId: string | null;
-  /** The tint the span is painted in while the comment popover is open. */
-  tint: CitePaint;
 }
 
 /** The item id of the citable answer a node is in, inside this thread's timeline; null outside every answer. */
@@ -63,18 +51,38 @@ function cancelFlash(run: FlashRun | null, owner: string): void {
 
 const HIDDEN: CitePlacement = { left: -10_000, top: -10_000, side: "below", visible: false, room: 0 };
 
+/** Whether the thread body is on screen to hang a popover over: laid out, no page lightbox over it. */
+function bodyShown(pane: HTMLElement, box: DOMRect): boolean {
+  return box.width > 0 && box.height > 0 && pane.querySelector('[data-testid="thread-html-lightbox"]') === null;
+}
+
+/** Where the comment popover is, kept between frames (the pinned-line click reads it). */
+interface CommentPlace {
+  left: number | null;
+  /** Its top at the quote (placeCite), or the edge the quote is past; null before the first. */
+  natural: number | CitePin | null;
+  minTop: number;
+  maxBottom: number;
+}
+
 /**
  * Cite text from Claude's answers into the composer (docs/notes/citations.md). A mouseup
  * that leaves a selection inside one answer (lib/citation citableItem) shows a Cite
- * button under the selection's last line, centred where the pointer let go; Cite turns
- * it into the comment popover in place (Enter saves, Shift+Enter a new line, Escape or a
- * click outside cancels), and Save inserts a citation tag at the composer's caret. A
- * composer chip's click (stores/cite requestEdit) scrolls to its quote, paints it amber
- * and opens the same popover to edit the comment; a sent chip's Go to source
- * (requestFlash) scrolls there and flashes it. Placement (lib/citation placeCite) is
- * recomputed every frame while shown, so it follows the timeline's scroll and hides
- * while its line is out of view. One per thread body; `paneRef` is the body under the
- * header (the edges, the timeline and the composer dock).
+ * button under the selection's last line, centred where the pointer let go; any other
+ * click or selection takes the button away. Cite turns it into the comment popover in
+ * place, and a composer chip's click (stores/citeComment editChip) scrolls to its quote,
+ * paints it amber and opens the same popover to edit the comment; a sent chip's Go to
+ * source (requestFlash) scrolls there and flashes it.
+ *
+ * The comment popover is the thread's (stores/cite comments, by draft key), not this
+ * layer's: it closes only on Save, Cancel or Escape in it (a click or focus anywhere else
+ * leaves it open with its text), and a layer mounting again (the tab shown again, the
+ * thread in another pane) shows it again. Placement (lib/citation placeCite) is recomputed
+ * every frame while shown, so it follows the timeline's scroll and a row that remounts; the
+ * Cite button hides while its line is out of view, the comment popover rests at the body's
+ * top or above the composer instead (pinCite) with a line that brings the quote back. One
+ * per thread body; `paneRef` is the body under the header (the edges, the timeline and the
+ * composer dock).
  */
 export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: RefObject<HTMLElement | null> }) {
   const draftKey = threadDraftKey(threadId);
@@ -83,39 +91,37 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
   const layerId = useId();
   const owner = `cite${layerId}`;
   const flashOwner = `${owner}:flash`;
-  const [open, setOpen] = useState<CiteOpen | null>(null);
+  const [button, setButton] = useState<CiteOpen | null>(null);
+  const stored = useOpenComment(draftKey);
+  const comment = useMemo<CiteOpen | null>(() => stored && { ...stored, mode: "comment" }, [stored]);
+  const open = comment ?? button;
   const [visible, setVisible] = useState(false);
-  const [comment, setComment] = useState("");
-  const openRef = useRef(open);
+  const [pin, setPin] = useState<CitePin | null>(null);
+  const buttonRef = useRef(button);
   useLayoutEffect(() => {
-    openRef.current = open;
+    buttonRef.current = button;
   });
-  const contentRef = useRef<HTMLDivElement>(null);
+  const buttonSurface = useRef<HTMLDivElement>(null);
+  const commentSurface = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const placement = useRef<CitePlacement>(HIDDEN);
   const side = useRef<CiteSide | null>(null);
+  const place = useRef<CommentPlace>({ left: null, natural: null, minTop: 0, maxBottom: 0 });
   const virtualRef = useRef({ getBoundingClientRect: () => DOMRect.fromRect({ x: placement.current.left, y: placement.current.top, width: 0, height: 0 }) });
 
-  const close = () => {
-    const was = openRef.current;
-    openRef.current = null;
-    setOpen(null);
+  const closeButton = () => {
+    buttonRef.current = null;
+    setButton(null);
     setVisible(false);
     placement.current = HIDDEN;
-    paint("cf-cite-held", owner, null);
-    paint("cf-cite-mark", owner, null);
-    if (was?.editId) {
-      endEdit();
-      // Back to the prompt, the caret after the chip (the click left it selected).
-      focusCiteTarget(draftKey);
-    }
   };
 
   // A mouseup that leaves a selection in one answer: the Cite button. Anything else
-  // (a collapsed selection, one that leaves its answer) takes the button away.
+  // (a collapsed selection, one that leaves its answer) takes the button away. Not while
+  // the thread's comment popover is open: one at a time, and selecting (to copy) is free.
   useEffect(() => {
     const evaluate = (x: number) => {
-      if (openRef.current?.mode === "comment") return;
+      if (getOpenComment(draftKey)) return;
       const pane = paneRef.current;
       const timeline = pane?.querySelector('[data-testid="thread-timeline"]');
       const sel = window.getSelection();
@@ -142,21 +148,21 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
         }
       }
       if (!sel || !pane || !id || !root || !r) {
-        if (openRef.current) close();
+        if (buttonRef.current) closeButton();
         return;
       }
       const pt = plainText(root);
       const q = quoteAt(pt.text, offsetOf(pt, r.startContainer, r.startOffset), offsetOf(pt, r.endContainer, r.endOffset));
       if (!q) {
-        if (openRef.current) close();
+        if (buttonRef.current) closeButton();
         return;
       }
-      side.current = null;
-      setOpen({ mode: "button", anchor: { itemId: id, start: q.start, end: q.end, x: x - pane.getBoundingClientRect().left }, body: { threadId, itemId: id, comment: "", ...q }, editId: null, tint: "cf-cite-held" });
+      setButton({ mode: "button", anchor: { itemId: id, start: q.start, end: q.end, x: x - pane.getBoundingClientRect().left }, body: { threadId, itemId: id, comment: "", ...q }, editId: null, tint: "cf-cite-held" });
     };
     let pending: ReturnType<typeof setTimeout> | undefined;
     const onUp = (e: MouseEvent) => {
-      if (e.button !== 0 || (e.target instanceof Node && contentRef.current?.contains(e.target))) return;
+      const inside = e.target instanceof Node && (buttonSurface.current?.contains(e.target) || commentSurface.current?.contains(e.target));
+      if (e.button !== 0 || inside) return;
       // After the browser has settled the selection (a click inside one collapses it after mouseup).
       clearTimeout(pending);
       pending = setTimeout(() => {
@@ -164,8 +170,7 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
       }, 0);
     };
     const onSelection = () => {
-      const o = openRef.current;
-      if (o?.mode === "button" && window.getSelection()?.isCollapsed !== false) close();
+      if (buttonRef.current && window.getSelection()?.isCollapsed !== false) closeButton();
     };
     document.addEventListener("mouseup", onUp);
     document.addEventListener("selectionchange", onSelection);
@@ -174,26 +179,25 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
       document.removeEventListener("mouseup", onUp);
       document.removeEventListener("selectionchange", onSelection);
     };
-    // oxlint-disable-next-line react/exhaustive-deps -- close reads refs and the thread's draft key only (both fixed for this layer).
-  }, [threadId, paneRef]);
+    // oxlint-disable-next-line react/exhaustive-deps -- closeButton sets this layer's state and refs only.
+  }, [threadId, draftKey, paneRef]);
 
   // A composer chip asks to edit its comment: go to the quote, then open the popover there
-  // (above the chip when the quote is not in this thread any more).
-  const editing = useCiteStore((s) => (s.editing?.draftKey === draftKey ? s.editing.citationId : null));
+  // (above the chip when the quote is not in this thread any more). Already open (this
+  // layer mounted again with it): nothing to do.
+  const editing = useEditing(draftKey);
   useEffect(() => {
-    if (!editing) return;
+    if (!editing || getOpenComment(draftKey)?.editId === editing) return;
     const c = findCitation(draftKey, editing);
     const pane = paneRef.current;
     if (!c || !pane) {
-      endEdit();
+      endEdit(draftKey);
       return;
     }
     let live = true;
     void revealQuote(threadId, pane, c).then((at) => {
-      if (!live || useCiteStore.getState().editing?.citationId !== editing) return;
-      side.current = null;
-      setComment(c.comment);
-      setOpen({ mode: "comment", anchor: at && { itemId: c.itemId, start: at.start, end: at.end, x: "end" }, body: c, editId: c.id, tint: "cf-cite-mark" });
+      if (!live || getEditing(draftKey) !== editing) return;
+      openComment(draftKey, { anchor: at && { itemId: c.itemId, start: at.start, end: at.end, x: "end" }, body: c, editId: c.id, tint: "cf-cite-mark" }, c.comment);
     });
     return () => {
       live = false;
@@ -242,132 +246,236 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
     });
   }, [flash, threadId, paneRef, flashOwner]);
 
-  // While shown: place it every frame (it follows the scroll and the field's growth),
-  // hide it while its line is out of view, keep the span painted while commenting.
+  // While shown: place it every frame (it follows the scroll and the field's growth). The
+  // Cite button hides while its line is out of view; the comment popover keeps the span
+  // painted and rests at an edge (pinCite) while its quote is past it or under it.
   useEffect(() => {
     if (!open) return;
+    side.current = null;
+    place.current = { left: null, natural: null, minTop: 0, maxBottom: 0 };
     let raf = 0;
     let painted: Range | null = null;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const pane = paneRef.current;
-      const content = contentRef.current;
-      if (!pane || !content) return;
+    let shown = false;
+    let pinned: CitePin | null = null;
+    // Whether a pinned line coming or going may be drawn at once (flushSync): not from the effect itself.
+    let sync = true;
+    const show = (v: boolean) => {
+      if (v === shown) return;
+      shown = v;
+      setVisible(v);
+    };
+    // The comment popover's top-left, the pinned line's state with it, and its field's room.
+    const putComment = (el: HTMLElement, left: number, top: number, room: number) => {
+      el.style.left = `${String(left)}px`;
+      el.style.top = `${String(top)}px`;
+      const field = fieldRef.current;
+      if (field) {
+        const chrome = el.getBoundingClientRect().height - field.getBoundingClientRect().height;
+        field.style.maxHeight = `${String(Math.max(36, room - chrome))}px`;
+      }
+    };
+    const tickButton = (pane: HTMLElement, content: HTMLElement) => {
+      const anchor = open.anchor;
+      if (!anchor) return;
       const box = paneBox(pane);
       const size = content.getBoundingClientRect();
-      const floor = dockTop(pane);
-      let p: CitePlacement | null = null;
-      if (open.anchor) {
-        const root = pane.querySelector(citeItemSelector(open.anchor.itemId));
+      const root = pane.querySelector(citeItemSelector(anchor.itemId));
+      const rects = root ? lineRects(plainText(root), anchor.start, anchor.end) : [];
+      const first = rects[0];
+      const last = rects[rects.length - 1];
+      if (!first || !last) {
+        show(false);
+        return;
+      }
+      const x = anchor.x === "end" ? last.right : box.left + anchor.x;
+      const p = placeCite({ first, last, x, width: size.width, height: size.height, pane: box, floor: dockTop(pane) });
+      placement.current = p;
+      show(p.visible);
+    };
+    const tickComment = (pane: HTMLElement, el: HTMLElement) => {
+      const box = paneBox(pane);
+      if (!bodyShown(pane, box)) {
+        show(false);
+        return;
+      }
+      const size = el.getBoundingClientRect();
+      const anchor = open.anchor;
+      const at = place.current;
+      at.maxBottom = restBottom(pane);
+      if (anchor) {
+        const root = pane.querySelector(citeItemSelector(anchor.itemId));
         const pt = root ? plainText(root) : null;
-        const rects = pt ? lineRects(pt, open.anchor.start, open.anchor.end) : [];
+        const rects = pt ? lineRects(pt, anchor.start, anchor.end) : [];
         const first = rects[0];
         const last = rects[rects.length - 1];
-        if (root && pt && first && last) {
-          const x = open.anchor.x === "end" ? last.right : box.left + open.anchor.x;
-          p = placeCite({ first, last, x, width: size.width, height: size.height, pane: box, floor, side: open.mode === "comment" ? (side.current ?? undefined) : undefined });
-          if (open.mode === "comment") {
-            side.current ??= p.side;
-            // Repainted when the span's text nodes change (the row remounted, the markdown
-            // re-rendered while streaming): a range over replaced nodes paints nothing.
-            const r = rangeOf(pt, open.anchor.start, open.anchor.end);
-            if (!highlightsSupported() || !r || !painted || !sameRange(painted, r)) {
-              painted = r;
-              paint(open.tint, owner, r, rects);
-            }
+        if (pt && first && last) {
+          const x = anchor.x === "end" ? last.right : box.left + anchor.x;
+          const p = placeCite({ first, last, x, width: size.width, height: size.height, pane: box, floor: dockTop(pane), side: side.current ?? undefined });
+          side.current ??= p.side;
+          at.left = p.left;
+          at.natural = p.top;
+          // Repainted when the span's text nodes change (the row remounted, the markdown
+          // re-rendered while streaming): a range over replaced nodes paints nothing.
+          const r = rangeOf(pt, anchor.start, anchor.end);
+          if (!highlightsSupported() || !r || !painted || !sameRange(painted, r)) {
+            painted = r;
+            paint(open.tint, owner, r, rects);
+          }
+        } else {
+          // The row is not mounted (far off screen) or does not draw the span: the edge it is
+          // past, from its place in the list; else the last one known.
+          const edge = quoteEdge(threadId, anchor.itemId);
+          if (edge) at.natural = edge;
+          else if (typeof at.natural === "number") at.natural = at.natural < (at.minTop + at.maxBottom) / 2 ? "top" : "bottom";
+          else at.natural ??= "bottom";
+          if (at.left === null) {
+            const want = anchor.x === "end" ? box.left + box.width / 2 : box.left + anchor.x;
+            at.left = Math.max(box.left + CITE_EDGE, Math.min(want - size.width / 2, box.right - CITE_EDGE - size.width));
           }
         }
       } else if (open.editId) {
+        // Above the composer chip being edited (its quote is not in the thread): no pinning.
         const chip = pane.querySelector(`[data-cite="${CSS.escape(open.editId)}"]`)?.getBoundingClientRect();
         if (chip) {
           const left = Math.max(box.left + CITE_EDGE, Math.min(chip.left + chip.width / 2 - size.width / 2, box.right - CITE_EDGE - size.width));
-          p = { left, top: chip.top - CITE_GAP - size.height, side: "above", visible: true, room: chip.top - CITE_GAP - box.top - CITE_EDGE };
+          const top = chip.top - CITE_GAP - size.height;
+          putComment(el, left, top, chip.top - CITE_GAP - box.top - CITE_EDGE);
+          show(true);
         }
+        return;
       }
-      if (p) placement.current = p;
-      const shown = p?.visible === true;
-      setVisible(shown);
-      // The field grows with its text up to the room on its side, then scrolls.
-      const field = fieldRef.current;
-      if (p && field) {
-        const chrome = size.height - field.getBoundingClientRect().height;
-        field.style.maxHeight = `${String(Math.max(36, (p.room - chrome)))}px`;
+      if (at.left === null || at.natural === null) return;
+      at.minTop = restTop(pane, at.left, size.width);
+      let p = pinCite({ natural: at.natural, height: size.height, minTop: at.minTop, maxBottom: at.maxBottom });
+      if (p.pin !== pinned) {
+        // The pinned line comes or goes: drawn now, so this frame places the new height.
+        pinned = p.pin;
+        const next = p.pin;
+        if (sync) {
+          flushSync(() => {
+            setPin(next);
+          });
+        } else setPin(next);
+        const height = el.getBoundingClientRect().height;
+        const top = p.pin === "top" ? at.minTop : p.pin === "bottom" ? Math.max(at.minTop, at.maxBottom - height) : p.top;
+        p = { ...p, top };
+      }
+      putComment(el, at.left, p.top, p.room);
+      show(true);
+    };
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const pane = paneRef.current;
+      if (!pane) return;
+      if (open.mode === "button") {
+        if (buttonSurface.current) tickButton(pane, buttonSurface.current);
+      } else if (commentSurface.current) {
+        tickComment(pane, commentSurface.current);
       }
     };
+    // The first placement now, so the field can take the keyboard at once (keys typed right
+    // after Cite are not lost); from this effect the pinned line cannot be drawn synchronously.
+    sync = false;
     tick();
+    sync = true;
     return () => {
       cancelAnimationFrame(raf);
+      setVisible(false);
+      setPin(null);
       // What this open painted goes with it: the next one (another chip, its quote not in
       // the thread) paints its own on its first tick, or nothing.
       paint(open.tint, owner, null);
     };
-  }, [open, paneRef, owner]);
+  }, [open, paneRef, owner, threadId]);
 
-  // Unmounted (another thread, the thread gone): nothing stays painted or marked.
+  // Escape in the comment popover cancels it (Escape anywhere else is not its: the composer's
+  // stays the composer's). The capture phase, as a dismissable layer's would.
+  const commentOpen = comment !== null;
+  useEffect(() => {
+    if (!commentOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      if (!(e.target instanceof Node) || !commentSurface.current?.contains(e.target)) return;
+      e.preventDefault();
+      cancelComment(draftKey);
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [commentOpen, draftKey]);
+
+  // Unmounted (another tab, another thread, the thread gone): nothing stays painted or
+  // marked. The thread's open comment stays (shown again with the thread); a chip edit still
+  // finding its quote ends.
   useEffect(
     () => () => {
       cancelFlash(flashRun.current, flashOwner);
       paint("cf-cite-held", owner, null);
       paint("cf-cite-mark", owner, null);
-      // An edit of this draft's chip (open, or still finding its quote) ends with it.
-      if (useCiteStore.getState().editing?.draftKey === draftKey) endEdit();
+      const asked = getEditing(draftKey);
+      if (asked !== undefined && getOpenComment(draftKey)?.editId !== asked) endEdit(draftKey);
     },
     [draftKey, owner, flashOwner],
   );
 
   const toComment = () => {
-    if (!open) return;
-    side.current = null;
-    setComment("");
-    setOpen({ ...open, mode: "comment" });
+    if (!button) return;
+    closeButton();
+    openComment(draftKey, { anchor: button.anchor, body: button.body, editId: null, tint: "cf-cite-held" }, "");
   };
 
-  const save = () => {
-    if (!open) return;
-    const text = comment.trim();
-    if (open.editId) {
-      const c = findCitation(draftKey, open.editId);
-      if (c) putCitation(draftKey, { ...c, comment: text });
-      close();
-      return;
+  // The pinned line: bring the quote back into view (and clear of the popover), the keyboard back in the field.
+  const bringBack = async () => {
+    const pane = paneRef.current;
+    const anchor = comment?.anchor;
+    if (!pane || !comment || !anchor) return;
+    const at = await revealQuote(threadId, pane, { ...comment.body, start: anchor.start, end: anchor.end });
+    if (at) {
+      await frame();
+      const tl = getTimeline(threadId);
+      const p = place.current;
+      const height = commentSurface.current?.getBoundingClientRect().height ?? 0;
+      // In view but under the popover resting at an edge: scroll it clear.
+      if (tl && typeof p.natural === "number") {
+        const by = p.natural < p.minTop ? p.natural - p.minTop - CITE_EDGE : p.natural + height > p.maxBottom ? p.natural + height - p.maxBottom + CITE_EDGE : 0;
+        if (by !== 0) {
+          tl.unpin();
+          tl.scroller.scrollTop += by;
+        }
+      }
     }
-    const c = { ...open.body, id: newCitationId(), comment: text };
-    putCitation(draftKey, c);
-    close();
-    window.getSelection()?.removeAllRanges();
-    insertCite(draftKey, c.id);
+    fieldRef.current?.focus();
   };
 
   return (
-    <Popover
-      open={open !== null}
-      onOpenChange={(o) => {
-        if (!o) close();
-      }}
-    >
-      <PopoverAnchor virtualRef={virtualRef} />
-      {open && (
-        <PopoverContent
-          ref={contentRef}
-          side="bottom"
-          align="start"
-          sideOffset={0}
-          avoidCollisions={false}
-          updatePositionStrategy="always"
-          data-testid={open.mode === "button" ? "cite-button-surface" : "cite-popover"}
-          data-mode={open.mode}
-          data-editing={open.editId ? "" : undefined}
-          data-hidden={visible ? undefined : ""}
-          className={open.mode === "button" ? "w-auto rounded-md border-[color-mix(in_oklab,var(--cf-text)_12%,var(--cf-border))] p-0 data-[hidden]:invisible" : "w-80 p-2 data-[hidden]:invisible"}
-          onOpenAutoFocus={(e) => {
-            e.preventDefault();
-            if (open.mode === "comment") fieldRef.current?.focus();
-          }}
-          onCloseAutoFocus={(e) => {
-            e.preventDefault();
-          }}
-        >
-          {open.mode === "button" ? (
+    <>
+      <Popover
+        open={button !== null}
+        onOpenChange={(o) => {
+          if (!o) closeButton();
+        }}
+      >
+        <PopoverAnchor virtualRef={virtualRef} />
+        {button && (
+          <PopoverContent
+            ref={buttonSurface}
+            side="bottom"
+            align="start"
+            sideOffset={0}
+            avoidCollisions={false}
+            updatePositionStrategy="always"
+            data-testid="cite-button-surface"
+            data-mode="button"
+            data-hidden={visible ? undefined : ""}
+            className="w-auto rounded-md border-[color-mix(in_oklab,var(--cf-text)_12%,var(--cf-border))] p-0 data-[hidden]:invisible"
+            onOpenAutoFocus={(e) => {
+              e.preventDefault();
+            }}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+            }}
+          >
             <button
               type="button"
               data-testid="cite-button"
@@ -380,12 +488,79 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
               <Quote aria-hidden className="size-3 fill-current stroke-0 text-cf-warning-text" />
               Cite
             </button>
-          ) : (
-            <CommentForm open={open} shown={visible} comment={comment} setComment={setComment} fieldRef={fieldRef} onSave={save} onCancel={close} />
-          )}
-        </PopoverContent>
-      )}
-    </Popover>
+          </PopoverContent>
+        )}
+      </Popover>
+      {comment &&
+        createPortal(
+          // Not a Radix popover: nothing outside it dismisses it, it traps no focus and blocks no
+          // pointer. Under menus, dialogs and the palette (z-50), which open over it.
+          <div
+            ref={commentSurface}
+            role="dialog"
+            aria-label={comment.editId ? "Edit the comment on a quote" : "Comment on a quote"}
+            data-testid="cite-popover"
+            data-mode="comment"
+            data-editing={comment.editId ? "" : undefined}
+            data-hidden={visible ? undefined : ""}
+            data-pinned={pin ?? undefined}
+            className="fixed z-40 w-80 overflow-hidden rounded-lg border bg-cf-surface-overlay p-2 text-cf-text shadow-lg outline-hidden data-[hidden]:invisible"
+          >
+            {pin && <PinnedQuote text={comment.body.text} pin={pin} onReveal={() => void bringBack()} />}
+            <StoredCommentForm draftKey={draftKey} open={comment} shown={visible} fieldRef={fieldRef} />
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+/**
+ * The line over the comment field while the popover rests at an edge: the quote on one line
+ * and an arrow toward it; a click brings the quote back. A press keeps the keyboard in the field.
+ */
+export function PinnedQuote({ text, pin, onReveal }: { text: string; pin: CitePin; onReveal: () => void }) {
+  const quote = text.replace(/\s+/g, " ").trim();
+  const Arrow = pin === "top" ? ArrowUp : ArrowDown;
+  return (
+    <Tip label={quote} whenTruncated>
+      <button
+        type="button"
+        data-testid="cite-pinned-quote"
+        aria-label={`Scroll to the quote: ${quote}`}
+        className="mb-1.5 flex h-6 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-body-sm text-cf-text-muted outline-none hover:bg-[color-mix(in_oklab,var(--cf-text)_6%,var(--cf-surface-overlay))] hover:text-cf-text focus-visible:bg-[color-mix(in_oklab,var(--cf-text)_6%,var(--cf-surface-overlay))]"
+        onMouseDown={(e) => {
+          e.preventDefault();
+        }}
+        onClick={onReveal}
+      >
+        <Quote aria-hidden className="size-3 shrink-0 fill-current stroke-0 text-cf-warning-text" />
+        <span className="min-w-0 flex-1 truncate text-left">{quote}</span>
+        <Arrow aria-hidden className="size-3.5 shrink-0" data-testid="cite-pinned-arrow" data-dir={pin === "top" ? "up" : "down"} />
+      </button>
+    </Tip>
+  );
+}
+
+/** The comment form over the thread's stored comment: its text lives in stores/cite, so it outlives the layer. */
+function StoredCommentForm({ draftKey, open, shown, fieldRef }: { draftKey: string; open: CiteOpen; shown: boolean; fieldRef: RefObject<HTMLTextAreaElement | null> }) {
+  const text = useCommentText(draftKey);
+  return (
+    <CommentForm
+      open={open}
+      shown={shown}
+      comment={text}
+      setComment={(t) => {
+        setCommentText(draftKey, t);
+      }}
+      fieldRef={fieldRef}
+      onSave={() => {
+        saveComment(draftKey);
+      }}
+      onCancel={() => {
+        cancelComment(draftKey);
+      }}
+    />
   );
 }
 
