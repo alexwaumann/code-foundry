@@ -263,6 +263,20 @@ describe("the index's workspace rows", () => {
   });
 });
 
+describe("same-named projects", () => {
+  it("show the end of their paths after the name; a unique name shows none, and the hint holds while filtering", () => {
+    updateProject("repo-dot", (p) => ({ ...p, name: "api", path: "/Users/dev/work/api" }));
+    updateProject("repo-sk", (p) => ({ ...p, name: "API", path: "/Users/dev/personal/api" }));
+    renderIndex();
+    expect(inRow(projectRow("repo-dot"), "project-name-hint")?.textContent).toBe("work/api");
+    expect(inRow(projectRow("repo-sk"), "project-name-hint")?.textContent).toBe("personal/api");
+    expect(inRow(projectRow("repo-cf"), "project-name-hint")).toBeNull();
+    fireEvent.change(filter(), { target: { value: "src/sketches" } });
+    expect(indexIds()).toEqual(["repo-sk"]);
+    expect(inRow(projectRow("repo-sk"), "project-name-hint")?.textContent).toBe("personal/api");
+  });
+});
+
 describe("the index's filter and keyboard", () => {
   it("/ focuses the filter; it matches branches, slugs, tildified paths and workspaces; says when nothing matches; Escape clears it", () => {
     addWorkspace("login", ["repo-cf", "repo-gp"]);

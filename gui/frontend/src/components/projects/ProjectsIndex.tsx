@@ -6,8 +6,10 @@ import { PR_CELL_AGE } from "@/components/prs/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
+import { Tip } from "@/components/ui/tooltip";
 import { PaneHeader } from "@/components/window/PaneHeader";
 import { useNow } from "@/lib/clock";
+import { nameHint } from "@/lib/projectNames";
 import { formatAge } from "@/lib/duration";
 import { useWidth } from "@/lib/useWidth";
 import { useNav, type NavItem } from "@/lib/nav";
@@ -148,6 +150,8 @@ const ROW_INNER = "grid h-full items-center gap-3 px-2 text-body";
 
 function ProjectRow({ id, columns, cols }: { id: string; columns: IndexColumns; cols: string }) {
   const name = useProjectsStore((s) => s.byId[id]?.name ?? id);
+  // Over every project, not the filtered rows: the hint holds while filtering.
+  const hint = useProjectsStore((s) => nameHint(s.order.flatMap((pid) => s.byId[pid] ?? []), id));
   const kind = useProjectKind(id);
   const checkouts = useProjectsStore((s) => s.byId[id]?.worktrees.length ?? 0);
   const step = useProjectsStore((s) => {
@@ -172,8 +176,17 @@ function ProjectRow({ id, columns, cols }: { id: string; columns: IndexColumns; 
             {renaming ? (
               <ProjectNameEditor projectId={id} name={name} onDone={() => { endProjectRename(id); }} />
             ) : (
-              <span className="truncate font-medium" data-testid="project-name">
-                {name}
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span className="truncate font-medium" data-testid="project-name">
+                  {name}
+                </span>
+                {hint && (
+                  <Tip label={hint} whenTruncated>
+                    <span className="min-w-0 truncate text-caption text-cf-text-muted" data-testid="project-name-hint">
+                      {hint}
+                    </span>
+                  </Tip>
+                )}
               </span>
             )}
           </span>
