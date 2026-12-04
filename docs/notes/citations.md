@@ -61,7 +61,8 @@ with one change: a multi-line comment field with Cancel and Save at the bottom r
 * **The chip** (`cite` tag kind): token `[Assistant quote](cf-cite://<citationId>)` in
   the prompt; the body (quote, comment, source thread and item, offsets, prefix, suffix)
   in `Draft.citations`, kept in memory like attachments, never pruned while the draft
-  lives (undo brings a deleted chip back with its body), gone with the draft. Label: the
+  lives (undo brings a deleted chip back with its body), gone with the draft. Label (since
+  the chip-shows-comment change below, the comment's when there is one): the
   first 4 words of the quote, at most 24 characters: cut at the last word boundary within
   them when that keeps at least 12, else mid-word; an ellipsis when anything was cut
   (`The fingerprint then…`; review: the first cut was mid-word, `The fingerprint then
@@ -216,3 +217,26 @@ or across two answers (no button); the subagent view (no layer mounted: it repla
 thread body) and PR panel markdown (no `data-cite-item`); Claude echoing a `cf-cite://`
 link (the sanitizer drops the scheme, the text stays); thread switches (the layer is
 keyed by thread, listeners and frames go with it, paints are cleared).
+
+## The chip shows the comment (2026-12-04)
+
+A user asked for the chip to show what they wrote, not what they quoted: several chips
+quoting one answer read alike, and the comment is what tells them apart.
+
+* Both chips (composer and sent bubble) take their label from `citeChipLabel` in
+  `lib/citation.ts`: the comment cut by the same rule as the quote (4 words, 24
+  characters, word boundary, ellipsis); with no comment (empty or whitespace only), the
+  quote's first words as before. A multi-line comment collapses to one line (whitespace
+  folds, as for the quote) rather than keeping only its first line, so a short second
+  line still shows.
+* The composer chip's tooltip: the quote (now hidden whenever there is a comment), then
+  the comment muted only when the chip does not show it whole (`citeChipShowsComment`):
+  a comment that fits on the chip is not repeated (tooltips show only hidden text). With
+  no comment it is unchanged: the full quote.
+* The sent chip's popover is unchanged (quote, comment, source). Its `aria-label` still
+  names the quote and now adds the comment (`Quote: …. Comment: …`), like the composer
+  chip's, so a screen reader hears what the chip shows.
+* The dashed orphan chip still reads "Quote".
+* Tests: the label and the "shows it whole" rule are a table in `citation.test.ts`; the
+  sent chip's text and label in `CiteChip.test.tsx`; `e2e/citations.spec.ts` only had its
+  chip text updated.

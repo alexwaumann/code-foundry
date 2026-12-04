@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dragSelect, infoCardOff, invocations, mockPost, openApp, openTooltip, resetMock, row, textPoints, threadsOpenAsTabs } from "./fixtures";
 
 // Citations (docs/notes/citations.md): select text in one of Claude's answers, Cite,
@@ -69,14 +69,15 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
   await expect(popover(page)).toHaveCount(0);
   expect(await hasHighlight(page, "cf-cite-held")).toBe(false);
 
-  await expect(chips(page)).toHaveText(["the branch is pushed"]);
+  // The chip shows the comment, cut at four words.
+  await expect(chips(page)).toHaveText(["Is it on main?…"]);
   const id = await chips(page).first().getAttribute("data-cite");
   await expect(prompt(page)).toHaveAttribute("data-value", `[Assistant quote](cf-cite://${id ?? ""}) `);
   // The prompt has the keyboard, the caret after the chip.
   await page.keyboard.type("is that right?");
   await expect(prompt(page)).toHaveAttribute("data-value", `[Assistant quote](cf-cite://${id ?? ""}) is that right?`);
 
-  // Tooltip: the quote, then the comment.
+  // Tooltip: the quote, then the comment (cut on the chip).
   await page.mouse.move(0, 0);
   await chips(page).first().hover();
   await expect(openTooltip(page)).toContainText("the branch is pushed");
@@ -97,6 +98,7 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
   await page.getByTestId("cite-save").click();
   await expect(popover(page)).toHaveCount(0);
   await expect(chips(page).first()).not.toHaveAttribute("data-editing", "");
+  await expect(chips(page)).toHaveText(["Is it on main?"]);
   expect(await hasHighlight(page, "cf-cite-mark")).toBe(false);
   // Back in the prompt, the caret after the chip: typing does not replace it.
   await expect(page.getByTestId("thread-composer").locator('[contenteditable="true"]')).toBeFocused();
@@ -119,7 +121,7 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
   // The bubble draws the chip; its popover shows the quote and goes to the source.
   const bubble = page.getByTestId("thread-user").last();
   const sentChip = bubble.locator('[data-tag-kind="cite"]');
-  await expect(sentChip).toHaveText("the branch is pushed");
+  await expect(sentChip).toHaveText("Is it on main?");
   await expect(page.locator('[data-testid="thread-text"]').last()).toContainText("Got it");
   await expect(async () => {
     await sentChip.click();
@@ -337,4 +339,35 @@ test("with the thread info card shown, the Cite button and popover hang left of 
   const pop = await popover(page).boundingBox();
   expect(pop).not.toBeNull();
   if (pop) expect(pop.x + pop.width).toBeLessThanOrEqual(card.x);
+});
+
+test("screenshots: a chip with a comment and one without, in the composer and sent", async ({ page }) => {
+  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
+  const shots = process.env.SHOTS ?? "";
+  await openThread(page);
+  const cite = async (text: string, note: string) => {
+    await dragSelect(page, answer(page), text);
+    await citeButton(page).click();
+    await expect(comment(page)).toBeFocused();
+    if (note) await page.keyboard.type(note);
+    await page.keyboard.press("Enter");
+    await expect(popover(page)).toHaveCount(0);
+  };
+  await cite("the branch is pushed", "Is it on main?");
+  await cite("412 tests pass", "");
+  await expect(chips(page)).toHaveCount(2);
+  await page.keyboard.type("are both right?");
+  const composer = page.getByTestId("thread-composer");
+  const shoot = async (name: string, target: Locator) => {
+    for (const scheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(300);
+      await target.screenshot({ path: `${shots}/${name}-${scheme}.png` });
+    }
+  };
+  await shoot("composer", composer);
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-testid="thread-text"]').last()).toContainText("Got it");
+  await shoot("sent", page.getByTestId("thread-user").last());
 });

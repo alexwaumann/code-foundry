@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   citableItem,
+  citeChipLabel,
+  citeChipShowsComment,
   citeLabel,
   citeLink,
   citeToken,
@@ -52,6 +54,26 @@ describe("citeLabel", () => {
     ["empty", "   ", "Quote"],
   ])("%s", (_name, quote, want) => {
     expect(citeLabel(quote)).toBe(want);
+  });
+});
+
+describe("citeChipLabel / citeChipShowsComment", () => {
+  const quote = "fingerprints each PR by its check counts";
+  it.each([
+    ["a comment: the comment", "Is it on main?", "Is it on main?", true],
+    ["no comment: the quote's first words", "", "fingerprints each PR by…", false],
+    ["a whitespace-only comment counts as none", " \n\t ", "fingerprints each PR by…", false],
+    ["a multi-line comment stays on one line", "Do this\nfirst.", "Do this first.", true],
+    ["a multi-line comment cut after four words", "Is it on main?\nCheck the remote.", "Is it on main?…", false],
+    ["a long comment: cut at a word boundary", "Separately consider configurability", "Separately consider…", false],
+    ["an emoji at the cut stays whole", "abcdefghijklmnopqrstuvw😀😀 more", "abcdefghijklmnopqrstuvw😀…", false],
+  ])("%s", (_name, comment, label, whole) => {
+    expect(citeChipLabel({ text: quote, comment })).toBe(label);
+    expect(citeChipShowsComment({ comment })).toBe(whole);
+  });
+
+  it("an empty quote and no comment: Quote", () => {
+    expect(citeChipLabel({ text: "  ", comment: "" })).toBe("Quote");
   });
 });
 
