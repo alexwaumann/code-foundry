@@ -70,8 +70,11 @@ with one change: a multi-line comment field with Cancel and Save at the bottom r
   dashed, labelled "Quote" and left out of the message; a draft with nothing else does
   not send ("Nothing to send: the quote is no longer in any draft.", `NOTHING_TO_SEND`),
   rather than an empty message or a thread with no prompt. A token copied to another
-  composer while its draft lives finds its body there (`findCitation`). Drafts live in
-  memory only, so a reload loses the draft, text and citations alike.
+  composer while its draft lives finds its body there (`findCitation`). A kept
+  text (a draft's, a thread's unsent text, a space's No project text: `shell/composerDrafts.ts`)
+  is stored with the bodies of the quotes it names, by citation id, so a restart puts the
+  chips back live. Before that only the text was stored: after an update's restart every
+  quote was a dead "Quote" chip and was silently left out of the message.
 * **Insertion**: at the prompt's caret (its end when it was never focused), a space
   before unless whitespace is there, one after; the prompt takes the keyboard after it.
 * **Editing**: a click on a composer chip scrolls to its quote (unfolding its turn when
