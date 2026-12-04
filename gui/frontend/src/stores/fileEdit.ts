@@ -10,7 +10,7 @@
  * (stores/fileRequest.ts confirmCloseFile, confirmEndEdits).
  *
  * Memory only, by design: file contents are often secrets, so unsaved edits are lost on
- * quit. This store is never persisted, the panel state never holds a draft, and nothing
+ * quit (a restart from the window asks first: stores/fileEditGuards.ts). This store is never persisted, the panel state never holds a draft, and nothing
  * here is logged. The edited text itself is the library's (lib/codeEditor.ts); the session
  * knows the version it was read from and whether the two differ.
  *

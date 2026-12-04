@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileReadView } from "@/api/files";
 import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
 import { fileEditKey, noteDraft, startEdit, useFileEditStore } from "./fileEdit";
-import { guardArchive, guardRemoveSpaceArchive, threadsArchived } from "./fileEditGuards";
+import { guardArchive, guardRemove, guardRemoveSpace, guardRestart, guardSpaceRemoveCommand, spaceRemoved, startFileEditGuards, threadsArchived, threadsRemoved } from "./fileEditGuards";
+import { guardCommand } from "./commandGuards";
+import { layoutOf, pane, seedLayout, space, tab as layoutTab } from "@/test/shellLayout";
 import { applyLayoutOp } from "@/api/layout";
 import { openTab } from "@/shell/host";
 import { fileTab } from "@/surfaces/fileTarget";
@@ -103,17 +105,217 @@ describe("archiving a thread with unsaved files", () => {
   });
 });
 
-describe("removing a space with its threads archived", () => {
-  it("asks about its threads' dirty files, not another space's", async () => {
+describe("removing a thread with unsaved files", () => {
+  it.each([
+    ["id", { id: "s-3" }, ["s-3"]],
+    ["ids, trimmed", { ids: "s-1, s-3," }, ["s-1", "s-3"]],
+    ["nothing: the thread in view", {}, ["s-1"]],
+  ])("removes the threads %s names", (_name, args, want) => {
+    expect(threadsRemoved(args, ctx)).toEqual(want);
+  });
+
+  it("asks for each dirty file, open or put away; Keep editing stops the removal and keeps the edits", async () => {
+    await dirty(true);
+    const asked = guardRemove({ id: "s-1" }, ctx);
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Save changes to .env?", message: "Removing “Thread s-1” closes this file for good. Unsaved edits are lost if you discard them.", alternateLabel: "Discard", cancelLabel: "Keep editing" });
+    });
+    answerConfirm(false);
+    await expect(asked).resolves.toBe(false);
+    expect(useFileEditStore.getState().sessions[KEY]?.dirty).toBe(true);
+  });
+
+  it("several threads say so; Discard lets the removal go", async () => {
+    await dirty();
+    const asked = guardRemove({ ids: "s-1,s-3" }, ctx);
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.message).toBe("Removing these threads closes this file for good. Unsaved edits are lost if you discard them.");
+    });
+    answerAlternate();
+    await expect(asked).resolves.toBe(true);
+    expect(useFileEditStore.getState().sessions[KEY]).toBeUndefined();
+  });
+
+  it("another thread's removal or a clean file asks nothing, at once", async () => {
+    await dirty();
+    expect(guardRemove({ id: "s-3" }, ctx)).toBe(true);
+    noteDraft(KEY, "a=1\n");
+    expect(guardRemove({}, ctx)).toBe(true);
+  });
+});
+
+describe("removing a space with unsaved files", () => {
+  it("asks about its threads' dirty files when it archives them, not another space's", async () => {
     await dirty();
     expect(useLayoutStore.getState().currentSpaceId).toBe("sp-main");
-    expect(guardRemoveSpaceArchive("sp-review")).toBe(true);
-    const asked = guardRemoveSpaceArchive("sp-main");
+    expect(guardRemoveSpace("sp-review", true)).toBe(true);
+    const asked = guardRemoveSpace("sp-main", true);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.message).toBe("Removing this space archives its threads, which closes this file for good. Unsaved edits are lost if you discard them.");
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
+  });
+
+  it("moving its threads keeps their files: nothing asked", async () => {
+    await dirty();
+    expect(guardRemoveSpace("sp-main", false)).toBe(true);
+  });
+
+  // Two spaces: Main (sp-a) and Other (sp-b). Each File tab shows `.env` (one session key per
+  // thread, or "" unlinked); `where` says which space holds it.
+  const envParams = fileTab({ project: "", base: "/w", path: ".env" }).params;
+  const UNLINKED = fileEditKey("", tab.id);
+  async function seedSpaces(tabs: { id: string; where: "sp-a" | "sp-b"; thread?: string; stays?: boolean }[], spaces: ("sp-a" | "sp-b")[] = ["sp-a", "sp-b"]): Promise<void> {
+    const of = (sp: string) => tabs.filter((t) => t.where === sp).map((t) => layoutTab(t.id, "file", t.thread ?? "", { params: envParams, stays: t.stays ?? false }));
+    const names: Record<string, string> = { "sp-a": "Main", "sp-b": "Other" };
+    await seedLayout(layoutOf(spaces.map((id) => space(of(id).length > 0 ? pane(`p-${id}`, of(id)) : null, of(id).length > 0 ? `p-${id}` : "", { id, name: names[id] ?? id })), 5));
+  }
+  async function dirtyKey(key: string, panelKey: string): Promise<void> {
+    await startEdit(key, { panelKey, tabId: tab.id, base: "/w" }, view);
+    const s = useFileEditStore.getState().sessions[key];
+    lib.drafts.set(s?.stateKey ?? "", "a=22\n");
+    noteDraft(key, "a=22\n");
+  }
+
+  it.each([
+    ["an unlinked File tab, moving", [{ id: "t-f", where: "sp-a" as const }], false, "ask"],
+    ["an unlinked File tab, archiving", [{ id: "t-f", where: "sp-a" as const }], true, "ask"],
+    ["the same unlinked file open in another space too", [{ id: "t-f", where: "sp-a" as const }, { id: "t-g", where: "sp-b" as const }], false, "none"],
+    ["an unlinked File tab of another space", [{ id: "t-f", where: "sp-b" as const }], false, "none"],
+  ])("%s", async (_name, tabs, archive, want) => {
+    await seedSpaces(tabs);
+    await dirtyKey(UNLINKED, "");
+    const asked = guardRemoveSpace("sp-a", archive);
+    if (want === "none") {
+      expect(asked).toBe(true);
+      return;
+    }
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.message).toBe("Removing this space closes this file. Unsaved edits are lost if you discard them.");
+    });
+    answerConfirm(false);
+    await expect(asked).resolves.toBe(false);
+  });
+
+  it("a linked File tab with Closes with thread off is closed: asked even when moving; one that goes with its thread is not", async () => {
+    await seedSpaces([{ id: "t-f", where: "sp-a", thread: "s-1", stays: true }]);
+    await dirtyKey(KEY, PANEL);
+    const asked = guardRemoveSpace("sp-a", false);
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.message).toBe("Removing this space closes this file. Unsaved edits are lost if you discard them.");
+    });
+    answerAlternate();
+    await expect(asked).resolves.toBe(true);
+
+    await seedSpaces([{ id: "t-f", where: "sp-a", thread: "s-1", stays: false }]);
+    await dirtyKey(KEY, PANEL);
+    expect(guardRemoveSpace("sp-a", false)).toBe(true);
+  });
+
+  it("archiving asks about a thread's file once, though its tab stays and closes", async () => {
+    await seedSpaces([{ id: "t-f", where: "sp-a", thread: "s-1", stays: true }]);
+    useLayoutStore.setState((l) => ({ threads: { ...l.threads, "s-1": { ...l.threads["s-1"], space: "sp-a" } as never }, defaultSpaceId: "sp-a" }));
+    await dirtyKey(KEY, PANEL);
+    const asked = guardRemoveSpace("sp-a", true);
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.message).toContain("archives its threads");
+    });
+    answerAlternate();
+    await expect(asked).resolves.toBe(true);
+    expect(useConfirmStore.getState().pending).toBeNull();
+  });
+
+  it("the last space or an unknown one asks nothing: the daemon refuses it", async () => {
+    await seedSpaces([{ id: "t-f", where: "sp-a" }], ["sp-a"]);
+    await dirtyKey(UNLINKED, "");
+    expect(guardRemoveSpace("sp-a", true)).toBe(true);
+    expect(guardRemoveSpace("sp-zzz", false)).toBe(true);
+  });
+
+  it.each([
+    ["no space: the current one", {}, "sp-a"],
+    ["an id", { space: "sp-b" }, "sp-b"],
+    ["a name, any case", { space: "other" }, "sp-b"],
+    ["a unique id suffix", { space: "p-b" }, ""],
+    ["an unknown name", { space: "nope" }, ""],
+  ])("space.remove names %s", async (_name, args, want) => {
+    await seedSpaces([]);
+    expect(spaceRemoved(args, useLayoutStore.getState())).toBe(want);
+  });
+
+  it("a suffix resolves as the daemon's does (four characters at least, one match)", async () => {
+    await seedLayout(layoutOf([space(null, "", { id: "sp-aaaa1111", name: "Main" }), space(null, "", { id: "sp-bbbb2222", name: "Other" })], 5));
+    expect(spaceRemoved({ space: "2222" }, useLayoutStore.getState())).toBe("sp-bbbb2222");
+    expect(spaceRemoved({ space: "222" }, useLayoutStore.getState())).toBe("");
+  });
+
+  it.each([
+    ["moving", { space: "sp-a" }],
+    ["archiving", { space: "Main", archive: "true" }],
+  ])("the palette or a key's space.remove asks when %s closes an unlinked dirty file", async (_name, args) => {
+    await seedSpaces([{ id: "t-f", where: "sp-a" }]);
+    await dirtyKey(UNLINKED, "");
+    const asked = guardSpaceRemoveCommand(args);
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    answerConfirm(false);
+    await expect(asked).resolves.toBe(false);
+    expect(guardSpaceRemoveCommand({ space: "nope" })).toBe(true);
+  });
+});
+
+describe("restarting with unsaved files", () => {
+  it("clean: true at once", () => {
+    expect(guardRestart()).toBe(true);
+  });
+
+  it("asks about every dirty file, linked or not; Discard lets it go", async () => {
+    await dirty(true);
+    const asked = guardRestart();
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.message).toBe("Restarting Code Foundry closes this file. Unsaved edits are lost if you discard them.");
+    });
+    answerAlternate();
+    await expect(asked).resolves.toBe(true);
+  });
+});
+
+describe("startFileEditGuards", () => {
+  it("guards archive, remove, space.remove, app.restart and app.relaunch, and its removal lets them all through", async () => {
+    await dirty();
+    const ui = { activeThreadId: "s-1" } as never;
+    const stop = startFileEditGuards();
+    try {
+      for (const [name, args] of [["thread.archive", { archived: "true" }], ["thread.remove", {}], ["app.restart", {}], ["app.relaunch", {}]] as const) {
+        const asked = guardCommand(name, args, ui);
+        expect(asked, name).not.toBe(true);
+        await vi.waitFor(() => {
+          expect(useConfirmStore.getState().pending).not.toBeNull();
+        });
+        answerConfirm(false);
+        await expect(asked).resolves.toBe(false);
+      }
+      // The thread's file goes with an archive of its space: asked.
+      const asked = guardCommand("space.remove", { space: "sp-main", archive: "true" }, ui);
+      expect(asked).not.toBe(true);
+      await vi.waitFor(() => {
+        expect(useConfirmStore.getState().pending).not.toBeNull();
+      });
+      answerConfirm(false);
+      await expect(asked).resolves.toBe(false);
+    } finally {
+      stop();
+    }
+    for (const name of ["thread.archive", "thread.remove", "space.remove", "app.restart", "app.relaunch"]) expect(guardCommand(name, { archived: "true", space: "sp-main", archive: "true" }, ui), name).toBe(true);
   });
 });

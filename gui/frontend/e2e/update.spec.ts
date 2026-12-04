@@ -98,3 +98,29 @@ test("a check downloads at once; a failed automatic download falls back to Downl
 // A failed download and Try again: unit-tested in src/components/update/UpdateDialog.test.tsx.
 
 // Dev builds saying updates are off, and a check's refusal in the dialog: src/components/update/UpdateDialog.test.tsx ("disabled: …").
+
+// Forty busy threads in a ready dialog: the heading and every row are unit-tested in
+// src/components/update/UpdateDialog.test.tsx; here, that the list scrolls and the buttons stay in
+// the window, at a usual size and at the window's minimum (gui/windowframe.go: 940 by 500).
+test("many busy threads: the list scrolls and the buttons stay on screen", async ({ page }) => {
+  await openApp(page);
+  await settleThreads(40);
+  await mockPost("update/latest?version=v0.2.0");
+  await paletteRun(page, "app.update.check");
+  const d = dialog(page);
+  await expect(d).toHaveAttribute("data-variant", "readyBusy", { timeout: 8000 });
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 940, height: 500 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const id of ["update-restart", "update-later"]) {
+      const box = await d.getByTestId(id).boundingBox();
+      if (!box) throw new Error(`${id} has no box at ${String(size.height)}`);
+      expect(box.y, `${id} at ${String(size.height)}`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${id} at ${String(size.height)}`).toBeLessThanOrEqual(size.height);
+    }
+    const list = d.getByTestId("update-busy-list");
+    expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  }
+});

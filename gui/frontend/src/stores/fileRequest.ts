@@ -150,8 +150,8 @@ export function confirmCloseFile(panelKey: string, tab: Tab): true | Promise<boo
 }
 
 /**
- * Asked before something the user does ends dirty edit sessions for good (archiving their
- * thread, removing its space with its threads archived), one file at a time: Save, Discard or
+ * Asked before something the user does ends dirty edit sessions for good (archiving or
+ * removing their thread, removing a space, restarting the app: stores/fileEditGuards.ts), one file at a time: Save, Discard or
  * Keep editing. Resolves true when every one was saved or discarded; false at the first Keep
  * editing or failed save, and then nothing is to happen. `why` says what ends them.
  */

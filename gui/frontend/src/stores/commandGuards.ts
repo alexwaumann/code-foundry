@@ -1,8 +1,9 @@
 /**
  * Questions the window asks before it runs a command for the user, before the daemon sees it:
  * work only this window holds that the command would end for good (a File tab's unsaved edits
- * when its thread is archived, stores/fileEditGuards.ts). The app's own callers run them
- * (runCommandForResult: buttons, menus, the palette, keys; removeSpace); a page's or a thread's
+ * when its thread is archived or removed, its space removed or the app restarted,
+ * stores/fileEditGuards.ts). The app's own callers run them (runCommandForResult: buttons,
+ * menus, the palette, keys; removeSpace and the update dialog's restart); a page's or a thread's
  * command does not, and what it ends is kept instead. A guard that says no stops the command
  * quietly, as declining a confirmation does.
  */

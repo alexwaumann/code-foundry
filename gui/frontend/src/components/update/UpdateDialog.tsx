@@ -134,14 +134,17 @@ function BusyThreads() {
   const ids = useCutOffThreadIds();
   if (ids.length === 0) return null;
   return (
-    <div className="mx-auto mt-3.5 max-w-[330px] rounded-lg border border-cf-divider px-3 py-2 text-left text-body-sm" data-testid="update-busy-threads">
+    <div className="mx-auto mt-3.5 flex min-h-0 w-full max-w-[330px] flex-col rounded-lg border border-cf-divider px-3 py-2 text-left text-body-sm" data-testid="update-busy-threads">
       <div className="mb-1 flex items-center gap-[7px] font-medium text-cf-warning-text" data-testid="update-busy-heading">
         <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />
         {busyHeading(ids.length)}
       </div>
-      {ids.map((id) => (
-        <BusyThread key={id} id={id} />
-      ))}
+      {/* About eight rows, then it scrolls; in a short window it is what gives up height, so the buttons stay in view. */}
+      <div className="max-h-40 min-h-0 overflow-y-auto" data-testid="update-busy-list">
+        {ids.map((id) => (
+          <BusyThread key={id} id={id} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -255,7 +258,8 @@ export function UpdateDialog() {
       }}
     >
       <DialogContent
-        className="max-w-[400px] border-cf-divider px-6 pt-[26px] pb-[18px] text-center text-body-sm"
+        // A column no taller than the window below its 14vh top: the busy list shrinks first, then it scrolls.
+        className="flex max-h-[calc(86vh-16px)] max-w-[400px] flex-col overflow-y-auto border-cf-divider px-6 pt-[26px] pb-[18px] text-center text-body-sm"
         data-testid="update-dialog"
         data-state-name={st?.state ?? "unknown"}
         data-variant={v?.variant ?? "waiting"}

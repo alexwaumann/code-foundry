@@ -33,6 +33,8 @@ place, so the draft went with no question. The comment there still named `resetT
     away: `stores/fileEditGuards.ts`, run by a new command-guard registry (`stores/commandGuards.ts`).
   - removing a space with its threads archived (`spaceActions.removeSpace`).
 - Removing a thread still drops its drafts (`dropPanelDrafts`): removing is the user's word.
+  Since `unsaved-edits-remove-restart.md` the drop is asked about first (Save, Discard, Keep
+  editing), as archiving is; so are removing a space and restarting the app.
 - `unsavedTabs` and the dead comment are gone.
 
 `guardCommand` answers `true` at once when no guard asks, so a command with no guard still reaches

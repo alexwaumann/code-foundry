@@ -57,8 +57,9 @@ all it needs from here.
   and can come from another window or the CLI, so `resetThreadPanels` keeps dirty tabs and
   leaves the panel open, for the user to find on return. Removing a thread is the user's
   explicit, destructive word, and nothing could reach its drafts after: they go.
-* **Memory only, on purpose.** Unsaved edits are lost on quit, and on Restart Now, whose
-  dialog does not list them. Nothing here is persisted or logged.
+* **Memory only, on purpose.** Unsaved edits are lost on quit. Restart Now (and every
+  app.restart or app.relaunch from the window) asks about each first since
+  `unsaved-edits-remove-restart.md`; the update dialog itself still lists nothing. Nothing here is persisted or logged.
 * **Only the window saves.** A draft is the user's to save: a thread's model must not land a
   half-typed one on disk. The GUI presents `file.save` itself, so its chord and palette entry
   never reach the daemon, and `Run` refuses everything that does: the CLI, a thread, a page's

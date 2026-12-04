@@ -4,7 +4,7 @@
  * commands_pane.go), invoked from the window as a key or the palette would.
  * See docs/notes/shell-15-spaces.md.
  */
-import { guardRemoveSpaceArchive } from "@/stores/fileEditGuards";
+import { guardRemoveSpace } from "@/stores/fileEditGuards";
 import { notify } from "@/lib/notify";
 import { errorMessage } from "@/api/stream";
 import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
@@ -94,8 +94,9 @@ export function moveSpace(id: string, index: number): Promise<LayoutCommandResul
  * Resolves whether it was removed.
  */
 export async function removeSpace(id: string, choice: RemoveChoice): Promise<boolean> {
-  // Archiving its threads ends their files' unsaved edits for good: asked first. Moving them keeps them.
-  if (choice.kind === "archive" && !(await guardRemoveSpaceArchive(id))) return false;
+  // Unsaved files it would end are asked about first: its threads' when it archives them, and
+  // either way the File tabs it closes (unlinked, or "Closes with thread" off).
+  if (!(await guardRemoveSpace(id, choice.kind === "archive"))) return false;
   try {
     const res = await invokeConfirmed("space.remove", removeSpaceArgs(id, choice), getUiContext(), undefined, { ask: () => Promise.resolve(true) });
     return res !== null;

@@ -10,6 +10,11 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 const relaunchApp = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/api/app", async (orig) => ({ ...(await orig<typeof import("@/api/app")>()), relaunchApp }));
 
+// Whether unsaved File-tab edits let a restart go (fileEditGuards.ts guardRestart): true at once
+// when nothing is dirty; a promise after the question.
+const guardRestart = vi.hoisted(() => vi.fn<() => true | Promise<boolean>>(() => true));
+vi.mock("./fileEditGuards", () => ({ guardRestart }));
+
 const getUpdateStatus = vi.hoisted(() => vi.fn());
 vi.mock("@/api/update", async (orig) => ({ ...(await orig<typeof import("@/api/update")>()), getUpdateStatus }));
 
@@ -105,6 +110,37 @@ describe("runUpdateAction('restart')", () => {
     expect(calls()).toEqual([["app.restart", true]]);
     expect(relaunchApp).not.toHaveBeenCalled();
     expect(useUpdateStore.getState()).toMatchObject({ restarting: null, error: "install v0.2.0: installer: exit status 1" });
+  });
+});
+
+describe("runUpdateAction with unsaved File-tab edits", () => {
+  it.each(["restart", "relaunch"] as const)("%s: Keep editing runs nothing and closes the dialog, so the file is in front", async (action) => {
+    useCommandsStore.setState({ commands: [cmd("app.restart"), cmd("app.relaunch")] });
+    guardRestart.mockReturnValueOnce(Promise.resolve(false));
+    await expect(runUpdateAction(action)).resolves.toBe(false);
+    expect(guardRestart).toHaveBeenCalledTimes(1);
+    expect(calls()).toEqual([]);
+    expect(useUpdateStore.getState()).toMatchObject({ dialogOpen: false, pending: null, restarting: null, error: null });
+  });
+
+  it("restart: once saved or discarded it restarts", async () => {
+    useCommandsStore.setState({ commands: [cmd("app.restart")] });
+    guardRestart.mockReturnValueOnce(Promise.resolve(true));
+    await expect(runUpdateAction("restart")).resolves.toBe(true);
+    expect(calls()).toEqual([["app.restart", true]]);
+    expect(useUpdateStore.getState().restarting).toEqual({ install: "" });
+  });
+
+  it("nothing dirty: the restart starts in the same tick", async () => {
+    useCommandsStore.setState({ commands: [cmd("app.restart")] });
+    const done = runUpdateAction("restart");
+    expect(useUpdateStore.getState().pending).toBe("restart");
+    await expect(done).resolves.toBe(true);
+  });
+
+  it("check and download ask nothing", async () => {
+    await runUpdateAction("download");
+    expect(guardRestart).not.toHaveBeenCalled();
   });
 });
 
