@@ -1,0 +1,50 @@
+[
+  {
+    "id": "542516c0-9506-4d41-98a4-4d1a7366dd29",
+    "kind": "userMessage",
+    "ordinal": 1,
+    "text": "Reply with the single word OK and nothin"
+  },
+  {
+    "id": "msg_011ChgQVXawaLR79PXcuVPJs/0",
+    "kind": "assistantText",
+    "ordinal": 2
+  },
+  {
+    "id": "turn-396c4b1b-263c-44b2-96ce-09677d7fda82",
+    "kind": "turnEnd",
+    "ordinal": 3
+  },
+  {
+    "id": "626b4c07-b127-4307-9127-13fc22c09f6d",
+    "kind": "userMessage",
+    "ordinal": 4,
+    "text": "/exit"
+  },
+  {
+    "id": "b7b0bfbb-b3a4-4a25-9f3d-af2b8b7a429d/t-1796374535998-2",
+    "kind": "assistantText",
+    "ordinal": 5
+  },
+  {
+    "id": "turn-a3d718b0-f9cf-4044-8778-43e03e8c97e0",
+    "kind": "turnEnd",
+    "ordinal": 6
+  },
+  {
+    "id": "3238e14f-db95-455d-ae04-c383bb4bb877",
+    "kind": "userMessage",
+    "ordinal": 7,
+    "text": "/context"
+  },
+  {
+    "id": "3836bc21-e488-4b8e-b28e-8796dc1285cb/t-1796374536366-4",
+    "kind": "assistantText",
+    "ordinal": 8
+  },
+  {
+    "id": "turn-5c181e76-58a0-4a0d-8bbc-765b9b4cb5be",
+    "kind": "turnEnd",
+    "ordinal": 9
+  }
+]

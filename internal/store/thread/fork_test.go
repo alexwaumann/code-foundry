@@ -370,7 +370,9 @@ func TestForkFromTurnRefusals(t *testing.T) {
 		{"compacted away", compacted, "turn-1", ErrFailedPrecondition, "the conversation was compacted after turn 1"},
 		{"another conversation", []string{transcriptRecord("x1", "", ""), transcriptRecord("y1", "x1", "mx")}, "turn-1",
 			ErrFailedPrecondition, "turn 1 is not in the thread's current Claude conversation"},
-		{"the next message not written yet", []string{transcriptRecord("u1", "", ""), transcriptRecord("a1", "u1", "m1")}, "turn-1",
+		// Turn 2's reply is there and its message is not. (A finished turn with no record
+		// at all is an unavailable local command: forkcut_test.go.)
+		{"the next message not written yet", []string{transcriptRecord("u1", "", ""), transcriptRecord("a1", "u1", "m1"), transcriptRecord("a2", "u2", "m2")}, "turn-1",
 			ErrFailedPrecondition, "the start of the turn after turn 1 is not in Claude's transcript yet"},
 	}
 	for _, tt := range tests {
