@@ -338,3 +338,30 @@ failed. The window is between `claudestream.Start` returning and `connMu.Lock`. 
 put there (only for the check), the old test failed 40 of 40 with the sweep's message and race
 stacks. The fixed test failed 0 of 240 runs with the sleep (12 processes) and 0 of 480 without it
 (24 processes).
+
+## TestPassUpPermissionRestart: the withdrawal's wording raced the shutdown
+
+`internal/store/thread`, seen in three of five local `make check` runs (2026-12-03): the
+passed-up permission item was cancelled, but as "withdrawn: the worker no longer asks it", not
+"the app restarted".
+
+Not the test: `Manager.Shutdown` sets `m.closed`, stops the runners and only then cancels
+`m.ctx`. Stopping the worker settles its permission request, and two paths then withdrew the
+lead's item with their own wording instead of leaving it for the next load:
+
+- `PassUp`'s last step ("the worker's prompt may have been answered between the look and the
+  registration") was still running when the test restarted: it saw the request gone and
+  withdrew the pass-up as "the worker no longer asks it". This is the one the test hit.
+- `requestSettled`'s goroutine skipped the withdrawal only when `m.ctx` was already cancelled;
+  run before the cancel it withdrew the item as "answered or withdrawn".
+
+So after a restart a user could read any of three lines on the lead's prompt.
+
+Fix: both paths return when `m.closed` is set (read after the request is seen gone, so a
+request that went because of the shutdown always finds it set). `PassUp` returns `ErrClosed`.
+The test is unchanged except that its failure prints the item's state and message.
+
+Verified: before, 4 failures in 24 processes at once running the test 40 times each; after, 0
+in the same setup running every `TestPassUpPermission*` test. With a 100 ms sleep before
+`m.cancel()` (only for the check) the `requestSettled` path failed 2 of 10 runs before and 0
+of 10 after.

@@ -313,7 +313,10 @@ func TestPassUpPermissionRestart(t *testing.T) {
 	}
 	q := passedPerms(e.items(lead.ID).Items)
 	if len(q) != 1 || q[0].Request.State != RequestCancelled || !strings.Contains(q[0].Request.Message, "restarted") {
-		t.Errorf("item after a restart = %+v", q)
+		t.Errorf("items after a restart = %d", len(q))
+		for _, it := range q {
+			t.Errorf("  %s: state %v, message %q", it.ID, it.Request.State, it.Request.Message)
+		}
 	}
 }
 
