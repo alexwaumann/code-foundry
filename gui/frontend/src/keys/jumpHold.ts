@@ -22,30 +22,32 @@ interface JumpHoldState {
 export const useJumpHoldStore = create<JumpHoldState>(() => ({ held: false }));
 
 /**
- * Whether cmd+1..9 jump to the sidebar's threads: not while the project picker is open, which
- * takes them for its rows. keys/bindings.ts handleKeyDown asks this before it runs a jump.
+ * The part of the jump's rule the ui store holds: no palette open (any page; the project picker
+ * takes cmd+1..9 for its rows, and every other page covers the sidebar) and no thread being renamed.
  */
-export function digitsJumpToThreads(ui: Pick<UiState, "palette">): boolean {
-  return !(ui.palette.open && ui.palette.page === "projects");
+function uiAllowsJump(ui: Pick<UiState, "palette" | "renamingThreadId">): boolean {
+  return !ui.palette.open && ui.renamingThreadId === null;
+}
+
+/** Whether a modal dialog is open over the window (components/ui/dialog.tsx; a popover is not one). */
+function modalOpen(doc: Document): boolean {
+  return doc.querySelector('[data-slot="dialog-content"][data-state="open"]') !== null;
 }
 
 /**
- * Whether the numbers may show: cmd+1..9 jump (digitsJumpToThreads), and nothing sits over the
- * sidebar or edits a row: no palette (any page; the project picker is one), no rename field.
+ * Whether cmd+1..9 jump to the sidebar's threads, and so whether their numbers may show: one
+ * rule for both, so a number on screen always means the key works and no number means it does
+ * not. Not with the palette open, a thread being renamed, or a modal dialog over the window.
+ * keys/bindings.ts handleKeyDown asks this before it runs a jump.
  */
-function hintsAllowed(ui: Pick<UiState, "palette" | "renamingThreadId">): boolean {
-  return digitsJumpToThreads(ui) && !ui.palette.open && ui.renamingThreadId === null;
-}
-
-/** Whether a modal dialog or sheet is open over the window (Radix marks an open one data-state="open"). */
-function modalOpen(doc: Document): boolean {
-  return doc.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]') !== null;
+export function digitsJumpToThreads(ui: Pick<UiState, "palette" | "renamingThreadId">, doc: Document = document): boolean {
+  return uiAllowsJump(ui) && !modalOpen(doc);
 }
 
 /** Whether the sidebar shows cmd+1..9's numbers now. */
 export function useJumpHintsOn(): boolean {
   const held = useJumpHoldStore((s) => s.held);
-  const allowed = useUiStore((s) => hintsAllowed(s));
+  const allowed = useUiStore((s) => uiAllowsJump(s));
   return held && allowed;
 }
 
@@ -66,7 +68,7 @@ export function installJumpHold(target: Window = window): () => void {
       if (e.repeat || timer !== null || useJumpHoldStore.getState().held) return;
       timer = setTimeout(() => {
         timer = null;
-        // A sheet or dialog over the window: cmd+1..9 would jump behind it.
+        // A dialog over the window: cmd+1..9 do not jump behind it (digitsJumpToThreads).
         if (!modalOpen(doc)) useJumpHoldStore.setState({ held: true });
       }, JUMP_HOLD_MS);
       return;

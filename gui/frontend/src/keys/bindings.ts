@@ -683,7 +683,8 @@ export function handleKeyDown(e: KeyboardEvent): void {
     else dismissUndo();
     return;
   }
-  // The project picker takes cmd+1..9 for its rows (the picker handles them itself).
+  // cmd+1..9 jump only where their numbers can show (keys/jumpHold.ts): not with the palette open (the
+  // project picker handles them itself for its rows), a thread being renamed, or a dialog over the window.
   if (!digitsJumpToThreads(useUiStore.getState()) && /^cmd\+[1-9]$/.test(chord)) return;
   const action = viewActionMap.get(chord);
   if (action) {

@@ -41,19 +41,20 @@ alone.
   the timer. A repeat keydown is ignored.
 - A pointer move without `metaKey` turns `held` off too: a safety net for a missed Meta keyup
   (another app had the keyboard when cmd was released).
-- When the timer fires over an open Radix dialog or sheet (`[role=dialog|alertdialog]
-  [data-state=open]`) nothing shows.
+- When the timer fires over an open dialog (`[data-slot=dialog-content][data-state=open]`)
+  nothing shows.
 
-`useJumpHintsOn()` is `held` and not suppressed: `digitsJumpToThreads(ui)` (the key
-handler's own test, shared with `handleKeyDown`: the project picker takes cmd+1..9), and no
-palette open (any page) and no rename in progress.
+One rule decides both the jump and the numbers: `digitsJumpToThreads(ui, doc)`
+(`keys/jumpHold.ts`), which `handleKeyDown` asks before it runs cmd+1..9 and which the
+numbers follow (`useJumpHintsOn()` is `held` and the rule's store half; the dialog half is
+read when the timer fires). A number on screen means the key works; no number means it does
+not. cmd+1..9 do not jump, and no number shows, with the palette open (any page; the project
+picker takes the digits for its rows), while a thread is being renamed, or with a dialog over
+the window. A popover is not a dialog here: the sidebar stays in view, so the numbers show
+and the jump works.
 
-Gotcha: cmd+1..9 still jumps with the command palette open, under a dialog or sheet, and
-during a rename (global view actions win in `handleKeyDown`; checked in the browser: cmd+3
-with the palette open selects the third thread and the palette stays). The agreed design
-hides the numbers there anyway, since the palette or sheet covers the sidebar and a rename is
-editing a row. Only the project picker case is one where the jump itself does not happen.
-The jump's behaviour was not changed.
+As first shipped (#970) the jump still ran in those three cases while the numbers were
+hidden; a user asked for the two to agree, so the jump is blocked there too.
 
 ## One order
 

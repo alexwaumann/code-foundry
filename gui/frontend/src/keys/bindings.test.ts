@@ -722,6 +722,29 @@ describe("handleKeyDown precedence", () => {
     expect(useUiStore.getState().selection).toEqual({ kind: "none" });
   });
 
+  it.each<[string, () => (() => void) | undefined]>([
+    ["the command palette open", () => { useUiStore.setState({ palette: { open: true, query: "", commandName: null, page: "commands", returnTo: "content" } }); return undefined; }],
+    ["a thread being renamed", () => { useUiStore.setState({ renamingThreadId: "s-1" }); return undefined; }],
+    ["a dialog over the window", () => {
+      const dialog = document.createElement("div");
+      dialog.setAttribute("data-slot", "dialog-content");
+      dialog.setAttribute("data-state", "open");
+      document.body.append(dialog);
+      return () => { dialog.remove(); };
+    }],
+  ])("cmd+1..9 do not jump with %s: their numbers are hidden there", (_name, arrange) => {
+    useUiStore.setState({ selection: { kind: "none" } });
+    const undo = arrange();
+    try {
+      const e = press(outside, { key: "1", code: "Digit1", metaKey: true });
+      expect(e.defaultPrevented).toBe(false);
+      expect(useUiStore.getState().selection).toEqual({ kind: "none" });
+    } finally {
+      undo?.();
+      useUiStore.setState({ renamingThreadId: null });
+    }
+  });
+
   it("cmd+b toggles the sidebar", () => {
     press(outside, { key: "b", code: "KeyB", metaKey: true });
     expect(useUiStore.getState().sidebarExpanded).toBe(false);
