@@ -27,7 +27,8 @@ const { runCommandForResult } = await import("./commands");
 const { answerConfirm, useConfirmStore } = await import("./confirm");
 const { useThreadsStore } = await import("./threads");
 const { resetLayout } = await import("./layout");
-const { handleKeyDown } = await import("@/keys/bindings");
+const { handleKeyDown, installKeybindings } = await import("@/keys/bindings");
+const { useUiStore } = await import("./ui");
 const { layoutOf, pane, row, seedLayout, space, tab } = await import("@/test/shellLayout");
 
 // Wednesday 2026-11-18, 2:12 PM local.
@@ -310,13 +311,89 @@ describe("keys while an undo toast shows", () => {
     return e;
   }
 
-  function field(): HTMLTextAreaElement {
-    document.body.innerHTML = `<div data-region="content"><div data-chord-yield><textarea></textarea></div></div>`;
-    const el = document.querySelector("textarea");
+  /** The thread prompt (a contenteditable textbox, as ProseMirror draws it). */
+  function field(): HTMLElement {
+    document.body.innerHTML = `<div data-region="content"><div data-chord-yield><div role="textbox" contenteditable="true" tabindex="0"></div></div></div>`;
+    const el = document.querySelector<HTMLElement>('[role="textbox"]');
     if (!el) throw new Error("no field");
     el.focus();
     return el;
   }
+
+  /** Adds `html` to the page and returns its first element. */
+  function add(html: string): HTMLElement {
+    document.body.insertAdjacentHTML("beforeend", html);
+    return document.body.lastElementChild as HTMLElement;
+  }
+
+  describe("left to what else owns the key", () => {
+    let uninstall: () => void = () => {};
+    beforeEach(async () => {
+      uninstall = installKeybindings();
+      await archiveThread("s-1", true);
+      invokeCommand.mockClear();
+    });
+    afterEach(() => {
+      uninstall();
+      useUiStore.setState({ renamingThreadId: null, palette: { open: false, query: "", commandName: null, page: "commands", returnTo: "content" } });
+      document.body.innerHTML = "";
+    });
+
+    it("cmd+z after the user typed in the field is the field's, every time, until a new toast", async () => {
+      const el = field();
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(press("z", true, el).defaultPrevented).toBe(false);
+      expect(press("z", true, el).defaultPrevented).toBe(false);
+      expect(undoShowing()).toBe(true);
+      expect(invoked()).toEqual([]);
+      // A new put-away's toast takes it again.
+      await archiveThread("s-2", true);
+      invokeCommand.mockClear();
+      expect(press("z", true, el).defaultPrevented).toBe(true);
+      expect(undoShowing()).toBe(false);
+    });
+
+    it("an edit before the toast showed does not count", async () => {
+      dismissUndo();
+      const el = field();
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      await archiveThread("s-2", true);
+      expect(press("z", true, el).defaultPrevented).toBe(true);
+    });
+
+    const layers: [string, () => void][] = [
+      ["a dialog", () => add('<div data-slot="dialog-content" data-state="open"></div>')],
+      ["the palette", () => add('<div data-slot="dialog-content" data-state="open" data-region="palette"></div>')],
+    ];
+    it.each(layers)("cmd+z and Escape with %s open are left alone", (_name, arrange) => {
+      const el = field();
+      arrange();
+      expect(press("z", true, el).defaultPrevented).toBe(false);
+      expect(press("Escape", false, el).defaultPrevented).toBe(false);
+      expect(undoShowing()).toBe(true);
+    });
+
+    const owners: [string, () => Element][] = [
+      ["an open menu", () => { const el = field(); add('<div role="menu" data-state="open"></div>'); return el; }],
+      ["a rename in progress", () => { useUiStore.setState({ renamingThreadId: "s-2" }); return add('<input data-testid="rename" />'); }],
+      ["a text field", () => add("<input />")],
+      ["a prompt with its card open (aria-controls)", () => { const el = field(); el.setAttribute("aria-controls", "card"); return el; }],
+      ["a terminal", () => add('<div data-terminal-host><textarea></textarea></div>').querySelector("textarea") as Element],
+    ];
+    it.each(owners)("Escape from %s is left alone", (_name, arrange) => {
+      const el = arrange();
+      expect(press("Escape", false, el).defaultPrevented).toBe(false);
+      expect(undoShowing()).toBe(true);
+    });
+
+    it.each<[string, () => Element]>([
+      ["a bare prompt", () => field()],
+      ["a pane's body", () => add('<div data-region="content"><div tabindex="0" data-testid="thread-pane-body"></div></div>').firstElementChild as Element],
+    ])("Escape from %s closes the toast", (_name, arrange) => {
+      expect(press("Escape", false, arrange()).defaultPrevented).toBe(true);
+      expect(undoShowing()).toBe(false);
+    });
+  });
 
   it("cmd+z runs Undo, from a focused prompt too", async () => {
     await snoozeThread("s-1", TOMORROW_9);

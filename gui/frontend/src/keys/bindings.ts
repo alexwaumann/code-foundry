@@ -41,7 +41,7 @@ import { presentFullscreen } from "@/shell/fullscreen";
 import { switchSpaceAt } from "@/shell/spaceActions";
 import { shellDrawn } from "@/stores/shellView";
 import { openNextNeedsPopup } from "@/stores/needs";
-import { dismissUndo, runUndo, UNDO_CHORD, undoShowing } from "@/stores/putAwayUndo";
+import { dismissUndo, noteFieldEdit, runUndo, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/putAwayUndo";
 import { notify } from "@/lib/notify";
 import { topModal } from "@/lib/modalFocus";
 import { chordFromEvent, normalizeChord, terminalYieldable } from "./chord";
@@ -702,11 +702,38 @@ function isEditable(el: Element | null): boolean {
   return editableText || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
 }
 
+/** An open layer that takes Escape for itself: a menu, a popover, a select's list. */
+const ESCAPE_LAYER = '[role="menu"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="select-content"][data-state="open"]';
+
+/**
+ * What has its own use for Escape where the keyboard is: a text field (the rename field, a
+ * deny reason, a find bar), a prompt with its completion or history card open (the editor
+ * names the card: aria-controls; a tab's names its panel), a docked ask ([data-keys-local]),
+ * and a terminal or the code editor, where Escape is the program's (vim).
+ */
+const ESCAPE_OWNER = 'input, textarea, select, [aria-controls]:not([role="tab"]), [data-keys-local], [data-terminal-host], [data-code-editor]';
+
+/**
+ * Whether the put-away Undo toast takes this cmd+z or Escape (docs/notes/put-away-undo.md,
+ * "Keys"). Neither under a dialog or the palette. cmd+z: from the untouched composer a
+ * put-away leaves, but not once the user has typed in a field since the toast showed (the
+ * field's undo is wanted then). Escape: only where nothing else on screen owns it (ESCAPE_LAYER,
+ * ESCAPE_OWNER, an inline rename); from a bare prompt or a pane body the toast takes it.
+ */
+function undoTakes(chord: string, target: Element | null): boolean {
+  if (topModal() !== null) return false;
+  if (chord === UNDO_CHORD) return !(undoFieldEdited() && (isEditable(target) || target?.closest("[data-terminal-host], [data-code-editor]")));
+  if (document.querySelector(ESCAPE_LAYER) !== null || useUiStore.getState().renamingThreadId !== null) return false;
+  return !target?.closest(ESCAPE_OWNER);
+}
+
 /**
  * Key precedence:
  *  0. While the put-away Undo toast shows (stores/putAwayUndo.ts): cmd+z runs its Undo and
- *     Escape closes it, before everything below, a focused text field, terminal or the palette
- *     included (cmd+z is otherwise the field's). With no undo toast, both go on as below.
+ *     Escape closes it, before everything below, a focused prompt or pane included; but not
+ *     under a dialog or the palette, not cmd+z once a field was typed in since the toast
+ *     showed, nor Escape where a menu, a field, a card or a terminal has a use for it (see
+ *     undoTakes). Otherwise both go on as below.
  *  1. A modal dialog on top (not the palette): only zoom, cmd+k over a page, and the few
  *     commands modalKey lets through run; nothing acts on the window behind it.
  *  2. Global view actions (cmd+k, cmd+b, cmd+1..9, ctrl+cmd+1..9,
@@ -728,7 +755,7 @@ export function handleKeyDown(e: KeyboardEvent): void {
   if (e.target instanceof Element && e.target.closest("[data-key-recorder]")) return;
   const chord = chordFromEvent(e);
   if (!chord) return;
-  if (undoShowing() && (chord === UNDO_CHORD || chord === "escape")) {
+  if (undoShowing() && (chord === UNDO_CHORD || chord === "escape") && undoTakes(chord, e.target instanceof Element ? e.target : null)) {
     e.preventDefault();
     e.stopPropagation();
     if (chord === UNDO_CHORD) runUndo();
@@ -837,7 +864,10 @@ function startWhenListed(e: KeyboardEvent, chord: string, shell = false): void {
 /** Installs the global key handler (capture phase, ahead of xterm). */
 export function installKeybindings(target: Window = window): () => void {
   target.addEventListener("keydown", handleKeyDown, { capture: true });
+  // A field typed in while the Undo toast shows keeps its own cmd+z (undoTakes).
+  target.addEventListener("input", noteFieldEdit, { capture: true });
   return () => {
     target.removeEventListener("keydown", handleKeyDown, { capture: true });
+    target.removeEventListener("input", noteFieldEdit, { capture: true });
   };
 }

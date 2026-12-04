@@ -61,10 +61,21 @@ putting away the thread a pane showed should not rearrange the window: the pane 
 
 ## Keys (keys/bindings.ts, "Key precedence" item 0)
 
-While an undo toast shows, cmd+z runs its Undo and Escape closes it, before everything else: view
-actions, a focused prompt or field, a terminal, the code editor and the palette. Only a keybinding
-recorder (settings) still captures first: it records chords literally. With no undo toast both keys
-do what they did. The native Edit menu's Undo item has cmd+z too; the page's preventDefault keeps
+While an undo toast shows, cmd+z runs its Undo and Escape closes it, before view actions and a
+focused prompt or pane, so a put-away is undone from the composer it leaves behind. Narrowed in
+`keys-dialogs.md` (`undoTakes`), where a fuzz pass found the toast taking both keys from everything
+for 5 s:
+
+- Neither key goes to the toast under a dialog or the palette.
+- cmd+z stays the toast's from the untouched composer, but once the user has typed in any field
+  since the toast showed (a window `input` event), it is the field's (or the terminal's, the code
+  editor's) again, until a newer toast.
+- Escape goes to the toast only where nothing else owns it: not with a menu, popover or select
+  open, an inline rename in progress, from a text field, a prompt with its card open, a docked
+  ask, a terminal or the code editor.
+
+A keybinding recorder (settings) still captures first: it records chords literally. With no undo
+toast both keys do what they did. The native Edit menu's Undo item has cmd+z too; the page's preventDefault keeps
 it from running, as for the other cmd chords the window handles.
 
 ## The pane a put-away keeps (internal/layout/keep_pane.go)
