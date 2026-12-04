@@ -216,4 +216,10 @@ describe("BoardSurface", () => {
     });
     expect(screen.getByTestId("ember-board-empty").textContent).toContain("Nothing on the board yet.");
   });
+
+  it("a board that failed to load: one period before Retrying, even when the error is a sentence", () => {
+    useEmberStore.setState({ board: null, error: "Code Foundry's daemon is not reachable." });
+    render(<BoardSurface />);
+    expect(board().textContent).toContain("Cannot load the board: Code Foundry's daemon is not reachable. Retrying…");
+  });
 });
