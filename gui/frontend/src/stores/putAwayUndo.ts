@@ -125,14 +125,28 @@ const ICONS = { snooze: AlarmClock, save: Bookmark, archive: Archive } as const;
 /** The put-away the toast showing would undo; null while none shows. */
 let showing: PutAway | null = null;
 
+/** A text field was edited while the toast showing shows: cmd+z there is the field's again (keys/bindings.ts). */
+let edited = false;
+
 /** Whether an undo toast shows (keys/bindings.ts gives it cmd+z and Escape then). */
 export function undoShowing(): boolean {
   return showing !== null;
 }
 
+/** An `input` event in the window (typing, paste, IME): while a toast shows, its cmd+z yields to the field from now on. */
+export function noteFieldEdit(): void {
+  if (showing) edited = true;
+}
+
+/** Whether a field was edited since the toast showing appeared. */
+export function undoFieldEdited(): boolean {
+  return edited;
+}
+
 /** Shows the undo toast for p, in place of one showing. */
 export function showUndo(p: PutAway, now = Date.now()): void {
   showing = p;
+  edited = false;
   notify({
     level: "neutral",
     id: UNDO_TOAST_ID,

@@ -41,8 +41,9 @@ import { presentFullscreen } from "@/shell/fullscreen";
 import { switchSpaceAt } from "@/shell/spaceActions";
 import { shellDrawn } from "@/stores/shellView";
 import { openNextNeedsPopup } from "@/stores/needs";
-import { dismissUndo, runUndo, UNDO_CHORD, undoShowing } from "@/stores/putAwayUndo";
+import { dismissUndo, noteFieldEdit, runUndo, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/putAwayUndo";
 import { notify } from "@/lib/notify";
+import { topModal } from "@/lib/modalFocus";
 import { chordFromEvent, normalizeChord, terminalYieldable } from "./chord";
 import { digitsJumpToThreads } from "./jumpHold";
 
@@ -80,7 +81,8 @@ export function nextAttention(): boolean {
 
 function togglePalette(): void {
   const ui = useUiStore.getState();
-  if (ui.palette.open) ui.closePalette();
+  // Closed: the keyboard goes back to what had it, as on Escape.
+  if (ui.palette.open) ui.closePalette(true);
   else ui.openPalette();
 }
 
@@ -349,6 +351,54 @@ function fieldYields(chord: string): CommandView | undefined {
   if (!terminalYieldable(chord) || editingChord(chord)) return undefined;
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
   return c && fieldYielded.has(c.name) ? c : undefined;
+}
+
+/** The view actions that run over any modal dialog: the window's zoom, which changes nothing behind it. */
+const modalZoom: ReadonlySet<string> = new Set(["cmd+=", "cmd+-", "cmd+0"].map((c) => normalizeChord(c) ?? c));
+
+/** The view actions that run while the command palette is open: cmd+k closes it, zoom. The rest act on the window behind it. */
+const paletteViewChords: ReadonlySet<string> = new Set([...modalZoom, normalizeChord("cmd+k") ?? "cmd+k"]);
+
+/** Commands whose chords run over any modal dialog: they act on the focused field or composer (a composer can sit in a dialog). */
+const modalAlways: ReadonlySet<string> = new Set(["dictation.toggle", "composer.history"]);
+
+/**
+ * Commands whose chords also run over a page modal (pageModal): the window's own pages and
+ * Find, so cmd+, closes Settings, cmd+/ closes Help, cmd+[ steps back out of a sheet and
+ * cmd+shift+n steps through the Needs you popups; and cmd+t, whose new terminal takes the
+ * keyboard and closes the sheet over it (docs/notes/settings-sheet.md).
+ */
+const modalPage: ReadonlySet<string> = new Set(["view.settings", "view.usage", "view.help", "view.back", "search.open", "thread.needs.next", "terminal.new"]);
+
+/** A modal that is one of the window's pages (a sheet: Settings, Themes, Usage, a Needs you popup; or Help): cmd+k opens the palette over it. */
+function pageModal(modal: Element): boolean {
+  return modal.matches('[data-size="sheet"], [data-testid="help-overlay"]');
+}
+
+/**
+ * A key while a modal dialog other than the palette is on top (lib/modalFocus.ts topModal).
+ * Nothing behind the dialog acts: only the zoom chords, cmd+k over a page modal, and the
+ * commands of modalAlways (and of modalPage over a page modal) run, from a text field only
+ * when its keys yield them (as fieldYields). Every other key is left to the dialog, unprevented.
+ */
+function modalKey(e: KeyboardEvent, chord: string, modal: HTMLElement): void {
+  const page = pageModal(modal);
+  const action = viewActionMap.get(chord);
+  if (action) {
+    if (modalZoom.has(chord) || (page && action.run === togglePalette)) {
+      e.preventDefault();
+      e.stopPropagation();
+      action.run();
+    }
+    return;
+  }
+  const c = commandBindings(useCommandsStore.getState().commands).get(chord);
+  if (!c || !(modalAlways.has(c.name) || (page && modalPage.has(c.name)))) return;
+  const target = e.target instanceof Element ? e.target : null;
+  if (isEditable(target) ? !terminalYieldable(chord) || editingChord(chord) : !chordFires(chord, target)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  startCommand(c);
 }
 
 /**
@@ -653,22 +703,56 @@ function isEditable(el: Element | null): boolean {
   return editableText || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
 }
 
+/** What handles F2 itself (a rename or edit of its own): handleKeyDown leaves the key to it. */
+const F2_OWNER = '[data-shell-list], [data-testid="space-tab"], [aria-keyshortcuts~="F2"], [data-keys-local]';
+
+/** An open layer that takes Escape for itself: a menu, a popover, a select's list. */
+const ESCAPE_LAYER = '[role="menu"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="select-content"][data-state="open"]';
+
+/**
+ * What has its own use for Escape where the keyboard is: a text field (the rename field, a
+ * deny reason, a find bar), a prompt with its completion or history card open (the editor
+ * names the card: aria-controls; a tab's names its panel), a docked ask ([data-keys-local]),
+ * and a terminal or the code editor, where Escape is the program's (vim).
+ */
+const ESCAPE_OWNER = 'input, textarea, select, [aria-controls]:not([role="tab"]), [data-keys-local], [data-terminal-host], [data-code-editor]';
+
+/**
+ * Whether the put-away Undo toast takes this cmd+z or Escape (docs/notes/put-away-undo.md,
+ * "Keys"). Neither under a dialog or the palette. cmd+z: from the untouched composer a
+ * put-away leaves, but not once the user has typed in a field since the toast showed (the
+ * field's undo is wanted then). Escape: only where nothing else on screen owns it (ESCAPE_LAYER,
+ * ESCAPE_OWNER, an inline rename); from a bare prompt or a pane body the toast takes it.
+ */
+function undoTakes(chord: string, target: Element | null): boolean {
+  if (topModal() !== null) return false;
+  if (chord === UNDO_CHORD) return !(undoFieldEdited() && (isEditable(target) || target?.closest("[data-terminal-host], [data-code-editor]")));
+  if (document.querySelector(ESCAPE_LAYER) !== null || useUiStore.getState().renamingThreadId !== null) return false;
+  return !target?.closest(ESCAPE_OWNER);
+}
+
 /**
  * Key precedence:
  *  0. While the put-away Undo toast shows (stores/putAwayUndo.ts): cmd+z runs its Undo and
- *     Escape closes it, before everything below, a focused text field, terminal or the palette
- *     included (cmd+z is otherwise the field's). With no undo toast, both go on as below.
- *  1. Global view actions (cmd+k, cmd+b, cmd+1..9, ctrl+cmd+1..9,
- *     zoom) always win (cmd+1..9 belong to the project picker while it is open).
- *  2. A focused terminal, a thread prompt's text ([data-chord-yield]) or the File tab's code
+ *     Escape closes it, before everything below, a focused prompt or pane included; but not
+ *     under a dialog or the palette, not cmd+z once a field was typed in since the toast
+ *     showed, nor Escape where a menu, a field, a card or a terminal has a use for it (see
+ *     undoTakes). Otherwise both go on as below.
+ *  1. A modal dialog on top (not the palette): only zoom, cmd+k over a page, and the few
+ *     commands modalKey lets through run; nothing acts on the window behind it.
+ *  2. Global view actions (cmd+k, cmd+b, cmd+1..9, ctrl+cmd+1..9,
+ *     zoom) win (cmd+1..9 belong to the project picker while it is open); with the palette
+ *     open, only cmd+k and zoom.
+ *  3. A focused terminal, a thread prompt's text ([data-chord-yield]) or the File tab's code
  *     editor consumes everything else, except cmd chords bound to commands (see
  *     terminalYields); the editor keeps its own (see codeEditorChords). In a terminal its
  *     own commands come first (see terminalCommand).
- *  3. A focused text field (palette input, rename field) consumes everything else, except
+ *  4. A focused text field (palette input, rename field) consumes everything else, except
  *     the cmd chords of the commands it yields to (back, forward, settings, dictation and
  *     search; see fieldYielded) outside the palette.
- *  4. F2 renames the selected thread (the cursor row inside the tree); command
- *     keybindings from CommandService.List for the current context.
+ *  5. Command keybindings from CommandService.List for the current context; then F2 renames
+ *     the selected thread (in the sidebar's list, a space tab or an editable plugin row, the
+ *     element's own F2 does; see F2_OWNER).
  */
 export function handleKeyDown(e: KeyboardEvent): void {
   if (e.isComposing || e.defaultPrevented) return;
@@ -676,11 +760,17 @@ export function handleKeyDown(e: KeyboardEvent): void {
   if (e.target instanceof Element && e.target.closest("[data-key-recorder]")) return;
   const chord = chordFromEvent(e);
   if (!chord) return;
-  if (undoShowing() && (chord === UNDO_CHORD || chord === "escape")) {
+  if (undoShowing() && (chord === UNDO_CHORD || chord === "escape") && undoTakes(chord, e.target instanceof Element ? e.target : null)) {
     e.preventDefault();
     e.stopPropagation();
     if (chord === UNDO_CHORD) runUndo();
     else dismissUndo();
+    return;
+  }
+  // A dialog over the window: nothing behind it acts (modalKey). The palette keeps the rules below.
+  const modal = topModal();
+  if (modal && !modal.matches('[data-region="palette"]')) {
+    modalKey(e, chord, modal);
     return;
   }
   // cmd+1..9 jump only where their numbers can show (keys/jumpHold.ts): not with the palette open (the
@@ -688,6 +778,8 @@ export function handleKeyDown(e: KeyboardEvent): void {
   if (!digitsJumpToThreads(useUiStore.getState()) && /^cmd\+[1-9]$/.test(chord)) return;
   const action = viewActionMap.get(chord);
   if (action) {
+    // Behind the palette only cmd+k (which closes it) and zoom: cmd+b, ctrl+cmd+1..9 would change the window under it.
+    if (useUiStore.getState().palette.open && !paletteViewChords.has(chord)) return;
     e.preventDefault();
     e.stopPropagation();
     action.run();
@@ -739,17 +831,19 @@ export function handleKeyDown(e: KeyboardEvent): void {
     }
     return;
   }
-  // In the tree, F2 renames the row under the cursor (Sidebar handles it).
-  if (chord === "f2" && !target?.closest('[role="tree"]') && beginRename()) {
-    e.preventDefault();
-    e.stopPropagation();
-    return;
-  }
   const cmd = commandBindings(useCommandsStore.getState().commands).get(chord);
   if (cmd && chordFires(chord, target)) {
     e.preventDefault();
     e.stopPropagation();
     startCommand(cmd);
+    return;
+  }
+  // F2 renames the selected thread, after a command the user bound to f2 (where a bare key fires:
+  // chordFires). Not where the keyboard is on something F2 renames itself: the sidebar's list (the
+  // row under its cursor; ThreadListbox), a space tab, an editable plugin row, a [data-keys-local].
+  if (chord === "f2" && !target?.closest(F2_OWNER) && beginRename()) {
+    e.preventDefault();
+    e.stopPropagation();
     return;
   }
   if (/^(cmd|ctrl|alt)\+/.test(chord)) startWhenListed(e, chord);
@@ -777,7 +871,10 @@ function startWhenListed(e: KeyboardEvent, chord: string, shell = false): void {
 /** Installs the global key handler (capture phase, ahead of xterm). */
 export function installKeybindings(target: Window = window): () => void {
   target.addEventListener("keydown", handleKeyDown, { capture: true });
+  // A field typed in while the Undo toast shows keeps its own cmd+z (undoTakes).
+  target.addEventListener("input", noteFieldEdit, { capture: true });
   return () => {
     target.removeEventListener("keydown", handleKeyDown, { capture: true });
+    target.removeEventListener("input", noteFieldEdit, { capture: true });
   };
 }

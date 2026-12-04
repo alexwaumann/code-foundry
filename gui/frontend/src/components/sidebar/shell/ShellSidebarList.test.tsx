@@ -263,6 +263,28 @@ describe("the shell sidebar list", () => {
     expect(screen.queryByTestId("needs-card")).toBeNull();
   });
 
+  it("F2 renames the row under the list's cursor, not the open thread, with the window's key handler installed", async () => {
+    const { installKeybindings } = await import("@/keys/bindings");
+    const uninstall = installKeybindings();
+    try {
+      act(() => {
+        useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
+      });
+      render(<ShellSidebarList bodyHeight={800} />);
+      list().focus();
+      fireEvent.keyDown(list(), { key: "Home" });
+      const cursor = useUiStore.getState().cursorKey;
+      expect(cursor).not.toBe("s:s-1");
+      fireEvent.keyDown(list(), { key: "F2" });
+      expect(useUiStore.getState().renamingThreadId).toBe(cursor?.replace(/^s:/, ""));
+    } finally {
+      uninstall();
+      act(() => {
+        useUiStore.setState({ renamingThreadId: null });
+      });
+    }
+  });
+
   it("drafts read as drafts with a thread row's lines: the place, the label or a placeholder, the mark; a click opens it, Discard ends it", async () => {
     render(<ShellSidebarList bodyHeight={800} />);
     const d1 = rowOf("d:d-1");

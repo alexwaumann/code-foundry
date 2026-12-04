@@ -175,6 +175,70 @@ describe("arg prompts", () => {
   });
 });
 
+describe("a pick while the palette closes (its exit animation keeps it on screen)", () => {
+  /** Two Enters before React draws the close: the second lands on the closing palette. */
+  function doubleEnter(): void {
+    const field = input();
+    act(() => {
+      fireEvent.keyDown(field, { key: "Enter" });
+      fireEvent.keyDown(field, { key: "Enter" });
+    });
+  }
+
+  it("a double Enter on a command runs it once", async () => {
+    await openPalette();
+    await type("refresh project");
+    doubleEnter();
+    await settle();
+    expect(invocationsOf("project.refresh")).toHaveLength(1);
+  });
+
+  it("a double Enter on an arg prompt's choice runs the command once", async () => {
+    await openPalette();
+    await type("set dark theme");
+    await enter();
+    expect(palette()?.dataset.mode).toBe("args");
+    doubleEnter();
+    await settle();
+    expect(invocationsOf("theme.set-dark").map((i) => i.args)).toEqual([{ theme: "nord" }]);
+  });
+
+  it("a double click on a choice runs the command once", async () => {
+    await openPalette();
+    await type("set dark theme");
+    await enter();
+    const option = within(palette() as HTMLElement).getAllByRole("option")[0] as HTMLElement;
+    act(() => {
+      fireEvent.click(option);
+      fireEvent.click(option);
+    });
+    await settle();
+    expect(invocationsOf("theme.set-dark")).toHaveLength(1);
+  });
+
+  it("a pick that reopens the palette (ui.palette.open) leaves the new opening free to pick", async () => {
+    listed.commands = [...COMMANDS, cmd("ui.palette.open", "Command Palette")];
+    await openPalette();
+    await type("command palette");
+    await enter();
+    expect(palette()).not.toBeNull();
+    expect(useUiStore.getState().palette.open).toBe(true);
+    await type("refresh project");
+    await enter();
+    expect(invocationsOf("project.refresh")).toHaveLength(1);
+  });
+
+  it("a command with an arg prompt still takes the second Enter: the prompt's", async () => {
+    await openPalette();
+    await type("create worktree");
+    await enter();
+    expect(palette()?.dataset.mode).toBe("args");
+    await type("feat/twice");
+    await enter();
+    expect(invocationsOf("worktree.create").map((i) => i.args)).toEqual([{ branch: "feat/twice" }]);
+  });
+});
+
 describe("opened on a command", () => {
   it("a NoPalette command a button names is asked for its args and runs, though the list never shows it", async () => {
     await openPalette();

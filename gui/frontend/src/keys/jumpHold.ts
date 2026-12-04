@@ -7,6 +7,7 @@
  * the page being hidden hides them at once; after a chord they wait for cmd to be pressed again.
  */
 import { create } from "zustand";
+import { topModal } from "@/lib/modalFocus";
 import { useUiStore } from "@/stores/ui";
 
 type UiState = ReturnType<typeof useUiStore.getState>;
@@ -29,9 +30,9 @@ function uiAllowsJump(ui: Pick<UiState, "palette" | "renamingThreadId">): boolea
   return !ui.palette.open && ui.renamingThreadId === null;
 }
 
-/** Whether a modal dialog is open over the window (components/ui/dialog.tsx; a popover is not one). */
+/** Whether a modal dialog is open over the window (lib/modalFocus.ts topModal; a popover is not one). */
 function modalOpen(doc: Document): boolean {
-  return doc.querySelector('[data-slot="dialog-content"][data-state="open"]') !== null;
+  return topModal(doc) !== null;
 }
 
 /**

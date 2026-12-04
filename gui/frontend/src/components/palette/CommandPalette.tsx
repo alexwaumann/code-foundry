@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { ChevronRight, CornerDownLeft } from "lucide-react";
 import type { CommandView, UiContextView } from "@/api/command";
 import { errorMessage } from "@/api/stream";
@@ -60,6 +60,13 @@ interface BodyProps {
   close: () => void;
 }
 
+/** Drops a key or click that reaches the palette after it closed (its exit animation keeps it mounted). */
+function swallowWhileClosing(e: SyntheticEvent): void {
+  if (useUiStore.getState().palette.open) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
 /** Palette contents for one opening. Remounted on every open (fresh state). */
 function PaletteBody({ initialQuery, initialCommand, initialContext, close }: BodyProps) {
   // Snapshot the context when the palette opens: that's what the user was looking at.
@@ -99,6 +106,8 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   };
 
   const pick = (c: CommandView) => {
+    // Closed already (a second Enter or click while it animates out): this opening has acted.
+    if (!useUiStore.getState().palette.open) return;
     // thread.new: the project picker replaces the model/effort prompts.
     if (presentInPalette(c.name)) {
       close();
@@ -151,7 +160,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   }, [fresh, available, prompt]);
 
   const submit = (raw: string) => {
-    if (!prompt) return;
+    if (!prompt || !useUiStore.getState().palette.open) return;
     const step = submitArg(prompt, raw);
     if (step.kind === "error") {
       setArgError(step.error);
@@ -411,8 +420,12 @@ export function CommandPalette() {
     >
       <DialogContent
         // The Find dialog and the finder's Text mode are wider (about 1000px, clamped to the window) and lay out their own bodies.
-        className={cn("overflow-hidden p-0", page === "search" || textMode ? "w-[min(1000px,calc(100vw-2rem))] max-w-none" : "max-w-xl")}
+        className={cn("overflow-hidden p-0 data-[state=closed]:pointer-events-none", page === "search" || textMode ? "w-[min(1000px,calc(100vw-2rem))] max-w-none" : "max-w-xl")}
         data-region="palette"
+        // Closed but still on screen while it animates out: a second Enter or click must not
+        // pick again (every page's pick runs once per opening).
+        onKeyDownCapture={swallowWhileClosing}
+        onClickCapture={swallowWhileClosing}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
         }}
