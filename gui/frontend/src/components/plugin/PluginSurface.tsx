@@ -5,7 +5,7 @@ import type { PluginStateView, ViewNode } from "@/api/plugin";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { runCommand } from "@/stores/commands";
+import { runCommand, useCommandsStore } from "@/stores/commands";
 import { runPluginAction, usePluginRegistryStore } from "@/stores/pluginRegistry";
 import { contextKey, getUiContext } from "@/stores/context";
 import { retitleTab, useCurrentTarget, type Tab } from "@/shell/host";
@@ -121,6 +121,16 @@ export function PluginSurface({ tab }: { tab: Tab }) {
   const show = useShowState(tab.kind, selection);
   // Turned off: its commands, the show command among them, left with it.
   const off = usePluginsStore((s) => s.byName[plugin]?.enabled === false);
+  // Just turned on: its show command is not listed until the commands re-list after the
+  // daemon registers them, so the opening bars meanwhile, not "Not available here". A
+  // failed plugin's commands are gone for good: that one still says so.
+  const showCommand = usePluginsStore((s) => surfaceManifestOf(tab.kind, s)?.showCommand ?? "");
+  const listed = useCommandsStore((s) => s.commands.some((c) => c.name === showCommand));
+  const coming =
+    usePluginsStore((s) => {
+      const p = s.byName[plugin];
+      return p?.enabled === true && p.state !== "failed";
+    }) && !listed;
 
   // One stream while the tab shows and the surface may show here.
   const watching = known && show !== "unavailable";
@@ -147,7 +157,7 @@ export function PluginSurface({ tab }: { tab: Tab }) {
       </div>
     );
   }
-  return <PluginSurfaceBody watchKey={watchKey} plugin={plugin} surface={surface} context={uiContext} unavailable={show === "unavailable"} off={off} />;
+  return <PluginSurfaceBody watchKey={watchKey} plugin={plugin} surface={surface} context={uiContext} unavailable={show === "unavailable" && !coming} off={off} />;
 }
 
 export interface PluginSurfaceBodyProps {

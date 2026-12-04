@@ -291,6 +291,20 @@ describe("PluginSurface's own states", () => {
     expect(invocationsOf("plugin.enable").map((i) => i.args)).toEqual([{ name: "hello" }]);
   });
 
+  it("just turned on, before its commands re-list: the opening bars, not Not available here; a failed plugin without them says Not available here", async () => {
+    usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: true, state: "running" }] }));
+    useCommandsStore.setState({ commands: daemon.commands.filter((c) => !c.name.startsWith("plugin.hello.")) });
+    render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
+    await tick();
+    expect(within(surface()).getByTestId("plugin-opening")).toBeTruthy();
+    expect(within(surface()).queryByTestId("plugin-unavailable")).toBeNull();
+    expect(within(surface()).queryByTestId("plugin-off")).toBeNull();
+    act(() => {
+      usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: true, state: "failed" }] }));
+    });
+    expect(within(surface()).getByTestId("plugin-unavailable")).toBeTruthy();
+  });
+
   it("a plugin turned off for its changed permissions says so", async () => {
     const reason = "its permissions changed: enable it again to review them";
     usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: false, state: "disabled", disabledReason: reason }] }));
