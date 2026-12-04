@@ -151,6 +151,15 @@ func (m *Manager) passUp(ctx context.Context, lead, worker, requestID string, au
 	// The worker's prompt may have been answered between the look and the registration.
 	if pu.kind != PassUpAsk {
 		if _, still, err := m.Pending(ctx, worker); err == nil && !slices.ContainsFunc(still, func(p PendingRequest) bool { return p.RequestID == pu.workerReq }) {
+			// Gone because the daemon is stopping (Shutdown sets closed, then stops the
+			// worker): the lead's item stays open and is withdrawn as lost to the restart
+			// when its log next loads, as requestSettled leaves it.
+			m.mu.Lock()
+			closed := m.closed
+			m.mu.Unlock()
+			if closed {
+				return PassUpResult{}, ErrClosed
+			}
 			m.withdrawPassUps(func(p *passUp) bool { return p.reqID == pu.reqID }, "withdrawn: the worker no longer asks it")
 			return PassUpResult{}, fmt.Errorf("%w: thread %s's request is no longer open", ErrFailedPrecondition, worker)
 		}
@@ -578,8 +587,14 @@ func (m *Manager) requestSettled(id string, it Item) {
 		what = "permission prompt"
 	}
 	go func() {
-		if m.ctx.Err() != nil {
-			return // shutting down: the lead's item is withdrawn when its log next loads
+		// Shutting down: the lead's item is withdrawn when its log next loads, as lost to
+		// the restart. closed, not m.ctx: Shutdown stops the runners (which settles their
+		// requests) before it cancels the context.
+		m.mu.Lock()
+		closed := m.closed
+		m.mu.Unlock()
+		if closed || m.ctx.Err() != nil {
+			return
 		}
 		m.withdrawPassUps(func(p *passUp) bool { return p.worker == id && p.kind != PassUpAsk && p.workerReq == req },
 			"withdrawn: the worker's "+what+" was answered or withdrawn")
