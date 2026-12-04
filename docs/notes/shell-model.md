@@ -70,7 +70,8 @@ when the first working version is whole. Nothing partial is released.
 - **The tab is the title.** The active tab shows its full name; others may shorten. A tooltip shows
   only a name that is cut off. Tabs go icon-only when the strip is tight. What a surface repeats in
   its own body is decided per surface; do not stack a second title band under the strip by default.
-- **Pull Requests and Projects are surfaces**, not sidebar rows. One of each per space.
+- **Pull Requests and Projects are surfaces**: one of each per space. Their sidebar rows (and rail
+  icons) run the page's command, which focuses its tab or opens one (`docs/notes/sidebar-page-rows.md`).
 - **The composer** is a tab. Each space has at most one EMPTY composer: New thread focuses it if
   the space has one, and otherwise opens one where a thread's own tab opens ("Where a thread's own
   tab opens", below), or in the pane whose "+" asked. Sending from a composer turns it into the
@@ -644,7 +645,7 @@ The free terminal in the home directory keeps its command (palette: New Terminal
 without a key of its own.
 
 Retired: cmd+shift+e (side panel), cmd+\ and cmd+alt+\ (panel split and its other group), the
-bindings for Show Pull Requests and Show Projects (the palette and "+" open them), and the old
+bindings for Show Pull Requests and Show Projects (the sidebar rows, the palette and "+" open them), and the old
 meaning of cmd+shift+[ and ] (previous and next thread).
 
 ## State

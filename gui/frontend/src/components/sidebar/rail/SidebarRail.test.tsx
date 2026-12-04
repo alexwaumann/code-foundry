@@ -40,6 +40,7 @@ const { useThreadStore } = await import("@/stores/thread");
 const { railGroupHeight } = await import("./railLook");
 const { applySearchActivity, useSearchActivityStore } = await import("@/stores/searchActivity");
 const { tooltipText } = await import("@/test/tooltip");
+const { DASHBOARD_KEY, dashboardResource } = await import("@/stores/gh");
 
 /**
  * The collapsed sidebar's rail (docs/notes/sidebar-rail.md): which icons it draws for which rows
@@ -98,7 +99,7 @@ beforeEach(async () => {
   useShellSidebarStore.setState({ needsCollapsed: false, activeCollapsed: false });
   resetNeeds();
   useSettingsStore.setState({ snapshot: null });
-  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread"), cmd("search.open", "Search Threads"), cmd("ui.palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("view.help", "Help"), cmd("view.settings", "Settings")] });
+  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread"), cmd("search.open", "Search Threads"), cmd("ui.palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("view.help", "Help"), cmd("view.settings", "Settings"), cmd("view.pullrequests", "Show Pull Requests"), cmd("view.projects", "Show Projects")] });
   useUiStore.setState({ selection: HOME, cursorKey: null, sidebarExpanded: false, workingCollapsed: false, snoozedCollapsed: true, archivedCollapsed: true });
   useProjectsStore.setState({ byId: { api: PROJECT } as never, order: ["api"] });
   setThreads(
@@ -448,6 +449,66 @@ describe("the rail's menu and footer", () => {
   });
 });
 
+describe("the rail's page buttons", () => {
+  const menuIds = () => [...screen.getByTestId("rail-menu").querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid")).filter((id) => id?.startsWith("rail-") && !id.endsWith("-mark"));
+  const setRequested = (n: number) => {
+    act(() => {
+      const reviewRequested = Array.from({ length: n }, (_, i) => ({ repoSlug: "o/r", number: i + 1, state: "open", headSha: "h", reviewRequests: [], latestReviews: [], updatedAtMs: 1 }));
+      dashboardResource.store.setState({ entries: { [DASHBOARD_KEY]: { data: { viewer: { login: "me" }, authored: [], reviewRequested, reviewed: [], recentlyMerged: [] } as never, error: null, loading: false } } });
+    });
+  };
+  afterEach(() => {
+    dashboardResource.store.setState({ entries: {} });
+  });
+
+  it("New thread, Pull Requests, Projects, then search, as the expanded menu orders them", () => {
+    show();
+    expect(menuIds()).toEqual(["rail-new-thread", "rail-pullrequests", "rail-projects", "rail-search"]);
+  });
+
+  it("icon only: the tooltip names the page, Pull Requests' adds its review count, no number on the rail", () => {
+    show();
+    expect(tooltipText(screen.getByTestId("rail-projects"))).toBe("Projects");
+    expect(tooltipText(screen.getByTestId("rail-pullrequests"))).toBe("Pull Requests");
+    cleanup();
+    setRequested(2);
+    show();
+    expect(tooltipText(screen.getByTestId("rail-pullrequests"))).toBe("Pull Requests · 2 to review");
+    expect(screen.getByTestId("rail-pullrequests").getAttribute("aria-label")).toBe("Pull Requests · 2 to review");
+    expect(screen.getByTestId("rail-menu").textContent).not.toMatch(/\d/);
+  });
+
+  it("a key the user bound follows the name; none by default", () => {
+    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "view.projects" ? { ...c, keybindings: ["cmd+alt+p"] } : c)) }));
+    show();
+    expect(tooltipText(screen.getByTestId("rail-projects"))).toBe("Projects ⌥⌘P");
+  });
+
+  it.each([
+    ["rail-pullrequests", "view.pullrequests"],
+    ["rail-projects", "view.projects"],
+  ])("%s runs %s, as the palette does", async (testId, command) => {
+    show();
+    fireEvent.click(screen.getByTestId(testId));
+    await settle();
+    expect(runs.at(-1)).toMatchObject({ name: command });
+  });
+
+  it.each([
+    ["Pull Requests", { kind: "view", name: "pullrequests" } as const, "rail-pullrequests"],
+    ["the Projects index", { kind: "view", name: "projects" } as const, "rail-projects"],
+    ["a project's page", { kind: "view", name: "projects", projectId: "api" } as const, "rail-projects"],
+  ])("on %s, its icon is current (aria-current, the selected fill)", (_case, selection, want) => {
+    show();
+    act(() => {
+      useUiStore.setState({ selection });
+    });
+    const cur = [...screen.getByTestId("rail-menu").querySelectorAll('[aria-current="page"]')].map((e) => e.getAttribute("data-testid"));
+    expect(cur).toEqual([want]);
+    expect(screen.getByTestId(want).className).toContain("bg-cf-sidebar-row-selected");
+  });
+});
+
 describe("an icon behaves as its row", () => {
   it("a click opens the thread as a row click does (a Needs you icon too): thread.open", async () => {
     show();
@@ -518,9 +579,9 @@ describe("the selected thread on the rail", () => {
       const t = id === null ? tab("t-1", "prs") : tab("t-1", "thread", id, { key: `thread:${id}`, preview: id.startsWith("z") || id.startsWith("a") });
       await seedLayout(layoutOf([space(pane("p-1", [t], "t-1"), "p-1")], 2));
     });
-  /** Every element on the rail drawn as selected: thread icons by aria-selected, section icons by data-selected; each with the selected fill. */
+  /** Every element on the rail drawn as selected: thread icons by aria-selected, section icons by data-selected, the menu's page icons by aria-current; each with the selected fill. */
   const selectedOnRail = () => {
-    const els = [...rail().querySelectorAll<HTMLElement>('[aria-selected="true"], [data-selected]')];
+    const els = [...rail().querySelectorAll<HTMLElement>('[aria-selected="true"], [data-selected], [aria-current="page"]')];
     for (const el of els) expect(el.className).toContain("bg-cf-sidebar-row-selected");
     expect(rail().querySelectorAll(".bg-cf-sidebar-row-selected")).toHaveLength(els.length);
     return els.map((el) => el.getAttribute("data-row-key") ?? el.getAttribute("data-testid"));
@@ -532,12 +593,13 @@ describe("the selected thread on the rail", () => {
     ["working", "w-1", "rail-working"],
     ["snoozed", "z-1", "rail-snoozed"],
     ["archived", "a-1", "rail-archived"],
-    ["none", null, null],
+    // No thread: the focused tab is Pull Requests, so its menu icon is the one selected thing.
+    ["none", null, "rail-pullrequests"],
   ])("a selected thread in %s: only that element is selected", async (_section, id, selected) => {
     all();
     await focus(id);
     show();
-    expect(selectedOnRail()).toEqual(selected === null ? [] : [selected]);
+    expect(selectedOnRail()).toEqual([selected]);
     for (const s of ["working", "snoozed", "archived"]) {
       const tile = screen.getByTestId(`rail-${s}`);
       expect(tile.getAttribute("aria-current")).toBe(selected === tile.getAttribute("data-testid") ? "true" : null);

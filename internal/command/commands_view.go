@@ -193,8 +193,8 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Title:       "Show Pull Requests",
 			Description: "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.",
 			Category:    "View",
-			// No default chord since the shell (docs/notes/shell-model.md, "Keys": the palette and a
-			// pane's "+" open it); bindable in settings.
+			// No default chord since the shell (docs/notes/shell-model.md, "Keys": the sidebar's row,
+			// the palette and a pane's "+" open it); bindable in settings.
 			Args: []ArgSpec{pageFocusArg, openPaneArg},
 			Run:  pageTab(tabPRs),
 		},

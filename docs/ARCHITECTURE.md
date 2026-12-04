@@ -1180,8 +1180,8 @@ the new command goes without it, reported on its row.
   `code-foundry.panel` and `code-foundry.bottom` values to `ImportLegacy` once and draws from
   the answer; a failure offers Try again and Open without them. A daemon with no layout
   opens the update dialog (`SHELL_SINCE`, `lib/update.ts`; `docs/notes/shell-20-cutover.md`).
-* Sidebar (`components/sidebar/shell`; `docs/notes/shell-16-sidebar.md`): New thread and
-  search, then **Needs you** (the user's own threads that wait on them: a permission, a
+* Sidebar (`components/sidebar/shell`; `docs/notes/shell-16-sidebar.md`): New thread, Pull
+  Requests (with its review count), Projects and search, then **Needs you** (the user's own threads that wait on them: a permission, a
   question, a plan, a woken snooze; from every space or this one,
   `sidebar.needs_scope`, switched by one pill), **Active** (this space's pinned threads, its
   composer drafts, then errors and finished turns, then idle ones), and the collapsible footers
@@ -1206,7 +1206,8 @@ the new command goes without it, reported on its row.
   `docs/notes/no-sidebar-override-1-gui.md`; nothing in the GUI shows whether a thread's
   Claude runs: its composer always sends, starting looks like working, a stopped thread
   reads as its status: `docs/notes/hide-connection-state.md`.
-* Pages are tabs, one of each per space (`view.pullrequests`, `view.projects`, a pane's "+"):
+* Pages are tabs, one of each per space (`view.pullrequests`, `view.projects`: the sidebar's
+  rows and rail icons, a pane's "+", the palette; `docs/notes/sidebar-page-rows.md`):
   the Pull Requests page, and the Projects tab, whose location is in its params: an index of
   projects and workspaces by last activity that drills into a project's page (its checkouts
   table and details) or a workspace's page (`docs/notes/projects-redesign-1-index.md`); a

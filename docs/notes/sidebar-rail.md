@@ -12,7 +12,7 @@ rounds (real-app renders with injected DOM); this records what was built and why
   rail. The persisted store still reads an old `sidebarVisible`, so a sidebar that was hidden loads
   as the rail; nothing else migrates.
 - `components/sidebar/Sidebar.tsx` draws `SidebarExpanded` or `rail/SidebarRail`.
-- The rail, top to bottom: the menu pane (New thread, search), Ember's flame (when its row would
+- The rail, top to bottom: the menu pane (New thread, Pull Requests, Projects, search), Ember's flame (when its row would
   show), Needs you (at most four icons tall), Active (the height left), then pinned to the bottom
   Working / Snoozed / Archived (each while its section would show), a pending update's tile, the
   palette, usage and settings buttons and the daemon's dot.
