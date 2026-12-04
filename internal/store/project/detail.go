@@ -549,6 +549,9 @@ func mergeFiles(committed, uncommitted []nameStatus, counts map[string]numstat, 
 	for _, ns := range uncommitted {
 		put(ns, true)
 	}
+	for _, ns := range uncommitted {
+		foldRename(byPath, ns)
+	}
 	for _, p := range untracked {
 		if _, ok := byPath[p]; !ok {
 			byPath[p] = &FileChange{Path: p, Status: "?", Uncommitted: true}
@@ -569,6 +572,32 @@ func mergeFiles(committed, uncommitted []nameStatus, counts map[string]numstat, 
 		return out[:DetailFilesMax], true
 	}
 	return out, false
+}
+
+// foldRename merges an uncommitted rename (ns) with the branch's committed entry for
+// its old path, so a file the branch changed and the working tree then renamed is one
+// entry, not two. The committed entry is dropped only when nothing uncommitted is at
+// the old path (a file re-created there keeps its own entry), and the new path takes
+// over what the branch did to it: added on the branch stays A under the new name;
+// renamed on the branch keeps the branch's source, or is M when the working tree
+// renamed it back. A copy (C) keeps its source, so it is left alone.
+func foldRename(byPath map[string]*FileChange, ns nameStatus) {
+	if ns.status != "R" || ns.oldPath == "" {
+		return
+	}
+	prev, f := byPath[ns.oldPath], byPath[ns.path]
+	if prev == nil || prev.Uncommitted || f == nil {
+		return
+	}
+	delete(byPath, ns.oldPath)
+	switch {
+	case prev.Status == "A":
+		f.Status, f.OldPath = "A", ""
+	case prev.OldPath == ns.path:
+		f.Status, f.OldPath = "M", ""
+	case prev.OldPath != "":
+		f.OldPath = prev.OldPath
+	}
 }
 
 func sameDetail(a, b WorktreeDetail) bool {
