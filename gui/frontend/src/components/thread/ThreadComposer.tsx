@@ -295,7 +295,7 @@ export function ThreadComposer({
   const attach = (files: File[]) => {
     if (transcriptMissing) return;
     const added = addAttachments(draftKey, files);
-    editorRef.current?.insertChips(added.map((a) => ({ id: a.id, name: a.file.name })));
+    editorRef.current?.insertChips(added.map((a) => ({ id: a.id, name: a.name })));
   };
   const refocus = () => editorRef.current?.focus();
   const editorEmpty = text.trim() === "" && !hasAttachments;

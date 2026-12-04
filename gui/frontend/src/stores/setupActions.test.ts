@@ -88,7 +88,7 @@ describe("Edit", () => {
     const d = getDraft("repo-a");
     expect(d).toMatchObject({ model: "sonnet", effort: "low", permission: "accept-edits", worktree: { kind: "new" }, base: "origin/dev", projects: ["repo-a"], workspace: "", primary: "repo-a", phase: "idle", error: "git says no", notice: null });
     // Read back, so nothing uploads again; the chip follows the attachment's new id.
-    expect(d.attachments.map((a) => [a.file.name, a.stagedPath])).toEqual([["shot.png", "/att/shot.png"]]);
+    expect(d.attachments.map((a) => [a.name, a.stagedPath])).toEqual([["shot.png", "/att/shot.png"]]);
     expect(d.text).toBe(`Fix ${chip(d.attachments[0]?.id ?? "")} please`);
   });
 
@@ -310,7 +310,7 @@ describe("setupDraftJson", () => {
     const { parseSetupDraft } = await import("@/lib/setupDraft");
     const { emptyDraft } = await import("./compose");
     const file = new File(["x"], "shot.png", { type: "image/png" });
-    const d = { ...emptyDraft, text: "go", model: "sonnet", base: "origin/dev", attachments: [{ id: "a1", file, kind: "image" as const, url: "", stagedPath: "/att/1", pages: null, thumb: null }] };
+    const d = { ...emptyDraft, text: "go", model: "sonnet", base: "origin/dev", attachments: [{ id: "a1", name: "shot.png", type: "image/png", size: 1, file, kind: "image" as const, url: "", stagedPath: "/att/1", pages: null, thumb: null }] };
     expect(parseSetupDraft(setupDraftJson({ kind: "project", projectId: "repo-a" }, d))).toMatchObject({
       target: { kind: "project", projectId: "repo-a" },
       text: "go",

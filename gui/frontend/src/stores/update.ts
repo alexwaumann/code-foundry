@@ -6,6 +6,7 @@ import { invokeCommand, isUnknownCommand } from "@/api/command";
 import { errorMessage } from "@/api/stream";
 import { getUpdateStatus, type UpdateEventView, type UpdateStatusView } from "@/api/update";
 import { predatesShell, predatesTunnel, type Restarting } from "@/lib/update";
+import { beforeRestart } from "./beforeRestart";
 import { invokeConfirmed, refreshCommands, useCommandsStore } from "./commands";
 import { getUiContext } from "./context";
 import { useHealthStore } from "./health";
@@ -101,6 +102,8 @@ const actionCommands: Record<Exclude<UpdateAction, "restart">, string> = {
  * from the command list, or NotFound) gets daemon.restart and the host's own Relaunch.
  */
 async function restartApp(): Promise<void> {
+  // What must be saved first is (the drafts, after the attachments being staged).
+  await beforeRestart();
   const ctx = getUiContext();
   const commands = useCommandsStore.getState().commands;
   const known = commands.length === 0 || commands.some((c) => c.name === "app.restart");

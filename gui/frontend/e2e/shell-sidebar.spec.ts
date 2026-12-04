@@ -227,8 +227,9 @@ test("a draft sent with an attachment becomes the thread, even when another draf
   await page.keyboard.type("Keep me");
   await paneA.getByTestId("composer-input").click();
   await page.keyboard.type("Ship it");
-  await paneA.getByTestId("composer-file-input").setInputFiles([{ name: "shot.png", mimeType: "image/png", buffer: PNG }]);
+  // The file uploads as it is picked, and the send waits for that upload.
   await mockPost("attachments/hold?on=true");
+  await paneA.getByTestId("composer-file-input").setInputFiles([{ name: "shot.png", mimeType: "image/png", buffer: PNG }]);
   await paneA.getByTestId("composer-input").click();
   await page.keyboard.press("Enter");
   // While the file uploads, the user moves to the other draft and types there.

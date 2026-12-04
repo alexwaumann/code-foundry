@@ -10,8 +10,14 @@ vi.mock("./commands", async (orig) => ({ ...(await orig<typeof import("./command
 const listRefs = vi.hoisted(() => vi.fn());
 vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/project")>()), listRefs }));
 
+// Staging a pasted file waits for the test (a restart saves after it).
+const stages = vi.hoisted(() => [] as ((path: string) => void)[]);
+vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), stageAttachment: () => new Promise<string>((r) => stages.push(r)) }));
+
 const { CLEAR_MS, LABEL_MS, STORAGE_KEY, composerTextChanged, readStored, readStoredTexts, resetComposerDrafts, startComposerDrafts } = await import("./composerDrafts");
-const { clearDraft, getDraft, updateDraft, useComposeStore } = await import("@/stores/compose");
+const { addAttachments, clearDraft, getDraft, updateDraft, useComposeStore } = await import("@/stores/compose");
+const { beforeRestart } = await import("@/stores/beforeRestart");
+const { chipToken } = await import("@/lib/prompt");
 const { useThreadsStore } = await import("@/stores/threads");
 const { threadDraftKey } = await import("@/lib/threadDraft");
 const { resetLayout, useLayoutStore } = await import("@/stores/layout");
@@ -531,5 +537,153 @@ describe("a kept text's picks", () => {
     await seedLayout(DRAFTS([{ id: "d-1", label: "Fix" }]));
     stop = startComposerDrafts();
     expect(picksOf("draft:d-1")).toEqual(DEFAULTS);
+  });
+});
+
+describe("a kept composer's attachments", () => {
+  /** An attachment in hand: staged at `stagedPath`, or not yet (null). */
+  const att = (id: string, stagedPath: string | null, name = `${id}.png`) => ({
+    id,
+    name,
+    type: "image/png",
+    size: 68,
+    file: new File([new Uint8Array(68)], name, { type: "image/png" }),
+    kind: "image" as const,
+    url: `blob:${id}`,
+    stagedPath,
+    pages: null,
+    thumb: null,
+  });
+  /** What is stored of it. */
+  const rec = (id: string, path: string, name = `${id}.png`) => ({ id, path, name, type: "image/png", size: 68, kind: "image", pages: null });
+  /** A reload: the compose store starts empty and what was stored comes back. */
+  const reload = () => {
+    stop();
+    useComposeStore.setState({ drafts: {} });
+    resetComposerDrafts();
+    stop = startComposerDrafts();
+  };
+
+  beforeEach(() => {
+    stages.length = 0;
+  });
+
+  it("keeps a draft's and a thread's staged ones, a chip in the text or not, and puts them back from the record before their bytes", async () => {
+    await seedLayout(DRAFTS([{ id: "d-1", label: "see" }]));
+    useThreadsStore.setState({ byId: { "s-1": { id: "s-1", archivedAtMs: null } }, order: ["s-1"], loaded: true } as never);
+    stop = startComposerDrafts();
+    const text = `see ${chipToken("a1", "one.png")}`;
+    // a2's chip was deleted (its tile stays, so Undo brings the chip back); a3 is not staged yet.
+    updateDraft("draft:d-1", { text, attachments: [att("a1", "/att/1.png", "one.png"), att("a2", "/att/2.png"), att("a3", null)] });
+    updateDraft(threadDraftKey("s-1"), { text: "", attachments: [att("a4", "/att/4.png")] });
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(readStored()).toMatchObject({
+      texts: { "d-1": text },
+      threads: { "s-1": "" },
+      records: { texts: { "d-1": { attachments: [rec("a1", "/att/1.png", "one.png"), rec("a2", "/att/2.png")] } }, threads: { "s-1": { attachments: [rec("a4", "/att/4.png")] } } },
+    });
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "") as unknown;
+    expect(JSON.stringify(stored)).not.toContain("blob:");
+    reload();
+    expect(getDraft("draft:d-1").text).toBe(text);
+    expect(getDraft("draft:d-1").attachments).toMatchObject([
+      { id: "a1", name: "one.png", stagedPath: "/att/1.png", file: null, url: null },
+      { id: "a2", stagedPath: "/att/2.png", file: null },
+    ]);
+    expect(getDraft(threadDraftKey("s-1")).attachments).toMatchObject([{ id: "a4", stagedPath: "/att/4.png", file: null }]);
+  });
+
+  it("a draft of attachments alone: the first starts it, named by its file; it is kept; taking the last away clears it", async () => {
+    stop = startComposerDrafts();
+    updateDraft("web", { attachments: [att("a1", "/att/1.png", "shot.png")] });
+    composerTextChanged("t-c", "", "web");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const id = started();
+    expect(runs).toEqual([{ name: "composer.draft.start", args: { tab: "t-c", id, label: "shot.png" } }]);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(readStored()).toMatchObject({ texts: { [id]: "" }, records: { texts: { [id]: { attachments: [rec("a1", "/att/1.png", "shot.png")] } } } });
+    await act(async () => {
+      await seedLayout({ ...DRAFTS([{ id, label: "shot.png" }]), rev: 2 });
+    });
+    reload();
+    expect(getDraft(`draft:${id}`)).toMatchObject({ text: "", attachments: [{ id: "a1", name: "shot.png" }] });
+    updateDraft(`draft:${id}`, { attachments: [] });
+    composerTextChanged("t-c", id, "web");
+    await act(() => vi.advanceTimersByTimeAsync(CLEAR_MS * 2));
+    expect(runs.at(-1)).toEqual({ name: "composer.draft.clear", args: { draft: id } });
+  });
+
+  it("keeps a space's No project attachments, and puts them back with its text", async () => {
+    await seedLayout({ ...layoutOf([space(null, "", { id: "sp-a" })]), rev: 2 });
+    stop = startComposerDrafts();
+    updateDraft("home:", { attachments: [att("a1", "/att/1.png")] });
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(readStored()).toMatchObject({ spaces: { "sp-a": "" }, records: { spaces: { "sp-a": { attachments: [rec("a1", "/att/1.png")] } } } });
+    reload();
+    expect(getDraft("home:").attachments).toMatchObject([{ id: "a1", stagedPath: "/att/1.png", file: null }]);
+  });
+
+  it("keeps nothing for picks alone, or for attachments not staged yet, until one is", async () => {
+    await seedLayout(DRAFTS([{ id: "d-1", label: "x" }]));
+    stop = startComposerDrafts();
+    updateDraft("draft:d-1", { model: "m-opus", attachments: [att("a1", null)] });
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    updateDraft("draft:d-1", { attachments: [att("a1", "/att/1.png")] });
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(readStored().records.texts).toEqual({ "d-1": { picks: { model: "m-opus" }, attachments: [rec("a1", "/att/1.png")] } });
+  });
+
+  it("reads a document from before attachments were kept, and ignores attachments that are not well formed", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, texts: { "d-1": "Fix" }, records: { texts: { "d-1": { picks: { effort: "high" } } } } }));
+    expect(readStored().records.texts).toEqual({ "d-1": { picks: { effort: "high" } } });
+    const good = rec("a1", "/att/1.png");
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        v: 1,
+        texts: { "d-1": "Fix", "d-2": "", "d-3": "" },
+        records: {
+          texts: {
+            "d-1": { attachments: [good, good, { ...good, id: "bad id" }, { ...good, id: "a2", path: "" }, { ...good, id: "a3", kind: "video" }, { ...good, id: "a4", size: "big" }, { ...good, id: "a5", pages: 0 }, 4, null] },
+            // An empty text with nothing that makes it a draft is no draft.
+            "d-2": { picks: { effort: "high" }, attachments: "x" },
+            "d-3": { attachments: [{ ...good, id: "a6", kind: "pdf", pages: 3 }] },
+          },
+        },
+      }),
+    );
+    expect(readStored()).toMatchObject({
+      texts: { "d-1": "Fix", "d-3": "" },
+      records: { texts: { "d-1": { attachments: [good] }, "d-3": { attachments: [{ ...good, id: "a6", kind: "pdf", pages: 3 }] } } },
+    });
+    expect(readStored().texts).not.toHaveProperty("d-2");
+    expect(readStored().records.texts).not.toHaveProperty("d-2");
+  });
+
+  it("a restart from inside the app saves after the file pasted just before it is staged", async () => {
+    await seedLayout(DRAFTS([{ id: "d-1", label: "see" }]));
+    stop = startComposerDrafts();
+    act(() => {
+      addAttachments("draft:d-1", [new File([new Uint8Array(68)], "last.png", { type: "image/png" })]);
+    });
+    let saved = false;
+    const saving = beforeRestart().then(() => (saved = true));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(saved).toBe(false);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    stages[0]?.("/att/last.png");
+    // At once, not after the store's usual pause.
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await saving;
+    expect(readStored().records.texts["d-1"]?.attachments).toMatchObject([{ path: "/att/last.png", name: "last.png" }]);
+  });
+
+  it("the page going away writes what it has at once", () => {
+    stop = startComposerDrafts();
+    useThreadsStore.setState({ byId: { "s-1": { id: "s-1", archivedAtMs: null } }, order: ["s-1"], loaded: true } as never);
+    updateDraft(threadDraftKey("s-1"), { text: "typed just now" });
+    window.dispatchEvent(new Event("pagehide"));
+    expect(readStored().threads).toEqual({ "s-1": "typed just now" });
   });
 });

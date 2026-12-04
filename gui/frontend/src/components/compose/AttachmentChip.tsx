@@ -72,9 +72,9 @@ export function AttachmentChip({ id, label, selected, editor }: { id: string; la
   const draftKey = useContext(TagDraftContext);
   const att = useComposeStore((s) => s.drafts[draftKey]?.attachments.find((a) => a.id === id));
   const pdf = (att?.kind ?? kindFromName(label)) === "pdf";
-  const accent = useAccent(pdf ? undefined : att?.url);
-  const name = att?.file.name ?? label;
-  const size = att ? formatAttachmentSize(att.file.size) : "";
+  const accent = useAccent(pdf ? undefined : (att?.url ?? undefined));
+  const name = att?.name ?? label;
+  const size = att ? formatAttachmentSize(att.size) : "";
   const detail = pdf && att?.pages != null ? pageCount(att.pages) : size;
   const what = pdf ? "PDF" : "Image";
   // A removed attachment says so in its tooltip; a cut name shows in full there, and a PDF's size (the chip shows pages).

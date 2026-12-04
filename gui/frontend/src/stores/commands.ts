@@ -4,6 +4,7 @@ import { confirmationOf, confirmButtonLabel, invokeCommand, listCommands, type C
 import { invalidateOnTransportError } from "@/api/endpoint";
 import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
 import { errorMessage, isAbort } from "@/api/stream";
+import { beforeRestart, isRestart } from "./beforeRestart";
 import { guardCommand } from "./commandGuards";
 import { confirmPresenter, requestConfirm, secondStagePresenter, type ConfirmPresenter } from "./confirm";
 import { contextKey, getUiContext } from "./context";
@@ -124,6 +125,8 @@ export async function invokeConfirmed(
   let confirmed = opts.asked === true;
   for (let stage = 0; ; stage++) {
     try {
+      // A restart waits for what must be saved first (the drafts' attachments being staged).
+      if (isRestart(name)) await beforeRestart();
       const sent = confirmed || opts.signal ? invokeCommand(name, ctx, callArgs, undefined, { confirmed, ...(opts.signal ? { signal: opts.signal } : {}) }) : invokeCommand(name, ctx, callArgs);
       return await sent;
     } catch (err) {

@@ -40,7 +40,7 @@ async function routePaths(draftKey: string, editorRef: RefObject<PromptEditorHan
   const { attach, insert } = splitDroppedPaths(paths);
   if (insert.length > 0) editorRef.current?.insertPlain(pathsAsText(insert));
   const added = await addAttachmentPaths(draftKey, attach);
-  editorRef.current?.insertChips(added.map((a) => ({ id: a.id, name: a.file.name })));
+  editorRef.current?.insertChips(added.map((a) => ({ id: a.id, name: a.name })));
 }
 
 /** The attributes that make an element a native drop target with this id (the Wails runtime reads them). */
