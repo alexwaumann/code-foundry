@@ -3,6 +3,7 @@ import { FileQuestion, FileX, Folder, Pencil, SquareArrowOutUpRight, TriangleAle
 import { canEdit, readFile, readFileTail, type FileReadView } from "@/api/files";
 import type { SupportedLanguages } from "@pierre/diffs";
 import type { CodeFileEdit } from "@/components/code/CodeFile";
+import { hasLongLine } from "@/components/code/longLines";
 import { draftText, type EditorHandle } from "@/lib/codeEditor";
 import { FinderIcon } from "@/components/icons/AppIcon";
 import { usePanelKey } from "@/shell/panelKeyContext";
@@ -131,6 +132,7 @@ export function FileTab({ target }: { target: FileTarget }) {
   const previewing = kind !== null && modes !== null && mode !== SOURCE.id;
   const text = file?.text ?? null;
   const lines = useMemo(() => (text === null ? 0 : lineCount(text)), [text]);
+  const longLine = useMemo(() => text !== null && hasLongLine(text), [text]);
   // What the body says for row two's meta (an image's size, a PDF's pages), for the file and mode it showed.
   const bodyKey = `${abs}\u0000${kind?.id ?? ""}\u0000${mode}`;
   const [bodyMeta, setBodyMeta] = useState<{ key: string; meta: ReactNode } | null>(null);
@@ -273,7 +275,7 @@ export function FileTab({ target }: { target: FileTarget }) {
         {editing && <EditStatus dirty={dirty} creating={creating} />}
         {meta && <HeaderMeta testId="file-meta">{meta}</HeaderMeta>}
         <span className="flex-1" />
-        {text !== null && (!previewing || kind.wrap === true) && <WrapToggle />}
+        {text !== null && (!previewing || kind.wrap === true) && <WrapToggle longLine={!previewing && longLine} />}
         {editing && (
           <EditButtons
             dirty={dirty}

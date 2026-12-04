@@ -6,6 +6,7 @@ import { useCodeTheme } from "@/lib/codeTheme";
 import { cn } from "@/lib/utils";
 import { useCodeViewStore } from "@/stores/codeView";
 import { CODE_SHADOW_CSS } from "./codeCss";
+import { hasLongLine } from "./longLines";
 import { useCodeHost } from "./useCodeHost";
 import "./code.css";
 
@@ -65,12 +66,14 @@ export interface CodeFileProps {
 /**
  * A highlighted file on @pierre/diffs with the house options: the app theme (lib/codeTheme),
  * no file header (callers draw their own outside it), line numbers on, wrap from the
- * codeView store. Read-only unless given `edit`.
+ * codeView store (never on a file with a line over WRAP_MAX_LINE). Read-only unless given `edit`.
  */
 export const CodeFile = memo(function CodeFile({ name, contents, lang, wrap, lineNumbers = true, selectedLines, edit, className }: CodeFileProps) {
   const { theme, themeType } = useCodeTheme();
   const storeWrap = useCodeViewStore((s) => s.wrap);
-  const overflow = (wrap ?? storeWrap) ? "wrap" : "scroll";
+  // A line too long for WebKit to wrap in time scrolls whatever the choice (longLines.ts).
+  const tooLong = useMemo(() => hasLongLine(contents), [contents]);
+  const overflow = (wrap ?? storeWrap) && !tooLong ? "wrap" : "scroll";
   const file = useMemo(() => (lang ? { name, contents, lang } : { name, contents }), [name, contents, lang]);
   const options = useMemo(
     (): FileOptions<undefined, undefined> => ({ theme, themeType, disableFileHeader: true, disableLineNumbers: !lineNumbers, overflow, unsafeCSS: CODE_SHADOW_CSS }),

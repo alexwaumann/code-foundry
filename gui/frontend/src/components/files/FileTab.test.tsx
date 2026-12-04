@@ -14,6 +14,7 @@ import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { detailKey, worktreeDetailResource } from "@/stores/worktreeDetail";
 import { fileOfTab, fileTab, type FileTarget } from "@/surfaces/fileTarget";
+import { tooltipText } from "@/test/tooltip";
 import { FileTab } from "./FileTab";
 
 // readFile answers from `files`; pdf.js does not run in jsdom (no canvas), so lib/pdf is a
@@ -290,6 +291,29 @@ describe("FileTab", () => {
     expect(tab().dataset.mode).toBe("source");
     fireEvent.click(within(screen.getByTestId("file-mode")).getByText("Rendered"));
     expect(await screen.findByTestId("file-markdown")).toBeTruthy();
+  });
+
+  it("a file with a line too long to wrap: the toggle is off and disabled, saying why; a short one's is on", async () => {
+    const { setWrap } = await import("@/stores/codeView");
+    const { WRAP_MAX_LINE } = await import("@/components/code/longLines");
+    setWrap(true);
+    files.set(`${CF}/dist/min.js`, { text: `${"x".repeat(WRAP_MAX_LINE + 1)}\n`, binary: false, mime: "text/javascript", size: WRAP_MAX_LINE + 2 });
+    const long = openIn("dist/min.js");
+    await screen.findByTestId("code-file");
+    const wrap = screen.getByTestId("file-wrap");
+    expect(wrap.getAttribute("aria-pressed")).toBe("false");
+    expect(wrap.getAttribute("aria-disabled")).toBe("true");
+    expect(tooltipText(wrap)).toBe("Wrap lines (off here: a line is over 50,000 characters)");
+    fireEvent.click(wrap);
+    // The stored choice is the reader's, untouched.
+    expect(localStorage.getItem("code-foundry.codeView")).toContain('"wrap":true');
+    long.unmount();
+    files.set(`${CF}/src/short.ts`, { text: "export const a = 1;\n", binary: false, mime: "text/typescript", size: 20 });
+    openIn("src/short.ts");
+    await screen.findByTestId("code-file");
+    expect(screen.getByTestId("file-wrap").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("file-wrap").hasAttribute("aria-disabled")).toBe(false);
+    setWrap(false);
   });
 
   it("a cut read counts its own lines as the first or the last ones, not the file's", async () => {
