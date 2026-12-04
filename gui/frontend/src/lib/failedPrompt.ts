@@ -104,7 +104,10 @@ function lineOf(r: Reason): string {
  * status counts only when it changed at or after the prompt (an older failure's status
  * says nothing about a prompt just sent). Subagent items, a wake message (the daemon's, not
  * the user's) and a message Claude has not read yet never qualify; a message never sent is
- * passed over (its bubble has Re-send and Cancel; the prompt before it may still qualify); nor does anything while
+ * passed over (its bubble has Re-send and Cancel; the prompt before it may still qualify). One
+ * that came after the prompt's turn ended (a start that failed for it: the daemon marks that
+ * message not sent) takes the failure after it, the status included, as its own; a steer not
+ * sent inside the prompt's turn leaves them to the prompt. Nor does anything qualify while
  * prompts are docked, the transcript is gone or the thread's setup did not finish.
  */
 export function failedPrompt(input: FailedPromptInput): FailedPrompt | null {
@@ -116,6 +119,10 @@ export function failedPrompt(input: FailedPromptInput): FailedPrompt | null {
   let error: string | null = null;
   let apiError: string | null = null;
   let turnFailed: string | null = null;
+  // unsent: a message never sent is behind us; a turn end before it means the failure
+  // collected so far is that message's (its start failed), not the prompt's.
+  let unsent = false;
+  let statusOurs = true;
   for (let i = order.length - 1; i >= 0; i--) {
     const it = byId[order[i] ?? ""];
     if (!it || it.parentToolUseId !== "") continue;
@@ -134,13 +141,20 @@ export function failedPrompt(input: FailedPromptInput): FailedPrompt | null {
         error = it.text;
         break;
       case "turnEnd":
+        if (unsent) {
+          error = apiError = turnFailed = null;
+          unsent = statusOurs = false;
+        }
         if (!it.interrupted && (it.isError || shortSubtype(it.subtype) !== "")) turnFailed ??= it.subtype;
         break;
       case "user": {
         if (it.wake || it.delivery === "queued") return null;
         // Never sent: its own bubble offers Re-send and Cancel (docs/notes/cancel-queued-messages.md); the notice is for the prompt before it.
-        if (it.delivery === "unsent") break;
-        const fresh = status === "error" && input.statusChangedAtMs !== null && it.createdAtMs !== null && input.statusChangedAtMs >= it.createdAtMs;
+        if (it.delivery === "unsent") {
+          unsent = true;
+          break;
+        }
+        const fresh = statusOurs && status === "error" && input.statusChangedAtMs !== null && it.createdAtMs !== null && input.statusChangedAtMs >= it.createdAtMs;
         const reason = reasonOf(error, apiError, turnFailed, fresh ? input.statusReason : null);
         return reason ? { itemId: it.id, ordinal: it.ordinal, line: lineOf(reason) } : null;
       }

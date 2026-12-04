@@ -263,26 +263,43 @@ func TestSendWhileClosingWaits(t *testing.T) {
 }
 
 // A start that fails: Send still returns the accepted item; an error item follows;
-// the status is error "did not start" and the thread stays stopped. The next message
-// tries again.
+// the status is error "did not start" and the thread stays stopped. Claude never got the
+// message, so it is not sent (Unsent, not Queued), and once the cause is gone Re-send
+// delivers it as a new message and drops the old one (a fuzz pass found it refused as
+// "already read by Claude").
 func TestSendSpawnFailure(t *testing.T) {
 	tests := []struct {
 		name string
 		// breakIt makes the next start fail; fixIt undoes it.
 		breakIt, fixIt func(e *env, s Thread)
 		wantText       string
+		// atOnce: the start fails before Send returns, so its answer is not sent already.
+		atOnce bool
 	}{
 		{
 			name:     "worktree gone",
 			breakIt:  func(e *env, _ Thread) { mustRename(e.t, e.home, e.home+".gone") },
 			fixIt:    func(e *env, _ Thread) { mustRename(e.t, e.home+".gone", e.home) },
 			wantText: "Claude did not start: failed precondition: working directory ",
+			atOnce:   true,
 		},
 		{
 			name:     "claude missing",
 			breakIt:  func(e *env, _ Thread) { e.restart(func(o *Options) { o.Claude = "/nonexistent/claude" }) },
 			fixIt:    func(e *env, _ Thread) { e.restart() },
 			wantText: "Claude did not start: spawn claude: ",
+			atOnce:   true,
+		},
+		{
+			name: "claude never answers its handshake",
+			breakIt: func(e *env, _ Thread) {
+				e.restart(func(o *Options) {
+					o.Env = append(o.Env, "CF_FAKE_CLAUDE_INIT_GATE="+initGate(e.t).path) // never opened
+					o.StartTimeout = 500 * time.Millisecond
+				})
+			},
+			fixIt:    func(e *env, _ Thread) { e.restart() },
+			wantText: "Claude did not start: no answer to the initialize handshake",
 		},
 		{
 			name: "claude exits before its handshake",
@@ -306,6 +323,9 @@ func TestSendSpawnFailure(t *testing.T) {
 			if err != nil || it.Text != "lost" {
 				t.Fatalf("send: %+v, %v", it, err)
 			}
+			if tt.atOnce && (!it.Unsent || it.Queued) {
+				t.Errorf("Send answered queued %v unsent %v, want not sent", it.Queued, it.Unsent)
+			}
 			got := e.waitFor(s.ID, "stopped with an error", func(s Thread) bool {
 				return stopped(s) && s.Status == StatusError
 			})
@@ -322,14 +342,63 @@ func TestSendSpawnFailure(t *testing.T) {
 			if n := kindCount(items, KindError); n != 1 {
 				t.Errorf("%d error items", n)
 			}
+			if got, _ := e.itemByID(s.ID, it.ID); !got.Unsent || got.Queued {
+				t.Errorf("the message: queued %v unsent %v, want not sent", got.Queued, got.Unsent)
+			}
 
 			tt.fixIt(e, s)
-			if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "retry"}); err != nil {
-				t.Fatal(err)
+			sent, _, err := e.m.ResendMessage(e.ctx(), s.ID, it.ID)
+			if err != nil {
+				t.Fatalf("re-send: %v", err)
 			}
 			e.waitFor(s.ID, "started", func(s Thread) bool { return s.State == StateConnected && s.Status != StatusError })
+			if _, ok := e.itemByID(s.ID, it.ID); ok {
+				t.Error("the old message stayed after its re-send")
+			}
+			if got, ok := e.itemByID(s.ID, sent.ID); !ok || got.Text != "lost" || got.Unsent {
+				t.Errorf("the re-sent message: %+v, %v", got, ok)
+			}
 		})
 	}
+}
+
+// The message of a start that failed is the user's to take back: Cancel removes it. One
+// another thread sent is marked not sent too, and stays that thread's (cancel.go).
+func TestFailedStartTakeBack(t *testing.T) {
+	e := newEnv(t)
+	s := e.create(CreateOptions{NoProject: true, InitialPrompt: "first"})
+	e.waitItems(s.ID, "the first turn", turnCount(1))
+	if err := e.m.Close(e.ctx(), s.ID); err != nil {
+		t.Fatal(err)
+	}
+	other := e.stopped("other")
+	mustRename(t, e.home, e.home+".gone")
+	mine, err := e.m.Send(e.ctx(), s.ID, Message{Text: "mine"})
+	if err != nil || !mine.Unsent {
+		t.Fatalf("send: %+v, %v", mine, err)
+	}
+	if _, err := e.m.CancelMessage(e.ctx(), s.ID, mine.ID); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	if _, ok := e.itemByID(s.ID, mine.ID); ok {
+		t.Error("the cancelled message stayed")
+	}
+	theirs, err := e.m.Send(e.ctx(), s.ID, Message{Text: "theirs", ByThreadID: other.ID, Reply: ReplyNone})
+	if err != nil || !theirs.Unsent {
+		t.Fatalf("send from another thread: %+v, %v", theirs, err)
+	}
+	if _, err := e.m.CancelMessage(e.ctx(), s.ID, theirs.ID); err == nil || !strings.Contains(err.Error(), "not by you") {
+		t.Errorf("cancel another thread's message: %v, want refused as not yours", err)
+	}
+}
+
+func (e *env) itemByID(threadID, id string) (Item, bool) {
+	for _, it := range e.items(threadID).Items {
+		if it.ID == id {
+			return it, true
+		}
+	}
+	return Item{}, false
 }
 
 func mustRename(t *testing.T, from, to string) {

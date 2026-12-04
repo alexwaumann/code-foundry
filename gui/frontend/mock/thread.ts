@@ -166,7 +166,7 @@ const COMPACT_MS = 600;
 
 /**
  * The scripted conversation's states. servers: two background shells with two dev servers
- * listening beside them (mock/shells.ts scriptServers); crashed: Claude did not start for a message (its item, the error
+ * listening beside them (mock/shells.ts scriptServers); crashed: Claude did not start for a message (its item, not sent, the error
  * item and the daemon's process_ended turn end; mock/world.ts stops the thread with status
  * error "did not start").
  */
@@ -884,8 +884,9 @@ export class MockThreadLogs {
     if (state === "crashed") {
       // Like the daemon's Send to a stopped thread whose claude exited before the initialize
       // handshake: the message's item, the error item, and the turn end the daemon writes
-      // for a turn that never ran (turnclose.go closeOpenTurn).
-      const prompt = it({ case: "userMessage", value: CRASHED_PROMPT }, { at: ago(0, -3) });
+      // for a turn that never ran (turnclose.go closeOpenTurn). Claude never got the
+      // message: the daemon marks it not sent (lifecycle.go unsentStart).
+      const prompt = it({ case: "userMessage", value: { ...CRASHED_PROMPT, delivery: MessageDelivery.UNSENT } }, { at: ago(0, -3) });
       it({ case: "error", value: { text: `Claude did not start: exit code 1: ${CRASH_STDERR}` } }, { at: ago(0, -2) });
       it({ case: "turnEnd", value: { subtype: "process_ended", interrupted: true, durationMs: BigInt(1000) } }, { id: `turn-synth-${prompt.id ?? ""}`, at: ago(0, -2) });
       l.seq = l.items.length;

@@ -109,6 +109,28 @@ describe("failedPrompt", () => {
     // docs/notes/cancel-queued-messages.md: its own bubble has Re-send and Cancel; the notice is about the prompt before it.
     ["a not sent steer is passed over: Claude had replied to the prompt", () => input([user(), text("Looking now."), user("also this", { unsent: true }), error("Claude stopped unexpectedly (killed)")]), null],
     ["a not sent steer is passed over: the prompt before it got no reply", () => input([user(), tool(), user("also this", { unsent: true }), error("Claude stopped unexpectedly (killed)")]), STOPPED],
+    // A start that failed for a message sent after the prompt's turn ended: the daemon marks it not sent, and its failure
+    // (error, interrupted turn end, status) is its own, not the prompt's.
+    [
+      "a failed start's message not sent: the prompt before it had a reply",
+      () => input([user(), text("Done."), turnEnd(), user("next", { unsent: true }), error("Claude did not start: killed"), turnEnd({ subtype: "process_ended", interrupted: true })], { status: "error", statusReason: "did not start", statusChangedAtMs: LATER }),
+      null,
+    ],
+    [
+      "a failed start's message not sent: the prompt before it had no reply text",
+      () => input([user(), tool(), turnEnd(), user("next", { unsent: true }), error("Claude did not start: killed"), turnEnd({ subtype: "process_ended", interrupted: true })], { status: "error", statusReason: "did not start", statusChangedAtMs: LATER }),
+      null,
+    ],
+    [
+      "a failed start's message not sent alone",
+      () => input([user("next", { unsent: true }), error("Claude did not start: killed"), turnEnd({ subtype: "process_ended", interrupted: true })], { status: "error", statusReason: "did not start", statusChangedAtMs: LATER }),
+      null,
+    ],
+    [
+      "a failed start's message not sent after a prompt that failed itself: the prompt keeps its own",
+      () => input([user(), error("Claude did not start: killed"), turnEnd({ subtype: "process_ended", interrupted: true }), user("next", { unsent: true }), error("Claude did not start: killed"), turnEnd({ subtype: "process_ended", interrupted: true })]),
+      DID_NOT_START,
+    ],
     ["working: Claude starting again", () => input([user(), error("Claude did not start: killed")], { state: "starting" }), null],
     ["working: busy", () => input([user(), error("Claude did not start: killed")], { state: "connected", status: "busy" }), null],
     ["a busy status from a process that is gone means nothing", () => input([user(), error("Claude did not start: killed")], { state: "disconnected", status: "busy" }), DID_NOT_START],
