@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, type MouseEvent } from "react";
 import { Maximize2 } from "lucide-react";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { usePaneDragged } from "@/shell/drag/state";
 import { useTabDrag } from "@/shell/drag/draggable";
 import { enterFullscreen } from "@/shell/fullscreen";
 import type { PaneRect } from "@/shell/geometry/types";
+import { keepInView } from "@/shell/stripScroll";
 import { shellSurfaceOf } from "@/shell/surfaces/registry";
 import { useLayoutStore, usePane, useTab, type TabEntry } from "@/stores/layout";
 import { requestPaneFocus, takeFocusRequest, useShellViewStore } from "@/stores/shellView";
@@ -135,6 +136,15 @@ export function PaneRail({ paneId, rect, focused = false }: { paneId: string; re
   const tabIds = pane?.tabIds ?? [];
   const collapsed = pane?.collapsed ?? false;
   const listRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const active = pane?.active ?? "";
+  const tabsKey = tabIds.join(",");
+  // The selected icon in view when it changes or a tab comes or goes (more tabs than the rail has room for scroll).
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const el = scroller?.querySelector<HTMLElement>(`[data-testid="shell-rail-tab"][data-tab-id="${CSS.escape(active)}"]`);
+    if (scroller && el) keepInView(scroller, el, vertical);
+  }, [active, tabsKey, vertical]);
   const request = useShellViewStore((s) => (s.focusRequest.paneId === paneId ? s.focusRequest.seq : 0));
   useEffect(() => {
     // A focus request (a direction key, a collapse that left the focus here) puts the keyboard on the selected icon.
@@ -174,9 +184,23 @@ export function PaneRail({ paneId, rect, focused = false }: { paneId: string; re
           vertical ? "flex-col p-0.5" : "flex-row py-0.5 pr-1.5 pl-0.5",
         )}
       >
-        {tabIds.map((id) => (
-          <RailTab key={id} tabId={id} paneId={paneId} selected={id === pane?.active} vertical={vertical} />
-        ))}
+        {/*
+          More icons than room: they scroll here, and the divider and controls after them stay on the
+          rail. Not flex-1: with few icons the controls sit right under them. Its 1px padding keeps
+          an icon's focus ring from being cut.
+        */}
+        <div
+          ref={scrollerRef}
+          className={cn(
+            "-m-px flex min-h-0 min-w-0 items-center gap-1 p-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            vertical ? "flex-col overflow-x-hidden overflow-y-auto" : "flex-row overflow-x-auto overflow-y-hidden",
+          )}
+          data-testid="shell-rail-scroller"
+        >
+          {tabIds.map((id) => (
+            <RailTab key={id} tabId={id} paneId={paneId} selected={id === pane?.active} vertical={vertical} />
+          ))}
+        </div>
         {/* In a row of panes: a divider, then the controls under the icons. */}
         {vertical && <span aria-hidden className="my-0.5 h-px w-4 shrink-0 bg-cf-divider" />}
         {/*

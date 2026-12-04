@@ -5,6 +5,7 @@
  * `pane.move` (drop.ts). Null when the drop does nothing.
  */
 import { spaceDropCommands } from "@/shell/spaces";
+import type { ThreadsOpenAs } from "@/shell/threadsOpenAs";
 import type { LayoutState } from "@/stores/layout";
 import { dropCommand } from "./drop";
 import { groupGridSteps, groupSpaceCommands, type DropStep } from "./groupDrop";
@@ -38,7 +39,8 @@ export function dropPlan(source: DragSource, target: DropTarget | null, space: s
 /**
  * The commands a drop of the sidebar's selection runs (`ids`, two or more threads in display
  * order; docs/notes/sidebar-bulk-select.md): on the space tab `space`, one thread.space.move with
- * them; in the grid, each placed after the one before (groupDrop.ts). Null when it does nothing.
+ * them; in the grid, each placed after the one before (groupDrop.ts), under Threads open as Tabs
+ * only (`mode`). Null when it does nothing.
  */
 export function groupDropPlan(
   ids: readonly string[],
@@ -47,11 +49,12 @@ export function groupDropPlan(
   s: Pick<LayoutState, "panes" | "tabs" | "threads" | "defaultSpaceId">,
   spaceId: string,
   archived: (id: string) => boolean,
+  mode: ThreadsOpenAs = "tabs",
 ): DropPlan | null {
   if (space) {
     const commands = groupSpaceCommands(ids, space, s, archived);
     return commands ? { space, commands } : null;
   }
-  if (!target) return null;
+  if (!target || mode !== "tabs") return null;
   return { space: "", commands: groupGridSteps(ids, target, s, spaceId) };
 }

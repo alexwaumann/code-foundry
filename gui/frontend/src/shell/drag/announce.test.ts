@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancelledText, droppedText, groupText, headerDroppedText, headerOverText, overText, pickedUpText, type DragNames } from "./announce";
+import { cancelledText, droppedText, groupPickedUpText, groupText, headerDroppedText, headerOverText, overText, pickedUpText, type DragNames } from "./announce";
 import type { DragSource } from "./targets";
 
 const names: DragNames = {
@@ -47,5 +47,10 @@ describe("drag announcements", () => {
     expect(headerOverText(what, "archived", 3)).toBe("3 threads (Plan the trip and 2 more) is over the Archived header; dropping archives 3 threads.");
     expect(headerOverText("Thread Plan the trip", "snoozed", 1)).toBe("Thread Plan the trip is over the Snoozed header; dropping saves it for later.");
     expect(headerDroppedText(what, "snoozed")).toBe("3 threads (Plan the trip and 2 more) was dropped on the Snoozed header and saved for later.");
+  });
+
+  it("name only the places that take a dragged selection: no grid under Threads open as Panes or Single", () => {
+    expect(groupPickedUpText("3 threads (Plan the trip and 2 more)", true)).toBe("Picked up 3 threads (Plan the trip and 2 more). Move them over a pane, a strip, an edge, a space tab or the Archived or Snoozed header and release to drop them there, or press Escape to cancel.");
+    expect(groupPickedUpText("3 threads (Plan the trip and 2 more)", false)).toBe("Picked up 3 threads (Plan the trip and 2 more). Move them over a space tab or the Archived or Snoozed header and release to drop them there, or press Escape to cancel.");
   });
 });

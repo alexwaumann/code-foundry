@@ -239,6 +239,41 @@ test("a gutter between two collapsed panes drags the open panes on either side, 
   expect((resized[0]?.args.sizes ?? "").split(",").slice(1, 3).map(Number)).toEqual([0.2, 0.2]);
 });
 
+/** 26 file tabs of s-1's worktree: more than a rail at 1280x800 has room for. */
+const MANY: Tab[] = Array.from({ length: 26 }, (_, i) => ({ id: `t-f-${String(i)}`, kind: "file", thread: "s-1", params: { project: "repo-cf", base: CF, path: `notes/n${String(i)}.md` }, title: `n${String(i)}.md` }));
+
+/** Whether `inner` lies inside `outer` (viewport px, half a pixel of slack). */
+async function inside(page: Page, inner: string, outer: string): Promise<boolean> {
+  const [a, b] = [await page.locator(inner).boundingBox(), await page.locator(outer).boundingBox()];
+  if (!a || !b) throw new Error(`no box for ${a ? outer : inner}`);
+  return a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.x + a.width <= b.x + b.width + 0.5 && a.y + a.height <= b.y + b.height + 0.5;
+}
+
+// A rail with more tabs than room: its icons scroll, the selected one in view; Expand and Full screen stay on the rail.
+for (const shape of ["row", "column"] as const) {
+  test(`a collapsed pane with many tabs keeps Expand and Full screen on its rail (${shape})`, async ({ page }) => {
+    const last = MANY.at(-1)?.id ?? "";
+    const many = collapsed(pane("p-a", MANY, last));
+    const root: Node =
+      shape === "row"
+        ? { t: "split", id: "s-r", dir: "row", kids: [many, pane("p-m", [thread("s-1")])], sizes: [0.3, 0.7] }
+        : { t: "split", id: "s-r", dir: "row", kids: [pane("p-m", [thread("s-1")]), { t: "split", id: "s-c", dir: "col", kids: [many, pane("p-b", [diff("s-1")])], sizes: [0.5, 0.5] }], sizes: [0.5, 0.5] };
+    await seed(root, "p-m");
+    await openShell(page, 1280, 800);
+    const rail = '[data-testid="shell-rail"][data-pane-id="p-a"]';
+    await expect(page.locator(rail)).toHaveAttribute("data-orientation", shape === "row" ? "vertical" : "horizontal");
+    for (const control of ["shell-rail-expand", "shell-rail-fullscreen"]) expect(await inside(page, `${rail} [data-testid="${control}"]`, rail)).toBe(true);
+    // The icons scroll, the selected (last) one in view.
+    const scroller = page.locator(`${rail} [data-testid="shell-rail-scroller"]`);
+    const sc = await scroller.evaluate((el) => ({ w: el.scrollWidth - el.clientWidth, h: el.scrollHeight - el.clientHeight }));
+    expect(shape === "row" ? sc.h : sc.w).toBeGreaterThan(0);
+    expect(await inside(page, `${rail} [data-testid="shell-rail-tab"][data-tab-id="${last}"]`, `${rail} [data-testid="shell-rail-scroller"]`)).toBe(true);
+    await page.locator(`${rail} [data-testid="shell-rail-expand"]`).click();
+    await expect(paneEl(page, "p-a")).toBeVisible();
+    await expect.poll(storedCollapsed).toEqual([]);
+  });
+}
+
 /** SHOTS=<dir>: a pane collapsed in a row and in a column (before: open), the strip's button, dark and light. */
 for (const scheme of ["dark", "light"] as const) {
   test(`shell collapse screenshots (${scheme})`, async ({ page }, info) => {

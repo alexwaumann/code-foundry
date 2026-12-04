@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -10,6 +10,7 @@ import { afterRev } from "@/shell/commands";
 import { useSpaceDropTarget } from "@/shell/drag/state";
 import { moveSpace, renameSpace, switchSpace } from "@/shell/spaceActions";
 import { reorderIndex } from "@/shell/spaces";
+import { keepInView } from "@/shell/stripScroll";
 import { useLayoutStore } from "@/stores/layout";
 import { openRemoveSpaceDialog } from "@/stores/removeSpaceDialog";
 import { useNeedsBySpace, useNeedsScope } from "@/stores/shellList";
@@ -175,6 +176,12 @@ function SpaceTab({ spaceId, current, count, only, renaming, onRename }: SpaceTa
   );
 }
 
+/** Scrolls the strip so the space's tab shows. */
+function showTab(strip: HTMLElement | null, spaceId: string): void {
+  const el = strip?.querySelector<HTMLElement>(`[data-testid="space-tab"][data-space-id="${window.CSS.escape(spaceId)}"]`);
+  if (strip && el) keepInView(strip, el, false);
+}
+
 /**
  * The space tabs of the top bar, in their order: a quiet row, the current one a solid accent pill. A switch is
  * instant: nothing here animates.
@@ -182,7 +189,9 @@ function SpaceTab({ spaceId, current, count, only, renaming, onRename }: SpaceTa
  * with Needs you in every space (sidebar.needs_scope "all") no tab has one; with it in this space
  * only, every tab but the current one shows its own. The sidebar collapsed to its rail changes nothing.
  * Dragging one to another place moves it there (space.move); the new order shows until the
- * daemon's commit arrives, so the tab does not jump back.
+ * daemon's commit arrives, so the tab does not jump back. More tabs than room scroll sideways (no
+ * scrollbar drawn; a plain mouse wheel scrolls them too), and the current one, or the one being
+ * renamed, is kept in view.
  */
 export function SpaceTabs({ renaming, onRenaming }: { renaming: string; onRenaming: (id: string) => void }) {
   const stored = useLayoutStore((s) => s.spaceOrder);
@@ -192,6 +201,30 @@ export function SpaceTabs({ renaming, onRenaming }: { renaming: string; onRenami
   const [moved, setMoved] = useState<readonly string[] | null>(null);
   const order = moved ?? stored;
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const stripRef = useRef<HTMLDivElement>(null);
+  const shown = renaming || current;
+  const shownRef = useRef(shown);
+  const orderKey = order.join(",");
+  // The current tab (or the one being renamed) in view when it changes or a space comes or goes.
+  useLayoutEffect(() => {
+    shownRef.current = shown;
+    showTab(stripRef.current, shown);
+  }, [shown, orderKey]);
+  // And when the window makes the strip narrower or wider (only then: a scroll by hand stays).
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    let width = strip.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (strip.clientWidth === width) return;
+      width = strip.clientWidth;
+      showTab(strip, shownRef.current);
+    });
+    ro.observe(strip);
+    return () => {
+      ro.disconnect();
+    };
+  }, []);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const id = String(active.id);
     const index = over ? reorderIndex(order, id, String(over.id)) : null;
@@ -208,7 +241,20 @@ export function SpaceTabs({ renaming, onRenaming }: { renaming: string; onRenami
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} autoScroll={false} onDragEnd={onDragEnd}>
       <SortableContext items={[...order]} strategy={horizontalListSortingStrategy}>
-        <div role="tablist" aria-label="Spaces" className="ml-2 flex min-w-0 items-center gap-1 overflow-hidden" data-testid="space-tabs">
+        {/* Not flex-1: the bar between "+" and the bell stays the window's drag band. The 1px padding keeps a tab's focus ring from being cut. */}
+        <div
+          ref={stripRef}
+          role="tablist"
+          aria-label="Spaces"
+          className="-mr-px ml-1.75 flex min-w-0 items-center gap-1 self-stretch overflow-x-auto px-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          data-testid="space-tabs"
+          onWheel={(e) => {
+            // A plain mouse wheel scrolls only up and down: sideways here. A trackpad sends deltaX itself.
+            const el = e.currentTarget;
+            if (e.deltaX !== 0 || e.deltaY === 0 || el.scrollWidth <= el.clientWidth) return;
+            el.scrollLeft += e.deltaY;
+          }}
+        >
           {order.map((id) => (
             <SpaceTab
               key={id}

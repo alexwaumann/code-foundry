@@ -120,6 +120,27 @@ test("dropped on a pane's edge, the split is made once and holds every one of th
   expect(splits).toHaveLength(1);
 });
 
+// Under Threads open as Panes a thread pane holds one thread: a selection would replace itself down
+// to the last thread, so the grid is no target for it (docs/notes/sidebar-bulk-select.md, "Grid drops").
+test("under Threads open as Panes a selection over a pane promises nothing and opens nothing", async ({ page }) => {
+  await mockPost("settings/external?layout.threads_open_as=panes");
+  await seed(pane("p-1", [thread("s-1")]));
+  await openShell(page);
+  const order = await selectThree(page);
+  const p = await box(page, '[data-testid="shell-pane"][data-pane-id="p-1"]');
+  for (const at of [{ x: p.x + p.width / 2, y: p.y + p.height / 2 }, { x: p.x + p.width - 30, y: p.y + p.height / 2 }]) {
+    await lift(page, order[1] ?? "", at);
+    await expect(page.getByTestId("shell-drag-count")).toHaveText("3");
+    await expect(page.getByTestId("shell-drop-preview")).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.getByTestId("shell-drag-shield")).toHaveCount(0);
+  }
+  expect((await invocations()).filter((i) => i.name === "thread.open" || i.name === "tab.move")).toEqual([]);
+  expect(await outline("sp-main")).toBe("[s-1]");
+  // The selection stays, for a drop that does take it.
+  for (const id of IDS) await expect(row(page, id)).toHaveAttribute("data-picked", "true");
+});
+
 test("dropped on a space tab, every one moves there and the window stays", async ({ page }) => {
   await seed(pane("p-1", [thread("s-1")]), pane("p-r", [thread("s-2")]));
   await openShell(page);
