@@ -19,7 +19,7 @@ func (f *Fake) Rename(_ context.Context, id, name string) (project.Project, erro
 	snap := f.snap
 	f.mu.Unlock()
 	if !ok {
-		return project.Project{}, fmt.Errorf("%w: project %q", project.ErrNotFound, id)
+		return project.Project{}, fmt.Errorf("%w: no project %q", project.ErrNotFound, id)
 	}
 	name, err := project.CheckName(snap, id, name)
 	if err != nil {

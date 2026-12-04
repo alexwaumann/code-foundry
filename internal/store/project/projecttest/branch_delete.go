@@ -20,7 +20,7 @@ func (f *Fake) DeleteBranch(_ context.Context, o project.DeleteBranchOptions) (p
 	}
 	r, ok := f.projects[o.ProjectID]
 	if !ok {
-		return project.DeleteBranchResult{}, fmt.Errorf("%w: project %q", project.ErrNotFound, o.ProjectID)
+		return project.DeleteBranchResult{}, fmt.Errorf("%w: no project %q", project.ErrNotFound, o.ProjectID)
 	}
 	if err := notGit(r); err != nil {
 		return project.DeleteBranchResult{}, err

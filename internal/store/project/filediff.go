@@ -48,7 +48,7 @@ func (g *Git) gitWorktree(projectID, path string) (*projectState, *wtSlot, strin
 	}
 	st, slot := g.project(projectID), g.slot(projectID, path)
 	if st == nil || slot == nil {
-		return nil, nil, "", fmt.Errorf("%w: worktree %q in project %q", ErrNotFound, path, projectID)
+		return nil, nil, "", errNoWorktree(path, projectID)
 	}
 	if err := requireGit(st.meta.Load()); err != nil {
 		return nil, nil, "", err

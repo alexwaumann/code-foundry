@@ -21,7 +21,7 @@ func (f *Fake) SetIncludeIgnored(_ context.Context, id string, patterns []string
 	r, ok := f.projects[id]
 	f.mu.Unlock()
 	if !ok {
-		return project.Project{}, fmt.Errorf("%w: project %q", project.ErrNotFound, id)
+		return project.Project{}, fmt.Errorf("%w: no project %q", project.ErrNotFound, id)
 	}
 	patterns, err := project.CleanIncludes(patterns)
 	if err != nil {

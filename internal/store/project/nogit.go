@@ -81,7 +81,7 @@ func requireGit(m *projectMeta) error {
 func (g *Git) InitGit(ctx context.Context, id string) (Project, error) {
 	st := g.project(id)
 	if st == nil {
-		return Project{}, fmt.Errorf("%w: project %q", ErrNotFound, id)
+		return Project{}, errNoProject(id)
 	}
 	m := st.meta.Load()
 	if m.Git || hasDotGit(m.Path) {

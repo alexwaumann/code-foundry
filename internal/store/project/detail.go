@@ -3,7 +3,6 @@ package project
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -150,7 +149,7 @@ func (g *Git) WorktreeDetail(ctx context.Context, projectID, path string) (Workt
 		path = real
 	}
 	if _, ok := g.Snapshot().Worktree(projectID, path); !ok {
-		return WorktreeDetail{}, fmt.Errorf("%w: worktree %q in project %q", ErrNotFound, path, projectID)
+		return WorktreeDetail{}, errNoWorktree(path, projectID)
 	}
 	if st := g.project(projectID); st != nil {
 		if err := requireGit(st.meta.Load()); err != nil {
@@ -179,7 +178,7 @@ func (g *Git) WorktreeDetail(ctx context.Context, projectID, path string) (Workt
 	d, cached = ds.cache[k]
 	ds.mu.Unlock()
 	if !cached {
-		return WorktreeDetail{}, fmt.Errorf("%w: worktree %q in project %q", ErrNotFound, path, projectID)
+		return WorktreeDetail{}, errNoWorktree(path, projectID)
 	}
 	return d, nil
 }

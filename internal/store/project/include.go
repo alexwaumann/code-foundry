@@ -41,7 +41,7 @@ func (g *Git) SetIncludeIgnored(ctx context.Context, id string, patterns []strin
 	defer g.renameMu.Unlock()
 	st := g.project(id)
 	if st == nil {
-		return Project{}, fmt.Errorf("%w: project %q", ErrNotFound, id)
+		return Project{}, errNoProject(id)
 	}
 	if !slices.Equal(st.meta.Load().IncludeIgnored, patterns) {
 		if err := g.storeIncludes(ctx, id, patterns); err != nil {
@@ -50,7 +50,7 @@ func (g *Git) SetIncludeIgnored(ctx context.Context, id string, patterns []strin
 		g.mu.Lock()
 		if g.projects[id] != st { // unregistered meanwhile (the cascade took the row)
 			g.mu.Unlock()
-			return Project{}, fmt.Errorf("%w: project %q", ErrNotFound, id)
+			return Project{}, errNoProject(id)
 		}
 		next := *st.meta.Load()
 		next.IncludeIgnored = patterns
@@ -61,7 +61,7 @@ func (g *Git) SetIncludeIgnored(ctx context.Context, id string, patterns []strin
 	}
 	r, ok := g.Snapshot().Project(id)
 	if !ok {
-		return Project{}, fmt.Errorf("%w: project %q", ErrNotFound, id)
+		return Project{}, errNoProject(id)
 	}
 	return r, nil
 }
@@ -86,7 +86,7 @@ func (g *Git) storeIncludes(ctx context.Context, id string, patterns []string) e
 		return fmt.Errorf("project: include patterns of %s: %w", id, err)
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return fmt.Errorf("%w: project %q", ErrNotFound, id)
+		return errNoProject(id)
 	}
 	return nil
 }

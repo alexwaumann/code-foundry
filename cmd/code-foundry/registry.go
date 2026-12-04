@@ -131,6 +131,12 @@ func (cl *cli) absPath(p string) (string, error) {
 	return filepath.Join(wd, p), nil
 }
 
+// relativeRef reports whether an id arg's value is written as a relative path: ".",
+// "..", or one starting "./" or "../".
+func relativeRef(v string) bool {
+	return v == "." || v == ".." || strings.HasPrefix(v, "./") || strings.HasPrefix(v, "../")
+}
+
 // argFlag is a flag.Value for one ArgSpec that remembers whether it was set, so unset
 // flags are omitted and the daemon applies defaults.
 type argFlag struct {
@@ -346,6 +352,13 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		v := f.value
 		if f.spec.GetType() == v1.ArgType_ARG_TYPE_PATH {
 			if v, err = cl.absPaths(v, f.spec.GetRepeatable()); err != nil {
+				return err
+			}
+		} else if f.spec.GetId() && relativeRef(v) {
+			// A project ref may be a path inside the project, which the daemon matches
+			// only when absolute: `--project .` from inside a repo. No other id kind takes
+			// a path, so for them such a value was never valid either way.
+			if v, err = cl.absPath(v); err != nil {
 				return err
 			}
 		}

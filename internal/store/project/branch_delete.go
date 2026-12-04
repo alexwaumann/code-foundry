@@ -41,10 +41,13 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 	var res DeleteBranchResult
 	st := g.project(o.ProjectID)
 	if st == nil {
-		return res, fmt.Errorf("%w: project %q", ErrNotFound, o.ProjectID)
+		return res, errNoProject(o.ProjectID)
 	}
 	m := st.meta.Load()
 	if err := requireGit(m); err != nil {
+		return res, err
+	}
+	if err := requireFolder(m); err != nil {
 		return res, err
 	}
 	if o.Branch == "" || strings.HasPrefix(o.Branch, "-") {
