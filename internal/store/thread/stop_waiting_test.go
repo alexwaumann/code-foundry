@@ -35,7 +35,8 @@ func TestStopWaitingRemovesTheWakes(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.setStep(l.top.ID, finished)
-	l.waitFor(l.top.ID, "waiting on the lead", func(s Thread) bool { return s.StatusReason == "waiting on 1 child thread" })
+	// top did not create the lead: a thread, not a child.
+	l.waitFor(l.top.ID, "waiting on the lead", func(s Thread) bool { return s.StatusReason == "waiting on 1 thread" })
 
 	res, err := l.m.StopWaiting(l.ctx(), l.top.ID)
 	if err != nil {

@@ -42,29 +42,31 @@ import (
 // wake is left.
 const ReasonWaiting = "waiting"
 
-// Waiting is what a waiting thread waits on: its pending child threads (subscription
-// targets), its own background subagent runs still running (Thread.AgentsRunning's
-// background count) and its own background shells (Thread.BackgroundShellsRunning).
-// docs/notes/waiting-background-tasks.md.
+// Waiting is what a waiting thread waits on: its pending subscription targets, split into
+// the child threads it created and other threads (a peer it asked something: any thread
+// may message any thread), its own background subagent runs still running
+// (Thread.AgentsRunning's background count) and its own background shells
+// (Thread.BackgroundShellsRunning). docs/notes/waiting-background-tasks.md.
 type Waiting struct {
-	Children, Subagents, Shells int
+	Children, Threads, Subagents, Shells int
 }
 
 // Total is how many things w names.
-func (w Waiting) Total() int { return w.Children + w.Subagents + w.Shells }
+func (w Waiting) Total() int { return w.Children + w.Threads + w.Subagents + w.Shells }
 
 // waitingParts are the reason's parts in order: the singular and plural nouns.
 var waitingParts = []struct{ one, many string }{
 	{"child thread", "child threads"},
+	{"thread", "threads"},
 	{"subagent", "subagents"},
 	{"shell", "shells"},
 }
 
-func (w Waiting) counts() []int { return []int{w.Children, w.Subagents, w.Shells} }
+func (w Waiting) counts() []int { return []int{w.Children, w.Threads, w.Subagents, w.Shells} }
 
 // Reason is the status reason: "waiting on " and the non-zero parts joined by " and ",
-// each "N child thread(s)", "N subagent(s)", "N shell(s)" in that order ("waiting on 2
-// child threads and 1 subagent"); "waiting" alone when every count is 0 (a queued wake).
+// each "N child thread(s)", "N thread(s)", "N subagent(s)", "N shell(s)" in that order
+// ("waiting on 2 child threads and 1 subagent"); "waiting" alone when every count is 0 (a queued wake).
 func (w Waiting) Reason() string {
 	var parts []string
 	for i, n := range w.counts() {
@@ -90,7 +92,7 @@ func ParseWaiting(reason string) (Waiting, bool) {
 		return Waiting{}, false
 	}
 	var w Waiting
-	dst := []*int{&w.Children, &w.Subagents, &w.Shells}
+	dst := []*int{&w.Children, &w.Threads, &w.Subagents, &w.Shells}
 	rest, _ := strings.CutPrefix(reason, ReasonWaiting+" on ")
 	for _, part := range strings.Split(rest, " and ") {
 		num, noun, _ := strings.Cut(part, " ")
@@ -115,13 +117,13 @@ func IsWaitingReason(reason string) bool {
 // waitingReason is the reason for n pending child threads and nothing else.
 func waitingReason(n int) string { return Waiting{Children: n}.Reason() }
 
-// WaitingOn is the child-thread count a waiting reason names: 2 for "waiting on 2 child
-// threads" (and for "waiting on 2 child threads and 1 shell"), 0 for "waiting" alone
-// and for a reason naming only the thread's own background work; false when reason is
-// not a waiting one.
+// WaitingOn is the count of other threads a waiting reason names, children or not: 2 for
+// "waiting on 2 child threads" (and for "waiting on 1 child thread and 1 thread and 1
+// shell"), 0 for "waiting" alone and for a reason naming only the thread's own background
+// work; false when reason is not a waiting one.
 func WaitingOn(reason string) (int, bool) {
 	w, ok := ParseWaiting(reason)
-	return w.Children, ok
+	return w.Children + w.Threads, ok
 }
 
 // ownWork is what rec's own process will report on: its background subagent runs and
@@ -190,8 +192,15 @@ func (m *Manager) waitingLocked(rec *record) (Waiting, bool) {
 	w.Subagents, w.Shells, wake = ownWork(rec)
 	if m.subs != nil {
 		for _, id := range m.subs.waitTargets(rec.s.ID) {
-			if m.pendingLocked(id, map[string]bool{rec.s.ID: true}) {
+			if !m.pendingLocked(id, map[string]bool{rec.s.ID: true}) {
+				continue
+			}
+			// A target rec created is its child; any other (a peer it asked something)
+			// is a thread, so the reason does not call it a child.
+			if t, ok := m.recs[id]; ok && t.s.CreatedBy == rec.s.ID {
 				w.Children++
+			} else {
+				w.Threads++
 			}
 		}
 		wake = wake || m.subs.wakeQueued(rec.s.ID)

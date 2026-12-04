@@ -85,6 +85,7 @@ func TestWaitingOnBackgroundWork(t *testing.T) {
 			if tt.child {
 				c := e.stopped("c")
 				e.setStep(c.ID, busy)
+				e.adopt(p.ID, c.ID)
 				if _, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: p.ID, TargetThreadID: c.ID, Condition: CondSettled, Repeat: true}); err != nil {
 					t.Fatal(err)
 				}
@@ -125,6 +126,7 @@ func TestWaitingOnBackgroundWork(t *testing.T) {
 		e := newEnv(t)
 		p, c := e.stopped("p"), e.stopped("c")
 		e.setStep(c.ID, busy)
+		e.adopt(p.ID, c.ID)
 		if _, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: p.ID, TargetThreadID: c.ID, Condition: CondAttention, Repeat: true}); err != nil {
 			t.Fatal(err)
 		}

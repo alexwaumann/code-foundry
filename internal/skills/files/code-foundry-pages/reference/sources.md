@@ -126,8 +126,8 @@ An array of the user's threads in sidebar order (threads a plugin owns left out)
   (finished, at prompt, "permission: Bash git push", interrupted, crashed);
   `statusChangedAtMs`. What they mean to the user, as the sidebar groups them (a board should
   agree with it):
-  - **Working**: busy (on a turn), or idle with reason "waiting" or "waiting on N child
-    threads" (it will be woken).
+  - **Working**: busy (on a turn), or idle with reason "waiting" or "waiting on ..." (child
+    threads, threads, subagents or shells: it will be woken).
   - **Needs you**: attention with any reason but finished: a permission, a question, a plan
     to approve, a notification, a woken snooze, an API error.
   - **Done**: attention with reason finished: a turn ended and the user has not looked yet

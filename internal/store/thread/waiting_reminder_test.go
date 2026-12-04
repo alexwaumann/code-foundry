@@ -67,6 +67,7 @@ func TestTimerTurnNeedsAttention(t *testing.T) {
 	p := e.stopped("orchestrator")
 	child := e.stopped("worker")
 	e.setStep(child.ID, busy)
+	e.adopt(p.ID, child.ID)
 	if _, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: p.ID, TargetThreadID: child.ID, Repeat: true}); err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,8 @@ describe("isWaiting / waitingCount", () => {
     ["one child", "idle", "waiting on 1 child thread", true, 1],
     ["children and a subagent", "idle", "waiting on 2 child threads and 1 subagent", true, 2],
     ["every part", "idle", "waiting on 1 child thread and 2 subagents and 3 shells", true, 1],
+    ["a thread it did not create", "idle", "waiting on 1 thread", true, 1],
+    ["children and threads", "idle", "waiting on 2 child threads and 1 thread and 1 shell", true, 3],
     ["a subagent alone: no child", "idle", "waiting on 1 subagent", true, 0],
     ["shells alone: no child", "idle", "waiting on 2 shells", true, 0],
     ["a queued wake alone", "idle", "waiting", true, 0],
@@ -30,30 +32,35 @@ describe("isWaiting / waitingCount", () => {
 });
 
 describe("waitingParts", () => {
-  it.each<[string, { children: number; subagents: number; shells: number }]>([
-    ["waiting on 2 child threads", { children: 2, subagents: 0, shells: 0 }],
-    ["waiting on 1 child thread", { children: 1, subagents: 0, shells: 0 }],
-    ["waiting on 2 child threads and 1 subagent", { children: 2, subagents: 1, shells: 0 }],
-    ["waiting on 1 child thread and 3 subagents and 2 shells", { children: 1, subagents: 3, shells: 2 }],
-    ["waiting on 1 subagent and 1 shell", { children: 0, subagents: 1, shells: 1 }],
-    ["waiting on 4 subagents", { children: 0, subagents: 4, shells: 0 }],
-    ["waiting on 1 shell", { children: 0, subagents: 0, shells: 1 }],
-    ["waiting", { children: 0, subagents: 0, shells: 0 }],
-    ["at prompt", { children: 0, subagents: 0, shells: 0 }],
-    ["waiting on 2 goats and 1 subagent", { children: 0, subagents: 1, shells: 0 }],
+  it.each<[string, { children: number; threads: number; subagents: number; shells: number }]>([
+    ["waiting on 2 child threads", { children: 2, threads: 0, subagents: 0, shells: 0 }],
+    ["waiting on 1 child thread", { children: 1, threads: 0, subagents: 0, shells: 0 }],
+    ["waiting on 2 child threads and 1 subagent", { children: 2, threads: 0, subagents: 1, shells: 0 }],
+    ["waiting on 1 child thread and 3 subagents and 2 shells", { children: 1, threads: 0, subagents: 3, shells: 2 }],
+    ["waiting on 1 thread", { children: 0, threads: 1, subagents: 0, shells: 0 }],
+    ["waiting on 2 threads and 1 shell", { children: 0, threads: 2, subagents: 0, shells: 1 }],
+    ["waiting on 1 child thread and 1 thread", { children: 1, threads: 1, subagents: 0, shells: 0 }],
+    ["waiting on 1 subagent and 1 shell", { children: 0, threads: 0, subagents: 1, shells: 1 }],
+    ["waiting on 4 subagents", { children: 0, threads: 0, subagents: 4, shells: 0 }],
+    ["waiting on 1 shell", { children: 0, threads: 0, subagents: 0, shells: 1 }],
+    ["waiting", { children: 0, threads: 0, subagents: 0, shells: 0 }],
+    ["at prompt", { children: 0, threads: 0, subagents: 0, shells: 0 }],
+    ["waiting on 2 goats and 1 subagent", { children: 0, threads: 0, subagents: 1, shells: 0 }],
   ])("%s", (reason, want) => {
     expect(waitingParts(reason)).toEqual(want);
   });
 });
 
 describe("waitingText", () => {
-  it.each<[{ children: number; subagents: number; shells: number }, string]>([
-    [{ children: 2, subagents: 0, shells: 0 }, "Waiting on 2 child threads"],
-    [{ children: 1, subagents: 0, shells: 0 }, "Waiting on 1 child thread"],
-    [{ children: 2, subagents: 1, shells: 0 }, "Waiting on 2 child threads and 1 subagent"],
-    [{ children: 1, subagents: 2, shells: 3 }, "Waiting on 1 child thread and 2 subagents and 3 shells"],
-    [{ children: 0, subagents: 0, shells: 1 }, "Waiting on 1 shell"],
-    [{ children: 0, subagents: 0, shells: 0 }, "Waiting on a wake"],
+  it.each<[{ children: number; threads: number; subagents: number; shells: number }, string]>([
+    [{ children: 2, threads: 0, subagents: 0, shells: 0 }, "Waiting on 2 child threads"],
+    [{ children: 1, threads: 0, subagents: 0, shells: 0 }, "Waiting on 1 child thread"],
+    [{ children: 2, threads: 0, subagents: 1, shells: 0 }, "Waiting on 2 child threads and 1 subagent"],
+    [{ children: 1, threads: 0, subagents: 2, shells: 3 }, "Waiting on 1 child thread and 2 subagents and 3 shells"],
+    [{ children: 0, threads: 1, subagents: 0, shells: 0 }, "Waiting on 1 thread"],
+    [{ children: 1, threads: 2, subagents: 0, shells: 0 }, "Waiting on 1 child thread and 2 threads"],
+    [{ children: 0, threads: 0, subagents: 0, shells: 1 }, "Waiting on 1 shell"],
+    [{ children: 0, threads: 0, subagents: 0, shells: 0 }, "Waiting on a wake"],
   ])("%j", (p, text) => {
     expect(waitingText(p)).toBe(text);
   });

@@ -19,6 +19,8 @@ func TestWaitingReason(t *testing.T) {
 		{waitingReason(1), 1, true},
 		{waitingReason(0), 0, true},
 		{"waiting on 1 child thread", 1, true},
+		{"waiting on 1 thread", 1, true},
+		{"waiting on 2 child threads and 1 thread and 1 shell", 3, true},
 		{"finished", 0, false},
 		{"at prompt", 0, false},
 		{"waitingroom", 0, false},
@@ -30,6 +32,16 @@ func TestWaitingReason(t *testing.T) {
 	}
 	if got := waitingReason(2); got != "waiting on 2 child threads" {
 		t.Errorf("waitingReason(2) = %q", got)
+	}
+	// Reason and ParseWaiting round-trip, a thread it did not create a part of its own.
+	for _, w := range []Waiting{{Threads: 1}, {Threads: 2, Shells: 1}, {Children: 2, Threads: 1}, {Children: 1, Threads: 1, Subagents: 1, Shells: 2}} {
+		got, ok := ParseWaiting(w.Reason())
+		if !ok || got != w {
+			t.Errorf("ParseWaiting(%q) = %+v, %v; want %+v", w.Reason(), got, ok, w)
+		}
+	}
+	if got := (Waiting{Children: 2, Threads: 1}).Reason(); got != "waiting on 2 child threads and 1 thread" {
+		t.Errorf("Reason = %q", got)
 	}
 }
 
@@ -52,7 +64,12 @@ func TestWaitingRule(t *testing.T) {
 		after  map[string]step
 		// archive, remove are threads archived, or marked being removed, last.
 		archive, removing []string
-		want              map[string]step
+		// peers: no subscriber created its target (the user made them all), so a wait
+		// reads "thread"; otherwise each target is its subscriber's child.
+		peers bool
+		// adopt are creator, created pairs set up before the subscriptions (with peers).
+		adopt [][2]string
+		want  map[string]step
 	}{
 		{name: "a busy child",
 			before: map[string]step{"c1": busy}, subs: []sub{{"p", "c1", CondSettled}}, after: map[string]step{"p": finished},
@@ -111,7 +128,16 @@ func TestWaitingRule(t *testing.T) {
 			after:   map[string]step{"lead": finished, "p": finished},
 			archive: []string{"w"},
 			want:    map[string]step{"lead": finished, "p": finished}},
-		{name: "a cycle does not keep itself waiting",
+		// A thread the user made, waiting on another the user made (it asked it
+		// something): "thread", not "child thread".
+		{name: "a busy peer", peers: true,
+			before: map[string]step{"c1": busy}, subs: []sub{{"p", "c1", CondSettled}}, after: map[string]step{"p": finished},
+			want: map[string]step{"p": {StateConnected, StatusIdle, "waiting on 1 thread", ""}}},
+		{name: "a child and a peer", peers: true,
+			before: map[string]step{"c1": busy, "c2": busy}, subs: []sub{{"p", "c1", CondSettled}, {"p", "c2", CondSettled}},
+			after: map[string]step{"p": finished}, adopt: [][2]string{{"p", "c1"}},
+			want: map[string]step{"p": {StateConnected, StatusIdle, "waiting on 1 child thread and 1 thread", ""}}},
+		{name: "a cycle does not keep itself waiting", peers: true,
 			before: map[string]step{"a": busy, "b": busy, "c": busy},
 			subs:   []sub{{"a", "b", CondAttention}, {"b", "c", CondAttention}, {"c", "a", CondAttention}},
 			after:  map[string]step{"a": atPrompt, "b": atPrompt, "c": atPrompt},
@@ -139,7 +165,13 @@ func TestWaitingRule(t *testing.T) {
 			for _, name := range sortedKeys(tt.before) {
 				e.setStep(id(name), tt.before[name])
 			}
+			for _, a := range tt.adopt {
+				e.adopt(id(a[0]), id(a[1]))
+			}
 			for _, s := range tt.subs {
+				if !tt.peers {
+					e.adopt(id(s.from), id(s.to))
+				}
 				res, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: id(s.from), TargetThreadID: id(s.to), Condition: s.cond, Repeat: true})
 				if err != nil || res.Fired {
 					t.Fatalf("Subscribe %v = %+v, %v", s, res, err)
@@ -166,6 +198,15 @@ func TestWaitingRule(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// adopt makes parentID the creator of childID, as thread new from a thread does: a wait on
+// it then reads "child thread" (on a thread it did not create, "thread").
+func (e *env) adopt(parentID, childID string) {
+	e.t.Helper()
+	if _, ok := e.m.update(childID, true, func(rec *record) { rec.s.CreatedBy = parentID }); !ok {
+		e.t.Fatalf("no thread %s", childID)
 	}
 }
 
@@ -198,6 +239,7 @@ func TestWaitingUntilWake(t *testing.T) {
 			e.setStep(child.ID, busy)
 			sub := bus.Subscribe[Event](e.bus, 1024)
 			defer sub.Close()
+			e.adopt(parent.ID, child.ID)
 			if _, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: parent.ID, TargetThreadID: child.ID, Repeat: true}); err != nil {
 				t.Fatal(err)
 			}
@@ -242,6 +284,7 @@ func TestWaitingUntilWake(t *testing.T) {
 		parent, child := e.stopped("parent"), e.stopped("child")
 		e.setStep(child.ID, busy)
 		e.setStep(parent.ID, finished)
+		e.adopt(parent.ID, child.ID)
 		res, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: parent.ID, TargetThreadID: child.ID})
 		if err != nil {
 			t.Fatal(err)

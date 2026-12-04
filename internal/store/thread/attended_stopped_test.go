@@ -111,6 +111,7 @@ func TestStoppedSeenWaiting(t *testing.T) {
 			parent, child := e.stopped("parent"), e.stopped("child")
 			e.setStep(child.ID, step{StateConnected, StatusBusy, "working", ""})
 			e.setSaved(parent.ID, StatusNeedsAttention, "finished")
+			e.adopt(parent.ID, child.ID)
 			res, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: parent.ID, TargetThreadID: child.ID, Repeat: true})
 			if err != nil {
 				t.Fatal(err)
@@ -142,6 +143,7 @@ func TestStoppedSeenReminderWaits(t *testing.T) {
 		rec.wait.reminder = true
 		rec.s.Status, rec.s.StatusReason = StatusNeedsAttention, "finished"
 	})
+	e.adopt(parent.ID, child.ID)
 	if _, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: parent.ID, TargetThreadID: child.ID, Repeat: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -196,6 +198,7 @@ func TestStoppedSeenRewaitsSubscribers(t *testing.T) {
 	e.setStep(w.ID, step{StateConnected, StatusBusy, "working", ""})
 	e.setStep(lead.ID, step{StateConnected, StatusBusy, "working", ""})
 	for _, s := range [][2]string{{p.ID, lead.ID}, {lead.ID, w.ID}} {
+		e.adopt(s[0], s[1])
 		if _, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: s[0], TargetThreadID: s[1], Condition: CondSettled, Repeat: true}); err != nil {
 			t.Fatal(err)
 		}

@@ -154,6 +154,7 @@ func TestMarkUnreadRefusals(t *testing.T) {
 		{"waiting on a child thread", func(e *env, id string) {
 			child := e.stopped("child")
 			e.setStep(child.ID, busy)
+			e.adopt(id, child.ID)
 			if _, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: id, TargetThreadID: child.ID, Repeat: true}); err != nil {
 				e.t.Fatal(err)
 			}
