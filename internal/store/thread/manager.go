@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/paths"
@@ -1636,6 +1637,10 @@ func (m *Manager) resolveWorktree(projectID, path string) (string, string, error
 	return "", "", fmt.Errorf("%w: %s is not a worktree of a registered project (register it first)", ErrFailedPrecondition, path)
 }
 
+// maxName is the most characters (runes, not bytes: a name in another script is no
+// shorter for it) a display name may have; the GUI's rename field caps at the same.
+const maxName = 200
+
 // cleanName trims and validates a display name.
 func cleanName(name string, optional bool) (string, error) {
 	name = strings.TrimSpace(name)
@@ -1644,8 +1649,8 @@ func cleanName(name string, optional bool) (string, error) {
 		return "", nil
 	case name == "":
 		return "", fmt.Errorf("%w: name is empty", ErrInvalidArgument)
-	case len(name) > 200 || strings.ContainsAny(name, "\x00\n\r"):
-		return "", fmt.Errorf("%w: name must be one line of at most 200 bytes", ErrInvalidArgument)
+	case utf8.RuneCountInString(name) > maxName || strings.ContainsAny(name, "\x00\n\r"):
+		return "", fmt.Errorf("%w: name must be one line of at most %d characters", ErrInvalidArgument, maxName)
 	}
 	return name, nil
 }

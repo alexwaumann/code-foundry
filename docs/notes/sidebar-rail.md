@@ -116,7 +116,8 @@ opens the update dialog as the chip does. No tile while there is no update.
   the edge that has more to scroll to (`edgeMask`), kept up to date on scroll, resize and content
   changes. Active has a floor of three icons.
 - Rename from the rail (F2, the menu's Rename) opens the expanded list, where the rename field is
-  (`renameInSidebar`, also used by `beginRename` and cmd+R). A double click on an icon does not
+  (`renameInSidebar`, also used by `beginRename` and cmd+R), and with it the row's section, and
+  scrolls to the row (docs/notes/rename-flow.md). A double click on an icon does not
   rename: the click before it opens the thread and gives its prompt the keyboard, which then takes
   focus from the field the expanded list just mounted, and the rename is committed unchanged.
 - Readers of the old flag: `PaneHeader` no longer pads for a missing sidebar (the top bar holds the

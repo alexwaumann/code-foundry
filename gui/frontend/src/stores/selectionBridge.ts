@@ -18,8 +18,9 @@ import { afterRev, focusTabNow, runLayoutCommand } from "@/shell/commands";
 import { emberThreadOf } from "./ember";
 import { useLayoutStore, type LayoutState, type TabEntry } from "./layout";
 import { requestPaneFocus } from "./shellView";
+import { revealAndRename } from "./sidebarRename";
 import { useThreadsStore } from "./threads";
-import { HOME, mirrorSelection, sameSelection, setSelectRoute, useUiStore, type SelectOptions, type Selection } from "./ui";
+import { HOME, mirrorSelection, sameSelection, setRenameRoute, setSelectRoute, useUiStore, type SelectOptions, type Selection } from "./ui";
 import { useWorkspacesStore } from "./workspaces";
 import { EMBER_VIEW } from "@/surfaces/emberTarget";
 
@@ -229,6 +230,8 @@ export function routeSelect(sel: Selection, opts: SelectOptions): boolean {
  */
 export function startSelectionBridge(): () => void {
   setSelectRoute(routeSelect);
+  // A rename starts where the shell's sidebar draws the thread's row (stores/sidebarRename.ts).
+  setRenameRoute(revealAndRename);
   const unsub = useLayoutStore.subscribe((s, prev) => {
     if (s.currentSpaceId === prev.currentSpaceId && s.spaces === prev.spaces && s.panes === prev.panes && s.tabs === prev.tabs && s.loaded === prev.loaded) return;
     mirror();
@@ -240,5 +243,6 @@ export function startSelectionBridge(): () => void {
   return () => {
     unsub();
     setSelectRoute(null);
+    setRenameRoute(null);
   };
 }
