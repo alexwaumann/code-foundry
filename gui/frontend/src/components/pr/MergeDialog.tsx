@@ -46,6 +46,7 @@ export function MergeDialog({
   deleteBranch,
   onDeleteBranch,
   reason,
+  onCloseAutoFocus,
   onConfirm,
 }: {
   prRef: PrRef;
@@ -59,13 +60,15 @@ export function MergeDialog({
   deleteBranch: boolean;
   onDeleteBranch: (v: boolean) => void;
   reason: string | null;
+  /** Where the keyboard goes as it closes: it has no trigger, so Radix would leave it on <body>. */
+  onCloseAutoFocus?: (e: Event) => void;
   onConfirm: () => void;
 }) {
   const pr = detail.pullRequest;
   const deleteId = useId();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-5" data-testid="pr-merge-dialog">
+      <DialogContent className="max-w-md p-5" data-testid="pr-merge-dialog" onCloseAutoFocus={onCloseAutoFocus}>
         <PrDialogHeading
           badge={
             <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-cf-success-surface text-cf-success-text" aria-hidden>

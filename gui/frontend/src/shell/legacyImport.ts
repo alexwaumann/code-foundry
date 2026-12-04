@@ -15,7 +15,7 @@ import { create } from "zustand";
 import { importLegacy } from "@/api/layout";
 import { errorMessage } from "@/api/stream";
 import { applyImportedLayout, useLayoutStore } from "@/stores/layout";
-import { setShellMode } from "@/stores/shellView";
+import { requestPaneFocus, setShellMode, shellDrawn, useShellViewStore } from "@/stores/shellView";
 
 /**
  * The classic window's persisted side panels and bottom panels, read as raw strings: their stores
@@ -95,8 +95,28 @@ export function importSettled(loaded: boolean, imported: boolean, phase: LegacyI
  * whose import has not run) does not take the drawn shell away while this window imports into it.
  */
 function drawWhenSettled(): void {
+  if (shellDrawn()) return;
   const l = useLayoutStore.getState();
-  if (importSettled(l.loaded, l.legacyImported, useLegacyImportStore.getState().phase)) setShellMode("shell");
+  if (!importSettled(l.loaded, l.legacyImported, useLegacyImportStore.getState().phase)) return;
+  setShellMode("shell");
+  focusPaneAtStart();
+}
+
+/**
+ * As the shell first draws (a launch, a reload), the keyboard goes into the current space's
+ * focused pane, as it would after a key moved the focus there; the pane serves the request as it
+ * mounts. Not when something has the keyboard already (an input, a dialog over the window: the
+ * update dialog, the palette), when an earlier request is waiting (a focus intent from the CLI),
+ * or when the space has no pane (its composer takes the keyboard itself).
+ */
+function focusPaneAtStart(): void {
+  const l = useLayoutStore.getState();
+  const paneId = l.spaces[l.currentSpaceId]?.focus ?? "";
+  if (paneId === "" || useShellViewStore.getState().focusRequest.seq > 0) return;
+  const active = document.activeElement;
+  if (active !== null && active !== document.body) return;
+  if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
+  requestPaneFocus(paneId);
 }
 useLayoutStore.subscribe(drawWhenSettled);
 useLegacyImportStore.subscribe(drawWhenSettled);

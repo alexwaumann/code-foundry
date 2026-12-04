@@ -3,6 +3,11 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { composeIn, seedComposer, settle } from "@/test/composerWorld";
 import { SelectedComposer } from "@/test/SelectedComposer";
+import { ShellPaneContext } from "@/shell/paneContext";
+import { focusPane, resetLayout } from "@/stores/layout";
+import { updateDraft } from "@/stores/compose";
+import { useUiStore } from "@/stores/ui";
+import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/project")>()), ...(await import("@/test/composerFakes")).projectFakes }));
@@ -39,6 +44,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetLayout();
   vi.restoreAllMocks();
   document.body.querySelectorAll("[data-testid=other-field]").forEach((el) => {
     el.remove();
@@ -63,5 +69,97 @@ describe("the prompt's focus on mount", () => {
     field.focus();
     frame();
     expect(document.activeElement).toBe(field);
+  });
+});
+
+/**
+ * In the shell only the focused pane's composer takes the keyboard: on mount (a thread archived
+ * alone in an unfocused pane, a space shown, a reload) and on a window-wide focusComposer().
+ */
+describe("the prompt's focus in a shell pane", () => {
+  /** Two panes with a composer each; p-1 has the space's focus. */
+  async function twoPanes(): Promise<void> {
+    await act(async () => {
+      await seedLayout(layoutOf([space(row("r", [pane("p-1", [tab("t-1", "compose")]), pane("p-2", [tab("t-2", "compose")])]), "p-1")]));
+    });
+  }
+
+  function InPane({ paneId }: { paneId: string }) {
+    return (
+      <div data-pane={paneId}>
+        <ShellPaneContext.Provider value={{ paneId, focused: paneId === "p-1" }}>
+          <SelectedComposer />
+        </ShellPaneContext.Provider>
+      </div>
+    );
+  }
+
+  const promptIn = (paneId: string) => document.activeElement?.closest(`[data-pane="${paneId}"] [data-testid="composer-prompt"]`) != null;
+
+  it("does not take the keyboard on mount in a pane that is not focused", async () => {
+    await twoPanes();
+    render(<InPane paneId="p-2" />);
+    await settle();
+    const before = document.activeElement;
+    frame();
+    expect(inPrompt()).toBe(false);
+    expect(document.activeElement).toBe(before);
+  });
+
+  it("takes it on mount in the focused pane", async () => {
+    await twoPanes();
+    render(<InPane paneId="p-1" />);
+    await settle();
+    frame();
+    expect(promptIn("p-1")).toBe(true);
+  });
+
+  it("answers focusComposer() only in the focused pane", async () => {
+    await twoPanes();
+    render(
+      <>
+        <InPane paneId="p-1" />
+        <InPane paneId="p-2" />
+      </>,
+    );
+    await settle();
+    frame();
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => {
+      useUiStore.getState().focusComposer();
+    });
+    frame();
+    expect(promptIn("p-1")).toBe(true);
+    expect(promptIn("p-2")).toBe(false);
+  });
+
+  it("does not pull the keyboard later when its pane gains the focus", async () => {
+    await twoPanes();
+    render(<InPane paneId="p-2" />);
+    await settle();
+    frame();
+    act(() => {
+      void focusPane("p-2", () => new Promise(() => undefined));
+    });
+    frame();
+    expect(inPrompt()).toBe(false);
+  });
+
+  it.each([
+    { paneId: "p-1", takes: true },
+    { paneId: "p-2", takes: false },
+  ])("after a failed send in $paneId the prompt takes it back: $takes", async ({ paneId, takes }) => {
+    await twoPanes();
+    render(<InPane paneId={paneId} />);
+    await settle();
+    frame();
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => {
+      updateDraft("repo-cf", { phase: "starting" });
+    });
+    act(() => {
+      updateDraft("repo-cf", { phase: "idle" });
+    });
+    expect(promptIn(paneId)).toBe(takes);
   });
 });

@@ -1150,6 +1150,22 @@ describe("the merge button", () => {
     expect(byTestId("pr-ready-meta").textContent).toMatch(/ into main just now$/);
   });
 
+  // The dialog has no trigger: closed, it hands the keyboard back to the button (WebKit does not focus a clicked one).
+  it.each([
+    ["Escape", () => fireEvent.keyDown(byTestId("pr-merge-dialog"), { key: "Escape" })],
+    ["Cancel", () => fireEvent.click(byTestId("pr-merge-dialog-cancel"))],
+  ])("#142: the dialog closed by %s gives the keyboard back to the merge button", async (_how, close) => {
+    renderPrPanel();
+    await openPr(142);
+    fireEvent.click(button());
+    await settle();
+    expect(document.activeElement).not.toBe(button());
+    close();
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(button());
+    });
+  });
+
   it("#142: the dialog's Method changes its words and the repository's default; its branch box and Cancel", async () => {
     renderPrPanel();
     await openPr(142);

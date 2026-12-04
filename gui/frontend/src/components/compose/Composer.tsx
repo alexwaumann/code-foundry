@@ -25,6 +25,7 @@ import { useMentionSource, useProjectSlugs, usePrSource } from "./useRefSources"
 import { NoGitBadge } from "@/components/projects/NoGitBadge";
 import { useThreadCheckouts } from "@/components/thread/useThreadCheckouts";
 import { ATTACHMENT_MIME_TYPES } from "@/api/threads";
+import { paneServesFocusNow, useShellPane } from "@/shell/paneContext";
 import { Backdrop } from "@/components/backdrop/Backdrop";
 import { Tip } from "@/components/ui/tooltip";
 import { DragBand } from "@/components/window/DragBand";
@@ -390,11 +391,16 @@ function ComposerCard({
   // closing palette dialog has released focus. On mount under an open dialog (the palette, opened
   // before the window first drew), the dialog keeps the keyboard; so does a text field that took
   // it within that frame (the top bar's "+" shows a new space's composer and opens its name field).
+  // In the shell only the focused pane's composer takes it (the request is window-wide), read at
+  // frame time, not from the pane's focused flag: a click in an unfocused composer focuses its
+  // pane, and a re-run's deferred focus would close the popover that click opened.
+  const paneId = useShellPane()?.paneId ?? null;
   const mountSeq = useRef(focusSeq);
   useEffect(() => {
     const onMount = focusSeq === mountSeq.current;
     const before = document.activeElement;
     const raf = requestAnimationFrame(() => {
+      if (!paneServesFocusNow(paneId)) return;
       if (onMount && document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
       const now = document.activeElement;
       if (onMount && now !== before && (now instanceof HTMLInputElement || now instanceof HTMLTextAreaElement)) return;
@@ -403,14 +409,14 @@ function ComposerCard({
     return () => {
       cancelAnimationFrame(raf);
     };
-  }, [focusSeq]);
+  }, [focusSeq, paneId]);
 
   // Back to editable after a failed send: the prompt takes focus again.
   const wasBusy = useRef(busy);
   useEffect(() => {
-    if (wasBusy.current && !busy) editorRef.current?.focus();
+    if (wasBusy.current && !busy && paneServesFocusNow(paneId)) editorRef.current?.focus();
     wasBusy.current = busy;
-  }, [busy]);
+  }, [busy, paneId]);
 
   // The collision hints: the checkouts this thread would share with another thread.
   const hintSetIds = like ? likeSrc.sorted : set.projectIds;

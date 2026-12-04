@@ -58,6 +58,22 @@ test("cmd+t on a tab of no thread opens a free terminal, the keyboard in it", as
   await expect.poll(() => keyboardPane(page)).toBe("p-2");
 });
 
+test("after a reload the keyboard is in the focused pane's prompt, not a New thread composer in another pane", async ({ page }) => {
+  // The thread focused; a New thread composer in the other pane used to take the keyboard as it mounted.
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [{ id: "t-c", kind: "compose", params: { project: "repo-cf" } }])]), "p-1");
+  await openShellApp(page);
+  await page.reload();
+  await expect(page.locator('[data-testid="shell"][data-shell-mode="shell"]')).toBeVisible();
+  const other = paneOf(page, "p-2").getByTestId("composer-input");
+  await expect(other).toBeVisible();
+  // No click first: the keyboard is where the launch put it.
+  await expect(threadPrompt(page)).toBeFocused();
+  await page.keyboard.type("hello");
+  await expect(threadPrompt(page)).toHaveText("hello");
+  await expect(other).toHaveText("");
+  await expect(paneOf(page, "p-1")).toHaveAttribute("data-focused", "true");
+});
+
 /** Sets threads' status in the window's store, as their events would (the mock's own are fixed). */
 async function setStatuses(page: Page, statuses: Record<string, string>): Promise<void> {
   await page.evaluate(

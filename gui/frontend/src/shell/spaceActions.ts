@@ -10,17 +10,10 @@ import { errorMessage } from "@/api/stream";
 import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
 import { useLayoutStore } from "@/stores/layout";
-import { requestPaneFocus } from "@/stores/shellView";
+import { keyboardIntoFocusedPane } from "./keyboardReturn";
 import { afterRev, runLayoutCommand, type LayoutCommandResult } from "./commands";
 import { resolveStep, type DropStep } from "./drag/groupDrop";
 import { removeSpaceArgs, spaceAtIndex, type RemoveChoice } from "./spaces";
-
-/** The keyboard goes into the current space's focused pane. */
-function keyboardIntoFocusedPane(): void {
-  const s = useLayoutStore.getState();
-  const pane = s.spaces[s.currentSpaceId]?.focus ?? "";
-  if (pane) requestPaneFocus(pane);
-}
 
 /** After a commit that showed another space, the keyboard goes into its focused pane. */
 async function keyboardInto(res: LayoutCommandResult | null): Promise<void> {

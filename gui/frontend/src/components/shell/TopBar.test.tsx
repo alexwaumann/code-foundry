@@ -22,6 +22,7 @@ vi.mock("@/keys/bindings", async (orig) => {
 const { TopBar } = await import("./TopBar");
 const { tooltipText } = await import("@/test/tooltip");
 const { RemoveSpaceDialog } = await import("./RemoveSpaceDialog");
+const { openRemoveSpaceDialog } = await import("@/stores/removeSpaceDialog");
 const { resetLayout } = await import("@/stores/layout");
 const { useCommandsStore } = await import("@/stores/commands");
 const { useThreadsStore } = await import("@/stores/threads");
@@ -344,6 +345,24 @@ describe("the remove space dialog", () => {
     fireEvent.click(within(dialog).getByTestId("remove-space-submit"));
     await settle();
     expect(runs).toEqual([{ name: "space.remove", args: { space: "sp-b", archive: "true" } }]);
+  });
+
+  it("Cancel gives the keyboard back to what had it when the dialog opened (it has no trigger)", async () => {
+    render(<RemoveSpaceDialog />);
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.focus();
+    act(() => {
+      openRemoveSpaceDialog("sp-c");
+    });
+    const dialog = await screen.findByTestId("remove-space-dialog");
+    expect(document.activeElement).not.toBe(field);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(field);
+    });
+    expect(runs).toEqual([]);
+    field.remove();
   });
 
   it("asks nothing about threads for a space without any", async () => {

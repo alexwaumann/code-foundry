@@ -4,6 +4,7 @@
  * so, and a surface behaves as it always has.
  */
 import { createContext, useContext } from "react";
+import { useLayoutStore } from "@/stores/layout";
 
 export interface ShellPane {
   paneId: string;
@@ -31,4 +32,17 @@ export function useShellPane(): ShellPane | null {
 export function useServesFocusRequests(): boolean {
   const pane = useShellPane();
   return pane === null || pane.focused;
+}
+
+/**
+ * useServesFocusRequests for code that runs outside render (a deferred focus), by the pane's id
+ * (useShellPane()?.paneId ?? null): read from the layout now, since the pane may have gained or
+ * lost the focus since the surface last drew. True outside the shell (null); false for a pane
+ * that is gone.
+ */
+export function paneServesFocusNow(paneId: string | null): boolean {
+  if (paneId === null) return true;
+  const s = useLayoutStore.getState();
+  const spaceId = s.panes[paneId]?.spaceId;
+  return spaceId !== undefined && s.spaces[spaceId]?.focus === paneId;
 }
