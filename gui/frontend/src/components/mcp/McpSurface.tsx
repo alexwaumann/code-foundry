@@ -31,9 +31,13 @@ import { setMcpTab, useMcpTab } from "@/stores/mcpTabs";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
 
-/** The thread this panel belongs to: the selected thread ("" otherwise). */
-function useThreadId(): string {
-  return useUiStore((s) => (s.selection.kind === "thread" ? s.selection.id : ""));
+/**
+ * The thread this panel belongs to: a linked tab's own thread (panel key `thread:<id>`),
+ * else the selected thread ("" otherwise).
+ */
+function useThreadId(panelKey: string): string {
+  const linked = panelKey.startsWith("thread:") ? panelKey.slice("thread:".length) : "";
+  return useUiStore((s) => linked || (s.selection.kind === "thread" ? s.selection.id : ""));
 }
 
 const DOT: Record<McpServerStatusView, string> = {
@@ -336,7 +340,8 @@ function EmptyTab({ threadId, bucket }: { threadId: string; bucket: McpBucket })
  * the process. A thread whose setup did not finish has neither, and no Refresh.
  */
 export function McpSurface() {
-  const threadId = useThreadId();
+  const panelKey = usePanelKey();
+  const threadId = useThreadId(panelKey);
   const known = useThreadsStore((s) => threadId !== "" && threadId in s.byId);
   // Internal only: a running Claude answers the status ask below, so the empty state says
   // a check is on its way; a stopped one has nothing new to say until a refresh.
@@ -347,7 +352,6 @@ export function McpSurface() {
   const stale = useMcpStale(threadId);
   const status = useMcpStatus(threadId);
   const names = useMcpServerNames(threadId);
-  const panelKey = usePanelKey();
   const bucket = useMcpTab(panelKey);
   const missing = status === null;
   useEffect(() => {
