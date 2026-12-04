@@ -271,6 +271,35 @@ describe("PluginSurface's own states", () => {
     expect(surfaces.streams).toEqual([]);
   });
 
+  it("a turned-off plugin's tab: the turned-off notice with Enable, no stream; Enable runs plugin.enable", async () => {
+    usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: false, state: "disabled", disabledReason: "" }] }));
+    // Its commands left with it.
+    useCommandsStore.setState({ commands: daemon.commands.filter((c) => !c.name.startsWith("plugin.hello.")) });
+    render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
+    await tick();
+    const notice = within(surface()).getByTestId("plugin-off");
+    expect(notice.textContent).toContain("Hello is turned off");
+    expect(notice.textContent).toContain("Turn it on to use Hello Demo.");
+    expect(within(surface()).queryByTestId("plugin-unavailable")).toBeNull();
+    expect(within(surface()).queryByTestId("plugin-opening")).toBeNull();
+    expect(surface().textContent).not.toContain("Loading…");
+    expect(surfaces.streams).toEqual([]);
+    await act(async () => {
+      fireEvent.click(within(notice).getByTestId("plugin-enable"));
+      await Promise.resolve();
+    });
+    expect(invocationsOf("plugin.enable").map((i) => i.args)).toEqual([{ name: "hello" }]);
+  });
+
+  it("a plugin turned off for its changed permissions says so", async () => {
+    const reason = "its permissions changed: enable it again to review them";
+    usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: false, state: "disabled", disabledReason: reason }] }));
+    useCommandsStore.setState({ commands: daemon.commands.filter((c) => !c.name.startsWith("plugin.hello.")) });
+    render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
+    await tick();
+    expect(within(surface()).getByTestId("plugin-off").textContent).toContain("Its permissions changed: enable it again to review them.");
+  });
+
   it("a surface no installed plugin offers is gone, with no body", () => {
     render(<PluginSurface tab={makeTab("plugin.hello.gone", "Gone")} />);
     expect(screen.getByTestId("plugin-missing").textContent).toContain("The plugin hello is not installed, or no longer offers gone.");

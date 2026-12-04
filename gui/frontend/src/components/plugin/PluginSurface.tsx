@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { runCommand } from "@/stores/commands";
+import { runPluginAction, usePluginRegistryStore } from "@/stores/pluginRegistry";
 import { contextKey, getUiContext } from "@/stores/context";
 import { retitleTab, useCurrentTarget, type Tab } from "@/shell/host";
 import { surfaceManifestOf, usePluginsStore } from "@/stores/plugins";
@@ -53,6 +54,16 @@ function RestartButton({ plugin, label }: { plugin: string; label: string }) {
     <Button variant="ghost" size="xs" className="text-cf-text-muted hover:text-cf-text" onClick={() => void runCommand("plugin.restart", { name: plugin }, undefined, { inView: true })} data-testid="plugin-restart">
       <RotateCcw aria-hidden />
       Restart {label}
+    </Button>
+  );
+}
+
+/** Turns a disabled plugin on (plugin.enable, with its consent dialog when the permissions need one). */
+function EnableButton({ plugin }: { plugin: string }) {
+  const busy = usePluginRegistryStore((s) => plugin in s.busy);
+  return (
+    <Button variant="outline" size="xs" disabled={busy} onClick={() => void runPluginAction(plugin, "enable")} data-testid="plugin-enable">
+      Enable
     </Button>
   );
 }
@@ -108,6 +119,8 @@ export function PluginSurface({ tab }: { tab: Tab }) {
   const uiContext = useMemo(() => getUiContext(selection), [selection]);
   const ctxKey = contextKey(uiContext);
   const show = useShowState(tab.kind, selection);
+  // Turned off: its commands, the show command among them, left with it.
+  const off = usePluginsStore((s) => s.byName[plugin]?.enabled === false);
 
   // One stream while the tab shows and the surface may show here.
   const watching = known && show !== "unavailable";
@@ -134,7 +147,7 @@ export function PluginSurface({ tab }: { tab: Tab }) {
       </div>
     );
   }
-  return <PluginSurfaceBody watchKey={watchKey} plugin={plugin} surface={surface} context={uiContext} unavailable={show === "unavailable"} />;
+  return <PluginSurfaceBody watchKey={watchKey} plugin={plugin} surface={surface} context={uiContext} unavailable={show === "unavailable"} off={off} />;
 }
 
 export interface PluginSurfaceBodyProps {
@@ -146,6 +159,8 @@ export interface PluginSurfaceBodyProps {
   context: UiContextView;
   /** The surface does not apply to the panel's selection: a notice in place of the view. */
   unavailable?: boolean;
+  /** The plugin is turned off: a notice with Enable in place of the view. */
+  off?: boolean;
 }
 
 /**
@@ -157,11 +172,12 @@ export interface PluginSurfaceBodyProps {
  * available here). docs/notes/plugins-layout-3-chrome.md has the strips. A plugin
  * tab (PluginSurface) and the shot page (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, plugin, surface, context: uiContext, unavailable = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, plugin, surface, context: uiContext, unavailable = false, off = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
   const pluginName = usePluginsStore((s) => s.byName[plugin]?.displayName ?? plugin);
+  const disabledReason = usePluginsStore((s) => s.byName[plugin]?.disabledReason ?? "");
 
   const phase = useSurfaceEntry(watchKey, (e) => e?.phase ?? "connecting");
   const message = useSurfaceEntry(watchKey, (e) => e?.message ?? "");
@@ -181,7 +197,13 @@ export function PluginSurfaceBody({ watchKey, plugin, surface, context: uiContex
   const ctx = useMemo<ViewCtx>(() => ({ watchKey, instance, viewTab, uiContext, inert }), [watchKey, instance, viewTab, uiContext, inert]);
 
   let banner: ReactNode = null;
-  if (unavailable) {
+  if (off) {
+    banner = (
+      <StateNotice tone={disabledReason ? "attention" : "neutral"} heading={`${pluginName} is turned off`} testId="plugin-off" action={<EnableButton plugin={plugin} />}>
+        {disabledReason ? `${disabledReason.charAt(0).toUpperCase()}${disabledReason.slice(1)}.` : `Turn it on to use ${title}.`}
+      </StateNotice>
+    );
+  } else if (unavailable) {
     banner = (
       <StateNotice tone="neutral" heading="Not available here" testId="plugin-unavailable">
         {title} does not apply to this selection.
@@ -232,7 +254,7 @@ export function PluginSurfaceBody({ watchKey, plugin, surface, context: uiContex
         <SurfaceFrame
           top={
             <>
-              <SurfaceHeader header={view?.header} fallbackTitle={title} icon={icon} note={view || unavailable ? undefined : "Loading…"} />
+              <SurfaceHeader header={view?.header} fallbackTitle={title} icon={icon} note={view || unavailable || off ? undefined : "Loading…"} />
               {view?.tabs && view.tabs.items.length > 0 && <ViewTabsBar tabs={view.tabs} />}
             </>
           }
@@ -252,7 +274,7 @@ export function PluginSurfaceBody({ watchKey, plugin, surface, context: uiContex
             >
               <NodeList nodes={view.nodes} box />
             </div>
-          ) : !unavailable && !down && error === null ? (
+          ) : !unavailable && !off && !down && error === null ? (
             <Opening />
           ) : null}
         </SurfaceFrame>
