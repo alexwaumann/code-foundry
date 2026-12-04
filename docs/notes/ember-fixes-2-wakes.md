@@ -42,8 +42,9 @@ waiting). Daemon (`internal/store/thread`), migration 0045, the GUI's status wor
   (whoever hears about it resumes it: a worker is its orchestrator's to resume, or it
   would get two "continue"s), and its first message went out (no `PendingFirst`).
 * It is sent only when the cut turn was the user's: when the wake is sent, the
-  thread's last top-level user message must not be a wake (`restartWakes.ownTurn`). A
-  turn a wake started, with no subscription left to explain it, gets nothing.
+  thread's last top-level user message Claude read (not one queued behind the turn or
+  left not sent) must not be a wake (`restartWakes.ownTurn`). A turn a wake started,
+  with no subscription left to explain it, gets nothing (thread-delivery-fixes.md).
 * Every notice about a cut turn now quotes the message, 200 runes on one line:
   `The app restarted at 01:24 CDT; your own turn was interrupted while handling the
   user's message: "Add a streak freeze to the stats page".` JSON: `own_turn_message`. A

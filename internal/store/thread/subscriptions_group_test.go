@@ -238,7 +238,7 @@ func TestHeldWakesSurviveARestart(t *testing.T) {
 			}
 			clock := l.clock
 			return l.env, l.top.ID, l.lead.ID, []func(*Options){func(o *Options) { o.Now = func() time.Time { return time.Unix(0, clock.Load()).UTC() } }}
-		}, "none of your child threads were interrupted"},
+		}, "none of the threads you wait on were interrupted"}, // top did not create the lead
 		{"a lead's one-shot, gone when it fired", func(t *testing.T) (*env, string, string, []func(*Options)) {
 			l := newLeadEnv(t)
 			if _, err := l.m.Unsubscribe(l.ctx(), UnsubscribeOptions{ID: l.sub}); err != nil {
@@ -263,7 +263,7 @@ func TestHeldWakesSurviveARestart(t *testing.T) {
 			}
 			clock := l.clock
 			return l.env, l.top.ID, l.lead.ID, []func(*Options){func(o *Options) { o.Now = func() time.Time { return time.Unix(0, clock.Load()).UTC() } }}
-		}, "none of your child threads were interrupted"},
+		}, "none of the threads you wait on were interrupted"}, // top did not create the lead
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
