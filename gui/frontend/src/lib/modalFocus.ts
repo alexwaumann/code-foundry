@@ -14,3 +14,14 @@ export function heldByModal(el: Element | null, root: Element | null): boolean {
   if (!modal || modal.closest('[data-region="palette"]') !== null) return false;
   return root === null || !modal.contains(root);
 }
+
+/**
+ * The modal dialog on top of the window, or null: the last open dialog content in document
+ * order (components/ui/dialog.tsx; portals append in the order they open, so the last is the
+ * one on top). A closing dialog is data-state="closed" and does not count. The command palette
+ * is one (data-region="palette"); a popover or menu is not.
+ */
+export function topModal(doc: Document = document): HTMLElement | null {
+  const open = doc.querySelectorAll<HTMLElement>('[data-slot="dialog-content"][data-state="open"]');
+  return open.length > 0 ? (open[open.length - 1] ?? null) : null;
+}

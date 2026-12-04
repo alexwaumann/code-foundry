@@ -43,6 +43,7 @@ import { shellDrawn } from "@/stores/shellView";
 import { openNextNeedsPopup } from "@/stores/needs";
 import { dismissUndo, runUndo, UNDO_CHORD, undoShowing } from "@/stores/putAwayUndo";
 import { notify } from "@/lib/notify";
+import { topModal } from "@/lib/modalFocus";
 import { chordFromEvent, normalizeChord, terminalYieldable } from "./chord";
 import { digitsJumpToThreads } from "./jumpHold";
 
@@ -349,6 +350,54 @@ function fieldYields(chord: string): CommandView | undefined {
   if (!terminalYieldable(chord) || editingChord(chord)) return undefined;
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
   return c && fieldYielded.has(c.name) ? c : undefined;
+}
+
+/** The view actions that run over any modal dialog: the window's zoom, which changes nothing behind it. */
+const modalZoom: ReadonlySet<string> = new Set(["cmd+=", "cmd+-", "cmd+0"].map((c) => normalizeChord(c) ?? c));
+
+/** The view actions that run while the command palette is open: cmd+k closes it, zoom. The rest act on the window behind it. */
+const paletteViewChords: ReadonlySet<string> = new Set([...modalZoom, normalizeChord("cmd+k") ?? "cmd+k"]);
+
+/** Commands whose chords run over any modal dialog: they act on the focused field or composer (a composer can sit in a dialog). */
+const modalAlways: ReadonlySet<string> = new Set(["dictation.toggle", "composer.history"]);
+
+/**
+ * Commands whose chords also run over a page modal (pageModal): the window's own pages and
+ * Find, so cmd+, closes Settings, cmd+/ closes Help, cmd+[ steps back out of a sheet and
+ * cmd+shift+n steps through the Needs you popups; and cmd+t, whose new terminal takes the
+ * keyboard and closes the sheet over it (docs/notes/settings-sheet.md).
+ */
+const modalPage: ReadonlySet<string> = new Set(["view.settings", "view.usage", "view.help", "view.back", "search.open", "thread.needs.next", "terminal.new"]);
+
+/** A modal that is one of the window's pages (a sheet: Settings, Themes, Usage, a Needs you popup; or Help): cmd+k opens the palette over it. */
+function pageModal(modal: Element): boolean {
+  return modal.matches('[data-size="sheet"], [data-testid="help-overlay"]');
+}
+
+/**
+ * A key while a modal dialog other than the palette is on top (lib/modalFocus.ts topModal).
+ * Nothing behind the dialog acts: only the zoom chords, cmd+k over a page modal, and the
+ * commands of modalAlways (and of modalPage over a page modal) run, from a text field only
+ * when its keys yield them (as fieldYields). Every other key is left to the dialog, unprevented.
+ */
+function modalKey(e: KeyboardEvent, chord: string, modal: HTMLElement): void {
+  const page = pageModal(modal);
+  const action = viewActionMap.get(chord);
+  if (action) {
+    if (modalZoom.has(chord) || (page && action.run === togglePalette)) {
+      e.preventDefault();
+      e.stopPropagation();
+      action.run();
+    }
+    return;
+  }
+  const c = commandBindings(useCommandsStore.getState().commands).get(chord);
+  if (!c || !(modalAlways.has(c.name) || (page && modalPage.has(c.name)))) return;
+  const target = e.target instanceof Element ? e.target : null;
+  if (isEditable(target) ? !terminalYieldable(chord) || editingChord(chord) : !chordFires(chord, target)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  startCommand(c);
 }
 
 /**
@@ -658,16 +707,19 @@ function isEditable(el: Element | null): boolean {
  *  0. While the put-away Undo toast shows (stores/putAwayUndo.ts): cmd+z runs its Undo and
  *     Escape closes it, before everything below, a focused text field, terminal or the palette
  *     included (cmd+z is otherwise the field's). With no undo toast, both go on as below.
- *  1. Global view actions (cmd+k, cmd+b, cmd+1..9, ctrl+cmd+1..9,
- *     zoom) always win (cmd+1..9 belong to the project picker while it is open).
- *  2. A focused terminal, a thread prompt's text ([data-chord-yield]) or the File tab's code
+ *  1. A modal dialog on top (not the palette): only zoom, cmd+k over a page, and the few
+ *     commands modalKey lets through run; nothing acts on the window behind it.
+ *  2. Global view actions (cmd+k, cmd+b, cmd+1..9, ctrl+cmd+1..9,
+ *     zoom) win (cmd+1..9 belong to the project picker while it is open); with the palette
+ *     open, only cmd+k and zoom.
+ *  3. A focused terminal, a thread prompt's text ([data-chord-yield]) or the File tab's code
  *     editor consumes everything else, except cmd chords bound to commands (see
  *     terminalYields); the editor keeps its own (see codeEditorChords). In a terminal its
  *     own commands come first (see terminalCommand).
- *  3. A focused text field (palette input, rename field) consumes everything else, except
+ *  4. A focused text field (palette input, rename field) consumes everything else, except
  *     the cmd chords of the commands it yields to (back, forward, settings, dictation and
  *     search; see fieldYielded) outside the palette.
- *  4. F2 renames the selected thread (the cursor row inside the tree); command
+ *  5. F2 renames the selected thread (the cursor row inside the tree); command
  *     keybindings from CommandService.List for the current context.
  */
 export function handleKeyDown(e: KeyboardEvent): void {
@@ -683,11 +735,19 @@ export function handleKeyDown(e: KeyboardEvent): void {
     else dismissUndo();
     return;
   }
+  // A dialog over the window: nothing behind it acts (modalKey). The palette keeps the rules below.
+  const modal = topModal();
+  if (modal && !modal.matches('[data-region="palette"]')) {
+    modalKey(e, chord, modal);
+    return;
+  }
   // cmd+1..9 jump only where their numbers can show (keys/jumpHold.ts): not with the palette open (the
   // project picker handles them itself for its rows), a thread being renamed, or a dialog over the window.
   if (!digitsJumpToThreads(useUiStore.getState()) && /^cmd\+[1-9]$/.test(chord)) return;
   const action = viewActionMap.get(chord);
   if (action) {
+    // Behind the palette only cmd+k (which closes it) and zoom: cmd+b, ctrl+cmd+1..9 would change the window under it.
+    if (useUiStore.getState().palette.open && !paletteViewChords.has(chord)) return;
     e.preventDefault();
     e.stopPropagation();
     action.run();

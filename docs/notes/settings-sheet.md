@@ -66,10 +66,11 @@ blurred, so the sheet no longer counts as a page covering the content area:
   thread under the sheet stay mounted and visible (and keep their streams, since they
   are on screen). Before, Settings hid both panels.
 - The panel commands (`view.panel.*`, `view.bottom.toggle`) are no longer no-ops while
-  Settings is up. They act on the panels under the backdrop, as they already did under
-  help and the palette. Any focus they ask for is held back by the sheet's focus trap,
-  so the keyboard stays in the sheet. Mouse use of anything under it is blocked by the
-  overlay anyway.
+  Settings is up. Picked in the palette opened over the sheet, they act on the panels
+  under the backdrop. Their chords do not: since `keys-dialogs.md`, no chord acts on the
+  window behind Settings, Help or any other dialog (keys/bindings.ts `modalKey`), so from
+  the keyboard they do nothing while the sheet is up. Mouse use of anything under it is
+  blocked by the overlay anyway.
 - `bottomActions.uncoverBottom` still closes Settings and Themes, along with Usage. A
   shell this window started for the selection (cmd+t, cmd+j on an empty panel, Run in
   terminal, focusTerminal) takes the keyboard, and it could not do that under a modal.

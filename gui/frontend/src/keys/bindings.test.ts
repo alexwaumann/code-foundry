@@ -751,6 +751,134 @@ describe("handleKeyDown precedence", () => {
     press(terminal, { key: "b", code: "KeyB", metaKey: true });
     expect(useUiStore.getState().sidebarExpanded).toBe(true);
   });
+
+  describe("a modal dialog over the window: nothing behind it acts", () => {
+    type Kind = "plain" | "sheet" | "help";
+    let dialog: HTMLElement;
+
+    function open(kind: Kind): void {
+      dialog = document.createElement("div");
+      dialog.setAttribute("data-slot", "dialog-content");
+      dialog.setAttribute("data-state", "open");
+      if (kind === "sheet") dialog.setAttribute("data-size", "sheet");
+      if (kind === "help") dialog.setAttribute("data-testid", "help-overlay");
+      dialog.innerHTML = '<button id="mb"></button><input id="mi" /><textarea id="mt"></textarea><div data-chord-yield><div id="mp" contenteditable="true"></div></div>';
+      document.body.append(dialog);
+    }
+    const inDialog = (id: string) => dialog.querySelector(`#${id}`) as HTMLElement;
+
+    beforeEach(() => {
+      resetNeeds();
+      useCommandsStore.setState((s) => ({
+        commands: [
+          ...s.commands,
+          cmd({ name: "tab.close", keybindings: ["cmd+w"] }),
+          cmd({ name: "pane.close", keybindings: ["cmd+shift+w"] }),
+          cmd({ name: "thread.archive", keybindings: ["cmd+shift+a"] }),
+          cmd({ name: "view.settings", keybindings: ["cmd+,"] }),
+          cmd({ name: "view.help", keybindings: ["cmd+/"] }),
+          cmd({ name: "thread.needs.next", keybindings: ["cmd+shift+n"] }),
+          cmd({ name: "dictation.toggle", keybindings: ["cmd+shift+d"] }),
+        ],
+      }));
+      useThreadsStore.setState({ byId: { s1: thread("s1") }, order: ["s1"] });
+      useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
+      useViewsStore.setState({ settingsOpen: false, helpOpen: false });
+    });
+    afterEach(() => {
+      dialog.remove();
+      resetNeeds();
+      useViewsStore.setState({ settingsOpen: false, helpOpen: false });
+    });
+
+    const blocked: [string, KeyboardEventInit][] = [
+      ["cmd+w", { key: "w", code: "KeyW", metaKey: true }],
+      ["cmd+shift+w", { key: "W", code: "KeyW", metaKey: true, shiftKey: true }],
+      ["cmd+shift+a", { key: "A", code: "KeyA", metaKey: true, shiftKey: true }],
+      ["cmd+b", { key: "b", code: "KeyB", metaKey: true }],
+      ["cmd+ctrl+2", { key: "2", code: "Digit2", metaKey: true, ctrlKey: true }],
+      ["F2", { key: "F2", code: "F2" }],
+    ];
+    const kinds: Kind[] = ["plain", "sheet", "help"];
+    it.each(kinds.flatMap((k) => blocked.map(([name, init]) => [k, name, init] as const)))("over a %s dialog, %s from a button does nothing", (kind, _name, init) => {
+      open(kind);
+      const e = press(inDialog("mb"), init);
+      expect(e.defaultPrevented).toBe(false);
+      expect(runCommandForResult).not.toHaveBeenCalled();
+      expect(useUiStore.getState()).toMatchObject({ sidebarExpanded: true, renamingThreadId: null });
+    });
+
+    it.each<[Kind, boolean]>([
+      ["plain", false],
+      ["sheet", true],
+      ["help", true],
+    ])("cmd+k over a %s dialog opens the palette: %s", (kind, opens) => {
+      open(kind);
+      const e = press(inDialog("mb"), { key: "k", code: "KeyK", metaKey: true });
+      expect(e.defaultPrevented).toBe(opens);
+      expect(useUiStore.getState().palette.open).toBe(opens);
+    });
+
+    it.each<[Kind, boolean]>([
+      ["plain", false],
+      ["sheet", true],
+    ])("cmd+shift+n over a %s dialog steps to the next Needs you popup: %s", (kind, runs) => {
+      open(kind);
+      expect(press(inDialog("mb"), { key: "N", code: "KeyN", metaKey: true, shiftKey: true }).defaultPrevented).toBe(runs);
+    });
+
+    it("cmd+, toggles Settings from the sheet's search field", () => {
+      useViewsStore.setState({ settingsOpen: true });
+      open("sheet");
+      const e = press(inDialog("mi"), { key: ",", code: "Comma", metaKey: true });
+      expect(e.defaultPrevented).toBe(true);
+      expect(useViewsStore.getState().settingsOpen).toBe(false);
+    });
+
+    it("cmd+/ closes Help", () => {
+      useViewsStore.setState({ helpOpen: true });
+      open("help");
+      press(inDialog("mb"), { key: "/", code: "Slash", metaKey: true });
+      expect(useViewsStore.getState().helpOpen).toBe(false);
+    });
+
+    it("dictation's chord runs from a text box in a plain dialog (the review dialog's comment)", () => {
+      open("plain");
+      expect(press(inDialog("mt"), { key: "D", code: "KeyD", metaKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+    });
+
+    it("a composer's prompt inside a sheet (a Needs you popup) does not close or archive the thread behind it", () => {
+      open("sheet");
+      for (const init of [blocked[0]![1], blocked[2]![1]]) {
+        expect(press(inDialog("mp"), init).defaultPrevented).toBe(false);
+      }
+      expect(runCommandForResult).not.toHaveBeenCalled();
+    });
+
+    it.each(kinds)("zoom runs over a %s dialog", (kind) => {
+      open(kind);
+      const before = useUiStore.getState().zoom;
+      expect(press(inDialog("mb"), { key: "=", code: "Equal", metaKey: true }).defaultPrevented).toBe(true);
+      expect(useUiStore.getState().zoom).not.toBe(before);
+      press(inDialog("mb"), { key: "0", code: "Digit0", metaKey: true });
+    });
+
+    it("with the palette open, cmd+b and ctrl+cmd+1 do nothing behind it; cmd+k closes it", () => {
+      useUiStore.setState({ palette: { open: true, query: "", commandName: null, page: "commands", returnTo: "content" } });
+      dialog = document.createElement("div");
+      dialog.setAttribute("data-slot", "dialog-content");
+      dialog.setAttribute("data-state", "open");
+      dialog.setAttribute("data-region", "palette");
+      dialog.innerHTML = '<input id="pi" />';
+      document.body.append(dialog);
+      const field = inDialog("pi");
+      expect(press(field, { key: "b", code: "KeyB", metaKey: true }).defaultPrevented).toBe(false);
+      expect(useUiStore.getState().sidebarExpanded).toBe(true);
+      expect(press(field, { key: "1", code: "Digit1", metaKey: true, ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(press(field, { key: "k", code: "KeyK", metaKey: true }).defaultPrevented).toBe(true);
+      expect(useUiStore.getState().palette.open).toBe(false);
+    });
+  });
 });
 
 describe("Run in… presentation (thread.run-in)", () => {
