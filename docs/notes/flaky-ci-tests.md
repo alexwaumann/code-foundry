@@ -365,3 +365,33 @@ Verified: before, 4 failures in 24 processes at once running the test 40 times e
 in the same setup running every `TestPassUpPermission*` test. With a 100 ms sleep before
 `m.cancel()` (only for the check) the `requestSettled` path failed 2 of 10 runs before and 0
 of 10 after.
+
+# Round 5: TestMarkUnread (2026-12-04)
+
+`internal/store/thread`, the sweep at 7cf28b03a (run 47329600470, issue #995, green on
+re-run): `TestMarkUnread/running,_viewed_and_focused,_away:_held;_its_view_comes_back,_the_user_too:_still_held`
+failed with `finished: idle "at prompt", want finished`. The case came with #988 (O3: a mark on
+the focused thread survives its view coming back). Two races, one in the product and one in
+the test.
+
+- **The focus after the mark (product).** `FocusChanged` signals the runner on `focusSig`;
+  `MarkUnread` is a runner command on `cmds`. With the runner busy as both arrived (a tick, a
+  transcript poll), its `select` picked at random and could take the mark first. The focus
+  then ended a hold it was older than and the open view saw the thread at once. Both focused
+  cases hit it. A user could too: focus a thread and mark it while its runner is busy, and the
+  mark is gone. Fix: `onMarkUnread` takes a waiting focus signal before it marks, as it already
+  reads the viewer count for a viewer signal that has not been handled.
+  `TestMarkUnreadAfterAPendingFocus` holds the runner's goroutine in a verb's `reuse` while the
+  focus is given and makes the mark there. It fails every time without the fix.
+- **The drop and the rise read as one (test).** The `unwatch` step waited for the manager's
+  viewer count to drop, not for the runner to read it. `viewSig` holds one signal, so a `watch`
+  right after could come before the runner looked, and the runner saw 1 then 1: no new view,
+  the hold kept, and "its view comes back: seen" timed out. Seen once in 180 runs after the
+  first fix. The step now also waits for the runner's own count to drop (read on its goroutine
+  through a verb's `reuse`). In the app a view coming back that fast while the runner is busy
+  keeps the hold until the next look; that errs toward keeping the mark and is left as it is.
+
+Verified (`-race` binary, 12 processes at once at GOMAXPROCS default, 2 and 1, load 20 to 29):
+before, 37 of 120 runs of `TestMarkUnread` failed with the sweep's message. After, 0 of 264
+(120 of the table, then 144 of every `TestMarkUnread*` test). `TestMarkUnreadAfterAPendingFocus`:
+20 of 20 failed without the fix, 0 of 20 with it.

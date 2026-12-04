@@ -98,6 +98,15 @@ func (m *Manager) markStopped(id string) (_ Thread, ok bool, _ error) {
 // onMarkUnread is MarkUnread on the runner's goroutine: refused unless the stream is idle
 // at its prompt; otherwise "finished", held, published at once (no debounce) and saved.
 func (r *runner) onMarkUnread() (Thread, error) {
+	// A focus the layout gave before the mark was asked for comes first. FocusChanged
+	// signals before it returns, but the run loop's select picks at random among the
+	// cases ready, so with the runner busy as both came it could take the mark first and
+	// the focus after, ending at once a hold it was older than.
+	select {
+	case <-r.st.focusSig:
+		r.onFocused()
+	default:
+	}
 	st, reason := r.st.sd.Status()
 	if r.closing || r.puttingAway || !r.st.sd.AtPrompt() {
 		st, reason = StatusBusy, "working" // on its way out or mid-turn: never at its prompt

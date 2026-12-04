@@ -53,6 +53,9 @@ thread's detach or presence rise). The mark is held against the viewers there wh
   status it leaves is still "finished", so an idle stop or a close with the view open keeps it.
 - The runner reads the viewer count at the mark, so a viewer that opened just before it
   (its signal not yet handled) is one the hold is against, not a new one.
+- The runner takes a focus signal not yet handled before it marks (`onMarkUnread`), so a focus
+  given before the mark never ends it: the run loop's `select` may otherwise take the mark's
+  command first (docs/notes/flaky-ci-tests.md, round 5).
 - A mark made with no viewer (from the CLI, the window closed) is not held: there is no view
   to hold it against, and the first view to open sees it, the focused thread's included.
 

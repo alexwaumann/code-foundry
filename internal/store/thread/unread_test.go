@@ -71,7 +71,10 @@ func TestMarkUnread(t *testing.T) {
 					cancels[len(cancels)-1]()
 					cancels = cancels[:len(cancels)-1]
 					deadline := time.Now().Add(5 * time.Second)
-					for e.m.viewerCount(s.ID) >= n {
+					// The runner too: it reads the count when it takes its viewer signal,
+					// which holds one, so a watch next could otherwise land before it looks
+					// and the drop and the rise read as no change (no new view).
+					for e.m.viewerCount(s.ID) >= n || runnerViewers(e, s.ID) >= n {
 						if time.Now().After(deadline) {
 							t.Fatal("the viewer never left")
 						}
@@ -120,6 +123,75 @@ func TestMarkUnread(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// runnerViewers is the viewer count the thread's runner last read (onViewers), read on its
+// goroutine; -1 when the thread has no runner.
+func runnerViewers(e *env, id string) int {
+	r := e.runnerOf(id)
+	if r == nil {
+		return -1
+	}
+	n := -1
+	build := func(Thread) (Item, error) { return Item{Kind: KindHTML}, nil }
+	if _, err := e.m.verbItem(e.ctx(), id, build, func(itemWriter) (Item, bool) {
+		if e.runnerOf(id) == r { // on r's goroutine, not a stopped thread's log
+			n = r.viewers
+		}
+		return Item{}, true
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	return n
+}
+
+// A focus given before a mark comes first even when the runner handles the mark before
+// the focus signal (busy as both came, its select picks at random): the mark is held, not
+// seen at once by the focus it is newer than. The runner's goroutine is held in a verb's
+// reuse while the focus is given, so the signal waits in its buffer, and the mark is made
+// there, as onThreadCmd would make it.
+func TestMarkUnreadAfterAPendingFocus(t *testing.T) {
+	e, _ := attendedEnv(t, true)
+	s := e.create(CreateOptions{InitialPrompt: "a table please"})
+	openViewer(t, e, s.ID)
+	e.waitItems(s.ID, "turn end", hasTurnEnd)
+	e.waitFor(s.ID, "the first turn seen", isIdleStatus)
+	r := e.runnerOf(s.ID)
+	var marked Thread
+	var err error
+	build := func(Thread) (Item, error) { return Item{Kind: KindHTML}, nil }
+	if _, verr := e.m.verbItem(e.ctx(), s.ID, build, func(itemWriter) (Item, bool) {
+		e.m.FocusChanged(s.ID) // the runner is busy here: the signal waits
+		marked, err = r.onMarkUnread()
+		return Item{}, true
+	}); verr != nil {
+		t.Fatal(verr)
+	}
+	if err != nil || !isFinishedStatus(marked) {
+		t.Fatalf("mark = %s %q, %v; want finished", marked.Status, marked.StatusReason, err)
+	}
+	// Let the runner take a focus signal left in the buffer, then read its stream status
+	// on its goroutine, after onFocused has run if it was going to.
+	deadline := time.Now().Add(5 * time.Second)
+	for len(r.st.focusSig) > 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the runner never took the focus signal")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	var held bool
+	var st Status
+	var reason string
+	if _, verr := e.m.verbItem(e.ctx(), s.ID, build, func(itemWriter) (Item, bool) {
+		held = r.st.sd.held
+		st, reason = r.st.sd.Status()
+		return Item{}, true
+	}); verr != nil {
+		t.Fatal(verr)
+	}
+	if !held || st != StatusNeedsAttention || reason != "finished" {
+		t.Fatalf("after the focus: %s %q, held %v; want finished, held", st, reason, held)
 	}
 }
 
