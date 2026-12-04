@@ -642,7 +642,13 @@ func FormatThreadItems(snap *v1.ThreadItemsSnapshot, full bool) string {
 		switch {
 		case it.GetUserMessage() != nil:
 			u := it.GetUserMessage()
-			body = "you: " + line(u.GetText())
+			who := "you"
+			if by := u.GetSentByThreadId(); by != "" && by != snap.GetThreadId() {
+				// Another thread's message (thread send from inside a thread): name it, so
+				// a reader does not take it for the user's. A self-send (/compact) stays "you".
+				who = "thread " + by
+			}
+			body = who + ": " + line(u.GetText())
 			if u.GetOrigin() == v1.MessageOrigin_MESSAGE_ORIGIN_WAKE {
 				// The daemon's, for a wake subscription (commands_thread_subscribe.go);
 				// full adds its JSON (E7: the title alone hid the report and pending).
