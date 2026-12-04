@@ -193,10 +193,25 @@ export function highlightsSupported(): boolean {
   return registry() !== null;
 }
 
-/** The overlay fallback's boxes for one paint, fixed over the page, outside React's tree. */
-function overlay(name: CitePaint, rects: readonly DOMRect[]): void {
-  document.querySelector(`[data-cite-overlay="${name}"]`)?.remove();
-  if (rects.length === 0) return;
+/**
+ * Who paints a range: one layer (a thread body's cite layer, its find bar; the search
+ * dialog), so two panes' layers keep their own ranges under one name. Any string unique
+ * to the layer while it is mounted (React's useId, or a fixed name for a one-of-a-kind surface).
+ */
+export type PaintOwner = string;
+
+/** One owner's ranges under a name, and its overlay host where the Highlight API is missing. */
+interface Painted {
+  ranges: readonly Range[];
+  host: HTMLElement | null;
+}
+
+/** Every name's ranges by owner: a name's highlight is the union of its owners' ranges. */
+const painted = new Map<CitePaint, Map<PaintOwner, Painted>>();
+
+/** The overlay fallback's boxes for one owner's paint, fixed over the page, outside React's tree. */
+function overlay(name: CitePaint, rects: readonly DOMRect[]): HTMLElement | null {
+  if (rects.length === 0) return null;
   const host = document.createElement("div");
   host.dataset.citeOverlay = name;
   host.className = "cite-overlay";
@@ -206,22 +221,41 @@ function overlay(name: CitePaint, rects: readonly DOMRect[]): void {
     host.appendChild(box);
   }
   document.body.appendChild(host);
+  return host;
 }
 
-/** Paints a range in one of the cite tints (null clears it). `rects`: its line boxes, for the overlay. */
-export function paint(name: CitePaint, range: Range | null, rects: readonly DOMRect[] = []): void {
-  paintAll(name, range ? [range] : [], rects);
+/** Paints a range in one of the cite tints for one owner (null clears that owner's). `rects`: its line boxes, for the overlay. */
+export function paint(name: CitePaint, owner: PaintOwner, range: Range | null, rects: readonly DOMRect[] = []): void {
+  paintAll(name, owner, range ? [range] : [], rects);
 }
 
-/** Paints ranges in one tint (none clears it). `rects`: their line boxes, for the overlay. */
-export function paintAll(name: CitePaint, ranges: readonly Range[], rects: readonly DOMRect[] = []): void {
+/**
+ * Paints one owner's ranges in one tint, replacing what that owner painted under the name
+ * (none clears it); other owners' ranges under the name stay. `rects`: their line boxes, for the overlay.
+ */
+export function paintAll(name: CitePaint, owner: PaintOwner, ranges: readonly Range[], rects: readonly DOMRect[] = []): void {
+  let byOwner = painted.get(name);
+  byOwner?.get(owner)?.host?.remove();
   const reg = registry();
-  if (reg) {
-    if (ranges.length > 0) {
-      const H = (globalThis as unknown as { Highlight: new (...r: Range[]) => unknown }).Highlight;
-      reg.set(name, new H(...ranges));
-    } else reg.delete(name);
-    return;
+  if (ranges.length > 0) {
+    if (!byOwner) {
+      byOwner = new Map();
+      painted.set(name, byOwner);
+    }
+    byOwner.set(owner, { ranges, host: reg ? null : overlay(name, rects) });
+  } else if (byOwner?.delete(owner) && byOwner.size === 0) {
+    painted.delete(name);
+    byOwner = undefined;
   }
-  overlay(name, ranges.length > 0 ? rects : []);
+  if (!reg) return;
+  const all = byOwner ? Array.from(byOwner.values(), (p) => p.ranges).flat() : [];
+  if (all.length > 0) {
+    const H = (globalThis as unknown as { Highlight: new (...r: Range[]) => unknown }).Highlight;
+    reg.set(name, new H(...all));
+  } else reg.delete(name);
+}
+
+/** The ranges an owner has painted under a name (empty for none), for tests. */
+export function paintedBy(name: CitePaint, owner: PaintOwner): readonly Range[] {
+  return painted.get(name)?.get(owner)?.ranges ?? [];
 }

@@ -62,6 +62,8 @@ function selectedStart(lineText: string, match: Pick<TextLineView, "text" | "ran
 
 export const PREVIEW_HIGHLIGHT = "cf-text-search";
 export const PREVIEW_CURRENT_HIGHLIGHT = "cf-text-search-current";
+/** The palette's text preview paints under one owner: there is one palette. */
+const PREVIEW_OWNER = "palette-preview";
 
 /**
  * Paints the code's rendered lines under `root` (a CodeBody): the matches of `re` tinted
@@ -91,15 +93,15 @@ export function paintTextPreview(root: HTMLElement | null, re: RegExp | null, ma
       if (r) (i === solid ? cur : all).push(r);
     }
   }
-  paintAll(PREVIEW_HIGHLIGHT, all);
-  paintAll(PREVIEW_CURRENT_HIGHLIGHT, cur);
+  paintAll(PREVIEW_HIGHLIGHT, PREVIEW_OWNER, all);
+  paintAll(PREVIEW_CURRENT_HIGHLIGHT, PREVIEW_OWNER, cur);
   return cur[0] ?? null;
 }
 
 /** Clears the preview's paint (the selection leaves the code, the finder closes). */
 export function clearTextPreviewPaint(): void {
-  paintAll(PREVIEW_HIGHLIGHT, []);
-  paintAll(PREVIEW_CURRENT_HIGHLIGHT, []);
+  paintAll(PREVIEW_HIGHLIGHT, PREVIEW_OWNER, []);
+  paintAll(PREVIEW_CURRENT_HIGHLIGHT, PREVIEW_OWNER, []);
 }
 
 /** Brings the solid match into view sideways (CodeBody has scrolled to its line), past the sticky line numbers. */

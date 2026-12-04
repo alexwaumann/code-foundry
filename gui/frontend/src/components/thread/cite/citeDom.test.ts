@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { locateQuote, quoteAt } from "@/lib/citation";
-import { clampToRoot, offsetOf, plainText, rangeOf } from "./citeDom";
+import { clampToRoot, offsetOf, paint, paintAll, paintedBy, plainText, rangeOf } from "./citeDom";
 
 /** An answer as the markdown renders it: blocks with "\n" text nodes between them, inline code, a code block with its buttons. */
 function answer(): HTMLElement {
@@ -115,5 +115,86 @@ describe("offsetOf / rangeOf", () => {
     const again = plainText(root);
     const at = q ? locateQuote(again.text, q) : null;
     expect(at && again.text.slice(at.start, at.end)).toBe("Fold the head sha");
+  });
+});
+
+/** A stand-in for the Custom Highlight API (jsdom has none): the registry's highlights by name, each its ranges. */
+function stubHighlights(): Map<string, { ranges: Range[] }> {
+  const reg = new Map<string, { ranges: Range[] }>();
+  vi.stubGlobal(
+    "Highlight",
+    class {
+      ranges: Range[];
+      constructor(...r: Range[]) {
+        this.ranges = r;
+      }
+    },
+  );
+  vi.stubGlobal("CSS", { ...globalThis.CSS, highlights: reg });
+  return reg;
+}
+
+function wordRange(root: Element, word: string): Range {
+  const pt = plainText(root);
+  const at = pt.text.indexOf(word);
+  const r = rangeOf(pt, at, at + word.length);
+  if (!r) throw new Error(`no ${word}`);
+  return r;
+}
+
+const rect = (top: number) => DOMRect.fromRect({ x: 10, y: top, width: 40, height: 16 });
+
+describe("paint: two owners (two panes' layers) under one name", () => {
+  afterEach(() => {
+    paint("cf-cite-mark", "a", null);
+    paint("cf-cite-mark", "b", null);
+    vi.unstubAllGlobals();
+  });
+
+  it("the highlight is the union of the owners' ranges; one clearing leaves the other's, the last removes it", () => {
+    const reg = stubHighlights();
+    const root = answer();
+    const touch = wordRange(root, "Touch");
+    const fold = wordRange(root, "Fold");
+    paint("cf-cite-mark", "a", touch);
+    paint("cf-cite-mark", "b", fold);
+    expect(reg.get("cf-cite-mark")?.ranges).toEqual([touch, fold]);
+    // A repaint replaces only that owner's range.
+    const head = wordRange(root, "head");
+    paint("cf-cite-mark", "b", head);
+    expect(reg.get("cf-cite-mark")?.ranges).toEqual([touch, head]);
+    paint("cf-cite-mark", "b", null);
+    expect(reg.get("cf-cite-mark")?.ranges).toEqual([touch]);
+    expect(paintedBy("cf-cite-mark", "a")).toEqual([touch]);
+    paint("cf-cite-mark", "a", null);
+    expect(reg.has("cf-cite-mark")).toBe(false);
+  });
+
+  it("the overlay fallback keeps a host per owner; clearing one removes only its boxes", () => {
+    const root = answer();
+    paint("cf-cite-mark", "a", wordRange(root, "Touch"), [rect(10)]);
+    paint("cf-cite-mark", "b", wordRange(root, "Fold"), [rect(40), rect(60)]);
+    const hosts = () => Array.from(document.querySelectorAll('[data-cite-overlay="cf-cite-mark"]'), (h) => h.children.length);
+    expect(hosts()).toEqual([1, 2]);
+    // A repaint replaces that owner's host, not the other's.
+    paint("cf-cite-mark", "a", wordRange(root, "Touch"), [rect(12), rect(30), rect(50)]);
+    expect(hosts().sort()).toEqual([2, 3]);
+    paint("cf-cite-mark", "a", null);
+    expect(hosts()).toEqual([2]);
+    paint("cf-cite-mark", "b", null);
+    expect(hosts()).toEqual([]);
+  });
+
+  it("paintAll: an owner's ranges under another name are its own", () => {
+    const reg = stubHighlights();
+    const root = answer();
+    const touch = wordRange(root, "Touch");
+    paintAll("cf-find", "a", [touch]);
+    paintAll("cf-find", "b", [wordRange(root, "Fold"), wordRange(root, "head")]);
+    expect(reg.get("cf-find")?.ranges).toHaveLength(3);
+    paintAll("cf-find", "b", []);
+    expect(reg.get("cf-find")?.ranges).toEqual([touch]);
+    paintAll("cf-find", "a", []);
+    expect(reg.has("cf-find")).toBe(false);
   });
 });
