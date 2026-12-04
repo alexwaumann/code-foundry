@@ -83,10 +83,11 @@ export interface ReasonInput {
  * "4 uncommitted files", or "clean" when neither; "merged", or "merged otherwise" beside
  * uncommitted files, when its commits are in the default branch); a failed status read,
  * an operation in progress or a detached HEAD reads as the daemon's cleanup reason, and no
- * remote default branch says so; then "a terminal is open in it" and "last thread
+ * remote default branch says so; a clean, landed worktree the daemon still keeps (a fresh
+ * one) reads as its reason in place of "clean · merged"; then "a terminal is open in it" and "last thread
  * archived 12d ago".
  */
-export function leftoverReason(wt: Pick<WorktreeView, "status" | "detached" | "managed" | "landed" | "cleanupReason">, o: ReasonInput): string {
+export function leftoverReason(wt: Pick<WorktreeView, "status" | "detached" | "managed" | "landed" | "mergedClean" | "cleanupReason">, o: ReasonInput): string {
   const st = wt.status;
   const parts: string[] = [];
   if (wt.managed !== true) parts.push("made outside Code Foundry");
@@ -104,10 +105,15 @@ export function leftoverReason(wt: Pick<WorktreeView, "status" | "detached" | "m
     const base = o.defaultBranch || baseRef.replace(/^[^/]+\//, "");
     parts.push(`${plural(ahead, "commit")} not on ${base}`);
   }
+  // Clean and landed, yet the daemon keeps it (made under ten minutes ago, with no commits):
+  // nothing above says why, so its reason does, in place of "clean · merged", which would
+  // read as removable beside a row with no Remove. The daemon judges the time, not the GUI.
+  const held = wt.managed === true && wt.mergedClean !== true && !stuck && baseRef !== "" && n === 0 && !unlanded && wt.landed === true && !!wt.cleanupReason;
   // "clean" only when nothing else is said about its work.
-  if (n > 0) parts.push(plural(n, "uncommitted file"));
+  if (held) parts.push(wt.cleanupReason ?? "");
+  else if (n > 0) parts.push(plural(n, "uncommitted file"));
   else if (!unlanded) parts.push("clean");
-  if (wt.landed === true) parts.push(n > 0 ? "merged otherwise" : "merged");
+  if (wt.landed === true && !held) parts.push(n > 0 ? "merged otherwise" : "merged");
   if (o.terminal) parts.push("a terminal is open in it");
   if (o.archivedAtMs !== null) parts.push(`last thread archived ${formatAge(o.archivedAtMs, o.now, { minutes: true, hours: true, days: true, weeks: true, months: true, years: true })}`);
   return parts.join(" · ");

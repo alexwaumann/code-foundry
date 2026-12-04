@@ -99,6 +99,10 @@ describe("leftoverReason", () => {
     { name: "an operation in progress: the daemon's reason", w: wt({ landed: false, cleanupReason: "rebase in progress" }, { operation: "rebase", conflicted: 1, dirty: true, baseAhead: 2 }), want: "rebase in progress · 1 uncommitted file" },
     { name: "a failed read: the daemon's reason", w: wt({ landed: false, cleanupReason: "git status failed: boom" }, { error: "boom" }), want: "git status failed: boom · clean" },
     { name: "unmanaged and detached: said in words", w: wt({ managed: false, detached: true, branch: "", landed: true, cleanupReason: "not a Code Foundry worktree" }), want: "made outside Code Foundry · detached HEAD · clean · merged" },
+    { name: "clean and landed but kept while fresh: the daemon's reason", w: wt({ mergedClean: false, cleanupReason: "no commits yet, made less than 10 minutes ago" }), want: "no commits yet, made less than 10 minutes ago" },
+    { name: "kept while fresh, a terminal open, its thread archived", w: wt({ mergedClean: false, cleanupReason: "no commits yet, made less than 10 minutes ago" }), o: { terminal: true, archivedAtMs: NOW - 2 * DAY }, want: "no commits yet, made less than 10 minutes ago · a terminal is open in it · last thread archived 2d ago" },
+    { name: "kept for its uncommitted files: said as before", w: wt({ mergedClean: false, cleanupReason: "uncommitted changes" }, { modified: 1, dirty: true }), want: "1 uncommitted file · merged otherwise" },
+    { name: "merged and clean: no reason needed", w: wt({ mergedClean: true, cleanupReason: "branch is in origin/main" }), want: "clean · merged" },
     { name: "archived just now", w: wt(), o: { archivedAtMs: NOW - 10_000 }, want: "clean · merged · last thread archived just now" },
   ];
   for (const c of cases) {
