@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -401,9 +402,18 @@ func forkCut(items []Item, t forkTurn, recs []cutRecord, busy bool) (string, err
 	notHere := fmt.Errorf("%w: %s is not in the thread's current Claude conversation (it came before a /clear or a reseed started a new one), so a fork cannot start from it", ErrFailedPrecondition, name)
 	noOpening := fmt.Errorf("%w: the start of the turn after %s is not in Claude's transcript yet, so where %s ends cannot be told; try again in a moment", ErrFailedPrecondition, name, name)
 
-	// The turn's own records: its last one, -1 when it has none in this transcript.
+	// The turn's own records: its last one. A finished turn that left none (an
+	// unavailable local command: Claude records only system lines with fresh uuids)
+	// added nothing to the conversation and ends where the nearest earlier turn with
+	// records ended. -1 when no turn up to this one has a record in this transcript.
 	last := -1
-	for i := t.end - 1; i >= 0 && !isTopTurnEnd(items[i]); i-- {
+	for i := t.end - 1; i >= 0; i-- {
+		if isTopTurnEnd(items[i]) {
+			if last >= 0 {
+				break
+			}
+			continue
+		}
 		if !conversational(items[i]) {
 			continue
 		}
@@ -416,13 +426,17 @@ func forkCut(items []Item, t forkTurn, recs []cutRecord, busy bool) (string, err
 	}
 
 	cut, found := "", false
-	for _, it := range items[t.end+1:] {
+	after := items[t.end+1:]
+	for k, it := range after {
 		if !conversational(it) {
 			continue
 		}
 		j, ok := x.find(it)
 		if it.Kind == KindUserMessage {
 			if !ok {
+				if slices.ContainsFunc(after[k+1:], isTopTurnEnd) {
+					continue // its turn ended without a record: no opening, as above
+				}
 				return "", noOpening
 			}
 			cut, found = x.cutBefore(j), true

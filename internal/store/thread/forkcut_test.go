@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// testdata/forkcut holds real transcripts of Claude Code 2.1.325 (haiku, driven by the
+// testdata/forkcut holds real transcripts of Claude Code 2.1.325 (unavailable.jsonl: 2.1.332) (haiku, driven by the
 // daemon over stream-json; clear.jsonl by claude -p over stream-json), cut down to the
 // fields the cut reads, and the daemon's items of the same threads (thread items --json,
 // cut down to id, kind, parent, placement; clear.items.json written by hand from the
@@ -25,6 +25,8 @@ import (
 //	subagent   a background Agent, a turn while it reports back
 //	tasknote   a background shell, a turn, the turn Claude opened for its notification
 //	clear      a turn, /clear (a new session), a turn: the current transcript only
+//	unavailable a turn, /exit (unavailable: two system records, none with the message's
+//	           id), /context
 
 // forkFixture loads testdata/forkcut/<name>: the items in timeline order and the
 // transcript's records.
@@ -128,6 +130,12 @@ func TestForkCut(t *testing.T) {
 		{fixture: "clear", at: "turn-clear-1", wantErr: "turn 1 is not in the thread's current Claude conversation"},
 		{fixture: "clear", at: "turn-clear-2", want: "2cc73932"},
 		{fixture: "clear", at: "turn-clear-3", want: ""},
+
+		// /exit left no record of its message: turn 1 and /exit's turn both end before
+		// /context's caveat (the cut keeps /exit's two no-op records).
+		{fixture: "unavailable", at: "#3", want: "7d4a0ca4"},
+		{fixture: "unavailable", at: "#6", want: "7d4a0ca4"},
+		{fixture: "unavailable", at: "#9", want: ""},
 	}
 	for _, legacy := range []bool{false, true} {
 		for _, tt := range tests {
@@ -199,6 +207,66 @@ func TestForkCutOpeningMissing(t *testing.T) {
 	_, err = forkCut(items, turn, nil, false)
 	if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "not in the thread's current Claude conversation") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// A finished turn that left no record of its own (an unavailable local command) ends
+// where the turn before it ended, and is no opening for the turn before it; one that
+// has not finished is still not in the transcript yet.
+func TestForkCutNoRecordTurn(t *testing.T) {
+	items, recs := forkFixture(t, "unavailable")
+	// recs[:15] ends with /exit's stdout record: /context not sent yet.
+	if !strings.HasPrefix(recs[14].uuid, "7d4a0ca4") {
+		t.Fatalf("record 15 is %s", recs[14].uuid)
+	}
+	exit := items[3:6] // /exit, its output, its turn end
+	again := []Item{
+		{ID: "exit-2", Ordinal: 10, Kind: KindUserMessage},
+		{ID: "exit-2/out", Ordinal: 11, Kind: KindAssistantText},
+		{ID: "turn-exit-2", Ordinal: 12, Kind: KindTurnEnd},
+	}
+	twice := slices.Concat(items[:6], again, items[6:])
+	tests := []struct {
+		name    string
+		items   []Item
+		recs    []cutRecord
+		at      string
+		busy    bool
+		want    string
+		wantErr string
+	}{
+		{name: "idle after /exit: turn 1 ends the conversation", items: items[:6], recs: recs[:15], at: "#3", want: ""},
+		{name: "idle after /exit: /exit's turn ends it", items: items[:6], recs: recs[:15], at: "#6", want: ""},
+		{name: "busy after /exit", items: items[:6], recs: recs[:15], at: "#3", busy: true,
+			wantErr: "the start of the turn after turn 1 is not in Claude's transcript yet"},
+		{name: "the next message not written yet", items: items[:7], recs: recs[:15], at: "#3", busy: true,
+			wantErr: "the start of the turn after turn 1 is not in Claude's transcript yet"},
+		{name: "two unavailable commands: turn 1", items: twice, recs: recs, at: "#3", want: "7d4a0ca4"},
+		{name: "two unavailable commands: the first", items: twice, recs: recs, at: "#6", want: "7d4a0ca4"},
+		{name: "two unavailable commands: the second", items: twice, recs: recs, at: "turn-exit-2", want: "7d4a0ca4"},
+		{name: "an unavailable command as the only turn", items: exit, recs: recs[13:15], at: "#6",
+			wantErr: "turn 1 is not in the thread's current Claude conversation"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			turn, err := forkAt(tt.items, tt.at, tt.busy)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cut, err := forkCut(tt.items, turn, tt.recs, tt.busy)
+			if tt.wantErr != "" {
+				if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v; want ErrFailedPrecondition with %q (cut %q)", err, tt.wantErr, cut)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.want == "" && cut != "" || !strings.HasPrefix(cut, tt.want) {
+				t.Errorf("cut = %q; want %q…", cut, tt.want)
+			}
+		})
 	}
 }
 

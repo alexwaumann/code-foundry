@@ -36,13 +36,13 @@ func TestCreateRewritesFileRefs(t *testing.T) {
 		{name: "workspace thread: every member",
 			o: CreateOptions{WorkspaceID: "login", ProjectID: "r2"},
 			want: func(s Thread, e *wsEnv) string {
-				return "read @" + e.wt + "/README.md and @" + e.wt2 + "/docs/a b.md and @x.go"
+				return "read @" + e.wt + "/README.md and @\"" + e.wt2 + "/docs/a b.md\" and @x.go"
 			}},
 		{name: "new worktrees in two projects: each member's worktree",
 			o: CreateOptions{ProjectIDs: []string{"r1", "r2"}, NewWorktree: &NewWorktree{}},
 			want: func(s Thread, e *wsEnv) string {
 				tc, _ := e.m.Checkouts(e.ctx(), CheckoutsRef{ID: s.ID})
-				return "read @" + tc.Checkouts[0].Path + "/README.md and @" + tc.Checkouts[1].Path + "/docs/a b.md and @x.go"
+				return "read @" + tc.Checkouts[0].Path + "/README.md and @\"" + tc.Checkouts[1].Path + "/docs/a b.md\" and @x.go"
 			}},
 	}
 	for _, tt := range tests {

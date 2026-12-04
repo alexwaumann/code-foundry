@@ -1,0 +1,18 @@
+{"type":"user","uuid":"542516c0-9506-4d41-98a4-4d1a7366dd29","parentUuid":null,"turnOrigin":"sdk","message":{"role":"user","content":[{"type":"text","text":"Reply with the single word OK and nothing else."}]}}
+{"type":"attachment","uuid":"2083f829-5e3b-472b-a1d8-0d28f9a2db26","parentUuid":"542516c0-9506-4d41-98a4-4d1a7366dd29","attachment":{"type":"environment"}}
+{"type":"attachment","uuid":"cb5a0284-77fb-4a4e-b74d-317de77028b3","parentUuid":"2083f829-5e3b-472b-a1d8-0d28f9a2db26","attachment":{"type":"model"}}
+{"type":"attachment","uuid":"ef107cee-f019-4c97-8668-ba1976efba15","parentUuid":"cb5a0284-77fb-4a4e-b74d-317de77028b3","attachment":{"type":"deferred_tools_delta"}}
+{"type":"attachment","uuid":"97de2fe5-77f9-4d12-a0a2-807f25ff9702","parentUuid":"ef107cee-f019-4c97-8668-ba1976efba15","attachment":{"type":"agent_listing_delta"}}
+{"type":"attachment","uuid":"22abacbc-73cb-4d4d-aa26-5659440e2b55","parentUuid":"97de2fe5-77f9-4d12-a0a2-807f25ff9702","attachment":{"type":"skill_listing"}}
+{"type":"attachment","uuid":"1932d71e-b985-4318-b57c-33222a9cade8","parentUuid":"22abacbc-73cb-4d4d-aa26-5659440e2b55","attachment":{"type":"total_tokens_reminder"}}
+{"type":"attachment","uuid":"340da598-d946-4624-adc5-0cbdbf4f11a6","parentUuid":"1932d71e-b985-4318-b57c-33222a9cade8","attachment":{"type":"session_context"}}
+{"type":"attachment","uuid":"86cdc517-42f8-4799-9883-33e23ccadc47","parentUuid":"340da598-d946-4624-adc5-0cbdbf4f11a6","attachment":{"type":"date"}}
+{"type":"attachment","uuid":"035b66c0-0638-4e22-9176-af10c5302a15","parentUuid":"86cdc517-42f8-4799-9883-33e23ccadc47","attachment":{"type":"credential_org"}}
+{"type":"attachment","uuid":"94d66c05-e8f0-4b6e-8727-f97ee4aedf6d","parentUuid":"035b66c0-0638-4e22-9176-af10c5302a15","attachment":{"type":"prompt_snapshot"}}
+{"type":"assistant","uuid":"6d87bdfa-4f46-4bb8-8236-27ee78053495","parentUuid":"94d66c05-e8f0-4b6e-8727-f97ee4aedf6d","message":{"role":"assistant","id":"msg_011ChgQVXawaLR79PXcuVPJs","content":[{"type":"text","text":"OK"}]}}
+{"type":"attachment","uuid":"58d4730a-5229-492c-a62d-1c6a82e37ac0","parentUuid":"6d87bdfa-4f46-4bb8-8236-27ee78053495","attachment":{"type":"prompt_snapshot"}}
+{"type":"system","uuid":"f85f734e-737a-41db-aebb-9264f85a321d","parentUuid":"58d4730a-5229-492c-a62d-1c6a82e37ac0","subtype":"local_command"}
+{"type":"system","uuid":"7d4a0ca4-8cb6-4e31-9afe-dfe65f2dcda0","parentUuid":"f85f734e-737a-41db-aebb-9264f85a321d","subtype":"local_command"}
+{"type":"user","uuid":"185a7f50-3ca6-410c-bb73-130202e69572","parentUuid":"7d4a0ca4-8cb6-4e31-9afe-dfe65f2dcda0","isMeta":true,"message":{"role":"user","content":"<local-command-caveat>The command below was run di"}}
+{"type":"user","uuid":"3238e14f-db95-455d-ae04-c383bb4bb877","parentUuid":"185a7f50-3ca6-410c-bb73-130202e69572","message":{"role":"user","content":"<command-name>/context</command-name>\n            "}}
+{"type":"system","uuid":"73515a41-aa06-4e8c-bce8-c5f007a2a553","parentUuid":"3238e14f-db95-455d-ae04-c383bb4bb877","subtype":"local_command"}

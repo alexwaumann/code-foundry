@@ -55,7 +55,14 @@ Claude's "No message found".
   for an opening: it sorts before the turn end). A turn Claude opened itself (a
   background task's notification) has no user message item: its first reply is found by
   message id (`msg_…/<block>` → `message.id`) and the opening is the record before it
-  that opens a turn.
+  that opens a turn. A user message with no record whose turn has ended (a top-level
+  turn end follows it) is no opening: an unavailable local command (`/exit`,
+  `/resume`) writes only two `system` `local_command` records with fresh uuids, so the
+  search goes on to the next turn. One with no turn end after it is not written yet.
+* **A turn with no records of its own** (that unavailable command) added nothing to the
+  conversation: it ends where the nearest earlier turn with records ended, so forking
+  from it, or from the turn before it, gives the same cut (it keeps the two no-op
+  records). Only when no turn up to it has a record is it "not in the conversation".
 * **Which records open a turn**: Claude Code marks the first record of each model turn
   with `turnOrigin` (`sdk`, `task_notification`, `peer`). A subagent's hand-back is an
   `isMeta` record with `turnOrigin: peer`, so isMeta alone does not mean "not an opening".

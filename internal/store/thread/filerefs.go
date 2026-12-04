@@ -26,6 +26,13 @@ import (
 // bare "#" is always this suffix). Decoding leaves it as it is: "@cf-file://r-1/src/a.ts#L42"
 // reaches claude as "@/Users/me/.../src/a.ts#L42", the form its @ mention reads a line from
 // (docs/notes/file-search-5-text-mode.md).
+//
+// Claude Code reads an "@" mention up to the next whitespace, so a resolved path with
+// whitespace in it (a spaced file name, or a checkout under a spaced folder) is written
+// quoted after the "@", the form it reads as one mention: "@\"/Users/me/Work Stuff/app/my
+// notes.md\"", a line suffix inside the quotes ("@\"/…/my notes.md#L42\"",
+// docs/notes/fork-and-file-tag-fixes.md). A path with a '"' cannot be quoted and is left
+// as it is; so is a token with no "@" before it (a path in prose) and a dropped one.
 
 // fileRefScheme starts a file reference token.
 const fileRefScheme = "cf-file://"
@@ -48,6 +55,7 @@ func rewriteFileRefs(prompt string, resolve func(projectID string) (worktree str
 			break
 		}
 		b.WriteString(rest[:i])
+		mention := i > 0 && rest[i-1] == '@'
 		tok := rest[i:]
 		if end := strings.IndexFunc(tok, unicode.IsSpace); end >= 0 {
 			tok = tok[:end]
@@ -69,11 +77,19 @@ func rewriteFileRefs(prompt string, resolve func(projectID string) (worktree str
 			b.WriteString(rel)
 			continue
 		}
-		b.WriteString(strings.TrimSuffix(worktree, "/"))
-		b.WriteByte('/')
-		b.WriteString(rel)
+		path := strings.TrimSuffix(worktree, "/") + "/" + rel
+		if mention && strings.ContainsFunc(path, isJSSpace) && !strings.Contains(path, `"`) {
+			path = `"` + path + `"`
+		}
+		b.WriteString(path)
 	}
 	return b.String(), dropped
+}
+
+// isJSSpace is JavaScript's \s, which Claude Code's unquoted mention stops at: Go's
+// unicode.IsSpace and the byte order mark.
+func isJSSpace(r rune) bool {
+	return unicode.IsSpace(r) || r == '\uFEFF'
 }
 
 // decodeRel percent-decodes a token's relative path and reports whether it is safe to
