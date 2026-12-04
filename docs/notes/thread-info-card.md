@@ -78,8 +78,13 @@ window. The toggle stays on and pressed, its tooltip says "Not enough room"
   detail per git member. A click opens the cwd's **Worktree tab**: Diff tabs are one per
   file, so there is no whole-checkout Diff tab; the Worktree tab's list opens each file's.
   In a workspace each dirty project's sub-row opens its own Worktree tab.
-* **Git state row** is the cwd checkout's. Conflicts, then diverged (needs an upstream),
-  then an operation in progress, push, pull, then rebase once 10+ behind the base. Push and
+  A list the daemon cut (`filesTruncated`, 2000 files) reads "2000+ files" with no line
+  counts, which would be the cut list's; with several projects the top row drops its line
+  counts when any is cut and that project's sub-row reads "2000+".
+* **Git state row** is the cwd checkout's. Conflicts, then an operation in progress, then
+  diverged (needs an upstream), push, pull, then rebase once 10+ behind the base. Conflicts
+  during an operation stay one row that names it ("Rebase conflicts", meta "1/3 · 2
+  files"); an operation beats diverged so Fix is not offered in the middle of a merge. Push and
   Pull run `git.push`/`git.pull` on the cwd; Resolve, Fix and Rebase send their prompt with
   `thread.send` (the composer's command, without touching its draft, holding the composer's
   failed-prompt notice as its sends do). Push, Pull and the Rebase button are disabled while

@@ -22,7 +22,8 @@ export function cardFits(bodyWidth: number): boolean {
 
 /** The git state row: at most one, in this priority (gitStateRow). */
 export type GitStateRow =
-  | { kind: "conflicts"; files: number }
+  /** Conflicted files; `operation` is the git operation stopped on them ("" when none, a stash pop), step and total as for "operation". */
+  | { kind: "conflicts"; files: number; operation: string; step: number; total: number }
   | { kind: "diverged"; ahead: number; behind: number }
   /** A git operation stopped in the checkout; step and total 0 when unknown (a merge). */
   | { kind: "operation"; operation: string; step: number; total: number }
@@ -34,23 +35,21 @@ export type GitStateRow =
 export const REBASE_BEHIND = 10;
 
 /**
- * The checkout's git state row: conflicts, then a diverged upstream, then an operation in
- * progress, then push (ahead only), pull (behind only), and a rebase onto the base once it
+ * The checkout's git state row: conflicts (naming the operation stopped on them), then an
+ * operation in progress, then a diverged upstream, then push (ahead only), pull (behind only), and a rebase onto the base once it
  * is REBASE_BEHIND commits behind; null when clean and in sync (or no status yet).
  */
 export function gitStateRow(st: GitStatusView | null): GitStateRow | null {
   if (!st) return null;
   const conflicted = st.conflicted ?? 0;
-  if (conflicted > 0) return { kind: "conflicts", files: conflicted };
+  const operation = st.operation ?? "";
+  const step = st.operationStep ?? 0;
+  const total = st.operationTotal ?? 0;
+  if (conflicted > 0) return { kind: "conflicts", files: conflicted, operation, step, total };
+  // An operation under way beats a diverged upstream: Fix would act in the middle of it.
+  if (operation) return { kind: "operation", operation, step, total };
   const upstream = st.upstream !== "";
   if (upstream && st.ahead > 0 && st.behind > 0) return { kind: "diverged", ahead: st.ahead, behind: st.behind };
-  if (st.operation)
-    return {
-      kind: "operation",
-      operation: st.operation,
-      step: st.operationStep ?? 0,
-      total: st.operationTotal ?? 0,
-    };
   if (upstream && st.ahead > 0) return { kind: "push", ahead: st.ahead };
   if (upstream && st.behind > 0) return { kind: "pull", behind: st.behind };
   const baseBehind = st.baseBehind ?? 0;
@@ -67,10 +66,16 @@ const OPERATION_NAMES: Readonly<Record<string, string>> = {
   bisect: "Bisect",
 };
 
+const operationName = (operation: string): string => OPERATION_NAMES[operation] ?? operation.charAt(0).toUpperCase() + operation.slice(1);
+
 /** "Rebase in progress", "Merge in progress"; the step ("3/7") is operationStep. */
 export function operationLabel(operation: string): string {
-  const name = OPERATION_NAMES[operation] ?? operation.charAt(0).toUpperCase() + operation.slice(1);
-  return `${name} in progress`;
+  return `${operationName(operation)} in progress`;
+}
+
+/** The conflicts row's title: "Rebase conflicts", "Merge conflicts"; "Conflicts" with no operation (a stash pop). */
+export function conflictsLabel(operation: string): string {
+  return operation ? `${operationName(operation)} conflicts` : "Conflicts";
 }
 
 /** "3/7" while a rebase (or am) says where it is; "" otherwise. */
@@ -83,8 +88,9 @@ export function commits(n: number): string {
   return `${String(n)} ${n === 1 ? "commit" : "commits"}`;
 }
 
-/** "1 file", "3 files". */
-export function files(n: number): string {
+/** "1 file", "3 files"; "2000+ files" when the list was cut at `n` (the daemon's DetailFilesMax). */
+export function files(n: number, cut = false): string {
+  if (cut) return `${String(n)}+ files`;
   return `${String(n)} ${n === 1 ? "file" : "files"}`;
 }
 

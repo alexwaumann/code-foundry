@@ -3,9 +3,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { dismissNotice } from "@/lib/notify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { card } from "@/test/cardFakes";
-import { invocationsOf, resetDaemon } from "@/test/daemonFakes";
+import { daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
 import { addWorktrees, HOME, pullRequest, status, texts, worktree } from "@/test/projectsWorld";
-import { activePanelTab, bucket, mcpServer, resetCard, seedChild, seedNoGit, seedServers, seedSingle, seedWs9, setLog, TREE, updateThread } from "@/test/threadInfoWorld";
+import { activePanelTab, bucket, mcpServer, resetCard, seedChild, seedNoGit, seedServers, seedSingle, seedWs9, setLog, TREE, updateThread, wsPath } from "@/test/threadInfoWorld";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { tooltipText } from "@/test/tooltip";
 import type { DashboardView } from "@/api/gh";
@@ -150,6 +150,58 @@ describe("ThreadInfoCard: one project", () => {
     );
     await renderCard(id);
     expect(screen.getByTestId("ti-branch").dataset.branch).toBe("cf/sidebar-tree");
+  });
+
+  it("conflicts in a stopped rebase: one row naming the rebase, its step then the files, and Resolve", async () => {
+    const id = seedSingle();
+    addWorktrees(
+      "repo-cf",
+      worktree("repo-cf", TREE, "", {
+        detached: true,
+        status: status({ upstream: "", operation: "rebase", operationStep: 1, operationTotal: 3, operationBranch: "cf/sidebar-tree", conflicted: 2, dirty: true }),
+      }),
+    );
+    await renderCard(id);
+    const row = screen.getByTestId("ti-git");
+    expect(row.dataset.kind).toBe("conflicts");
+    expect(screen.getAllByTestId("ti-git")).toHaveLength(1);
+    expect(row.textContent).toContain("Rebase conflicts");
+    expect(screen.getByTestId("ti-git-meta").textContent).toBe("1/3 · 2 files");
+    expect(screen.getByTestId("ti-git-resolve")).toBeTruthy();
+  });
+
+  // The daemon cuts a checkout's list at 2000 files (DetailFilesMax) and says so.
+  const cutList = (n: number) => Array.from({ length: n }, (_, i) => ({ path: `gen/${String(i)}.ts`, added: 1, deleted: 0 }));
+
+  it("a cut file list: 2000+ files and no line counts, as they are the cut list's", async () => {
+    const id = seedSingle();
+    daemon.worktreeDetail.set(`repo-cf\u0000${TREE}`, { files: cutList(2000), filesTruncated: true } as never);
+    await renderCard(id);
+    await waitFor(() => {
+      expect(screen.getByTestId("ti-changes-meta").textContent).toBe("2000+ files");
+    });
+  });
+
+  it("exactly 2000 files, not cut, are counted as usual", async () => {
+    const id = seedSingle();
+    daemon.worktreeDetail.set(`repo-cf\u0000${TREE}`, { files: cutList(2000), filesTruncated: false } as never);
+    await renderCard(id);
+    await waitFor(() => {
+      expect(screen.getByTestId("ti-changes-meta").textContent).toBe("+2000· 2000 files");
+    });
+  });
+
+  it("several projects, one cut: the top row drops its line counts, the cut project's row reads 2000+", async () => {
+    const id = seedWs9();
+    daemon.worktreeDetail.set(`repo-web\u0000${wsPath("web")}`, { files: cutList(2000), filesTruncated: true } as never);
+    await renderCard(id);
+    await waitFor(() => {
+      expect(screen.getByTestId("ti-changes-meta").textContent).toBe("4 projects");
+    });
+    fireEvent.click(screen.getByTestId("ti-changes"));
+    const sub = (p: string) => byTest(cardEl(), "ti-changes-project", `[data-project="${p}"]`);
+    expect(within(sub("repo-web") as HTMLElement).getByTestId("ti-changes-project-meta").textContent).toBe("2000+");
+    expect(within(sub("repo-api") as HTMLElement).getByTestId("ti-changes-project-meta").textContent).toBe("+42−9· 4");
   });
 
   it("the git group: the branch 3 ahead, #78, merged #63 unnamed under Merged and closed, the changes; a click copies the branch and opens the tabs", async () => {
