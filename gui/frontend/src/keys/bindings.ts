@@ -38,6 +38,9 @@ import { openUpdateDialog, runUpdateAction } from "@/stores/update";
 import { historyCommand, openThemes, showView, toggleHelp, toggleView } from "@/stores/views";
 import { presentShellCommand, SHELL_PRESENTERS } from "@/shell/keyPresenters";
 import { presentFullscreen } from "@/shell/fullscreen";
+import { layoutAllows } from "@/shell/paletteGates";
+import { hasLiveChoices } from "@/palette/liveArgs";
+import { useLayoutStore } from "@/stores/layout";
 import { switchSpaceAt } from "@/shell/spaceActions";
 import { shellDrawn } from "@/stores/shellView";
 import { openNextNeedsPopup } from "@/stores/needs";
@@ -209,7 +212,9 @@ export function isStartable(c: CommandView): boolean {
  * workspace, thread.snooze.clear only for one the daemon woke, thread.unread only for one idle at its prompt (lib/threadRow,
  * lib/markUnread; the daemon's availability is the same rule, this keeps a list
  * fetched before the thread changed honest), thread.move.open only for one the move picker
- * takes (lib/move canMove), file.save only over a tab that is editing.
+ * takes (lib/move canMove), file.save only over a tab that is editing, a command with a live
+ * pick list (palette/liveArgs) only with something to pick, and the layout's commands only
+ * where the layout lets them run (shell/paletteGates).
  */
 export function inPalette(c: CommandView): boolean {
   if (c.name === "thread.run-in" && !canRunElsewhere(activeThread())) return false;
@@ -224,6 +229,10 @@ export function inPalette(c: CommandView): boolean {
   if (c.name === "file.save" && !canSaveFile()) return false;
   // file.search and its steps: only with a File tab that can search on screen.
   if (fileScoped.has(c.name) && !canSearchFile()) return false;
+  // Switch Space with one space, Delete Theme with no theme of the user's: nothing to pick.
+  if (!hasLiveChoices(c.name)) return false;
+  // Remove Space on the last space, Split Pane on a pane with one tab: the daemon refuses them.
+  if (!layoutAllows(c.name, useLayoutStore.getState())) return false;
   return isStartable(c) && !c.noPalette;
 }
 

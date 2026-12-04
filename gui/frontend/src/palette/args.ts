@@ -1,12 +1,15 @@
 import type { ArgSpecView, CommandView } from "@/api/command";
+import { liveArgOf } from "./liveArgs";
 
 /**
  * Args the palette prompts for: required ones, plus enums (a pick list costs one Enter on
- * the highlighted default, and is how thread.new offers model/effort from its ArgSpec).
- * Other optional args take daemon defaults.
+ * the highlighted default, and is how thread.new offers model/effort from its ArgSpec),
+ * plus the one a live pick list asks for (palette/liveArgs: Switch Space's space, Delete
+ * Theme's theme). Other optional args take daemon defaults.
  */
 export function promptedArgs(c: CommandView): ArgSpecView[] {
-  return c.args.filter((a) => a.required || a.type === "enum");
+  const live = liveArgOf(c.name);
+  return c.args.filter((a) => a.required || a.type === "enum" || a.name === live);
 }
 
 /** Pick-list value for "leave this optional arg unset" (an enum without a default). */
