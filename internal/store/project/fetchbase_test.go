@@ -228,3 +228,138 @@ type wrapped struct{ err error }
 
 func (w wrapped) Error() string { return "outer: " + w.err.Error() }
 func (w wrapped) Unwrap() error { return w.err }
+
+// project.worktree.new on a branch only origin has, not fetched yet, checks out origin's
+// branch rather than making it anew from the base (CreateWorktreeOptions.ProbeOrigin).
+func TestCreateWorktreeProbesOrigin(t *testing.T) {
+	onOrigin := func(t *testing.T, f fixture) string {
+		git(t, f.other, "checkout", "-q", "-b", "remote-only")
+		return pushCommit(t, f.other, "r")
+	}
+	tests := []struct {
+		name string
+		// setup returns the options (ProjectID, Branch and Progress filled in) and the
+		// sha the worktree must be at.
+		setup     func(t *testing.T, f fixture) (CreateWorktreeOptions, string)
+		branch    string
+		wantFetch int
+		wantTrack bool   // the branch tracks origin/<branch>
+		wantWarn  string // substring of the warning log; empty means no warning
+		// wantMissing: the first fetch told says origin has no such branch.
+		wantMissing bool
+	}{
+		{
+			name: "origin's branch is fetched and checked out",
+			setup: func(t *testing.T, f fixture) (CreateWorktreeOptions, string) {
+				return CreateWorktreeOptions{Fetch: true, ProbeOrigin: true}, onOrigin(t, f)
+			},
+			branch: "remote-only", wantFetch: 1, wantTrack: true,
+		},
+		{
+			name: "with base from origin, still one fetch",
+			setup: func(t *testing.T, f fixture) (CreateWorktreeOptions, string) {
+				return CreateWorktreeOptions{Fetch: true, ProbeOrigin: true, BaseFromOrigin: true}, onOrigin(t, f)
+			},
+			branch: "remote-only", wantFetch: 1, wantTrack: true,
+		},
+		{
+			name: "without ProbeOrigin the branch is made new",
+			setup: func(t *testing.T, f fixture) (CreateWorktreeOptions, string) {
+				onOrigin(t, f)
+				return CreateWorktreeOptions{Fetch: true}, git(t, f.project, "rev-parse", "HEAD")
+			},
+			branch: "remote-only",
+		},
+		{
+			name: "without Fetch nothing is asked",
+			setup: func(t *testing.T, f fixture) (CreateWorktreeOptions, string) {
+				onOrigin(t, f)
+				return CreateWorktreeOptions{ProbeOrigin: true}, git(t, f.project, "rev-parse", "HEAD")
+			},
+			branch: "remote-only",
+		},
+		{
+			name: "a base given: no probe, a new branch from it",
+			setup: func(t *testing.T, f fixture) (CreateWorktreeOptions, string) {
+				onOrigin(t, f)
+				return CreateWorktreeOptions{Fetch: true, ProbeOrigin: true, BaseRef: "main"}, git(t, f.project, "rev-parse", "HEAD")
+			},
+			branch: "remote-only",
+		},
+		{
+			name: "a name origin lacks: one more fetch, no warning, made from the base",
+			setup: func(t *testing.T, f fixture) (CreateWorktreeOptions, string) {
+				return CreateWorktreeOptions{Fetch: true, ProbeOrigin: true, BaseFromOrigin: true}, pushCommit(t, f.other, "a")
+			},
+			branch: "cf/brand-new", wantFetch: 2, wantMissing: true,
+		},
+		{
+			name: "origin unreachable: asked once, warned, made from the stale base",
+			setup: func(t *testing.T, f fixture) (CreateWorktreeOptions, string) {
+				stale := git(t, f.project, "rev-parse", "origin/main")
+				git(t, f.project, "remote", "set-url", "origin", filepath.Join(f.base, "gone.git"))
+				return CreateWorktreeOptions{Fetch: true, ProbeOrigin: true, BaseFromOrigin: true}, stale
+			},
+			branch: "cf/offline", wantFetch: 1, wantWarn: "asking origin for the branch failed",
+		},
+		{
+			name: "no origin: nothing asked",
+			setup: func(t *testing.T, f fixture) (CreateWorktreeOptions, string) {
+				git(t, f.project, "remote", "remove", "origin")
+				return CreateWorktreeOptions{Fetch: true, ProbeOrigin: true, BaseFromOrigin: true}, git(t, f.project, "rev-parse", "HEAD")
+			},
+			branch: "cf/local",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			opts, wantHead := tt.setup(t, f)
+			logs := &syncBuffer{}
+			cr := &countingRunner{next: ExecRunner{}, n: map[string]int{}}
+			h := startHarness(t, "", Options{
+				Runner:       cr,
+				WorktreeRoot: filepath.Join(f.base, "wt"),
+				Log:          slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelWarn})),
+			})
+			ctx := context.Background()
+			r, err := h.store.Register(ctx, f.project)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var events eventLog
+			opts.ProjectID, opts.Branch, opts.Progress = r.ID, tt.branch, events.add
+			before := cr.count("fetch")
+			w, err := h.store.CreateWorktree(ctx, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cr.count("fetch") - before; got != tt.wantFetch {
+				t.Errorf("fetches = %d, want %d", got, tt.wantFetch)
+			}
+			if w.Head != wantHead {
+				t.Errorf("head = %s, want %s", w.Head, wantHead)
+			}
+			if w.Branch != tt.branch {
+				t.Errorf("branch = %q, want %q", w.Branch, tt.branch)
+			}
+			upstream, _ := ExecRunner{}.Run(ctx, w.Path, "rev-parse", "--abbrev-ref", "@{u}")
+			if got := strings.TrimSpace(string(upstream)) == "origin/"+tt.branch; got != tt.wantTrack {
+				t.Errorf("upstream = %q, want tracking=%v", upstream, tt.wantTrack)
+			}
+			if tt.wantTrack && w.StartPoint != "" {
+				t.Errorf("start point = %q, want none (origin's branch checked out)", w.StartPoint)
+			}
+			if ev, ok := events.ended(); ok && ev.Missing != tt.wantMissing {
+				t.Errorf("first fetch ended %+v, want missing=%v", ev, tt.wantMissing)
+			}
+			log := logs.String()
+			if tt.wantWarn == "" && strings.Contains(log, "level=WARN") {
+				t.Errorf("unexpected warning: %s", log)
+			}
+			if tt.wantWarn != "" && (!strings.Contains(log, tt.wantWarn) || strings.Count(log, "level=WARN") != 1) {
+				t.Errorf("log = %q, want one warning containing %q", log, tt.wantWarn)
+			}
+		})
+	}
+}

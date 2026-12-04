@@ -129,6 +129,7 @@ func (h *Project) CreateWorktree(ctx context.Context, req *connect.Request[v1.Cr
 	opts := project.CreateWorktreeOptions{
 		ProjectID: m.GetProjectId(), Branch: m.GetBranch(), BaseRef: m.GetBaseRef(),
 		Fetch: m.GetFetch(), BaseFromOrigin: h.fromOrigin(),
+		ProbeOrigin: true, // the branch is the caller's own: ask origin before making it new
 	}
 	if m.BaseFromOrigin != nil { // project worktree new --base-from-origin
 		opts.BaseFromOrigin = m.GetBaseFromOrigin()

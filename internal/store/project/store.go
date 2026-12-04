@@ -815,8 +815,9 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 	// Read origin now rather than m.GitHubSlug, which is empty until the project's
 	// first reconcile after a daemon start.
 	slug := ""
-	if out, err := g.runner.Run(ctx, m.Path, "remote", "get-url", "origin"); err == nil {
-		slug = parseGitHubSlug(string(trimNL(out)))
+	originURL, originErr := g.runner.Run(ctx, m.Path, "remote", "get-url", "origin")
+	if originErr == nil {
+		slug = parseGitHubSlug(string(trimNL(originURL)))
 	}
 	path := filepath.Clean(defaultWorktreePath(g.wtRoot, g.worktreeDirKey(m, slug), opts.Branch))
 	if opts.Path != "" {
@@ -834,6 +835,21 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 	}
 	local := g.refExists(ctx, m.Path, "refs/heads/"+opts.Branch)
 	remote := g.refExists(ctx, m.Path, "refs/remotes/origin/"+opts.Branch)
+	probed := false
+	if !local && !remote && opts.BaseRef == "" && opts.Fetch && opts.ProbeOrigin && originErr == nil {
+		// The caller's own branch name, which no ref here has: origin may have it
+		// unfetched, and making it anew from the base would hide origin's work.
+		probed = true
+		g.fetchReported(ctx, m, "origin", opts.Branch, opts, func(err error) {
+			if missingRemoteRef(err) {
+				g.log.Debug("origin has no such branch; making it new", "project", m.ID, "branch", opts.Branch)
+				return
+			}
+			g.log.Warn("asking origin for the branch failed; making it new", "project", m.ID, "branch", opts.Branch, "err", err)
+			opts.Fetch = false // origin is unreachable: do not wait for the base's fetch as well
+		})
+		remote = g.refExists(ctx, m.Path, "refs/remotes/origin/"+opts.Branch)
+	}
 	var args []string
 	base := "" // the start point of a new branch
 	adding := WorktreeEvent{Kind: WorktreeAdding, Path: path, Branch: opts.Branch}
@@ -842,7 +858,7 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 		args = []string{"worktree", "add", path, opts.Branch}
 	case remote && opts.BaseRef == "":
 		// git's DWIM: create <branch> tracking origin/<branch>.
-		if opts.Fetch {
+		if opts.Fetch && !probed {
 			g.fetchStartPoint(ctx, m, "origin/"+opts.Branch, opts)
 		}
 		args = []string{"worktree", "add", path, opts.Branch}

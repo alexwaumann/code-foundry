@@ -67,6 +67,16 @@ decides what a new worktree's base means. Code: `internal/store/project/startpoi
   (no base) still fetches that branch with `Fetch`; it is the existing-branch path,
   not a base. The `--track` exception (a base of `origin/<branch>` itself) applies to
   the resolved base, so `--branch foo --base foo` with `foo` only on origin tracks it.
+* **A branch only origin has, not fetched yet** (2026-12-04, a fuzz pass): the DWIM
+  path needs `origin/<branch>` on disk, so `project worktree new --branch x` made `x`
+  anew from the base when nobody had fetched it. The RPC now sets
+  `CreateWorktreeOptions.ProbeOrigin`: with `Fetch`, no base and no ref for the branch,
+  origin is asked for it (one bounded fetch) first. A name origin lacks costs that one
+  round trip (Debug, `Missing`); an unreachable origin warns once and the base is not
+  fetched as well, so offline waits one timeout, not two. The thread store does not set
+  it: it asks origin itself (`userBranchExists`), and its generated names must not cost
+  a fetch each. A `thread new --branch` value without a slash is still read from refs on
+  disk only (`existingBranchChoice`).
 
 ## Gotchas
 
