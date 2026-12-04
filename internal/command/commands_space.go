@@ -168,7 +168,7 @@ func (l layout) removal(ctx context.Context, uctx Context, a Args) (spaceRemoval
 		return spaceRemoval{}, err
 	}
 	if len(st.Spaces) == 1 {
-		return spaceRemoval{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("space %s is the last space", sp.ID))
+		return spaceRemoval{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%q is the last space: it cannot be removed", sp.Name))
 	}
 	rm := spaceRemoval{space: sp}
 	for _, p := range core.Panes(sp.Root) {
@@ -267,9 +267,11 @@ func (l layout) spaceRemove() Command {
 			}
 			return rm.question()
 		},
+		// A removal Run would refuse (the last space, an unknown space, a bad --to) is not asked
+		// about: Run refuses it at once with its own error, never "Remove space (none)?".
 		ConfirmIf: func(ctx context.Context, uctx Context, a Args) bool {
 			rm, err := l.removal(ctx, uctx, a)
-			return err != nil || rm.tabs > 0 || len(rm.threads) > 0
+			return err == nil && (rm.tabs > 0 || len(rm.threads) > 0)
 		},
 		ConfirmLabel: "Remove",
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {

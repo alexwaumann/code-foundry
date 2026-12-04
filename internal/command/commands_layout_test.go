@@ -404,6 +404,60 @@ func TestLayoutSpaces(t *testing.T) {
 	}
 }
 
+// A removal Run would refuse is refused at once, unconfirmed, with Run's own error: the last
+// space never asks "Remove space (none)?" (from the palette, a chord or the CLI alike). One
+// that can run, with tabs or threads, still asks.
+func TestSpaceRemoveRefusesBeforeAsking(t *testing.T) {
+	lastOnly := func() *core.State {
+		st := seeded()
+		st.Spaces = st.Spaces[:1]
+		return st
+	}
+	tests := []struct {
+		name  string
+		state func() *core.State
+		args  map[string]string
+		check func(t *testing.T, err error)
+	}{
+		{"the last space", lastOnly, nil, func(t *testing.T, err error) {
+			if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), `"Main" is the last space`) {
+				t.Errorf("want the last-space refusal naming Main, got %v", err)
+			}
+		}},
+		{"--to the space itself", seeded, map[string]string{"space": "Two", "to": "Two"}, func(t *testing.T, err error) {
+			if !errors.Is(err, command.ErrInvalidArgs) {
+				t.Errorf("want an argument error, got %v", err)
+			}
+		}},
+		{"--archive with --to", seeded, map[string]string{"space": "Two", "to": "Main", "archive": "true"}, func(t *testing.T, err error) {
+			if !errors.Is(err, command.ErrInvalidArgs) {
+				t.Errorf("want an argument error, got %v", err)
+			}
+		}},
+		{"a space with tabs still asks", seeded, map[string]string{"space": "Two"}, func(t *testing.T, err error) {
+			var ce *command.ConfirmError
+			if !errors.As(err, &ce) || ce.Message != `Remove space "Two"? Its tab closes.` {
+				t.Errorf("want the question, got %v", err)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newLayoutFixture(t)
+			f.store.Put(tt.state())
+			_, err := f.run(t, fromCLI, "space.remove", tt.args)
+			if err == nil {
+				t.Fatal("space.remove ran without a question")
+			}
+			var ce *command.ConfirmError
+			if errors.As(err, &ce) && strings.Contains(ce.Message, "(none)") {
+				t.Fatalf("asked %q", ce.Message)
+			}
+			tt.check(t, err)
+		})
+	}
+}
+
 // layout.show prints the outline a model reads ids from; ids resolve from unique suffixes,
 // and spaces by name.
 func TestLayoutShowAndIDs(t *testing.T) {

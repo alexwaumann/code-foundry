@@ -31,6 +31,7 @@ const { useTerminalsStore } = await import("@/stores/terminals");
 const { HOME, useUiStore } = await import("@/stores/ui");
 const { resetLayout } = await import("@/stores/layout");
 const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
+const { setUserThemes, themeById } = await import("@/themes");
 
 /**
  * The command palette over a faked List (e2e/app.spec.ts): what it lists for the context it
@@ -172,6 +173,99 @@ describe("arg prompts", () => {
     await settle();
     expect(palette()).toBeNull();
     expect(invocationsOf("theme.set-dark").map((i) => i.args)).toEqual([{ theme: "catppuccin-mocha" }]);
+  });
+});
+
+describe("commands that need something to act on", () => {
+  const optional = (name: string, o: Partial<ArgSpecView> = {}) => arg(name, { required: false, ...o });
+  const LAYOUT = [
+    cmd("space.switch", "Switch Space", { category: "Layout", args: [optional("space"), optional("index", { type: "int" }), optional("focus", { type: "bool" })] }),
+    cmd("space.remove", "Remove Space", { category: "Layout", args: [optional("space"), optional("to"), optional("archive", { type: "bool" })] }),
+    cmd("pane.split", "Split Pane", { category: "Layout", args: [optional("pane"), optional("edge", { type: "enum", enumValues: ["left", "right", "top", "bottom"], defaultValue: "right" })] }),
+    cmd("theme.delete", "Delete Theme", { category: "Appearance", args: [optional("theme"), optional("file")] }),
+  ];
+  const ocean = () => {
+    const src = themeById.get("catppuccin-mocha");
+    if (!src) throw new Error("catppuccin-mocha");
+    return { id: "ocean-dusk", name: "Ocean Dusk", scheme: src.scheme, source: "", base: src.base, from: "catppuccin-mocha", createdBy: "", path: "/h/themes/ocean-dusk.json" };
+  };
+  /** Spaces Main (current, one pane with `tabs` tabs), Work and Work again (one name, two spaces). */
+  const threeSpaces = (tabs = 1) =>
+    layoutOf([
+      space(pane("p-1", Array.from({ length: tabs }, (_, i) => tab(`t-${String(i)}`, "projects"))), "p-1"),
+      space(null, "", { id: "sp-b", name: "Work" }),
+      space(null, "", { id: "sp-c", name: "Work" }),
+    ]);
+
+  beforeEach(() => {
+    listed.commands = [...COMMANDS, ...LAYOUT];
+  });
+
+  afterEach(() => {
+    setUserThemes([], false);
+  });
+
+  it("Switch Space asks which space: the others by name with their bar place; typing filters; Enter sends the space's id", async () => {
+    await seedLayout(threeSpaces());
+    await openPalette();
+    expect(row("space.switch")?.querySelector('[aria-label="asks for input"]')).not.toBeNull();
+    await type("switch space");
+    await enter();
+    expect(palette()?.dataset.mode).toBe("args");
+    const options = within(palette() as HTMLElement).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual(["Work2", "Work3"]);
+    await type("wor");
+    expect(within(palette() as HTMLElement).getAllByRole("option")).toHaveLength(2);
+    fireEvent.keyDown(input(), { key: "ArrowDown" });
+    await enter();
+    expect(palette()).toBeNull();
+    expect(invocationsOf("space.switch").map((i) => i.args)).toEqual([{ space: "sp-c" }]);
+  });
+
+  it("with one space, neither Switch Space nor Remove Space is listed; with more, Remove Space is", async () => {
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-0", "projects"), tab("t-1", "prs")]), "p-1")]));
+    await openPalette();
+    expect(row("space.switch")).toBeNull();
+    expect(row("space.remove")).toBeNull();
+    expect(row("pane.split")).not.toBeNull();
+    act(() => {
+      useUiStore.getState().closePalette();
+    });
+    await settle();
+    await seedLayout(threeSpaces(2));
+    await openPalette();
+    expect(row("space.switch")).not.toBeNull();
+    expect(row("space.remove")).not.toBeNull();
+  });
+
+  it("Split Pane only when the focused pane has a tab to split off", async () => {
+    await seedLayout(threeSpaces(1));
+    await openPalette();
+    expect(row("pane.split")).toBeNull();
+    act(() => {
+      useUiStore.getState().closePalette();
+    });
+    await settle();
+    await seedLayout(threeSpaces(2));
+    await openPalette();
+    expect(row("pane.split")).not.toBeNull();
+  });
+
+  it("Delete Theme asks which of the user's themes and sends its id; not listed with none", async () => {
+    await openPalette();
+    expect(row("theme.delete")).toBeNull();
+    act(() => {
+      useUiStore.getState().closePalette();
+    });
+    await settle();
+    setUserThemes([ocean()], false);
+    await openPalette();
+    await type("delete theme");
+    await enter();
+    const options = within(palette() as HTMLElement).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual(["Ocean Duskdark"]);
+    await enter();
+    expect(invocationsOf("theme.delete").map((i) => i.args)).toEqual([{ theme: "ocean-dusk" }]);
   });
 });
 

@@ -17,6 +17,7 @@ import { SearchDialog } from "@/components/search/SearchDialog";
 import { inPalette, invokeStarted, isStartable, presentCommand, presentInPalette } from "@/keys/bindings";
 import { formatChord } from "@/keys/chord";
 import { argChoices, groupByCategory, previousArg, promptedArgs, startPrompt, submitArg, UNSET_CHOICE, type ArgPrompt } from "@/palette/args";
+import { liveChoices } from "@/palette/liveArgs";
 import { rankCommands } from "@/palette/rank";
 import { refreshCommands, useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -45,9 +46,8 @@ function CommandRow({ c, onPick }: { c: CommandView; onPick: (c: CommandView) =>
 }
 
 /** Item to highlight when an arg prompt starts: the default choice, else the first, else submit. */
-function initialSelection(p: ArgPrompt): string {
+function initialSelection(p: ArgPrompt, choices: readonly string[] | null): string {
   const spec = p.specs[p.index];
-  const choices = spec ? argChoices(spec) : null;
   if (!spec || !choices) return "__submit";
   return choices.includes(spec.defaultValue) ? spec.defaultValue : (choices[0] ?? "");
 }
@@ -182,7 +182,9 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   };
 
   const spec = prompt?.specs[prompt.index];
-  const choices = spec ? argChoices(spec) : null;
+  // A live pick list (palette/liveArgs) is read once, when its step opens.
+  const live = useMemo(() => (prompt && spec ? liveChoices(prompt.command.name, spec.name) : null), [prompt, spec]);
+  const choices = live ? live.map((c) => c.value) : spec ? argChoices(spec) : null;
   const isPath = spec?.type === "path";
   const changeQuery = (v: string) => {
     setQuery(v);
@@ -227,7 +229,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
     <Command
       // Remount per step so cmdk's highlight starts on a valid item (the default choice).
       key={prompt ? `${prompt.command.name}:${String(prompt.index)}` : "commands"}
-      defaultValue={prompt ? initialSelection(prompt) : undefined}
+      defaultValue={prompt ? initialSelection(prompt, choices) : undefined}
       loop
       // Commands are ranked here (rankCommands); cmdk filters the arg choices.
       shouldFilter={prompt ? choices !== null : false}
@@ -304,7 +306,27 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
             )}
           </>
         )}
-        {prompt && spec && choices && (
+        {prompt && spec && live && (
+          <>
+            <CommandEmpty>No matching values.</CommandEmpty>
+            <CommandGroup heading={spec.description || spec.name}>
+              {live.map((c) => (
+                <CommandItem
+                  key={c.value}
+                  value={c.value}
+                  keywords={[c.label]}
+                  onSelect={() => {
+                    submit(c.value);
+                  }}
+                >
+                  <span className="truncate">{c.label}</span>
+                  {c.hint && <span className="ml-auto text-caption text-cf-text-muted tabular-nums">{c.hint}</span>}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </>
+        )}
+        {prompt && spec && !live && choices && (
           <>
             <CommandEmpty>No matching values.</CommandEmpty>
             <CommandGroup heading={spec.description || spec.name}>
