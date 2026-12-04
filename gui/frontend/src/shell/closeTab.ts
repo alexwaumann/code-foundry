@@ -34,3 +34,17 @@ export async function closePaneAsked(paneId: string): Promise<LayoutCommandResul
   if (!(await mayClose(tabs))) return null;
   return runLayoutCommand("pane.close", { pane: paneId });
 }
+
+/**
+ * tab.close-others, once every other tab's surface in the pane agreed (in strip order; the tab
+ * kept is never asked); null when one did not, the pane has no other tab, or the close failed.
+ * Terminals among them ask in the daemon's confirmation (docs/notes/tab-close-others.md).
+ */
+export async function closeOtherTabsAsked(tabId: string): Promise<LayoutCommandResult | null> {
+  const s = useLayoutStore.getState();
+  const tab = s.tabs[tabId];
+  const others = tab ? (s.panes[tab.paneId]?.tabIds ?? []).filter((id) => id !== tabId).flatMap((id) => s.tabs[id] ?? []) : [];
+  if (others.length === 0) return null;
+  if (!(await mayClose(others))) return null;
+  return runLayoutCommand("tab.close-others", { tab: tabId });
+}

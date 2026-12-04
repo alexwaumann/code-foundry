@@ -6,9 +6,10 @@ import (
 )
 
 // The reopen history (docs/notes/shell-model.md, "Reopening closed tabs"; decisions in
-// docs/notes/shell-25c-keys-drafts.md). A close the user makes (close_tab, close_pane and
-// close_thread with Record) puts an entry first in its space's Closed list: the tab with its
-// pane and place, or the whole pane with its tabs, active tab and where it sat. reopen_closed
+// docs/notes/shell-25c-keys-drafts.md). A close the user makes (close_tab, close_pane,
+// close_thread and close_other_tabs with Record) puts an entry first in its space's Closed
+// list: the tab with its pane and place, the whole pane with its tabs, active tab and where it
+// sat, or a pane's other tabs (close_others.go). reopen_closed
 // takes the newest entry that can still be reopened and puts it back. Closes that follow from
 // something else (archive, snooze, a thread's linked tabs, a space removed, a shell that
 // exited) never record: only the ops a user's close runs carry Record.
@@ -24,7 +25,7 @@ func init() {
 func record(sp *Space, e *Closed) {
 	var tabs []*Tab
 	for _, tb := range e.Tabs {
-		if (tb.Kind == "compose" && draftOf(tb) == "") || tb.Preview {
+		if !recordable(tb) {
 			continue
 		}
 		c := tb.Clone()
@@ -39,6 +40,11 @@ func record(sp *Space, e *Closed) {
 	if len(sp.Closed) > MaxClosed {
 		sp.Closed = sp.Closed[:MaxClosed]
 	}
+}
+
+// recordable reports whether record keeps tab tb: not an empty composer, not a preview.
+func recordable(tb *Tab) bool {
+	return !(tb.Kind == "compose" && draftOf(tb) == "") && !tb.Preview
 }
 
 // recordTab records tab tb, about to close in pane p: its place in the strip and, when it is
@@ -170,6 +176,11 @@ func (t *tx) reopen(sp *Space, e *Closed, tabs []*Tab, w, h float64) (Result, er
 		t.show(osp, p, first.ID, true)
 		return Result{Space: osp.ID, Pane: p.ID, Tab: first.ID, Existing: true, Rule: "1"}, nil
 	}
+	var at []int
+	show := 0
+	if !e.Whole && len(fresh) > 1 {
+		at, show = e.places(fresh) // before ids taken since are dropped
+	}
 	for _, tb := range fresh {
 		if tb.ID != "" && usedIDs(t.st)[tb.ID] {
 			tb.ID = ""
@@ -187,6 +198,9 @@ func (t *tx) reopen(sp *Space, e *Closed, tabs []*Tab, w, h float64) (Result, er
 	}
 	if e.Whole {
 		return t.reopenPane(sp, e, fresh, w, h)
+	}
+	if len(fresh) > 1 {
+		return t.reopenTabs(sp, e, fresh, at, show, w, h)
 	}
 	return t.reopenTab(sp, e, fresh[0], w, h)
 }

@@ -28,6 +28,9 @@ vi.mock("@/shell/commands", () => ({
   closeTabNow: () => Promise.resolve(null),
 }));
 
+// Close others asks each other tab's surface (shell/closeTab.ts mayClose): none here has work to lose.
+vi.mock("@/shell/surfaces/registry", () => ({ shellSurfaceOf: () => ({}) }));
+
 const { MOVE_HOLD_MS, presentShellCommand, resetKeyPresenters } = await import("./keyPresenters");
 const { geoTree, resetLayout, useLayoutStore } = await import("@/stores/layout");
 const { resetShellView, setShellFrame } = await import("@/stores/shellView");
@@ -177,5 +180,15 @@ describe("direction keys", () => {
     await flush();
     // From b's new place, right is a (in the old tree it was c).
     expect(focus()).toBe("p-a");
+  });
+});
+
+describe("tab.close-others", () => {
+  it("keeps the focused tab, asking the pane's other tabs first", async () => {
+    await seed(pane("p-a", [tab("t-a", "prs"), tab("t-b", "projects")], "t-b"), "p-a", ["t-b", "t-a"]);
+    presentShellCommand("tab.close-others");
+    await vi.waitFor(() => {
+      expect(ran).toEqual([["tab.close-others", { tab: "t-b" }]]);
+    });
   });
 });

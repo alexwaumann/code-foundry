@@ -27,7 +27,7 @@ vi.mock("@/shell/surfaces/registry", () => ({
       : {},
 }));
 
-const { closePaneAsked, closeTabAsked } = await import("./closeTab");
+const { closeOtherTabsAsked, closePaneAsked, closeTabAsked } = await import("./closeTab");
 const { resetLayout } = await import("@/stores/layout");
 
 beforeEach(async () => {
@@ -68,5 +68,24 @@ describe("closing as the user does", () => {
     await closePaneAsked("p-1");
     expect(asked).toEqual(["t-f1", "t-f2"]);
     expect(ran).toEqual([["pane.close", { pane: "p-1" }]]);
+  });
+
+  it("closes a tab's others only when each of them agrees, never asking the tab kept", async () => {
+    keep.add("t-f2");
+    await expect(closeOtherTabsAsked("t-f1")).resolves.toBeNull();
+    expect(asked).toEqual(["t-f2"]);
+    expect(ran).toEqual([]);
+    keep.clear();
+    asked.length = 0;
+    await closeOtherTabsAsked("t-th");
+    expect(asked).toEqual(["t-f1", "t-f2"]);
+    expect(ran).toEqual([["tab.close-others", { tab: "t-th" }]]);
+  });
+
+  it("sends nothing for a tab alone in its pane", async () => {
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-f1", "file", "s-1")]), "p-1")]));
+    await expect(closeOtherTabsAsked("t-f1")).resolves.toBeNull();
+    expect(asked).toEqual([]);
+    expect(ran).toEqual([]);
   });
 });

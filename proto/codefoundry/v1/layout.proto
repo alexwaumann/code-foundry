@@ -383,6 +383,7 @@ message LayoutOp {
     SetTabParamsOp set_tab_params = 21;
     RenameTabOp rename_tab = 22;
     ReopenClosedOp reopen_closed = 23;
+    CloseOtherTabsOp close_other_tabs = 24;
 
     NewSpaceOp new_space = 30;
     RenameSpaceOp rename_space = 31;
@@ -606,6 +607,16 @@ message CloseTabOp {
 message ClosePaneOp {
   string pane_id = 1;
   // The user closed it: it goes in its space's reopen history, whole.
+  bool record = 2;
+}
+
+// CloseOtherTabsOp closes every tab of a tab's pane but that tab; each thread tab among them
+// closes as CloseThreadOp closes it (its linked tabs in its space are remembered, except the
+// tab kept).
+message CloseOtherTabsOp {
+  // The tab to keep.
+  string tab_id = 1;
+  // The user closed them: they go in their space's reopen history as one entry.
   bool record = 2;
 }
 

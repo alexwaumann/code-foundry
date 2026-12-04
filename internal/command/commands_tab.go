@@ -15,7 +15,7 @@ func tabIDArg(desc string) ArgSpec {
 	return ArgSpec{Name: "tab", Type: String, ID: TabID, Description: desc + IDHelp}
 }
 
-// tabCommands are tab.focus, tab.move, tab.close, tab.reopen, tab.keep, tab.rename, tab.auto-name,
+// tabCommands are tab.focus, tab.move, tab.close, tab.reopen, tab.close-others, tab.keep, tab.rename, tab.auto-name,
 // tab.closes-with-thread, tab.next and tab.previous.
 func (l layout) tabCommands() []Command {
 	return []Command{
@@ -85,6 +85,7 @@ func (l layout) tabCommands() []Command {
 			},
 		},
 		l.reopenCommand(),
+		l.closeOthersCommand(),
 		{
 			Name: "tab.keep", Title: "Keep Tab Open", Category: layoutCategory, Page: PageState,
 			Description: "Keep a preview tab (default: the focused tab): it stays open as a normal tab, and the next preview " +

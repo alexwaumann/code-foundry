@@ -20,6 +20,8 @@ import { takeRenameAfterMenu, useTabRenameStore } from "@/shell/terminalActions"
 import { useLeadThread, useThreadName } from "@/shell/useThreadName";
 import { usePane, useTab, type TabEntry } from "@/stores/layout";
 import { ClosesWithThreadItem } from "./ClosesWithThreadItem";
+import { TabCloseItem, TabCloseOthersItem } from "./TabCloseItems";
+import { takeClosedFromMenu } from "@/shell/tabMenuClose";
 import { PanePlusMenu } from "./PanePlusMenu";
 import { Kbd } from "@/components/ui/kbd";
 import { toggleFullscreen } from "@/shell/fullscreen";
@@ -152,24 +154,33 @@ export function LinkedTip({ tab, tabName, cut }: { tab: TabEntry; tabName: strin
 }
 
 /**
- * A tab's context menu around its element (the strip's tab, the rail's icon), for a surface with
- * `tabMenu`; the element alone without one. The element must take a context menu trigger's props
- * (Radix's Slot: its ref and handlers). `wrap` puts something around the trigger, inside the menu:
- * the rail's tooltip, which goes outside a menu's trigger (components/ui/tooltip.tsx).
+ * A tab's context menu around its element (the strip's tab, the rail's icon, a pane's header):
+ * the surface's own items (`tabMenu`), a linked tab's "Closes with thread" switch, then Close and
+ * Close others (docs/notes/tab-close-others.md), which a surface with its own Close places itself
+ * (`tabMenuHasClose`). The element must take a context menu trigger's props (Radix's Slot: its ref
+ * and handlers). `wrap` puts something around the trigger, inside the menu: the rail's tooltip,
+ * which goes outside a menu's trigger (components/ui/tooltip.tsx).
  */
 export function TabContextMenu({ tab, children, wrap = (trigger) => trigger }: { tab: TabEntry; children: ReactElement; wrap?: (trigger: ReactElement) => ReactElement }) {
   const surface = shellSurfaceOf(tab.kind);
   const own = surface.tabMenu;
-  // A linked tab's menu ends with its "Closes with thread" switch, whatever its surface lists.
+  const placesClose = own !== undefined && surface.tabMenuHasClose === true;
+  // A linked tab's menu has its "Closes with thread" switch, whatever its surface lists.
   const closes = hasClosesSwitch(tab);
-  const menu = own || closes ? (t: TabEntry) => (
+  const menu = (t: TabEntry) => (
     <>
-      {own?.(t)}
+      {own?.(t, placesClose ? <TabCloseOthersItem tab={t} /> : null)}
       {own && closes && <ContextMenuSeparator />}
       {closes && <ClosesWithThreadItem tabId={t.id} />}
+      {!placesClose && (
+        <>
+          {(own || closes) && <ContextMenuSeparator />}
+          <TabCloseItem tab={t} />
+          <TabCloseOthersItem tab={t} />
+        </>
+      )}
     </>
-  ) : undefined;
-  if (!menu) return wrap(children);
+  );
   return (
     <ContextMenu>
       {wrap(<ContextMenuTrigger asChild>{children}</ContextMenuTrigger>)}
@@ -177,7 +188,8 @@ export function TabContextMenu({ tab, children, wrap = (trigger) => trigger }: {
         data-testid="shell-tab-menu"
         onCloseAutoFocus={(e) => {
           // A rename picked in the menu starts now, and its field takes the keyboard; an item may have moved it elsewhere.
-          if (takeRenameAfterMenu(tab.id) || surface.tabMenuKeepsFocus?.(tab)) e.preventDefault();
+          // A close picked in it: the keyboard follows into the focused pane (shell/tabMenuClose.ts), not to a trigger that may be gone.
+          if (takeRenameAfterMenu(tab.id) || takeClosedFromMenu(tab.id) || surface.tabMenuKeepsFocus?.(tab)) e.preventDefault();
         }}
       >
         {menu(tab)}

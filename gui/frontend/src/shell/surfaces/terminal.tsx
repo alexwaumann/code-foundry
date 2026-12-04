@@ -19,7 +19,8 @@ export const terminalSurface: ShellSurface = {
   TabIcon: TerminalTabIcon,
   useTitle: (tab) => useTerminalTabName(tab).name,
   render: (tab) => <TerminalTabBody tab={tab} />,
-  tabMenu: (tab) => <TerminalTabMenu tab={tab} />,
+  tabMenu: (tab, closeOthers) => <TerminalTabMenu tab={tab} closeOthers={closeOthers} />,
+  tabMenuHasClose: true,
   linkedNoun: "Terminal",
   linkedRowEnd: (tab) => <TerminalCwdHint terminalId={tab.params.terminal ?? ""} compact />,
 };

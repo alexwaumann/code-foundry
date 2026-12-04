@@ -26,8 +26,15 @@ export interface ShellSurface {
   render: (tab: TabEntry) => ReactNode;
   /** An icon that follows the tab (a terminal's: what runs in it); drawn instead of `icon`. */
   TabIcon?: ComponentType<{ tab: TabEntry; className?: string }>;
-  /** The items of the tab's context menu (ContextMenuItems); no menu without it. */
-  tabMenu?: (tab: TabEntry) => ReactNode;
+  /**
+   * The surface's own items of the tab's context menu (ContextMenuItems), before the items every
+   * tab's menu ends with (components/shell/PaneTabStrip.tsx TabContextMenu: Close, Close others).
+   * `closeOthers` is the Close others item, for a surface with `tabMenuHasClose` to place right
+   * after its own Close; null for the others, whose menu places it.
+   */
+  tabMenu?: (tab: TabEntry, closeOthers: ReactNode) => ReactNode;
+  /** Its `tabMenu` lists its own Close (a thread's, a terminal's), and places Close others after it. */
+  tabMenuHasClose?: boolean;
   /**
    * Asked as the tab's context menu closes: true when an item put the keyboard somewhere (a
    * tab it opened, a rename field), so the menu must not hand it back to the tab.

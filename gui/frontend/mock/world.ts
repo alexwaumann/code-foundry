@@ -4034,9 +4034,9 @@ export class World {
     }
   }
 
-  /** A terminal tab closed by itself (close_tab, close_pane, remove_space) ends its shell; one closed with its thread keeps running. */
+  /** A terminal tab closed by itself (close_tab, close_pane, close_other_tabs, remove_space) ends its shell; one closed with its thread keeps running. */
   private endClosedTerminals(op: { op: string }, result: { closed?: { kind: string; params?: Record<string, string> }[] }): void {
-    if (!["close_tab", "close_pane", "remove_space"].includes(op.op)) return;
+    if (!["close_tab", "close_pane", "close_other_tabs", "remove_space"].includes(op.op)) return;
     for (const tab of result.closed ?? []) {
       const id = tab.kind === "terminal" ? (tab.params?.terminal ?? "") : "";
       const t = id ? this.terms.get(id) : undefined;

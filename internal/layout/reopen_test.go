@@ -3,6 +3,7 @@ package layout
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -82,5 +83,66 @@ func TestReopenInTurn(t *testing.T) {
 	}
 	if res := run(&ReopenClosed{}); res.Tab != "" || st.Spaces[0].Closed != nil {
 		t.Errorf("nothing left: %+v, history %v", res, st.Spaces[0].Closed)
+	}
+}
+
+// Close others over more tabs than the history keeps entries, a thread's tab among them with
+// a linked tab in another pane, comes back with one reopen: every tab in its old order around
+// the tab that stayed, the thread's linked tab with it, the old active tab focused. (A thread's
+// tab comes back as its thread opens, under a new id.)
+func TestReopenCloseOthers(t *testing.T) {
+	file := func(id, path string) *Tab { return &Tab{ID: id, Kind: "file", Params: map[string]string{"path": path}} }
+	tabs := []*Tab{{ID: "t-a", Kind: "thread", Thread: "th-a"}}
+	for i := range MaxClosed + 10 {
+		tabs = append(tabs, file(fmt.Sprintf("t-%d", i), fmt.Sprintf("/f%d", i)))
+	}
+	st := &State{V: Version, CurrentSpace: "sp-a", DefaultSpace: "sp-a", Spaces: []*Space{{
+		ID: "sp-a", Name: "Main", Focus: "p-a",
+		Root: &Node{T: NodeSplit, ID: "s-r", Dir: Row, Sizes: []float64{0.6, 0.4}, Kids: []*Node{
+			{T: NodePane, ID: "p-a", Tabs: tabs, Active: "t-20"},
+			{T: NodePane, ID: "p-b", Tabs: []*Tab{{ID: "t-d", Kind: "file", Thread: "th-a", Params: map[string]string{"path": "/d"}}}, Active: "t-d"},
+		}},
+	}}}
+	if repairs := Sanitize(st, &SeqIDs{}); len(repairs) > 0 {
+		t.Fatal(repairs)
+	}
+	order := func(p *Node) []string {
+		var out []string
+		for _, tb := range p.Tabs {
+			out = append(out, tb.ID+tb.Thread)
+		}
+		return out
+	}
+	_, p := st.FindPane("p-a")
+	want := order(p)
+	want[0] = "th-a"
+	ids := &SeqIDs{}
+	run := func(op Op) Result {
+		t.Helper()
+		next, res, err := Apply(st, op, ids)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st = next
+		return res
+	}
+	res := run(&CloseOtherTabs{Tab: "t-5", Record: true})
+	if len(res.Closed) != MaxClosed+10 || len(res.Kept) != 1 || len(st.Spaces[0].Closed) != 1 {
+		t.Fatalf("closed %d, kept %d, history %d entries", len(res.Closed), len(res.Kept), len(st.Spaces[0].Closed))
+	}
+	if res := run(&ReopenClosed{}); res.Pane != "p-a" || res.Tab != "t-20" {
+		t.Fatalf("reopen %+v", res)
+	}
+	_, p = st.FindPane("p-a")
+	got := order(p)
+	got[0] = strings.TrimPrefix(got[0], p.Tabs[0].ID)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("pane %v, want %v", got, want)
+	}
+	if _, _, d := st.FindTab("t-d"); d == nil {
+		t.Error("the thread's linked tab did not come back")
+	}
+	if st.Spaces[0].Closed != nil {
+		t.Errorf("history left %v", st.Spaces[0].Closed)
 	}
 }

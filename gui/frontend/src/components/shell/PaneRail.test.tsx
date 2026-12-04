@@ -66,3 +66,15 @@ describe("a preview in a rail (docs/notes/shell-model.md, \"Preview tabs\")", ()
     expect(calls).toEqual([["tab.keep", "t-pv"]]);
   });
 });
+
+describe("a rail icon's menu", () => {
+  it("is the tab's, ending with Close and Close others, as on its strip", async () => {
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-prs", "prs"), tab("t-j", "projects")]), "p-1")]));
+    render(<PaneRail paneId="p-1" rect={RECT} />);
+    const [first] = icons();
+    if (!first) throw new Error("icons");
+    fireEvent.contextMenu(first);
+    const menu = screen.getByTestId("shell-tab-menu");
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(["Close⌘W", "Close others"]);
+  });
+});

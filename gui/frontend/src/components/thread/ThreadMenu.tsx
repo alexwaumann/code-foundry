@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { MoveToSpaceItems, ThreadSurfaceItems } from "@/components/shell/ThreadSurfaceItems";
 import { formatChord } from "@/keys/chord";
 import { closeThreadAction, type LinkedAction } from "@/shell/linked";
@@ -13,9 +14,10 @@ import { ThreadMenuItems } from "./ThreadMenuItems";
  * (tab.keep), then Open ▸ (its surfaces, shell/linked.ts), Move to space ▸, the thread's own
  * items (the sidebar row's, ThreadMenuItems: rename, pin, snooze, archive, …, fork, remove), with
  * Close (thread.close: its tab leaves the space) after Archive. `preview`: the id of the thread's
- * tab when it is a preview. `onPick` runs an Open ▸ item or Close.
+ * tab when it is a preview. `onPick` runs an Open ▸ item or Close. `afterClose`: what follows
+ * Close (the tab's menu: Close others).
  */
-export function ThreadMenuBody({ threadId, spaceId, preview, kit, onPick }: { threadId: string; spaceId: string; preview: string; kit: MenuKit; onPick: (a: LinkedAction) => void }) {
+export function ThreadMenuBody({ threadId, spaceId, preview, kit, onPick, afterClose }: { threadId: string; spaceId: string; preview: string; kit: MenuKit; onPick: (a: LinkedAction) => void; afterClose?: ReactNode }) {
   return (
     <>
       {preview && (
@@ -48,23 +50,26 @@ export function ThreadMenuBody({ threadId, spaceId, preview, kit, onPick }: { th
         id={threadId}
         kit={kit}
         afterArchive={
-          <kit.Item
-            data-testid="menu-close"
-            onSelect={() => {
-              onPick(closeThreadAction(threadId));
-            }}
-          >
-            Close
-            <kit.Shortcut>{formatChord("cmd+w")}</kit.Shortcut>
-          </kit.Item>
+          <>
+            <kit.Item
+              data-testid="menu-close"
+              onSelect={() => {
+                onPick(closeThreadAction(threadId));
+              }}
+            >
+              Close
+              <kit.Shortcut>{formatChord("cmd+w")}</kit.Shortcut>
+            </kit.Item>
+            {afterClose}
+          </>
         }
       />
     </>
   );
 }
 
-/** A thread tab's context menu (ShellSurface.tabMenu): the header's menu, for the tab's thread. */
-export function ThreadTabMenu({ tab }: { tab: TabEntry }) {
+/** A thread tab's context menu (ShellSurface.tabMenu): the header's menu, for the tab's thread, with Close others after Close. */
+export function ThreadTabMenu({ tab, closeOthers }: { tab: TabEntry; closeOthers?: ReactNode }) {
   const spaceId = useLayoutStore((s) => s.panes[tab.paneId]?.spaceId ?? "");
   return (
     <ThreadMenuBody
@@ -72,6 +77,7 @@ export function ThreadTabMenu({ tab }: { tab: TabEntry }) {
       spaceId={spaceId}
       preview={tab.preview ? tab.id : ""}
       kit={tabMenuKit}
+      afterClose={closeOthers}
       onPick={(a) => {
         if (!("say" in a)) markTabMenuMoved(tab.thread);
         // The tab's thread is the verb's context, not the window's: the tab may not be the focused one.

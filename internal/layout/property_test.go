@@ -143,7 +143,10 @@ func randomOp(s *bytesrc, st *State) Op {
 	// it out keeps the sequences the seeds below were chosen for. set_closes_with_thread is left
 	// out for the same reason (a new op shifts every sequence), and because a tab that stays
 	// breaks the close and open round trip on purpose; its cases are under testdata/ops.
-	names := slices.DeleteFunc(OpNames(), func(n string) bool { return n == "conform" || n == "set_closes_with_thread" })
+	// close_other_tabs is left out so as not to shift the sequences; its cases are there too.
+	names := slices.DeleteFunc(OpNames(), func(n string) bool {
+		return n == "conform" || n == "set_closes_with_thread" || n == "close_other_tabs"
+	})
 	op, _ := NewOp(pick(s, names...))
 	switch o := op.(type) {
 	case *AddTab:

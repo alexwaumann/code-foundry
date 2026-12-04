@@ -30,7 +30,18 @@ interface Out {
 }
 
 interface Entry {
-  cmd: { name: string; title: string; category: string; description: string; keybindings: string[]; args: Arg[]; noPalette?: boolean };
+  cmd: {
+    name: string;
+    title: string;
+    category: string;
+    description: string;
+    keybindings: string[];
+    args: Arg[];
+    noPalette?: boolean;
+    confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
+    confirmIf?: (ctx: UiContext | undefined, args: Record<string, string>) => boolean;
+    confirmLabel?: string;
+  };
   when: (ctx: UiContext | undefined) => boolean;
   run: (ctx: UiContext | undefined, args: Record<string, string>) => Out;
 }
@@ -112,6 +123,10 @@ function resolveTab(st: State, given: string | undefined): { sp: Space; pane: No
   return { sp, pane, tab };
 }
 
+function plural(n: number, word: string): string {
+  return `${String(n)} ${word}${n === 1 ? "" : "s"}`;
+}
+
 /** A space by id, unique id suffix or name (any case), as internal/command's SpaceID. */
 function resolveSpace(st: State, given: string): Space {
   const hit = st.spaces.filter((s) => s.id === given || s.id.endsWith(given) || s.name.toLowerCase() === given.toLowerCase());
@@ -142,8 +157,11 @@ export function layoutCommands(world: LayoutVerbsWorld): (Omit<Entry, "run"> & {
   }));
 }
 
-/** One entry of the mock's reopen history (MockLayout.closed): a closed tab with its pane and place, or a pane's tabs. */
-type ClosedEntry = { pane: string; index: number; tabs: Tab[]; whole: boolean };
+/**
+ * One entry of the mock's reopen history (MockLayout.closed): a closed tab with its pane and place,
+ * a pane's tabs, or a pane's other tabs (tab.close-others) with each one's old place in `at`.
+ */
+type ClosedEntry = { pane: string; index: number; tabs: Tab[]; whole: boolean; at?: number[] };
 
 function verbs(world: LayoutVerbsWorld): Entry[] {
   const L = world.layout;
@@ -159,14 +177,24 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     return { message: msg(out), resultJson: JSON.stringify({ rev: out.rev, changed: out.rev !== before, ...out.result }) };
   };
   const area = () => L.viewport ?? DEFAULT_AREA;
+  // The other tabs of the pane tab.close-others would close, and the terminals among them whose
+  // shells end (one linked to a thread closing with them is put away and keeps running).
+  const closingOthers = (a: Record<string, string>) => {
+    const { pane, tab } = resolveTab(L.state(), a.tab);
+    const others = (pane.tabs ?? []).filter((t) => t.id !== tab.id);
+    const threads = others.filter((t) => t.kind === "thread").map((t) => t.thread ?? "");
+    const ending = others.filter((t) => t.kind === "terminal" && !(t.thread && !t.stays && threads.includes(t.thread))).length;
+    return { others, ending };
+  };
   // The reopen history (MockLayout.closed). Its rules are not ported: a tab goes back into its pane
   // while that is open, else into the focused pane; a pane's tabs come back as a new pane right of
   // the focused one. A terminal comes back over its old id (no fresh shell here).
   const history = L.closed;
   const remember = (space: string, entry: ClosedEntry) => {
-    const tabs = entry.tabs.filter((t) => t.kind !== "compose" || Boolean(t.params?.draft)).map((t) => ({ ...t, key: undefined }));
+    const kept = entry.tabs.map((t, i) => ({ t, at: entry.at?.[i] ?? 0 })).filter(({ t }) => (t.kind !== "compose" || Boolean(t.params?.draft)) && !t.preview);
+    const tabs = kept.map(({ t }) => ({ ...t, key: undefined }));
     if (tabs.length === 0) return;
-    history.set(space, [{ ...entry, tabs }, ...(history.get(space) ?? [])].slice(0, 20));
+    history.set(space, [{ ...entry, tabs, ...(entry.at ? { at: kept.map(({ at }) => at) } : {}) }, ...(history.get(space) ?? [])].slice(0, 20));
   };
   const neighbourOf = (sp: Space, pane: string, dir: Direction): string | null => {
     const { width, height } = area();
@@ -355,6 +383,32 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
+      cmd: {
+        name: "tab.close-others",
+        title: "Close Other Tabs",
+        category: CATEGORY,
+        description: "Close every other tab of a tab's pane (default: the focused tab's), keeping that tab. A terminal's tab among them ends its shell, so that asks first. They go in the reopen history as one entry.",
+        keybindings: [],
+        args: [str("tab", "The tab to keep (default: the focused one)", { positional: true })],
+        // Go's ConfirmIf and DynamicConfirm (commands_tab_close_others.go): terminals that end ask.
+        confirmIf: (_c, a) => closingOthers(a).ending > 0,
+        confirm: (_c, a) => {
+          const { others, ending } = closingOthers(a);
+          return `Close ${plural(others.length, "other tab")}? ${plural(ending, "terminal")} ${ending === 1 ? "ends" : "end"}.`;
+        },
+        confirmLabel: "Close",
+      },
+      when: always,
+      run: (_c, a) => {
+        const { sp, pane, tab } = resolveTab(L.state(), a.tab);
+        const all = pane.tabs ?? [];
+        const others = all.filter((t) => t.id !== tab.id);
+        const out = run({ op: "close_other_tabs", tab: tab.id }, () => (others.length === 0 ? `pane ${pane.id} has no other tabs` : `closed ${plural(others.length, "other tab")} in pane ${pane.id}`));
+        if (others.length > 0) remember(sp.id, { pane: pane.id, index: 0, tabs: others.map((t) => structuredClone(t)), whole: false, at: others.map((t) => all.indexOf(t)) });
+        return out;
+      },
+    },
+    {
       cmd: { name: "tab.keep", title: "Keep Tab Open", category: CATEGORY, description: "Keep a preview tab (default: the focused tab): it stays open as a normal tab.", keybindings: [], noPalette: true, args: [str("tab", "The tab (default: the focused one)", { positional: true })] },
       when: always,
       run: (_c, a) => {
@@ -396,6 +450,17 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           const pane = (JSON.parse(out.resultJson) as { pane?: string }).pane ?? "";
           for (const t of rest) L.apply({ op: "add_tab", pane, tab: t });
           return out;
+        }
+        if (entry.at && rest.length > 0) {
+          // tab.close-others: each tab back at its old place in its pane, else in the focused pane.
+          let out: Out | undefined;
+          entry.tabs.forEach((t, i) => {
+            const at = open(entry.pane) ? { pane: entry.pane, index: entry.at?.[i] ?? 0 } : {};
+            const r = t.kind === "thread" ? run({ op: "open_thread", thread: t.thread ?? "", ...at }, () => "") : run({ op: "add_tab", space: sp.id, ...at, tab: t }, () => "");
+            if (i === 0) out = r;
+          });
+          const firstOut = JSON.parse(out?.resultJson ?? "{}") as { tab?: string };
+          return run({ op: "focus_tab", tab: firstOut.tab ?? "" }, () => `reopened ${plural(entry.tabs.length, "tab")}`);
         }
         const at = open(entry.pane) ? { pane: entry.pane, index: entry.index } : {};
         if (first.kind === "thread") return run({ op: "open_thread", thread: first.thread ?? "", ...at, focus: true }, (r) => `reopened tab ${r.result.tab ?? ""}`);

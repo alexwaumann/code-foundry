@@ -243,3 +243,36 @@ describe("the mock's reopen history (internal/layout reopen.go, simplified)", ()
     expect((await cmdsOf(w)("tab.reopen")).resultJson).toBe("");
   });
 });
+
+describe("tab.close-others (internal/command commands_tab_close_others.go, simplified)", () => {
+  it("keeps one tab of its pane, and one tab.reopen brings the others back in their order", async () => {
+    const w = world();
+    const p = panes(w.st().spaces[0]?.root).find((x) => (x.tabs?.length ?? 0) > 1);
+    if (!p) throw new Error("no pane with two tabs in the seed");
+    w.layout.apply({ op: "add_tab", pane: p.id, tab: { id: "", kind: "file", params: { path: "/a.go" } } });
+    w.layout.apply({ op: "add_tab", pane: p.id, tab: { id: "", kind: "file", params: { path: "/b.go" } } });
+    const kinds = () => w.pane(p.id)?.tabs?.map((t) => `${t.kind}:${t.thread ?? ""}:${t.params?.path ?? ""}`);
+    const before = kinds();
+    const keep = w.pane(p.id)?.tabs?.[1]?.id ?? "";
+    const r = await w.run("tab.close-others", { tab: keep });
+    expect(r).toMatchObject({ changed: true, tab: keep });
+    expect(w.pane(p.id)?.tabs?.map((t) => t.id)).toEqual([keep]);
+    await w.run("tab.reopen");
+    expect(kinds()).toEqual(before);
+    // Alone in its pane: nothing changes.
+    await w.run("tab.close-others", { tab: keep });
+    await w.run("tab.close-others", { tab: keep });
+    expect(w.pane(p.id)?.tabs?.map((t) => t.id)).toEqual([keep]);
+  });
+
+  it("asks first when a terminal among the others would end", () => {
+    const w = world();
+    const p = panes(w.st().spaces[0]?.root).find((x) => (x.tabs?.length ?? 0) > 1);
+    const keep = p?.tabs?.[0]?.id ?? "";
+    const cmd = w.cmds.find((x) => x.cmd.name === "tab.close-others")?.cmd;
+    expect(cmd?.confirmIf?.(undefined, { tab: keep })).toBe(false);
+    w.layout.apply({ op: "add_tab", pane: p?.id ?? "", tab: { id: "", kind: "terminal", params: { terminal: "term-x" } } });
+    expect(cmd?.confirmIf?.(undefined, { tab: keep })).toBe(true);
+    expect(cmd?.confirm?.(undefined, { tab: keep })).toMatch(/^Close \d+ other tabs\? 1 terminal ends\.$/);
+  });
+});

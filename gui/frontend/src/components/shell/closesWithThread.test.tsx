@@ -122,7 +122,7 @@ describe("the tab's context menu", () => {
   it("of a linked pull request has the switch, checked while on; a pick runs the verb", async () => {
     const menu = openMenu("t-pr");
     if (!menu) throw new Error("no menu");
-    expect(items(menu)).toEqual(["Closes with thread ✓"]);
+    expect(items(menu)).toEqual(["Closes with thread ✓", "—", "Close⌘W", "Close others"]);
     fireEvent.click(within(menu).getByTestId("shell-tab-menu-closes"));
     await settle();
     expect(runs).toEqual([{ name: "tab.closes-with-thread", args: { tab: "t-pr", on: "false" } }]);
@@ -131,16 +131,18 @@ describe("the tab's context menu", () => {
   it("of a tab that stays shows it unchecked", () => {
     const menu = openMenu("t-off");
     if (!menu) throw new Error("no menu");
-    expect(items(menu)).toEqual(["Closes with thread"]);
+    expect(items(menu)).toEqual(["Closes with thread", "—", "Close⌘W", "Close others"]);
   });
 
   it("of a linked terminal ends its own items with it", () => {
     const menu = openMenu("t-term");
     if (!menu) throw new Error("no menu");
-    expect(items(menu)).toEqual(["Rename…", "Automatic name", "—", "Close terminal", "—", "Closes with thread ✓"]);
+    expect(items(menu)).toEqual(["Rename…", "Automatic name", "—", "Close terminal", "Close others", "—", "Closes with thread ✓"]);
   });
 
-  it("of an unlinked tab has none", () => {
-    expect(openMenu("t-prs")).toBeNull();
+  it("of an unlinked tab has none, only the closes every tab's menu ends with", () => {
+    const menu = openMenu("t-prs");
+    if (!menu) throw new Error("no menu");
+    expect(items(menu)).toEqual(["Close⌘W", "Close others"]);
   });
 });

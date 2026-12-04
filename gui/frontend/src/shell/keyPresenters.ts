@@ -10,7 +10,7 @@
  * that names its tab or pane invokes the verb as it is). keys/bindings.ts presentCommand.
  */
 import { afterRev, focusTabNow, runLayoutCommand } from "./commands";
-import { closePaneAsked, closeTabAsked } from "./closeTab";
+import { closeOtherTabsAsked, closePaneAsked, closeTabAsked } from "./closeTab";
 import { neighbour, type Direction } from "./geometry/neighbours";
 import { shellFrame } from "./geometry/rails";
 import { focusPane, geoTree, useLayoutStore } from "@/stores/layout";
@@ -143,6 +143,11 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
     const tab = focusedTab(useLayoutStore.getState());
     // A tab with unsaved work asks first (shell/closeTab.ts).
     if (tab) void closeTabAsked(tab.id).then((r) => thenFocus(r?.rev));
+  },
+  // The palette's or a user's key: the focused tab stays; the others' unsaved work asks first.
+  "tab.close-others": () => {
+    const tab = focusedTab(useLayoutStore.getState());
+    if (tab) void closeOtherTabsAsked(tab.id).then((r) => thenFocus(r?.rev));
   },
   "pane.close": () => {
     const pane = focusedPane();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { Tip } from "@/components/ui/tooltip";
@@ -163,8 +163,11 @@ export function TabNameField({ tab, className }: { tab: TabEntry; className?: st
   );
 }
 
-/** A terminal tab's context menu: rename, its automatic name again, close (which ends the terminal). */
-export function TerminalTabMenu({ tab }: { tab: TabEntry }) {
+/**
+ * A terminal tab's context menu: rename, its automatic name again, close (which ends the terminal),
+ * then `closeOthers` (TabContextMenu's Close others).
+ */
+export function TerminalTabMenu({ tab, closeOthers }: { tab: TabEntry; closeOthers?: ReactNode }) {
   return (
     <>
       <ContextMenuItem
@@ -179,6 +182,7 @@ export function TerminalTabMenu({ tab }: { tab: TabEntry }) {
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => void closeTabNow(tab.id)}>Close terminal</ContextMenuItem>
+      {closeOthers}
     </>
   );
 }

@@ -168,7 +168,8 @@ describe("a terminal tab in its strip", () => {
     if (!first) throw new Error("no tab");
     fireEvent.contextMenu(first);
     const items = await screen.findAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Rename…", "Automatic name", "Close terminal"]);
+    // Close others after Close terminal, every tab's (components/shell/TabCloseItems.tsx).
+    expect(items.map((i) => i.textContent)).toEqual(["Rename…", "Automatic name", "Close terminal", "Close others"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Automatic name" }));
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
