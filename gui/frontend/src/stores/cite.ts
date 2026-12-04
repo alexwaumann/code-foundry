@@ -139,33 +139,59 @@ export interface CiteTarget {
   focus(): void;
 }
 
-const targets = new Map<string, CiteTarget>();
+/**
+ * Registrations per key, newest answering. A thread can show in two views at once (its pane
+ * and the Needs you popup's inline thread, a plugin's thread node, the floating composer):
+ * each registers, the newest answers, and closing one hands back to the one still mounted.
+ */
+function registry<T>() {
+  // Each registration is boxed, so one value registered twice is removed one at a time.
+  const m = new Map<string, { v: T }[]>();
+  return {
+    /** Adds a registration; the returned function removes exactly this one (called again: nothing). */
+    add(key: string, v: T): () => void {
+      const entry = { v };
+      const list = m.get(key) ?? [];
+      list.push(entry);
+      m.set(key, list);
+      return () => {
+        const cur = m.get(key);
+        const i = cur?.indexOf(entry) ?? -1;
+        if (!cur || i < 0) return;
+        cur.splice(i, 1);
+        if (cur.length === 0) m.delete(key);
+      };
+    },
+    top(key: string): T | undefined {
+      return m.get(key)?.at(-1)?.v;
+    },
+  };
+}
+
+const targets = registry<CiteTarget>();
 
 /** A composer offers to take citations (the thread composer, by its draft key). Returns the unregister. */
 export function registerCiteTarget(draftKey: string, target: CiteTarget): () => void {
-  targets.set(draftKey, target);
-  return () => {
-    if (targets.get(draftKey) === target) targets.delete(draftKey);
-  };
+  return targets.add(draftKey, target);
 }
 
 /** Inserts a citation tag into a draft's composer; false when no composer of that draft is mounted. */
 export function insertCite(draftKey: string, citationId: string): boolean {
-  const t = targets.get(draftKey);
+  const t = targets.top(draftKey);
   t?.insert(citationId);
   return t !== undefined;
 }
 
 /** Inserts a tag into a draft's composer at its caret; false when no composer of that draft is mounted. */
 export function insertTagInto(draftKey: string, tag: PromptTag): boolean {
-  const t = targets.get(draftKey);
+  const t = targets.top(draftKey);
   t?.insertTag(tag);
   return t !== undefined;
 }
 
 /** Back to the draft's prompt after a chip's comment was edited. */
 export function focusCiteTarget(draftKey: string): void {
-  targets.get(draftKey)?.focus();
+  targets.top(draftKey)?.focus();
 }
 
 /** What a thread's timeline offers the cite layer. */
@@ -195,19 +221,16 @@ export interface TimelineHandle {
   topRow(): number;
 }
 
-const timelines = new Map<string, TimelineHandle>();
+const timelines = registry<TimelineHandle>();
 
 /**
- * The thread's timeline registers itself while mounted. Returns the unregister. One per
- * thread: a thread shows in one body at a time (ThreadBody, or Ember's chat for Ember's).
+ * The thread's timeline registers itself while mounted. Returns the unregister. A thread can
+ * show in two bodies at once (its pane and an inline thread): the newest mounted one answers.
  */
 export function registerTimeline(threadId: string, handle: TimelineHandle): () => void {
-  timelines.set(threadId, handle);
-  return () => {
-    if (timelines.get(threadId) === handle) timelines.delete(threadId);
-  };
+  return timelines.add(threadId, handle);
 }
 
 export function getTimeline(threadId: string): TimelineHandle | undefined {
-  return timelines.get(threadId);
+  return timelines.top(threadId);
 }

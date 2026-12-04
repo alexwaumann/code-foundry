@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Citation, CitationBody } from "@/lib/citation";
 import { getEditing, getOpenComment, openComment, registerCiteTarget, setCommentText, useCiteStore, type OpenComment } from "./cite";
-import { cancelComment, editChip, saveComment } from "./citeComment";
-import { findCitation, putCitation, useComposeStore } from "./compose";
+import { cancelComment, editChip, releaseEdit, saveComment } from "./citeComment";
+import { clearDraft, findCitation, putCitation, useComposeStore } from "./compose";
 
 const A = "thread:s-a";
 const B = "thread:s-b";
@@ -148,5 +148,71 @@ describe("editChip: a chip clicked while a comment is open saves it first", () =
     expect(getOpenComment(B)?.body.text).toBe("two");
     expect(useCiteStore.getState().texts[B]).toBe("kept");
     expect(getEditing(A)).toBe("c1");
+  });
+});
+
+describe("a chip's edit whose chip went (the draft was sent)", () => {
+  /** A chip of A with its comment open for editing, then the draft cleared as a send does. */
+  function editThenClear(anchored: boolean): Citation {
+    const c = chip("c1", "the branch is pushed", "old");
+    putCitation(A, c);
+    useCiteStore.setState({ editing: { [A]: "c1" } });
+    openComment(A, anchored ? editOf(c) : { ...editOf(c), anchor: null }, "old");
+    setCommentText(A, "new, typed");
+    clearDraft(A);
+    return c;
+  }
+
+  it("releaseEdit: a quote in the thread keeps the popover and its text as a new quote; Save then makes its chip", () => {
+    editThenClear(true);
+    releaseEdit(A);
+    expect(getOpenComment(A)).toMatchObject({ editId: null, tint: "cf-cite-held", body: { text: "the branch is pushed" } });
+    expect(useCiteStore.getState().texts[A]).toBe("new, typed");
+    expect(getEditing(A)).toBeUndefined();
+    saveComment(A);
+    expect(citations(A)).toMatchObject([{ text: "the branch is pushed", comment: "new, typed" }]);
+    expect(citations(A)[0]?.id).not.toBe("c1");
+    expect(inserted).toEqual([citations(A)[0]?.id]);
+  });
+
+  it("releaseEdit: an edit hung over the chip (its quote not in the thread) closes", () => {
+    editThenClear(false);
+    releaseEdit(A);
+    expect(getOpenComment(A)).toBeUndefined();
+    expect(useCiteStore.getState().texts[A]).toBeUndefined();
+    expect(getEditing(A)).toBeUndefined();
+  });
+
+  it.each([
+    ["an edit only asked for (its quote still being found) ends", () => {
+        useCiteStore.setState({ editing: { [A]: "c1" } });
+      },
+      undefined,
+    ],
+    ["a new quote's comment is left as it is", () => {
+        openComment(A, fresh("one"), "typed");
+      },
+      null,
+    ],
+    ["nothing open: nothing", () => undefined, undefined],
+  ])("releaseEdit: %s", (_what, arrange, editId) => {
+    arrange();
+    releaseEdit(A);
+    expect(getEditing(A)).toBeUndefined();
+    expect(getOpenComment(A)?.editId).toBe(editId);
+  });
+
+  it.each([
+    ["what was typed becomes a new chip of the same quote", "new, typed", 1],
+    ["nothing typed: no chip", "  ", 0],
+  ])("Save on an edit whose chip is gone (no release): %s", (_what, typed, chips) => {
+    editThenClear(true);
+    setCommentText(A, typed);
+    saveComment(A);
+    expect(getOpenComment(A)).toBeUndefined();
+    expect(getEditing(A)).toBeUndefined();
+    expect(citations(A)).toHaveLength(chips);
+    expect(inserted).toHaveLength(chips);
+    if (chips) expect(citations(A)[0]).toMatchObject({ text: "the branch is pushed", comment: "new, typed" });
   });
 });

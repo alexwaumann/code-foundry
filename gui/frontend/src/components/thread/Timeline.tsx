@@ -282,7 +282,7 @@ export function TimelineList<R extends ListRow>({
    * scrolled up mounts there again. Without it every mount starts at the bottom.
    */
   place?: string;
-  /** The cite layer can bring its rows into view (stores/cite registerTimeline): the thread's own timeline (turns) and Ember's chat. */
+  /** The cite layer can bring its rows into view (stores/cite registerTimeline): the thread's own timeline (turns) and Ember's chat; when a thread shows twice (a pane and an inline thread) the newest mounted answers. */
   citable?: boolean;
   /** Opens what folds the item away (Ember's work row, a thread's folded turn), for the cite layer and the find bar; false when nothing hides it. */
   unfold?: (rows: readonly R[], itemId: string) => boolean;

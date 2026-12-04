@@ -378,8 +378,11 @@ function ComposerCard({
   // (docs/notes/prompt-history-2-picker.md).
   const rootRef = useRef<HTMLDivElement>(null);
   // The mic (docs/notes/dictation-4-gui.md): phrases land at the prompt's caret.
+  // Named by the composer, not its key: the first phrase in an empty New thread tab starts the
+  // tab's draft, which changes the key, and a changed client id stops the session.
   const dictation = useComposerDictation({
     draftKey,
+    clientKey: "compose",
     rootRef,
     primary: true,
     insert: (t) => editorRef.current?.insertDictated(t),
@@ -456,10 +459,20 @@ function ComposerCard({
     updateDraft(draftKey, { worktree: { kind: "new" } });
   }, [draftKey]);
 
+  // What a send after a flush reads: the flushed phrase can start the tab's draft, so the target
+  // to send from is the one rendered after it landed, not the one Send was pressed in.
+  const latestSend = useRef({ target, defaults, hints, tabId });
+  useLayoutEffect(() => {
+    latestSend.current = { target, defaults, hints, tabId };
+  });
   const send = () => {
     // Dictating: stop, let the last phrase land, then send what the prompt holds.
     if (dictation.phase) {
-      if (!busy && !empty) void dictation.flush().then(() => sendDraft(target, defaults, hints, { composeTab: tabId }));
+      if (!busy && !empty)
+        void dictation.flush().then(() => {
+          const l = latestSend.current;
+          return sendDraft(l.target, l.defaults, l.hints, { composeTab: l.tabId });
+        });
       return;
     }
     if (canSend) void sendDraft(target, defaults, hints, { composeTab: tabId });

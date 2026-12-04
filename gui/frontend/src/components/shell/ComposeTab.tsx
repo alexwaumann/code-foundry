@@ -3,10 +3,11 @@ import { Composer } from "@/components/compose/Composer";
 import { DRAFT_KEY, draftKey, type ComposeTarget } from "@/lib/compose";
 import { composerTextChanged, usePendingDraft } from "@/shell/composerDrafts";
 import { useComposeStore } from "@/stores/compose";
-import { composeSelectionOf } from "@/stores/selectionBridge";
+import { useLayoutStore, type TabEntry } from "@/stores/layout";
+import { onPromptInserted } from "@/stores/promptHistory";
+import { composeSelectionOf, focusedTab } from "@/stores/selectionBridge";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkspacesStore } from "@/stores/workspaces";
-import type { TabEntry } from "@/stores/layout";
 
 /**
  * The new-thread composer of a compose tab, for what its params say it starts from (project,
@@ -40,13 +41,40 @@ export function ComposeTab({ tab }: { tab: TabEntry }) {
   }, [tab.id, draft, home, targetKey]);
   // An attachment added or removed (pasted, dropped, picked, its × or a file gone) changes the
   // draft as text does: the first one starts it, and the last one of a draft without text going clears it.
-  const attachments = useComposeStore((s) => s.drafts[draft ? DRAFT_KEY + draft : targetKey]?.attachments.length ?? 0);
+  const storeKey = draft ? DRAFT_KEY + draft : targetKey;
+  const attachments = useComposeStore((s) => s.drafts[storeKey]?.attachments.length ?? 0);
   const seen = useRef(attachments);
   useEffect(() => {
     if (seen.current === attachments) return;
     seen.current = attachments;
     composerTextChanged(tab.id, draft, targetKey);
   }, [attachments, tab.id, draft, targetKey]);
+  // A draft's text changed from outside the editor (a heading pick that drops tags another
+  // project's checkout cannot have, a chip removed), which the editor does not report as typing:
+  // relabelled or, emptied, cleared as typed text is. Only a draft's own key: an empty composer's
+  // target key is also written without the user (No project's welcome prefill, a space's No
+  // project text, a second empty composer on the target). A retarget writes the text before the
+  // tab's params change, so `targetKey` may still be the old one here; it is only the fallback.
+  const draftText = useComposeStore((s) => (draft ? (s.drafts[DRAFT_KEY + draft]?.text ?? "") : ""));
+  const seenText = useRef({ draft, text: draftText });
+  useEffect(() => {
+    const prev = seenText.current;
+    seenText.current = { draft, text: draftText };
+    if (!draft || prev.draft !== draft || prev.text === draftText) return;
+    composerTextChanged(tab.id, draft, targetKey);
+  }, [draftText, tab.id, draft, targetKey]);
+  // A prompt picked from history (Up in the prompt, the palette's Prompts page) is put in the
+  // draft without the editor reporting it: it starts the draft as typed text does. An empty
+  // composer's key can be another empty tab's too, so only the window's focused tab takes it.
+  useEffect(
+    () =>
+      onPromptInserted((key) => {
+        if (key !== storeKey) return;
+        if (!draft && focusedTab(useLayoutStore.getState())?.id !== tab.id) return;
+        composerTextChanged(tab.id, draft, targetKey);
+      }),
+    [storeKey, tab.id, draft, targetKey],
+  );
   return (
     // One composer per tab: a heading pick that moves the tab to another target keeps its editor
     // (the draft's text, the caret, an IME composition), as a draft's id arriving does.
