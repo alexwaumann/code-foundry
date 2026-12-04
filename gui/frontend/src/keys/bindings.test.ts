@@ -9,7 +9,7 @@ import { useThreadFindStore } from "@/stores/threadFind";
 import { useSubagentViewStore } from "@/stores/subagentView";
 import { useShellSidebarStore } from "@/stores/shellSidebar";
 import { useThreadsStore } from "@/stores/threads";
-import { HOME, useUiStore } from "@/stores/ui";
+import { HOME, takePaletteRestore, useUiStore } from "@/stores/ui";
 import { useViewsStore } from "@/stores/views";
 import { openNeedsPopup, resetNeeds, useNeedsStore } from "@/stores/needs";
 import { setShellMode } from "@/stores/shellView";
@@ -278,6 +278,32 @@ describe("handleKeyDown precedence", () => {
     expect(isGlobalChord("cmd+b")).toBe(true);
     // cmd+shift+a is no view action since docs/notes/put-away-chords.md: thread.archive's chord, a command's.
     expect(isGlobalChord("cmd+shift+a")).toBe(false);
+  });
+
+  it("cmd+k closing the palette hands the keyboard back to what had it, as Escape does", () => {
+    useUiStore.setState({ focus: "content" });
+    outside.focus();
+    press(outside, { key: "k", code: "KeyK", metaKey: true });
+    expect(useUiStore.getState().palette.open).toBe(true);
+    const seq = useUiStore.getState().contentFocusSeq;
+    press(outside, { key: "k", code: "KeyK", metaKey: true });
+    expect(useUiStore.getState().palette.open).toBe(false);
+    expect(takePaletteRestore()).toBe(outside);
+    expect(useUiStore.getState().contentFocusSeq).toBe(seq);
+  });
+
+  it("cmd+k closing the palette: when what had the keyboard is gone, its region takes it", () => {
+    useUiStore.setState({ focus: "content" });
+    const gone = document.createElement("button");
+    document.body.append(gone);
+    gone.focus();
+    press(gone, { key: "k", code: "KeyK", metaKey: true });
+    gone.remove();
+    const seq = useUiStore.getState().contentFocusSeq;
+    press(outside, { key: "k", code: "KeyK", metaKey: true });
+    expect(useUiStore.getState().palette.open).toBe(false);
+    expect(takePaletteRestore()).toBeNull();
+    expect(useUiStore.getState().contentFocusSeq).toBe(seq + 1);
   });
 
   it("cmd+shift+p is no longer the palette's: cmd+k is its only chord", () => {

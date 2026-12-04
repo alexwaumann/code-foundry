@@ -81,7 +81,8 @@ export function nextAttention(): boolean {
 
 function togglePalette(): void {
   const ui = useUiStore.getState();
-  if (ui.palette.open) ui.closePalette();
+  // Closed: the keyboard goes back to what had it, as on Escape.
+  if (ui.palette.open) ui.closePalette(true);
   else ui.openPalette();
 }
 
