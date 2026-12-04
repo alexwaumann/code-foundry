@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { TerminalInput } from "./input";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BACKLOG_RETRY_MS, BACKLOG_STALL_MS, TerminalInput, WRITE_CHUNK } from "./input";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const flush = async () => {
@@ -105,5 +105,186 @@ describe("TerminalInput", () => {
     input.send("closed", enc("c"), ignore);
     await reject("closed", new Error("no such terminal"));
     expect(queues.size).toBe(0);
+  });
+});
+
+class Backlog extends Error {}
+
+/**
+ * A TerminalInput whose Writes the test answers one at a time, recording each one's bytes:
+ * accept() takes the oldest (adding it to `accepted`), refuse() rejects it as a full backlog, fail(err) with err.
+ */
+function answered() {
+  const writes: Uint8Array[] = [];
+  const accepted: Uint8Array[] = [];
+  const open: { data: Uint8Array; done: () => void; fail: (err: Error) => void }[] = [];
+  const input = new TerminalInput(
+    (_id, data) => {
+      writes.push(data.slice());
+      return new Promise<void>((done, fail) => open.push({ data: data.slice(), done, fail }));
+    },
+    { isBacklog: (err) => err instanceof Backlog },
+  );
+  const take = () => {
+    const w = open.shift();
+    if (!w) throw new Error("no write in flight");
+    return w;
+  };
+  return {
+    input,
+    writes,
+    accepted,
+    inFlight: () => open.length,
+    accept: async () => {
+      const w = take();
+      accepted.push(w.data);
+      w.done();
+      await vi.advanceTimersByTimeAsync(0);
+    },
+    refuse: async () => {
+      take().fail(new Backlog("terminal input backlog full"));
+      await vi.advanceTimersByTimeAsync(0);
+    },
+    fail: async (err: Error) => {
+      take().fail(err);
+      await vi.advanceTimersByTimeAsync(0);
+    },
+  };
+}
+
+/** n bytes counting 0..250 over and over, so a slice out of place or twice shows. */
+function bytes(n: number): Uint8Array {
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) out[i] = i % 251;
+  return out;
+}
+
+function joined(chunks: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+  let o = 0;
+  for (const c of chunks) {
+    out.set(c, o);
+    o += c.length;
+  }
+  return out;
+}
+
+describe("TerminalInput with a paste larger than one Write", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sends it in ordered slices of at most WRITE_CHUNK, one in flight", async () => {
+    const { input, writes, inFlight, accept } = answered();
+    const paste = bytes(200 * 1024);
+    input.send("t1", paste, ignore);
+    for (let i = 0; i < 4; i++) {
+      expect(inFlight()).toBe(1);
+      await accept();
+    }
+    expect(inFlight()).toBe(0);
+    expect(writes.map((w) => w.length)).toEqual([WRITE_CHUNK, WRITE_CHUNK, WRITE_CHUNK, 200 * 1024 - 3 * WRITE_CHUNK]);
+    expect(joined(writes)).toEqual(paste);
+  });
+
+  it("sends a slice refused for a full backlog again after a pause, with no gap or repeat", async () => {
+    const { input, writes, accepted, inFlight, accept, refuse } = answered();
+    const paste = bytes(3 * WRITE_CHUNK);
+    const failed = vi.fn();
+    input.send("t1", paste, failed);
+    await accept();
+    await refuse();
+    expect(inFlight()).toBe(0);
+    await vi.advanceTimersByTimeAsync(BACKLOG_RETRY_MS);
+    expect(inFlight()).toBe(1);
+    await accept();
+    await accept();
+    expect(failed).not.toHaveBeenCalled();
+    expect(writes.map((w) => w.length)).toEqual([WRITE_CHUNK, WRITE_CHUNK, WRITE_CHUNK, WRITE_CHUNK]);
+    expect(writes[1]).toEqual(writes[2]);
+    expect(joined(accepted)).toEqual(paste);
+  });
+
+  it("gives up once nothing is accepted for BACKLOG_STALL_MS: tells each sender once, drops what waits, starts clean", async () => {
+    const { input, writes, inFlight, accept, refuse } = answered();
+    const paster = vi.fn();
+    const typist = vi.fn();
+    input.send("t1", bytes(2 * WRITE_CHUNK), paster);
+    await accept();
+    input.send("t1", enc("x"), typist);
+    const start = Date.now();
+    while (Date.now() - start < BACKLOG_STALL_MS) {
+      await refuse();
+      if (inFlight() === 0) await vi.advanceTimersByTimeAsync(BACKLOG_RETRY_MS);
+    }
+    if (inFlight() > 0) await refuse();
+    expect(inFlight()).toBe(0);
+    expect(paster).toHaveBeenCalledTimes(1);
+    expect(paster.mock.calls[0]?.[0]).toBeInstanceOf(Backlog);
+    expect(typist).toHaveBeenCalledTimes(1);
+    const before = writes.length;
+    input.send("t1", enc("y"), ignore);
+    expect(writes.length).toBe(before + 1);
+    expect(new TextDecoder().decode(writes.at(-1))).toBe("y");
+    await accept();
+  });
+
+  it("counts the stall from the last accepted slice, so a slow reader never runs out", async () => {
+    const { input, accepted, inFlight, accept, refuse } = answered();
+    const failed = vi.fn();
+    const paste = bytes(5 * WRITE_CHUNK);
+    input.send("t1", paste, failed);
+    await accept();
+    // Each slice is refused for 8 s before it is taken: 32 s in all, never 10 s without progress.
+    for (let slice = 1; slice < 5; slice++) {
+      const start = Date.now();
+      while (Date.now() - start < 8000) {
+        await refuse();
+        await vi.advanceTimersByTimeAsync(BACKLOG_RETRY_MS);
+      }
+      expect(inFlight()).toBe(1);
+      await accept();
+    }
+    expect(failed).not.toHaveBeenCalled();
+    expect(joined(accepted)).toEqual(paste);
+  });
+
+  it("does not send again after a failure that is not a full backlog", async () => {
+    const { input, writes, inFlight, accept, fail } = answered();
+    const failed = vi.fn();
+    const err = new Error("Code Foundry's daemon is not reachable");
+    input.send("t1", bytes(2 * WRITE_CHUNK), failed);
+    await accept();
+    await fail(err);
+    await vi.advanceTimersByTimeAsync(BACKLOG_STALL_MS);
+    expect(inFlight()).toBe(0);
+    expect(writes).toHaveLength(2);
+    expect(failed.mock.calls).toEqual([[err]]);
+  });
+
+  it("sends keys typed while a slice waits after the whole paste, in order", async () => {
+    const { input, writes, accepted, accept, refuse } = answered();
+    const paste = bytes(WRITE_CHUNK + 10);
+    input.send("t1", paste, ignore);
+    await refuse();
+    input.send("t1", enc("a"), ignore);
+    input.send("t1", enc("b"), ignore);
+    await vi.advanceTimersByTimeAsync(BACKLOG_RETRY_MS);
+    await accept();
+    await accept();
+    await accept();
+    expect(writes.map((w) => w.length)).toEqual([WRITE_CHUNK, WRITE_CHUNK, 10, 2]);
+    expect(new TextDecoder().decode(writes[3])).toBe("ab");
+    expect(joined(accepted.slice(0, 2))).toEqual(paste);
+  });
+
+  it("sends a batch of WRITE_CHUNK bytes or fewer as one Write", async () => {
+    const { input, writes, accept } = answered();
+    input.send("t1", bytes(WRITE_CHUNK), ignore);
+    await accept();
+    expect(writes).toHaveLength(1);
   });
 });

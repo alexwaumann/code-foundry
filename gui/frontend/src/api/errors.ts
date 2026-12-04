@@ -48,3 +48,12 @@ export function isFailedPrecondition(err: unknown): boolean {
 export function isSlowSubscriber(err: unknown): boolean {
   return err instanceof ConnectError && err.code === Code.ResourceExhausted;
 }
+
+/**
+ * True for the daemon refusing a terminal Write because the program has not read the input
+ * already queued (terminal.ErrInputBacklog), the only ResourceExhausted that RPC returns. The
+ * daemon queued none of that Write, so it may be sent again.
+ */
+export function isInputBacklog(err: unknown): boolean {
+  return err instanceof ConnectError && err.code === Code.ResourceExhausted;
+}

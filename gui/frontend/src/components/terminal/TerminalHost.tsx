@@ -1,14 +1,17 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { CircleX, Loader2, RefreshCw } from "lucide-react";
 import { invalidateOnTransportError } from "@/api/endpoint";
+import { isInputBacklog } from "@/api/errors";
 import { attachTerminal, resizeTerminal, writeTerminal } from "@/api/terminal";
 import { isGlobalChord } from "@/keys/bindings";
+import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useScrollbackLines, useTerminalFontFamily } from "@/stores/settings";
 import { noteTerminalKeyboard, registerTerminalFindHost, setTerminalFindResults, useTerminalFindQuery } from "@/stores/terminalFind";
 import { useUiStore } from "@/stores/ui";
 import { AttachController, type AttachState } from "@/terminal/attach";
 import { TerminalInput } from "@/terminal/input";
+import { writeFailureNotice } from "@/terminal/writeFailure";
 import { XtermRenderer, type RendererKind } from "@/terminal/xterm";
 import { TerminalFindBar } from "./TerminalFindBar";
 import { openTerminalLink } from "./terminalLinks";
@@ -34,7 +37,12 @@ export interface TerminalHostHandle {
 }
 
 /** One for the app: keys still queued when a host remounts stay ahead of what the next one sends. */
-const terminalInput = new TerminalInput((id, data) => writeTerminal(id, data));
+const terminalInput = new TerminalInput((id, data) => writeTerminal(id, data), { isBacklog: isInputBacklog });
+
+function reportWriteFailure(terminalId: string, err: unknown): void {
+  const notice = writeFailureNotice(terminalId, err);
+  if (notice) notify(notice);
+}
 
 /**
  * Dev-only: VITE_SIMULATE_WEBGL_LOSS_MS=<ms> loses the WebGL context that long after mount,
@@ -153,6 +161,7 @@ export function TerminalHost({
         input: terminalInput,
         resize: (id, cols, rows) => resizeTerminal(id, cols, rows),
         onStreamError: invalidateOnTransportError,
+        onWriteFailed: reportWriteFailure,
       },
       setState,
     );

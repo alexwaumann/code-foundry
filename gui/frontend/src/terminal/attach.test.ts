@@ -708,25 +708,57 @@ describe("AttachController", () => {
       c.dispose();
     });
 
-    it("shows a failed write in the controller on that terminal, not the disposed one before it", async () => {
+    it("reports a failed write from the controller on that terminal, not the disposed one before it", async () => {
       let fail: (err: Error) => void = () => undefined;
       const shared = new TerminalInput(() => new Promise<void>((_, reject) => (fail = reject)));
       const oldErrors: unknown[] = [];
-      const old = new AttachController(r, { attach: s.attach, input: shared, resize: () => Promise.resolve(), onStreamError: (e) => oldErrors.push(e) }, () => undefined);
+      const oldFailed: [string, unknown][] = [];
+      const old = new AttachController(
+        r,
+        { attach: s.attach, input: shared, resize: () => Promise.resolve(), onStreamError: (e) => oldErrors.push(e), onWriteFailed: (id, e) => oldFailed.push([id, e]) },
+        () => undefined,
+      );
       old.attach("t1");
       await flush();
       r.type("a");
       old.dispose();
       const next = new FakeRenderer();
-      const c = new AttachController(next, { attach: s.attach, input: shared, resize: () => Promise.resolve() }, () => undefined);
+      const failed: [string, unknown][] = [];
+      const c = new AttachController(next, { attach: s.attach, input: shared, resize: () => Promise.resolve(), onWriteFailed: (id, e) => failed.push([id, e]) }, () => undefined);
       c.attach("t1");
       await flush();
       next.type("b");
-      fail(new Error("gone"));
+      const err = new Error("gone");
+      fail(err);
       await flush();
-      expect(oldErrors).toHaveLength(1);
+      expect(oldErrors).toEqual([err]);
+      expect(oldFailed).toEqual([]);
+      expect(failed).toEqual([["t1", err]]);
       expect(old.current.error).toBeNull();
-      expect(c.current.error).toBe("write failed: gone");
+      expect(c.current.error).toBeNull();
+      c.dispose();
+    });
+
+    it("does not report a write that failed after its terminal exited, or one that was cancelled", async () => {
+      const fails: ((err: Error) => void)[] = [];
+      const failed = vi.fn();
+      const c = new AttachController(
+        r,
+        { attach: s.attach, input: new TerminalInput(() => new Promise<void>((_, reject) => fails.push(reject))), resize: () => Promise.resolve(), onWriteFailed: failed },
+        () => undefined,
+      );
+      c.attach("t1");
+      await flush();
+      r.type("a");
+      fails.shift()?.(new ConnectError("aborted", Code.Canceled));
+      await flush();
+      r.type("b");
+      s.push("t1", { kind: "exited", exitCode: 0 });
+      await flush();
+      fails.shift()?.(new ConnectError("terminal has exited", Code.FailedPrecondition));
+      await flush();
+      expect(c.current.phase).toBe("exited");
+      expect(failed).not.toHaveBeenCalled();
       c.dispose();
     });
 

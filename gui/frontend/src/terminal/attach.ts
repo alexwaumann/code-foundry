@@ -1,6 +1,6 @@
 import { isSlowSubscriber } from "@/api/errors";
 import type { AttachEventView } from "@/api/terminal";
-import { errorMessage, runStream, type Heartbeat, type StreamStatus } from "@/api/stream";
+import { isAbort, runStream, type Heartbeat, type StreamStatus } from "@/api/stream";
 import type { TerminalInput } from "./input";
 import type { Disposable, TerminalRenderer } from "./renderer";
 
@@ -20,6 +20,8 @@ export interface AttachDeps {
   input: TerminalInput;
   resize: (id: string, cols: number, rows: number) => Promise<void>;
   onStreamError?: (err: unknown) => void;
+  /** Input typed into this view could not be written to terminal id (writeFailure.ts says whether that needs saying). */
+  onWriteFailed?: (terminalId: string, err: unknown) => void;
 }
 
 /**
@@ -319,7 +321,10 @@ export class AttachController {
     if (!id || this.state.phase === "exited" || this.state.phase === "idle") return;
     this.deps.input.send(id, data, (err) => {
       this.deps.onStreamError?.(err);
-      if (this.state.terminalId === id) this.setState({ error: `write failed: ${errorMessage(err)}` });
+      // Only the view still on that terminal tells the user, once: a disposed one (a remount)
+      // or one that has moved on stays quiet, and an exited terminal's tab already says so.
+      if (this.state.terminalId !== id || this.state.phase === "exited" || this.state.phase === "idle" || isAbort(err)) return;
+      this.deps.onWriteFailed?.(id, err);
     });
   }
 
