@@ -4,7 +4,7 @@ import { QuoteGlyph } from "@/components/compose/QuoteGlyph";
 import { TAG_ACCENT, tagClass } from "@/components/compose/tagStyle";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
-import { citeLabel, type CitationBody } from "@/lib/citation";
+import { citeChipLabel, type CitationBody } from "@/lib/citation";
 import { cn } from "@/lib/utils";
 import { requestFlash } from "@/stores/cite";
 import { useThreadStore } from "@/stores/thread";
@@ -21,7 +21,7 @@ function timeOf(ms: number | null | undefined): string {
 
 /**
  * A citation in a sent message's bubble (docs/notes/citations.md), drawn as the composer's
- * chip. A click opens a popover hanging under the whole bubble, its left edge at the chip
+ * chip (the comment's first words, the quote's with none). A click opens a popover hanging under the whole bubble, its left edge at the chip
  * (so it never covers the rest of the message): the quote muted behind a rule (four lines,
  * then it scrolls), the comment, "Claude · 14:02" (the quoted answer's time) and Go to
  * source, which scrolls to the quote and flashes it. When the answer is not in this
@@ -60,7 +60,7 @@ export function CiteChip({ cite }: { cite: CitationBody }) {
         data-state={open ? "open" : "closed"}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Quote: ${cite.text}`}
+        aria-label={`Quote: ${cite.text}${cite.comment ? `. Comment: ${cite.comment}` : ""}`}
         onClick={() => {
           setOpen((o) => !o);
         }}
@@ -73,7 +73,7 @@ export function CiteChip({ cite }: { cite: CitationBody }) {
         )}
       >
         <QuoteGlyph />
-        <span className="truncate">{citeLabel(cite.text)}</span>
+        <span className="truncate">{citeChipLabel(cite)}</span>
       </button>
       <PopoverContent
         side="bottom"

@@ -1,7 +1,7 @@
 import { useContext, useState, type ReactNode } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { citeLabel } from "@/lib/citation";
+import { citeChipLabel, citeChipShowsComment } from "@/lib/citation";
 import { tagLabel } from "@/lib/prompt";
 import { cn } from "@/lib/utils";
 import { requestEdit, useEditingCitation } from "@/stores/cite";
@@ -145,7 +145,8 @@ const EDITING =
 
 /**
  * Text quoted from one of Claude's answers (docs/notes/citations.md): the quote glyph and
- * the quote's first words; the tooltip is the quote and the comment. A click scrolls to
+ * the comment's first words (the quote's with no comment); the tooltip is the quote, then
+ * the comment unless the chip shows it whole. A click scrolls to
  * the quote, paints it and opens the comment popover there (the thread's cite layer);
  * the chip has a ring meanwhile. A token whose body no draft has (pasted from a composer
  * that has sent it) shows dashed and is left out of the message.
@@ -154,7 +155,7 @@ function CiteTag({ id, selected }: { id: string; selected: boolean }) {
   const draftKey = useContext(TagDraftContext);
   const c = useCitation(draftKey, id);
   const editing = useEditingCitation(draftKey, id);
-  const label = c ? citeLabel(c.text) : "Quote";
+  const label = c ? citeChipLabel(c) : "Quote";
   // Controlled throughout (switching between controlled and not warns): shut while editing.
   const [hover, setHover] = useState(false);
   return (
@@ -179,7 +180,7 @@ function CiteTag({ id, selected }: { id: string; selected: boolean }) {
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-80 px-2.5 py-1.5 text-body-sm" data-testid="prompt-tag-tooltip">
         <p className="line-clamp-4 whitespace-pre-wrap">{c ? c.text : "This quote is not in the draft any more"}</p>
-        {c?.comment && <p className="mt-0.5 line-clamp-4 whitespace-pre-wrap text-cf-text-muted">{c.comment}</p>}
+        {c?.comment && !citeChipShowsComment(c) && <p className="mt-0.5 line-clamp-4 whitespace-pre-wrap text-cf-text-muted">{c.comment}</p>}
       </TooltipContent>
     </Tooltip>
   );

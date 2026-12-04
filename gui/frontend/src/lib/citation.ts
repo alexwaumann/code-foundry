@@ -21,11 +21,11 @@
  */
 
 export const CITE_SCHEME = "cf-cite://";
-/** The label of every citation token and link (the chip shows the quote instead). */
+/** The label of every citation token and link (the chip shows citeChipLabel instead). */
 export const CITE_LABEL = "Assistant quote";
 /** Characters of context kept on each side of the quote. */
 export const CITE_CONTEXT = 32;
-/** The chip label: at most this many words of the quote … */
+/** The chip label: at most this many words of the comment or quote … */
 export const CITE_LABEL_WORDS = 4;
 /** … and at most this many characters, … */
 export const CITE_LABEL_CHARS = 24;
@@ -67,15 +67,10 @@ export function citeToken(id: string): string {
   return `[${CITE_LABEL}](${CITE_SCHEME}${id})`;
 }
 
-/**
- * The chip's label: the first CITE_LABEL_WORDS words of the quote, at most
- * CITE_LABEL_CHARS characters (cut at the last word boundary within them when that keeps
- * at least CITE_LABEL_MIN_CHARS, else mid-word), with an ellipsis when anything was cut.
- * "Quote" for an empty one.
- */
-export function citeLabel(quote: string): string {
-  const words = quote.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "Quote";
+/** A text's words on one line, at most CITE_LABEL_WORDS of them and CITE_LABEL_CHARS characters (see citeLabel); null for none. */
+function shortLabel(text: string): { label: string; cut: boolean } | null {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return null;
   let chars = Array.from(words.slice(0, CITE_LABEL_WORDS).join(" "));
   let cut = words.length > CITE_LABEL_WORDS;
   if (chars.length > CITE_LABEL_CHARS) {
@@ -85,7 +80,31 @@ export function citeLabel(quote: string): string {
     cut = true;
   }
   const label = chars.join("").trimEnd();
-  return cut ? `${label}…` : label;
+  return { label: cut ? `${label}…` : label, cut };
+}
+
+/**
+ * A text cut for a chip: its first CITE_LABEL_WORDS words on one line (whitespace and
+ * newlines collapse), at most CITE_LABEL_CHARS characters (cut at the last word boundary
+ * within them when that keeps at least CITE_LABEL_MIN_CHARS, else mid-word), with an
+ * ellipsis when anything was cut. "Quote" for an empty one.
+ */
+export function citeLabel(text: string): string {
+  return shortLabel(text)?.label ?? "Quote";
+}
+
+/**
+ * A citation chip's label (the composer's and the sent bubble's): the user's comment,
+ * cut as citeLabel; the quote's first words when there is no comment.
+ */
+export function citeChipLabel(c: Pick<CitationBody, "text" | "comment">): string {
+  return shortLabel(c.comment)?.label ?? citeLabel(c.text);
+}
+
+/** Whether the chip shows the citation's whole comment (so its tooltip need not repeat it): false with no comment or a cut one. */
+export function citeChipShowsComment(c: Pick<CitationBody, "comment">): boolean {
+  const short = shortLabel(c.comment);
+  return short !== null && !short.cut;
 }
 
 /**
