@@ -52,7 +52,7 @@ func newEmberFixture(t *testing.T) *emberFixture {
 	b := bus.New()
 	f := &emberFixture{reg: command.NewRegistry(), threads: threadtest.New(b), settings: &emberSettings{}}
 	var mu sync.Mutex
-	cfg := ember.Config{Model: "claude-opus-4-8[1m]", Effort: "high", WorkerModels: []string{"claude-opus-4-7[1m]"}, WorkerEffort: "high",
+	cfg := ember.Config{Model: "claude-opus-5-5[1m]", Effort: "high", WorkerModels: []string{"claude-opus-5-5[1m]"}, WorkerEffort: "high",
 		EpochContextTokens: 400000, EpochMaxHours: 24}
 	s, err := ember.New(context.Background(), ember.Options{
 		DB: dbtest.Open(t), Bus: b, Log: slog.New(slog.DiscardHandler), Threads: f.threads, Dir: filepath.Join(t.TempDir(), "ember"),

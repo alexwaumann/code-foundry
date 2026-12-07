@@ -13,7 +13,7 @@ import (
 )
 
 // Models and effort levels offered for new threads. Models come from the registry
-// (internal/model): pinned ids with the 1M suffix ("claude-opus-4-8[1m]"). From
+// (internal/model): pinned ids with the 1M suffix ("claude-opus-5-5[1m]"). From
 // `claude --help` (Claude Code 2.1.294): --effort takes low, medium, high, xhigh, max.
 // The ThreadService API also accepts full model names outside the registry.
 var (
@@ -22,7 +22,7 @@ var (
 )
 
 // threadModelHelp describes the model arg; the enum values list the registry.
-const threadModelHelp = "Model: a claude-* id with the 1M context suffix; quote it in the shell ('claude-opus-4-8[1m]')"
+const threadModelHelp = "Model: a claude-* id with the 1M context suffix; quote it in the shell ('claude-opus-5-5[1m]')"
 
 // ThreadPermissions are thread.new's permission values, mapped to the claude
 // --permission-mode they select by threadPermissionModes. Full access

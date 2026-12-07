@@ -91,39 +91,39 @@ export function emberWorkers(): EmberWorkerFixture[] {
   const today = earlierToday();
   return [
     {
-      id: "s-ember-notes", name: "Release notes for 0.20", model: "claude-opus-4-7[1m]", brief: "Write docs/release-notes/0.20.md from the PRs merged since v0.19.1",
+      id: "s-ember-notes", name: "Release notes for 0.20", model: "claude-opus-5-5[1m]", brief: "Write docs/release-notes/0.20.md from the PRs merged since v0.19.1",
       state: ThreadState.CONNECTED, status: ThreadStatus.BUSY, statusReason: "working", createdAt: ago(25), lastActivityAt: ago(1), archived: false,
       report: { status: ThreadReportStatus.PROGRESS, summary: "Drafting the notes", at: ago(6) },
     },
     {
-      id: "s-ember-wails", name: "Bump wails to v3.1", model: "claude-opus-4-8[1m]", brief: "Bump wails to v3.1 and fix what breaks",
+      id: "s-ember-wails", name: "Bump wails to v3.1", model: "claude-opus-5-5[1m]", brief: "Bump wails to v3.1 and fix what breaks",
       state: ThreadState.DISCONNECTED, status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", createdAt: ago(80), lastActivityAt: ago(40), archived: false,
       report: { status: ThreadReportStatus.BLOCKED, summary: "wails v3.1 needs Go 1.27; the toolchain here is 1.26", at: ago(40) },
     },
     {
-      id: "s-ember-flaky", name: "Fix flaky TestSendSpawnFailure", model: "claude-opus-4-7[1m]", brief: "Make TestSendSpawnFailure pass reliably under -race",
+      id: "s-ember-flaky", name: "Fix flaky TestSendSpawnFailure", model: "claude-opus-5-5[1m]", brief: "Make TestSendSpawnFailure pass reliably under -race",
       state: ThreadState.DISCONNECTED, status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", createdAt: new Date(today.getTime() - 50 * 60_000), lastActivityAt: today, archived: false,
       report: { status: ThreadReportStatus.DONE, summary: "Raised the spawn timeout to 5s under -race; PR #251 merged", at: today },
     },
     // A lead and its team (docs/notes/ember-fixes-1-gui.md): the lead waits on three workers it created.
     {
-      id: "s-ember-lead", name: "Lead: notes API input validation", model: "claude-opus-4-8[1m]", brief: "Validate the notes API's input; split the work across a few threads",
+      id: "s-ember-lead", name: "Lead: notes API input validation", model: "claude-opus-5-5[1m]", brief: "Validate the notes API's input; split the work across a few threads",
       state: ThreadState.CONNECTED, status: ThreadStatus.IDLE, statusReason: "waiting on 2 child threads", createdAt: ago(20), lastActivityAt: ago(3), archived: false,
       // A lead's report names its workers by id: the board shows their names (docs/notes/ember-fixes-2-gui.md).
       report: { status: ThreadReportStatus.PROGRESS, summary: "Schema done; handlers in s-ember-team-post and s-ember-team-put", at: ago(3) },
     },
     {
-      id: "s-ember-team-schema", createdBy: "s-ember-lead", name: "Notes API: request schema", model: "claude-opus-4-7[1m]", brief: "Define the request schema for POST and PUT /notes",
+      id: "s-ember-team-schema", createdBy: "s-ember-lead", name: "Notes API: request schema", model: "claude-opus-5-5[1m]", brief: "Define the request schema for POST and PUT /notes",
       state: ThreadState.DISCONNECTED, status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", createdAt: ago(18), lastActivityAt: ago(6), archived: false,
       report: { status: ThreadReportStatus.DONE, summary: "Schema in internal/api/notes_schema.go", at: ago(6) },
     },
     {
-      id: "s-ember-team-post", createdBy: "s-ember-lead", name: "Notes API: validate POST /notes", model: "claude-opus-4-8[1m]", brief: "Validate POST /notes against the schema",
+      id: "s-ember-team-post", createdBy: "s-ember-lead", name: "Notes API: validate POST /notes", model: "claude-opus-5-5[1m]", brief: "Validate POST /notes against the schema",
       state: ThreadState.CONNECTED, status: ThreadStatus.BUSY, statusReason: "working", createdAt: ago(17), lastActivityAt: ago(1), archived: false,
       report: null,
     },
     {
-      id: "s-ember-team-put", createdBy: "s-ember-lead", name: "Notes API: validate PUT /notes/:id", model: "claude-opus-4-7[1m]", brief: "Validate PUT /notes/:id against the schema",
+      id: "s-ember-team-put", createdBy: "s-ember-lead", name: "Notes API: validate PUT /notes/:id", model: "claude-opus-5-5[1m]", brief: "Validate PUT /notes/:id against the schema",
       state: ThreadState.CONNECTED, status: ThreadStatus.BUSY, statusReason: "working", createdAt: ago(16), lastActivityAt: ago(2), archived: false,
       report: { status: ThreadReportStatus.PROGRESS, summary: "Rejecting unknown fields", at: ago(2) },
     },

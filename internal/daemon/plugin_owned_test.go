@@ -75,11 +75,12 @@ func TestPluginThreadOf(t *testing.T) {
 	}
 }
 
-// A plugin thread's options: the user's defaults fill an empty model and effort, the
+// A plugin thread's options: the user's defaults fill an empty model and effort, a
+// retired model reads as its replacement, the
 // permission mode maps to the thread store's (none is Claude's default), an unknown one
 // is an invalid argument, and a project picks the worktree over the cwd.
 func TestPluginCreateOptions(t *testing.T) {
-	defaults := settings.Threads{DefaultModel: "claude-sonnet-5[1m]", DefaultEffort: "medium"}
+	defaults := settings.Threads{DefaultModel: "claude-sonnet-5-5[1m]", DefaultEffort: "medium"}
 	for _, tt := range []struct {
 		name    string
 		spec    plugin.ThreadSpec
@@ -87,15 +88,17 @@ func TestPluginCreateOptions(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "defaults", spec: plugin.ThreadSpec{Title: "A", Cwd: "/h/d"},
-			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "claude-sonnet-5[1m]", Effort: "medium", NoProject: true, Cwd: "/h/d"}},
+			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "claude-sonnet-5-5[1m]", Effort: "medium", NoProject: true, Cwd: "/h/d"}},
 		{name: "own model and effort", spec: plugin.ThreadSpec{Title: "A", Model: "m", Effort: "low"},
 			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "m", Effort: "low", NoProject: true}},
+		{name: "a retired model is its replacement", spec: plugin.ThreadSpec{Title: "A", Model: "claude-opus-4-8[1m]"},
+			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "claude-opus-5-5[1m]", Effort: "medium", NoProject: true}},
 		{name: "supervised", spec: plugin.ThreadSpec{Title: "A", PermissionMode: pluginsdk.PermissionModeSupervised},
-			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "claude-sonnet-5[1m]", Effort: "medium", NoProject: true, PermissionMode: thread.PermissionSupervised}},
+			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "claude-sonnet-5-5[1m]", Effort: "medium", NoProject: true, PermissionMode: thread.PermissionSupervised}},
 		{name: "accept edits", spec: plugin.ThreadSpec{Title: "A", PermissionMode: pluginsdk.PermissionModeAcceptEdits},
-			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "claude-sonnet-5[1m]", Effort: "medium", NoProject: true, PermissionMode: thread.PermissionAcceptEdits}},
+			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "claude-sonnet-5-5[1m]", Effort: "medium", NoProject: true, PermissionMode: thread.PermissionAcceptEdits}},
 		{name: "auto in a project", spec: plugin.ThreadSpec{Title: "A", ProjectID: "r1", Cwd: "/w", PermissionMode: pluginsdk.PermissionModeAuto, Prompt: "hi"},
-			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "claude-sonnet-5[1m]", Effort: "medium", ProjectID: "r1", WorktreePath: "/w", InitialPrompt: "hi", PermissionMode: thread.PermissionAuto}},
+			want: thread.CreateOptions{Owner: "plugin:p", Name: "A", Model: "claude-sonnet-5-5[1m]", Effort: "medium", ProjectID: "r1", WorktreePath: "/w", InitialPrompt: "hi", PermissionMode: thread.PermissionAuto}},
 		{name: "unknown mode", spec: plugin.ThreadSpec{Title: "A", PermissionMode: "bypassPermissions"}, wantErr: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

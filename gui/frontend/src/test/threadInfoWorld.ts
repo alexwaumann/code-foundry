@@ -96,7 +96,7 @@ export function selectThread(id: string): void {
 
 /** The fields projectsWorld's thread() leaves out, as a thread with none of them reads. */
 const base = {
-  model: "claude-opus-4-8[1m]",
+  model: "claude-opus-5-5[1m]",
   effort: "high",
   state: "connected",
   status: "idle",
@@ -178,7 +178,7 @@ export function seedSingle(): string {
     createdBy: "",
   });
   const kid = (id: string, name: string, st: ThreadView["status"], reason: string, min: number) =>
-    thread(id, { ...base, name, model: "claude-sonnet-5[1m]", effort: "medium", status: st, statusReason: reason, createdAtMs: ago(min), statusChangedAtMs: ago(min - 22), createdBy: s.id, createdByName: s.name, branch: `cf/${id}` });
+    thread(id, { ...base, name, model: "claude-sonnet-5-5[1m]", effort: "medium", status: st, statusReason: reason, createdAtMs: ago(min), statusChangedAtMs: ago(min - 22), createdBy: s.id, createdByName: s.name, branch: `cf/${id}` });
   addThreads(s, kid("s-ti-k1", "Mobile token storage", "busy", "working: Mobile token storage", 14), kid("s-ti-k2", "Billing webhook retry", "attention", "question: Retry on 409?", 62), kid("s-ti-k3", "Docs for refresh tokens", "idle", "finished", 40));
   card.prDetails.set(`${SLUG}#78`, pullRequest({ repoSlug: SLUG, number: 78, title: "Include the head SHA in the fingerprint", headRef: "cf/sidebar-tree", checks: { state: "success", total: 4, passed: 4, failed: 0, pending: 0, skipped: 0 }, reviewRequests: [{ login: "teammate-kim" }] as never }));
   card.prDetails.set(`${SLUG}#63`, pullRequest({ repoSlug: SLUG, number: 63, title: "Sidebar tree rows", headRef: "cf/sidebar-tree-1", state: "merged" }));

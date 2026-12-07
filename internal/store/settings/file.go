@@ -14,12 +14,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/alexwaumann/code-foundry/internal/model"
 )
 
 // File format: TOML, one table per group, keys without the group prefix:
 //
 //	[threads]
-//	default_model = "claude-sonnet-5[1m]"
+//	default_model = "claude-sonnet-5-5[1m]"
 //
 //	[keybindings]
 //	"thread.new" = "cmd+shift+n"
@@ -86,6 +88,7 @@ func decode(data []byte) (map[string]string, error) {
 		flatten(raw, group, tbl)
 	}
 	renameMovedKeys(raw)
+	replaceRetiredModels(raw)
 	dropRetiredKeys(raw)
 	dropRetiredChords(raw)
 	return raw, nil
@@ -127,6 +130,43 @@ func renameMovedKeys(raw map[string]string) {
 		if cur, set := raw[key]; !set || cur == "" {
 			raw[key] = v
 		}
+	}
+}
+
+// modelKeys are the settings that hold one model registry value; modelListKeys hold a
+// comma-separated list of them.
+var (
+	modelKeys     = []string{KeyDefaultModel, KeyUtilityModel, KeyEmberModel}
+	modelListKeys = []string{KeyEmberWorkerModels}
+)
+
+// replaceRetiredModels puts each retired model raw's model settings name in place of its
+// replacement (model.Current), so a file from before a model was retired reads without an
+// issue and the next save writes the replacement. In a list, a replacement already listed
+// is not listed again (two retired Opus models become one Opus 5.5). A value without a
+// retired model is left exactly as it is.
+func replaceRetiredModels(raw map[string]string) {
+	for _, k := range modelKeys {
+		if v, ok := raw[k]; ok {
+			raw[k] = model.Current(v)
+		}
+	}
+	for _, k := range modelListKeys {
+		v, ok := raw[k]
+		if !ok {
+			continue
+		}
+		ids := SplitList(v)
+		if !slices.ContainsFunc(ids, func(id string) bool { return model.Current(id) != id }) {
+			continue
+		}
+		var out []string
+		for _, id := range ids {
+			if id = model.Current(id); !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+		raw[k] = strings.Join(out, ",")
 	}
 }
 

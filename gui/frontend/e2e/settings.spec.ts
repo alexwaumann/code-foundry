@@ -61,7 +61,7 @@ test("cmd+, opens settings on General and closes it; reopened it is on General a
   const settings = await openSettings(page);
   await expect(page.getByTestId("settings-nav-general")).toHaveAttribute("aria-current", "page");
   // The list's " (default)" is hidden on the trigger by CSS.
-  await expect(select(page, "threads.default_model")).toHaveText("Sonnet 5", { useInnerText: true });
+  await expect(select(page, "threads.default_model")).toHaveText("Sonnet 5.5", { useInnerText: true });
   await goTo(page, "keybindings");
   await page.keyboard.press("Meta+Comma");
   await expect(settings).toHaveCount(0);

@@ -11,14 +11,12 @@ func TestLabel(t *testing.T) {
 		value, want string
 	}{
 		{"claude-opus-5-5[1m]", "Opus 5.5"},
-		{"claude-opus-4-8[1m]", "Opus 4.8"},
-		{"claude-opus-4-7[1m]", "Opus 4.7"},
 		{"claude-sonnet-5-5[1m]", "Sonnet 5.5"},
-		{"claude-sonnet-5[1m]", "Sonnet 5"},
-		{"claude-sonnet-4-6[1m]", "Sonnet 4.6"},
 		{"claude-haiku-5-5[1m]", "Haiku 5.5"},
 		{"claude-4.5-haiku[1m]", "Haiku 4.5"},
-		// Retired aliases and unsuffixed ids are not listed.
+		// Retired models, retired aliases and unsuffixed ids are not listed.
+		{"claude-opus-4-8[1m]", "claude-opus-4-8[1m]"},
+		{"claude-sonnet-5[1m]", "claude-sonnet-5[1m]"},
 		{"opus", "opus"},
 		{"claude-opus-4-8", "claude-opus-4-8"},
 		{"", ""},
@@ -36,18 +34,14 @@ func TestLabel(t *testing.T) {
 }
 
 func TestRegistry(t *testing.T) {
-	want := []string{
-		"claude-opus-5-5[1m]", "claude-opus-4-8[1m]", "claude-opus-4-7[1m]",
-		"claude-sonnet-5-5[1m]", "claude-sonnet-5[1m]", "claude-sonnet-4-6[1m]",
-		"claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]",
-	}
+	want := []string{"claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]"}
 	if got := Values(); !slices.Equal(got, want) {
 		t.Fatalf("Values() = %v, want %v", got, want)
 	}
 	if len(Labels()) != len(Values()) {
 		t.Fatalf("Labels not parallel to Values")
 	}
-	for _, v := range []string{Default, UtilityDefault} {
+	for _, v := range append([]string{Default, UtilityDefault, EmberDefault}, strings.Split(EmberWorkersDefault, ",")...) {
 		if !Known(v) {
 			t.Errorf("default %q is not in the registry", v)
 		}
@@ -70,11 +64,7 @@ func TestContextWindow(t *testing.T) {
 		want  int64
 	}{
 		{"claude-opus-5-5[1m]", 1_000_000},
-		{"claude-opus-4-8[1m]", 1_000_000},
-		{"claude-opus-4-7[1m]", 1_000_000},
 		{"claude-sonnet-5-5[1m]", 1_000_000},
-		{"claude-sonnet-5[1m]", 1_000_000},
-		{"claude-sonnet-4-6[1m]", 1_000_000},
 		{"claude-haiku-5-5[1m]", 1_000_000},
 		{"claude-4.5-haiku[1m]", 200_000},
 		// Not listed: unknown.
@@ -90,5 +80,49 @@ func TestContextWindow(t *testing.T) {
 		if m.ContextWindow <= 0 {
 			t.Errorf("%s has no context window", m.Value)
 		}
+	}
+}
+
+func TestCurrent(t *testing.T) {
+	tests := []struct {
+		value, want string
+	}{
+		// Retired: the family's listed model.
+		{"claude-opus-4-8[1m]", "claude-opus-5-5[1m]"},
+		{"claude-opus-4-7[1m]", "claude-opus-5-5[1m]"},
+		{"claude-sonnet-5[1m]", "claude-sonnet-5-5[1m]"},
+		{"claude-sonnet-4-6[1m]", "claude-sonnet-5-5[1m]"},
+		// Listed: itself.
+		{"claude-opus-5-5[1m]", "claude-opus-5-5[1m]"},
+		{"claude-sonnet-5-5[1m]", "claude-sonnet-5-5[1m]"},
+		{"claude-haiku-5-5[1m]", "claude-haiku-5-5[1m]"},
+		{"claude-4.5-haiku[1m]", "claude-4.5-haiku[1m]"},
+		// Anything else is left as it is: unset, an alias, an id without the suffix.
+		{"", ""},
+		{"opus", "opus"},
+		{"claude-opus-4-8", "claude-opus-4-8"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			if got := Current(tt.value); got != tt.want {
+				t.Errorf("Current(%q) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRetired(t *testing.T) {
+	for old, repl := range Retired() {
+		if Known(old) {
+			t.Errorf("retired %q is still listed", old)
+		}
+		if !Known(repl) {
+			t.Errorf("retired %q is replaced by %q, which is not listed", old, repl)
+		}
+	}
+	// A copy: changing it does not change Current.
+	Retired()["claude-opus-4-8[1m]"] = "x"
+	if got := Current("claude-opus-4-8[1m]"); got != "claude-opus-5-5[1m]" {
+		t.Errorf("Current after editing Retired's copy = %q", got)
 	}
 }

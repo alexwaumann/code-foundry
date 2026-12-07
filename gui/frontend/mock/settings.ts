@@ -7,7 +7,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { SettingType, type SettingFieldSchema, type SettingGroupSchema, type SettingsSnapshotSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { DEFAULT_DARK, DEFAULT_LIGHT, themesFor } from "../src/themes";
-import { MODELS } from "./models";
+import { MODELS, RETIRED_MODELS } from "./models";
 import { checkIncludeSetting, DEFAULT_INCLUDE_IGNORED } from "./includeIgnored";
 import { FIXTURE_REGISTRY } from "./pluginRegistry";
 
@@ -161,7 +161,7 @@ const EFFORT_LABELS = ["Low", "Medium", "High", "Extra high", "Max"];
 /** ember.effort's levels (emberEfforts). */
 const EMBER_EFFORTS = EFFORTS.slice(0, 3);
 /** model.EmberWorkersDefault. */
-const EMBER_WORKERS_DEFAULT = "claude-opus-4-7[1m],claude-opus-4-8[1m]";
+const EMBER_WORKERS_DEFAULT = "claude-opus-5-5[1m]";
 
 /** checkModelList: a comma-separated list of model registry values, at least one, each once. */
 export function checkModelList(v: string): void {
@@ -188,7 +188,8 @@ const staticFields: FieldInit[] = [
     description: "The default for new threads. Every model runs with the 1M context window.",
     enumValues: MODEL_VALUES,
     enumLabels: MODELS.map((m) => m.label),
-    defaultValue: "claude-sonnet-5[1m]",
+    enumReplaced: RETIRED_MODELS,
+    defaultValue: "claude-sonnet-5-5[1m]",
   },
   {
     key: "threads.default_effort",
@@ -226,7 +227,8 @@ const staticFields: FieldInit[] = [
     description: "The model for Code Foundry's own small jobs, like naming threads and branches. Always runs at low effort.",
     enumValues: MODEL_VALUES,
     enumLabels: MODELS.map((m) => m.label),
-    defaultValue: "claude-sonnet-4-6[1m]",
+    enumReplaced: RETIRED_MODELS,
+    defaultValue: "claude-sonnet-5-5[1m]",
   },
   {
     key: "threads.default_snooze",
@@ -409,7 +411,7 @@ const staticFields: FieldInit[] = [
       "Experimental. Pins Ember above your threads. Its memory and task board live under ~/.code-foundry/residents/ember. Nothing else changes while it is off.",
     defaultValue: "false",
   },
-  { key: "ember.model", group: "ember", page: "ember", section: "models", row: "ember-model", dependsOn: "ember.enabled", type: S.ENUM, title: "Model", description: "The model Ember runs on. Changes apply at once.", enumValues: MODEL_VALUES, enumLabels: MODELS.map((m) => m.label), defaultValue: "claude-opus-4-8[1m]" },
+  { key: "ember.model", group: "ember", page: "ember", section: "models", row: "ember-model", dependsOn: "ember.enabled", type: S.ENUM, title: "Model", description: "The model Ember runs on. Changes apply at once.", enumValues: MODEL_VALUES, enumLabels: MODELS.map((m) => m.label), enumReplaced: RETIRED_MODELS, defaultValue: "claude-opus-5-5[1m]" },
   { key: "ember.effort", group: "ember", page: "ember", section: "models", row: "ember-model", dependsOn: "ember.enabled", type: S.ENUM, title: "Effort", description: "Ember's effort level.", enumValues: EMBER_EFFORTS, enumLabels: EFFORT_LABELS.slice(0, 3), defaultValue: "high" },
   { key: "ember.worker_models", group: "ember", page: "ember", section: "models", dependsOn: "ember.enabled", type: S.STRING, title: "Worker threads", description: "Models for Ember's worker threads. With several, new workers take turns.", defaultValue: EMBER_WORKERS_DEFAULT, placeholder: EMBER_WORKERS_DEFAULT },
   { key: "ember.worker_effort", group: "ember", page: "ember", section: "models", dependsOn: "ember.enabled", type: S.ENUM, title: "Worker effort", description: "Effort for Ember's worker threads.", enumValues: EFFORTS, enumLabels: EFFORT_LABELS, defaultValue: "high" },

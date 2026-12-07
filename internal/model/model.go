@@ -6,12 +6,15 @@
 // writes to transcripts, not on what is passed to --model.
 package model
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // Model is one choice.
 type Model struct {
 	// Value is passed to `claude --model`: a pinned id with the 1M context suffix
-	// ("claude-opus-4-8[1m]").
+	// ("claude-opus-5-5[1m]").
 	Value string
 	// Label is what the app shows.
 	Label string
@@ -25,42 +28,51 @@ type Model struct {
 // changes nothing. There are no family aliases: an alias resolves to whatever the
 // account's default is, which may not be the 1M variant.
 //
-// The 5.5 entries are listed before managed settings offer them, so they show up
-// without an app update; until then picking one fails at thread start.
+// An entry may be listed before managed settings offer it (Haiku 5.5), so it shows up
+// without an app update; until then picking it fails at thread start.
 // claude-4.5-haiku[1m] is the id a Bedrock setup accepts; claude-haiku-4-5 is
-// refused there. Edit this list to add or retire models.
+// refused there. Edit this list to add models; to retire one, move it to retired with
+// its replacement.
 //
 // Context windows are Anthropic's published ones (the models overview, as of 2026-10):
 // 1M for every listed model but Haiku 4.5, whose window is 200K with or without the
 // suffix (it has no 1M variant).
 var registry = []Model{
 	{"claude-opus-5-5[1m]", "Opus 5.5", oneM},
-	{"claude-opus-4-8[1m]", "Opus 4.8", oneM},
-	{"claude-opus-4-7[1m]", "Opus 4.7", oneM},
 	{"claude-sonnet-5-5[1m]", "Sonnet 5.5", oneM},
-	{"claude-sonnet-5[1m]", "Sonnet 5", oneM},
-	{"claude-sonnet-4-6[1m]", "Sonnet 4.6", oneM},
 	{"claude-haiku-5-5[1m]", "Haiku 5.5", oneM},
 	{"claude-4.5-haiku[1m]", "Haiku 4.5", 200_000},
 }
 
 const oneM = 1_000_000
 
+// retired are models the registry listed once, each with the listed model of its family
+// that takes its place. A value saved while one was listed (a setting, a thread's model,
+// a draft's pick) reads as its replacement (Current); thread.new's --model refuses one
+// like any other unknown model. Keep entries: a saved value may outlive many releases.
+// Never map to another retired model.
+var retired = map[string]string{
+	"claude-opus-4-8[1m]":   "claude-opus-5-5[1m]",
+	"claude-opus-4-7[1m]":   "claude-opus-5-5[1m]",
+	"claude-sonnet-5[1m]":   "claude-sonnet-5-5[1m]",
+	"claude-sonnet-4-6[1m]": "claude-sonnet-5-5[1m]",
+}
+
 // Default is the model for new threads when the settings do not pick one.
-const Default = "claude-sonnet-5[1m]"
+const Default = "claude-sonnet-5-5[1m]"
 
 // UtilityDefault is the model of Code Foundry's own small claude -p jobs (naming a
-// thread, naming a branch) when the settings (models.utility) do not pick one. Sonnet
-// 4.6: cheap and fast, and those jobs are a few words.
-const UtilityDefault = "claude-sonnet-4-6[1m]"
+// thread, naming a branch, the agent search) when the settings (models.utility) do not
+// pick one.
+const UtilityDefault = "claude-sonnet-5-5[1m]"
 
 // EmberDefault is the model of the resident agent Ember when the settings
 // (ember.model) do not pick one.
-const EmberDefault = "claude-opus-4-8[1m]"
+const EmberDefault = "claude-opus-5-5[1m]"
 
 // EmberWorkersDefault is the comma-separated models Ember's worker threads alternate
 // between when the settings (ember.worker_models) do not pick them.
-const EmberWorkersDefault = "claude-opus-4-7[1m],claude-opus-4-8[1m]"
+const EmberWorkersDefault = "claude-opus-5-5[1m]"
 
 // Values returns every Value in display order.
 func Values() []string {
@@ -83,6 +95,20 @@ func Labels() []string {
 // Known reports whether value is in the registry.
 func Known(value string) bool {
 	return slices.ContainsFunc(registry, func(m Model) bool { return m.Value == value })
+}
+
+// Current is value as the app uses it now: a retired model's replacement, else value
+// itself (a listed model, "", or any other full model name).
+func Current(value string) string {
+	if r, ok := retired[value]; ok {
+		return r
+	}
+	return value
+}
+
+// Retired returns a copy of the retired models, each mapped to its replacement.
+func Retired() map[string]string {
+	return maps.Clone(retired)
 }
 
 // Label returns value's label, or value itself when the registry does not list it (the

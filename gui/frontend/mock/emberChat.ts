@@ -137,10 +137,10 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
   text("The notes only touch docs/ and the bump only go.mod and the GUI, so both can start now.", ago(90, 15));
   bash(
     [
-      "code-foundry ember task start \"Add release notes for 0.20\" --project code-foundry --model claude-opus-4-7[1m] --prompt - <<'EOF'",
+      "code-foundry ember task start \"Add release notes for 0.20\" --project code-foundry --model claude-opus-5-5[1m] --prompt - <<'EOF'",
       "Write docs/release-notes/0.20.md from the PRs merged since v0.19.1; one line per PR, grouped by area.",
       "EOF",
-      "code-foundry ember task start \"Bump wails to v3.1\" --project code-foundry --model claude-opus-4-8[1m] --prompt - <<'EOF'",
+      "code-foundry ember task start \"Bump wails to v3.1\" --project code-foundry --model claude-opus-5-5[1m] --prompt - <<'EOF'",
       "Bump wails to v3.1 and fix what breaks; `make check` must pass with no new lint errors.",
       "EOF",
     ].join("\n"),
@@ -149,7 +149,7 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
     12,
   );
   text(
-    "On it. Two pieces, each in its own thread: the release notes on Opus 4.7 and the wails bump on Opus 4.8. They don't touch the same files, so they run side by side.\n\n[Add release notes for 0.20](cf-task://t-1a2b3c4d)\n[Bump wails to v3.1](cf-task://t-9c0d1e2f)\n\nI'll tell you when the notes are up, or sooner if either gets stuck.",
+    "On it. Two pieces, each in its own thread on Opus 5.5: the release notes and the wails bump. They don't touch the same files, so they run side by side.\n\n[Add release notes for 0.20](cf-task://t-1a2b3c4d)\n[Bump wails to v3.1](cf-task://t-9c0d1e2f)\n\nI'll tell you when the notes are up, or sooner if either gets stuck.",
     ago(89, 16),
   );
   end(ago(89, 18), 78_000);

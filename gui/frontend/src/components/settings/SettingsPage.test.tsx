@@ -55,9 +55,9 @@ const pages: SettingPageView[] = [
   { id: "plugins", title: "Plugins", description: "", sections: [sec("registries", "Registries")] },
   { id: "advanced", title: "Advanced", description: "", sections: [sec("logging", "Logging")] },
 ];
-const models = { enumValues: ["claude-opus-5-5[1m]", "claude-sonnet-5[1m]"], enumLabels: ["Opus 5.5", "Sonnet 5"] };
+const models = { enumValues: ["claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]"], enumLabels: ["Opus 5.5", "Sonnet 5.5"] };
 const fields: SettingFieldView[] = [
-  f("threads.default_model", "Model", "enum", "general", "threads", { ...models, defaultValue: "claude-sonnet-5[1m]", row: "model", description: "The default for new threads." }),
+  f("threads.default_model", "Model", "enum", "general", "threads", { ...models, defaultValue: "claude-sonnet-5-5[1m]", row: "model", description: "The default for new threads." }),
   f("threads.default_effort", "Effort", "enum", "general", "threads", { enumValues: ["low", "medium", "high"], defaultValue: "medium", row: "model", description: "The default effort for new threads." }),
   f("threads.default_worktree", "New threads work in", "enum", "general", "threads", { enumValues: ["worktree", "current"], enumLabels: ["A fresh copy of the project", "The project folder itself"], defaultValue: "current" }),
   // Auto-tidy's two rows, as the daemon's schema has them (docs/notes/auto-tidy.md).
@@ -74,7 +74,7 @@ const fields: SettingFieldView[] = [
     defaultValue: "off",
   }),
   f("threads.auto_name", "Name threads automatically", "bool", "general", "threads", { defaultValue: "true" }),
-  f("models.utility", "Utility model", "enum", "general", "textgen", { ...models, defaultValue: "claude-sonnet-5[1m]" }),
+  f("models.utility", "Utility model", "enum", "general", "textgen", { ...models, defaultValue: "claude-sonnet-5-5[1m]" }),
   // A field in another section that depends on a toggle (no real one does today).
   f("threads.name_style", "Name style", "enum", "general", "textgen", { enumValues: ["short", "long"], defaultValue: "short", dependsOn: "threads.auto_name" }),
   f("threads.cache_ttl_seconds", "Prompt cache lifetime", "int", "general", "lifecycle", { defaultValue: "3600", unit: "s", min: 60, max: 86400 }),
@@ -204,10 +204,10 @@ describe("the settings page", () => {
 
   it("an enum's trigger names the value alone; its list marks the setting's default", () => {
     open();
-    expect(trigger("threads.default_model").dataset.value).toBe("claude-sonnet-5[1m]");
+    expect(trigger("threads.default_model").dataset.value).toBe("claude-sonnet-5-5[1m]");
     // The trigger hides the list's " (default)" with CSS: e2e (settings.spec.ts).
     expect(trigger("threads.default_effort").dataset.value).toBe("medium");
-    expect(options("threads.default_model")).toEqual(["Opus 5.5", "Sonnet 5 (default)"]);
+    expect(options("threads.default_model")).toEqual(["Opus 5.5", "Sonnet 5.5 (default)"]);
     expect(row("threads.default_worktree").textContent).toContain("New threads work in");
     expect(trigger("threads.default_worktree").dataset.value).toBe("current");
     expect(options("threads.default_worktree")).toEqual(["A fresh copy of the project", "The project folder itself (default)"]);

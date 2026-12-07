@@ -8,7 +8,8 @@ import _ "embed"
 // undoes the migrations after it (0062: projects' include patterns; 0063 and 0064: notifications;
 // 0065: snoozes until an event; 0066: auto-tidy's state per thread; 0067 and 0068: pages' owners,
 // consent and the storage carry-over; 0069: cached pull request diffs; 0070: project cold-start
-// snapshot cache; 0071: shells' last folders for a restart's restore), and keeps everything
+// snapshot cache; 0071: shells' last folders for a restart's restore; 0072, whose moved thread
+// models stay), and keeps everything
 // else. It is run by hand, with the daemon stopped
 // (docs/notes/shell-24a-import-moves.md, item 6); nothing in the daemon runs it.
 //

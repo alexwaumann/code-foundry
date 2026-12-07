@@ -35,7 +35,7 @@ describe("a project's composer (compose.spec.ts)", () => {
     await settle();
     expect(screen.getByTestId("composer-heading").textContent).toBe("What should we build in code-foundry?");
     expect(screen.getByTestId("composer-input").getAttribute("aria-placeholder")).toBe("Ask anything. @ files and threads, / skills and commands");
-    expect(screen.getByTestId("composer-model").textContent).toBe("Sonnet 5");
+    expect(screen.getByTestId("composer-model").textContent).toBe("Sonnet 5.5");
     expect(screen.getByTestId("composer-effort").textContent).toBe("Medium");
     expect(screen.getByTestId("composer-permission").textContent).toBe("Auto");
     expect(screen.getByTestId("composer-worktree").textContent).toBe("Fresh copy");
@@ -49,7 +49,7 @@ describe("a project's composer (compose.spec.ts)", () => {
       ...BACKGROUND,
       project: "repo-cf",
       "new-worktree": "true",
-      model: "claude-sonnet-5[1m]",
+      model: "claude-sonnet-5-5[1m]",
       effort: "medium",
       permission: "auto",
       prompt: "Add a dark mode toggle\nin settings",
@@ -132,7 +132,7 @@ describe("a failed start and the Work in picker (compose.spec.ts)", () => {
     });
     expect(screen.queryByTestId("composer-error")).toBeNull();
     await send();
-    expect(lastInvocation("thread.new")?.args).toEqual({ ...BACKGROUND, project: "repo-cf", worktree: CF, model: "claude-sonnet-5[1m]", effort: "medium", permission: "auto", prompt: "Please work" });
+    expect(lastInvocation("thread.new")?.args).toEqual({ ...BACKGROUND, project: "repo-cf", worktree: CF, model: "claude-sonnet-5-5[1m]", effort: "medium", permission: "auto", prompt: "Please work" });
     // The new thread replaces the composer.
     expect(screen.getByTestId("selected-thread").textContent).toBe("s-new-1");
   });

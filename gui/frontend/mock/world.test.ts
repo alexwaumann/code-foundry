@@ -167,9 +167,9 @@ describe("the mock world", () => {
   it("thread.new without a model, effort or permission takes the settings' defaults and auto", async () => {
     const w = new World();
     const s = created(w, await run(w, "thread.new", { activeProjectId: "repo-cf" }, { prompt: "hi" }));
-    expect(s).toMatchObject({ model: "claude-sonnet-5[1m]", effort: "medium", permissionMode: PermissionMode.AUTO });
+    expect(s).toMatchObject({ model: "claude-sonnet-5-5[1m]", effort: "medium", permissionMode: PermissionMode.AUTO });
     const home = created(w, await run(w, "thread.new", { activeView: "compose" }, { "no-project": "true", prompt: "hi" }));
-    expect(home).toMatchObject({ model: "claude-sonnet-5[1m]", effort: "medium" });
+    expect(home).toMatchObject({ model: "claude-sonnet-5-5[1m]", effort: "medium" });
   });
 
   it("thread.new keeps its creator wherever it places the thread", async () => {

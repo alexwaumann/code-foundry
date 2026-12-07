@@ -1,19 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canonicalModelName, enumOptionLabel, FALLBACK_MODEL_CHOICES, MODEL_SETTING_KEY, modelChoicesFromSchema, modelName } from "./models";
+import { canonicalModelName, currentModel, enumOptionLabel, FALLBACK_MODEL_CHOICES, MODEL_SETTING_KEY, modelChoicesFromSchema, modelName, modelReplacedFromSchema } from "./models";
 
 const modelField = {
   key: MODEL_SETTING_KEY,
-  enumValues: [
-    "claude-opus-5-5[1m]",
-    "claude-opus-4-8[1m]",
-    "claude-opus-4-7[1m]",
-    "claude-sonnet-5-5[1m]",
-    "claude-sonnet-5[1m]",
-    "claude-sonnet-4-6[1m]",
-    "claude-haiku-5-5[1m]",
-    "claude-4.5-haiku[1m]",
-  ],
-  enumLabels: ["Opus 5.5", "Opus 4.8", "Opus 4.7", "Sonnet 5.5", "Sonnet 5", "Sonnet 4.6", "Haiku 5.5", "Haiku 4.5"],
+  enumValues: ["claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]"],
+  enumLabels: ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Haiku 4.5"],
+  enumReplaced: { "claude-opus-4-8[1m]": "claude-opus-5-5[1m]", "claude-sonnet-5[1m]": "claude-sonnet-5-5[1m]" },
 };
 
 describe("modelChoicesFromSchema", () => {
@@ -39,10 +31,22 @@ describe("modelChoicesFromSchema", () => {
   });
 });
 
+describe("modelReplacedFromSchema and currentModel", () => {
+  it.each([
+    ["a retired model is its replacement", [modelField], "claude-opus-4-8[1m]", "claude-opus-5-5[1m]"],
+    ["a listed model is itself", [modelField], "claude-haiku-5-5[1m]", "claude-haiku-5-5[1m]"],
+    ["any other name is itself", [modelField], "opus", "opus"],
+    ["without the field nothing is replaced", [{ key: "appearance.theme", enumReplaced: { "claude-opus-4-8[1m]": "x" } }], "claude-opus-4-8[1m]", "claude-opus-4-8[1m]"],
+    ["a field without replacements", [{ key: MODEL_SETTING_KEY }], "claude-opus-4-8[1m]", "claude-opus-4-8[1m]"],
+  ])("%s", (_, fields, model, want) => {
+    expect(currentModel(modelReplacedFromSchema(fields), model)).toBe(want);
+  });
+});
+
 describe("modelName", () => {
   const choices = modelChoicesFromSchema([modelField]) ?? [];
   it.each([
-    ["claude-opus-4-8[1m]", "Opus 4.8"],
+    ["claude-opus-5-5[1m]", "Opus 5.5"],
     ["claude-4.5-haiku[1m]", "Haiku 4.5"],
     // A thread started before the 1M registry keeps its value.
     ["opus", "opus"],
@@ -52,14 +56,14 @@ describe("modelName", () => {
   });
 
   it("the fallback is the default model alone", () => {
-    expect(FALLBACK_MODEL_CHOICES).toEqual([{ value: "claude-sonnet-5[1m]", label: "Sonnet 5" }]);
+    expect(FALLBACK_MODEL_CHOICES).toEqual([{ value: "claude-sonnet-5-5[1m]", label: "Sonnet 5.5" }]);
     expect(modelName(FALLBACK_MODEL_CHOICES, "claude-opus-4-8[1m]")).toBe("claude-opus-4-8[1m]");
   });
 });
 
 describe("enumOptionLabel", () => {
   it.each([
-    ["claude-opus-4-7[1m]", "Opus 4.7"],
+    ["claude-haiku-5-5[1m]", "Haiku 5.5"],
     ["unknown", "unknown"],
   ])("%j is %j", (v, want) => {
     expect(enumOptionLabel(modelField, v)).toBe(want);

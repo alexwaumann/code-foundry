@@ -87,7 +87,7 @@ const SEP = "\u0001";
 const TRIGGERS: readonly TriggerChar[] = ["/", "@", "#"];
 const NO_TRIGGERS: readonly TriggerChar[] = [];
 
-/** Model and effort the composer starts with: the settings defaults, else the registry's (Sonnet 5, medium). */
+/** Model and effort the composer starts with: the settings defaults, else the registry's (Sonnet 5.5, medium). */
 function useDefaults(): { model: string; effort: string } {
   const model = pickDefault(useModelChoices(), useSettingValue("threads.default_model"), DEFAULT_MODEL);
   const effort = pickDefault(EFFORT_CHOICES, useSettingValue("threads.default_effort"), DEFAULT_EFFORT);

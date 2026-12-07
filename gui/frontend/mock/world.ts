@@ -1214,19 +1214,19 @@ export class World {
     // Threads in every state, each with a short history (SEEDS).
     this.threads.clear();
     const ago = (min: number) => new Date(Date.now() - min * 60_000);
-    this.addThread({ id: "s-1", projectId: "repo-cf", worktreePath: CF, name: "Refactor sidebar tree", model: "claude-opus-4-8[1m]", effort: "high", status: ThreadStatus.BUSY, statusReason: "working: Refactor sidebar tree", busyTool: S1_BUSY_TOOL, createdAt: ago(42), usage: sampleUsage() });
-    this.addThread({ id: "s-2", projectId: "repo-gp", worktreePath: GP, name: "Port renderer", model: "claude-sonnet-5[1m]", effort: "", status: ThreadStatus.NEEDS_ATTENTION, statusReason: `permission: Bash ${SEEDS["s-2"]?.reply ?? ""}`, statusChangedAt: ago(3), createdAt: ago(40) });
-    this.addThread({ id: "s-3", projectId: "repo-cf", worktreePath: `${CFW}/fix-resize`, name: "Fix resize race", model: "claude-opus-4-8[1m]", effort: "medium", state: ThreadState.DISCONNECTED, disconnectReason: "idle", createdAt: ago(300), lastActivityAt: ago(95), usage: pageUsage("s-3") });
+    this.addThread({ id: "s-1", projectId: "repo-cf", worktreePath: CF, name: "Refactor sidebar tree", model: "claude-opus-5-5[1m]", effort: "high", status: ThreadStatus.BUSY, statusReason: "working: Refactor sidebar tree", busyTool: S1_BUSY_TOOL, createdAt: ago(42), usage: sampleUsage() });
+    this.addThread({ id: "s-2", projectId: "repo-gp", worktreePath: GP, name: "Port renderer", model: "claude-sonnet-5-5[1m]", effort: "", status: ThreadStatus.NEEDS_ATTENTION, statusReason: `permission: Bash ${SEEDS["s-2"]?.reply ?? ""}`, statusChangedAt: ago(3), createdAt: ago(40) });
+    this.addThread({ id: "s-3", projectId: "repo-cf", worktreePath: `${CFW}/fix-resize`, name: "Fix resize race", model: "claude-opus-5-5[1m]", effort: "medium", state: ThreadState.DISCONNECTED, disconnectReason: "idle", createdAt: ago(300), lastActivityAt: ago(95), usage: pageUsage("s-3") });
     this.addThread({ id: "s-4", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Investigate flaky e2e", model: "claude-4.5-haiku[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "crashed", exitCode: 139, createdAt: ago(200), lastActivityAt: ago(17), usage: pageUsage("s-4") });
-    this.addThread({ id: "s-5", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Write thread docs", model: "claude-opus-4-8[1m]", effort: "low", state: ThreadState.STARTING, settleIn: 8, createdAt: ago(0) });
-    this.addThread({ id: "s-6", projectId: "repo-dot", worktreePath: `${HOME}/dotfiles`, name: "Tidy zshrc", model: "claude-sonnet-5[1m]", effort: "", state: ThreadState.CLOSING, settleIn: 8, createdAt: ago(60) });
+    this.addThread({ id: "s-5", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Write thread docs", model: "claude-opus-5-5[1m]", effort: "low", state: ThreadState.STARTING, settleIn: 8, createdAt: ago(0) });
+    this.addThread({ id: "s-6", projectId: "repo-dot", worktreePath: `${HOME}/dotfiles`, name: "Tidy zshrc", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.CLOSING, settleIn: 8, createdAt: ago(60) });
     // Archived 90 min ago (the sidebar's Archived section, collapsed by default).
-    this.addThread({ id: "s-7", projectId: "repo-cf", worktreePath: CF, name: "Spike a canvas sidebar", model: "claude-sonnet-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "closed", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(95), createdAt: ago(600), lastActivityAt: ago(95), archivedAt: ago(90) });
+    this.addThread({ id: "s-7", projectId: "repo-cf", worktreePath: CF, name: "Spike a canvas sidebar", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "closed", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(95), createdAt: ago(600), lastActivityAt: ago(95), archivedAt: ago(90) });
     // Snoozed (the sidebar's Snoozed section, collapsed by default): s-8 wakes in 2.5 h (a
     // finished turn, so it does not count as attention while snoozed), s-9 in 4 days.
     const later = (min: number) => new Date(Date.now() + min * 60_000);
-    this.addThread({ id: "s-8", projectId: "repo-cf", worktreePath: CF, name: "Refactor the gh poller", model: "claude-sonnet-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "closed", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(30), createdAt: ago(500), lastActivityAt: ago(30), snoozedUntil: later(150) });
-    this.addThread({ id: "s-9", projectId: "repo-gp", worktreePath: GP, name: "Bump wails to v3.1", model: "claude-opus-4-8[1m]", effort: "medium", state: ThreadState.DISCONNECTED, disconnectReason: "closed", createdAt: ago(450), lastActivityAt: ago(20), snoozedUntil: later(4 * 24 * 60 + 60) });
+    this.addThread({ id: "s-8", projectId: "repo-cf", worktreePath: CF, name: "Refactor the gh poller", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "closed", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(30), createdAt: ago(500), lastActivityAt: ago(30), snoozedUntil: later(150) });
+    this.addThread({ id: "s-9", projectId: "repo-gp", worktreePath: GP, name: "Bump wails to v3.1", model: "claude-opus-5-5[1m]", effort: "medium", state: ThreadState.DISCONNECTED, disconnectReason: "closed", createdAt: ago(450), lastActivityAt: ago(20), snoozedUntil: later(4 * 24 * 60 + 60) });
     // The hello plugin's own assistant thread and clock terminal (its demo's Assistant and
     // Shell tabs; docs/notes/plugins-6-thread-terminal.md): hidden from the user's lists.
     this.addThread({ id: HELLO_THREAD, projectId: "", worktreePath: `${HOME}/.code-foundry/plugin-data/hello`, name: "Hello assistant", model: "claude-haiku-5-5[1m]", effort: "low", state: ThreadState.DISCONNECTED, disconnectReason: "idle", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(2), createdAt: ago(3), lastActivityAt: ago(2), owner: "plugin:hello", usage: sampleUsage() });
@@ -1345,7 +1345,7 @@ export class World {
     ];
     for (const [id, name, worktreePath, days] of archived) {
       if (this.threads.has(id)) continue;
-      const t = this.addThread({ id, projectId: project.id, worktreePath, name, model: "claude-sonnet-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "closed", status: ThreadStatus.IDLE, statusReason: "finished", statusChangedAt: daysAgo(days), createdAt: daysAgo(days + 2), lastActivityAt: daysAgo(days), archivedAt: daysAgo(days) });
+      const t = this.addThread({ id, projectId: project.id, worktreePath, name, model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "closed", status: ThreadStatus.IDLE, statusReason: "finished", statusChangedAt: daysAgo(days), createdAt: daysAgo(days + 2), lastActivityAt: daysAgo(days), archivedAt: daysAgo(days) });
       this.publishThread(t);
     }
     this.gh.setCardDetail(project.id, copy, [
@@ -1766,7 +1766,7 @@ export class World {
     }
     const id = "s-sh-ask";
     if (!this.threads.has(id)) {
-      const s = this.addThread({ id, projectId: "repo-cf", worktreePath: CF, name: "Check the release script", model: "claude-sonnet-5[1m]", effort: "medium",
+      const s = this.addThread({ id, projectId: "repo-cf", worktreePath: CF, name: "Check the release script", model: "claude-sonnet-5-5[1m]", effort: "medium",
         status: ThreadStatus.NEEDS_ATTENTION, statusReason: "permission: Bash ./scripts/release.sh --dry-run", statusChangedAt: ago(1), createdAt: ago(300), lastActivityAt: ago(1),
         snoozedUntil: new Date(Date.now() + 3 * 3_600_000) });
       this.publishThread(s);
@@ -1788,7 +1788,7 @@ export class World {
       const live = this.emberLive
         ? { state: ThreadState.CONNECTED, disconnectReason: "", status: ThreadStatus.BUSY, statusReason: "working", statusChangedAt: ago(1), lastActivityAt: ago(0) }
         : { state: ThreadState.DISCONNECTED, disconnectReason: "idle", status: ThreadStatus.IDLE, statusReason: "at prompt", statusChangedAt: ago(4), lastActivityAt: ago(4) };
-      const s = this.addThread({ id, projectId: "", worktreePath: `${HOME}/.code-foundry/residents/ember`, name: "Ember", model: "claude-opus-4-8[1m]", effort: "high",
+      const s = this.addThread({ id, projectId: "", worktreePath: `${HOME}/.code-foundry/residents/ember`, name: "Ember", model: "claude-opus-5-5[1m]", effort: "high",
         ...live, createdAt: ago(600), resident: "ember", epoch: 2, held: true });
       this.logs.seedEmber(id, this.emberLive);
       this.publishThread(s);
@@ -2023,13 +2023,13 @@ export class World {
     // Models and efforts vary, for the thread info card's lineage rows (their hover cards); Haiku 4.5 at medium otherwise.
     type Spec = Partial<MockThread> & Pick<MockThread, "id" | "name"> & { min: number };
     const specs: Spec[] = [
-      { id: P, name: PN, model: "claude-opus-4-8[1m]", effort: "high", status: ThreadStatus.BUSY, statusReason: "working", min: 41, worktreePath: `${CFW}/feat-sidebar` },
-      { id: C, name: CN, model: "claude-sonnet-5[1m]", effort: "high", createdBy: P, createdByName: PN, brief: "Add retry to the login redirect, keep the PR small", status: A, statusReason: "finished", state: D, min: 18, worktreePath: `${CFW}/fix-resize`, labels: ["auth"] },
+      { id: P, name: PN, model: "claude-opus-5-5[1m]", effort: "high", status: ThreadStatus.BUSY, statusReason: "working", min: 41, worktreePath: `${CFW}/feat-sidebar` },
+      { id: C, name: CN, model: "claude-sonnet-5-5[1m]", effort: "high", createdBy: P, createdByName: PN, brief: "Add retry to the login redirect, keep the PR small", status: A, statusReason: "finished", state: D, min: 18, worktreePath: `${CFW}/fix-resize`, labels: ["auth"] },
       { id: "s-l-e2e", name: "Update redirect e2e tests", model: "claude-haiku-5-5[1m]", createdBy: P, createdByName: PN, brief: "Cover the new retry path in the redirect e2e suite", status: ThreadStatus.BUSY, statusReason: "working", min: 17 },
-      { id: "s-l-cookie", name: "Audit session cookie flags", model: "claude-sonnet-5[1m]", effort: "low", createdBy: P, createdByName: PN, brief: "Check SameSite and Secure on the session cookie in every env; report, don't fix", status: A, statusReason: "permission: Bash", min: 15, projectId: "repo-gp", worktreePath: GP },
-      { id: "s-l-allow", name: "Bump redirect allowlist", model: "claude-opus-4-7[1m]", effort: "xhigh", createdBy: P, createdByName: PN, brief: "Add staging.acme.dev to the redirect allowlist and its test", status: A, statusReason: "error: overloaded", state: D, min: 14 },
+      { id: "s-l-cookie", name: "Audit session cookie flags", model: "claude-sonnet-5-5[1m]", effort: "low", createdBy: P, createdByName: PN, brief: "Check SameSite and Secure on the session cookie in every env; report, don't fix", status: A, statusReason: "permission: Bash", min: 15, projectId: "repo-gp", worktreePath: GP },
+      { id: "s-l-allow", name: "Bump redirect allowlist", model: "claude-opus-5-5[1m]", effort: "xhigh", createdBy: P, createdByName: PN, brief: "Add staging.acme.dev to the redirect allowlist and its test", status: A, statusReason: "error: overloaded", state: D, min: 14 },
       { id: "s-l-spike", name: "Old redirect spike", createdBy: P, createdByName: PN, status: A, statusReason: "finished", state: D, min: 13, archivedAt: ago(5) },
-      { id: "s-l-logs", name: "Tidy redirect logging", model: "claude-sonnet-4-6[1m]", effort: "low", createdBy: P, createdByName: PN, brief: "Drop the debug logs around the redirect", state: D, min: 12 },
+      { id: "s-l-logs", name: "Tidy redirect logging", model: "claude-sonnet-5-5[1m]", effort: "low", createdBy: P, createdByName: PN, brief: "Drop the debug logs around the redirect", state: D, min: 12 },
       { id: "s-l-metrics", name: "Check redirect metrics", model: "claude-haiku-5-5[1m]", createdBy: P, createdByName: PN, state: D, min: 11 },
       // Its creator was renamed since (the recorded name differs): the GUI shows the current one.
       { id: "s-l-grand", name: "Write retry backoff tests", model: "claude-haiku-5-5[1m]", effort: "low", createdBy: C, createdByName: `${CN} (old)`, brief: "Write table tests for the retry backoff schedule (3 attempts, 200 ms base)", state: D, min: 9, worktreePath: `${CFW}/fix-resize` },
@@ -2110,8 +2110,8 @@ export class World {
   addWelcome(): string[] {
     this.empty();
     const now = new Date();
-    const parent = this.addThread({ id: "s-welcome", projectId: "", worktreePath: HOME, name: "Welcome to Code Foundry", model: "claude-sonnet-5[1m]", effort: "medium", status: ThreadStatus.IDLE, statusReason: "at prompt", createdAt: now, held: true });
-    const child = this.addThread({ id: "s-welcome-demo", projectId: "", worktreePath: HOME, name: "What this project is", model: "claude-sonnet-5[1m]", effort: "medium", status: ThreadStatus.BUSY, statusReason: "working", createdAt: now, createdBy: parent.id, createdByName: parent.name });
+    const parent = this.addThread({ id: "s-welcome", projectId: "", worktreePath: HOME, name: "Welcome to Code Foundry", model: "claude-sonnet-5-5[1m]", effort: "medium", status: ThreadStatus.IDLE, statusReason: "at prompt", createdAt: now, held: true });
+    const child = this.addThread({ id: "s-welcome-demo", projectId: "", worktreePath: HOME, name: "What this project is", model: "claude-sonnet-5-5[1m]", effort: "medium", status: ThreadStatus.BUSY, statusReason: "working", createdAt: now, createdBy: parent.id, createdByName: parent.name });
     this.publishThread(parent);
     this.publishThread(child);
     return [parent.id, child.id];
@@ -2190,7 +2190,7 @@ export class World {
    */
   addThreadInfo(scenario: string): string {
     const ago = (min: number) => new Date(Date.now() - min * 60_000);
-    const base = { model: "claude-opus-4-8[1m]", effort: "high", held: true, createdAt: ago(45), lastActivityAt: ago(19), usage: sampleUsage(), contextModel: "claude-opus-4-8" } as const;
+    const base = { model: "claude-opus-5-5[1m]", effort: "high", held: true, createdAt: ago(45), lastActivityAt: ago(19), usage: sampleUsage(), contextModel: "claude-opus-4-8" } as const;
     const status = (path: string, over: Partial<MockWorktree["status"]>) => {
       for (const project of this.projects.values()) {
         const w = project.worktrees.find((x) => x.path === path);
@@ -2222,7 +2222,7 @@ export class World {
         ["s-ti-k3", "Docs for refresh tokens", ThreadStatus.IDLE, "finished", 40],
       ];
       for (const [id, name, st, reason, min] of kids) {
-        const k = this.addThread({ ...base, id, projectId: "repo-cf", worktreePath: CF, name, model: "claude-sonnet-5[1m]", effort: "medium", status: st, statusReason: reason, createdAt: ago(min), statusChangedAt: ago(min - 22), createdBy: s.id, createdByName: s.name, branch: `cf/${id}` });
+        const k = this.addThread({ ...base, id, projectId: "repo-cf", worktreePath: CF, name, model: "claude-sonnet-5-5[1m]", effort: "medium", status: st, statusReason: reason, createdAt: ago(min), statusChangedAt: ago(min - 22), createdBy: s.id, createdByName: s.name, branch: `cf/${id}` });
         this.publishThread(k);
       }
       this.publishThread(s);
@@ -2299,7 +2299,7 @@ export class World {
         const branch = "cf/auth-tokens";
         const s = this.threads.get("s-ti-ws") ?? this.addMultiThread(names, "web", branch, "Roll out refresh tokens", "platform", "s-ti-ws");
         s.held = true;
-        s.model = "claude-opus-4-8[1m]";
+        s.model = "claude-opus-5-5[1m]";
         s.effort = "high";
         s.contextModel = "claude-opus-4-8";
         s.contextTokens = 410_000;
@@ -3137,7 +3137,7 @@ export class World {
       projectId: "repo-cf",
       worktreePath: CF,
       name: "Fix stale PR badge",
-      model: "claude-opus-4-8[1m]",
+      model: "claude-opus-5-5[1m]",
       effort: "high",
       permissionMode: PermissionMode.ACCEPT_EDITS,
       createdAt: new Date(Date.now() - 10 * 60_000),

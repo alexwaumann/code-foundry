@@ -247,7 +247,7 @@ function MiniThread() {
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-cf-divider px-3">
         <span className="size-1.5 rounded-full bg-cf-success" aria-hidden />
         <span className="truncate text-label">Theme engine tokens</span>
-        <span className="truncate text-caption">idle · Opus 4.8 · high</span>
+        <span className="truncate text-caption">idle · Opus 5.5 · high</span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col px-4 pt-1">
         <UserBubble text="Map the Ghostty palette onto our tokens." composerText="" attachments={[]} createdAtMs={null} />
@@ -306,7 +306,7 @@ function Composer() {
         <div className="col-span-2 min-h-10 px-4 pt-2.5 pb-1 text-body text-cf-text-muted">Reply or ask anything. @ files and threads, / skills and commands</div>
         <div className="col-start-1 flex min-w-0 items-center gap-0.5 px-2 pb-2">
           <Button variant="ghost" size="xs" className={picker} tabIndex={-1}>
-            <ClaudeMark style={{ color: CLAUDE_ORANGE }} /> Opus 4.8 <ChevronDown className="opacity-60" />
+            <ClaudeMark style={{ color: CLAUDE_ORANGE }} /> Opus 5.5 <ChevronDown className="opacity-60" />
           </Button>
           <Button variant="ghost" size="xs" className={picker} tabIndex={-1}>
             <Gauge /> High <ChevronDown className="opacity-60" />
@@ -394,7 +394,7 @@ function Inputs() {
       <div className="flex items-center gap-2">
         <Select value="opus">
           <SelectTrigger size="sm" className="w-32" aria-label="Model" tabIndex={-1}>
-            <SelectValue>Opus 4.8</SelectValue>
+            <SelectValue>Opus 5.5</SelectValue>
           </SelectTrigger>
         </Select>
         <label className="flex items-center gap-1.5 text-body-sm">
@@ -482,16 +482,16 @@ function Menu() {
   return (
     <div className="flex flex-col items-start gap-1">
       <Button variant="outline" size="xs" tabIndex={-1}>
-        <ClaudeMark style={{ color: CLAUDE_ORANGE }} /> Opus 4.8 <ChevronDown className="opacity-60" />
+        <ClaudeMark style={{ color: CLAUDE_ORANGE }} /> Opus 5.5 <ChevronDown className="opacity-60" />
       </Button>
       <div className="w-full rounded-lg border bg-cf-surface-overlay p-1 text-cf-text shadow-lg" role="presentation">
         <div className="px-2 py-1.5 text-caption-sm font-medium">Model</div>
         <div className={MENU_ITEM}>
-          <Check className="text-cf-text-muted" aria-hidden /> Opus 4.8
+          <Check className="text-cf-text-muted" aria-hidden /> Opus 5.5
           <span className="ml-auto pl-4 text-caption-sm tracking-widest">⌘1</span>
         </div>
         <div className={cn(MENU_ITEM, "bg-cf-control-hover pl-8 text-cf-text")}>
-          Sonnet 5<span className="ml-auto pl-4 text-caption-sm tracking-widest">⌘2</span>
+          Sonnet 5.5<span className="ml-auto pl-4 text-caption-sm tracking-widest">⌘2</span>
         </div>
         <div className={cn(MENU_ITEM, "pl-8")}>
           Haiku 4.5<span className="ml-auto pl-4 text-caption-sm tracking-widest">⌘3</span>

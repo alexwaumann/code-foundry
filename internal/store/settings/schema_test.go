@@ -41,14 +41,16 @@ func TestFieldParse(t *testing.T) {
 		{key: KeyFontSize, in: "8", err: "want 9 to 28, got 8"},
 		{key: KeyFontSize, in: "13.5", err: `want an integer, got "13.5"`},
 		{key: KeyFetchInterval, in: "0", want: "0"},
-		{key: KeyDefaultModel, in: "claude-opus-4-8[1m]", want: "claude-opus-4-8[1m]"},
 		{key: KeyDefaultModel, in: "claude-opus-5-5[1m]", want: "claude-opus-5-5[1m]"},
-		{key: KeyDefaultModel, in: "gpt-5", err: `want one of "claude-opus-5-5[1m]", "claude-opus-4-8[1m]", "claude-opus-4-7[1m]", "claude-sonnet-5-5[1m]", "claude-sonnet-5[1m]", "claude-sonnet-4-6[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "gpt-5"`},
+		// A retired model is refused here; decode puts its replacement in first.
+		{key: KeyDefaultModel, in: "claude-opus-4-8[1m]", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "claude-opus-4-8[1m]"`},
+		{key: KeyDefaultModel, in: "claude-opus-5-5[1m]", want: "claude-opus-5-5[1m]"},
+		{key: KeyDefaultModel, in: "gpt-5", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "gpt-5"`},
 		// Retired aliases and unsuffixed ids are rejected.
-		{key: KeyDefaultModel, in: "opus", err: `want one of "claude-opus-5-5[1m]", "claude-opus-4-8[1m]", "claude-opus-4-7[1m]", "claude-sonnet-5-5[1m]", "claude-sonnet-5[1m]", "claude-sonnet-4-6[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "opus"`},
-		{key: KeyDefaultModel, in: "claude-opus-4-8", err: `want one of "claude-opus-5-5[1m]", "claude-opus-4-8[1m]", "claude-opus-4-7[1m]", "claude-sonnet-5-5[1m]", "claude-sonnet-5[1m]", "claude-sonnet-4-6[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "claude-opus-4-8"`},
+		{key: KeyDefaultModel, in: "opus", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "opus"`},
+		{key: KeyDefaultModel, in: "claude-opus-4-8", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "claude-opus-4-8"`},
 		{key: KeyUtilityModel, in: "claude-4.5-haiku[1m]", want: "claude-4.5-haiku[1m]"},
-		{key: KeyUtilityModel, in: "claude-opus-4-8[1m]", want: "claude-opus-4-8[1m]"},
+		{key: KeyUtilityModel, in: "claude-opus-5-5[1m]", want: "claude-opus-5-5[1m]"},
 		{key: KeyTheme, in: "Dark", err: `want one of "system", "dark", "light", got "Dark"`},
 		{key: KeyThemeDark, in: "dracula", want: "dracula"},
 		{key: KeyThemeLight, in: "rose-pine-dawn", want: "rose-pine-dawn"},
@@ -138,10 +140,9 @@ func TestEnumLabels(t *testing.T) {
 		key, value, want string
 	}{
 		{KeyDefaultModel, "claude-opus-5-5[1m]", "Opus 5.5"},
-		{KeyDefaultModel, "claude-opus-4-8[1m]", "Opus 4.8"},
-		{KeyDefaultModel, "claude-sonnet-4-6[1m]", "Sonnet 4.6"},
+		{KeyDefaultModel, "claude-sonnet-5-5[1m]", "Sonnet 5.5"},
 		{KeyDefaultModel, "claude-4.5-haiku[1m]", "Haiku 4.5"},
-		{KeyUtilityModel, "claude-sonnet-5[1m]", "Sonnet 5"},
+		{KeyUtilityModel, "claude-sonnet-5-5[1m]", "Sonnet 5.5"},
 		{KeyUtilityModel, "claude-haiku-5-5[1m]", "Haiku 5.5"},
 		{KeyTheme, "system", "System"},
 		{KeyThemeDark, "github-dark", "GitHub Dark"},
@@ -204,17 +205,17 @@ func TestBranchNamingOptions(t *testing.T) {
 	}
 }
 
-// TestNewThreadDefaults pins the defaults a fresh install starts from (Alex,
-// 2026-10-17): Sonnet 5 at medium effort, Sonnet 4.6 naming, the project folder
+// TestNewThreadDefaults pins the defaults a fresh install starts from: Sonnet 5.5 at
+// medium effort (2026-12), Sonnet 5.5 for the app's small jobs, the project folder
 // itself, comfortable density.
 func TestNewThreadDefaults(t *testing.T) {
 	d := Defaults()
 	tests := []struct {
 		key, want, got string
 	}{
-		{KeyDefaultModel, "claude-sonnet-5[1m]", d.Threads.DefaultModel},
+		{KeyDefaultModel, "claude-sonnet-5-5[1m]", d.Threads.DefaultModel},
 		{KeyDefaultEffort, "medium", d.Threads.DefaultEffort},
-		{KeyUtilityModel, "claude-sonnet-4-6[1m]", d.Models.Utility},
+		{KeyUtilityModel, "claude-sonnet-5-5[1m]", d.Models.Utility},
 		{KeyDefaultWorktree, WorktreeCurrent, d.Threads.DefaultWorktree},
 		{KeyDensity, "comfortable", d.Appearance.Density},
 	}

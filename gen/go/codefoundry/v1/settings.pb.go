@@ -106,7 +106,7 @@ type SettingField struct {
 	// Free-form hint for the input (e.g. a template or an example).
 	Placeholder string `protobuf:"bytes,11,opt,name=placeholder,proto3" json:"placeholder,omitempty"`
 	// Display names for enum_values, parallel to it; empty when the values are shown as is.
-	// threads.default_model carries the model registry's labels ("Opus 4.8").
+	// threads.default_model carries the model registry's labels ("Opus 5.5").
 	EnumLabels []string `protobuf:"bytes,12,rep,name=enum_labels,json=enumLabels,proto3" json:"enum_labels,omitempty"`
 	// Page id (SettingPage.id) the settings page shows the field on. Display only: the
 	// field's table in the file is its group.
@@ -136,7 +136,11 @@ type SettingField struct {
 	DependsOnValue string `protobuf:"bytes,20,opt,name=depends_on_value,json=dependsOnValue,proto3" json:"depends_on_value,omitempty"`
 	// Only the user may change it: the settings.* commands refuse a page, a plugin and a
 	// thread's CLI, whatever they confirm. The Settings page shows nothing for it.
-	UserOnly      bool `protobuf:"varint,21,opt,name=user_only,json=userOnly,proto3" json:"user_only,omitempty"`
+	UserOnly bool `protobuf:"varint,21,opt,name=user_only,json=userOnly,proto3" json:"user_only,omitempty"`
+	// Values enum_values no longer has, each with the one it reads as now: the model
+	// registry's retired models and their replacements on a model field. A value saved
+	// before (a draft's model pick) is put back as its replacement. Empty for most fields.
+	EnumReplaced  map[string]string `protobuf:"bytes,22,rep,name=enum_replaced,json=enumReplaced,proto3" json:"enum_replaced,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -316,6 +320,13 @@ func (x *SettingField) GetUserOnly() bool {
 		return x.UserOnly
 	}
 	return false
+}
+
+func (x *SettingField) GetEnumReplaced() map[string]string {
+	if x != nil {
+		return x.EnumReplaced
+	}
+	return nil
 }
 
 // SettingGroup is a table of the settings file ([threads], [github], ...).
@@ -1466,7 +1477,7 @@ var File_codefoundry_v1_settings_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1dcodefoundry/v1/settings.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x83\x05\n" +
+	"\x1dcodefoundry/v1/settings.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x99\x06\n" +
 	"\fSettingField\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1492,7 +1503,11 @@ const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\x11enum_descriptions\x18\x12 \x03(\tR\x10enumDescriptions\x12#\n" +
 	"\renum_examples\x18\x13 \x03(\tR\fenumExamples\x12(\n" +
 	"\x10depends_on_value\x18\x14 \x01(\tR\x0edependsOnValue\x12\x1b\n" +
-	"\tuser_only\x18\x15 \x01(\bR\buserOnly\"V\n" +
+	"\tuser_only\x18\x15 \x01(\bR\buserOnly\x12S\n" +
+	"\renum_replaced\x18\x16 \x03(\v2..codefoundry.v1.SettingField.EnumReplacedEntryR\fenumReplaced\x1a?\n" +
+	"\x11EnumReplacedEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"V\n" +
 	"\fSettingGroup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1592,7 +1607,7 @@ func file_codefoundry_v1_settings_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_codefoundry_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_codefoundry_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_codefoundry_v1_settings_proto_goTypes = []any{
 	(SettingType)(0),                  // 0: codefoundry.v1.SettingType
 	(*SettingField)(nil),              // 1: codefoundry.v1.SettingField
@@ -1618,45 +1633,47 @@ var file_codefoundry_v1_settings_proto_goTypes = []any{
 	(*RemoveBackdropResponse)(nil),    // 21: codefoundry.v1.RemoveBackdropResponse
 	(*ReadBackdropRequest)(nil),       // 22: codefoundry.v1.ReadBackdropRequest
 	(*ReadBackdropResponse)(nil),      // 23: codefoundry.v1.ReadBackdropResponse
-	nil,                               // 24: codefoundry.v1.SettingsSnapshot.ValuesEntry
-	nil,                               // 25: codefoundry.v1.UpdateSettingsRequest.ValuesEntry
-	(*timestamppb.Timestamp)(nil),     // 26: google.protobuf.Timestamp
+	nil,                               // 24: codefoundry.v1.SettingField.EnumReplacedEntry
+	nil,                               // 25: codefoundry.v1.SettingsSnapshot.ValuesEntry
+	nil,                               // 26: codefoundry.v1.UpdateSettingsRequest.ValuesEntry
+	(*timestamppb.Timestamp)(nil),     // 27: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_settings_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.SettingField.type:type_name -> codefoundry.v1.SettingType
-	4,  // 1: codefoundry.v1.SettingPage.sections:type_name -> codefoundry.v1.SettingSection
-	24, // 2: codefoundry.v1.SettingsSnapshot.values:type_name -> codefoundry.v1.SettingsSnapshot.ValuesEntry
-	5,  // 3: codefoundry.v1.SettingsSnapshot.issues:type_name -> codefoundry.v1.SettingIssue
-	5,  // 4: codefoundry.v1.SettingsValidationErrors.errors:type_name -> codefoundry.v1.SettingIssue
-	6,  // 5: codefoundry.v1.SettingsEvent.snapshot:type_name -> codefoundry.v1.SettingsSnapshot
-	2,  // 6: codefoundry.v1.GetSettingsSchemaResponse.groups:type_name -> codefoundry.v1.SettingGroup
-	1,  // 7: codefoundry.v1.GetSettingsSchemaResponse.fields:type_name -> codefoundry.v1.SettingField
-	3,  // 8: codefoundry.v1.GetSettingsSchemaResponse.pages:type_name -> codefoundry.v1.SettingPage
-	6,  // 9: codefoundry.v1.GetSettingsResponse.settings:type_name -> codefoundry.v1.SettingsSnapshot
-	25, // 10: codefoundry.v1.UpdateSettingsRequest.values:type_name -> codefoundry.v1.UpdateSettingsRequest.ValuesEntry
-	6,  // 11: codefoundry.v1.UpdateSettingsResponse.settings:type_name -> codefoundry.v1.SettingsSnapshot
-	26, // 12: codefoundry.v1.Backdrop.added_at:type_name -> google.protobuf.Timestamp
-	15, // 13: codefoundry.v1.ListBackdropsResponse.backdrops:type_name -> codefoundry.v1.Backdrop
-	15, // 14: codefoundry.v1.ImportBackdropResponse.backdrop:type_name -> codefoundry.v1.Backdrop
-	9,  // 15: codefoundry.v1.SettingsService.GetSchema:input_type -> codefoundry.v1.GetSettingsSchemaRequest
-	11, // 16: codefoundry.v1.SettingsService.Get:input_type -> codefoundry.v1.GetSettingsRequest
-	13, // 17: codefoundry.v1.SettingsService.Update:input_type -> codefoundry.v1.UpdateSettingsRequest
-	16, // 18: codefoundry.v1.SettingsService.ListBackdrops:input_type -> codefoundry.v1.ListBackdropsRequest
-	18, // 19: codefoundry.v1.SettingsService.ImportBackdrop:input_type -> codefoundry.v1.ImportBackdropRequest
-	20, // 20: codefoundry.v1.SettingsService.RemoveBackdrop:input_type -> codefoundry.v1.RemoveBackdropRequest
-	22, // 21: codefoundry.v1.SettingsService.ReadBackdrop:input_type -> codefoundry.v1.ReadBackdropRequest
-	10, // 22: codefoundry.v1.SettingsService.GetSchema:output_type -> codefoundry.v1.GetSettingsSchemaResponse
-	12, // 23: codefoundry.v1.SettingsService.Get:output_type -> codefoundry.v1.GetSettingsResponse
-	14, // 24: codefoundry.v1.SettingsService.Update:output_type -> codefoundry.v1.UpdateSettingsResponse
-	17, // 25: codefoundry.v1.SettingsService.ListBackdrops:output_type -> codefoundry.v1.ListBackdropsResponse
-	19, // 26: codefoundry.v1.SettingsService.ImportBackdrop:output_type -> codefoundry.v1.ImportBackdropResponse
-	21, // 27: codefoundry.v1.SettingsService.RemoveBackdrop:output_type -> codefoundry.v1.RemoveBackdropResponse
-	23, // 28: codefoundry.v1.SettingsService.ReadBackdrop:output_type -> codefoundry.v1.ReadBackdropResponse
-	22, // [22:29] is the sub-list for method output_type
-	15, // [15:22] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	24, // 1: codefoundry.v1.SettingField.enum_replaced:type_name -> codefoundry.v1.SettingField.EnumReplacedEntry
+	4,  // 2: codefoundry.v1.SettingPage.sections:type_name -> codefoundry.v1.SettingSection
+	25, // 3: codefoundry.v1.SettingsSnapshot.values:type_name -> codefoundry.v1.SettingsSnapshot.ValuesEntry
+	5,  // 4: codefoundry.v1.SettingsSnapshot.issues:type_name -> codefoundry.v1.SettingIssue
+	5,  // 5: codefoundry.v1.SettingsValidationErrors.errors:type_name -> codefoundry.v1.SettingIssue
+	6,  // 6: codefoundry.v1.SettingsEvent.snapshot:type_name -> codefoundry.v1.SettingsSnapshot
+	2,  // 7: codefoundry.v1.GetSettingsSchemaResponse.groups:type_name -> codefoundry.v1.SettingGroup
+	1,  // 8: codefoundry.v1.GetSettingsSchemaResponse.fields:type_name -> codefoundry.v1.SettingField
+	3,  // 9: codefoundry.v1.GetSettingsSchemaResponse.pages:type_name -> codefoundry.v1.SettingPage
+	6,  // 10: codefoundry.v1.GetSettingsResponse.settings:type_name -> codefoundry.v1.SettingsSnapshot
+	26, // 11: codefoundry.v1.UpdateSettingsRequest.values:type_name -> codefoundry.v1.UpdateSettingsRequest.ValuesEntry
+	6,  // 12: codefoundry.v1.UpdateSettingsResponse.settings:type_name -> codefoundry.v1.SettingsSnapshot
+	27, // 13: codefoundry.v1.Backdrop.added_at:type_name -> google.protobuf.Timestamp
+	15, // 14: codefoundry.v1.ListBackdropsResponse.backdrops:type_name -> codefoundry.v1.Backdrop
+	15, // 15: codefoundry.v1.ImportBackdropResponse.backdrop:type_name -> codefoundry.v1.Backdrop
+	9,  // 16: codefoundry.v1.SettingsService.GetSchema:input_type -> codefoundry.v1.GetSettingsSchemaRequest
+	11, // 17: codefoundry.v1.SettingsService.Get:input_type -> codefoundry.v1.GetSettingsRequest
+	13, // 18: codefoundry.v1.SettingsService.Update:input_type -> codefoundry.v1.UpdateSettingsRequest
+	16, // 19: codefoundry.v1.SettingsService.ListBackdrops:input_type -> codefoundry.v1.ListBackdropsRequest
+	18, // 20: codefoundry.v1.SettingsService.ImportBackdrop:input_type -> codefoundry.v1.ImportBackdropRequest
+	20, // 21: codefoundry.v1.SettingsService.RemoveBackdrop:input_type -> codefoundry.v1.RemoveBackdropRequest
+	22, // 22: codefoundry.v1.SettingsService.ReadBackdrop:input_type -> codefoundry.v1.ReadBackdropRequest
+	10, // 23: codefoundry.v1.SettingsService.GetSchema:output_type -> codefoundry.v1.GetSettingsSchemaResponse
+	12, // 24: codefoundry.v1.SettingsService.Get:output_type -> codefoundry.v1.GetSettingsResponse
+	14, // 25: codefoundry.v1.SettingsService.Update:output_type -> codefoundry.v1.UpdateSettingsResponse
+	17, // 26: codefoundry.v1.SettingsService.ListBackdrops:output_type -> codefoundry.v1.ListBackdropsResponse
+	19, // 27: codefoundry.v1.SettingsService.ImportBackdrop:output_type -> codefoundry.v1.ImportBackdropResponse
+	21, // 28: codefoundry.v1.SettingsService.RemoveBackdrop:output_type -> codefoundry.v1.RemoveBackdropResponse
+	23, // 29: codefoundry.v1.SettingsService.ReadBackdrop:output_type -> codefoundry.v1.ReadBackdropResponse
+	23, // [23:30] is the sub-list for method output_type
+	16, // [16:23] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_settings_proto_init() }
@@ -1673,7 +1690,7 @@ func file_codefoundry_v1_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_settings_proto_rawDesc), len(file_codefoundry_v1_settings_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   25,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

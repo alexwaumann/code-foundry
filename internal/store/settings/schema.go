@@ -80,6 +80,10 @@ type Field struct {
 	// to Enum): the dropdown, the row and the settings search show it. EnumExamples is a
 	// sample value for each, "" for none.
 	EnumDescriptions, EnumExamples []string
+	// EnumReplaced maps values Enum no longer has to the one each reads as now (a model
+	// field's retired models, model.Retired). Display and restore only: decode puts the
+	// replacement in a settings file's value (replaceRetiredModels).
+	EnumReplaced map[string]string
 	// Default is the string-encoded value used when the file does not set the key.
 	Default string
 	// Restart means the daemon reads the value only at start.
@@ -407,7 +411,7 @@ var staticFields = []Field{
 	{
 		Key: KeyDefaultModel, Group: GroupThreads, Page: PageGeneral, Section: "threads", Row: "model", Type: Enum, Title: "Model",
 		Description: "The default for new threads. Every model runs with the 1M context window.",
-		Enum:        command.ThreadModels, EnumLabels: model.Labels(), Default: model.Default,
+		Enum:        command.ThreadModels, EnumLabels: model.Labels(), EnumReplaced: model.Retired(), Default: model.Default,
 		bind: func(s *Settings) any { return &s.Threads.DefaultModel },
 	},
 	{
@@ -438,7 +442,7 @@ var staticFields = []Field{
 	{
 		Key: KeyUtilityModel, Group: GroupModels, Page: PageGeneral, Section: "textgen", Type: Enum, Title: "Utility model",
 		Description: "The model for Code Foundry's own small jobs, like naming threads and branches. Always runs at low effort.",
-		Enum:        command.ThreadModels, EnumLabels: model.Labels(), Default: model.UtilityDefault,
+		Enum:        command.ThreadModels, EnumLabels: model.Labels(), EnumReplaced: model.Retired(), Default: model.UtilityDefault,
 		bind: func(s *Settings) any { return &s.Models.Utility },
 	},
 	// General › Snooze.
@@ -791,7 +795,7 @@ var staticFields = []Field{
 	{
 		Key: KeyEmberModel, Group: GroupEmber, Page: PageEmber, Section: "models", Row: "ember-model", DependsOn: KeyEmberEnabled, Type: Enum, Title: "Model",
 		Description: "The model Ember runs on. Changes apply at once.",
-		Enum:        command.ThreadModels, EnumLabels: model.Labels(), Default: model.EmberDefault,
+		Enum:        command.ThreadModels, EnumLabels: model.Labels(), EnumReplaced: model.Retired(), Default: model.EmberDefault,
 		bind: func(s *Settings) any { return &s.Ember.Model },
 	},
 	{

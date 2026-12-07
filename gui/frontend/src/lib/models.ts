@@ -11,7 +11,7 @@ import { DEFAULT_MODEL, type Choice } from "./compose";
 export const MODEL_SETTING_KEY = "threads.default_model";
 
 /** The registry's default model alone, until the schema arrives. */
-export const FALLBACK_MODEL_CHOICES: readonly Choice[] = [{ value: DEFAULT_MODEL, label: "Sonnet 5" }];
+export const FALLBACK_MODEL_CHOICES: readonly Choice[] = [{ value: DEFAULT_MODEL, label: "Sonnet 5.5" }];
 
 /** An enum value's display name: its label from the schema, else the value itself. */
 export function enumOptionLabel(f: Pick<SettingFieldView, "enumValues" | "enumLabels">, value: string): string {
@@ -25,6 +25,16 @@ export function modelChoicesFromSchema(fields: readonly Pick<SettingFieldView, "
   if (!f) return null;
   const out = f.enumValues.filter((v) => v !== "").map((v) => ({ value: v, label: enumOptionLabel(f, v) }));
   return out.length > 0 ? out : null;
+}
+
+/** The retired models a settings schema names, each with its replacement (threads.default_model's enumReplaced); empty without the field. */
+export function modelReplacedFromSchema(fields: readonly Pick<SettingFieldView, "key" | "enumReplaced">[]): Readonly<Record<string, string>> {
+  return { ...fields.find((x) => x.key === MODEL_SETTING_KEY)?.enumReplaced };
+}
+
+/** A model as the app uses it now: a retired model's replacement, else the model itself. */
+export function currentModel(replaced: Readonly<Record<string, string>>, model: string): string {
+  return replaced[model] ?? model;
 }
 
 /** A model's name: its registry label, else the raw value (any full model name is accepted). */

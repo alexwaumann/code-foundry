@@ -27,6 +27,8 @@ export interface SettingFieldView {
   enumDescriptions: string[];
   /** A sample value per option ("" for none), parallel to enumValues; empty when enumDescriptions is. */
   enumExamples: string[];
+  /** Values enumValues no longer has, each with the one it reads as now (a model field's retired models); absent or empty for most fields. */
+  enumReplaced?: Readonly<Record<string, string>>;
   defaultValue: string;
   restartRequired: boolean;
   min: number;
@@ -124,6 +126,7 @@ export function toSettingFieldView(f: SettingField): SettingFieldView {
     enumLabels: f.enumLabels.length === f.enumValues.length ? [...f.enumLabels] : [],
     enumDescriptions: f.enumDescriptions.length === f.enumValues.length ? [...f.enumDescriptions] : [],
     enumExamples: f.enumExamples.length === f.enumValues.length ? [...f.enumExamples] : [],
+    enumReplaced: { ...f.enumReplaced },
     defaultValue: f.defaultValue,
     restartRequired: f.restartRequired,
     min: Number(f.min),

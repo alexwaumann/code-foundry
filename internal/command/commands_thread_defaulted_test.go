@@ -25,7 +25,7 @@ func TestThreadNewDefaultedModel(t *testing.T) {
 		wantModel, wantEff  string
 		modelDef, effortDef bool
 	}{
-		{"both from the settings", map[string]string{}, "claude-sonnet-5[1m]", "medium", true, true},
+		{"both from the settings", map[string]string{}, "claude-sonnet-5-5[1m]", "medium", true, true},
 		{"explicit model", map[string]string{"model": "claude-haiku-5-5[1m]"}, "claude-haiku-5-5[1m]", "medium", false, true},
 		{"both explicit", map[string]string{"model": "claude-haiku-5-5[1m]", "effort": "low"}, "claude-haiku-5-5[1m]", "low", false, false},
 	}
@@ -34,7 +34,7 @@ func TestThreadNewDefaultedModel(t *testing.T) {
 			t.Run(c.name+": "+tt.name, func(t *testing.T) {
 				reg, b, _ := newLifecycleRegistry(t)
 				reg.SetOverrides(command.Overrides{ArgDefaults: map[string]map[string]string{
-					c.name: {"model": "claude-sonnet-5[1m]", "effort": "medium"},
+					c.name: {"model": "claude-sonnet-5-5[1m]", "effort": "medium"},
 				}})
 				args := map[string]string{}
 				for k, v := range c.args {

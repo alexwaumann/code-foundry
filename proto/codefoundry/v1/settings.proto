@@ -75,7 +75,7 @@ message SettingField {
   // Free-form hint for the input (e.g. a template or an example).
   string placeholder = 11;
   // Display names for enum_values, parallel to it; empty when the values are shown as is.
-  // threads.default_model carries the model registry's labels ("Opus 4.8").
+  // threads.default_model carries the model registry's labels ("Opus 5.5").
   repeated string enum_labels = 12;
   // Page id (SettingPage.id) the settings page shows the field on. Display only: the
   // field's table in the file is its group.
@@ -106,6 +106,10 @@ message SettingField {
   // Only the user may change it: the settings.* commands refuse a page, a plugin and a
   // thread's CLI, whatever they confirm. The Settings page shows nothing for it.
   bool user_only = 21;
+  // Values enum_values no longer has, each with the one it reads as now: the model
+  // registry's retired models and their replacements on a model field. A value saved
+  // before (a draft's model pick) is put back as its replacement. Empty for most fields.
+  map<string, string> enum_replaced = 22;
 }
 
 // SettingGroup is a table of the settings file ([threads], [github], ...).

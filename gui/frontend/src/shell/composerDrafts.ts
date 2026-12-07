@@ -618,7 +618,7 @@ function settleRestored(): void {
   try {
     const projects = useProjectsStore.getState();
     const workspaces = useWorkspacesStore.getState();
-    const offered = useSettingsStore.getState().modelChoices;
+    const { modelChoices: offered, modelReplaced } = useSettingsStore.getState();
     for (const [key, r] of [...restored]) {
       const d = useComposeStore.getState().drafts[key];
       if (!d) {
@@ -639,7 +639,7 @@ function settleRestored(): void {
       }
       if (!r.model && offered) {
         r.model = true;
-        take({ model: keptModel(d.model, offered) });
+        take({ model: keptModel(d.model, offered, modelReplaced) });
       }
       const now = { ...d, ...patch };
       if (r.place && r.branches !== "done") {

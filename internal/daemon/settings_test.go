@@ -83,19 +83,19 @@ func TestApplySettings(t *testing.T) {
 	applySettings(st, reg, level, false)
 
 	if _, err := st.Update(context.Background(), map[string]string{
-		settings.KeyDefaultModel: "claude-opus-4-8[1m]", settings.KeyDefaultEffort: "high", settings.KeyLogLevel: "warn",
+		settings.KeyDefaultModel: "claude-opus-5-5[1m]", settings.KeyDefaultEffort: "high", settings.KeyLogLevel: "warn",
 		settings.KeybindingKey("terminal.new"): "none", settings.KeybindingKey("thread.new"): "cmd+t",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	c, _ := reg.Get("thread.new")
-	if c.Args[0].Default != "claude-opus-4-8[1m]" || c.Args[1].Default != "high" || !slices.Equal(c.Keybindings, []string{"cmd+t"}) {
+	if c.Args[0].Default != "claude-opus-5-5[1m]" || c.Args[1].Default != "high" || !slices.Equal(c.Keybindings, []string{"cmd+t"}) {
 		t.Errorf("thread.new = defaults %q/%q keybindings %v", c.Args[0].Default, c.Args[1].Default, c.Keybindings)
 	}
 	// The pull request thread commands start threads too, with the same defaults.
 	for _, name := range []string{"pr.ask", "pr.explain", "pr.fix.findings", "pr.task"} {
 		c, _ := reg.Get(name)
-		if m, e := argDefault(c, "model"), argDefault(c, "effort"); m != "claude-opus-4-8[1m]" || e != "high" {
+		if m, e := argDefault(c, "model"), argDefault(c, "effort"); m != "claude-opus-5-5[1m]" || e != "high" {
 			t.Errorf("%s defaults = %q/%q, want opus/high", name, m, e)
 		}
 	}
@@ -110,10 +110,10 @@ func TestApplySettings(t *testing.T) {
 	if _, err := st.Update(context.Background(), map[string]string{settings.KeyDefaultModel: "", settings.KeyDefaultEffort: ""}); err != nil {
 		t.Fatal(err)
 	}
-	if c, _ := reg.Get("thread.new"); c.Args[0].Default != "claude-sonnet-5[1m]" || c.Args[1].Default != "medium" {
+	if c, _ := reg.Get("thread.new"); c.Args[0].Default != "claude-sonnet-5-5[1m]" || c.Args[1].Default != "medium" {
 		t.Errorf("defaults after reset = %q/%q", c.Args[0].Default, c.Args[1].Default)
 	}
-	if c, _ := reg.Get("pr.fix.findings"); argDefault(c, "model") != "claude-sonnet-5[1m]" || argDefault(c, "effort") != "medium" {
+	if c, _ := reg.Get("pr.fix.findings"); argDefault(c, "model") != "claude-sonnet-5-5[1m]" || argDefault(c, "effort") != "medium" {
 		t.Errorf("pr.fix.findings defaults after reset = %q/%q", argDefault(c, "model"), argDefault(c, "effort"))
 	}
 }
@@ -138,7 +138,7 @@ func TestSettingsNamer(t *testing.T) {
 	if _, err := namer(context.Background(), hi); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"claude-sonnet-4-6[1m]", "claude-4.5-haiku[1m]"}; !slices.Equal(models, want) {
+	if want := []string{"claude-sonnet-5-5[1m]", "claude-4.5-haiku[1m]"}; !slices.Equal(models, want) {
 		t.Errorf("utility models = %q, want %q", models, want)
 	}
 	if _, err := st.Update(context.Background(), map[string]string{settings.KeyAutoName: "false"}); err != nil {

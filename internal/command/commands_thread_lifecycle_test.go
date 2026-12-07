@@ -54,9 +54,9 @@ func TestThreadLifecycleCommands(t *testing.T) {
 		wantIntent *v1.UiIntent
 	}{
 		{name: "new from worktree context", cmd: "thread.new", ctx: command.Context{ActiveWorktreePath: "/wt"},
-			args:     map[string]string{"model": "claude-opus-4-8[1m]", "effort": "high"},
+			args:     map[string]string{"model": "claude-opus-5-5[1m]", "effort": "high"},
 			wantMsg:  "created thread s1 in /wt",
-			wantReqs: []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt", Model: "claude-opus-4-8[1m]", Effort: "high", PermissionMode: auto}}, wantIntent: focusIntent("s1")},
+			wantReqs: []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt", Model: "claude-opus-5-5[1m]", Effort: "high", PermissionMode: auto}}, wantIntent: focusIntent("s1")},
 		{name: "new with explicit worktree and prompt", cmd: "thread.new",
 			args:     map[string]string{"worktree": "~/src/app", "name": "fix-it", "prompt": "hello"},
 			wantMsg:  "created thread fix-it (s1) in /Users/me/src/app",
@@ -174,9 +174,9 @@ func TestThreadLifecycleCommands(t *testing.T) {
 		{name: "no project false still needs a target", cmd: "thread.new", args: map[string]string{"no-project": "false"}, wantErr: command.ErrInvalidArgs},
 		{name: "new bad effort", cmd: "thread.new", args: map[string]string{"worktree": "/wt", "effort": "huge"}, wantErr: command.ErrInvalidArgs},
 		{name: "new bad model", cmd: "thread.new", args: map[string]string{"worktree": "/wt", "model": "gpt"}, wantErr: command.ErrInvalidArgs},
-		{name: "new pinned model", cmd: "thread.new", args: map[string]string{"worktree": "/wt", "model": "claude-opus-4-8[1m]"},
+		{name: "new pinned model", cmd: "thread.new", args: map[string]string{"worktree": "/wt", "model": "claude-opus-5-5[1m]"},
 			wantMsg:  "created thread s1 in /wt",
-			wantReqs: []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt", Model: "claude-opus-4-8[1m]", PermissionMode: auto}}, wantIntent: focusIntent("s1")},
+			wantReqs: []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt", Model: "claude-opus-5-5[1m]", PermissionMode: auto}}, wantIntent: focusIntent("s1")},
 		{name: "new model outside the registry", cmd: "thread.new", args: map[string]string{"worktree": "/wt", "model": "claude-opus-5-5"}, wantErr: command.ErrInvalidArgs},
 		// Gone (docs/notes/thread-lifecycle.md): a message starts a thread, the daemon
 		// stops idle ones.

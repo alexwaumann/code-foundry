@@ -340,7 +340,7 @@ func TestPullRequestThreadsMarkDefaultedModel(t *testing.T) {
 			t.Run(c.name+": "+tt.name, func(t *testing.T) {
 				f := newPRThreadFixture(t)
 				f.reg.SetOverrides(command.Overrides{ArgDefaults: map[string]map[string]string{
-					c.name: {"model": "claude-sonnet-5[1m]", "effort": "medium"},
+					c.name: {"model": "claude-sonnet-5-5[1m]", "effort": "medium"},
 				}})
 				args := maps.Clone(c.args)
 				maps.Copy(args, tt.args)
