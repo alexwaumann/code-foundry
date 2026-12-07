@@ -8,8 +8,8 @@ import (
 func TestEmberDefaults(t *testing.T) {
 	d := Defaults().Ember
 	want := Ember{
-		Enabled: false, Model: "claude-opus-4-8[1m]", Effort: "high",
-		WorkerModels: "claude-opus-4-7[1m],claude-opus-4-8[1m]", WorkerEffort: "high",
+		Enabled: false, Model: "claude-opus-5-5[1m]", Effort: "high",
+		WorkerModels: "claude-opus-5-5[1m]", WorkerEffort: "high",
 		EpochContextTokens: 400000, EpochMaxHours: 24,
 	}
 	if d != want {
@@ -28,10 +28,10 @@ func TestEmberWorkerModels(t *testing.T) {
 		raw, want, issue string
 	}{
 		{raw: "claude-haiku-5-5[1m]", want: "claude-haiku-5-5[1m]"},
-		{raw: "claude-opus-4-8[1m], claude-sonnet-5[1m]", want: "claude-opus-4-8[1m], claude-sonnet-5[1m]"},
-		{raw: "claude-opus-4-8", want: "claude-opus-4-7[1m],claude-opus-4-8[1m]", issue: `unknown model "claude-opus-4-8"`},
-		{raw: "claude-opus-4-8[1m],claude-opus-4-8[1m]", want: "claude-opus-4-7[1m],claude-opus-4-8[1m]", issue: "listed twice"},
-		{raw: " , ", want: "claude-opus-4-7[1m],claude-opus-4-8[1m]", issue: "at least one"},
+		{raw: "claude-opus-5-5[1m], claude-sonnet-5-5[1m]", want: "claude-opus-5-5[1m], claude-sonnet-5-5[1m]"},
+		{raw: "claude-opus-5-5", want: "claude-opus-5-5[1m]", issue: `unknown model "claude-opus-5-5"`},
+		{raw: "claude-opus-5-5[1m],claude-opus-5-5[1m]", want: "claude-opus-5-5[1m]", issue: "listed twice"},
+		{raw: " , ", want: "claude-opus-5-5[1m]", issue: "at least one"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {

@@ -17,6 +17,7 @@ import { readAttachmentFile } from "./attachments";
 import { runCommandForResult } from "./commands";
 import { addStagedAttachments, getDraft, isDraftEmpty, putCitation, showComposer, takeDraft, targetName, updateDraft, type Draft } from "./compose";
 import { useProjectsStore } from "./projects";
+import { currentModelNow } from "./settings";
 import { threadContext, threadDraftKey } from "./threadActions";
 import { hideThread, useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
@@ -213,7 +214,7 @@ async function fillDraft(to: ComposeTarget, snap: SetupDraft | null, sameTarget:
   if (missing.length > 0) notes.push(notStagedNotice(missing));
   if (gone.keptWorktrees.length > 0) notes.push(keptNotice(gone.keptWorktrees));
   const options: Partial<Draft> = snap
-    ? { ...(snap.model !== null && { model: snap.model }), ...(snap.effort !== null && { effort: snap.effort }), ...(snap.permission !== null && { permission: snap.permission }), ...placeOf(snap, sameTarget) }
+    ? { ...(snap.model !== null && { model: currentModelNow(snap.model) }), ...(snap.effort !== null && { effort: snap.effort }), ...(snap.permission !== null && { permission: snap.permission }), ...placeOf(snap, sameTarget) }
     : {};
   updateDraft(key, { ...options, text, attachments, citations, phase: "idle", error: gone.error || null, notice: notes.length > 0 ? notes.join(" · ") : null });
 }

@@ -54,8 +54,11 @@ func TestSettingsService(t *testing.T) {
 	if kb := byKey["keybindings.thread.new"]; kb.GetType() != v1.SettingType_SETTING_TYPE_KEYBINDING || kb.GetDefaultValue() != "cmd+n" {
 		t.Errorf("keybinding field = %v", kb)
 	}
-	if m := byKey["threads.default_model"]; len(m.GetEnumLabels()) != len(m.GetEnumValues()) || m.GetEnumValues()[1] != "claude-opus-4-8[1m]" || m.GetEnumLabels()[1] != "Opus 4.8" {
+	if m := byKey["threads.default_model"]; len(m.GetEnumLabels()) != len(m.GetEnumValues()) || m.GetEnumValues()[1] != "claude-sonnet-5-5[1m]" || m.GetEnumLabels()[1] != "Sonnet 5.5" {
 		t.Errorf("default_model labels = %v for %v", m.GetEnumLabels(), m.GetEnumValues())
+	}
+	if m := byKey["threads.default_model"]; m.GetEnumReplaced()["claude-opus-4-8[1m]"] != "claude-opus-5-5[1m]" || len(byKey["appearance.density"].GetEnumReplaced()) != 0 {
+		t.Errorf("default_model replaced = %v", m.GetEnumReplaced())
 	}
 	if d := byKey["appearance.density"]; !slices.Equal(d.GetEnumLabels(), []string{"Compact", "Comfortable"}) {
 		t.Errorf("density labels = %v", d.GetEnumLabels())

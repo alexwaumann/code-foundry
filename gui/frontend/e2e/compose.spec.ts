@@ -100,20 +100,11 @@ test("pickers are keyboard operable; Tab goes prompt → pickers → send", asyn
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("composer-model-list")).toBeVisible();
   // The daemon's model registry, from the settings schema.
-  await expect(page.getByTestId("composer-model-list").getByRole("option")).toHaveText([
-    "Opus 5.5",
-    "Opus 4.8",
-    "Opus 4.7",
-    "Sonnet 5.5",
-    "Sonnet 5",
-    "Sonnet 4.6",
-    "Haiku 5.5",
-    "Haiku 4.5",
-  ]);
-  await page.keyboard.press("ArrowDown"); // Sonnet 5 -> Sonnet 4.6
+  await expect(page.getByTestId("composer-model-list").getByRole("option")).toHaveText(["Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Haiku 4.5"]);
+  await page.keyboard.press("ArrowDown"); // Sonnet 5.5 -> Haiku 5.5
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("composer-model-list")).toHaveCount(0);
-  await expect(page.getByTestId("composer-model")).toHaveText("Sonnet 4.6");
+  await expect(page.getByTestId("composer-model")).toHaveText("Haiku 5.5");
   await expect(page.getByTestId("composer-model")).toBeFocused();
 
   await page.keyboard.press("Tab");
@@ -171,7 +162,7 @@ test("pickers are keyboard operable; Tab goes prompt → pickers → send", asyn
     project: "repo-cf",
     "new-worktree": "true",
     base: "release/v0.3",
-    model: "claude-sonnet-4-6[1m]",
+    model: "claude-haiku-5-5[1m]",
     effort: "high",
     permission: "supervised",
     prompt: "Refactor the sidebar",

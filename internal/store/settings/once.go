@@ -36,9 +36,19 @@ type onceClear struct {
 // registry's bindings, so a [keybindings] "terminal.new" = "none" from the classic window
 // did nothing there. Since the commands' keybindings are the shell's keymap (90669a9c7,
 // 57035987a) it unbinds cmd+t, and New Terminal has no key (docs/notes/keybinding-reset-default.md).
+//
+// models.utility-sonnet-5-5: when Sonnet 5.5 became the utility model's default
+// (2026-12), every user's models.utility went back to it once, whatever it held (one
+// read from the moved key threads.naming_model too: decode renames it first), so everyone
+// runs the app's small jobs on the new default; a model picked after that stays.
 var onceClears = []onceClear{
 	{id: "terminal.new-none-2026-11", key: KeybindingKey("terminal.new"), stale: isKeybindingNone},
+	{id: utilityModelReset, key: KeyUtilityModel, stale: func(string) bool { return true }},
 }
+
+// utilityModelReset is the id of the once clear that put models.utility back to its
+// default when Sonnet 5.5 became it.
+const utilityModelReset = "models.utility-sonnet-5-5-2026-12"
 
 func isKeybindingNone(raw string) bool {
 	v, err := Field{Type: Keybinding}.parse(raw)

@@ -23,7 +23,7 @@ export function settingsPages(schemaPages: readonly SettingPageView[], guiPages:
   return out;
 }
 
-/** An enum value's name: the schema's label (the model registry's "Opus 4.8"), else the value; "" is "no preference". */
+/** An enum value's name: the schema's label (the model registry's "Opus 5.5"), else the value; "" is "no preference". */
 export function enumLabel(f: SettingFieldView, v: string): string {
   return v === "" ? "Default" : enumOptionLabel(f, v);
 }

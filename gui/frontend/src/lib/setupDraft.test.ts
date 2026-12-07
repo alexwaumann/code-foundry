@@ -120,11 +120,19 @@ describe("what a draft's picks keep when it is put back", () => {
     expect(keptPlace(picks, world)).toEqual(want);
   });
 
-  it("a model no longer offered goes back to the default; none picked stays none", () => {
+  it.each([
+    ["an offered model stays", "m1", "m1"],
+    ["a retired model is its replacement", "old", "m2"],
+    ["one replaced by a model not offered goes back to the default", "older", null],
+    ["a model no longer offered goes back to the default", "gone", null],
+    ["none picked stays none", null, null],
+  ])("%s", (_n, model, want) => {
     const offered = [{ value: "m1" }, { value: "m2" }];
-    expect(keptModel("m1", offered)).toBe("m1");
-    expect(keptModel("retired", offered)).toBeNull();
-    expect(keptModel(null, offered)).toBeNull();
+    expect(keptModel(model, offered, { old: "m2", older: "m3" })).toBe(want);
+  });
+
+  it("without replacements a model not offered goes back to the default", () => {
+    expect(keptModel("old", [{ value: "m2" }])).toBeNull();
   });
 
   const list = (defaultBranch: string, ...branches: string[]) => ({ defaultBranch, branches });

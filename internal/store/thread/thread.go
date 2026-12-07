@@ -515,7 +515,7 @@ type CreateOptions struct {
 	// with an empty ProjectID and WorkspaceID. Exclusive with ProjectID, WorktreePath,
 	// NewWorktree and WorkspaceID.
 	NoProject bool
-	// Model is a claude --model value (registry id like "claude-opus-4-8[1m]", or any full model name).
+	// Model is a claude --model value (registry id like "claude-opus-5-5[1m]", or any full model name).
 	Model string
 	// Effort is a claude --effort level: low, medium, high, xhigh, max.
 	Effort string

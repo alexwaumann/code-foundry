@@ -62,8 +62,8 @@ func fakeCalls(t *testing.T, dir string) [][]string {
 }
 
 func TestClaudeNamer(t *testing.T) {
-	hardened := append(namingArgs("claude-opus-4-8[1m]", false), "--", "<prompt>")
-	minimal := append(namingArgs("claude-opus-4-8[1m]", true), "--", "<prompt>")
+	hardened := append(namingArgs("claude-opus-5-5[1m]", false), "--", "<prompt>")
+	minimal := append(namingArgs("claude-opus-5-5[1m]", true), "--", "<prompt>")
 	tests := []struct {
 		name string
 		body string
@@ -118,7 +118,7 @@ echo "API Error: 429 rate limited"; exit 1`,
 			bin, dir := fakeClaude(t, tt.body)
 			var logs bytes.Buffer
 			namer := ClaudeNamer(bin, t.TempDir(), slog.New(slog.NewTextHandler(&logs, nil)))
-			ctx := WithUtilityModel(withNamingThread(context.Background(), "s123"), "claude-opus-4-8[1m]")
+			ctx := WithUtilityModel(withNamingThread(context.Background(), "s123"), "claude-opus-5-5[1m]")
 			for i := range 2 {
 				n, err := namer(ctx, NamingRequest{Message: "-fix the login bug"})
 				name := n.Title
@@ -189,10 +189,10 @@ func TestNamingArgs(t *testing.T) {
 		minimal bool
 		want    string
 	}{
-		{"hardened", "claude-opus-4-8[1m]", false, `-p --model claude-opus-4-8[1m] --effort low --no-session-persistence --safe-mode --tools "" -- <prompt>`},
-		{"minimal", "claude-opus-4-8[1m]", true, `-p --model claude-opus-4-8[1m] --effort low --no-session-persistence -- <prompt>`},
-		{"default model, hardened", model.UtilityDefault, false, `-p --model claude-sonnet-4-6[1m] --effort low --no-session-persistence --safe-mode --tools "" -- <prompt>`},
-		{"default model, minimal", model.UtilityDefault, true, `-p --model claude-sonnet-4-6[1m] --effort low --no-session-persistence -- <prompt>`},
+		{"hardened", "claude-opus-5-5[1m]", false, `-p --model claude-opus-5-5[1m] --effort low --no-session-persistence --safe-mode --tools "" -- <prompt>`},
+		{"minimal", "claude-opus-5-5[1m]", true, `-p --model claude-opus-5-5[1m] --effort low --no-session-persistence -- <prompt>`},
+		{"default model, hardened", model.UtilityDefault, false, `-p --model claude-sonnet-5-5[1m] --effort low --no-session-persistence --safe-mode --tools "" -- <prompt>`},
+		{"default model, minimal", model.UtilityDefault, true, `-p --model claude-sonnet-5-5[1m] --effort low --no-session-persistence -- <prompt>`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -209,10 +209,10 @@ func TestUtilityModel(t *testing.T) {
 		ctx  context.Context
 		want string
 	}{
-		{"unset", context.Background(), "claude-sonnet-4-6[1m]"},
-		{"empty", WithUtilityModel(context.Background(), ""), "claude-sonnet-4-6[1m]"},
-		{"unknown", WithUtilityModel(context.Background(), "gpt-5"), "claude-sonnet-4-6[1m]"},
-		{"retired alias", WithUtilityModel(context.Background(), "haiku"), "claude-sonnet-4-6[1m]"},
+		{"unset", context.Background(), "claude-sonnet-5-5[1m]"},
+		{"empty", WithUtilityModel(context.Background(), ""), "claude-sonnet-5-5[1m]"},
+		{"unknown", WithUtilityModel(context.Background(), "gpt-5"), "claude-sonnet-5-5[1m]"},
+		{"retired alias", WithUtilityModel(context.Background(), "haiku"), "claude-sonnet-5-5[1m]"},
 		{"set", WithUtilityModel(context.Background(), "claude-4.5-haiku[1m]"), "claude-4.5-haiku[1m]"},
 		{"newest", WithUtilityModel(context.Background(), "claude-haiku-5-5[1m]"), "claude-haiku-5-5[1m]"},
 	}
@@ -236,7 +236,7 @@ func TestClaudeNamerModel(t *testing.T) {
 		}
 	}
 	want := [][]string{
-		append(namingArgs("claude-sonnet-4-6[1m]", false), "--", "<prompt>"),
+		append(namingArgs("claude-sonnet-5-5[1m]", false), "--", "<prompt>"),
 		append(namingArgs("claude-4.5-haiku[1m]", false), "--", "<prompt>"),
 	}
 	if got := fakeCalls(t, dir); !slices.EqualFunc(got, want, slices.Equal) {

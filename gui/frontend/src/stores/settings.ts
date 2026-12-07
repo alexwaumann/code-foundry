@@ -9,7 +9,7 @@ import { create } from "zustand";
 import { getSettingsSchema, SettingsValidationError, updateSettings, type SettingsSchemaView, type SettingsSnapshotView } from "@/api/settings";
 import { errorMessage } from "@/api/stream";
 import type { Choice } from "@/lib/compose";
-import { FALLBACK_MODEL_CHOICES, modelChoicesFromSchema } from "@/lib/models";
+import { currentModel, FALLBACK_MODEL_CHOICES, modelChoicesFromSchema, modelReplacedFromSchema } from "@/lib/models";
 import { setThemePreference, setThemeSlots } from "@/lib/theme";
 import { DEFAULT_TERMINAL_FONT_FAMILY, FONT_FALLBACKS } from "@/terminal/fonts";
 import { refreshCommands } from "./commands";
@@ -51,9 +51,11 @@ interface SettingsState {
   schemaError: string | null;
   /** The daemon's model registry from the schema; null until it loads. */
   modelChoices: readonly Choice[] | null;
+  /** The registry's retired models, each with its replacement; empty until the schema loads. */
+  modelReplaced: Readonly<Record<string, string>>;
 }
 
-export const useSettingsStore = create<SettingsState>()(() => ({ snapshot: null, schema: null, schemaError: null, modelChoices: null }));
+export const useSettingsStore = create<SettingsState>()(() => ({ snapshot: null, schema: null, schemaError: null, modelChoices: null, modelReplaced: {} }));
 
 function changed(prev: SettingsSnapshotView | null, next: SettingsSnapshotView, key: string): boolean {
   return !prev || prev.values[key] !== next.values[key];
@@ -118,10 +120,20 @@ export function useModelChoices(): readonly Choice[] {
   return useSettingsStore((s) => s.modelChoices) ?? FALLBACK_MODEL_CHOICES;
 }
 
+/** A model picked before (a draft's, a discarded setup's) as it is now: a retired model's replacement once the schema has loaded, else itself. */
+export function currentModelNow(model: string): string {
+  return currentModel(useSettingsStore.getState().modelReplaced, model);
+}
+
 export async function loadSettingsSchema(): Promise<void> {
   try {
     const schema = await getSettingsSchema();
-    useSettingsStore.setState((s) => ({ schema, schemaError: null, modelChoices: modelChoicesFromSchema(schema.fields) ?? s.modelChoices }));
+    useSettingsStore.setState((s) => ({
+      schema,
+      schemaError: null,
+      modelChoices: modelChoicesFromSchema(schema.fields) ?? s.modelChoices,
+      modelReplaced: modelReplacedFromSchema(schema.fields),
+    }));
   } catch (err) {
     useSettingsStore.setState({ schemaError: errorMessage(err) });
   }

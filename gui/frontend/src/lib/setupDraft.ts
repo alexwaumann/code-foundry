@@ -13,6 +13,7 @@
  */
 import type { Citation } from "./citation";
 import { PERMISSION_CHOICES, type ComposePermission, type ComposeTarget, type WorktreeChoice } from "./compose";
+import { currentModel } from "./models";
 import { WORKSPACE_PRIMARY } from "./projectSet";
 import { parsePrompt, serializePrompt, type PromptPiece } from "./prompt";
 import type { SentMessage } from "./failedPrompt";
@@ -171,9 +172,10 @@ export function keptPlace(p: PlacePicks, world: PlaceWorld): PlacePicks {
   return { worktree: onDisk ? worktree : null, base: kept?.length === p.projects?.length ? p.base : null, projects: kept, workspace, primary: primaryKept ? primary : null };
 }
 
-/** A picked model, or null when it is no longer one of the models offered. */
-export function keptModel(model: string | null, offered: readonly { value: string }[]): string | null {
-  return model !== null && !offered.some((c) => c.value === model) ? null : model;
+/** A picked model (a retired one as its replacement), or null when it is not one of the models offered. */
+export function keptModel(model: string | null, offered: readonly { value: string }[], replaced: Readonly<Record<string, string>> = {}): string | null {
+  const m = model === null ? null : currentModel(replaced, model);
+  return m !== null && !offered.some((c) => c.value === m) ? null : m;
 }
 
 /** A git project's branches (ListRefs); null when they could not be listed. */

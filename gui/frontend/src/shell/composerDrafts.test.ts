@@ -49,7 +49,7 @@ beforeEach(async () => {
   useThreadsStore.setState({ byId: {}, order: [], loaded: false });
   useProjectsStore.setState({ byId: {}, order: [], loaded: false });
   useWorkspacesStore.setState({ byId: {}, order: [], loaded: false });
-  useSettingsStore.setState({ modelChoices: null });
+  useSettingsStore.setState({ modelChoices: null, modelReplaced: {} });
   useComposeStore.setState({ refs: {} });
   listRefs.mockReset();
   await seedLayout(DRAFTS([]));
@@ -515,6 +515,17 @@ describe("a kept text's picks", () => {
       useSettingsStore.setState({ modelChoices: [{ value: "m-opus", label: "Opus" }] });
     });
     expect(getDraft("home:").model).toBe("m-opus");
+  });
+
+  it("puts a retired model picked back as its replacement once the models are in", async () => {
+    await seedLayout({ ...layoutOf([space(null, "", { id: "sp-a" })]), rev: 2 });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, spaces: { "sp-a": "kept" }, records: { spaces: { "sp-a": { picks: { model: "m-opus-old", effort: "low" } } } } }));
+    reload();
+    expect(getDraft("home:").model).toBe("m-opus-old");
+    act(() => {
+      useSettingsStore.setState({ modelChoices: [{ value: "m-opus", label: "Opus" }], modelReplaced: { "m-opus-old": "m-opus" } });
+    });
+    expect(picksOf("home:")).toEqual({ ...DEFAULTS, model: "m-opus", effort: "low" });
   });
 
   it("keeps no record for a thread's text: its composer has no picks", async () => {

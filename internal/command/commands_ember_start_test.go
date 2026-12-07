@@ -151,11 +151,11 @@ func TestEmberTaskStart(t *testing.T) {
 			wantTasks: []ember.Task{planned[0], {ID: newID, Title: "Second piece", Detail: "after the first", ParentID: "t-00000009", State: ember.StateDoing, ThreadID: "s1"}},
 		},
 		{
-			name: "the settings' model stays a default, for the worker-model hook", emberID: "s-ember", modelDflt: "claude-sonnet-5[1m]",
+			name: "the settings' model stays a default, for the worker-model hook", emberID: "s-ember", modelDflt: "claude-sonnet-5-5[1m]",
 			args:    map[string]string{"title": "x", "project": "p-1", "prompt": "Go."},
 			wantMsg: "started task " + newID + " with thread s1",
 			check: func(t *testing.T, req *v1.CreateThreadRequest) {
-				if req.GetModel() != "claude-sonnet-5[1m]" || !req.GetModelDefaulted() {
+				if req.GetModel() != "claude-sonnet-5-5[1m]" || !req.GetModelDefaulted() {
 					t.Errorf("model = %q, defaulted %v", req.GetModel(), req.GetModelDefaulted())
 				}
 			},

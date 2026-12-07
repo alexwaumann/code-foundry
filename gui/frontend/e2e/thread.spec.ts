@@ -173,7 +173,7 @@ for (const scheme of schemes) {
       const header = headers(page).last();
       await expect(header).toHaveText(/^Worked for (\d+m )?\d+s$/);
       // The turn's own cost and the model that replied, from the daemon's turn_end, in its gutter.
-      await expect(gutters(page).last()).toContainText(/^9 steps·\$0\.04·Opus 4\.8·/);
+      await expect(gutters(page).last()).toContainText(/^9 steps·\$0\.04·Opus 5\.5·/);
       // Folded the moment it ended, the latest turn too: its work rows are gone.
       await expect(header).toHaveAttribute("data-folded", "true");
       await expect(pane(page).locator('[data-tool="Edit"]')).toHaveCount(0);
@@ -232,7 +232,7 @@ for (const scheme of schemes) {
       await mockPost("thread/finish");
       const header = headers(page).last();
       await expect(header).toHaveText(/^Worked for (\d+m )?\d+s$/);
-      await expect(gutters(page).last()).toContainText(/^9 steps·\$0\.04·Opus 4\.8·/);
+      await expect(gutters(page).last()).toContainText(/^9 steps·\$0\.04·Opus 5\.5·/);
       await expect(header).not.toHaveAttribute("data-folded", "true");
       await expect(header.locator("button.fold")).toHaveAttribute("aria-expanded", "true");
       expect(await element.evaluate((el) => el.isConnected && !el.hasAttribute("data-live"))).toBe(true);
@@ -298,7 +298,7 @@ for (const scheme of schemes) {
       }
       await expect(timeline).toHaveAttribute("data-at-bottom", "true");
       const header = headers(page).last();
-      await expect(gutters(page).last()).toContainText(/·\$0\.04·Opus 4\.8/);
+      await expect(gutters(page).last()).toContainText(/·\$0\.04·Opus 5\.5/);
       await expect(header).toHaveAttribute("data-folded", "true");
       await expect.poll(async () => timeline.evaluate((el) => el.scrollHeight)).toBeLessThan(height);
       await expect(timeline).toHaveAttribute("data-at-bottom", "true");

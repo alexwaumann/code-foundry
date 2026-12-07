@@ -126,7 +126,7 @@ export interface ThreadWorld {
   reasonOf(id: string): string;
   /** Throws the daemon's refusal when Claude Code deleted the thread's transcript (World.refuseTranscriptMissing). */
   refuseTranscriptMissing(id: string): void;
-  /** The thread's model as picked ("claude-opus-4-8[1m]"). */
+  /** The thread's model as picked ("claude-opus-5-5[1m]"). */
   modelOf(id: string): string;
   /** A turn ended: the thread's context totals move to now (mock/context.ts). */
   recordResult(id: string, model: string): void;

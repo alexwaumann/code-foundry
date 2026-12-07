@@ -1,0 +1,247 @@
+package settings
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// A model setting that names a retired model reads as its replacement, with no issue, and
+// the next save writes the replacement. A value without a retired model is left as it is.
+// (models.utility also goes back to its default once: TestUtilityModelReset.)
+func TestRetiredModelSettings(t *testing.T) {
+	tests := []struct {
+		name string
+		file string
+		want map[string]string // effective values
+		// saved are lines the file holds after a save from the app; gone are lines it no
+		// longer holds.
+		saved, gone []string
+	}{
+		{
+			name:  "default model, Sonnet",
+			file:  "[threads]\ndefault_model = \"claude-sonnet-5[1m]\"\n",
+			want:  map[string]string{KeyDefaultModel: "claude-sonnet-5-5[1m]"},
+			saved: []string{"default_model = \"claude-sonnet-5-5[1m]\"\n"},
+			gone:  []string{"claude-sonnet-5[1m]"},
+		},
+		{
+			name: "default model, Sonnet 4.6",
+			file: "[threads]\ndefault_model = \"claude-sonnet-4-6[1m]\"\n",
+			want: map[string]string{KeyDefaultModel: "claude-sonnet-5-5[1m]"},
+		},
+		{
+			name:  "default model, Opus 4.8",
+			file:  "[threads]\ndefault_model = \"claude-opus-4-8[1m]\"\n",
+			want:  map[string]string{KeyDefaultModel: "claude-opus-5-5[1m]"},
+			saved: []string{"default_model = \"claude-opus-5-5[1m]\"\n"},
+		},
+		{
+			name: "default model, Opus 4.7",
+			file: "[threads]\ndefault_model = \"claude-opus-4-7[1m]\"\n",
+			want: map[string]string{KeyDefaultModel: "claude-opus-5-5[1m]"},
+		},
+		{
+			name:  "Ember's model",
+			file:  "[ember]\nmodel = \"claude-opus-4-7[1m]\"\n",
+			want:  map[string]string{KeyEmberModel: "claude-opus-5-5[1m]"},
+			saved: []string{"model = \"claude-opus-5-5[1m]\"\n"},
+		},
+		{
+			name:  "two retired workers become one",
+			file:  "[ember]\nworker_models = \"claude-opus-4-7[1m], claude-opus-4-8[1m]\"\n",
+			want:  map[string]string{KeyEmberWorkerModels: "claude-opus-5-5[1m]"},
+			saved: []string{"worker_models = \"claude-opus-5-5[1m]\"\n"},
+		},
+		{
+			name: "a retired worker beside its replacement",
+			file: "[ember]\nworker_models = \"claude-opus-5-5[1m],claude-opus-4-8[1m],claude-4.5-haiku[1m]\"\n",
+			want: map[string]string{KeyEmberWorkerModels: "claude-opus-5-5[1m],claude-4.5-haiku[1m]"},
+		},
+		{
+			name: "a retired worker among others keeps their order",
+			file: "[ember]\nworker_models = \"claude-4.5-haiku[1m],claude-sonnet-4-6[1m]\"\n",
+			want: map[string]string{KeyEmberWorkerModels: "claude-4.5-haiku[1m],claude-sonnet-5-5[1m]"},
+		},
+		{
+			name: "explicit listed values are untouched",
+			file: "[threads]\ndefault_model = \"claude-4.5-haiku[1m]\"\n[ember]\nmodel = \"claude-sonnet-5-5[1m]\"\n" +
+				"worker_models = \"claude-haiku-5-5[1m], claude-4.5-haiku[1m]\"\n",
+			want: map[string]string{
+				KeyDefaultModel: "claude-4.5-haiku[1m]", KeyEmberModel: "claude-sonnet-5-5[1m]",
+				KeyEmberWorkerModels: "claude-haiku-5-5[1m], claude-4.5-haiku[1m]",
+			},
+			saved: []string{"default_model = \"claude-4.5-haiku[1m]\"\n", "worker_models = \"claude-haiku-5-5[1m], claude-4.5-haiku[1m]\"\n"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), FileName)
+			if err := os.WriteFile(path, []byte(tt.file), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s := reopen(t, path)
+			defer func() { _ = s.Close() }()
+			snap := s.Snapshot()
+			if len(snap.Issues) != 0 {
+				t.Errorf("issues %v", snap.Issues)
+			}
+			for k, want := range tt.want {
+				if got := snap.Values[k]; got != want {
+					t.Errorf("%s = %q, want %q", k, got, want)
+				}
+			}
+			if got := Read(path); got.Threads.DefaultModel != snap.Settings.Threads.DefaultModel || got.Ember != snap.Settings.Ember {
+				t.Errorf("Read = %+v / %+v, want the store's %+v / %+v", got.Threads, got.Ember, snap.Settings.Threads, snap.Settings.Ember)
+			}
+			if _, err := s.Update(context.Background(), map[string]string{KeyFontSize: "14"}); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := string(data)
+			for _, line := range tt.saved {
+				if !strings.Contains(out, "\n"+line) {
+					t.Errorf("saved file lacks %q:\n%s", line, out)
+				}
+			}
+			for _, old := range tt.gone {
+				if strings.Contains(out, "= \""+old) {
+					t.Errorf("saved file still sets %q:\n%s", old, out)
+				}
+			}
+		})
+	}
+}
+
+// models.utility goes back to its default once, whatever it held: on load it reads as
+// unset (no issue), and the next save leaves it out. A model picked after that stays.
+// Each step opens the store anew (a restart), sets the file by hand, or saves from the
+// app.
+func TestUtilityModelReset(t *testing.T) {
+	const def = "claude-sonnet-5-5[1m]"
+	type step struct {
+		open   bool
+		file   string            // write this file by hand first, then reload
+		update map[string]string // save from the app
+		want   string            // models.utility's value after the step
+		done   bool              // the reset is recorded in the marker file
+	}
+	tests := []struct {
+		name   string
+		marker string
+		file   string
+		steps  []step
+	}{
+		{name: "a listed model goes back to the default; a later pick stays", file: "[models]\nutility = \"claude-4.5-haiku[1m]\"\n", steps: []step{
+			{open: true, want: def},
+			{update: map[string]string{KeyUtilityModel: "claude-4.5-haiku[1m]"}, want: "claude-4.5-haiku[1m]", done: true},
+			{open: true, want: "claude-4.5-haiku[1m]", done: true},
+		}},
+		{name: "a retired model goes back to the default", file: "[models]\nutility = \"claude-sonnet-4-6[1m]\"\n", steps: []step{
+			{open: true, want: def},
+			{update: map[string]string{KeyFontSize: "14"}, want: def, done: true},
+			{open: true, want: def, done: true},
+		}},
+		{name: "the moved key goes back to the default too", file: "[threads]\nnaming_model = \"claude-haiku-5-5[1m]\"\n", steps: []step{
+			{open: true, want: def},
+			{update: map[string]string{KeyFontSize: "14"}, want: def, done: true},
+		}},
+		{name: "a restart before any save resets it again", file: "[models]\nutility = \"claude-opus-5-5[1m]\"\n", steps: []step{
+			{open: true, want: def},
+			{open: true, want: def},
+		}},
+		{name: "no value: done at once, and a later one is the user's", file: "[appearance]\nfont_size = 15\n", steps: []step{
+			{open: true, want: def, done: true},
+			{file: "[models]\nutility = \"claude-4.5-haiku[1m]\"\n", want: "claude-4.5-haiku[1m]", done: true},
+			{open: true, want: "claude-4.5-haiku[1m]", done: true},
+		}},
+		{name: "already done: a listed value stays", marker: utilityModelReset + "\n", file: "[models]\nutility = \"claude-opus-5-5[1m]\"\n", steps: []step{
+			{open: true, want: "claude-opus-5-5[1m]", done: true},
+		}},
+		{name: "already done: a retired value reads as its replacement", marker: utilityModelReset + "\n", file: "[models]\nutility = \"claude-opus-4-8[1m]\"\n", steps: []step{
+			{open: true, want: "claude-opus-5-5[1m]", done: true},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), FileName)
+			marker := path + ClearedSuffix
+			if err := os.WriteFile(path, []byte(tt.file), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if tt.marker != "" {
+				if err := os.WriteFile(marker, []byte(tt.marker), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var s *Store
+			for i, st := range tt.steps {
+				switch {
+				case st.open:
+					if s != nil {
+						_ = s.Close()
+					}
+					s = reopen(t, path)
+				case st.file != "":
+					if err := os.WriteFile(path, []byte(st.file), 0o600); err != nil {
+						t.Fatal(err)
+					}
+					s.reload()
+				case st.update != nil:
+					if _, err := s.Update(context.Background(), st.update); err != nil {
+						t.Fatalf("step %d: %v", i, err)
+					}
+				}
+				snap := s.Snapshot()
+				if got := snap.Values[KeyUtilityModel]; got != st.want {
+					t.Errorf("step %d: models.utility = %q, want %q", i, got, st.want)
+				}
+				if len(snap.Issues) != 0 {
+					t.Errorf("step %d: issues %v", i, snap.Issues)
+				}
+				data, _ := os.ReadFile(marker)
+				if done := strings.Contains(string(data), utilityModelReset+"\n"); done != st.done {
+					t.Errorf("step %d: marker %q, want done %v", i, data, st.done)
+				}
+			}
+			_ = s.Close()
+		})
+	}
+}
+
+// A settings file that does not parse falls back to the last good copy: its
+// models.utility goes back to the default as well, its retired models read as their
+// replacements, and the reset stays pending (the file itself was not read).
+func TestUtilityModelResetFromLastGood(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	good := "[models]\nutility = \"claude-4.5-haiku[1m]\"\n[threads]\ndefault_model = \"claude-opus-4-8[1m]\"\n"
+	if err := os.WriteFile(path+LastGoodSuffix, []byte(good), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("[models\nbroken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := reopen(t, path)
+	defer func() { _ = s.Close() }()
+	snap := s.Snapshot()
+	if snap.LoadError == "" {
+		t.Fatal("want a load error")
+	}
+	if got := snap.Values[KeyUtilityModel]; got != "claude-sonnet-5-5[1m]" {
+		t.Errorf("models.utility = %q, want the default", got)
+	}
+	if got := snap.Values[KeyDefaultModel]; got != "claude-opus-5-5[1m]" {
+		t.Errorf("threads.default_model = %q, want Opus 5.5", got)
+	}
+	if len(snap.Issues) != 0 {
+		t.Errorf("issues %v", snap.Issues)
+	}
+	if data, _ := os.ReadFile(path + ClearedSuffix); strings.Contains(string(data), utilityModelReset) {
+		t.Errorf("marker %q: the reset is done before the file was read", data)
+	}
+}

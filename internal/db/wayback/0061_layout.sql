@@ -28,7 +28,9 @@
 -- 0069 (cached pull request diffs) is disposable cache state and is dropped cleanly;
 -- 0070 (project cold-start snapshot cache) drops its cached rows, which the store rebuilds on start;
 -- 0071 (each shell's last folder, for its restore after a restart) loses those rows, so the
--- next restart closes those terminals' tabs as before (docs/notes/terminal-restore.md).
+-- next restart closes those terminals' tabs as before (docs/notes/terminal-restore.md);
+-- 0072 (threads on a retired model moved to its replacement) keeps the new models, which
+-- the older build passes to --model like any full model name, and is forgotten only.
 BEGIN;
 DROP TABLE IF EXISTS layout_spaces;
 DROP TABLE IF EXISTS layout_threads;
@@ -44,5 +46,5 @@ DROP TABLE IF EXISTS page_storage_carry;
 DROP TABLE IF EXISTS gh_pr_diffs;
 DROP TABLE IF EXISTS project_snapshot_cache;
 DROP TABLE IF EXISTS terminal_restore;
-DELETE FROM schema_migrations WHERE version IN (61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71);
+DELETE FROM schema_migrations WHERE version IN (61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72);
 COMMIT;
