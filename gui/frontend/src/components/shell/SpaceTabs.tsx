@@ -13,7 +13,7 @@ import { reorderIndex } from "@/shell/spaces";
 import { keepInView } from "@/shell/stripScroll";
 import { useLayoutStore } from "@/stores/layout";
 import { openRemoveSpaceDialog } from "@/stores/removeSpaceDialog";
-import { useNeedsBySpace, useNeedsScope } from "@/stores/shellList";
+import { useNeedsBySpace, useNeedsScope, useUnreadBySpace } from "@/stores/shellList";
 import { SpaceIcon } from "./SpaceIcon";
 
 /** The name field over a tab being renamed: Enter or leaving it renames, Escape keeps the name. */
@@ -56,6 +56,8 @@ interface SpaceTabProps {
   spaceId: string;
   current: boolean;
   count: number;
+  /** Whether the space has unread threads (lib/shellSections.ts isUnread); false for the current tab. */
+  unread: boolean;
   only: boolean;
   renaming: boolean;
   onRename: (on: boolean) => void;
@@ -63,12 +65,14 @@ interface SpaceTabProps {
 
 /**
  * One space in the top bar: its layout glyph, its name and its count of threads that need the user
- * (0 draws none; SpaceTabs decides which tabs get one). The current one is filled with the theme's
+ * (0 draws none; SpaceTabs decides which tabs get one). A space with unread threads (`unread`) has a
+ * brighter, heavier name and, where no count is drawn, a small dot in the theme's success colour
+ * (the sidebar's Finished); a count takes the dot's place. The current one is filled with the theme's
  * accent, so it is the loudest thing in the bar. A click shows it; a double click or its menu
  * renames it; its menu removes it (not the last one); it drags to reorder. While a tab or a pane of the grid is dragged over it, it is marked: a
  * drop moves them to this space (ShellDnd).
  */
-function SpaceTab({ spaceId, current, count, only, renaming, onRename }: SpaceTabProps) {
+function SpaceTab({ spaceId, current, count, unread, only, renaming, onRename }: SpaceTabProps) {
   const name = useLayoutStore((s) => s.spaces[spaceId]?.name ?? "");
   const dropping = useSpaceDropTarget(spaceId);
   // dnd-kit's attributes are left out: the tab is a tab (role, tabIndex), and their aria-disabled
@@ -92,6 +96,7 @@ function SpaceTab({ spaceId, current, count, only, renaming, onRename }: SpaceTa
           className={cn(
             "flex h-7 max-w-48 min-w-0 shrink-0 cursor-default items-center gap-1.5 rounded-md border px-2 text-body-sm outline-none select-none [--wails-draggable:no-drag] focus-visible:ring-1 focus-visible:ring-cf-focus",
             filled ? "border-transparent bg-cf-accent font-medium text-cf-accent-foreground" : "border-transparent text-cf-text-muted hover:bg-cf-control-hover/40 hover:text-cf-text",
+            unread && !filled && "font-medium text-cf-text",
             renaming && "text-cf-text hover:bg-transparent",
             dropping && "border-cf-focus bg-cf-focus/15 text-cf-text",
             isDragging && "z-10 opacity-70",
@@ -112,6 +117,7 @@ function SpaceTab({ spaceId, current, count, only, renaming, onRename }: SpaceTa
           data-testid="space-tab"
           data-space-id={spaceId}
           data-current={current || undefined}
+          data-unread={unread || undefined}
           data-drop-target={dropping || undefined}
         >
           <SpaceIcon spaceId={spaceId} filled={filled} />
@@ -138,6 +144,9 @@ function SpaceTab({ spaceId, current, count, only, renaming, onRename }: SpaceTa
             >
               {count}
             </span>
+          )}
+          {count === 0 && unread && (
+            <span className="size-1.5 shrink-0 rounded-full bg-cf-success-text" role="img" aria-label="Finished threads you have not seen" data-testid="space-tab-unread" />
           )}
         </div>
       </ContextMenuTrigger>
@@ -187,7 +196,10 @@ function showTab(strip: HTMLElement | null, spaceId: string): void {
  * instant: nothing here animates.
  * A tab's count says what the sidebar's Needs you does not list (docs/notes/space-tab-counts-scope.md):
  * with Needs you in every space (sidebar.needs_scope "all") no tab has one; with it in this space
- * only, every tab but the current one shows its own. The sidebar collapsed to its rail changes nothing.
+ * only, every tab but the current one shows its own. In either scope every tab but the current one
+ * whose space has unread threads (an unseen finished turn, a call that does not block) has a
+ * brighter name and a dot, the count taking the dot's place, so a turn that finished in another
+ * space is findable. The sidebar collapsed to its rail changes nothing.
  * Dragging one to another place moves it there (space.move); the new order shows until the
  * daemon's commit arrives, so the tab does not jump back. More tabs than room scroll sideways (no
  * scrollbar drawn; a plain mouse wheel scrolls them too), and the current one, or the one being
@@ -197,6 +209,7 @@ export function SpaceTabs({ renaming, onRenaming }: { renaming: string; onRenami
   const stored = useLayoutStore((s) => s.spaceOrder);
   const current = useLayoutStore((s) => s.currentSpaceId);
   const counts = useNeedsBySpace();
+  const unread = useUnreadBySpace();
   const scope = useNeedsScope();
   const [moved, setMoved] = useState<readonly string[] | null>(null);
   const order = moved ?? stored;
@@ -261,6 +274,7 @@ export function SpaceTabs({ renaming, onRenaming }: { renaming: string; onRenami
               spaceId={id}
               current={id === current}
               count={scope === "space" && id !== current ? (counts[id] ?? 0) : 0}
+              unread={id !== current && (unread[id] ?? 0) > 0}
               only={order.length < 2}
               renaming={renaming === id}
               onRename={(on) => {

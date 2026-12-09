@@ -43,8 +43,8 @@ func TestCommandMenus(t *testing.T) {
 		{
 			name:   "thread",
 			groups: threadMenu,
-			want:   []string{"New Thread", "Add Project…", "-", "Rename Thread", "Fork Thread", "Snooze…", "Archive", "-", "Next Thread Needing You"},
-			cmds:   []string{"thread.new", "project.add", "thread.rename", "thread.fork", "thread.snooze", "thread.archive", "thread.needs.next"},
+			want:   []string{"New Thread", "Add Project…", "-", "Rename Thread", "Fork Thread", "Snooze…", "Archive", "-", "Next Thread Needing You", "Next Finished Thread"},
+			cmds:   []string{"thread.new", "project.add", "thread.rename", "thread.fork", "thread.snooze", "thread.archive", "thread.needs.next", "thread.finished.next"},
 		},
 		{
 			name:   "help",

@@ -3370,7 +3370,7 @@ export class World {
    */
   canMarkUnread(s: MockThread): boolean {
     const setupOk = s.setup === null || s.setup.phase === ThreadSetupPhase.DONE || s.setup.phase === ThreadSetupPhase.UNSPECIFIED;
-    return s.status === ThreadStatus.IDLE && s.statusReason === "at prompt" && s.state !== ThreadState.STARTING && s.archivedAt === null && s.snoozedUntil === null && s.savedAt === null && setupOk;
+    return s.status === ThreadStatus.IDLE && s.statusReason === "at prompt" && s.state !== ThreadState.STARTING && s.archivedAt === null && s.snoozedUntil === null && s.savedAt === null && setupOk && !s.transcriptMissing;
   }
 
   /**
@@ -6260,6 +6260,18 @@ export class World {
         cmd: { name: "thread.needs.next", title: "Next Thread Needing You", category: "View", description: "Open the Needs you popup of the next thread waiting on you: a question, a permission or a plan to approve.", keybindings: ["cmd+shift+n"], args: [] },
         when: always,
         run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "needs.next" } } }))}`,
+      },
+      {
+        cmd: {
+          name: "thread.finished.next",
+          title: "Next Finished Thread",
+          category: "View",
+          description: "Open the thread that finished most recently and you have not seen, in any space: its space is shown and its tab focused.",
+          keybindings: ["cmd+shift+b"],
+          args: [],
+        },
+        when: always,
+        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "finished.next" } } }))}`,
       },
       {
         cmd: { name: "thread.next", title: "Next Thread", category: "View", description: "Select the thread below the current one in the sidebar.", keybindings: [], args: [] },

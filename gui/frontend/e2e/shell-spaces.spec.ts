@@ -221,6 +221,51 @@ test("back and forward go through the focus across panes and spaces", async ({ p
   await expect(paneEl(page, "p-8")).toHaveAttribute("data-focused", "true");
 });
 
+/**
+ * cmd+shift+b through the real keymap across two spaces: the unread thread that finished last
+ * opens in its own space, seen there, so the next press goes to the other one. Which thread it
+ * picks and which tab is marked are vitest's (stores/finishedNext.test.ts, TopBar.test.tsx); this
+ * keeps what needs the whole app: the chord, the space switch, the tab opening and the mark
+ * clearing as the daemon sees the thread.
+ */
+test("cmd+shift+b goes to the thread that finished last, in its space, then to the next", async ({ page }) => {
+  const main: SpaceState = { id: "sp-main", name: "Shell redesign", root: pane("p-1", [prs]), focus: "p-1" };
+  const release: SpaceState = { id: "sp-rel", name: "Release 0.22", root: pane("p-8", [thread("s-2")]), focus: "p-8" };
+  await seed([main, release], "sp-main", { "s-1": { space: "sp-main" }, "s-2": { space: "sp-rel" } });
+  await openShell(page);
+  const grid = page.getByTestId("shell-grid");
+  // s-1 (Main, no tab) finishes first, then s-2 (Release); neither is on screen, so neither is seen.
+  await mockPost("thread/attention?id=s-1&reason=finished");
+  await mockPost("thread/attention?id=s-2&reason=finished");
+  await expect(spaceTab(page, "sp-rel")).toHaveAttribute("data-unread", "true");
+  await expect(spaceTab(page, "sp-rel").getByTestId("space-tab-unread")).toBeVisible();
+
+  await page.keyboard.press("Meta+Shift+B");
+  await expect(grid).toHaveAttribute("data-space-id", "sp-rel");
+  await expect(paneEl(page, "p-8")).toHaveAttribute("data-focused", "true");
+  // Main is the space left, and s-1 there is still unread.
+  await expect(spaceTab(page, "sp-main")).toHaveAttribute("data-unread", "true");
+  // The daemon sees s-2 now it is on screen. The mock sees only a thread whose log ends in a turn
+  // end with nothing pending, which these seeds are not, so its status is set as the daemon's would be.
+  await mockPost("thread/status?id=s-2&status=idle&reason=at%20prompt");
+
+  await page.keyboard.press("Meta+Shift+B");
+  await expect(grid).toHaveAttribute("data-space-id", "sp-main");
+  // Its tab opened in Main and is the one in front there.
+  await expect
+    .poll(async () => {
+      const sp = (await stored()).spaces.find((x) => x.id === "sp-main");
+      const front = (n: Node | null): Tab[] => (!n ? [] : n.t === "pane" ? n.tabs.filter((t) => t.id === n.active) : n.kids.flatMap(front));
+      return front(sp?.root ?? null).map((t) => t.thread);
+    })
+    .toContain("s-1");
+  await mockPost("thread/status?id=s-1&status=idle&reason=at%20prompt");
+  // Both seen: no tab is marked, and the chord now does nothing.
+  await expect(page.locator('[data-testid="space-tab"][data-unread]')).toHaveCount(0);
+  await page.keyboard.press("Meta+Shift+B");
+  await expect(grid).toHaveAttribute("data-space-id", "sp-main");
+});
+
 test("the top bar drags the window, and its controls still take clicks", async ({ page }) => {
   await seed([MAIN, RELEASE, REVIEWS]);
   await openShell(page);
@@ -382,6 +427,42 @@ for (const scheme of ["dark", "light"] as const) {
       await page.mouse.move(700, 880);
       await still(page);
       await page.screenshot({ path: at(`counts-${scope}`), clip: { x: 0, y: 0, width: 1000, height: 360 } });
+    }
+  });
+}
+
+/**
+ * SHOTS=<dir>: the space tabs' unread mark in both Needs you scopes. You are in Main; Release has a
+ * blocked ask (s-2) and a finished turn (s-sb-notes, finished here); Reviews only a finished turn
+ * (s-sb-trip); Infra only a blocked ask (s-sb-badge); Docs nothing. Which tab gets which mark is
+ * vitest's (components/shell/TopBar.test.tsx); these are the PR's pictures. BEFORE=1 names them
+ * as the before shots (run on the base branch, where no tab has a mark).
+ */
+for (const scheme of ["dark", "light"] as const) {
+  test(`space tab unread screenshots (${scheme})`, async ({ page }, info) => {
+    const shots = process.env.SHOTS;
+    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
+    const when = process.env.BEFORE ? "before" : "after";
+    const at = (name: string) => `${shots ?? ""}/${name}-${when}${scheme === "light" ? "-light" : ""}.png`;
+    await page.emulateMedia({ colorScheme: scheme });
+    await mockPost("shell-sidebar");
+    const infra: SpaceState = { id: "sp-infra", name: "Infra", root: null };
+    const docs: SpaceState = { id: "sp-docs", name: "Docs", root: null };
+    await seed([MAIN, RELEASE, REVIEWS, infra, docs], "sp-main", {
+      "s-2": { space: "sp-rel" },
+      "s-sb-notes": { space: "sp-rel" },
+      "s-sb-trip": { space: "sp-rev" },
+      "s-sb-badge": { space: "sp-infra" },
+    });
+    await mockPost("thread/attention?id=s-sb-notes&reason=finished");
+    await mockPost("thread/attention?id=s-sb-trip&reason=finished");
+    for (const scope of ["all", "space"] as const) {
+      await mockPost(`settings/external?sidebar.needs_scope=${scope}`);
+      await openShell(page);
+      if (!process.env.BEFORE) await expect(spaceTab(page, "sp-rev").getByTestId("space-tab-unread")).toBeVisible();
+      await page.mouse.move(700, 880);
+      await still(page);
+      await page.screenshot({ path: at(`unread-${scope}`), clip: { x: 0, y: 0, width: 900, height: 52 } });
     }
   });
 }

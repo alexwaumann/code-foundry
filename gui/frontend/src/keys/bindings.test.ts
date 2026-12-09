@@ -552,6 +552,43 @@ describe("handleKeyDown precedence", () => {
     });
   });
 
+  describe("cmd+shift+b (thread.finished.next) in the window shell: the unread thread that changed last", () => {
+    beforeEach(() => {
+      setShellMode("shell");
+      useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.finished.next", keybindings: ["cmd+shift+b"] })] }));
+    });
+    afterEach(() => {
+      setShellMode("waiting");
+    });
+
+    it("opens it here, from a thread's prompt too, with no round trip; cmd+b still toggles the sidebar", () => {
+      useThreadsStore.setState({
+        byId: {
+          a: thread("a", { status: "attention", statusReason: "finished", statusChangedAtMs: 10 }),
+          b: thread("b", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 30 }),
+          c: thread("c", { status: "attention", statusReason: "finished", statusChangedAtMs: 20 }),
+        },
+        order: ["a", "b", "c"],
+      });
+      runCommandForResult.mockClear();
+      press(terminal, { key: "b", code: "KeyB", metaKey: true, shiftKey: true });
+      // c finished last; b is a blocked ask (Needs you's).
+      expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "c" });
+      expect(runCommandForResult).not.toHaveBeenCalledWith("thread.finished.next", expect.anything());
+      const expanded = useUiStore.getState().sidebarExpanded;
+      press(outside, { key: "b", code: "KeyB", metaKey: true });
+      expect(useUiStore.getState().sidebarExpanded).toBe(!expanded);
+      expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "c" });
+    });
+
+    it("does nothing when no thread is unread", () => {
+      useThreadsStore.setState({ byId: { b: thread("b", { status: "attention", statusReason: "question: Which?" }) }, order: ["b"] });
+      const before = useUiStore.getState().selection;
+      press(outside, { key: "b", code: "KeyB", metaKey: true, shiftKey: true });
+      expect(useUiStore.getState().selection).toEqual(before);
+    });
+  });
+
   describe("cmd+1..9 follow the sidebar's groups", () => {
     // Creation order a..f: the sidebar shows d (question) under Needs you, then f (pinned, busy),
     // b (interrupted), e (finished), c (idle), then under Working: a (busy) (lib/shellSections.ts).

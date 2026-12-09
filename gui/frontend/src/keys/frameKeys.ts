@@ -60,6 +60,7 @@ export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
   "thread.next",
   "thread.previous",
   "thread.needs.next",
+  "thread.finished.next",
   "tab.next",
   "tab.previous",
   "pane.fullscreen",

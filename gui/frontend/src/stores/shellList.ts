@@ -6,7 +6,17 @@
  */
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { needsBySpace, needsList, needsScopeOf, shellThreadOrder, type ShellDraft, type ShellListOptions, type ShellListThread } from "@/lib/shellSections";
+import {
+  isUnread,
+  needsBySpace,
+  needsList,
+  needsScopeOf,
+  shellThreadOrder,
+  unreadBySpace,
+  type ShellDraft,
+  type ShellListOptions,
+  type ShellListThread,
+} from "@/lib/shellSections";
 import { decodeThreadListKeys, getListOptions, getListThreads, useThreadListKeys } from "./context";
 import { spaceOfThread, useLayoutStore } from "./layout";
 import { useSettingsStore, useSettingValue } from "./settings";
@@ -81,4 +91,28 @@ export function useNeedsBySpace(): Readonly<Record<string, number>> {
   const keys = useThreadListKeys();
   const spaces = useThreadSpaces();
   return useMemo(() => needsBySpace(decodeThreadListKeys(keys).map((t, i) => ({ ...t, spaceId: spaces[i] ?? "" }))), [keys, spaces]);
+}
+
+/**
+ * The unread threads of every space (lib/shellSections.ts isUnread) by space id: what marks a
+ * space tab as unread. Rebuilt as useNeedsBySpace is.
+ */
+export function useUnreadBySpace(): Readonly<Record<string, number>> {
+  const keys = useThreadListKeys();
+  const spaces = useThreadSpaces();
+  return useMemo(() => unreadBySpace(decodeThreadListKeys(keys).map((t, i) => ({ ...t, spaceId: spaces[i] ?? "" }))), [keys, spaces]);
+}
+
+/**
+ * The unread threads' ids in every space, read imperatively (thread.finished.next), most recent
+ * status change first. The time is the thread's own, not the list key's (which drops it for a
+ * pinned thread); a thread without one comes last.
+ */
+export function getUnreadIds(): string[] {
+  const byId = useThreadsStore.getState().byId;
+  const at = (id: string) => byId[id]?.statusChangedAtMs ?? null;
+  const ids = getShellListThreads()
+    .filter(isUnread)
+    .map((t) => t.id);
+  return [...ids.filter((id) => at(id) !== null).sort((a, b) => (at(b) ?? 0) - (at(a) ?? 0)), ...ids.filter((id) => at(id) === null)];
 }
