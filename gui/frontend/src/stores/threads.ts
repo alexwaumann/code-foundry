@@ -253,9 +253,13 @@ export function hideThread(id: string): () => void {
  * thread whose process stopped (or outlived a daemon restart) while asking a question or waiting
  * on a permission prompt still counts. "error" (interrupted) does not, and neither does a
  * notification naming the thread: the bell counts those (docs/notes/notifications-4-row-mark.md).
+ * Nor does a thread whose transcript Claude Code deleted (transcriptMissing), whatever status it
+ * kept: it cannot continue, so nothing the user does there answers it. It stays a red error row
+ * in Active (lib/thread.ts threadGroup) and is never in the Dock badge, the window title, Needs
+ * you, a space tab's count, the Needs you jump or an alert.
  */
-export function isAttention(s: Pick<ThreadView, "status" | "state">): boolean {
-  return s.status === "attention";
+export function isAttention(s: Pick<ThreadView, "status" | "state"> & Partial<Pick<ThreadView, "transcriptMissing">>): boolean {
+  return s.status === "attention" && s.transcriptMissing !== true;
 }
 
 /**
@@ -267,7 +271,8 @@ export function isAttention(s: Pick<ThreadView, "status" | "state">): boolean {
  * with the snooze held (docs/notes/snooze-holds-archive-refuses.md). A snoozed thread counts again
  * once the daemon wakes it ("snooze ended" attention, snoozedUntilMs cleared). Neither does a
  * thread hidden from the sidebar (lib/inSidebar.ts: another thread created it and that
- * creator still exists): its creator answers it, not the user.
+ * creator still exists): its creator answers it, not the user. Nor one whose transcript is gone
+ * (isAttention).
  */
 export function attentionIds(data: ThreadsData): string[] {
   return data.order.filter((id) => {

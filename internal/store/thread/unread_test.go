@@ -238,6 +238,10 @@ func TestMarkUnreadRefusals(t *testing.T) {
 		{"a setup that failed", func(e *env, id string) {
 			e.m.update(id, false, func(rec *record) { rec.s.Setup = &Setup{Phase: SetupFailed} })
 		}, "setting up"},
+		{"its transcript deleted", func(e *env, id string) {
+			e.setStep(id, offIdle)
+			e.m.update(id, false, func(rec *record) { rec.s.TranscriptMissing = true })
+		}, "unable to continue (Claude Code deleted its transcript)"},
 		{"waiting on a child thread", func(e *env, id string) {
 			child := e.stopped("child")
 			e.setStep(child.ID, busy)

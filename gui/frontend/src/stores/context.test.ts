@@ -131,6 +131,20 @@ describe("the sidebar list's keys", () => {
         ["a folder trust dialog", "trust: Trust this folder?"],
       ] as const
     ).map(([name, reason]): [string, Partial<ThreadView>, Want] => [`${name}: an actionable ask`, { status: "attention", statusReason: reason }, { pinned: false, group: "prompt", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS }]),
+    // Its transcript is gone, so it cannot continue: a red error row in Active whatever status it
+    // kept, never under Needs you, never a nudge, never a space tab's count (lib/shellSections.ts).
+    ...(
+      [
+        ["a permission", "permission: Bash"],
+        ["a finished turn", "finished"],
+        ["a woken snooze", "snooze ended"],
+        ["a notification", "notification: Build done"],
+      ] as const
+    ).map(([name, reason]): [string, Partial<ThreadView>, Want] => [
+      `${name}, its transcript deleted: an error`,
+      { state: "disconnected", status: "attention", statusReason: reason, transcriptMissing: true },
+      { pinned: false, group: "error", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS },
+    ]),
     ["created by a thread, its creator present: hidden", { createdBy: "p" }, { pinned: false, group: "idle", archivedAtMs: null, snoozedUntilMs: null, ...IDLE, hidden: true }],
     ["created by a thread, its creator removed: shown", { createdBy: "gone" }, { pinned: false, group: "idle", archivedAtMs: null, snoozedUntilMs: null, ...IDLE }],
   ])("round-trips %s", (_name, o, want) => {

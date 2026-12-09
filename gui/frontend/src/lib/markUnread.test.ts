@@ -18,6 +18,7 @@ describe("canMarkUnread", () => {
     ["saved for later", { savedAtMs: 1 }, false],
     ["setting up", { setup: { phase: "running" } as MarkUnreadFacts["setup"] }, false],
     ["a setup that finished", { setup: { phase: "done" } as MarkUnreadFacts["setup"] }, true],
+    ["its transcript deleted", { transcriptMissing: true, state: "disconnected" }, false],
   ])("%s", (_, over, want) => {
     expect(canMarkUnread({ ...idle, ...over })).toBe(want);
   });

@@ -190,7 +190,8 @@ func (m *Manager) absorbLocked(t Thread) {
 
 // unreadRefusal says why rec, whose status is st and reason (the runner's own when it has
 // one), cannot be marked unread, or nil: only an idle thread at its prompt can, one not
-// archived, snoozed, saved, setting up, waiting or being removed. Callers hold m.mu.
+// archived, snoozed, saved, setting up, waiting, being removed or without its transcript.
+// Callers hold m.mu.
 func unreadRefusal(rec *record, st Status, reason string) error {
 	s := rec.s
 	var why string
@@ -205,6 +206,10 @@ func unreadRefusal(rec *record, st Status, reason string) error {
 		why = "snoozed"
 	case s.setupUnfinished() || rec.setup != nil:
 		why = "setting up"
+	case s.TranscriptMissing:
+		// It cannot continue (transcriptmissing.go), and the GUI never counts it as needing
+		// the user, so a mark would show nowhere.
+		why = "unable to continue (Claude Code deleted its transcript)"
 	case s.State == StateStarting || (st == StatusUnknown && reason == "starting"):
 		why = "starting"
 	case st == StatusBusy:

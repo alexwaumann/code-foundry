@@ -793,7 +793,10 @@ reason, so the layout glue closes the thread's tabs first (§14). A snooze remov
   `Thread.transcript_missing` says so, checked at daemon start, when a process ends and on
   a refusal, never per snapshot; a reseed is the one way to start over, and a resident
   thread starts a new conversation as before (`transcriptmissing.go`,
-  `docs/notes/transcript-deleted.md`).
+  `docs/notes/transcript-deleted.md`). Such a thread is a red error row in Active whatever
+  status it kept and never counts as needing the user (the Dock badge, the window title,
+  Needs you, a space tab, the Needs you jump, an alert: the GUI's `isAttention`); Mark as
+  unread refuses it.
 * **The runner** (`runner.go`, `stream.go`): `internal/claudestream` speaks the control
   protocol (initialize handshake, `can_use_tool` routed to the store, interrupt,
   set_model, set_permission_mode, set_cwd for RunIn). The stream is projected into

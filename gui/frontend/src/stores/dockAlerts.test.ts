@@ -261,6 +261,22 @@ describe("attentionIds (the badge count)", () => {
     const data = replaceThreads(emptyThreads, [thread("lead", { status: "attention", statusReason: "finished" }), kid("kid", over)]);
     expect(attentionIds(data)).toEqual(counts ? ["lead", "kid"] : ["lead"]);
   });
+
+  // A thread whose transcript Claude Code deleted cannot continue: whatever status it kept, it
+  // never counts (stores/threads.ts isAttention); a red error row in Active says so instead.
+  it.each<[string, Partial<ThreadView>]>([
+    ["a finished turn", { statusReason: "finished" }],
+    ["a permission", { statusReason: "permission: Bash" }],
+    ["a question", { statusReason: "question: Which?" }],
+    ["a woken snooze", { statusReason: "snooze ended" }],
+    ["a notification", { statusReason: "notification: look" }],
+    ["a permission, snoozed (the snooze held)", { statusReason: "permission: Bash", snoozedUntilMs: 9 }],
+  ])("a thread whose transcript is gone, with %s, never counts", (_name, over) => {
+    const gone = thread("gone", { state: "disconnected", status: "attention", transcriptMissing: true, ...over });
+    const data = replaceThreads(emptyThreads, [thread("other", { status: "attention", statusReason: "finished" }), gone]);
+    expect(attentionIds(data)).toEqual(["other"]);
+    expect(attentionIds(replaceThreads(emptyThreads, [{ ...gone, transcriptMissing: undefined }]))).toEqual(["gone"]);
+  });
 });
 
 describe("alertSettings", () => {
@@ -354,6 +370,15 @@ describe("startDockAlerts", () => {
     expect(calls).toEqual(["badge 0", "badge 1"]);
     settings({ "notifications.sound": "true", "notifications.dock_badge": "false" });
     expect(calls).toEqual(["badge 0", "badge 1", "badge 0"]);
+  });
+
+  it("a thread whose transcript is gone neither badges nor bounces when its status turns to attention", () => {
+    settings({ "notifications.sound": "true" });
+    useThreadsStore.setState((s) => ({ ...replaceThreads(s, [thread("a", { status: "busy", transcriptMissing: true })]), epoch: s.epoch + 1 }));
+    useThreadsStore.setState((s) =>
+      applyThreadListEvent(s, { kind: "updated", thread: thread("a", { state: "disconnected", status: "attention", statusReason: "finished", transcriptMissing: true }) }),
+    );
+    expect(calls).toEqual(["badge 0"]);
   });
 
   it("an alert plays the sound with the bounce when both are on", () => {
