@@ -44,6 +44,7 @@ import { useLayoutStore } from "@/stores/layout";
 import { switchSpaceAt } from "@/shell/spaceActions";
 import { shellDrawn } from "@/stores/shellView";
 import { openNextNeedsPopup } from "@/stores/needs";
+import { openNextFinished } from "@/stores/finishedNext";
 import { dismissUndo, noteFieldEdit, runUndo, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/putAwayUndo";
 import { notify } from "@/lib/notify";
 import { topModal } from "@/lib/modalFocus";
@@ -551,6 +552,12 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // ShowView). Nothing visible when none waits, but before the first draw, where it says so.
   "thread.needs.next": () => {
     if (!nextAttention() && !shellDrawn()) notify({ level: "info", title: "No threads need attention" });
+    return true;
+  },
+  // Window-local: this window opens the unread thread that changed last, in any space
+  // (stores/finishedNext.ts; the CLI's reaches every window through ShowView). Nothing when none is.
+  "thread.finished.next": () => {
+    openNextFinished();
     return true;
   },
   // Window-local: this window leaves its subagent view (Escape, the

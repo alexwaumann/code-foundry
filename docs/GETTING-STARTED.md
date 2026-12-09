@@ -98,7 +98,13 @@ The sidebar lists this space's threads. **Needs you** at the top lists the threa
 waiting on you: a question, a permission, a plan to approve. Hover one to see the whole
 ask (a command can be allowed or denied right there), click its title to answer in a
 popup, or press <kbd>⇧⌘N</kbd> for the next one. A thread's tab shows a dot while it
-waits. The window title and the badge on the Dock icon count what is waiting.
+waits. The window title and the badge on the Dock icon count what is waiting, finished
+turns you have not seen included.
+
+A space with a thread that finished while you were elsewhere shows it on its tab: a
+brighter name and a small green dot (a count of waiting threads takes the dot's place
+when Needs you lists only this space). <kbd>⇧⌘B</kbd> goes to the thread that finished
+last, in any space; opening it clears it, so pressing again goes to the next one.
 
 Done with a thread for now? <kbd>⇧⌘S</kbd> snoozes the one you're looking at until
 tomorrow morning (Settings › **Default snooze** picks another time), and <kbd>⇧⌘A</kbd>

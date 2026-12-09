@@ -147,11 +147,46 @@ export function needsList(threads: readonly ShellListThread[], opts: Pick<ShellL
  * space tab shows. The same threads Needs you lists for that space with "This space" in force
  * (needsList with `needsScope: "space"`), so the tab and the section never disagree: a finished
  * turn, a thread another thread started, an archived one count in neither (a snoozed one only while it asks).
+ * A finished turn marks the tab instead (unreadBySpace: a brighter name and a dot, the count in its place).
  */
 export function needsBySpace(threads: readonly ShellListThread[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const t of threads) if (waitsOnUser(t)) out[t.spaceId] = (out[t.spaceId] ?? 0) + 1;
   return out;
+}
+
+/**
+ * Whether a thread is unread: the Dock badge counts it (stores/threads.ts attentionIds) and it is
+ * not a blocked ask. That is an unseen finished turn (group "done") or a call that does not block
+ * (ListThread.nudge: a woken snooze, a notification, an API error at the prompt). Hidden, archived,
+ * snoozed or saved threads are not, nor one whose transcript is gone (its group is "error"). The
+ * daemon clears a finished turn when the thread is seen, so the set follows the status: opening,
+ * archiving or snoozing the thread takes it out.
+ */
+export function isUnread(t: ListThread): boolean {
+  return t.hidden !== true && t.archivedAtMs === null && !isSnoozed(t) && (t.group === "done" || t.nudge === true);
+}
+
+/**
+ * How many unread threads (isUnread) each space has, by space id (no entry for none): what marks a
+ * space tab as unread (a brighter name and a dot), in either Needs you scope.
+ */
+export function unreadBySpace(threads: readonly ShellListThread[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const t of threads) if (isUnread(t)) out[t.spaceId] = (out[t.spaceId] ?? 0) + 1;
+  return out;
+}
+
+/**
+ * The thread thread.finished.next goes to: the first of `unread` (unread thread ids, most recent
+ * status change first), in any space; the next one when that is the `focused` thread (still unread
+ * while the window is not attended, say), so the chord never seems dead. The focused one when it is
+ * the only one; null when there is none.
+ */
+export function nextFinishedThread(unread: readonly string[], focused: string | null): string | null {
+  const first = unread[0];
+  if (first === undefined) return null;
+  return first === focused ? (unread[1] ?? first) : first;
 }
 
 /**

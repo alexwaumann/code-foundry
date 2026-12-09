@@ -205,6 +205,106 @@ describe("the top bar", () => {
     });
   });
 
+  // The unread mark (lib/shellSections.ts isUnread): Main (current) has a finished turn too;
+  // Release has blocked asks and a finished turn, Reviews only finished turns, Infra only a blocked
+  // ask, Docs nothing.
+  describe("a space tab's unread mark", () => {
+    const FIVE = {
+      ...layoutOf([
+        space(pane("p-1", [tab("t-a", "thread", "u-main")]), "p-1", { id: "sp-a", name: "Main" }),
+        space(null, "", { id: "sp-b", name: "Release" }),
+        space(null, "", { id: "sp-c", name: "Reviews" }),
+        space(null, "", { id: "sp-d", name: "Infra" }),
+        space(null, "", { id: "sp-e", name: "Docs" }),
+      ]),
+      threads: [
+        ["u-main", "sp-a"],
+        ["ask-b", "sp-b"],
+        ["done-b", "sp-b"],
+        ["done-c", "sp-c"],
+        ["woken-c", "sp-c"],
+        ["ask-d", "sp-d"],
+        ["archived-e", "sp-e"],
+        ["snoozed-e", "sp-e"],
+        ["gone-e", "sp-e"],
+      ].map(([threadId = "", spaceId = ""]) => ({ threadId, spaceId, quick: null, remembered: [], rememberedPaneId: "", info: null })),
+    };
+    const done = { status: "attention", statusReason: "finished" } as const;
+    beforeEach(async () => {
+      setThreads(
+        thread("u-main", done),
+        thread("ask-b", { status: "attention", statusReason: "permission: Bash ls" }),
+        thread("done-b", done),
+        thread("done-c", done),
+        thread("woken-c", { status: "attention", statusReason: "snooze ended" }),
+        thread("ask-d", { status: "attention", statusReason: "question: Which?" }),
+        thread("archived-e", { ...done, archivedAtMs: 1 }),
+        thread("snoozed-e", { ...done, snoozedUntilMs: 9 }),
+        thread("gone-e", { ...done, transcriptMissing: true }),
+      );
+      await seedLayout(FIVE);
+    });
+
+    const mark = (id: string) => {
+      const el = tabOf(id);
+      return {
+        count: within(el).queryByTestId("space-tab-count")?.textContent ?? null,
+        dot: within(el).queryByTestId("space-tab-unread") !== null,
+        // The name's colour and weight are the tab's (the name inherits them).
+        bright: el.classList.contains("text-cf-text") && el.classList.contains("font-medium") && el.dataset.unread === "true",
+      };
+    };
+
+    it.each<["all" | "space", Record<string, { count: string | null; dot: boolean; bright: boolean }>]>([
+      [
+        "all",
+        {
+          "sp-a": { count: null, dot: false, bright: false },
+          "sp-b": { count: null, dot: true, bright: true },
+          "sp-c": { count: null, dot: true, bright: true },
+          "sp-d": { count: null, dot: false, bright: false },
+          "sp-e": { count: null, dot: false, bright: false },
+        },
+      ],
+      [
+        "space",
+        {
+          "sp-a": { count: null, dot: false, bright: false },
+          "sp-b": { count: "1", dot: false, bright: true },
+          "sp-c": { count: null, dot: true, bright: true },
+          "sp-d": { count: "1", dot: false, bright: false },
+          "sp-e": { count: null, dot: false, bright: false },
+        },
+      ],
+    ])("with Needs you scope %s: the dot and a brighter name for unread threads, a count in its place", (v, want) => {
+      scope(v);
+      render(<TopBar />);
+      for (const [id, w] of Object.entries(want)) expect({ id, ...mark(id) }).toEqual({ id, ...w });
+    });
+
+    it("names the dot and gives it no tooltip", () => {
+      render(<TopBar />);
+      const dot = within(tabOf("sp-c")).getByTestId("space-tab-unread");
+      expect(dot.getAttribute("aria-label")).toBe("Finished threads you have not seen");
+      expect(dot.className.split(" ")).toEqual(expect.arrayContaining(["size-1.5", "rounded-full", "bg-cf-success-text"]));
+      expect(dot.closest("[data-slot=tooltip-trigger]")).toBeNull();
+    });
+
+    it("follows the status: opening the space drops its mark, the space left gets its own, a thread seen clears it", async () => {
+      render(<TopBar />);
+      await act(async () => {
+        await seedLayout({ ...FIVE, currentSpaceId: "sp-c", rev: 2 });
+      });
+      expect(mark("sp-c")).toEqual({ count: null, dot: false, bright: false });
+      expect(mark("sp-a")).toEqual({ count: null, dot: true, bright: true });
+      // The daemon clears a finished turn once it is seen: Main has nothing unread left.
+      act(() => {
+        useThreadsStore.setState((s) => ({ byId: { ...s.byId, "u-main": thread("u-main", { statusReason: "at prompt" }) } }));
+      });
+      expect(mark("sp-a")).toEqual({ count: null, dot: false, bright: false });
+    });
+  });
+
   it("draws each space's glyph from its own panes", () => {
     render(<TopBar />);
     expect(tabs().map((t) => within(t).getByTestId("space-icon").getAttribute("data-panes"))).toEqual(["2", "1", "1"]);

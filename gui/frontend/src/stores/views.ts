@@ -14,6 +14,7 @@ import { parsePluginView, showPluginView } from "./pluginPanel";
 import { leaveSubagent } from "./subagentView";
 import { jumpToNeighbour } from "./threadNeighbours";
 import { openNextNeedsPopup } from "./needs";
+import { openNextFinished } from "./finishedNext";
 import { toggleThreadInfo } from "./threadInfoOverlay";
 import { presentPromptHistory } from "./historyComposers";
 import { presentFileFinder, presentTextFinder } from "./fileFinder";
@@ -163,6 +164,10 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "needs.next":
       // thread.needs.next: the Needs you popup of the next thread that waits (nothing when none does).
       openNextNeedsPopup();
+      return true;
+    case "finished.next":
+      // thread.finished.next: the unread thread that changed last, in any space (nothing when none is).
+      openNextFinished();
       return true;
     case "thread-info":
       // view.thread-info: the focused thread's info card, kept per thread (thread.info; its overlay on a narrow pane).

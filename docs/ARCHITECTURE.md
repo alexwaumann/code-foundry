@@ -1009,7 +1009,10 @@ verb in `settings.toml` is reported and dropped, never fatal.
 Outside the shell's table, putting a thread away is one key (`docs/notes/put-away-chords.md`):
 cmd+shift+a is `thread.archive` (it was the Needs-you view action until that became
 `thread.needs.next` on cmd+shift+n), cmd+shift+s `thread.snooze.default` (the setting
-`threads.default_snooze`), cmd+shift+u `thread.unread`. A default given to a chord users could
+`threads.default_snooze`), cmd+shift+u `thread.unread`. cmd+shift+b is
+`thread.finished.next`: the unread thread whose status changed last, in any space, opened
+as a sidebar row's click opens it (the next one when that is the focused thread; nothing
+when none is), presented per window like `thread.needs.next`. A default given to a chord users could
 already bind is marked `Command.KeybindingsYield`: a user's override on it keeps the chord and
 the new command goes without it, reported on its row.
 
@@ -1102,7 +1105,11 @@ the new command goes without it, reported on its row.
   (`TopBar.tsx`) spans the window above the sidebar, not aligned to it, and is its drag band:
   the traffic-light gutter, the app name, the sidebar toggle, the Needs-you control while the
   sidebar is collapsed, back and forward, the **space tabs** (`SpaceTabs.tsx`: a glyph drawn
-  from the space's own tree, its name, how many of its threads need the user; click, rename in
+  from the space's own tree, its name, how many of its threads need the user while Needs you
+  lists only the current space, and, in either scope, a brighter name and a success-coloured
+  dot while the space has unread threads (an unseen finished turn or a call that does not
+  block, `lib/shellSections.ts` `isUnread`; the count takes the dot's place; never on the
+  current tab); click, rename in
   place, drag to reorder, Remove space… through a dialog that moves or archives its threads)
   and "+", and at the right end the **bell** (`components/notifications`: the shown
   notifications' count, its list of cards whose buttons are the `notification.*` commands, and an
@@ -1286,7 +1293,7 @@ the new command goes without it, reported on its row.
   `EmberService.WatchBoard` (`stores/ember.ts`) feeds the row, the chat header and the
   Board while any of them shows (inline for the row alone, core with the chat or the
   Board). cmd+shift+n (`thread.needs.next`) visits Ember first while it waits, then the Needs-you popups; the
-  window title, the Dock badge, Needs you and the space tabs' counts leave it out.
+  window title, the Dock badge, Needs you, the space tabs' counts and marks and cmd+shift+b leave it out.
 * Skills page (`docs/notes/skills-page-redesign.md`, over `docs/notes/skills-4-gui.md`):
   Settings → Skills is a GUI page (`components/settings/guiPages.ts`,
   `components/skill/settings`) on the shared catalog layout (`components/settings/catalog`)

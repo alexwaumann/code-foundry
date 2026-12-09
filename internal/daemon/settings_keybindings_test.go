@@ -107,7 +107,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 // before (cmd+shift+n and cmd+shift+s free, cmd+shift+a reserved and refused): an override
 // that already names one keeps it, and the new default's command goes without that chord (its
 // value reads "none"), with no issue: nothing in the file is ignored. Nothing ends up on two
-// commands.
+// commands. thread.finished.next's cmd+shift+b came later by the same rule.
 func TestPutAwayChordsKeepUserOverrides(t *testing.T) {
 	reg := command.NewRegistry()
 	if err := all.Register(reg, all.Deps{Emitter: &commandtest.Emitter{}}); err != nil {
@@ -118,6 +118,7 @@ func TestPutAwayChordsKeepUserOverrides(t *testing.T) {
 "thread.new" = "cmd+shift+n"
 "view.usage" = "cmd+shift+a"
 "thread.pin" = "cmd+shift+s"
+"thread.fork" = "cmd+shift+b"
 `
 	if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
 		t.Fatal(err)
@@ -132,7 +133,7 @@ func TestPutAwayChordsKeepUserOverrides(t *testing.T) {
 	if is := st.Snapshot().Issues; len(is) != 0 {
 		t.Errorf("issues = %v, want none", is)
 	}
-	for _, name := range []string{"thread.needs.next", "thread.archive", "thread.snooze.default"} {
+	for _, name := range []string{"thread.needs.next", "thread.archive", "thread.snooze.default", "thread.finished.next"} {
 		if v := st.Snapshot().Values[settings.KeybindingKey(name)]; v != settings.KeybindingNone {
 			t.Errorf("%s value = %q, want none", name, v)
 		}
@@ -143,7 +144,7 @@ func TestPutAwayChordsKeepUserOverrides(t *testing.T) {
 			owners[k] = append(owners[k], l.Command.Name)
 		}
 	}
-	for chord, want := range map[string]string{"cmd+shift+n": "thread.new", "cmd+shift+a": "view.usage", "cmd+shift+s": "thread.pin"} {
+	for chord, want := range map[string]string{"cmd+shift+n": "thread.new", "cmd+shift+a": "view.usage", "cmd+shift+s": "thread.pin", "cmd+shift+b": "thread.fork"} {
 		if got := owners[chord]; !slices.Equal(got, []string{want}) {
 			t.Errorf("%s runs %v, want only %s", chord, got, want)
 		}
