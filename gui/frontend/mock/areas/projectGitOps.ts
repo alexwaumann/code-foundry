@@ -13,6 +13,7 @@ import { GitOpKind, GitOpSchema, GitOpState, type GitOp, type GitOpsService } fr
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { HOME, projectFolder } from "../filesystem";
+import { daemonGetenv } from "../daemonEnv";
 import { EDITOR_APPS, type InvokeOut, type OpTarget, type Outcome } from "../gitops";
 import { callerThread, goQuote } from "../invoke";
 import type { MockProject, MockWorktree, World } from "../world";
@@ -336,10 +337,21 @@ function editorArgs(template: readonly string[], file: string, line: number): st
   return argv;
 }
 
+/** guiEditors: the $VISUAL and $EDITOR values worth using from a daemon with no terminal. */
+const GUI_EDITORS = ["code", "code-insiders", "cursor", "zed", "subl", "mate", "windsurf", "idea", "goland", "fleet", "nova", "bbedit", "open"];
+
+/** The editor's lookPath: the CLIs below by name, else the program as exec finds it; undefined when it does not. */
+function lookPath(name: string): string | undefined {
+  if (!name.includes("/") && EDITOR_BINS[name]) return EDITOR_BINS[name];
+  if (execError(name)) return undefined;
+  return name.includes("/") ? name : ((process.env.PATH ?? "").split(delimiter).map((d) => join(d || ".", name)).find((p) => !execError(p)) ?? name);
+}
+
 /**
  * resolveEditor's template, its path left for withPath: the editor command setting (a bare
- * name looked up on PATH), else the first editor CLI on PATH, else the first installed
- * editor app (open -a). The daemon's $VISUAL and $EDITOR are unset in the mock.
+ * name looked up on PATH), else $VISUAL or $EDITOR when it names a GUI editor exec finds
+ * (the daemon's environment: mock/daemonEnv.ts), else the first editor CLI on PATH, else
+ * the first installed editor app (open -a).
  */
 function editorTemplate(world: World): string[] {
   const configured = world.settings.value("gitops.editor_command");
@@ -348,6 +360,17 @@ function editorTemplate(world: World): string[] {
     const bin = argv[0] ?? "";
     if (!bin.includes("/") && EDITOR_BINS[bin]) argv[0] = EDITOR_BINS[bin];
     return argv;
+  }
+  for (const v of ["VISUAL", "EDITOR"]) {
+    let argv: string[];
+    try {
+      argv = splitWords(daemonGetenv(v));
+    } catch {
+      continue;
+    }
+    if (argv.length === 0 || !GUI_EDITORS.includes(base(argv[0] ?? ""))) continue;
+    const p = lookPath(argv[0] ?? "");
+    if (p !== undefined) return [p, ...argv.slice(1)];
   }
   for (const name of DETECT_ORDER) {
     const p = EDITOR_BINS[name];

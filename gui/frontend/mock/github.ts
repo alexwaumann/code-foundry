@@ -413,6 +413,7 @@ export class GhWorld {
       viewer: VIEWER,
       publishGh: this.publishGh,
       findPr: (slug, number) => this.findPr(slug, number),
+      hasRepo: (slug) => this.hasRepo(slug),
       makePr: (slug, number, title, o) => this.pr(slug, number, title, o),
       addAuthored: (pr) => {
         // A poll finds it: the dashboard, then the pull request new in the viewer's scope.
@@ -570,6 +571,14 @@ export class GhWorld {
     const d = this.detail(path, "origin/main", files.map((f) => ({ status: f.added > 0 && f.deleted === 0 ? "A" : "M", ...f })));
     this.details.set(path, { ...d, projectId });
     this.publishProjectEvent({ event: { case: "worktreeDetailUpdated", value: { projectId, path, computedAt: d.computedAt } } });
+  }
+
+  /** Whether the mock's GitHub has the repository: a project's origin, or one a pull request above is in. */
+  hasRepo(slug: string): boolean {
+    const d = this.dashboard;
+    const all = [...d.authored, ...d.reviewRequested, ...d.reviewed, ...d.recentlyMerged, ...[...this.branches.values()].flat(), ...d.projectOpen.pullRequests, ...d.projectMerged.pullRequests];
+    const s = slug.toLowerCase();
+    return this.trackedSlugs().includes(s) || all.some((p) => p.repoSlug.toLowerCase() === s);
   }
 
   /** A pull request any dashboard list or watched branch holds. */

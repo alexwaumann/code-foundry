@@ -204,6 +204,7 @@
  *        subject: N more characters on the newest commit's subject; reset: none)
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, or touch=1: only its time; reset restores the fixtures)
  *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
+ *   POST /__mock/env?VISUAL=…&EDITOR=…            (the daemon's environment: each key set, or unset when empty; reset clears it: mock/daemonEnv.ts)
  *                                                 A plugin's folder is read by plugin.restart and plugin.reload: write its plugin.json
  *                                                 (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
  *   POST /__mock/fs/link?path=…&real=…            (ReadFile says a link leads from the path to real)
@@ -314,7 +315,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
-import { connectNodeAdapter } from "@connectrpc/connect-node";
+import { compressionGzip, connectNodeAdapter } from "@connectrpc/connect-node";
 import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
@@ -351,6 +352,7 @@ import { MockFiles } from "./files";
 import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
+import { resetDaemonEnv, setDaemonEnv } from "./daemonEnv";
 import { holdWait, holdWaits, mockWaits, resetWaits, waitsHeld } from "./bridge";
 import { serveTunnel, streamRefusal, tunnelUpgrade } from "./tunnel";
 import { checkedRpc } from "./requestBody";
@@ -1042,6 +1044,9 @@ async function* tracked<T>(name: string, src: AsyncIterable<T>, onOpen?: () => (
 // A path no route serves: Go's ServeMux 404, as the daemon's mux answers it behind the token.
 const rpc = connectNodeAdapter({
   routes,
+  // connect-go's handler: gzip only (no brotli), whatever the message's size.
+  acceptCompression: [compressionGzip],
+  compressMinBytes: 0,
   fallback: (_req, res) => {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
     res.end("404 page not found\n");
@@ -1840,6 +1845,11 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       resetWaits();
       resetFetches();
       resetMockTheme();
+      resetDaemonEnv();
+      json(res, 200, { ok: true });
+      break;
+    case "POST /__mock/env":
+      setDaemonEnv(q);
       json(res, 200, { ok: true });
       break;
     case "POST /__mock/files": {

@@ -4,10 +4,12 @@
  * "unmarshal message: unmarshal into *codefoundryv1.<Request>: proto: …"; a zero-length one;
  * a binary one that does not parse; and a server stream's envelopes (incomplete, short,
  * compressed, unknown flags, none, more than one). A body that passes goes on to connect-es
- * unchanged. Compressed bodies (Content-Encoding) go on unchecked.
+ * unchanged. Compressed bodies (Content-Encoding) go on unchecked, past gzip's header check.
+ * The response is written as connect-go writes it (mock/daemonResponse.ts).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fromBinary, type DescMessage } from "@bufbuild/protobuf";
+import { asDaemonResponse, endStream, streamHead } from "./daemonResponse";
 import { PROTO_PREFIX, protoJsonError } from "./protoJson";
 import { procedures } from "./procedures";
 
@@ -82,6 +84,15 @@ function streamRefusal(desc: DescMessage, binary: boolean, body: Uint8Array): Re
 
 const HTTP_STATUS: Record<string, number> = { invalid_argument: 400, internal: 500, unimplemented: 501 };
 
+/** The body again, for connect-es to read. */
+function replay(req: IncomingMessage, body: Buffer): void {
+  Object.defineProperty(req, Symbol.asyncIterator, {
+    value: function* () {
+      if (body.length > 0) yield body;
+    },
+  });
+}
+
 async function readAll(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
@@ -93,13 +104,34 @@ async function readAll(req: IncomingMessage): Promise<Buffer> {
  * answered here, as connect-go answers it.
  */
 export async function checkedRpc(req: IncomingMessage, res: ServerResponse, rpc: (req: IncomingMessage, res: ServerResponse) => void): Promise<void> {
+  asDaemonResponse(req, res);
   const path = new URL(req.url ?? "/", "http://mock").pathname;
   const method = req.method === "POST" ? (await procedures).get(path) : undefined;
   const type = (req.headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
   const stream = method?.methodKind === "server_streaming";
   const known = stream ? type === "application/connect+json" || type === "application/connect+proto" : type === "application/json" || type === "application/proto";
-  const encoded = req.headers[stream ? "connect-content-encoding" : "content-encoding"] !== undefined;
-  if (!method || !known || encoded || (method.methodKind !== "unary" && !stream)) {
+  const encoding = req.headers[stream ? "connect-content-encoding" : "content-encoding"];
+  if (method && known && !stream && encoding === "gzip") {
+    // gzip.NewReader's header read: a body too short for it, or one without gzip's magic.
+    let body: Buffer;
+    try {
+      body = await readAll(req);
+    } catch {
+      res.destroy();
+      return;
+    }
+    const bad = body.length > 0 && body.length < 10 ? "unexpected EOF" : body.length >= 10 && (body[0] !== 0x1f || body[1] !== 0x8b) ? "gzip: invalid header" : "";
+    if (bad) {
+      const out = JSON.stringify({ code: "invalid_argument", message: `get decompressor: ${bad}` });
+      res.writeHead(400, { "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(out)) });
+      res.end(out);
+      return;
+    }
+    replay(req, body);
+    rpc(req, res);
+    return;
+  }
+  if (!method || !known || encoding !== undefined || (method.methodKind !== "unary" && !stream)) {
     rpc(req, res);
     return;
   }
@@ -121,31 +153,21 @@ export async function checkedRpc(req: IncomingMessage, res: ServerResponse, rpc:
   if (refused) {
     const json = JSON.stringify({ error: refused });
     if (stream) {
-      const env = Buffer.alloc(5 + Buffer.byteLength(json));
-      env[0] = 2;
-      env.writeUInt32BE(Buffer.byteLength(json), 1);
-      env.write(json, 5);
-      res.writeHead(200, { "Content-Type": type });
-      res.end(env);
+      res.writeHead(200, streamHead(req));
+      res.end(endStream(req, json));
     } else {
       res.writeHead(HTTP_STATUS[refused.code] ?? 500, { "Content-Type": "application/json" });
       res.end(JSON.stringify(refused));
     }
     return;
   }
-  // The body again, for connect-es to read.
-  const replay = body;
-  Object.defineProperty(req, Symbol.asyncIterator, {
-    value: function* () {
-      if (replay.length > 0) yield replay;
-    },
-  });
+  replay(req, body);
   if (stream) {
     // connect-go sends a stream's head at once; connect-node only with its first message, so
-    // a quiet stream would send nothing. The head is always 200 and the content type (errors
-    // travel in the end-stream message, no handler sets a header, nothing is compressed), so
+    // a quiet stream would send nothing. The head is always 200, the content type and the
+    // compression (errors travel in the end-stream message, no handler sets a header), so
     // it goes now and connect-node's own writeHead becomes a no-op.
-    res.writeHead(200, { "Content-Type": type });
+    res.writeHead(200, streamHead(req));
     res.flushHeaders();
     res.writeHead = () => res;
   }

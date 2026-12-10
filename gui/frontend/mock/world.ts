@@ -1161,6 +1161,7 @@ export class World {
       if (text !== null) return { text };
       return f.removed(`${dir}/plugin.json`) ? "nomanifest" : "seed";
     },
+    fileOnDisk: (path) => (this.files?.textOf(path) ?? null) !== null,
     helloShell: () => {
       // owned.shell: the running Clock terminal, else a new one.
       const t =

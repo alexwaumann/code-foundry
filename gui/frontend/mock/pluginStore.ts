@@ -18,6 +18,8 @@
  *
  * The hello demo's own behaviour is mock/plugins.ts; the registry is mock/pluginRegistry.ts.
  */
+import { statSync } from "node:fs";
+import { posix } from "node:path";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -47,7 +49,8 @@ import type { InvokeOut } from "./gitops";
 import { goJSON } from "./goJson";
 import { Hub } from "./hub";
 import { confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./invoke";
-import { loadManifest, type PluginSource } from "./pluginSource";
+import { predicateIssues } from "./pluginPredicate";
+import { loadManifest, readManifest, type PluginSource } from "./pluginSource";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
 import { consentText, describeLine, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, needsConsent, perms, wakeSubscribeLine, type Manifest, type ManifestSurface, type Perms } from "./pluginManifests";
 import { DemoInstance, fuzzControl, HELLO_TERMINAL, HELLO_THREAD, minimalView, simpleView, type DemoAct, type SurfaceUpdateInit } from "./plugins";
@@ -166,6 +169,8 @@ interface MockPlugin {
   install: InstallRecord | null;
   /** The entry's load error: its plugin.json did not load ("manifest: …"); List shows it as the last error. */
   loadErr?: string;
+  /** ParseManifest's warnings for its plugin.json (unknown fields): the first of its Issues. */
+  warnings?: string[];
   /** What the last start's initialize answered; kept while it is down, as startedAt is. */
   caps?: string[];
 }
@@ -226,6 +231,8 @@ export interface PluginDeps {
   endWakes: (plugin: string, display: string, why: string) => number;
   /** What is at a plugin's folder on the mock disk (mock/pluginSource.ts). */
   pluginSource?: (dir: string) => PluginSource;
+  /** Whether the mock disk has a file at the path (POST /__mock/fs/write). */
+  fileOnDisk?: (path: string) => boolean;
   /** The thread store's FirePlugin: the subscriptions to the source whose args match woken; how many. */
   fireWake?: (plugin: string, display: string, source: string, match: Record<string, string>, title: string, payload: unknown) => number;
 }
@@ -296,6 +303,8 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     base(watcher, { pid: 48344, install: reg(FIXTURE_REGISTRY, "0.0.9") }),
     ...fillers.map(([m, source], i) => base(m, { pid: 48400 + i, install: reg(source, m.version) })),
   ];
+  // A plugin that has started keeps what its initialize answered.
+  for (const p of plugins) if (p.protocol) p.caps = ["ping", ...(p.manifest.surfaces.length ? ["surfaces"] : [])];
   const rows = new Map<string, Row>();
   for (const p of plugins) {
     if (!p.enabled) continue;
@@ -516,7 +525,7 @@ export class MockPlugins {
       devPath: p.devPath,
       dir: p.dev ? p.devPath : this.link(p.name),
       lastError: p.loadErr || p.lastError,
-      issues: [],
+      issues: [...(p.warnings ?? []), ...predicateIssues(m)],
       permissions: { ...m.permissions },
       ...(row?.granted ? { granted: { ...row.granted } } : {}),
       ...(row?.consentedAt ? { consentedAt: timestampFromDate(row.consentedAt) } : {}),
@@ -528,7 +537,7 @@ export class MockPlugins {
       restarts: p.restarts,
       protocol: p.protocol,
       // pluginsdk's initialize answer: ping, surfaces when it declares some; kept from the last start.
-      capabilities: p.caps ?? (p.protocol ? ["ping", ...(m.surfaces.length ? ["surfaces"] : [])] : []),
+      capabilities: p.caps ?? [],
       minHostVersion: m.minHostVersion ?? "",
       commands: m.commands.map((c) => ({ name: `plugin.${p.name}.${c.name}`, title: c.title, description: c.description })),
       surfaces: m.surfaces.map((s) => {
@@ -802,14 +811,29 @@ export class MockPlugins {
   // Lifecycle
 
   /** startActor: STARTING, then RUNNING once the plugin answers (the crasher crashes again). */
-  private start(p: MockPlugin): void {
+  private start(p: MockPlugin, retry = false): void {
+    // startActor publishes STARTING (a retry after a crash does not: the actor goes on), the
+    // actor again as it begins (not when once refuses before the process), and once more with
+    // the process's pid.
+    if (!retry) {
+      p.state = PluginState.STARTING;
+      p.lastError = "";
+      p.nextRestartAt = null;
+      p.pid = 0;
+      this.changed(p);
+    }
+    const refused = this.startRefusal(p);
+    if (refused && !refused.endsWith("not found in PATH")) {
+      this.refuseStart(p, `cannot start: ${refused}`);
+      return;
+    }
     p.state = PluginState.STARTING;
-    p.lastError = "";
-    p.nextRestartAt = null;
-    p.pid = 0;
-    // startActor publishes STARTING, the actor again as it begins, and once more with the process's pid.
     this.changed(p);
-    this.changed(p);
+    if (refused) {
+      // childproc.Start looks the program up after the actor said it is starting.
+      this.refuseStart(p, `cannot start: ${refused}`);
+      return;
+    }
     p.pid = 50_000 + Math.floor(Math.random() * 1000);
     this.changed(p);
     this.log(p.name, `starting ${p.name} ${p.manifest.version} (pid ${String(p.pid)})`);
@@ -834,6 +858,65 @@ export class MockPlugins {
     });
   }
 
+  /**
+   * once's checks before the process starts (actor.go): the protocol, then resolveExec (a
+   * path inside the folder: the seeded program, a file on the mock disk, else lstat's error
+   * for the first part the folder lacks), then a bare program on PATH (childproc).
+   */
+  private startRefusal(p: MockPlugin): string {
+    const m = p.manifest;
+    if ((m.protocol ?? 0) !== 1) return `it speaks protocol ${String(m.protocol ?? 0)}, this Code Foundry speaks 1`;
+    const bin = m.exec[0] ?? "";
+    if (bin === "") return "plugin.json has no exec";
+    if (!bin.includes("/")) {
+      const found = (process.env.PATH ?? "").split(":").some((d) => {
+        try {
+          const st = statSync(`${d || "."}/${bin}`);
+          return st.isFile() && (st.mode & 0o111) !== 0;
+        } catch {
+          return false;
+        }
+      });
+      return found ? "" : `plugin ${p.name}: ${goQuote(bin)} not found in PATH`;
+    }
+    const dir = p.dev ? p.devPath : this.link(p.name);
+    const target = posix.join(dir, bin);
+    if (target === dir) return `exec ${bin} is not an executable file`;
+    const seeded = this.packaged.get(p.name)?.exec[0];
+    const program = seeded?.includes("/") ? posix.join(dir, seeded) : "";
+    if (target === program || this.deps.fileOnDisk?.(target)) return "";
+    let at = dir;
+    for (const part of posix.relative(dir, target).split("/")) {
+      at = `${at}/${part}`;
+      if (!program.startsWith(`${at}/`)) break;
+    }
+    return `exec ${bin}: lstat ${at}: no such file or directory`;
+  }
+
+  /** run after a start that cannot succeed: a dev plugin crashed and tried again soon, any other failed. */
+  private refuseStart(p: MockPlugin, msg: string): void {
+    this.log(p.name, msg);
+    p.restarts++;
+    p.pid = 0;
+    p.lastError = msg;
+    if (p.dev) {
+      // backoff(n, 1s, 60s), at most the dev 2s.
+      const delay = Math.min(1000 * 2 ** Math.min(p.restarts - 1, 6), 2000);
+      this.log(p.name, `restarting in ${String(delay / 1000)}s`);
+      p.state = PluginState.CRASHED;
+      p.nextRestartAt = new Date(Date.now() + delay);
+      this.changed(p);
+      this.later(delay, () => {
+        if (this.plugins.get(p.name) === p && p.state === PluginState.CRASHED && p.enabled) this.start(p, true);
+      });
+      return;
+    }
+    this.log(p.name, `failed: run \`code-foundry plugin restart ${p.name}\` to try again`);
+    p.state = PluginState.FAILED;
+    p.nextRestartAt = null;
+    this.changed(p);
+  }
+
   /** stopActor: STOPPING, then `final`. */
   private stop(p: MockPlugin, final: PluginState, then?: () => void, wait = false): void {
     const was = p.state;
@@ -843,6 +926,10 @@ export class MockPlugins {
       this.pluginDown(p);
       this.shutdownLog(p, was);
       this.log(p.name, "stopped");
+    } else if (was === PluginState.CRASHED) {
+      // stopActor: the actor waiting out its backoff is still there, so STOPPING first.
+      p.state = PluginState.STOPPING;
+      this.changed(p);
     }
     const finish = () => {
       p.state = final;
@@ -852,7 +939,7 @@ export class MockPlugins {
       this.pluginDown(p);
       then?.();
     };
-    if (p.state === PluginState.STOPPING && !wait) this.later(STOP_MS, finish);
+    if (p.state === PluginState.STOPPING && was !== PluginState.CRASHED && !wait) this.later(STOP_MS, finish);
     else finish();
   }
 
@@ -916,7 +1003,7 @@ export class MockPlugins {
   }
 
   /** discover's view of p's folder: its manifest and load error, or null when the folder is gone. */
-  private found(p: MockPlugin): { m: Manifest; err: string } | null {
+  private found(p: MockPlugin): { m: Manifest; err: string; warnings?: string[] } | null {
     const dir = p.dev ? p.devPath : this.link(p.name);
     const src = this.deps.pluginSource?.(dir) ?? "seed";
     if (src === "gone") return null;
@@ -931,10 +1018,11 @@ export class MockPlugins {
    * was granted is turned off, and an enabled one starts, or restarts when the package
    * changed (or always, for a Restart).
    */
-  private reapply(p: MockPlugin, f: { m: Manifest; err: string }, restart: boolean): void {
+  private reapply(p: MockPlugin, f: { m: Manifest; err: string; warnings?: string[] }, restart: boolean): void {
     const changed = JSON.stringify(p.manifest) !== JSON.stringify(f.m) || !p.loadErr !== !f.err;
     p.manifest = f.m;
     p.loadErr = f.err;
+    p.warnings = f.warnings ?? [];
     const running = p.state === PluginState.RUNNING || p.state === PluginState.STARTING || p.state === PluginState.CRASHED;
     this.changed(p);
     if (f.err) {
@@ -1171,11 +1259,12 @@ export class MockPlugins {
   }
 
   /** A folder plugin dev and a folder install link: absolute, inside home, outside the plugins folder, with a plugin.json. */
-  private devManifest(dir: string): { real: string; m: Manifest } {
+  private devManifest(dir: string): { real: string; m: Manifest; warnings: string[] } {
     const real = dir.replace(/\/+$/, "") || "/";
     // filepath.EvalSymlinks first: a folder the fake home does not have is no folder.
     const inHome = real === HOME || real.startsWith(`${HOME}/`);
-    if (inHome && !devFolder(real) && !folderInfo(real)) throw invalid(`lstat ${real}: no such file or directory`);
+    const src = this.deps.pluginSource?.(real) ?? "seed";
+    if (inHome && (src === "gone" || (!devFolder(real) && !folderInfo(real) && typeof src !== "object"))) throw invalid(`lstat ${real}: no such file or directory`);
     if (!inHome) throw invalid(`${real} is outside your home directory`);
     const plugins = this.dirs().pluginsDir;
     if (real === plugins) throw invalid(`${real} is the plugins folder; point at a plugin's own folder outside it`);
@@ -1185,9 +1274,15 @@ export class MockPlugins {
         `${real} is inside the plugins folder, so it already runs as the installed package ${pkg} (code-foundry plugin restart ${pkg} picks up a rebuild); to develop it as a dev plugin, move it out of ${plugins} first`,
       );
     }
-    const m = devFolder(real);
+    // A plugin.json written on the mock disk is read as readManifest reads it.
+    if (typeof src === "object") {
+      const r = readManifest(src.text);
+      if (r.err) throw invalid(`${real}: ${r.err}`);
+      return { real, m: r.m, warnings: r.warnings };
+    }
+    const m = src === "nomanifest" ? undefined : devFolder(real);
     if (!m) throw invalid(`${real}: read plugin.json: stat ${real}/plugin.json: no such file or directory`);
-    return { real, m };
+    return { real, m, warnings: [] };
   }
 
   /** Puts a manifest in place under its name, as a dev link (from) or a package. */
@@ -1213,6 +1308,7 @@ export class MockPlugins {
     };
     p.manifest = m;
     p.loadErr = "";
+    p.warnings = [];
     this.packaged.set(m.name, m);
     this.away.delete(m.name);
     p.dev = dev !== "";
@@ -1239,8 +1335,9 @@ export class MockPlugins {
       return;
     }
     if (this.needs(p)) {
+      // stopActor waits for the actor before the entry takes the saved row (enabled off).
+      this.stop(p, PluginState.DISABLED, undefined, true);
       p.enabled = false;
-      this.stop(p, PluginState.DISABLED);
       this.forget(p, "the plugin was disabled: its permissions changed");
       p.disabledReason = "its permissions changed: enable it again to review them";
       this.log(p.name, "disabled: the manifest asks for permissions that were not granted");
@@ -1256,7 +1353,7 @@ export class MockPlugins {
     o: { consent: boolean; dryRun: boolean; force: boolean; shown?: string; watch?: boolean; build?: string },
   ): { plugin: PluginInit; needsConsent?: boolean; consentText?: string; removedThreadIds?: string[] } {
     if (!dir.startsWith("/")) throw invalid(`${q(dir)} is not an absolute path`);
-    const { real, m } = this.devManifest(dir);
+    const { real, m, warnings } = this.devManifest(dir);
     const name = m.name;
     const cur = this.plugins.get(name);
     if (cur && !cur.dev && !o.force) throw precondition(`a plugin named ${name} is installed at ${this.link(name)}; --force replaces it with a link to ${real}`);
@@ -1273,7 +1370,7 @@ export class MockPlugins {
     if (o.dryRun || (needs && !o.consent)) {
       const shown = cur ? this.msg(cur) : undefined;
       return {
-        plugin: { ...(shown ?? {}), name, dir: real, dev: true, devPath: real, version: m.version, displayName: displayName(m), state: cur?.state ?? PluginState.DISABLED, enabled: cur?.enabled ?? false, needsConsent: needs },
+        plugin: { ...(shown ?? {}), name, dir: real, dev: true, devPath: real, version: m.version, displayName: displayName(m), state: cur?.state ?? PluginState.DISABLED, enabled: cur?.enabled ?? false, needsConsent: needs, issues: warnings },
         needsConsent: needs,
         consentText: text,
       };
@@ -1281,6 +1378,7 @@ export class MockPlugins {
     if (needs && o.shown && confirmDigestOf(text) !== o.shown) throw precondition(`plugin ${name}: its permissions changed since you were asked; review them again`);
     const claimed = this.claim(name, origin, o.force);
     const p = this.place(m, real, { kind: "path", source: real, version: m.version, sha256: "", installedAt: new Date() });
+    p.warnings = warnings;
     if (o.watch !== undefined) {
       p.devWatch = o.watch;
       this.log(name, o.watch ? `watching ${real} (build: ${devBuildCommand(o.build ?? p.devBuild)})` : "stopped watching");
@@ -1376,17 +1474,18 @@ export class MockPlugins {
 
   /** installLink: a folder install, linked like plugin dev but not enabled unless asked. */
   private installLink(dir: string, req: { ref: string; force: boolean; enable: boolean; consent: boolean }): InstallInit {
-    const { real, m } = this.devManifest(dir);
+    const { real, m, warnings } = this.devManifest(dir);
     const name = m.name;
     const cur = this.plugins.get(name);
     if (cur && !cur.dev && !req.force) throw precondition(`plugin ${name} is installed at ${this.link(name)}; --force replaces it with a link to ${real}`);
     const took = this.claim(name, `path:${real}`, req.force);
     const previous = cur?.manifest.version ?? "";
     const p = this.place(m, real, { kind: "path", source: real, version: m.version, sha256: "", installedAt: new Date() });
+    p.warnings = warnings;
     this.apply(p);
     this.log(name, `linked ${real} as a dev plugin`);
     this.registry.progress(req.ref, name, m.version, PluginInstallPhase.DONE, `linked ${real}`);
-    return this.finish(took ? { ...req, consent: false } : req, { kind: "path", source: real, version: m.version, previousVersion: previous, changed: true, warnings: took ? [took.warning] : [], removedThreadIds: took?.removed ?? [] }, name);
+    return this.finish(took ? { ...req, consent: false } : req, { kind: "path", source: real, version: m.version, previousVersion: previous, changed: true, warnings: [...warnings, ...(took ? [took.warning] : [])], removedThreadIds: took?.removed ?? [] }, name);
   }
 
   /** finishLocked: enable when asked (with the install's consent), then the response. */

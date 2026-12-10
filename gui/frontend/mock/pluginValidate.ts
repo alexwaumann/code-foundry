@@ -1,0 +1,624 @@
+/**
+ * pluginsdk's ParseManifest and Manifest.Validate (pluginsdk/manifest.go, wake.go), as the
+ * plugin store runs them on a plugin.json the mock disk holds:
+ *
+ * - encoding/json's decode into the Manifest struct: keys matched exactly, else without
+ *   case (bytes.EqualFold), null leaving a field as it was, and the first type error in the
+ *   document's order worded as json.UnmarshalTypeError words it (`cannot unmarshal number
+ *   1.5 into Go struct field CommandSpec.commands.timeoutSeconds of type int`);
+ * - the unknown-field warnings ParseManifest lists ("commands[1].args[0].hint: unknown field");
+ * - every check of Validate, joined as errors.Join joins them.
+ *
+ * The text's syntax is checked first (mock/pluginSource.ts), so the reader here trusts it.
+ */
+import { goQuote } from "./invoke";
+
+type J = { k: "null" } | { k: "bool"; v: boolean } | { k: "number"; lit: string } | { k: "string"; v: string } | { k: "array"; v: J[] } | { k: "object"; v: [string, J][] };
+
+/** Reads one JSON value whose syntax is already known to be good. */
+function readJSON(text: string): J {
+  let i = 0;
+  const ws = () => {
+    while (i < text.length && " \t\r\n".includes(text[i] ?? "")) i++;
+  };
+  const str = (): string => {
+    const start = i;
+    i++;
+    while (text[i] !== '"') i += text[i] === "\\" ? 2 : 1;
+    i++;
+    const s = JSON.parse(text.slice(start, i)) as string;
+    // A lone surrogate escape decodes to U+FFFD, as encoding/json decodes it.
+    return s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD");
+  };
+  const value = (): J => {
+    ws();
+    const c = text[i];
+    if (c === "{") {
+      i++;
+      const v: [string, J][] = [];
+      ws();
+      if (text[i] === "}") {
+        i++;
+        return { k: "object", v };
+      }
+      for (;;) {
+        ws();
+        const key = str();
+        ws();
+        i++; // :
+        v.push([key, value()]);
+        ws();
+        if (text[i++] === "}") return { k: "object", v };
+      }
+    }
+    if (c === "[") {
+      i++;
+      const v: J[] = [];
+      ws();
+      if (text[i] === "]") {
+        i++;
+        return { k: "array", v };
+      }
+      for (;;) {
+        v.push(value());
+        ws();
+        if (text[i++] === "]") return { k: "array", v };
+      }
+    }
+    if (c === '"') return { k: "string", v: str() };
+    if (text.startsWith("true", i)) {
+      i += 4;
+      return { k: "bool", v: true };
+    }
+    if (text.startsWith("false", i)) {
+      i += 5;
+      return { k: "bool", v: false };
+    }
+    if (text.startsWith("null", i)) {
+      i += 4;
+      return { k: "null" };
+    }
+    const m = /^-?\d+(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i));
+    i += m?.[0].length ?? 1;
+    return { k: "number", lit: m?.[0] ?? "" };
+  };
+  return value();
+}
+
+// -------------------------------------------------------------------------------------
+// The Manifest struct as encoding/json sees it
+
+type Ty = "string" | "int" | "bool" | { list: Ty } | { struct: string };
+
+const S = (s: string): Ty => ({ struct: s });
+const L = (t: Ty): Ty => ({ list: t });
+
+/** Each struct's fields: JSON name and type, in declaration order. */
+const STRUCTS: Record<string, [string, Ty][]> = {
+  Manifest: [
+    ["name", "string"],
+    ["displayName", "string"],
+    ["version", "string"],
+    ["description", "string"],
+    ["protocol", "int"],
+    ["minHostVersion", "string"],
+    ["exec", L("string")],
+    ["permissions", S("Permissions")],
+    ["commands", L(S("CommandSpec"))],
+    ["surfaces", L(S("SurfaceSpec"))],
+    ["wakes", L(S("WakeSpec"))],
+  ],
+  Permissions: [
+    ["commands", L("string")],
+    ["events", L("string")],
+    ["threadStatus", "bool"],
+    ["sessionEnv", "bool"],
+    ["secrets", "bool"],
+    ["threads", "bool"],
+    ["terminals", "bool"],
+    ["api", "bool"],
+    ["notifications", "bool"],
+  ],
+  CommandSpec: [
+    ["name", "string"],
+    ["title", "string"],
+    ["description", "string"],
+    ["when", "string"],
+    ["confirm", "string"],
+    ["timeoutSeconds", "int"],
+    ["args", L(S("ArgSpec"))],
+  ],
+  ArgSpec: [
+    ["name", "string"],
+    ["type", "string"],
+    ["description", "string"],
+    ["required", "bool"],
+    ["enum", L("string")],
+    ["default", "string"],
+    ["positional", "bool"],
+    ["context", "string"],
+  ],
+  SurfaceSpec: [
+    ["id", "string"],
+    ["title", "string"],
+    ["icon", "string"],
+    ["scope", "string"],
+    ["placement", L("string")],
+    ["when", "string"],
+  ],
+  WakeSpec: [
+    ["name", "string"],
+    ["title", "string"],
+    ["description", "string"],
+    ["args", L(S("WakeArgSpec"))],
+    ["scope", "string"],
+  ],
+  WakeArgSpec: [
+    ["name", "string"],
+    ["type", "string"],
+    ["description", "string"],
+    ["required", "bool"],
+    ["enum", L("string")],
+    ["default", "string"],
+    ["context", "string"],
+  ],
+};
+
+/** reflect.Type.String of a field's type. */
+function goType(t: Ty): string {
+  if (typeof t === "string") return t;
+  if ("list" in t) return `[]${goType(t.list)}`;
+  return `pluginsdk.${t.struct}`;
+}
+
+/** bytes.EqualFold of a key and an ASCII field name: ſ folds to s and the Kelvin sign to k. */
+function fold(s: string): string {
+  return s.replaceAll("ſ", "s").replaceAll("\u212a", "k").toLowerCase();
+}
+
+const INT64_MIN = -(2n ** 63n);
+const INT64_MAX = 2n ** 63n - 1n;
+
+class TypeError_ extends Error {}
+
+/**
+ * decode of v into t: the value with the struct's JSON names, or the first
+ * UnmarshalTypeError. where is "Go value" at the top, else "Go struct field <Struct>.<path>".
+ */
+function decode(v: J, t: Ty, where: string): unknown {
+  const fail = (what: string): never => {
+    throw new TypeError_(`json: cannot unmarshal ${what} into ${where} of type ${goType(t)}`);
+  };
+  if (v.k === "null") return undefined;
+  if (t === "string") return v.k === "string" ? v.v : fail(v.k);
+  if (t === "bool") return v.k === "bool" ? v.v : fail(v.k);
+  if (t === "int") {
+    if (v.k !== "number") return fail(v.k);
+    if (!/^-?\d+$/.test(v.lit)) return fail(`number ${v.lit}`);
+    const n = BigInt(v.lit);
+    if (n < INT64_MIN || n > INT64_MAX) return fail(`number ${v.lit}`);
+    return Number(n);
+  }
+  if ("list" in t) {
+    if (v.k !== "array") return fail(v.k);
+    // An element's error names the list's field, with the element's type.
+    return v.v.map((e) => (e.k === "null" ? zero(t.list) : decode(e, t.list, where)));
+  }
+  if (v.k !== "object") return fail(v.k);
+  const fields = STRUCTS[t.struct] ?? [];
+  const struct = t.struct;
+  const path = where.startsWith("Go struct field ") ? `${where.slice(where.indexOf(".") + 1)}.` : "";
+  // Every field is there, as in a Go struct: its zero value until the JSON sets it.
+  const out = zero(t) as Record<string, unknown>;
+  for (const [key, val] of v.v) {
+    const f = fields.find(([n]) => n === key) ?? fields.find(([n]) => fold(n) === fold(key));
+    if (!f) continue;
+    const got = decode(val, f[1], `Go struct field ${struct}.${path}${f[0]}`);
+    if (got !== undefined) out[f[0]] = got;
+  }
+  return out;
+}
+
+/** The type's zero value (a nil list reads as an empty one). */
+function zero(t: Ty): unknown {
+  if (t === "string") return "";
+  if (t === "int") return 0;
+  if (t === "bool") return false;
+  if ("list" in t) return [];
+  return Object.fromEntries((STRUCTS[t.struct] ?? []).map(([n, ft]) => [n, zero(ft)]));
+}
+
+// -------------------------------------------------------------------------------------
+// ParseManifest's unknown-field warnings
+
+/** json.Unmarshal into map[string]json.RawMessage: the object's keys, the last of equal ones winning. */
+function rawMap(v: J | undefined): Map<string, J> | null {
+  if (!v) return null;
+  if (v.k === "null") return new Map();
+  if (v.k !== "object") return null;
+  return new Map(v.v);
+}
+
+function byteSort(a: string, b: string): number {
+  return Buffer.compare(Buffer.from(a), Buffer.from(b));
+}
+
+function unknownFields(prefix: string, raw: Map<string, J>, struct: string): string[] {
+  const known = (STRUCTS[struct] ?? []).map(([n]) => n);
+  return [...raw.keys()]
+    .filter((k) => !known.includes(k))
+    .map((k) => `${prefix}${k}: unknown field`)
+    .sort(byteSort);
+}
+
+function unknownIn(prefix: string, v: J | undefined, struct: string): string[] {
+  const raw = rawMap(v);
+  return raw ? unknownFields(`${prefix}.`, raw, struct) : [];
+}
+
+function unknownInList(prefix: string, v: J | undefined, struct: string): string[] {
+  if (!v || v.k !== "array") return [];
+  return v.v.flatMap((item, i) => unknownIn(`${prefix}[${String(i)}]`, item, struct));
+}
+
+function warningsOf(top: J): string[] {
+  const raw = rawMap(top);
+  if (!raw) return [];
+  const out = unknownFields("", raw, "Manifest");
+  if (raw.has("permissions")) out.push(...unknownIn("permissions", raw.get("permissions"), "Permissions"));
+  out.push(...unknownInList("commands", raw.get("commands"), "CommandSpec"));
+  out.push(...unknownInList("surfaces", raw.get("surfaces"), "SurfaceSpec"));
+  out.push(...unknownInList("wakes", raw.get("wakes"), "WakeSpec"));
+  // json.Unmarshal into []map[string]json.RawMessage: every element an object (or null).
+  const each = (key: string, struct: string) => {
+    const v = raw.get(key);
+    if (v?.k !== "array" || !v.v.every((e) => e.k === "object" || e.k === "null")) return;
+    v.v.forEach((e, i) => out.push(...unknownInList(`${key}[${String(i)}].args`, rawMap(e)?.get("args"), struct)));
+  };
+  each("wakes", "WakeArgSpec");
+  each("commands", "ArgSpec");
+  return out;
+}
+
+// -------------------------------------------------------------------------------------
+// Validate
+
+interface Arg {
+  name?: string;
+  type?: string;
+  description?: string;
+  required?: boolean;
+  enum?: string[];
+  default?: string;
+  positional?: boolean;
+  context?: string;
+}
+interface Cmd {
+  name?: string;
+  title?: string;
+  description?: string;
+  when?: string;
+  confirm?: string;
+  timeoutSeconds?: number;
+  args?: Arg[];
+}
+interface Surf {
+  id?: string;
+  title?: string;
+  icon?: string;
+  scope?: string;
+  placement?: string[];
+  when?: string;
+}
+interface Wake {
+  name?: string;
+  title?: string;
+  description?: string;
+  args?: Arg[];
+  scope?: string;
+}
+/** The decoded manifest: every field, its zero value unless the JSON set it. */
+export interface DecodedManifest {
+  name?: string;
+  displayName?: string;
+  version?: string;
+  description?: string;
+  protocol?: number;
+  minHostVersion?: string;
+  exec?: string[];
+  permissions?: { commands?: string[]; events?: string[] } & Record<string, unknown>;
+  commands?: Cmd[];
+  surfaces?: Surf[];
+  wakes?: Wake[];
+}
+
+const NAME = "^[a-z0-9][a-z0-9-]{0,63}$";
+const WAKE_NAME = "^[a-z0-9-]{1,64}$";
+const SEGMENT = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const CMD_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$/;
+const GLOB = /^[a-z0-9*-]+(\.[a-z0-9*-]+)*$/;
+const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const PLACEHOLDER = /\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}/g;
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
+const RESERVED = ["list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev", "reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new", "removals"];
+const RESERVED_ARGS = ["json", "help", "h", "yes", "context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace"];
+const EVENT_SOURCES = ["project", "workspace", "threads", "thread", "gh", "gitops", "settings", "update", "action", "plugin"];
+const MAX_DISPLAY_NAME = 60;
+const MAX_DESCRIPTION = 300;
+const MAX_TITLE = 80;
+const MAX_COMMANDS = 100;
+const MAX_SURFACES = 20;
+const MAX_TIMEOUT = 600;
+const MAX_WAKES = 50;
+const MAX_WAKE_ARGS = 16;
+const MAX_WAKE_ARG_LEN = 512;
+
+const runes = (s: string | undefined) => Array.from(s ?? "").length;
+
+/** strconv.ParseBool. */
+function parseBool(v: string): boolean {
+  return ["1", "t", "T", "TRUE", "true", "True", "0", "f", "F", "FALSE", "false", "False"].includes(v);
+}
+
+/** strconv.Atoi on a 64-bit int. */
+function atoi(v: string): boolean {
+  if (!/^[+-]?\d+$/.test(v)) return false;
+  const n = BigInt(v.replace(/^\+/, ""));
+  return n >= INT64_MIN && n <= INT64_MAX;
+}
+
+/** parseArgValue. */
+function argValueError(t: string, en: string[], v: string): string {
+  switch (t) {
+    case "bool":
+      return parseBool(v) ? "" : `want true or false, got ${goQuote(v)}`;
+    case "int":
+      return atoi(v) ? "" : `want an integer, got ${goQuote(v)}`;
+    case "enum":
+      return en.includes(v) ? "" : `want one of ${en.join(", ")}, got ${goQuote(v)}`;
+    case "path":
+      return v === "~" || v.startsWith("~/") || v.startsWith("/") ? "" : `want an absolute path or one under ~/, got ${goQuote(v)}`;
+  }
+  return "";
+}
+
+const UNITS: Record<string, bigint> = { ns: 1n, us: 1000n, "µs": 1000n, "μs": 1000n, ms: 1000000n, s: 1000000000n, m: 60000000000n, h: 3600000000000n };
+const MAX_U = 1n << 63n;
+
+/** time.ParseDuration's answer is a duration over zero. */
+function positiveDuration(orig: string): boolean {
+  let s = orig;
+  let neg = false;
+  if (s.startsWith("-") || s.startsWith("+")) {
+    neg = s.startsWith("-");
+    s = s.slice(1);
+  }
+  if (s === "0" || s === "") return false;
+  let d = 0n;
+  const digit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9";
+  while (s !== "") {
+    if (!(s[0] === "." || digit(s[0]))) return false;
+    let i = 0;
+    let v = 0n;
+    for (; i < s.length && digit(s[i]); i++) {
+      if (v > MAX_U / 10n) return false;
+      v = v * 10n + BigInt(Number(s[i]));
+      if (v > MAX_U) return false;
+    }
+    const pre = i > 0;
+    s = s.slice(i);
+    let post = false;
+    let f = 0n;
+    let scale = 1;
+    if (s.startsWith(".")) {
+      s = s.slice(1);
+      let j = 0;
+      let overflow = false;
+      for (; j < s.length && digit(s[j]); j++) {
+        if (overflow) continue;
+        if (f > (MAX_U - 1n) / 10n) {
+          overflow = true;
+          continue;
+        }
+        const y = f * 10n + BigInt(Number(s[j]));
+        if (y > MAX_U) {
+          overflow = true;
+          continue;
+        }
+        f = y;
+        scale *= 10;
+      }
+      post = j > 0;
+      s = s.slice(j);
+    }
+    if (!pre && !post) return false;
+    let u = 0;
+    while (u < s.length && s[u] !== "." && !digit(s[u])) u++;
+    if (u === 0) return false;
+    const unit = UNITS[s.slice(0, u)];
+    s = s.slice(u);
+    if (unit === undefined) return false;
+    if (v > MAX_U / unit) return false;
+    v *= unit;
+    if (f > 0n) {
+      v += BigInt(Math.trunc(Number(f) * (Number(unit) / scale)));
+      if (v > MAX_U) return false;
+    }
+    d += v;
+    if (d > MAX_U) return false;
+  }
+  if (neg) return false;
+  return d > 0n && d <= MAX_U - 1n;
+}
+
+/** validateExec. */
+function execError(argv: string[]): string {
+  const p = argv[0] ?? "";
+  if (argv.length === 0 || p.trim() === "") return "required: the argv to start";
+  if (!p.includes("/")) return "";
+  if (p.startsWith("/") || p.startsWith("~")) return `${goQuote(p)} must be relative to the package directory`;
+  const parts: string[] = [];
+  for (const s of p.split("/")) {
+    if (s === "" || s === ".") continue;
+    if (s === ".." && parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop();
+    else parts.push(s);
+  }
+  if (parts[0] === "..") return `${goQuote(p)} leaves the package directory`;
+  return "";
+}
+
+/** ArgSpec.validate. */
+function argError(a: Arg): string {
+  const name = a.name ?? "";
+  const t = a.type || "string";
+  const en = a.enum ?? [];
+  const def = a.default ?? "";
+  const ctx = a.context ?? "";
+  if (!SEGMENT.test(name)) return `name ${goQuote(name)} must be kebab-case`;
+  if (RESERVED_ARGS.includes(name)) return `name ${goQuote(name)} is reserved for a CLI flag`;
+  if (!["string", "bool", "int", "enum", "path"].includes(t)) return `unknown type ${goQuote(a.type ?? "")}`;
+  if (t === "enum" && en.length === 0) return "an enum arg needs values";
+  if (t !== "enum" && en.length > 0) return "enum values on a non-enum arg";
+  if (a.required && def !== "") return "a required arg cannot have a default";
+  if (ctx !== "" && !["thread", "project", "worktree", "terminal"].includes(ctx)) return `unknown context ${goQuote(ctx)}`;
+  if (ctx !== "" && t !== "string" && t !== "path") return "a context arg must be a string or a path";
+  if (t === "enum" && def !== "" && !en.includes(def)) return `default ${goQuote(def)} is not one of the values`;
+  if (def !== "") {
+    const e = argValueError(t, en, def);
+    if (e) return `default: ${e}`;
+  }
+  return "";
+}
+
+/** WakeArgSpec.Check. */
+function wakeValueError(t: string, en: string[], v: string): string {
+  if (v === "") return "empty value";
+  if (Buffer.byteLength(v) > MAX_WAKE_ARG_LEN) return `longer than ${String(MAX_WAKE_ARG_LEN)} bytes`;
+  if (/[\n\r]/.test(v)) return "more than one line";
+  if (t === "duration") return positiveDuration(v) ? "" : `want a duration over zero (10s, 1m30s), got ${goQuote(v)}`;
+  return argValueError(t, en, v);
+}
+
+/** WakeArgSpec.validate. */
+function wakeArgError(a: Arg): string {
+  const name = a.name ?? "";
+  const t = a.type || "string";
+  const en = a.enum ?? [];
+  const def = a.default ?? "";
+  const ctx = a.context ?? "";
+  if (!SEGMENT.test(name)) return `name ${goQuote(name)} must be kebab-case`;
+  if (!["string", "int", "bool", "enum", "duration"].includes(t)) return `unknown type ${goQuote(a.type ?? "")} (string, int, bool, enum or duration)`;
+  if (t === "enum" && en.length === 0) return "an enum arg needs values";
+  if (t !== "enum" && en.length > 0) return "enum values on a non-enum arg";
+  if (a.required && def !== "") return "a required arg cannot have a default";
+  if (ctx !== "" && !["thread", "pr", "project"].includes(ctx)) return `unknown context ${goQuote(ctx)} (thread, pr or project)`;
+  if (ctx !== "" && t !== "string") return "a context arg must be a string";
+  if (runes(a.description) > MAX_DESCRIPTION) return `description longer than ${String(MAX_DESCRIPTION)} characters`;
+  if (def !== "") {
+    const e = wakeValueError(t, en, def);
+    if (e) return `default: ${e}`;
+  }
+  return "";
+}
+
+/** Manifest.Validate: one line per problem, in Validate's order. */
+export function validateManifest(m: DecodedManifest): string[] {
+  const errs: string[] = [];
+  const bad = (field: string, msg: string) => errs.push(`${field}: ${msg}`);
+  const name = m.name ?? "";
+  const commands = m.commands ?? [];
+  const surfaces = m.surfaces ?? [];
+  if (!new RegExp(NAME).test(name)) bad("name", `${goQuote(name)} must match ${NAME}`);
+  else if (RESERVED.includes(name)) bad("name", `${goQuote(name)} is reserved (a plugin.* verb)`);
+  else if ((commands.length > 0 || surfaces.length > 0) && !SEGMENT.test(name))
+    bad("name", `${goQuote(name)} cannot carry commands or surfaces: a command segment starts with a letter and has no double or trailing hyphen`);
+  if (!SEMVER.test(m.version ?? "")) bad("version", `${goQuote(m.version ?? "")} is not a semantic version (1.2.3, no leading v)`);
+  if (m.minHostVersion && !SEMVER.test(m.minHostVersion)) bad("minHostVersion", `${goQuote(m.minHostVersion)} is not a semantic version (0.31.0, no leading v)`);
+  if (runes(m.displayName) > MAX_DISPLAY_NAME) bad("displayName", `longer than ${String(MAX_DISPLAY_NAME)} characters`);
+  if (runes(m.description) > MAX_DESCRIPTION) bad("description", `longer than ${String(MAX_DESCRIPTION)} characters`);
+  if ((m.protocol ?? 0) < 1) bad("protocol", "must be a protocol major (1)");
+  const ex = execError(m.exec ?? []);
+  if (ex) bad("exec", ex);
+  (m.permissions?.commands ?? []).forEach((g, i) => {
+    if (!GLOB.test(g)) bad(`permissions.commands[${String(i)}]`, `${goQuote(g)} is not a command glob`);
+  });
+  (m.permissions?.events ?? []).forEach((s, i) => {
+    if (!EVENT_SOURCES.includes(s)) bad(`permissions.events[${String(i)}]`, `unknown event source ${goQuote(s)} (one of ${EVENT_SOURCES.join(", ")})`);
+  });
+  if (commands.length > MAX_COMMANDS) bad("commands", `more than ${String(MAX_COMMANDS)}`);
+  const seen = new Set<string>();
+  commands.forEach((c, i) => {
+    const f = `commands[${String(i)}]`;
+    const cn = c.name ?? "";
+    if (!CMD_NAME.test(cn)) bad(`${f}.name`, `${goQuote(cn)} must be dotted kebab-case segments`);
+    else if (cn === "show" || cn.startsWith("show.")) bad(`${f}.name`, `${goQuote(cn)} is reserved for surfaces`);
+    else if (seen.has(cn)) bad(`${f}.name`, `${goQuote(cn)} declared twice`);
+    seen.add(cn);
+    if (!c.title || runes(c.title) > MAX_TITLE) bad(`${f}.title`, `required, at most ${String(MAX_TITLE)} characters`);
+    const to = c.timeoutSeconds ?? 0;
+    if (to < 0 || to > MAX_TIMEOUT) bad(`${f}.timeoutSeconds`, `must be 0 (default 30) to ${String(MAX_TIMEOUT)}`);
+    const args = new Set<string>();
+    (c.args ?? []).forEach((a, j) => {
+      const af = `${f}.args[${String(j)}]`;
+      const e = argError(a);
+      if (e) bad(af, e);
+      if (args.has(a.name ?? "")) bad(`${af}.name`, `${goQuote(a.name ?? "")} declared twice`);
+      args.add(a.name ?? "");
+    });
+    for (const ph of (c.confirm ?? "").matchAll(PLACEHOLDER)) {
+      if (!args.has(ph[1] ?? "")) bad(`${f}.confirm`, `names unknown arg ${goQuote(ph[1] ?? "")}`);
+    }
+  });
+  if (surfaces.length > MAX_SURFACES) bad("surfaces", `more than ${String(MAX_SURFACES)}`);
+  const ids = new Set<string>();
+  surfaces.forEach((s, i) => {
+    const f = `surfaces[${String(i)}]`;
+    const id = s.id ?? "";
+    if (!SEGMENT.test(id)) bad(`${f}.id`, `${goQuote(id)} must be kebab-case`);
+    else if (ids.has(id)) bad(`${f}.id`, `${goQuote(id)} declared twice`);
+    ids.add(id);
+    if (!s.title || runes(s.title) > MAX_TITLE) bad(`${f}.title`, `required, at most ${String(MAX_TITLE)} characters`);
+    if (s.icon && !ICON.test(s.icon)) bad(`${f}.icon`, `${goQuote(s.icon)} is not a lucide icon name`);
+    if (s.scope && !["global", "thread", "project", "worktree", "pr"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);
+    for (const p of s.placement ?? []) if (p !== "panel" && p !== "settings") bad(`${f}.placement`, `unknown placement ${goQuote(p)}`);
+  });
+  const wakes = m.wakes ?? [];
+  if (wakes.length > MAX_WAKES) bad("wakes", `more than ${String(MAX_WAKES)}`);
+  const names = new Set<string>();
+  wakes.forEach((w, i) => {
+    const f = `wakes[${String(i)}]`;
+    const wn = w.name ?? "";
+    if (!new RegExp(WAKE_NAME).test(wn)) bad(`${f}.name`, `${goQuote(wn)} must match ${WAKE_NAME}`);
+    else if (names.has(wn)) bad(`${f}.name`, `${goQuote(wn)} declared twice`);
+    names.add(wn);
+    if (!w.title || runes(w.title) > MAX_TITLE) bad(`${f}.title`, `required, at most ${String(MAX_TITLE)} characters`);
+    if (runes(w.description) > MAX_DESCRIPTION) bad(`${f}.description`, `longer than ${String(MAX_DESCRIPTION)} characters`);
+    if (w.scope && !["global", "thread", "pr", "project"].includes(w.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(w.scope)} (global, thread, pr or project)`);
+    const args = w.args ?? [];
+    if (args.length > MAX_WAKE_ARGS) bad(`${f}.args`, `more than ${String(MAX_WAKE_ARGS)}`);
+    const seenArgs = new Set<string>();
+    args.forEach((a, j) => {
+      const af = `${f}.args[${String(j)}]`;
+      const e = wakeArgError(a);
+      if (e) bad(af, e);
+      if (seenArgs.has(a.name ?? "")) bad(`${af}.name`, `${goQuote(a.name ?? "")} declared twice`);
+      seenArgs.add(a.name ?? "");
+    });
+  });
+  return errs;
+}
+
+/**
+ * ParseManifest of a text whose JSON syntax is good: the decoded manifest and its
+ * warnings, or encoding/json's type error (`json: cannot unmarshal …`).
+ */
+export function parseManifest(text: string): { ok: true; m: DecodedManifest; warnings: string[] } | { ok: false; err: string } {
+  const top = readJSON(text);
+  try {
+    const m = (decode(top, S("Manifest"), "Go value") ?? {}) as DecodedManifest;
+    return { ok: true, m, warnings: warningsOf(top) };
+  } catch (e) {
+    if (e instanceof TypeError_) return { ok: false, err: e.message };
+    throw e;
+  }
+}
