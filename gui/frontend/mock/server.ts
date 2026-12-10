@@ -336,7 +336,8 @@ import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
 import { holdWait, holdWaits, mockWaits, resetWaits, waitsHeld } from "./bridge";
-import { serveTunnel } from "./tunnel";
+import { serveTunnel, TUNNEL_PREFIX, tunnelRequest } from "./tunnel";
+import { allowCommand, allowProcedure, DENIED, scopeOf, withScope } from "./capability";
 import { allowedHost, allowedOrigin, CORS_ALLOW_HEADERS, CORS_EXPOSE_HEADERS } from "./origin";
 import { withHeartbeats } from "./heartbeat";
 import { watchEvents } from "./eventStream";
@@ -532,6 +533,10 @@ function routes(base: ConnectRouter): void {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
+      // A scoped token (agent search's run) invokes only what its scope allows.
+      const scope = scopeOf();
+      const denied = scope && allowCommand(scope, req.name, req.args);
+      if (denied) throw new ConnectError(denied, Code.PermissionDenied);
       // A page no thread owns runs nothing unless the user allowed it, as the daemon's Invoke: before any command.
       world.pages.checkInvoke(req.context?.pagePath ?? "");
       // Held until the caller aborts it (mock/bridge.ts holdWait).
@@ -828,7 +833,8 @@ function routes(base: ConnectRouter): void {
       const initial = (): SourcedEvent[] => [
         { source: EventSource.PROJECT, event: { event: { case: "project", value: { event: { case: "snapshot", value: { projects: [...world.projects.values()].map((r) => world.projectMsg(r)) } } } } } },
         { source: EventSource.WORKSPACE, event: { event: { case: "workspace", value: world.workspaceSnapshot() } } },
-        ...[...world.terms.values()].map((t) => ({ source: EventSource.TERMINAL, event: { event: { case: "terminal" as const, value: { event: { case: "updated" as const, value: world.terminalMsg(t) } } } } })),
+        // The store's List order: started, then id.
+        ...world.terminalList().map((t) => ({ source: EventSource.TERMINAL, event: { event: { case: "terminal" as const, value: { event: { case: "updated" as const, value: t } } } } })),
         { source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: world.threadListSnapshot() } } },
         { source: EventSource.THREAD, event: { event: { case: "thread", value: world.logs.pendingSnapshot() } } },
         ...world.gh.snapshotEvents().map(ghEvent),
@@ -935,7 +941,8 @@ async function* tracked<T>(name: string, src: AsyncIterable<T>, onOpen?: () => (
   }
 }
 
-const rpc = connectNodeAdapter({ routes });
+// An unknown path is the mux's 404 (http.NotFound), not the adapter's empty one.
+const rpc = connectNodeAdapter({ routes, fallback: (_req, res) => notFound(res as ServerResponse) });
 
 const allowHeaders = [...connectCors.allowedHeaders, "Authorization"].join(", ");
 const exposeHeaders = connectCors.exposedHeaders.join(", ");
@@ -1796,6 +1803,11 @@ const server = createServer((req, res) => {
     serveContent(req, res, headers, e.data, e.modifiedAt);
     return;
   }
+  // The tunnel's prefix is the tunnel's, upgrade or not (the daemon's loopbackHandler): outside CORS and the bearer check.
+  if (url.pathname.startsWith(TUNNEL_PREFIX)) {
+    tunnelRequest(req, res, mockFiles.pagesPort);
+    return;
+  }
   const api = !url.pathname.startsWith("/__mock/");
   const origin = req.headers.origin;
   if (!api && origin) {
@@ -1838,11 +1850,23 @@ const server = createServer((req, res) => {
     res.end("404 page not found\n");
     return;
   }
-  if (req.headers.authorization !== `Bearer ${token}`) {
-    httpError(res, 401, "unauthorized", { "WWW-Authenticate": 'Bearer realm="code-foundry"' });
+  // requireBearer: the daemon's token, or a live scoped one (mock/capability.ts) for its procedures only.
+  const auth = req.headers.authorization ?? "";
+  const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
+  if (bearer === token) {
+    rpc(req, res);
     return;
   }
-  rpc(req, res);
+  const scope = bearer === undefined ? undefined : world.credentials.lookup(bearer);
+  if (scope) {
+    if (!allowProcedure(url.pathname)) {
+      httpError(res, 403, `forbidden: ${DENIED}`);
+      return;
+    }
+    withScope(scope, () => rpc(req, res));
+    return;
+  }
+  httpError(res, 401, "unauthorized", { "WWW-Authenticate": 'Bearer realm="code-foundry"' });
 });
 
 // Streams are long-lived: no request timeout (Node's default would cut them at 5 min).

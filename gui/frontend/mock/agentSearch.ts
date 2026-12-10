@@ -110,6 +110,8 @@ interface Entry {
   findHits: number;
   /** The run's pending steps (a stop clears them). */
   timers: ReturnType<typeof setTimeout>[];
+  /** The run's scoped token while it runs (runAgent issues it, and revokes it at the end); "" after. */
+  token: string;
   events: Hub<WatchEventInit | "gone">;
   /** Resolves when the run is no longer running (it ended, or the entry went): the daemon's run.done. */
   ended: Promise<void>;
@@ -185,7 +187,12 @@ export interface SearchDeps {
   promote: (question: string, firstMessage: string) => string;
   /** EventService's search source. */
   publishActivity: (a: ActivityInit) => void;
+  /** Credentials.Issue: a token scoped to the search, for its run's CLI (mock/capability.ts). */
+  credential?: (searchId: string, ttlMs: number) => { token: string; revoke: () => void };
 }
+
+/** tokenTTL: StartTimeout + sendTimeout + WallTime + credentialTTL (internal/store/search run.go). */
+const TOKEN_TTL_MS = (30 + 30 + 120 + 60) * 1000;
 
 function itemText(it: ItemInit): { text: string; speaker: SearchSpeaker } | null {
   const p = it.payload;
@@ -377,6 +384,7 @@ export class MockSearches {
       promotedThreadId: "",
       findHits: 0,
       timers: [],
+      token: "",
       events: new Hub(),
     };
   }
@@ -509,6 +517,15 @@ export class MockSearches {
     this.calls.push(`start ${q}`);
     const e = this.newEntry(SearchMode.AGENT, q);
     this.add(e);
+    // runAgent: the run's CLI holds a token scoped to this search, revoked when the run ends.
+    const cred = this.deps.credential?.(e.id, TOKEN_TTL_MS);
+    if (cred) {
+      e.token = cred.token;
+      void e.ended.then(() => {
+        cred.revoke();
+        e.token = "";
+      });
+    }
     this.script(e);
     return this.entryMsg(e);
   }
@@ -838,7 +855,8 @@ export class MockSearches {
   }
 
   json(): Record<string, unknown> {
-    return { entries: this.list().map((e) => ({ id: e.id, query: e.query, status: e.status, hits: e.hits?.length ?? 0, unseen: e.unseen, findHits: e.findHits })), calls: [...this.calls] };
+    const token = (id: string) => this.entries.get(id)?.token ?? "";
+    return { entries: this.list().map((e) => ({ id: e.id, query: e.query, status: e.status, hits: e.hits?.length ?? 0, unseen: e.unseen, findHits: e.findHits, token: token(e.id ?? "") })), calls: [...this.calls] };
   }
 
   /** search.* (internal/command commands_search.go): what each does; the declarations are the daemon's. */

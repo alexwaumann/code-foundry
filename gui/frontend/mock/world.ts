@@ -2,6 +2,7 @@
  * In-memory fake daemon state: projects, worktrees, threads (mock/thread.ts), shells with
  * scripted output, the command registry, and intent fan-out. Deterministic initial state; reset() restores it.
  */
+import { Credentials } from "./capability";
 import { create, toJson, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -957,6 +958,8 @@ export class World {
       this.gh.settingsChanged();
     },
   );
+  /** The scoped tokens issued and not revoked (mock/capability.ts): agent search's runs hold them. */
+  readonly credentials = new Credentials();
   /** Agent search and the search history (mock/agentSearch.ts; SearchService). */
   readonly searches = new MockSearches({
     publishActivity: (v) => this.events.publish({ source: EventSource.SEARCH, event: { event: { case: "search", value: v } } }),
@@ -965,6 +968,7 @@ export class World {
       return t ? { name: t.name, archived: t.archivedAt !== null } : undefined;
     },
     items: (id) => (this.threads.has(id) ? this.logs.snapshotValue(id).items : []),
+    credential: (search, ttlMs) => this.credentials.issue({ search }, ttlMs),
     promote: (question, firstMessage) => this.createThread("", HOME, this.threadDefaults().model, this.threadDefaults().effort, { name: "", autoNamed: true, nameIn: 2, pendingName: question.slice(0, 40), firstMessage: { text: firstMessage, attachments: [], composerText: "" } }).id,
   });
   /** Dictation (mock/dictation.ts; DictationService): enabled is dictation.enabled, the rest scripted. */

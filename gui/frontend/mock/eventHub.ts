@@ -62,6 +62,9 @@ export class EventHub {
 
   /** Numbers and stamps the event, keeps it unless transient, and queues it to every stream that wants its source. */
   publish(v: SourcedEvent): number {
+    // A transient topic is subscribed only while a stream wants its source: with none, the
+    // event never reaches the hub, so it takes no seq.
+    if (TRANSIENT.has(v.source) && ![...this.clients].some((c) => c.want(v.source))) return 0;
     this.seq++;
     const e: SourcedEvent = { source: v.source, event: { ...v.event, seq: this.seq, epoch: this.epochValue } };
     if (!TRANSIENT.has(v.source)) {
