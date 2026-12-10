@@ -5,14 +5,18 @@
  */
 import { create, toJsonString, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { RemovedThreadSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { CommandError } from "../../errors";
 import type { InvokeOut } from "../../gitops";
+import { removedWaitResult } from "../lifecycleWords";
 
 /** A CommandError as the Connect error the daemon answers with; any other error as it is. */
 export function connectError(err: unknown): ConnectError {
   if (err instanceof ConnectError) return err;
   if (err instanceof CommandError) {
     const code = { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind];
+    // A removed thread's NotFound carries its RemovedThread (internal/api threadError).
+    if (err.detail?.removed) return new ConnectError(err.message, code, undefined, [{ desc: RemovedThreadSchema, value: err.detail.removed }]);
     return new ConnectError(err.message, code);
   }
   return ConnectError.from(err);
@@ -33,6 +37,19 @@ export async function rpcAsync<T>(fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (err) {
     throw connectError(err);
+  }
+}
+
+/**
+ * fn's answer, or, when it finds the thread removed (a NotFound with its RemovedThread),
+ * removedWaitResult: thread.send's, thread.read's and thread.items' exit 1 (removedFrom).
+ */
+export async function orRemoved(fn: () => Promise<InvokeOut>): Promise<InvokeOut> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof CommandError && err.detail?.removed) return removedWaitResult(create(RemovedThreadSchema, err.detail.removed), "");
+    throw err;
   }
 }
 

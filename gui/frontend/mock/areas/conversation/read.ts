@@ -16,7 +16,7 @@ import { listPrompts } from "../../prompts";
 import { listItems, searchThreads } from "../../search";
 import type { World } from "../../world";
 import { formatThreadItems, goTable, plural, type ItemInit } from "./format";
-import { plainResult, result } from "./rpc";
+import { orRemoved, plainResult, result } from "./rpc";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
@@ -61,29 +61,31 @@ export function readCommands(world: World): CommandEntry[] {
   return [
     verb("thread.items", {
       when: hasThread,
-      run: (_ctx, a) => {
-        const id = a.id ?? "";
-        world.thread(id);
-        const snap = world.logs.snapshotValue(id);
-        // ListItems' snapshot carries no subscriptions (only WatchThread's does).
-        return result(formatThreadItems(id, snap.items, a.full === "true"), ThreadItemsSnapshotSchema, { ...snap, subscriptions: [] });
-      },
+      run: (_ctx, a) =>
+        orRemoved(() => {
+          const id = a.id ?? "";
+          world.thread(id);
+          const snap = world.logs.snapshotValue(id);
+          // ListItems' snapshot carries no subscriptions (only WatchThread's does).
+          return result(formatThreadItems(id, snap.items, a.full === "true"), ThreadItemsSnapshotSchema, { ...snap, subscriptions: [] });
+        }),
     }),
     verb("thread.read", {
       when: hasThread,
-      run: (_ctx, a) => {
-        const last = intArg(a, "last", 20);
-        if (last < 0) throw new CommandError("invalid", `last must be 0 (all) or more, not ${String(last)}`);
-        const id = a.id ?? "";
-        const since = a.since ?? "";
-        world.thread(id);
-        const res = listItems(world, create(ListThreadItemsRequestSchema, { threadId: id, query: { last, since, role: ROLES[a.role ?? ""] ?? ThreadItemRole.UNSPECIFIED } }));
-        const page = (res as { page?: { items: ItemInit[]; nextSince: string; more: boolean } }).page ?? { items: [], nextSince: since, more: false };
-        let msg = formatThreadItems(id, page.items, a.full === "true");
-        if (page.items.length === 0 && since !== "") msg = `(nothing after ${since} yet)`;
-        else if (page.more) msg += `\n(more: --since ${page.nextSince} reads on)`;
-        return result(msg, ThreadItemsPageSchema, page);
-      },
+      run: (_ctx, a) =>
+        orRemoved(() => {
+          const last = intArg(a, "last", 20);
+          if (last < 0) throw new CommandError("invalid", `last must be 0 (all) or more, not ${String(last)}`);
+          const id = a.id ?? "";
+          const since = a.since ?? "";
+          world.thread(id);
+          const res = listItems(world, create(ListThreadItemsRequestSchema, { threadId: id, query: { last, since, role: ROLES[a.role ?? ""] ?? ThreadItemRole.UNSPECIFIED } }));
+          const page = (res as { page?: { items: ItemInit[]; nextSince: string; more: boolean } }).page ?? { items: [], nextSince: since, more: false };
+          let msg = formatThreadItems(id, page.items, a.full === "true");
+          if (page.items.length === 0 && since !== "") msg = `(nothing after ${since} yet)`;
+          else if (page.more) msg += `\n(more: --since ${page.nextSince} reads on)`;
+          return result(msg, ThreadItemsPageSchema, page);
+        }),
     }),
     verb("thread.prompts", {
       run: (_ctx, a) => {

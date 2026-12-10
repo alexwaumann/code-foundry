@@ -5,8 +5,8 @@
  * by looking again every few milliseconds, which a test cannot tell from the daemon's bus.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ThreadState, ThreadStatus, ThreadWaitCondition, WaitThreadResponseSchema, ThreadSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { RemovedThreadSchema, ThreadState, ThreadStatus, ThreadWaitCondition, WaitThreadResponseSchema, ThreadSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { MessageDelivery } from "../../../src/gen/codefoundry/v1/thread_pb";
 import { verb, type CommandEntry } from "../../command";
 import type { InvokeOut } from "../../gitops";
@@ -15,6 +15,7 @@ import { sinceOrdinal } from "../../search";
 import type { World } from "../../world";
 import { formatGoDuration, waitLimitOf } from "./messages";
 import { askedLines, passUpHint, passUpPermissionHint, pendingLines, quotedLines, waitLine, waitStatus, type ItemInit, askingThread, type ThreadInit } from "./format";
+import { removedWaitResult } from "../lifecycleWords";
 import { result } from "./rpc";
 
 type WaitResponseInit = MessageInitShape<typeof WaitThreadResponseSchema>;
@@ -107,7 +108,12 @@ export function setAskSource(src: AskSource): void {
 export async function waitRpc(world: World, req: { id: string; until: ThreadWaitCondition; timeoutMs: number; after: string; byThreadId: string }, signal: AbortSignal | undefined): Promise<WaitResponseInit> {
   const id = req.id;
   if (id === "") throw new ConnectError("a thread id is required", Code.InvalidArgument);
-  if (!world.threads.has(id)) throw new ConnectError(`thread ${id} not found`, Code.NotFound);
+  if (!world.threads.has(id)) {
+    // A removed thread (before the wait or during it) is the answer's removed, not an error.
+    const gone = world.threadNotFound(id);
+    if (gone.detail?.removed) return { removed: gone.detail.removed };
+    throw new ConnectError(`thread ${id} not found`, Code.NotFound);
+  }
   const deadline = req.timeoutMs > 0 ? Date.now() + req.timeoutMs : Infinity;
   const since = Date.now();
   let after = 0;
@@ -123,7 +129,11 @@ export async function waitRpc(world: World, req: { id: string; until: ThreadWait
     }
   }
   for (;;) {
-    if (!world.threads.has(id)) throw new ConnectError(`thread ${id} was removed`, Code.NotFound);
+    if (!world.threads.has(id)) {
+      const gone = world.threadNotFound(id);
+      if (gone.detail?.removed) return { removed: gone.detail.removed };
+      throw new ConnectError(`thread ${id} was removed`, Code.NotFound);
+    }
     const t = world.threadMsg(world.thread(id));
     const items = world.logs.itemsOf(id);
     reacted ||= items.some((it) => isReaction(it, after));
@@ -166,6 +176,7 @@ export async function waitThread(
 ): Promise<InvokeOut> {
   const until = CONDITIONS[o.until] ?? ThreadWaitCondition.SETTLED;
   const res = await waitRpc(world, { id: o.id, until, timeoutMs: o.limitMs, after: o.after, byThreadId: o.by }, signal);
+  if (res.removed) return removedWaitResult(create(RemovedThreadSchema, res.removed), o.what);
   const s = res.thread ?? {};
   if (res.asked) return result(askedLines(res.asked, o.what + waitLine(s)), ThreadSchema, s);
   if (res.timedOut) {
