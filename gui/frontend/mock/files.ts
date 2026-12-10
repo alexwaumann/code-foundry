@@ -24,7 +24,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { HOME } from "./filesystem";
-import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, within } from "./fsRules";
+import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
 import { PAGES_ROOT } from "./pages";
 import { mockLog, tailOf } from "./media";
 import { UNPLAYABLE_WEBM } from "./mediaPlayer";
@@ -390,6 +390,30 @@ const TONE_M4A = Uint8Array.from(readFileSync(new URL("./media/tone.m4a", import
 /** The fixtures' modification time: fixed, so a stamp (size and time) changes only with a write. */
 const FIXTURE_MTIME = Date.now() - 2 * 60_000;
 
+/** The mock's disk: a file under /tmp, /var or /etc is kept under /private, where macOS's links lead. */
+class SystemDisk extends Map<string, Entry> {
+  constructor(entries: Map<string, Entry>) {
+    super();
+    for (const [k, v] of entries) this.set(k, v);
+  }
+
+  override get(k: string): Entry | undefined {
+    return super.get(systemReal(k));
+  }
+
+  override set(k: string, v: Entry): this {
+    return super.set(systemReal(k), v);
+  }
+
+  override has(k: string): boolean {
+    return super.has(systemReal(k));
+  }
+
+  override delete(k: string): boolean {
+    return super.delete(systemReal(k));
+  }
+}
+
 function fixtures(): Map<string, Entry> {
   return new Map<string, Entry>([
     [`${CF}/README.md`, text(README, "text/markdown")],
@@ -434,6 +458,9 @@ function fixtures(): Map<string, Entry> {
     [`${CF}/logs/daemon.log`, text(DAEMON_LOG)],
     [`${CF}/logs/test-run.txt`, text(TEST_RUN)],
     ...patchFixtures().map(([rel, s]): [string, Entry] => [`${CF}/${rel}`, text(s, "text/x-diff")]),
+    // A Mac's own files outside home, which the daemon finds there and refuses for where they are.
+    ["/private/etc/hosts", text("##\n# Host Database\n##\n127.0.0.1\tlocalhost\n255.255.255.255\tbroadcasthost\n::1             localhost\n")],
+    ["/private/etc/shells", text("/bin/bash\n/bin/csh\n/bin/dash\n/bin/ksh\n/bin/sh\n/bin/tcsh\n/bin/zsh\n")],
   ]);
 }
 
@@ -491,7 +518,7 @@ function checkSource(s: CompareSide): void {
 const gone = (s: CompareSide): s is DiffSource => s?.kind === DiffSourceKind.REF && s.ref.startsWith("gone/");
 
 export class MockFiles {
-  private disk = fixtures();
+  private disk = new SystemDisk(fixtures());
 
   constructor(private readonly detailOf: (path: string) => DetailFiles | undefined) {}
 
@@ -511,7 +538,7 @@ export class MockFiles {
     this.extraCompareCommits = 0;
     this.longCommitSubject = 0;
     this.links.clear();
-    this.disk = fixtures();
+    this.disk = new SystemDisk(fixtures());
   }
 
   /** Where a path's link leads, for ReadFile's real_path; POST /__mock/fs/link. */
@@ -526,7 +553,8 @@ export class MockFiles {
   /** Whether a folder is at `abs`: one listed as such, or one holding a file. */
   hasFolder(abs: string): boolean {
     if (this.disk.get(abs)?.dir) return true;
-    for (const p of this.disk.keys()) if (p.startsWith(`${abs}/`)) return true;
+    const real = systemReal(abs);
+    for (const p of this.disk.keys()) if (p.startsWith(`${real}/`)) return true;
     return false;
   }
 
@@ -574,7 +602,7 @@ export class MockFiles {
 
   /** Where the path leads: a link's target (POST /__mock/fs/link), else itself. */
   realOf(abs: string): string {
-    return this.links.get(abs) ?? abs;
+    return this.links.get(abs) ?? this.links.get(systemReal(abs)) ?? systemReal(abs);
   }
 
   /** What is at abs, a link followed: a file, a folder, or nothing. */

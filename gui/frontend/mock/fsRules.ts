@@ -4,7 +4,8 @@
  * go, what a write may not touch, and what no grant may serve. Pure.
  *
  * The mock has one config home (~/.code-foundry) and the temp folders /tmp and /private/tmp;
- * its paths have no symlinks beyond the links mock/files.ts records for ReadFile's real_path.
+ * its paths have macOS's own links (/tmp, /var and /etc into /private) and the links
+ * mock/files.ts records for ReadFile's real_path.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import { HOME } from "./filesystem";
@@ -34,6 +35,15 @@ export function cleanAbs(p: string): string {
     else out.push(seg);
   }
   return `/${out.join("/")}`;
+}
+
+/** macOS's links at the root: /tmp, /var and /etc are /private's, as EvalSymlinks resolves them. */
+const SYSTEM_LINKS = ["/tmp", "/var", "/etc"];
+
+/** A clean absolute path with macOS's root links followed. */
+export function systemReal(p: string): string {
+  for (const l of SYSTEM_LINKS) if (within(l, p)) return `/private${p}`;
+  return p;
 }
 
 export const inTemp = (p: string) => TEMP_ROOTS.some((t) => within(t, p));

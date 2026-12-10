@@ -5116,15 +5116,21 @@ export class World {
     } catch (err) {
       throw new CommandError("invalid", (err as Error).message);
     }
-    // Outside home the mock's disk has only a Mac's system folders (systemFolder); a path
-    // there that exists is outside home, any other does not exist.
-    if (path !== HOME && !path.startsWith(`${HOME}/`)) {
-      if (systemFolder(path) === undefined) throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
-      throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
+    // resolveDir: EvalSymlinks (a parent that is a file is "not a directory", nothing there
+    // "does not exist"), then a file is its folder; then the home check. Outside home the
+    // mock's disk has a Mac's system folders (systemFolder) and its own files (/etc/hosts).
+    const isFile = (p: string) => (this.files?.textOf(p) ?? null) !== null;
+    const inHome = path === HOME || path.startsWith(`${HOME}/`);
+    const isDir = (p: string) => systemFolder(p) !== undefined || (p === HOME || p.startsWith(`${HOME}/`) ? projectFolder(p) || cloneExists(p) || (this.files?.hasFolder(p) ?? false) : false);
+    if (!isDir(path) && !isFile(path)) {
+      for (let d = path.slice(0, path.lastIndexOf("/")); d !== ""; d = d.slice(0, d.lastIndexOf("/"))) {
+        if (isFile(d)) throw new CommandError("invalid", `invalid argument: ${path}: not a directory`);
+      }
+      throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
     }
-    if (projectFolder(path) || cloneExists(path) || this.files?.hasFolder(path)) return path;
-    if ((this.files?.textOf(path) ?? null) !== null) return path.slice(0, path.lastIndexOf("/"));
-    throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
+    if (!inHome) throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
+    if (isDir(path)) return path;
+    return path.slice(0, path.lastIndexOf("/"));
   }
 
   /**
