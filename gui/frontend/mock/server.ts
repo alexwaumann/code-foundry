@@ -665,16 +665,20 @@ function routes(base: ConnectRouter): void {
       // Held (POST /__mock/attachments/hold): the upload waits until it is let go.
       const held = stageHold;
       if (held) await new Promise<void>((r) => held.push(r));
+      // StageAttachmentFile stats the path (after the absolute check): nothing there, or a folder, is refused.
+      const kind = req.path.startsWith("/") ? mockFiles.kindAt(req.path) : "file";
+      if (!kind) throw new ConnectError(`attachment ${JSON.stringify(req.path)} does not exist`, Code.NotFound);
+      if (kind === "dir") throw new ConnectError(`invalid argument: attachment ${JSON.stringify(req.path)} is a directory`, Code.InvalidArgument);
       return guard(() => ({ path: req.path ? world.stageAttachmentPath(req.path, req.pages) : world.stageAttachment(req.name, req.mimeType, req.data, req.pages) }));
     },
-    // The scripted thread's image (mock/thread.ts); a staged PDF reads back as its bytes, a
-    // staged image as that same PNG.
+    // The scripted thread's image (mock/thread.ts); a file staged as bytes reads back as them,
+    // with the type sniffed when it was staged; one staged by path (no bytes kept) as that same PNG.
     readAttachment: async (req) => {
       // Held (POST /__mock/attachments/read-hold): the read waits until it is let go.
       const held = readHold;
       if (held) await new Promise<void>((r) => held.push(r));
-      const pdf = world.attachmentBytes.get(req.path);
-      if (pdf) return { data: pdf, mimeType: "application/pdf" };
+      const bytes = world.attachmentBytes.get(req.path);
+      if (bytes) return { data: bytes, mimeType: world.attachments.get(req.path)?.mimeType ?? "image/png" };
       if (req.path === MOCK_ATTACHMENT || world.attachments.has(req.path)) return { data: new Uint8Array(MOCK_ATTACHMENT_PNG), mimeType: "image/png" };
       throw new ConnectError(`thread not found: attachment ${JSON.stringify(req.path)}`, Code.NotFound);
     },
