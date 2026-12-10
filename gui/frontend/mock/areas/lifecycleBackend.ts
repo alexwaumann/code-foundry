@@ -27,6 +27,7 @@ import { CommandError } from "../errors";
 import { goQuote } from "../invoke";
 import type { MockThread, World } from "../world";
 import { midTurn as midTurnOf } from "./lifecycleWords";
+import { resolveProject, resolveWorkspace } from "./projectRules";
 import { endArchive, unwatchForArchive } from "./conversation/subscriptions";
 
 type ThreadInit = MessageInitShape<typeof ThreadSchema>;
@@ -207,18 +208,25 @@ function treeOrder(nodes: { id: string; by: string; at: Date }[], root: string, 
 
 /** The project id a list filter names (ResolveProject): id, unique name, or a path inside one. */
 function listProject(w: World, ref: string): string {
-  if (w.projects.has(ref)) return ref;
-  const named = [...w.projects.values()].filter((p) => p.name === ref);
-  if (named.length === 1) return named[0]?.id ?? ref;
-  if (named.length > 1) throw invalidArgument(`project "${ref}": ${String(named.length)} projects are named ${ref}; pass an id (code-foundry project list)`);
-  for (const p of w.projects.values()) if (ref.startsWith("/") && (ref === p.path || ref.startsWith(`${p.path}/`))) return p.id;
-  throw invalidArgument(`no project "${ref}"`);
+  try {
+    return resolveProject(w.projects.values(), ref).id;
+  } catch (err) {
+    throw listRefError("project", ref, err);
+  }
 }
 
 function listWorkspace(w: World, ref: string): string {
-  const ws = w.workspaces.get(ref) ?? [...w.workspaces.values()].find((x) => x.name.toLowerCase() === ref.toLowerCase());
-  if (!ws) throw invalidArgument(`no workspace "${ref}"`);
-  return ws.id;
+  try {
+    return resolveWorkspace(w.workspaces.values(), ref).id;
+  } catch (err) {
+    throw listRefError("workspace", ref, err);
+  }
+}
+
+/** listRefError: a filter ref that names nothing (or several), as InvalidArgument. */
+function listRefError(what: string, ref: string, err: unknown): CommandError {
+  if (err instanceof CommandError && err.kind === "invalid") return invalidArgument(`${what} ${goQuote(ref)}: ${err.message}`);
+  return invalidArgument(`no ${what} ${goQuote(ref)}`);
 }
 
 /** Store.List (filter.go FilterLineage) and ListRemoved (tombstones.go FilterRemoved). */
@@ -375,6 +383,7 @@ export async function regenerateName(w: World, id: string): Promise<MockThread> 
 
 /** Fork (manager.go): a new thread on the parent's conversation, named at once, in its places. */
 export function fork(w: World, id: string, name: string, at: string): MockThread {
+  const given = name.trim() ? cleanName(name) : "";
   const s = w.thread(id);
   refuseResident(s, "forked");
   const refused = setupRefusal(s, "forked");
@@ -382,7 +391,6 @@ export function fork(w: World, id: string, name: string, at: string): MockThread
   if (!s.claudeSessionId) throw precondition(`thread ${s.id} has no saved conversation to fork yet`);
   w.refuseTranscriptMissing(s.id);
   const turn = at ? w.logs.forkTurn(s.id, at, s.status === ThreadStatus.BUSY) : undefined;
-  const given = name.trim() ? cleanName(name) : "";
   // forkName: "<parent> (fork)" at once, automatic as the parent's was; an unnamed parent's fork stays unnamed.
   const named = given ? { name: given, autoNamed: false } : s.name ? { name: `${s.name} (fork)`, autoNamed: s.autoNamed } : { name: "", autoNamed: false };
   const f = w.createThread(s.projectId, s.worktreePath, s.model, s.effort, {
@@ -817,13 +825,14 @@ function refuseSetChange(w: World, s: MockThread): void {
 }
 
 /** A project by id or name (workspace.ResolveProject), not found in the store's words. */
-function projectByRef(w: World, ref: string): string {
-  if (w.projects.has(ref)) return ref;
-  const named = [...w.projects.values()].filter((p) => p.name === ref);
-  if (named.length === 1) return named[0]?.id ?? ref;
-  if (named.length > 1) throw invalidArgument(`project "${ref}": ${String(named.length)} projects are named ${ref}; pass an id (code-foundry project list)`);
-  for (const p of w.projects.values()) if (ref.startsWith("/") && (ref === p.path || p.worktrees.some((x) => x.path === ref))) return p.id;
-  throw notFound(`project ${ref} is not registered`);
+function projectByRef(w: World, raw: string): string {
+  const ref = raw.trim();
+  try {
+    return resolveProject(w.projects.values(), ref).id;
+  } catch (err) {
+    if (err instanceof CommandError && err.kind === "invalid") throw invalidArgument(`project ${goQuote(ref)}: ${err.message}`);
+    throw notFound(`project ${ref} is not registered`);
+  }
 }
 
 /** AddProject. */
@@ -1168,9 +1177,25 @@ export async function clearFlags(w: World, id: string, plugin: string): Promise<
 }
 
 /** Reseed (resident.go): a new session from the next message. */
-export function reseed(w: World, id: string): { s: MockThread; stopped: boolean } {
+/** cleanSeed (resident.go): the append and prefix within their bounds and without NUL, the add-dirs absolute. */
+export function cleanSeed(prompt: string, dirs: readonly string[], prefix: string): void {
+  const bytes = (x: string) => new TextEncoder().encode(x).length;
+  if (bytes(prompt) > 64 << 10) throw invalidArgument(`the system prompt append has ${String(bytes(prompt))} bytes (at most ${String(64 << 10)})`);
+  if (bytes(prefix) > 256 << 10) throw invalidArgument(`the prefix has ${String(bytes(prefix))} bytes (at most ${String(256 << 10)})`);
+  if (prompt.includes("\0") || prefix.includes("\0")) throw invalidArgument("the seed contains a NUL byte");
+  for (const d of dirs) if (d.trim() !== "" && !d.trim().startsWith("/")) throw invalidArgument(`add-dir ${goQuote(d.trim())} is not an absolute path`);
+}
+
+export function reseed(w: World, id: string, prefix = ""): { s: MockThread; stopped: boolean } {
   const s = w.thread(id);
+  // applySeed and resetContext (reseed.go): the prefix waits for the first message, the context size goes.
   s.epoch = Math.max(s.epoch, 1) + 1;
+  s.seedPending = prefix !== "";
+  s.seedPrefix = prefix || undefined;
+  s.transcriptMissing = false;
+  s.contextTokens = 0;
+  s.contextModel = "";
+  s.lastResultAt = null;
   let stopped = false;
   if (s.state === ThreadState.CONNECTED || s.state === ThreadState.STARTING) {
     // onReseed: pending, and Claude stops now unless something holds it (reseedHoldOf: starting, a restart's

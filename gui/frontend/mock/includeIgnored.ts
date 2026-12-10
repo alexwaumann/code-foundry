@@ -403,9 +403,10 @@ export function setIncludeIgnoredIn(
   id: string,
   patterns: readonly string[],
 ): string[] {
+  // The patterns are checked before the project is looked for (Git.SetIncludeIgnored).
+  const clean = cleanIncludePatterns(patterns);
   if (!world.projectList().some((p) => p.id === id))
     throw new ConnectError(`not found: no project ${goQuote(id)}`, Code.NotFound);
-  const clean = cleanIncludePatterns(patterns);
   world.setProjectIncludes(id, clean);
   return clean;
 }

@@ -131,6 +131,8 @@ export interface ThreadWorld {
   reasonOf(id: string): string;
   /** Throws the daemon's refusal when Claude Code deleted the thread's transcript (World.refuseTranscriptMissing). */
   refuseTranscriptMissing(id: string): void;
+  /** The seed prefix a reseed left for the first message of the new session, then cleared ("" for none). */
+  takeSeedPrefix(id: string): string;
   /** The thread's model as picked ("claude-opus-5-5[1m]"). */
   modelOf(id: string): string;
   /** A turn ended: the thread's context totals move to now (mock/context.ts). */
@@ -732,7 +734,15 @@ export class MockThreadLogs {
       yield this.snapshot(id);
       for await (const { threadId, event, removed } of live) {
         if (threadId !== id) continue;
-        if (removed) throw new ConnectError(`thread not found: thread ${id} was removed`, Code.NotFound);
+        if (removed) {
+          // The store's RemovedError: the tombstone's name, id and time.
+          try {
+            this.world.worktreeOf(id);
+          } catch (err) {
+            if (err instanceof CommandError) throw new ConnectError(err.message, Code.NotFound);
+          }
+          throw new ConnectError(`thread not found: ${id}`, Code.NotFound);
+        }
         if (event) yield event;
       }
     } finally {
@@ -2000,6 +2010,8 @@ export class MockThreadLogs {
       value.resumeNote = l.resumeNote;
       l.resumeNote = "";
     }
+    const seed = opts.compact ? "" : this.world.takeSeedPrefix(id);
+    if (seed) value.seedPrefix = seed;
     const held = this.world.heldBySetup(id, { text, attachments, composerText });
     let msg: ItemInit;
     if (held) msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true } }));

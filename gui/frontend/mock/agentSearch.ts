@@ -750,7 +750,8 @@ export class MockSearches {
       if (e.status === SearchStatus.RUNNING) this.finish(e, SearchStatus.STOPPED, "");
       this.drop(e);
     }
-    this.listChanged();
+    // Store.Clear is a Forget per entry: an empty history changes nothing, so nothing is sent.
+    if (n > 0) this.listChanged();
     return n;
   }
 

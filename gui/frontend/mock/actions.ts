@@ -494,10 +494,11 @@ export class MockActions {
   }
 
   update(req: { id: string; name?: string; command?: string; icon?: ActionIcon; inTerminal?: boolean; onWorktreeCreate?: boolean; position?: number }): ActionInit {
+    // The handler refuses an unknown icon before the store looks for the action.
+    if (req.icon !== undefined && !ICONS.some((x) => x.icon === req.icon)) throw new CommandError("invalid", "icon: unspecified");
     const a = this.action(req.id);
     const name = req.name === undefined ? a.name : cleanName(req.name);
     const command = req.command === undefined ? a.command : cleanCommand(req.command);
-    if (req.icon !== undefined && !ICONS.some((x) => x.icon === req.icon)) throw new CommandError("invalid", "icon: unspecified");
     const icon = req.icon ?? a.icon;
     this.checkUnique(a.projectId, name, a.id);
     const now = new Date();

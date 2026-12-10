@@ -92,8 +92,8 @@ function precondition(msg: string): ConnectError {
   return new ConnectError(`failed precondition: ${msg}`, Code.FailedPrecondition);
 }
 
-/** registry.ValidName: lowercase letters, digits and single hyphens, a letter first. */
-export const VALID_NAME = /^[a-z](?:-?[a-z0-9])*$/;
+/** registry.ValidName (namePattern): lowercase letters, digits and hyphens, not a hyphen first, at most 64. */
+export const VALID_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** registry.ValidVersion: X.Y.Z. */
 const VALID_VERSION = /^\d+\.\d+\.\d+$/;
 /** secretKeyPattern. */

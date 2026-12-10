@@ -24,6 +24,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { HOME } from "./filesystem";
+import { cleanPath } from "./ghRules";
+import { goQuote } from "./invoke";
 import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
 import { PAGES_ROOT } from "./pages";
 import { mockLog, tailOf } from "./media";
@@ -864,8 +866,10 @@ export class MockFiles {
    */
   private compareDetail(projectId: string, worktree: string): DetailFiles {
     if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);
-    const detail = this.detailOf(cleanAbs(worktree));
-    if (!detail || detail.projectId !== projectId) throw new ConnectError(`not found: no worktree ${JSON.stringify(cleanAbs(worktree))} in project ${projectId}`, Code.NotFound);
+    // gitWorktree: the path as filepath.Clean leaves it, relative ones too.
+    const clean = cleanPath(worktree);
+    const detail = clean.startsWith("/") ? this.detailOf(clean) : undefined;
+    if (!detail || detail.projectId !== projectId) throw new ConnectError(`not found: no worktree ${goQuote(clean)} in project ${projectId}`, Code.NotFound);
     return detail;
   }
 

@@ -6,6 +6,7 @@
  * loopback, unspecified and link-local hosts are InvalidArgument, with its message.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
+import { goQuote } from "./invoke";
 
 export interface MockFetch {
   url: string;
@@ -26,17 +27,40 @@ function refusal(host: string): string {
 
 const text = (s: string) => new TextEncoder().encode(s);
 
+/** The daemon's clip: at most 80 bytes, then an ellipsis. */
+function clip(s: string): string {
+  const b = text(s);
+  return b.length > 80 ? new TextDecoder().decode(b.subarray(0, 80)) + "…" : s;
+}
+
+/** The daemon's token: an HTTP token (a method or a header name). */
+const token = (s: string) => /^[A-Za-z0-9!#$%&'*+\-.^_`|~]+$/.test(s);
+
+const refusedHeaders = ["cookie", "cookie2", "origin", "host", "content-length", "connection", "transfer-encoding", "te", "trailer", "upgrade", "keep-alive", "expect"];
+
 export async function mockProxyFetch(req: { url: string; method: string; headers: Record<string, string>; body: Uint8Array; timeoutMs: number }, signal: AbortSignal) {
   let u: URL;
   try {
     u = new URL(req.url);
   } catch {
-    throw new ConnectError(`"${req.url}" is not an absolute http or https URL`, Code.InvalidArgument);
+    throw new ConnectError(`${goQuote(clip(req.url))} is not an absolute http or https URL`, Code.InvalidArgument);
   }
+  if (!u.host) throw new ConnectError(`${goQuote(clip(req.url))} is not an absolute http or https URL`, Code.InvalidArgument);
   if (u.protocol !== "http:" && u.protocol !== "https:") throw new ConnectError(`only http and https URLs are fetched, not ${u.protocol}`, Code.InvalidArgument);
+  if (u.username || u.password) throw new ConnectError(`a URL with a user or password (${u.host}); send credentials in a header`, Code.InvalidArgument);
+  const method = req.method.toUpperCase() || "GET";
+  if (!token(method)) throw new ConnectError(`${goQuote(clip(req.method))} is not an HTTP method`, Code.InvalidArgument);
+  if (req.body.length > 1 << 20) throw new ConnectError(`the request body is ${String(req.body.length)} bytes; ${String(1 << 20)} at most (1 MiB)`, Code.InvalidArgument);
+  if (req.body.length > 0 && (method === "GET" || method === "HEAD")) throw new ConnectError(`a ${method} request has no body`, Code.InvalidArgument);
+  for (const [k, v] of Object.entries(req.headers)) {
+    const name = k.toLowerCase();
+    if (!token(k)) throw new ConnectError(`${goQuote(clip(k))} is not a header name`, Code.InvalidArgument);
+    if (/[\r\n\0]/.test(v)) throw new ConnectError(`the ${k} header's value has a line break`, Code.InvalidArgument);
+    if (refusedHeaders.includes(name) || name.startsWith("proxy-")) throw new ConnectError(`the ${k} header is not sent (no cookies, no Origin; the daemon sets the rest)`, Code.InvalidArgument);
+  }
   const why = refusal(u.hostname);
   if (why) throw new ConnectError(`${u.hostname} is ${why} (${u.hostname}), which a page may not reach`, Code.InvalidArgument);
-  const f: MockFetch = { url: req.url, method: req.method || "GET", headers: { ...req.headers }, aborted: false };
+  const f: MockFetch = { url: req.url, method, headers: { ...req.headers }, aborted: false };
   fetches.push(f);
   if (u.host !== "upstream.test") throw new ConnectError(`${f.method} ${u.host} failed: the mock reaches no network`, Code.Unavailable);
   if (u.pathname === "/slow") {

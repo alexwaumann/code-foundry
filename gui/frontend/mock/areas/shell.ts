@@ -11,6 +11,8 @@
  * The bigger pieces live beside it: the daemon.* commands (mock/daemonCommands.ts), the
  * terminal verbs (mock/terminalCommands.ts), and the action verbs (mock/actions.ts).
  */
+import { statSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import type { EventService } from "../../src/gen/codefoundry/v1/events_pb";
@@ -19,6 +21,7 @@ import type { ActionService } from "../../src/gen/codefoundry/v1/action_pb";
 import type { TerminalService } from "../../src/gen/codefoundry/v1/terminal_pb";
 import type { UiService } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CommandError } from "../errors";
+import { goQuote } from "../invoke";
 import { HOME } from "../filesystem";
 import { WELCOME_PAGE } from "../files";
 import { daemonCommands, MOCK_BUILD } from "../daemonCommands";
@@ -67,6 +70,23 @@ function checkSize(cols: number, rows: number): void {
   if (cols > 0xffff || rows > 0xffff) throw new ConnectError(`size ${String(cols)}x${String(rows)} out of range`, Code.InvalidArgument);
 }
 
+/**
+ * lookPath (internal/store/terminal env.go): a program name without a slash must be an
+ * executable file in a PATH directory; the host's PATH stands in for the login shell's.
+ */
+function lookPath(name: string): void {
+  if (name.includes("/")) return;
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    try {
+      const st = statSync(join(dir || ".", name));
+      if (st.isFile() && (st.mode & 0o111) !== 0) return;
+    } catch {
+      // not here
+    }
+  }
+  throw new CommandError("invalid", `invalid terminal spec: ${goQuote(name)} not found in PATH`);
+}
+
 /** The terminal store's largest size in either dimension (maxDimension). */
 const MAX_DIMENSION = 4096;
 
@@ -81,6 +101,7 @@ export const terminalService: AreaService<typeof TerminalService> = (world) => (
       const cols = req.cols || 80;
       const rows = req.rows || 24;
       if (cols > MAX_DIMENSION || rows > MAX_DIMENSION) throw new CommandError("invalid", `invalid terminal spec: size ${String(cols)}x${String(rows)}`);
+      lookPath(req.argv[0] ?? "");
       const t = world.create(req.argv, req.cwd || HOME, req.labels, "shell", { cols, rows });
       return { terminal: world.terminalMsg(t) };
     }),

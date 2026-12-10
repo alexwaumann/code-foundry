@@ -312,12 +312,14 @@ export interface MockThread {
   /** Thread.reseed_pending and seed_pending (thread.reseed). */
   reseedPending?: boolean;
   seedPending?: boolean;
+  /** The prefix a reseed put before the new session's first message (Item.seed_prefix). */
+  seedPrefix?: string;
   /** Thread.turn_started_at: when its latest turn started (setStatus stamps it on busy). */
   turnStartedAt?: Date;
 }
 
 /** The daemon's refusal of a thread whose transcript is gone (internal/store/thread/transcriptmissing.go). */
-const TRANSCRIPT_MISSING_MESSAGE =
+export const TRANSCRIPT_MISSING_MESSAGE =
   "Claude Code deleted this thread's transcript (its cleanupPeriodDays setting, 30 days by default), so the conversation cannot continue. This is a Claude Code setting, not a Code Foundry one.";
 
 export type UiIntentInit = MessageInitShape<typeof UiIntentSchema>;
@@ -920,6 +922,16 @@ export class World {
       reasonOf: (id) => this.passUpOverlay.get(id)?.raw.reason ?? this.thread(id).statusReason,
       refuseTranscriptMissing: (id) => {
         this.refuseTranscriptMissing(id);
+      },
+      takeSeedPrefix: (id) => {
+        const s = this.thread(id);
+        const prefix = s.seedPending ? (s.seedPrefix ?? "") : "";
+        if (s.seedPending) {
+          s.seedPending = false;
+          s.seedPrefix = undefined;
+          this.publishThread(s);
+        }
+        return prefix;
       },
       recordResult: (id, model) => {
         const s = this.thread(id);
@@ -1564,13 +1576,14 @@ export class World {
   addLeftovers(projectRef: string, withClean: boolean): string[] {
     const project = this.projectRef(projectRef);
     requireGit(project);
-    const root = `${WORKTREE_ROOT}/${project.githubSlug || `_local/${project.name}`}`;
+    const root = `${WORKTREE_ROOT}/${project.githubSlug || `_local/${project.path.split("/").pop() ?? ""}`}`;
     const base = `origin/${project.defaultBranch || "main"}`;
     const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
     const add = (w: MockWorktree) => {
       if (project.worktrees.some((x) => x.path === w.path)) return;
       project.worktrees.push(w);
-      this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(project.id, w) } });
+      // reconcile: a worktree joining the list is the whole project (ProjectUpdated), not one worktree's update.
+      this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
     };
     const spike = `${root}/cf-perf-spike`;
     const copy = `${root}/cf-old-copy`;
@@ -1722,7 +1735,7 @@ export class World {
 
   /** Where the daemon makes `project`'s worktree for `branch` (DefaultWorktreePath). */
   worktreePathFor(project: MockProject, branch: string): string {
-    return `${HOME}/.code-foundry/worktrees/${project.githubSlug || `_local/${project.name}`}/${branch.replace(/\//g, "-")}`;
+    return `${HOME}/.code-foundry/worktrees/${project.githubSlug || `_local/${project.path.split("/").pop() ?? ""}`}/${branch.replace(/\//g, "-")}`;
   }
 
   /** A new worktree on `branch` in `project` (published), where the daemon would put it. */
@@ -1739,7 +1752,7 @@ export class World {
       createdHead: "c0ffee00",
     };
     project.worktrees.push(w);
-    this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(project.id, w) } });
+    this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
     return w;
   }
 
@@ -1809,7 +1822,7 @@ export class World {
       status: clean({ upstream: "", baseRef: this.originHas(project, def) ? `origin/${def}` : "", baseAhead: same ? (from.status.baseAhead ?? 0) : 0, baseBehind: same ? (from.status.baseBehind ?? 0) : 0 }),
     };
     project.worktrees.push(w);
-    this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(project.id, w) } });
+    this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
     return { wt: w, ...at };
   }
 
@@ -3022,7 +3035,9 @@ export class World {
     for (const project of this.projects.values()) {
       if (!project.worktrees.some((w) => w.path === path)) continue;
       project.worktrees = project.worktrees.filter((w) => w.path !== path);
+      // reconcile: WorktreeRemoved, then the project as it is now.
       this.projectEvents.publish({ event: { case: "worktreeRemoved", value: { projectId: project.id, path } } });
+      this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
     }
     this.closeShells((l) => l[LABEL_WORKTREE] === path);
     this.actions.stopBackground((r) => r.worktreePath === path);
@@ -4782,7 +4797,10 @@ export class World {
   /**
    * thread.new like the daemon: an explicit worktree, or (new-worktree) a cf/<slug>
    * worktree made from `base` first, which takes a moment. A prompt containing FAIL
-   * fails the way a git error would, before any thread exists.
+   * fails the way a git error would, before any thread exists. The settings' model and effort
+   * are in args when thread.new ran (effectiveRegistry, as the daemon's ArgDefaults);
+   * ThreadService.Create gets none, so a request without them makes a thread with Claude's
+   * defaults (model and effort "").
    */
   async newThread(ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> {
     if (args["no-project"] === "true") return this.newHomeThread(ctx, args);
@@ -4837,8 +4855,7 @@ export class World {
       await settle(150);
       if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
     }
-    const d = this.threadDefaults();
-    const s = this.createThread(project.id, path, args.model || d.model, args.effort ?? d.effort, {
+    const s = this.createThread(project.id, path, args.model ?? "", args.effort ?? "", {
       name: args.name ?? "",
       autoNamed: !args.name,
       // Named in the background a moment after it starts (1–2 ticks), like the daemon.
@@ -4901,8 +4918,7 @@ export class World {
     const gen = this.generation;
     await sleep(150);
     if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
-    const d = this.threadDefaults();
-    const s = this.createThread("", HOME, args.model || d.model, args.effort ?? d.effort, {
+    const s = this.createThread("", HOME, args.model ?? "", args.effort ?? "", {
       name: args.name ?? "",
       autoNamed: !args.name,
       nameIn: args.name ? 0 : 2,
@@ -4972,8 +4988,7 @@ export class World {
       }
       steps = placed.steps;
     } else for (const id of ids) if (id === primary) cwd = this.mainPathOf(id);
-    const d = this.threadDefaults();
-    const s = this.createThread(primary === "workspace" ? "" : primary, cwd, args.model || d.model, args.effort ?? d.effort, {
+    const s = this.createThread(primary === "workspace" ? "" : primary, cwd, args.model ?? "", args.effort ?? "", {
       name: args.name ?? "",
       autoNamed: !args.name,
       nameIn: args.name ? 0 : 2,
@@ -5089,8 +5104,7 @@ export class World {
       return worktreeMode && p.git !== false ? (p.worktrees.find((w) => w.branch === src.branch)?.path ?? this.addWorktree(p, src.branch, src.baseRef || p.defaultBranch).path) : this.mainPathOf(primary);
     };
     const path = placeOf();
-    const d = this.threadDefaults();
-    const s = this.createThread(primary, path, args.model || d.model, args.effort ?? d.effort, {
+    const s = this.createThread(primary, path, args.model ?? "", args.effort ?? "", {
       name: args.name ?? "",
       autoNamed: !args.name,
       nameIn: args.name ? 0 : 2,
@@ -5469,7 +5483,7 @@ export class World {
         const w: MockWorktree = { path, branch, head, isMain: false, status: clean({ upstream: `origin/${branch}`, baseRef: `origin/${p.defaultBranch || "main"}` }), createdAt: new Date(), createdHead: head };
         p.worktrees.push(w);
         p.branches = (p.branches ?? []).filter((b) => b !== branch);
-        this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(p.id, w) } });
+        this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(p) } });
         return w;
       },
       thread: (id) => this.threads.get(id),

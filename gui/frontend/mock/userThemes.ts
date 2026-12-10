@@ -134,6 +134,41 @@ function fileJson(t: MockUserTheme): Record<string, unknown> {
   };
 }
 
+/**
+ * A theme sent in a request as the daemon reads it (theme.FromProto, then File.Marshal): its
+ * JSON text, for readThemeFile's refusal (an absent ANSI list is null, as a nil slice marshals).
+ */
+export function protoThemeText(t: Partial<MessageInitShape<typeof UserThemeSchema>> | undefined): string {
+  const b = t?.base;
+  const term = b?.terminal;
+  const f = fileJson({
+    id: t?.id ?? "",
+    name: t?.name ?? "",
+    scheme: (t?.scheme ?? "") as ThemeScheme,
+    pair: t?.pair ?? "",
+    from: t?.from ?? "",
+    createdBy: t?.createdBy ?? "",
+    source: t?.source ?? "",
+    base: {
+      canvas: b?.canvas ?? "",
+      surface: b?.surface ?? "",
+      text: b?.text ?? "",
+      accent: b?.accent ?? "",
+      success: b?.success ?? "",
+      warning: b?.warning ?? "",
+      error: b?.error ?? "",
+      info: b?.info ?? "",
+      highlight: b?.highlight ?? "",
+      link: b?.link ?? "",
+      terminal: { foreground: term?.foreground ?? "", cursor: term?.cursor ?? "", cursorText: term?.cursorText ?? "", selection: term?.selection ?? "", ansi: [...(term?.ansi ?? [])] },
+    },
+    overrides: { ...(t?.overrides ?? {}) },
+  });
+  const base = f.base as { terminal: { ansi: string[] | null } };
+  if (base.terminal.ansi?.length === 0) base.terminal.ansi = null;
+  return JSON.stringify(f);
+}
+
 /** The file's version: a hash of what it holds, as the daemon's theme.File.Version. */
 export function versionOf(t: MockUserTheme): string {
   // File.Marshal: encoding/json's MarshalIndent (two spaces, HTML characters escaped) and a newline.

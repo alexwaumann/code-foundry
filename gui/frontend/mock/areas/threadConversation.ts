@@ -9,6 +9,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
 import { oneLine } from "../thread";
+import { readThemeFile } from "../themeFile";
+import { protoThemeText } from "../userThemes";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import { agentCommands } from "./conversation/agents";
@@ -72,9 +74,11 @@ export const threadService: AreaService<typeof ThreadService> = (world) => {
     // code-foundry theme save from the thread (internal/store/thread theme.go).
     showTheme: (req) =>
       rpc(() => {
-        if (!req.theme?.theme?.id) throw new ConnectError("invalid argument: invalid theme: no id", Code.InvalidArgument);
+        // ShowTheme parses the whole file before it looks for the thread.
+        const problem = readThemeFile(protoThemeText(req.theme?.theme)).problem;
+        if (problem) throw new ConnectError(`invalid argument: invalid theme: ${problem}`, Code.InvalidArgument);
         world.thread(req.threadId);
-        return { item: world.logs.showTheme(req.threadId, req.theme) };
+        return { item: world.logs.showTheme(req.threadId, req.theme ?? {}) };
       }),
     // AddNote (internal/store/thread note.go): one line, at most 500 characters.
     addNote: (req) =>
