@@ -203,6 +203,8 @@ class Parser {
   private readonly names = new Set<string>();
   /** A literal line break: ripgrep refuses it after the parse (it searches line by line). */
   private newline = false;
+  /** The translation's first error (an unknown Unicode property), reported after the nest limit. */
+  private translateErr: string | undefined;
 
   constructor(pattern: string) {
     this.s = Array.from(pattern);
@@ -263,8 +265,9 @@ class Parser {
   parse(base: Flags): string {
     const out = this.group(base, false);
     if (!this.eof()) fail(E.groupUnopened);
-    // After the parse: the nest limit, then ripgrep's line-break check, then compiling under the size limit.
+    // After the parse: the nest limit, the translation's errors, then ripgrep's line-break check, then compiling under the size limit.
     if ((out.depth ?? 0) > NEST_LIMIT) fail(`exceed the maximum number of nested parentheses/brackets (${String(NEST_LIMIT)})`);
+    if (this.translateErr) fail(this.translateErr);
     if (this.newline) fail(NEWLINE);
     if ((out.size ?? 0) > SIZE_LIMIT) fail(`compiled regex exceeds size limit of ${String(SIZE_LIMIT)}`);
     return out.js;
@@ -621,7 +624,16 @@ class Parser {
     }
     let neg = negated;
     if (name.includes("!=")) neg = !neg;
-    const prop = jsProperty(name.replace("!=", "="));
+    // The property is looked up by the translation, after the parse and the nest limit: the
+    // first unknown one is kept until then, and the parse goes on.
+    let prop: string | undefined;
+    try {
+      prop = jsProperty(name.replace("!=", "="));
+    } catch (e) {
+      if (!(e instanceof RustRegexError)) throw e;
+      this.translateErr ??= e.message;
+      prop = "L";
+    }
     return `\\${neg ? "P" : "p"}{${prop ?? ""}}`;
   }
 
