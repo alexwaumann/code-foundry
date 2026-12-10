@@ -140,5 +140,14 @@ export async function checkedRpc(req: IncomingMessage, res: ServerResponse, rpc:
       if (replay.length > 0) yield replay;
     },
   });
+  if (stream) {
+    // connect-go sends a stream's head at once; connect-node only with its first message, so
+    // a quiet stream would send nothing. The head is always 200 and the content type (errors
+    // travel in the end-stream message, no handler sets a header, nothing is compressed), so
+    // it goes now and connect-node's own writeHead becomes a no-op.
+    res.writeHead(200, { "Content-Type": type });
+    res.flushHeaders();
+    res.writeHead = () => res;
+  }
   rpc(req, res);
 }
