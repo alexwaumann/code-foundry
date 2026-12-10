@@ -367,9 +367,9 @@ export function askingThread(ctx: { activeView?: string } | undefined, caller: s
   return ctx?.activeView ? "" : caller;
 }
 
-/** A Go tabwriter's table (padding 2, spaces; a column at least minWidth wide), each line's trailing spaces cut. */
-export function goTable(rows: string[][], minWidth = 0): string {
+/** A Go tabwriter's table as the commands make it (minwidth 0, padding 2, spaces), each line's trailing spaces cut. */
+export function goTable(rows: string[][]): string {
   const widths: number[] = [];
-  for (const r of rows) r.forEach((c, i) => (widths[i] = Math.max(widths[i] ?? 0, Array.from(c).length + 2, minWidth)));
+  for (const r of rows) r.forEach((c, i) => (widths[i] = Math.max(widths[i] ?? 0, Array.from(c).length + 2)));
   return rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c : c + " ".repeat((widths[i] ?? 0) - Array.from(c).length))).join("").trimEnd()).join("\n");
 }

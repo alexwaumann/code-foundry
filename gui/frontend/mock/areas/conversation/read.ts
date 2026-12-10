@@ -106,7 +106,7 @@ export function readCommands(world: World): CommandEntry[] {
         const msg =
           prompts.length === 0
             ? "no prompts"
-            : goTable(prompts.map((p) => [age(p.sentAt, now), p.threadId ?? "", p.threadName || "(unnamed)", truncateRunes(oneLineText(p.text ?? ""), 100)]), 4);
+            : goTable(prompts.map((p) => [age(p.sentAt, now), p.threadId ?? "", p.threadName || "(unnamed)", truncateRunes(oneLineText(p.text ?? ""), 100)]));
         return result(msg, ListPromptsResponseSchema, res);
       },
     }),
@@ -169,7 +169,7 @@ function formatSearch(res: ReturnType<typeof searchThreads>): string {
       const who = SPEAKERS[h.speaker ?? SearchSpeaker.UNSPECIFIED] ?? "";
       return [`  #${String(h.ordinal ?? 0)}`, h.parentToolUseId ? `subagent ${who}` : who, age(h.createdAt, now), h.snippet ?? ""];
     });
-    if (rows.length > 0) sb += `${goTable(rows, 4)}\n`;
+    if (rows.length > 0) sb += `${goTable(rows)}\n`;
   }
   return `${sb}\nRead around a hit: code-foundry thread read --id <thread> --since <#N-3> --last 6`;
 }

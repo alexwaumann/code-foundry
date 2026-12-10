@@ -592,7 +592,7 @@ function withReportAndCost(msg: string, r: RemovedThread): string {
 }
 
 /** removedReport: a removed thread as thread.reports' --json has it. */
-function removedReport(r: RemovedThread): Record<string, unknown> {
+export function removedReport(r: RemovedThread): Record<string, unknown> {
   const at = ts(r.reportAt);
   const removedAt = ts(r.removedAt);
   let data: unknown;
