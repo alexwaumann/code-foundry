@@ -1,0 +1,107 @@
+/**
+ * What the mock reads from the real daemon instead of copying by hand: the command registry
+ * and the settings schema, exactly as a fresh daemon answers CommandService.List and
+ * SettingsService.GetSchema. cmd/mockgen writes mock/gen/*.json (`make mockgen`, part of
+ * `make gen`); nothing here is edited by hand, so a command's title, description, args,
+ * default chords and flags, and a setting's every attribute, cannot drift from the daemon's.
+ *
+ * The mock still owns what depends on state: whether a command is available, what it does,
+ * the user's themes in the theme slots, and a plugin's commands (which the daemon registers
+ * when the plugin starts, so they are in no generated file).
+ */
+import { readFileSync } from "node:fs";
+import { fromJson, type JsonValue } from "@bufbuild/protobuf";
+import { ListCommandsResponseSchema, type Command } from "../src/gen/codefoundry/v1/command_pb";
+import { GetSettingsSchemaResponseSchema, type SettingField, type SettingGroup, type SettingPage } from "../src/gen/codefoundry/v1/settings_pb";
+
+function read(name: string): JsonValue {
+  return JSON.parse(readFileSync(new URL(`./gen/${name}`, import.meta.url), "utf8")) as JsonValue;
+}
+
+/** Every command the daemon registers at startup, in its List order (category, title, name). */
+export const DAEMON_COMMANDS: readonly Command[] = fromJson(ListCommandsResponseSchema, read("commands.json")).commands;
+
+const byName = new Map(DAEMON_COMMANDS.map((c) => [c.name, c]));
+
+/** The daemon's command of that name: undefined for a plugin's, which only a running plugin registers. */
+export function daemonCommand(name: string): Command | undefined {
+  return byName.get(name);
+}
+
+/** One arg's part of what the registry declares beyond the listing (cmd/mockgen DeclaredArg). */
+export interface DeclaredArg {
+  /** ArgSpec.Context: the context field the arg defaults from and stands in for. */
+  context?: "terminal" | "thread" | "project" | "worktree";
+  /** ArgSpec.Required as declared: the listing sends a required context-bound arg as not required. */
+  required?: boolean;
+  /** ArgSpec.ID: the kind of id it holds, a key of ID_KINDS. */
+  id?: string;
+  idList?: boolean;
+  /** ArgSpec.EnumFunc / EnumMiss: the daemon computes the choices, or a miss's refusal, when asked. */
+  enumFunc?: boolean;
+  enumMiss?: boolean;
+  pageAsks?: boolean;
+  pageShowsSize?: boolean;
+}
+
+/** One command's part (cmd/mockgen DeclaredCommand). */
+export interface DeclaredCommand {
+  /** Command.Confirm: the confirmation template; set, the command asks. */
+  confirm?: string;
+  confirmLabel?: string;
+  confirmTone?: string;
+  /** Command.BindConfirm: the arg the confirmation fills in with a digest of its message. */
+  bindConfirm?: string;
+  /** Command.Page: what a page's call may do unasked. */
+  page: "runs" | "drives" | "state";
+  noKeybinding?: boolean;
+  keybindingsYield?: boolean;
+  /** The funcs the Go Command sets, which follow state and so are the mock entry's to supply. */
+  computed?: ("when" | "whyUnavailable" | "title" | "confirm" | "confirmLabel" | "confirmIf" | "confirmBind" | "pageDetail")[];
+  args?: Record<string, DeclaredArg>;
+}
+
+const declared = read("commands-declared.json") as unknown as {
+  commands: Record<string, DeclaredCommand>;
+  idKinds: Record<string, { prefix: string; noun: string }>;
+  minIdSuffix: number;
+};
+
+/** What the daemon declares about a command beyond its listing: undefined for a plugin's. */
+export function declaredCommand(name: string): DeclaredCommand | undefined {
+  return declared.commands[name];
+}
+
+/** resolve.go idKinds: each id kind's prefix ("" for one given by reference) and its noun in errors. */
+export const ID_KINDS = declared.idKinds as Record<"thread" | "run" | "subscription" | "terminal" | "emberTask" | "project" | "tab" | "pane" | "split" | "space" | "draft" | "notification", { prefix: string; noun: string }>;
+
+/** command.MinIDSuffix. */
+export const MIN_ID_SUFFIX = declared.minIdSuffix;
+
+/** A command whose title the daemon computes when asked (Command.DynamicTitle): the mock's own title stands. */
+export function titleFollowsState(command: string): boolean {
+  return declared.commands[command]?.computed?.includes("title") ?? false;
+}
+
+/** An arg whose choices the daemon computes when asked (ArgSpec.EnumFunc): the mock's own choices stand. */
+export function enumFollowsState(command: string, arg: string): boolean {
+  return declared.commands[command]?.args?.[arg]?.enumFunc ?? false;
+}
+
+const schema = fromJson(GetSettingsSchemaResponseSchema, read("settings-schema.json"));
+
+const KEYBINDING_PREFIX = "keybindings.";
+
+/** settings.Groups: the file's groups in order. */
+export const SETTING_GROUPS: readonly SettingGroup[] = schema.groups;
+
+/** The daemon's fields less the keybinding ones, which follow the commands registered now (plugins' included). */
+export const STATIC_SETTING_FIELDS: readonly SettingField[] = schema.fields.filter((f) => !f.key.startsWith(KEYBINDING_PREFIX));
+
+/** settings.Pages in order; the keybindings page's sections follow the commands registered now. */
+export const SETTING_PAGES: readonly SettingPage[] = schema.pages;
+
+/** command.Command.NoKeybinding: a chord is no use for it, so it has no keybinding field. A plugin's command is bindable. */
+export function noKeybinding(name: string): boolean {
+  return declared.commands[name]?.noKeybinding ?? false;
+}

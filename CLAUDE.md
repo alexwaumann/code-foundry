@@ -10,7 +10,8 @@ building on it.
 ## Commands
 
 ```
-make gen      # buf generate (Go + TS). Generated code is committed.
+make gen      # buf generate (Go + TS), then make mockgen. Generated code is committed.
+make mockgen  # the command registry and settings schema, as the daemon declares them, into gui/frontend/mock/gen for the mock daemon
 make build    # builds ./bin/code-foundry and ./bin/code-foundry-dictate; copies ripgrep to ./bin/code-foundry-rg
 make check    # gofmt, go vet, staticcheck, go test ./..., frontend typecheck + lint + test (the frontend phase is skipped when the branch touches none of scripts/frontend-inputs.txt; CHECK_ALL=1 runs it)
 make gui-e2e  # Playwright (WebKit, 4 workers) against the mock daemon; not part of check
@@ -66,6 +67,12 @@ make gui-dev    # make build, then the GUI with hot reload (auto-starts the daem
 - What trips up a component test (jsdom, Radix, TanStack Virtual, dnd-kit, cmdk, vitest mocks):
   `docs/notes/testing-gotchas.md`.
 - Daemon rules (refusals, git detection) are tested in Go, not through the mock.
+- The mock daemon (`gui/frontend/mock`) behaves as the real one does. What the Go registry
+  declares (a command's title, args, chords, confirmation, page class; the settings schema) it
+  reads from `mock/gen/`, never from a copy written by hand: after changing a command or a
+  setting, run `make mockgen` and commit the result (`make check` refuses a stale one). What a
+  command does is the mock's to write: `verb(name, …)` in its area's file under `mock/areas/`,
+  matching the daemon's messages, codes and results.
 - Playwright browsers (e2e, sketches, `playwright cli`) load localhost only: the mock, Vite, a
   `--dev` daemon. Never browse the public web with them; their builds lag security fixes. WebKit
   is the only engine installed (`bunx --cwd gui/frontend playwright install webkit`); never install

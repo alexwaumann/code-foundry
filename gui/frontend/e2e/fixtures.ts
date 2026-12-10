@@ -335,7 +335,8 @@ export async function invokeAs(threadId: string, name: string, args: Record<stri
   const res = await fetch(`${mockUrl}/codefoundry.v1.CommandService/Invoke`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${MOCK_TOKEN}` },
-    body: JSON.stringify({ name, args, ...(threadId ? { context: { activeThreadId: threadId } } : {}) }),
+    // A CLI says it is one (CallOrigin): a call naming neither an origin nor a view is not trusted.
+    body: JSON.stringify({ name, args, context: { ...(threadId ? { activeThreadId: threadId } : {}), origin: "CALL_ORIGIN_CLI" } }),
   });
   return { ok: res.ok, message: ((await res.json()) as { message?: string }).message ?? "" };
 }

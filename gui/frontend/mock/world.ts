@@ -2,10 +2,14 @@
  * In-memory fake daemon state: projects, worktrees, threads (mock/thread.ts), shells with
  * scripted output, the command registry, and intent fan-out. Deterministic initial state; reset() restores it.
  */
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { daemonCommand, declaredCommand } from "./gen";
+import { asksPage, checkRequired, confirmDigest, expandPath, goQuote, missingContextArg, pageConfirm, pageQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, untrusted, type CallContext, type IdKind } from "./invoke";
+import { areaCommands } from "./areas";
+import { asDaemonDeclares, listOrder, type CmdDef, type CommandEntry } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
@@ -291,38 +295,6 @@ interface MockThread {
 const TRANSCRIPT_MISSING_MESSAGE =
   "Claude Code deleted this thread's transcript (its cleanupPeriodDays setting, 30 days by default), so the conversation cannot continue. This is a Claude Code setting, not a Code Foundry one.";
 
-interface ArgDef {
-  name: string;
-  type: ArgType;
-  required: boolean;
-  description: string;
-  enumValues?: string[];
-  defaultValue?: string;
-  positional?: boolean;
-  /** Like the daemon's ArgSpec.default_to_thread_env: the CLI (and a page's bridge) sends the caller's thread. */
-  defaultToThreadEnv?: boolean;
-}
-
-interface CmdDef {
-  name: string;
-  title: string;
-  category: string;
-  description: string;
-  keybindings: string[];
-  args: ArgDef[];
-  /** Destructive: Invoke needs confirmed=true; renders the prompt from the context and args. */
-  confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
-  /** Like the daemon's Command.ConfirmIf: when set, confirmation is asked only when it returns true. */
-  confirmIf?: (ctx: UiContext | undefined, args: Record<string, string>) => boolean;
-  /** Like the daemon's Command.ConfirmLabel: the confirm button's words (a page's question has its own). */
-  confirmLabel?: string | ((ctx: UiContext | undefined, args: Record<string, string>) => string);
-  /** Like the daemon's Command.ConfirmTone: "success" asks calmly (a merge), not as a warning. */
-  confirmTone?: "success";
-  /** Like the daemon's Command.read_only: it changes nothing (a page's bridge runs it without a click). */
-  readOnly?: boolean;
-  /** Like the daemon's Command.no_palette: the palette does not list it. */
-  noPalette?: boolean;
-}
 export type UiIntentInit = MessageInitShape<typeof UiIntentSchema>;
 
 /** clock: a plugin's terminal printing the date every two seconds (the hello demo's Shell tab). */
@@ -555,6 +527,10 @@ export class ConfirmNeeded extends Error {
     readonly args: Record<string, string> = {},
     /** ConfirmationRequired.tone: "success" for a step forward (a merge). */
     readonly tone = "",
+    /** ConfirmationRequired.bind: args the confirmed re-invoke carries, binding the yes to what was shown (Command.BindConfirm). */
+    readonly bind: Record<string, string> = {},
+    /** ConfirmationRequired.declined: what the command already did and answers when the user declines a second stage. */
+    readonly declined?: { message: string; resultJson: string; exitCode?: number; warnings?: string[] },
   ) {
     super(message);
   }
@@ -927,7 +903,7 @@ export class World {
   /** git.*, pr.*, worktree.open.editor, worktree.reveal, view.open.url (mock/gitops.ts). */
   readonly gitops = new MockGitOps((e) => this.gitopsEvents.publish(e));
   readonly settings = new MockSettings(
-    () => this.registry().map((e) => e.cmd),
+    () => this.declaredRegistry().map((e) => e.cmd),
     (snap) => {
       this.convertLayoutOnModeChange();
       this.events.publish({ source: EventSource.SETTINGS, event: { event: { case: "settings", value: { event: { case: "snapshot", value: snap } } } } });
@@ -4823,7 +4799,7 @@ export class World {
   }
 
   /** The registry: definitions plus a `when` predicate over the caller's context. */
-  private registry(): { cmd: CmdDef; when: (ctx: UiContext | undefined) => boolean; run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut> }[] {
+  private registry(): CommandEntry[] {
     const activeTerm = (ctx: UiContext | undefined) => (ctx?.activeTerminalId ? this.terms.get(ctx.activeTerminalId) : undefined);
     const activeThread = (ctx: UiContext | undefined) => (ctx?.activeThreadId ? this.threads.get(ctx.activeThreadId) : undefined);
     const always = () => true;
@@ -6445,19 +6421,34 @@ export class World {
    * The registry with settings applied: keybinding overrides, and the thread defaults on
    * every command that starts a thread (internal/daemon/settings.go registryOverrides).
    */
-  private effectiveRegistry(): ReturnType<World["registry"]> {
-    const entries = this.registry();
+  /**
+   * The registry as the daemon declares each command (asDaemonDeclares), before settings
+   * apply. A name registered twice is the later entry's, so an area's file (mock/areas)
+   * replaces what this file still has for it.
+   */
+  private declaredRegistry(): CommandEntry[] {
+    const byName = new Map<string, CommandEntry>();
+    for (const e of [...this.registry(), ...areaCommands(this)]) byName.set(e.cmd.name, { ...e, cmd: asDaemonDeclares(e.cmd) });
+    return [...byName.values()];
+  }
+
+  private effectiveRegistry(): CommandEntry[] {
+    const entries = this.declaredRegistry();
     const kb = this.settings.keybindings();
     const defaults: Record<string, string> = this.threadDefaults();
     const startsThread = new Set(["thread.new", "thread.new-like", "pr.ask", "pr.explain", "pr.fix.findings", "pr.task", "theme.ask"]);
+    // threads.default_snooze: where cmd+shift+s (thread.snooze.default) puts a thread.
+    const snooze = this.settings.values()["threads.default_snooze"] ?? "";
     return entries.map((e) => ({
       ...e,
       cmd: {
         ...e.cmd,
         keybindings: kb[e.cmd.name] ?? e.cmd.keybindings,
         args: e.cmd.args.map((a) => {
-          const d = startsThread.has(e.cmd.name) && (a.name === "model" || a.name === "effort") ? defaults[a.name] : "";
-          return d && a.enumValues?.includes(d) ? { ...a, defaultValue: d } : a;
+          let d = startsThread.has(e.cmd.name) && (a.name === "model" || a.name === "effort") ? defaults[a.name] : "";
+          if (e.cmd.name === "thread.snooze.default" && a.name === "to") d = snooze;
+          // Registry.effective: a default that does not parse for the arg is ignored, and a required arg has none.
+          return d && !a.required && (a.type !== ArgType.ENUM || a.enumValues?.includes(d)) ? { ...a, defaultValue: d } : a;
         }),
       },
     }));
@@ -6465,11 +6456,64 @@ export class World {
 
   listCommands(ctx: UiContext | undefined, includeUnavailable: boolean): (Omit<CmdDef, "confirm" | "confirmIf"> & { available: boolean; requiresConfirmation: boolean })[] {
     return this.effectiveRegistry()
-      .map(({ cmd: { confirm, confirmIf: _if, confirmLabel: _label, ...cmd }, when }) => ({ ...cmd, available: when(ctx), requiresConfirmation: confirm !== undefined }))
-      .filter((c) => includeUnavailable || c.available);
+      .map(({ cmd: { confirm, confirmIf: _if, confirmLabel: _label, ...cmd }, when }) => ({ ...cmd, available: when(ctx), requiresConfirmation: daemonCommand(cmd.name)?.requiresConfirmation ?? confirm !== undefined }))
+      .filter((c) => includeUnavailable || c.available)
+      .sort(listOrder);
   }
 
-  invoke(name: string, ctx: UiContext | undefined, args: Record<string, string>, confirmed = false): string | Promise<InvokeOut> {
+  /**
+   * What resolves an id arg (internal/command resolve.go): every id of a kind now, the ids a
+   * suffix falls back to, and the kinds given by reference. A kind with no entry passes its
+   * values through, as a registry without its lister does. Areas add theirs.
+   */
+  readonly ids: {
+    listers: Partial<Record<IdKind, () => string[]>>;
+    fallbacks: Partial<Record<IdKind, () => string[]>>;
+    refs: Partial<Record<IdKind, (ref: string) => string>>;
+  } = {
+    listers: {
+      thread: () => [...this.threads.keys()],
+      terminal: () => [...this.terms.keys()],
+    },
+    fallbacks: {},
+    refs: { project: (ref) => this.projectIdOfRef(ref) },
+  };
+
+  /**
+   * projectRef, not strict (a ProjectID arg's RefResolver): a registered project by id, else
+   * by name when unique, else the one whose deepest worktree holds an absolute path. Anything
+   * else is returned as it is, for the command to report.
+   */
+  private projectIdOfRef(ref: string): string {
+    if (this.projects.has(ref)) return ref;
+    const named = [...this.projects.values()].filter((r) => r.name === ref);
+    if (named.length === 1) return named[0]?.id ?? ref;
+    if (named.length > 1) throw new CommandError("invalid", `${String(named.length)} projects are named ${ref}; pass an id (code-foundry project list)`);
+    let path: string;
+    try {
+      path = expandPath(ref);
+    } catch {
+      return ref;
+    }
+    let best: { id: string; root: string } | undefined;
+    for (const r of this.projects.values()) {
+      for (const root of [r.path, ...r.worktrees.map((w) => w.path)]) {
+        if ((path === root || path.startsWith(`${root}/`)) && root.length > (best?.root.length ?? -1)) best = { id: r.id, root };
+      }
+    }
+    if (best) return best.id;
+    throw new CommandError("invalid", `${ref} is not inside a registered project (code-foundry project list)`);
+  }
+
+  /**
+   * Registry.Invoke (internal/command/registry.go), in its order: the name, the args'
+   * syntax, id suffixes, availability (with the explicit context-bound args laid over the
+   * caller's context), required args, the confirmation, and a page's question; then the
+   * entry's run, which sees the effective context and the parsed args. `fromRpc` is a call
+   * over CommandService.Invoke: only such a caller can be an untrusted one (a page, or one
+   * that named neither an origin nor a view); the mock's own calls are the app's.
+   */
+  invoke(name: string, ctx: UiContext | undefined, raw: Record<string, string>, confirmed = false, fromRpc = false): string | Promise<InvokeOut> {
     const entry = this.effectiveRegistry().find((e) => e.cmd.name === name);
     this.invocations.push({
       name,
@@ -6483,28 +6527,66 @@ export class World {
             activeWorkspaceId: ctx.activeWorkspaceId,
           }
         : null,
-      args,
+      args: raw,
       confirmed,
       at: new Date().toISOString(),
     });
-    if (!entry) throw new CommandError("notfound", `unknown command ${name}`);
-    // Like the daemon's Args: an arg not given reads as its default.
-    const full = { ...args };
-    for (const a of entry.cmd.args) if (full[a.name] === undefined && a.defaultValue !== undefined) full[a.name] = a.defaultValue;
-    // Like the daemon's context-bound args: an explicit worktree stands in for the context's.
-    let whenCtx = full.worktree ? ({ ...ctx, activeWorktreePath: full.worktree } as UiContext) : ctx;
-    // A terminal command's --id stands in for the context's terminal the same way.
-    if (name.startsWith("terminal.") && full.id) whenCtx = { ...whenCtx, activeTerminalId: full.id } as UiContext;
-    // And a thread command's --id for the context's thread (thread.new-like from the composer).
-    if (name.startsWith("thread.") && full.id && this.threads.has(full.id)) whenCtx = { ...whenCtx, activeThreadId: full.id } as UiContext;
-    if (!entry.when(whenCtx)) throw new CommandError("unavailable", `${name} is not available here`);
-    for (const a of entry.cmd.args) {
-      if (a.required && !full[a.name]) throw new CommandError("invalid", `missing required arg ${a.name}`);
+    if (!entry) throw new CommandError("notfound", `unknown command ${goQuote(name)}`);
+    const { cmd } = entry;
+    const decl = declaredCommand(name);
+    const parsed = parseArgs(name, cmd.args, decl, raw, ctx);
+    const args = parsed.args;
+    const eff = resolveIds(name, cmd.args, decl, args, parsed.eff, {
+      list: (kind) => this.ids.listers[kind]?.(),
+      fallback: (kind) => this.ids.fallbacks[kind]?.(),
+      ref: (kind) => this.ids.refs[kind],
+    });
+    if (!entry.when(eff)) {
+      // From a CLI the usual reason is no --id and no active thread: say so, not "unavailable".
+      const missing = missingContextArg(name, cmd.args, decl, args);
+      if (missing && !ctx?.activeView) throw missing;
+      const why = cmd.whyUnavailable?.(eff) ?? "";
+      throw new CommandError("unavailable", `${name}: not available in this context${why ? `: ${why}` : ""}`);
     }
-    if (entry.cmd.confirm && !confirmed && (entry.cmd.confirmIf?.(ctx, full) ?? true)) {
-      const label = entry.cmd.confirmLabel;
-      throw new ConfirmNeeded(name, entry.cmd.title, entry.cmd.confirm(ctx, full), typeof label === "function" ? label(ctx, full) : label, {}, entry.cmd.confirmTone ?? "");
+    checkRequired(name, cmd.args, decl, args);
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: ctx?.activeThreadId ?? "" };
+    const values = args.values;
+    const isUntrusted = fromRpc && untrusted(ctx);
+    const computed = new Set<string>(decl?.computed ?? []);
+    if (decl?.confirm) {
+      // Command.Confirm: the daemon's template, with what it computes when asked from the entry.
+      if (!confirmed && (computed.has("confirmIf") && cmd.confirmIf ? cmd.confirmIf(call, values) : true)) {
+        let message = renderConfirm(decl.confirm, cmd.args, args);
+        if (computed.has("confirm")) message = cmd.confirm?.(call, values) || message;
+        let label = decl.confirmLabel ?? "";
+        if (computed.has("confirmLabel") && typeof cmd.confirmLabel === "function") label = cmd.confirmLabel(call, values) || label;
+        const bind: Record<string, string> = {};
+        if (decl.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, message) : confirmDigest(message);
+        throw new ConfirmNeeded(name, cmd.title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind);
+      }
+    } else if (cmd.confirm && !confirmed && (cmd.confirmIf?.(call, values) ?? true)) {
+      // No template: a plugin's command, or a question the daemon's own Run raises.
+      const label = typeof cmd.confirmLabel === "function" ? cmd.confirmLabel(call, values) : cmd.confirmLabel;
+      const message = cmd.confirm(call, values);
+      throw new ConfirmNeeded(name, cmd.title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, cmd.confirmTone ?? "");
     }
-    return entry.run(ctx, full);
+    if (!confirmed && isUntrusted && asksPage(cmd.readOnly ?? false, cmd.args, decl, args)) {
+      throw new ConfirmNeeded(name, cmd.title, pageQuestion(name, cmd.args, decl, args, cmd.pageDetail?.(call, values) ?? ""), "Allow");
+    }
+    // shortIDHint: a NotFound after an id too short to be a suffix says so.
+    const hinted = (err: unknown): unknown => {
+      const hint = err instanceof CommandError && err.kind === "notfound" ? shortIdHint(cmd.args, decl, args) : "";
+      return hint && err instanceof CommandError ? new CommandError("notfound", err.message + hint) : err;
+    };
+    try {
+      const out = entry.run(call, values);
+      return typeof out === "string"
+        ? out
+        : out.catch((err: unknown) => {
+            throw hinted(err);
+          });
+    } catch (err) {
+      throw hinted(err);
+    }
   }
 }

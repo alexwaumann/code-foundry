@@ -1,0 +1,3759 @@
+{
+  "commands": {
+    "action.add": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "command": {
+          "required": true
+        },
+        "name": {
+          "required": true
+        },
+        "project": {
+          "context": "project"
+        }
+      }
+    },
+    "action.edit": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "action": {
+          "required": true
+        },
+        "project": {
+          "context": "project"
+        }
+      }
+    },
+    "action.last": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "project": {
+          "context": "project"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "action.list": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "project": {
+          "context": "project"
+        }
+      }
+    },
+    "action.remove": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "action": {
+          "required": true
+        },
+        "project": {
+          "context": "project"
+        }
+      }
+    },
+    "action.run": {
+      "page": "runs",
+      "computed": [
+        "pageDetail",
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "action": {
+          "required": true
+        }
+      }
+    },
+    "action.runs": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "project": {
+          "context": "project"
+        }
+      }
+    },
+    "action.stop": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "run": {
+          "required": true,
+          "id": "run"
+        }
+      }
+    },
+    "action.wait": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "run": {
+          "required": true,
+          "id": "run"
+        }
+      }
+    },
+    "app.relaunch": {
+      "page": "state"
+    },
+    "app.restart": {
+      "confirm": "Restart Code Foundry? Threads keep their history; a message starts each again.",
+      "confirmLabel": "Restart",
+      "page": "runs",
+      "computed": [
+        "confirm",
+        "confirmLabel",
+        "title"
+      ]
+    },
+    "app.update": {
+      "page": "state",
+      "computed": [
+        "title",
+        "when"
+      ]
+    },
+    "app.update.check": {
+      "page": "state"
+    },
+    "app.version": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "composer.draft.clear": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "draft": {
+          "required": true,
+          "id": "draft"
+        }
+      }
+    },
+    "composer.draft.discard": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "draft": {
+          "required": true,
+          "id": "draft"
+        }
+      }
+    },
+    "composer.draft.label": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "draft": {
+          "required": true,
+          "id": "draft"
+        }
+      }
+    },
+    "composer.draft.open": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "draft": {
+          "required": true,
+          "id": "draft"
+        }
+      }
+    },
+    "composer.draft.start": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "tab": {
+          "required": true,
+          "id": "tab"
+        }
+      }
+    },
+    "composer.history": {
+      "page": "state"
+    },
+    "composer.new": {
+      "page": "state",
+      "args": {
+        "like": {
+          "id": "thread"
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "space": {
+          "id": "space"
+        }
+      }
+    },
+    "composer.stage": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "text": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "daemon.capabilities": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "daemon.restart": {
+      "confirm": "Restart the daemon? Threads keep their history; a message starts each again.",
+      "confirmLabel": "Restart",
+      "page": "runs",
+      "computed": [
+        "confirm"
+      ]
+    },
+    "daemon.status": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "daemon.version": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "dictation.allow": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "dictation.download": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "dictation.download.cancel": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "dictation.hold": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "dictation.remove": {
+      "confirm": "Remove the dictation model? Dictation stops until you download it again (about 0.9 GB).",
+      "confirmLabel": "Remove",
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "dictation.start": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "dictation.status": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "dictation.stop": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "dictation.toggle": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "ember.board": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "ember.disable": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "ember.enable": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "ember.remember": {
+      "page": "drives",
+      "noKeybinding": true,
+      "args": {
+        "fact": {
+          "required": true
+        }
+      }
+    },
+    "ember.reseed": {
+      "page": "drives",
+      "noKeybinding": true
+    },
+    "ember.status": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "ember.task.add": {
+      "page": "drives",
+      "noKeybinding": true,
+      "args": {
+        "parent": {
+          "id": "emberTask"
+        },
+        "thread": {
+          "id": "thread"
+        },
+        "title": {
+          "required": true
+        }
+      }
+    },
+    "ember.task.cancel": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "id": "emberTask"
+        }
+      }
+    },
+    "ember.task.done": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "id": "emberTask"
+        }
+      }
+    },
+    "ember.task.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "ember.task.show": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "id": "emberTask"
+        }
+      }
+    },
+    "ember.task.start": {
+      "page": "drives",
+      "noKeybinding": true,
+      "args": {
+        "created-by": {
+          "id": "thread"
+        },
+        "parent": {
+          "id": "emberTask"
+        },
+        "project": {
+          "required": true
+        },
+        "prompt": {
+          "required": true
+        },
+        "task": {
+          "id": "emberTask"
+        }
+      }
+    },
+    "ember.task.update": {
+      "page": "drives",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "id": "emberTask"
+        },
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
+    "file.export": {
+      "confirm": "Replace {path}?",
+      "confirmLabel": "Replace",
+      "bindConfirm": "replaces",
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "confirm",
+        "confirmBind",
+        "confirmIf",
+        "pageDetail",
+        "when"
+      ],
+      "args": {
+        "base64": {
+          "pageShowsSize": true
+        },
+        "path": {
+          "required": true
+        },
+        "text": {
+          "pageShowsSize": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "file.find": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "file.find.text": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "file.save": {
+      "page": "state"
+    },
+    "file.search": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "file.search.next": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "file.search.previous": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "git.fetch": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "worktree": {
+          "context": "worktree",
+          "required": true
+        }
+      }
+    },
+    "git.pull": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "worktree": {
+          "context": "worktree",
+          "required": true
+        }
+      }
+    },
+    "git.push": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "worktree": {
+          "context": "worktree",
+          "required": true
+        }
+      }
+    },
+    "layout.show": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "space": {
+          "id": "space"
+        }
+      }
+    },
+    "layout.threads-open-as.preview": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "to": {
+          "required": true
+        }
+      }
+    },
+    "memory.add": {
+      "page": "drives",
+      "noKeybinding": true,
+      "args": {
+        "text": {
+          "required": true
+        }
+      }
+    },
+    "memory.clear": {
+      "confirm": "Forget every remembered preference? New threads get none.",
+      "confirmLabel": "Forget all",
+      "page": "state",
+      "noKeybinding": true
+    },
+    "memory.remove": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "memory.show": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "notification.act": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "id": "notification"
+        }
+      }
+    },
+    "notification.clear": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "notification.dismiss": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "id": "notification"
+        }
+      }
+    },
+    "notification.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "notification.post": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "thread": {
+          "id": "thread"
+        },
+        "title": {
+          "required": true
+        }
+      }
+    },
+    "notification.seen": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "id": "notification"
+        }
+      }
+    },
+    "notification.snooze": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "id": "notification"
+        },
+        "until": {
+          "required": true
+        }
+      }
+    },
+    "notification.withdraw": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "key": {
+          "required": true
+        }
+      }
+    },
+    "notifications.test": {
+      "page": "state"
+    },
+    "page.allow": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
+    "page.check": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "page.disallow": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
+    "page.get": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
+    "pane.close": {
+      "page": "state",
+      "args": {
+        "next": {
+          "id": "thread"
+        },
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.collapse": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.focus": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "pane": {
+          "required": true,
+          "id": "pane"
+        }
+      }
+    },
+    "pane.focus.down": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "to": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.focus.left": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "to": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.focus.right": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "to": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.focus.up": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "to": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.fullscreen": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.move": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "beside": {
+          "id": "pane"
+        },
+        "into": {
+          "id": "pane"
+        },
+        "pane": {
+          "required": true,
+          "id": "pane"
+        },
+        "space": {
+          "id": "space"
+        }
+      }
+    },
+    "pane.move.down": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "to": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.move.left": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "to": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.move.right": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "to": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.move.up": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "to": {
+          "id": "pane"
+        }
+      }
+    },
+    "pane.resize": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "sizes": {
+          "required": true
+        },
+        "split": {
+          "required": true,
+          "id": "split"
+        }
+      }
+    },
+    "pane.split": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "plugin.act": {
+      "confirm": "Run the command of {key}?",
+      "confirmLabel": "Run",
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "confirmIf"
+      ],
+      "args": {
+        "name": {
+          "required": true
+        },
+        "project": {
+          "context": "project"
+        },
+        "surface": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "plugin.browse": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "plugin.dev": {
+      "confirm": "Link {path} as a dev plugin and enable it?",
+      "confirmLabel": "Enable",
+      "bindConfirm": "consent-digest",
+      "page": "runs",
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
+    "plugin.disable": {
+      "page": "state",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.enable": {
+      "confirm": "Enable plugin {name}?",
+      "confirmLabel": "Enable",
+      "bindConfirm": "consent-digest",
+      "page": "runs",
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.env": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "plugin.install": {
+      "confirm": "Install {ref} and enable it?",
+      "confirmLabel": "Install",
+      "page": "runs",
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
+      "args": {
+        "ref": {
+          "required": true
+        }
+      }
+    },
+    "plugin.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "plugin.logs": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.new": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "dir": {
+          "required": true
+        },
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.reload": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "plugin.removals": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "plugin.restart": {
+      "page": "state",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.secrets.delete": {
+      "confirm": "Delete secret {key} of plugin {name} from the Keychain?",
+      "confirmLabel": "Delete",
+      "page": "runs",
+      "args": {
+        "key": {
+          "required": true
+        },
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.secrets.list": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.surface": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        },
+        "project": {
+          "context": "project"
+        },
+        "surface": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "plugin.terminals": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.threads": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.uninstall": {
+      "confirm": "Uninstall plugin {name}?",
+      "confirmLabel": "Uninstall",
+      "page": "runs",
+      "computed": [
+        "confirm"
+      ],
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "plugin.update": {
+      "page": "runs"
+    },
+    "plugin.wakes": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "pr.ask": {
+      "page": "drives",
+      "args": {
+        "number": {
+          "required": true
+        },
+        "question": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.auto-merge": {
+      "confirm": "Turn on auto-merge for #{number} in {repo-slug} with {method}?",
+      "confirmLabel": "Turn on",
+      "confirmTone": "success",
+      "page": "runs",
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.checkbox": {
+      "page": "runs",
+      "args": {
+        "checked": {
+          "required": true
+        },
+        "index": {
+          "required": true
+        },
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.checks": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "pr.close": {
+      "confirm": "Close #{number} in {repo-slug} without merging it?",
+      "confirmLabel": "Close pull request",
+      "page": "state",
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.comment": {
+      "page": "runs",
+      "args": {
+        "body": {
+          "required": true
+        },
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.create": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "worktree": {
+          "context": "worktree",
+          "required": true
+        }
+      }
+    },
+    "pr.draft": {
+      "page": "state",
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.explain": {
+      "page": "drives",
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.fix.findings": {
+      "page": "drives",
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.goto": {
+      "page": "state"
+    },
+    "pr.merge": {
+      "confirm": "Merge #{number} in {repo-slug} with {method}?",
+      "confirmLabel": "Merge",
+      "confirmTone": "success",
+      "page": "runs",
+      "computed": [
+        "confirm"
+      ],
+      "args": {
+        "method": {
+          "required": true
+        },
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.open": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "worktree": {
+          "context": "worktree",
+          "required": true
+        }
+      }
+    },
+    "pr.ready": {
+      "page": "state",
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.refresh": {
+      "page": "state",
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.reopen": {
+      "page": "state",
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.revert": {
+      "confirm": "Open a pull request that reverts #{number} in {repo-slug}?",
+      "confirmLabel": "Revert",
+      "page": "runs",
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.review": {
+      "page": "runs",
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        },
+        "verdict": {
+          "required": true
+        }
+      }
+    },
+    "pr.review.request": {
+      "page": "runs",
+      "args": {
+        "login": {
+          "required": true
+        },
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        }
+      }
+    },
+    "pr.task": {
+      "page": "drives",
+      "args": {
+        "kind": {
+          "required": true
+        },
+        "number": {
+          "required": true
+        },
+        "repo-slug": {
+          "required": true
+        },
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
+    "project.add": {
+      "page": "state",
+      "args": {
+        "path": {
+          "pageAsks": true
+        }
+      }
+    },
+    "project.add-workspace": {
+      "page": "runs",
+      "args": {
+        "folder": {
+          "required": true
+        }
+      }
+    },
+    "project.branch.delete": {
+      "confirm": "Delete branch {branch} of project {project}?",
+      "confirmLabel": "Delete",
+      "page": "runs",
+      "computed": [
+        "confirm",
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "branch": {
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "project.clone": {
+      "page": "runs",
+      "args": {
+        "repo": {
+          "required": true
+        }
+      }
+    },
+    "project.create": {
+      "page": "state",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "project.delete": {
+      "confirm": "Delete project {project} and its folder on disk? This cannot be undone.",
+      "confirmLabel": "Delete",
+      "page": "runs",
+      "computed": [
+        "confirm",
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "project.files.include": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "patterns": {
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "project.git.init": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "project.github.publish": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "owner": {
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        },
+        "visibility": {
+          "required": true
+        }
+      }
+    },
+    "project.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "project.refresh": {
+      "page": "state",
+      "args": {
+        "project": {
+          "context": "project",
+          "id": "project"
+        }
+      }
+    },
+    "project.rename": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "name": {
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "project.unregister": {
+      "confirm": "Remove project {project} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.",
+      "confirmLabel": "Remove",
+      "page": "state",
+      "computed": [
+        "confirm",
+        "when"
+      ],
+      "args": {
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "project.worktree.cleanup": {
+      "confirm": "Fetch {project} and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept.",
+      "confirmLabel": "Clean up",
+      "page": "runs",
+      "computed": [
+        "confirm",
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "project.worktree.new": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "branch": {
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "project.worktree.remove": {
+      "confirm": "Remove worktree {path}? This deletes files on disk.",
+      "confirmLabel": "Remove",
+      "page": "runs",
+      "computed": [
+        "confirm",
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "path": {
+          "context": "worktree",
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "id": "project"
+        }
+      }
+    },
+    "search.agent": {
+      "page": "drives",
+      "noKeybinding": true,
+      "args": {
+        "question": {
+          "required": true
+        }
+      }
+    },
+    "search.clear": {
+      "confirm": "Clear the search history? Every agent search's transcript is deleted too.",
+      "confirmLabel": "Clear history",
+      "page": "state",
+      "noKeybinding": true
+    },
+    "search.find": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "query": {
+          "required": true
+        }
+      }
+    },
+    "search.forget": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        }
+      }
+    },
+    "search.get": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        }
+      }
+    },
+    "search.open": {
+      "page": "state"
+    },
+    "search.open-hit": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "hit": {
+          "required": true
+        },
+        "id": {
+          "required": true
+        }
+      }
+    },
+    "search.promote": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        }
+      }
+    },
+    "search.recent": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "search.report": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "item": {
+          "required": true
+        },
+        "quote": {
+          "required": true
+        },
+        "search": {
+          "required": true
+        },
+        "thread": {
+          "required": true
+        },
+        "why": {
+          "required": true
+        }
+      }
+    },
+    "search.seen": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        }
+      }
+    },
+    "search.stop": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        }
+      }
+    },
+    "settings.get": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "settings.path": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "settings.reset": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "key": {
+          "required": true
+        }
+      }
+    },
+    "settings.reveal": {
+      "page": "state"
+    },
+    "settings.set": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "key": {
+          "required": true
+        },
+        "value": {
+          "required": true
+        }
+      }
+    },
+    "skill.browse": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "skill.disable": {
+      "confirm": "Disable {name}? Threads that are running keep it until they restart. New threads pick this up at once.",
+      "confirmLabel": "Disable",
+      "page": "runs",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "skill.enable": {
+      "page": "runs",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "skill.install": {
+      "page": "runs",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "skill.refresh": {
+      "page": "state"
+    },
+    "skill.remove": {
+      "confirm": "Remove the local skill {name}? This deletes its directory. Threads that are running keep it until they restart. New threads pick this up at once.",
+      "confirmLabel": "Remove",
+      "page": "runs",
+      "computed": [
+        "confirm"
+      ],
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "skill.setup": {
+      "page": "runs",
+      "computed": [
+        "pageDetail"
+      ],
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "skill.uninstall": {
+      "confirm": "Uninstall {name}? Threads that are running keep it until they restart. New threads pick this up at once.",
+      "confirmLabel": "Uninstall",
+      "page": "runs",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "skill.update": {
+      "page": "runs"
+    },
+    "space.list": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "space.move": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "index": {
+          "required": true
+        },
+        "space": {
+          "required": true,
+          "id": "space"
+        }
+      }
+    },
+    "space.new": {
+      "page": "state"
+    },
+    "space.remove": {
+      "confirm": "Remove space {space}?",
+      "confirmLabel": "Remove",
+      "page": "state",
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
+      "args": {
+        "space": {
+          "id": "space"
+        },
+        "to": {
+          "id": "space"
+        }
+      }
+    },
+    "space.rename": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        },
+        "space": {
+          "id": "space"
+        }
+      }
+    },
+    "space.switch": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "space": {
+          "id": "space"
+        }
+      }
+    },
+    "tab.auto-name": {
+      "page": "state",
+      "args": {
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "tab.close": {
+      "page": "state",
+      "args": {
+        "next": {
+          "id": "thread"
+        },
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "tab.close-others": {
+      "confirm": "Close the other tabs of this pane? Their terminals end.",
+      "confirmLabel": "Close",
+      "page": "state",
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
+      "args": {
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "tab.closes-with-thread": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "tab.focus": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "tab": {
+          "required": true,
+          "id": "tab"
+        }
+      }
+    },
+    "tab.keep": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "tab.list": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "space": {
+          "id": "space"
+        },
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
+    "tab.move": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "space": {
+          "id": "space"
+        },
+        "split": {
+          "id": "pane"
+        },
+        "tab": {
+          "required": true,
+          "id": "tab"
+        }
+      }
+    },
+    "tab.next": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
+    "tab.previous": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
+    "tab.rename": {
+      "page": "state",
+      "args": {
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "tab.reopen": {
+      "page": "state",
+      "args": {
+        "space": {
+          "id": "space"
+        }
+      }
+    },
+    "terminal.close": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "id": {
+          "context": "terminal",
+          "required": true,
+          "id": "terminal"
+        }
+      }
+    },
+    "terminal.cycle": {
+      "page": "state",
+      "args": {
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "terminal.find": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "terminal.find.next": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "terminal.find.previous": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "terminal.kill": {
+      "confirm": "Kill terminal {id}? Its process is terminated.",
+      "confirmLabel": "Kill",
+      "page": "state",
+      "computed": [
+        "confirm",
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "terminal",
+          "required": true,
+          "id": "terminal"
+        }
+      }
+    },
+    "terminal.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "terminal.new": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "argv": {
+          "pageAsks": true
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "run": {
+          "pageAsks": true
+        }
+      }
+    },
+    "terminal.new-free": {
+      "page": "state",
+      "args": {
+        "argv": {
+          "pageAsks": true
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "run": {
+          "pageAsks": true
+        }
+      }
+    },
+    "terminal.quick": {
+      "page": "state",
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "terminal.remove": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "terminal",
+          "required": true,
+          "id": "terminal"
+        }
+      }
+    },
+    "terminal.rerun": {
+      "page": "runs",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "id": {
+          "context": "terminal",
+          "required": true,
+          "id": "terminal"
+        }
+      }
+    },
+    "terminal.reset": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "id": {
+          "context": "terminal",
+          "required": true,
+          "id": "terminal"
+        }
+      }
+    },
+    "theme.ask": {
+      "page": "drives",
+      "args": {
+        "pair": {
+          "enumFunc": true,
+          "enumMiss": true
+        }
+      }
+    },
+    "theme.check": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "theme": {
+          "required": true,
+          "enumFunc": true
+        }
+      }
+    },
+    "theme.delete": {
+      "confirm": "Delete the theme {theme}? Its file in the themes directory is removed.",
+      "confirmLabel": "Delete",
+      "page": "state",
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ]
+    },
+    "theme.duplicate": {
+      "page": "state",
+      "args": {
+        "theme": {
+          "required": true,
+          "enumFunc": true,
+          "enumMiss": true
+        }
+      }
+    },
+    "theme.edit": {
+      "page": "state",
+      "args": {
+        "theme": {
+          "required": true,
+          "enumFunc": true,
+          "enumMiss": true
+        }
+      }
+    },
+    "theme.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "theme.pick": {
+      "page": "state"
+    },
+    "theme.reset": {
+      "page": "state"
+    },
+    "theme.restore": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "theme": {
+          "required": true,
+          "enumFunc": true,
+          "enumMiss": true
+        },
+        "version": {
+          "required": true
+        }
+      }
+    },
+    "theme.save": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "theme.set-dark": {
+      "page": "state",
+      "args": {
+        "theme": {
+          "required": true,
+          "enumFunc": true,
+          "enumMiss": true
+        }
+      }
+    },
+    "theme.set-light": {
+      "page": "state",
+      "args": {
+        "theme": {
+          "required": true,
+          "enumFunc": true,
+          "enumMiss": true
+        }
+      }
+    },
+    "theme.set-scheme": {
+      "page": "state",
+      "args": {
+        "scheme": {
+          "required": true
+        }
+      }
+    },
+    "theme.show": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "theme": {
+          "required": true,
+          "enumFunc": true,
+          "enumMiss": true
+        }
+      }
+    },
+    "thread.agent.open": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "run": {
+          "required": true
+        }
+      }
+    },
+    "thread.agent.up": {
+      "page": "state",
+      "computed": [
+        "when"
+      ]
+    },
+    "thread.agents": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.archive": {
+      "confirm": "Archive thread {id}? Claude is still working; archiving ends the turn.",
+      "confirmLabel": "Archive",
+      "page": "state",
+      "keybindingsYield": true,
+      "computed": [
+        "confirm",
+        "confirmIf",
+        "when"
+      ],
+      "args": {
+        "descendants-of": {
+          "id": "thread"
+        },
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "ids": {
+          "id": "thread",
+          "idList": true
+        },
+        "next": {
+          "id": "thread"
+        }
+      }
+    },
+    "thread.ask": {
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "assuming": {
+          "required": true
+        },
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "question": {
+          "required": true
+        }
+      }
+    },
+    "thread.budget": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "usd": {
+          "required": true
+        }
+      }
+    },
+    "thread.checkouts": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "id": "thread"
+        }
+      }
+    },
+    "thread.close": {
+      "page": "state",
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "next": {
+          "id": "thread"
+        }
+      }
+    },
+    "thread.commands": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.compact": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.find": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "thread.find.next": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "thread.find.previous": {
+      "page": "state",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "thread.finished.next": {
+      "page": "state",
+      "keybindingsYield": true
+    },
+    "thread.flag.clear": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.flags": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.focus": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.fork": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.get": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.goto": {
+      "page": "state"
+    },
+    "thread.info": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "thread.interrupt": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "by": {
+          "id": "thread"
+        },
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.items": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.label": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.list": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "descendants-of": {
+          "id": "thread"
+        }
+      }
+    },
+    "thread.look": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.mcp": {
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.mcp-reconnect": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "server": {
+          "required": true
+        }
+      }
+    },
+    "thread.message.cancel": {
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "message": {
+          "required": true
+        }
+      }
+    },
+    "thread.message.resend": {
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "message": {
+          "required": true
+        }
+      }
+    },
+    "thread.move": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.move.open": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.needs.next": {
+      "page": "state",
+      "keybindingsYield": true
+    },
+    "thread.new": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "compose": {
+          "id": "tab"
+        },
+        "created-by": {
+          "id": "thread"
+        },
+        "like": {
+          "id": "thread"
+        },
+        "project": {
+          "context": "project"
+        },
+        "worktree": {
+          "context": "worktree"
+        }
+      }
+    },
+    "thread.new-like": {
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "compose": {
+          "id": "tab"
+        },
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.next": {
+      "page": "state"
+    },
+    "thread.open": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "from": {
+          "id": "thread"
+        },
+        "id": {
+          "required": true,
+          "id": "thread"
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "split": {
+          "id": "pane"
+        }
+      }
+    },
+    "thread.pass-up": {
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "by": {
+          "id": "thread"
+        },
+        "id": {
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.pin": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.placement.check": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "projects": {
+          "required": true
+        }
+      }
+    },
+    "thread.pr.link": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "pr": {
+          "required": true
+        }
+      }
+    },
+    "thread.previous": {
+      "page": "state"
+    },
+    "thread.project.add": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "project": {
+          "required": true
+        }
+      }
+    },
+    "thread.project.remove": {
+      "confirm": "Remove {project} from the thread?",
+      "confirmLabel": "Remove",
+      "page": "drives",
+      "computed": [
+        "confirm",
+        "confirmIf",
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "project": {
+          "required": true
+        }
+      }
+    },
+    "thread.prompts": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "thread.read": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.regenerate-name": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.remove": {
+      "confirm": "Remove thread {id}? Claude stops if it runs; the thread is deleted with its conversation and terminals.",
+      "confirmLabel": "Remove",
+      "page": "state",
+      "computed": [
+        "confirm",
+        "confirmIf",
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "ids": {
+          "id": "thread",
+          "idList": true
+        },
+        "next": {
+          "id": "thread"
+        }
+      }
+    },
+    "thread.rename": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "thread.report": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "status": {
+          "required": true
+        }
+      }
+    },
+    "thread.reports": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "descendants-of": {
+          "id": "thread"
+        }
+      }
+    },
+    "thread.reseed": {
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.respond": {
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.restart": {
+      "confirm": "Restart Claude for {id}? The conversation continues; the current turn is interrupted.",
+      "confirmLabel": "Restart",
+      "page": "drives",
+      "computed": [
+        "confirm",
+        "confirmIf",
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.run-in": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.search": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "query": {
+          "required": true
+        }
+      }
+    },
+    "thread.send": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "by": {
+          "id": "thread"
+        },
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "text": {
+          "required": true
+        }
+      }
+    },
+    "thread.set-effort": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "effort": {
+          "required": true
+        },
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.set-mode": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "permission": {
+          "required": true
+        }
+      }
+    },
+    "thread.set-model": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "model": {
+          "required": true
+        }
+      }
+    },
+    "thread.setup.cancel": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.setup.discard": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.setup.retry": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "pageDetail",
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.shell.stop": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "task": {
+          "required": true
+        }
+      }
+    },
+    "thread.snooze": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "ids": {
+          "id": "thread",
+          "idList": true
+        },
+        "next": {
+          "id": "thread"
+        }
+      }
+    },
+    "thread.snooze.clear": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.snooze.default": {
+      "page": "state",
+      "keybindingsYield": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.snooze.events": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.space.move": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "ids": {
+          "id": "thread",
+          "idList": true
+        },
+        "space": {
+          "required": true,
+          "id": "space"
+        }
+      }
+    },
+    "thread.stop-waiting": {
+      "confirm": "Stop this thread's background shells?",
+      "confirmLabel": "Stop waiting",
+      "bindConfirm": "shown-digest",
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "confirm",
+        "confirmBind",
+        "confirmIf",
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.subscribe": {
+      "page": "drives",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        },
+        "run": {
+          "id": "run"
+        },
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
+    "thread.subscriptions": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "thread.unread": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "ids": {
+          "id": "thread",
+          "idList": true
+        }
+      }
+    },
+    "thread.unsubscribe": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "run": {
+          "id": "run"
+        },
+        "subscription": {
+          "id": "subscription",
+          "idList": true
+        },
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
+    "thread.wait": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.workspace": {
+      "page": "drives",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "id": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "ui.focus.project": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        },
+        "worktree": {
+          "context": "worktree"
+        }
+      }
+    },
+    "ui.focus.terminal": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "context": "terminal",
+          "required": true,
+          "id": "terminal"
+        },
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
+    "ui.notify": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "title": {
+          "required": true
+        }
+      }
+    },
+    "ui.palette.open": {
+      "page": "state",
+      "noKeybinding": true
+    },
+    "ui.presence": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "usage.show": {
+      "page": "runs",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.back": {
+      "page": "state"
+    },
+    "view.forward": {
+      "page": "state"
+    },
+    "view.help": {
+      "page": "state"
+    },
+    "view.inline": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "path": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.open.diff": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.open.file": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "path": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.open.gallery": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "images": {
+          "required": true
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "title": {
+          "required": true
+        }
+      }
+    },
+    "view.open.mcp": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.open.page": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "path": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.open.pr": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "number": {
+          "required": true
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.open.url": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "url": {
+          "required": true
+        }
+      }
+    },
+    "view.panel.diff": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.panel.file": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "path": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.panel.gallery": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "images": {
+          "required": true
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "title": {
+          "required": true
+        }
+      }
+    },
+    "view.panel.mcp": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.panel.page": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "path": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.panel.pr": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "number": {
+          "required": true
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "view.projects": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "project": {
+          "id": "project"
+        }
+      }
+    },
+    "view.pullrequests": {
+      "page": "state",
+      "args": {
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
+    "view.settings": {
+      "page": "state"
+    },
+    "view.thread-diff": {
+      "page": "state",
+      "args": {
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "view.thread-info": {
+      "page": "state"
+    },
+    "view.usage": {
+      "page": "state"
+    },
+    "workspace.add-project": {
+      "page": "state",
+      "args": {
+        "project": {
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "workspace.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "workspace.new": {
+      "page": "state",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "workspace.open.editor": {
+      "page": "runs",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "app": {
+          "required": true
+        }
+      }
+    },
+    "workspace.remove": {
+      "confirm": "Remove workspace {workspace}? Its instructions and skills are deleted too (a workspace with a root keeps the root's).",
+      "confirmLabel": "Remove",
+      "page": "state",
+      "computed": [
+        "confirm"
+      ],
+      "args": {
+        "workspace": {
+          "required": true
+        }
+      }
+    },
+    "workspace.remove-project": {
+      "confirm": "Remove {project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
+      "confirmLabel": "Remove",
+      "page": "state",
+      "computed": [
+        "confirm"
+      ],
+      "args": {
+        "project": {
+          "required": true
+        }
+      }
+    },
+    "workspace.rename": {
+      "page": "state",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "workspace.reveal": {
+      "page": "state",
+      "computed": [
+        "when"
+      ]
+    },
+    "workspace.set-primary": {
+      "page": "state",
+      "args": {
+        "primary": {
+          "required": true
+        }
+      }
+    },
+    "workspace.set-root": {
+      "page": "state",
+      "args": {
+        "root": {
+          "required": true
+        }
+      }
+    },
+    "worktree.editors": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "worktree.open.editor": {
+      "page": "runs",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "worktree": {
+          "context": "worktree",
+          "required": true
+        }
+      }
+    },
+    "worktree.reveal": {
+      "page": "state",
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "worktree": {
+          "context": "worktree",
+          "required": true
+        }
+      }
+    }
+  },
+  "idKinds": {
+    "draft": {
+      "prefix": "d-",
+      "noun": "draft"
+    },
+    "emberTask": {
+      "prefix": "t-",
+      "noun": "task"
+    },
+    "notification": {
+      "prefix": "n-",
+      "noun": "notification"
+    },
+    "pane": {
+      "prefix": "p-",
+      "noun": "pane"
+    },
+    "project": {
+      "prefix": "",
+      "noun": "project"
+    },
+    "run": {
+      "prefix": "r-",
+      "noun": "action run"
+    },
+    "space": {
+      "prefix": "",
+      "noun": "space"
+    },
+    "split": {
+      "prefix": "s-",
+      "noun": "split"
+    },
+    "subscription": {
+      "prefix": "sub-",
+      "noun": "subscription"
+    },
+    "tab": {
+      "prefix": "t-",
+      "noun": "tab"
+    },
+    "terminal": {
+      "prefix": "t-",
+      "noun": "terminal"
+    },
+    "thread": {
+      "prefix": "s-",
+      "noun": "thread"
+    }
+  },
+  "minIdSuffix": 4
+}

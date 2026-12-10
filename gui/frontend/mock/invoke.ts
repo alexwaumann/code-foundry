@@ -1,0 +1,386 @@
+/**
+ * Registry.Invoke's steps, as internal/command runs them before a command's Run
+ * (registry.go, args.go, resolve.go, confirm.go, page_ask.go): the args are checked and
+ * parsed against the command's specs, id suffixes resolve, the caller's context takes the
+ * explicit context-bound args, and a confirmation is worded. World.invoke strings them
+ * together around the entry's own `when` and `run`.
+ *
+ * Everything here is a pure function of the command's declaration (mock/gen.ts) and the
+ * call, so it holds for every command without the entry repeating any of it.
+ */
+import { createHash } from "node:crypto";
+import { ArgType, CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import type { ArgDef } from "./command";
+import { CommandError } from "./errors";
+import { ID_KINDS, MIN_ID_SUFFIX, type DeclaredArg, type DeclaredCommand } from "./gen";
+import { HOME } from "./filesystem";
+
+/** command.Context's fields an arg can bind to (ArgSpec.Context). */
+type ContextField = NonNullable<DeclaredArg["context"]>;
+
+const CONTEXT_KEY: Record<ContextField, "activeTerminalId" | "activeThreadId" | "activeProjectId" | "activeWorktreePath"> = {
+  terminal: "activeTerminalId",
+  thread: "activeThreadId",
+  project: "activeProjectId",
+  worktree: "activeWorktreePath",
+};
+
+/** ContextField.Describe. */
+const CONTEXT_PHRASE: Record<ContextField, string> = {
+  terminal: "the active terminal",
+  thread: "the active thread",
+  project: "the active project",
+  worktree: "the active worktree",
+};
+
+/**
+ * The context a command's `when` and `run` see: the caller's with the explicit
+ * context-bound args laid over (command.Context after parseArgs and resolveIDs), and the
+ * thread the caller itself is in (Context.CallerThreadID), which `when` must not read.
+ */
+export type CallContext = UiContext & { callerThreadId: string };
+
+/** Context.CallerThreadID of a context a command was run with; "" outside Invoke. */
+export function callerThread(ctx: UiContext | undefined): string {
+  return (ctx as Partial<CallContext> | undefined)?.callerThreadId ?? "";
+}
+
+/** Context.Untrusted: a page, or a caller that named neither an origin nor a view (internal/api callerContext). */
+export function untrusted(ctx: UiContext | undefined): boolean {
+  const origin = ctx?.origin ?? CallOrigin.UNSPECIFIED;
+  if (origin === CallOrigin.PAGE) return true;
+  return origin === CallOrigin.UNSPECIFIED && !ctx?.activeView;
+}
+
+/** command.Args: the values after parsing, defaults and context, and which the caller gave. */
+export interface ParsedArgs {
+  /** Every arg with a value, as the daemon would hand it to Run, as a string ("true", "12", a cleaned path). */
+  values: Record<string, string>;
+  /** Args.Given: the caller passed a value (not a context's or a default). */
+  given: Set<string>;
+  /** Args.Blank: the caller passed it empty (an opt-out such as --created-by=). */
+  blank: Set<string>;
+}
+
+/** strconv.Quote for the strings a command's args hold. */
+export function goQuote(s: string): string {
+  let out = '"';
+  for (const ch of s) {
+    const c = ch.codePointAt(0) ?? 0;
+    if (ch === '"' || ch === "\\") out += `\\${ch}`;
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (c === 0x07) out += "\\a";
+    else if (c === 0x08) out += "\\b";
+    else if (c === 0x0c) out += "\\f";
+    else if (c === 0x0b) out += "\\v";
+    else if (c < 0x20 || c === 0x7f) out += `\\x${c.toString(16).padStart(2, "0")}`;
+    else out += ch;
+  }
+  return `${out}"`;
+}
+
+/** ExpandPath: a leading ~ is the home directory, the result absolute and cleaned. */
+export function expandPath(p: string): string {
+  let path = p;
+  if (path === "~" || path.startsWith("~/")) path = HOME + path.slice(1);
+  else if (path.startsWith("~")) throw new Error(`~user paths are not supported: ${goQuote(p)}`);
+  if (!path.startsWith("/")) throw new Error(`want an absolute path, got ${goQuote(p)}`);
+  // filepath.Clean of an absolute path.
+  const out: string[] = [];
+  for (const part of path.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") out.pop();
+    else out.push(part);
+  }
+  return `/${out.join("/")}`;
+}
+
+/** maxEnumListed. */
+const MAX_ENUM_LISTED = 30;
+
+/** ArgSpec.parse: one non-empty raw value in its canonical form; throws the daemon's words. */
+function parseValue(spec: ArgDef, v: string): string {
+  switch (spec.type) {
+    case ArgType.BOOL:
+      // strconv.ParseBool.
+      if (["1", "t", "T", "TRUE", "true", "True"].includes(v)) return "true";
+      if (["0", "f", "F", "FALSE", "false", "False"].includes(v)) return "false";
+      throw new Error(`want true or false, got ${goQuote(v)}`);
+    case ArgType.INT:
+      if (!/^[+-]?\d+$/.test(v)) throw new Error(`want an integer, got ${goQuote(v)}`);
+      return String(Number(v));
+    case ArgType.ENUM: {
+      const values = spec.enumValues ?? [];
+      if (values.includes(v)) return v;
+      const miss = spec.enumMiss?.(v);
+      if (miss) throw new Error(miss);
+      let list = values.slice(0, MAX_ENUM_LISTED).join(", ");
+      if (values.length > MAX_ENUM_LISTED) list += ` and ${String(values.length - MAX_ENUM_LISTED)} more`;
+      throw new Error(`want one of ${list}, got ${goQuote(v)}`);
+    }
+    case ArgType.PATH: {
+      if (!spec.repeatable) return expandPath(v);
+      const paths = v.split("\n");
+      return paths
+        .map((p) => {
+          try {
+            return expandPath(p);
+          } catch (err) {
+            if (paths.length > 1) throw new Error(`a path cannot hold a newline, which separates repeated paths: ${(err as Error).message}`, { cause: err });
+            throw err;
+          }
+        })
+        .join("\n");
+    }
+    default:
+      return v;
+  }
+}
+
+/**
+ * parseArgs: raw checked against specs, with defaults applied, and ctx with the explicit
+ * context-bound args laid over. An empty string counts as absent. Required args are
+ * checked apart (checkRequired), so availability is reported first.
+ */
+export function parseArgs(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, raw: Record<string, string>, ctx: UiContext | undefined): { args: ParsedArgs; eff: UiContext | undefined } {
+  for (const name of Object.keys(raw).sort()) {
+    if (!specs.some((s) => s.name === name)) throw new CommandError("invalid", `${command}: unknown argument ${goQuote(name)}`);
+  }
+  const values: Record<string, string> = {};
+  const given = new Set<string>();
+  const blank = new Set<string>();
+  let eff = ctx;
+  for (const s of specs) if (raw[s.name] === "") blank.add(s.name);
+  for (const s of specs) {
+    const v = raw[s.name];
+    if (v === undefined || v === "") continue;
+    try {
+      values[s.name] = parseValue(s, v);
+    } catch (err) {
+      throw new CommandError("invalid", `${command}: argument ${goQuote(s.name)}: ${(err as Error).message}`);
+    }
+    given.add(s.name);
+    const field = declared?.args?.[s.name]?.context;
+    if (field) eff = { ...eff, [CONTEXT_KEY[field]]: values[s.name] } as UiContext;
+  }
+  for (const s of specs) {
+    if (values[s.name] !== undefined) continue;
+    const field = declared?.args?.[s.name]?.context;
+    const fromContext = field ? (ctx?.[CONTEXT_KEY[field]] ?? "") : "";
+    if (fromContext) values[s.name] = fromContext;
+    else if (s.defaultValue) values[s.name] = parseValue(s, s.defaultValue);
+  }
+  return { args: { values, given, blank }, eff };
+}
+
+/**
+ * Whether the daemon requires the arg: the listing sends a context-bound required arg as
+ * not required (the caller may leave it out), so the declaration's own word is asked for.
+ */
+function requiredArg(spec: ArgDef, declared: DeclaredCommand | undefined): boolean {
+  return spec.required || (declared?.args?.[spec.name]?.required ?? false);
+}
+
+/** checkRequired: the first required spec without a value. */
+export function checkRequired(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs): void {
+  for (const s of specs) {
+    if (requiredArg(s, declared) && args.values[s.name] === undefined) throw new CommandError("invalid", `${command}: missing required argument ${goQuote(s.name)}`);
+  }
+}
+
+/** missingContextArg: the first required context-bound spec without a value, as a CLI is told. */
+export function missingContextArg(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs): CommandError | undefined {
+  for (const s of specs) {
+    const field = declared?.args?.[s.name]?.context;
+    if (field && requiredArg(s, declared) && args.values[s.name] === undefined) {
+      return new CommandError("invalid", `${command}: missing --${s.name} (default: ${CONTEXT_PHRASE[field]}; there is none)`);
+    }
+  }
+  return undefined;
+}
+
+/** A kind of id an arg can hold (resolve.go IDKind), by cmd/mockgen's name for it. */
+export type IdKind = keyof typeof ID_KINDS;
+
+/** What resolves ids for World: every id of a kind now (IDLister), its fallback, and a reference resolver. */
+export interface IdSources {
+  /** Registry.idLister: undefined for a kind whose values pass through. */
+  list(kind: IdKind): string[] | undefined;
+  /** Registry.idFallbacks: ids a suffix naming no listed id resolves against (the threads removed in the last day). */
+  fallback(kind: IdKind): string[] | undefined;
+  /** Registry.refResolver: a kind given by reference (a project's name or a path inside it); undefined to resolve by suffix. */
+  ref(kind: IdKind): ((ref: string) => string) | undefined;
+}
+
+/** needsResolve: v may be a suffix (long enough, and not a full id with the kind's prefix). */
+function needsResolve(kind: IdKind, v: string): boolean {
+  const k = ID_KINDS[kind];
+  return k.prefix !== "" && v.length >= MIN_ID_SUFFIX && !v.startsWith(k.prefix);
+}
+
+/** ResolveID: the id itself when listed, else the one id ending in ref. */
+export function resolveId(kind: IdKind, ref: string, ids: string[]): string {
+  if (!needsResolve(kind, ref) || ids.includes(ref)) return ref;
+  const matches = ids.filter((id) => id.endsWith(ref));
+  const noun = ID_KINDS[kind].noun;
+  if (matches.length === 1) return matches[0] ?? ref;
+  if (matches.length === 0) throw new CommandError("notfound", `no ${noun} id ends in ${goQuote(ref)}`);
+  matches.sort();
+  throw new CommandError("invalid", `${goQuote(ref)} is ambiguous: ${String(matches.length)} ${noun} ids end in it (${matches.join(", ")}); give more characters`);
+}
+
+/** resolveRef: against the listed ids, then, when none ends in it, the kind's fallback ids. */
+function resolveRef(sources: IdSources, kind: IdKind, ref: string, ids: string[]): string {
+  try {
+    return resolveId(kind, ref, ids);
+  } catch (err) {
+    if (!(err instanceof CommandError) || err.kind !== "notfound") throw err;
+    const more = sources.fallback(kind);
+    if (!more) throw err;
+    try {
+      return resolveId(kind, ref, more);
+    } catch {
+      throw err;
+    }
+  }
+}
+
+/**
+ * resolveIDs: every id arg given as a suffix becomes the full id, in args and, for a
+ * context-bound one, in the context. A resolution error carries the command's name.
+ */
+export function resolveIds(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, ctx: UiContext | undefined, sources: IdSources): UiContext | undefined {
+  let eff = ctx;
+  const named = <T>(fn: () => T): T => {
+    try {
+      return fn();
+    } catch (err) {
+      if (err instanceof CommandError) throw new CommandError(err.kind, `${command}: ${err.message}`, err.failed);
+      throw err;
+    }
+  };
+  for (const s of specs) {
+    const d = declared?.args?.[s.name];
+    const kind = d?.id as IdKind | undefined;
+    const v = args.values[s.name] ?? "";
+    if (!kind) continue;
+    if (d?.idList && v !== "") {
+      const ids = sources.list(kind);
+      const out: string[] = [];
+      for (const ref of v.replaceAll("\n", ",").split(",").map((p) => p.trim()).filter(Boolean)) {
+        const full = ids && needsResolve(kind, ref) ? named(() => resolveRef(sources, kind, ref, ids)) : ref;
+        if (!out.includes(full)) out.push(full);
+      }
+      if (out.length === 0) throw new CommandError("invalid", `${command}: ${s.name} holds no ${ID_KINDS[kind].noun} ids`);
+      args.values[s.name] = out.join(",");
+      continue;
+    }
+    const byRef = sources.ref(kind);
+    let full: string;
+    if (byRef) {
+      // Only a value the caller gave: a context's is an id already.
+      if (v === "" || !args.given.has(s.name)) continue;
+      full = named(() => byRef(v));
+    } else {
+      if (!needsResolve(kind, v)) continue;
+      const ids = sources.list(kind);
+      if (!ids) continue;
+      full = named(() => resolveRef(sources, kind, v, ids));
+    }
+    args.values[s.name] = full;
+    if (d?.context) eff = { ...eff, [CONTEXT_KEY[d.context]]: full } as UiContext;
+  }
+  return eff;
+}
+
+/**
+ * shortIDHint: what Invoke adds to a NotFound when an id arg was given fewer characters
+ * than a suffix needs, without its kind's prefix ("5b6"); "" otherwise.
+ */
+export function shortIdHint(specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs): string {
+  for (const s of specs) {
+    const kind = declared?.args?.[s.name]?.id as IdKind | undefined;
+    const v = args.values[s.name] ?? "";
+    if (!kind) continue;
+    const prefix = ID_KINDS[kind].prefix;
+    if (prefix === "" || !args.given.has(s.name) || v === "" || v.length >= MIN_ID_SUFFIX || v.startsWith(prefix)) continue;
+    return ` (an id suffix needs at least ${String(MIN_ID_SUFFIX)} characters)`;
+  }
+  return "";
+}
+
+/** renderConfirm: each {arg} of the template is the arg's value; an absent bool reads "false", anything else absent "(none)". */
+export function renderConfirm(template: string, specs: ArgDef[], args: ParsedArgs): string {
+  return template.replace(/\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}/g, (_m, name: string) => {
+    const v = args.values[name];
+    if (v !== undefined && v !== "") return v;
+    return specs.some((s) => s.name === name && s.type === ArgType.BOOL) ? "false" : "(none)";
+  });
+}
+
+/** ConfirmDigest: what Command.BindConfirm carries, binding the yes to the message shown. */
+export function confirmDigest(message: string): string {
+  return createHash("sha256").update(message, "utf8").digest("hex").slice(0, 32);
+}
+
+/** byteSize as page_ask.go words a value's size. */
+function byteSize(n: number): string {
+  if (n < 1024) return `${String(n)} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** pageCall: the call in the CLI's words, every arg with a value, defaults and context included. */
+export function pageCall(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs): string {
+  let out = command;
+  for (const s of specs) {
+    const v = args.values[s.name];
+    if (v === undefined) continue;
+    if (s.type === ArgType.BOOL) out += v === "true" ? ` --${s.name}` : ` --${s.name}=false`;
+    else if (s.type === ArgType.INT) out += ` --${s.name} ${v}`;
+    else if (declared?.args?.[s.name]?.pageShowsSize && args.given.has(s.name)) out += ` --${s.name} <${byteSize(Buffer.byteLength(v, "utf8"))}>`;
+    else if (v !== "") out += ` --${s.name} ${goQuote(v)}`;
+  }
+  return out;
+}
+
+/** pageAskMax: a question longer than this is refused, not cut. */
+const PAGE_ASK_MAX = 800;
+
+function pageAskFits(command: string, msg: string): void {
+  // utf8.RuneCountInString: code points.
+  const n = Array.from(msg).length;
+  if (n > PAGE_ASK_MAX) throw new CommandError("unavailable", `${command}: this call is too long to show the user (${String(n)} characters, at most ${String(PAGE_ASK_MAX)})`, true);
+}
+
+/** asksPage: whether an untrusted caller's call needs the user's yes. */
+export function asksPage(readOnly: boolean, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs): boolean {
+  if (readOnly) return false;
+  // A command the daemon does not declare is a plugin's: PageRuns, the zero value.
+  if (!declared || declared.page === "runs") return true;
+  return specs.some((s) => declared.args?.[s.name]?.pageAsks && (args.values[s.name] ?? "") !== "" && args.values[s.name] !== "false");
+}
+
+/** pageQuestion: the call as it will run, every value quoted, and what the call alone does not show. */
+export function pageQuestion(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, detail: string): string {
+  let msg = `Run this?\n${pageCall(command, specs, declared, args)}`;
+  if (detail) msg += `\n${detail}`;
+  pageAskFits(command, msg);
+  return msg;
+}
+
+/** pageConfirm: a Confirm command's own words to an untrusted caller, values that would draw lines quoted, then the call. */
+export function pageConfirm(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, message: string): string {
+  let msg = message;
+  for (const s of specs) {
+    const v = args.values[s.name];
+    if (s.type === ArgType.BOOL || s.type === ArgType.INT || v === undefined || v === "") continue;
+    const q = goQuote(v);
+    if (q.slice(1, -1) !== v) msg = msg.replaceAll(v, q);
+  }
+  msg += `\n${pageCall(command, specs, declared, args)}`;
+  pageAskFits(command, msg);
+  return msg;
+}
