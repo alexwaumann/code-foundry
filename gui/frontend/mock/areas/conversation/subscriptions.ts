@@ -43,6 +43,7 @@ import { plainResult, result } from "./rpc";
 import { meets } from "./wait";
 import {
   clockTime,
+  deliveryClosed,
   deliverWake,
   dropHeld,
   dropThreadWakes,
@@ -50,6 +51,11 @@ import {
   endArchiving,
   finishedTurn,
   fireThreadWake,
+  firesOnInterrupt,
+  interruptedByStop,
+  queueRestart,
+  startDelivery,
+  stopDelivery,
   heldExtra,
   wakeExtras,
   forgetHeld,
@@ -65,6 +71,7 @@ import {
   requestKey,
   runWake,
   timerWake,
+  type RestartNotice,
   type WakePR,
 } from "../../wakeText";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
@@ -225,6 +232,11 @@ function addExtra(r: Rec, row: WakeInit, note: string, through: number): void {
  * joined with them; the rest wait for a later wake once it is queued.
  */
 function fireRec(world: World, row: WakeInit, r: Rec, id: string): boolean {
+  if (deliveryClosed(world)) {
+    // fireLaterLocked while the daemon stops: not a fire (a one-shot is kept); recorded for the next start.
+    suppress(world, row);
+    return false;
+  }
   const held = heldExtra(world, id, row.id ?? "");
   if (held.length > 0) {
     const later = r.extra;
@@ -250,6 +262,8 @@ function fireRec(world: World, row: WakeInit, r: Rec, id: string): boolean {
 interface SubState {
   recs: Map<string, Rec>;
   ended: Map<string, WakeInit>;
+  /** Subscription.SuppressedAt: a thread wake the stopping daemon did not send, for the next start (subscriptions_restart.go). */
+  suppressed: Map<string, number>;
 }
 
 const states = new WeakMap<World, SubState>();
@@ -257,7 +271,7 @@ const states = new WeakMap<World, SubState>();
 function live(world: World): SubState {
   let st = states.get(world);
   if (!st) {
-    st = { recs: new Map(), ended: new Map() };
+    st = { recs: new Map(), ended: new Map(), suppressed: new Map() };
     states.set(world, st);
     world.logs.heldWakes = (id) => heldOnly(world, id);
     world.threadWatchers.add((v) => {
@@ -420,6 +434,118 @@ function forget(world: World, id: string): void {
   dropEnded(world, id, "");
   dropEnded(world, "", id);
   removeRows(world, ids);
+}
+
+/** suppressLocked: a thread wake the stopping daemon does not send is recorded (the first time) for the next start; any other is only not fired. */
+function suppress(world: World, row: WakeInit): void {
+  const st = live(world);
+  const id = row.id ?? "";
+  if (row.target === ThreadSubscriptionTarget.THREAD && !st.suppressed.has(id)) st.suppressed.set(id, Date.now());
+}
+
+/**
+ * Shutdown's start (Manager.Shutdown: closed, then suppressHeldLocked): nothing fires from
+ * here until the next start, and the wakes held for a group or a lead are recorded as the
+ * stop suppressed them; a held one-shot, whose subscription went when it fired, is listed
+ * again, and the restart's fire takes it.
+ */
+export function stopWakes(world: World): void {
+  const st = live(world);
+  for (const sub of stopDelivery(world)) {
+    const id = sub.id ?? "";
+    const who = sub.subscriberThreadId ?? "";
+    if (!rowOf(world, id) && world.threads.has(who)) {
+      world.logs.setWakes(who, [...world.logs.listWakes(who), sub]);
+      const target = sub.targetId ?? "";
+      st.recs.set(id, { sat: targetMeets(world, sub.condition, target), req: requestKey(world.threadMsg(world.thread(target))), unarmed: false, through: 0, armReq: "", keep: 0, extra: [] });
+      world.logs.refreshWakes(who);
+    }
+    suppress(world, sub);
+  }
+}
+
+/** One fire planRestartWakes decided. */
+interface PlannedFire {
+  row: WakeInit;
+  t: ReturnType<World["threadMsg"]>;
+  at: number;
+  stopped: boolean;
+}
+
+/**
+ * DeliverRestartWakes (planRestartWakes), once the new daemon is up: a subscription fires
+ * when the stop suppressed its wake and its target still meets the condition or was
+ * interrupted, or (none suppressed) when the stop interrupted its target, the condition is
+ * about a turn ending, and it has not fired since; one fire per subscriber and target, the
+ * oldest subscription's. A subscriber with a fire, or whose own turn the stop cut, gets the
+ * notice with its fires as one message; a thread whose cut turn no one else hears about
+ * gets the notice alone (sent only when that turn was the user's message). Every
+ * suppressed record clears, fired or not.
+ */
+export function deliverRestartWakes(world: World): void {
+  const st = live(world);
+  startDelivery(world);
+  const now = new Date();
+  const alive = (id: string) => {
+    const s = world.threads.get(id);
+    return !s || s.archivedAt || s.state === ThreadState.CLOSING ? undefined : world.threadMsg(s);
+  };
+  const subs = allSubscriptions(world).sort((a, b) => (tsMs(a.createdAt) ?? 0) - (tsMs(b.createdAt) ?? 0) || byGo(a.id ?? "", b.id ?? ""));
+  const held = new Map<string, number>();
+  const peers = new Set<string>();
+  const told = new Set<string>();
+  const fires = new Map<string, PlannedFire[]>();
+  const clear: string[] = [];
+  for (const sub of subs) {
+    const id = sub.id ?? "";
+    const who = sub.subscriberThreadId ?? "";
+    const supAt = st.suppressed.get(id);
+    if (supAt !== undefined) clear.push(id);
+    if (!alive(who)) continue;
+    held.set(who, (held.get(who) ?? 0) + 1);
+    if (sub.target !== ThreadSubscriptionTarget.THREAD) continue;
+    const t = alive(sub.targetId ?? "");
+    if (!t) continue;
+    const tid = t.id ?? "";
+    if (t.createdBy !== who) peers.add(who);
+    const stopped = interruptedByStop(t);
+    const changedAt = tsMs(t.statusChangedAt) ?? 0;
+    let at: number;
+    if (supAt !== undefined && (stopped || targetMeets(world, sub.condition, tid))) at = supAt;
+    else if (supAt === undefined && stopped && firesOnInterrupt(sub.condition) && changedAt > (tsMs(sub.lastFiredAt) ?? 0)) at = changedAt;
+    else continue;
+    if (fires.get(who)?.some((f) => f.t.id === tid)) continue;
+    told.add(tid);
+    fires.set(who, [...(fires.get(who) ?? []), { row: sub, t, at, stopped }]);
+  }
+  const notice = (id: string, self: boolean): RestartNotice => ({ subscriber: id, at: now, interrupted: [], subscriptions: held.get(id) ?? 0, peers: peers.has(id), self, message: "", from: "", fromId: "", undelivered: 0 });
+  const plans: { notice: RestartNotice; fires: PlannedFire[]; selfOnly: boolean }[] = [];
+  for (const id of [...held.keys()].sort(byGo)) {
+    const t = alive(id);
+    const f = fires.get(id) ?? [];
+    const n = notice(id, t !== undefined && interruptedByStop(t));
+    n.interrupted = f.filter((x) => x.stopped).map((x) => x.t);
+    if (f.length > 0 || n.self) plans.push({ notice: n, fires: f, selfOnly: false });
+  }
+  const cut = [...world.threads.keys()].filter((id) => {
+    const t = alive(id);
+    return t !== undefined && interruptedByStop(t);
+  });
+  for (const id of cut.sort(byGo)) {
+    if (told.has(id) || world.threads.get(id)?.firstMessage || plans.some((p) => p.notice.subscriber === id)) continue;
+    plans.push({ notice: notice(id, true), fires: [], selfOnly: true });
+  }
+  for (const p of plans) {
+    // "restart wake dropped: the subscriber reached the wake limit"
+    if (!queueRestart(world, p.notice, p.fires.map((f) => ({ sub: f.row, target: f.t.id ?? "", at: new Date(f.at), stopped: f.stopped })), p.selfOnly)) continue;
+    for (const f of p.fires) {
+      st.suppressed.delete(f.row.id ?? "");
+      const r = st.recs.get(f.row.id ?? "");
+      if (r) firedThread(world, f.row, r, f.t.id ?? "");
+      else fired(world, f.row);
+    }
+  }
+  for (const id of clear) st.suppressed.delete(id);
 }
 
 /** A thread removed: its subscriptions go, and its creator's held wakes may go. */

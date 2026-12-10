@@ -633,6 +633,9 @@ interface Detail {
   checkouts: CheckoutFacts[];
   /** Members of its group archived while it waited (a released wake's). */
   archived: Sibling[];
+  /** Sent by a restart (subscriptions_restart.go); appStopped: the stop interrupted the target. */
+  afterRestart?: boolean;
+  appStopped?: boolean;
 }
 
 /** A thread wake as it fired: the subscription, the target as it was, when. */
@@ -761,6 +764,7 @@ function threadWakeTitle(c: C | undefined, t: ThreadInit, d: Detail): string {
   let line = `${who} ${what}`;
   if (t.statusReason) line += `: ${oneLine(t.statusReason, MAX_HEADER_REASON)}`;
   if (t.status === ThreadStatus.ERROR && t.statusReason === "crashed") line = `${who} crashed: its process died (not stopped by anyone)`;
+  else if (d.appStopped) line = `${who} was interrupted when the app stopped`;
   else if (d.silent) line += " without a word";
   const k = d.children;
   if (k.working > 0) line += k.total === 1 ? "; its child thread is still working" : `; ${String(k.working)} of its ${String(k.total)} child threads still working`;
@@ -825,7 +829,9 @@ function payloadOf(p: Part): Record<string, unknown> {
   }
   const out: Record<string, unknown> = { kind: "thread", subscription_id: sub.id ?? "" };
   if (sub.note) out.note = sub.note;
-  Object.assign(out, { condition: conditionName(sub.condition), fired_at: wakeTime(new Date(p.at)), thread });
+  Object.assign(out, { condition: conditionName(sub.condition), fired_at: wakeTime(new Date(p.at)) });
+  if (d.afterRestart) out.after_restart = true;
+  out.thread = thread;
   return out;
 }
 
@@ -937,24 +943,172 @@ function threadWakeMessage(p: Part): WakeMessage {
   return wakeTextMessage(joinSentences(partTitle(p), siblingsSentence(p.d.siblings)), payloadOf(p), wakeBody(p));
 }
 
-function batchWakeMessage(parts: Part[]): WakeMessage {
+/** batchHeader: "3 threads settled: " (or "3 thread wakes: ", or after a restart "3 threads interrupted: " when the stop interrupted each), then each wake's own; and the siblings they carry. */
+function batchHeader(parts: readonly Part[]): { head: string; sib: Siblings | undefined } {
   const titles = parts.map(partTitle);
   const settled = parts.every((p) => p.sub.condition === C.SETTLED);
-  const head = `${String(parts.length)} ${settled ? "threads settled" : "thread wakes"}: ${titles.join(" ")}`;
-  const sib = parts.find((p) => p.d.siblings)?.d.siblings;
-  const body = parts
+  const stopped = parts.every((p) => p.d.appStopped === true);
+  const head = `${String(parts.length)} ${stopped ? "threads interrupted" : settled ? "threads settled" : "thread wakes"}: ${titles.join(" ")}`;
+  return { head, sib: parts.find((p) => p.d.siblings)?.d.siblings };
+}
+
+/** batchBody: each wake's body after "From <thread>:". */
+function batchBody(parts: readonly Part[]): string {
+  return parts
     .flatMap((p) => {
       const b = wakeBody(p);
       return b ? [`From ${wakeWho(p.t)}:\n${b}`] : [];
     })
     .join("\n\n");
-  return wakeTextMessage(joinSentences(head, siblingsSentence(sib)), { kind: "batch", wakes: parts.map(payloadOf) }, body);
+}
+
+function batchWakeMessage(parts: Part[]): WakeMessage {
+  const { head, sib } = batchHeader(parts);
+  return wakeTextMessage(joinSentences(head, siblingsSentence(sib)), { kind: "batch", wakes: parts.map(payloadOf) }, batchBody(parts));
+}
+
+// --- restart wakes (subscriptions_restart.go, restartcut.go) ---
+
+/** restartNotice: when, the watched threads the stop interrupted, the subscriber's subscriptions, and its own cut turn (message, from, fromId, undelivered set when sent). */
+export interface RestartNotice {
+  subscriber: string;
+  at: Date;
+  interrupted: ThreadInit[];
+  subscriptions: number;
+  peers: boolean;
+  self: boolean;
+  message: string;
+  from: string;
+  fromId: string;
+  undelivered: number;
+}
+
+/** restartWakes: what a restart sends one subscriber; selfOnly: only about its own cut turn, sent only when that turn was the user's message. */
+interface RestartWakes {
+  notice: RestartNotice;
+  parts: Part[];
+  selfOnly: boolean;
+}
+
+/** maxRestartMessage. */
+const MAX_RESTART_MESSAGE = 200;
+
+/** interruptedByStop: t's turn was cut by the daemon stopping (or dying). */
+export function interruptedByStop(t: ThreadInit): boolean {
+  return t.state === ThreadState.DISCONNECTED && t.status === ThreadStatus.ERROR && t.statusReason === "interrupted" && (t.disconnectReason === "daemon stopped" || t.disconnectReason === "daemon restarted");
+}
+
+/** firesOnInterrupt: the conditions about a turn ending hear that the stop interrupted their target. */
+export function firesOnInterrupt(c: C | undefined): boolean {
+  return c === C.SETTLED || c === C.IDLE || c === C.ATTENTION || c === C.ERROR;
+}
+
+const topUser = (it: ItemInit) => (it.payload?.case === "userMessage" && !it.parentToolUseId ? it.payload.value : undefined);
+const notRead = (v: NonNullable<ReturnType<typeof topUser>>) => v.queued === true || v.delivery === MessageDelivery.QUEUED || v.delivery === MessageDelivery.UNSENT;
+
+/** cutTurnUndelivered: the user's own messages of the cut turn Claude never got (queued or not sent), back to the turn end or fork note before it, past the stop's own turn end. */
+function cutTurnUndelivered(items: readonly ItemInit[]): number {
+  let [n, skipped] = [0, false];
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (!it || it.parentToolUseId) continue;
+    const p = it.payload;
+    if (p?.case === "turnEnd" && p.value.subtype === "process_ended" && !skipped) {
+      skipped = true;
+      continue;
+    }
+    if (p?.case === "turnEnd" || (p?.case === "note" && (it.id ?? "").startsWith("note-fork-"))) break;
+    skipped = true;
+    const v = topUser(it);
+    if (v && notRead(v) && v.origin === MessageOrigin.USER && !v.sentByThreadId) n++;
+  }
+  return n;
+}
+
+/** ownTurn: the notice's message from the subscriber's items when its own turn was cut. */
+function ownTurn(world: World, rw: RestartWakes, subscriber: string): void {
+  if (!rw.notice.self) return;
+  const items = world.logs.itemsOf(subscriber);
+  rw.notice.undelivered = cutTurnUndelivered(items);
+  const last = items.map(topUser).findLast((v) => v !== undefined && !notRead(v));
+  if (!last || last.origin !== MessageOrigin.USER) return;
+  rw.notice.message = oneLine(last.text ?? "", MAX_RESTART_MESSAGE);
+  const by = last.sentByThreadId ?? "";
+  if (by) {
+    const t = world.threads.get(by);
+    [rw.notice.fromId, rw.notice.from] = [by, t ? `thread ${siblingLabel(t.id, t.name)}` : "another thread"];
+  }
+}
+
+/** keepLive: what is about threads archived since it was planned goes; whether anything is left to say. */
+function keepLive(world: World, rw: RestartWakes, parts: Part[]): [Part[], boolean] {
+  const alive = (id: string) => {
+    const s = world.threads.get(id);
+    return s !== undefined && !s.archivedAt;
+  };
+  const kept = parts.filter((p) => alive(p.t.id ?? ""));
+  rw.notice.interrupted = rw.notice.interrupted.filter((t) => alive(t.id ?? ""));
+  if (rw.selfOnly) return [kept, rw.notice.message !== ""];
+  return [kept, kept.length > 0 || rw.notice.interrupted.length > 0 || rw.notice.self];
+}
+
+/** restartLine: the notice's header sentence. */
+function restartLine(n: RestartNotice): string {
+  let line = `The app restarted at ${clockTime(n.at, n.at)}`;
+  if (n.self) {
+    line += "; your own turn was interrupted";
+    if (n.message !== "") line += n.from === "" ? ` while handling the user's message: ${goQuoteStr(n.message)}` : ` while handling a message from ${n.from}: ${goQuoteStr(n.message)}`;
+    if (n.undelivered === 1) line += "; 1 later message from the user was not delivered to you and is still marked not sent: do not act on it unless it is sent again";
+    else if (n.undelivered > 1) line += `; ${String(n.undelivered)} later messages from the user were not delivered to you and are still marked not sent: do not act on them unless they are sent again`;
+  }
+  const kids = n.interrupted.filter((t) => t.createdBy === n.subscriber).length;
+  if (n.interrupted.length === 0) {
+    if (n.subscriptions === 0) return `${line}.`;
+    if (n.peers) return `${line}; none of the threads you wait on were interrupted.`;
+    return `${line}; none of your child threads were interrupted.`;
+  }
+  if (n.interrupted.length === 1) {
+    const t = n.interrupted[0];
+    const label = siblingLabel(t?.id ?? "", t?.name ?? "");
+    if (kids === 0) return `${line}; 1 thread you asked was interrupted: ${label}; its session resumes on your next send.`;
+    return `${line}; 1 of your child threads was interrupted: ${label}; its session resumes on your next send.`;
+  }
+  const names = n.interrupted.map((t) => siblingLabel(t.id ?? "", t.name ?? ""));
+  let which = " of your child threads were interrupted: ";
+  if (kids === 0) which = " threads you asked were interrupted: ";
+  else if (kids !== n.interrupted.length) which = " of the threads you wait on were interrupted: ";
+  return `${line}; ${String(n.interrupted.length)}${which}${listNames(names)}; their sessions resume on your next send.`;
+}
+
+/** restartPayload: the notice's JSON. */
+function restartPayload(n: RestartNotice): Record<string, unknown> {
+  const p: Record<string, unknown> = {
+    kind: "restart",
+    restarted_at: wakeTime(n.at),
+    interrupted: n.interrupted.map((t) => ({ id: t.id ?? "", name: t.name ?? "", reason: t.disconnectReason ?? "" })),
+    subscriptions: n.subscriptions,
+  };
+  if (n.self) p.own_turn_interrupted = true;
+  if (n.message) p.own_turn_message = n.message;
+  if (n.fromId) p.own_turn_message_from = n.fromId;
+  if (n.undelivered) p.undelivered_messages = n.undelivered;
+  return p;
+}
+
+/** restartWake: the notice's line, then the thread wakes' header (no siblings sentence); the JSON the notice's alone, or a batch with it first. */
+function restartWake(n: RestartNotice, parts: readonly Part[]): WakeMessage {
+  if (parts.length === 0) return wakeMessage(restartLine(n), restartPayload(n));
+  const first = parts[0];
+  const head = parts.length === 1 && first ? partTitle(first) : batchHeader(parts).head;
+  return wakeTextMessage(`${restartLine(n)} ${head}`, { kind: "batch", wakes: [restartPayload(n), ...parts.map(payloadOf)] }, batchBody(parts));
 }
 
 // --- delivery ---
 
 interface Queued {
-  part: Part;
+  part?: Part;
+  /** A restart's wakes (DeliverRestartWakes), batched like one thread wake. */
+  restart?: RestartWakes;
   /** Its wake limit slot; undefined when it joined a batch that has one. */
   slot: number | undefined;
   queued: number;
@@ -979,6 +1133,8 @@ interface GroupWake {
  * and the threads being archived.
  */
 interface DeliveryState {
+  /** The daemon is stopping (Manager.closed): nothing fires; a thread wake is recorded for the next start. */
+  closed: boolean;
   sent: Map<string, number[]>;
   noted: Map<string, number>;
   batches: Map<string, Queue>;
@@ -993,7 +1149,7 @@ const states = new WeakMap<World, DeliveryState>();
 function stateOf(world: World): DeliveryState {
   let s = states.get(world);
   if (!s) {
-    s = { sent: new Map(), noted: new Map(), batches: new Map(), held: new Map(), groups: new Map(), groupArchived: new Map(), archiving: new Set() };
+    s = { closed: false, sent: new Map(), noted: new Map(), batches: new Map(), held: new Map(), groups: new Map(), groupArchived: new Map(), archiving: new Set() };
     states.set(world, s);
   }
   return s;
@@ -1055,7 +1211,7 @@ function send(world: World, subscriber: string, msg: WakeMessage): void {
  * limit (false: nothing sent).
  */
 export function deliverAsk(world: World, asker: { id: string; name: string }, creator: string, question: string, assuming: string, at: Date): boolean {
-  if (!allow(world, creator, at.getTime())) return false;
+  if (stateOf(world).closed || !allow(world, creator, at.getTime())) return false;
   let msg = askWake(asker, question, assuming, at);
   if (!resident(world, creator)) msg = withReplyNote(msg);
   queueMicrotask(() => {
@@ -1066,6 +1222,8 @@ export function deliverAsk(world: World, asker: { id: string; name: string }, cr
 
 /** fireLocked for a wake that is not a thread's (a timer, a run, a pull request, a plugin): at once, unless over the limit. */
 export function deliverWake(world: World, subscriber: string, msg: WakeMessage): boolean {
+  // The daemon is stopping: not a fire (a one-shot is kept).
+  if (stateOf(world).closed) return false;
   const now = Date.now();
   if (!allow(world, subscriber, now)) {
     limitReached(world, subscriber, now);
@@ -1160,7 +1318,7 @@ function siblingsOf(world: World, subscriber: string, parts: readonly Part[], si
 /** Thread wakes to subscriber wait out a window of a second after the latest, at most five after the first. */
 const BATCH_HOLD = 5;
 
-function enqueue(world: World, subscriber: string, part: Part, slot: number | undefined): void {
+function enqueue(world: World, subscriber: string, part: Part | RestartWakes, slot: number | undefined): void {
   const st = stateOf(world);
   const now = Date.now();
   let q = st.batches.get(subscriber);
@@ -1168,7 +1326,7 @@ function enqueue(world: World, subscriber: string, part: Part, slot: number | un
     q = { items: [], first: now, timer: undefined };
     st.batches.set(subscriber, q);
   }
-  q.items.push({ part, slot, queued: now });
+  q.items.push({ ...("notice" in part ? { restart: part } : { part }), slot, queued: now });
   if (q.timer !== undefined) clearTimeout(q.timer);
   const due = Math.min(Math.max(...q.items.map((i) => i.queued)) + BATCH_MS, q.first + BATCH_HOLD * BATCH_MS);
   q.timer = setTimeout(() => {
@@ -1191,21 +1349,36 @@ function flush(world: World, subscriber: string): void {
   st.batches.delete(subscriber);
   const slots: number[] = [];
   let parts: Part[] = [];
+  // A restart's wakes go first; there is one per daemon start.
+  let rw: RestartWakes | undefined;
   for (const it of q.items) {
+    if (!it.restart) continue;
     if (it.slot !== undefined) slots.push(it.slot);
+    rw ??= it.restart;
+    parts.push(...it.restart.parts);
+  }
+  for (const it of q.items) {
     const p = it.part;
+    if (!p) continue;
+    if (it.slot !== undefined) slots.push(it.slot);
     if (groupHolds(p) && holdGroup(world, p)) continue;
     if (heldLeadWake(p) && holdLead(world, p)) continue;
     parts.push(p);
   }
+  if (rw) ownTurn(world, rw, subscriber);
   parts = parts.filter((p) => !world.threads.get(p.t.id ?? "")?.archivedAt);
+  if (rw) {
+    let left: boolean;
+    [parts, left] = keepLive(world, rw, parts);
+    if (!left) rw = undefined;
+  }
   const s = world.threads.get(subscriber);
-  if (parts.length === 0) refund(world, subscriber, slots);
+  if (parts.length === 0 && !rw) refund(world, subscriber, slots);
   else if (s && !s.archivedAt) {
     const sib = siblingsOf(world, subscriber, parts, requestStart(world, subscriber, parts));
     if (sib) for (const p of parts) if (p.t.createdBy === subscriber) p.d.siblings = sib;
     const first = parts[0];
-    let msg = parts.length === 1 && first ? threadWakeMessage(first) : batchWakeMessage(parts);
+    let msg = rw ? restartWake(rw.notice, parts) : parts.length === 1 && first ? threadWakeMessage(first) : batchWakeMessage(parts);
     if (!resident(world, subscriber)) msg = withReplyNote(msg);
     send(world, subscriber, msg);
   }
@@ -1242,11 +1415,78 @@ export function fireThreadWake(world: World, sub: WakeInit, targetId: string): b
   return true;
 }
 
+/** Whether the daemon is stopping (Manager.closed): a fire then is recorded, not sent (suppressLocked). */
+export function deliveryClosed(world: World): boolean {
+  return stateOf(world).closed;
+}
+
+/**
+ * Shutdown's part here: closed is set, the wakes queued and not sent yet go with the
+ * process (the drain's Send fails on a closed store), and the wakes held for a group or a
+ * lead are handed back, by subscription id, for the stop to record as suppressed
+ * (suppressHeldLocked); nothing holds them after.
+ */
+export function stopDelivery(world: World): WakeInit[] {
+  const st = stateOf(world);
+  st.closed = true;
+  for (const q of st.batches.values()) if (q.timer !== undefined) clearTimeout(q.timer);
+  st.batches.clear();
+  const held = new Map<string, WakeInit>();
+  for (const h of st.held.values()) for (const [id, sub] of h) held.set(id, sub);
+  for (const groups of st.groups.values()) for (const g of groups.values()) for (const [id, w] of g) held.set(id, w.sub);
+  st.held.clear();
+  st.groups.clear();
+  st.groupArchived.clear();
+  const subscribers = new Set([...held.values()].map((sub) => sub.subscriberThreadId ?? ""));
+  for (const who of subscribers) changed(world, who);
+  return [...held.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((id) => held.get(id) as WakeInit);
+}
+
+/** A new daemon's start: wakes fire again, its wake limit counts from nothing (memory). */
+export function startDelivery(world: World): void {
+  const st = stateOf(world);
+  st.closed = false;
+  st.sent.clear();
+  st.noted.clear();
+  st.archiving.clear();
+}
+
+/** One thread wake a restart sends: subscription sub about target, fired at; stopped: the stop interrupted the target. */
+export interface RestartFire {
+  sub: WakeInit;
+  target: string;
+  at: Date;
+  stopped: boolean;
+}
+
+/**
+ * DeliverRestartWakes' queueing of one plan: false when the subscriber reached the wake
+ * limit ("restart wake dropped"); else its notice and thread wakes (each marked after the
+ * restart, and interrupted by the stop when it was) go into its batch as one delivery.
+ */
+export function queueRestart(world: World, notice: RestartNotice, fires: readonly RestartFire[], selfOnly: boolean): boolean {
+  const now = Date.now();
+  if (!allow(world, notice.subscriber, now)) return false;
+  const parts = fires.map((f) => {
+    const p = partOf(world, f.sub, f.target, f.at.getTime(), childrenOf(world, f.target));
+    p.d.afterRestart = true;
+    p.d.appStopped = f.stopped;
+    return p;
+  });
+  enqueue(world, notice.subscriber, { notice, parts, selfOnly }, now);
+  return true;
+}
+
 /** dropWakesLocked: a stop or an unsubscribe takes back wakes not sent yet. */
 export function dropThreadWakes(world: World, subscriber: string, subs?: ReadonlySet<string>): void {
   const q = stateOf(world).batches.get(subscriber);
   if (!q) return;
-  q.items = subs ? q.items.filter((i) => !subs.has(i.part.sub.id ?? "")) : [];
+  if (!subs) {
+    q.items = [];
+    return;
+  }
+  q.items = q.items.filter((i) => !i.part || !subs.has(i.part.sub.id ?? ""));
+  for (const i of q.items) if (i.restart) i.restart.parts = i.restart.parts.filter((p) => !subs.has(p.sub.id ?? ""));
 }
 
 // --- held lead wakes (subscriptions_hold.go) and wake groups (subscriptions_group.go) ---
@@ -1480,7 +1720,8 @@ export function endArchiving(world: World, id: string, failed: boolean): void {
 /** unwatchForArchiveLocked's queue part: the thread wakes about the archived thread's subscriptions, not sent yet, go with their slots. */
 export function dropWakesAbout(world: World, subs: ReadonlySet<string>): void {
   for (const [subscriber, q] of stateOf(world).batches) {
-    const drop = q.items.filter((i) => subs.has(i.part.sub.id ?? ""));
+    for (const i of q.items) if (i.restart) i.restart.parts = i.restart.parts.filter((p) => !subs.has(p.sub.id ?? ""));
+    const drop = q.items.filter((i) => i.part && subs.has(i.part.sub.id ?? ""));
     if (drop.length === 0) continue;
     q.items = q.items.filter((i) => !drop.includes(i));
     refund(

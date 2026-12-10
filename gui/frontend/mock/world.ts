@@ -23,7 +23,7 @@ import { prDetailCall } from "./prDetail";
 import { prTaskCommand, type PrThreadDeps } from "./prTask";
 import { prThreadCommands } from "./prThreads";
 import { sendMessage, sendNext } from "./areas/conversation/messages";
-import { firePlugin, pluginWakesGone, pullRequestChanged, runFinished, subscribe } from "./areas/conversation/subscriptions";
+import { deliverRestartWakes, firePlugin, pluginWakesGone, pullRequestChanged, runFinished, stopWakes, subscribe } from "./areas/conversation/subscriptions";
 import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionCondition } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { GhWorld, ghEvent } from "./github";
@@ -4513,11 +4513,16 @@ export class World {
    * holds come back fresh (the daemon's termsave and layout_restore.go): see restoreShown.
    */
   restartDaemon(): void {
+    // Manager.Shutdown: nothing fires while it stops (a thread wake is recorded for the next
+    // start) and the held wakes are recorded too (subscriptions_restart.go).
+    stopWakes(this);
     // runner.shutdown: every Claude process goes with the daemon; a turn running is
-    // interrupted, and the thread disconnects "daemon stopped".
+    // interrupted, and the thread disconnects "daemon stopped". One that had filed its final
+    // report after its last message finished: needs attention "finished" (restartcut.go).
     for (const s of this.threads.values()) {
       if (s.state === ThreadState.DISCONNECTED) continue;
-      this.logs.restartCut(s.id);
+      if (this.logs.restartCut(s.id, s.report) && s.status === ThreadStatus.BUSY) this.setStatus(s, ThreadStatus.NEEDS_ATTENTION, "finished");
+      this.logs.orphanBackground(s.id, "the daemon stopped");
       this.stopThread(s.id, "daemon stopped", 0);
     }
     const saved: { id: string; shell: SavedShell }[] = [];
@@ -4539,6 +4544,8 @@ export class World {
     this.pid += 1;
     this.loadSaved(saved);
     this.restoreShown(true);
+    // The new daemon is up: the wakes the restart owes (DeliverRestartWakes).
+    deliverRestartWakes(this);
   }
 
   /** Shells a previous instance left that wait for a fresh one: a held tab's, by its old terminal id, and an open quick terminal's, by thread. */
