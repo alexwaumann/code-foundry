@@ -448,7 +448,7 @@ function fixtures(): Map<string, Entry> {
     [`${CF}/docs/shots/large.png`, { data: solidPng(1600, 1000), mime: "image/png", binary: true }],
     [`${CF}/docs/shots/broken.png`, { data: enc.encode("not a picture"), mime: "image/png", binary: true }],
     [`${CF}/docs/spec.pdf`, { data: Uint8Array.from(testPdf(3, Math.round(1.2 * MiB))), mime: "application/pdf", binary: true }],
-    [`${CF}/docs`, { data: new Uint8Array(), mime: "", dir: true, size: 192 }],
+    [`${CF}/docs`, { data: new Uint8Array(), mime: "", dir: true }],
     // Tiny real media WebKit decodes: 3 s of H.264 at 160×90, 2 s of AAC (docs/notes/file-previews-2-daemon.md).
     [`${CF}/docs/media/clip.mp4`, { data: CLIP_MP4, mime: "video/mp4", binary: true, media: true }],
     [`${CF}/docs/media/tone.m4a`, { data: TONE_M4A, mime: "audio/mp4", binary: true, media: true }],
@@ -608,7 +608,6 @@ export class MockFiles {
   reset(): void {
     this.committed.clear();
     this.rows.clear();
-    this.written.clear();
     this.mediaGrants.clear();
     this.grants.clear();
     this.extraCompareFiles = 0;
@@ -616,6 +615,7 @@ export class MockFiles {
     this.extraCompareCommits = 0;
     this.longCommitSubject = 0;
     this.links.clear();
+    this.removedTrees.clear();
     this.disk = new SystemDisk(fixtures());
   }
 
@@ -673,13 +673,31 @@ export class MockFiles {
   /** The last derived row of each written file. */
   private rows = new Map<string, ChangedFile | undefined>();
 
-  /** Every file written since the reset, by its path on disk. */
-  private written = new Set<string>();
-
-  /** The files written under dir since the reset and still there, relative to it, as a walk of it finds them. */
+  /** The files on disk under dir (the fixtures and every file written since the reset), relative to it, as a walk of it finds them. */
   writtenUnder(dir: string): string[] {
     const root = systemReal(dir);
-    return [...this.written].filter((p) => p.startsWith(`${root}/`) && this.disk.get(p)?.dir !== true && this.disk.has(p)).map((p) => p.slice(root.length + 1));
+    if (this.removed(root)) return [];
+    return [...this.disk.keys()].filter((p) => p.startsWith(`${root}/`) && this.disk.get(p)?.dir !== true).map((p) => p.slice(root.length + 1));
+  }
+
+  /** Trees removed since the reset (git worktree remove): nothing is on disk under them while no checkout is there again. */
+  private removedTrees = new Set<string>();
+
+  /** A worktree's folder was removed: every file under it goes, fixtures and writes alike. */
+  removeTree(dir: string): void {
+    const root = systemReal(dir);
+    const under = (k: string) => k === root || k.startsWith(`${root}/`);
+    for (const k of [...this.disk.keys()]) if (under(k)) this.disk.delete(k);
+    for (const k of [...this.committed.keys()]) if (under(k)) this.committed.delete(k);
+    for (const k of [...this.rows.keys()]) if (under(k)) this.rows.delete(k);
+    this.removedTrees.add(root);
+  }
+
+  /** abs is in a removed tree that no registered checkout took again. */
+  removed(abs: string): boolean {
+    const real = systemReal(abs);
+    for (const t of this.removedTrees) if ((real === t || real.startsWith(`${t}/`)) && !this.checkouts().includes(t)) return true;
+    return false;
   }
 
   /** Where a path's link leads, for ReadFile's real_path; POST /__mock/fs/link. */
@@ -708,9 +726,48 @@ export class MockFiles {
       return;
     }
     const c = this.beforeWrite(systemReal(path));
-    this.written.add(systemReal(path));
+    const existed = this.kindAt(path) === "file";
     this.disk.set(path, { ...text(s, was?.mime ?? "text/plain; charset=utf-8"), modifiedAt });
+    this.touched(systemReal(path), existed);
     this.afterWrite(systemReal(path), c);
+  }
+
+  /** A file of a worktree was written on disk: its fs event (onFileTouched), whether it was there before. */
+  private touched(real: string, existed: boolean): void {
+    const at = this.worktreeOf(real);
+    if (at) this.onFileTouched(at.worktree, at.rel, existed);
+  }
+
+  /** An fs event on a worktree's file (the project store's tree window, WorktreeFilesChanged). */
+  onFileTouched: (worktree: string, rel: string, existed: boolean) => void = () => {};
+
+  /**
+   * `git add -A && git commit` in a worktree, made outside the app: every uncommitted change
+   * (the detail's and every file written since the reset) becomes HEAD's, so the rows go
+   * from the working tree's to the branch's (none without a base). False: nothing to commit.
+   */
+  commit(worktree: string): boolean {
+    const hasBase = (this.detailOf(worktree)?.baseRef ?? "") !== "";
+    const root = systemReal(worktree);
+    const paths = new Set<string>();
+    for (const f of this.detailOf(worktree)?.files ?? []) if (f.uncommitted) paths.add(`${root}/${f.path}`);
+    for (const [real, c] of this.committed) if (c.worktree === worktree && !sameData(c.head, this.dataAt(real))) paths.add(real);
+    for (const real of [...paths]) if (this.committed.has(real) && sameData(this.committed.get(real)?.head ?? null, this.dataAt(real))) paths.delete(real);
+    if (paths.size === 0) return false;
+    for (const real of paths) {
+      const c = this.beforeWrite(real);
+      if (!c) continue;
+      c.head = this.dataAt(real);
+      if (!hasBase) c.base = c.head;
+      this.afterWrite(real, c);
+    }
+    return true;
+  }
+
+  /** A file's bytes on disk now; null when there is none. */
+  private dataAt(real: string): Uint8Array | null {
+    const e = this.onDisk(real);
+    return e && !e.dir ? e.data : null;
   }
 
   /** The worktree that has `abs` among its changed files, and that file. */
@@ -731,6 +788,7 @@ export class MockFiles {
   private onDisk(abs: string): Entry | undefined {
     const e = this.disk.get(abs);
     if (e) return e;
+    if (this.removed(abs)) return undefined;
     const c = this.changed(abs);
     if (!c) {
       const listed = this.listedAt(systemReal(abs));
@@ -766,7 +824,36 @@ export class MockFiles {
 
   /** A folder is at abs: a fixture folder, one holding a fixture, a folder of the mock's tree or a registered checkout. */
   isFolder(abs: string): boolean {
+    if (this.removed(abs)) return false;
     return this.hasFolder(abs) || this.folderAt(abs) || this.checkouts().includes(abs) || this.holdsChanged(abs) || this.listedAt(systemReal(abs)) === "dir";
+  }
+
+  /** What a checkout's search listing and ignored files put directly in the folder at abs (server.ts). */
+  listedChildren: (abs: string) => readonly string[] = () => [];
+  /** The names in the mock's tree's folder at abs (mock/filesystem.ts). */
+  treeChildren: (abs: string) => readonly string[] = () => [];
+
+  /** The names directly in the folder at abs, as a readdir finds them: on disk, in the tree, a checkout's .git, changed files, the search listing. */
+  private childNames(abs: string): Set<string> {
+    const real = systemReal(abs);
+    const names = new Set<string>(this.treeChildren(real));
+    const first = (p: string) => p.slice(real.length + 1).split("/")[0] ?? "";
+    for (const k of this.disk.keys()) if (k.startsWith(`${real}/`)) names.add(first(k));
+    for (const c of this.checkouts()) if (c.startsWith(`${real}/`)) names.add(first(c));
+    if (this.detailOf(real)) names.add(".git");
+    const at = this.worktreeOf(real) ?? (this.detailOf(real) ? { worktree: real, rel: "" } : undefined);
+    for (const f of (at && this.detailOf(at.worktree)?.files) || []) {
+      const rel = at?.rel ? (f.path.startsWith(`${at.rel}/`) ? f.path.slice(at.rel.length + 1) : "") : f.path;
+      if (rel && f.status !== "D") names.add(rel.split("/")[0] ?? "");
+    }
+    for (const n of this.listedChildren(real)) names.add(n);
+    names.delete("");
+    return names;
+  }
+
+  /** A folder's size as APFS reports it: 64 bytes, and 32 for each entry in it. */
+  private folderSize(abs: string): number {
+    return 64 + 32 * this.childNames(abs).size;
   }
 
   /** A folder of a worktree holding one of its changed files (onDisk reads those). */
@@ -909,7 +996,7 @@ export class MockFiles {
     const outsideHome = !within(HOME, real) || (inTemp(abs) && !within(HOME, abs));
     const base = { resolvedPath: abs, realPath: real, outsideHome, mode: e.mode ?? (e.dir ? 0o755 : 0o644) };
     const modifiedAt = BigInt(e.modifiedAt ?? FIXTURE_MTIME);
-    if (e.dir) return { ...base, isDir: true, size: BigInt(e.size ?? 0), modifiedAt };
+    if (e.dir) return { ...base, isDir: true, size: BigInt(e.size ?? this.folderSize(real)), modifiedAt };
     const size = e.size ?? e.data.length;
     const media = mediaType(abs);
     if (media) return { ...base, size: BigInt(size), binary: true, media: true, mimeType: media, modifiedAt };
@@ -1011,8 +1098,9 @@ export class MockFiles {
     const real = this.realOf(t.abs);
     const was = this.disk.get(real);
     const committed = this.beforeWrite(real);
-    this.written.add(systemReal(real));
+    const existed = this.kindAt(real) === "file";
     this.disk.set(real, { data: Uint8Array.from(req.contents), mime: was?.mime ?? e?.mime ?? "text/plain; charset=utf-8", ...(e?.binary ? { binary: true } : {}), modifiedAt: Math.max(Date.now(), (e?.modifiedAt ?? 0) + 1) });
+    this.touched(systemReal(real), existed);
     this.afterWrite(real, committed);
     const now = this.disk.get(real);
     return { resolvedPath: t.abs, modifiedAt: BigInt(now?.modifiedAt ?? 0), size: BigInt(now?.data.length ?? 0) };

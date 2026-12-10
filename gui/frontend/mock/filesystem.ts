@@ -13,7 +13,7 @@ import {
   type SearchFilesResponseSchema,
   type SkillSchema,
 } from "../src/gen/codefoundry/v1/filesystem_pb";
-import { includedIgnored, includedIgnoredCapped, mergeIncludes, setMockIgnored } from "./includeIgnored";
+import { ignoredPath, includedIgnored, includedIgnoredCapped, mergeIncludes, setMockIgnored } from "./includeIgnored";
 import { MAX_WORDS, rankSources, words as fuzzyWords } from "./fuzzy";
 
 export const HOME = "/Users/dev";
@@ -60,16 +60,31 @@ function invalid(msg: string): ConnectError {
   return new ConnectError(`invalid argument: ${msg}`, Code.InvalidArgument);
 }
 
+/** Folders removed from the tree since the reset (a removed worktree's: mock/files.ts, set by server.ts). */
+let gone: (abs: string) => boolean = () => false;
+
+export function setGone(fn: (abs: string) => boolean): void {
+  gone = fn;
+}
+
 /** Resolves an absolute path ("/Users/dev/src") to its node, or undefined. */
 function lookup(abs: string): Dir | undefined {
   if (abs === HOME) return tree;
-  if (!abs.startsWith(`${HOME}/`)) return undefined;
+  if (!abs.startsWith(`${HOME}/`) || gone(abs)) return undefined;
   let node: Dir | undefined = tree;
   for (const seg of abs.slice(HOME.length + 1).split("/")) {
     if (seg === "") continue;
     node = node?.children?.[seg];
   }
   return node;
+}
+
+/** The names in the tree's folder at abs (its .git too), as a readdir lists them (mock/files.ts counts them for a folder's size). */
+export function treeChildren(abs: string): string[] {
+  const node = lookup(abs);
+  if (!node) return [];
+  const names = Object.keys(node.children ?? {}).filter((n) => !gone(`${abs}/${n}`));
+  return node.git ? [...names, ".git"] : names;
 }
 
 /** Whether the mock's tree has a folder at abs (mock/files.ts asks, beside its fixtures). */
@@ -120,7 +135,7 @@ export function listDirectories(rawPrefix: string, registered: ReadonlySet<strin
 
   const showDot = base.startsWith(".");
   const names = Object.keys(node.children)
-    .filter((n) => (showDot || !n.startsWith(".")) && n.toLowerCase().startsWith(base.toLowerCase()))
+    .filter((n) => (showDot || !n.startsWith(".")) && n.toLowerCase().startsWith(base.toLowerCase()) && !gone(dir === "/" ? `/${n}` : `${dir}/${n}`))
     .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()) || a.localeCompare(b));
   if (names.length === 0) return empty;
   const completion = names.length === 1 ? `${typedDir}${names[0] ?? ""}/` : typedDir + commonFoldPrefix(names);
@@ -248,7 +263,7 @@ function completionCheckout(projects: ReadonlyMap<string, CompletionProject>, pr
   return project;
 }
 
-/** The files written on the mock's disk under a checkout since the reset, relative to it (mock/files.ts, set by server.ts). */
+/** The files on the mock's disk under a checkout (its fixtures and every file written since the reset), relative to it (mock/files.ts, set by server.ts). */
 let writtenUnder: (checkout: string) => string[] = () => [];
 
 export function setWrittenUnder(fn: (checkout: string) => string[]): void {
@@ -344,8 +359,10 @@ export function resolveSources(projects: ReadonlyMap<string, CompletionProject>,
 export function sourceEntries(src: ResolvedSource, settingIncludes: readonly string[]): { path: string; isDir: boolean; ignored: boolean }[] {
   const listed = filesByProject.get(src.project.id) ?? DEFAULT_FILES;
   const have = new Set(listed);
+  // The rest of the disk under the checkout, as git ls-files --others --exclude-standard adds it: never an ignored file.
+  const git = src.project.git !== false;
   return withIncluded(
-    [...listed, ...writtenUnder(src.checkout).filter((f) => !have.has(f))],
+    [...listed, ...writtenUnder(src.checkout).filter((f) => !have.has(f) && !(git && ignoredPath(src.project.id, f)))],
     src.project.git === false ? [] : includedIgnored(src.project.id, mergeIncludes(settingIncludes, src.project.includeIgnored ?? [])),
   );
 }

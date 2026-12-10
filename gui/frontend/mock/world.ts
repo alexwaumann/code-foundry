@@ -1451,6 +1451,8 @@ export class World {
   invocations: Invocation[] = [];
   /** The mock's disk (mock/files.ts), which server.ts sets: the files area reads and writes it. */
   files: MockFiles | null = null;
+  /** A worktree's folder is gone (git worktree remove): its files, tree window and detail with it (server.ts). */
+  onWorktreeRemoved: (path: string) => void = () => {};
   /** FilesystemService.ReadFile over the mock's disk (mock/server.ts sets it): what the item verbs read of a file, as the daemon's do. */
   readFile: ((baseDir: string, path: string) => DiskRead) | null = null;
   writes: { id: string; data: string }[] = [];
@@ -3128,6 +3130,7 @@ export class World {
       // reconcile: WorktreeRemoved, then the project as it is now.
       this.projectEvents.publish({ event: { case: "worktreeRemoved", value: { projectId: project.id, path } } });
       this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
+      this.onWorktreeRemoved(path);
     }
     this.closeShells((l) => l[LABEL_WORKTREE] === path);
     this.actions.stopBackground((r) => r.worktreePath === path);
