@@ -4,10 +4,1307 @@
  * This area's commands and RPCs, laid over what mock/world.ts and mock/server.ts serve
  * (mock/areas/index.ts). A command is an entry of `commands`; one named like an entry of
  * World.registry replaces it. A service's RPCs are an export named after the service, which
- * replace the server's own methods of that name:
- *
- *   export const threadService: AreaService<typeof ThreadService> = (world) => ({ … });
+ * replace the server's own methods of that name. The commands are internal/command's
+ * commands_thread_*.go; the RPCs internal/api's thread_*.go over the store's rules
+ * (lifecycleBackend.ts), so a refusal reads the same from the CLI, a page or the GUI.
  */
-import type { AreaCommands } from "./area";
+import { create, toJson, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import {
+  CheckPlacementResponseSchema,
+  ListThreadsResponseSchema,
+  RemovedThreadSchema,
+  SnoozeEventsResponseSchema,
+  ThreadCheckoutsResponseSchema,
+  ThreadSchema,
+  ThreadState,
+  ThreadStatus,
+  type Thread,
+} from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
+import { verb, type CommandEntry } from "../command";
+import { panes as layoutPanes } from "../layout";
+import { CommandError } from "../errors";
+import type { InvokeOut } from "../gitops";
+import { blankArg, givenArg, callerThread, resolveId } from "../invoke";
+import { retiredUsage } from "../usage";
+import type { MockThread, World } from "../world";
+import type { AreaCommands, AreaService } from "./area";
+import * as B from "./lifecycleBackend";
+import {
+  afterCount,
+  archiveInterrupts,
+  changeCounts,
+  connectErrorText,
+  createdMessage,
+  eachThread,
+  formatCheckouts,
+  formatPlacement,
+  formatSnoozeTime,
+  formatThreadList,
+  hiddenWorkingText,
+  keptClause,
+  listSome,
+  midTurn,
+  movedMessage,
+  notifyLine,
+  parseSnoozeUntil,
+  parseWakeArgs,
+  removedAlongText,
+  removedGetResult,
+  REMOVE_MANY_WHAT,
+  REMOVE_ONE_WHAT,
+  result,
+  setChangeNote,
+  snoozeEventsText,
+  SNOOZE_UNTIL_HELP,
+  subtreeConfirmText,
+  tabwrite,
+  threadDetail,
+  threadLabel,
+  threadNameOrId,
+  type CreateFacts,
+  type InvokeResult,
+  type ThreadsResult,
+} from "./lifecycleWords";
 
-export const commands: AreaCommands = () => [];
+type Args = Record<string, string>;
+type Ctx = UiContext | undefined;
+
+// ---- Args and context (internal/command args.go, commands_thread_bulk.go, commands_thread_self.go) ----
+
+const has = (a: Args, name: string) => a[name] !== undefined && a[name] !== "";
+const bool = (a: Args, name: string) => a[name] === "true";
+const splitList = (s: string | undefined) => (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const hasThread = (c: Ctx) => Boolean(c?.activeThreadId);
+const view = (c: Ctx) => c?.activeView ?? "";
+const hasThreadOrCLI = (c: Ctx) => hasThread(c) || view(c) === "";
+
+/** askingThread: the thread a CLI call runs in; "" for the user. */
+function askingThread(c: Ctx): string {
+  return view(c) !== "" ? "" : callerThread(c);
+}
+
+/** targetThreads. */
+function targetThreads(a: Args): string[] {
+  const ids = splitList(a.ids);
+  if (ids.length > 0) return ids;
+  if (a.id) return [a.id];
+  throw B.argError('missing required argument "id" (or ids, for several threads)');
+}
+
+/** notSelf: from a thread's CLI, an id the caller left to the context is refused. */
+function notSelf(c: Ctx, a: Args, doing: string): CommandError | undefined {
+  if (view(c) !== "" || givenArg(c, "id") || has(a, "ids") || has(a, "descendants-of") || !has(a, "id")) return undefined;
+  const id = a.id ?? "";
+  return B.argError(`not ${doing} the thread this runs in (${id}) without --id; pass --id ${id} to mean it`);
+}
+
+/** waitsForTurn. */
+function waitsForTurn(c: Ctx, s: Thread): boolean {
+  return askingThread(c) === s.id && midTurn(s) !== "";
+}
+
+/** The Thread as the command's JSON (protojson). */
+function json(t: Thread): string {
+  return toJsonString(ThreadSchema, t);
+}
+
+/** The name of a project for a message (Registry.projectNamer). */
+function projectNamer(w: World): (id: string) => string {
+  return (id) => w.projects.get(id)?.name || id;
+}
+
+/** A store call's error, as the command would see it through the API handler: unchanged (CommandError). */
+function msg(w: World, s: MockThread): Thread {
+  return B.msgOf(w, s);
+}
+
+// ---- thread.new (commands_thread_lifecycle.go) ------------------------------------------
+
+/** What Create was asked, as thread.new builds CreateThreadRequest. */
+interface CreateAsk {
+  project: string;
+  worktree: string;
+  workspace: string;
+  projects: string[];
+  like: string;
+  noProject: boolean;
+  newBranch: boolean;
+  newWorktree?: { base: string; branch: string };
+  checkoutMode: boolean;
+  createdBy: string;
+  brief: string;
+  labels: string[];
+  budgetUsd?: number;
+  notify: boolean;
+  notifyGroup: string;
+  notifyRepeat: boolean;
+  requestId: string;
+  backgroundSetup: boolean;
+  /** The rest of thread.new's args, as World.newThread reads them. */
+  rest: Args;
+}
+
+/** noProjectAlone. */
+function noProjectAlone(a: Args): CommandError | undefined {
+  for (const name of ["project", "worktree", "workspace", "projects", "like", "new-branch", "new-worktree", "base", "base-from-origin", "branch"]) {
+    if (has(a, name) && a[name] !== "false") return B.argError(`no-project starts a thread without a project; it does not take ${name}`);
+  }
+  return undefined;
+}
+
+/** parseUSD. */
+function parseUsd(s: string): number {
+  const raw = s.trim().replace(/^\$/, "");
+  const v = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isFinite(v) || v < 0) throw B.argError(`"${s}" is not an amount in USD (5, 5.00, 0.25; 0 for none)`);
+  return v;
+}
+
+/** checkComposer: --compose names a composer tab of the layout (State.FindTab), before the thread is made. */
+function checkComposer(w: World, compose: string): void {
+  if (!compose) return;
+  const tab = w.layout
+    .state()
+    .spaces.flatMap((sp) => layoutPanes(sp.root))
+    .flatMap((p) => p.tabs ?? [])
+    .find((t) => t.id === compose);
+  if (tab?.kind !== "compose") throw B.argError(`tab ${compose} is not a composer tab`);
+}
+
+/** thread.new's Run up to b.Create: the request, or its refusal. */
+function threadNewAsk(w: World, c: Ctx, a: Args): CreateAsk {
+  const ask: CreateAsk = {
+    project: a.project ?? "",
+    worktree: a.worktree ?? "",
+    workspace: a.workspace ?? "",
+    projects: splitList(a.projects),
+    like: a.like ?? "",
+    noProject: bool(a, "no-project"),
+    newBranch: bool(a, "new-branch"),
+    checkoutMode: false,
+    createdBy: a["created-by"] ?? "",
+    brief: a.brief ?? "",
+    labels: splitList(a.labels),
+    notify: bool(a, "notify") || has(a, "notify-group"),
+    notifyGroup: a["notify-group"] ?? "",
+    notifyRepeat: bool(a, "notify-repeat"),
+    requestId: a["request-id"] ?? "",
+    backgroundSetup: bool(a, "background-setup"),
+    rest: a,
+  };
+  let unplaced = false;
+  if (ask.noProject) {
+    const r = noProjectAlone(a);
+    if (r) throw r;
+  } else if (!ask.project && !ask.worktree && !ask.workspace && ask.projects.length === 0 && !ask.like) {
+    unplaced = true;
+  }
+  if (unplaced) {
+    let placed = false;
+    if (!blankArg(c, "created-by")) placed = callerPlacement(w, c, ask);
+    if (!placed && blankArg(c, "created-by") && callerThread(c)) throw B.argError("an empty created-by opts out of the thread this runs in, its placement too; name a project, worktree, workspace or like (or no-project)");
+    if (!placed) throw B.argError("a worktree, project, or workspace is required (or no-project)");
+    if (ask.noProject && noProjectAlone(a)) throw B.argError("the thread this runs in has no project, so the new thread has none either; name a project for a worktree or branch");
+  }
+  if (ask.notify && !ask.createdBy.trim()) throw B.argError("needs created-by (the thread to wake; the CLI defaults it to $CODE_FOUNDRY_THREAD inside a thread)");
+  if (ask.notifyRepeat && !ask.notify) throw B.argError("only applies with notify or notify-group");
+  if (a.budget !== undefined) ask.budgetUsd = parseUsd(a.budget);
+  const fromOrigin = a["base-from-origin"] ?? "";
+  if (fromOrigin && fromOrigin !== "yes" && fromOrigin !== "no") throw B.argError(`must be yes or no, not "${fromOrigin}"`);
+  const newBranch = bool(a, "new-worktree") || ask.newBranch;
+  if (ask.newBranch && givenArg(c, "new-worktree") && !bool(a, "new-worktree")) throw B.argError("a new branch is made in new worktrees; it does not go with new-worktree=false");
+  if (newBranch) ask.newWorktree = { base: a.base ?? "", branch: a.branch ?? "" };
+  else if (has(a, "base") || fromOrigin) throw B.argError("only applies with new-worktree or new-branch");
+  else if (has(a, "branch")) throw B.argError("only applies with new-worktree or new-branch");
+  else if (givenArg(c, "new-worktree")) ask.checkoutMode = true;
+  checkComposer(w, a.compose ?? "");
+  return ask;
+}
+
+/** callerPlacement: from a thread's CLI, where that thread runs. */
+function callerPlacement(w: World, c: Ctx, ask: CreateAsk): boolean {
+  const caller = callerThread(c);
+  if (view(c) !== "" || !caller) return false;
+  let t: MockThread;
+  try {
+    t = w.thread(caller);
+  } catch (err) {
+    throw new CommandError(err instanceof CommandError ? err.kind : "notfound", `the thread this runs in (${caller}): ${connectErrorText(err)}`);
+  }
+  if (t.projectIds.length === 0 && !t.projectId && !t.workspaceId) ask.noProject = true;
+  else ask.like = caller;
+  return true;
+}
+
+/** The worktree paths and branches there are now, for what a create made. */
+function checkoutFacts(w: World): { paths: Set<string>; branches: Set<string> } {
+  const paths = new Set<string>();
+  const branches = new Set<string>();
+  for (const p of w.projects.values()) {
+    for (const wt of p.worktrees) {
+      paths.add(wt.path);
+      if (wt.branch) branches.add(`${p.id}\0${wt.branch}`);
+    }
+    for (const b of p.branches ?? []) branches.add(`${p.id}\0${b}`);
+  }
+  return { paths, branches };
+}
+
+/** The other live thread holding path (otherHolder): "name (id)". */
+function otherHolder(w: World, id: string, path: string): string {
+  for (const t of w.threads.values()) if (t.id !== id && t.archivedAt === null && t.worktreePath === path) return t.name ? `${t.name} (${t.id})` : t.id;
+  return "";
+}
+
+/** What a create or move did with the primary, from the checkouts before it. */
+function placedFacts(w: World, s: MockThread, before: { paths: Set<string>; branches: Set<string> }, dropped: boolean): CreateFacts {
+  const inWorktree = s.createdWorktree && s.branch !== "" && s.projectId !== "";
+  const made = inWorktree && !before.paths.has(s.worktreePath);
+  return {
+    madeWorktree: made,
+    madeBranch: made && !before.branches.has(`${s.projectId}\0${s.branch}`),
+    existingWorktree: inWorktree && !made,
+    sharedWith: inWorktree && !made ? otherHolder(w, s.id, s.worktreePath) : "",
+    worktreeModeDropped: dropped,
+  };
+}
+
+/** CreateThreadResponse. */
+interface Created {
+  s: MockThread;
+  reused: boolean;
+  hints: string[];
+  facts: CreateFacts;
+  warnings: string[];
+}
+
+/**
+ * Create (internal/api thread_lifecycle.go, the store's CreateOnce): checks the request id,
+ * brief and labels, places the thread through World.newThread, and stamps what the request
+ * carries beside its placement.
+ */
+async function createThread(w: World, ask: CreateAsk): Promise<Created> {
+  const requestId = ask.requestId;
+  if (requestId.length > 128) throw B.invalidArgument("a request id has at most 128 characters");
+  if (B.hasControl(requestId)) throw B.invalidArgument("a request id has no control characters");
+  const name = ask.rest.name ?? "";
+  if (name.trim()) B.cleanName(name);
+  if (!ask.noProject && !ask.like && !ask.project && !ask.worktree && !ask.workspace && ask.projects.length === 0) throw B.invalidArgument("a project, a worktree path, a workspace or no project is required");
+  if (ask.worktree && !ask.worktree.startsWith("/")) throw B.invalidArgument(`worktree path "${ask.worktree}" must be absolute`);
+  const brief = B.cleanBrief(ask.brief);
+  const labels = B.cleanLabels(ask.labels);
+  const by = ask.createdBy.trim();
+  if (by && !w.threads.has(by)) throw B.invalidArgument(`created-by: no thread ${by}`);
+  const st = B.areaState(w);
+  const key = `${by}\0${requestId}`;
+  if (requestId) {
+    const prior = st.requests.get(key);
+    const t = prior && Date.now() - prior.at < 24 * 3600_000 ? w.threads.get(prior.id) : undefined;
+    if (t) return { s: t, reused: true, hints: [], facts: noFacts(), warnings: [] };
+  }
+  const placementArgs = new Set(["project", "worktree", "workspace", "projects", "like", "no-project", "new-worktree", "new-branch", "base", "branch", "created-by"]);
+  const args: Args = Object.fromEntries(Object.entries(ask.rest).filter(([k]) => !placementArgs.has(k)));
+  if (by) args["created-by"] = by;
+  let dropped = false;
+  const projectOfPath = (path: string) => [...w.projects.values()].find((p) => p.worktrees.some((x) => x.path === path) || p.path === path)?.id ?? "";
+  if (ask.noProject) {
+    args["no-project"] = "true";
+  } else if (ask.like) {
+    const src = w.threads.get(ask.like);
+    if (!src) throw B.invalidArgument(`like: thread ${ask.like} not found`);
+    const set = w.projectIdsOf(src);
+    if (ask.checkoutMode || ask.newWorktree) {
+      // Like with a mode of its own: the source's set, primary and workspace, placed as asked.
+      args.projects = set.join(",");
+      args.project = ask.project || (src.projectId === "" && src.workspaceId ? "workspace" : src.projectId);
+      if (src.workspaceId) args.workspace = src.workspaceId;
+      if (ask.newWorktree) {
+        args["new-worktree"] = "true";
+        if (ask.newWorktree.branch) args.branch = ask.newWorktree.branch;
+        if (ask.newWorktree.base) args.base = ask.newWorktree.base;
+      }
+    } else {
+      args.like = ask.like;
+      if (ask.project) args.project = ask.project;
+    }
+  } else {
+    const projectId = (ref: string) => {
+      const p = w.projects.get(ref) ?? [...w.projects.values()].find((x) => x.name === ref);
+      if (!p) throw B.notFound(`project ${ref} is not registered`);
+      return p.id;
+    };
+    if (ask.workspace) {
+      const ws = w.workspaces.get(ask.workspace) ?? [...w.workspaces.values()].find((x) => x.name.toLowerCase() === ask.workspace.toLowerCase());
+      if (!ws) throw B.notFound(`workspace: not found: workspace "${ask.workspace}"`);
+      args.workspace = ws.id;
+    }
+    if (ask.projects.length > 0) args.projects = ask.projects.map((r) => projectId(r.split(":")[0] ?? "")).join(",");
+    const project = ask.project === "workspace" ? "workspace" : ask.project ? projectId(ask.project) : ask.worktree ? projectOfPath(ask.worktree) : "";
+    if (ask.worktree && !project) throw B.precondition(`${ask.worktree} is not a worktree of a registered project (register it first)`);
+    if (project) args.project = project;
+    if (ask.worktree) args.worktree = ask.worktree;
+    if (ask.newWorktree) {
+      const ids = ask.projects.length > 0 ? ask.projects : project ? [project] : [];
+      const git = ids.some((id) => {
+        const p = w.projects.get(id) ?? [...w.projects.values()].find((x) => x.name === id);
+        return p?.git !== false;
+      });
+      if (ask.workspace && ids.length === 0) dropped = false;
+      else if (!git && ids.length > 0) dropped = true;
+      if (!dropped) {
+        args["new-worktree"] = "true";
+        if (ask.newWorktree.branch) args.branch = ask.newWorktree.branch;
+        if (ask.newWorktree.base) args.base = ask.newWorktree.base;
+      }
+    }
+  }
+  const before = checkoutFacts(w);
+  const out = await w.newThread(undefined, args);
+  const id = (JSON.parse(out.resultJson) as { id: string }).id;
+  const s = w.thread(id);
+  // Nothing to name a thread from without a message: it stays unnamed (provisional.go, the namer).
+  if (!s.name && !s.firstMessage && !s.setupHold?.first) {
+    s.nameIn = 0;
+    s.pendingName = "";
+    s.autoNamed = false;
+  }
+  // A worktree-mode thread records its branch, as the store's placement does.
+  if (s.createdWorktree && !s.branch && s.projectId) s.branch = w.projects.get(s.projectId)?.worktrees.find((x) => x.path === s.worktreePath)?.branch ?? "";
+  s.brief = brief;
+  s.labels = labels;
+  if (ask.budgetUsd !== undefined) s.budgetUsd = ask.budgetUsd;
+  if (requestId) st.requests.set(key, { id: s.id, at: Date.now() });
+  w.publishThread(s);
+  const facts = ask.backgroundSetup ? noFacts() : placedFacts(w, s, before, dropped);
+  const hints = !ask.backgroundSetup || s.worktreePath !== "" ? w.hintsFor(s) : [];
+  return { s, reused: false, hints, facts, warnings: [] };
+}
+
+function noFacts(): CreateFacts {
+  return { madeWorktree: false, madeBranch: false, existingWorktree: false, sharedWith: "", worktreeModeDropped: false };
+}
+
+/** sentFrom: the new thread's tab takes the composer's place; a failure is a warning. */
+function sentFrom(w: World, c: Ctx, compose: string, id: string): string {
+  if (!compose) return "";
+  const focus = view(c) !== "";
+  try {
+    w.layout.apply({ op: "open_thread", thread: id, compose, focus });
+    return "";
+  } catch (err) {
+    try {
+      w.layout.apply({ op: "open_thread", thread: id, focus });
+      return "";
+    } catch {
+      return `its tab could not take the composer's place: ${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+}
+
+/** focusCreated. */
+function focusCreated(w: World, a: Args, s: MockThread): void {
+  if (a.focus === "false" || s.createdBy) return;
+  w.focusThread(s.id);
+}
+
+/** thread.new's and thread.new-like's reply. */
+function createdReply(w: World, c: Ctx, a: Args, ask: Pick<CreateAsk, "backgroundSetup" | "noProject" | "like" | "notify" | "createdBy" | "notifyRepeat">, r: Created): InvokeResult {
+  const t = msg(w, r.s);
+  focusCreated(w, a, r.s);
+  let message = createdMessage({ backgroundSetup: ask.backgroundSetup, noProject: ask.noProject, likeThreadId: ask.like }, t, r.facts, projectNamer(w));
+  const warnings = [...r.hints];
+  const failed = sentFrom(w, c, a.compose ?? "", t.id);
+  if (failed) warnings.push(`thread ${t.id} was made, but ${failed}`);
+  if (ask.notify) message += `; ${notifyLine(ask.createdBy, ask.notifyRepeat)}`;
+  return result(message, json(t), warnings);
+}
+
+// ---- Confirmations --------------------------------------------------------------------------
+
+/** archiveOneConfirm. */
+function archiveOneConfirm(w: World, c: Ctx, s: Thread): string {
+  const parts: string[] = [];
+  const { why, ends } = archiveInterrupts(s);
+  if (why && !waitsForTurn(c, s)) parts.push(`${why}; archiving ${ends}.`);
+  const kids = B.hiddenWorking(w, [s.id]);
+  if (kids.length > 0) parts.push(hiddenWorkingText(kids.length));
+  return parts.length === 0 ? "" : `Archive thread ${threadNameOrId(s)}? ${parts.join(" ")}`;
+}
+
+/** archiveManyConfirm. */
+function archiveManyConfirm(w: World, c: Ctx, ids: string[], a: Args): string {
+  if (has(a, "archived") && !bool(a, "archived")) return "";
+  const byId = (id: string) => {
+    const t = w.threads.get(id);
+    return t ? msg(w, t) : undefined;
+  };
+  if (ids.length === 1) {
+    const s = byId(ids[0] ?? "");
+    return s ? archiveOneConfirm(w, c, s) : "";
+  }
+  const busy: string[] = [];
+  for (const id of ids) {
+    const s = byId(id);
+    if (!s) continue;
+    const { why } = archiveInterrupts(s);
+    if (why && !waitsForTurn(c, s)) busy.push(`${threadNameOrId(s)} (${why})`);
+  }
+  let out = "";
+  if (busy.length === 1) out = `Archive ${String(ids.length)} threads? 1 of them is busy: ${busy[0] ?? ""}. Archiving ends its turn or stops its background work.`;
+  else if (busy.length > 1) out = `Archive ${String(ids.length)} threads? ${String(busy.length)} of them are busy: ${listSome(busy)}. Archiving ends their turns and stops their background work.`;
+  const kids = B.hiddenWorking(w, ids);
+  if (kids.length > 0) out = `${out || `Archive ${String(ids.length)} threads?`} ${hiddenWorkingText(kids.length)}`;
+  return out;
+}
+
+/** subtreeTargets. */
+function subtreeTargets(w: World, root: string, archived: boolean, includeRoot: boolean): { targets: Thread[]; rootName: string } {
+  const listed = B.list(w, { includeArchived: true, descendantsOf: root });
+  let rootName = root;
+  const targets: Thread[] = [];
+  for (const { s, depth } of listed.threads) {
+    const t = create(ThreadSchema, { ...w.threadMsg(s), ...(depth !== undefined ? { depth } : {}) });
+    if (t.id === root) {
+      rootName = threadNameOrId(t);
+      if (!includeRoot) continue;
+    }
+    if ((t.archivedAt !== undefined) !== archived) targets.push(t);
+  }
+  return { targets, rootName };
+}
+
+const archiveTarget = (a: Args) => !has(a, "archived") || bool(a, "archived");
+
+/** archiveConfirm. */
+function archiveConfirm(w: World, c: Ctx, a: Args): string {
+  if (has(a, "descendants-of")) {
+    if (has(a, "ids") || !archiveTarget(a)) return "";
+    const { targets, rootName } = subtreeTargets(w, a["descendants-of"] ?? "", true, bool(a, "include-root"));
+    return targets.length === 0 ? "" : subtreeConfirmText(targets, rootName, bool(a, "include-root"));
+  }
+  let ids: string[];
+  try {
+    ids = targetThreads(a);
+  } catch {
+    return "";
+  }
+  if (has(a, "ids")) return archiveManyConfirm(w, c, ids, a);
+  const t = w.threads.get(ids[0] ?? "");
+  if (!t) return "";
+  const s = msg(w, t);
+  const archiving = has(a, "archived") ? bool(a, "archived") : s.archivedAt === undefined;
+  return archiving ? archiveOneConfirm(w, c, s) : "";
+}
+
+/** removeConfirm. */
+function removeConfirm(w: World, a: Args): string {
+  let ids: string[];
+  try {
+    ids = targetThreads(a);
+  } catch {
+    return "";
+  }
+  const made = ids.some((id) => {
+    const t = w.threads.get(id);
+    return t !== undefined && t.createdWorktree && t.branch !== "";
+  });
+  const names = ids.map((id) => {
+    const t = w.threads.get(id);
+    return t ? t.name || t.id : id;
+  });
+  let ask: string;
+  if (ids.length === 1) {
+    ask = `Remove thread ${names[0] ?? ""}? ${REMOVE_ONE_WHAT}`;
+    if (made) ask += " Its clean worktrees are removed; branches stay.";
+  } else {
+    ask = `Remove ${String(ids.length)} threads? ${REMOVE_MANY_WHAT}: ${listSome(names)}.`;
+    if (made) ask += " Their clean worktrees are removed; branches stay.";
+  }
+  const seen = new Set(ids);
+  let hidden = 0;
+  let working = 0;
+  for (const id of ids) {
+    for (const k of w.archiveCascade(id)) {
+      if (seen.has(k.id)) continue;
+      seen.add(k.id);
+      hidden++;
+      if (midTurn(msg(w, k)) !== "") working++;
+    }
+  }
+  const clause = removedAlongText(hidden, working);
+  return clause ? `${ask} ${clause}` : ask;
+}
+
+/** threadRestartConfirm. */
+function restartConfirm(w: World, a: Args): string {
+  const t = w.threads.get(a.id ?? "");
+  if (!t) return "";
+  const s = msg(w, t);
+  const q = `Restart Claude for ${threadNameOrId(s)}? The conversation continues`;
+  if (midTurn(s) !== "") return `${q}; the current turn is interrupted.`;
+  const { why, ends } = archiveInterrupts(s);
+  return why ? `${q}, but ${why}; restarting ${ends}.` : "";
+}
+
+/** thread.project.remove's: a member checkout with uncommitted work. */
+function projectRemoveConfirm(w: World, a: Args): string {
+  const t = w.threads.get(a.id ?? "");
+  if (!t) return "";
+  const c = w.dirtyMember(t, a.project ?? "");
+  if (!c) return "";
+  const st = w.projects.get(c.projectId)?.worktrees.find((x) => x.path === c.path)?.status;
+  const counts = st ? changeCounts({ staged: st.staged, modified: st.modified, untracked: st.untracked, conflicted: st.conflicted }) : "uncommitted changes";
+  return `${c.projectName}'s checkout at ${c.path} has uncommitted work: ${counts}.\n\nIt stays on disk with the work, but this thread no longer sees it. Remove ${c.projectName} from the thread?`;
+}
+
+// ---- Bulk put-aways ----------------------------------------------------------------------------
+
+/** withNext: the window's put-away goes first, so the next thread takes the tab's place. */
+function putAwayFirst(w: World, id: string, next: string, kind: "close" | "snooze"): void {
+  if (next && w.threads.has(id)) w.putAwayFirst(id, next, kind);
+}
+
+/** archiveThreads. */
+function archiveThreads(w: World, c: Ctx, ids: string[], a: Args): InvokeResult {
+  const archived = archiveTarget(a);
+  const later: string[] = [];
+  const next = a.next ?? "";
+  const { out, res } = eachThread(ids, archived ? "archived" : "unarchived", (id) => {
+    if (archived) putAwayFirst(w, id, next, "close");
+    if (B.archive(w, id, archived, askingThread(c)).deferred) later.push(id);
+  });
+  if (later.length === 0) return out;
+  const r: ThreadsResult = { ...res, deferred: later };
+  return { ...out, message: `${out.message}\n${later.join(", ")}: when this turn ends`, resultJson: JSON.stringify(r) };
+}
+
+/** What snooze asks, parsed as snoozeRequest does. */
+interface SnoozeReq {
+  ask: B.SnoozeAsk;
+}
+
+/** snoozeRequest and snoozeEvent. */
+function snoozeRequest(a: Args, now: Date): SnoozeReq {
+  const unsnooze = bool(a, "clear");
+  const save = bool(a, "save");
+  const hasUntil = a.until !== undefined;
+  const pr = (a["until-pr"] ?? "").trim();
+  const plugin = (a["until-plugin"] ?? "").trim();
+  let wake: Record<string, string> | undefined;
+  try {
+    wake = parseWakeArgs(a.arg ?? "");
+  } catch (err) {
+    throw B.argError((err as Error).message);
+  }
+  const argCount = Object.keys(wake ?? {}).length;
+  let event: B.SnoozeAsk["event"];
+  if (pr && plugin) throw B.argError("give until-pr or until-plugin, not both");
+  if (has(a, "on") && !pr) throw B.argError("on goes with until-pr");
+  if (argCount > 0 && !plugin) throw B.argError("arg goes with until-plugin");
+  if (pr) event = { pullRequest: pr, condition: a.on ?? "", plugin: "", args: {} };
+  else if (plugin) event = { pullRequest: "", condition: "", plugin, args: wake ?? {} };
+  if (event) {
+    if (unsnooze || save || hasUntil) throw B.argError("give one of until, save, clear, until-pr or until-plugin");
+    return { ask: { event } };
+  }
+  if (unsnooze && save) throw B.argError("give save or clear, not both");
+  if (unsnooze && hasUntil) throw B.argError("give until or clear, not both");
+  if (save && hasUntil) throw B.argError("give until or save, not both");
+  if (unsnooze) return { ask: {} };
+  if (save) return { ask: { save: true } };
+  if (!hasUntil) throw B.argError(`give until (${SNOOZE_UNTIL_HELP}), save, until-pr, until-plugin or clear`);
+  try {
+    return { ask: { until: parseSnoozeUntil(a.until ?? "", now) } };
+  } catch (err) {
+    throw B.argError((err as Error).message);
+  }
+}
+
+/** The single-thread snooze's reply. */
+function snoozeReply(s: Thread, now: Date): InvokeResult {
+  if (s.snoozeEvent) return result(`snoozed thread ${threadLabel(s)} until ${s.snoozeEvent.waitingFor}`, json(s));
+  if (s.savedAt) return result(`saved thread ${threadLabel(s)} for later`, json(s));
+  if (s.snoozedUntil) return result(`snoozed thread ${threadLabel(s)} until ${formatSnoozeTime(timestampDate(s.snoozedUntil), now)}`, json(s));
+  return result(`unsnoozed thread ${threadLabel(s)}`, json(s));
+}
+
+/** thread.snooze's Run. */
+function runSnooze(w: World, c: Ctx, a: Args): InvokeResult {
+  const now = new Date();
+  const ids = targetThreads(a);
+  const { ask } = snoozeRequest(a, now);
+  const next = a.next ?? "";
+  const putting = ask.until !== undefined || ask.save === true || ask.event !== undefined;
+  if (has(a, "ids")) {
+    const order = next ? w.focusedLast(ids, next) : ids;
+    const [vb, tail] = ask.save ? ["saved", " for later"] : ask.until ? ["snoozed", ` until ${formatSnoozeTime(ask.until, now)}`] : ask.event ? ["snoozed", " until the event"] : ["unsnoozed", ""];
+    const { out, res } = eachThread(order, vb, (id) => {
+      if (putting) putAwayFirst(w, id, next, "snooze");
+      B.snooze(w, id, ask, askingThread(c));
+    });
+    return afterCount(out, res, vb, tail);
+  }
+  const id = ids[0] ?? "";
+  if (putting) putAwayFirst(w, id, next, "snooze");
+  return snoozeReply(msg(w, B.snooze(w, id, ask, askingThread(c))), now);
+}
+
+// ---- thread.list, thread.get ---------------------------------------------------------------------
+
+const LIST_STATUSES: Record<string, ThreadStatus> = { busy: ThreadStatus.BUSY, idle: ThreadStatus.IDLE, attention: ThreadStatus.NEEDS_ATTENTION, error: ThreadStatus.ERROR };
+const LIST_STATES: Record<string, ThreadState> = { starting: ThreadState.STARTING, connected: ThreadState.CONNECTED, closing: ThreadState.CLOSING, disconnected: ThreadState.DISCONNECTED };
+
+/** pluginOwner. */
+function pluginOwner(name: string): string {
+  name = name.trim();
+  return name === "" ? "" : name === "*" ? "plugin:" : `plugin:${name}`;
+}
+
+/** ListThreadsResponse for a filter: the threads (depth for a subtree), tombstones, totals, the retired ledger with all. */
+function listResponse(w: World, f: Parameters<typeof B.list>[1], caller: string): MessageInitShape<typeof ListThreadsResponseSchema> {
+  const listed = B.list(w, f);
+  const threads = listed.threads.map(({ s, depth }) => ({ ...w.threadMsg(s), ...(depth !== undefined ? { depth } : {}), ...(caller && s.id === caller ? { isCaller: true } : {}) }));
+  const out: MessageInitShape<typeof ListThreadsResponseSchema> = { threads, removed: listed.removed };
+  if (f.all) out.retiredUsage = retiredUsage(w.retired);
+  if (listed.subtree) {
+    const cost = threads.reduce((n, t) => n + (t.costUsd ?? 0), 0);
+    out.totals = { threads: threads.length, costUsd: cost };
+  }
+  return out;
+}
+
+/** thread.list. */
+function runList(w: World, c: Ctx, a: Args): InvokeResult {
+  const limit = Number(a.limit ?? "50");
+  if (limit < 0) throw B.argError(`limit must be 0 (no limit) or more, not ${String(limit)}`);
+  let by = (a["created-by"] ?? "").trim();
+  if (by && by !== "user") by = resolveId("thread", by, [...w.threads.keys()]);
+  const f = {
+    all: bool(a, "all"),
+    includeArchived: bool(a, "archived"),
+    includeRemoved: bool(a, "all"),
+    status: LIST_STATUSES[a.status ?? ""] ?? ThreadStatus.UNSPECIFIED,
+    state: LIST_STATES[a.state ?? ""] ?? ThreadState.UNSPECIFIED,
+    project: (a.project ?? "").trim(),
+    workspace: (a.workspace ?? "").trim(),
+    labels: splitList(a.label),
+    limit,
+    owner: pluginOwner(a.plugin ?? ""),
+    descendantsOf: a["descendants-of"] ?? "",
+    includeResident: bool(a, "resident"),
+    createdBy: by,
+  };
+  const res = create(ListThreadsResponseSchema, listResponse(w, f, callerThread(c)));
+  const names = new Map<string, string>([...w.threads.values()].map((t) => [t.id, t.name]));
+  const projects = [...w.projects.values()].map((p) => ({ id: p.id, name: p.name, worktrees: p.worktrees.map((x) => ({ path: x.path, branch: x.branch })) }));
+  const workspaces = Object.fromEntries([...w.workspaces.values()].map((x) => [x.id, x.name]));
+  const text = formatThreadList(res.threads, res.removed, projects, workspaces, names, { owner: f.owner, all: f.all, includeArchived: f.includeArchived, descendantsOf: f.descendantsOf, limit }, new Date());
+  return result(text, toJsonString(ListThreadsResponseSchema, res));
+}
+
+/** The removed thread a lookup error carries, if any. */
+function removedOf(err: unknown) {
+  return err instanceof CommandError && err.detail?.removed ? create(RemovedThreadSchema, err.detail.removed) : undefined;
+}
+
+/** thread.get. */
+function runGet(w: World, a: Args): InvokeResult {
+  let t: Thread;
+  try {
+    t = create(ThreadSchema, B.getThread(w, a.id ?? "", true));
+  } catch (err) {
+    const r = removedOf(err);
+    if (r) return removedGetResult(r);
+    throw err;
+  }
+  const names = new Map<string, string>([[t.id, t.name]]);
+  if (t.createdBy && t.createdBy !== t.id) {
+    const by = w.threads.get(t.createdBy);
+    if (by) names.set(by.id, by.name);
+  }
+  return result(threadDetail(t, names), json(t));
+}
+
+// ---- Flags ----------------------------------------------------------------------------------------
+
+/** The flags' rows (flagViews): errors first, newest first, then by plugin. */
+function flagViews(flags: B.Flag[]) {
+  const level = (l: string) => (l === "warning" ? "attention" : l === "error" ? "error" : "");
+  return flags
+    .map((f) => ({ plugin: f.source, level: level(f.level), reason: f.title, setAt: f.updatedAt, untilSeen: f.untilSeen, notificationId: f.id, status: f.status }))
+    .sort((x, y) => (x.level === "error") !== (y.level === "error") ? (x.level === "error" ? -1 : 1) : y.setAt.getTime() - x.setAt.getTime() || (x.plugin < y.plugin ? -1 : x.plugin > y.plugin ? 1 : 0));
+}
+
+/** time.DateTime in local time. */
+function dateTime(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${String(d.getFullYear())}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** formatFlags. */
+function formatFlags(s: Thread, flags: ReturnType<typeof flagViews>): string {
+  if (flags.length === 0) return `thread ${threadLabel(s)} has no flags`;
+  const lines = ["PLUGIN\tLEVEL\tREASON\tSET\tUNTIL SEEN\tNOTIFICATION", ...flags.map((f) => `${f.plugin}\t${f.level}\t${f.reason}\t${dateTime(f.setAt)}\t${f.untilSeen ? "yes" : "no"}\t${f.notificationId} (${f.status})`)];
+  return tabwrite(lines, 0, 2).replace(/\n+$/, "");
+}
+
+// ---- Commands -----------------------------------------------------------------------------------
+
+/** A command's run that awaits nothing, as an InvokeOut. */
+const out = (r: InvokeResult): Promise<InvokeOut> => Promise.resolve(r);
+
+export const commands: AreaCommands = (w) => {
+  const entries: CommandEntry[] = [
+    verb("thread.new", {
+      when: (c) => Boolean(c?.activeProjectId || c?.activeWorktreePath) || view(c) === "" || view(c) === "compose",
+      run: async (c, a) => {
+        const ask = threadNewAsk(w, c, a);
+        const r = await createThread(w, ask);
+        if (r.reused) return result(`thread ${threadLabel(msg(w, r.s))} in ${r.s.worktreePath} was created earlier for request id ${ask.requestId}; nothing new started`, json(msg(w, r.s)));
+        return createdReply(w, c, a, ask, r);
+      },
+    }),
+    verb("thread.new-like", {
+      when: (c) => hasThread(c) && (view(c) === "" || Boolean(c?.activeProjectId || c?.activeWorkspaceId)),
+      run: async (c, a) => {
+        checkComposer(w, a.compose ?? "");
+        const ask: CreateAsk = {
+          project: a.project ?? "",
+          worktree: "",
+          workspace: "",
+          projects: [],
+          like: a.id ?? "",
+          noProject: false,
+          newBranch: false,
+          checkoutMode: false,
+          createdBy: "",
+          brief: "",
+          labels: [],
+          notify: false,
+          notifyGroup: "",
+          notifyRepeat: false,
+          requestId: "",
+          backgroundSetup: bool(a, "background-setup"),
+          rest: Object.fromEntries(Object.entries(a).filter(([k]) => k !== "id" && k !== "project")),
+        };
+        return createdReply(w, c, a, ask, await createThread(w, ask));
+      },
+    }),
+    verb("thread.focus", {
+      when: hasThread,
+      run: (_c, a) => {
+        const id = a.id ?? "";
+        if (!w.threads.has(id)) throw B.notFound(`no thread ${id}`);
+        const archived = w.threads.get(id)?.archivedAt !== null;
+        const r = w.layout.apply({ op: "open_thread", thread: id, focus: true, ...(archived ? { archived: true } : {}) });
+        const n = w.focusThread(id, true);
+        const tab = `thread ${id} has the focus as tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""} of space ${r.result.space ?? ""}; `;
+        return out(result(tab + (n === 0 ? "no app window is open" : `windows=${String(n)}`), JSON.stringify({ windows: n, receivers: n })));
+      },
+    }),
+    verb("thread.rename", {
+      when: hasThread,
+      run: (_c, a) => {
+        const s = msg(w, B.rename(w, a.id ?? "", a.name ?? ""));
+        return out(result(`renamed thread ${threadLabel(s)}`, json(s)));
+      },
+    }),
+    verb("thread.regenerate-name", {
+      when: hasThread,
+      run: async (_c, a) => {
+        const s = msg(w, await B.regenerateName(w, a.id ?? ""));
+        return result(`renamed thread ${threadLabel(s)}`, json(s));
+      },
+    }),
+    verb("thread.fork", {
+      when: hasThread,
+      run: (_c, a) => {
+        const f = B.fork(w, a.id ?? "", a.name ?? "", a.at ?? "");
+        focusCreated(w, a, f);
+        const t = msg(w, f);
+        return out(result(`forked ${a.id ?? ""} into ${threadLabel(t)}`, json(t)));
+      },
+    }),
+    verb("thread.remove", {
+      when: hasThreadOrCLI,
+      confirmIf: (c, a) => {
+        try {
+          targetThreads(a);
+        } catch {
+          return false;
+        }
+        return notSelf(c, a, "removing") === undefined;
+      },
+      confirm: (_c, a) => removeConfirm(w, a),
+      run: (c, a) => {
+        const refused = notSelf(c, a, "removing");
+        if (refused) throw refused;
+        const ids = targetThreads(a);
+        const next = a.next ?? "";
+        if (has(a, "ids")) {
+          return out(eachThread(next ? w.focusedLast(ids, next) : ids, "removed", (id) => {
+            putAwayFirst(w, id, next, "close");
+            B.remove(w, id);
+          }).out);
+        }
+        const id = ids[0] ?? "";
+        putAwayFirst(w, id, next, "close");
+        B.remove(w, id);
+        return out(result(`removed thread ${id}`));
+      },
+    }),
+    verb("thread.archive", {
+      when: hasThreadOrCLI,
+      confirmIf: (c, a) => notSelf(c, a, "archiving") === undefined && archiveConfirm(w, c, a) !== "",
+      confirm: (c, a) => archiveConfirm(w, c, a),
+      run: (c, a) => {
+        const refused = notSelf(c, a, "archiving");
+        if (refused) throw refused;
+        if (has(a, "descendants-of")) {
+          if (has(a, "ids")) throw B.argError("give ids or descendants-of, not both");
+          const archived = archiveTarget(a);
+          const { targets, rootName } = subtreeTargets(w, a["descendants-of"] ?? "", archived, bool(a, "include-root"));
+          if (targets.length === 0) return out(result(`no threads under ${rootName} ${archived ? "to archive" : "to unarchive"}`, { done: [], failed: [] }));
+          return out(archiveThreads(w, c, targets.map((t) => t.id), a));
+        }
+        if (bool(a, "include-root")) throw B.argError("include-root goes with descendants-of");
+        let ids = targetThreads(a);
+        const next = a.next ?? "";
+        if (has(a, "ids")) {
+          if (next) ids = w.focusedLast(ids, next);
+          return out(archiveThreads(w, c, ids, a));
+        }
+        const id = ids[0] ?? "";
+        const archived = has(a, "archived") ? bool(a, "archived") : w.thread(id).archivedAt === null;
+        if (archived) putAwayFirst(w, id, next, "close");
+        const r = B.archive(w, id, archived, askingThread(c));
+        const s = msg(w, r.s);
+        if (r.deferred) return out(result(`will archive thread ${threadLabel(s)} when this turn ends`, { deferred: true, id: s.id, action: "archive" }));
+        return out(result(`${s.archivedAt ? "archived" : "unarchived"} thread ${threadLabel(s)}`, json(s)));
+      },
+    }),
+    verb("thread.snooze", {
+      when: hasThreadOrCLI,
+      run: (c, a) => out(runSnooze(w, c, a)),
+    }),
+    verb("thread.snooze.default", {
+      when: hasThread,
+      run: (c, a) => {
+        const to = a.to ?? "";
+        const as: Args = { id: a.id ?? "", ...(to === "save" ? { save: "true" } : { until: to }) };
+        return out(runSnooze(w, c, as));
+      },
+    }),
+    verb("thread.snooze.clear", {
+      when: (c) => {
+        if (!hasThread(c)) return false;
+        if (view(c) === "") return true;
+        const t = w.threads.get(c?.activeThreadId ?? "");
+        return t !== undefined && t.status === ThreadStatus.NEEDS_ATTENTION && t.statusReason === "snooze ended";
+      },
+      run: (_c, a) => {
+        const { s, cleared } = B.clearSnoozeEnded(w, a.id ?? "");
+        const t = msg(w, s);
+        const res = toJson(ThreadSchema, t);
+        const body = JSON.stringify({ thread: res, ...(cleared ? { cleared } : {}) });
+        return out(result(cleared ? `cleared snooze ended on thread ${threadLabel(t)}` : `thread ${threadLabel(t)} was not woken from a snooze; nothing to clear`, body));
+      },
+    }),
+    verb("thread.snooze.events", {
+      run: (_c, a) => {
+        const m = create(SnoozeEventsResponseSchema, B.snoozeEvents(w, a.id ?? ""));
+        return out(result(snoozeEventsText(m), toJsonString(SnoozeEventsResponseSchema, m)));
+      },
+    }),
+    verb("thread.unread", {
+      when: hasThreadOrCLI,
+      run: (_c, a) => {
+        const ids = targetThreads(a);
+        if (has(a, "ids")) {
+          const { out: o, res } = eachThread(ids, "marked", (id) => B.markUnread(w, id));
+          return out(afterCount(o, res, "marked", " unread"));
+        }
+        const s = msg(w, B.markUnread(w, ids[0] ?? ""));
+        return out(result(`marked thread ${threadLabel(s)} unread`, json(s)));
+      },
+    }),
+    verb("thread.pin", {
+      when: hasThread,
+      run: (c, a) => {
+        const id = a.id ?? "";
+        const pinned = has(a, "pinned") ? bool(a, "pinned") : !w.thread(id).pinned;
+        const s = msg(w, B.pin(w, id, pinned, askingThread(c)));
+        return out(result(`${s.pinned ? "pinned" : "unpinned"} thread ${threadLabel(s)}`, json(s)));
+      },
+    }),
+    verb("thread.setup.retry", {
+      when: hasThread,
+      run: (c, a) => {
+        const s = msg(w, B.retrySetup(w, a.id ?? "", askingThread(c)));
+        return out(result(`trying the setup of thread ${threadLabel(s)} again; thread wait follows it`, json(s)));
+      },
+    }),
+    verb("thread.setup.cancel", {
+      when: hasThread,
+      run: (_c, a) => {
+        const { s, kept } = B.cancelSetup(w, a.id ?? "");
+        const t = msg(w, s);
+        return out(result(`canceled the setup of thread ${threadLabel(t)}${keptClause(kept)}`, JSON.stringify({ thread: toJson(ThreadSchema, t), ...(kept.length > 0 ? { keptWorktrees: kept } : {}) })));
+      },
+    }),
+    verb("thread.setup.discard", {
+      when: hasThread,
+      run: (_c, a) => {
+        const id = a.id ?? "";
+        const { json: body, queued } = B.discardSetup(w, id);
+        const d = JSON.parse(body) as { keptWorktrees?: string[] };
+        let m = `discarded thread ${id}`;
+        if (queued > 0) m += `, with ${String(queued)} queued ${queued === 1 ? "message" : "messages"} behind its first`;
+        return out(result(m + keptClause(d.keptWorktrees ?? []), body));
+      },
+    }),
+    verb("thread.run-in", {
+      when: (c) => {
+        if (!hasThread(c)) return false;
+        if (view(c) === "") return true;
+        const t = w.threads.get(c?.activeThreadId ?? "");
+        return t !== undefined && w.projectIdsOf(t).length + (t.workspaceId ? 1 : 0) > 1;
+      },
+      run: (_c, a) => {
+        if (!a.project && !a.worktree) throw B.argError("name the checkout: a project or a checkout path");
+        const s = msg(w, B.runIn(w, a.id ?? "", a.project ?? "", a.worktree ?? ""));
+        return out(result(s.pendingWorktreePath ? `thread ${threadLabel(s)} moves to ${s.pendingWorktreePath} once it is idle` : `thread ${threadLabel(s)} runs in ${s.worktreePath}`, json(s)));
+      },
+    }),
+    verb("thread.move", {
+      when: hasThread,
+      run: async (c, a) => {
+        const r = await moveThread(w, c, a);
+        return result(r.message, json(r.t), r.hints);
+      },
+    }),
+    verb("thread.project.add", {
+      when: hasThread,
+      run: (_c, a) => {
+        const before = w.thread(a.id ?? "");
+        const ws = before.workspaceId ? `${w.workspaces.get(before.workspaceId)?.name ?? before.workspaceId} (${before.workspaceId})` : "";
+        const s = msg(w, B.addProject(w, a.id ?? "", a.project ?? ""));
+        return out(result(`added ${a.project ?? ""} to thread ${threadLabel(s)} (${String(s.projectIds.length)} projects)${setChangeNote(ws, s)}`, json(s)));
+      },
+    }),
+    verb("thread.project.remove", {
+      when: hasThread,
+      confirmIf: (_c, a) => projectRemoveConfirm(w, a) !== "",
+      confirm: (_c, a) => projectRemoveConfirm(w, a),
+      run: (_c, a) => {
+        const before = w.thread(a.id ?? "");
+        const ws = before.workspaceId ? `${w.workspaces.get(before.workspaceId)?.name ?? before.workspaceId} (${before.workspaceId})` : "";
+        const s = msg(w, B.removeProject(w, a.id ?? "", a.project ?? ""));
+        return out(result(`removed ${a.project ?? ""} from thread ${threadLabel(s)} (${String(s.projectIds.length)} projects); its checkout stays on disk${setChangeNote(ws, s)}`, json(s)));
+      },
+    }),
+    verb("thread.workspace", {
+      when: hasThread,
+      run: (_c, a) => {
+        const s = msg(w, B.setWorkspace(w, a.id ?? "", a.workspace ?? ""));
+        const what = s.workspaceId ? `now references workspace ${s.workspaceId}` : "references no workspace";
+        return out(result(`thread ${threadLabel(s)} ${what}; it applies from the thread's next start`, json(s)));
+      },
+    }),
+    verb("thread.restart", {
+      when: hasThread,
+      confirmIf: (_c, a) => restartConfirm(w, a) !== "",
+      confirm: (_c, a) => restartConfirm(w, a),
+      run: (_c, a) => {
+        const { s, restarted } = B.restart(w, a.id ?? "");
+        const t = msg(w, s);
+        const m = restarted ? `restarting Claude for thread ${threadLabel(t)}; the conversation continues` : `Claude is not running for thread ${threadLabel(t)}; its next message starts it with the current environment`;
+        return out(result(m, JSON.stringify({ thread: toJson(ThreadSchema, t), ...(restarted ? { restarted } : {}) })));
+      },
+    }),
+    verb("thread.get", { when: hasThread, run: (_c, a) => out(runGet(w, a)) }),
+    verb("thread.label", {
+      when: hasThread,
+      run: (_c, a) => {
+        const s = msg(w, B.label(w, a.id ?? "", splitList(a.add), splitList(a.remove), bool(a, "clear")));
+        return out(result(`labels of thread ${threadLabel(s)}: ${s.labels.length === 0 ? "none" : s.labels.join(", ")}`, json(s)));
+      },
+    }),
+    verb("thread.flags", {
+      when: hasThread,
+      run: (_c, a) => {
+        const s = msg(w, w.thread(a.id ?? ""));
+        const flags = flagViews(B.flagsOn(w, s.id, ""));
+        return out(result(formatFlags(s, flags), { threadId: s.id, flags: flags.map((f) => ({ ...f, setAt: f.setAt.toISOString() })) }));
+      },
+    }),
+    verb("thread.flag.clear", {
+      when: hasThread,
+      run: async (_c, a) => {
+        const { s, cleared } = await B.clearFlags(w, a.id ?? "", a.plugin ?? "");
+        const t = msg(w, s);
+        return result(`cleared ${String(cleared)} ${cleared === 1 ? "flag" : "flags"} on thread ${threadLabel(t)}`, JSON.stringify({ thread: toJson(ThreadSchema, t), cleared }));
+      },
+    }),
+    verb("thread.checkouts", {
+      run: (_c, a) => {
+        const m = create(ThreadCheckoutsResponseSchema, B.checkouts(w, a.id ?? "", a.cwd ?? ""));
+        return out(result(formatCheckouts(m), toJsonString(ThreadCheckoutsResponseSchema, m)));
+      },
+    }),
+    verb("thread.placement.check", {
+      run: (_c, a) => {
+        const m = create(CheckPlacementResponseSchema, B.checkPlacement(w, splitList(a.projects), a.branch ?? "", a.mode === "checkout"));
+        return out(result(formatPlacement(m), toJsonString(CheckPlacementResponseSchema, m)));
+      },
+    }),
+    verb("thread.reseed", {
+      when: hasThread,
+      run: (_c, a) => {
+        for (const line of (a["add-dir"] ?? "").split("\n")) {
+          const d = line.trim();
+          if (d && !d.startsWith("/") && !d.startsWith("~")) throw B.argError(`path "${d}" must be absolute`);
+        }
+        const { s, stopped } = B.reseed(w, a.id ?? "");
+        const t = msg(w, s);
+        let m = `reseeded thread ${threadLabel(t)} (epoch ${String(t.epoch)}); `;
+        if (stopped) m += "stopped Claude; the next message starts the new session";
+        else if (t.reseedPending) m += "Claude stops when its turn ends; the next message starts the new session";
+        else m += "the next message starts the new session";
+        return out(result(m, JSON.stringify({ thread: toJson(ThreadSchema, t), ...(stopped ? { stopped } : {}) })));
+      },
+    }),
+    verb("thread.list", { run: (c, a) => out(runList(w, c, a)) }),
+  ];
+  return entries;
+};
+
+// ---- thread.move (commands_thread_move.go over the store's Move) ----------------------------------
+
+/** Move's refusals the store adds to World.moveThread's (move.go). */
+function refuseMove(s: MockThread): void {
+  const r = B.setupRefusal(s, "moved");
+  if (r) throw r;
+  if (s.state === ThreadState.CLOSING) throw B.precondition(`thread ${s.id} is stopping; try again in a moment`);
+  if (s.state === ThreadState.STARTING) throw B.precondition(`thread ${s.id} is starting; try again in a moment`);
+}
+
+/** World.moveThread's refusals with the store's prefix. */
+function storeWords(err: unknown): unknown {
+  if (err instanceof CommandError && err.kind === "unavailable" && !err.message.startsWith("failed precondition: ") && !/^Claude did not move/.test(err.message)) {
+    return new CommandError("unavailable", `failed precondition: ${err.message}`);
+  }
+  return err;
+}
+
+/** The store's Move: World.moveThread with the store's refusals and the facts of the placement. */
+async function storeMove(w: World, req: { id: string; project: string; workspace: string; worktree: string; newWorktree?: { base: string; branch: string }; checkoutMode: boolean }): Promise<{ s: MockThread; facts: CreateFacts; hints: string[]; message: string }> {
+  if (!req.project.trim() && !req.workspace.trim() && !req.worktree) throw B.invalidArgument("a project or a workspace to move the thread to is required");
+  if (req.newWorktree && req.checkoutMode) throw B.invalidArgument("a new worktree and the project's folder exclude each other");
+  const s = w.thread(req.id);
+  refuseMove(s);
+  if (req.project && !req.workspace && !w.projects.has(req.project) && ![...w.projects.values()].some((p) => p.name === req.project)) throw B.notFound(`project ${req.project} is not registered`);
+  if (req.workspace && !w.workspaces.has(req.workspace) && ![...w.workspaces.values()].some((x) => x.name.toLowerCase() === req.workspace.toLowerCase())) throw B.notFound(`workspace: not found: workspace "${req.workspace}"`);
+  const args: Args = {};
+  if (req.project) args.project = req.project;
+  if (req.workspace) args.workspace = req.workspace;
+  if (req.worktree) args.worktree = req.worktree;
+  if (req.newWorktree) {
+    args["new-worktree"] = "true";
+    if (req.newWorktree.base) args.base = req.newWorktree.base;
+    if (req.newWorktree.branch) args.branch = req.newWorktree.branch;
+  } else if (req.checkoutMode) {
+    args["new-worktree"] = "false";
+  }
+  const before = checkoutFacts(w);
+  let o: InvokeOut;
+  try {
+    o = await w.moveThread(s, args);
+  } catch (err) {
+    throw storeWords(err);
+  }
+  const moved = w.thread(req.id);
+  if (moved.pendingMove) return { s: moved, facts: noFacts(), hints: [], message: o.message };
+  return { s: moved, facts: placedFacts(w, moved, before, false), hints: w.hintsFor(moved), message: "" };
+}
+
+/** thread.move's Run: moveRequest, the project-then-workspace retry, movedMessage. */
+async function moveThread(w: World, _c: Ctx, a: Args): Promise<{ t: Thread; message: string; hints: string[] }> {
+  const req = { id: a.id ?? "", project: a.project ?? "", workspace: a.workspace ?? "", worktree: a.worktree ?? "", checkoutMode: false, newWorktree: undefined as { base: string; branch: string } | undefined };
+  const to = (a.to ?? "").trim();
+  if (to) {
+    if (req.project) throw B.argError("give the project once: as the positional place or as project");
+    req.project = to;
+  }
+  if (!req.project && !req.workspace && !req.worktree) throw B.argError("name the project or workspace to move the thread to");
+  if (bool(a, "new-worktree")) req.newWorktree = { base: a.base ?? "", branch: a.branch ?? "" };
+  else if (has(a, "base")) throw B.argError("only applies with new-worktree");
+  else if (has(a, "branch")) throw B.argError("only applies with new-worktree");
+  else if (givenArg(_c, "new-worktree")) req.checkoutMode = true;
+  let r: Awaited<ReturnType<typeof storeMove>>;
+  try {
+    r = await storeMove(w, req);
+  } catch (err) {
+    const nf = err instanceof CommandError && err.kind === "notfound" && !err.message.includes("thread");
+    if (!nf || req.workspace || !to) throw err;
+    try {
+      r = await storeMove(w, { ...req, project: "", workspace: to });
+    } catch (again) {
+      if (again instanceof CommandError && again.kind === "notfound" && !again.message.includes("thread")) throw B.notFound(`no project or workspace "${to}" (code-foundry project list, workspace list)`);
+      throw again;
+    }
+  }
+  const t = msg(w, r.s);
+  return { t, message: r.message || movedMessage(t, r.facts, projectNamer(w)), hints: r.hints };
+}
+
+// ---- ThreadService (internal/api thread_*.go) ---------------------------------------------------------
+
+/** threadError: a store error as its Connect error, a removed thread with its detail. */
+function rpcError(err: unknown): ConnectError {
+  if (err instanceof ConnectError) return err;
+  if (err instanceof CommandError) {
+    const code = { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind];
+    if (err.detail?.removed) return new ConnectError(err.message, code, undefined, [{ desc: RemovedThreadSchema, value: err.detail.removed }]);
+    return new ConnectError(err.message, code);
+  }
+  return ConnectError.from(err);
+}
+
+/** An RPC body under threadError. */
+async function guard<T>(f: () => T | Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch (err) {
+    throw rpcError(err);
+  }
+}
+
+export const threadService: AreaService<typeof ThreadService> = (w) => ({
+  create: (req) =>
+    guard(async () => {
+      const ask: CreateAsk = {
+        project: req.projectId,
+        worktree: req.worktreePath,
+        workspace: req.workspaceId,
+        projects: [...req.projectIds],
+        like: req.likeThreadId,
+        noProject: req.noProject,
+        newBranch: req.newBranch,
+        checkoutMode: req.checkoutMode,
+        createdBy: req.createdBy,
+        brief: req.brief,
+        labels: [...req.labels],
+        ...(req.budgetUsd ? { budgetUsd: req.budgetUsd } : {}),
+        notify: req.notify,
+        notifyGroup: req.notifyGroup,
+        notifyRepeat: req.notifyRepeat,
+        requestId: req.requestId,
+        backgroundSetup: req.backgroundSetup,
+        rest: {
+          ...(req.model ? { model: req.model } : {}),
+          ...(req.effort ? { effort: req.effort } : {}),
+          ...(req.name ? { name: req.name } : {}),
+          ...(req.initialPrompt ? { prompt: req.initialPrompt } : {}),
+          ...(req.composerPrompt ? { "composer-prompt": req.composerPrompt } : {}),
+          ...(req.attachments.length > 0 ? { attachments: req.attachments.join(",") } : {}),
+          ...(req.backgroundSetup ? { "background-setup": "true" } : {}),
+          ...(req.draftJson ? { "draft-json": req.draftJson } : {}),
+          focus: "false",
+        },
+      };
+      if (req.newWorktree || req.newBranch) ask.newWorktree = { base: req.newWorktree?.baseRef ?? "", branch: req.newWorktree?.branch ?? "" };
+      const r = await createThread(w, ask);
+      return {
+        thread: w.threadMsg(r.s),
+        reused: r.reused,
+        hints: r.hints,
+        madeWorktree: r.facts.madeWorktree,
+        madeBranch: r.facts.madeBranch,
+        existingWorktree: r.facts.existingWorktree,
+        sharedWith: r.facts.sharedWith,
+        worktreeModeDropped: r.facts.worktreeModeDropped,
+      };
+    }),
+  fork: (req) => guard(() => ({ thread: w.threadMsg(B.fork(w, req.id, req.name, req.at)) })),
+  list: (req) => guard(() => (req.filter ? listResponse(w, req.filter, "") : { threads: [...w.threads.values()].map((s) => w.threadMsg(s)), retiredUsage: retiredUsage(w.retired) })),
+  get: (req) => guard(() => ({ thread: B.getThread(w, req.id, req.withDetail) })),
+  rename: (req) => guard(() => ({ thread: w.threadMsg(B.rename(w, req.id, req.name)) })),
+  regenerateName: (req) => guard(async () => ({ thread: w.threadMsg(await B.regenerateName(w, req.id)) })),
+  pin: (req) => guard(() => ({ thread: w.threadMsg(B.pin(w, req.id, req.pinned, req.byThreadId)) })),
+  archive: (req) =>
+    guard(() => {
+      const r = B.archive(w, req.id, req.archived, req.byThreadId);
+      return { thread: w.threadMsg(r.s), deferred: r.deferred };
+    }),
+  snooze: (req) =>
+    guard(() => {
+      if (req.save && req.until) throw new ConnectError("give until or save, not both", Code.InvalidArgument);
+      const ev = req.event;
+      const ask: B.SnoozeAsk = ev ? { event: { pullRequest: ev.pullRequest, condition: ev.condition, plugin: ev.plugin, args: { ...ev.args } } } : req.save ? { save: true } : req.until ? { until: timestampDate(req.until) } : {};
+      return { thread: w.threadMsg(B.snooze(w, req.id, ask, req.byThreadId)) };
+    }),
+  clearSnoozeEnded: (req) =>
+    guard(() => {
+      const r = B.clearSnoozeEnded(w, req.id);
+      return { thread: w.threadMsg(r.s), cleared: r.cleared };
+    }),
+  snoozeEvents: (req) => guard(() => B.snoozeEvents(w, req.id)),
+  markUnread: (req) => guard(() => ({ thread: w.threadMsg(B.markUnread(w, req.id)) })),
+  remove: (req) =>
+    guard(() => {
+      B.remove(w, req.id);
+      return {};
+    }),
+  runIn: (req) => guard(() => ({ thread: w.threadMsg(B.runIn(w, req.id, req.projectId, req.worktreePath)) })),
+  retrySetup: (req) => guard(() => ({ thread: w.threadMsg(B.retrySetup(w, req.id, "")) })),
+  cancelSetup: (req) =>
+    guard(() => {
+      const r = B.cancelSetup(w, req.id);
+      return { thread: w.threadMsg(r.s), keptWorktrees: r.kept };
+    }),
+  discardSetup: (req) =>
+    guard(() => {
+      const d = JSON.parse(B.discardSetup(w, req.id).json) as { draftJson: string; error: string; first: { text: string; composerText: string; attachments: string[] } | null; queued: { text: string; composerText: string; attachments: string[] }[]; keptWorktrees: string[] };
+      return { draftJson: d.draftJson, error: d.error, ...(d.first ? { first: d.first } : {}), queued: d.queued, keptWorktrees: d.keptWorktrees };
+    }),
+  addProject: (req) => guard(() => ({ thread: w.threadMsg(B.addProject(w, req.id, req.project)) })),
+  removeProject: (req) => guard(() => ({ thread: w.threadMsg(B.removeProject(w, req.id, req.project)) })),
+  setWorkspace: (req) => guard(() => ({ thread: w.threadMsg(B.setWorkspace(w, req.id, req.workspace)) })),
+  checkouts: (req) => guard(() => B.checkouts(w, req.id, req.cwd)),
+  checkPlacement: (req) => guard(() => B.checkPlacement(w, req.projectIds, req.branch, req.checkoutMode)),
+  label: (req) => guard(() => ({ thread: w.threadMsg(B.label(w, req.id, req.add, req.remove, req.clear)) })),
+  clearFlags: (req) =>
+    guard(async () => {
+      const r = await B.clearFlags(w, req.id, req.plugin);
+      return { thread: w.threadMsg(r.s), cleared: r.cleared };
+    }),
+  reseed: (req) =>
+    guard(() => {
+      const r = B.reseed(w, req.id);
+      return { thread: w.threadMsg(r.s), stopped: r.stopped };
+    }),
+  restart: (req) =>
+    guard(() => {
+      const r = B.restart(w, req.id);
+      return { thread: w.threadMsg(r.s), restarted: r.restarted };
+    }),
+  pullRequestOwner: (req) => guard(() => ({ ownerThreadId: B.pullRequestOwner(w, req.id, req.repoSlugs, req.number) })),
+  stopShell: (req) => guard(() => ({ thread: w.threadMsg(B.stopShell(w, req.threadId, req.taskId)) })),
+  move: (req) =>
+    guard(async () => {
+      const r = await storeMove(w, {
+        id: req.id,
+        project: req.projectId,
+        workspace: req.workspaceId,
+        worktree: req.worktreePath,
+        checkoutMode: req.checkoutMode,
+        ...(req.newWorktree ? { newWorktree: { base: req.newWorktree.baseRef, branch: req.newWorktree.branch } } : {}),
+      });
+      return { thread: w.threadMsg(r.s), ...r.facts, hints: r.hints };
+    }),
+});

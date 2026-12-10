@@ -1,3 +1,6 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import type { RemovedThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+
 /**
  * A command failure with the Connect code the daemon would use (mock/server.ts maps kind to
  * it: FailedPrecondition, InvalidArgument, NotFound).
@@ -13,6 +16,8 @@ export class CommandError extends Error {
      * unavailable or invalid, as the daemon maps it.
      */
     readonly failed = false,
+    /** What the daemon's error carries besides: a removed thread's RemovedThread (thread_removed.go). */
+    readonly detail?: { removed?: MessageInitShape<typeof RemovedThreadSchema> },
   ) {
     super(message);
   }

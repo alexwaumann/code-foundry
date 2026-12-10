@@ -18,6 +18,10 @@ const doc = (page: Page) => card(page).frameLocator('[data-testid="thread-html-f
 async function openBridgeThread(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 900 });
   await mockPost("thread?state=bridge");
+  // The page's Archive asks only because s-1 is mid-turn: the daemon asks nothing of a thread
+  // putting itself away mid-turn (waitsForTurn), so the page archives another thread.
+  await mockPost("thread/status?id=s-1&status=busy");
+  await mockPost("thread/hold?id=s-1");
   await openApp(page);
   await row(page, "s:s-r1").click();
   await expect(card(page)).toBeVisible();
