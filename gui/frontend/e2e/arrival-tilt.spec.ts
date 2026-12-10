@@ -38,7 +38,15 @@ test("a thread entering Needs you tilts its icon once, with Reduce motion on, an
   await expect(row).toHaveAttribute("data-section", "needs");
   expect(await tilts(page)).toEqual([{ testId: "row-ask-icon", iterations: 1, duration: 1400 }]);
   // It ends on its own and does not start again.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))).then(() => undefined));
+  // Only the tilt: a working thread's status mark turns without end, so it never finishes.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSAnimation && a.animationName === "cf-arrival-tilt")
+        .map((a) => a.finished.catch(() => undefined)),
+    ).then(() => undefined),
+  );
   expect(await tilts(page)).toEqual([]);
   await page.reload();
   await expect(page.locator('[data-row-key="s:s-1"]')).toHaveAttribute("data-section", "needs");

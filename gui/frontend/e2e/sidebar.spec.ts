@@ -160,6 +160,8 @@ test("the menu pane: under the top bar, gutter to edge, surface fill, divider bo
     const [menu, bar, body, sidebar, newThread] = [r('[data-testid="sidebar-menu"]'), r('[data-testid="top-bar"]'), r('[data-testid="sidebar-body"]'), r('[data-testid="sidebar"]'), r('[data-testid="sidebar-new-thread"]')];
     const first = r('[data-testid="thread-list"] [data-row-key]');
     const el = document.querySelector('[data-testid="sidebar-menu"]');
+    // The pane's last row: the page rows and search come under New thread.
+    const last = [...(el?.querySelectorAll("button") ?? [])].at(-1)?.getBoundingClientRect();
     const resolve = (prop: "backgroundColor" | "borderTopColor", v: string) => {
       const probe = document.createElement("div");
       probe.style.border = "1px solid";
@@ -178,12 +180,12 @@ test("the menu pane: under the top bar, gutter to edge, surface fill, divider bo
       border: cs?.borderTopWidth,
       fill: cs?.backgroundColor === resolve("backgroundColor", "var(--cf-surface)"),
       edge: cs?.borderTopColor === resolve("borderTopColor", "var(--cf-divider)"),
-      inset: [(newThread?.top ?? 0) - (menu?.top ?? 0), (newThread?.left ?? 0) - (menu?.left ?? 0), (menu?.bottom ?? 0) - (newThread?.bottom ?? 0)],
+      inset: [(newThread?.top ?? 0) - (menu?.top ?? 0), (newThread?.left ?? 0) - (menu?.left ?? 0), (menu?.bottom ?? 0) - (last?.bottom ?? 0)],
       rows: [newThread?.height],
       below: (first?.top ?? 0) - (menu?.bottom ?? 0),
     };
   });
-  // 12px gutter (pl-shell) on the left; 1px border + 4px padding to New thread; 8px (mb-2) to the
+  // 12px gutter (pl-shell) on the left; 1px border + 4px padding to New thread and under the last row; 8px (mb-2) to the
   // list's first row (the Needs you header here).
   expect(m).toEqual({ top: 0, left: 12, right: true, radius: "12px", border: "1px", fill: true, edge: true, inset: [5, 5, 5], rows: [28], below: 8 });
 });
