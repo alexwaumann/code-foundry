@@ -139,7 +139,9 @@
  *   POST /__mock/link-pr?thread=s-1&slug=owner/name&number=12[&ago=<ms>][&up=1]   (Claude linked a pull
  *                                                 request ago ms ago; deduplicated by URL like the daemon;
  *                                                 up=1 copies it up the creator chain)
- *   POST /__mock/thread-new?delay=700            (how long thread.new takes to make a worktree)
+ *   POST /__mock/thread-new?delay=700&setup=150&start=2000   (how long thread.new takes to make a worktree (100 ms),
+ *        to set up without one (5 ms), and how long a spawned Claude takes to answer the handshake (3 ms): until
+ *        then a thread is STARTING. Each until the next reset.)
  *   POST /__mock/thread-setup?state=failed       (where the next background thread.new stops: mock/setup.ts)
  *   POST /__mock/worktree/dirty?path=…&modified=2   (the worktree has modified files; 0: clean)
  *   POST /__mock/worktree/commit?path=…           (`git add -A && git commit` there, made outside the app: what the disk
@@ -1665,7 +1667,9 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     case "POST /__mock/thread-new":
       if (q.has("delay")) world.worktreeDelayMs = Number(q.get("delay"));
-      json(res, 200, { delayMs: world.worktreeDelayMs });
+      if (q.has("setup")) world.setupDelayMs = Number(q.get("setup"));
+      if (q.has("start")) world.startDelayMs = Number(q.get("start"));
+      json(res, 200, { delayMs: world.worktreeDelayMs, setupMs: world.setupDelayMs, startMs: world.startDelayMs });
       break;
     case "GET /__mock/attachments":
       json(res, 200, [...world.attachments].map(([path, a]) => ({ path, ...a })));

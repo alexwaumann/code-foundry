@@ -795,7 +795,7 @@ export function runIn(w: World, id: string, projectRef: string, worktree: string
   if (c.missing) throw precondition(`checkout ${c.path} of project ${c.projectName || c.projectId} does not exist`);
   const projectId = c.projectId === "workspace" ? "" : c.projectId;
   if (s.state === ThreadState.CLOSING) throw precondition(`thread ${s.id} is closing`);
-  if (s.state === ThreadState.STARTING) throw precondition(`thread ${s.id} is starting; try again in a moment`);
+  if (reserved(s)) throw precondition(`thread ${s.id} is starting; try again in a moment`);
   if (s.state === ThreadState.DISCONNECTED) {
     s.pendingWorktreePath = "";
     w.moveTo(s, projectId, c.path);
@@ -810,10 +810,19 @@ export function runIn(w: World, id: string, projectRef: string, worktree: string
   return s;
 }
 
-/** changeMembers' refusals: closing, starting. */
+/**
+ * A start reserved before its process exists (record.reserve): Create's, from its commit to
+ * spawn's commit (the setup under way). A spawned process that has not answered the
+ * handshake yet is not reserved.
+ */
+export function reserved(s: MockThread): boolean {
+  return s.state === ThreadState.STARTING && settingUp(s);
+}
+
+/** changeMembers' refusals: closing, a start reserved. */
 function refuseMembersNow(s: MockThread): void {
   if (s.state === ThreadState.CLOSING) throw precondition(`thread ${s.id} is closing`);
-  if (s.state === ThreadState.STARTING) throw precondition(`thread ${s.id} is starting; try again in a moment`);
+  if (reserved(s)) throw precondition(`thread ${s.id} is starting; try again in a moment`);
 }
 
 /** The store's checkMembersChange, with its words prefixed. */
@@ -1189,7 +1198,7 @@ export function cleanSeed(prompt: string, dirs: readonly string[], prefix: strin
   for (const d of dirs) if (trimSpace(d) !== "" && !trimSpace(d).startsWith("/")) throw invalidArgument(`add-dir ${goQuote(trimSpace(d))} is not an absolute path`);
 }
 
-export function reseed(w: World, id: string, prefix = ""): { s: MockThread; stopped: boolean } {
+export function reseed(w: World, id: string, prefix = ""): { s: MockThread; stopped: boolean; t: Thread } {
   const s = w.thread(id);
   // applySeed and resetContext (reseed.go): the prefix waits for the first message, the context size goes.
   s.epoch = Math.max(s.epoch, 1) + 1;
@@ -1200,18 +1209,27 @@ export function reseed(w: World, id: string, prefix = ""): { s: MockThread; stop
   s.contextModel = "";
   s.lastResultAt = null;
   let stopped = false;
+  let t: Thread | null = null;
   if (s.state === ThreadState.CONNECTED || s.state === ThreadState.STARTING) {
     // onReseed: pending, and Claude stops now unless something holds it (reseedHoldOf: starting, a restart's
     // new process starting, a turn, an open request).
     if (s.state === ThreadState.STARTING || w.logs.isRestarting(s.id) || midTurnOf(msgOf(w, s)) !== "") {
       s.reseedPending = true;
     } else {
+      // beginClose: the answer is the thread closing, its reseed pending until the process is gone (finish).
+      s.reseedPending = true;
+      w.publishThread(s);
+      const state = s.state;
+      s.state = ThreadState.CLOSING;
+      t = msgOf(w, s);
+      s.state = state;
       w.stopThread(s.id, "reseed", 0);
+      s.reseedPending = false;
       stopped = true;
     }
   }
   w.publishThread(s);
-  return { s, stopped };
+  return { s, stopped, t: t ?? msgOf(w, s) };
 }
 
 /** Restart: only a running Claude restarts. */

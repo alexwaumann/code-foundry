@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
-import { PermissionMode, RemovedThreadSchema, ThreadSchema, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { PermissionMode, RemovedThreadSchema, ThreadSchema, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import {
   ReplyMark,
   ResendThreadMessageResponseSchema,
@@ -227,12 +227,13 @@ export function messageCommands(world: World): CommandEntry[] {
     }),
     verb("thread.interrupt", {
       when: hasThread,
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const id = a.id ?? "";
         logs.calls.push(`interrupt ${id}`);
         world.thread(id);
+        await interruptStarted(world, id);
         logs.interrupt(id, a.by ?? "");
-        return `interrupted thread ${id}`;
+        return { message: `interrupted thread ${id}`, resultJson: "" };
       },
     }),
     verb("thread.message.cancel", {
@@ -289,20 +290,24 @@ export function messageCommands(world: World): CommandEntry[] {
     }),
     verb("thread.set-model", {
       when: hasThread,
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const id = a.id ?? "";
         logs.calls.push(`set-model ${id} ${a.model ?? ""}`);
-        logs.setModel(id, a.model ?? "");
+        await liveSetting(world, id, () => {
+          logs.setModel(id, a.model ?? "");
+        });
         const s = threadOf(world, id);
         return result(`thread ${threadLabel(s)} uses ${modelLabel(s.model ?? "")}`, ThreadSchema, s);
       },
     }),
     verb("thread.set-mode", {
       when: hasThread,
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const id = a.id ?? "";
         logs.calls.push(`set-mode ${id} ${a.permission ?? ""}`);
-        logs.setPermission(id, a.permission ?? "");
+        await liveSetting(world, id, () => {
+          logs.setPermission(id, a.permission ?? "");
+        });
         const s = threadOf(world, id);
         return result(`thread ${threadLabel(s)} runs ${a.permission ?? ""}`, ThreadSchema, s);
       },
@@ -369,13 +374,31 @@ export function formatGoDuration(ms: number): string {
   return (neg ? "-" : "") + out;
 }
 
+/**
+ * setLive (conversation.go): a starting process gets the setting once it answered the
+ * handshake; a thread still being set up is refused at once (apply's refusal).
+ */
+async function liveSetting(world: World, id: string, apply: () => void): Promise<void> {
+  const s = world.thread(id);
+  if (s.state === ThreadState.STARTING && s.setup?.phase !== ThreadSetupPhase.RUNNING) await world.untilStarted(id);
+  apply();
+}
+
+/** Interrupt sends Claude its control request at once: a starting Claude answers it after the handshake. A setup under way is not waited for (nothing to interrupt). */
+async function interruptStarted(world: World, id: string): Promise<void> {
+  const s = world.thread(id);
+  if (s.setup?.phase === ThreadSetupPhase.RUNNING) return;
+  await world.untilStarted(id);
+}
+
 /** The ThreadService RPCs of messages, requests and settings. */
 export function messageRpcs(world: World) {
   const logs = world.logs;
   return {
     send: (req: SendThreadMessageRequest) => ({ item: sendMessage(world, req) }),
     compact: (req: { threadId: string }) => ({ item: logs.compact(req.threadId) }),
-    interrupt: (req: { threadId: string; byThreadId: string }) => {
+    interrupt: async (req: { threadId: string; byThreadId: string }) => {
+      await interruptStarted(world, req.threadId);
       logs.interrupt(req.threadId, req.byThreadId);
       return {};
     },
@@ -388,12 +411,16 @@ export function messageRpcs(world: World) {
       const r = logs.resendMessage(req.threadId, req.itemId);
       return { item: r.item, goneAttachments: r.gone };
     },
-    setModel: (req: { threadId: string; model: string }) => {
-      logs.setModel(req.threadId, req.model);
+    setModel: async (req: { threadId: string; model: string }) => {
+      await liveSetting(world, req.threadId, () => {
+        logs.setModel(req.threadId, req.model);
+      });
       return { thread: threadOf(world, req.threadId) };
     },
-    setPermissionMode: (req: { threadId: string; permissionMode: PermissionMode }) => {
-      logs.setPermission(req.threadId, permissionWord(req.permissionMode));
+    setPermissionMode: async (req: { threadId: string; permissionMode: PermissionMode }) => {
+      await liveSetting(world, req.threadId, () => {
+        logs.setPermission(req.threadId, permissionWord(req.permissionMode));
+      });
       return { thread: threadOf(world, req.threadId) };
     },
     setEffort: (req: { threadId: string; effort: string }) => {

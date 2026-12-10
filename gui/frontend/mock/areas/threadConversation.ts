@@ -15,7 +15,7 @@ import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import { agentCommands } from "./conversation/agents";
 import { lookCommands } from "./conversation/look";
-import { mcpCommands, mcpReconnect, mcpStatus } from "./conversation/mcp";
+import { mcpCommands, mcpReconnect, mcpStatusStarted } from "./conversation/mcp";
 import { messageCommands, messageRpcs } from "./conversation/messages";
 import { metadataCommands, metadataRpcs } from "./conversation/metadata";
 import { readCommands } from "./conversation/read";
@@ -51,12 +51,12 @@ export const threadService: AreaService<typeof ThreadService> = (world) => {
     stopWaiting: (req) => rpc(() => subs.stopWaiting(req)),
     send: (req) => rpc(() => m.send(req)),
     compact: (req) => rpc(() => m.compact(req)),
-    interrupt: (req) => rpc(() => m.interrupt(req)),
+    interrupt: (req) => rpcAsync(() => m.interrupt(req)),
     respond: (req) => rpc(() => m.respond(req)),
     cancelMessage: (req) => rpc(() => m.cancelMessage(req)),
     resendMessage: (req) => rpc(() => m.resendMessage(req)),
-    setModel: (req) => rpc(() => m.setModel(req)),
-    setPermissionMode: (req) => rpc(() => m.setPermissionMode(req)),
+    setModel: (req) => rpcAsync(() => m.setModel(req)),
+    setPermissionMode: (req) => rpcAsync(() => m.setPermissionMode(req)),
     setEffort: (req) => rpc(() => m.setEffort(req)),
     wait: (req, ctx) =>
       rpcAsync(() => {
@@ -95,7 +95,7 @@ export const threadService: AreaService<typeof ThreadService> = (world) => {
     setBudget: (req) => rpc(() => md.setBudget(req)),
     passUp: (req) => rpc(() => md.passUp(req)),
     // A thread's MCP servers (internal/store/thread mcp.go).
-    mcpStatus: (req) => rpc(() => ({ status: mcpStatus(world, req.threadId, req.refresh) })),
+    mcpStatus: (req) => rpcAsync(async () => ({ status: await mcpStatusStarted(world, req.threadId, req.refresh) })),
     mcpReconnect: (req) => rpcAsync(() => mcpReconnect(world, req.threadId, req.serverName)),
   };
 };

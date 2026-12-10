@@ -83,11 +83,20 @@ export function mcpStatus(world: World, id: string, refresh: boolean): McpStatus
   return refreshMcp(world.logs, id);
 }
 
-/** Manager.McpReconnect's refusals, then mock/mcp.ts's reconnect. */
-export function mcpReconnect(world: World, id: string, server: string): ReturnType<typeof reconnectMcp> {
+/** mcpStatus once Claude can be asked: its mcp_status request is answered after a start's handshake. */
+export async function mcpStatusStarted(world: World, id: string, refresh: boolean): Promise<McpStatusInit | undefined> {
+  world.thread(id);
+  if (refresh || !world.logs.mcpOf(id)) await world.untilStarted(id);
+  return mcpStatus(world, id, refresh);
+}
+
+/** Manager.McpReconnect's refusals, then mock/mcp.ts's reconnect, which a starting Claude answers after its handshake. */
+export async function mcpReconnect(world: World, id: string, server: string): ReturnType<typeof reconnectMcp> {
   if (!trimSpace(server)) throw new CommandError("invalid", "invalid argument: a server name is required");
   world.thread(id);
   world.refuseTranscriptMissing(id);
+  const cur = world.logs.mcpOf(id);
+  if (!cur || (cur.servers ?? []).some((s) => s.name === server)) await world.untilStarted(id);
   return reconnectMcp(world.logs, id, server);
 }
 
@@ -105,11 +114,11 @@ export function mcpCommands(world: World): CommandEntry[] {
   return [
     verb("thread.mcp", {
       when: hasThread,
-      run: (_ctx, a) => {
+      run: async (_ctx, a) => {
         const id = a.id ?? "";
         const refresh = a.refresh === "true";
         world.logs.calls.push(`mcp ${id}${refresh ? " refresh" : ""}`);
-        const st = mcpStatus(world, id, refresh);
+        const st = await mcpStatusStarted(world, id, refresh);
         return result(formatMcpStatus(st, a.full === "true"), McpStatusResponseSchema, st ? { status: st } : {});
       },
     }),
