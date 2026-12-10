@@ -125,6 +125,14 @@ function parseLocation(raw: string): string {
   let s = raw.trim();
   if (s === "") throw new Error("empty registry URL");
   if (REPO_PATTERN.test(s) && !s.includes(":")) s = `https://github.com/${s}`;
+  // url.Parse takes a string without a scheme as a path: refused below for its empty scheme.
+  if (!/^[A-Za-z][A-Za-z0-9+.-]*:/.test(s)) {
+    if (s.startsWith(":")) throw new Error(`registry ${goQuote(raw)}: parse ${goQuote(s)}: missing protocol scheme`);
+    if ((s.split("/")[0] ?? "").includes(":")) throw new Error(`registry ${goQuote(raw)}: parse ${goQuote(s)}: first path segment in URL cannot contain colon`);
+    const esc = /%(?![0-9A-Fa-f]{2})/.exec(s);
+    if (esc) throw new Error(`registry ${goQuote(raw)}: parse ${goQuote(s)}: invalid URL escape ${goQuote(s.slice(esc.index, esc.index + 3))}`);
+    throw new Error(`registry ${goQuote(raw)}: scheme "": want https`);
+  }
   let u: URL;
   try {
     u = new URL(s);
