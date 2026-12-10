@@ -125,7 +125,7 @@
     {
       "key": "shell-intro",
       "text": {
-        "content": "A terminal the plugin owns, printing the date every two seconds. Open it in the bottom panel to keep it in view while you work."
+        "content": "A terminal the plugin owns, printing the date every two seconds. Open it in a tab to keep it in view while you work."
       }
     },
     {

@@ -156,9 +156,13 @@ interface TableColumn {
   sortFirst?: string;
 }
 
+/** ui.Inline on the wire: a string, or {text, spans}. */
+type Inline = string | { text?: string; spans?: { text?: string }[] };
+
 interface TableRow {
   key: string;
-  cells?: Record<string, { value?: { text?: string; spans?: { text?: string }[] } }>;
+  /** ui.Cell: an Inline alone, or {value, glyph, pill, meter} (table.go Cell.UnmarshalJSON). */
+  cells?: Record<string, Inline | { value?: Inline }>;
   action?: UiAction;
   actions?: Button[];
   menu?: unknown;
@@ -174,9 +178,11 @@ interface Button {
 /** tableRowLabel: the first cell with text, else the row's key. */
 function tableRowLabel(columns: TableColumn[], r: TableRow): string {
   for (const c of columns) {
-    const v = r.cells?.[c.key]?.value;
-    if (!v) continue;
-    const s = ((v.text ?? "") + (v.spans ?? []).map((x) => x.text ?? "").join("")).trim();
+    const cell = r.cells?.[c.key];
+    if (cell === undefined) continue;
+    const v: Inline | undefined = typeof cell === "string" || !("value" in cell) ? (cell as Inline) : cell.value;
+    if (v === undefined) continue;
+    const s = (typeof v === "string" ? v : (v.text ?? "") + (v.spans ?? []).map((x) => x.text ?? "").join("")).trim();
     if (s) return s;
   }
   return r.key;

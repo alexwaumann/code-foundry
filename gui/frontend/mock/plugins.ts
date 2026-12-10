@@ -330,12 +330,22 @@ export class DemoInstance {
     (v.tabs as { active: string }).active = this.tab;
     const nodes = v.nodes as Node[];
     if (this.tab === "overview") {
+      // The Thread fact and the Nested section's copy button carry the opened thread (surface.go).
+      patchNode(nodes, "facts", (n) => {
+        const thread = (n.pairs as { items: { key: string; value?: { spans: { text?: string }[] } }[] }).items.find((p) => p.key === "p-thread");
+        const span = thread?.value?.spans[0];
+        if (span) span.text = this.threadId;
+      });
+      patchNode(nodes, "more", (n) => {
+        const copy = (n.section as { actions?: { key: string; action: { copy?: string } }[] }).actions?.find((b) => b.key === "more-copy");
+        if (copy) copy.action.copy = this.threadId;
+      });
       patchNode(nodes, "bar", (n) => {
         const buttons = (n.actions as { buttons: { key: string; label: string }[] }).buttons;
         const click = buttons.find((b) => b.key === "click");
         if (click) click.label = `Click (${String(this.clicks)})`;
         const pin = buttons.find((b) => b.key === "pin");
-        if (pin) pin.label = this.pinned ? "Unpin from this thread" : "Pin to this thread";
+        if (pin) pin.label = this.pinned ? "Unpin" : "Pin to this thread";
       });
       if (this.failedOnly) patchFailedOnly(nodes);
       patchNode(nodes, "runs", (n) => {
