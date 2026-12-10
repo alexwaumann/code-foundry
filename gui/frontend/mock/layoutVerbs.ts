@@ -7,11 +7,13 @@
  * inside a thread with no ids, `--focus` checks) are tested in Go, not here.
  * See docs/notes/shell-11-pane-grid.md.
  */
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { ArgType, CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { neighbour, type Direction } from "../src/shell/geometry/neighbours";
 import { plainRects } from "../src/shell/geometry/rects";
 import type { GeoNode } from "../src/shell/geometry/types";
 import { CommandError } from "./errors";
+import { givenArg, callerThread, untrusted } from "./invoke";
+import { afterCount, eachThread } from "./areas/lifecycleWords";
 import { conformPreview, identify, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State, type Tab } from "./layout";
 
 interface Arg {
@@ -177,6 +179,26 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     return { message: msg(out), resultJson: JSON.stringify({ rev: out.rev, changed: out.rev !== before, ...out.result }) };
   };
   const area = () => L.viewport ?? DEFAULT_AREA;
+  // The thread verbs' own words (internal/command commands_thread_open.go, commands_thread_info.go,
+  // commands_composer_drafts.go): Context.FromUser, wantsFocus, implicit, and layoutResult's
+  // message (the CLI's only, "(nothing changed)" when the op changed nothing).
+  // No context: a call outside Invoke (a test's), as the user's CLI.
+  const fromUser = (c: UiContext | undefined) => !c || (!untrusted(c) && c.origin !== CallOrigin.PLUGIN && (Boolean(c.activeView) || callerThread(c) === ""));
+  const wantsFocus = (c: UiContext | undefined, a: Record<string, string>) => (givenArg(c, "focus") ? a.focus === "true" : fromUser(c));
+  const IMPLICIT = "from inside a thread, name the thread (--id): the user's focused thread is not yours to act on; `code-foundry layout show` lists the ids";
+  const implicitThread = (c: UiContext | undefined, a: Record<string, string>) => {
+    if ((!a.id || !givenArg(c, "id")) && !fromUser(c)) refuse(IMPLICIT);
+  };
+  const said = (c: UiContext | undefined, out: Out): Out => {
+    if ((c?.activeView ?? "") !== "") return { ...out, message: "" };
+    const { changed } = JSON.parse(out.resultJson) as { changed?: boolean };
+    return changed === false ? { ...out, message: `${out.message} (nothing changed)` } : out;
+  };
+  const placed = (r: ReturnType<MockLayout["apply"]>) => `tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""} of space ${r.result.space ?? ""}`;
+  // usersDraftOp: a thread does not end the user's draft (a page's ask is Invoke's, by the declaration).
+  const usersDraft = (c: UiContext | undefined, name: string, id: string) => {
+    if (c && !untrusted(c) && !fromUser(c) && c.origin !== CallOrigin.PLUGIN) refuse(`${name}: draft ${id} is the user's: a thread does not end it (the user can, from its row in the sidebar)`, "unavailable");
+  };
   // The other tabs of the pane tab.close-others would close, and the terminals among them whose
   // shells end (one linked to a thread closing with them is put away and keeps running).
   const closingOthers = (a: Record<string, string>) => {
@@ -223,31 +245,45 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         ],
       },
       when: always,
-      run: (_c, a) => {
+      run: (c, a) => {
         const id = a.id ?? "";
-        if (!world.hasThread(id)) refuse(`not found: thread ${id}`, "notfound");
+        if (!world.hasThread(id)) refuse(`thread not found: ${id}`, "notfound");
         const st = L.state();
-        if (a.beside && (a.pane || a.split || a.outer || a.index)) refuse("invalid argument: --beside is a place of its own: no --pane, --split, --outer or --index");
-        if (a.beside && a.preview === "true") refuse("invalid argument: a preview opens where a thread's tab opens: no --pane, --split, --outer or --beside");
-        if ([a.pane, a.split, a.outer].filter(Boolean).length > 1) refuse("invalid argument: give one of --pane, --split (with --edge) or --outer");
-        if (a.split && !a.edge) refuse("invalid argument: --split needs --edge");
-        if (a.edge && !a.split) refuse("invalid argument: --edge goes with --split; an edge of the whole area is --outer");
+        const preview = a.preview === "true";
+        const hasIndex = a.index !== undefined && a.index !== "";
+        // The daemon's order of refusals (commands_thread_open.go).
+        if (preview && !fromUser(c)) refuse("only the user opens a preview; a thread or a page opens a kept tab");
+        if (preview && (a.pane || a.split || a.outer || a.beside)) refuse("a preview opens where a thread's tab opens: no --pane, --split, --outer or --beside");
+        if (a.beside && (a.pane || a.split || a.outer || hasIndex)) refuse("--beside is a place of its own: no --pane, --split, --outer or --index");
+        if ((a.pane && (a.split || a.outer)) || (a.split && a.outer)) refuse("give one of --pane, --split (with --edge) or --outer");
+        if (a.edge && !a.split) refuse("--edge goes with --split; an edge of the whole area is --outer");
+        if (hasIndex && !a.pane) refuse("--index is a place in --pane's strip");
+        if (a.split && !a.edge) refuse("--split needs --edge");
         const pane = a.pane || a.split ? resolvePane(st, a.pane || a.split || "").pane.id : "";
-        const op: Op = { op: "open_thread", thread: id, focus: a.focus !== "false" };
+        const op: Op = { op: "open_thread", thread: id, focus: wantsFocus(c, a) };
         if (pane) op.pane = pane;
-        if (a.index !== undefined && a.index !== "") op.index = Number(a.index);
+        if (hasIndex) op.index = Number(a.index);
         if (a.split) op.edge = a.edge;
         if (a.outer) op.edge = a.outer;
         if (a.beside) op.beside = a.beside;
         if (a.from && a.from !== id && world.createdUnder?.(id, a.from)) op.parent = a.from;
         if (world.isArchived?.(id)) op.archived = true;
-        if (a.preview === "true") {
-          if (a.pane || a.split || a.outer) refuse("invalid argument: a preview opens where a thread's tab opens: no --pane, --split or --outer");
+        if (world.isSnoozed?.(id)) op.snoozed = true;
+        if (preview) {
           op.preview = true;
-          if (world.isSnoozed?.(id)) op.snoozed = true;
           if (world.isChild?.(id)) op.child = true;
         }
-        return run(op, (r) => `opened thread ${id} as tab ${r.result.tab ?? ""}`);
+        const out = run(op, (r) => {
+          const tab = panes(L.state().spaces.find((sp) => sp.id === r.result.space)?.root ?? null)
+            .flatMap((p) => p.tabs ?? [])
+            .find((t) => t.id === r.result.tab);
+          const what = `${tab?.preview ? "preview " : ""}${placed(r)}`;
+          let msg = r.result.existing ? `thread ${id} is open as ${what}` : `opened thread ${id} as ${what}`;
+          if (!r.result.existing) for (const t of r.result.closed ?? []) if (t.kind === "thread") msg += `; thread ${t.thread ?? ""}'s tab closed`;
+          if (r.result.collapsed) msg += " (folded: no room for another open pane)";
+          return msg;
+        });
+        return said(c, out);
       },
     },
     {
@@ -273,9 +309,10 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       cmd: { name: "thread.close", title: "Close Thread Tab", category: CATEGORY, description: "Close a thread's tab from its space, with its linked tabs there.", keybindings: [], args: [str("id", "The thread (default: the active one)", { positional: true }), nextArg] },
       when: always,
       run: (ctx, a) => {
+        implicitThread(ctx, a);
         const id = a.id || ctx?.activeThreadId || "";
-        if (!id) refuse("invalid argument: name a thread");
-        return run({ op: "close_thread", thread: id, ...nextOf(a) }, () => `closed thread ${id}`);
+        if (!id) refuse("name a thread");
+        return said(ctx, run({ op: "close_thread", thread: id, ...nextOf(a) }, (r) => `closed thread ${id}'s tab${r.result.next ? `; thread ${r.result.next} opened in its place` : ""}`));
       },
     },
     {
@@ -295,15 +332,16 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
       when: always,
       run: (ctx, a) => {
-        if (a.open === "true" && a.close === "true") refuse("invalid argument: open: --open and --close together");
+        if (a.open === "true" && a.close === "true") refuse("--open and --close together");
+        if (!a.id && !fromUser(ctx)) refuse(IMPLICIT);
         const st = L.state();
         const id = a.id || ctx?.activeThreadId || "";
-        if (!id) refuse("invalid argument: id: the focused tab belongs to no thread: name one");
+        if (!id) refuse("the focused tab belongs to no thread: name one");
         const now = st.threads?.[id]?.info ?? world.threadInfoDefault?.() ?? true;
         const open = a.open === "true" ? true : a.close === "true" ? false : !now;
         const out = run({ op: "set_info", thread: id, open }, () => `thread ${id}'s info card is ${open ? "shown" : "hidden"}`);
         const parsed = JSON.parse(out.resultJson) as { rev: number };
-        return { ...out, resultJson: JSON.stringify({ rev: parsed.rev, thread_id: id, open }) };
+        return { ...said(ctx, out), resultJson: JSON.stringify({ rev: parsed.rev, thread_id: id, open }) };
       },
     },
     {
@@ -682,24 +720,29 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       cmd: { name: "thread.space.move", title: "Move Thread to Space", category: CATEGORY, description: "Move a thread to another space, with its linked tabs there.", keybindings: [], args: [str("id", "The thread (default: the active one)", { positional: true }), str("ids", "Comma-separated thread ids, to move several"), str("space", "The space", { required: true })] },
       when: always,
       run: (c, a) => {
-        const ids = [...new Set((a.ids ?? "").split(",").map((x) => x.trim()).filter(Boolean))];
-        if (ids.length > 0) {
-          // Like the daemon given ids: one move per thread, in order; the answer has the last rev.
+        if (a.ids !== undefined) {
+          const ids = [...new Set(a.ids.split(",").map((x) => x.trim()).filter(Boolean))];
+          if (ids.length === 0) refuse("name at least one thread");
+          // Like the daemon given ids (moveThreadsToSpace): one move per thread, in order, past one
+          // that fails (eachThread); a ThreadsResult with the last move's rev.
           const sp = resolveSpace(L.state(), a.space ?? "");
-          const before = L.rev;
-          for (const thread of ids) {
+          let last = { rev: 0, changed: false };
+          const { out, res } = eachThread(ids, "moved", (thread) => {
+            const before = L.rev;
             try {
-              L.apply({ op: "move_thread", thread, space: sp.id });
+              const rev = L.apply({ op: "move_thread", thread, space: sp.id }).rev;
+              last = { rev, changed: rev !== before };
             } catch (err) {
               throw layoutRpcError(err) as Error;
             }
-          }
-          return { message: `moved ${String(ids.length)} threads to space ${sp.id} "${sp.name}": ${ids.join(", ")}`, resultJson: JSON.stringify({ rev: L.rev, changed: L.rev !== before }) };
+          });
+          return { ...afterCount(out, res, "moved", ` to space ${sp.id} "${sp.name}"`), resultJson: JSON.stringify({ ...res, ...last }) };
         }
+        implicitThread(c, a);
         const thread = a.id || c?.activeThreadId || "";
-        if (!thread) refuse("invalid argument: name a thread");
+        if (!thread) refuse("name a thread");
         const sp = resolveSpace(L.state(), a.space ?? "");
-        return run({ op: "move_thread", thread, space: sp.id }, () => `thread ${thread} is in space ${sp.id} "${sp.name}"`);
+        return said(c, run({ op: "move_thread", thread, space: sp.id }, () => `thread ${thread} is in space ${sp.id} "${sp.name}"`));
       },
     },
     {
@@ -714,40 +757,47 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         args: [str("space", "The space"), str("pane", "The pane it opens in"), str("beside", "In a new pane on the right of this pane, or of this thread's pane; refused when layout.threads_open_as is single"), str("project", "The project the thread starts in"), str("workspace", "The workspace the thread starts in"), str("like", "A thread the new one starts like"), focusArg],
       },
       when: always,
-      run: (_c, a) => {
+      run: (c, a) => {
         const params: Record<string, string> = {};
         for (const k of ["project", "workspace", "like"]) if (a[k]) params[k] = a[k];
-        if (a.beside && a.pane) refuse("invalid argument: --beside is a place of its own: no --pane");
-        return run(
-          { op: "new_thread", ...(a.space ? { space: a.space } : {}), ...(a.pane ? { pane: resolvePane(L.state(), a.pane).pane.id } : {}), ...(a.beside ? { beside: a.beside } : {}), ...(Object.keys(params).length > 0 ? { params } : {}), focus: a.focus !== "false" },
-          (r) => `composer tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""}`,
+        if (a.beside && a.pane) refuse("--beside is a place of its own: no --pane");
+        const out = run(
+          { op: "new_thread", ...(a.space ? { space: a.space } : {}), ...(a.pane ? { pane: resolvePane(L.state(), a.pane).pane.id } : {}), ...(a.beside ? { beside: a.beside } : {}), ...(Object.keys(params).length > 0 ? { params } : {}), focus: wantsFocus(c, a) },
+          (r) => `composer ${placed(r)}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`,
         );
+        return said(c, out);
       },
     },
     {
       cmd: { name: "composer.draft.start", title: "Start Draft", category: CATEGORY, description: "Turn an empty composer tab into a draft (its first text was typed). Prints the draft's id.", keybindings: [], noPalette: true, args: [str("tab", "The empty composer's tab", { required: true }), str("id", "The draft's id, when the caller chose one"), str("label", "Its label: the text's first line")] },
       when: always,
-      run: (_c, a) => run({ op: "start_draft", tab: a.tab ?? "", ...(a.id ? { draft: a.id } : {}), ...(a.label ? { label: a.label } : {}) }, (r) => `draft ${r.result.draft ?? ""}`),
+      run: (c, a) => said(c, run({ op: "start_draft", tab: a.tab ?? "", ...(a.id ? { draft: a.id } : {}), ...(a.label ? { label: a.label } : {}) }, (r) => `draft ${r.result.draft ?? ""}`)),
     },
     {
       cmd: { name: "composer.draft.label", title: "Label Draft", category: CATEGORY, description: "Set a draft's label (one line, at most 80 characters).", keybindings: [], noPalette: true, args: [str("draft", "The draft", { required: true, positional: true }), str("label", "The label", { positional: true })] },
       when: always,
-      run: (_c, a) => run({ op: "label_draft", draft: a.draft ?? "", label: a.label ?? "" }, () => `labeled draft ${a.draft ?? ""}`),
+      run: (c, a) => said(c, run({ op: "label_draft", draft: a.draft ?? "", label: a.label ?? "" }, () => `labeled draft ${a.draft ?? ""}`)),
     },
     {
       cmd: { name: "composer.draft.clear", title: "Clear Draft", category: CATEGORY, description: "End a draft whose text was deleted: its tab is the space's empty composer again, or closes when the space has one already.", keybindings: [], noPalette: true, args: [str("draft", "The draft", { required: true, positional: true })] },
       when: always,
-      run: (_c, a) => run({ op: "clear_draft", draft: a.draft ?? "" }, () => `cleared draft ${a.draft ?? ""}`),
+      run: (c, a) => {
+        usersDraft(c, "composer.draft.clear", a.draft ?? "");
+        return said(c, run({ op: "clear_draft", draft: a.draft ?? "" }, () => `cleared draft ${a.draft ?? ""}`));
+      },
     },
     {
       cmd: { name: "composer.draft.discard", title: "Discard Draft", category: CATEGORY, description: "End a draft and close its tab when it is open.", keybindings: [], noPalette: true, args: [str("draft", "The draft", { required: true, positional: true })] },
       when: always,
-      run: (_c, a) => run({ op: "discard_draft", draft: a.draft ?? "" }, () => `discarded draft ${a.draft ?? ""}`),
+      run: (c, a) => {
+        usersDraft(c, "composer.draft.discard", a.draft ?? "");
+        return said(c, run({ op: "discard_draft", draft: a.draft ?? "" }, () => `discarded draft ${a.draft ?? ""}`));
+      },
     },
     {
       cmd: { name: "composer.draft.open", title: "Open Draft", category: CATEGORY, description: "Focus a draft's tab, or open it in its space where a thread's tab opens (thread.open).", keybindings: [], noPalette: true, args: [str("draft", "The draft", { required: true, positional: true }), focusArg] },
       when: always,
-      run: (_c, a) => run({ op: "open_draft", draft: a.draft ?? "", focus: a.focus !== "false" }, (r) => `draft ${r.result.draft ?? ""} is tab ${r.result.tab ?? ""}`),
+      run: (c, a) => said(c, run({ op: "open_draft", draft: a.draft ?? "", focus: wantsFocus(c, a) }, (r) => `draft ${r.result.draft ?? ""} is tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""}`)),
     },
   ];
   return entries;

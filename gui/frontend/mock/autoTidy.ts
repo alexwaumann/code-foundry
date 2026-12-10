@@ -40,9 +40,17 @@ export interface TidyThread {
   inSidebar: boolean;
   /** Its setup still runs or failed. */
   settingUp: boolean;
+  /** Background shells or agents running, or a wake queued for it. */
+  backgroundWork: boolean;
+  /** A move, run-in or reseed waits to land. */
+  pendingMove: boolean;
 }
 
-/** The daemon's TidyRefusal, as a yes/no: the user's own thread, at rest at its prompt. */
+/**
+ * The daemon's TidyRefusal and TidyAtRest (internal/store/thread/autotidy.go), as a yes/no: the
+ * user's own thread, at rest at its prompt with nothing under way that brings it back by itself.
+ * A pending permission ask needs attention, so the status check covers it.
+ */
 function mayTidy(t: TidyThread): boolean {
   return (
     !t.resident &&
@@ -51,7 +59,9 @@ function mayTidy(t: TidyThread): boolean {
     !t.settingUp &&
     (t.state === ThreadState.CONNECTED || t.state === ThreadState.DISCONNECTED) &&
     t.status === ThreadStatus.IDLE &&
-    !t.statusReason.startsWith("waiting")
+    !t.statusReason.startsWith("waiting") &&
+    !t.backgroundWork &&
+    !t.pendingMove
   );
 }
 

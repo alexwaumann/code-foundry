@@ -13,7 +13,7 @@ import { asDaemonDeclares, listOrder, type CmdDef, type CommandEntry } from "./c
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
-import { PermissionMode, PlacementOutcome, ThreadKind, ThreadSetupPhase, ThreadState, ThreadStatus, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus, type RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { PullRequestState, ReviewDecision } from "../src/gen/codefoundry/v1/gh_pb";
 import { TerminalState, type AttachEventSchema, type TerminalEventSchema, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { UiIntent_Notify_Level, UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
@@ -28,17 +28,17 @@ import type { MockFiles } from "./files";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
-import { contextWindow, MockSettings, MODEL_VALUES } from "./settings";
+import { contextWindow, MockSettings } from "./settings";
 import { MockBackdrops } from "./backdrops";
 import { themesFor } from "../src/themes";
 import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
-import { pageUsage, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
+import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
+import { provisionalName } from "./areas/provisionalName";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
 import { CommandError } from "./errors";
 import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, resolveProject, resolveWorkspace } from "./areas/projectRules";
-import { snoozePresets } from "../src/lib/snooze";
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
 export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as const;
@@ -50,7 +50,7 @@ import { mcpCommands } from "./mcp";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./plugins";
 import { MockActions } from "./actions";
 import { MockLayout, panes as layoutPanes, type ThreadsOpenAs } from "./layout";
-import { layoutCommands, nextArg } from "./layoutVerbs";
+import { layoutCommands } from "./layoutVerbs";
 import { terminalShellCommands } from "./terminalVerbs";
 import { MockMemory } from "./memory";
 import { APP_SOURCE, MockNotifications } from "./notifications";
@@ -144,7 +144,7 @@ const SNOOZE_PR_EVENTS: readonly { condition: string; label: string; waiting: (n
   { condition: "review_requested", label: "review request", waiting: (n) => `a review is requested on ${n}`, ended: (n) => `A review was requested on ${n}` },
 ];
 
-interface MockThread {
+export interface MockThread {
   id: string;
   claudeSessionId: string;
   projectId: string;
@@ -291,6 +291,20 @@ interface MockThread {
    * fork are refused with the daemon's words (docs/notes/transcript-deleted.md).
    */
   transcriptMissing: boolean;
+  /** Thread.report_*: what thread.report filed last (POST /__mock/thread/facts sets one); none when unset. */
+  report?: { status: ThreadReportStatus; summary: string; data: string; at: Date };
+  /** Thread.budget_usd; 0 or unset for none. */
+  budgetUsd?: number;
+  /** Thread.plugin_env_stale and plugin_env_change (POST /__mock/thread/facts). */
+  pluginEnvStale?: boolean;
+  pluginEnvChange?: string;
+  /** Thread.background_wake_pending (POST /__mock/thread/facts). */
+  wakePending?: boolean;
+  /** Thread.reseed_pending and seed_pending (thread.reseed). */
+  reseedPending?: boolean;
+  seedPending?: boolean;
+  /** Thread.turn_started_at: when its latest turn started (setStatus stamps it on busy). */
+  turnStartedAt?: Date;
 }
 
 /** The daemon's refusal of a thread whose transcript is gone (internal/store/thread/transcriptmissing.go). */
@@ -327,27 +341,6 @@ interface LayoutSeen {
   snoozed: boolean;
   pinned: boolean;
   name: string;
-}
-
-/** thread.archive archives (rather than unarchives): its `archived` arg, else the opposite of now. */
-/** A command's ids arg (thread.archive, .remove, .snooze given several threads): its entries, blanks and repeats dropped; [] when not given. */
-function idsArg(args: Record<string, string>): string[] {
-  return [...new Set((args.ids ?? "").split(",").map((x) => x.trim()).filter(Boolean))];
-}
-
-/** The daemon's eachThread message: "<verb> 2 threads<tail>: a, b". */
-function eachMessage(verb: string, ids: readonly string[], tail = ""): string {
-  return `${verb} ${String(ids.length)} thread${ids.length === 1 ? "" : "s"}${tail}: ${ids.join(", ")}`;
-}
-
-/** The daemon's snoozeManyConfirm / archiveManyConfirm question for several threads, of which `busy` ("name (why)") are mid-turn. */
-function manyConfirm(verb: string, what: string, doing: string, busy: readonly string[]): string {
-  if (busy.length === 1) return `${verb} ${what}? 1 of them is busy: ${busy[0] ?? ""}. ${doing} ends its turn or stops its background work.`;
-  return `${verb} ${what}? ${String(busy.length)} of them are busy: ${busy.join(", ")}. ${doing} ends their turns and stops their background work.`;
-}
-
-function archiving(s: { archivedAt: Date | null }, args: Record<string, string>): boolean {
-  return args.archived === undefined || args.archived === "" ? s.archivedAt === null : args.archived === "true";
 }
 
 /**
@@ -406,15 +399,6 @@ function archiveInterrupts(s: { state: ThreadState; status: ThreadStatus; status
   if (why) return { why, ends: "ends the turn" };
   if (s.state !== ThreadState.CONNECTED || agents + shells === 0) return { why: "", ends: "" };
   return { why: backgroundRunning(agents, shells), ends: agents + shells === 1 ? "stops it" : "stops them" };
-}
-
-/**
- * The daemon's hiddenWorkingText: thread.archive's clause for n child threads still
- * working below the thread being archived.
- */
-function hiddenWorkingText(n: number): string {
-  if (n === 1) return "1 child thread is still working; archiving ends its turn and archives it too.";
-  return `${String(n)} child threads are still working; archiving ends their turns and archives them too.`;
 }
 
 /** "end" closes attached streams (after the process exits). */
@@ -569,12 +553,9 @@ const enc = new TextEncoder();
 
 /** How long a new shell takes to print its prompt before terminal.new --run types into it. */
 const RUN_PROMPT_MS = 150;
-/** thread.regenerate-name: how long "the utility model" takes, and the title it gives. */
-const REGENERATE_NAME_MS = 400;
 /** thread.move: how long the move takes (placing, naming, set_cwd), and the title "the utility model" gives it. */
 const MOVE_MS = 600;
 const MOVED_NAME = "Fix the login redirect";
-const REGENERATED_NAME = "Regenerated thread name";
 
 /**
  * terminal.new --run's value as typed keys, like the daemon for a shell without bracketed
@@ -826,6 +807,13 @@ export class World {
   terms = new Map<string, MockTerm>();
   projects = new Map<string, MockProject>();
   threads = new Map<string, MockThread>();
+  /**
+   * The threads removed in the last day (the daemon's tombstones, internal/store/thread
+   * tombstones.go): a lookup of one is NotFound with its RemovedThread.
+   */
+  removedThreads = new Map<string, MessageInitShape<typeof RemovedThreadSchema> & { removedAtMs: number; createdAt: Date; workspaceId: string; owner: string }>();
+  /** The retired usage ledger: removed threads' buckets (the daemon's RetiredUsage). */
+  retired: MockUsage[] = retiredFixture();
   workspaces = new Map<string, MockWorkspace>();
   /** EventService: every hub below tees into this one, so its order is publish order. */
   readonly events = new Hub<{ source: EventSource; event: EventInit }>();
@@ -1162,7 +1150,7 @@ export class World {
   terminalNewDelayMs = 0;
   terminalNewFail: string | null = null;
   /** Bumped by reset(), so a thread.new still sleeping from before a reset does nothing. */
-  private generation = 0;
+  generation = 0;
   invocations: Invocation[] = [];
   /** The mock's disk (mock/files.ts), which server.ts sets: the files area reads and writes it. */
   files: MockFiles | null = null;
@@ -1185,6 +1173,8 @@ export class World {
     for (const t of this.terms.values()) t.attach.publish("end");
     this.terms.clear();
     this.projects.clear();
+    this.removedThreads.clear();
+    this.retired = retiredFixture();
     this.workspaces.clear();
     this.nextWorkspace = 1;
     this.invocations = [];
@@ -2426,14 +2416,14 @@ export class World {
     return wt?.status.dirty ? c : undefined;
   }
 
-  private refuseSetChange(s: MockThread): void {
+  refuseSetChange(s: MockThread): void {
     if (s.archivedAt !== null) throw new CommandError("unavailable", `thread ${s.id} is archived; unarchive it first`);
     if (this.projectIdsOf(s).length === 0 && !s.workspaceId) throw new CommandError("unavailable", `thread ${s.id} has no project; start a thread in the project instead`);
     if (!s.projectId && s.workspaceId) throw new CommandError("unavailable", `thread ${s.id}: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread run-in)`);
   }
 
   /** Clears the thread's workspace reference; the note's sentence about it ("" when it had none). */
-  private leaveWorkspace(s: MockThread): string {
+  leaveWorkspace(s: MockThread): string {
     if (!s.workspaceId) return "";
     const name = this.workspaces.get(s.workspaceId)?.name ?? s.workspaceId;
     s.workspaceId = "";
@@ -2441,7 +2431,7 @@ export class World {
   }
 
   /** A project's main worktree (its folder without git). */
-  private mainPathOf(projectId: string): string {
+  mainPathOf(projectId: string): string {
     const r = this.projectRef(projectId);
     return r.worktrees.find((w) => w.isMain)?.path ?? r.path;
   }
@@ -2575,7 +2565,7 @@ export class World {
     return s;
   }
 
-  private runInTarget(s: MockThread, projectRef: string, worktree: string): { projectId: string; path: string } {
+  runInTarget(s: MockThread, projectRef: string, worktree: string): { projectId: string; path: string } {
     const ws = s.workspaceId ? this.workspaces.get(s.workspaceId) : undefined;
     if (projectRef === "workspace" || (ws && worktree && worktree === this.workspaceDirOf(ws))) {
       if (!ws) throw new CommandError("unavailable", `thread ${s.id} has no workspace`);
@@ -2602,7 +2592,7 @@ export class World {
   }
 
   /** The daemon's movedTo: the cwd moves, the checkout it leaves stays recorded and the one it moves to is. */
-  private moveTo(s: MockThread, projectId: string, path: string): void {
+  moveTo(s: MockThread, projectId: string, path: string): void {
     if (s.projectId) s.checkoutPaths = { ...s.checkoutPaths, [s.projectId]: s.worktreePath };
     s.worktreePath = path;
     s.projectId = projectId;
@@ -2860,20 +2850,45 @@ export class World {
           ? this.logs.backgroundShellsOf(s.id).map((c) => ({ taskId: c.taskId, description: c.description, command: c.command, startedAt: timestampFromDate(c.startedAt), ports: c.ports }))
           : [],
       ...(s.retry ? { retry: { attempt: s.retry.attempt, maxRetries: s.retry.maxRetries, retryAt: timestampFromDate(s.retry.retryAt), errorStatus: s.retry.errorStatus, error: s.retry.error } } : {}),
+      // thread_metadata.go, thread_restart.go, thread_reseed.go: the report, budget and session facts.
+      ...(s.report ? { reportStatus: s.report.status, reportSummary: s.report.summary, reportData: s.report.data, reportAt: timestampFromDate(s.report.at) } : {}),
+      ...(s.turnStartedAt ? { turnStartedAt: timestampFromDate(s.turnStartedAt) } : {}),
+      reportStale: s.report !== undefined && s.turnStartedAt !== undefined && s.report.at.getTime() < s.turnStartedAt.getTime(),
+      budgetUsd: s.budgetUsd ?? 0,
+      // Never on a thread that is not running.
+      pluginEnvStale: s.state === ThreadState.CONNECTED && s.pluginEnvStale === true,
+      pluginEnvChange: s.state === ThreadState.CONNECTED && s.pluginEnvStale === true ? (s.pluginEnvChange ?? "") : "",
+      backgroundWakePending: s.state === ThreadState.CONNECTED && s.wakePending === true,
+      reseedPending: s.state !== ThreadState.DISCONNECTED && s.reseedPending === true,
+      seedPending: s.seedPending === true,
     };
   }
 
   threadListSnapshot(): ThreadListEventInit {
-    return { event: { case: "snapshot", value: { threads: [...this.threads.values()].map((s) => this.threadMsg(s)), retiredUsage: retiredUsage() } } };
+    return { event: { case: "snapshot", value: { threads: [...this.threads.values()].map((s) => this.threadMsg(s)), retiredUsage: retiredUsage(this.retired) } } };
   }
 
+  /** The store's lookup: a removed thread (a day's tombstone) is NotFound with its RemovedThread, any other unknown id "thread not found: <id>". */
   thread(id: string): MockThread {
     const s = this.threads.get(id);
-    if (!s) throw new CommandError("notfound", `thread ${id} not found`);
+    if (!s) throw this.threadNotFound(id);
     return s;
   }
 
-  private publishThread(s: MockThread): void {
+  /** Manager.notFound: the tombstone's RemovedError, else ErrNotFound. */
+  threadNotFound(id: string): CommandError {
+    const r = this.removedThreads.get(id);
+    if (r && Date.now() - r.removedAtMs < 86_400_000) {
+      const label = r.name ? `${JSON.stringify(r.name)} (${id})` : id;
+      const at = new Date(r.removedAtMs);
+      const p2 = (n: number) => String(n).padStart(2, "0");
+      const when = `${String(at.getFullYear())}-${p2(at.getMonth() + 1)}-${p2(at.getDate())} ${p2(at.getHours())}:${p2(at.getMinutes())}:${p2(at.getSeconds())}`;
+      return new CommandError("notfound", `thread ${label} was removed at ${when}`, false, { removed: r });
+    }
+    return new CommandError("notfound", `thread not found: ${id}`);
+  }
+
+  publishThread(s: MockThread): void {
     this.threadListEvents.publish({ event: { case: "updated", value: this.threadMsg(s) } });
     if (this.ember.watches(s.id)) this.ember.changed();
     this.layoutGlue(s);
@@ -3163,9 +3178,10 @@ export class World {
   }
 
   /** Sets status and reason, stamping statusChangedAt when either changes (Thread.setStatus). */
-  private setStatus(s: MockThread, status: ThreadStatus, reason: string = defaultReason(status)): void {
+  setStatus(s: MockThread, status: ThreadStatus, reason: string = defaultReason(status)): void {
     s.busyTool = busyToolFor(status, reason, s.busyTool);
     if (s.status === status && s.statusReason === reason) return;
+    if (status === ThreadStatus.BUSY && s.status !== ThreadStatus.BUSY) s.turnStartedAt = new Date();
     s.status = status;
     s.statusReason = reason;
     s.statusChangedAt = new Date();
@@ -3250,7 +3266,7 @@ export class World {
    * Like the daemon's focusCreated: a new thread is focused unless focus=false or another
    * thread created it (docs/notes/child-never-takes-view.md).
    */
-  private focusCreated(s: MockThread, args: Record<string, string>): void {
+  focusCreated(s: MockThread, args: Record<string, string>): void {
     if (args.focus !== "false" && !s.createdBy) this.focusThread(s.id);
   }
 
@@ -3274,11 +3290,19 @@ export class World {
    * A new thread in STARTING. Unnamed for ~1s, then named `pendingName` (the daemon
    * names it in the background), connected after ~2s.
    */
-  private createThread(projectId: string, path: string, model: string, effort: string, extra: Partial<MockThread> = {}): MockThread {
+  createThread(projectId: string, path: string, model: string, effort: string, extra: Partial<MockThread> = {}): MockThread {
     const id = `s-new-${String(this.nextId++)}`;
     // With a first prompt the thread is on that turn already (the daemon says busy at spawn).
-    const busy = extra.firstMessage ? { status: ThreadStatus.BUSY, statusReason: "working" } : {};
+    const busy = extra.firstMessage ? { status: ThreadStatus.BUSY, statusReason: "working", turnStartedAt: new Date() } : {};
     const s = this.addThread({ id, projectId, worktreePath: path, name: "", model, effort, state: ThreadState.STARTING, settleIn: 2, nameIn: 1, pendingName: `thread-${id}`, createdAt: new Date(), ...busy, ...extra });
+    // provisional.go: a thread with a first message and no name is named from it at once, until the namer's title lands.
+    const first = s.firstMessage;
+    const cut = !s.name && first ? provisionalName(first.composerText, first.text) : "";
+    if (cut) {
+      s.name = cut;
+      s.autoNamed = false;
+      s.nameProvisional = true;
+    }
     this.publishThread(s);
     return s;
   }
@@ -3310,7 +3334,7 @@ export class World {
    * first, so the next thread takes the tab's place (a snooze as the glue's snooze would, an archive or
    * a removal only when it fits); the glue then finds it done.
    */
-  private putAwayFirst(id: string, next: string | undefined, kind: "close" | "snooze"): void {
+  putAwayFirst(id: string, next: string | undefined, kind: "close" | "snooze"): void {
     if (!next) return;
     const st = this.layout.state();
     const open = st.spaces.some((sp) => layoutPanes(sp.root).some((p) => (p.tabs ?? []).some((tb) => tb.kind === "thread" && tb.thread === id)));
@@ -3320,7 +3344,7 @@ export class World {
   }
 
   /** ids with the thread whose tab has the focus last (Go's focusedLast), when the window sent a next thread. */
-  private focusedLast(ids: string[], next: string | undefined): string[] {
+  focusedLast(ids: string[], next: string | undefined): string[] {
     if (!next) return ids;
     const st = this.layout.state();
     const sp = st.spaces.find((x) => x.id === st.current_space);
@@ -3331,12 +3355,32 @@ export class World {
   }
 
   /** Removes one thread: closes Claude, removes its shells, stops its background runs, forgets it. */
-  private removeOne(s: MockThread): void {
+  removeOne(s: MockThread): void {
     if (s.state !== ThreadState.DISCONNECTED) this.stopThread(s.id, "closed", 0);
     this.closeShells((l) => l[LABEL_THREAD] === s.id);
     this.actions.stopBackground((r) => r.threadId === s.id);
     this.threads.delete(s.id);
+    // Manager.Remove: its usage retires into the ledger and a tombstone stays for a day.
+    const { costUsd, unpriced } = usageFields(s.usage);
+    this.removedThreads.set(s.id, {
+      id: s.id,
+      name: s.name,
+      createdBy: s.createdBy,
+      labels: [...s.labels],
+      projectId: s.projectId,
+      ...(s.report ? { reportStatus: s.report.status, reportSummary: s.report.summary, reportData: s.report.data, reportAt: timestampFromDate(s.report.at) } : {}),
+      removedAt: timestampFromDate(new Date()),
+      costUsd,
+      unpriced,
+      budgetUsd: s.budgetUsd ?? 0,
+      removedAtMs: Date.now(),
+      createdAt: s.createdAt,
+      workspaceId: s.workspaceId,
+      owner: s.owner,
+    });
+    retire(this.retired, s.usage);
     this.threadListEvents.publish({ event: { case: "removedId", value: s.id } });
+    if (s.usage.length > 0) this.threadListEvents.publish({ event: { case: "retiredUsage", value: { buckets: retiredUsage(this.retired) } } });
   }
 
   /**
@@ -3378,13 +3422,8 @@ export class World {
     return out;
   }
 
-  /** The unarchived threads archiving `root` takes with it that are mid-turn (thread.archive's confirmation; the daemon's hiddenWorking). */
-  private hiddenWorking(root: string): MockThread[] {
-    return this.archiveCascade(root).filter((t) => t.archivedAt === null && midTurn(t) !== "");
-  }
-
   /** Archives one thread (no cascade): closes Claude, removes its shells, stops its background runs, unpins, unsnoozes, stamps it. */
-  private archiveOne(s: MockThread): void {
+  archiveOne(s: MockThread): void {
     if (s.state !== ThreadState.DISCONNECTED) this.stopThread(s.id, "closed", 0);
     this.closeShells((l) => l[LABEL_THREAD] === s.id);
     this.actions.stopBackground((r) => r.threadId === s.id);
@@ -3397,7 +3436,7 @@ export class World {
   }
 
   /** The daemon's clearSnoozeEnded: a woken thread's "snooze ended" becomes idle "at prompt"; whether it did. */
-  private clearWake(s: MockThread): boolean {
+  clearWake(s: MockThread): boolean {
     if (s.status !== ThreadStatus.NEEDS_ATTENTION || s.statusReason !== "snooze ended") return false;
     this.setStatus(s, ThreadStatus.IDLE, "at prompt");
     return true;
@@ -3489,7 +3528,7 @@ export class World {
   }
 
   /** The plugin sources the user snoozed on, newest first (the daemon's snooze_recent_events). */
-  private recentSnoozePlugins: string[] = [];
+  recentSnoozePlugins: string[] = [];
 
   /**
    * thread.snooze.events (docs/notes/snooze-until-event.md): the thread's linked pull requests
@@ -3585,6 +3624,8 @@ export class World {
       ...t,
       inSidebar: this.inSidebar(t),
       settingUp: t.setup !== null && t.setup.phase !== ThreadSetupPhase.DONE && t.setup.phase !== ThreadSetupPhase.UNSPECIFIED,
+      backgroundWork: t.wakePending === true || this.logs.shellsOf(t.id) > 0 || agentCounts(this.logs.agentRunsOf(t.id)).backgroundAgentsRunning > 0,
+      pendingMove: t.pendingMove !== null || t.pendingWorktreePath !== "" || t.reseedPending === true,
     }));
     const plan = tidyPlan(facts, this.notifications.namedThreads(), now, saveMs, archiveMs);
     const label = (id: string) => this.thread(id).name || id;
@@ -3645,15 +3686,6 @@ export class World {
   }
 
   /** archiveInterrupts over the thread's own background agents and shells. */
-  /** Of ids, the threads archiving or snoozing would cut off, as "name (why)" (the daemon's busy list for several threads). */
-  private busyNames(ids: readonly string[]): string[] {
-    return ids.flatMap((id) => {
-      const s = this.threads.get(id);
-      const why = s ? this.interrupts(s).why : "";
-      return s && why ? [`${s.name || s.id} (${why})`] : [];
-    });
-  }
-
   private interrupts(s: MockThread): { why: string; ends: string } {
     const { backgroundAgentsRunning } = agentCounts(this.logs.agentRunsOf(s.id));
     return archiveInterrupts(s, backgroundAgentsRunning, this.logs.shellsOf(s.id));
@@ -3667,8 +3699,11 @@ export class World {
       if (s.pendingWorktreePath && s.status !== ThreadStatus.BUSY && --s.moveIn <= 0) this.applyMove(s);
       // A thread.move queued mid-turn: it lands once the turn ended (World.moveThread).
       if (s.landMove && s.status !== ThreadStatus.BUSY && --s.moveIn <= 0) s.landMove();
-      if (s.nameIn > 0 && --s.nameIn === 0 && !s.name) {
+      if (s.nameIn > 0 && --s.nameIn === 0 && (!s.name || s.nameProvisional)) {
+        // applyNamerTitle: the title replaces a provisional name.
         s.name = s.pendingName;
+        s.autoNamed = true;
+        s.nameProvisional = false;
         this.publishThread(s);
       }
       if (s.settleIn > 0 && --s.settleIn === 0) {
@@ -4139,7 +4174,7 @@ export class World {
    * worktree made from `base` first, which takes a moment. A prompt containing FAIL
    * fails the way a git error would, before any thread exists.
    */
-  private async newThread(ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> {
+  async newThread(ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> {
     if (args["no-project"] === "true") return this.newHomeThread(ctx, args);
     if (args.like) return this.newLikeThread(args.like, args);
     if (args.workspace || args.projects) return this.newWorkspaceThread(args);
@@ -4327,7 +4362,7 @@ export class World {
   }
 
   /** The daemon's collision hints for a thread just made (CreateThreadResponse.hints). */
-  private hintsFor(s: MockThread): string[] {
+  hintsFor(s: MockThread): string[] {
     return createHints(this.setThread(s), [...this.threads.values()].map((t) => this.setThread(t)), this.projects.values());
   }
 
@@ -4732,7 +4767,7 @@ export class World {
 
   // ---- Commands -----------------------------------------------------------------
 
-  private worktreeOf(ctx: UiContext | undefined): { project: MockProject; wt: MockWorktree } | null {
+  worktreeOf(ctx: UiContext | undefined): { project: MockProject; wt: MockWorktree } | null {
     if (!ctx?.activeWorktreePath) return null;
     for (const project of this.projects.values()) {
       const wt = project.worktrees.find((w) => w.path === ctx.activeWorktreePath);
@@ -4779,7 +4814,7 @@ export class World {
       ...viewCommands((kind, pane, params, focus) => {
         this.layout.apply({ op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind, ...(params ? { params } : {}) }, focus }, "", { keep_focus: !focus });
       }),
-      ...bridgeCommands(() => [...this.threads.values()]),
+      ...bridgeCommands(),
       ...this.logs.commands(),
       ...mcpCommands(this.logs, this.placeItemTab),
       ...panelItemCommands((id) => {
@@ -4882,172 +4917,6 @@ export class World {
       },
       {
         cmd: {
-          name: "thread.new",
-          title: "New Thread",
-          category: "Thread",
-          description: "Start Claude Code in a worktree (or a new one), with a first prompt",
-          keybindings: ["cmd+n"],
-          args: [
-            { name: "project", type: ArgType.STRING, required: false, description: "Project id" },
-            { name: "worktree", type: ArgType.PATH, required: false, description: "Worktree path" },
-            { name: "workspace", type: ArgType.STRING, required: false, description: "Workspace id or name the thread belongs to" },
-            { name: "projects", type: ArgType.STRING, required: false, description: "Comma-separated projects it works in (project:base with new-worktree); it runs in the first unless project" },
-            { name: "like", type: ArgType.STRING, required: false, description: "Thread to copy projects, branch and mode from" },
-            { name: "model", type: ArgType.ENUM, required: false, description: "Model (default: settings threads.default_model)", enumValues: MODEL_VALUES },
-            { name: "effort", type: ArgType.ENUM, required: false, description: "Effort (default: settings threads.default_effort)", enumValues: ["low", "medium", "high", "xhigh", "max"] },
-            { name: "permission", type: ArgType.ENUM, required: false, description: "Permission mode", enumValues: ["supervised", "accept-edits", "auto"], defaultValue: "auto" },
-            { name: "new-worktree", type: ArgType.BOOL, required: false, description: "Create a worktree for the thread" },
-            { name: "no-project", type: ArgType.BOOL, required: false, description: "Start the thread without a project, in the home directory" },
-            { name: "base", type: ArgType.STRING, required: false, description: "Base ref for the new worktree" },
-            { name: "branch", type: ArgType.STRING, required: false, description: "The new worktree's branch; an existing one is checked out" },
-            { name: "name", type: ArgType.STRING, required: false, description: "Thread name" },
-            { name: "prompt", type: ArgType.STRING, required: false, description: "First prompt" },
-            { name: "attachments", type: ArgType.STRING, required: false, description: "Staged attachment paths, comma-separated" },
-            { name: "composer-prompt", type: ArgType.STRING, required: false, description: "The composer's text of prompt with its tag tokens" },
-            { name: "background-setup", type: ArgType.BOOL, required: false, description: "Return at once and set the thread up in the background (the GUI sets it)" },
-            { name: "draft-json", type: ArgType.STRING, required: false, description: "The composer's draft, kept until setup ends (the GUI sets it)" },
-            { name: "created-by", type: ArgType.STRING, required: false, description: "The thread whose agent creates this one (default: $CODE_FOUNDRY_THREAD)", defaultToThreadEnv: true },
-            { name: "focus", type: ArgType.BOOL, required: false, description: "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread focus shows one on request", defaultValue: "true" },
-            { name: "compose", type: ArgType.STRING, required: false, description: "The composer tab it is sent from (the shell window sets it): the thread's tab takes its place, in its space" },
-          ],
-        },
-        // Like the daemon: also in the composer, whose no-project target has no project, and from a thread's CLI or page.
-        when: (ctx) =>
-          this.worktreeOf(ctx) !== null || Boolean(ctx?.activeProjectId && this.projects.has(ctx.activeProjectId)) || ctx?.activeView === "compose" || (ctx?.activeView === "" && activeThread(ctx) !== undefined),
-        run: async (ctx, args) => {
-          const out = await this.newThread(ctx, args);
-          // --compose (the shell's composer, internal/command commands_thread_compose.go): the thread's tab takes that composer's place.
-          if (args.compose) this.layout.apply({ op: "open_thread", thread: (JSON.parse(out.resultJson) as { id: string }).id, compose: args.compose, focus: true });
-          return out;
-        },
-      },
-      ...(
-        [
-          ["thread.setup.retry", "Try Setup Again", (id: string) => { this.retrySetup(id); return { message: `trying the setup of thread ${id} again`, resultJson: "{}" }; }],
-          ["thread.setup.cancel", "Cancel Setup", (id: string) => { this.cancelSetup(id); return { message: `canceled the setup of thread ${id}`, resultJson: "{}" }; }],
-          ["thread.setup.discard", "Discard Thread", (id: string) => ({ message: `discarded thread ${id}`, resultJson: this.discardSetup(id) })],
-        ] as const
-      ).map(([name, title, act]) => ({
-        cmd: { name, title, category: "Thread", description: title, keybindings: [], noPalette: true, args: [{ name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" }] },
-        when: (ctx: UiContext | undefined) => activeThread(ctx) !== undefined,
-        run: async (ctx: UiContext | undefined, args: Record<string, string>) => {
-          await Promise.resolve();
-          return act(args.id ?? ctx?.activeThreadId ?? "");
-        },
-      })),
-      {
-        cmd: {
-          name: "thread.fork",
-          title: "Fork Thread",
-          category: "Thread",
-          description: "Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn.",
-          keybindings: [],
-          args: [
-            { name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" },
-            { name: "name", type: ArgType.STRING, required: false, description: "Name for the fork" },
-            { name: "at", type: ArgType.STRING, required: false, description: "A finished turn to fork from: its turn end's item id, or its #ordinal" },
-            { name: "focus", type: ArgType.BOOL, required: false, description: "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread focus shows one on request", defaultValue: "true" },
-          ],
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const s = args.id ? this.thread(args.id) : activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          this.refuseTranscriptMissing(s.id);
-          // Refused before anything is made, as the daemon's.
-          const turn = args.at ? this.logs.forkTurn(s.id, args.at, s.status === ThreadStatus.BUSY) : undefined;
-          const named = args.name ? { name: args.name, autoNamed: false, nameIn: 0 } : { pendingName: `${s.name || s.id} (fork)` };
-          const f = this.createThread(s.projectId, s.worktreePath, s.model, s.effort, { ...named, permissionMode: s.permissionMode, parentId: s.id, checkoutPaths: { ...s.checkoutPaths } });
-          this.logs.fork(s.id, f.id, s.name || s.id, turn);
-          if (args.focus !== "false") this.focusThread(f.id);
-          return `Forked ${s.name || s.id}`;
-        },
-      },
-      {
-        cmd: { name: "thread.rename", title: "Rename Thread", category: "Thread", description: "Set the thread's name", keybindings: [], args: [{ name: "name", type: ArgType.STRING, required: true, description: "New name" }] },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          s.name = args.name ?? s.name;
-          s.autoNamed = false;
-          this.publishThread(s);
-          return "";
-        },
-      },
-      {
-        cmd: { name: "thread.regenerate-name", title: "Regenerate Thread Name", category: "Thread", description: "Name the thread again by its overall task, from its first message and latest turns.", keybindings: [], args: [] },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        // The daemon's shape: naming on while "the model" works, then the title, AutoNamed and naming off.
-        run: async (ctx) => {
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          if (s.resident) throw new CommandError("unavailable", "a resident thread keeps its name");
-          if (s.naming) throw new CommandError("unavailable", "the thread's name is already being regenerated");
-          s.naming = true;
-          this.publishThread(s);
-          await new Promise((r) => setTimeout(r, REGENERATE_NAME_MS));
-          s.name = REGENERATED_NAME;
-          s.autoNamed = true;
-          s.naming = false;
-          this.publishThread(s);
-          return { message: `renamed thread ${s.name} (${s.id})`, resultJson: "" };
-        },
-      },
-      {
-        cmd: {
-          name: "thread.run-in",
-          title: "Run Thread In…",
-          category: "Thread",
-          description: "Move a thread to another of its checkouts (or its workspace's folder).",
-          keybindings: [],
-          args: [
-            { name: "project", type: ArgType.STRING, required: false, description: "A project of the thread's set (id or name), or workspace" },
-            { name: "worktree", type: ArgType.PATH, required: false, description: "A checkout's path" },
-          ],
-        },
-        // Like the daemon (runElsewhere): in the GUI only for a thread with somewhere else to run; from the CLI any, Run refuses one with a single checkout.
-        when: (ctx) => {
-          const s = activeThread(ctx);
-          // Two or more places among its projects and its workspace's folder (src/lib/threadRow canRunElsewhere).
-          return s !== undefined && (!ctx?.activeView || this.projectIdsOf(s).length + (s.workspaceId ? 1 : 0) > 1);
-        },
-        run: (ctx, args) => {
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          if (!args.project && !args.worktree) throw new CommandError("invalid", "name the member: a project or a worktree path");
-          const out = this.runIn(s, args.project ?? "", args.worktree ?? "");
-          const label = out.name ? `${out.name} (${out.id})` : out.id;
-          return out.pendingWorktreePath ? `thread ${label} moves to ${out.pendingWorktreePath} once it is idle` : `thread ${label} runs in ${out.worktreePath}`;
-        },
-      },
-      {
-        cmd: {
-          name: "thread.move", noPalette: true,
-          title: "Move Thread to Project…",
-          category: "Thread",
-          description: "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation.",
-          keybindings: [],
-          args: [
-            { name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" },
-            { name: "to", type: ArgType.STRING, required: false, description: "Project or workspace" },
-            { name: "project", type: ArgType.STRING, required: false, description: "With workspace: where it runs (workspace: its folder)" },
-            { name: "workspace", type: ArgType.STRING, required: false, description: "Workspace id or name" },
-            { name: "worktree", type: ArgType.PATH, required: false, description: "An existing checkout to run in" },
-            { name: "new-worktree", type: ArgType.BOOL, required: false, description: "New worktree, branch named from the conversation; =false: the project's folder" },
-            { name: "base", type: ArgType.STRING, required: false, description: "As thread new's" },
-            { name: "branch", type: ArgType.STRING, required: false, description: "As thread new's" },
-          ],
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const to = args.to ?? "";
-          const placed = to && !args.project && !args.workspace ? (this.projects.has(to) || [...this.projects.values()].some((p) => p.name === to) ? { ...args, project: to } : { ...args, workspace: to }) : to ? { ...args, project: to } : args;
-          return this.moveThread(this.thread(args.id || (ctx?.activeThreadId ?? "")), placed);
-        },
-      },
-      {
-        cmd: {
           name: "thread.move.open",
           title: "Move Thread to a Project or Workspace…",
           category: "Thread",
@@ -5060,76 +4929,6 @@ export class World {
         run: (ctx, args) => {
           this.intents.publish({ intent: { case: "showView", value: { name: "thread.move", params: { id: args.id || (ctx?.activeThreadId ?? "") } } } });
           return "";
-        },
-      },
-      {
-        cmd: {
-          name: "thread.project.add", noPalette: true,
-          title: "Add Project to Thread",
-          category: "Thread",
-          description: "Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle.",
-          keybindings: [],
-          args: [
-            { name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" },
-            { name: "project", type: ArgType.STRING, required: true, description: "Project id or name" },
-          ],
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const s = this.addThreadProject(this.thread(args.id || (ctx?.activeThreadId ?? "")), args.project ?? "");
-          return `added ${args.project ?? ""} to thread ${s.name ? `${s.name} (${s.id})` : s.id} (${String(this.projectIdsOf(s).length)} projects)`;
-        },
-      },
-      {
-        cmd: {
-          name: "thread.project.remove", noPalette: true,
-          title: "Remove Project from Thread",
-          category: "Thread",
-          description: "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.",
-          keybindings: [],
-          args: [
-            { name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" },
-            { name: "project", type: ArgType.STRING, required: true, description: "Project id or name" },
-          ],
-          // Like the daemon: only a member whose checkout has uncommitted changes asks.
-          confirmIf: (ctx, args) => {
-            const s = this.threads.get(args.id || (ctx?.activeThreadId ?? ""));
-            return s !== undefined && this.dirtyMember(s, args.project ?? "") !== undefined;
-          },
-          confirm: (ctx, args) => {
-            const s = this.threads.get(args.id || (ctx?.activeThreadId ?? ""));
-            const c = s ? this.dirtyMember(s, args.project ?? "") : undefined;
-            const name = c?.projectName ?? args.project ?? "";
-            return `${name}'s checkout at ${c?.path ?? ""} has uncommitted work.\n\nIt stays on disk with the work, but this thread no longer sees it. Remove ${name} from the thread?`;
-          },
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const s = this.removeThreadProject(this.thread(args.id || (ctx?.activeThreadId ?? "")), args.project ?? "");
-          return `removed ${args.project ?? ""} from thread ${s.name ? `${s.name} (${s.id})` : s.id}; its checkout stays on disk`;
-        },
-      },
-      {
-        cmd: {
-          name: "thread.pin",
-          title: "Pin or Unpin Thread",
-          category: "Thread",
-          description: "Pin a thread to the top of the thread list, or unpin it. Without pinned, toggles the current pin.",
-          keybindings: [],
-          args: [{ name: "pinned", type: ArgType.BOOL, required: false, description: "Pin (true) or unpin (false)" }],
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          s.pinned = args.pinned === undefined || args.pinned === "" ? !s.pinned : args.pinned === "true";
-          if (s.pinned) {
-            s.archivedAt = null;
-            s.snoozedUntil = null;
-            s.savedAt = null;
-          }
-          this.publishThread(s);
-          return `${s.pinned ? "pinned" : "unpinned"} thread ${s.name ? `${s.name} (${s.id})` : s.id}`;
         },
       },
       {
@@ -5178,317 +4977,6 @@ export class World {
           const { wakes, shells } = this.logs.stopWaiting(id);
           this.logs.calls.push(`stop waiting ${id}`);
           return `thread ${id}: removed ${String(wakes)} wakes, stopping ${String(shells)} shells`;
-        },
-      },
-      {
-        cmd: {
-          name: "thread.workspace", noPalette: true,
-          title: "Set Thread Workspace",
-          category: "Thread",
-          description: "Set the workspace a thread references (its instructions and skills), or clear it; it applies from the thread's next start.",
-          keybindings: [],
-          args: [
-            { name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" },
-            { name: "workspace", type: ArgType.STRING, required: false, description: "Workspace id or name; empty clears the reference" },
-          ],
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const s = this.thread(args.id || (ctx?.activeThreadId ?? ""));
-          return this.setThreadWorkspace(s, args.workspace ?? "");
-        },
-      },
-      {
-        cmd: {
-          name: "thread.new-like",
-          title: "New thread on this branch",
-          category: "Thread",
-          description: "Start a new thread with this thread's projects, branch, primary, workspace and mode (thread new --like); only the prompt is new.",
-          keybindings: [],
-          args: [
-            { name: "id", type: ArgType.STRING, required: false, description: "The thread to copy (default: the active thread)" },
-            { name: "project", type: ArgType.STRING, required: false, description: "Where it runs: one of the thread's projects, or workspace" },
-            { name: "model", type: ArgType.ENUM, required: false, description: "Model", enumValues: MODEL_VALUES },
-            { name: "effort", type: ArgType.ENUM, required: false, description: "Effort", enumValues: ["low", "medium", "high", "xhigh", "max"] },
-            { name: "permission", type: ArgType.ENUM, required: false, description: "Permission mode", enumValues: ["supervised", "accept-edits", "auto"], defaultValue: "auto" },
-            { name: "prompt", type: ArgType.STRING, required: false, description: "First prompt" },
-            { name: "attachments", type: ArgType.STRING, required: false, description: "Staged attachment paths, comma-separated" },
-            { name: "composer-prompt", type: ArgType.STRING, required: false, description: "The composer's text of prompt with its tag tokens" },
-            { name: "background-setup", type: ArgType.BOOL, required: false, description: "Return at once and set the thread up in the background (the GUI sets it)" },
-            { name: "draft-json", type: ArgType.STRING, required: false, description: "The composer's draft, kept until setup ends (the GUI sets it)" },
-            { name: "name", type: ArgType.STRING, required: false, description: "Thread name" },
-            { name: "focus", type: ArgType.BOOL, required: false, description: "Select the new thread in every window", defaultValue: "true" },
-            { name: "compose", type: ArgType.STRING, required: false, description: "The composer tab it is sent from (the shell window sets it): the thread's tab takes its place, in its space" },
-          ],
-        },
-        // Like the daemon (canNewLike): in the GUI only for a thread with a project or a workspace.
-        when: (ctx) => activeThread(ctx) !== undefined && (!ctx?.activeView || Boolean(ctx.activeProjectId || ctx.activeWorkspaceId)),
-        run: async (ctx, args) => {
-          const out = await this.newLikeThread(args.id || (ctx?.activeThreadId ?? ""), args);
-          // --compose, as thread.new's.
-          if (args.compose) this.layout.apply({ op: "open_thread", thread: (JSON.parse(out.resultJson) as { id: string }).id, compose: args.compose, focus: true });
-          return out;
-        },
-      },
-      {
-        cmd: {
-          name: "thread.restart",
-          title: "Restart Claude",
-          category: "Thread",
-          description:
-            "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh.",
-          keybindings: [],
-          args: [{ name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" }],
-          // Like the daemon: only a restart that cuts something off asks.
-          confirmIf: (ctx, args) => {
-            const s = args.id ? this.thread(args.id) : activeThread(ctx);
-            return s !== undefined && this.interrupts(s).why !== "";
-          },
-          confirm: (ctx, args) => {
-            const s = args.id ? this.thread(args.id) : activeThread(ctx);
-            const { why, ends } = s ? this.interrupts(s) : { why: "", ends: "" };
-            const q = `Restart Claude for ${s?.name || (s?.id ?? "")}? The conversation continues`;
-            return ends === "ends the turn" ? `${q}; the current turn is interrupted.` : `${q}, but ${why}; restarting ${ends}.`;
-          },
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const id = args.id || (ctx?.activeThreadId ?? "");
-          const s = this.thread(id);
-          if (!this.restartThread(id)) return `Claude is not running for thread ${s.name || id} (${id}); its next message starts it with the current environment`;
-          return `restarting Claude for thread ${s.name || id} (${id}); the conversation continues`;
-        },
-      },
-      {
-        cmd: {
-          name: "thread.archive",
-          title: "Archive or Unarchive Thread",
-          category: "Thread",
-          description:
-            "Archive a thread: Claude is closed, its terminals are removed and it is unpinned and listed apart. Unarchive puts it back in the thread list. Without archived, toggles. Pinning or sending a message unarchives a thread too (from a thread: only a thread it created).",
-          keybindings: ["cmd+shift+a"],
-          args: [
-            { name: "ids", type: ArgType.STRING, required: false, description: "Comma-separated thread ids, to act on several" },
-            { name: "archived", type: ArgType.BOOL, required: false, description: "Archive (true) or unarchive (false); default: the opposite of now" },
-            nextArg,
-          ],
-          // Like the daemon: only archiving a thread that is mid-turn or running background
-          // work asks, or one that takes a working hidden child along (archiveOneConfirm);
-          // given several ids, one question naming the busy ones (archiveManyConfirm).
-          confirmIf: (ctx, args) => {
-            const ids = idsArg(args);
-            if (ids.length > 1) return args.archived !== "false" && ids.some((id) => this.threads.has(id) && this.interrupts(this.thread(id)).why !== "");
-            const s = ids.length === 1 ? this.threads.get(ids[0] ?? "") : activeThread(ctx);
-            return s !== undefined && archiving(s, args) && (this.interrupts(s).why !== "" || this.hiddenWorking(s.id).length > 0);
-          },
-          confirm: (ctx, args) => {
-            const ids = idsArg(args);
-            if (ids.length > 1) return manyConfirm("Archive", `${String(ids.length)} threads`, "Archiving", this.busyNames(ids));
-            const s = ids.length === 1 ? this.threads.get(ids[0] ?? "") : activeThread(ctx);
-            const name = s?.name || (s?.id ?? "");
-            const { why, ends } = s ? this.interrupts(s) : { why: "", ends: "" };
-            const kids = s ? this.hiddenWorking(s.id).length : 0;
-            const parts = [why ? `${why}; archiving ${ends}.` : "", kids > 0 ? hiddenWorkingText(kids) : ""].filter(Boolean);
-            return `Archive thread ${name}? ${parts.join(" ")}`;
-          },
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const ids = idsArg(args);
-          if (ids.length > 0) {
-            // Like the daemon given ids: archive each (archived=false unarchives each); no toggle.
-            const archived = args.archived !== "false";
-            for (const id of this.focusedLast(ids, args.next)) {
-              if (archived) this.putAwayFirst(this.thread(id).id, args.next, "close");
-              this.archiveThread(this.thread(id).id, archived);
-            }
-            return eachMessage(archived ? "archived" : "unarchived", ids);
-          }
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          if (archiving(s, args)) this.putAwayFirst(s.id, args.next, "close");
-          return this.archiveThread(s.id, archiving(s, args));
-        },
-      },
-      {
-        cmd: {
-          name: "thread.snooze",
-          title: "Snooze or Unsnooze Thread",
-          category: "Thread",
-          description:
-            "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; when the time comes it returns needing attention (\"snooze ended\"). clear unsnoozes. Pinning, archiving or the user's message unsnoozes a thread too; another thread's message is delivered and leaves it snoozed.",
-          keybindings: [],
-          args: [
-            { name: "until", type: ArgType.STRING, required: false, description: "When the thread wakes: 1h, 90m, tomorrow, next-week, mon..sun, 2026-10-20, 2026-10-20 14:00 or RFC 3339" },
-            { name: "save", type: ArgType.BOOL, required: false, description: "Save it for later: it never wakes" },
-            { name: "until-pr", type: ArgType.STRING, required: false, description: "Snooze until an event on this pull request: owner/name#123, its URL, or #123 (one of the thread's)" },
-            { name: "on", type: ArgType.ENUM, required: false, description: "With until-pr, the event (default checks_done)", enumValues: ["checks_done", "checks_passed", "checks_failed", "review", "comment", "review_requested", "head_pushed", "merged", "closed"] },
-            { name: "until-plugin", type: ArgType.STRING, required: false, description: "Snooze until a plugin's wake source fires: <plugin>/<source>" },
-            { name: "arg", type: ArgType.STRING, required: false, description: "With until-plugin, a source arg as name=value" },
-            { name: "clear", type: ArgType.BOOL, required: false, description: "Unsnooze instead" },
-            { name: "ids", type: ArgType.STRING, required: false, description: "Comma-separated thread ids, to act on several" },
-            nextArg,
-          ],
-          // Like the daemon: a snooze never asks (it cuts nothing off).
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const ids = idsArg(args);
-          if (ids.length > 0) {
-            if ([args.save === "true", args.until !== undefined, args.clear === "true"].filter(Boolean).length !== 1) throw new CommandError("invalid", "invalid until: give until, save or clear");
-            const until = args.save === "true" ? null : snoozeUntil(args);
-            for (const id of this.focusedLast(ids, args.next)) {
-              const t = this.thread(id);
-              if (args.save === "true" || until) this.putAwayFirst(t.id, args.next, "snooze");
-              if (args.save === "true") this.saveThread(t.id);
-              else this.snoozeThread(t.id, until);
-            }
-            return eachMessage(args.save === "true" ? "saved" : until ? "snoozed" : "unsnoozed", ids, args.save === "true" ? " for later" : "");
-          }
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          if (args["until-pr"] !== undefined || args["until-plugin"] !== undefined) {
-            if (args.until !== undefined || args.save === "true" || args.clear === "true") throw new CommandError("invalid", "invalid until-pr: give one of until, save, clear, until-pr or until-plugin");
-            return this.snoozeUntilEvent(s.id, args);
-          }
-          if (args.save === "true") {
-            if (args.until !== undefined || args.clear === "true") throw new CommandError("invalid", "invalid save: give until, save or clear, not two");
-            this.putAwayFirst(s.id, args.next, "snooze");
-            return this.saveThread(s.id);
-          }
-          const until = snoozeUntil(args);
-          if (until) this.putAwayFirst(s.id, args.next, "snooze");
-          return this.snoozeThread(s.id, until);
-        },
-      },
-      {
-        cmd: {
-          name: "thread.snooze.events",
-          title: "List Snooze Events",
-          category: "Thread",
-          noPalette: true,
-          readOnly: true,
-          description: "List the events a thread can be snoozed until now: its open pull requests' pending events and plugins' wake sources.",
-          keybindings: [],
-          args: [{ name: "id", type: ArgType.STRING, required: false, description: "The thread" }],
-        },
-        when: () => true,
-        run: (ctx, args) => {
-          const id = args.id || activeThread(ctx)?.id;
-          if (!id) throw new CommandError("invalid", "invalid id: give a thread");
-          const evs = this.snoozeEventsOf(id);
-          return Promise.resolve({ message: `${String(evs.pullRequests.length)} pull requests, ${String(evs.plugins.length)} plugin events`, resultJson: JSON.stringify(evs) });
-        },
-      },
-      {
-        cmd: {
-          name: "thread.snooze.clear",
-          title: "Clear Snooze Ended",
-          category: "Thread",
-          description: "Clear a woken thread's \"snooze ended\": it stays where it is, idle at its prompt. A message, another snooze or archiving clear it too. (thread snooze --clear unsnoozes a thread still snoozed.)",
-          keybindings: [],
-          args: [],
-        },
-        // Like the daemon: in a window only while the thread reads "snooze ended".
-        when: (ctx) => {
-          const s = activeThread(ctx);
-          return s !== undefined && s.status === ThreadStatus.NEEDS_ATTENTION && s.statusReason === "snooze ended";
-        },
-        run: (ctx) => {
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          return this.clearSnoozeEnded(s.id);
-        },
-      },
-      {
-        cmd: {
-          name: "thread.unread",
-          title: "Mark as Unread",
-          category: "Thread",
-          description: "Mark an idle thread unread: it shows Done again, as after a turn you have not seen, until you open or focus it, or a message or a new turn clears it. Only for a thread idle at its prompt (not working, asking, in error, archived, snoozed or saved).",
-          keybindings: ["cmd+shift+u"],
-          args: [{ name: "ids", type: ArgType.STRING, required: false, description: "Comma-separated thread ids, to act on several" }],
-        },
-        // Like the daemon: wherever a thread is; markUnread refuses any but an idle one.
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const ids = idsArg(args);
-          if (ids.length > 0) {
-            // Like the daemon given ids: each in turn, past one it refuses, which is named.
-            const done: string[] = [];
-            const failed: string[] = [];
-            for (const id of ids) {
-              try {
-                this.markUnread(this.thread(id).id);
-                done.push(id);
-              } catch (e) {
-                failed.push(`  ${id}: ${e instanceof Error ? e.message : String(e)}`);
-              }
-            }
-            const head = done.length > 0 ? [eachMessage("marked", done, " unread")] : [];
-            return [...head, ...(failed.length > 0 ? [`failed on ${String(failed.length)} thread${failed.length === 1 ? "" : "s"}:`, ...failed] : [])].join("\n");
-          }
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          return this.markUnread(s.id);
-        },
-      },
-      {
-        cmd: {
-          name: "thread.snooze.default",
-          title: "Snooze to Default",
-          category: "Thread",
-          description: "Snooze a thread to your default snooze (Settings: Default snooze; tomorrow at 9:00 AM unless you change it), or save it for later when that is the default. As thread snooze with that time.",
-          keybindings: ["cmd+shift+s"],
-          args: [{ name: "to", type: ArgType.ENUM, required: false, description: "The preset; default: the setting threads.default_snooze", enumValues: [...SNOOZE_DEFAULTS] }],
-        },
-        // Like the daemon: thread.snooze to the setting's preset (the GUI's presenter runs thread.snooze itself).
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          const to = args.to || this.settings.value("threads.default_snooze") || "tomorrow";
-          if (to === "save") return this.saveThread(s.id);
-          const preset = snoozePresets(Date.now()).find((p) => p.id === to);
-          if (!preset) throw new CommandError("invalid", `invalid to: ${to}`);
-          return this.snoozeThread(s.id, new Date(preset.untilMs));
-        },
-      },
-      {
-        cmd: {
-          name: "thread.remove", title: "Remove Thread", category: "Thread", description: "Forget the thread (closes it first if connected)", keybindings: [],
-          args: [{ name: "ids", type: ArgType.STRING, required: false, description: "Comma-separated thread ids, to act on several" }, nextArg],
-          // Like the daemon's DynamicConfirm: a thread in a worktree Code Foundry made says its clean worktrees go.
-          confirm: (ctx, args) => {
-            const ids = idsArg(args);
-            if (ids.length > 1) {
-              const made = ids.some((id) => this.threads.get(id)?.createdWorktree === true && this.threads.get(id)?.branch !== "") ? " Their clean worktrees are removed; branches stay." : "";
-              return `Remove ${String(ids.length)} threads? Claude stops in each that runs, and they are forgotten: ${ids.join(", ")}.${made}`;
-            }
-            const s = ids.length === 1 ? this.threads.get(ids[0] ?? "") : activeThread(ctx);
-            const made = s?.createdWorktree === true && s.branch !== "" ? " Its clean worktrees are removed; branches stay." : "";
-            return `Remove thread ${s?.id ?? ""}? Claude stops if it runs, and the thread is forgotten.${made}`;
-          },
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const ids = idsArg(args);
-          if (ids.length > 0) {
-            for (const id of this.focusedLast(ids, args.next)) {
-              const t = this.thread(id);
-              this.putAwayFirst(t.id, args.next, "close");
-              for (const c of this.archiveCascade(t.id)) this.removeOne(c);
-              this.removeOne(t);
-            }
-            return eachMessage("removed", ids);
-          }
-          const s = activeThread(ctx);
-          if (!s) throw new CommandError("unavailable", "no active thread");
-          // Like the daemon: the threads below it go first, in tree order, then the thread.
-          this.putAwayFirst(s.id, args.next, "close");
-          for (const c of this.archiveCascade(s.id)) this.removeOne(c);
-          this.removeOne(s);
-          return `Removed ${s.name || s.id}`;
         },
       },
       {
@@ -5850,7 +5338,7 @@ export class World {
   }
 
   /** threads.default_model and threads.default_effort ("" when unset). */
-  private threadDefaults(): { model: string; effort: string } {
+  threadDefaults(): { model: string; effort: string } {
     const v = this.settings.values();
     return { model: v["threads.default_model"] ?? "", effort: v["threads.default_effort"] ?? "" };
   }
@@ -5913,7 +5401,8 @@ export class World {
       thread: () => [...this.threads.keys()],
       terminal: () => [...this.terms.keys()],
     },
-    fallbacks: {},
+    // Registry.idFallbacks: a suffix naming no live thread resolves against those removed in the last day.
+    fallbacks: { thread: () => [...this.removedThreads.keys()] },
     refs: { project: (ref) => this.projectIdOfRef(ref) },
   };
 

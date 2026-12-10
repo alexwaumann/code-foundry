@@ -81,6 +81,8 @@
  *     until it is placed and held, and its timeline is its first message and, for a setup that did
  *     not finish, the synthetic turn end. Scripting another state moves it on, keeping the message,
  *     and watchers get a new snapshot, as for a retry. queued: a message sent during the setup waits there)
+ *   POST /__mock/thread/facts?id=s-1[&report=done|blocked|failed|progress|finished|none&summary=…&data=…&ago=<s>][&budget=2.5]
+ *        [&pluginEnvStale=true&pluginEnvChange=…][&wakePending=true][&reseedPending=true][&seedPending=true]   (areas/lifecycleBackend.ts)
  *   POST /__mock/thread/archive?id=s-1[&archived=false]   (thread.archive as the CLI's --yes does it:
  *                                                 closes, removes its shells, unpins, stamps; false unarchives;
  *                                                 child threads go along: World.archiveCascade)
@@ -308,7 +310,7 @@ import { PageService } from "../src/gen/codefoundry/v1/page_pb";
 import { GhService } from "../src/gen/codefoundry/v1/gh_pb";
 import { HealthService } from "../src/gen/codefoundry/v1/health_pb";
 import { ProjectService } from "../src/gen/codefoundry/v1/project_pb";
-import { ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { RemovedThreadSchema, ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { TerminalService, TerminalState, type AttachEventSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { ThreadDecision, ThreadService } from "../src/gen/codefoundry/v1/thread_pb";
 import { ActionRunMode, ActionRunState, ActionService } from "../src/gen/codefoundry/v1/action_pb";
@@ -325,6 +327,7 @@ import { DictationService } from "../src/gen/codefoundry/v1/dictation_pb";
 import { SearchService } from "../src/gen/codefoundry/v1/search_pb";
 import { LayoutService } from "../src/gen/codefoundry/v1/layout_pb";
 import { OP_KIND_OF } from "./gitops";
+import { setThreadFacts } from "./areas/lifecycleBackend";
 import { groups as settingsGroups, SettingsValidation } from "./settings";
 import { type UpdateEventInit } from "./update";
 import { MockFiles, WELCOME_PAGE } from "./files";
@@ -392,6 +395,7 @@ function rpcError(err: unknown, command = ""): ConnectError {
     const code = { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind];
     // command.Failed: the command's own failure carries a CommandFailed detail naming it.
     const failed = err.failed && command && err.kind !== "notfound";
+    if (err.detail?.removed) return new ConnectError(err.message, code, undefined, [{ desc: RemovedThreadSchema, value: err.detail.removed }]);
     return new ConnectError(err.message, code, undefined, failed ? [{ desc: CommandFailedSchema, value: { command } }] : undefined);
   }
   return ConnectError.from(err);
@@ -586,7 +590,7 @@ function routes(router: ConnectRouter): void {
   }));
 
   router.service(ThreadService, areaService(ThreadService, world, {
-    list: () => ({ threads: [...world.threads.values()].map((s) => world.threadMsg(s)), retiredUsage: retiredUsage() }),
+    list: () => ({ threads: [...world.threads.values()].map((s) => world.threadMsg(s)), retiredUsage: retiredUsage(world.retired) }),
     get: (req) => guard(() => ({ thread: world.threadMsg(world.thread(req.id)) })),
     create: () => {
       throw new ConnectError("use the thread.new command in the mock", Code.Unimplemented);
@@ -1008,7 +1012,7 @@ function threadSummary(id: string): Record<string, unknown> {
 const statusNames: Record<string, ThreadStatus> = { busy: ThreadStatus.BUSY, idle: ThreadStatus.IDLE, attention: ThreadStatus.NEEDS_ATTENTION };
 
 /**
- * Thread controls: POST /__mock/thread/{attention|status|stop|hold|focus|archive|forget|snooze|snooze-event-fire|wake|transcript|naming|setup|move-fail|move-delay}?id=…[&status=…][&reason=…&code=…].
+ * Thread controls: POST /__mock/thread/{attention|status|stop|hold|focus|archive|forget|snooze|snooze-event-fire|wake|transcript|naming|setup|facts|move-fail|move-delay}?id=…[&status=…][&reason=…&code=…].
  * transcript: [&missing=false] (Claude Code deleted the thread's transcript: stopped, held and flagged).
  * naming: [&on=false] (the name held in regeneration, World.setNaming).
  */
@@ -1074,6 +1078,9 @@ function threadControl(res: ServerResponse, action: string, q: URLSearchParams):
         break;
       case "setup":
         world.scriptSetup(id, q.get("state") ?? "running", q.get("queued") === "1");
+        break;
+      case "facts":
+        setThreadFacts(world, id, q);
         break;
       default:
         json(res, 404, { error: "unknown thread action" });

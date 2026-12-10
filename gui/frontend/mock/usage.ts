@@ -1,7 +1,6 @@
 /**
  * Mock token usage (docs/notes/session-usage.md): a thread's buckets priced like the
- * daemon's internal/pricing for the few models the fixtures use; any other model is
- * unpriced. Seeded on s-1.
+ * daemon's internal/pricing; a model it has no rate for is unpriced. Seeded on s-1.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { UsageBucketSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
@@ -23,20 +22,73 @@ export interface MockUsage {
   cacheWrite1h: number;
 }
 
-/** USD per million tokens: rows copied from internal/pricing (standard tier and speed). */
-const RATES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite5m: number; cacheWrite1h: number }> = {
+interface Rate {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite5m: number;
+  cacheWrite1h: number;
+}
+
+/** USD per million tokens: internal/pricing's rates (standard tier and speed). */
+const RATES: Record<string, Rate> = {
   "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25, cacheWrite5m: 12.5, cacheWrite1h: 20 },
+  "claude-fable-5": { input: 10, output: 50, cacheRead: 1, cacheWrite5m: 12.5, cacheWrite1h: 20 },
+  "claude-mythos-5-1": { input: 10, output: 50, cacheRead: 0.25, cacheWrite5m: 12.5, cacheWrite1h: 20 },
+  "claude-mythos-5": { input: 10, output: 50, cacheRead: 1, cacheWrite5m: 12.5, cacheWrite1h: 20 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 },
   "claude-opus-5": { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
+  "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
+  "claude-opus-4-7": { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
+  "claude-opus-4-6": { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite5m: 2.5, cacheWrite1h: 4 },
   "claude-sonnet-5": { input: 2, output: 10, cacheRead: 0.2, cacheWrite5m: 2.5, cacheWrite1h: 4 },
-  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite5m: 0.125, cacheWrite1h: 0.2 },
-  "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5, cacheWrite5m: 6.25, cacheWrite1h: 10 },
   "claude-sonnet-4-6": { input: 3, output: 15, cacheRead: 0.3, cacheWrite5m: 3.75, cacheWrite1h: 6 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite5m: 0.125, cacheWrite1h: 0.2 },
+  "claude-haiku-4-5": { input: 1, output: 5, cacheRead: 0.1, cacheWrite5m: 1.25, cacheWrite1h: 2 },
 };
 
+/** pricing's long-context tier rows. */
+const LONG_RATES: Record<string, Rate> = {
+  "claude-haiku-5-5": { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite5m: 0.625, cacheWrite1h: 1 },
+};
+
+/** pricing's fast-mode multipliers. */
+const FAST_MULTIPLIER: Record<string, number> = { "claude-opus-5-5": 2, "claude-opus-5": 2, "claude-opus-4-8": 2 };
+
+/** pricing.versionSuffix: what may follow a table id in a model id ("[1m]", "@…", "-20260101"). */
+function versionSuffix(rest: string): boolean {
+  if (rest.startsWith("[") || rest.startsWith("@")) return true;
+  if (rest.length >= 9 && rest[0] === "-" && /^\d{8}$/.test(rest.slice(1, 9))) return rest.length === 9 || !/\d/.test(rest[9] ?? "");
+  return false;
+}
+
+/** pricing.canonical: the table id a model id prices as (the longest prefix with a version suffix). */
+function canonical(model: string): string | undefined {
+  if (RATES[model]) return model;
+  let best = "";
+  for (const id of Object.keys(RATES)) if (id.length > best.length && model.startsWith(id) && versionSuffix(model.slice(id.length))) best = id;
+  return best || undefined;
+}
+
+/** pricing.Lookup: a bucket's rate by model, tier and speed; undefined when unpriced. */
+function lookup(model: string, tier = "", speed = ""): Rate | undefined {
+  const id = canonical(model);
+  if (!id) return undefined;
+  let r = RATES[id];
+  if (tier === "long") r = LONG_RATES[id];
+  else if (tier !== "") return undefined;
+  if (!r) return undefined;
+  if (speed === "fast") {
+    const m = FAST_MULTIPLIER[id];
+    if (!m) return undefined;
+    r = { input: r.input * m, output: r.output * m, cacheRead: r.cacheRead * m, cacheWrite5m: r.cacheWrite5m * m, cacheWrite1h: r.cacheWrite1h * m };
+  } else if (speed !== "") return undefined;
+  return r;
+}
+
 function bucketMsg(u: MockUsage): UsageBucketInit {
-  const r = !u.tier && !u.speed ? RATES[u.model] : undefined;
+  const r = lookup(u.model, u.tier, u.speed);
   const cost = (n: number, rate: number | undefined) => (r && rate !== undefined ? (n * rate) / 1e6 : 0);
   const c = {
     inputCostUsd: cost(u.input, r?.input),
@@ -126,7 +178,29 @@ export function pageUsage(threadId: string): MockUsage[] {
   }
 }
 
+/** The retired ledger the mock starts with: removed threads' usage before this session. */
+export function retiredFixture(): MockUsage[] {
+  return [mix("claude-opus-5-5", 20, 64, 70), mix("claude-fable-5-1", 20, 21, 25), mix("claude-opus-5-5", 33, 90, 80), mix("claude-opus-5-5", 60, 45, 40), mix("claude-opus-4-8", 12, 6, 4), mix("<synthetic>", 5, 0.4, 2)];
+}
+
+/** The daemon's retire: a removed thread's buckets added into the ledger, merged by model, tier, speed and day. */
+export function retire(ledger: MockUsage[], buckets: readonly MockUsage[]): void {
+  for (const b of buckets) {
+    const at = ledger.find((x) => x.model === b.model && (x.tier ?? "") === (b.tier ?? "") && (x.speed ?? "") === (b.speed ?? "") && x.day === b.day);
+    if (!at) {
+      ledger.push({ ...b });
+      continue;
+    }
+    at.requests += b.requests;
+    at.input += b.input;
+    at.output += b.output;
+    at.cacheRead += b.cacheRead;
+    at.cacheWrite5m += b.cacheWrite5m;
+    at.cacheWrite1h += b.cacheWrite1h;
+  }
+}
+
 /** ThreadListSnapshot.retired_usage / ListThreadsResponse.retired_usage: removed threads' usage. */
-export function retiredUsage(): UsageBucketInit[] {
-  return usageFields([mix("claude-opus-5-5", 20, 64, 70), mix("claude-fable-5-1", 20, 21, 25), mix("claude-opus-5-5", 33, 90, 80), mix("claude-opus-5-5", 60, 45, 40), mix("claude-opus-4-8", 12, 6, 4), mix("<synthetic>", 5, 0.4, 2)]).usage;
+export function retiredUsage(ledger: readonly MockUsage[]): UsageBucketInit[] {
+  return usageFields(ledger).usage;
 }

@@ -1,36 +1,9 @@
 /**
- * Mock-only commands a page's bridge test reads (docs/notes/bridge-2-gui.md): the daemon's
- * `thread.list` (read-only), with its JSON result, and `thread.wait` for its listing.
+ * Mock-only commands a page's bridge test reads (docs/notes/bridge-2-gui.md): `thread.wait` for
+ * its listing. thread.list is the lifecycle area's (mock/areas/threadLifecycle.ts).
  */
-import { ArgType } from "../src/gen/codefoundry/v1/command_pb";
-
-interface ListedThread {
-  id: string;
-  name: string;
-  archivedAt: Date | null;
-}
-
-export function bridgeCommands(threads: () => ListedThread[]) {
+export function bridgeCommands() {
   return [
-    {
-      cmd: {
-        name: "thread.list", noPalette: true,
-        title: "List Threads",
-        category: "Thread",
-        description: "List threads",
-        keybindings: [],
-        readOnly: true,
-        args: [{ name: "archived", type: ArgType.BOOL, required: false, description: "Archived threads too" }],
-      },
-      when: () => true,
-      run: (_ctx: unknown, args: Record<string, string>) => {
-        const list = threads().filter((t) => args.archived === "true" || !t.archivedAt);
-        return Promise.resolve({
-          message: list.map((t) => `${t.id}  ${t.name}`).join("\n"),
-          resultJson: JSON.stringify({ threads: list.map((t) => ({ id: t.id, name: t.name, archived: t.archivedAt !== null })) }),
-        });
-      },
-    },
     // Listed for the bridge's read-only check; server.ts holds the call itself (holdWait).
     {
       cmd: { name: "thread.wait", noPalette: true, title: "Wait for Thread", category: "Thread", description: "Wait for a thread to settle", keybindings: [], readOnly: true, args: [] },
