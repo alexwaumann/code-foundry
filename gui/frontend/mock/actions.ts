@@ -402,6 +402,11 @@ export class MockActions {
     return [...this.actions.values()].filter((a) => !projectId || a.projectId === projectId).sort((a, b) => (a.projectId === b.projectId ? a.position - b.position : a.projectId < b.projectId ? -1 : 1));
   }
 
+  /** runIDs: every run remembered, every project's (RegisterAction's RunID lister). */
+  runIds(): string[] {
+    return this.runs.map((r) => r.id);
+  }
+
   list(projectId: string): { actions: ActionInit[]; runs: RunInit[]; lastRuns: RecordInit[] } {
     const lastRuns = new Map<string, MockRecord>();
     for (const r of this.records) {

@@ -175,9 +175,13 @@ function parseValue(spec: ArgDef, v: string): string {
       if (["1", "t", "T", "TRUE", "true", "True"].includes(v)) return "true";
       if (["0", "f", "F", "FALSE", "false", "False"].includes(v)) return "false";
       throw new Error(`want true or false, got ${goQuote(v)}`);
-    case ArgType.INT:
+    case ArgType.INT: {
+      // strconv.Atoi: a sign, decimal digits, and within int64.
       if (!/^[+-]?\d+$/.test(v)) throw new Error(`want an integer, got ${goQuote(v)}`);
-      return String(Number(v));
+      const n = BigInt(v);
+      if (n > 9223372036854775807n || n < -9223372036854775808n) throw new Error(`want an integer, got ${goQuote(v)}`);
+      return n.toString();
+    }
     case ArgType.ENUM: {
       const values = spec.enumValues ?? [];
       if (values.includes(v)) return v;

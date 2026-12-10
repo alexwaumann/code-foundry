@@ -942,7 +942,34 @@ async function* tracked<T>(name: string, src: AsyncIterable<T>, onOpen?: () => (
 }
 
 // An unknown path is the mux's 404 (http.NotFound), not the adapter's empty one.
-const rpc = connectNodeAdapter({ routes, fallback: (_req, res) => notFound(res as ServerResponse) });
+const adapter = connectNodeAdapter({
+  routes,
+  fallback: (_req, res) => {
+    notFound(res as ServerResponse);
+  },
+});
+
+/**
+ * A client that hung up ends its stream quietly, as the daemon's handler returns when Send
+ * fails. The adapter takes ECONNRESET for a hang-up (Aborted, not logged) but not EPIPE,
+ * which a write to a socket the client closed gets under load, and logs the stream as
+ * failed: it is told the same as ECONNRESET.
+ */
+function rpc(req: IncomingMessage, res: ServerResponse): void {
+  const hungUp = (err: unknown) => {
+    if (err instanceof Error && (err as NodeJS.ErrnoException).code === "EPIPE") (err as NodeJS.ErrnoException).code = "ECONNRESET";
+  };
+  res.prependListener("error", hungUp);
+  const write = res.write.bind(res) as (chunk: unknown, encoding: BufferEncoding, cb?: (err?: Error | null) => void) => boolean;
+  res.write = ((chunk: unknown, encoding: BufferEncoding | ((err?: Error | null) => void), cb?: (err?: Error | null) => void) => {
+    const done = typeof encoding === "function" ? encoding : cb;
+    return write(chunk, typeof encoding === "function" ? "binary" : encoding, (err) => {
+      hungUp(err);
+      done?.(err);
+    });
+  }) as typeof res.write;
+  adapter(req, res);
+}
 
 const allowHeaders = [...connectCors.allowedHeaders, "Authorization"].join(", ");
 const exposeHeaders = connectCors.exposedHeaders.join(", ");
@@ -1863,7 +1890,9 @@ const server = createServer((req, res) => {
       httpError(res, 403, `forbidden: ${DENIED}`);
       return;
     }
-    withScope(scope, () => rpc(req, res));
+    withScope(scope, () => {
+      rpc(req, res);
+    });
     return;
   }
   httpError(res, 401, "unauthorized", { "WWW-Authenticate": 'Bearer realm="code-foundry"' });

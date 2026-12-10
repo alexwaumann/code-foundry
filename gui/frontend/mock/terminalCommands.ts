@@ -51,6 +51,17 @@ function joinPath(dir: string, name: string): string {
   return `/${out.join("/")}`;
 }
 
+/**
+ * os.Stat(path).IsDir() on the mock's machine: a folder of the mock's tree or disk, one every
+ * Mac has, or a place inside a registered checkout (the mock's tree does not list a
+ * checkout folder by folder).
+ */
+export function isDir(world: World, path: string): boolean {
+  const kind = world.files?.kindAt(path);
+  if (kind !== undefined) return kind === "dir";
+  return SYSTEM_FOLDERS.has(path) || [...world.projects.values()].some((r) => [r.path, ...r.worktrees.map((w) => w.path)].some((root) => path === root || path.startsWith(`${root}/`)));
+}
+
 /** A fixture executable, or a file on the mock's disk (its mode is not modelled). */
 function executable(world: World, abs: string): boolean {
   const slash = abs.lastIndexOf("/");
@@ -66,9 +77,7 @@ function executable(world: World, abs: string): boolean {
 export function checkTerminalSpec(world: World, argv: readonly string[], cwd: string, env: readonly string[] = []): string {
   if (argv.length === 0 || argv[0] === "") throw new CommandError("invalid", "invalid terminal spec: empty argv");
   const dir = cwd || HOME;
-  // os.Stat follows a link; a checkout the mock's tree does not list folder by folder counts as there.
-  const isDir = SYSTEM_FOLDERS.has(dir) || world.files?.kindAt(dir) === "dir" || (world.files?.kindAt(dir) === undefined && [...world.projects.values()].some((r) => [r.path, ...r.worktrees.map((w) => w.path)].some((root) => dir === root || dir.startsWith(`${root}/`))));
-  if (!isDir) throw new CommandError("invalid", `invalid terminal spec: cwd ${goQuote(dir)} is not a directory`);
+  if (!isDir(world, dir)) throw new CommandError("invalid", `invalid terminal spec: cwd ${goQuote(dir)} is not a directory`);
   const name = argv[0] ?? "";
   if (name.includes("/")) {
     if (!executable(world, joinPath(dir, name))) throw new ConnectError(`start ${name}: fork/exec ${name}: no such file or directory`, Code.Internal);
@@ -547,7 +556,13 @@ export function terminalCommands(world: World): CommandEntry[] {
         let thread = a.id ?? "";
         if (!thread) {
           implicit(ctx, "id", "thread");
-          const p = focusedPane(st, ctx, "id", "thread");
+          // No focused pane (an empty space) reads the same as a pane whose tab has no thread.
+          let p: ReturnType<typeof focusedPane> | undefined;
+          try {
+            p = focusedPane(st, ctx, "id", "thread");
+          } catch {
+            p = undefined;
+          }
           const tab = p?.tabs?.find((t) => t.id === p.active);
           if (!tab?.thread) invalidArg("the focused tab belongs to no thread: name one");
           thread = tab.thread;
