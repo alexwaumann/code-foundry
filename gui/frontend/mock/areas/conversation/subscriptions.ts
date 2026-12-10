@@ -212,7 +212,11 @@ function prTarget(raw: string): string {
  * there (repeat and note updated). It fires at once when the target meets the condition
  * now; a one-shot that fired is not kept.
  */
-export function subscribe(world: World, req: Pick<SubscribeThreadRequest, "subscriberThreadId" | "targetThreadId" | "targetRunId" | "targetPullRequest" | "targetPlugin" | "targetAt" | "targetEvery" | "args" | "condition" | "repeat" | "note">) {
+export function subscribe(
+  world: World,
+  req: Pick<SubscribeThreadRequest, "subscriberThreadId" | "targetThreadId" | "targetRunId" | "targetPullRequest" | "targetPlugin" | "targetAt" | "targetEvery" | "args" | "condition" | "repeat" | "note">,
+  own: { group?: string; endsOnFinish?: boolean; beforeSend?: boolean } = {},
+) {
   const targets = [req.targetThreadId, req.targetRunId, req.targetPullRequest, req.targetPlugin].filter((t) => t.trim() !== "").length + (req.targetAt ? 1 : 0) + (req.targetEvery ? 1 : 0);
   if (targets !== 1) throw new CommandError("invalid", "invalid argument: give exactly one target: a thread, an action run, a pull request, a plugin's wake source or a timer");
   const subscriber = req.subscriberThreadId.trim();
@@ -266,7 +270,8 @@ export function subscribe(world: World, req: Pick<SubscribeThreadRequest, "subsc
     const t = world.threads.get(targetId);
     if (targetId === subscriber) throw new CommandError("unavailable", `failed precondition: thread ${targetId} cannot subscribe to itself`);
     if (!t) throw new CommandError("notfound", `target thread: thread not found: ${targetId}`);
-    if (t.archivedAt) throw new CommandError("unavailable", `failed precondition: thread ${targetId} is archived, so it will not change; unarchive it first`);
+    // Before a send (BeforeSend) an archived target is fine: the send unarchives it.
+    if (t.archivedAt && !own.beforeSend) throw new CommandError("unavailable", `failed precondition: thread ${targetId} is archived, so it will not change; unarchive it first`);
     const back = all.find((r) => r.subscriberThreadId === targetId && r.target === ThreadSubscriptionTarget.THREAD && r.targetId === subscriber && !(r.note ?? "").startsWith("waiting for its answer"));
     if (back) throw new CommandError("unavailable", `failed precondition: thread ${targetId} already subscribes to thread ${subscriber} (${back.id ?? ""}); subscribing back would wake them in a loop`);
   } else if (kind === ThreadSubscriptionTarget.ACTION_RUN) {
@@ -276,7 +281,17 @@ export function subscribe(world: World, req: Pick<SubscribeThreadRequest, "subsc
       throw new CommandError("notfound", `thread not found: action run ${targetId} (runs are remembered until the daemon stops)`);
     }
   }
-  const args = kind === ThreadSubscriptionTarget.PLUGIN ? { ...req.args } : {};
+  const args: Record<string, string> = kind === ThreadSubscriptionTarget.PLUGIN ? { ...req.args } : {};
+  // A wake group and a --notify subscription's end (SubscribeOptions.Group, endsOnFinish): thread targets, settled.
+  const group = checkGroup(own.group ?? "");
+  if (group !== "") {
+    if (kind !== ThreadSubscriptionTarget.THREAD || cond !== C.SETTLED) throw new CommandError("invalid", "invalid argument: a wake group takes a thread and the settled condition");
+    args.group = group;
+  }
+  if (own.endsOnFinish) {
+    if (kind !== ThreadSubscriptionTarget.THREAD || cond !== C.SETTLED || !repeat) throw new CommandError("invalid", "invalid argument: a notify subscription takes a thread, the settled condition and repeat");
+    args.until = "finished";
+  }
   const wakes = world.logs.listWakes(subscriber);
   const same = wakes.find((r) => r.target === kind && r.targetId === targetId && r.condition === cond && JSON.stringify(Object.entries(r.args ?? {}).sort()) === JSON.stringify(Object.entries(args).sort()));
   if (same) {
@@ -305,7 +320,8 @@ export function subscribe(world: World, req: Pick<SubscribeThreadRequest, "subsc
     note,
   };
   let fired = false;
-  if (kind === ThreadSubscriptionTarget.THREAD) {
+  // Unarmed before a send (subRec.meets): it waits for the turn the send starts.
+  if (kind === ThreadSubscriptionTarget.THREAD && !own.beforeSend) {
     const t = world.threadMsg(world.thread(targetId));
     const wait = { [C.SETTLED]: ThreadWaitCondition.SETTLED, [C.IDLE]: ThreadWaitCondition.IDLE, [C.ATTENTION]: ThreadWaitCondition.ATTENTION, [C.ERROR]: ThreadWaitCondition.ERROR, [C.DISCONNECTED]: ThreadWaitCondition.DISCONNECTED }[cond as number];
     fired = wait !== undefined && meets(wait, t);
@@ -317,6 +333,35 @@ export function subscribe(world: World, req: Pick<SubscribeThreadRequest, "subsc
   }
   world.logs.setWakes(subscriber, [...wakes, row]);
   return { subscription: row, existed: false, fired, warnings: [] as string[] };
+}
+
+/** checkGroup (subscriptions_group.go): a wake group's name is a label; "" for none. */
+function checkGroup(g: string): string {
+  if (g === "") return "";
+  const c = g.trim().toLowerCase();
+  if (!c || Array.from(c).length > 40 || !/^[a-z0-9\-_./]+$/.test(c)) throw new CommandError("invalid", `invalid argument: group ${goQuote(g.trim())}: letters, digits, -, _, . and / only`);
+  return c;
+}
+
+/** checkNotify (Manager.checkNotify): before a create with notify, the group's name and a creator that is not archived. */
+export function checkNotify(world: World, notify: boolean, group: string, creator: string): void {
+  if (!notify) return;
+  checkGroup(group);
+  if (creator === "") throw new CommandError("invalid", "invalid argument: notify needs created-by (the thread to wake)");
+  if (world.threads.get(creator)?.archivedAt) throw new CommandError("unavailable", `failed precondition: thread ${creator} is archived; it cannot be notified`);
+}
+
+/**
+ * notifyCreator (Manager.notifyCreator, CreateOptions.Notify): the creator subscribed to its
+ * new thread, settled and repeating, ending with the wake that says it finished unless
+ * repeat. The thread exists by now, so a refusal is only the daemon's log line.
+ */
+export function notifyCreator(world: World, creator: string, child: string, group: string, repeat: boolean): void {
+  try {
+    subscribe(world, { subscriberThreadId: creator, targetThreadId: child, targetRunId: "", targetPullRequest: "", targetPlugin: "", args: {}, condition: C.SETTLED, repeat: true, note: "" }, { group, endsOnFinish: !repeat });
+  } catch {
+    // Logged by the daemon (subscribe the creator to its new thread), not returned.
+  }
 }
 
 /** ThreadService.Unsubscribe (Manager.Unsubscribe): by id, or every subscription of a subscriber to a target. */

@@ -85,6 +85,9 @@ interface Step {
   hits: number;
   threadId: string;
   threadName: string;
+  /** A read's ordinals once done (from..to); 0 when it printed none. */
+  fromOrdinal?: number;
+  toOrdinal?: number;
 }
 
 interface Entry {
@@ -397,7 +400,7 @@ export class MockSearches {
   }
 
   private stepMsg(s: Step): StepInit {
-    return { index: s.index, kind: s.kind, done: s.done, failed: s.failed, text: s.text, query: s.query, hits: s.hits, threadId: s.threadId, threadName: s.threadName };
+    return { index: s.index, kind: s.kind, done: s.done, failed: s.failed, text: s.text, query: s.query, hits: s.hits, threadId: s.threadId, threadName: s.threadName, fromOrdinal: BigInt(s.fromOrdinal ?? 0), toOrdinal: BigInt(s.toOrdinal ?? 0) };
   }
 
   /** The entry as the daemon sends it: hits whose thread is gone left out, names now. */
@@ -565,7 +568,7 @@ export class MockSearches {
         step(r);
       });
       plan.push(() => {
-        step({ ...r, done: true, text: `Read ${read.name} · #1–#4` });
+        step({ ...r, done: true, text: `Read ${read.name} · #1–#4`, fromOrdinal: 1, toOrdinal: 4 });
       });
     }
     for (const h of found) {
@@ -814,7 +817,7 @@ export class MockSearches {
       // A read of the first hit's thread, so the summary says "read 1 thread".
       const read = e.hits[0];
       const name = read ? this.deps.thread(read.threadId)?.name : undefined;
-      if (read && name) e.steps.push({ index: 2, kind: AgentSearchStepKind.READ, done: true, failed: false, text: `Read ${name} · #1–#4`, query: "", hits: 0, threadId: read.threadId, threadName: name });
+      if (read && name) e.steps.push({ index: 2, kind: AgentSearchStepKind.READ, done: true, failed: false, text: `Read ${name} · #1–#4`, query: "", hits: 0, threadId: read.threadId, threadName: name, fromOrdinal: 1, toOrdinal: 4 });
       e.answer = answer;
       e.status = SearchStatus.DONE;
       e.finishedAt = new Date(now - agoMs + 21_000);

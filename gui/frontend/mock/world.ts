@@ -22,6 +22,10 @@ import { MockGitOps, type GitOpsEventInit, type InvokeOut, type ThreadLinkOut } 
 import { prDetailCall } from "./prDetail";
 import { prTaskCommand, type PrThreadDeps } from "./prTask";
 import { prThreadCommands } from "./prThreads";
+import { sendMessage, sendNext } from "./areas/conversation/messages";
+import { subscribe } from "./areas/conversation/subscriptions";
+import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
+import { ThreadSubscriptionCondition } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { GhWorld, ghEvent } from "./github";
 import type { MockFiles } from "./files";
 import { cloneExists } from "./clone";
@@ -5014,7 +5018,21 @@ export class World {
         this.logs.addNote(id, text);
       },
       startThread: (projectId, path, model, effort, text) => this.createThread(projectId, path, model, effort, { firstMessage: { text, attachments: [], composerText: "" } }),
-      send: (id, text) => Number(this.logs.send(id, text, []).ordinal ?? 0n),
+      // sendPRTaskTo: a task from another thread carries no reply wanted.
+      send: (id, text, by) => Number(sendMessage(this, { threadId: id, text, attachments: [], composerText: "", byThreadId: by, noNotify: false, reply: by && by !== id ? ReplyMark.NONE : ReplyMark.UNSPECIFIED }).ordinal ?? 0n),
+      forwardWake: (subscriber, target, note) => {
+        try {
+          const r = subscribe(this, { subscriberThreadId: subscriber, targetThreadId: target, targetRunId: "", targetPullRequest: "", targetPlugin: "", args: {}, condition: ThreadSubscriptionCondition.SETTLED, repeat: false, note }, { beforeSend: true });
+          return { made: r.existed ? "" : (r.subscription.id ?? "") };
+        } catch (err) {
+          // errMessage: the message without its code.
+          return { refused: (err instanceof Error ? err.message : String(err)).replace(/^(failed precondition|invalid argument|not found): /, "") };
+        }
+      },
+      dropWake: (id) => {
+        this.logs.removeWake(id);
+      },
+      sendNext: (caller, id, ordinal) => sendNext(this, caller, id, BigInt(ordinal)),
       focusThread: (id) => this.focusThread(id),
       defaults: () => this.threadDefaults(),
       failNext: this.gh.prDetails.failNext,

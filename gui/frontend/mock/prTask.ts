@@ -12,8 +12,9 @@
  * is forwarded as the daemon does (docs/notes/pr-task-forward.md): the task goes to the
  * owner (via hop by hop, a gone hop or a cycle sends to the thread itself), the thread
  * gets a "Sent to <owner>: <task> (#N)" note, and the result names it (viaThreadId). The
- * one wake when the owner settles is not mirrored: the mock has no thread.subscribe, so the
- * note and the result say nothing of a wake. POST /__mock/link-pr?…&up=1 copies a link up
+ * thread is subscribed, one-shot, to the owner settling from the task, before the send
+ * (unarmed: it waits for the send's turn); when it cannot be, the note and the result say
+ * why it will not be woken. POST /__mock/link-pr?…&up=1 copies a link up
  * the creator chain with via. A project whose origin is not a github.com URL is never
  * refused as a clone (unrecognisedClone): the mock's projects carry no origin path.
  *
@@ -25,7 +26,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { PROJECTS, cloneExists } from "./clone";
-import { given } from "./invoke";
+import { callerThread, given } from "./invoke";
 
 /** pr.task's kinds, as the daemon's PRTaskKinds. */
 export const PR_TASK_KINDS = ["checks", "review", "conversations", "conflicts", "behind", "review-request"] as const;
@@ -96,8 +97,14 @@ export interface PrTaskDeps {
   addNote(id: string, text: string): void;
   /** Starts a thread with prompt as its first message (no focus). */
   startThread(projectId: string, path: string, model: string, effort: string, prompt: string): { id: string; name: string; createdBy: string };
-  /** thread.send's path; the message item's ordinal. */
-  send(id: string, text: string): number;
+  /** thread.send's path, from thread by ("" for the user); the message item's ordinal. */
+  send(id: string, text: string, by: string): number;
+  /** A forward's wake (SubscribeThreadRequest with before_send): the subscription made ("" when one existed), or why there is none. */
+  forwardWake(subscriber: string, target: string, note: string): { made: string } | { refused: string };
+  /** Unsubscribe by id. */
+  dropWake(id: string): void;
+  /** sendNext: what the caller does next about message ordinal of thread id. */
+  sendNext(caller: string, id: string, ordinal: number): string;
   focusThread(id: string): void;
   defaults(): { model: string; effort: string };
   /** POST /__mock/gh/pr-fail and pr-delay. */
@@ -205,9 +212,13 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       const cross = pr.isCrossRepository ?? false;
       // GitHub's current name for the repository; clones match it too.
       const canon = pr.repoSlug || slug;
-      const prompt = (followUp: boolean, from = ""): string => {
+      // prTaskBy: from a thread's CLI, the message is that thread's.
+      const by = ctx?.activeView ? "" : callerThread(ctx);
+      const prompt = (followUp: boolean, from = "", noWake = false): string => {
         const lead = followUp ? `Follow-up task: ${LEADS[kind].charAt(0).toLowerCase()}${LEADS[kind].slice(1)}` : LEADS[kind];
-        const forwarded = from ? ` The user sent this task from thread \`${from}\`.` : "";
+        // forwardedLine.
+        const who = ctx?.activeView ? "The user sent this task" : "This task was sent";
+        const forwarded = from ? ` ${who} from thread \`${from}\`, which has this PR through you${noWake ? "." : "; it is woken with your last message when you finish."}` : "";
         return `${lead} PR \`${canon}#${String(n)}\` (branch \`${head}\`).${forwarded}`;
       };
 
@@ -219,12 +230,30 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         const ownerId = linkOwner(t.id, [slug, canon], n, (id) => d.thread(id)?.linkedPullRequests);
         const owner = ownerId === t.id ? undefined : d.thread(ownerId);
         const to = owner ?? t;
-        const ordinal = d.send(to.id, prompt(true, owner ? label(t) : ""));
-        if (owner) d.addNote(t.id, `Sent to ${label(owner)}: ${TITLES[kind]} (#${String(n)})`);
+        // forwardPRTask: the sender subscribed to the owner settling from the task, before the send.
+        let noWake = "";
+        let made = "";
+        if (owner) {
+          const w = d.forwardWake(t.id, owner.id, `pr.task forwarded from you: ${TITLES[kind]} on ${canon}#${String(n)}`);
+          if ("refused" in w) noWake = w.refused;
+          else made = w.made;
+        }
+        let ordinal: number;
+        try {
+          ordinal = d.send(to.id, prompt(true, owner ? label(t) : "", noWake !== ""), by);
+        } catch (err) {
+          if (made) d.dropWake(made);
+          throw err;
+        }
+        if (owner && !noWake && ordinal <= 0) {
+          if (made) d.dropWake(made);
+          noWake = "the send did not say which message to wait for";
+        }
+        if (owner) d.addNote(t.id, `Sent to ${label(owner)}: ${TITLES[kind]} (#${String(n)})${noWake ? `; it will not wake this thread: ${noWake}` : ""}`);
         const result: PrTaskResult = { threadId: to.id, ...(owner ? { viaThreadId: t.id } : {}), sent: true, ...(ordinal > 0 ? { ordinal } : {}) };
-        // sendNext: the mock's caller has no subscription that the answer would meet.
-        const next = ordinal > 0 ? ` (#${String(ordinal)}); wait with: code-foundry thread wait ${to.id} --after ${String(ordinal)}` : "";
-        return { message: `Sent to ${label(to)}${owner ? ` for ${label(t)}` : ""}${next}`, resultJson: JSON.stringify(result) };
+        const next = ordinal > 0 ? ` (#${String(ordinal)}); ${d.sendNext(callerThread(ctx), to.id, ordinal)}` : "";
+        const why = noWake ? `; ${label(t)} will not be woken: ${noWake}` : "";
+        return { message: `Sent to ${label(to)}${owner ? ` for ${label(t)}` : ""}${next}${why}`, resultJson: JSON.stringify(result) };
       }
 
       // A new thread on the head (checkedOutIn: a same-repository head by branch name, a
