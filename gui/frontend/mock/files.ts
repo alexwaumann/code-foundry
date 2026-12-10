@@ -725,7 +725,7 @@ export class MockFiles {
   }
 
   /** What a checkout's search listing (mock/textSearch.ts listedAt) has at abs: its text, a folder, or nothing. */
-  listedAt: (abs: string) => string | "dir" | null = () => null;
+  listedAt: (abs: string) => { text: string } | "dir" | null = () => null;
 
   /** The file on disk now, fixtures first, then a changed file's generated contents, then a file the search listing names. */
   private onDisk(abs: string): Entry | undefined {
@@ -734,7 +734,7 @@ export class MockFiles {
     const c = this.changed(abs);
     if (!c) {
       const listed = this.listedAt(systemReal(abs));
-      return typeof listed === "string" && listed !== "dir" ? text(listed) : undefined;
+      return listed && listed !== "dir" ? text(listed.text) : undefined;
     }
     if (c.file.status === "D") return undefined;
     if (c.file.binary) return { data: PNG, mime: "image/png", binary: true };

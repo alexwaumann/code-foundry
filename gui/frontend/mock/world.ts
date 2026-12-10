@@ -4487,8 +4487,13 @@ export class World {
           if (ran.end === 0) out += prompt(t.liveCwd);
           else {
             const live = () => t.state === TerminalState.RUNNING;
-            for (const step of ran.steps.filter((x) => x.at > 0)) setTimeout(() => live() && play(step), step.at);
-            setTimeout(() => live() && this.output(t, prompt(t.liveCwd)), ran.end);
+            for (const step of ran.steps.filter((x) => x.at > 0))
+              setTimeout(() => {
+                if (live()) play(step);
+              }, step.at);
+            setTimeout(() => {
+              if (live()) this.output(t, prompt(t.liveCwd));
+            }, ran.end);
           }
         }
       } else if (ch === "\x7f") {
