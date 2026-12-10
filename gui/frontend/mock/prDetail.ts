@@ -249,6 +249,8 @@ export interface PrDetailHooks {
   publishGh: (e: GhEventInit) => void;
   /** The summary of a pull request the dashboards or branches list. */
   findPr: (slug: string, number: number) => PrInit | undefined;
+  /** Whether GitHub has the repository: one a dashboard lists a pull request of, or a project's origin. */
+  hasRepo?: (slug: string) => boolean;
   /** A new pull request authored by the viewer (a revert): add it to the dashboard. */
   addAuthored: (pr: PrInit) => void;
   /**
@@ -734,6 +736,8 @@ export class PrDetailWorld {
     let d = this.details.get(k);
     if (!d) {
       const pr = this.h.findPr(slug, number);
+      // GitHub resolves the repository before the pull request.
+      if (!pr && this.h.hasRepo && !this.h.hasRepo(slug)) throw new PrDetailError("not_found", `not found on github: Could not resolve to a Repository with the name '${fullKeyOf(slug, number)}'.`);
       if (!pr) throw prNotFound(number);
       d = this.fromSummary(pr);
       this.details.set(k, d);
@@ -1388,7 +1392,14 @@ export class PrDetailWorld {
   /** GetPullRequest (gh.Store.PullRequest): the summary and its head's checks, from the detail. */
   pullRequest(slug: string, number: number) {
     this.h.count("GetPullRequest");
-    const d = this.detailOf(slug, number);
+    let d: DetailInit;
+    try {
+      d = this.detailOf(slug, number);
+    } catch (e) {
+      // Store.PullRequest passes GitHub's answer on as is: a null part beside its error is a PartialError.
+      if (e instanceof PrDetailError && e.message.startsWith("not found on github: ")) throw new PrDetailError(e.code, `partial result: ${e.message}`);
+      throw e;
+    }
     const pr: Partial<PrInit> = { ...(d.pullRequest as Partial<PrInit> | undefined), repoSlug: d.pullRequest?.repoSlug || slug.trim().toLowerCase() };
     return { pullRequest: pr, checks: d.checks ?? [], fetchedAt: d.fetchedAt, lastError: "" };
   }
