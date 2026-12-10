@@ -23,7 +23,7 @@ import { prDetailCall } from "./prDetail";
 import { prTaskCommand, type PrThreadDeps } from "./prTask";
 import { prThreadCommands } from "./prThreads";
 import { sendMessage, sendNext } from "./areas/conversation/messages";
-import { subscribe } from "./areas/conversation/subscriptions";
+import { firePlugin, pullRequestChanged, runFinished, subscribe } from "./areas/conversation/subscriptions";
 import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionCondition } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { GhWorld, ghEvent } from "./github";
@@ -1029,7 +1029,11 @@ export class World {
   readonly backdrops = new MockBackdrops(this.settings);
   /** Actions and their runs (mock/actions.ts); terminal runs are kind=action terminals here. */
   readonly actions = new MockActions({
-    publish: (v) => this.events.publish({ source: EventSource.ACTION, event: { event: { case: "action", value: v } } }),
+    publish: (v) => {
+      this.events.publish({ source: EventSource.ACTION, event: { event: { case: "action", value: v } } });
+      // The daemon hands every run_finished to the thread store (ActionRunFinished).
+      if (v.event?.case === "runFinished") runFinished(this, v.event.value.runId ?? "");
+    },
     projects: () => [...this.projects.values()].map((r) => ({ id: r.id, name: r.name, worktrees: r.worktrees.map((w) => w.path) })),
     thread: (id) => {
       const s = this.threads.get(id);
@@ -1090,6 +1094,7 @@ export class World {
       },
       withdrawAll: (source) => this.notifications.withdrawAll(source),
     },
+    fireWake: (plugin, display, source, match, title, payload) => firePlugin(this, plugin, display, source, match, title, payload),
     endWakes: (plugin, display, why) => {
       let n = 0;
       for (const t of this.threads.values()) {
@@ -1245,6 +1250,8 @@ export class World {
     (e) => {
       this.events.publish(ghEvent(e));
       if (e.event?.case === "dashboardUpdated" || e.event?.case === "branchPullRequestsUpdated") this.scheduleBranchLinks();
+      // startWakePullRequests: every PullRequestChanged goes to the thread store's subscriptions.
+      if (e.event?.case === "pullRequestChanged") pullRequestChanged(this, e.event.value);
     },
     (e) => this.projectEvents.publish(e),
     { setting: (key) => this.settings.value(key), projects: () => [...this.projects.values()] },
@@ -4066,7 +4073,7 @@ export class World {
       // A thread.move queued mid-turn: it lands once the turn ended (World.moveThread).
       if (s.landMove && s.status !== ThreadStatus.BUSY && --s.moveIn <= 0) s.landMove();
       // maybeReseed: a pending reseed stops Claude once nothing holds it (no turn, no open request, started).
-      if (s.reseedPending && s.state === ThreadState.CONNECTED && s.status !== ThreadStatus.BUSY && !/^(permission|question):/.test(s.statusReason)) {
+      if (s.reseedPending && s.state === ThreadState.CONNECTED && !this.logs.isRestarting(s.id) && s.status !== ThreadStatus.BUSY && !/^(permission|question):/.test(s.statusReason)) {
         s.reseedPending = false;
         this.stopThread(s.id, "reseed", 0);
         continue;

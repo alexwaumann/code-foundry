@@ -234,6 +234,9 @@
  *        with failing checks on no dashboard, #139 awaiting the viewer's review); its commands
  *        are pr.merge, pr.revert, pr.review.request, pr.review, pr.comment and pr.refresh
  *        ("SubmitPullRequestReview" and "AddPullRequestComment" count in /__mock/gh/calls)
+ *   POST /__mock/gh/pr-checks?repo=o/r&number=145&state=success|failure|pending[&passed=&failed=&pending=]   (a poll saw
+ *        the head's checks change: pull_request_changed with a checks change, which fires the wake subscriptions it meets;
+ *        counts default to 3 passed, plus 1 failed for failure, or 4 pending for pending)
  *   POST /__mock/gh/pr-stale?repo=o/r&number=145&ms=800&body=…   (the next read of the detail is a stale
  *        copy, refreshing; the fetch lands ms later, adding body to the description; ms=-1: never)
  *   POST /__mock/gh/dashboard-cold            (GetDashboard as a daemon before its first poll, until
@@ -310,7 +313,7 @@ import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/code
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { FilesystemService } from "../src/gen/codefoundry/v1/filesystem_pb";
 import { PageService } from "../src/gen/codefoundry/v1/page_pb";
-import { GhService } from "../src/gen/codefoundry/v1/gh_pb";
+import { CheckRollupState, GhService } from "../src/gen/codefoundry/v1/gh_pb";
 import { HealthService } from "../src/gen/codefoundry/v1/health_pb";
 import { ProjectService } from "../src/gen/codefoundry/v1/project_pb";
 import { RemovedThreadSchema, ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
@@ -1588,6 +1591,22 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       // A poll saw a new comment on a pull request with a detail: pull_request_detail_updated.
       const ok = world.gh.prDetails.addComment(q.get("repo") ?? "alexwaumann/code-foundry", Number(q.get("number") ?? "145"), q.get("body") ?? "New comment");
       json(res, ok ? 200 : 404, { ok });
+      break;
+    }
+    case "POST /__mock/gh/pr-checks": {
+      const state = ({ success: CheckRollupState.SUCCESS, failure: CheckRollupState.FAILURE, pending: CheckRollupState.PENDING } as Record<string, CheckRollupState>)[q.get("state") ?? ""];
+      const repo = q.get("repo") ?? "alexwaumann/code-foundry";
+      const number = Number(q.get("number") ?? "145");
+      const pr = world.gh.findPr(repo, number);
+      if (state === undefined || !pr) {
+        json(res, 404, { ok: false });
+        break;
+      }
+      const count = (k: string, d: number) => Number(q.get(k) ?? d);
+      const st = q.get("state");
+      const [passed, failed, pending] = [count("passed", st === "pending" ? 0 : 3), count("failed", st === "failure" ? 1 : 0), count("pending", st === "pending" ? 4 : 0)];
+      world.gh.mark(repo, number, { checks: { state, total: passed + failed + pending, passed, failed, pending, skipped: 0 } });
+      json(res, 200, { ok: true });
       break;
     }
     case "POST /__mock/gh/pr-stale": {

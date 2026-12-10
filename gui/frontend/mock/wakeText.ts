@@ -12,14 +12,15 @@
  * its siblings. A subscriber gets at most 60 wakes an hour (WakeLimit): past it a wake is
  * dropped and, once per hour, the subscriber needs attention ("wake limit") with a note.
  *
- * Not modelled (no git or poller behind the mock): a thread wake's checkouts, a lead's
- * wakes held while its workers run (subscriptions_hold.go), wake groups held for their
- * members, and the siblings count's "current request" cut (every live child counts).
+ * A settled wake about a lead whose workers still run is held until its team settled
+ * (subscriptions_hold.go); a group member's plain settle is held until none of its group
+ * works (subscriptions_group.go). A thread wake's checkouts are read from the mock's
+ * worktrees as git would answer (checkoutfacts.go).
  */
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { MessageDelivery, MessageOrigin, ThreadRequestState, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadKind, ThreadReportStatus, ThreadState, ThreadStatus, type ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { ThreadSubscriptionCondition as C } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
+import { ThreadSubscriptionCondition as C, ThreadSubscriptionTarget } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { WakeInit } from "./wakes";
 import type { World } from "./world";
@@ -254,7 +255,8 @@ export function runWake(sub: WakeInit, run: WakeRun, at: Date): WakeMessage {
   return wakeMessage(`Action ${goQuoteStr(run.actionName || run.actionId)} run ${run.id} finished with exit ${String(run.exitCode)}.`, p);
 }
 
-/** A pull request as a wake has it (wakePR); what the mock knows of it. */
+
+/** A pull request as a wake has it (PullRequestInfo): the GitHub mock's row. */
 export interface WakePR {
   slug: string;
   number: number;
@@ -265,50 +267,134 @@ export interface WakePR {
   headRef: string;
   draft: boolean;
   reviewDecision: string;
-  checks: { state: string; total: number; passed: number; failed: number; pending: number; skipped: number };
+  checks: WakeChecks;
   reviews: number;
   comments: number;
   reviewRequests: string[];
+  latestReviews: { author: string; state: string; submittedAt?: Date }[];
   mergedAt?: Date;
 }
 
-/** prWake (subscriptions_pr_wake.go) fired at subscribe time or by a scripted fire: no changes. */
-export function prWake(sub: WakeInit, p: WakePR, at: Date): WakeMessage {
-  const ck = p.checks;
-  let what: string;
-  switch (sub.condition) {
-    case C.CHECKS_DONE:
-      what = `checks done (${String(ck.passed)} passed, ${String(ck.failed)} failed${ck.skipped > 0 ? `, ${String(ck.skipped)} skipped` : ""})`;
+/** PRChecks. */
+export interface WakeChecks {
+  state: string;
+  total: number;
+  passed: number;
+  failed: number;
+  pending: number;
+  skipped: number;
+}
+
+/** PullRequestChange: one change a poll saw, its kind as the store names it ("checks", "merged", …). */
+export interface WakePRChange {
+  kind: string;
+  oldState: string;
+  newState: string;
+  oldHeadSha: string;
+  newHeadSha: string;
+  oldChecks: WakeChecks;
+  newChecks: WakeChecks;
+  oldReviewDecision: string;
+  newReviewDecision: string;
+  oldCount: number;
+  newCount: number;
+  requested: string[];
+  viewerRequested: boolean;
+  oldDraft: boolean;
+  newDraft: boolean;
+  oldTitle: string;
+  newTitle: string;
+}
+
+/** wakePRChangeOf: only the fields of its kind. */
+function changeJson(c: WakePRChange): Record<string, unknown> {
+  const w: Record<string, unknown> = { kind: c.kind };
+  switch (c.kind) {
+    case "merged":
+    case "closed":
+    case "reopened":
+      Object.assign(w, { old_state: c.oldState, new_state: c.newState });
       break;
-    case C.CHECKS_PASSED:
-      what = `checks passed (${String(ck.passed)}/${String(ck.total)})`;
+    case "head_pushed":
+      Object.assign(w, { old_head_sha: c.oldHeadSha, new_head_sha: c.newHeadSha });
       break;
-    case C.CHECKS_FAILED:
-      what = `checks failed (${String(ck.failed)} failed, ${String(ck.passed)} passed, ${String(ck.pending)} pending)`;
+    case "checks":
+      Object.assign(w, { old_checks: c.oldChecks, new_checks: c.newChecks });
       break;
-    case C.REVIEW:
-      what = `the review decision changed to ${p.reviewDecision || "none"}`;
+    case "review_decision":
+      Object.assign(w, { old_review_decision: c.oldReviewDecision, new_review_decision: c.newReviewDecision });
       break;
-    case C.COMMENT:
-      what = `0 new comments (${String(p.comments)} in all)`;
+    case "reviews":
+    case "comments":
+      Object.assign(w, { old_count: c.oldCount, new_count: c.newCount });
       break;
-    case C.REVIEW_REQUESTED:
-      what = "a review was requested";
+    case "review_requested":
+      Object.assign(w, { requested: [...c.requested], viewer_requested: c.viewerRequested });
       break;
-    case C.HEAD_PUSHED:
-      what = "new commits were pushed (head  → )";
+    case "draft":
+      Object.assign(w, { old_draft: c.oldDraft, new_draft: c.newDraft });
       break;
-    case C.MERGED:
-      what = "merged";
+    case "title":
+      Object.assign(w, { old_title: c.oldTitle, new_title: c.newTitle });
       break;
-    case C.CLOSED:
-      what = "closed without merging";
-      break;
-    default:
-      what = "changed ()";
   }
+  return w;
+}
+
+const shortSha = (s: string) => (s.length > 7 ? s.slice(0, 7) : s || "none");
+
+/** prWhat. */
+function prWhat(c: C | undefined, p: WakePR, changes: readonly WakePRChange[]): string {
+  const find = (k: string) => changes.find((x) => x.kind === k);
+  const ck = p.checks;
+  switch (c) {
+    case C.CHECKS_DONE:
+      return `checks done (${String(ck.passed)} passed, ${String(ck.failed)} failed${ck.skipped > 0 ? `, ${String(ck.skipped)} skipped` : ""})`;
+    case C.CHECKS_PASSED:
+      return `checks passed (${String(ck.passed)}/${String(ck.total)})`;
+    case C.CHECKS_FAILED:
+      return `checks failed (${String(ck.failed)} failed, ${String(ck.passed)} passed, ${String(ck.pending)} pending)`;
+    case C.REVIEW: {
+      if (!find("reviews")) return `the review decision changed to ${p.reviewDecision || "none"}`;
+      const detail: string[] = [];
+      let latest: WakePR["latestReviews"][number] | undefined;
+      for (const r of p.latestReviews) if (!latest?.state || (r.submittedAt?.getTime() ?? 0) > (latest.submittedAt?.getTime() ?? 0)) latest = r;
+      if (latest?.state) detail.push(`${latest.state} by ${latest.author || "none"}`);
+      if (p.reviewDecision && p.reviewDecision !== (latest?.state ?? "")) detail.push(`review decision ${p.reviewDecision}`);
+      return detail.length === 0 ? "a review was submitted" : `a review was submitted (${detail.join("; ")})`;
+    }
+    case C.COMMENT: {
+      const ch = find("comments");
+      const n = (ch?.newCount ?? 0) - (ch?.oldCount ?? 0);
+      return n === 1 ? `a new comment (${String(ch?.newCount ?? 0)} in all)` : `${String(n)} new comments (${String(ch?.newCount ?? 0)} in all)`;
+    }
+    case C.REVIEW_REQUESTED: {
+      const ch = find("review_requested");
+      let who = [...(ch?.requested ?? [])];
+      if (ch?.viewerRequested && who.length === 0) who = ["you"];
+      return who.length === 0 ? "a review was requested" : `a review was requested from ${who.join(", ")}`;
+    }
+    case C.HEAD_PUSHED: {
+      const ch = find("head_pushed");
+      return `new commits were pushed (head ${shortSha(ch?.oldHeadSha ?? "")} → ${shortSha(ch?.newHeadSha ?? "")})`;
+    }
+    case C.MERGED:
+      return "merged";
+    case C.CLOSED:
+      return "closed without merging";
+  }
+  return `changed (${changes.map((x) => x.kind).join(", ")})`;
+}
+
+/** prWakeTitle. */
+function prWakeTitle(c: C | undefined, p: WakePR, changes: readonly WakePRChange[]): string {
   let who = `Pull request ${p.slug}#${String(p.number)}`;
   if (p.title) who += ` ${goQuoteStr(oneLine(p.title, MAX_HEADER_SUMMARY))}`;
+  return `${who}: ${prWhat(c, p, changes)}.`;
+}
+
+/** prPayload. */
+function prPayload(sub: WakeInit, p: WakePR, changes: readonly WakePRChange[], at: Date, ended = false): Record<string, unknown> {
   const payload: Record<string, unknown> = { kind: "pull_request", subscription_id: sub.id ?? "" };
   if (sub.note) payload.note = sub.note;
   Object.assign(payload, {
@@ -327,13 +413,38 @@ export function prWake(sub: WakeInit, p: WakePR, at: Date): WakeMessage {
       checks: p.checks,
       reviews: p.reviews,
       comments: p.comments,
-      review_requests: p.reviewRequests,
-      latest_reviews: [],
+      review_requests: [...p.reviewRequests],
+      latest_reviews: p.latestReviews.map((r) => ({ author: r.author, state: r.state, submitted_at: wakeTime(r.submittedAt) })),
       merged_at: wakeTime(p.mergedAt),
     },
-    changes: [],
+    changes: changes.map(changeJson),
   });
-  return wakeMessage(`${who}: ${what}.`, payload);
+  if (ended) payload.ended = true;
+  return payload;
+}
+
+/** prWake (subscriptions_pr_wake.go): the changes that fired it, none when it fired as the pull request already was. */
+export function prWake(sub: WakeInit, p: WakePR, at: Date, changes: readonly WakePRChange[] = []): WakeMessage {
+  return wakeMessage(prWakeTitle(sub.condition, p, changes), prPayload(sub, p, changes, at));
+}
+
+/** prEndedWake (subscriptions_cannot_fire.go): merged or closed, so the subscription's condition can no longer fire. */
+export function prEndedWake(sub: WakeInit, p: WakePR, changes: readonly WakePRChange[], at: Date): WakeMessage {
+  const closed = p.state === "closed";
+  const what = prWakeTitle(closed ? C.CLOSED : C.MERGED, p, []).replace(/\.$/, "");
+  return wakeMessage(`${what}, so ${conditionName(sub.condition)} can no longer fire and the subscription ended.${closed ? " Subscribe again if it reopens." : ""}`, prPayload(sub, p, changes, at, true));
+}
+
+/** pluginWake (subscriptions_plugin.go): `<display>: <source> — <title>`. */
+export function pluginWake(sub: WakeInit, display: string, title: string, payload: unknown, at: Date): WakeMessage {
+  const id = sub.targetId ?? "";
+  const i = id.indexOf("/");
+  const [plugin, source] = i < 0 ? [id, ""] : [id.slice(0, i), id.slice(i + 1)];
+  const p: Record<string, unknown> = { kind: "plugin", subscription_id: sub.id ?? "" };
+  if (sub.note) p.note = sub.note;
+  const args = Object.fromEntries(Object.entries(sub.args ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  Object.assign(p, { plugin, source, args, title, payload: payload ?? null, fired_at: wakeTime(at) });
+  return wakeMessage(`${display || plugin}: ${source} — ${oneLine(title, MAX_HEADER_SUMMARY)}`, p);
 }
 
 // --- thread wakes ---
@@ -355,6 +466,20 @@ function idleNow(t: ThreadInit): boolean {
       return t.state === ThreadState.DISCONNECTED;
   }
   return false;
+}
+
+/** thread.Meets(CondSettled). */
+const settledNow = (t: ThreadInit) => idleNow(t) || t.status === ThreadStatus.NEEDS_ATTENTION;
+
+/** shownWaiting (waiting.go): idle with a waiting reason, on threads, subagents or shells of its own. */
+const shownWaiting = (t: ThreadInit) => t.status === ThreadStatus.IDLE && ((t.statusReason ?? "") === "waiting" || (t.statusReason ?? "").startsWith("waiting on "));
+
+/** requestKey: the pending request a running thread waits on; "" for none. */
+export function requestKey(t: ThreadInit): string {
+  const r = t.statusReason ?? "";
+  if (t.status !== ThreadStatus.NEEDS_ATTENTION || t.state === ThreadState.DISCONNECTED || t.state === ThreadState.CLOSING) return "";
+  if (!r.startsWith("permission:") && !r.startsWith("question:")) return "";
+  return t.pending?.requestId || r;
 }
 
 /** lastTurn: when the latest turn started and ended (0 while it runs), and its last reply. */
@@ -384,6 +509,22 @@ function lastTurn(items: readonly ItemInit[]): { started: number; ended: number;
 function itemsUntil(items: readonly ItemInit[], at: number): readonly ItemInit[] {
   const i = items.findIndex((it) => it.payload?.case === "userMessage" && !it.parentToolUseId && Math.floor(ms(it.createdAt)) > at);
   return i < 0 ? items : items.slice(0, i);
+}
+
+/**
+ * handledThrough (handled.go, Thread.HandledThrough): the highest ordinal of a top-level
+ * message Claude took in (not queued) that a top-level turn end came after; 0 for none.
+ */
+export function handledThrough(items: readonly ItemInit[]): number {
+  let taken = 0;
+  let handled = 0;
+  for (const it of items) {
+    if (it.parentToolUseId) continue;
+    const p = it.payload;
+    if (p?.case === "userMessage" && !p.value.queued && p.value.delivery !== MessageDelivery.UNSENT) taken = Math.max(taken, Number(it.ordinal ?? 0n));
+    else if (p?.case === "turnEnd") handled = Math.max(handled, taken);
+  }
+  return handled;
 }
 
 function cutMessage(s: string): string {
@@ -451,11 +592,33 @@ interface Children {
   total: number;
 }
 
+interface Sibling {
+  id: string;
+  name: string;
+}
+
 interface Siblings {
   settled: number;
   total: number;
-  working: { id: string; name: string }[];
+  working: Sibling[];
   pending: { id: string; name: string; reason: string }[];
+  /** Children archived while their group waited, by someone other than the subscriber (archive_group.go). */
+  archived?: Sibling[];
+}
+
+/** CheckoutFacts (checkoutfacts.go): one checkout as git has it, its fields in the JSON's order. */
+interface CheckoutFacts {
+  project?: string;
+  path: string;
+  branch?: string;
+  head?: string;
+  pushed: boolean;
+  unpushed?: number;
+  uncommitted?: number;
+  base?: string;
+  files?: number;
+  added?: number;
+  deleted?: number;
 }
 
 interface Detail {
@@ -467,6 +630,9 @@ interface Detail {
   siblings?: Siblings;
   startedAt: number;
   endedAt: number;
+  checkouts: CheckoutFacts[];
+  /** Members of its group archived while it waited (a released wake's). */
+  archived: Sibling[];
 }
 
 /** A thread wake as it fired: the subscription, the target as it was, when. */
@@ -475,6 +641,8 @@ interface Part {
   t: ThreadInit;
   at: number;
   d: Detail;
+  /** Its group let it go (subscriptions_group.go). */
+  released?: boolean;
 }
 
 const REPORT_NAMES: Partial<Record<ThreadReportStatus, string>> = { [ThreadReportStatus.DONE]: "done", [ThreadReportStatus.BLOCKED]: "blocked" };
@@ -492,7 +660,7 @@ const daemonReport = (t: ThreadInit) => reportName(t.reportStatus) === "finished
 function detailOf(t: ThreadInit, items: readonly ItemInit[], children: Children): Detail {
   const lt = lastTurn(items);
   const idle = idleNow(t);
-  const d: Detail = { children, staleReport: false, silent: false, lastMessage: "", startedAt: lt.started, endedAt: 0 };
+  const d: Detail = { children, staleReport: false, silent: false, lastMessage: "", startedAt: lt.started, endedAt: 0, checkouts: [], archived: [] };
   if (idle && lt.started > 0 && lt.ended >= lt.started) d.endedAt = lt.ended;
   d.staleReport = hasReport(t) && tms(t.reportAt) < Math.floor(lt.started);
   if (idle) {
@@ -502,6 +670,70 @@ function detailOf(t: ThreadInit, items: readonly ItemInit[], children: Children)
   const reason = t.statusReason ?? "";
   if (t.status === ThreadStatus.NEEDS_ATTENTION && (reason.startsWith("permission:") || reason.startsWith("question:"))) d.pending = pendingOf(t, items);
   return d;
+}
+
+/**
+ * wakeCheckouts with gitCheckoutFacts over the mock's worktrees: those made for the thread,
+ * and any other with work in it. Head is the short commit; pushed and unpushed count against
+ * origin's branch (its upstream) or, before the first push, the base; uncommitted counts the
+ * changed and untracked files; the diff against the base is the worktree detail's committed files.
+ */
+function checkoutFactsOf(world: World, id: string): CheckoutFacts[] {
+  const s = world.threads.get(id);
+  if (!s) return [];
+  const out: CheckoutFacts[] = [];
+  for (const c of world.checkoutsOf(s)) {
+    if (!c.git || c.missing || !c.path) continue;
+    const project = world.projects.get(c.projectId);
+    const wt = project?.worktrees.find((w) => w.path === c.path);
+    if (!project || !wt?.head) continue; // no commit: git fails, no facts
+    const st = wt.status;
+    const branch = wt.detached ? "" : wt.branch;
+    const base = st.baseRef === `origin/${project.defaultBranch}` ? st.baseRef : "";
+    let pushed = false;
+    let unpushed = 0;
+    if (branch && st.upstream === `origin/${branch}`) [unpushed, pushed] = [st.ahead, st.ahead === 0];
+    else if (base) unpushed = st.baseAhead ?? 0;
+    const uncommitted = st.staged + st.modified + st.untracked + (st.conflicted ?? 0);
+    let [files, added, deleted] = [0, 0, 0];
+    if (base) {
+      for (const f of world.gh.details.get(c.path)?.files ?? []) {
+        if (f.uncommitted) continue;
+        files++;
+        added += f.added ?? 0;
+        deleted += f.deleted ?? 0;
+      }
+    }
+    if (!c.worktreeMode && files === 0 && unpushed === 0 && uncommitted === 0) continue;
+    out.push({
+      ...(c.projectName ? { project: c.projectName } : {}),
+      path: c.path,
+      ...(branch ? { branch } : {}),
+      head: wt.head.slice(0, 7),
+      pushed,
+      ...(unpushed ? { unpushed } : {}),
+      ...(uncommitted ? { uncommitted } : {}),
+      ...(base ? { base } : {}),
+      ...(files ? { files } : {}),
+      ...(added ? { added } : {}),
+      ...(deleted ? { deleted } : {}),
+    });
+  }
+  return out;
+}
+
+const counted = (n: number, what: string) => (n === 1 ? `1 ${what}` : `${String(n)} ${what}s`);
+
+/** CheckoutFacts.text. */
+function checkoutText(c: CheckoutFacts): string {
+  let b = c.branch ? `branch ${c.branch} at ${c.head ?? ""}` : `detached at ${c.head ?? ""}`;
+  if (c.pushed) b += ", pushed";
+  else if ((c.unpushed ?? 0) > 0) b += `, NOT pushed (${counted(c.unpushed ?? 0, "commit")})`;
+  else b += ", not pushed";
+  if ((c.uncommitted ?? 0) > 0) b += `, ${counted(c.uncommitted ?? 0, "uncommitted file")}`;
+  if (c.base) b += (c.files ?? 0) === 0 ? `, no changes against ${c.base}` : `, ${counted(c.files ?? 0, "file")} (+${String(c.added ?? 0)} -${String(c.deleted ?? 0)}) against ${c.base}`;
+  if (c.project) b += `, project ${c.project}`;
+  return `${b}, in ${c.path}`;
 }
 
 function quotedReport(t: ThreadInit, d: Detail): boolean {
@@ -580,6 +812,7 @@ function payloadOf(p: Part): Record<string, unknown> {
     thread.report = { status: reportName(t.reportStatus), summary: t.reportSummary ?? "", data, at: wakeTime(t.reportAt ? new Date(tms(t.reportAt)) : undefined) };
   }
   if (d.lastMessage) thread.last_message = d.lastMessage;
+  if (d.checkouts.length > 0) thread.checkouts = d.checkouts;
   const prs = (t.linkedPullRequests ?? []).map((l) => l.url ?? "");
   if (prs.length > 0) thread.pull_requests = prs;
   if (d.pending) thread.pending = d.pending;
@@ -644,10 +877,11 @@ function reportText(t: ThreadInit, d: Detail): string {
   return out;
 }
 
+/** factsText: the checkouts, the pull requests, the folder when no checkout says it, how long it ran. */
 function factsText(t: ThreadInit, d: Detail): string {
-  const lines: string[] = [];
+  const lines = d.checkouts.map(checkoutText);
   for (const l of t.linkedPullRequests ?? []) lines.push(`Pull request: ${l.url ?? ""}`);
-  if (t.worktreePath) lines.push(`Folder: ${t.worktreePath}`);
+  if (d.checkouts.length === 0 && t.worktreePath) lines.push(`Folder: ${t.worktreePath}`);
   if (d.startedAt > 0 && d.endedAt > 0) lines.push(`Ran for: ${runTime(d.endedAt - d.startedAt)}`);
   return lines.length === 0 ? "" : `From the app, not the thread:\n- ${lines.join("\n- ")}`;
 }
@@ -675,13 +909,28 @@ function listNames(names: string[]): string {
   return `${names.slice(0, MAX_SIBLING_NAMES).join(", ")} and ${String(names.length - MAX_SIBLING_NAMES)} more`;
 }
 
-function siblingsSentence(s: Siblings | undefined): string {
-  if (!s || s.total < 2) return "";
+/** countSentence. */
+function countSentence(s: Siblings): string {
+  if (s.total < 2) return "";
   if (s.settled === s.total && s.pending.length === 0) return `All ${String(s.total)} of your child threads settled.`;
   let line = `${String(s.settled)} of your ${String(s.total)} child threads settled`;
   if (s.working.length > 0) line += `; still working: ${listNames(s.working.map((w) => siblingLabel(w.id, w.name)))}`;
   if (s.pending.length > 0) line += `; waiting on an answer: ${listNames(s.pending.map((w) => siblingLabel(w.id, w.name)))}`;
   return `${line}.`;
+}
+
+/** archivedSentence (archive_group.go). */
+function archivedSentence(gone: readonly Sibling[] | undefined): string {
+  if (!gone || gone.length === 0) return "";
+  const names = gone.map((g) => siblingLabel(g.id, g.name));
+  return names.length === 1 ? `${names[0] ?? ""} was archived.` : `${listNames(names)} were archived.`;
+}
+
+function siblingsSentence(s: Siblings | undefined): string {
+  if (!s) return "";
+  const count = countSentence(s);
+  const gone = archivedSentence(s.archived);
+  return count === "" ? gone : joinSentences(count, gone);
 }
 
 function threadWakeMessage(p: Part): WakeMessage {
@@ -704,16 +953,39 @@ function batchWakeMessage(parts: Part[]): WakeMessage {
 
 // --- delivery ---
 
-interface Queue {
-  parts: Part[];
-  timer: ReturnType<typeof setTimeout>;
+interface Queued {
+  part: Part;
+  /** Its wake limit slot; undefined when it joined a batch that has one. */
+  slot: number | undefined;
+  queued: number;
 }
 
-/** Per world: wakes sent per subscriber (the limit's window), the hour a limit note went, open batches. */
+interface Queue {
+  items: Queued[];
+  first: number;
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
+
+/** A wake held for its group: the subscription as it fired and its target. */
+interface GroupWake {
+  sub: WakeInit;
+  target: string;
+}
+
+/**
+ * Per world: wakes sent per subscriber (the limit's window), the hour a limit note went,
+ * open batches, the lead wakes held (by target, then subscription), the group wakes held
+ * (by subscriber, group, subscription), the members archived while their group waited,
+ * and the threads being archived.
+ */
 interface DeliveryState {
   sent: Map<string, number[]>;
   noted: Map<string, number>;
   batches: Map<string, Queue>;
+  held: Map<string, Map<string, WakeInit>>;
+  groups: Map<string, Map<string, Map<string, GroupWake>>>;
+  groupArchived: Map<string, Map<string, Sibling[]>>;
+  archiving: Set<string>;
 }
 
 const states = new WeakMap<World, DeliveryState>();
@@ -721,7 +993,7 @@ const states = new WeakMap<World, DeliveryState>();
 function stateOf(world: World): DeliveryState {
   let s = states.get(world);
   if (!s) {
-    s = { sent: new Map(), noted: new Map(), batches: new Map() };
+    s = { sent: new Map(), noted: new Map(), batches: new Map(), held: new Map(), groups: new Map(), groupArchived: new Map(), archiving: new Set() };
     states.set(world, s);
   }
   return s;
@@ -737,6 +1009,17 @@ function allow(world: World, subscriber: string, now: number): boolean {
   }
   st.sent.set(subscriber, [...kept, now]);
   return true;
+}
+
+/** refundLocked: the slots of wakes that were not sent go back. */
+function refund(world: World, subscriber: string, slots: readonly number[]): void {
+  const st = stateOf(world);
+  const sent = [...(st.sent.get(subscriber) ?? [])];
+  for (const at of slots) {
+    const i = sent.indexOf(at);
+    if (i >= 0) sent.splice(i, 1);
+  }
+  st.sent.set(subscriber, sent);
 }
 
 /** wakeLimitReached: once per window, the subscriber needs attention with a note. */
@@ -781,7 +1064,7 @@ export function deliverAsk(world: World, asker: { id: string; name: string }, cr
   return true;
 }
 
-/** fireLocked for a wake that is not a thread's (a timer, a pull request): at once, unless over the limit. */
+/** fireLocked for a wake that is not a thread's (a timer, a run, a pull request, a plugin): at once, unless over the limit. */
 export function deliverWake(world: World, subscriber: string, msg: WakeMessage): boolean {
   const now = Date.now();
   if (!allow(world, subscriber, now)) {
@@ -794,76 +1077,158 @@ export function deliverWake(world: World, subscriber: string, msg: WakeMessage):
   return true;
 }
 
-/** childrenLocked: the target's children that are not archived; working as not settled. */
+/** The thread's children that count (kidsLocked): not archived, not being archived. */
+function kidsOf(world: World, id: string): ReturnType<World["thread"]>[] {
+  const archiving = stateOf(world).archiving;
+  return [...world.threads.values()].filter((k) => k.createdBy === id && !k.archivedAt && !archiving.has(k.id));
+}
+
+/** threadWorking: not settled, shown waiting, or with a working child. */
+function threadWorking(world: World, k: ReturnType<World["thread"]>, seen: Set<string>): boolean {
+  const t = world.threadMsg(k);
+  if (!settledNow(t) || shownWaiting(t)) return true;
+  if (seen.has(k.id)) return false;
+  seen.add(k.id);
+  return kidsOf(world, k.id).some((c) => threadWorking(world, c, seen));
+}
+
+/** teamWorking: how many of thread id's children work. */
+function teamWorking(world: World, id: string): number {
+  return kidsOf(world, id).filter((k) => threadWorking(world, k, new Set([id]))).length;
+}
+
+/** childrenLocked: the target's children that are not archived; working as threadWorking has it. */
 function childrenOf(world: World, id: string): Children {
   const c: Children = { working: 0, reported: 0, total: 0 };
-  for (const k of world.threads.values()) {
-    if (k.createdBy !== id || k.archivedAt) continue;
-    const t = world.threadMsg(k);
+  for (const k of kidsOf(world, id)) {
     c.total++;
-    if (!(idleNow(t) || t.status === ThreadStatus.NEEDS_ATTENTION)) c.working++;
-    if (hasReport(t)) c.reported++;
+    if (threadWorking(world, k, new Set([id]))) c.working++;
+    if (hasReport(world.threadMsg(k))) c.reported++;
   }
   return c;
 }
 
-/** siblingsOf: the subscriber's live children, the targets as they fired. */
-function siblingsOf(world: World, subscriber: string, parts: Part[]): Siblings | undefined {
-  const fired = new Map(parts.filter((p) => p.t.createdBy === subscriber).map((p) => [p.t.id ?? "", p.t]));
+/** threadPart: sub's wake about target as it is, fired at, its children kids; the checkouts once it is idle. */
+function partOf(world: World, sub: WakeInit, targetId: string, at: number, kids: Children): Part {
+  const t = world.threadMsg(world.thread(targetId));
+  const d = detailOf(t, itemsUntil(world.logs.itemsOf(targetId), at), kids);
+  if (idleNow(t)) d.checkouts = checkoutFactsOf(world, targetId);
+  return { sub, t, at, d };
+}
+
+/** requestStart: when the subscriber's current request began (its last top-level message from the user); 0 for none. */
+function requestStart(world: World, subscriber: string, parts: readonly Part[]): number {
+  if (!parts.some((p) => p.t.createdBy === subscriber)) return 0;
+  const items = world.logs.itemsOf(subscriber);
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it?.payload?.case === "userMessage" && !it.parentToolUseId && it.payload.value.origin === MessageOrigin.USER) return ms(it.createdAt);
+  }
+  return 0;
+}
+
+/**
+ * siblingsOf: the subscriber's live children for the parts' wakes about them, the targets
+ * as they fired. A child whose own children still work counts as working; one settled whose
+ * last activity and creation are both before since (requestStart) belongs to an earlier
+ * request and is left out unless a wake is about it.
+ */
+function siblingsOf(world: World, subscriber: string, parts: readonly Part[], since: number): Siblings | undefined {
+  const fired = new Map<string, ThreadInit>();
+  const gone: Sibling[] = [];
+  for (const p of parts) {
+    if (p.t.createdBy === subscriber) fired.set(p.t.id ?? "", p.t);
+    for (const g of p.d.archived) if (!gone.some((x) => x.id === g.id && x.name === g.name)) gone.push(g);
+  }
   if (fired.size === 0) return undefined;
-  const kids = [...world.threads.values()]
-    .filter((k) => k.createdBy === subscriber && !k.archivedAt)
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const kids = kidsOf(world, subscriber).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const s: Siblings = { settled: 0, total: 0, working: [], pending: [] };
+  if (gone.length > 0) s.archived = gone;
   for (const k of kids) {
-    const t = fired.get(k.id) ?? world.threadMsg(k);
-    const settled = idleNow(t) || t.status === ThreadStatus.NEEDS_ATTENTION;
+    const target = fired.get(k.id);
+    const t = target ?? world.threadMsg(k);
+    const settled = settledNow(t) && teamWorking(world, k.id) === 0;
+    if (settled && !target && k.lastActivityAt.getTime() < since && k.createdAt.getTime() < since) continue;
     s.total++;
     if (settled) s.settled++;
-    const reason = t.statusReason ?? "";
     if (!settled) s.working.push({ id: k.id, name: k.name });
-    else if (!fired.has(k.id) && t.status === ThreadStatus.NEEDS_ATTENTION && (reason.startsWith("permission:") || reason.startsWith("question:")))
-      s.pending.push({ id: k.id, name: k.name, reason });
+    else if (!target && requestKey(t) !== "") s.pending.push({ id: k.id, name: k.name, reason: t.statusReason ?? "" });
   }
   return s;
 }
 
+/** Thread wakes to subscriber wait out a window of a second after the latest, at most five after the first. */
+const BATCH_HOLD = 5;
+
+function enqueue(world: World, subscriber: string, part: Part, slot: number | undefined): void {
+  const st = stateOf(world);
+  const now = Date.now();
+  let q = st.batches.get(subscriber);
+  if (!q) {
+    q = { items: [], first: now, timer: undefined };
+    st.batches.set(subscriber, q);
+  }
+  q.items.push({ part, slot, queued: now });
+  if (q.timer !== undefined) clearTimeout(q.timer);
+  const due = Math.min(Math.max(...q.items.map((i) => i.queued)) + BATCH_MS, q.first + BATCH_HOLD * BATCH_MS);
+  q.timer = setTimeout(() => {
+    flush(world, subscriber);
+  }, Math.max(0, due - now));
+}
+
+/** joinsBatchLocked: a batch is open for subscriber. */
+const joinsBatch = (world: World, subscriber: string) => (stateOf(world).batches.get(subscriber)?.items.length ?? 0) > 0;
+
 /**
- * fireThreadLocked: a thread wake about target as it is now. It waits a batch window for
- * others to the same subscriber, then goes as one message. A wake that joins an open batch
- * takes no limit slot.
+ * deliverThreadWakes: the batch's wakes but those held for their group or their lead's
+ * workers; the ones about archived threads dropped; the rest as one message, with the
+ * siblings counted. A batch that sends nothing gives its slots back.
+ */
+function flush(world: World, subscriber: string): void {
+  const st = stateOf(world);
+  const q = st.batches.get(subscriber);
+  if (!q) return;
+  st.batches.delete(subscriber);
+  const slots: number[] = [];
+  let parts: Part[] = [];
+  for (const it of q.items) {
+    if (it.slot !== undefined) slots.push(it.slot);
+    const p = it.part;
+    if (groupHolds(p) && holdGroup(world, p)) continue;
+    if (heldLeadWake(p) && holdLead(world, p)) continue;
+    parts.push(p);
+  }
+  parts = parts.filter((p) => !world.threads.get(p.t.id ?? "")?.archivedAt);
+  const s = world.threads.get(subscriber);
+  if (parts.length === 0) refund(world, subscriber, slots);
+  else if (s && !s.archivedAt) {
+    const sib = siblingsOf(world, subscriber, parts, requestStart(world, subscriber, parts));
+    if (sib) for (const p of parts) if (p.t.createdBy === subscriber) p.d.siblings = sib;
+    const first = parts[0];
+    let msg = parts.length === 1 && first ? threadWakeMessage(first) : batchWakeMessage(parts);
+    if (!resident(world, subscriber)) msg = withReplyNote(msg);
+    send(world, subscriber, msg);
+  }
+  // The queue emptied: a lead quiet now lets its held wakes go.
+  releaseHeld(world, subscriber);
+}
+
+/**
+ * fireThreadLocked: a thread wake about target as it is now, its children counted now. It
+ * replaces a wake of the same subscription held for its lead or its group. It waits a batch
+ * window for others to the same subscriber, then goes as one message; a wake that joins an
+ * open batch takes no limit slot.
  */
 export function fireThreadWake(world: World, sub: WakeInit, targetId: string): boolean {
   const subscriber = sub.subscriberThreadId ?? "";
-  const st = stateOf(world);
   const now = Date.now();
-  const open = st.batches.get(subscriber);
-  if (!open && !allow(world, subscriber, now)) {
+  unhold(world, targetId, sub);
+  const joins = joinsBatch(world, subscriber);
+  if (!joins && !allow(world, subscriber, now)) {
     limitReached(world, subscriber, now);
     return false;
   }
-  const t = world.threadMsg(world.thread(targetId));
-  const items = itemsUntil(world.logs.itemsOf(targetId), now);
-  const part: Part = { sub, t, at: now, d: detailOf(t, items, childrenOf(world, targetId)) };
-  if (open) {
-    open.parts.push(part);
-    return true;
-  }
-  const q: Queue = {
-    parts: [part],
-    timer: setTimeout(() => {
-      st.batches.delete(subscriber);
-      const parts = q.parts.filter((p) => world.threads.get(p.t.id ?? "") && !world.threads.get(p.t.id ?? "")?.archivedAt);
-      if (parts.length === 0) return;
-      const sib = siblingsOf(world, subscriber, parts);
-      if (sib) for (const p of parts) if (p.t.createdBy === subscriber) p.d.siblings = sib;
-      const first = parts[0];
-      let msg = parts.length === 1 && first ? threadWakeMessage(first) : batchWakeMessage(parts);
-      if (world.threads.has(subscriber) && !resident(world, subscriber)) msg = withReplyNote(msg);
-      send(world, subscriber, msg);
-    }, BATCH_MS),
-  };
-  st.batches.set(subscriber, q);
+  enqueue(world, subscriber, partOf(world, sub, targetId, now, childrenOf(world, targetId)), joins ? undefined : now);
   return true;
 }
 
@@ -871,5 +1236,283 @@ export function fireThreadWake(world: World, sub: WakeInit, targetId: string): b
 export function dropThreadWakes(world: World, subscriber: string, subs?: ReadonlySet<string>): void {
   const q = stateOf(world).batches.get(subscriber);
   if (!q) return;
-  q.parts = subs ? q.parts.filter((p) => !subs.has(p.sub.id ?? "")) : [];
+  q.items = subs ? q.items.filter((i) => !subs.has(i.part.sub.id ?? "")) : [];
+}
+
+// --- held lead wakes (subscriptions_hold.go) and wake groups (subscriptions_group.go) ---
+
+/** The Watch and listing of subscriber change: its held-only rows come or go. */
+function changed(world: World, subscriber: string): void {
+  world.logs.refreshWakes(subscriber);
+}
+
+const ended = (t: ThreadInit) => t.status === ThreadStatus.IDLE || (t.status === ThreadStatus.NEEDS_ATTENTION && t.statusReason === "finished");
+
+/** heldLeadWake: a settled wake about a lead whose turn ended plainly, no current final report, and children working when it fired. */
+function heldLeadWake(p: Part): boolean {
+  const r = p.t.reportStatus;
+  const final = (r === ThreadReportStatus.DONE || r === ThreadReportStatus.FAILED || r === ThreadReportStatus.BLOCKED) && !p.d.staleReport;
+  return p.sub.condition === C.SETTLED && ended(p.t) && !final && p.d.children.working > 0;
+}
+
+/** quietLocked: settled, not shown waiting, no wake on its way to it. */
+function quiet(world: World, id: string): boolean {
+  const t = world.threadMsg(world.thread(id));
+  return settledNow(t) && !shownWaiting(t) && !stateOf(world).batches.has(id);
+}
+
+/** holdLocked: kept for release while the lead's children work or the lead is not quiet. */
+function holdLead(world: World, p: Part): boolean {
+  const id = p.t.id ?? "";
+  const s = world.threads.get(id);
+  if (!s || s.archivedAt) return false;
+  if (teamWorking(world, id) === 0 && quiet(world, id)) return false;
+  const st = stateOf(world);
+  const h = st.held.get(id) ?? new Map<string, WakeInit>();
+  h.set(p.sub.id ?? "", p.sub);
+  st.held.set(id, h);
+  changed(world, p.sub.subscriberThreadId ?? "");
+  return true;
+}
+
+/** groupHolds: a member's plain settle waits for its group. */
+function groupHolds(p: Part): boolean {
+  if (p.released || !p.sub.args?.group || p.sub.condition !== C.SETTLED || p.d.pending) return false;
+  if (!ended(p.t)) return false;
+  return p.d.staleReport || (p.t.reportStatus !== ThreadReportStatus.BLOCKED && p.t.reportStatus !== ThreadReportStatus.FAILED);
+}
+
+/** groupWorks: a thread of subscriber's group still works. */
+function groupWorks(world: World, subscriber: string, group: string): boolean {
+  const archiving = stateOf(world).archiving;
+  return world.logs.listWakes(subscriber).some((r) => {
+    if (r.target !== ThreadSubscriptionTarget.THREAD || r.args?.group !== group) return false;
+    const k = world.threads.get(r.targetId ?? "");
+    return k !== undefined && !k.archivedAt && !archiving.has(k.id) && threadWorking(world, k, new Set());
+  });
+}
+
+/** holdGroupLocked: kept for its group while a thread of it works; else the group's held wakes go with it. */
+function holdGroup(world: World, p: Part): boolean {
+  const who = p.sub.subscriberThreadId ?? "";
+  const group = p.sub.args?.group ?? "";
+  if (!groupWorks(world, who, group)) {
+    releaseGroups(world, who);
+    return false;
+  }
+  const st = stateOf(world);
+  const groups = st.groups.get(who) ?? new Map<string, Map<string, GroupWake>>();
+  const held = groups.get(group) ?? new Map<string, GroupWake>();
+  held.set(p.sub.id ?? "", { sub: p.sub, target: p.t.id ?? "" });
+  groups.set(group, held);
+  st.groups.set(who, groups);
+  changed(world, who);
+  return true;
+}
+
+/** releaseGroupsLocked: subscriber's held groups none of whose threads work go, each wake about its target as it is now. */
+function releaseGroups(world: World, subscriber: string): void {
+  const st = stateOf(world);
+  const groups = st.groups.get(subscriber);
+  if (!groups || groups.size === 0) return;
+  for (const [group, held] of [...groups]) {
+    if (groupWorks(world, subscriber, group)) continue;
+    groups.delete(group);
+    const gone = st.groupArchived.get(subscriber)?.get(group) ?? [];
+    st.groupArchived.get(subscriber)?.delete(group);
+    for (const id of [...held.keys()].sort()) {
+      const w = held.get(id);
+      if (!w) continue;
+      changed(world, subscriber);
+      if (!world.threads.has(w.target)) continue;
+      const now = Date.now();
+      const joins = joinsBatch(world, subscriber);
+      if (!joins && !allow(world, subscriber, now)) continue; // "group wake dropped: the subscriber reached the wake limit"
+      const part = partOf(world, w.sub, w.target, now, childrenOf(world, w.target));
+      part.released = true;
+      part.d.archived = gone;
+      enqueue(world, subscriber, part, joins ? undefined : now);
+    }
+  }
+  if (groups.size === 0) st.groups.delete(subscriber);
+  if (st.groupArchived.get(subscriber)?.size === 0) st.groupArchived.delete(subscriber);
+}
+
+/**
+ * releaseHeldLocked: the held wakes about thread id and its creators up the chain go, each
+ * once that lead is quiet with no working child; its groups are checked on the way. Run on
+ * every change of a thread, a removal (with its creator) and when a wake queue empties.
+ */
+export function releaseHeld(world: World, id: string): void {
+  const st = stateOf(world);
+  if (st.held.size === 0 && st.groups.size === 0) return;
+  const seen = new Set<string>();
+  for (let cur = id; cur !== "" && !seen.has(cur); ) {
+    seen.add(cur);
+    const s = world.threads.get(cur);
+    if (!s) return;
+    releaseGroups(world, cur);
+    const h = st.held.get(cur);
+    if (h && h.size > 0 && quiet(world, cur) && teamWorking(world, cur) === 0) {
+      st.held.delete(cur);
+      for (const sid of [...h.keys()].sort()) {
+        const sub = h.get(sid);
+        if (!sub) continue;
+        const subscriber = sub.subscriberThreadId ?? "";
+        changed(world, subscriber);
+        const now = Date.now();
+        const joins = joinsBatch(world, subscriber);
+        if (!joins && !allow(world, subscriber, now)) continue; // "held wake dropped: the subscriber reached the wake limit"
+        enqueue(world, subscriber, partOf(world, sub, cur, now, childrenOf(world, cur)), joins ? undefined : now);
+      }
+    }
+    cur = s.createdBy;
+  }
+}
+
+/** unholdLocked and ungroupLocked: sub fired again about target, and that fire stands for a held one. */
+function unhold(world: World, target: string, sub: WakeInit): void {
+  const st = stateOf(world);
+  const id = sub.id ?? "";
+  const h = st.held.get(target);
+  if (h?.delete(id) && h.size === 0) st.held.delete(target);
+  const groups = st.groups.get(sub.subscriberThreadId ?? "");
+  const held = groups?.get(sub.args?.group ?? "");
+  if (held?.delete(id) && held.size === 0) groups?.delete(sub.args?.group ?? "");
+  if (groups?.size === 0) st.groups.delete(sub.subscriberThreadId ?? "");
+}
+
+/**
+ * heldOnlyLocked: the held wakes to subscriber ("": every thread's) whose subscription is
+ * gone (a one-shot that fired, a notify one that ended); listed with the live ones.
+ */
+export function heldOnly(world: World, subscriber: string): WakeInit[] {
+  const st = stateOf(world);
+  const live = new Set(world.logs.listWakes(subscriber).map((r) => r.id ?? ""));
+  const out = new Map<string, WakeInit>();
+  const add = (sub: WakeInit) => {
+    const id = sub.id ?? "";
+    if (!live.has(id) && (subscriber === "" || sub.subscriberThreadId === subscriber)) out.set(id, sub);
+  };
+  for (const h of st.held.values()) for (const sub of h.values()) add(sub);
+  for (const groups of st.groups.values()) for (const g of groups.values()) for (const w of g.values()) add(w.sub);
+  return [...out.values()];
+}
+
+/** Unsubscribe by id of a held-only row: its held wake goes; false when there is none. */
+export function dropHeld(world: World, id: string): WakeInit | undefined {
+  const row = heldOnly(world, "").find((r) => r.id === id);
+  if (!row) return undefined;
+  forgetHeld(world, "", [id]);
+  changed(world, row.subscriberThreadId ?? "");
+  return row;
+}
+
+/** forgetHeldLocked: the held wakes about thread id or to it, and those of subscriptions ids. */
+export function forgetHeld(world: World, id: string, ids: readonly string[]): void {
+  const st = stateOf(world);
+  if (id !== "") {
+    st.groups.delete(id);
+    st.groupArchived.delete(id);
+    st.held.delete(id);
+  }
+  for (const [who, groups] of st.groups) {
+    for (const [group, held] of groups) {
+      for (const [sid, w] of held) if ((id !== "" && w.target === id) || ids.includes(sid)) held.delete(sid);
+      if (held.size === 0) groups.delete(group);
+    }
+    if (groups.size === 0) st.groups.delete(who);
+  }
+  for (const [target, h] of st.held) {
+    for (const [sid, sub] of h) if ((id !== "" && sub.subscriberThreadId === id) || ids.includes(sid)) h.delete(sid);
+    if (h.size === 0) st.held.delete(target);
+  }
+}
+
+/**
+ * markArchivingLocked: thread id is being archived by thread by ("" the user): the counts
+ * leave it out, and the groups its subscribers other than by hold it in (holding wakes, or
+ * with a member still working) note it, for their next released wake.
+ */
+export function markArchiving(world: World, id: string, by: string): void {
+  const st = stateOf(world);
+  const s = world.threads.get(id);
+  if (!s) return;
+  for (const r of world.logs.listWakes("")) {
+    const who = r.subscriberThreadId ?? "";
+    const group = r.args?.group ?? "";
+    if (r.target !== ThreadSubscriptionTarget.THREAD || r.targetId !== id || group === "" || who === by) continue;
+    if ((st.groups.get(who)?.get(group)?.size ?? 0) === 0 && !groupWorks(world, who, group)) continue;
+    const groups = st.groupArchived.get(who) ?? new Map<string, Sibling[]>();
+    const gone = groups.get(group) ?? [];
+    if (!gone.some((g) => g.id === id)) gone.push({ id, name: s.name });
+    groups.set(group, gone);
+    st.groupArchived.set(who, groups);
+  }
+  st.archiving.add(id);
+}
+
+/** endArchiving: the archive is over; a failed one takes its notes back. */
+export function endArchiving(world: World, id: string, failed: boolean): void {
+  const st = stateOf(world);
+  st.archiving.delete(id);
+  if (!failed) return;
+  for (const [who, groups] of st.groupArchived) {
+    for (const [group, gone] of groups) {
+      const left = gone.filter((g) => g.id !== id);
+      if (left.length === 0) groups.delete(group);
+      else groups.set(group, left);
+    }
+    if (groups.size === 0) st.groupArchived.delete(who);
+  }
+}
+
+/** unwatchForArchiveLocked's queue part: the thread wakes about the archived thread's subscriptions, not sent yet, go with their slots. */
+export function dropWakesAbout(world: World, subs: ReadonlySet<string>): void {
+  for (const [subscriber, q] of stateOf(world).batches) {
+    const drop = q.items.filter((i) => subs.has(i.part.sub.id ?? ""));
+    if (drop.length === 0) continue;
+    q.items = q.items.filter((i) => !drop.includes(i));
+    refund(
+      world,
+      subscriber,
+      drop.flatMap((i) => (i.slot === undefined ? [] : [i.slot])),
+    );
+  }
+}
+
+/** replyArchivedWake (replies.go): a reply-wait's thread was archived before it answered. */
+export function replyArchivedWake(sub: WakeInit, t: ThreadInit, at: Date): WakeMessage {
+  const p: Record<string, unknown> = { kind: "thread", subscription_id: sub.id ?? "" };
+  if (sub.note) p.note = sub.note;
+  // wakeReportOf: none for no report or the daemon's own.
+  let report: unknown = null;
+  if (hasReport(t) && !daemonReport(t)) {
+    let data: unknown;
+    try {
+      data = t.reportData ? JSON.parse(t.reportData) : null;
+    } catch {
+      data = null;
+    }
+    report = { status: reportName(t.reportStatus), summary: t.reportSummary ?? "", data, at: wakeTime(t.reportAt ? new Date(tms(t.reportAt)) : undefined) };
+  }
+  Object.assign(p, {
+    condition: "archived",
+    fired_at: wakeTime(at),
+    thread: { id: t.id ?? "", name: t.name ?? "", project_id: t.projectId ?? "", created_by: t.createdBy ?? "", labels: t.labels ?? [], archived_at: wakeTime(at), report },
+  });
+  return wakeMessage(
+    `Thread ${wakeWho(t)} was archived before it answered your message, so no answer will come. Read it (code-foundry thread read ${t.id ?? ""}) for what it did, or tell the user if you still need the answer.`,
+    p,
+  );
+}
+
+/** finishedTurn (subscriptions_until.go): t's turn ended plainly, it waits on nothing of its own, no child works, no current blocked or failed report. */
+export function finishedTurn(world: World, id: string): boolean {
+  const s = world.threads.get(id);
+  if (!s) return false;
+  const t = world.threadMsg(s);
+  const plain = (t.status === ThreadStatus.IDLE && !shownWaiting(t)) || (t.status === ThreadStatus.NEEDS_ATTENTION && t.statusReason === "finished");
+  if (!plain || childrenOf(world, id).working > 0) return false;
+  return t.reportStale === true || (t.reportStatus !== ThreadReportStatus.BLOCKED && t.reportStatus !== ThreadReportStatus.FAILED);
 }

@@ -363,7 +363,7 @@ export class MockThreadLogs {
   private logs = new Map<string, Log>();
   /** MCP status per thread (mock/mcp.ts); absent: none (not running). */
   private mcp = new Map<string, McpStatusInit>();
-  /** Slash commands per running thread (mock/slashCommands.ts); absent: none. */
+  /** Slash commands per thread (mock/slashCommands.ts); absent: the fixture once Claude started (commandsOf). */
   private slash = new Map<string, SlashCommandInit[]>();
   /** Subagent runs per thread in spawn order (mock/agents.ts); absent: none. */
   private agents = new Map<string, AgentRunInit[]>();
@@ -436,7 +436,22 @@ export class MockThreadLogs {
   snapshotValue(id: string, withWakes = false): { threadId: string; seq: bigint; items: ItemInit[]; pending: PendingInit[]; mcp?: McpStatusInit; commands: SlashCommandInit[]; agents: AgentRunInit[]; subscriptions: WakeInit[] } {
     this.world.worktreeOf(id);
     const l = this.log(id);
-    return { threadId: id, seq: BigInt(l.seq), items: l.items, pending: l.pending, mcp: this.mcp.get(id), commands: this.slash.get(id) ?? [], agents: this.agents.get(id) ?? [], subscriptions: withWakes ? (this.wakes.get(id) ?? []) : [] };
+    return { threadId: id, seq: BigInt(l.seq), items: l.items, pending: l.pending, mcp: this.mcp.get(id), commands: this.commandsOf(id), agents: this.agents.get(id) ?? [], subscriptions: withWakes ? this.shownWakes(id) : [] };
+  }
+
+  /**
+   * The held wakes whose subscription is gone (heldOnlyLocked, mock/wakeText.ts): the
+   * Watch and the listing show them with the thread's own.
+   */
+  heldWakes: (id: string) => WakeInit[] = () => [];
+
+  private shownWakes(id: string): WakeInit[] {
+    return [...(this.wakes.get(id) ?? []), ...this.heldWakes(id)];
+  }
+
+  /** Publishes the thread's subscriptions again: its held ones changed. */
+  refreshWakes(id: string): void {
+    this.setWakes(id, this.wakes.get(id) ?? []);
   }
 
   /** The thread's items (no check), for the verbs that read them. */
@@ -462,10 +477,11 @@ export class MockThreadLogs {
     if (wakes.length > 0) this.wakes.set(id, wakes);
     else this.wakes.delete(id);
     const l = this.log(id);
-    const json = JSON.stringify(wakes, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v));
+    const shown = this.shownWakes(id);
+    const json = JSON.stringify(shown, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v));
     if (json === l.sentWakes) return;
     l.sentWakes = json;
-    this.publish(id, { event: { case: "subscriptions", value: { threadId: id, subscriptions: wakes } } });
+    this.publish(id, { event: { case: "subscriptions", value: { threadId: id, subscriptions: shown } } });
   }
 
   /** thread.unsubscribe by id, and POST /__mock/thread/wake-fire: false when no thread has it. */
@@ -570,12 +586,24 @@ export class MockThreadLogs {
   /** ThreadService.SlashCommands: the running thread's list ([] when none). Throws for an unknown thread. */
   slashCommandsOf(id: string): SlashCommandInit[] {
     this.world.worktreeOf(id);
-    return this.slash.get(id) ?? [];
+    return this.commandsOf(id);
   }
 
   /** Whether the thread offers a slash command called name (the daemon's offersSlashCommand). */
   offersSlashCommand(id: string, name: string): boolean {
-    return (this.slash.get(id) ?? []).some((c) => c.name === name);
+    return this.commandsOf(id).some((c) => c.name === name);
+  }
+
+  /**
+   * The slash commands Claude last reported. The daemon caches them and keeps them after
+   * the process ends (threadcache_db.go), so a thread whose Claude ever started has them,
+   * running or not; one whose Claude failed before its handshake has none.
+   */
+  private commandsOf(id: string): SlashCommandInit[] {
+    const own = this.slash.get(id);
+    if (own) return own;
+    if (this.world.statusOf(id) === ThreadStatus.ERROR && this.world.reasonOf(id) === "did not start") return [];
+    return slashCommandsFixture();
   }
 
   /** The thread's MCP status (mock/mcp.ts); undefined when it has none. Throws for an unknown thread. */
@@ -829,6 +857,11 @@ export class MockThreadLogs {
       this.restarting.delete(id);
       if (gen === this.generation) this.append(id, this.item(id, { case: "commandOutput", value: { text: "Restarted Claude" } }));
     }, 300);
+  }
+
+  /** Whether a restart's new process is still starting (streamState.restart): a reseed waits for it (reseedHoldOf). */
+  isRestarting(id: string): boolean {
+    return this.restarting.has(id);
   }
 
   /** A daemon note in the timeline (thread.project.add and remove). */
