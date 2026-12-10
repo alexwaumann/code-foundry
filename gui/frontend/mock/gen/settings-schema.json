@@ -1,0 +1,3149 @@
+{
+  "groups": [
+    {
+      "id": "threads",
+      "title": "Threads",
+      "description": "Defaults for new threads."
+    },
+    {
+      "id": "models",
+      "title": "Models",
+      "description": "The models Code Foundry uses for its own jobs."
+    },
+    {
+      "id": "github",
+      "title": "GitHub",
+      "description": "Pull requests and checks, read with your gh login."
+    },
+    {
+      "id": "projects",
+      "title": "Projects",
+      "description": "Background fetching, fast-forwarding checkouts on the default branch, and new worktrees' branches: how they are named and whether they start from origin."
+    },
+    {
+      "id": "files",
+      "title": "Files",
+      "description": "What Go to File, @ in the prompt and text search find."
+    },
+    {
+      "id": "gitops",
+      "title": "Git operations",
+      "description": "How worktrees are handed to other apps."
+    },
+    {
+      "id": "appearance",
+      "title": "Appearance",
+      "description": "Scheme, themes, terminal font, density and backdrop. Applied live in every window."
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications",
+      "description": "How the Dock tells you a thread needs you. macOS banners aren't available to this app."
+    },
+    {
+      "id": "layout",
+      "title": "Layout",
+      "description": "How the window's panes follow the thread you focus."
+    },
+    {
+      "id": "sidebar",
+      "title": "Sidebar",
+      "description": "What the sidebar lists."
+    },
+    {
+      "id": "keybindings",
+      "title": "Keybindings",
+      "description": "Override a command's chord, or \"none\" to unbind it. Reserved app chords (cmd+k, cmd+b, cmd+1..9, ...) cannot be bound."
+    },
+    {
+      "id": "update",
+      "title": "Updates",
+      "description": "Which releases the app checks for and offers to install."
+    },
+    {
+      "id": "dictation",
+      "title": "Dictation",
+      "description": "Voice dictation into the composers, transcribed on this Mac."
+    },
+    {
+      "id": "plugins",
+      "title": "Plugins",
+      "description": "Where plugins are installed from."
+    },
+    {
+      "id": "ember",
+      "title": "Ember",
+      "description": "The resident agent: whether it runs, its models, and when it starts a fresh session."
+    },
+    {
+      "id": "advanced",
+      "title": "Advanced",
+      "description": "Executables and logging."
+    }
+  ],
+  "fields": [
+    {
+      "key": "threads.default_model",
+      "title": "Model",
+      "description": "The default for new threads. Every model runs with the 1M context window.",
+      "group": "threads",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "claude-opus-5-5[1m]",
+        "claude-sonnet-5-5[1m]",
+        "claude-haiku-5-5[1m]",
+        "claude-4.5-haiku[1m]"
+      ],
+      "defaultValue": "claude-sonnet-5-5[1m]",
+      "enumLabels": [
+        "Opus 5.5",
+        "Sonnet 5.5",
+        "Haiku 5.5",
+        "Haiku 4.5"
+      ],
+      "page": "general",
+      "section": "threads",
+      "row": "model",
+      "enumReplaced": {
+        "claude-opus-4-7[1m]": "claude-opus-5-5[1m]",
+        "claude-opus-4-8[1m]": "claude-opus-5-5[1m]",
+        "claude-sonnet-4-6[1m]": "claude-sonnet-5-5[1m]",
+        "claude-sonnet-5[1m]": "claude-sonnet-5-5[1m]"
+      }
+    },
+    {
+      "key": "threads.default_effort",
+      "title": "Effort",
+      "description": "The default effort for new threads.",
+      "group": "threads",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "defaultValue": "medium",
+      "enumLabels": [
+        "Low",
+        "Medium",
+        "High",
+        "Extra high",
+        "Max"
+      ],
+      "page": "general",
+      "section": "threads",
+      "row": "model"
+    },
+    {
+      "key": "threads.default_worktree",
+      "title": "New threads work in",
+      "description": "A fresh copy gives each thread its own folder and branch, so several can run at once. The project folder itself edits your files in place.",
+      "group": "threads",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "new",
+        "current"
+      ],
+      "defaultValue": "current",
+      "enumLabels": [
+        "A fresh copy of the project",
+        "The project folder itself"
+      ],
+      "page": "general",
+      "section": "threads"
+    },
+    {
+      "key": "threads.auto_name",
+      "title": "Name threads automatically",
+      "description": "Give each new thread a name based on its first message.",
+      "group": "threads",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "general",
+      "section": "threads"
+    },
+    {
+      "key": "models.utility",
+      "title": "Utility model",
+      "description": "The model for Code Foundry's own small jobs, like naming threads and branches. Always runs at low effort.",
+      "group": "models",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "claude-opus-5-5[1m]",
+        "claude-sonnet-5-5[1m]",
+        "claude-haiku-5-5[1m]",
+        "claude-4.5-haiku[1m]"
+      ],
+      "defaultValue": "claude-sonnet-5-5[1m]",
+      "enumLabels": [
+        "Opus 5.5",
+        "Sonnet 5.5",
+        "Haiku 5.5",
+        "Haiku 4.5"
+      ],
+      "page": "general",
+      "section": "textgen",
+      "enumReplaced": {
+        "claude-opus-4-7[1m]": "claude-opus-5-5[1m]",
+        "claude-opus-4-8[1m]": "claude-opus-5-5[1m]",
+        "claude-sonnet-4-6[1m]": "claude-sonnet-5-5[1m]",
+        "claude-sonnet-5[1m]": "claude-sonnet-5-5[1m]"
+      }
+    },
+    {
+      "key": "threads.default_snooze",
+      "title": "Default snooze",
+      "description": "Where Snooze to Default (⇧⌘S) puts the thread you're looking at. The snooze menus mark it.",
+      "group": "threads",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "1h",
+        "3h",
+        "tomorrow",
+        "next-week",
+        "save"
+      ],
+      "defaultValue": "tomorrow",
+      "enumLabels": [
+        "1 hour",
+        "3 hours",
+        "Tomorrow, 9:00 AM",
+        "Next week, Monday 9:00 AM",
+        "Save for later"
+      ],
+      "page": "general",
+      "section": "snooze"
+    },
+    {
+      "key": "threads.auto_save_after",
+      "title": "Save idle threads for later",
+      "description": "A thread with no activity for this long (no message to or from Claude) moves to Snoozed with no alarm. Pinned threads, and threads that are working or waiting on you, stay.",
+      "group": "threads",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "off",
+        "1d",
+        "3d",
+        "1w",
+        "2w",
+        "1mo"
+      ],
+      "defaultValue": "off",
+      "enumLabels": [
+        "Off",
+        "After 1 day",
+        "After 3 days",
+        "After 1 week",
+        "After 2 weeks",
+        "After 1 month"
+      ],
+      "page": "general",
+      "section": "snooze"
+    },
+    {
+      "key": "threads.auto_archive_after",
+      "title": "Archive saved threads",
+      "description": "A thread that has sat in Snoozed with no alarm or event for this long is archived. Its work is kept.",
+      "group": "threads",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "off",
+        "1w",
+        "2w",
+        "1mo",
+        "3mo"
+      ],
+      "defaultValue": "off",
+      "enumLabels": [
+        "Off",
+        "After 1 week",
+        "After 2 weeks",
+        "After 1 month",
+        "After 3 months"
+      ],
+      "page": "general",
+      "section": "snooze"
+    },
+    {
+      "key": "threads.snooze_events",
+      "title": "Events in “Until event”",
+      "description": "The events a snooze menu's Until event offers, separated by spaces: pull request events (checks_done, review, merged, comment, head_pushed, closed, review_requested) and plugin wake sources as plugin:<plugin>/<source>. none for none.",
+      "group": "threads",
+      "type": "SETTING_TYPE_STRING",
+      "defaultValue": "checks_done review merged",
+      "placeholder": "checks_done review merged",
+      "page": "general",
+      "section": "until-event"
+    },
+    {
+      "key": "files.include_ignored",
+      "title": "Ignored files to include",
+      "description": "Git-ignored files that Go to File, @ in the prompt and text search still find, in every project, as .gitignore-style patterns separated by commas. A pattern without a slash matches a name at any depth (.env*), one with a slash a path from the project's folder (docs/scratch/), and a trailing slash only folders. A name never reaches inside an ignored folder that does not match itself, so .env* skips node_modules. A project can add its own patterns. none for no patterns.",
+      "group": "files",
+      "type": "SETTING_TYPE_STRING",
+      "defaultValue": ".env*, CLAUDE.local.md, .claude/settings.local.json",
+      "placeholder": ".env*, docs/scratch/",
+      "page": "general",
+      "section": "files"
+    },
+    {
+      "key": "update.channel",
+      "title": "Channel",
+      "description": "Stable gets releases chosen by hand. Tip gets every build of main. Switching never installs an older version.",
+      "group": "update",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "stable",
+        "tip"
+      ],
+      "defaultValue": "stable",
+      "enumLabels": [
+        "Stable",
+        "Tip"
+      ],
+      "page": "general",
+      "section": "updates",
+      "userOnly": true
+    },
+    {
+      "key": "appearance.theme",
+      "title": "Scheme",
+      "description": "Dark or light. System follows the macOS appearance.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "system",
+        "dark",
+        "light"
+      ],
+      "defaultValue": "system",
+      "enumLabels": [
+        "System",
+        "Dark",
+        "Light"
+      ],
+      "page": "appearance",
+      "section": "theme"
+    },
+    {
+      "key": "appearance.theme_dark",
+      "title": "Dark theme",
+      "description": "Colors used when the scheme is dark.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "github-dark",
+        "catppuccin-mocha",
+        "graphite-dark",
+        "dracula",
+        "gruvbox-dark",
+        "nord",
+        "tokyo-night",
+        "rose-pine",
+        "atom-one-dark",
+        "solarized-dark",
+        "monokai-pro",
+        "kanagawa-wave",
+        "everforest-dark-hard",
+        "ayu-mirage",
+        "petros-dusk"
+      ],
+      "defaultValue": "github-dark",
+      "enumLabels": [
+        "GitHub Dark",
+        "Catppuccin Mocha",
+        "Graphite Dark",
+        "Dracula",
+        "Gruvbox Dark",
+        "Nord",
+        "Tokyo Night",
+        "Rosé Pine",
+        "Atom One Dark",
+        "Solarized Dark",
+        "Monokai Pro",
+        "Kanagawa Wave",
+        "Everforest Dark Hard",
+        "Ayu Mirage",
+        "Petros Dusk"
+      ],
+      "page": "appearance",
+      "section": "theme"
+    },
+    {
+      "key": "appearance.theme_light",
+      "title": "Light theme",
+      "description": "Colors used when the scheme is light.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "github-light",
+        "catppuccin-latte",
+        "graphite-light",
+        "gruvbox-light",
+        "rose-pine-dawn",
+        "atom-one-light",
+        "solarized-light"
+      ],
+      "defaultValue": "github-light",
+      "enumLabels": [
+        "GitHub Light",
+        "Catppuccin Latte",
+        "Graphite Light",
+        "Gruvbox Light",
+        "Rosé Pine Dawn",
+        "Atom One Light",
+        "Solarized Light"
+      ],
+      "page": "appearance",
+      "section": "theme"
+    },
+    {
+      "key": "appearance.zoom",
+      "title": "Zoom",
+      "description": "Scale of the whole window. ⌘=, ⌘- and ⌘0 change it too.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "100",
+      "min": "90",
+      "max": "200",
+      "page": "appearance",
+      "section": "window",
+      "unit": "%"
+    },
+    {
+      "key": "appearance.density",
+      "title": "Density",
+      "description": "Spacing in the sidebar and lists.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "compact",
+        "comfortable"
+      ],
+      "defaultValue": "comfortable",
+      "enumLabels": [
+        "Compact",
+        "Comfortable"
+      ],
+      "page": "appearance",
+      "section": "window"
+    },
+    {
+      "key": "appearance.thread_width",
+      "title": "Thread width",
+      "description": "Width of the conversation column.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "compact",
+        "comfortable",
+        "full"
+      ],
+      "defaultValue": "comfortable",
+      "enumLabels": [
+        "Compact",
+        "Comfortable",
+        "Full"
+      ],
+      "page": "appearance",
+      "section": "window"
+    },
+    {
+      "key": "appearance.backdrop",
+      "title": "Backdrop",
+      "description": "Faint artwork behind the new-thread composer.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "forest",
+        "none",
+        "custom"
+      ],
+      "defaultValue": "forest",
+      "enumLabels": [
+        "Forest",
+        "None",
+        "Custom"
+      ],
+      "page": "appearance",
+      "section": "window"
+    },
+    {
+      "key": "appearance.backdrop_file",
+      "title": "Backdrop image",
+      "description": "The file the Custom backdrop shows, from the backdrops folder of the Code Foundry home. Add and remove images on the settings page.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_STRING",
+      "page": "appearance",
+      "section": "window"
+    },
+    {
+      "key": "appearance.font_family",
+      "title": "Font family",
+      "description": "Fonts to try, separated by commas; the first one installed is used. JetBrainsMono Nerd Font Mono ships with the app, and Menlo is always the last fallback.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_STRING",
+      "defaultValue": "JetBrainsMono Nerd Font Mono, JetBrains Mono, SF Mono, Menlo",
+      "placeholder": "JetBrainsMono Nerd Font Mono, JetBrains Mono, SF Mono, Menlo",
+      "page": "appearance",
+      "section": "terminal"
+    },
+    {
+      "key": "appearance.font_size",
+      "title": "Font size",
+      "description": "Size of terminal text, before zoom.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "13",
+      "min": "9",
+      "max": "28",
+      "page": "appearance",
+      "section": "terminal",
+      "unit": "pt"
+    },
+    {
+      "key": "appearance.scrollback_lines",
+      "title": "Scrollback rows",
+      "description": "Rows of history each terminal keeps. A long line takes several, more when the terminal is narrow.",
+      "group": "appearance",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "30000",
+      "restartRequired": true,
+      "min": "1000",
+      "max": "100000",
+      "page": "appearance",
+      "section": "terminal"
+    },
+    {
+      "key": "layout.threads_open_as",
+      "title": "Threads open as",
+      "description": "With Panes or Single, linked panes always follow the focused thread (smart swap is on).",
+      "group": "layout",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "tabs",
+        "panes",
+        "single"
+      ],
+      "defaultValue": "panes",
+      "enumLabels": [
+        "Tabs",
+        "Panes",
+        "Single"
+      ],
+      "page": "layout",
+      "section": "panes",
+      "enumDescriptions": [
+        "Each thread you open adds a tab. You close tabs yourself.",
+        "A thread pane shows one thread. Opening another thread swaps it in, and the diff, files and terminals beside it switch with it. Split when you want two threads side by side.",
+        "As Panes, with one thread pane per space. Every thread opens there."
+      ],
+      "enumExamples": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "key": "layout.smart_swap",
+      "title": "Smart swap",
+      "description": "When a thread's tab gains focus, panes showing another thread's diff, pull request or terminal switch to this thread's, if it is already open there. Nothing opens or closes.",
+      "group": "layout",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "layout",
+      "section": "panes"
+    },
+    {
+      "key": "layout.smart_placement",
+      "title": "Smart placement",
+      "description": "A thread opens in the focused pane if it already shows a thread, otherwise in the nearest pane that does. Other tabs open in a pane that already shows their kind (a terminal only with its own thread's terminals). Choosing a pane yourself still wins.",
+      "group": "layout",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "layout",
+      "section": "panes"
+    },
+    {
+      "key": "layout.thread_info",
+      "title": "Thread info by default",
+      "description": "Show the thread info card beside the conversation when the pane is wide enough. The header's button and ⇧⌘I show or hide it for one thread, and that thread keeps its choice.",
+      "group": "layout",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "layout",
+      "section": "panes"
+    },
+    {
+      "key": "sidebar.needs_scope",
+      "title": "Needs you lists",
+      "description": "Which threads the sidebar's Needs you section lists: those of every space, or only the current space's. Its header's button switches it too.",
+      "group": "sidebar",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "all",
+        "space"
+      ],
+      "defaultValue": "all",
+      "enumLabels": [
+        "All spaces",
+        "This space"
+      ],
+      "page": "layout",
+      "section": "panes"
+    },
+    {
+      "key": "notifications.dock_badge",
+      "title": "Dock badge",
+      "description": "Count the threads that need you on the Dock icon.",
+      "group": "notifications",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "notifications",
+      "section": "alerts"
+    },
+    {
+      "key": "notifications.bounce",
+      "title": "Bounce the Dock icon",
+      "description": "Bounce once when a thread needs you and Code Foundry is in the background.",
+      "group": "notifications",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "notifications",
+      "section": "alerts"
+    },
+    {
+      "key": "notifications.sound",
+      "title": "Alert sound",
+      "description": "Play a short sound when a thread needs you and Code Foundry is in the background.",
+      "group": "notifications",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "false",
+      "page": "notifications",
+      "section": "alerts"
+    },
+    {
+      "key": "notifications.sound_volume",
+      "title": "Alert volume",
+      "description": "Volume of the alert sound, relative to the Mac's output volume.",
+      "group": "notifications",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "50",
+      "max": "100",
+      "page": "notifications",
+      "section": "alerts",
+      "unit": "%",
+      "dependsOn": "notifications.sound"
+    },
+    {
+      "key": "notifications.cooldown_seconds",
+      "title": "Alert cooldown",
+      "description": "Shortest gap between bounces and sounds. The badge always updates. 0 alerts every time.",
+      "group": "notifications",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "60",
+      "max": "3600",
+      "page": "notifications",
+      "section": "alerts",
+      "unit": "s"
+    },
+    {
+      "key": "dictation.enabled",
+      "title": "Dictation",
+      "description": "Adds a microphone button to every composer.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "false",
+      "page": "dictation",
+      "section": "dictation"
+    },
+    {
+      "key": "dictation.anywhere",
+      "title": "Dictate anywhere",
+      "description": "The hold key works in every app and the text is pasted where you're typing. Code Foundry stays in the menu bar when you close its window. Off, the key works only while Code Foundry is in front.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "false",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
+      "key": "dictation.hold_key",
+      "title": "Hold key",
+      "description": "Hold to dictate, release to finish. Both means either Option key works.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "left",
+        "right",
+        "both"
+      ],
+      "defaultValue": "both",
+      "enumLabels": [
+        "Left ⌥",
+        "Right ⌥",
+        "Both ⌥"
+      ],
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
+      "key": "dictation.microphone",
+      "title": "Microphone",
+      "description": "Follows the input chosen in System Settings.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_STRING",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
+      "key": "dictation.sounds",
+      "title": "Sounds",
+      "description": "Plays a sound as dictation starts and stops, at the alert volume.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
+      "key": "dictation.other_audio",
+      "title": "Other audio",
+      "description": "What happens to other audio from this Mac while you dictate.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "do_nothing",
+        "lower"
+      ],
+      "defaultValue": "do_nothing",
+      "enumLabels": [
+        "Leave as is",
+        "Lower volume"
+      ],
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
+      "key": "dictation.avoid_bluetooth",
+      "title": "Avoid Bluetooth microphones",
+      "description": "When the system default is Bluetooth, use the Mac’s microphone, so headphones stay out of low-quality call audio.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
+      "key": "dictation.spoken_symbols",
+      "title": "Spoken symbols",
+      "description": "Words like “underscore”, “hashtag” and “comma” become the symbol: “my underscore variable” is my_variable.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "false",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
+      "key": "dictation.spoken_formatting",
+      "title": "Spoken formatting",
+      "description": "“New line”, “new paragraph”, “open quote” and “close quote” become line breaks and quotation marks.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
+      "key": "github.dashboards_enabled",
+      "title": "Pull request dashboards",
+      "description": "Keep the Pull Requests page up to date with the pull requests you wrote, reviewed or are asked to review. Off still checks default-branch CI and watched branches.",
+      "group": "github",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "source",
+      "section": "github"
+    },
+    {
+      "key": "github.poll_interval_seconds",
+      "title": "Poll interval",
+      "description": "How often GitHub is checked for changes while the window is visible. A hidden window checks every 5 minutes and a closed app every 15, or at this interval if longer.",
+      "group": "github",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "60",
+      "min": "15",
+      "max": "3600",
+      "page": "source",
+      "section": "github",
+      "unit": "s"
+    },
+    {
+      "key": "projects.fetch_interval_seconds",
+      "title": "Fetch interval",
+      "description": "How often projects with an active thread fetch from origin. Idle projects fetch every 15 minutes, or at this interval if longer. 0 turns background fetching off.",
+      "group": "projects",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "120",
+      "restartRequired": true,
+      "max": "86400",
+      "page": "source",
+      "section": "projects",
+      "unit": "s"
+    },
+    {
+      "key": "projects.auto_pull",
+      "title": "Pull the default branch automatically",
+      "description": "After each fetch, fast-forward checkouts that sit on the default branch and are only behind it. A checkout with staged or modified files, a rebase or merge in progress, a working thread or a running action is left alone. Needs background fetching.",
+      "group": "projects",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "source",
+      "section": "projects"
+    },
+    {
+      "key": "projects.branch_naming",
+      "title": "Branch names",
+      "description": "How a new worktree's branch is named.",
+      "group": "projects",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "semantic",
+        "prefix",
+        "custom"
+      ],
+      "defaultValue": "semantic",
+      "enumLabels": [
+        "Semantic",
+        "Prefix",
+        "Custom instructions"
+      ],
+      "page": "source",
+      "section": "projects",
+      "enumDescriptions": [
+        "The model picks a type like feat or fix, then a short slug.",
+        "Your own word first, then a short slug from the model.",
+        "You tell the model how to write the whole name."
+      ],
+      "enumExamples": [
+        "feat/add-filter",
+        "cf/add-filter",
+        ""
+      ]
+    },
+    {
+      "key": "projects.branch_prefix",
+      "title": "Branch prefix",
+      "description": "The part before the slash. none gives a bare slug.",
+      "group": "projects",
+      "type": "SETTING_TYPE_STRING",
+      "defaultValue": "cf",
+      "placeholder": "cf",
+      "page": "source",
+      "section": "projects",
+      "dependsOn": "projects.branch_naming",
+      "dependsOnValue": "prefix"
+    },
+    {
+      "key": "projects.branch_instructions",
+      "title": "Branch instructions",
+      "description": "Your custom instructions to the utility model. Spaces become dashes; a name git refuses falls back to cf/<thread id>.",
+      "group": "projects",
+      "type": "SETTING_TYPE_STRING",
+      "placeholder": "ab/<slug of 2 to 4 words>",
+      "page": "source",
+      "section": "projects",
+      "dependsOn": "projects.branch_naming",
+      "dependsOnValue": "custom"
+    },
+    {
+      "key": "projects.base_from_origin",
+      "title": "Branch from origin unless local is ahead",
+      "description": "Start a new worktree's branch from origin's copy of its base branch, fetched first, unless the local branch is ahead or has diverged. Off always starts from the local branch without fetching. A remote branch, tag or commit given as the base is always used as is.",
+      "group": "projects",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "source",
+      "section": "projects"
+    },
+    {
+      "key": "gitops.editor_command",
+      "title": "Editor command",
+      "description": "Command for Open in Editor, e.g. \"code\" or \"open -a Zed\". {path} stands for the worktree path; without it the path is appended. Empty picks an editor automatically.",
+      "group": "gitops",
+      "type": "SETTING_TYPE_STRING",
+      "placeholder": "auto-detect",
+      "page": "source",
+      "section": "projects",
+      "userOnly": true
+    },
+    {
+      "key": "plugins.registries",
+      "title": "Plugin registries",
+      "description": "Where Browse all and installs look for plugins, in order; the first registry listing a name wins. Each is a GitHub repository URL (private ones work through your gh login) or an https URL of an index.json, separated by commas. Empty means no registry: Browse all lists nothing and an install needs a release or a folder.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "placeholder": "https://github.com/<owner>/<repo>",
+      "page": "plugins",
+      "section": "registries",
+      "userOnly": true
+    },
+    {
+      "key": "ember.enabled",
+      "title": "Enable Ember",
+      "description": "Experimental. Pins Ember above your threads. Its memory and task board live under ~/.code-foundry/residents/ember. Nothing else changes while it is off.",
+      "group": "ember",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "false",
+      "page": "ember",
+      "section": "experiment"
+    },
+    {
+      "key": "ember.model",
+      "title": "Model",
+      "description": "The model Ember runs on. Changes apply at once.",
+      "group": "ember",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "claude-opus-5-5[1m]",
+        "claude-sonnet-5-5[1m]",
+        "claude-haiku-5-5[1m]",
+        "claude-4.5-haiku[1m]"
+      ],
+      "defaultValue": "claude-opus-5-5[1m]",
+      "enumLabels": [
+        "Opus 5.5",
+        "Sonnet 5.5",
+        "Haiku 5.5",
+        "Haiku 4.5"
+      ],
+      "page": "ember",
+      "section": "models",
+      "dependsOn": "ember.enabled",
+      "row": "ember-model",
+      "enumReplaced": {
+        "claude-opus-4-7[1m]": "claude-opus-5-5[1m]",
+        "claude-opus-4-8[1m]": "claude-opus-5-5[1m]",
+        "claude-sonnet-4-6[1m]": "claude-sonnet-5-5[1m]",
+        "claude-sonnet-5[1m]": "claude-sonnet-5-5[1m]"
+      }
+    },
+    {
+      "key": "ember.effort",
+      "title": "Effort",
+      "description": "Ember's effort level.",
+      "group": "ember",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "defaultValue": "high",
+      "enumLabels": [
+        "Low",
+        "Medium",
+        "High"
+      ],
+      "page": "ember",
+      "section": "models",
+      "dependsOn": "ember.enabled",
+      "row": "ember-model"
+    },
+    {
+      "key": "ember.worker_models",
+      "title": "Worker threads",
+      "description": "Models for Ember's worker threads. With several, new workers take turns.",
+      "group": "ember",
+      "type": "SETTING_TYPE_STRING",
+      "defaultValue": "claude-opus-5-5[1m]",
+      "placeholder": "claude-opus-5-5[1m]",
+      "page": "ember",
+      "section": "models",
+      "dependsOn": "ember.enabled"
+    },
+    {
+      "key": "ember.worker_effort",
+      "title": "Worker effort",
+      "description": "Effort for Ember's worker threads.",
+      "group": "ember",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "defaultValue": "high",
+      "enumLabels": [
+        "Low",
+        "Medium",
+        "High",
+        "Extra high",
+        "Max"
+      ],
+      "page": "ember",
+      "section": "models",
+      "dependsOn": "ember.enabled"
+    },
+    {
+      "key": "ember.epoch_context_tokens",
+      "title": "Context limit",
+      "description": "Start a fresh session once Ember's context passes this many tokens. A fresh session starts near 25K.",
+      "group": "ember",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "400000",
+      "min": "50000",
+      "max": "1000000",
+      "page": "ember",
+      "section": "sessions",
+      "unit": "tokens",
+      "dependsOn": "ember.enabled"
+    },
+    {
+      "key": "ember.epoch_max_hours",
+      "title": "Session age limit",
+      "description": "Start a fresh session once the current one is this many hours old.",
+      "group": "ember",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "24",
+      "min": "1",
+      "max": "720",
+      "page": "ember",
+      "section": "sessions",
+      "unit": "h",
+      "dependsOn": "ember.enabled"
+    },
+    {
+      "key": "advanced.claude_path",
+      "title": "claude executable",
+      "description": "Path to claude. Empty finds it on PATH.",
+      "group": "advanced",
+      "type": "SETTING_TYPE_PATH",
+      "restartRequired": true,
+      "placeholder": "claude (from PATH)",
+      "page": "advanced",
+      "section": "executables",
+      "userOnly": true
+    },
+    {
+      "key": "advanced.gh_path",
+      "title": "gh executable",
+      "description": "Path to gh. Empty finds it on PATH or where Homebrew installs it.",
+      "group": "advanced",
+      "type": "SETTING_TYPE_PATH",
+      "restartRequired": true,
+      "placeholder": "gh (from PATH)",
+      "page": "advanced",
+      "section": "executables",
+      "userOnly": true
+    },
+    {
+      "key": "threads.cache_ttl_seconds",
+      "title": "Prompt cache lifetime",
+      "description": "How long the Claude API keeps a conversation's prompt cache (1 hour on Bedrock and the Anthropic API). Code Foundry uses this to tell when a thread's cache has expired. It doesn't change the API.",
+      "group": "threads",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "3600",
+      "min": "60",
+      "max": "86400",
+      "page": "advanced",
+      "section": "threads",
+      "unit": "s"
+    },
+    {
+      "key": "threads.close_grace_seconds",
+      "title": "Close grace period",
+      "description": "How long a closing thread waits for Claude to exit before it is force-quit.",
+      "group": "threads",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "10",
+      "restartRequired": true,
+      "min": "1",
+      "max": "120",
+      "page": "advanced",
+      "section": "threads",
+      "unit": "s"
+    },
+    {
+      "key": "advanced.log_level",
+      "title": "Log level",
+      "description": "Lowest level written to logs/daemon.log.",
+      "group": "advanced",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "debug",
+        "info",
+        "warn",
+        "error"
+      ],
+      "defaultValue": "info",
+      "enumLabels": [
+        "Debug",
+        "Info",
+        "Warn",
+        "Error"
+      ],
+      "page": "advanced",
+      "section": "logging"
+    },
+    {
+      "key": "keybindings.action.add",
+      "title": "Add Action",
+      "description": "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with --in-terminal=false runs in the background with its output captured.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "action.add",
+      "page": "keybindings",
+      "section": "action"
+    },
+    {
+      "key": "keybindings.action.edit",
+      "title": "Edit Action",
+      "description": "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "action.edit",
+      "page": "keybindings",
+      "section": "action"
+    },
+    {
+      "key": "keybindings.action.remove",
+      "title": "Remove Action",
+      "description": "Remove an action from its project. Runs in progress keep going.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "action.remove",
+      "page": "keybindings",
+      "section": "action"
+    },
+    {
+      "key": "keybindings.action.run",
+      "title": "Run Action",
+      "description": "Run an action for the active thread (an action of any of its projects, in its checkout of that project), else the active worktree, else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); --background captures its output instead, --terminal opens it as a terminal. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane; it stays after the run ends. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "action.run",
+      "page": "keybindings",
+      "section": "action"
+    },
+    {
+      "key": "keybindings.app.update.check",
+      "title": "Check for Updates",
+      "description": "Ask GitHub for the latest release now and download it if it is newer (the daemon also checks every hour).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "app.update.check",
+      "page": "keybindings",
+      "section": "app"
+    },
+    {
+      "key": "keybindings.app.update",
+      "title": "Download Update",
+      "description": "Download the available update in the background. Nothing changes on disk until `app.restart` installs it and restarts; until then the app and daemon keep running the current version.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "app.update",
+      "page": "keybindings",
+      "section": "app"
+    },
+    {
+      "key": "keybindings.app.relaunch",
+      "title": "Relaunch App",
+      "description": "Quit and reopen the app window, picking up an installed update. Threads keep running in the daemon.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "app.relaunch",
+      "page": "keybindings",
+      "section": "app"
+    },
+    {
+      "key": "keybindings.app.restart",
+      "title": "Restart Code Foundry",
+      "description": "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. Threads keep their history and a message starts each again; a turn or background work running is cut off.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "app.restart",
+      "page": "keybindings",
+      "section": "app"
+    },
+    {
+      "key": "keybindings.daemon.restart",
+      "title": "Restart Daemon",
+      "description": "Restart the daemon, so it runs the installed version. Threads keep their history and a message starts each again; a turn or background work running is cut off.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "daemon.restart",
+      "page": "keybindings",
+      "section": "daemon"
+    },
+    {
+      "key": "keybindings.dictation.allow",
+      "title": "Allow the Dictation Hold Key",
+      "description": "Ask macOS to let Code Foundry hear the hold key and paste, and open the list in System Settings where that is turned on.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "dictation.allow",
+      "page": "keybindings",
+      "section": "dictation"
+    },
+    {
+      "key": "keybindings.dictation.download.cancel",
+      "title": "Cancel Dictation Model Download",
+      "description": "Stop downloading the dictation model, keeping what arrived so the next download resumes.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "dictation.download.cancel",
+      "page": "keybindings",
+      "section": "dictation"
+    },
+    {
+      "key": "keybindings.dictation.toggle",
+      "title": "Dictate",
+      "description": "Start or stop dictating into the focused composer. Speech is transcribed on this Mac; each phrase lands at the caret.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "dictation.toggle",
+      "page": "keybindings",
+      "section": "dictation"
+    },
+    {
+      "key": "keybindings.dictation.download",
+      "title": "Download Dictation Model",
+      "description": "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes. A page asks the user first.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "dictation.download",
+      "page": "keybindings",
+      "section": "dictation"
+    },
+    {
+      "key": "keybindings.dictation.remove",
+      "title": "Remove Dictation Model",
+      "description": "Delete the dictation model from this Mac, stopping dictation until it is downloaded again.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "dictation.remove",
+      "page": "keybindings",
+      "section": "dictation"
+    },
+    {
+      "key": "keybindings.git.fetch",
+      "title": "Fetch",
+      "description": "Fetch from the remote and prune deleted branches (git fetch --prune).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "git.fetch",
+      "page": "keybindings",
+      "section": "git"
+    },
+    {
+      "key": "keybindings.git.pull",
+      "title": "Pull",
+      "description": "Pull the upstream branch, fast-forward only unless --rebase. A conflicting rebase is aborted.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "git.pull",
+      "page": "keybindings",
+      "section": "git"
+    },
+    {
+      "key": "keybindings.git.push",
+      "title": "Push",
+      "description": "Push the current branch; a branch without upstream is pushed to origin and tracks it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "git.push",
+      "page": "keybindings",
+      "section": "git"
+    },
+    {
+      "key": "keybindings.tab.close-others",
+      "title": "Close Other Tabs",
+      "description": "Close every other tab of a tab's pane (default: the focused tab's), keeping that tab. A thread's tab among them closes the thread as thread.close does (its linked tabs are remembered, except the tab kept). A terminal's tab among them ends its shell, so that asks first. Closed by the user (the app, or the CLI outside a thread), they go in the reopen history as one entry: one tab.reopen brings them all back.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "tab.close-others",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.close",
+      "title": "Close Pane",
+      "description": "Close a pane and its tabs (default: the focused pane). Each thread in it closes as thread.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+w",
+      "placeholder": "pane.close",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.tab.close",
+      "title": "Close Tab",
+      "description": "Close a tab (default: the focused tab); the focus returns to what had it before. A thread's tab closes the thread from its space as thread.close does (it is never archived). Closed by the user (the app, or the CLI outside a thread), it goes in its space's reopen history (tab.reopen).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+w",
+      "placeholder": "tab.close",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.thread.close",
+      "title": "Close Thread Tab",
+      "description": "Close a thread's tab from its space, with its linked tabs there; they are remembered and come back when the thread opens again. The thread itself goes on (it is not archived); its terminals keep running.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.close",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.focus.down",
+      "title": "Focus Pane Down",
+      "description": "Give the focus to the pane below the focused pane (of several, the one focused last).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+ctrl+j",
+      "placeholder": "pane.focus.down",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.focus.left",
+      "title": "Focus Pane Left",
+      "description": "Give the focus to the pane left of the focused pane (of several, the one focused last).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+ctrl+h",
+      "placeholder": "pane.focus.left",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.focus.right",
+      "title": "Focus Pane Right",
+      "description": "Give the focus to the pane right of the focused pane (of several, the one focused last).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+ctrl+l",
+      "placeholder": "pane.focus.right",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.focus.up",
+      "title": "Focus Pane Up",
+      "description": "Give the focus to the pane above the focused pane (of several, the one focused last).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+ctrl+k",
+      "placeholder": "pane.focus.up",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.move.down",
+      "title": "Move Pane Down",
+      "description": "Swap the focused pane with the pane below it: each takes the other's place and size.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+ctrl+shift+j",
+      "placeholder": "pane.move.down",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.move.left",
+      "title": "Move Pane Left",
+      "description": "Swap the focused pane with the pane left of it: each takes the other's place and size.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+ctrl+shift+h",
+      "placeholder": "pane.move.left",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.move.right",
+      "title": "Move Pane Right",
+      "description": "Swap the focused pane with the pane right of it: each takes the other's place and size.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+ctrl+shift+l",
+      "placeholder": "pane.move.right",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.move.up",
+      "title": "Move Pane Up",
+      "description": "Swap the focused pane with the pane above it: each takes the other's place and size.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+ctrl+shift+k",
+      "placeholder": "pane.move.up",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.tab.auto-name",
+      "title": "Name Tab Automatically",
+      "description": "Give a tab its automatic name again (default: the focused tab): a thread's name is generated again from its overall task (thread.regenerate-name), a terminal's tab drops its own name for what runs in it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+r",
+      "placeholder": "tab.auto-name",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.space.new",
+      "title": "New Space",
+      "description": "Make a new, empty space after the others. Without a name it is called \"Space <n>\".",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "space.new",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.composer.new",
+      "title": "New Thread in a Tab",
+      "description": "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as is single). --project, --workspace or --like say what the thread will start from.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "composer.new",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.tab.next",
+      "title": "Next Tab",
+      "description": "Focus the next tab in the pane (default: the focused pane), going round the strip.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+]",
+      "placeholder": "tab.next",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.tab.previous",
+      "title": "Previous Tab",
+      "description": "Focus the previous tab in the pane (default: the focused pane), going round the strip.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+[",
+      "placeholder": "tab.previous",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.space.remove",
+      "title": "Remove Space",
+      "description": "Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (--to; default the space on its left) or, with --archive, are all archived. The last space cannot be removed.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "space.remove",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.tab.rename",
+      "title": "Rename Tab",
+      "description": "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until --auto (or tab.auto-name) gives it back its automatic name. Other tabs are named by what they show.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+r",
+      "placeholder": "tab.rename",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.tab.reopen",
+      "title": "Reopen Closed Tab",
+      "description": "Reopen the most recently closed tab or pane of a space (default: the current one), as the user closed it (the app's closes and the CLI's outside a thread are recorded, at most 20 per space). A tab goes back into its pane at its place, a pane beside the panes it sat beside; a thread's tab opens the thread with its remembered tabs; a terminal's starts a fresh shell where the old one started. What can no longer come back (a thread archived, a file gone) is skipped and dropped; what is open again is focused.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+t",
+      "placeholder": "tab.reopen",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.split",
+      "title": "Split Pane",
+      "description": "Split a tab off a pane (default: the focused pane's active tab) into a new pane on an edge of it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pane.split",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.pane.collapse",
+      "title": "Toggle Collapse Pane",
+      "description": "Collapse a pane to a rail, giving its room to the panes beside it, or open it again (default: the focused pane, toggled). The choice is kept with the pane until it is opened: a click on one of its rail's icons, this verb again, or giving one of its tabs the focus. The last open pane of a space cannot be collapsed.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+m",
+      "placeholder": "pane.collapse",
+      "page": "keybindings",
+      "section": "layout"
+    },
+    {
+      "key": "keybindings.plugin.secrets.delete",
+      "title": "Delete Plugin Secret",
+      "description": "Delete one of a plugin's secrets from the Keychain.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "plugin.secrets.delete",
+      "page": "keybindings",
+      "section": "plugin"
+    },
+    {
+      "key": "keybindings.plugin.dev",
+      "title": "Develop Plugin",
+      "description": "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name and enable it, asking for consent like plugin enable. A dev plugin restarts within 2 s after a crash and never gives up. --watch: the daemon watches the folder and, after each change, runs the build and restarts it (a failed build leaves the running plugin; plugin logs shows why). From a terminal the CLI then follows its log (--follow=false: do not).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "plugin.dev",
+      "page": "keybindings",
+      "section": "plugin"
+    },
+    {
+      "key": "keybindings.plugin.disable",
+      "title": "Disable Plugin",
+      "description": "Stop a plugin and remove its commands. Its secrets and the consent given stay.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "plugin.disable",
+      "page": "keybindings",
+      "section": "plugin"
+    },
+    {
+      "key": "keybindings.plugin.enable",
+      "title": "Enable Plugin",
+      "description": "Enable a plugin: start it and register its commands. The first time, and whenever an update asks for more permissions, it lists what the plugin may do and asks for consent (--yes consents).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "plugin.enable",
+      "page": "keybindings",
+      "section": "plugin"
+    },
+    {
+      "key": "keybindings.plugin.install",
+      "title": "Install Plugin",
+      "description": "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums file: checksums.txt, SHA256SUMS, sha256sums.txt, <name>-<version>-checksums.txt or <tarball>.sha256), or an absolute folder, linked like plugin dev. It downloads, checks the SHA-256 and installs into ~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you enable it (plugin enable lists its permissions); --enable --yes enables it at once.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "plugin.install",
+      "page": "keybindings",
+      "section": "plugin"
+    },
+    {
+      "key": "keybindings.plugin.restart",
+      "title": "Restart Plugin",
+      "description": "Re-read a plugin's manifest and start it afresh, also after it failed.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "plugin.restart",
+      "page": "keybindings",
+      "section": "plugin"
+    },
+    {
+      "key": "keybindings.plugin.uninstall",
+      "title": "Uninstall Plugin",
+      "description": "Disable a plugin, stop it, remove its threads (as thread remove does) and its package (for a dev plugin only the link, never your folder). Its data, secrets and consent stay for a reinstall; --purge deletes them too.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "plugin.uninstall",
+      "page": "keybindings",
+      "section": "plugin"
+    },
+    {
+      "key": "keybindings.plugin.update",
+      "title": "Update Plugins",
+      "description": "Install the newer versions the registries list, of one plugin or of every installed plugin; --check only lists them. A plugin updates only from the source it was installed from: its registry, or for <owner>/<repo> a registry entry of that repository, else the repository's latest release. Another source's newer version is listed as not offered (plugin install --force switches). An enabled plugin stays enabled unless the new version asks for more permissions (then enable it again to review them). Dev plugins are never updated.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "plugin.update",
+      "page": "keybindings",
+      "section": "plugin"
+    },
+    {
+      "key": "keybindings.project.add-workspace",
+      "title": "Add Folder as Workspace",
+      "description": "Add a folder of git repositories: every repository directly inside it becomes a project (ones already added are reused), and a workspace named after the folder holds them, with the folder as its root (its CLAUDE.md, AGENTS.md and .claude reach the workspace's threads, which start there); when a workspace has that root already, the projects it lacks join it. Refuses a folder that is a git repository, has none inside, or is inside a project.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.add-workspace",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.add",
+      "title": "Add Project",
+      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. Opens the Add Project dialog in the app.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.add",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.worktree.cleanup",
+      "title": "Clean Up Merged Worktrees",
+      "description": "Fetch, then remove the project's worktrees (or one) whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with project.worktree.remove.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.worktree.cleanup",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.clone",
+      "title": "Clone from GitHub",
+      "description": "Clone a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and add it as a project. Refuses when that folder exists.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.clone",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.branch.delete",
+      "title": "Delete Branch",
+      "description": "Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.branch.delete",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.delete",
+      "title": "Delete Project",
+      "description": "Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. Only projects there can be deleted; a repository on GitHub is not touched.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.delete",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.files.include",
+      "title": "Include Ignored Files in Search",
+      "description": "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; none clears it. A name never reaches inside an ignored folder that does not match itself.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.files.include",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.git.init",
+      "title": "Initialize Git",
+      "description": "Make a project without git a git repository: git init on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.git.init",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.create",
+      "title": "New Project",
+      "description": "Start an empty project in ~/.code-foundry/projects/<name>: git init on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.create",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.worktree.new",
+      "title": "New Worktree",
+      "description": "Create a worktree for a branch, creating the branch from base when it does not exist.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.worktree.new",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.github.publish",
+      "title": "Publish to GitHub",
+      "description": "Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.github.publish",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.refresh",
+      "title": "Refresh Project Status",
+      "description": "Re-read git status now, for one project or all of them.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.refresh",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.unregister",
+      "title": "Remove Project",
+      "description": "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.unregister",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.worktree.remove",
+      "title": "Remove Worktree",
+      "description": "Remove a worktree from disk, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; --force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; --yes does not answer that question (the command fails as without it), --force does.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.worktree.remove",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.project.rename",
+      "title": "Rename Project",
+      "description": "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "project.rename",
+      "page": "keybindings",
+      "section": "project"
+    },
+    {
+      "key": "keybindings.pr.ask",
+      "title": "Ask About Pull Request",
+      "description": "Start a thread that answers a question about a pull request without changing code.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.ask",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.auto-merge",
+      "title": "Auto-merge Pull Request",
+      "description": "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--off).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.auto-merge",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.close",
+      "title": "Close Pull Request",
+      "description": "Close an open pull request without merging it (GitHub's Close pull request button); pr.reopen reopens it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.close",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.comment",
+      "title": "Comment on Pull Request",
+      "description": "Post a comment on a pull request's conversation (not a review).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.comment",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.draft",
+      "title": "Convert Pull Request to Draft",
+      "description": "Convert an open pull request to a draft; reviewers are not asked again until it is marked ready.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.draft",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.create",
+      "title": "Create Pull Request",
+      "description": "Push the branch and open a GitHub pull request for it (gh pr create). The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.create",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.explain",
+      "title": "Explain Pull Request",
+      "description": "Start a thread that walks through a pull request for a first-time reviewer.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.explain",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.fix.findings",
+      "title": "Fix Pull Request Findings",
+      "description": "Start a thread on the pull request's branch that fixes its unresolved review comments and failing checks.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.fix.findings",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.task",
+      "title": "Hand Pull Request Task to Thread",
+      "description": "Have a thread handle one of a pull request's open items: fix failing checks, address requested changes or unresolved conversations, resolve conflicts, bring the branch up to date, or review someone's pull request (read-only). With thread it is sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.task",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.ready",
+      "title": "Mark Pull Request Ready for Review",
+      "description": "Mark a draft pull request ready for review (GitHub's Ready for review button).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.ready",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.merge",
+      "title": "Merge Pull Request",
+      "description": "Merge an open pull request with a merge commit, squash, or rebase (GitHub's merge button); --delete-branch deletes its branch on GitHub afterwards (never local branches or worktrees).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.merge",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.open",
+      "title": "Open Pull Request in Browser",
+      "description": "Open the current branch's pull request on GitHub.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.open",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.refresh",
+      "title": "Refresh Pull Request",
+      "description": "Fetch a pull request's detail from GitHub now instead of from the daemon's cache.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.refresh",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.reopen",
+      "title": "Reopen Pull Request",
+      "description": "Reopen a closed pull request that was not merged (GitHub's Reopen pull request button).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.reopen",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.review.request",
+      "title": "Request Review",
+      "description": "Request a review on a pull request from a user or team, or withdraw the request (--requested=false).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.review.request",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.revert",
+      "title": "Revert Pull Request",
+      "description": "Open a pull request that reverses a merged one (GitHub's Revert button). It is linked to the thread that ran it, as thread.pr.link.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.revert",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.review",
+      "title": "Review Pull Request",
+      "description": "Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.review",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.checkbox",
+      "title": "Set Pull Request Task",
+      "description": "Tick or untick one task-list item of a pull request's description, as on GitHub. Refused if the item moved or changed since it was read.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.checkbox",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.theme.ask",
+      "title": "Ask the Model for a Theme…",
+      "description": "Start a thread that makes the color theme you describe: the model saves and applies it, and the thread shows it as a card with Undo and Edit. Keep refining it there. --pair asks for the other scheme's pair of one of your themes.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "theme.ask",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.theme.pick",
+      "title": "Choose Theme…",
+      "description": "Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "theme.pick",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.theme.delete",
+      "title": "Delete Theme",
+      "description": "Delete one of your themes. A slot that used it shows the theme it was copied from, else the default. --file removes a file of the themes directory that did not load (theme list names them).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "theme.delete",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.theme.duplicate",
+      "title": "Duplicate Theme",
+      "description": "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; print its file with theme show and save the changed file with theme save.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "theme.duplicate",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.theme.edit",
+      "title": "Edit Theme…",
+      "description": "Open one of your themes in the Themes page's editor: change its base colors or pin single slots, with the gallery previewing every change and the contrast checked as you go; Save writes the file. A curated theme is copied first (theme duplicate <id>).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "theme.edit",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.notifications.test",
+      "title": "Notifications: Play Alert Sound",
+      "description": "Play the alert sound at the current volume.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "notifications.test",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.settings.reveal",
+      "title": "Open Settings File in Finder",
+      "description": "Show the settings file in Finder.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "settings.reveal",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.theme.reset",
+      "title": "Reset Theme to Default",
+      "description": "Make the dark or light slot use the built-in default theme again (the slot in use without --slot). Your own themes are kept.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "theme.reset",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.theme.set-scheme",
+      "title": "Set Color Scheme",
+      "description": "Choose whether the app is dark, light, or follows the Mac (system): the appearance.theme setting. Each scheme shows its own theme (theme set-dark, theme set-light).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "theme.set-scheme",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.theme.set-dark",
+      "title": "Set Dark Theme",
+      "description": "Choose the theme used when the scheme is dark (the appearance.theme_dark setting): a curated one or one of yours. Run theme list for the ids.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "theme.set-dark",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.theme.set-light",
+      "title": "Set Light Theme",
+      "description": "Choose the theme used when the scheme is light (the appearance.theme_light setting): a curated one or one of yours. Run theme list for the ids.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "theme.set-light",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.skill.disable",
+      "title": "Disable Skill",
+      "description": "Disable an installed marketplace plugin (claude plugin disable), or move a skill out of ~/.claude/skills into Code Foundry's disabled skills (skill enable brings it back). Threads that are running keep it until they restart. New threads pick this up at once.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "skill.disable",
+      "page": "keybindings",
+      "section": "skill"
+    },
+    {
+      "key": "keybindings.skill.enable",
+      "title": "Enable Skill",
+      "description": "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "skill.enable",
+      "page": "keybindings",
+      "section": "skill"
+    },
+    {
+      "key": "keybindings.skill.install",
+      "title": "Install Skill",
+      "description": "Install a marketplace plugin (claude plugin install <name>@<marketplace>) or copy a skill into ~/.claude/skills/<name>. A skill whose name is taken by a directory Code Foundry did not install is refused. New threads pick it up at once.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "skill.install",
+      "page": "keybindings",
+      "section": "skill"
+    },
+    {
+      "key": "keybindings.skill.refresh",
+      "title": "Refresh Skill Marketplaces",
+      "description": "Update every marketplace Claude Code has (claude plugin marketplace update) and read them again. It also runs every hour.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "skill.refresh",
+      "page": "keybindings",
+      "section": "skill"
+    },
+    {
+      "key": "keybindings.skill.remove",
+      "title": "Remove Local Skill",
+      "description": "Delete a local skill: a directory in ~/.claude/skills Code Foundry did not install (a symlink is removed, not what it points at). Threads that are running keep it until they restart. New threads pick this up at once.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "skill.remove",
+      "page": "keybindings",
+      "section": "skill"
+    },
+    {
+      "key": "keybindings.skill.setup",
+      "title": "Run Skill Setup",
+      "description": "Run a skill's setup script (/bin/sh <script> in the skill's directory) in a terminal tab of the active thread or worktree; when it exits 0 the skill no longer needs setup.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "skill.setup",
+      "page": "keybindings",
+      "section": "skill"
+    },
+    {
+      "key": "keybindings.skill.uninstall",
+      "title": "Uninstall Skill",
+      "description": "Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill is deleted with skill remove. Threads that are running keep it until they restart. New threads pick this up at once.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "skill.uninstall",
+      "page": "keybindings",
+      "section": "skill"
+    },
+    {
+      "key": "keybindings.skill.update",
+      "title": "Update Skills",
+      "description": "Update a plugin (claude plugin update) or a skill (copied again from its marketplace when that has a newer commit; a disabled skill updates where it is), or every plugin and skill with an update; --check only lists them. A skill's setup counts as done only while its setup script is unchanged.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "skill.update",
+      "page": "keybindings",
+      "section": "skill"
+    },
+    {
+      "key": "keybindings.terminal.close",
+      "title": "Close Terminal",
+      "description": "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period) and remove it once it has exited.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "terminal.close",
+      "page": "keybindings",
+      "section": "terminal"
+    },
+    {
+      "key": "keybindings.terminal.cycle",
+      "title": "Cycle Thread Terminals",
+      "description": "Focus the next step of a thread's ring: its tab, then each of its terminal tabs in layout order, then its tab again. From another surface of the thread it goes to the first terminal. Acts on the focused tab (--tab: that one); it only moves the user's focus.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+j",
+      "placeholder": "terminal.cycle",
+      "page": "keybindings",
+      "section": "terminal"
+    },
+    {
+      "key": "keybindings.terminal.kill",
+      "title": "Kill Terminal",
+      "description": "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "terminal.kill",
+      "page": "keybindings",
+      "section": "terminal"
+    },
+    {
+      "key": "keybindings.terminal.new",
+      "title": "New Terminal",
+      "description": "Start a shell (or argv) that belongs to the active thread, else to the active worktree, else to the registered worktree containing --cwd (from the CLI: the working directory). It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. With --run, a command line is typed into it once it has printed its prompt (the shell stays open). With --quick it is the thread's quick terminal: a thread has one, and when it is running that one is returned instead; with --run as well, the command is typed into it only while its shell is at its prompt: when a command is still running in it (or that cannot be read), a new terminal of the thread runs it instead, and that one is returned.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+t",
+      "placeholder": "terminal.new",
+      "page": "keybindings",
+      "section": "terminal"
+    },
+    {
+      "key": "keybindings.terminal.new-free",
+      "title": "New Terminal in Home Folder",
+      "description": "Start a shell in the home folder, owned by nothing. It belongs to no thread or project: it ends when it exits or is closed, never because a thread or project goes. --argv runs something else; with --run, a command line is typed into it once it has printed its prompt.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "terminal.new-free",
+      "page": "keybindings",
+      "section": "terminal"
+    },
+    {
+      "key": "keybindings.terminal.remove",
+      "title": "Remove Terminal",
+      "description": "Forget an exited terminal.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "terminal.remove",
+      "page": "keybindings",
+      "section": "terminal"
+    },
+    {
+      "key": "keybindings.terminal.reset",
+      "title": "Reset Terminal",
+      "description": "Replace a shell with a fresh one in its owner's folder. That is the thread's checkout, the worktree, or the home directory for a free shell; the old shell is closed. The new shell keeps the old one's labels (a quick terminal stays the thread's quick terminal) and is labeled replaces=<old id>, so a tab showing the old one can follow it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "terminal.reset",
+      "page": "keybindings",
+      "section": "terminal"
+    },
+    {
+      "key": "keybindings.terminal.rerun",
+      "title": "Run Last Command Again",
+      "description": "Type a shell's last command into it again. The last command is the last foreground job's command line as the process list gave it; --command types another. It is typed once the shell has printed its prompt, then Return, and refused while something runs in it. Nothing ever reruns by itself.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "terminal.rerun",
+      "page": "keybindings",
+      "section": "terminal"
+    },
+    {
+      "key": "keybindings.terminal.quick",
+      "title": "Toggle Quick Terminal",
+      "description": "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+j",
+      "placeholder": "terminal.quick",
+      "page": "keybindings",
+      "section": "terminal"
+    },
+    {
+      "key": "keybindings.thread.project.add",
+      "title": "Add Project to Thread",
+      "description": "Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.project.add",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.archive",
+      "title": "Archive or Unarchive Thread",
+      "description": "Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. Without archived, toggles. Pinning or sending a message unarchives it too. A thread (or its page) may archive any thread, but unarchive only one it created (or below): another archived thread cannot be unarchived, messaged, pinned or snoozed by it: read it, or ask the user. On itself mid-turn: at turn's end.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+a",
+      "placeholder": "thread.archive",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.agent.up",
+      "title": "Back to Parent Thread",
+      "description": "Leave the subagent view for the thread that ran the subagent.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "escape",
+      "placeholder": "thread.agent.up",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.compact",
+      "title": "Compact Thread",
+      "description": "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.compact",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.fork",
+      "title": "Fork Thread",
+      "description": "Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.fork",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.interrupt",
+      "title": "Interrupt Thread",
+      "description": "Stop a thread's running turn. Pending requests are withdrawn.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.interrupt",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.label",
+      "title": "Label Thread",
+      "description": "Add or remove a thread's labels (a-z, 0-9, -, _, . and /; up to 40 characters each). clear removes every label first, then remove's go, then add's are added. Prints the labels.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.label",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.pr.link",
+      "title": "Link Pull Request to Thread",
+      "description": "Link a GitHub pull request to a thread by hand, like Claude's links (never removed).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.pr.link",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.unread",
+      "title": "Mark as Unread",
+      "description": "Mark an idle thread unread: it shows Done again, as after a turn you have not seen, until you open or focus it, or a message or a new turn clears it. Only for a thread idle at its prompt (not working, asking, in error, archived, snoozed or saved).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+u",
+      "placeholder": "thread.unread",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.move",
+      "title": "Move Thread to Project…",
+      "description": "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.move",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.new",
+      "title": "New Thread",
+      "description": "Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. Inside a thread it copies that thread's projects, branch and mode. With no-project it belongs to no project and runs in your home directory.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+n",
+      "placeholder": "thread.new",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.pin",
+      "title": "Pin or Unpin Thread",
+      "description": "Pin a thread to the top of the thread list, or unpin it. Without pinned, toggles the current pin.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.pin",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.mcp-reconnect",
+      "title": "Reconnect Thread MCP Server",
+      "description": "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. It picks up a login made with /mcp in an interactive claude (a terminal tab).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.mcp-reconnect",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.regenerate-name",
+      "title": "Regenerate Thread Name",
+      "description": "Name the thread again by its overall task, from its first message and latest turns.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.regenerate-name",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.project.remove",
+      "title": "Remove Project from Thread",
+      "description": "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.project.remove",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.remove",
+      "title": "Remove Thread",
+      "description": "Forget a thread, stopping Claude first if it runs.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.remove",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.rename",
+      "title": "Rename Thread",
+      "description": "Set the thread's name. Turns off automatic naming.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.rename",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.restart",
+      "title": "Restart Claude",
+      "description": "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.restart",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.run-in",
+      "title": "Run Thread In…",
+      "description": "Move a thread to another of its checkouts (thread checkouts) once it is idle at its prompt (at once when Claude is not running).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.run-in",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.send",
+      "title": "Send to Thread",
+      "description": "Send a message to a thread, also while it works: Claude picks it up mid-turn. A thread whose Claude is not running starts with it. During a setup it waits behind the first prompt; after a failed or canceled setup it tries the setup again. From a thread: a snoozed thread gets it and stays snoozed; an archived thread it did not create refuses it (read it, or ask the user). From a thread to another thread, reply is required: wanted when you need its answer (you are woken when it answers; do not poll), none for an instruction, a hand-off or information (it does not confirm or report back, and you do not hear back).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.send",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.budget",
+      "title": "Set Thread Budget",
+      "description": "Set a thread's spending limit in USD at Claude API rates (0 removes it). Reaching it while Claude works interrupts Claude and the thread needs attention (\"budget reached\"); messages still go. A budget above the cost re-arms it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.budget",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.set-effort",
+      "title": "Set Thread Effort",
+      "description": "Change a thread's effort level. A running Claude restarts with it (resuming the conversation) once idle; a stopped one gets it at its next start.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.set-effort",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.set-model",
+      "title": "Set Thread Model",
+      "description": "Switch a thread's model from its next request.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.set-model",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.set-mode",
+      "title": "Set Thread Permissions",
+      "description": "Switch a thread's permission mode (thread.new's permission): supervised, accept-edits, or auto.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.set-mode",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.workspace",
+      "title": "Set Thread Workspace",
+      "description": "Make a thread reference a workspace (its instructions and skills), or none; its projects stay. Applies from its next start.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.workspace",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.snooze",
+      "title": "Snooze or Unsnooze Thread",
+      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). Or until an event: until-pr with on (checks_done when left out) ends it when the pull request's checks finish, it is reviewed, merged, …; until-plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed, the plugin removed) ends the snooze too. A thread may snooze itself: thread snooze --until-pr '#812' --on checks_passed. clear unsnoozes, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, clear and pin work only on a thread it created.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.snooze",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.snooze.default",
+      "title": "Snooze to Default",
+      "description": "Snooze a thread to your default snooze (Settings: Default snooze; tomorrow at 9:00 AM unless you change it), or save it for later when that is the default. As thread snooze with that time.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+s",
+      "placeholder": "thread.snooze.default",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.view.back",
+      "title": "Back",
+      "description": "Go back to what was focused before: a tab, a pane, a space.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+[",
+      "placeholder": "view.back",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.thread.find.next",
+      "title": "Find Next",
+      "description": "Go to the next match of the thread's find bar (opens the bar when it is closed).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+g",
+      "placeholder": "thread.find.next",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.file.search.next",
+      "title": "Find Next in File",
+      "description": "Next match in the File tab. Opens the File tab's find bar when it is closed.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+g",
+      "placeholder": "file.search.next",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.terminal.find.next",
+      "title": "Find Next in Terminal",
+      "description": "Go to the next match of the terminal's find bar (opens the bar when it is closed).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+g",
+      "placeholder": "terminal.find.next",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.thread.find.previous",
+      "title": "Find Previous",
+      "description": "Go to the previous match of the thread's find bar (opens the bar when it is closed).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+g",
+      "placeholder": "thread.find.previous",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.file.search.previous",
+      "title": "Find Previous in File",
+      "description": "Previous match in the File tab. Opens the File tab's find bar when it is closed.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+g",
+      "placeholder": "file.search.previous",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.terminal.find.previous",
+      "title": "Find Previous in Terminal",
+      "description": "Go to the previous match of the terminal's find bar (opens the bar when it is closed).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+g",
+      "placeholder": "terminal.find.previous",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.file.search",
+      "title": "Find in File",
+      "description": "Find in the File tab. Searches the file a File tab shows, viewed or edited, or a markdown file as rendered; case-sensitive once the query has a capital letter.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+f",
+      "placeholder": "file.search",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.terminal.find",
+      "title": "Find in Terminal",
+      "description": "Find text in the terminal's scrollback, or only its screen under a full-screen program like vim (case-sensitive once the query has a capital letter).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+f",
+      "placeholder": "terminal.find",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.thread.find",
+      "title": "Find in Thread",
+      "description": "Find text in the thread's conversation: your messages, Claude's text and answered questions (case-sensitive once the query has a capital letter).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+f",
+      "placeholder": "thread.find",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.forward",
+      "title": "Forward",
+      "description": "Go forward again to what was focused before going back.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+]",
+      "placeholder": "view.forward",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.file.find",
+      "title": "Go to File…",
+      "description": "Find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+p",
+      "placeholder": "file.find",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.pr.goto",
+      "title": "Go to Pull Request",
+      "description": "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.goto",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.thread.goto",
+      "title": "Go to Thread",
+      "description": "Jump to a thread by name, project or linked pull request number: every thread that is not archived, the current space's first, snoozed ones last.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.goto",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.help",
+      "title": "Keyboard Shortcuts and Help",
+      "description": "Show keybindings and how the app works in every app window.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+/",
+      "placeholder": "view.help",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.thread.finished.next",
+      "title": "Next Finished Thread",
+      "description": "Open the thread that finished most recently and you have not seen, in any space: its space is shown and its tab focused.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+b",
+      "placeholder": "thread.finished.next",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.thread.next",
+      "title": "Next Thread",
+      "description": "Select the thread below the current one in the sidebar.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.next",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.thread.needs.next",
+      "title": "Next Thread Needing You",
+      "description": "Open the Needs you popup of the next thread waiting on you: a question, a permission or a plan to approve.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+n",
+      "placeholder": "thread.needs.next",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.composer.history",
+      "title": "Previous Prompts",
+      "description": "Show the prompts you sent, to put one back in the composer: above the focused composer, else in the command palette.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "composer.history",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.thread.previous",
+      "title": "Previous Thread",
+      "description": "Select the thread above the current one in the sidebar.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.previous",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.file.save",
+      "title": "Save File",
+      "description": "Save the file being edited in the focused File tab. Only from the window: refused from the CLI.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+s",
+      "placeholder": "file.save",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.search.open",
+      "title": "Search Threads",
+      "description": "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+f",
+      "placeholder": "search.open",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.file.find.text",
+      "title": "Search in Files…",
+      "description": "Search the text of the thread's checkouts' files and open a match as a tab beside the thread at its line (⌘⏎ puts the file and line in the prompt as an @ file instead).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+p",
+      "placeholder": "file.find.text",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.settings",
+      "title": "Settings",
+      "description": "Show the settings page in every app window; --page opens it on one page (memory, plugins, skills, appearance, …), --setting at one setting's row (layout.threads_open_as).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+,",
+      "placeholder": "view.settings",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.open.mcp",
+      "title": "Show MCP Servers",
+      "description": "Open the MCP surface beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the thread's MCP servers with status, errors and tools, and Reconnect.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "view.open.mcp",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.panel.mcp",
+      "title": "Show MCP Servers",
+      "description": "The old name of view.open.mcp, kept for one stable release. Open the MCP surface beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the thread's MCP servers with status, errors and tools, and Reconnect.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "view.panel.mcp",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.projects",
+      "title": "Show Projects",
+      "description": "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; --project or --workspace opens that one's page.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "view.projects",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.pullrequests",
+      "title": "Show Pull Requests",
+      "description": "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "view.pullrequests",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.pane.fullscreen",
+      "title": "Toggle Full Screen Pane",
+      "description": "Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. Window state: the stored layout does not change. Default: the focused pane, toggled.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+enter",
+      "placeholder": "pane.fullscreen",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.thread-diff",
+      "title": "Toggle Thread Diff",
+      "description": "Go to the focused thread's diff, opening it beside the thread when it is not open; from that diff, go back to the thread. Acts on the focused tab (--tab: that one); it only moves the user's focus.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+d",
+      "placeholder": "view.thread-diff",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.thread-info",
+      "title": "Toggle Thread Info",
+      "description": "Show or hide the focused thread's info card beside its conversation: its checkout, branch and pull requests, git state, shells, related threads and agents, MCP servers, context and usage. Each thread keeps its own choice (thread.info).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+i",
+      "placeholder": "view.thread-info",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.view.usage",
+      "title": "Usage",
+      "description": "Show the Usage page in every app window: token usage and its cost per day and per model over every thread.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "view.usage",
+      "page": "keybindings",
+      "section": "view"
+    },
+    {
+      "key": "keybindings.workspace.add-project",
+      "title": "Add Project to Workspace",
+      "description": "Add a project to a workspace. Nothing on disk changes.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.add-project",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
+      "key": "keybindings.workspace.new",
+      "title": "New Workspace",
+      "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). Nothing else is created.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.new",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
+      "key": "keybindings.workspace.open.editor",
+      "title": "Open Workspace in Editor",
+      "description": "Open a workspace's folder (its root when it has one, else its own folder) in an installed editor app.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.open.editor",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
+      "key": "keybindings.workspace.reveal",
+      "title": "Open Workspace in Finder",
+      "description": "Show a workspace's folder in Finder: its root when it has one, else its own folder (where its CLAUDE.md, AGENTS.md and .claude/skills live).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.reveal",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
+      "key": "keybindings.workspace.remove-project",
+      "title": "Remove Project from Workspace",
+      "description": "Drop a project from a workspace. Nothing on disk changes; threads keep their projects.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.remove-project",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
+      "key": "keybindings.workspace.remove",
+      "title": "Remove Workspace",
+      "description": "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.remove",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
+      "key": "keybindings.workspace.rename",
+      "title": "Rename Workspace",
+      "description": "Rename a workspace (names are unique, whatever their case).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.rename",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
+      "key": "keybindings.workspace.set-primary",
+      "title": "Set Workspace Default Primary",
+      "description": "Set where new threads in a workspace start: one of its projects, or workspace (its folder). A project named workspace wins over the keyword.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.set-primary",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
+      "key": "keybindings.workspace.set-root",
+      "title": "Set Workspace Root",
+      "description": "Point a workspace with a root at the folder it moved to; its links are made again.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "workspace.set-root",
+      "page": "keybindings",
+      "section": "workspace"
+    },
+    {
+      "key": "keybindings.worktree.open.editor",
+      "title": "Open Worktree in Editor",
+      "description": "Open the worktree, or one file of it, in the configured editor (default: $VISUAL/$EDITOR if it is a GUI editor, else Cursor, VS Code, Zed, or Sublime Text).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "defaultValue": "cmd+shift+o",
+      "placeholder": "worktree.open.editor",
+      "page": "keybindings",
+      "section": "worktree"
+    },
+    {
+      "key": "keybindings.worktree.reveal",
+      "title": "Open Worktree in Finder",
+      "description": "Show the worktree folder, or one file of it, in Finder.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "worktree.reveal",
+      "page": "keybindings",
+      "section": "worktree"
+    }
+  ],
+  "pages": [
+    {
+      "id": "general",
+      "title": "General",
+      "sections": [
+        {
+          "id": "threads",
+          "title": "Threads"
+        },
+        {
+          "id": "textgen",
+          "title": "Text generation",
+          "description": "Models for small jobs like naming a thread."
+        },
+        {
+          "id": "snooze",
+          "title": "Snooze"
+        },
+        {
+          "id": "until-event",
+          "title": "Events in “Until event”",
+          "description": "What a snooze menu's Until event offers, when the thread can wait on it. The rest stay under More events."
+        },
+        {
+          "id": "files",
+          "title": "Files",
+          "description": "What Go to File, @ in the prompt and text search find."
+        },
+        {
+          "id": "updates",
+          "title": "Updates"
+        }
+      ]
+    },
+    {
+      "id": "appearance",
+      "title": "Appearance",
+      "description": "Applied live in every window.",
+      "sections": [
+        {
+          "id": "theme",
+          "title": "Theme"
+        },
+        {
+          "id": "window",
+          "title": "Window"
+        },
+        {
+          "id": "terminal",
+          "title": "Terminal"
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "title": "Layout",
+      "description": "How threads open, what panes show beside them and what the sidebar lists.",
+      "sections": [
+        {
+          "id": "panes"
+        }
+      ]
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications",
+      "description": "How the Dock tells you a thread needs you. macOS banners aren't available to this app.",
+      "sections": [
+        {
+          "id": "alerts"
+        }
+      ]
+    },
+    {
+      "id": "dictation",
+      "title": "Dictation",
+      "description": "Speak into any composer. Transcribed on this Mac with Whisper; audio never leaves it.",
+      "sections": [
+        {
+          "id": "dictation"
+        }
+      ]
+    },
+    {
+      "id": "source",
+      "title": "Source control",
+      "sections": [
+        {
+          "id": "github",
+          "title": "GitHub",
+          "description": "Pull requests and checks, read with your gh login."
+        },
+        {
+          "id": "projects",
+          "title": "Projects",
+          "description": "Fetching, branches and worktrees."
+        }
+      ]
+    },
+    {
+      "id": "keybindings",
+      "title": "Keybindings",
+      "description": "Change or remove a command's shortcut. App shortcuts like ⌘K, ⌘B and ⌘1–9 are reserved.",
+      "sections": [
+        {
+          "id": "action",
+          "title": "Action"
+        },
+        {
+          "id": "app",
+          "title": "App"
+        },
+        {
+          "id": "daemon",
+          "title": "Daemon"
+        },
+        {
+          "id": "dictation",
+          "title": "Dictation"
+        },
+        {
+          "id": "git",
+          "title": "Git"
+        },
+        {
+          "id": "layout",
+          "title": "Layout"
+        },
+        {
+          "id": "plugin",
+          "title": "Plugin"
+        },
+        {
+          "id": "project",
+          "title": "Project"
+        },
+        {
+          "id": "pull-request",
+          "title": "Pull Request"
+        },
+        {
+          "id": "settings",
+          "title": "Settings"
+        },
+        {
+          "id": "skill",
+          "title": "Skill"
+        },
+        {
+          "id": "terminal",
+          "title": "Terminal"
+        },
+        {
+          "id": "thread",
+          "title": "Thread"
+        },
+        {
+          "id": "view",
+          "title": "View"
+        },
+        {
+          "id": "workspace",
+          "title": "Workspace"
+        },
+        {
+          "id": "worktree",
+          "title": "Worktree"
+        }
+      ]
+    },
+    {
+      "id": "plugins",
+      "title": "Plugins",
+      "description": "Programs that add commands, panels and thread options to Code Foundry.",
+      "sections": [
+        {
+          "id": "registries",
+          "title": "Registries",
+          "description": "Where Browse all finds plugins to install."
+        }
+      ]
+    },
+    {
+      "id": "ember",
+      "title": "Ember",
+      "description": "A resident agent that plans work, runs worker threads and reports back in its own chat.",
+      "sections": [
+        {
+          "id": "experiment",
+          "title": "Experiment"
+        },
+        {
+          "id": "models",
+          "title": "Models"
+        },
+        {
+          "id": "sessions",
+          "title": "Fresh sessions",
+          "description": "When Ember starts a fresh session, seeded with its memory, task board and recent messages. Checked after each turn."
+        }
+      ]
+    },
+    {
+      "id": "advanced",
+      "title": "Advanced",
+      "sections": [
+        {
+          "id": "executables",
+          "title": "Executables"
+        },
+        {
+          "id": "threads",
+          "title": "Threads"
+        },
+        {
+          "id": "logging",
+          "title": "Logging"
+        }
+      ]
+    }
+  ]
+}

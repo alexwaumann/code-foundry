@@ -1,0 +1,151 @@
+/**
+ * A command as the mock's registry holds it (World.registry and mock/areas): what the daemon
+ * declares about it, which mock/gen.ts supplies for every command the daemon registers, and
+ * what the mock does with it.
+ */
+import type { ArgType, UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { daemonCommand, enumFollowsState, titleFollowsState } from "./gen";
+import type { InvokeOut } from "./gitops";
+
+export interface ArgDef {
+  name: string;
+  type: ArgType;
+  required: boolean;
+  description: string;
+  enumValues?: string[];
+  defaultValue?: string;
+  positional?: boolean;
+  /** Like the daemon's ArgSpec.default_to_thread_env: the CLI (and a page's bridge) sends the caller's thread. */
+  defaultToThreadEnv?: boolean;
+  /**
+   * ArgSpec.EnumMiss: the refusal of a value that is not one of an enum's, in place of the
+   * list of them ("" falls back to the list). Only for an arg whose declaration says the
+   * daemon computes one (commands-declared.json enumMiss).
+   */
+  enumMiss?: (value: string) => string;
+  /** The rest of ArgSpec, filled from the daemon's registry (mock/gen.ts). */
+  defaultToCwd?: boolean;
+  fileOrStdin?: boolean;
+  repeatable?: boolean;
+  rest?: boolean;
+  id?: boolean;
+  contextBound?: boolean;
+}
+
+export interface CmdDef {
+  name: string;
+  title: string;
+  category: string;
+  description: string;
+  keybindings: string[];
+  args: ArgDef[];
+  /**
+   * Command.WhyUnavailable: why `when` is false, added to the refusal ("" adds nothing). It
+   * sees the context `when` saw.
+   */
+  whyUnavailable?: (ctx: UiContext | undefined) => string;
+  /**
+   * The confirmation's message. For a daemon command with a Confirm template the template
+   * is the message, and this is Command.DynamicConfirm: used only where the daemon computes
+   * one, and only when it returns words ("" keeps the template). For a command without a
+   * template (a plugin's, or one whose question the daemon's Run raises) it makes the
+   * command ask, with these words.
+   */
+  confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
+  /** Command.ConfirmIf: whether this call needs the confirmation at all; unset, always. */
+  confirmIf?: (ctx: UiContext | undefined, args: Record<string, string>) => boolean;
+  /**
+   * The confirm button's words. A daemon command's are its declared ConfirmLabel; a function
+   * here is Command.DynamicConfirmLabel, used where the daemon computes one and it returns words.
+   */
+  confirmLabel?: string | ((ctx: UiContext | undefined, args: Record<string, string>) => string);
+  /** Command.ConfirmTone for a command the daemon does not declare; a daemon command's is its own. */
+  confirmTone?: "success";
+  /**
+   * Command.ConfirmBind: what the confirmation's bind carries in place of the digest of
+   * its message, for a command whose declaration names a bind arg.
+   */
+  confirmBind?: (ctx: UiContext | undefined, args: Record<string, string>, message: string) => string;
+  /** Command.PageDetail: what a page's question adds to the call ("" adds nothing). */
+  pageDetail?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
+  /** Like the daemon's Command.read_only: it changes nothing (a page's bridge runs it without a click). */
+  readOnly?: boolean;
+  /** Like the daemon's Command.no_palette: the palette does not list it. */
+  noPalette?: boolean;
+  /** Like the daemon's Command.no_index: the agents' command index leaves it out. */
+  noIndex?: boolean;
+}
+
+/**
+ * A registry entry's command as the daemon declares it (mock/gen.ts): its title, description,
+ * category, args, default chords and flags are the daemon's, whatever the entry wrote. The
+ * entry keeps what follows state (a title or an arg's choices the daemon computes when
+ * asked) and everything about a command only the mock has (a plugin's).
+ */
+export function asDaemonDeclares(cmd: CmdDef): CmdDef {
+  const d = daemonCommand(cmd.name);
+  if (!d) return cmd;
+  const own = new Map(cmd.args.map((a) => [a.name, a]));
+  return {
+    ...cmd,
+    title: titleFollowsState(d.name) ? cmd.title : d.title,
+    description: d.description,
+    category: d.category,
+    keybindings: [...d.keybindings],
+    readOnly: d.readOnly,
+    noPalette: d.noPalette,
+    noIndex: d.noIndex,
+    args: d.args.map((a) => ({
+      name: a.name,
+      type: a.type,
+      required: a.required,
+      description: a.description,
+      enumValues: enumFollowsState(d.name, a.name) ? (own.get(a.name)?.enumValues ?? [...a.enumValues]) : [...a.enumValues],
+      enumMiss: own.get(a.name)?.enumMiss,
+      defaultValue: a.defaultValue,
+      positional: a.positional,
+      defaultToThreadEnv: a.defaultToThreadEnv,
+      defaultToCwd: a.defaultToCwd,
+      fileOrStdin: a.fileOrStdin,
+      repeatable: a.repeatable,
+      rest: a.rest,
+      id: a.id,
+      contextBound: a.contextBound,
+    })),
+  };
+}
+
+/** Registry.List's order: category, title, name, compared as Go compares strings. */
+export function listOrder(a: CmdDef, b: CmdDef): number {
+  const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  return cmp(a.category, b.category) || cmp(a.title, b.title) || cmp(a.name, b.name);
+}
+
+/** One registry entry: the command, when it is available, and what running it does. */
+export interface CommandEntry {
+  cmd: CmdDef;
+  when: (ctx: UiContext | undefined) => boolean;
+  run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
+}
+
+/** What an entry for a daemon command still has to say: the rest is the daemon's declaration. */
+export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm" | "confirmIf" | "confirmLabel" | "confirmBind" | "pageDetail"> {
+  /** ArgSpec.EnumFunc and EnumMiss, by arg: the choices and the refusal the daemon computes when asked. */
+  enums?: Record<string, { values?: () => string[]; miss?: (value: string) => string }>;
+  /** Command.When: unset, always available. */
+  when?: CommandEntry["when"];
+  run: CommandEntry["run"];
+}
+
+/**
+ * The entry of a command the daemon registers: its name and what it does here. The title,
+ * description, category, args, chords and flags come from the daemon's declaration, so they
+ * are not written again.
+ */
+export function verb(name: string, behaviour: VerbBehaviour): CommandEntry {
+  if (!daemonCommand(name)) throw new Error(`${name} is not a command the daemon registers (mock/gen/commands.json; make mockgen)`);
+  const { when, run, enums, ...rest } = behaviour;
+  // asDaemonDeclares keeps an own arg only for what the daemon computes: its choices and its miss.
+  const args = Object.entries(enums ?? {}).map(([arg, e]) => ({ name: arg, type: 0 as ArgType, required: false, description: "", enumValues: e.values?.(), enumMiss: e.miss }));
+  return { cmd: asDaemonDeclares({ name, title: "", category: "", description: "", keybindings: [], args, ...rest }), when: when ?? (() => true), run };
+}

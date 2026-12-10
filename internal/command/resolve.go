@@ -72,6 +72,13 @@ var idKinds = map[IDKind]struct{ prefix, noun string }{
 	NotificationID: {"n-", "notification"},
 }
 
+// IDKindInfo returns kind's prefix (a value with it is taken as a full id; "" for a kind
+// that resolves by reference) and its noun in errors. cmd/mockgen writes them for the mock.
+func IDKindInfo(kind IDKind) (prefix, noun string) {
+	k := idKinds[kind]
+	return k.prefix, k.noun
+}
+
 // IDLister returns every id of a kind the daemon knows now.
 type IDLister func(ctx context.Context) ([]string, error)
 

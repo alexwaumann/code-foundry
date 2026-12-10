@@ -77,7 +77,7 @@ plugins:
 	done
 
 .PHONY: all gen build check check-unlocked attest go-check go-lint go-test frontend-check frontend-deps bun-version gui-dist-stub pagelib pagelib-check \
-        dev drive gui-build gui-drive gui-dev gui-e2e gui-mock ghostty-vt whisper-cpp ripgrep package release promote clean fuzz \
+        dev drive gui-build gui-drive gui-dev gui-e2e gui-mock mockgen mockgen-check ghostty-vt whisper-cpp ripgrep package release promote clean fuzz \
         guide-eval guide-eval-compare
 
 all: build
@@ -88,6 +88,20 @@ gen: pagelib
 	$(BUF) lint
 	$(BUF) generate
 	cd gui && $(WAILS3) generate bindings -clean=true -ts -i
+	$(MAKE) --no-print-directory mockgen
+
+## mockgen: write the command registry and the settings schema, as the daemon answers them,
+## into gui/frontend/mock/gen for the mock daemon (cmd/mockgen). Committed like generated code.
+mockgen: ghostty-vt whisper-cpp
+	go run ./cmd/mockgen -out gui/frontend/mock/gen
+
+# mockgen-check: regenerate and fail when the result differs from what git has (a command
+# or a setting changed without `make mockgen`). Staged counts.
+mockgen-check: mockgen
+	@if ! git diff --quiet -- gui/frontend/mock/gen || [ -n "$$(git ls-files --others --exclude-standard -- gui/frontend/mock/gen)" ]; then \
+		echo "gui/frontend/mock/gen differs from what the daemon declares: run make mockgen and commit it"; \
+		git status --short -- gui/frontend/mock/gen; exit 1; \
+	fi
 
 ## pagelib: build the page library (React, @cf/ui, @cf/icons, the TSX loader, the Tailwind
 ## runtime) from the GUI's sources into internal/pagelib/dist, which the daemon embeds.
@@ -169,7 +183,7 @@ gui-dist-stub:
 		echo '<!doctype html><p>Frontend not built. Run <code>wails3 build</code> in gui/.</p>' > $(FRONTEND)/dist/index.html; \
 	fi
 
-go-check: go-lint go-test
+go-check: go-lint go-test mockgen-check
 
 # pluginsdk/ is its own module (stdlib only, replaced into this one), so ./... does not
 # reach it: vet, staticcheck and test it from its own directory.

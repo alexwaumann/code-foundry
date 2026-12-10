@@ -297,7 +297,7 @@ import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@co
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import { durationFromMs, timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { FilesystemService } from "../src/gen/codefoundry/v1/filesystem_pb";
@@ -310,6 +310,7 @@ import { TerminalService, TerminalState, type AttachEventSchema } from "../src/g
 import { ThreadDecision, ThreadService } from "../src/gen/codefoundry/v1/thread_pb";
 import { ActionRunMode, ActionRunState, ActionService } from "../src/gen/codefoundry/v1/action_pb";
 import { GitOpsService } from "../src/gen/codefoundry/v1/gitops_pb";
+import { WorkspaceService } from "../src/gen/codefoundry/v1/workspace_pb";
 import { UiIntentSchema, UiService } from "../src/gen/codefoundry/v1/ui_pb";
 import { PluginService } from "../src/gen/codefoundry/v1/plugin_pb";
 import { SkillService } from "../src/gen/codefoundry/v1/skill_pb";
@@ -331,6 +332,7 @@ import { insertInHead, mockPaintTag, mockThemeJson, publishMockTheme, resetMockT
 import { bridgeRoute, holdWait, mockWaits, resetWaits } from "./bridge";
 import { pagelibRoute } from "./pagelib";
 import { serveTunnel } from "./tunnel";
+import { areaService } from "./areas";
 import { completionCalls, listDirectories, listSkills, resetCompletion, searchFiles, setMockFiles } from "./filesystem";
 import { resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
@@ -377,11 +379,12 @@ world.pages.world = {
   threadExists: (id) => world.threads.has(id),
 };
 
-function rpcError(err: unknown): ConnectError {
+/** The Connect error of a mock failure; `command` is the command an Invoke ran (commandError). */
+function rpcError(err: unknown, command = ""): ConnectError {
   if (err instanceof ConnectError) return err;
   if (err instanceof ConfirmNeeded) {
     return new ConnectError(err.message, Code.FailedPrecondition, undefined, [
-      { desc: ConfirmationRequiredSchema, value: { command: err.command, title: err.title, message: err.message, confirmLabel: err.confirmLabel, args: err.args, tone: err.tone } },
+      { desc: ConfirmationRequiredSchema, value: { command: err.command, title: err.title, message: err.message, confirmLabel: err.confirmLabel, args: err.args, tone: err.tone, bind: err.bind, declined: err.declined } },
     ]);
   }
   if (err instanceof SettingsValidation) {
@@ -389,7 +392,9 @@ function rpcError(err: unknown): ConnectError {
   }
   if (err instanceof CommandError) {
     const code = { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind];
-    return new ConnectError(err.message, code);
+    // command.Failed: the command's own failure carries a CommandFailed detail naming it.
+    const failed = err.failed && command && err.kind !== "notfound";
+    return new ConnectError(err.message, code, undefined, failed ? [{ desc: CommandFailedSchema, value: { command } }] : undefined);
   }
   return ConnectError.from(err);
 }
@@ -447,12 +452,12 @@ function trackedSlugs(): string[] {
 }
 
 function routes(router: ConnectRouter): void {
-  router.service(HealthService, {
+  router.service(HealthService, areaService(HealthService, world, {
     ping: () => ({ pid: process.pid, version: "mock", uptime: durationFromMs(Date.now() - world.startedAt) }),
     version: () => ({ version: "mock", commit: "", goVersion: "", welcomePage: WELCOME_PAGE }),
-  });
+  }));
 
-  router.service(TerminalService, {
+  router.service(TerminalService, areaService(TerminalService, world, {
     list: () => ({ terminals: [...world.terms.values()].map((t) => world.terminalMsg(t)) }),
     get: (req) => guard(() => ({ terminal: world.terminalMsg(world.term(req.id)) })),
     create: (req) =>
@@ -466,9 +471,9 @@ function routes(router: ConnectRouter): void {
     kill: (req) => guard(() => (world.kill(req.id), {})),
     remove: (req) => guard(() => (world.remove(req.id), {})),
     close: (req) => guard(() => (world.close(req.id), {})),
-  });
+  }));
 
-  router.service(ProjectService, {
+  router.service(ProjectService, areaService(ProjectService, world, {
     list: () => ({ projects: [...world.projects.values()].map((r) => world.projectMsg(r)) }),
     get: (req) => {
       const r = world.projects.get(req.id);
@@ -538,9 +543,9 @@ function routes(router: ConnectRouter): void {
     listCompareCommits: (req) => mockFiles.compareCommits(req.path),
     getCompareCommit: (req) => mockFiles.compareCommitBody(req.path, req.sha),
     watch: (_req, ctx) => tracked("ProjectService/Watch", world.projectEvents.subscribe(ctx.signal)),
-  });
+  }));
 
-  router.service(FilesystemService, {
+  router.service(FilesystemService, areaService(FilesystemService, world, {
     listDirectories: (req) => {
       const registered = new Set([...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]));
       return listDirectories(req.prefix, registered);
@@ -567,17 +572,17 @@ function routes(router: ConnectRouter): void {
       return { ...r, page: create(PageAccessSchema, world.pages.previewPage(mockFiles.readFile(req.baseDir, req.path, 1n).resolvedPath ?? req.path)) };
     },
     streamFile: (req) => mockFiles.streamFile(req.baseDir, req.path),
-  });
+  }));
 
   // Who owns a page and the user's answer; storage and fetch for a page no thread owns (mock/pages.ts).
-  router.service(PageService, {
+  router.service(PageService, areaService(PageService, world, {
     getPage: (req) => world.pages.getPage(req.path),
     pageStorage: (req) => world.pages.pageStorage(req.path),
     setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),
     proxyFetch: (req, ctx) => (world.pages.checkFetch(req.path), mockProxyFetch(req, ctx.signal)),
     checkPage: (req) => world.pages.checkPage(req.path),
-  });
-  router.service(GhService, {
+  }));
+  router.service(GhService, areaService(GhService, world, {
     getViewer: () => ({ viewer: world.gh.dashboard.viewer, authenticated: world.gh.authenticated, fetchedAt: world.gh.dashboard.fetchedAt }),
     getDashboard: () => world.gh.getDashboard(trackedSlugs()),
     getRepoActivity: (req) => world.gh.getRepoActivity(req.repoSlug.toLowerCase()),
@@ -606,9 +611,9 @@ function routes(router: ConnectRouter): void {
       prDetailCall(() => world.gh.prDetails.setAutoMerge(req.repoSlug, req.number, req.enabled, req.enabled ? req.method : 0, req.enabled ? req.expectedHeadSha : "")),
     getPullRequestDiff: (req) => world.gh.prDiffs.diff(req.repoSlug, req.number, req.refresh),
     getPullRequestFile: (req) => world.gh.prDiffs.file(req.repoSlug, req.ref, req.path),
-  });
+  }));
 
-  router.service(CommandService, {
+  router.service(CommandService, areaService(CommandService, world, {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
@@ -617,15 +622,15 @@ function routes(router: ConnectRouter): void {
       try {
         // A page no thread owns runs nothing unless the user allowed it, as the daemon's Invoke.
         world.pages.checkInvoke(req.context?.pagePath ?? "");
-        const out = await world.invoke(req.name, req.context, req.args, req.confirmed);
+        const out = await world.invoke(req.name, req.context, req.args, req.confirmed, true);
         return typeof out === "string" ? { message: out, resultJson: "" } : out;
       } catch (err) {
-        throw rpcError(err);
+        throw rpcError(err, req.name);
       }
     },
-  });
+  }));
 
-  router.service(SettingsService, {
+  router.service(SettingsService, areaService(SettingsService, world, {
     getSchema: () => ({ groups: settingsGroups, fields: world.settings.fields(), pages: world.settings.pages() }),
     get: () => ({ settings: world.settings.snapshot() }),
     update: (req) => {
@@ -643,9 +648,9 @@ function routes(router: ConnectRouter): void {
       return {};
     }),
     readBackdrop: (req) => guard(() => world.backdrops.read(req.name)),
-  });
+  }));
 
-  router.service(UiService, {
+  router.service(UiService, areaService(UiService, world, {
     watchIntents: (_req, ctx) => tracked("UiService/WatchIntents", world.intents.subscribe(ctx.signal)),
     publishTheme: (req) => {
       try {
@@ -664,9 +669,9 @@ function routes(router: ConnectRouter): void {
       }
       return {};
     },
-  });
+  }));
 
-  router.service(ThreadService, {
+  router.service(ThreadService, areaService(ThreadService, world, {
     list: () => ({ threads: [...world.threads.values()].map((s) => world.threadMsg(s)), retiredUsage: retiredUsage() }),
     get: (req) => guard(() => ({ thread: world.threadMsg(world.thread(req.id)) })),
     linkPullRequest: (req) =>
@@ -764,10 +769,10 @@ function routes(router: ConnectRouter): void {
         throw rpcError(err);
       }
     },
-  });
+  }));
 
   // Actions (mock/actions.ts). The GUI may also go through the action.* commands.
-  router.service(ActionService, {
+  router.service(ActionService, areaService(ActionService, world, {
     list: (req) => world.actions.list(req.projectId),
     create: (req) => guard(() => ({ action: world.actions.create(req) })),
     update: (req) => guard(() => ({ action: world.actions.update(req) })),
@@ -782,27 +787,30 @@ function routes(router: ConnectRouter): void {
         throw rpcError(err);
       }
     },
-  });
+  }));
 
   // GitOpsService: the GUI runs git operations through the git.*/worktree.* commands
   // (mock/gitops.ts); only the editor app list and the app icons are direct reads.
-  router.service(GitOpsService, {
+  // WorkspaceService is all mock/areas/projects.ts.
+  router.service(WorkspaceService, areaService(WorkspaceService, world, {}));
+
+  router.service(GitOpsService, areaService(GitOpsService, world, {
     listEditorApps: () => ({ apps: EDITOR_APPS }),
     // No real app artwork in the mock: every icon is absent, so views show their fallbacks.
     listAppIcons: () => ({ icons: [] }),
-  });
+  }));
 
-  router.service(UpdateService, {
+  router.service(UpdateService, areaService(UpdateService, world, {
     get: () => ({ status: world.update.msg() }),
     check: () => guard(() => (world.update.check(), { status: world.update.msg() })),
     download: () => guard(() => (world.update.download(), { status: world.update.msg() })),
     install: () => guard(() => (world.update.install(), { status: world.update.msg() })),
     relaunch: () => ({ delivered: world.update.relaunch() }),
     watch: (_req, ctx) => tracked("UpdateService/Watch", updateEvents(world.events.subscribe(ctx.signal, [{ source: EventSource.UPDATE, event: { event: { case: "update", value: world.update.event() } } }]))),
-  });
+  }));
 
   // Plugins (mock/plugins.ts): the list, the hello demo's surface, acts, logs, environment.
-  router.service(PluginService, {
+  router.service(PluginService, areaService(PluginService, world, {
     list: (req) => ({ plugins: world.plugins.list(req.context), ...world.plugins.dirs() }),
     enable: (req) =>
       guard(() => {
@@ -825,32 +833,32 @@ function routes(router: ConnectRouter): void {
       return tracked("PluginService/WatchSurface", world.plugins.watch(ref, ctx.signal));
     },
     act: async (req) => ({ version: await world.plugins.act(req) }),
-  });
+  }));
 
   // The Skills marketplace (mock/skills.ts): reads only; the actions are skill.* commands.
-  router.service(SkillService, {
+  router.service(SkillService, areaService(SkillService, world, {
     search: (req) => world.skills.search(req),
     installed: () => world.skills.list(),
     registries: () => world.skills.registries(),
-  });
+  }));
 
   // The app memory (mock/memory.ts): reads only; writes are the memory.* commands.
-  router.service(MemoryService, {
+  router.service(MemoryService, areaService(MemoryService, world, {
     get: () => ({ memory: world.memory.snapshot() }),
-  });
+  }));
 
   // The bell's notifications (mock/notifications.ts): reads only; the rest are notification.* commands.
-  router.service(NotificationService, {
+  router.service(NotificationService, areaService(NotificationService, world, {
     list: () => ({ snapshot: world.notifications.snapshot() }),
-  });
+  }));
 
   // Ember (mock/ember.ts): reads only; the board changes through the /__mock/ember controls.
-  router.service(EmberService, {
+  router.service(EmberService, areaService(EmberService, world, {
     watchBoard: (_req, ctx) => tracked("EmberService/WatchBoard", world.ember.watch(ctx.signal)),
-  });
+  }));
 
   // Dictation (mock/dictation.ts): the snapshot, scripted sessions, and the model's download.
-  router.service(DictationService, {
+  router.service(DictationService, areaService(DictationService, world, {
     watch: (_req, ctx) => tracked("DictationService/Watch", world.dictation.watch(ctx.signal)),
     download: () => guard(() => ({ snapshot: world.dictation.startDownload() })),
     cancelDownload: () => ({ snapshot: world.dictation.cancelDownload() }),
@@ -877,10 +885,10 @@ function routes(router: ConnectRouter): void {
     accessibility: () => ({}),
     inputs: () => ({}),
     composerTarget: (req) => (world.dictation.setComposerTarget(req.available, req.field), {}),
-  });
+  }));
 
   // Agent search and the history (mock/agentSearch.ts).
-  router.service(SearchService, {
+  router.service(SearchService, areaService(SearchService, world, {
     startAgent: (req) => guard(() => ({ entry: world.searches.startAgent(req.question) })),
     watch: (req, ctx) => tracked("SearchService/Watch", guardStream(() => world.searches.watch(req.id, ctx.signal))),
     watchRecent: (_req, ctx) => tracked("SearchService/WatchRecent", world.searches.watchRecent(ctx.signal)),
@@ -896,10 +904,10 @@ function routes(router: ConnectRouter): void {
     report: () => {
       throw new ConnectError("the mock's agent search reports its own hits", Code.Unimplemented);
     },
-  });
+  }));
 
   // The window shell's layout (mock/layout.ts): Go's mechanical ops, simplified thread ops.
-  router.service(LayoutService, {
+  router.service(LayoutService, areaService(LayoutService, world, {
     get: () => ({ layout: world.layout.get() }),
     apply: (req) => {
       try {
@@ -925,9 +933,9 @@ function routes(router: ConnectRouter): void {
         throw layoutRpcError(err);
       }
     },
-  });
+  }));
 
-  router.service(EventService, {
+  router.service(EventService, areaService(EventService, world, {
     // The real daemon paces GitHub polling by it; the mock has nothing to pace.
     setClientState: () => ({}),
     // Snapshots first in the order events.proto promises (project, workspace, terminal,
@@ -967,7 +975,7 @@ function routes(router: ConnectRouter): void {
         };
       });
     },
-  });
+  }));
 }
 
 /** Action controls: POST /__mock/action/setup. */
