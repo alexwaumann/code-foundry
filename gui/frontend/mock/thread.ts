@@ -58,6 +58,7 @@ import type { WorkerCardScript } from "./workerCard";
 import { CommandError } from "./errors";
 import { goQuote } from "./invoke";
 import { HOME } from "./filesystem";
+import { claudeKnows } from "./models";
 import { Hub } from "./hub";
 import { mcpFixture, type McpStatusInit } from "./mcp";
 import { SETUP_PROMPT, type SetupMessage } from "./setup";
@@ -1133,7 +1134,8 @@ export class MockThreadLogs {
 
   /**
    * ThreadService.SetModel (conversation.go SetModel): a model is required and must look
-   * like one (validateModelEffort); a thread whose setup runs refuses.
+   * like one (validateModelEffort); a thread whose setup runs refuses, and a running Claude
+   * refuses a model it does not know.
    */
   setModel(id: string, model: string): void {
     if (model === "") throw new CommandError("invalid", "invalid argument: a model is required");
@@ -1141,6 +1143,11 @@ export class MockThreadLogs {
     this.world.worktreeOf(id);
     const f = this.world.facts(id);
     if (f?.settingUp) throw new CommandError("unavailable", setupRefusal(id, f, "given a model change"));
+    // A running Claude takes it over set_model and refuses a model it does not know (setLive,
+    // controlErr); a stopped thread's row just takes it.
+    if ((this.world.isConnected(id) || this.world.isStarting(id)) && !claudeKnows(model)) {
+      throw new CommandError("invalid", `invalid argument: claude refused set_model: Model '${model}' not found`);
+    }
     this.world.setModel(id, model);
   }
 
