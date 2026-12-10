@@ -6,10 +6,10 @@
  * order (sources as sent, a source's files by path in UTF-8 byte order) and summary. Files
  * with a NUL are binary and skipped.
  *
- * Where it differs from ripgrep: a regex is a JavaScript RegExp (flag u), so syntax only Rust
- * or only JavaScript has differs, and an invalid one's message is JavaScript's; whole word is
- * a lookaround on letters, digits and "_" (\p{L}\p{N}_), close to ripgrep's Unicode \w; there
- * is no timeout (the delay control below stands in for a slow search). Contents come from
+ * A regex is checked and translated as ripgrep's Rust syntax (mock/rustRegex.ts), so a
+ * refused one has regex-syntax's words. Where it differs from ripgrep: whole word is a
+ * lookaround on Rust's Unicode \w rather than ripgrep's rewrite of the pattern; there is no
+ * timeout (the delay control below stands in for a slow search). Contents come from
  * POST /__mock/text, else the mock disk (mock/files.ts: code-foundry's README.md and the
  * other fixtures), else DEFAULT_TEXT, else one line naming the file.
  *
@@ -21,6 +21,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { smartCaseSensitive } from "../src/lib/textQuery";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { SearchTextResponseSchema, TextFileMatchSchema, TextLineMatchSchema } from "../src/gen/codefoundry/v1/filesystem_pb";
+import { RUST_WORD, RustRegexError, rustRegex } from "./rustRegex";
 import { completionCalls, resolveSources, sourceEntries, sourcesIncludeCapped, type CompletionProject, type SearchSource } from "./filesystem";
 
 type ResponseInit = MessageInitShape<typeof SearchTextResponseSchema>;
@@ -92,19 +93,6 @@ function trailingBackslash(s: string): boolean {
   return n % 2 === 1;
 }
 
-/** ripgrep's words (regex-syntax's) for what JavaScript's RegExp refuses, for the common mistakes. */
-const RG_WORDS: Record<string, string> = {
-  "Unterminated group": "unclosed group",
-  "Unmatched ')'": "unopened group",
-  "Nothing to repeat": "repetition operator missing expression",
-  "Lone quantifier brackets": "repetition operator missing expression",
-  "Unterminated character class": "unclosed character class",
-  "Range out of order in character class": "invalid character class range, the start must be <= the end",
-  "numbers out of order in {} quantifier": "invalid repetition count range, the start must be <= the end",
-  "Incomplete quantifier": "repetition quantifier expects a valid decimal",
-  "Invalid capture group name": "invalid capture group character",
-};
-
 /** The query as a global RegExp, or InvalidArgument as the daemon words it. */
 export function compileQuery(req: Pick<TextSearchRequest, "query" | "matchCase" | "wholeWord" | "regex">): RegExp {
   const { query } = req;
@@ -112,19 +100,22 @@ export function compileQuery(req: Pick<TextSearchRequest, "query" | "matchCase" 
   if (n > TEXT_LIMITS.maxQueryChars) throw invalid(`the query is ${String(n)} characters long, at most ${String(TEXT_LIMITS.maxQueryChars)}`);
   if (/[\n\r]/.test(query)) throw invalid("the query is more than one line");
   if (query.includes("\0")) throw invalid("the query holds a NUL character");
-  let source = req.regex ? query : query.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   if (req.regex && trailingBackslash(query)) throw invalid("invalid regular expression: it ends with a lone \\ (write \\\\ for a backslash)");
-  // ripgrep's default engine has no look-around; JavaScript's has.
-  if (req.regex && /(^|[^\\])(\\\\)*\(\?<?[=!]/.test(query)) throw invalid("invalid regular expression: look-around, including look-ahead and look-behind, is not supported");
-  if (req.wholeWord) source = `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`;
-  const flags = `gu${caseSensitive(query, req.matchCase, req.regex) ? "" : "i"}`;
-  try {
-    return new RegExp(source, flags);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const js = msg.slice(msg.lastIndexOf(": ") + 2);
-    throw invalid(`invalid regular expression: ${RG_WORDS[js] ?? js}`);
+  const ignoreCase = !caseSensitive(query, req.matchCase, req.regex);
+  let source: string;
+  if (req.regex) {
+    try {
+      source = rustRegex(query, ignoreCase);
+    } catch (err) {
+      if (err instanceof RustRegexError) throw invalid(`invalid regular expression: ${err.message}`);
+      throw err;
+    }
+  } else {
+    source = Array.from(query, (c) => (/[0-9A-Za-z]/.test(c) ? c : `\\u{${(c.codePointAt(0) ?? 0).toString(16)}}`)).join("");
+    if (ignoreCase) source = `(?i:${source})`;
   }
+  if (req.wholeWord) source = `(?<!${RUST_WORD})(?:${source})(?!${RUST_WORD})`;
+  return new RegExp(source, "gv");
 }
 
 /** UTF-8 byte order, as Go compares strings. */
@@ -147,13 +138,19 @@ export function cutLine(line: string, ranges: { start: number; end: number }[], 
   return { text: cps.slice(from, to).join(""), ranges: kept, cutStart: from > 0, cutEnd: to < n };
 }
 
-/** The matches of re in one line, as code-point ranges. */
+/**
+ * The matches of re in one line, as code-point ranges. As Rust's regex, an empty match right
+ * where a match ended is not one.
+ */
 function lineRanges(re: RegExp, line: string): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];
   re.lastIndex = 0;
+  let lastEnd = -1;
   for (let m = re.exec(line); m; m = re.exec(line)) {
     const start = Array.from(line.slice(0, m.index)).length;
-    out.push({ start, end: start + Array.from(m[0]).length });
+    const end = start + Array.from(m[0]).length;
+    if (!(m[0] === "" && start === lastEnd)) out.push({ start, end });
+    lastEnd = end;
     if (m[0] === "") re.lastIndex += (line.codePointAt(re.lastIndex) ?? 0) > 0xffff ? 2 : 1;
   }
   return out;
