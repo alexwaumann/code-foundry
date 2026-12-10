@@ -161,7 +161,7 @@ export interface Listed {
 /** The tombstones of the last day, oldest dropped. */
 export function tombstones(w: World): (RemovedInit & { removedAtMs: number; createdAt: Date; workspaceId: string; owner: string })[] {
   const cutoff = Date.now() - 24 * 3600_000;
-  for (const [id, r] of w.removedThreads) if (r.removedAtMs < cutoff) w.removedThreads.delete(id);
+  for (const [id, r] of w.removedThreads) if (r.removedAtMs <= cutoff) w.removedThreads.delete(id);
   return [...w.removedThreads.values()];
 }
 
@@ -393,6 +393,8 @@ export function fork(w: World, id: string, name: string, at: string): MockThread
     createdWorktree: s.createdWorktree,
     branch: s.branch,
     checkoutPaths: { ...s.checkoutPaths },
+    // A fork has no setup: it resumes the parent's conversation where the parent runs.
+    setup: null,
   });
   w.logs.fork(s.id, f.id, s.name || s.id, turn);
   return f;

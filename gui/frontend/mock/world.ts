@@ -13,7 +13,7 @@ import { asDaemonDeclares, listOrder, type CmdDef, type CommandEntry } from "./c
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
-import { PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus, RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadSetupStepKind, ThreadState, ThreadStatus, RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { PullRequestState, ReviewDecision } from "../src/gen/codefoundry/v1/gh_pb";
 import { TerminalState, type AttachEventSchema, type TerminalEventSchema, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
@@ -49,7 +49,7 @@ import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noPro
 export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as const;
 import { agentCounts, finishedRuns, listRuns, type AgentRunInit } from "./agents";
 import { backgroundRun, waitingReason } from "./liveCount";
-import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupMessage, setupRowState, setupScript, type SetupHold, type SetupMessage } from "./setup";
+import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupMessage, setupRowState, setupScript, type RanStep, type SetupHold, type SetupMessage } from "./setup";
 import { shellCommands } from "./shells";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
@@ -867,6 +867,9 @@ export class World {
       },
       setStatus: (id, status, reason) => {
         const s = this.thread(id);
+        // A turn under way: Claude has written its transcript, which the daemon's runner
+        // discovers as the thread's saved conversation (discoverTranscript).
+        if (status === ThreadStatus.BUSY && !s.claudeSessionId && s.state === ThreadState.CONNECTED) s.claudeSessionId = `cl-${s.id}`;
         const pu = this.passUpOverlay.get(id);
         if (pu) {
           pu.raw = { status, reason };
@@ -1634,6 +1637,111 @@ export class World {
     project.worktrees.push(w);
     this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(project.id, w) } });
     return w;
+  }
+
+  /** refs/remotes/origin/<name> exists (the mock's refs: ListRefs'). */
+  private originHas(project: MockProject, name: string): boolean {
+    return project.remotes.includes("origin") && this.listRefs(project.id).refs.includes(`origin/${name}`);
+  }
+
+  /** rev-list --count origin/<name>..<name>: what the local branch's worktree says it has that origin's copy has not. */
+  private localAhead(project: MockProject, name: string): number {
+    const wt = project.worktrees.find((w) => w.branch === name);
+    if (!wt) return 0;
+    if (wt.status.upstream === `origin/${name}`) return wt.status.ahead;
+    return wt.status.baseRef === `origin/${name}` ? (wt.status.baseAhead ?? 0) : 0;
+  }
+
+  /**
+   * project.CreateWorktree's start point for a new branch from `base` (startpoint.go), and
+   * the remote branch its fetch refreshes ("" when none runs): with fromOrigin a bare
+   * branch name (the default branch without a base) is origin's copy unless the local one is
+   * ahead or origin has none; a remote branch, a commit or an expression is used as typed;
+   * without fromOrigin it is the local branch, never fetched.
+   */
+  startPoint(project: MockProject, base: string, fromOrigin: boolean): { start: string; fetched: string } {
+    const def = project.defaultBranch || "main";
+    const local = (name: string) => project.worktrees.some((w) => w.branch === name) || (project.branches ?? []).includes(name);
+    if (!fromOrigin) {
+      if (base) return { start: base, fetched: "" };
+      return { start: !local(def) && this.originHas(project, def) ? `origin/${def}` : def, fetched: "" };
+    }
+    const remote = project.remotes.find((r) => base.startsWith(`${r}/`));
+    if (remote) return { start: base, fetched: base };
+    const plain = base === "" || !(base === "HEAD" || base === "@" || /^(refs\/|-|\/)/.test(base) || /[~^:?*[\\ \t]|@\{|\.\./.test(base));
+    const sha = /^[0-9a-fA-F]{4,64}$/.test(base) && !local(base) && project.worktrees.some((w) => w.head.startsWith(base.toLowerCase()));
+    if (!plain || sha) return { start: base, fetched: "" };
+    const name = base || def;
+    const fetched = project.remotes.includes("origin") ? `origin/${name}` : "";
+    if (!this.originHas(project, name) || this.localAhead(project, name) > 0) return { start: name, fetched };
+    return { start: `origin/${name}`, fetched };
+  }
+
+  /**
+   * project.CreateWorktree for a thread (the thread store's makeWorktree): `branch` made from
+   * the start point of `base` (startPoint), or checked out when it exists (`existing`: its
+   * base is ignored). The new worktree has no upstream (--no-track) and HEAD where it
+   * started; its status reads against origin's default branch as any worktree's does. A
+   * start point no ref names fails as git's worktree add does.
+   */
+  makeThreadWorktree(project: MockProject, branch: string, base: string, fromOrigin: boolean, existing: boolean): { wt: MockWorktree; start: string; fetched: string } {
+    requireGit(project);
+    const def = project.defaultBranch || "main";
+    const at = existing ? { start: "", fetched: "" } : this.startPoint(project, base, fromOrigin);
+    const path = this.worktreePathFor(project, branch);
+    const ref = at.start.startsWith("origin/") ? at.start.slice("origin/".length) : at.start;
+    const from = existing ? undefined : project.worktrees.find((w) => w.branch === ref) ?? project.worktrees.find((w) => at.start.length >= 4 && w.head.startsWith(at.start.toLowerCase()));
+    const known = existing || from !== undefined || (project.branches ?? []).includes(at.start) || this.listRefs(project.id).refs.includes(at.start);
+    if (!known) {
+      throw new CommandError("unavailable", `create worktree ${branch} in ${project.name}: failed precondition: git worktree add --no-track -b ${branch} ${path} ${at.start} (in ${project.path}): exit 128: fatal: invalid reference: ${at.start}`);
+    }
+    // origin's copy is where the local branch is when neither is ahead of the other.
+    const same = from !== undefined && (!at.start.startsWith("origin/") || (from.status.ahead === 0 && from.status.behind === 0));
+    const w: MockWorktree = {
+      path,
+      branch,
+      head: same ? from.head : "c0ffee00",
+      isMain: false,
+      status: clean({ upstream: "", baseRef: this.originHas(project, def) ? `origin/${def}` : "", baseAhead: same ? (from.status.baseAhead ?? 0) : 0, baseBehind: same ? (from.status.baseBehind ?? 0) : 0 }),
+    };
+    project.worktrees.push(w);
+    this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(project.id, w) } });
+    return { wt: w, ...at };
+  }
+
+  /** projects.base_from_origin, or thread new's --base-from-origin over it. */
+  baseFromOrigin(override: string | undefined): boolean {
+    if (override === "yes") return true;
+    if (override === "no") return false;
+    return this.settings.value("projects.base_from_origin") !== "false";
+  }
+
+  /**
+   * A worktree-mode placement (the thread store's placeWorktrees): the branch named (an
+   * existing one is checked out, its base ignored), then each git member's worktree on it,
+   * made from its base where there is none yet. Thread.base_ref is the start point of the
+   * worktree made, else the base given, else what its status compares against, else the
+   * default branch. The steps are the setup's (setupDone) for what ran, from t0 to now.
+   */
+  placeThreadWorktrees(members: readonly { project: MockProject; base: string }[], branch: string, fromOrigin: boolean, t0: Date): { members: { projectId: string; path: string; baseRef: string; made: boolean }[]; steps: RanStep[] } {
+    const now = new Date();
+    const span = Math.max(0, now.getTime() - t0.getTime());
+    const at = (f: number) => new Date(t0.getTime() + Math.round(span * f));
+    const existing = members.some(({ project: p }) => p.git !== false && (p.worktrees.some((w) => w.branch === branch) || (p.branches ?? []).includes(branch)));
+    const steps: RanStep[] = [{ kind: ThreadSetupStepKind.NAME, branch, ...(existing ? { existing: true } : {}), startedAt: t0, endedAt: at(0.1) }];
+    const fetches: RanStep[] = [];
+    const made: RanStep[] = [];
+    const out = members.map(({ project: p, base }) => {
+      if (p.git === false) return { projectId: p.id, path: p.path, baseRef: "", made: false };
+      const have = p.worktrees.find((w) => !w.isMain && w.branch === branch);
+      if (have) return { projectId: p.id, path: have.path, baseRef: (existing ? "" : base) || have.status.baseRef || p.defaultBranch, made: false };
+      const r = this.makeThreadWorktree(p, branch, base, fromOrigin, existing);
+      const who = { projectId: p.id, projectName: p.name };
+      if (r.fetched) fetches.push({ kind: ThreadSetupStepKind.FETCH, ...who, ref: r.fetched, startedAt: t0, endedAt: at(0.5) });
+      made.push({ kind: ThreadSetupStepKind.WORKTREE, ...who, ref: r.start, branch, startedAt: at(0.5), endedAt: now });
+      return { projectId: p.id, path: r.wt.path, baseRef: r.start || (existing ? "" : base) || r.wt.status.baseRef || p.defaultBranch, made: true };
+    });
+    return { members: out, steps: [...steps, ...fetches, ...made] };
   }
 
   /**
@@ -3513,9 +3621,14 @@ export class World {
    */
   createThread(projectId: string, path: string, model: string, effort: string, extra: Partial<MockThread> = {}): MockThread {
     const id = `s-new-${String(this.nextId++)}`;
-    // With a first prompt the thread is on that turn already (the daemon says busy at spawn).
-    const busy = extra.firstMessage ? { status: ThreadStatus.BUSY, statusReason: "working", turnStartedAt: new Date() } : {};
-    const s = this.addThread({ id, projectId, worktreePath: path, name: "", model, effort, state: ThreadState.STARTING, settleIn: 2, nameIn: 1, pendingName: `thread-${id}`, createdAt: new Date(), ...busy, ...extra });
+    const now = new Date();
+    // Spawn's commit: with a first prompt the thread is on that turn already; without one the
+    // fresh process has no status until its handshake (StatusUnknown).
+    const status = extra.firstMessage ? { status: ThreadStatus.BUSY, statusReason: "working", turnStartedAt: now } : { status: ThreadStatus.UNSPECIFIED, statusReason: "" };
+    // No conversation is saved until Claude writes its transcript (the first turn; World.logs'
+    // setStatus); its setup ended with Claude started, which is all a thread placed in an
+    // existing checkout does (a caller that made worktrees passes its own).
+    const s = this.addThread({ id, projectId, worktreePath: path, name: "", model, effort, state: ThreadState.STARTING, settleIn: 2, nameIn: 1, pendingName: `thread-${id}`, createdAt: now, claudeSessionId: "", setup: setupDone(now, now, [], false), ...status, ...extra });
     // provisional.go: a thread with a first message and no name is named from it at once, until the namer's title lands.
     const first = s.firstMessage;
     const cut = !s.name && first ? provisionalName(first.composerText, first.text) : "";
@@ -4504,18 +4617,28 @@ export class World {
     };
     let path = args.worktree ?? caller?.worktreePath ?? "";
     let baseRef = "";
+    let branch = "";
+    let madePath = "";
     const created = args["new-worktree"] === "true";
     if (created) requireGit(project);
     const scripted = this.scriptedSetup(args);
+    const t0 = new Date();
+    let steps: RanStep[] = [];
     if (created) {
-      baseRef = args.base || (project.remotes.length > 0 ? `origin/${project.defaultBranch}` : project.defaultBranch);
+      const base = (args.base ?? "").trim();
+      if (base.startsWith("-") || base.length > 250 || /[\s\p{Cc}]/u.test(base)) throw new CommandError("invalid", `invalid argument: base ref ${JSON.stringify(base)}`);
       if (!scripted) await settle(this.worktreeDelayMs);
       if (prompt.includes("FAIL")) {
-        throw new CommandError("unavailable", project.remotes.length > 0 ? `create worktree: git fetch origin ${baseRef.replace(/^origin\//, "")}: exit status 128` : `create worktree: git worktree add: invalid reference: ${baseRef}`);
+        const failRef = base || (project.remotes.length > 0 ? `origin/${project.defaultBranch}` : project.defaultBranch);
+        throw new CommandError("unavailable", project.remotes.length > 0 ? `create worktree: git fetch origin ${failRef.replace(/^origin\//, "")}: exit status 128` : `create worktree: git worktree add: invalid reference: ${failRef}`);
       }
-      // An existing branch (thread new --branch) reuses its worktree, like the daemon.
-      const branch = args.branch || `cf/${slug || `s-new-${String(this.nextId)}`}`;
-      path = (args.branch ? project.worktrees.find((w) => !w.isMain && w.branch === args.branch)?.path : undefined) ?? this.addWorktree(project, branch, baseRef).path;
+      branch = args.branch || `cf/${slug || `s-new-${String(this.nextId)}`}`;
+      const placed = this.placeThreadWorktrees([{ project, base }], branch, this.baseFromOrigin(args["base-from-origin"]), t0);
+      const p = placed.members[0];
+      path = p?.path ?? "";
+      baseRef = p?.baseRef ?? "";
+      madePath = p?.made ? path : "";
+      steps = placed.steps;
     } else {
       path ||= project.worktrees.find((w) => w.isMain)?.path ?? project.path;
       if (!project.worktrees.some((w) => w.path === path)) throw new CommandError("invalid", `worktree ${path} is not in ${project.name}`);
@@ -4532,12 +4655,14 @@ export class World {
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       baseRef,
       createdWorktree: created,
+      branch,
+      setup: setupDone(t0, new Date(), steps, args["background-setup"] === "true"),
       firstMessage: scripted ? null : first,
       ...lineage,
     });
     this.holdForSetup(s, scripted, args, first);
-    // Like the daemon's WorktreeCreated: the project's on-worktree-create actions, in the background.
-    if (created) this.actions.worktreeCreated(s.id, project.id, path);
+    // Like the daemon's WorktreeCreated: the project's on-worktree-create actions, in the background, for a worktree it made.
+    if (madePath) this.actions.worktreeCreated(s.id, project.id, madePath);
     this.focusCreated(s, args);
     return { message: `created thread ${s.id} in ${path}`, resultJson: JSON.stringify({ id: s.id, worktreePath: path }) };
   }
@@ -5182,6 +5307,9 @@ export class World {
       ...layoutCommands({
         layout: this.layout,
         hasThread: (id) => this.threads.has(id),
+        lookupThread: (id) => {
+          this.thread(id);
+        },
         sidebarThreads: () => [...this.threads.values()].filter((t) => (!t.createdBy || !this.threads.has(t.createdBy)) && t.archivedAt === null).map((t) => t.id),
         isArchived: (id) => (this.threads.get(id)?.archivedAt ?? null) !== null,
         isSnoozed: (id) => {

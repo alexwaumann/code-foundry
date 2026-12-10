@@ -947,6 +947,7 @@ export const commands: AreaCommands = (w) => {
     }),
     verb("thread.setup.retry", {
       when: hasThread,
+      pageDetail: () => "It runs the actions set to run when a thread's worktree is made.",
       run: (c, a) => {
         const s = msg(w, B.retrySetup(w, a.id ?? "", askingThread(c)));
         return out(result(`trying the setup of thread ${threadLabel(s)} again; thread wait follows it`, json(s)));
