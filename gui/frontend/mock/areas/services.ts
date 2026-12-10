@@ -7,6 +7,7 @@
  * replace the server's own methods of that name.
  */
 import type { NotificationService } from "../../src/gen/codefoundry/v1/notification_pb";
+import type { UpdateService } from "../../src/gen/codefoundry/v1/update_pb";
 import { verb } from "../command";
 import { CommandError } from "../errors";
 import { goJSON } from "../goJson";
@@ -41,4 +42,8 @@ export const commands: AreaCommands = (world) => {
 
 export const notificationService: AreaService<typeof NotificationService> = (world) => ({
   list: (req) => world.notifications.listResponse(req.includeClosed),
+});
+
+export const updateService: AreaService<typeof UpdateService> = (world) => ({
+  requestRestart: () => ({ delivered: world.update.requestRestart() }),
 });

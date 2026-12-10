@@ -913,6 +913,8 @@ export class World {
       this.plugins.registry.settingsChanged();
       this.emberSettingsChanged();
       this.dictation.settingsChanged();
+      // update.channel: the updater follows it (internal/daemon applyUpdateChannel).
+      this.update.setChannel(this.settings.value("update.channel"));
     },
   );
   /** Agent search and the search history (mock/agentSearch.ts; SearchService). */
@@ -1095,14 +1097,16 @@ export class World {
 
   /** The daemon's command.RestartCostOf over the threads (ActiveThread: archiveInterrupts). */
   private restartCost(): RestartCost {
-    const c: RestartCost = { threads: 0, midTurn: 0, agents: 0, shells: 0 };
+    const c: RestartCost = { threads: 0, midTurn: 0, agents: 0, shells: 0, waking: 0 };
     for (const s of this.threads.values()) {
       if (this.interrupts(s).why === "") continue;
       c.threads++;
+      const agents = s.state === ThreadState.CONNECTED ? agentCounts(this.logs.agentRunsOf(s.id)).backgroundAgentsRunning : 0;
+      const shells = s.state === ThreadState.CONNECTED ? this.logs.shellsOf(s.id) : 0;
+      c.agents += agents;
+      c.shells += shells;
       if (midTurn(s) !== "") c.midTurn++;
-      if (s.state !== ThreadState.CONNECTED) continue;
-      c.agents += agentCounts(this.logs.agentRunsOf(s.id)).backgroundAgentsRunning;
-      c.shells += this.logs.shellsOf(s.id);
+      else if (agents + shells === 0 && this.threadMsg(s).backgroundWakePending) c.waking++;
     }
     return c;
   }
