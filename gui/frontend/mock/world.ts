@@ -977,6 +977,19 @@ export class World {
         if (s.archivedAt !== null && (rv.user || this.createdByChain(id, rv.by))) this.archiveThread(id, false);
         if (rv.user && (s.snoozedUntil !== null || s.savedAt !== null)) this.snoozeThread(id, null);
       },
+      nameFromFirstMessage: (id, composer, text) => {
+        const s = this.threads.get(id);
+        if (!s || s.name || s.resident) return;
+        const cut = provisionalName(composer, text);
+        if (!cut) return;
+        s.name = cut;
+        s.autoNamed = false;
+        s.nameProvisional = true;
+        // The namer runs once the transcript has the message (runner.go startNaming).
+        s.nameIn = 2;
+        s.pendingName = `thread-${id}`;
+        this.publishThread(s);
+      },
       stagedSize: (path) => (path === MOCK_ATTACHMENT ? MOCK_ATTACHMENT_PNG.length : this.attachments.get(path)?.size),
     },
     (ev) => this.events.publish({ source: EventSource.THREAD, event: { event: { case: "thread", value: ev } } }),
@@ -3784,7 +3797,7 @@ export class World {
     const now = new Date();
     // Spawn's commit: with a first prompt the thread is on that turn already; without one the
     // fresh process has no status until its handshake (StatusUnknown).
-    const status = extra.firstMessage ? { status: ThreadStatus.BUSY, statusReason: "working", turnStartedAt: now } : { status: ThreadStatus.UNSPECIFIED, statusReason: "" };
+    const status = extra.firstMessage ? { status: ThreadStatus.BUSY, statusReason: "working" } : { status: ThreadStatus.UNSPECIFIED, statusReason: "" };
     // No conversation is saved until Claude writes its transcript (the first turn; World.logs'
     // setStatus); its setup ended with Claude started, which is all a thread placed in an
     // existing checkout does (a caller that made worktrees passes its own).
@@ -3798,6 +3811,8 @@ export class World {
       s.autoNamed = false;
       s.nameProvisional = true;
     }
+    // Create writes the first message as sent at once; it goes out after the handshake.
+    if (first) this.logs.send(id, first.text, first.attachments, first.composerText, { first: true });
     this.publishThread(s);
     return s;
   }
@@ -4231,14 +4246,18 @@ export class World {
       if (s.settleIn > 0 && --s.settleIn === 0) {
         if (s.state === ThreadState.STARTING) {
           s.state = ThreadState.CONNECTED;
-          this.logs.handshake(s.id);
-          // A message waiting for the handshake keeps it busy (the reply follows below).
-          if (s.onReady.length === 0 && !s.firstMessage) this.setStatus(s, ThreadStatus.IDLE);
-          this.publishThread(s);
-          // A new thread: its first message goes out once Claude answered the handshake.
+          // A new thread: its first message (written at its creation) goes out once Claude
+          // answered the handshake (stream.go deliver), and starts the turn.
           const first = s.firstMessage;
           s.firstMessage = null;
-          if (first) this.logs.send(s.id, first.text, first.attachments, first.composerText);
+          if (first) {
+            s.turnStartedAt = new Date();
+            this.logs.replyFirst(s.id);
+          }
+          this.logs.handshake(s.id);
+          // A message waiting for the handshake keeps it busy (the reply follows below).
+          if (s.onReady.length === 0 && !first) this.setStatus(s, ThreadStatus.IDLE);
+          this.publishThread(s);
           // A stopped thread started by a message: the reply follows now.
           const ready = s.onReady;
           s.onReady = [];

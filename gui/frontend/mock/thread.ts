@@ -39,6 +39,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ThreadReportStatus, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import {
+  McpCheckTrigger,
   MessageDelivery,
   MessageOrigin,
   ReplyMark,
@@ -154,6 +155,8 @@ export interface ThreadWorld {
    * creator's unarchives it (holds.go backToList).
    */
   backToList(id: string, rv: Revive): void;
+  /** provisional.go nameFromFirstMessage: an unnamed thread is named from the first user message sent to it, and its namer runs. */
+  nameFromFirstMessage(id: string, composer: string, text: string): void;
   /** Whether the attachment path is a staged one (in the attachments dir, not reaped), and its size. */
   stagedSize(path: string): number | undefined;
   /** One of the user's themes as a theme card's file (mock/userThemes.ts), for the scripted theme state. */
@@ -196,6 +199,11 @@ export interface SendOpts {
   compact?: boolean;
   /** A wake's header and JSON (origin WAKE: mock/wakeText.ts). */
   wake?: { title: string; json: string };
+  /**
+   * A new thread's first message: written as sent when the thread is created (Create), it
+   * goes out once Claude answered the handshake (stream.go deliver, replyFirst).
+   */
+  first?: boolean;
 }
 
 /** Thread.SettingUp's refusal, or the unfinished setup's (setup.go setupRefusal); "" for neither. */
@@ -878,6 +886,7 @@ export class MockThreadLogs {
       for (const p of own) {
         const req = l.items.find((x) => x.id === p.itemId);
         if (req && (req.payload?.case === "permission" || req.payload?.case === "question")) {
+          // Claude's control_cancel_request on the interrupt (stream.go: "withdrawn by Claude").
           this.update(id, { ...req, payload: { case: req.payload.case, value: { ...req.payload.value, state: ThreadRequestState.CANCELLED, message: "withdrawn by Claude" } } } as ItemInit);
         }
       }
@@ -908,17 +917,27 @@ export class MockThreadLogs {
       this.item(id, {
         case: "turnEnd",
         value: opts.interrupted
-          ? { subtype: "error_during_execution", isError: true, interrupted: true, terminalReason: "aborted_streaming", durationMs: BigInt(Date.now() - started), costUsd: cost, turnCostUsd, model }
+          ? { subtype: "error_during_execution", isError: true, interrupted: true, terminalReason: own.length > 0 ? "aborted_tools" : "aborted_streaming", durationMs: BigInt(Date.now() - started), costUsd: cost, turnCostUsd, model }
           : { subtype: "success", durationMs: BigInt(Date.now() - started), numTurns: 3, costUsd: cost, turnCostUsd, model, stopReason: "end_turn" },
       }),
     );
     this.world.recordResult(id, model);
-    this.world.setStatus(id, this.attendedBy(l) ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, this.attendedBy(l) ? "at prompt" : "finished");
+    this.endTurnStatus(id, opts.interrupted ? null : "");
     if (l.pendingEffort) {
       const effort = l.pendingEffort;
       l.pendingEffort = "";
       this.applyEffort(id, effort);
     }
+  }
+
+  /**
+   * The status a turn's result leaves (stream_status.go): "finished", or "error: <code>" for a
+   * failed turn (`error`: its API status or subtype), until seen; an interrupted turn
+   * (`error` null) is seen at once, the user stopped it.
+   */
+  private endTurnStatus(id: string, error: string | null): void {
+    if (error === null || this.attendedBy(this.log(id))) this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
+    else this.world.setStatus(id, ThreadStatus.NEEDS_ATTENTION, error ? `error: ${error}` : "finished");
   }
 
   /** The restart with the new effort is done: the timeline says so, the flag clears. */
@@ -1158,6 +1177,9 @@ export class MockThreadLogs {
       },
     } as ItemInit;
     this.update(id, resolved);
+    // The answer clears the request at once; the tool's result is Claude's, after it.
+    const rest = l.pending.filter((x) => x.requestId !== p.requestId);
+    this.setPending(id, rest);
     const tool = l.items.find((x) => x.payload?.case === "toolCall" && x.payload.value.toolUseId === r.toolUseId);
     if (tool?.payload?.case === "toolCall") {
       const output = deny
@@ -1171,8 +1193,6 @@ export class MockThreadLogs {
             : "The file has been updated.";
       this.update(id, { ...tool, updatedAt: timestampFromDate(new Date()), payload: { case: "toolCall", value: { ...tool.payload.value, status: deny ? ToolCallStatus.ERROR : ToolCallStatus.DONE, isError: deny, output } } } as ItemInit);
     }
-    const rest = l.pending.filter((x) => x.requestId !== p.requestId);
-    this.setPending(id, rest);
     if (deny && interrupt) {
       this.generation++;
       this.finish(id, { interrupted: true });
@@ -2012,18 +2032,29 @@ export class MockThreadLogs {
     }
     const seed = opts.compact ? "" : this.world.takeSeedPrefix(id);
     if (seed) value.seedPrefix = seed;
+    if (origin === MessageOrigin.USER && !l.items.some((x) => x.payload?.case === "userMessage")) this.world.nameFromFirstMessage(id, composerText.trim(), text.trim());
     const held = this.world.heldBySetup(id, { text, attachments, composerText });
     let msg: ItemInit;
     if (held) msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true } }));
-    else if (this.world.statusOf(id) === ThreadStatus.BUSY && this.world.isConnected(id)) {
+    else if (opts.first) msg = this.append(id, this.item(id, { case: "userMessage", value }));
+    else if (this.world.isStarting(id)) {
+      // runner.go queue: a message before the handshake waits behind the one Claude starts
+      // with, queued until Claude has it; then Claude reads it, as a steer if a turn runs.
       msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true, delivery: MessageDelivery.QUEUED } }));
-      if (!this.holdSteers) {
-        const gen = this.generation;
-        const itemId = msg.id ?? "";
-        setTimeout(() => {
-          if (gen === this.generation) this.readQueued(id, itemId);
-        }, 600);
-      }
+      // stream_status.go: a message waiting for the handshake is a turn already.
+      if (this.world.statusOf(id) !== ThreadStatus.BUSY) this.world.setStatus(id, ThreadStatus.BUSY, "working");
+      const gen = this.generation;
+      const itemId = msg.id ?? "";
+      this.world.start(id, () => {
+        if (gen !== this.generation) return;
+        if (this.world.statusOf(id) !== ThreadStatus.BUSY) this.readQueued(id, itemId);
+        else this.readSteer(id, itemId);
+      });
+    } else if ((this.world.statusOf(id) === ThreadStatus.BUSY || this.ownPending(id)) && this.world.isConnected(id)) {
+      // Mid-turn (working, or asking within the turn): a steer Claude reads once it is not
+      // waiting on an answer (runner.go queue; a permission holds it).
+      msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true, delivery: MessageDelivery.QUEUED } }));
+      this.readSteer(id, msg.id ?? "");
     } else {
       msg = this.append(id, this.item(id, { case: "userMessage", value }));
       if (this.world.isConnected(id)) this.reply(id);
@@ -2036,6 +2067,28 @@ export class MockThreadLogs {
     }
     this.world.backToList(id, rv);
     return msg;
+  }
+
+  /** Claude reads a steer ~600 ms after it lands, once it is not waiting on an answer (a permission holds it); not while steers are held. */
+  private readSteer(id: string, itemId: string): void {
+    if (this.holdSteers) return;
+    const gen = this.generation;
+    const read = () => {
+      if (gen !== this.generation) return;
+      if (this.ownPending(id)) setTimeout(read, 600);
+      else this.readQueued(id, itemId);
+    };
+    setTimeout(read, 600);
+  }
+
+  /** The first message's turn: Claude answered the handshake and has it (createThread wrote it). */
+  replyFirst(id: string): void {
+    this.reply(id);
+  }
+
+  /** Whether the thread asks the user something within its own turn (not a worker's question passed up). */
+  private ownPending(id: string): boolean {
+    return this.log(id).pending.some((p) => !p.fromThreadId);
   }
 
   /** What thread `by` is to thread `to` (replies.go relationOf): its lead, its worker, or another. */
@@ -2331,6 +2384,8 @@ export class MockThreadLogs {
     void (async () => {
       await sleep(250);
       if (gen !== this.generation) return;
+      // mcp.go checkMcp: every system/init (a turn's start) asks Claude for its servers.
+      this.setMcp(id, { ...(this.mcp.get(id) ?? mcpFixture()), checkedAt: timestampFromDate(new Date()), trigger: McpCheckTrigger.TURN_START, server: "" });
       if (this.apiError) {
         // POST /__mock/thread/api-error: Claude Code's synthetic API-error message, not streamed
         // and with nothing before it (the request never reached the model).
@@ -2338,8 +2393,7 @@ export class MockThreadLogs {
         this.apiError = "";
         this.append(id, this.item(id, { case: "assistantText", value: { text, apiError: true } }));
         this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", isError: true, terminalReason: "api_error", durationMs: BigInt(120), numTurns: 1 } }));
-        const l = this.log(id);
-        this.world.setStatus(id, this.attendedBy(l) ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, this.attendedBy(l) ? "at prompt" : "finished");
+        this.endTurnStatus(id, "401");
         return;
       }
       this.append(id, this.item(id, { case: "thinking", value: { text: "" } }));
@@ -2350,8 +2404,7 @@ export class MockThreadLogs {
         const subtype = this.failTurn;
         this.failTurn = "";
         this.append(id, this.item(id, { case: "turnEnd", value: { subtype, isError: true, durationMs: BigInt(500), numTurns: 1 } }));
-        const l = this.log(id);
-        this.world.setStatus(id, this.attendedBy(l) ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, this.attendedBy(l) ? "at prompt" : "finished");
+        this.endTurnStatus(id, subtype);
         return;
       }
       this.append(id, this.item(id, { case: "assistantText", value: { text: "" } }, { streaming: true }));
