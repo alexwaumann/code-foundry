@@ -186,6 +186,8 @@ function parseValue(spec: ArgDef, v: string): string {
       if (values.includes(v)) return v;
       const miss = spec.enumMiss?.(v);
       if (miss) throw new Error(miss);
+      // An EnumFunc's list can be empty: the user's themes.
+      if (values.length === 0) throw new Error(`there is nothing to choose from, got ${goQuote(v)}`);
       let list = values.slice(0, MAX_ENUM_LISTED).join(", ");
       if (values.length > MAX_ENUM_LISTED) list += ` and ${String(values.length - MAX_ENUM_LISTED)} more`;
       throw new Error(`want one of ${list}, got ${goQuote(v)}`);

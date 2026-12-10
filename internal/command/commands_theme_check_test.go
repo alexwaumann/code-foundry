@@ -168,3 +168,31 @@ func TestThemeCheck(t *testing.T) {
 		t.Error("checked a curated theme")
 	}
 }
+
+// TestThemeCheckRefusals: a value that is not one of the user's themes is refused in words
+// that read right with no themes of their own, never "want one of , got".
+func TestThemeCheckRefusals(t *testing.T) {
+	tests := []struct {
+		name, theme string
+		saved       bool
+		want        string
+	}{
+		{name: "no themes of your own", theme: "ocean-dusk", want: `argument "theme": no theme "ocean-dusk" among yours (theme list marks them)`},
+		{name: "a curated theme, none of your own", theme: "nord", want: `argument "theme": Nord ("nord") is a curated theme; copy it first (theme duplicate nord)`},
+		{name: "an unknown theme beside yours", theme: "dawn", saved: true, want: `argument "theme": no theme "dawn" among yours (theme list marks them)`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env, _ := newCheckEnv(t, 0)
+			if tt.saved {
+				if _, err := env.invoke(t, command.Context{}, "theme.save", map[string]string{"data": string(oceanDusk(t))}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := env.invoke(t, command.Context{}, "theme.check", map[string]string{"theme": tt.theme})
+			if err == nil || !strings.HasSuffix(err.Error(), tt.want) {
+				t.Errorf("err = %v, want it to end %q", err, tt.want)
+			}
+		})
+	}
+}

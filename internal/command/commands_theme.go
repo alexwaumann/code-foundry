@@ -439,7 +439,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 		},
 		themeDeleteCommand(d, values, set, setSlot),
 		themeResetCommand(d, values, set),
-		themeCheckCommand(d, userIDs, needThemes),
+		themeCheckCommand(d, userIDs, userThemeMiss(set), needThemes),
 	)
 }
 

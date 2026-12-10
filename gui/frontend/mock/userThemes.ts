@@ -613,7 +613,7 @@ export class MockThemes {
         },
       }),
       verb("theme.check", {
-        enums: { theme: { values: userIds } },
+        enums: { theme: { values: userIds, miss: (v) => userThemeMiss(v) } },
         run: async (_c, a) => {
           const t = this.user.find((u) => u.id === a.theme);
           if (!t) throw new CommandError("invalid", `argument "theme": "${a.theme ?? ""}" is not one of your themes`);

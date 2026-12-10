@@ -155,7 +155,7 @@ func ratioText(r float64) string {
 }
 
 // themeCheckCommand is theme.check: the latest report on one of the user's themes.
-func themeCheckCommand(d ThemeDeps, userIDs func() []string, needThemes func() error) Command {
+func themeCheckCommand(d ThemeDeps, userIDs func() []string, miss func(string) error, needThemes func() error) Command {
 	return Command{
 		Name:      "theme.check",
 		NoPalette: true,
@@ -165,7 +165,7 @@ func themeCheckCommand(d ThemeDeps, userIDs func() []string, needThemes func() e
 			"and each pin whose rule the base has moved. The app checks a theme when its file changes; with the app closed nothing is checked.",
 		Category:     "Settings",
 		NoKeybinding: true,
-		Args: []ArgSpec{{Name: "theme", Type: Enum, EnumFunc: userIDs, Required: true, Positional: true,
+		Args: []ArgSpec{{Name: "theme", Type: Enum, EnumFunc: userIDs, EnumMiss: miss, Required: true, Positional: true,
 			Description: "One of your themes' ids (theme list marks them)"}},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if err := needThemes(); err != nil {
