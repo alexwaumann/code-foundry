@@ -47,7 +47,7 @@ import { backgroundRun, waitingReason } from "./liveCount";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupMessage, setupRowState, setupScript, type SetupHold, type SetupMessage } from "./setup";
 import { shellCommands } from "./shells";
 import { mcpCommands } from "./mcp";
-import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./plugins";
+import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
 import { MockLayout, panes as layoutPanes, type ThreadsOpenAs } from "./layout";
 import { layoutCommands, nextArg } from "./layoutVerbs";
@@ -840,6 +840,8 @@ export class World {
     this.events.publish({ source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: v } } });
     // The pages it owned have no owner now: the page source says so, as the daemon's (api/page_events.go).
     if (v.event?.case === "removedId") this.pages.publish({ removedThread: v.event.value });
+    // A surface whose thread was archived or removed closes (internal/store/plugin surface_close.go).
+    this.plugins.threadsChanged();
   });
   readonly intents = new Hub<UiIntentInit>((v) => this.events.publish({ source: EventSource.UI, event: { event: { case: "ui", value: v } } }));
   readonly gitopsEvents = new Hub<GitOpsEventInit>((v) => this.events.publish({ source: EventSource.GITOPS, event: { event: { case: "gitops", value: v } } }));
@@ -1010,18 +1012,53 @@ export class World {
       if (this.terms.has(id)) this.kill(id, code);
     },
   });
-  /** Plugins and the hello demo surface (mock/plugins.ts); the EventService plugin source. */
+  /** Plugins and their surfaces (mock/pluginStore.ts); the EventService plugin source. */
   readonly plugins = new MockPlugins({
     publish: (v) => this.events.publish({ source: EventSource.PLUGIN, event: { event: { case: "plugin", value: v } } }),
-    emit: (i) => this.emit(i),
-    threadExists: (id) => this.threads.has(id),
     sendToThread: (id, text) => {
       if (!this.threads.has(id)) throw new CommandError("notfound", `no thread ${id}`);
       this.logs.send(id, text, []);
     },
     registries: () => this.settings.value("plugins.registries"),
     hostVersion: () => this.update.status.currentVersion,
+    showView: (name) => this.emit({ intent: { case: "showView", value: { name } } }),
     openTab: (tab, focus, pane) => this.layout.apply({ op: "open_surface", tab, focus, ...(pane ? { pane } : {}) }, "", { keep_focus: !focus }).result,
+    thread: (id) => {
+      const t = this.threads.get(id);
+      const pr = t?.linkedPullRequests[0];
+      return t ? { id, archived: t.archivedAt !== null, projectId: t.projectId, worktreePath: t.worktreePath, workspaceId: t.workspaceId, ...(pr ? { pr: { slug: pr.slug, number: pr.number, url: pr.url } } : {}) } : undefined;
+    },
+    projectExists: (id) => this.projects.has(id),
+    ownedThreads: (owner) => [...this.threads.values()].filter((t) => t.owner === owner).map((t) => t.id),
+    archiveThread: (id) => {
+      if (this.threads.get(id)?.archivedAt === null) this.archiveThread(id, true);
+    },
+    removeThread: (id) => {
+      if (this.threads.has(id)) this.forgetThread(id);
+    },
+    pluginTerminals: (name) => [...this.terms.values()].filter((t) => t.labels[LABEL_KIND] === "plugin" && t.labels.plugin === name).map((t) => t.id),
+    closeTerminal: (id) => {
+      this.kill(id);
+      if (this.terms.get(id)?.state === TerminalState.EXITED) this.remove(id);
+    },
+    notes: {
+      post: (p) => void this.notifications.post(p),
+      keys: (source) => this.notifications.keys(source),
+      retire: (source, key) => {
+        this.notifications.retire(source, key);
+      },
+      withdrawAll: (source) => this.notifications.withdrawAll(source),
+    },
+    endWakes: (plugin, display, why) => {
+      let n = 0;
+      for (const t of this.threads.values()) {
+        const ev = t.snoozeEvent;
+        if (ev?.kind !== "plugin" || !ev.target.startsWith(`${plugin}/`)) continue;
+        this.endEventSnooze(t.id, `${display || plugin}: ${ev.title || ev.target.slice(plugin.length + 1)} can no longer fire (${why})`);
+        n++;
+      }
+      return n;
+    },
   });
   /** The Skills marketplace (mock/skills.ts); the EventService skill source. */
   readonly skills = new MockSkills({
@@ -1039,6 +1076,9 @@ export class World {
     publish: (v) => this.events.publish({ source: EventSource.NOTIFICATION, event: { event: { case: "notification", value: v } } }),
     hasThread: (id) => this.threads.has(id),
     invoke: (name, args, ctx, confirmed) => this.invoke(name, ctx, args, confirmed, true),
+    pluginState: (name, state, reason) => {
+      this.plugins.setState(name, state, reason);
+    },
     onScreen: (id) => {
       // As the daemon's command.ThreadOnScreen: unknown (no window loaded the layout) is not on screen.
       if (!this.layout.legacyImported) return false;
@@ -4800,7 +4840,6 @@ export class World {
       ...agentsCommands(this.logs, (i) => this.emit(i)),
       ...shellCommands(this.logs),
       ...this.actions.commands(),
-      ...this.plugins.commands(),
       ...this.skills.commands(),
       ...this.memory.commands(),
       ...this.notifications.commands(),
@@ -5894,7 +5933,7 @@ export class World {
 
   listCommands(ctx: UiContext | undefined, includeUnavailable: boolean): (Omit<CmdDef, "confirm" | "confirmIf"> & { available: boolean; requiresConfirmation: boolean })[] {
     return this.effectiveRegistry()
-      .map(({ cmd: { confirm, confirmIf: _if, confirmLabel: _label, ...cmd }, when }) => ({ ...cmd, available: when(ctx), requiresConfirmation: daemonCommand(cmd.name)?.requiresConfirmation ?? confirm !== undefined }))
+      .map(({ cmd: { confirm, confirmIf: _if, confirmLabel: _label, ...cmd }, when, declared }) => ({ ...cmd, available: when(ctx), requiresConfirmation: daemonCommand(cmd.name)?.requiresConfirmation ?? (confirm !== undefined || declared?.confirm !== undefined) }))
       .filter((c) => includeUnavailable || c.available)
       .sort(listOrder);
   }
@@ -5971,7 +6010,7 @@ export class World {
     });
     if (!entry) throw new CommandError("notfound", `unknown command ${goQuote(name)}`);
     const { cmd } = entry;
-    const decl = declaredCommand(name);
+    const decl = declaredCommand(name) ?? entry.declared;
     const parsed = parseArgs(name, cmd.args, decl, raw, ctx);
     const args = parsed.args;
     const eff = resolveIds(name, cmd.args, decl, args, parsed.eff, {

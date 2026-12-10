@@ -1,15 +1,8 @@
 /**
- * Plugins in the mock daemon (docs/notes/plugins-5-gui.md): three installed plugins, the
- * hello example's demo surface driven from the captured views of the real one
- * (internal/store/plugin/testdata/hello-demo), and PluginService.
- *
- *   hello       running, dev; surfaces demo (any thread), pinned (a thread the demo's Pin
- *               button pinned: availability flips) and checks (never available here)
- *   crasher     crashed (restarts 3, last error), surface "status" (global)
- *   acme-data   disabled, never consented: enabling asks (plugin.enable's confirm is the
- *               consent text); once enabled its global "access" surface shows
- *   test-watcher  running, installed from the registry; a global surface "runs" (a pane's
- *               "+" menu lists it under Plugins)
+ * The hello example's demo surface in the mock daemon (docs/notes/plugins-5-gui.md),
+ * driven from the captured views of the real one
+ * (internal/store/plugin/testdata/hello-demo). The plugins themselves, their surfaces'
+ * instances and PluginService's store are mock/pluginStore.ts.
  *
  * The demo acts like the real plugin (plugins/examples/hello/surface.go): tabs, a click
  * counter in the header, Pin, a form whose save needs a name (else the plugin refuses)
@@ -22,89 +15,32 @@
 import { readFileSync } from "node:fs";
 import { branchField, reviewersField, stringsOf } from "./pluginPickers";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import {
-  PluginState,
-  SurfacePhase,
-  type PluginEventSchema,
-  type PluginSchema,
-  type PluginEnvironmentSchema,
-  type SurfaceActRequest,
-  type SurfaceRef,
-  type SurfaceUpdateSchema,
-} from "../src/gen/codefoundry/v1/plugin_pb";
-import { CommandError } from "./errors";
-import type { InvokeOut } from "./gitops";
+import { PluginState, SurfacePhase, type SurfaceUpdateSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { Hub } from "./hub";
-import { describePerms, MockRegistry, type InstallSpec } from "./pluginRegistry";
-import { applyToCustom, rowOpOf, TodoState, type RowOp } from "./pluginRows";
-import { sortTable, sortValue, tableParts } from "./pluginTable";
-import type { UiIntentInit } from "./world";
+import { applyToCustom, TodoState, type RowOp } from "./pluginRows";
+import { buildIndex, type ActionIndex } from "./pluginSurface";
+import { sortTable } from "./pluginTable";
 
-export type PluginEventInit = MessageInitShape<typeof PluginEventSchema>;
-type PluginInit = MessageInitShape<typeof PluginSchema>;
-type SurfaceUpdateInit = MessageInitShape<typeof SurfaceUpdateSchema>;
-type EnvironmentInit = MessageInitShape<typeof PluginEnvironmentSchema>;
+export type SurfaceUpdateInit = MessageInitShape<typeof SurfaceUpdateSchema>;
 
-interface ArgDef {
-  name: string;
-  type: ArgType;
-  required: boolean;
-  description: string;
+/**
+ * An act as the demo gets it (the plugin's surface/act): the element's key and kind, its
+ * event and data, the node it belongs to, a row act's op. The value is a tab's or a
+ * select's key, a sort's direction, a search's query or a change's value.
+ */
+export interface DemoAct {
+  key: string;
+  kind: string;
+  event: string;
+  data?: string;
+  node?: string;
+  op?: RowOp;
 }
 
-/** A command as World's registry takes it (mock/world.ts CmdDef + when + run). */
-export interface PluginCommand {
-  cmd: {
-    name: string;
-    title: string;
-    category: string;
-    description: string;
-    keybindings: string[];
-    noPalette?: boolean;
-    args: ArgDef[];
-    confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
-    confirmIf?: (ctx: UiContext | undefined, args: Record<string, string>) => boolean;
-  };
-  when: (ctx: UiContext | undefined) => boolean;
-  run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
-}
-
-interface SurfaceDef {
-  id: string;
-  title: string;
-  icon: string;
-  scope: "global" | "thread";
-  /** Beyond the scope's context. */
-  when?: (ctx: UiContext | undefined) => boolean;
-}
-
-interface MockPlugin {
-  name: string;
-  displayName: string;
-  version: string;
-  description: string;
-  state: PluginState;
-  enabled: boolean;
-  dev: boolean;
-  needsConsent: boolean;
-  /** Whether the user consented before (a re-consent then says "more than before"). */
-  granted: boolean;
-  disabledReason: string;
-  lastError: string;
-  restarts: number;
-  pid: number;
-  startedAt: Date;
-  permissions: { commands: string[]; events: string[]; threadStatus: boolean; sessionEnv: boolean; secrets: boolean; threads?: boolean; terminals?: boolean };
-  commands: { name: string; title: string; description: string }[];
-  surfaces: SurfaceDef[];
-  /** Where plugin install got it (mock/pluginRegistry.ts); none for hand-placed or dev plugins. */
-  install?: { kind: string; source: string };
-  /** Its manifest's wake sources (docs/notes/plugins-wake-sources.md): a snooze can wait on them too. */
-  wakes?: { name: string; title: string }[];
-}
+/** How long a replaced view version still takes acts (surface.go versionGrace), and how many are kept. */
+const VERSION_GRACE_MS = 3000;
+const MAX_VERSIONS = 64;
 
 /** The hello plugin's own thread and terminal in the default world (mock/world.ts seeds them; the demo's Assistant and Shell tabs show them). */
 export const HELLO_THREAD = "s-hello-assistant";
@@ -163,19 +99,6 @@ function patchNode(nodes: Node[], key: string, f: (n: Node) => void): boolean {
   return false;
 }
 
-interface Element {
-  key: string;
-  kind: "click" | "submit" | "change" | "tab" | "select" | "search" | "sort" | "host" | RowOp["kind"];
-  event: string;
-  /** The event's data (a chip's status, a row's id). */
-  data?: string;
-  /** A node tab's tabs node, a select's master-detail (SurfaceAct.node). */
-  node?: string;
-  /** A list's row act (mock/pluginRows.ts), shaped and checked as the daemon does. */
-  op?: RowOp;
-  /** A sort's direction when the act names none (mock/pluginTable.ts). */
-  next?: "asc" | "desc";
-}
 
 /** The node with `key` (at any depth), or undefined. */
 function findNode(nodes: Node[], key: string): Node | undefined {
@@ -183,106 +106,6 @@ function findNode(nodes: Node[], key: string): Node | undefined {
   patchNode(nodes, key, (n) => {
     out = n;
   });
-  return out;
-}
-
-/** The elements of a view that act, by key (like the daemon's actionIndex). */
-function elementsOf(view: Record<string, unknown>): Map<string, Element> {
-  const out = new Map<string, Element>();
-  const action = (key: string, a: unknown, kind: Element["kind"]) => {
-    const act = a as { event?: string; data?: string } | undefined;
-    if (!act) return;
-    out.set(key, { key, kind: act.event ? kind : "host", event: act.event ?? "", ...(act.data ? { data: act.data } : {}) });
-  };
-  // A menu's items act as buttons do (a submenu's too; separators and submenus do not).
-  type MenuItem = { key?: string; action?: unknown; submenu?: MenuItem[] };
-  const menu = (m: unknown) => {
-    const walkItems = (items: MenuItem[] | undefined) => {
-      for (const it of items ?? []) {
-        if (it.key && it.action) action(it.key, it.action, "click");
-        walkItems(it.submenu);
-      }
-    };
-    walkItems((m as { items?: MenuItem[] } | undefined)?.items);
-  };
-  const button = (b: unknown, kind: Element["kind"] = "click") => {
-    const x = b as { key: string; action?: unknown; menu?: unknown };
-    action(x.key, x.action, kind);
-    menu(x.menu);
-  };
-  const header = view.header as { actions?: unknown[]; menu?: unknown } | undefined;
-  header?.actions?.forEach((b) => {
-    button(b);
-  });
-  menu(header?.menu);
-  const tabs = view.tabs as { items?: { key: string }[] } | undefined;
-  tabs?.items?.forEach((t) => out.set(t.key, { key: t.key, kind: "tab", event: "tab" }));
-  const fields = (fs: { key: string; change?: unknown; fieldset?: { fields: unknown[] }; select?: { search?: { key: string; event: string } } }[]) => {
-    for (const f of fs) {
-      if (f.change) action(f.key, f.change, "change");
-      const s = f.select?.search;
-      if (s) out.set(s.key, { key: s.key, kind: "search", event: s.event });
-      if (f.fieldset) fields(f.fieldset.fields as typeof fs);
-    }
-  };
-  const walk = (nodes: Node[]) => {
-    for (const n of nodes) {
-      const any = n as Record<string, { buttons?: unknown[]; actions?: unknown[]; rows?: { key: string; action?: unknown; actions?: unknown[]; menu?: unknown }[]; chips?: { key: string; action?: unknown }[]; children?: Node[]; submit?: unknown; secondary?: unknown[]; fields?: unknown[] }>;
-      any.actions?.buttons?.forEach((b) => {
-        button(b);
-      });
-      for (const k of ["notice", "empty", "section"]) any[k]?.actions?.forEach((b) => {
-        button(b);
-      });
-      any.list?.rows?.forEach((r) => {
-        action(r.key, r.action, "click");
-        r.actions?.forEach((b) => {
-          button(b);
-        });
-        menu(r.menu);
-      });
-      any.chips?.chips?.forEach((c) => {
-        action(c.key, c.action, "click");
-      });
-      (n.stats as { cards?: { key: string; action?: unknown }[] } | undefined)?.cards?.forEach((c) => {
-        action(c.key, c.action, "click");
-      });
-      (n.bars as { bars?: { key: string; action?: unknown }[] } | undefined)?.bars?.forEach((b) => {
-        action(b.key, b.action, "click");
-      });
-      const md = n.masterDetail as { list?: { rows?: { key: string; action?: unknown; actions?: unknown[]; menu?: unknown }[] }; emptyDetail?: { actions?: unknown[] } } | undefined;
-      md?.list?.rows?.forEach((r) => {
-        if (r.action) action(r.key, r.action, "click");
-        else out.set(r.key, { key: r.key, kind: "select", event: "select", node: n.key });
-        r.actions?.forEach((b) => {
-          button(b);
-        });
-        menu(r.menu);
-      });
-      md?.emptyDetail?.actions?.forEach((b) => {
-        button(b);
-      });
-      const table = tableParts(n);
-      for (const s of table.sorts) out.set(s.key, { key: s.key, kind: "sort", event: "sort", node: s.node, next: s.next });
-      for (const r of table.rows) {
-        action(r.key, r.action, "click");
-        r.actions?.forEach((b) => {
-          button(b);
-        });
-        menu(r.menu);
-      }
-      (n.tabs as { items?: { key: string }[] } | undefined)?.items?.forEach((t) => out.set(t.key, { key: t.key, kind: "tab", event: "tab", node: n.key }));
-      if (any.form) {
-        if (any.form.submit) button(any.form.submit, "submit");
-        any.form.secondary?.forEach((b) => {
-          button(b);
-        });
-        fields((any.form.fields ?? []) as Parameters<typeof fields>[0]);
-      }
-      for (const children of childListsOf(n)) walk(children);
-    }
-  };
-  for (const nodes of viewListsOf(view)) walk(nodes);
   return out;
 }
 
@@ -428,7 +251,7 @@ function customView(spec: CustomSpec): Record<string, unknown> {
 }
 
 /** One open demo instance: the real plugin's state, the view it renders, its watchers. */
-class DemoInstance {
+export class DemoInstance {
   tab = "overview";
   clicks = 0;
   pinned = false;
@@ -456,6 +279,8 @@ class DemoInstance {
   custom: CustomSpec | null = null;
   version = 0;
   view: Record<string, unknown> | null = null;
+  /** The acting elements of the versions acts may still name (the daemon's index by version). */
+  readonly indexes = new Map<number, ActionIndex>();
   phase = SurfacePhase.OPENING;
   message = "";
   readonly openedAt = Date.now();
@@ -479,11 +304,7 @@ class DemoInstance {
 
   render(): void {
     if (this.tab === "custom" && this.custom) {
-      this.view = customView(this.custom);
-      this.version++;
-      this.phase = SurfacePhase.LIVE;
-      this.message = "";
-      this.publishView();
+      this.show(customView(this.custom));
       return;
     }
     const shift = this.openedAt - CAPTURED_AT;
@@ -565,8 +386,19 @@ class DemoInstance {
         n.log = { ...(n.log as object), title: `build ${String(this.build)}`, ...(this.buildLog ? { text: this.buildLog } : {}) };
       });
     }
+    this.show(v);
+  }
+
+  /** A new view version: indexed for acts (the last ones kept a while), then published. */
+  show(v: Record<string, unknown>): void {
+    const now = Date.now();
+    const last = this.indexes.get(this.version);
+    if (last) last.replaced = now;
+    for (const [ver, idx] of this.indexes) if (idx.replaced > 0 && now - idx.replaced > VERSION_GRACE_MS) this.indexes.delete(ver);
+    while (this.indexes.size >= MAX_VERSIONS) this.indexes.delete(Math.min(...this.indexes.keys()));
     this.view = v;
     this.version++;
+    this.indexes.set(this.version, buildIndex(v));
     this.phase = SurfacePhase.LIVE;
     this.message = "";
     this.publishView();
@@ -643,7 +475,7 @@ class DemoInstance {
 
   /** The plugin's surface/act. Throws the plugin's refusal as Aborted, like the daemon. */
   /** `toast` mirrors the hello plugin's: its text is the title, a description goes under it. */
-  act(el: Element, values: Record<string, unknown>, toast: (text: string, level?: string, description?: string) => void, viewer = "", value = ""): void {
+  act(el: DemoAct, values: Record<string, unknown>, toast: (text: string, level?: string, description?: string) => void, viewer = "", value = ""): void {
     if (fuzzControl.failNext.delete(el.key)) throw new ConnectError(`plugin refused: ${el.key} (failnext)`, Code.Aborted);
     if (this.tab === "custom" && this.custom) {
       if (el.op) applyToCustom(this.custom.view, el.op, childListsOf, viewListsOf);
@@ -652,7 +484,7 @@ class DemoInstance {
       else if (el.kind === "tab") this.custom.viewTab = el.key;
       else if (el.kind === "sort" && el.node) {
         const t = findNode(viewListsOf(this.custom.view).flat(), el.node);
-        if (t) sortTable(t, el.key, sortValue(value, el.next ?? "asc"));
+        if (t) sortTable(t, el.key, value === "desc" ? "desc" : "asc");
       }
       this.render();
       return;
@@ -771,7 +603,7 @@ class DemoInstance {
         return;
       case "sort:sort":
         if (!["b-num", "b-branch", "b-dur"].includes(el.key)) throw new ConnectError(`plugin refused: the builds table does not sort by "${el.key}"`, Code.Aborted);
-        this.buildsSort = { column: el.key, dir: sortValue(value, el.next ?? "asc") };
+        this.buildsSort = { column: el.key, dir: value === "desc" ? "desc" : "asc" };
         break;
       case "change:project-changed":
       case "click:stage":
@@ -811,710 +643,8 @@ class DemoInstance {
   }
 }
 
-const HELLO_COMMANDS = [
-  { name: "plugin.hello.greet", title: "Say Hello", description: "Answer with a greeting." },
-  { name: "plugin.hello.forget", title: "Forget the Word", description: "Remove the remembered word from the Keychain." },
-];
-
-function seedPlugins(): MockPlugin[] {
-  const started = new Date(Date.now() - 12 * 60_000);
-  return [
-    {
-      name: "acme-data",
-      displayName: "Acme Data",
-      version: "1.2.0",
-      description: "Signs you in to Acme's data warehouse and gives new threads a read-only token.",
-      state: PluginState.DISABLED,
-      enabled: false,
-      dev: false,
-      needsConsent: true,
-      granted: false,
-      disabledReason: "",
-      lastError: "",
-      restarts: 0,
-      pid: 0,
-      startedAt: started,
-      permissions: { commands: ["thread.send"], events: [], threadStatus: false, sessionEnv: true, secrets: true },
-      commands: [],
-      surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global" }],
-      // Acme's own registry, which the mock does not configure; the loopback registry lists
-      // another acme-data (mock/pluginRegistry.ts LOOPBACK_REGISTRY).
-      install: { kind: "registry", source: "https://plugins.acme.dev/index.json" },
-    },
-    {
-      name: "crasher",
-      displayName: "Crasher",
-      version: "0.0.1",
-      description: "Exits at start: a plugin the daemon keeps restarting.",
-      state: PluginState.CRASHED,
-      enabled: true,
-      dev: false,
-      needsConsent: false,
-      granted: true,
-      disabledReason: "",
-      lastError: "exited with status 1: crasher: cannot read config",
-      restarts: 3,
-      pid: 0,
-      startedAt: started,
-      permissions: { commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false },
-      commands: [],
-      surfaces: [],
-    },
-    {
-      name: "hello",
-      displayName: "Hello",
-      version: "0.1.0",
-      description: "The example plugin: greets, sends a message to a thread through the host, keeps a word in the Keychain, follows the thread list, flags threads, gives new threads CF_HELLO=1, and runs a Claude thread and a terminal of its own.",
-      state: PluginState.RUNNING,
-      enabled: true,
-      dev: true,
-      needsConsent: false,
-      granted: true,
-      disabledReason: "",
-      lastError: "",
-      restarts: 0,
-      pid: 48213,
-      startedAt: started,
-      permissions: { commands: ["thread.send", "pr.checks"], events: ["threads"], threadStatus: true, sessionEnv: true, secrets: true, threads: true, terminals: true },
-      commands: HELLO_COMMANDS,
-      surfaces: [
-        { id: "demo", title: "Hello Demo", icon: "sparkles", scope: "thread" },
-        { id: "pinned", title: "Hello Pinned", icon: "pin", scope: "thread" },
-        { id: "checks", title: "Actions Checks", icon: "workflow", scope: "thread", when: () => false },
-      ],
-      wakes: [{ name: "tick", title: "Tick" }],
-    },
-    {
-      // Installed from the fixture registry, which now lists 0.1.0 (mock/pluginRegistry.ts).
-      name: "test-watcher",
-      displayName: "Test Watcher",
-      version: "0.0.9",
-      description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, flags the thread while tests fail, and sends failures to Claude.",
-      state: PluginState.RUNNING,
-      enabled: true,
-      dev: false,
-      needsConsent: false,
-      granted: true,
-      disabledReason: "",
-      lastError: "",
-      restarts: 0,
-      pid: 48344,
-      startedAt: started,
-      permissions: { commands: ["thread.send"], events: ["project", "threads"], threadStatus: true, sessionEnv: false, secrets: false },
-      commands: [],
-      surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global" }],
-      install: { kind: "registry", source: "https://github.com/alexwaumann/code-foundry-plugins" },
-      wakes: [{ name: "tests-finished", title: "Tests finished" }],
-    },
-    // A longer list for Settings → Plugins: no commands or surfaces, so nothing else sees them.
-    ...[
-      ["linear-sync", "Linear Sync", "1.2.0", "Mirrors a thread's linked issues and posts when a pull request merges."],
-      ["sentry-feed", "Sentry Feed", "0.4.2", "Shows new issues for the thread's project in a tab beside it."],
-      ["disk-watch", "Disk Watch", "0.2.1", "Warns before a worktree fills the disk."],
-      ["pager-bridge", "Pager Bridge", "2.0.3", "Opens a thread when an incident pages you and links it back."],
-      ["flag-audit", "Flag Audit", "0.7.0", "Lists feature flags a branch touches and who owns them."],
-      ["doc-preview", "Doc Preview", "1.0.4", "Renders the docs a branch changes and keeps them beside the diff."],
-    ].map(([name = "", displayName = "", version = "", description = ""], i): MockPlugin => ({
-      name,
-      displayName,
-      version,
-      description,
-      state: PluginState.RUNNING,
-      enabled: true,
-      dev: false,
-      needsConsent: false,
-      granted: true,
-      disabledReason: "",
-      lastError: "",
-      restarts: 0,
-      pid: 48400 + i,
-      startedAt: started,
-      permissions: { commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false },
-      commands: [],
-      surfaces: [],
-      // linear-sync came from the fixture registry, which lists a 1.4.0 that needs a newer Code Foundry (held).
-      install: { kind: "registry", source: name === "linear-sync" ? "https://github.com/alexwaumann/code-foundry-plugins" : "https://plugins.acme.dev/index.json" },
-      // Wake sources a snooze can wait on (docs/notes/snooze-until-event.md).
-      ...(name === "doc-preview" ? { wakes: [{ name: "deploy", title: "Preview deployed" }] } : {}),
-      ...(name === "disk-watch" ? { wakes: [{ name: "low", title: "Disk low" }] } : {}),
-    })),
-  ];
-}
-
-/** The daemon's plugin.ConsentText. */
-export function consentText(p: MockPlugin): string {
-  const perms = describePerms(p.permissions);
-  const head = `Enable ${p.displayName} ${p.version}? It runs bin/${p.name} as you`;
-  return perms.length === 0 ? `${head} and asks for no permissions.` : `${head} and may:${perms.map((x) => `\n  - ${x}`).join("")}`;
-}
-
-export interface PluginDeps {
-  publish: (ev: PluginEventInit) => void;
-  emit: (i: UiIntentInit) => number;
-  threadExists: (id: string) => boolean;
-  /** thread.send (the demo's Send hello to its own thread, Ask the main thread through host/invoke). */
-  sendToThread: (id: string, text: string) => void;
-  /** The plugins.registries setting (mock/pluginRegistry.ts). */
-  registries: () => string;
-  /** This Code Foundry's version (the mock updater's), for plugins needing a newer one. */
-  hostVersion?: () => string;
-  /**
-   * Opens a tab in the layout by the placement rules, or in `pane` (the daemon's plugin.TabOpener):
-   * a thread surface's show command opens its tab linked to the thread, and any surface's given
-   * --pane (a pane's "+" menu) opens there; without it, the command sends its ShowView as before.
-   */
-  openTab?: (tab: { kind: string; thread: string; title: string }, focus: boolean, pane?: string) => { pane?: string; tab?: string; existing?: boolean };
-}
-
-/** The daemon's home for the plugin directories (PluginService.List). */
-export const MOCK_HOME = "/Users/dev/.code-foundry";
-
-/** Secrets the plugins keep in the Keychain, names only (PluginService.ListSecrets). */
-function seedSecrets(): Map<string, { key: string; updatedAt: Date }[]> {
-  const ago = (ms: number) => new Date(Date.now() - ms);
-  return new Map([
-    ["hello", [{ key: "word", updatedAt: ago(2 * 3_600_000) }]],
-    [
-      "acme-data",
-      [
-        { key: "token", updatedAt: ago(3 * 86_400_000) },
-        { key: "refresh-token", updatedAt: ago(3 * 86_400_000) },
-      ],
-    ],
-  ]);
-}
-
-export class MockPlugins {
-  private plugins = new Map<string, MockPlugin>();
-  private instances = new Map<string, DemoInstance>();
-  /** Threads the demo's Pin button pinned (hello's context fact `pinned`). */
-  private pinned = new Set<string>();
-  private epoch = 0;
-  /** Acts the GUI sent: "<instance> <key> [viewer=<the acting panel's thread>] <json values>". */
-  acts: string[] = [];
-  /** The registries, Browse and plugin.install / update / uninstall (mock/pluginRegistry.ts). */
-  readonly registry: MockRegistry = new MockRegistry({
-    registries: () => this.deps.registries(),
-    hostVersion: () => this.deps.hostVersion?.() ?? "v0.1.0",
-    installed: (name) => {
-      const p = this.plugins.get(name);
-      return p ? { version: p.version, dev: p.dev, install: p.install } : null;
-    },
-    install: (spec) => {
-      this.install(spec);
-    },
-    uninstall: (name) => {
-      this.uninstall(name);
-    },
-    publish: (ev) => {
-      this.deps.publish(ev);
-    },
-    republish: () => {
-      for (const p of this.plugins.values()) this.changed(p);
-    },
-  });
-
-  constructor(private readonly deps: PluginDeps) {
-    this.reset();
-  }
-
-  /** The home the plugin directories are under (PluginService.List's plugins_dir and data_dir). */
-  home = MOCK_HOME;
-  private secrets = seedSecrets();
-
-  reset(): void {
-    for (const i of this.instances.values()) i.close();
-    this.instances.clear();
-    this.pinned.clear();
-    this.acts = [];
-    fuzzControl.viewDelayMs = 0;
-    fuzzControl.actDelayMs = 0;
-    fuzzControl.failNext.clear();
-    this.plugins = new Map(seedPlugins().map((p) => [p.name, p]));
-    this.registry.reset();
-    this.home = MOCK_HOME;
-    this.secrets = seedSecrets();
-  }
-
-  /** PluginService.List's directories. */
-  dirs(): { pluginsDir: string; dataDir: string } {
-    return { pluginsDir: `${this.home}/plugins`, dataDir: `${this.home}/plugin-data` };
-  }
-
-  /** A plugin's secrets, names and when set (PluginService.ListSecrets). */
-  listSecrets(name: string): { key: string; updatedAt: ReturnType<typeof timestampFromDate> }[] {
-    this.plugin(name);
-    return (this.secrets.get(name) ?? []).map((x) => ({ key: x.key, updatedAt: timestampFromDate(x.updatedAt) }));
-  }
-
-  /** Deletes one secret (PluginService.DeleteSecret, plugin.secrets.delete); NOT_FOUND when it has none by that name. */
-  deleteSecret(name: string, key: string): void {
-    this.plugin(name);
-    const list = this.secrets.get(name) ?? [];
-    if (!list.some((x) => x.key === key)) throw new CommandError("notfound", `plugin ${name} has no secret ${key}`);
-    this.secrets.set(
-      name,
-      list.filter((x) => x.key !== key),
-    );
-  }
-
-  /** Puts an installed (or updated) package in place: a new plugin is disabled pending consent; an update keeps its state. */
-  private install(spec: InstallSpec): void {
-    const had = this.plugins.get(spec.name);
-    if (had) {
-      had.version = spec.version;
-      had.install = { kind: "registry", source: spec.registry };
-      this.changed(had);
-      return;
-    }
-    const p: MockPlugin = {
-      name: spec.name,
-      displayName: spec.displayName,
-      version: spec.version,
-      description: spec.description,
-      state: PluginState.DISABLED,
-      enabled: false,
-      dev: false,
-      needsConsent: true,
-      granted: false,
-      disabledReason: "",
-      lastError: "",
-      restarts: 0,
-      pid: 0,
-      startedAt: new Date(),
-      permissions: { ...spec.permissions },
-      commands: [],
-      surfaces: [],
-      install: { kind: "registry", source: spec.registry },
-    };
-    this.plugins.set(p.name, p);
-    this.changed(p);
-  }
-
-  private uninstall(name: string): void {
-    if (!this.plugins.delete(name)) throw new CommandError("notfound", `no plugin named ${name}`);
-    this.deps.publish({ event: { case: "removedName", value: name } });
-  }
-
-  private msg(p: MockPlugin, ctx?: UiContext): PluginInit {
-    const granted = p.granted ? { ...p.permissions } : undefined;
-    return {
-      name: p.name,
-      displayName: p.displayName,
-      version: p.version,
-      description: p.description,
-      state: p.state,
-      enabled: p.enabled,
-      disabledReason: p.disabledReason,
-      dev: p.dev,
-      devPath: p.dev ? `/Users/dev/src/code-foundry/plugins/examples/${p.name}` : "",
-      dir: `/Users/dev/.code-foundry/plugins/${p.name}`,
-      lastError: p.lastError,
-      issues: [],
-      permissions: { ...p.permissions },
-      ...(granted ? { granted, consentedAt: timestampFromDate(p.startedAt) } : {}),
-      needsConsent: p.needsConsent,
-      consentText: p.needsConsent ? consentText(p) : "",
-      pid: p.state === PluginState.RUNNING ? p.pid : 0,
-      ...(p.state === PluginState.RUNNING ? { startedAt: timestampFromDate(p.startedAt) } : {}),
-      ...(p.state === PluginState.CRASHED ? { nextRestartAt: timestampFromDate(new Date(Date.now() + 4000)) } : {}),
-      restarts: p.restarts,
-      protocol: 1,
-      capabilities: [],
-      commands: p.commands,
-      surfaces: p.surfaces.map((s) => ({
-        id: s.id,
-        title: s.title,
-        icon: s.icon,
-        scope: s.scope,
-        placements: ["panel"],
-        when: s.when ? "…" : "",
-        showCommand: `plugin.${p.name}.show.${s.id}`,
-        kind: `plugin.${p.name}.${s.id}`,
-        available: this.surfaceAvailable(p, s, ctx),
-      })),
-      logPath: `/Users/dev/.code-foundry/logs/plugins/${p.name}.log`,
-      wakes: (p.wakes ?? []).map((w) => ({ name: w.name, title: w.title, description: "", scope: "global", args: [], subscribeLine: `code-foundry thread subscribe --plugin ${p.name}/${w.name}` })),
-      ...(p.install ? { install: { kind: p.install.kind, source: p.install.source, version: p.version, sha256: "", installedAt: timestampFromDate(p.startedAt) } } : {}),
-      ...this.registry.offer(p.name),
-    };
-  }
-
-  /**
-   * The wake sources of running plugins, as the daemon's thread.snooze.events lists them
-   * (docs/notes/snooze-until-event.md): target, title, the plugin's display name.
-   */
-  wakeSources(): { target: string; title: string; pluginName: string }[] {
-    return [...this.plugins.values()]
-      .filter((p) => p.state === PluginState.RUNNING)
-      .flatMap((p) => (p.wakes ?? []).map((w) => ({ target: `${p.name}/${w.name}`, title: w.title, pluginName: p.displayName })))
-      .sort((a, b) => a.target.localeCompare(b.target));
-  }
-
-  snapshot(): PluginEventInit {
-    return { event: { case: "snapshot", value: { plugins: this.list() } } };
-  }
-
-  list(ctx?: UiContext): PluginInit[] {
-    return [...this.plugins.values()].sort((a, b) => a.name.localeCompare(b.name)).map((p) => this.msg(p, ctx));
-  }
-
-  private plugin(name: string): MockPlugin {
-    const p = this.plugins.get(name);
-    if (!p) throw new CommandError("notfound", `no plugin named ${name}`);
-    return p;
-  }
-
-  private changed(p: MockPlugin): void {
-    this.deps.publish({ event: { case: "updated", value: this.msg(p) } });
-  }
-
-  private bumpEpoch(): void {
-    this.epoch++;
-    this.deps.publish({ event: { case: "availabilityEpoch", value: BigInt(this.epoch) } });
-  }
-
-  private surfaceAvailable(p: MockPlugin, s: SurfaceDef, ctx: UiContext | undefined): boolean {
-    if (!p.enabled) return false;
-    if (s.scope === "thread" && !(ctx?.activeThreadId && this.deps.threadExists(ctx.activeThreadId))) return false;
-    if (p.name === "hello" && s.id === "pinned") return this.pinned.has(ctx?.activeThreadId ?? "");
-    return s.when ? s.when(ctx) : true;
-  }
-
-  /** Every open hello demo instance switches to `tab` (POST /__mock/plugin/demotab), as if the plugin did. */
-  demoTab(tab: string): void {
-    if (tab.startsWith("__viewdelay:")) {
-      fuzzControl.viewDelayMs = Number(tab.slice(12));
-      return;
-    }
-    if (tab.startsWith("__actdelay:")) {
-      fuzzControl.actDelayMs = Number(tab.slice(11));
-      return;
-    }
-    if (tab.startsWith("__failnext:")) {
-      fuzzControl.failNext.add(tab.slice(11));
-      return;
-    }
-    if (tab.startsWith("view:")) {
-      const spec = JSON.parse(tab.slice(5)) as Omit<CustomSpec, "selected" | "active">;
-      for (const inst of this.instances.values()) {
-        if (!inst.key.startsWith("hello/demo/")) continue;
-        inst.custom = { ...spec, selected: {}, active: {} };
-        inst.tab = "custom";
-        inst.render();
-      }
-      return;
-    }
-    for (const inst of this.instances.values()) {
-      if (!inst.key.startsWith("hello/demo/")) continue;
-      inst.tab = tab;
-      inst.render();
-    }
-  }
-
-  /** The plugin goes down or comes back; open instances follow. */
-  setState(name: string, state: "running" | "crashed" | "failed"): void {
-    const p = this.plugin(name);
-    p.state = state === "running" ? PluginState.RUNNING : state === "crashed" ? PluginState.CRASHED : PluginState.FAILED;
-    if (state !== "running") {
-      p.restarts++;
-      p.lastError = state === "crashed" ? "was killed by a signal" : "crashed 5 times in 10m, last: was killed by a signal";
-    } else {
-      p.startedAt = new Date();
-      p.pid++;
-    }
-    this.changed(p);
-    for (const inst of this.instances.values()) {
-      if (!inst.key.startsWith(`${name}/`)) continue;
-      if (state === "running") {
-        inst.render();
-        inst.hub.publish(inst.state(p.state));
-      } else {
-        inst.phase = SurfacePhase.PLUGIN_DOWN;
-        inst.message = state === "crashed" ? `${p.displayName} crashed (was killed by a signal); next try in 2s` : `${p.displayName} failed: run code-foundry plugin restart ${name}`;
-        inst.hub.publish(inst.state(p.state));
-      }
-    }
-  }
-
-  environment(): EnvironmentInit[] {
-    const hello = this.plugins.get("hello");
-    if (!hello?.enabled) return [];
-    return [{ plugin: "hello", env: [{ key: "CF_HELLO" }], pathPrepend: [], addDirs: [], projects: [], noProject: true, issues: [], updatedAt: timestampFromDate(hello.startedAt) }];
-  }
-
-  logs(name: string): { lines: { seq: bigint; time: ReturnType<typeof timestampFromDate>; source: string; level: string; text: string }[]; path: string } {
-    const p = this.plugin(name);
-    const t = (ago: number) => timestampFromDate(new Date(Date.now() - ago * 1000));
-    const lines =
-      p.state === PluginState.CRASHED
-        ? [
-            { seq: 1n, time: t(40), source: "host", level: "", text: `starting ${name} ${p.version} (pid 4210)` },
-            { seq: 2n, time: t(40), source: "stderr", level: "", text: "crasher: cannot read config" },
-            { seq: 3n, time: t(39), source: "host", level: "", text: "exited with status 1" },
-            { seq: 4n, time: t(39), source: "host", level: "", text: "restarting in 4s" },
-          ]
-        : [
-            { seq: 1n, time: t(720), source: "host", level: "", text: `starting ${name} ${p.version} (pid ${String(p.pid)})` },
-            { seq: 2n, time: t(720), source: "host", level: "", text: "running" },
-            { seq: 3n, time: t(719), source: "log", level: "info", text: `${name} is up dev=${String(p.dev)}` },
-            { seq: 4n, time: t(30), source: "log", level: "warn", text: "the demo backend is slow today" },
-          ];
-    return { lines, path: `/Users/dev/.code-foundry/logs/plugins/${name}.log` };
-  }
-
-  // -------------------------------------------------------------------------------------
-  // Surfaces
-
-  private surfaceOf(ref: SurfaceRef): { p: MockPlugin; s: SurfaceDef } {
-    const p = this.plugin(ref.plugin);
-    const s = p.surfaces.find((x) => x.id === ref.surface);
-    if (!s) throw new ConnectError(`plugin ${ref.plugin} has no surface ${ref.surface}`, Code.NotFound);
-    if (!this.surfaceAvailable(p, s, ref.context)) throw new ConnectError(`plugin.${p.name}.show.${s.id}: not available in this context`, Code.FailedPrecondition);
-    return { p, s };
-  }
-
-  private instanceFor(ref: SurfaceRef): DemoInstance {
-    const { p, s } = this.surfaceOf(ref);
-    const thread = s.scope === "thread" ? (ref.context?.activeThreadId ?? "") : "";
-    const key = `${p.name}/${s.id}/${thread ? `thread:${thread}` : "global"}`;
-    let inst = this.instances.get(key);
-    if (!inst) {
-      inst = new DemoInstance(
-        key,
-        thread,
-        (id, on) => {
-          if (on) this.pinned.add(id);
-          else this.pinned.delete(id);
-          this.bumpEpoch();
-        },
-        (id, text) => {
-          this.deps.sendToThread(id, text);
-        },
-      );
-      this.instances.set(key, inst);
-      const created = inst;
-      if (p.name === "hello" && s.id === "demo") setTimeout(() => {
-        if (p.state === PluginState.RUNNING) created.render();
-      }, 150);
-      else setTimeout(() => {
-        created.view = simpleView(p, s, thread);
-        created.version++;
-        created.phase = SurfacePhase.LIVE;
-        const u = created.viewUpdate();
-        if (u) created.hub.publish(u);
-        created.hub.publish(created.state(p.state));
-      }, 150);
-    }
-    return inst;
-  }
-
-  async *watch(ref: SurfaceRef, signal: AbortSignal): AsyncGenerator<SurfaceUpdateInit> {
-    const inst = this.instanceFor(ref);
-    const p = this.plugin(ref.plugin);
-    const initial: SurfaceUpdateInit[] = [inst.state(p.state)];
-    const v = inst.viewUpdate();
-    if (v) initial.push(v);
-    for await (const u of inst.hub.subscribe(signal, initial)) {
-      // The real daemon sends the live state after the first view.
-      yield u;
-      if (u.update?.case === "view" && inst.phase === SurfacePhase.LIVE) yield inst.state(p.state);
-    }
-  }
-
-  act(req: SurfaceActRequest): bigint | Promise<bigint> {
-    const inst = this.instances.get(req.instance);
-    if (!inst?.view) throw new ConnectError(`${req.instance} is not open (watch it first)`, Code.FailedPrecondition);
-    const op = rowOpOf(inst.view, req.key, req.action, req.value, childListsOf, viewListsOf);
-    const el: Element | undefined = op ? { key: op.key, kind: op.kind, event: op.kind, node: op.node, op } : elementsOf(inst.view).get(req.key);
-    if (!el) throw new ConnectError(`no acting element "${req.key}" in the view`, Code.InvalidArgument);
-    if (el.kind === "host") throw new ConnectError(`${req.key} is a host action: the host runs it, not the plugin`, Code.InvalidArgument);
-    const values = (req.values ?? {}) as Record<string, unknown>;
-    const viewer = req.context?.activeThreadId ?? "";
-    this.acts.push(`${req.instance} ${req.key}${viewer ? ` viewer=${viewer}` : ""} ${JSON.stringify(values)}${req.value !== undefined ? ` value=${req.value}` : ""}${op ? ` action=${op.kind}` : ""}`);
-    const version = req.version || BigInt(inst.version);
-    const run = () => {
-      inst.act(el, values, (text, level = "info", description = "") => inst.hub.publish({ update: { case: "toast", value: { instance: inst.key, level, text, description } } }), viewer, req.value ?? "");
-      return version;
-    };
-    if (fuzzControl.actDelayMs > 0) {
-      return new Promise((resolve, reject) =>
-        setTimeout(() => {
-          try {
-            resolve(run());
-          } catch (e) {
-            reject(e instanceof Error ? e : new Error(String(e)));
-          }
-        }, fuzzControl.actDelayMs),
-      );
-    }
-    return run();
-  }
-
-  // -------------------------------------------------------------------------------------
-  // Commands
-
-  commands(): PluginCommand[] {
-    const thread = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId && this.deps.threadExists(ctx.activeThreadId));
-    const nameArg: ArgDef = { name: "name", type: ArgType.STRING, required: true, description: "The plugin" };
-    const out: PluginCommand[] = [
-      {
-        cmd: {
-          name: "plugin.enable", noPalette: true,
-          title: "Enable Plugin",
-          category: "Plugin",
-          description: "Turn a plugin on; the first time (or when it asks for more) you consent to its permissions.",
-          keybindings: [],
-          args: [nameArg],
-          confirm: (_c, a) => consentText(this.plugin(a.name ?? "")),
-          confirmIf: (_c, a) => this.plugins.get(a.name ?? "")?.needsConsent ?? false,
-        },
-        when: () => true,
-        run: (_c, a) => {
-          const p = this.plugin(a.name ?? "");
-          p.enabled = true;
-          p.needsConsent = false;
-          p.granted = true;
-          p.disabledReason = "";
-          p.state = PluginState.RUNNING;
-          p.pid = 50_000 + Math.floor(Math.random() * 1000);
-          p.startedAt = new Date();
-          this.changed(p);
-          return `enabled ${p.name} ${p.version} (starting)`;
-        },
-      },
-      {
-        cmd: { name: "plugin.reload", title: "Reload Plugins", category: "Plugin", description: "Rescan ~/.code-foundry/plugins for added, changed and removed plugins.", keybindings: [], args: [] },
-        when: () => true,
-        run: () => "rescanned the plugins directory",
-      },
-      {
-        cmd: { name: "plugin.disable", noPalette: true, title: "Disable Plugin", category: "Plugin", description: "Stop a plugin and remove its commands.", keybindings: [], args: [nameArg] },
-        when: () => true,
-        run: (_c, a) => {
-          const p = this.plugin(a.name ?? "");
-          p.enabled = false;
-          p.state = PluginState.DISABLED;
-          for (const [k, i] of this.instances) {
-            if (!k.startsWith(`${p.name}/`)) continue;
-            i.phase = SurfacePhase.PLUGIN_DOWN;
-            i.message = `${p.displayName} is disabled`;
-            i.hub.publish(i.state(p.state));
-          }
-          this.changed(p);
-          return `disabled ${p.name}`;
-        },
-      },
-      {
-        cmd: { name: "plugin.restart", noPalette: true, title: "Restart Plugin", category: "Plugin", description: "Re-read the manifest and start the plugin afresh.", keybindings: [], args: [nameArg] },
-        when: () => true,
-        run: (_c, a) => {
-          const p = this.plugin(a.name ?? "");
-          if (!p.enabled) throw new CommandError("unavailable", `plugin ${p.name} is disabled`);
-          p.restarts = 0;
-          p.lastError = "";
-          this.setState(p.name, "running");
-          return `restarted ${p.name} (starting)`;
-        },
-      },
-      {
-        cmd: {
-          name: "plugin.dev", noPalette: true,
-          title: "Add Dev Plugin",
-          category: "Plugin",
-          description: "Link a plugin folder (with a plugin.json) as a dev plugin and enable it.",
-          keybindings: [],
-          args: [{ name: "path", type: ArgType.PATH, required: true, description: "The plugin's folder" }],
-          confirm: (_c, a) => `Enable Echo 0.0.1? It runs bin/echo as you and may:\n  - run Code Foundry commands: thread.send\n\n(from ${a.path ?? ""})`,
-        },
-        when: () => true,
-        run: (_c, a) => `linked ${a.path ?? ""} as dev plugin echo; enabled echo 0.0.1 (starting)`,
-      },
-    ];
-    out.push({
-      cmd: {
-        name: "plugin.secrets.delete", noPalette: true,
-        title: "Delete Plugin Secret",
-        category: "Plugin",
-        description: "Delete one of a plugin's secrets from the Keychain.",
-        keybindings: [],
-        args: [nameArg, { name: "key", type: ArgType.STRING, required: true, description: "Secret name (plugin secrets list)" }],
-        confirm: (_c, a) => `Delete secret ${a.key ?? ""} of plugin ${a.name ?? ""} from the Keychain?`,
-      },
-      when: () => true,
-      run: (_c, a) => {
-        this.deleteSecret(a.name ?? "", a.key ?? "");
-        return `deleted secret ${a.key ?? ""} of plugin ${a.name ?? ""}`;
-      },
-    });
-    out.push(...this.registry.commands());
-    for (const p of this.plugins.values()) {
-      if (!p.enabled) continue;
-      for (const s of p.surfaces) {
-        out.push({
-          cmd: {
-            name: `plugin.${p.name}.show.${s.id}`,
-            title: `Show ${s.title}`,
-            category: p.displayName,
-            description: `Open ${s.title} as a tab.`,
-            keybindings: [],
-            args: [
-              ...(s.scope === "thread"
-                ? [
-                    { name: "thread", type: ArgType.STRING, required: false, description: "The thread" },
-                    { name: "focus", type: ArgType.BOOL, required: false, description: "Also take the user's focus to the tab" },
-                  ]
-                : []),
-              { name: "pane", type: ArgType.STRING, required: false, description: "Open the tab in this pane (the pane's + menu)" },
-            ],
-          },
-          when: (ctx) => this.surfaceAvailable(p, s, ctx),
-          run: (ctx, a) => {
-            const id = a.thread || ctx?.activeThreadId || "";
-            // A thread's surface opens as a tab linked to it, placed by the rules or in --pane, and any
-            // other surface given --pane opens there unlinked (internal/store/plugin show.go
-            // openSurfaceTab): the app's own call takes the focus, a thread's only with --focus.
-            if ((s.scope === "thread" || a.pane) && this.deps.openTab) {
-              const focus = a.focus ? a.focus === "true" : Boolean(ctx?.activeView);
-              const thread = s.scope === "thread" ? id : "";
-              const r = this.deps.openTab({ kind: `plugin.${p.name}.${s.id}`, thread, title: s.title }, focus, a.pane);
-              return `${r.existing ? "found" : "opened"} ${s.title}${thread ? ` for thread ${thread}` : ""} as tab ${r.tab ?? ""} in pane ${r.pane ?? ""}`;
-            }
-            const name = `panel.plugin.${p.name}.${s.id}${s.scope === "thread" ? `?thread=${id}` : ""}`;
-            return `delivered=${String(this.deps.emit({ intent: { case: "showView", value: { name } } }))}`;
-          },
-        });
-      }
-    }
-    if (this.plugins.get("hello")?.enabled) {
-      out.push(
-        {
-          cmd: { name: "plugin.hello.greet", title: "Say Hello", category: "Hello", description: "Answer with a greeting.", keybindings: [], args: [{ name: "name", type: ArgType.STRING, required: false, description: "Who to greet" }] },
-          when: () => true,
-          run: (_c, a) => `Hello, ${a.name || "world"}!`,
-        },
-        {
-          cmd: { name: "plugin.hello.forget", title: "Forget the Word", category: "Hello", description: "Remove the remembered word from the Keychain.", keybindings: [], args: [], confirm: () => "Forget the remembered word?" },
-          when: () => true,
-          run: () => "forgot the word",
-        },
-        {
-          cmd: { name: "plugin.hello.unpin", title: "Unpin Hello", category: "Hello", description: "Withdraw the pinned surface from a thread.", keybindings: [], args: [] },
-          when: (ctx) => thread(ctx) && this.pinned.has(ctx?.activeThreadId ?? ""),
-          run: (ctx) => {
-            this.pinned.delete(ctx?.activeThreadId ?? "");
-            this.bumpEpoch();
-            return `unpinned from ${ctx?.activeThreadId ?? ""}`;
-          },
-        },
-      );
-    }
-    return out;
-  }
-}
-
 /** The view of a surface other than hello's demo: who it is and where. */
-function simpleView(p: MockPlugin, s: SurfaceDef, thread: string): Record<string, unknown> {
+export function simpleView(p: { name: string; version: string }, s: { title: string; icon: string }, thread: string): Record<string, unknown> {
   return {
     header: { icon: s.icon, title: s.title, pill: { label: "Signed in", tone: "ok" }, subline: thread ? `thread ${thread}` : "Per user · applies to new threads" },
     nodes: [

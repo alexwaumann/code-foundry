@@ -290,7 +290,7 @@
  *   GET  /__mock/ember                            (the board: status and tasks, as JSON)
  *   POST /__mock/ember?enabled=true|false         (sets ember.enabled, as the settings page would)
  *   POST /__mock/ember?enabled=true&live=true     (the same, Ember added on a turn with a message queued: mock/emberChat.ts scriptEmberLive)
- *   PluginService and the hello demo plugin (mock/plugins.ts):
+ *   Plugins (mock/pluginStore.ts, mock/areas/plugins.ts) and the hello demo (mock/plugins.ts):
  *   POST /__mock/plugin/demotab?tab=overview|form|log|assistant|shell|stress   (the demo shows that tab)
  *   POST /__mock/plugin/terminals?count=N         (the plugin owns terminals t-wall-0..)
  *   GET  /__mock/plugin/acts                      (what the plugin was asked to do, in order)
@@ -298,7 +298,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
-import { fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
@@ -315,7 +315,7 @@ import { ActionRunMode, ActionRunState, ActionService } from "../src/gen/codefou
 import { GitOpsService } from "../src/gen/codefoundry/v1/gitops_pb";
 import { WorkspaceService } from "../src/gen/codefoundry/v1/workspace_pb";
 import { UiIntentSchema, UiService } from "../src/gen/codefoundry/v1/ui_pb";
-import { PluginService } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PluginService, SurfaceRefSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { SkillService } from "../src/gen/codefoundry/v1/skill_pb";
 import { MemoryService } from "../src/gen/codefoundry/v1/memory_pb";
 import { NotificationService } from "../src/gen/codefoundry/v1/notification_pb";
@@ -715,30 +715,9 @@ function routes(router: ConnectRouter): void {
     watch: (_req, ctx) => tracked("UpdateService/Watch", updateEvents(world.events.subscribe(ctx.signal, [{ source: EventSource.UPDATE, event: { event: { case: "update", value: world.update.event() } } }]))),
   }));
 
-  // Plugins (mock/plugins.ts): the list, the hello demo's surface, acts, logs, environment.
+  // Plugins: PluginService is the area's (mock/areas/plugins.ts); WatchSurface stays here, where streams are counted.
   router.service(PluginService, areaService(PluginService, world, {
-    list: (req) => ({ plugins: world.plugins.list(req.context), ...world.plugins.dirs() }),
-    enable: (req) =>
-      guard(() => {
-        const p = world.plugins.list().find((x) => x.name === req.name);
-        if (p?.needsConsent && !req.consent) return { plugin: p, needsConsent: true, consentText: p.consentText ?? "" };
-        void world.invoke("plugin.enable", undefined, { name: req.name }, true);
-        return { plugin: world.plugins.list().find((x) => x.name === req.name) };
-      }),
-    disable: (req) => guard(() => (void world.invoke("plugin.disable", undefined, { name: req.name }), { plugin: world.plugins.list().find((x) => x.name === req.name) })),
-    restart: (req) => guard(() => (void world.invoke("plugin.restart", undefined, { name: req.name }), { plugin: world.plugins.list().find((x) => x.name === req.name) })),
-    logs: (req) => guard(() => world.plugins.logs(req.name)),
-    environment: () => ({ environments: world.plugins.environment() }),
-    browse: (req) => world.plugins.registry.browse(req.refresh),
-    listSecrets: (req) => guard(() => ({ secrets: world.plugins.listSecrets(req.name) })),
-    deleteSecret: (req) => guard(() => (world.plugins.deleteSecret(req.name, req.key), {})),
-    reload: () => ({}),
-    watchSurface: (req, ctx) => {
-      if (!req.ref) throw new ConnectError("a surface ref is required", Code.InvalidArgument);
-      const ref = req.ref;
-      return tracked("PluginService/WatchSurface", world.plugins.watch(ref, ctx.signal));
-    },
-    act: async (req) => ({ version: await world.plugins.act(req) }),
+    watchSurface: (req, ctx) => tracked("PluginService/WatchSurface", world.plugins.watch(req.ref ?? create(SurfaceRefSchema), ctx.signal)),
   }));
 
   // The Skills marketplace (mock/skills.ts): reads only; the actions are skill.* commands.

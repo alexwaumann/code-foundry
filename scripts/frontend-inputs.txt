@@ -30,4 +30,5 @@ internal/store/gh/testdata/task_items.json
 internal/store/plugin/testdata/hello-demo/
 internal/store/thread/testdata/rendered_text.json
 internal/theme/
+plugins/examples/hello/plugin.json
 pluginsdk/ui/icons.go
