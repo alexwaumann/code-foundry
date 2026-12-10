@@ -4748,7 +4748,7 @@ export class World {
       steps = placed.steps;
     } else {
       path ||= project.worktrees.find((w) => w.isMain)?.path ?? project.path;
-      if (!project.worktrees.some((w) => w.path === path)) throw new CommandError("invalid", `worktree ${path} is not in ${project.name}`);
+      if (!project.worktrees.some((w) => w.path === path)) throw new CommandError("unavailable", `failed precondition: ${path} is not a worktree of project ${project.id}`);
       await settle(150);
       if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
     }
