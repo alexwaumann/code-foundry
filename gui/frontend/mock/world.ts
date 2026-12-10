@@ -1080,6 +1080,17 @@ export class World {
     removeThread: (id) => {
       if (this.threads.has(id)) this.forgetThread(id);
     },
+    threadListEvents: () => this.events.published(EventSource.THREAD_LIST),
+    helloShell: () => {
+      // owned.shell: the running Clock terminal, else a new one.
+      const t =
+        [...this.terms.values()].find((x) => x.labels[LABEL_KIND] === "plugin" && x.labels.plugin === "hello" && x.labels.title === "Clock" && x.state === TerminalState.RUNNING) ??
+        this.create(["sh", "-c", "while true; do date; sleep 2; done"], `${HOME}/.code-foundry/plugin-data/hello`, { kind: "plugin", plugin: "hello", title: "Clock" }, "clock");
+      // The emulator's plain text: no escapes, lines ending at \n.
+      // oxlint-disable-next-line no-control-regex
+      const text = t.history.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(\x07|\x1b\\)/g, "").replace(/\r\n/g, "\n").replace(/\r/g, "");
+      return { id: t.id, text, rows: t.rows };
+    },
     pluginTerminals: (name) => [...this.terms.values()].filter((t) => t.labels[LABEL_KIND] === "plugin" && t.labels.plugin === name).map((t) => t.id),
     closeTerminal: (id) => {
       this.kill(id);

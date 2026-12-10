@@ -44,6 +44,7 @@ import { CommandError } from "./errors";
 import { folderInfo, HOME } from "./filesystem";
 import type { DeclaredArg, DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
+import { goJSON } from "./goJson";
 import { Hub } from "./hub";
 import { confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./invoke";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
@@ -195,6 +196,10 @@ export interface PluginDeps {
   removeThread: (id: string) => void;
   /** The ids of the terminals labelled for a plugin. */
   pluginTerminals: (name: string) => string[];
+  /** How many thread-list events the daemon has published (hello's subscription counts them). */
+  threadListEvents: () => number;
+  /** hello's clock terminal (running, started when it is not) and its plain text with the scrollback. */
+  helloShell: () => { id: string; text: string; rows: number };
   closeTerminal: (id: string) => void;
   /** The bell, for plugin health cards (source "plugins") and a plugin's own notifications (source = its name). */
   notes: {
@@ -411,6 +416,8 @@ export class MockPlugins {
   }
 
   reset(): void {
+    // The seeded hello is running from here: its subscription starts with the snapshot.
+    this.helloEventsFrom = this.deps.threadListEvents();
     for (const i of this.instances.values()) {
       i.demo.close();
       if (i.grace) clearTimeout(i.grace);
@@ -742,6 +749,8 @@ export class MockPlugins {
 
   /** The word hello's remember stored (its Keychain value; the mock keeps only the key's row otherwise). */
   private helloWord = "";
+  /** The thread-list events published before hello last started: its subscription gets the snapshot and those after. */
+  private helloEventsFrom = 0;
 
   private storeSecret(name: string, key: string): void {
     const list = (this.secrets.get(name) ?? []).filter((x) => x.key !== key);
@@ -925,7 +934,10 @@ export class MockPlugins {
 
   /** The plugin answers again: its watched instances open afresh. */
   private pluginUp(p: MockPlugin): void {
-    if (p.name === "hello") this.tick.setRunning(true);
+    if (p.name === "hello") {
+      this.tick.setRunning(true);
+      this.helloEventsFrom = this.deps.threadListEvents();
+    }
     for (const i of this.instances.values()) {
       if (i.plugin !== p.name || i.closed) continue;
       this.openView(i);
@@ -1870,8 +1882,20 @@ export class MockPlugins {
             return { message: `Build #${String(n)} on ${thread}: ${where}${msg ? ` (${msg})` : ""}`, resultJson: "" };
           });
       }
-      case "events":
-        return Promise.resolve({ message: "0 thread list events", resultJson: JSON.stringify({ events: 0 }) });
+      case "events": {
+        // OnEvent counts the thread list's snapshot and each event after it since the process started.
+        const n = 1 + this.deps.threadListEvents() - this.helloEventsFrom;
+        return Promise.resolve({ message: `${String(n)} thread list events`, resultJson: JSON.stringify({ events: n }) });
+      }
+      case "read-shell": {
+        // readShell: the clock terminal's text with its scrollback, and how many lines its screen shows.
+        const sh = this.deps.helloShell();
+        const all = sh.text.replace(/\n+$/, "");
+        const lines = all === "" ? 0 : all.split("\n").length;
+        const screenLines = Math.min(lines, sh.rows - 1);
+        const msg = `Clock ${sh.id}: ${String(lines)} lines with the scrollback, ${String(screenLines)} on the screen${all ? `\n${all}` : ""}`;
+        return Promise.resolve({ message: msg, resultJson: goJSON({ lines, screenLines, terminalId: sh.id, text: all, truncated: false }) });
+      }
       case "fire-tick": {
         // hello's fireTick: for the given every, or for each armed one.
         const targets = a.every ? [a.every] : this.tick.armed();

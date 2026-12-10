@@ -50,6 +50,8 @@ export class EventHub {
   private floor = 0n;
   private readonly log: SourcedEvent[] = [];
   private readonly clients = new Set<Client>();
+  /** How many events each source has published in the mock's lifetime. */
+  private readonly counts = new Map<EventSource, number>();
 
   get epoch(): string {
     return this.epochValue;
@@ -63,6 +65,7 @@ export class EventHub {
   /** Numbers and stamps the event, keeps it unless transient, and queues it to every stream that wants its source. */
   publish(v: SourcedEvent): number {
     this.seq++;
+    this.counts.set(v.source, (this.counts.get(v.source) ?? 0) + 1);
     const e: SourcedEvent = { source: v.source, event: { ...v.event, seq: this.seq, epoch: this.epochValue } };
     if (!TRANSIENT.has(v.source)) {
       this.log.push(e);
@@ -75,6 +78,11 @@ export class EventHub {
       n++;
     }
     return n;
+  }
+
+  /** How many events source has published so far (a plugin's subscription counts them from its start). */
+  published(source: EventSource): number {
+    return this.counts.get(source) ?? 0;
   }
 
   /** A stream's own event (a snapshot's, a heartbeat): the epoch, no seq. */
