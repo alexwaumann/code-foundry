@@ -377,9 +377,12 @@ const world = new World();
 const mockFiles = new MockFiles((path) => {
   const d = world.gh.details.get(path);
   if (!d) {
-    // A registered git worktree with no fixture detail: nothing changed in it (GetWorktreeDetail's empty one).
-    const p = [...world.projects.values()].find((r) => r.git !== false && r.worktrees.some((w) => w.path === path));
-    return p ? { projectId: p.id, baseRef: "", files: [] } : undefined;
+    // A git worktree with no fixture detail (one registered or made since): nothing changed in it.
+    for (const p of world.projects.values()) {
+      const w = p.git === false ? undefined : p.worktrees.find((x) => x.path === path);
+      if (w) return { projectId: p.id, baseRef: w.isMain ? "" : p.defaultBranch, files: [] };
+    }
+    return undefined;
   }
   return { projectId: d.projectId ?? "", baseRef: d.baseRef, files: (d.files ?? []).map((f) => ({ path: f.path ?? "", status: f.status ?? "", oldPath: f.oldPath, binary: f.binary, uncommitted: f.uncommitted })) };
 });

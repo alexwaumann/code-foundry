@@ -139,7 +139,7 @@ const sha = (tag: string): string => tag.padEnd(40, "0");
 /** What GhWorld reads from the rest of the world: the settings and the registered projects. */
 export interface GhLookup {
   setting(key: string): string | undefined;
-  projects(): readonly { id: string; name: string; githubSlug: string; git?: boolean; worktrees: readonly { path: string }[] }[];
+  projects(): readonly { id: string; name: string; githubSlug: string; git?: boolean; defaultBranch?: string; worktrees: readonly { path: string; isMain?: boolean; head?: string }[] }[];
 }
 
 /** All the mock's GitHub-side state; reset() restores it. */
@@ -679,9 +679,11 @@ export class GhWorld {
     this.count("GetWorktreeDetail");
     const clean = cleanPath(path); // filepath.Clean
     const project = this.lookup.projects().find((p) => p.id === projectId);
-    if (!project?.worktrees.some((w) => w.path === clean)) throw new PrDetailError("not_found", `not found: no worktree ${goQuote(clean)} in project ${projectId}`);
+    const wt = project?.worktrees.find((w) => w.path === clean);
+    if (!project || !wt) throw new PrDetailError("not_found", `not found: no worktree ${goQuote(clean)} in project ${projectId}`);
     if (project.git === false) throw new PrDetailError("failed_precondition", `failed precondition: ${project.name} is not a git repository`);
-    return this.details.get(clean) ?? { projectId, path: clean, baseRef: "", files: [], computedAt: timestampFromDate(new Date()) };
+    // No fixture detail: the worktree as it is, its HEAD and nothing changed.
+    return this.details.get(clean) ?? { projectId, path: clean, baseRef: wt.isMain ? "" : (project.defaultBranch ?? ""), ...(wt.head ? { head: wt.head } : {}), files: [], computedAt: timestampFromDate(new Date()) };
   }
 
   // ---- controls (POST /__mock/gh/...) -------------------------------------------------

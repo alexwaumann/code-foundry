@@ -85,6 +85,7 @@ function toMsg(f: Fixture): GitHubRepoInit {
 export function searchGitHub(query: string): { repositories: GitHubRepoInit[] } {
   const q = query.trim().toLowerCase();
   if (!q) throw new ConnectError("invalid argument: empty search", Code.InvalidArgument);
+  if ((query.trim().match(/[\s\S]/gu) ?? []).length > 256) throw new ConnectError("invalid argument: search is longer than 256 characters", Code.InvalidArgument);
   const hits = fixtures.filter((f) => `${f.owner}/${f.name} ${f.description ?? ""}`.toLowerCase().includes(q));
   return { repositories: hits.slice(0, 20).map(toMsg) };
 }
@@ -98,8 +99,10 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9._-]{1,100}$/;
 
 export function lookupGitHub(owner: string, name: string): { repository: GitHubRepoInit } {
   // gh.NormalizeSlug: a slug that is not "owner/name" is refused before GitHub is asked.
+  owner = owner.trim();
+  name = name.trim();
   const slug = `${owner}/${name}`;
-  const s = slug.trim().toLowerCase();
+  const s = slug.toLowerCase();
   if (!SLUG.test(s) || s.endsWith("/.") || s.endsWith("/..")) throw new ConnectError(`invalid repository slug (want "owner/name"): ${goQuote(slug)}`, Code.InvalidArgument);
   const f = find(owner, name);
   if (!f) throw new ConnectError(`not found on github: Could not resolve to a Repository with the name '${owner}/${name}'.`, Code.NotFound);

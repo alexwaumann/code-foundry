@@ -86,6 +86,8 @@ function createWorktree(world: World, o: { projectId: string; branch: string; ba
   if (!validBranchName(o.branch)) throw new CommandError("invalid", `invalid argument: invalid branch name "${o.branch}"`);
   const path = world.worktreePathFor(project, o.branch);
   if (project.worktrees.some((w) => w.path === path)) throw new CommandError("unavailable", `failed precondition: ${path} already exists`);
+  // requireFree's Lstat: a folder name past the file system's 255 bytes.
+  if (new TextEncoder().encode(path.slice(path.lastIndexOf("/") + 1)).length > 255) throw new CommandError("unavailable", `failed precondition: check ${path}: lstat ${path}: file name too long`);
   const on = project.worktrees.find((w) => w.branch === o.branch && !w.detached);
   if (on) {
     throw new CommandError("unavailable", `failed precondition: git worktree add ${path} ${o.branch} (in ${project.path}): exit 128: Preparing worktree (checking out '${o.branch}')\nfatal: '${o.branch}' is already used by worktree at '${on.path}'`);
