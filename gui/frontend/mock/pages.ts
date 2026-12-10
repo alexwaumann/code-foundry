@@ -173,19 +173,23 @@ export class MockPages {
       }
     }
     const abs = this.allowed(path);
-    let vals = { ...this.storage.get(abs) };
-    if (value === undefined) vals = Object.fromEntries(Object.entries(vals).filter(([k]) => k !== key));
-    else {
-      vals[key] = value;
+    // What the file holds: each value as json.Marshal wrote it (compact, HTML escaped).
+    let stored = { ...this.storage.get(abs) };
+    const before = stored[key];
+    if (value === undefined) {
+      if (before === undefined) return { values: stored };
+      stored = Object.fromEntries(Object.entries(stored).filter(([k]) => k !== key));
+    } else {
+      stored[key] = goCompact(value);
       // The file's bytes as pagestorage.Set writes them: the keys in order, each value compact.
-      const sorted = Object.fromEntries(Object.keys(vals).sort().map((k) => [k, JSON.parse(vals[k] ?? "null") as unknown]));
-      if (Buffer.byteLength(JSON.stringify(sorted), "utf8") > MAX) throw bad("page storage is full (256 KiB per page); remove something first");
+      const bytes = 2 + Object.entries(stored).reduce((n, [k, v], i) => n + (i > 0 ? 1 : 0) + Buffer.byteLength(JSON.stringify(k), "utf8") + 1 + Buffer.byteLength(v, "utf8"), 0);
+      if (bytes > MAX) throw bad("page storage is full (256 KiB per page); remove something first");
     }
-    const before = this.storage.get(abs)?.[key];
-    this.storage.set(abs, vals);
+    this.storage.set(abs, stored);
     // As the daemon's page.StorageChanged: every client's copies of the page read it again.
-    if (before !== vals[key]) this.publish({ storagePaths: [abs] });
-    return { values: { ...vals } };
+    // A write answers with the value as given; a read, with what the file holds.
+    if (value === undefined || before !== value) this.publish({ storagePaths: [abs] });
+    return { values: value === undefined ? { ...stored } : { ...stored, [key]: value } };
   }
 
   /**
@@ -270,6 +274,33 @@ export class MockPages {
     }
     return Promise.reject(new ConnectError("no Code Foundry window is open to render the page, so nothing was checked (open the app: code-foundry gui)", Code.FailedPrecondition));
   }
+}
+
+/**
+ * A valid JSON text as encoding/json writes a json.RawMessage: no white space outside strings,
+ * and <, >, &, U+2028 and U+2029 inside them escaped.
+ */
+export function goCompact(raw: string): string {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw.charAt(i);
+    if (inString) {
+      if (c === "\\") {
+        out += c + raw.charAt(i + 1);
+        i++;
+        continue;
+      }
+      if (c === '"') inString = false;
+      const esc: Record<string, string> = { "<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028", "\u2029": "\\u2029" };
+      out += esc[c] ?? c;
+      continue;
+    }
+    if (c === '"') inString = true;
+    if (c === " " || c === "\t" || c === "\n" || c === "\r") continue;
+    out += c;
+  }
+  return out;
 }
 
 /** time.Duration.String of a whole number of milliseconds. */

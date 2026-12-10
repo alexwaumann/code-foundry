@@ -337,6 +337,47 @@ interface Entry {
   media?: boolean;
   /** When it was last written (unix ms); unset: two minutes before the read. */
   modifiedAt?: number;
+  /** Its permission bits; unset: 0644 for a file, 0755 for a folder. */
+  mode?: number;
+}
+
+/** filepath.Dir of an absolute path. */
+const parentOf = (p: string) => p.slice(0, p.lastIndexOf("/")) || "/";
+
+/** fsx's mimeByExt: the types a name decides. */
+const MIME_BY_EXT: Record<string, string> = {
+  ".md": "text/markdown", ".markdown": "text/markdown", ".mdx": "text/markdown",
+  ".html": "text/html", ".htm": "text/html",
+  ".css": "text/css", ".csv": "text/csv", ".tsv": "text/tab-separated-values",
+  ".txt": "text/plain", ".log": "text/plain",
+  ".jsonl": "application/jsonl", ".ndjson": "application/jsonl",
+  ".mmd": "text/vnd.mermaid", ".mermaid": "text/vnd.mermaid",
+  ".patch": "text/x-diff", ".diff": "text/x-diff",
+  ".js": "text/javascript", ".mjs": "text/javascript", ".cjs": "text/javascript", ".jsx": "text/javascript",
+  ".ts": "text/typescript", ".mts": "text/typescript", ".cts": "text/typescript", ".tsx": "text/typescript",
+  ".json": "application/json", ".jsonc": "application/json",
+  ".xml": "application/xml", ".yaml": "application/yaml", ".yml": "application/yaml",
+  ".toml": "application/toml", ".svg": "image/svg+xml",
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+  ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon", ".bmp": "image/bmp",
+  ".tif": "image/tiff", ".tiff": "image/tiff", ".heic": "image/heic",
+  ".pdf": "application/pdf", ".zip": "application/zip", ".gz": "application/gzip",
+  ".wasm": "application/wasm", ".woff": "font/woff", ".woff2": "font/woff2",
+  ".ttf": "font/ttf", ".otf": "font/otf",
+};
+
+/** fsx.DetectMIME: by the name's extension, else `sniffed` (what http.DetectContentType says of the fixture). */
+function detectMime(p: string, sniffed: string): string {
+  const name = p.slice(p.lastIndexOf("/") + 1);
+  const dot = name.lastIndexOf(".");
+  const ext = dot < 0 ? "" : name.slice(dot).toLowerCase();
+  return MIME_BY_EXT[ext] ?? mediaType(p) ?? (sniffed || "text/plain; charset=utf-8");
+}
+
+/** fsx.TextMIME: text the viewer shows as source. */
+function textMime(t: string): boolean {
+  const base = t.split(";")[0] ?? "";
+  return base.startsWith("text/") || ["application/json", "application/jsonl", "application/xml", "application/yaml", "application/toml", "image/svg+xml"].includes(base);
 }
 
 function text(s: string, mime = "text/plain; charset=utf-8"): Entry {
@@ -409,6 +450,45 @@ function olderOf(path: string, now: string): string {
   if (path.endsWith("README.md")) return README_OLD;
   return now.replace(", changed", "").replace(`an added line in ${path}\n`, "");
 }
+
+/** comparePath: a worktree-relative path, cleaned, not climbing out and not in .git (the store's checks). */
+function comparePath(p: string): string {
+  if (Buffer.byteLength(p, "utf8") > 1024) throw invalidArg(`path is ${String(Buffer.byteLength(p, "utf8"))} bytes, at most 1024`);
+  if (p.includes("\0")) throw invalidArg(`file ${JSON.stringify(p)} holds a NUL`);
+  // worktreeRelative: cleaned, and local (not absolute, not climbing out).
+  const segs: string[] = [];
+  let escapes = false;
+  for (const x of p.split("/")) {
+    if (x === "" || x === ".") continue;
+    if (x !== "..") segs.push(x);
+    else if (segs.pop() === undefined) escapes = true;
+  }
+  const c = segs.join("/") || ".";
+  if (p === "" || p.startsWith("/") || escapes) throw invalidArg(`file ${JSON.stringify(p)} must be a path inside the worktree`);
+  if (c.split("/").some((x) => x.toLowerCase() === ".git")) throw invalidArg(`file ${JSON.stringify(p)} is inside .git`);
+  return c;
+}
+
+/** checkSource: a ref side names one revision; any other side names none. */
+function checkSource(s: CompareSide): void {
+  if (!s) return;
+  if (s.kind !== DiffSourceKind.REF) {
+    if (s.ref !== "") throw invalidArg(`ref ${JSON.stringify(s.ref)} given for a source that is not a ref`);
+    return;
+  }
+  const ref = s.ref;
+  const refuse = (why: string) => invalidArg(`ref ${JSON.stringify(ref)} ${why}`);
+  if (ref === "") throw invalidArg("a ref source needs a ref");
+  if (Buffer.byteLength(ref, "utf8") > 256) throw invalidArg(`ref is ${String(Buffer.byteLength(ref, "utf8"))} bytes, at most 256`);
+  if (ref.startsWith("-")) throw refuse("cannot start with -");
+  if (ref.startsWith("^")) throw refuse("cannot start with ^");
+  if (ref.includes("..")) throw refuse("cannot be a range");
+  if (/[:?*[\\]/.test(ref)) throw refuse("cannot hold any of : ? * [ \\");
+  if (/[\s\p{Cc}]/u.test(ref)) throw refuse("cannot hold whitespace or control characters");
+}
+
+/** A ref the mock's checkouts do not have: one under gone/ (a branch deleted since the tab opened). */
+const gone = (s: CompareSide): s is DiffSource => s?.kind === DiffSourceKind.REF && s.ref.startsWith("gone/");
 
 export class MockFiles {
   private disk = fixtures();
@@ -565,7 +645,7 @@ export class MockFiles {
     // A temp grant reads only its own tree, a home grant nothing in a temp folder.
     if (inTemp(g.dir) !== inTemp(this.realOf(abs))) return undefined;
     const e = this.onDisk(this.realOf(abs));
-    if (e && !e.dir) return { kind: "file", data: e.data, mime: e.mime, modifiedAt: e.modifiedAt ?? FIXTURE_MTIME, abs };
+    if (e && !e.dir) return { kind: "file", data: e.data, mime: detectMime(abs, e.mime), modifiedAt: e.modifiedAt ?? FIXTURE_MTIME, abs };
     if (!this.isFolder(this.realOf(abs))) return undefined;
     return { kind: "dir" };
   }
@@ -624,30 +704,41 @@ export class MockFiles {
   readFile(baseDir: string, path: string, maxBytes: bigint, tail = false): ReadInit {
     if (maxBytes < 0n) throw invalidArg(`max_bytes ${String(maxBytes)} is negative`);
     const abs = resolveReadPath(baseDir, path);
-    const e = this.onDisk(abs);
+    // EvalSymlinks: a parent that is a file is no "not found" but a failed read.
+    for (let d = parentOf(abs); d !== "/"; d = parentOf(d)) {
+      const up = this.disk.get(this.realOf(d));
+      if (up && !up.dir) throw new ConnectError(`fsx: read ${abs}: not a directory`, Code.Internal);
+    }
+    const real = this.realOf(abs);
+    const e = this.onDisk(real) ?? (this.isFolder(real) ? { data: new Uint8Array(), mime: "", dir: true } : undefined);
     if (!e) {
       if (!readable(abs)) throw invalidArg(`${path} is outside your home directory and the temp folders`);
       const outsideHome = !within(HOME, abs) || (inTemp(abs) && !within(HOME, abs));
-      return { resolvedPath: abs, notFound: true, outsideHome, realPath: this.realOf(abs) };
+      // The path its folder leads to, when the folder is there.
+      const dir = parentOf(abs);
+      const realDir = this.realOf(dir);
+      const there = dir === "/" || this.isFolder(realDir);
+      return { resolvedPath: abs, notFound: true, outsideHome, ...(there ? { realPath: `${realDir === "/" ? "" : realDir}/${abs.slice(abs.lastIndexOf("/") + 1)}` } : {}) };
     }
-    const real = this.realOf(abs);
     if (!readable(real)) throw invalidArg(`${path} is outside your home directory and the temp folders`);
     const outsideHome = !within(HOME, real) || (inTemp(abs) && !within(HOME, abs));
-    const linked = this.links.has(abs) ? { mode: 0o644 } : {};
-    const base = { resolvedPath: abs, realPath: real, outsideHome, ...linked };
+    const base = { resolvedPath: abs, realPath: real, outsideHome, mode: e.mode ?? (e.dir ? 0o755 : 0o644) };
     const modifiedAt = BigInt(e.modifiedAt ?? FIXTURE_MTIME);
     if (e.dir) return { ...base, isDir: true, size: BigInt(e.size ?? 0), modifiedAt };
     const size = e.size ?? e.data.length;
     const media = mediaType(abs);
     if (media) return { ...base, size: BigInt(size), binary: true, media: true, mimeType: media, modifiedAt };
+    // DetectMIME: by the name, else what the bytes look like (the fixture says).
+    const mime = detectMime(abs, e.mime);
+    const binary = Boolean(e.binary) || e.data.subarray(0, 8000).includes(0) || !textMime(mime);
     // Zero is 1 MiB; text never more than 1 MiB, anything else up to 32 MiB.
     const asked = maxBytes === 0n ? TEXT_MAX : maxBytes > BigInt(READ_MAX) ? READ_MAX : Number(maxBytes);
-    const limit = Math.min(asked, e.binary ? READ_MAX : TEXT_MAX);
-    if (tail && !e.binary && e.data.length > limit) {
+    const limit = Math.min(asked, binary ? READ_MAX : TEXT_MAX);
+    if (tail && !binary && size > limit) {
       const t = tailOf(e.data, limit);
-      return { ...base, contents: t.contents, size: BigInt(size), truncatedStart: true, offset: BigInt(t.offset), mimeType: e.mime, modifiedAt };
+      return { ...base, contents: t.contents, size: BigInt(size), truncatedStart: true, offset: BigInt(t.offset), mimeType: mime, modifiedAt };
     }
-    return { ...base, contents: e.data.slice(0, limit), size: BigInt(size), truncated: size > Math.min(limit, e.data.length), binary: e.binary ?? false, mimeType: e.mime, modifiedAt };
+    return { ...base, contents: e.data.slice(0, limit), size: BigInt(size), truncated: size > Math.min(limit, e.data.length), binary, mimeType: mime, modifiedAt };
   }
 
   /**
@@ -682,6 +773,36 @@ export class MockFiles {
     if (!t.entry) return { path: t.abs, notFound: true, size: 0, modifiedAt: 0 };
     if (t.entry.dir) throw invalidArg(`${path} is a directory`);
     return { path: t.abs, notFound: false, size: t.entry.size ?? t.entry.data.length, modifiedAt: t.entry.modifiedAt ?? FIXTURE_MTIME };
+  }
+
+  /**
+   * fsx.Writer.Editable (Filesystem.CheckEdit, view.open.file --edit's check): the path the
+   * File tab could edit and save, or make, or why not. The mock's files are all writable.
+   */
+  editable(baseDir: string, path: string): string {
+    if (path.includes("\0") || baseDir.includes("\0")) throw invalidArg("the path holds a NUL");
+    const p = resolveReadPath(baseDir, path);
+    const t = this.locate(baseDir, path);
+    if (t.noDir) throw invalidArg(`the directory of ${p} does not exist`);
+    if (!t.entry) return p;
+    if (t.entry.dir) throw invalidArg(`${p} is a directory, not a file`);
+    const f = this.readFile(baseDir, path, 0n);
+    const contents = f.contents ?? new Uint8Array();
+    let why = "";
+    if ((f.mimeType ?? "").startsWith("image/")) why = "is an image, which the File tab shows but does not edit";
+    else if (f.media) why = "is a video or audio file, which the File tab plays but does not edit";
+    else if (f.binary) why = "is a binary file, which the File tab does not edit";
+    else if (f.truncated || f.truncatedStart) why = "is over 1 MiB, the most the File tab edits";
+    else if (contents[0] === 0xef && contents[1] === 0xbb && contents[2] === 0xbf) why = "starts with a byte order mark, which saving would drop";
+    else {
+      try {
+        new TextDecoder("utf-8", { fatal: true }).decode(contents);
+      } catch {
+        why = "is not valid UTF-8, which saving would damage";
+      }
+    }
+    if (why) throw invalidArg(`${p} ${why}`);
+    return p;
   }
 
   /**
@@ -725,34 +846,21 @@ export class MockFiles {
     if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);
     // The store's checks of the paths come before the worktree's (compare.go CompareWorktree, comparePath).
     if (paths.length > 1000) throw invalidArg(`${String(paths.length)} paths, at most 1000`);
-    const asked = paths.map((p) => {
-      if (Buffer.byteLength(p, "utf8") > 1024) throw invalidArg(`path is ${String(Buffer.byteLength(p, "utf8"))} bytes, at most 1024`);
-      if (p.includes("\0")) throw invalidArg(`file ${JSON.stringify(p)} holds a NUL`);
-      // worktreeRelative: cleaned, and local (not absolute, not climbing out).
-      const segs: string[] = [];
-      let escapes = false;
-      for (const x of p.split("/")) {
-        if (x === "" || x === ".") continue;
-        if (x !== "..") segs.push(x);
-        else if (segs.pop() === undefined) escapes = true;
-      }
-      const c = segs.join("/") || ".";
-      if (p === "" || p.startsWith("/") || escapes) throw invalidArg(`file ${JSON.stringify(p)} must be a path inside the worktree`);
-      if (c.split("/").some((x) => x.toLowerCase() === ".git")) throw invalidArg(`file ${JSON.stringify(p)} is inside .git`);
-      return c;
-    });
+    const asked = paths.map(comparePath);
+    checkSource(base);
+    checkSource(head);
     const detail = this.compareDetail(projectId, worktree);
     const baseRef = detail.baseRef ?? "";
     // An unset side is the daemon's default for it: the merge base, and the working tree for the head.
     const resolved = (s: CompareSide, def: DiffSourceKind) => {
       const kind = s === undefined || s.kind === DiffSourceKind.UNSPECIFIED ? def : s.kind;
-      if (kind === DiffSourceKind.REF) return { kind, label: s?.ref ?? "", sha: "ddc0461310bb" };
+      if (kind === DiffSourceKind.REF) return { kind, label: s?.ref ?? "", ...(gone(s) ? {} : { sha: "ddc0461310bb" }) };
       if (kind === DiffSourceKind.STAGED) return { kind, label: "Staged" };
       if (kind === DiffSourceKind.WORKING_TREE) return { kind, label: "Working tree" };
       return { kind: DiffSourceKind.MERGE_BASE, label: baseRef || "HEAD", sha: "c6d3bc2477aa" };
     };
     const meta = { base: resolved(base, DiffSourceKind.MERGE_BASE), head: resolved(head, DiffSourceKind.WORKING_TREE), baseRef, mergeBase: baseRef ? "c6d3bc2477aa" : "" };
-    const missing = [base, head].find((s) => s?.kind === DiffSourceKind.REF && s.ref.startsWith("gone/"));
+    const missing = [base, head].find(gone);
     if (missing) return { ...meta, error: `${missing.ref} does not name a commit in this checkout` };
     // A commit from the Commits list (a full sha) shows every changed file, for something to look at.
     const committedOnly = head?.kind === DiffSourceKind.REF && !isCommit(head);
@@ -784,8 +892,11 @@ export class MockFiles {
 
   /** The commits of a comparison, newest first, each the next one's child; the last is a root. None when the base side is no commit before the head. */
   compareCommits(projectId: string, worktree: string, base: CompareSide, head: CompareSide): CompareLogInit {
+    if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);
+    checkSource(base);
+    checkSource(head);
     const detail = this.compareDetail(projectId, worktree);
-    const missing = [base, head].find((s) => s?.kind === DiffSourceKind.REF && s.ref.startsWith("gone/"));
+    const missing = [base, head].find(gone);
     if (missing) return { error: `${missing.ref} does not name a commit in this checkout` };
     // The working tree and the index are HEAD's: nothing is committed between them and the head.
     if (base?.kind === DiffSourceKind.WORKING_TREE || base?.kind === DiffSourceKind.STAGED) return { commits: [], total: 0 };
@@ -802,15 +913,25 @@ export class MockFiles {
 
   /** The message under a commit's subject: the newest commit has one. */
   compareCommitBody(projectId: string, worktree: string, sha: string): { body: string; error: string } {
+    if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);
+    if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw invalidArg(`${JSON.stringify(sha)} is not a full sha`);
     this.compareDetail(projectId, worktree);
+    const log = this.compareLog();
+    // Only a commit of this checkout has a message.
+    if (!log.some((c) => c.sha === sha)) return { body: "", error: "this commit is not in this checkout" };
     const body = "Why it changed, in a few words.\n\nA second paragraph.";
-    return { body: this.compareLog()[0]?.sha === sha ? (this.longCommitSubject ? `${body}\n`.repeat(20) : body) : "", error: "" };
+    return { body: log[0]?.sha === sha ? (this.longCommitSubject ? `${body}\n`.repeat(20) : body) : "", error: "" };
   }
 
   /** One file of a comparison: fileDiff's two sides, a ref on the head side being the branch. */
   compareFile(projectId: string, worktree: string, base: CompareSide, head: CompareSide, file: string, oldPath: string): CompareFileInit {
+    if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);
+    comparePath(file);
+    if (oldPath !== "") comparePath(oldPath);
+    checkSource(base);
+    checkSource(head);
     this.compareDetail(projectId, worktree);
-    const missing = [base, head].find((s) => s?.kind === DiffSourceKind.REF && s.ref.startsWith("gone/"));
+    const missing = [base, head].find(gone);
     if (missing) return { error: `${missing.ref} does not name a commit in this checkout` };
     return this.fileDiff(projectId, worktree, file, oldPath, head?.kind === DiffSourceKind.REF && !isCommit(head));
   }

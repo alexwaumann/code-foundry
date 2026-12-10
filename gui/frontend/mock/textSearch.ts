@@ -92,6 +92,19 @@ function trailingBackslash(s: string): boolean {
   return n % 2 === 1;
 }
 
+/** ripgrep's words (regex-syntax's) for what JavaScript's RegExp refuses, for the common mistakes. */
+const RG_WORDS: Record<string, string> = {
+  "Unterminated group": "unclosed group",
+  "Unmatched ')'": "unopened group",
+  "Nothing to repeat": "repetition operator missing expression",
+  "Lone quantifier brackets": "repetition operator missing expression",
+  "Unterminated character class": "unclosed character class",
+  "Range out of order in character class": "invalid character class range, the start must be <= the end",
+  "numbers out of order in {} quantifier": "invalid repetition count range, the start must be <= the end",
+  "Incomplete quantifier": "repetition quantifier expects a valid decimal",
+  "Invalid capture group name": "invalid capture group character",
+};
+
 /** The query as a global RegExp, or InvalidArgument as the daemon words it. */
 export function compileQuery(req: Pick<TextSearchRequest, "query" | "matchCase" | "wholeWord" | "regex">): RegExp {
   const { query } = req;
@@ -101,13 +114,16 @@ export function compileQuery(req: Pick<TextSearchRequest, "query" | "matchCase" 
   if (query.includes("\0")) throw invalid("the query holds a NUL character");
   let source = req.regex ? query : query.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   if (req.regex && trailingBackslash(query)) throw invalid("invalid regular expression: it ends with a lone \\ (write \\\\ for a backslash)");
+  // ripgrep's default engine has no look-around; JavaScript's has.
+  if (req.regex && /(^|[^\\])(\\\\)*\(\?<?[=!]/.test(query)) throw invalid("invalid regular expression: look-around, including look-ahead and look-behind, is not supported");
   if (req.wholeWord) source = `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`;
   const flags = `gu${caseSensitive(query, req.matchCase, req.regex) ? "" : "i"}`;
   try {
     return new RegExp(source, flags);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    throw invalid(`invalid regular expression: ${msg.slice(msg.lastIndexOf(": ") + 2)}`);
+    const js = msg.slice(msg.lastIndexOf(": ") + 2);
+    throw invalid(`invalid regular expression: ${RG_WORDS[js] ?? js}`);
   }
 }
 
