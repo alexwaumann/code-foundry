@@ -467,8 +467,12 @@ function bytesOf(tok: Token): boolean {
   const url = /[-_]/.test(s);
   const alphabet = url ? "A-Za-z0-9\\-_" : "A-Za-z0-9+/";
   const padded = s.length % 4 === 0;
-  const re = padded ? new RegExp(`^(?:[${alphabet}]{4})*(?:[${alphabet}]{2}==|[${alphabet}]{3}=)?$`) : new RegExp(`^[${alphabet}]*$`);
-  return re.test(s) && (padded || s.length % 4 !== 1);
+  // One flat character class (a repeated group overflows the regexp stack on a 10 MiB upload).
+  const body = s.replace(/=+$/, "");
+  const pad = s.length - body.length;
+  if (!new RegExp(`^[${alphabet}]*$`).test(body)) return false;
+  if (padded) return pad === 0 || (pad === 1 && body.length % 4 === 3) || (pad === 2 && body.length % 4 === 2);
+  return pad === 0 && s.length % 4 !== 1;
 }
 
 const TIMESTAMP = "google.protobuf.Timestamp";
