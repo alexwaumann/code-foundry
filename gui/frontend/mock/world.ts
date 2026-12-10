@@ -27,6 +27,7 @@ import { deliverRestartWakes, firePlugin, pluginWakesGone, pullRequestChanged, r
 import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionCondition } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { GhWorld, ghEvent } from "./github";
+import { GITHUB_SOURCE, githubCardsFixture, planGitHubNotifications, type GhNotifyInput } from "./ghNotifications";
 import type { MockFiles } from "./files";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
@@ -837,6 +838,7 @@ export class World {
     // A repository that became tracked or untracked is announced (mock/github.ts).
     this.gh.projectsChanged();
     this.scheduleBranchLinks();
+    this.pokeGitHubCards();
   });
   readonly workspaceEvents = new Hub<WorkspaceEventInit>((v) => this.events.publish({ source: EventSource.WORKSPACE, event: { event: { case: "workspace", value: v } } }));
   /** Whom a thread list event concerns inside the mock (a wake subscription's target: areas/conversation/subscriptions.ts). */
@@ -845,6 +847,7 @@ export class World {
     this.events.publish({ source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: v } } });
     for (const f of this.threadWatchers) f(v);
     if (v.event?.case === "updated") this.scheduleBranchLinks();
+    this.pokeGitHubCards();
     // The pages it owned have no owner now: the page source says so, as the daemon's (api/page_events.go).
     if (v.event?.case === "removedId") this.pages.publish({ removedThread: v.event.value });
     // A surface whose thread was archived or removed closes (internal/store/plugin surface_close.go).
@@ -1129,6 +1132,9 @@ export class World {
     pluginState: (name, state, reason) => {
       this.plugins.setState(name, state, reason);
     },
+    githubCards: (opts) => {
+      this.githubCards(opts);
+    },
     onScreen: (id) => {
       // As the daemon's command.ThreadOnScreen: unknown (no window loaded the layout) is not on screen.
       if (!this.layout.legacyImported) return false;
@@ -1253,34 +1259,80 @@ export class World {
     return c;
   }
   /**
-   * The GitHub notifications' reconcile (internal/daemon/github_notifications.go), its
-   * withdrawing half: each card of source "github" whose condition the dashboard shows gone
-   * goes (all of them with github.dashboards_enabled off; none while no viewer is known): its
-   * pull request merged or closed; a review request now in the reviewed or authored list, or
-   * a draft; a review-again now requested or the viewer's own; a changes-requested or
-   * conflict card now someone else's. The rules the mock's rows cannot say (review commits,
-   * mergeability, a list missing it) keep the card; the cards are the seeded ones.
+   * The GitHub notifications' glue (internal/daemon/github_notifications.go): the rules'
+   * input from the GitHub world, the threads and the projects. A cold store (before its first
+   * poll) has no fetch time, a signed-out one no viewer: then nothing is posted or withdrawn.
    */
-  private withdrawGitHubCards(): void {
-    const off = this.settings.value("github.dashboards_enabled") === "false";
+  private ghNotifyInput(): GhNotifyInput {
     const d = this.gh.dashboard;
-    if (!off && (!d.authenticated || !d.fetchedAt)) return;
-    type Row = (typeof d.authored)[number];
-    const by = (list: readonly Row[]) => new Map(list.map((p) => [`${p.repoSlug.toLowerCase()}#${String(p.number)}`, p]));
-    const [req, rev, auth, merged] = [by(d.reviewRequested), by(d.reviewed), by(d.authored), by(d.recentlyMerged)];
-    const closed = (k: string) => merged.has(k) || [req, rev, auth].some((m) => { const st = m.get(k)?.state; return st !== undefined && st !== PullRequestState.UNSPECIFIED && st !== PullRequestState.OPEN; });
-    for (const key of this.notifications.keys("github")) {
-      const m = /^pr\/(.+#\d+)\/(review-requested|review-again|changes-requested|conflict)$/.exec(key);
-      let gone = off || !m;
-      if (m) {
-        const [, k = "", kind] = m;
-        if (closed(k)) gone = true;
-        else if (kind === "review-requested") gone = req.has(k) ? req.get(k)?.draft === true : rev.has(k) || auth.has(k);
-        else if (kind === "review-again") gone = req.has(k) || auth.has(k);
-        else gone = !auth.has(k) && (req.has(k) || rev.has(k));
+    // pickLinkedThreads: a thread not archived that links the pull request, its own link before
+    // one copied from a child, then the newest link, then the id.
+    const best = new Map<string, { id: string; child: boolean; at: number }>();
+    for (const th of this.threads.values()) {
+      if (th.archivedAt) continue;
+      for (const l of th.linkedPullRequests) {
+        const k = `${l.slug.toLowerCase()}#${String(l.number)}`;
+        const c = { id: th.id, child: l.via !== undefined, at: l.linkedAt.getTime() };
+        const b = best.get(k);
+        if (!b || (b.child !== c.child ? b.child : b.at !== c.at ? c.at > b.at : b.id > c.id)) best.set(k, c);
       }
-      if (gone) this.notifications.withdrawActive("github", key);
     }
+    const projects = new Map<string, string>();
+    for (const p of this.projects.values()) {
+      const slug = p.githubSlug.toLowerCase();
+      if (slug !== "" && !projects.has(slug)) projects.set(slug, p.id);
+    }
+    return {
+      off: this.settings.value("github.dashboards_enabled") === "false",
+      viewer: this.gh.authenticated ? d.viewer.login : "",
+      fetched: !this.gh.isCold && !!d.fetchedAt,
+      disabled: false,
+      authored: d.authored,
+      reviewRequested: d.reviewRequested,
+      reviewed: d.reviewed,
+      recentlyMerged: d.recentlyMerged,
+      threads: new Map([...best].map(([k, v]) => [k, v.id])),
+      projects,
+    };
+  }
+
+  /** startGitHubNotifications' debounce: a burst of changes is one evaluation 300 ms after the first. */
+  private ghCardsTimer: ReturnType<typeof setTimeout> | undefined;
+  private pokeGitHubCards(): void {
+    if (this.ghCardsTimer) return;
+    this.ghCardsTimer = setTimeout(() => {
+      this.ghCardsTimer = undefined;
+      this.reconcileGitHubCards();
+    }, 300);
+    this.ghCardsTimer.unref();
+  }
+
+  /**
+   * githubNotifier.reconcile: withdraws the source's active cards whose condition is known to
+   * be gone, then posts the plan's cards (one refused for the source's cap waits for room).
+   */
+  private reconcileGitHubCards(opts: { quiet?: boolean; seen?: boolean } = {}): void {
+    const plan = planGitHubNotifications(this.ghNotifyInput());
+    for (const key of this.notifications.keys(GITHUB_SOURCE)) if (plan.withdraw(key)) this.notifications.withdrawActive(GITHUB_SOURCE, key);
+    for (const p of plan.posts) {
+      try {
+        this.notifications.postResult(p, opts);
+      } catch {
+        // ErrFull waits for room; a thread gone since the input is named or not next time.
+      }
+    }
+  }
+
+  /** The github control: the dashboard the rules post the four cards for, evaluated at once. */
+  private githubCards(opts: { quiet: boolean; seen: boolean }): void {
+    githubCardsFixture(this.gh);
+    this.linkPullRequest("s-4", "alexwaumann/code-foundry", 145);
+    // #139's request left the list once since its card was dismissed (withdrawn), so it shows again.
+    this.notifications.retire(GITHUB_SOURCE, "pr/alexwaumann/code-foundry#139/review-requested");
+    clearTimeout(this.ghCardsTimer);
+    this.ghCardsTimer = undefined;
+    this.reconcileGitHubCards(opts);
+    this.gh.dashboardChanged();
   }
 
   /** Phase 3a GitHub dashboards/activity and worktree details (mock/github.ts). */
@@ -1288,7 +1340,7 @@ export class World {
     (e) => {
       this.events.publish(ghEvent(e));
       if (e.event?.case === "dashboardUpdated" || e.event?.case === "branchPullRequestsUpdated") this.scheduleBranchLinks();
-      if (e.event?.case === "dashboardUpdated") this.withdrawGitHubCards();
+      if (e.event?.case === "dashboardUpdated" || e.event?.case === "viewerUpdated") this.pokeGitHubCards();
       // startWakePullRequests: every PullRequestChanged goes to the thread store's subscriptions.
       if (e.event?.case === "pullRequestChanged") pullRequestChanged(this, e.event.value);
     },
@@ -1420,6 +1472,11 @@ export class World {
     for (const r of this.projects.values()) this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(r) } });
     this.workspaceEvents.publish(this.workspaceSnapshot());
     this.threadListEvents.publish(this.threadListSnapshot());
+    // The seeded dashboard's cards were dismissed in an earlier session: the bell starts empty,
+    // and a card shows when its content changes (startGitHubNotifications' first evaluation).
+    clearTimeout(this.ghCardsTimer);
+    this.ghCardsTimer = undefined;
+    for (const p of planGitHubNotifications(this.ghNotifyInput()).posts) this.notifications.dismissedHistory(p);
     this.actions.reset();
     this.update.reset();
     this.dictation.reset();
