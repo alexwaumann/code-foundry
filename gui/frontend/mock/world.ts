@@ -1374,7 +1374,7 @@ export class World {
     this.addThread({ id: "s-3", projectId: "repo-cf", worktreePath: `${CFW}/fix-resize`, name: "Fix resize race", model: "claude-opus-5-5[1m]", effort: "medium", state: ThreadState.DISCONNECTED, disconnectReason: "idle", createdAt: ago(300), lastActivityAt: ago(95), usage: pageUsage("s-3") });
     this.addThread({ id: "s-4", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Investigate flaky e2e", model: "claude-4.5-haiku[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "crashed", exitCode: 139, createdAt: ago(200), lastActivityAt: ago(17), usage: pageUsage("s-4") });
     this.addThread({ id: "s-5", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Write thread docs", model: "claude-opus-5-5[1m]", effort: "low", state: ThreadState.STARTING, settleIn: 8, createdAt: ago(0) });
-    this.addThread({ id: "s-6", projectId: "repo-dot", worktreePath: `${HOME}/dotfiles`, name: "Tidy zshrc", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.CLOSING, settleIn: 8, createdAt: ago(60) });
+    this.addThread({ id: "s-6", projectId: "repo-dot", worktreePath: `${HOME}/dotfiles`, name: "Tidy zshrc", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.CLOSING, settleIn: 8, createdAt: ago(61) });
     // Archived 90 min ago (the sidebar's Archived section, collapsed by default).
     this.addThread({ id: "s-7", projectId: "repo-cf", worktreePath: CF, name: "Spike a canvas sidebar", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "closed", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(95), createdAt: ago(600), lastActivityAt: ago(95), archivedAt: ago(90) });
     // Snoozed (the sidebar's Snoozed section, collapsed by default): s-8 wakes in 2.5 h (a
@@ -3037,6 +3037,9 @@ export class World {
     };
     // Create records every checkout that exists (the daemon's placement); the rest at a later start.
     s.checkoutPaths = { ...this.recordedPaths(s), ...o.checkoutPaths };
+    // A fixture that has run Claude was made by Create, which records its setup: ended with
+    // Claude started, at its creation. A resident thread has none; Create and fork pass their own.
+    if (o.setup === undefined && s.claudeSessionId !== "" && s.resident === "") s.setup = setupDone(s.createdAt, s.createdAt, [], false);
     this.threads.set(s.id, s);
     this.layoutSeen.set(s.id, { archived: s.archivedAt !== null, snoozed: s.snoozedUntil !== null || s.savedAt !== null, pinned: s.pinned, name: s.name });
     return s;
@@ -3594,6 +3597,13 @@ export class World {
       retry: null,
     });
     this.logs.load(id, state);
+    // A thread is made before its first message: a long script's turns go back further than ten minutes.
+    const at = this.logs.itemsOf(id)[0]?.createdAt;
+    const first = at ? new Date(Number(at.seconds ?? 0n) * 1000 + Math.floor((at.nanos ?? 0) / 1e6)) : null;
+    if (first !== null && first < s.createdAt) {
+      s.createdAt = first;
+      if (s.setup) s.setup = setupDone(first, first, [], false);
+    }
     // The agents panel sketch's thread (mock/agents.ts).
     if (state === "agents") s.name = "Agents panel";
     if (state === "crashed") {
