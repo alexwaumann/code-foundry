@@ -124,7 +124,7 @@ function byteCompare(a: string, b: string): number {
   return Buffer.compare(Buffer.from(a), Buffer.from(b));
 }
 
-/** textsearch.makeLine: a line's code-point ranges, cut to lineChars around the first match. */
+/** textsearch.makeLine: a line's code-point ranges (none empty), cut to lineChars around the first match. */
 export function cutLine(line: string, ranges: { start: number; end: number }[], lineChars = TEXT_LIMITS.lineChars): LineInit {
   const cps = Array.from(line);
   const n = cps.length;
@@ -134,7 +134,7 @@ export function cutLine(line: string, ranges: { start: number; end: number }[], 
   from = Math.max(Math.min(from, n - lineChars), 0);
   const to = from + lineChars;
   const kept = ranges
-    .filter((r) => (r.start === r.end ? r.start >= from && r.start <= to : r.start < to && r.end > from))
+    .filter((r) => r.start < to && r.end > from)
     .map((r) => ({ start: Math.max(r.start, from) - from, end: Math.min(r.end, to) - from }));
   return { text: cps.slice(from, to).join(""), ranges: kept, cutStart: from > 0, cutEnd: to < n };
 }
@@ -245,7 +245,8 @@ export function searchTextMessages(
           const ranges = lineRanges(re, line);
           if (ranges.length === 0) continue;
           count++;
-          if (lines.length < TEXT_LIMITS.fileLines) lines.push({ line: i + 1, ...cutLine(line, ranges) });
+          // An empty match marks nothing: the line matched, with no range for it.
+          if (lines.length < TEXT_LIMITS.fileLines) lines.push({ line: i + 1, ...cutLine(line, ranges.filter((r) => r.end > r.start)) });
           if (count > TEXT_LIMITS.countLines) break;
         }
         if (lines.length === 0) continue;

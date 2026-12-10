@@ -106,8 +106,35 @@ func TestMakeLine(t *testing.T) {
 			want: Line{Number: 7, Text: "x��FOO", Ranges: []Range{{3, 6}}},
 		},
 		{
-			name: "empty match", raw: "abc", subs: []submatch{{0, 0}}, maxChars: 100,
-			want: Line{Number: 7, Text: "abc", Ranges: []Range{{0, 0}}},
+			name: "an empty match is no range", raw: "abc", subs: []submatch{{0, 0}}, maxChars: 100,
+			want: Line{Number: 7, Text: "abc", Ranges: []Range{}},
+		},
+		{
+			// ripgrep's matches for a* in "baab\n".
+			name: "empty matches around one that is not", raw: "baab\n", subs: []submatch{{0, 0}, {1, 3}, {4, 4}}, maxChars: 100,
+			want: Line{Number: 7, Text: "baab", Ranges: []Range{{1, 3}}},
+		},
+		{
+			// ripgrep's matches for a* in "ab\r\n": the empty ones at 2 and 3 were both {2, 2}.
+			name: "empty matches in a crlf", raw: "ab\r\n", subs: []submatch{{0, 1}, {2, 2}, {3, 3}}, maxChars: 100,
+			want: Line{Number: 7, Text: "ab", Ranges: []Range{{0, 1}}},
+		},
+		{
+			// ripgrep's matches for x* in "aé\n": the empty ones at 1 and 2 were both {1, 1}.
+			name: "empty matches inside a rune", raw: "aé\n", subs: []submatch{{0, 0}, {1, 1}, {2, 2}, {3, 3}}, maxChars: 100,
+			want: Line{Number: 7, Text: "aé", Ranges: []Range{}},
+		},
+		{
+			name: "a match in the line break", raw: "ab\r\n", subs: []submatch{{2, 3}}, maxChars: 100,
+			want: Line{Number: 7, Text: "ab", Ranges: []Range{}},
+		},
+		{
+			name: "two matches inside one rune are one range", raw: "a😀b", subs: []submatch{{1, 2}, {3, 4}}, maxChars: 100,
+			want: Line{Number: 7, Text: "a😀b", Ranges: []Range{{1, 2}}},
+		},
+		{
+			name: "only empty matches, cut from the start", raw: strings.Repeat("x", 100), subs: []submatch{{0, 0}, {60, 60}}, maxChars: 50,
+			want: Line{Number: 7, Text: strings.Repeat("x", 50), Ranges: []Range{}, CutEnd: true},
 		},
 		{
 			name: "cut around the first match", raw: long, subs: []submatch{{100, 106}}, maxChars: 50,

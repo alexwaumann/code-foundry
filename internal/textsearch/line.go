@@ -17,7 +17,8 @@ type Line struct {
 	// U+FFFD), cut to a window of at most Limits.LineChars code points around the first
 	// match when longer.
 	Text string
-	// Ranges are every match in Text, in order; a match the window cuts is clipped to it.
+	// Ranges are every match in Text that is not empty, in order, each once; a match the
+	// window cuts is clipped to it.
 	Ranges []Range
 	// CutStart and CutEnd: Text begins after the line's start, or ends before its end.
 	CutStart, CutEnd bool
@@ -59,7 +60,15 @@ func makeLine(number int, raw []byte, subs []submatch, maxChars int) Line {
 		if s.End > s.Start && s.End <= len(raw) && end == at(s.End-1) {
 			end++
 		}
-		ranges = append(ranges, Range{start, max(end, start)})
+		// An empty match (a regex like a* matches between characters, and in the line
+		// break, which Text drops) marks nothing, and the finder draws nothing for one: it
+		// is no range. A line whose matches are all empty still matched, with none. Two
+		// matches inside one rune would be one range twice.
+		r := Range{start, end}
+		if end <= start || (len(ranges) > 0 && ranges[len(ranges)-1] == r) {
+			continue
+		}
+		ranges = append(ranges, r)
 	}
 	text := b.String()
 	if n <= maxChars {
@@ -75,8 +84,7 @@ func makeLine(number int, raw []byte, subs []submatch, maxChars int) Line {
 	runes := []rune(text)
 	kept := ranges[:0]
 	for _, r := range ranges {
-		empty := r.Start == r.End
-		if (empty && (r.Start < from || r.Start > to)) || (!empty && (r.Start >= to || r.End <= from)) {
+		if r.Start >= to || r.End <= from {
 			continue
 		}
 		kept = append(kept, Range{max(r.Start, from) - from, min(r.End, to) - from})
