@@ -257,53 +257,8 @@ export function scriptFor(command: string, cwd: string): Script {
   const known = SCRIPTS.find((s) => s.match(command));
   if (known) return known.script(cwd);
   if (/sleep infinity|\bdev\b/.test(command)) return { steps: lines(150, 0, [`${D}[mock] running until stopped${X}`]), exit: null };
-  const plain = plainScript(command);
-  if (plain) return plain;
   const code = Number(/exit (\d+)/.exec(command)?.[1] ?? "0");
   return { steps: lines(150, 400, ["[mock] this command has no script", `[mock] exiting with code ${String(code)}`]), exit: { at: 1200, code } };
-}
-
-/**
- * plainScript: what `sh -c` makes of a line of only echo, sleep, exit, true and false,
- * joined by `;`, `&&` or `||` (so an action added from the CLI prints what a shell would).
- * Undefined for anything else, which gets the fallback above.
- */
-function plainScript(command: string): Script | undefined {
-  const parts = command.split(/\s*(;|&&|\|\|)\s*/);
-  const steps: Script["steps"] = [];
-  let at = 20;
-  let status = 0;
-  for (let i = 0; i < parts.length; i += 2) {
-    const join = i === 0 ? ";" : parts[i - 1];
-    const words = (parts[i] ?? "").trim().split(/\s+/).filter(Boolean);
-    if (words.length === 0) {
-      if (i === parts.length - 1 && join === ";") break;
-      return undefined;
-    }
-    const [verb, ...rest] = words;
-    let run: () => number | "exit" | "forever";
-    if (verb === "echo") run = () => (steps.push({ at, text: `${rest.join(" ").replace(/^(["'])(.*)\1$/, "$2")}\n` }), 0);
-    else if (verb === "true" && rest.length === 0) run = () => 0;
-    else if (verb === "false" && rest.length === 0) run = () => 1;
-    else if (verb === "sleep" && rest.length === 1 && (rest[0] === "infinity" || /^\d+(\.\d+)?$/.test(rest[0] ?? ""))) {
-      run = () => {
-        if (rest[0] === "infinity") return "forever";
-        at += Number(rest[0]) * 1000;
-        return 0;
-      };
-    } else if (verb === "exit" && rest.length <= 1 && /^\d*$/.test(rest[0] ?? "")) {
-      run = () => {
-        if (rest[0] !== undefined) status = Number(rest[0]) & 255;
-        return "exit";
-      };
-    } else return undefined;
-    if ((join === "&&" && status !== 0) || (join === "||" && status === 0)) continue;
-    const r = run();
-    if (r === "forever") return { steps, exit: null };
-    if (r === "exit") break;
-    status = r;
-  }
-  return { steps, exit: { at, code: status } };
 }
 
 /** A worktree-create run for POST /__mock/action/setup: some output, then `code` after ~600 ms. */
@@ -445,11 +400,6 @@ export class MockActions {
 
   private sorted(projectId: string): MockAction[] {
     return [...this.actions.values()].filter((a) => !projectId || a.projectId === projectId).sort((a, b) => (a.projectId === b.projectId ? a.position - b.position : a.projectId < b.projectId ? -1 : 1));
-  }
-
-  /** runIDs: every run remembered, every project's (RegisterAction's RunID lister). */
-  runIds(): string[] {
-    return this.runs.map((r) => r.id);
   }
 
   list(projectId: string): { actions: ActionInit[]; runs: RunInit[]; lastRuns: RecordInit[] } {

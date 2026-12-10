@@ -7,7 +7,6 @@
  * mock's terminals (mock/world.ts) and layout (mock/layout.ts).
  */
 import { create, toJsonString } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { TerminalSchema, TerminalState } from "../src/gen/codefoundry/v1/terminal_pb";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
@@ -21,75 +20,6 @@ import type { World } from "./world";
 
 /** defaultShell: the user's login shell ($SHELL of the mock's user). */
 export const DEFAULT_SHELL: readonly string[] = ["/bin/zsh", "-l"];
-
-/**
- * The mock machine's PATH and what its folders hold: the daemon looks a program up on the
- * PATH of the terminal's environment (its own, under a spec's PATH), which the mock cannot
- * read from a machine, so this fixture stands in for it.
- */
-export const MOCK_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
-const EXECUTABLES: Record<string, readonly string[]> = {
-  "/opt/homebrew/bin": ["bun", "claude", "fish", "gh", "go", "node", "npm", "npx", "pnpm", "rg", "tmux"],
-  "/usr/local/bin": ["code-foundry"],
-  "/usr/bin": ["awk", "curl", "env", "false", "find", "git", "grep", "head", "less", "make", "open", "python3", "say", "sed", "ssh", "tail", "top", "true", "vim", "yes"],
-  "/bin": ["bash", "cat", "cp", "date", "echo", "kill", "ls", "mkdir", "mv", "ps", "pwd", "rm", "sh", "sleep", "zsh"],
-  "/usr/sbin": [],
-  "/sbin": [],
-};
-
-/** Folders of the machine outside the mock's tree that every Mac has. */
-const SYSTEM_FOLDERS = new Set(["/", "/tmp", "/private/tmp", "/Users", "/usr", "/opt", "/Applications", ...Object.keys(EXECUTABLES)]);
-
-/** filepath.Join + Clean for the paths a spec names. */
-function joinPath(dir: string, name: string): string {
-  const out: string[] = [];
-  for (const part of `${name.startsWith("/") ? "" : dir}/${name}`.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") out.pop();
-    else out.push(part);
-  }
-  return `/${out.join("/")}`;
-}
-
-/**
- * os.Stat(path).IsDir() on the mock's machine: a folder of the mock's tree or disk, one every
- * Mac has, or a place inside a registered checkout (the mock's tree does not list a
- * checkout folder by folder).
- */
-export function isDir(world: World, path: string): boolean {
-  const kind = world.files?.kindAt(path);
-  if (kind !== undefined) return kind === "dir";
-  return SYSTEM_FOLDERS.has(path) || [...world.projects.values()].some((r) => [r.path, ...r.worktrees.map((w) => w.path)].some((root) => path === root || path.startsWith(`${root}/`)));
-}
-
-/** A fixture executable, or a file on the mock's disk (its mode is not modelled). */
-function executable(world: World, abs: string): boolean {
-  const slash = abs.lastIndexOf("/");
-  return (EXECUTABLES[abs.slice(0, slash) || "/"] ?? []).includes(abs.slice(slash + 1)) || world.files?.kindAt(abs) === "file";
-}
-
-/**
- * The terminal store's prepare and start for a spec (internal/store/terminal manager.go,
- * env.go, pty.go), past the size: its folder must be a folder, and its program on the
- * environment's PATH (a name with a slash is exec'd as it is, and fails to start when
- * nothing is there). Returns the folder the terminal starts in.
- */
-export function checkTerminalSpec(world: World, argv: readonly string[], cwd: string, env: readonly string[] = []): string {
-  if (argv.length === 0 || argv[0] === "") throw new CommandError("invalid", "invalid terminal spec: empty argv");
-  const dir = cwd || HOME;
-  if (!isDir(world, dir)) throw new CommandError("invalid", `invalid terminal spec: cwd ${goQuote(dir)} is not a directory`);
-  const name = argv[0] ?? "";
-  if (name.includes("/")) {
-    if (!executable(world, joinPath(dir, name))) throw new ConnectError(`start ${name}: fork/exec ${name}: no such file or directory`, Code.Internal);
-    return dir;
-  }
-  // envValue: the last PATH= the spec's environment sets wins over the daemon's own.
-  const path = env.findLast((kv) => kv.startsWith("PATH="))?.slice("PATH=".length) ?? MOCK_PATH;
-  for (const d of path.split(":")) {
-    if (executable(world, joinPath(d || dir, name))) return dir;
-  }
-  throw new CommandError("invalid", `invalid terminal spec: ${goQuote(name)} not found in PATH`);
-}
 
 /**
  * resetAsks: a reset starts the old terminal's argv again, so one started with a command
@@ -443,7 +373,6 @@ export function terminalCommands(world: World): CommandEntry[] {
         }
         const owner = shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
         const labels = quick ? quickLabels(owner.thread, owner.project, owner.worktree) : shellLabels(owner.thread, owner.project, owner.worktree);
-        checkTerminalSpec(world, argv, owner.cwd);
         const t = world.create(argv, owner.cwd, labels, "shell");
         let msg = `${busy}created terminal ${t.id}`;
         if (quick) msg = `created thread ${owner.thread}'s quick terminal ${t.id}`;
@@ -460,7 +389,6 @@ export function terminalCommands(world: World): CommandEntry[] {
         let argv = words(a, "argv");
         if (argv.length === 0) argv = [...DEFAULT_SHELL];
         const run = runInput(a.run ?? "");
-        checkTerminalSpec(world, argv, HOME);
         const t = world.create(argv, HOME, { [KIND]: "shell" }, "shell");
         let msg = `created terminal ${t.id} in ${HOME}`;
         msg += openTerminalTab(world, ctx, "", t.id, a.pane ?? "");
@@ -556,13 +484,7 @@ export function terminalCommands(world: World): CommandEntry[] {
         let thread = a.id ?? "";
         if (!thread) {
           implicit(ctx, "id", "thread");
-          // No focused pane (an empty space) reads the same as a pane whose tab has no thread.
-          let p: ReturnType<typeof focusedPane> | undefined;
-          try {
-            p = focusedPane(st, ctx, "id", "thread");
-          } catch {
-            p = undefined;
-          }
+          const p = focusedPane(st, ctx, "id", "thread");
           const tab = p?.tabs?.find((t) => t.id === p.active);
           if (!tab?.thread) invalidArg("the focused tab belongs to no thread: name one");
           thread = tab.thread;

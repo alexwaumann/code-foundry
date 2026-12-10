@@ -35,11 +35,14 @@ import {
 } from "../src/gen/codefoundry/v1/search_pb";
 import type { ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { SearchSpeaker } from "../src/gen/codefoundry/v1/thread_search_pb";
+import { MessageOrigin } from "../src/gen/codefoundry/v1/thread_pb";
+import { promptText } from "./prompts";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { Hub } from "./hub";
 import { goQuote } from "./invoke";
+import { quoteForm, quoteSpan, readsRendered, renderedQuote } from "./quoteSpan";
 
 type EntryInit = MessageInitShape<typeof SearchEntrySchema>;
 export type ActivityInit = MessageInitShape<typeof SearchActivitySchema>;
@@ -110,8 +113,6 @@ interface Entry {
   findHits: number;
   /** The run's pending steps (a stop clears them). */
   timers: ReturnType<typeof setTimeout>[];
-  /** The run's scoped token while it runs (runAgent issues it, and revokes it at the end); "" after. */
-  token: string;
   events: Hub<WatchEventInit | "gone">;
   /** Resolves when the run is no longer running (it ended, or the entry went): the daemon's run.done. */
   ended: Promise<void>;
@@ -187,18 +188,45 @@ export interface SearchDeps {
   promote: (question: string, firstMessage: string) => string;
   /** EventService's search source. */
   publishActivity: (a: ActivityInit) => void;
-  /** Credentials.Issue: a token scoped to the search, for its run's CLI (mock/capability.ts). */
-  credential?: (searchId: string, ttlMs: number) => { token: string; revoke: () => void };
 }
-
-/** tokenTTL: StartTimeout + sendTimeout + WallTime + credentialTTL (internal/store/search run.go). */
-const TOKEN_TTL_MS = (30 + 30 + 120 + 60) * 1000;
 
 function itemText(it: ItemInit): { text: string; speaker: SearchSpeaker } | null {
   const p = it.payload;
   if (p?.case === "userMessage") return { text: p.value.text ?? "", speaker: SearchSpeaker.USER };
   if (p?.case === "assistantText") return { text: p.value.text ?? "", speaker: SearchSpeaker.ASSISTANT };
   return null;
+}
+
+/**
+ * itemRawSearchText: an item's indexed text before white space runs become one space (line
+ * breaks kept, so a reply's markdown still reads), and its speaker; null for a kind never
+ * indexed. A wake or an API error is indexed as "" (not a message).
+ */
+function rawSearchText(it: ItemInit): { raw: string; speaker: SearchSpeaker } | null {
+  const p = it.payload;
+  switch (p?.case) {
+    case "userMessage":
+      if ((p.value.origin ?? MessageOrigin.USER) === MessageOrigin.WAKE) return { raw: "", speaker: SearchSpeaker.USER };
+      return { raw: promptText(p.value.text ?? "", p.value.composerText ?? "", () => undefined).text, speaker: SearchSpeaker.USER };
+    case "assistantText":
+      return { raw: p.value.apiError ? "" : (p.value.text ?? "").trim(), speaker: SearchSpeaker.ASSISTANT };
+    case "question": {
+      let qs: { question?: unknown }[] = [];
+      try {
+        qs = (JSON.parse(p.value.inputJson ?? "{}") as { questions?: { question?: unknown }[] }).questions ?? [];
+      } catch {
+        qs = [];
+      }
+      const answers = p.value.answers ?? {};
+      const lines = qs.flatMap((q) => {
+        const t = typeof q.question === "string" ? q.question : "";
+        return [t.trim(), (answers[t] ?? "").trim()];
+      });
+      return { raw: lines.filter(Boolean).join("\n"), speaker: SearchSpeaker.QUESTION };
+    }
+    default:
+      return null;
+  }
 }
 
 /** Markdown markers out, as the GUI's rendered text reads them (enough for the candidates). */
@@ -384,7 +412,6 @@ export class MockSearches {
       promotedThreadId: "",
       findHits: 0,
       timers: [],
-      token: "",
       events: new Hub(),
     };
   }
@@ -517,15 +544,6 @@ export class MockSearches {
     this.calls.push(`start ${q}`);
     const e = this.newEntry(SearchMode.AGENT, q);
     this.add(e);
-    // runAgent: the run's CLI holds a token scoped to this search, revoked when the run ends.
-    const cred = this.deps.credential?.(e.id, TOKEN_TTL_MS);
-    if (cred) {
-      e.token = cred.token;
-      void e.ended.then(() => {
-        cred.revoke();
-        e.token = "";
-      });
-    }
     this.script(e);
     return this.entryMsg(e);
   }
@@ -789,18 +807,27 @@ export class MockSearches {
     if (it.parentToolUseId) {
       refuse(`#${String(ordinal)} is a subagent's message ([subagent] in thread read), which search does not cover: quote the main thread's own message instead (no [subagent] tag), such as Claude's reply after the subagent finished`);
     }
-    const x = itemText(it);
-    const text = x ? fields(x.text) : "";
+    const x = rawSearchText(it);
+    const raw = x?.raw ?? "";
+    const text = fields(raw);
     if (!x || text === "") return refuse(`#${String(ordinal)} is a ${kindWords(it)}, not a message: quote a user message, Claude's reply or a question`);
-    const reads = x.speaker === SearchSpeaker.ASSISTANT ? fields(rendered(x.text)) : text;
-    if (!reads.includes(q) && !text.includes(q)) {
+    const markdown = x.speaker === SearchSpeaker.ASSISTANT;
+    // reads is the message as shown: a reply rendered, the rest as typed.
+    const reads = markdown ? readsRendered(raw) : text;
+    const sp = quoteSpan(raw, q, markdown);
+    if (!sp) {
       refuse(`the quote does not occur in #${String(ordinal)} of thread ${threadId}; copy it exactly from that message as it reads (white space may differ). The message begins: ${goQuote(quoteHead(reads))}`);
     }
-    if (runes(q) < MIN_QUOTE_RUNES && q !== text) refuse(`the quote is too short to show what answers; quote at least ${String(MIN_QUOTE_RUNES)} characters (or the whole message)`);
-    if (!reads.includes(q)) {
+    if (runes(q) < MIN_QUOTE_RUNES && quoteForm(q) !== quoteForm(text)) refuse(`the quote is too short to show what answers; quote at least ${String(MIN_QUOTE_RUNES)} characters (or the whole message)`);
+    // Stored as it reads: the matched part of the message, rendered for a reply.
+    const matched = sp ? renderedQuote(raw, sp.from, sp.to, markdown) : "";
+    if (matched === "" || !reads.includes(matched)) {
       refuse(`the quote's words are not what #${String(ordinal)} of thread ${threadId} shows (a link's target or markup is not shown); quote the words as they read rendered. The message reads: ${goQuote(quoteHead(reads))}`);
     }
-    const { quote: stored, trimmed } = trimQuote(q);
+    if (runes(matched) < MIN_QUOTE_RUNES && matched !== reads) {
+      refuse(`as #${String(ordinal)} of thread ${threadId} shows it, the quote reads only ${goQuote(matched)} (a link's target or markup is not shown); quote at least ${String(MIN_QUOTE_RUNES)} characters of the words as they read rendered (or the whole message)`);
+    }
+    const { quote: stored, trimmed } = trimQuote(matched);
     return { itemId: it.id ?? "", ordinal, speaker: x.speaker, itemAt: it.createdAt ? new Date(Number(it.createdAt.seconds ?? 0) * 1000) : null, quote: stored, trimmed };
   }
 
@@ -854,8 +881,7 @@ export class MockSearches {
   }
 
   json(): Record<string, unknown> {
-    const token = (id: string) => this.entries.get(id)?.token ?? "";
-    return { entries: this.list().map((e) => ({ id: e.id, query: e.query, status: e.status, hits: e.hits?.length ?? 0, unseen: e.unseen, findHits: e.findHits, token: token(e.id ?? "") })), calls: [...this.calls] };
+    return { entries: this.list().map((e) => ({ id: e.id, query: e.query, status: e.status, hits: e.hits?.length ?? 0, unseen: e.unseen, findHits: e.findHits })), calls: [...this.calls] };
   }
 
   /** search.* (internal/command commands_search.go): what each does; the declarations are the daemon's. */

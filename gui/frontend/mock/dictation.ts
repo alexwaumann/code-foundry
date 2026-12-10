@@ -43,13 +43,39 @@ const MAC = { uid: "mac", name: "MacBook Pro Microphone", transport: "built_in" 
 const PODS = { uid: "pods", name: "AirPods Pro", transport: "bluetooth" };
 const SHURE = { uid: "shure", name: "Shure MV7", transport: "usb" };
 type MockMic = "plain" | "avoiding" | "named" | "missing";
-/** What each `mic` control reports. */
-const MICS: Record<MockMic, Pick<SnapshotInit, "inputs" | "microphonePick">> = {
-  plain: { inputs: { devices: [MAC, PODS, SHURE], defaultUid: "mac" }, microphonePick: { state: "plain" } },
-  avoiding: { inputs: { devices: [MAC, PODS, SHURE], defaultUid: "pods" }, microphonePick: { state: "avoiding", name: MAC.name, defaultName: PODS.name } },
-  named: { inputs: { devices: [MAC, PODS, SHURE], defaultUid: "mac", microphoneName: SHURE.name }, microphonePick: { state: "named" } },
-  missing: { inputs: { devices: [MAC, PODS], defaultUid: "mac", microphoneName: SHURE.name }, microphonePick: { state: "missing" } },
+type Inputs = NonNullable<SnapshotInit["inputs"]>;
+type Accessibility = NonNullable<SnapshotInit["accessibility"]>;
+/** What each `mic` control reports (the pick follows from it and the settings, as the daemon's). */
+const MICS: Record<MockMic, Inputs> = {
+  plain: { devices: [MAC, PODS, SHURE], defaultUid: "mac" },
+  avoiding: { devices: [MAC, PODS, SHURE], defaultUid: "pods" },
+  named: { devices: [MAC, PODS, SHURE], defaultUid: "mac", microphoneName: SHURE.name },
+  missing: { devices: [MAC, PODS], defaultUid: "mac", microphoneName: SHURE.name },
 };
+
+/** dictate.PickMicrophone: the input a session opens and what the Microphone row says. */
+function pickMicrophone(f: Inputs, microphone: string, avoidBluetooth: boolean): { state: string; name?: string; defaultName?: string } {
+  type In = { uid?: string; name?: string; transport?: string };
+  const inputs: In[] = f.devices ?? [];
+  const find = (uid: string) => inputs.find((x) => x.uid === uid);
+  const off = (x: In) => (f.lidClosed ?? false) && x.transport === "built_in";
+  let state = "plain";
+  if (microphone !== "") {
+    const x = find(microphone);
+    if (x && !off(x)) return { state: "named" };
+    state = "missing";
+  }
+  const def = find(f.defaultUid ?? "");
+  const defaultUsable = inputs.length > 0 && (f.defaultUid ?? "") !== "" && !(def && off(def));
+  const avoided = (x: In) => avoidBluetooth && x.transport === "bluetooth";
+  const defaultAvoided = def !== undefined && avoided(def);
+  if (defaultUsable && !defaultAvoided) return { state };
+  const usable = (x: In) => !off(x) && x.transport !== "virtual" && x.transport !== "continuity";
+  const standIn = (ok: (x: In) => boolean) => inputs.find((x) => usable(x) && ok(x));
+  const x = standIn((y) => y.transport === "built_in") ?? standIn((y) => !avoided(y));
+  if (x) return defaultAvoided && state === "plain" ? { state: "avoiding", name: x.name ?? "", defaultName: def.name ?? "" } : { state };
+  return { state };
+}
 
 /** megabytes: whole megabytes, as the daemon prints sizes. */
 function megabytes(n: number | bigint): string {
@@ -122,8 +148,9 @@ export class MockDictation {
   private loading = false;
   private error = "";
   private micDenied = false;
-  private access: Pick<NonNullable<SnapshotInit["accessibility"]>, "granted" | "tapSilent"> | null = null;
-  private mic: MockMic | null = null;
+  /** The host's last reports (DictationService.Accessibility and Inputs); null before the first, kept after the window closes. */
+  private access: Accessibility | null = null;
+  private inputs: Inputs | null = null;
   private composerTarget = false;
   private fieldTarget = false;
   private hardware = M4;
@@ -156,7 +183,7 @@ export class MockDictation {
     this.error = "";
     this.micDenied = false;
     this.access = null;
-    this.mic = null;
+    this.inputs = null;
     this.composerTarget = false;
     this.fieldTarget = false;
     this.hardware = M4;
@@ -198,7 +225,7 @@ export class MockDictation {
       session: this.session && !this.loading ? { id: this.session.id, clientId: this.session.clientId, startedAt: timestampFromDate(this.session.startedAt), stopping: this.session.stopping } : undefined,
       error: this.error,
       micDenied: this.micDenied,
-      accessibility: this.access ? { ...this.access, listName: "Device Control and Data Access", executable: "/Users/you/.code-foundry/app/Code Foundry" } : undefined,
+      accessibility: this.access ?? undefined,
       composerTarget: this.composerTarget,
       fieldTarget: this.fieldTarget,
       // The daemon's Prefs: the dictation.* settings the host follows, and the volume its sounds play at.
@@ -209,12 +236,21 @@ export class MockDictation {
       otherAudio: this.deps.setting("dictation.other_audio"),
       microphone: this.deps.setting("dictation.microphone"),
       avoidBluetooth: this.deps.setting("dictation.avoid_bluetooth") === "true",
-      ...(this.mic ? MICS[this.mic] : {}),
+      ...(this.inputs
+        ? { inputs: this.inputs, microphonePick: pickMicrophone(this.inputs, this.deps.setting("dictation.microphone"), this.deps.setting("dictation.avoid_bluetooth") === "true") }
+        : {}),
     };
   }
 
+  /** The last published snapshot, as JSON: like the daemon's publishLocked, a change that leaves it equal publishes nothing. */
+  private last = "";
+
   private publish(): void {
-    this.hub.publish(this.snapshot());
+    const snap = this.snapshot();
+    const json = toJsonString(DictationSnapshotSchema, create(DictationSnapshotSchema, snap));
+    if (json === this.last) return;
+    this.last = json;
+    this.hub.publish(snap);
   }
 
   /** Watch: the snapshot and again after every change. The heartbeat is the router's (mock/heartbeat.ts). */
@@ -380,6 +416,23 @@ export class MockDictation {
     this.publish();
   }
 
+  /** DictationService.Accessibility: the host's report, kept until the next (a window closing leaves it). */
+  reportAccessibility(a: Accessibility): void {
+    this.access = { granted: a.granted ?? false, tapSilent: a.tapSilent ?? false, listName: a.listName ?? "", executable: a.executable ?? "" };
+    this.publish();
+  }
+
+  /** DictationService.Inputs: the host's report about the input devices, kept until the next. */
+  reportInputs(i: Inputs): void {
+    this.inputs = {
+      devices: (i.devices ?? []).map((d) => ({ uid: d.uid ?? "", name: d.name ?? "", transport: d.transport ?? "" })),
+      defaultUid: i.defaultUid ?? "",
+      lidClosed: i.lidClosed ?? false,
+      microphoneName: i.microphoneName ?? "",
+    };
+    this.publish();
+  }
+
   setComposerTarget(available: boolean, field = false): void {
     this.calls.push(`composer ${String(available)}`);
     this.composerTarget = available;
@@ -394,10 +447,12 @@ export class MockDictation {
     if (q.has("m1")) this.hardware = q.get("m1") === "true" ? M1 : M4;
     if (q.has("denied")) this.micDenied = q.get("denied") === "true";
     const mic = q.get("mic");
-    if (mic === "none") this.mic = null;
-    else if (mic === "plain" || mic === "avoiding" || mic === "named" || mic === "missing") this.mic = mic;
+    if (mic === "none") this.inputs = null;
+    else if (mic === "plain" || mic === "avoiding" || mic === "named" || mic === "missing") this.inputs = MICS[mic];
     const access = q.get("access");
-    if (access !== null) this.access = access === "none" ? null : { granted: access !== "missing", tapSilent: access === "silent" };
+    if (access !== null) {
+      this.access = access === "none" ? null : { granted: access !== "missing", tapSilent: access === "silent", listName: "Device Control and Data Access", executable: "/Users/you/.code-foundry/app/Code Foundry" };
+    }
     if (state !== null) {
       this.endSession(DictationEndReason.DISABLED);
       this.stopDownload();
