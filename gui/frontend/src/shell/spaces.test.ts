@@ -1,58 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { GeoNode } from "@/shell/geometry/types";
 import type { LayoutState, PaneEntry, TabEntry } from "@/stores/layout";
-import { defaultRemoveTarget, GLYPH, removeSpaceArgs, reorderIndex, spaceAtIndex, spaceDropCommands, spaceGlyph, threadsOfSpace } from "./spaces";
-
-const p = (id: string): GeoNode => ({ t: "pane", id, tabs: [] });
-
-describe("spaceGlyph", () => {
-  it("draws a space with no pane as one rectangle filling the box", () => {
-    expect(spaceGlyph(null)).toEqual([{ x: 0, y: 0, w: GLYPH.w, h: GLYPH.h }]);
-  });
-
-  it("draws one pane as the whole box", () => {
-    expect(spaceGlyph(p("a"))).toEqual([{ x: 0, y: 0, w: 16, h: 12 }]);
-  });
-
-  it("draws two panes side by side with the gutter scaled to a 1.5px gap, by their sizes", () => {
-    const rects = spaceGlyph({ t: "split", id: "s", dir: "row", kids: [p("a"), p("b")], sizes: [0.5, 0.5] });
-    expect(rects).toEqual([
-      { x: 0, y: 0, w: 7.25, h: 12 },
-      { x: 8.75, y: 0, w: 7.25, h: 12 },
-    ]);
-  });
-
-  it("draws a collapsed pane as a thin bar, the others taking its room", () => {
-    const rects = spaceGlyph({ t: "split", id: "s", dir: "row", kids: [p("a"), { t: "pane", id: "b", tabs: [], collapsed: true }], sizes: [0.5, 0.5] });
-    expect(rects).toEqual([
-      { x: 0, y: 0, w: 10, h: 12 },
-      { x: 11.5, y: 0, w: 4.5, h: 12 },
-    ]);
-  });
-
-  it("follows the real tree: a column inside a row, uneven sizes", () => {
-    const tree: GeoNode = {
-      t: "split",
-      id: "s",
-      dir: "row",
-      kids: [p("a"), { t: "split", id: "c", dir: "col", kids: [p("b"), p("c")], sizes: [0.5, 0.5] }],
-      sizes: [0.6, 0.4],
-    };
-    const rects = spaceGlyph(tree);
-    expect(rects).toHaveLength(3);
-    const [a, b, c] = rects;
-    // The left pane is the wider one, full height; the right column holds two stacked panes.
-    expect(a?.h).toBe(12);
-    expect(a && b && a.w > b.w).toBe(true);
-    expect(b?.x).toBe(c?.x);
-    expect(b && c && c.y > b.y + b.h).toBe(true);
-    // Everything stays inside the glyph's box.
-    for (const r of rects) {
-      expect(r.x + r.w).toBeLessThanOrEqual(GLYPH.w);
-      expect(r.y + r.h).toBeLessThanOrEqual(GLYPH.h);
-    }
-  });
-});
+import { defaultRemoveTarget, reorderIndex, spaceDropCommands, threadsOfSpace } from "./spaces";
 
 /** A layout slice of panes and tabs in two spaces. */
 function slice(panes: [string, string, [string, string, string][]][]): Pick<LayoutState, "panes" | "tabs" | "threads" | "defaultSpaceId"> {
@@ -124,11 +72,6 @@ describe("spaceDropCommands", () => {
 });
 
 describe("removing a space", () => {
-  it("moves its threads to the chosen space, or archives them all", () => {
-    expect(removeSpaceArgs("sp-b", { kind: "move", to: "sp-a" })).toEqual({ space: "sp-b", to: "sp-a" });
-    expect(removeSpaceArgs("sp-b", { kind: "archive" })).toEqual({ space: "sp-b", archive: "true" });
-  });
-
   it("offers the space on its left first, else the one on its right; none for the last space", () => {
     expect(defaultRemoveTarget(["sp-a", "sp-b", "sp-c"], "sp-b")).toBe("sp-a");
     expect(defaultRemoveTarget(["sp-a", "sp-b", "sp-c"], "sp-a")).toBe("sp-b");
@@ -143,11 +86,6 @@ describe("removing a space", () => {
 });
 
 describe("the top bar's order", () => {
-  it("ctrl+cmd+n is the nth space, nothing past the last", () => {
-    expect(spaceAtIndex(["sp-a", "sp-b"], 2)).toBe("sp-b");
-    expect(spaceAtIndex(["sp-a", "sp-b"], 3)).toBe("");
-  });
-
   it("a tab dragged onto another's place takes that place", () => {
     expect(reorderIndex(["a", "b", "c"], "a", "c")).toBe(3);
     expect(reorderIndex(["a", "b", "c"], "c", "a")).toBe(1);

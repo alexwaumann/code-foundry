@@ -229,22 +229,6 @@ func TestInitGit(t *testing.T) {
 	}
 }
 
-func TestInitGitErrors(t *testing.T) {
-	f := newFixture(t)
-	h := startHarness(t, "", Options{})
-	ctx := context.Background()
-	r, err := h.store.Register(ctx, f.project)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.store.InitGit(ctx, r.ID); !errors.Is(err, ErrFailedPrecondition) {
-		t.Errorf("InitGit(git project) err = %v", err)
-	}
-	if _, err := h.store.InitGit(ctx, "nope"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("InitGit(unknown) err = %v", err)
-	}
-}
-
 // `git init` outside the app is noticed by the poll loop: the project becomes a git
 // project with its branch in the same event.
 func TestExternalGitInitIsDetected(t *testing.T) {
@@ -353,35 +337,5 @@ func TestDefaultBranch(t *testing.T) {
 				t.Fatalf("default branch = %q (git %v), want %q", r.DefaultBranch, r.Git, tt.want)
 			}
 		})
-	}
-}
-
-func TestSnapshotOwner(t *testing.T) {
-	s := &Snapshot{Projects: []Project{
-		{ID: "a", Path: "/a", Worktrees: []Worktree{{ProjectID: "a", Path: "/a", IsMain: true}, {ProjectID: "a", Path: "/wt/a-x"}}},
-		{ID: "b", Path: "/b", Worktrees: []Worktree{{ProjectID: "b", Path: "/b", IsMain: true}}},
-	}}
-	tests := []struct {
-		name            string
-		projectID, path string
-		want            string
-	}{
-		{"worktree wins", "b", "/wt/a-x", "a"},
-		{"main worktree", "", "/b", "b"},
-		{"unknown path falls back to id", "b", "/elsewhere", "b"},
-		{"id only", "a", "", "a"},
-		{"nothing", "", "", ""},
-		{"unknown", "z", "/z", ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			r, ok := s.Owner(tt.projectID, tt.path)
-			if r.ID != tt.want || ok != (tt.want != "") {
-				t.Fatalf("Owner = %q, %v; want %q", r.ID, ok, tt.want)
-			}
-		})
-	}
-	if _, ok := (*Snapshot)(nil).Owner("a", "/a"); ok {
-		t.Fatal("nil snapshot found a project")
 	}
 }

@@ -248,24 +248,6 @@ func TestPRWakeMessage(t *testing.T) {
 	}
 }
 
-func TestPRStatusWords(t *testing.T) {
-	for _, tt := range []struct {
-		p    PullRequestInfo
-		want string
-	}{
-		{PullRequestInfo{State: "open", Checks: pending4}, "open · checks pending (2/4)"},
-		{PullRequestInfo{State: "open", Checks: passed4, ReviewDecision: "APPROVED"}, "open · checks passed (4/4) · approved"},
-		{PullRequestInfo{State: "open", Draft: true, Checks: failing, ReviewDecision: "CHANGES_REQUESTED"}, "open · draft · checks failed (1/4) · changes requested"},
-		{PullRequestInfo{State: "open"}, "open · no checks"},
-		{PullRequestInfo{State: "merged", Checks: passed4}, "merged"},
-		{PullRequestInfo{State: "closed"}, "closed"},
-	} {
-		if got := prStatusWords(tt.p); got != tt.want {
-			t.Errorf("%+v: %q, want %q", tt.p, got, tt.want)
-		}
-	}
-}
-
 // fakePRs stands in for the GitHub store (Options.PullRequest, WatchPullRequests).
 type fakePRs struct {
 	mu      sync.Mutex

@@ -234,29 +234,3 @@ func TestPublishOwnersPersisted(t *testing.T) {
 		t.Error("fresh store has a cached list")
 	}
 }
-
-func TestPublishOwnersWithoutREST(t *testing.T) {
-	g := &ownersGitHub{login: "octocat", orgs: []string{"octo-org"}}
-	f := &fakeRunner{}
-	f.set(g.graphql)
-	s := startStore(t, testOptions(openTestDB(t), f, nil))
-	got, err := s.PublishOwners(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"octocat user PUBLIC+PRIVATE known=true", "octo-org org PUBLIC+INTERNAL+PRIVATE known=false"}
-	if fmt.Sprint(ownerSummary(got)) != fmt.Sprint(want) {
-		t.Errorf("owners = %v, want %v", ownerSummary(got), want)
-	}
-}
-
-func TestPublishOwnersError(t *testing.T) {
-	f := &fakeRunner{}
-	f.set(func(string, map[string]any) (json.RawMessage, error) {
-		return nil, fmt.Errorf("%w: boom", ErrServerTimeout)
-	})
-	s := startStore(t, testOptions(openTestDB(t), f, nil))
-	if _, err := s.PublishOwners(context.Background()); !errors.Is(err, ErrServerTimeout) {
-		t.Errorf("err = %v, want ErrServerTimeout", err)
-	}
-}

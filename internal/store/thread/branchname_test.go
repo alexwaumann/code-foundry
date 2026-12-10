@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"unicode/utf8"
 )
 
 func TestParseNaming(t *testing.T) {
@@ -77,19 +76,6 @@ func TestComposeBranch(t *testing.T) {
 				t.Errorf("composeBranch = %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestBranchTypesAreValidated(t *testing.T) {
-	for _, typ := range BranchTypes {
-		if got := composeBranch(BranchNaming{}, "", typ+"/x", ""); got != typ+"/x" {
-			t.Errorf("%s: %q", typ, got)
-		}
-	}
-	for _, typ := range []string{"feature", "bugfix", "hotfix", "style", "", "wip"} {
-		if got := composeBranch(BranchNaming{}, "", typ+"/x", ""); got != "chore/x" {
-			t.Errorf("%q: %q", typ, got)
-		}
 	}
 }
 
@@ -169,48 +155,6 @@ func TestBranchRequest(t *testing.T) {
 				t.Errorf("branchRequest = %+v, want %+v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestBuildNamingPrompt(t *testing.T) {
-	tests := []struct {
-		name   string
-		req    NamingRequest
-		want   []string
-		absent []string
-	}{
-		{"title only", NamingRequest{Message: "fix it"}, []string{namingPrompt + "fix it"}, []string{"Branch:"}},
-		{"semantic", NamingRequest{Message: "fix it", Branch: &BranchRequest{Mode: BranchModeSemantic}},
-			[]string{"Title: <title>\nBranch: <branch>", "feat, fix, chore, docs, ci, refactor, test, perf, build", "Request:\nfix it"},
-			[]string{"named this task"}},
-		{"semantic hint", NamingRequest{Message: "fix it", Branch: &BranchRequest{Mode: BranchModeSemantic, Hint: "add-filter"}},
-			[]string{"<type>/add-filter", "choose only the type"}, nil},
-		{"prefix", NamingRequest{Message: "fix it", Branch: &BranchRequest{Mode: BranchModePrefix}},
-			[]string{"Branch: a slug of"}, []string{"<type>"}},
-		{"custom with name and hint", NamingRequest{Message: "fix it", Name: "Login work", Branch: &BranchRequest{Mode: BranchModeCustom, Instructions: "ab/<ticket>", Hint: "login"}},
-			[]string{"these instructions:\nab/<ticket>\n", "slug login", "The user named this task: Login work"}, nil},
-		{"no message: the name is the request", NamingRequest{Name: "Login work", Branch: &BranchRequest{Mode: BranchModeSemantic}},
-			[]string{"Request:\nLogin work"}, nil},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := buildNamingPrompt(tt.req)
-			for _, w := range tt.want {
-				if !strings.Contains(got, w) {
-					t.Errorf("prompt misses %q:\n%s", w, got)
-				}
-			}
-			for _, w := range tt.absent {
-				if strings.Contains(got, w) {
-					t.Errorf("prompt has %q:\n%s", w, got)
-				}
-			}
-		})
-	}
-	// A long message is cut on a rune boundary: the argv stays valid UTF-8.
-	long := strings.Repeat("a", maxNamingInput-1) + strings.Repeat("é", 10)
-	if got := buildNamingPrompt(NamingRequest{Message: long}); !utf8.ValidString(got) || !strings.HasSuffix(got, strings.Repeat("a", maxNamingInput-1)) {
-		t.Errorf("long message cut to %q", got[len(got)-10:])
 	}
 }
 

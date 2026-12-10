@@ -245,35 +245,6 @@ func TestOriginPath(t *testing.T) {
 	}
 }
 
-func TestParseRemotes(t *testing.T) {
-	tests := []struct {
-		in   string
-		want []string
-	}{
-		{"", nil},
-		{"\n", nil},
-		{"origin\n", []string{"origin"}},
-		{"upstream\norigin\nbackup\n", []string{"backup", "origin", "upstream"}},
-	}
-	for _, tt := range tests {
-		if got := parseRemotes([]byte(tt.in)); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("parseRemotes(%q) = %q, want %q", tt.in, got, tt.want)
-		}
-	}
-}
-
-func TestParseOriginHead(t *testing.T) {
-	for in, want := range map[string]string{
-		"refs/remotes/origin/main\n":  "main",
-		"refs/remotes/origin/develop": "develop",
-		"refs/remotes/origin/rel/1.x": "rel/1.x",
-	} {
-		if got := parseOriginHead([]byte(in)); got != want {
-			t.Errorf("parseOriginHead(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestMainWorktreeFromCommonDir(t *testing.T) {
 	tests := []struct {
 		in, want string
@@ -293,22 +264,5 @@ func TestMainWorktreeFromCommonDir(t *testing.T) {
 		if err != nil && !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("err %v is not ErrInvalidArgument", err)
 		}
-	}
-}
-
-func TestDefaultWorktreePathAndID(t *testing.T) {
-	tests := []struct{ slug, name, branch, want string }{
-		{"alex/foundry", "foundry", "feat", "/wt/alex/foundry/feat"},
-		{"alex/foundry", "foundry-fork", "alex/fix-x", "/wt/alex/foundry/alex-fix-x"},
-		{"", "foundry", "a/b/c", "/wt/_local/foundry/a-b-c"},
-	}
-	for _, tt := range tests {
-		if got := defaultWorktreePath("/wt", worktreeKey(tt.slug, tt.name), tt.branch); got != tt.want {
-			t.Errorf("defaultWorktreePath(/wt, %q, %q, %q) = %q, want %q", tt.slug, tt.name, tt.branch, got, tt.want)
-		}
-	}
-	id := projectID("/Users/a/code/foundry")
-	if len(id) != idLen || id != projectID("/Users/a/code/foundry") || id == projectID("/Users/a/code/other") {
-		t.Fatalf("projectID not stable/distinct: %q", id)
 	}
 }

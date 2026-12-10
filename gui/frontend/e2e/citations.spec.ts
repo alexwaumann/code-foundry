@@ -1,10 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { dragSelect, infoCardOff, invocations, mockPost, openApp, openTooltip, resetMock, row, textPoints, threadsOpenAsTabs } from "./fixtures";
 
 // Citations (docs/notes/citations.md): select text in one of Claude's answers, Cite,
 // comment, and the citation lands in the composer as an amber chip; sent, the bubble
 // draws the chip from its link and opens the quote with Go to source. Over the mock's
-// idle s-r1 "Fix stale PR badge". SHOTS=<dir> saves screenshots.
+// idle s-r1 "Fix stale PR badge".
 
 test.beforeEach(async () => {
   await resetMock();
@@ -14,11 +14,6 @@ test.beforeEach(async () => {
   await infoCardOff();
   await mockPost("thread?state=idle");
 });
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
 
 const pane = (page: Page) => page.getByTestId("thread-pane");
 const answer = (page: Page) => pane(page).locator('[data-testid="thread-text"][data-final]').last();
@@ -53,7 +48,6 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
     expect(btn.y).toBeGreaterThan(line.to.y);
     expect(btn.y - line.to.y).toBeLessThan(20);
   }
-  await shot(page, "cite-button");
 
   await citeButton(page).click();
   await expect(popover(page)).toBeVisible();
@@ -64,7 +58,6 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("Check the remote.");
   await expect(comment(page)).toHaveValue("Is it on main?\nCheck the remote.");
-  await shot(page, "cite-comment");
   await page.keyboard.press("Enter");
   await expect(popover(page)).toHaveCount(0);
   expect(await hasHighlight(page, "cf-cite-held")).toBe(false);
@@ -93,7 +86,6 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
   await expect(comment(page)).toBeFocused();
   await expect(chips(page).first()).toHaveAttribute("data-editing", "");
   expect(await hasHighlight(page, "cf-cite-mark")).toBe(true);
-  await shot(page, "cite-edit");
   await comment(page).fill("Is it on main?");
   await page.getByTestId("cite-save").click();
   await expect(popover(page)).toHaveCount(0);
@@ -130,7 +122,6 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
   await expect(page.getByTestId("cite-source-quote")).toHaveText("the branch is pushed");
   await expect(page.getByTestId("cite-source-comment")).toHaveText("Is it on main?");
   await expect(page.getByTestId("cite-source-meta")).toHaveText(/^Claude · \d{1,2}:\d{2}/);
-  await shot(page, "cite-sent");
   // It hangs under the whole bubble, its left edge at the chip unless that would cross the window's edge.
   const [pop, bub, chip] = await Promise.all([page.getByTestId("cite-source").boundingBox(), bubble.locator(".bubble").boundingBox(), sentChip.boundingBox()]);
   const vw = page.viewportSize()?.width ?? 0;
@@ -333,35 +324,4 @@ test("with the thread info card shown, the Cite button and popover hang left of 
   const pop = await popover(page).boundingBox();
   expect(pop).not.toBeNull();
   if (pop) expect(pop.x + pop.width).toBeLessThanOrEqual(card.x);
-});
-
-test("screenshots: a chip with a comment and one without, in the composer and sent", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-  const shots = process.env.SHOTS ?? "";
-  await openThread(page);
-  const cite = async (text: string, note: string) => {
-    await dragSelect(page, answer(page), text);
-    await citeButton(page).click();
-    await expect(comment(page)).toBeFocused();
-    if (note) await page.keyboard.type(note);
-    await page.keyboard.press("Enter");
-    await expect(popover(page)).toHaveCount(0);
-  };
-  await cite("the branch is pushed", "Is it on main?");
-  await cite("412 tests pass", "");
-  await expect(chips(page)).toHaveCount(2);
-  await page.keyboard.type("are both right?");
-  const composer = page.getByTestId("thread-composer");
-  const shoot = async (name: string, target: Locator) => {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.mouse.move(5, 5);
-      await page.waitForTimeout(300);
-      await target.screenshot({ path: `${shots}/${name}-${scheme}.png` });
-    }
-  };
-  await shoot("composer", composer);
-  await page.keyboard.press("Enter");
-  await expect(page.locator('[data-testid="thread-text"]').last()).toContainText("Got it");
-  await shoot("sent", page.getByTestId("thread-user").last());
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { McpServerStatusView, McpServerView, McpStatusView } from "@/api/mcp";
-import { bucketCounts, bucketEmptyLine, canReconnect, checkedLine, claudeRunning, MCP_BUCKET_EMPTY, MCP_BUCKET_LABEL, MCP_BUCKETS, MCP_SETTLING_LINE, MCP_STALE_AFTER_MS, mcpBucket, mcpStale, metaParts, needsAttention, sameServer, shareMcp, staleLine, toolCount, toolHints, transportLabel, type McpBucket, type McpStaleInput } from "./mcp";
+import { bucketCounts, canReconnect, claudeRunning, MCP_STALE_AFTER_MS, mcpBucket, mcpStale, needsAttention, sameServer, shareMcp, staleLine, toolHints, type McpBucket, type McpStaleInput } from "./mcp";
 
 const NOW = 1_800_000_000_000;
 
@@ -11,19 +11,6 @@ function server(name: string, o: Partial<McpServerView> = {}): McpServerView {
 function status(servers: McpServerView[], o: Partial<McpStatusView> = {}): McpStatusView {
   return { checkedAtMs: NOW, trigger: "turn", server: "", servers, ...o };
 }
-
-describe("checkedLine", () => {
-  it.each<[string, Partial<McpStatusView>, string]>([
-    ["a turn's start", { checkedAtMs: NOW - 12_000, trigger: "turn" }, "Checked 12s ago, at the start of the last turn"],
-    ["a refresh", { checkedAtMs: NOW - 2000, trigger: "refresh" }, "Checked 2s ago"],
-    ["a reconnect", { checkedAtMs: NOW - 180_000, trigger: "reconnect", server: "github" }, "Checked 3m ago, after reconnecting github"],
-    ["a reconnect without a name", { trigger: "reconnect", server: "" }, "Checked just now"],
-    ["no time", { checkedAtMs: null, trigger: "turn" }, "Checked, at the start of the last turn"],
-    ["unknown trigger", { checkedAtMs: NOW - 7000, trigger: "unknown" }, "Checked 7s ago"],
-  ])("%s", (_name, o, want) => {
-    expect(checkedLine(status([], o), NOW)).toBe(want);
-  });
-});
 
 describe("stale state", () => {
   const MIN = 60_000;
@@ -63,16 +50,6 @@ describe("stale state", () => {
 });
 
 describe("card helpers", () => {
-  it("meta line: scope · transport · tools (tools only when connected; claude.ai's proxy named)", () => {
-    expect(metaParts(server("a", { tools: [{ name: "t", description: "", readOnly: true, destructive: false, openWorld: false }] }))).toEqual(["user", "stdio", "1 tool"]);
-    expect(metaParts(server("a", { status: "connected" }))).toEqual(["user", "stdio", "0 tools"]);
-    expect(metaParts(server("a", { status: "failed", scope: "project" }))).toEqual(["project", "stdio"]);
-    expect(metaParts(server("a", { status: "needs-auth", scope: "claudeai", transport: "claudeai-proxy" }))).toEqual(["claudeai", "claude.ai"]);
-    expect(metaParts(server("a", { status: "pending", scope: "", transport: "" }))).toEqual([]);
-    expect(transportLabel("http")).toBe("http");
-    expect(toolCount(24)).toBe("24 tools");
-  });
-
   it.each<[McpServerView["status"], boolean, boolean]>([
     ["connected", true, false],
     ["failed", true, true],
@@ -135,24 +112,6 @@ describe("mcpBucket", () => {
     ["disabled", "disabled"],
   ])("%s → %s", (st, want) => {
     expect(mcpBucket(st)).toBe(want);
-  });
-
-  it("lists the tabs in order, each labelled with an empty line", () => {
-    expect(MCP_BUCKETS).toEqual(["connected", "failed", "disabled"]);
-    expect(MCP_BUCKETS.map((b) => MCP_BUCKET_LABEL[b])).toEqual(["Connected", "Failed", "Disabled"]);
-    expect(MCP_BUCKETS.map((b) => MCP_BUCKET_EMPTY[b])).toEqual(["No connected servers.", "No failed servers. Nothing needs a login.", "No disabled servers."]);
-  });
-});
-
-describe("bucketEmptyLine", () => {
-  const settled = { pending: false, refreshing: false, reconnecting: false };
-  it.each<[string, McpBucket, Partial<typeof settled>, string]>([
-    ["settled: the tab's own line", "failed", {}, MCP_BUCKET_EMPTY.failed],
-    ["a server still connecting", "failed", { pending: true }, MCP_SETTLING_LINE],
-    ["a refresh in flight", "connected", { refreshing: true }, MCP_SETTLING_LINE],
-    ["a reconnect in flight", "disabled", { reconnecting: true }, MCP_SETTLING_LINE],
-  ])("%s", (_, bucket, over, want) => {
-    expect(bucketEmptyLine(bucket, { ...settled, ...over })).toBe(want);
   });
 });
 

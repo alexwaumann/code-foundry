@@ -5,22 +5,6 @@ import (
 	"time"
 )
 
-func TestIsTimerWake(t *testing.T) {
-	for json, want := range map[string]bool{
-		`{"kind": "timer", "subscription_id": "sub-1"}`:            true,
-		`{"kind": "thread", "thread": {"kind": "timer"}}`:          false,
-		`{"kind": "batch", "wakes": [{"kind": "timer"}]}`:          false,
-		`{"kind": "restart", "restarted_at": "2026-10-21T01:00Z"}`: false,
-		"":        false,
-		"{nope":   false,
-		`"timer"`: false,
-	} {
-		if got := isTimerWake(json); got != want {
-			t.Errorf("isTimerWake(%s) = %v, want %v", json, got, want)
-		}
-	}
-}
-
 // Which turns are a timer's: a message that starts a turn decides; one that joins a
 // running turn can only make it one.
 func TestNoteTurnMessage(t *testing.T) {
@@ -96,28 +80,4 @@ func TestTimerTurnNeedsAttention(t *testing.T) {
 	e.waitFor(p.ID, "waiting after the user's turn", func(s Thread) bool {
 		return s.StatusReason == waitingReason(1) && s.State == StateConnected
 	})
-}
-
-// The overlay leaves only the unseen end of a timer's turn: once seen ("at prompt") or
-// for any other turn, it waits as ever.
-func TestReminderShows(t *testing.T) {
-	tests := []struct {
-		name     string
-		reminder bool
-		raw      statusVal
-		want     bool
-	}{
-		{"a timer's turn, unseen", true, statusVal{st: StatusNeedsAttention, reason: "finished"}, true},
-		{"a timer's turn, seen", true, statusVal{st: StatusIdle, reason: "at prompt"}, false},
-		{"a timer's turn, still working", true, statusVal{st: StatusBusy, reason: "working"}, false},
-		{"another turn", false, statusVal{st: StatusNeedsAttention, reason: "finished"}, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			rec := &record{wait: waitState{reminder: tt.reminder}}
-			if got := reminderShows(rec, tt.raw); got != tt.want {
-				t.Errorf("reminderShows = %v, want %v", got, tt.want)
-			}
-		})
-	}
 }

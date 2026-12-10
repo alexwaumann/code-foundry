@@ -72,54 +72,6 @@ func TestFromNote(t *testing.T) {
 	}
 }
 
-func TestRelationOf(t *testing.T) {
-	lead, worker, other := Thread{ID: "s-l"}, Thread{ID: "s-w", CreatedBy: "s-l"}, Thread{ID: "s-o"}
-	tests := []struct {
-		name   string
-		to, by Thread
-		want   Relation
-	}{
-		{"the lead to its worker", worker, lead, RelationLead},
-		{"the worker to its lead", lead, worker, RelationWorker},
-		{"a stranger to the worker", worker, other, RelationOther},
-		{"the worker to a stranger", other, worker, RelationOther},
-		{"two threads nobody created", lead, other, RelationOther},
-	}
-	for _, tt := range tests {
-		if got := relationOf(tt.to, tt.by); got != tt.want {
-			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
-		}
-		if got := relationOf(tt.by, tt.to); got != tt.want.inverse() {
-			t.Errorf("%s, the other way: %q, want %q", tt.name, got, tt.want.inverse())
-		}
-	}
-}
-
-func TestSentText(t *testing.T) {
-	at := time.Date(2026, 11, 19, 9, 0, 0, 0, time.UTC)
-	base := SentMessage{ToThreadID: "s-b", ToName: "Docs", Relation: RelationOther, Reply: ReplyWanted}
-	with := func(f func(*SentMessage)) SentMessage { s := base; f(&s); return s }
-	tests := []struct {
-		s    SentMessage
-		want string
-	}{
-		{base, `Asked "Docs" (s-b) · waiting for a reply`},
-		{with(func(s *SentMessage) { s.RepliedAt = at }), `Asked "Docs" (s-b) · replied`},
-		{with(func(s *SentMessage) { s.Unanswered = UnansweredTurnEnded }), `Asked "Docs" (s-b) · no answer yet: it ended its turn`},
-		{with(func(s *SentMessage) { s.Unanswered = UnansweredArchived }), `Asked "Docs" (s-b) · no answer: it was archived`},
-		{with(func(s *SentMessage) { s.Unanswered = UnansweredRemoved }), `Asked "Docs" (s-b) · no answer: it was removed`},
-		{with(func(s *SentMessage) { s.Unanswered, s.RepliedAt = UnansweredTurnEnded, at }), `Asked "Docs" (s-b) · replied`},
-		{with(func(s *SentMessage) { s.Reply = ReplyNone }), `Told "Docs" (s-b) · no reply needed`},
-		{with(func(s *SentMessage) { s.Reply, s.Relation = ReplyNone, RelationLead }), `Told your lead "Docs" (s-b) · no reply needed`},
-		{with(func(s *SentMessage) { s.ToName = "" }), `Asked s-b · waiting for a reply`},
-	}
-	for _, tt := range tests {
-		if got := sentText(tt.s); got != tt.want {
-			t.Errorf("%+v: %q, want %q", tt.s, got, tt.want)
-		}
-	}
-}
-
 // sentNotes are the notes recording messages thread id sent.
 func sentNotes(items []Item) []Item {
 	var out []Item

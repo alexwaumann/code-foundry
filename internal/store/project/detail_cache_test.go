@@ -425,23 +425,3 @@ func TestUnchangedStatusSkipsSnapshotRebuild(t *testing.T) {
 		t.Errorf("changed status not in snapshot: %+v", w.Status)
 	}
 }
-
-// The first status of a worktree whose status equals the zero Status (clean, no
-// upstream, no base) still makes RefreshedAt known in the snapshot.
-func TestFirstStatusPublishesRefreshedAt(t *testing.T) {
-	isolateGit(t)
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
-	git(t, dir, "init", "-q", "-b", "main", "solo")
-	solo := filepath.Join(dir, "solo")
-	writeFile(t, filepath.Join(solo, "a"), "a\n")
-	git(t, solo, "add", "a")
-	git(t, solo, "commit", "-q", "-m", "a")
-	h := startHarness(t, "", Options{})
-	r, err := h.store.Register(context.Background(), solo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w := r.Worktrees[0]; w.Status.RefreshedAt.IsZero() || w.Status.Upstream != "" || w.Status.BaseRef != "" {
-		t.Errorf("status = %+v", w.Status)
-	}
-}

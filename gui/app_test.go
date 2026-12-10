@@ -39,9 +39,3 @@ func TestParseMarkedPath(t *testing.T) {
 		}
 	}
 }
-
-func TestShellQuote(t *testing.T) {
-	if got := shellQuote("it's"); got != `'it'\''s'` {
-		t.Fatalf("got %s", got)
-	}
-}

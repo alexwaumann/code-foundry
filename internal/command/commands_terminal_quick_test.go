@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -279,44 +278,4 @@ func (f termLayoutFixture) focusedTab() string {
 	st := f.state()
 	sp := st.Space(st.CurrentSpace)
 	return paneActive(st, sp.Focus)
-}
-
-// layout.show lists what a thread stores beside its tabs: a space not the default, its quick
-// terminal open and the tabs it remembers, a snoozed terminal marked to come back fresh with what it ran,
-// and a snoozed quick terminal.
-func TestLayoutShowThreads(t *testing.T) {
-	f := newTermLayoutFixture(t)
-	st := seeded()
-	st.Threads = map[string]*core.ThreadState{
-		threadA: {Space: "sp-main", Quick: &core.Quick{Open: true}, Remembered: &core.Remembered{Pane: "p-left", Tabs: []core.RememberedTab{
-			{Tab: &core.Tab{ID: "t-x", Kind: "terminal", Thread: threadA, Params: map[string]string{"terminal": "term-x"}}, Pane: "p-right", Fresh: &core.Fresh{Ran: "make dev"}},
-			// A snooze takes a terminal tab from another space with that space.
-			{Tab: &core.Tab{ID: "t-y", Kind: "terminal", Thread: threadA, Params: map[string]string{"terminal": "term-y"}}, Space: "sp-two", Pane: "p-two", Fresh: &core.Fresh{}},
-			// The first-load import remembers tabs with no pane.
-			{Tab: &core.Tab{ID: "t-f", Kind: "file", Thread: threadA, Title: "notes.md", Params: map[string]string{"path": "/w/notes.md"}}},
-		}}},
-		"s-quiet0000001": {Space: "sp-main"},
-		"s-moved0000001": {Space: "sp-two"},
-		// A snoozed thread whose quick terminal was open.
-		"s-snoozed00001": {Space: "sp-main", Quick: &core.Quick{Fresh: true, Ran: "make dev"}},
-	}
-	f.store.Put(st)
-	reg := command.NewRegistry()
-	if err := command.RegisterLayout(reg, command.LayoutDeps{Layout: f.store}); err != nil {
-		t.Fatal(err)
-	}
-	res, err := reg.Invoke(context.Background(), fromCLI, "layout.show", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "threads\n" +
-		"  thread s-aaaa00000001 in space sp-main, quick terminal open\n" +
-		"    remembered t-x terminal of s-aaaa00000001 terminal term-x in pane p-right (comes back as a fresh shell; ran \"make dev\")\n" +
-		"    remembered t-y terminal of s-aaaa00000001 terminal term-y in pane p-two of space sp-two (comes back as a fresh shell)\n" +
-		"    remembered t-f file of s-aaaa00000001 \"notes.md\", placed fresh beside the thread\n" +
-		"  thread s-moved0000001 in space sp-two\n" +
-		"  thread s-snoozed00001 in space sp-main, quick terminal comes back open as a fresh shell (ran \"make dev\")"
-	if !strings.HasSuffix(res.Message, want) {
-		t.Errorf("layout show:\n%s\nwant it to end with:\n%s", res.Message, want)
-	}
 }

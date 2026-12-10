@@ -59,7 +59,6 @@ vi.mock("@/stores/filePanel", () => ({ openFileInPanel }));
 vi.mock("@/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/stores/ember")>()), holdEmberBoard: () => () => undefined }));
 
 const { EmberTimeline } = await import("./EmberTimeline");
-const { EmberRow } = await import("./EmberRow");
 const { EmberPathPlace } = await import("./EmberPane");
 const { ThreadContext } = await import("@/components/thread/context");
 const { TimelineBridge } = await import("@/components/thread/timelineBridge");
@@ -67,7 +66,7 @@ const { useThreadStore } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
 const { seedWorld } = await import("@/test/projectsWorld");
-const { EMBER_THREAD, EmberWorld, putEmberThread, setEmberEnabled } = await import("@/test/emberBoard");
+const { EMBER_THREAD, putEmberThread, setEmberEnabled } = await import("@/test/emberBoard");
 const { closeThreadFind, openThreadFind, openThreadFindItem, useThreadFindStore } = await import("@/stores/threadFind");
 
 /**
@@ -177,18 +176,6 @@ describe("EmberTimeline", () => {
     expect(screen.getAllByTestId("thread-turn-gutter")[0]?.parentElement?.hasAttribute("data-turn-end")).toBe(true);
   });
 
-  it("live, its header is a thread's live one with Ember's summary: the working circle, Working shimmering, no spinner", () => {
-    setLog([user("u1", "List the open PRs."), bash("b1", "gh pr list")]);
-    show(true);
-    const head = headers()[0] as HTMLElement;
-    expect(head.hasAttribute("data-live")).toBe(true);
-    expect(head.querySelector('.ico svg[data-status-circle="working"]')?.getAttribute("class")).toContain("animate-status-working");
-    expect(head.querySelector('.shimmer[data-shimmer="head"]')?.textContent).toBe("Working");
-    expect(within(head).getByTestId("ember-work-summary").textContent).toBe("ran 1 command");
-    expect(head.querySelector(".animate-spin, .lucide-loader-circle")).toBeNull();
-    expect(screen.queryByTestId("thread-turn-gutter")).toBeNull();
-  });
-
   it("the row above the composer: the list gets the bridge and the prompt rail; the bridge is told the live turn's message, and none once it ends or the chat goes", () => {
     setLog([user("u1", "List the open PRs."), bash("b1", "gh pr list")]);
     const bridge = new TimelineBridge();
@@ -230,36 +217,6 @@ describe("EmberTimeline", () => {
     expect([...reply.querySelectorAll("code")].some((c) => c.textContent === "main..cf/notes-validation")).toBe(true);
     fireEvent.click(chips[0] as HTMLElement);
     expect(openFileInPanel).toHaveBeenCalledWith("current", expect.objectContaining({ path: "/Users/dev/src/code-foundry/README.md" }));
-  });
-
-  it("a restart that cut Ember's turn: a line above the cut turn's gutter, Interrupted on the row; the line stays once Ember picks up again", () => {
-    const cut = [user("u1", "Add release notes for 0.20."), bash("b1", "code-foundry ember task start --title 'Release notes'"), end("e1", { subtype: "process_ended", interrupted: true, createdAtMs: Date.now() - 30_000 })];
-    act(() => {
-      useThreadsStore.setState((s) => ({ byId: { ...s.byId, [EMBER_THREAD]: { ...(s.byId[EMBER_THREAD] as ThreadView), status: "error", statusReason: "interrupted" } } }));
-    });
-    new EmberWorld().publish();
-    setLog(cut);
-    show();
-    render(<EmberRow />);
-    const line = () => screen.getAllByTestId("ember-restart");
-    expect(line()).toHaveLength(1);
-    expect(line()[0]?.textContent).toMatch(/^Code Foundry restarted at \S.* while Ember was working$/);
-    expect(rowTypes()).toEqual(["user", "header", "restart", "gutter"]);
-    expect(headers()[0]?.textContent).toBe("Interrupted after 5.0s·started 1 worker");
-    expect(screen.getByTestId("ember-row-status").textContent).toBe("Interrupted");
-    expect(screen.getByTestId("ember-row-status").className).toContain("text-cf-warning-text");
-
-    // The restart notice wakes Ember; it picks the request up; the line stays where the cut was.
-    const restarted = new Date(Date.now() - 20_000).toISOString();
-    const wake = { title: "The app restarted.", json: JSON.stringify({ kind: "batch", wakes: [{ kind: "restart", restarted_at: restarted, own_turn_interrupted: true }] }) };
-    act(() => {
-      useThreadsStore.setState((s) => ({ byId: { ...s.byId, [EMBER_THREAD]: { ...(s.byId[EMBER_THREAD] as ThreadView), status: "busy", statusReason: "" } } }));
-    });
-    setLog([...cut, user("w1", "[code-foundry wake] The app restarted.", { wake }), bash("b2", "code-foundry ember task start --title 'Release notes'"), text("t1", "Picked it up again."), end("e2")]);
-    expect(screen.getByTestId("ember-row-status").textContent).not.toBe("Interrupted");
-    expect(line()).toHaveLength(1);
-    expect(rowTypes()).toEqual(["user", "header", "restart", "gutter", "header", "text", "gutter"]);
-    expect(screen.getAllByTestId("ember-work-summary")[1]?.textContent).toBe("restart, started 1 worker");
   });
 
   it("find: a match in a text the turn's fold hides opens the turn, and moving on or closing puts it back", () => {

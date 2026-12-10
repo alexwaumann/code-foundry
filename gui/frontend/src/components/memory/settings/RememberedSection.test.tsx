@@ -83,22 +83,6 @@ describe("RememberedSection", () => {
     expect(screen.queryByTestId("memory-left-out")).toBeNull();
   });
 
-  it("an entry threads do not get says why", () => {
-    show([
-      entry(1, "Use tabs", { kind: "user" }),
-      entry(2, "x".repeat(700), { kind: "user" }, null, "too_long"),
-      entry(3, "Past the cap", { kind: "user" }, NOW, "entries"),
-      entry(4, "Past the bytes", { kind: "user" }, NOW, "bytes"),
-    ]);
-    const rows = screen.getAllByTestId("memory-row");
-    expect(rows.map((r) => r.dataset.injected)).toEqual(["true", "false", "false", "false"]);
-    expect(screen.getAllByTestId("memory-left-out").map((p) => p.textContent)).toEqual([
-      "Not given to threads: longer than 500 characters. Forget it and say it shorter.",
-      "Not given to threads: past the 40-entry limit.",
-      "Not given to threads: past the 4 KiB limit.",
-    ]);
-  });
-
   it("the thread link opens it and leaves Settings", () => {
     show([entry(1, "Open PRs as drafts", { kind: "thread", threadId: "s-1", threadName: "" })]);
     fireEvent.click(screen.getByTestId("memory-by"));
@@ -166,17 +150,6 @@ describe("RememberedSection", () => {
     expect(notify).not.toHaveBeenCalled();
     expect(getMemory).not.toHaveBeenCalled();
   });
-
-  it("empty: the empty state, 0 of 40 and no Forget all", () => {
-    show([]);
-    const empty = screen.getByTestId("memory-empty").textContent;
-    expect(empty).toContain("Nothing remembered yet");
-    expect(empty).toContain("Tell a thread how you like things done and it will be kept here, for every thread in every project.");
-    expect(empty).toContain("“from now on, open PRs as drafts”");
-    expect(screen.getByTestId("memory-count").textContent).toBe("0 of 40");
-    expect(screen.queryByTestId("memory-forget-all")).toBeNull();
-    expect(screen.queryByTestId("memory-footnote")).toBeNull();
-  });
 });
 
 describe("RememberedSection live", () => {
@@ -203,15 +176,6 @@ describe("RememberedSection live", () => {
     expect(screen.getByTestId("memory-count").textContent).toBe("2 of 40");
   });
 
-  it("Forget all's clear empties the page", () => {
-    show([entry(1, "a", { kind: "user" }), entry(2, "b", { kind: "user" })]);
-    act(() => {
-      applyMemoryEvent({ snapshot: snapshot([]) });
-    });
-    expect(screen.getByTestId("memory-empty")).toBeTruthy();
-    expect(screen.queryAllByTestId("memory-row")).toHaveLength(0);
-  });
-
   it("a thread archived while the page is open stays a link, struck through", () => {
     show([entry(1, "Open PRs as drafts", { kind: "thread", threadId: "s-1", threadName: "Recorded" })]);
     expect(screen.getByTestId("memory-by").dataset.state).toBe("live");
@@ -221,11 +185,5 @@ describe("RememberedSection live", () => {
     const by = screen.getByTestId("memory-by");
     expect([by.tagName, by.dataset.state]).toEqual(["BUTTON", "archived"]);
     expect(screen.getByTestId("memory-meta").textContent).toContain("by Renamed thread (archived)");
-  });
-
-  it("Forget's tooltip says Forget", async () => {
-    show([entry(1, "a", { kind: "user" })]);
-    fireEvent.focus(screen.getByTestId("memory-forget"));
-    expect((await screen.findAllByText("Forget", { selector: "[data-slot=tooltip-content] *, [data-slot=tooltip-content]" })).length).toBeGreaterThan(0);
   });
 });

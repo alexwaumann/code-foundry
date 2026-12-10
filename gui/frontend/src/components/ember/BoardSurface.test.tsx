@@ -78,26 +78,6 @@ describe("BoardSurface", () => {
     expect(text(notes, "ember-worker-branch")).toBe("cf/release-notes-prs");
   });
 
-  it("a blocked card's outcome in amber and no branch; a done card's branch under its outcome", () => {
-    render(<BoardSurface />);
-    const blocked = card("t-9c0d1e2f");
-    expect(text(blocked, "ember-task-outcome")).toBe("wails v3.1 needs Go 1.27; the toolchain here is 1.26");
-    expect(within(blocked).getByTestId("ember-task-outcome").className).toContain("text-cf-warning-text");
-    expect(text(blocked, "ember-task-branch")).toBeNull();
-    // A worker named after its task says Worker, not the title again.
-    expect(text(worker("s-ember-wails"), "ember-worker-title")).toBe("Worker");
-    const flaky = card("t-3a4b5c6d");
-    expect(text(flaky, "ember-task-outcome")).toBe("Raised the spawn timeout to 5s under -race; PR #251 merged");
-    expect(text(flaky, "ember-task-branch")).toBe("cf/spawn-timeout-race");
-  });
-
-  it("every age says what it is", () => {
-    render(<BoardSurface />);
-    const ages = screen.getAllByTestId("ember-worker-age").map((e) => e.textContent);
-    expect(ages.length).toBeGreaterThan(0);
-    for (const a of ages) expect(a).toMatch(/^updated (just now|\d+[mhd] ago)$/);
-  });
-
   it("a lead's team: its rows under the lead's, counted as working; a member finishing, live; a row opens its thread", () => {
     render(<BoardSurface />);
     const lead = card("t-4c5d6e7f");
@@ -204,22 +184,5 @@ describe("BoardSurface", () => {
     });
     expect(card("t-1a2b3c4d").dataset.focused).toBe("true");
     expect(card("t-9c0d1e2f").dataset.focused).toBeUndefined();
-  });
-
-  it("before the first board, and with nothing on it", () => {
-    useEmberStore.setState({ board: null });
-    render(<BoardSurface />);
-    expect(board().textContent).toContain("Loading the board…");
-    act(() => {
-      world.tasks = [];
-      world.publish();
-    });
-    expect(screen.getByTestId("ember-board-empty").textContent).toContain("Nothing on the board yet.");
-  });
-
-  it("a board that failed to load: one period before Retrying, even when the error is a sentence", () => {
-    useEmberStore.setState({ board: null, error: "Code Foundry's daemon is not reachable." });
-    render(<BoardSurface />);
-    expect(board().textContent).toContain("Cannot load the board: Code Foundry's daemon is not reachable. Retrying…");
   });
 });

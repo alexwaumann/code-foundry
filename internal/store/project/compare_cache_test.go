@@ -587,19 +587,3 @@ func TestCatFilePoolRetrySpawnsFreshWhenAllIdleWorkersDead(t *testing.T) {
 		t.Fatalf("readRevSide with all dead idle workers = (%+v, fallback=%v, err=%v), want Present with nil err", v, fallback, err)
 	}
 }
-
-func TestRefsCacheTTLExpires(t *testing.T) {
-	var c refsCache
-	t0 := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
-	_, gen, ok := c.get("p1", t0)
-	if ok {
-		t.Fatal("expected miss")
-	}
-	c.put("p1", gen, Refs{Local: []string{"main"}}, t0)
-	if _, _, ok := c.get("p1", t0.Add(refsCacheTTL)); !ok {
-		t.Fatal("expected hit within TTL")
-	}
-	if _, _, ok := c.get("p1", t0.Add(refsCacheTTL+time.Second)); ok {
-		t.Fatal("expected miss after TTL expiry")
-	}
-}

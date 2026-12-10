@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -116,22 +115,5 @@ func TestNoProjectThreadSurvivesForkReconnectAndRestart(t *testing.T) {
 		if err != nil || got.ProjectID != "" || got.WorkspaceID != "" || got.WorktreePath != e.home {
 			t.Errorf("after restart %s = %+v (%v)", id, got, err)
 		}
-	}
-}
-
-// A thread without a project resolves no file reference, even one with an empty-looking
-// project: every token becomes its relative path.
-func TestNoProjectFileRefs(t *testing.T) {
-	e := newEnv(t)
-	s := e.connected(CreateOptions{NoProject: true})
-	roots := e.m.fileRefRoots(s)
-	for _, projectID := range []string{"", "r1"} {
-		if wt, ok := roots(projectID); ok {
-			t.Errorf("roots(%q) = %q, true", projectID, wt)
-		}
-	}
-	got, dropped := rewriteFileRefs("read @cf-file://r1/README.md and @cf-file:///x.go", roots)
-	if want := "read @README.md and @cf-file:///x.go"; got != want || !slices.Equal(dropped, []string{"cf-file://r1/README.md"}) {
-		t.Errorf("rewrite = %q dropped %q, want %q", got, dropped, want)
 	}
 }

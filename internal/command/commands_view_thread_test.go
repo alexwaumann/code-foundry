@@ -19,10 +19,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 )
 
-// retiredVerbs are the classic window's side and bottom panel verbs, gone with it
-// (docs/notes/shell-22-retire-verbs.md).
-var retiredVerbs = []string{"view.panel.toggle", "view.panel.expand", "view.panel.new-tab", "view.panel.split", "view.bottom.toggle"}
-
 // richThread can show every surface: placed in a workspace and a worktree, with a
 // linked pull request, a subagent run and a creator.
 func richThread() *v1.Thread {
@@ -178,22 +174,6 @@ func sameIntents(t *testing.T, got, want []*v1.UiIntent) {
 	}
 }
 
-// The classic side and bottom panel verbs are gone: unknown commands, from the CLI and the app.
-func TestRetiredPanelVerbs(t *testing.T) {
-	reg, emit := panelRegistry(t, &commandtest.Thread{Current: richThread()})
-	for _, verb := range retiredVerbs {
-		if _, ok := reg.Get(verb); ok {
-			t.Errorf("%s is still registered", verb)
-		}
-		for _, uctx := range []command.Context{{}, {ActiveThreadID: "s-aaaaaaaaaaa1"}, {ActiveThreadID: "s-aaaaaaaaaaa1", ActiveView: "thread"}} {
-			if _, err := reg.Invoke(context.Background(), uctx, verb, nil); !errors.Is(err, command.ErrUnknownCommand) {
-				t.Errorf("%s from %+v: err = %v, want ErrUnknownCommand", verb, uctx, err)
-			}
-		}
-	}
-	openedNothing(t, reg, emit)
-}
-
 // view.open.mcp and its alias, from the app and the CLI: the tab of the thread --thread names
 // (the app's selected thread, the CLI's own), and no intent. --focus takes the user there.
 func TestItemVerbThreadScope(t *testing.T) {
@@ -329,26 +309,6 @@ func TestPageVerbs(t *testing.T) {
 					t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 				}
 			})
-		}
-	}
-}
-
-// The window actions that are no page answer from the CLI too (they printed nothing).
-func TestWindowActionsSayWhereTheyWent(t *testing.T) {
-	for _, verb := range []string{"view.back", "view.forward", "thread.previous", "thread.next"} {
-		for _, windows := range []int{0, 2} {
-			reg, _ := panelRegistryWith(t, &commandtest.Thread{}, panelDeps{windows: windows})
-			res, err := reg.Invoke(context.Background(), command.Context{}, verb, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := command.NoWindowMessage
-			if windows > 0 {
-				want = "windows=2"
-			}
-			if res.Message != want {
-				t.Errorf("%s with %d windows: message = %q, want %q", verb, windows, res.Message, want)
-			}
 		}
 	}
 }

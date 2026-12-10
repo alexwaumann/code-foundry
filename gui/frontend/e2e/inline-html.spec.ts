@@ -6,7 +6,6 @@ import { paneWith } from "./shell-surfaces";
  * Inline pages (code-foundry view.inline; docs/notes/inline-html.md) over the mock's
  * scripted thread in its "html" state (mock/thread.ts): a working turn showing
  * docs/hello.html (themed, asks for its height with cf:resize) and docs/gone.html (missing).
- * SHOTS=<dir> saves screenshots of the live and expanded block in both schemes.
  */
 
 test.beforeEach(async () => {
@@ -17,17 +16,6 @@ test.beforeEach(async () => {
 
 const items = (page: Page) => page.getByTestId("thread-html");
 const hello = (page: Page) => items(page).filter({ hasText: "hello.html" });
-
-const shots = process.env.SHOTS;
-async function shot(page: Page, name: string): Promise<void> {
-  if (!shots) return;
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(300);
-    await page.getByTestId("thread-pane").screenshot({ path: `${shots}/${name}-${scheme}.png` });
-  }
-  await page.emulateMedia({ colorScheme: null });
-}
 
 async function openHtmlThread(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 900 });
@@ -62,7 +50,6 @@ test("an inline page renders in its card, follows cf:resize, and its frame runs 
   // The page paints with the published theme (/cf/theme.css), not the frame's white.
   const bg = await doc.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(bg).not.toBe("rgb(255, 255, 255)");
-  await shot(page, "inline-html-live");
 });
 
 // Source swapping the frame for the file's code and back: unit-tested in
@@ -107,7 +94,6 @@ test("expand shows the page over the thread pane's body only; the sidebar and th
   const close = box.getByTestId("thread-html-close");
   await expect(close).toBeVisible();
   await expect(close).toBeFocused();
-  await shot(page, "inline-html-expanded");
   // The pane beside takes clicks while the modal is up.
   await side.getByRole("tab").first().click();
   await expect(box).toBeVisible();
@@ -146,11 +132,9 @@ test("the open page is kept per thread: the sidebar works while it is up, and it
   await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toBeVisible();
   await expect(items(page)).toHaveCount(0);
   await expect(box).toHaveCount(0);
-  await shot(page, "inline-html-away");
   await row(page, "s:s-r1").click();
   await expect(box).toBeVisible();
   await expect(box.frameLocator('[data-testid="thread-html-lightbox-frame"]').locator("#hello")).toHaveText("Hello");
-  await shot(page, "inline-html-back");
 });
 
 /** The html-idle state: three pages shown after a finished turn, outside any (mock/thread.ts). */
@@ -204,13 +188,3 @@ test("a page's prefers-color-scheme is the app's scheme, not the system's", asyn
 // title: src/stores/filePanel.test.ts), and the turn's fold never touching a page (only its row
 // closes and opens the card; leaving the thread forgets that): unit-tested in
 // src/components/thread/InlineHtml.test.tsx and rows.test.tsx.
-
-/** SHOTS=<dir>: a finished turn's cards, open under its fold. */
-test("the folded turn's open cards (screenshot)", async ({ page }) => {
-  test.skip(!shots, "SHOTS=<dir> only");
-  await openHtmlThread(page);
-  await mockPost("thread/finish");
-  await expect(page.locator('[data-testid="thread-turn-header"][data-folded]')).toHaveCount(1);
-  await expect(page.getByTestId("thread-html-card")).toHaveCount(2);
-  await shot(page, "folded-open");
-});

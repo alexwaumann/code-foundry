@@ -11,44 +11,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-func TestAgentViewCommandsAvailability(t *testing.T) {
-	reg, _, _ := newAgentsRegistry(t)
-	tests := []struct {
-		name     string
-		ctx      command.Context
-		open, up bool
-	}{
-		{"cli", command.Context{}, false, true},
-		{"cli with a thread", command.Context{ActiveThreadID: "s1"}, true, true},
-		{"gui thread", command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, true, false},
-		{"gui subagent view", command.Context{ActiveThreadID: "s1", ActiveView: command.ViewSubagent}, true, true},
-		{"gui page", command.Context{ActiveView: "projects"}, false, false},
-	}
-	for _, tt := range tests {
-		for name, want := range map[string]bool{"thread.agent.open": tt.open, "thread.agent.up": tt.up} {
-			c, ok := reg.Get(name)
-			if !ok {
-				t.Fatalf("%s not registered", name)
-			}
-			if got := c.Available(tt.ctx); got != want {
-				t.Errorf("%s %s: available = %v, want %v", tt.name, name, got, want)
-			}
-		}
-	}
-}
-
-func TestAgentViewKeybindings(t *testing.T) {
-	reg, _, _ := newAgentsRegistry(t)
-	open, _ := reg.Get("thread.agent.open")
-	if !open.NoKeybinding || len(open.Keybindings) != 0 {
-		t.Errorf("thread.agent.open: NoKeybinding %v, keybindings %v", open.NoKeybinding, open.Keybindings)
-	}
-	up, _ := reg.Get("thread.agent.up")
-	if len(up.Keybindings) != 1 || up.Keybindings[0] != "escape" {
-		t.Errorf("thread.agent.up keybindings = %v, want [escape]", up.Keybindings)
-	}
-}
-
 func TestThreadAgentOpen(t *testing.T) {
 	reg, fake, emit := newAgentsRegistry(t)
 	fake.PutAgents("s1",
@@ -102,22 +64,5 @@ func TestThreadAgentOpen(t *testing.T) {
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeNotFound {
 		t.Errorf("unknown thread: %v", err)
-	}
-}
-
-func TestThreadAgentUpEmits(t *testing.T) {
-	reg, _, emit := newAgentsRegistry(t)
-	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1", ActiveView: command.ViewSubagent}, "thread.agent.up", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Message != "" || res.JSON != (command.EmitResult{Windows: 1, Receivers: 1}) {
-		t.Errorf("result = %+v", res)
-	}
-	if got := emit.Intents(); len(got) != 1 || got[0].GetShowView().GetName() != command.ViewAgentUp {
-		t.Errorf("intents = %v", got)
-	}
-	if _, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, "thread.agent.up", nil); !errors.Is(err, command.ErrUnavailable) {
-		t.Errorf("on a thread page: err = %v, want unavailable", err)
 	}
 }

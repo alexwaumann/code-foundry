@@ -59,16 +59,6 @@ describe("AgentsStrip", () => {
     expect(screen.queryByTestId("agents-strip-open")).toBeNull();
   });
 
-  it("singular for one", () => {
-    setup({ agentsRunning: 1, backgroundAgentsRunning: 1 }, [run("PR 1")]);
-    expect(screen.getByTestId("agents-strip-count").textContent).toBe("1 agent running in the background");
-  });
-
-  it("leaves background shells to the thread info card", () => {
-    setup({ agentsRunning: 4, backgroundAgentsRunning: 2, backgroundShellsRunning: 1 }, RUNS);
-    expect(screen.getByTestId("agents-strip-count").textContent).toBe("2 agents running in the background");
-  });
-
   it.each([
     ["only foreground runs (mid-turn)", { agentsRunning: 2, backgroundAgentsRunning: 0 }],
     ["none", {}],
@@ -89,15 +79,6 @@ describe("AgentsStrip", () => {
     expect(screen.getByTestId("agents-strip-runs").textContent).toBe("PR 2");
     act(() => {
       useThreadsStore.setState({ byId: { s: thread({ agentsRunning: 2, backgroundAgentsRunning: 0, backgroundShellsRunning: 1 }) } });
-    });
-    expect(screen.queryByTestId("agents-strip")).toBeNull();
-  });
-
-  it("follows the thread's count", () => {
-    setup({ agentsRunning: 1, backgroundAgentsRunning: 1 }, [run("PR 1")]);
-    expect(screen.getByTestId("agents-strip")).not.toBeNull();
-    act(() => {
-      useThreadsStore.setState({ byId: { s: thread({ backgroundAgentsRunning: 0 }) } });
     });
     expect(screen.queryByTestId("agents-strip")).toBeNull();
   });

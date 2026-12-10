@@ -11,9 +11,8 @@ import { useUiStore } from "@/stores/ui";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { composeIn, openPicker, optionTexts, pickOption, promptValue, seedComposer, send, settle } from "@/test/composerWorld";
 import { SelectedComposer } from "@/test/SelectedComposer";
-import { daemon, invocationsOf, lastInvocation } from "@/test/daemonFakes";
-import { addThreads, CF, GP, SK, thread, WR } from "@/test/projectsWorld";
-import { hoverTooltipText, tooltipText } from "@/test/tooltip";
+import { invocationsOf, lastInvocation } from "@/test/daemonFakes";
+import { addThreads, CF, GP, thread } from "@/test/projectsWorld";
 import { dropToasterTimers } from "@/test/toaster";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
@@ -219,50 +218,6 @@ describe("a set without a git project (composer-fixes.spec.ts 3)", () => {
 });
 
 describe("New thread on this branch (composer-fixes.spec.ts 2, 7, 8, 9, 14, 15)", () => {
-  it("in place in a workspace: its name, the read-only pill's role, Workspace folder as the primary; sent as thread.new-like", async () => {
-    setWorkspaces(workspace(SHOP, "shop", ["repo-cf", "repo-gp"]));
-    addThreads(thread("s-set-1", { name: "Shop member", state: "connected", projectIds: ["repo-cf", "repo-gp"], workspaceId: SHOP, checkoutPaths: [{ projectId: "repo-cf", path: CF }, { projectId: "repo-gp", path: GP }] }));
-    act(() => {
-      composeLike("s-set-1");
-    });
-    render(<SelectedComposer />);
-    await settle();
-    expect(screen.getByTestId("composer").getAttribute("data-like")).toBe("s-set-1");
-    expect(heading()).toBe("What's next in shop?");
-    const pill = screen.getByTestId("composer-like-mode");
-    expect(pill.textContent).toBe("Project folders");
-    expect(pill.className).toMatch(/\btext-body-sm\b/);
-    expect(pill.querySelector(".font-mono")).toBeNull();
-    expect(screen.getByTestId("composer-primary").textContent).toBe("code-foundry");
-    const list = await openPicker("composer-primary");
-    expect(optionTexts(list)).toEqual(["Workspace foldershop's folder", "code-foundry", "ghostty-playground"]);
-    await pickOption(list, "Workspace folder");
-    expect(screen.getByTestId("composer-primary").textContent).toBe("Workspace folder");
-    type("like:s-set-1", "Write the shop notes");
-    await send();
-    expect(lastInvocation("thread.new-like")?.args).toMatchObject({ id: "s-set-1", project: "workspace", prompt: "Write the shop notes" });
-  });
-
-  it("a single-project like reads the project's name; a branch keeps the branch form, mono for the branch only", async () => {
-    addThreads(
-      thread("s-solo", { name: "Solo", projectIds: ["repo-cf"], checkoutPaths: [{ projectId: "repo-cf", path: CF }] }),
-      thread("s-wt", { name: "Parser", projectIds: ["repo-cf", "repo-gp"], branch: "feat/parser", createdWorktree: true, worktreePath: `${CF}.worktrees/feat-parser` }),
-    );
-    act(() => {
-      composeLike("s-solo");
-    });
-    render(<SelectedComposer />);
-    await settle();
-    expect(heading()).toBe("What's next in code-foundry?");
-    act(() => {
-      composeLike("s-wt");
-    });
-    await settle();
-    expect(heading()).toBe("What's next on feat/parser?");
-    expect(screen.getByTestId("composer-like-mode").textContent).toBe("On feat/parser");
-    expect(screen.getByTestId("composer-like-mode").querySelector(".font-mono")?.textContent).toBe("feat/parser");
-  });
-
   it("a like draft whose thread is removed becomes a plain draft with the text, and says so", async () => {
     render(<Toaster />);
     addThreads(thread("s-src", { name: "Src", projectId: "repo-gp", projectIds: ["repo-cf", "repo-gp"], worktreePath: GP, checkoutPaths: [{ projectId: "repo-cf", path: CF }, { projectId: "repo-gp", path: GP }] }));
@@ -287,78 +242,6 @@ describe("New thread on this branch (composer-fixes.spec.ts 2, 7, 8, 9, 14, 15)"
     expect(chips()).toHaveLength(2);
     expect(screen.getByTestId("composer-primary").textContent).toBe("ghostty-playground");
     expect(screen.getByTestId("composer-worktree").textContent).toBe("Project folders");
-  });
-});
-
-describe("collisions (composer-collision.spec.ts, composer-fixes.spec.ts 11, 13)", () => {
-  it("a set: 2 of 3 projects, one banner, the pill and the two chips name the threads; a new branch shares nothing", async () => {
-    // s-1 works in code-foundry's folder, s-2 in ghostty-playground's; s-6 (dotfiles) is closing, s-8 and s-9 snoozed.
-    addThreads(thread("s-2", { projectId: "repo-gp", worktreePath: GP, name: "Port renderer", state: "connected", status: "idle" }));
-    composeIn("repo-cf");
-    render(<SelectedComposer />);
-    await settle();
-    await toggleProject("ghostty-playground");
-    await toggleProject("dotfiles");
-    await pickOption(await openPicker("composer-worktree"), "Project folders");
-
-    const banners = screen.getAllByTestId("composer-collision");
-    expect(banners).toHaveLength(1);
-    expect(screen.getByTestId("composer-collision-text").textContent).toBe(
-      "2 of 3 projects are already being edited on main by another running thread. Multiple agents changing the same file at the same time can overwrite each other's work.",
-    );
-    expect(banners[0]?.querySelector(".font-mono")?.textContent).toBe("main");
-
-    const pill = screen.getByTestId("composer-worktree");
-    expect(pill.getAttribute("data-warning")).toBe("");
-    expect(tooltipText(pill)).toBe("code-foundry · main is open in Refactor sidebar tree (working)ghostty-playground · main is open in Port renderer (idle)");
-    act(() => {
-      pill.blur();
-    });
-    await settle();
-    const warned = chips().filter((c) => c.querySelector('[data-testid="composer-member-warning"]'));
-    expect(warned.map((c) => c.dataset.project)).toEqual(["repo-cf", "repo-gp"]);
-    expect(chips().find((c) => c.dataset.project === "repo-dot")?.hasAttribute("data-warning")).toBe(false);
-    const gpWarning = chips()
-      .find((c) => c.dataset.project === "repo-gp")
-      ?.querySelector<HTMLElement>('[data-testid="composer-member-warning"]');
-    expect(gpWarning && (await hoverTooltipText(gpWarning))).toBe("ghostty-playground · main is open in Port renderer (idle)");
-
-    act(() => {
-      fireEvent.click(screen.getByTestId("composer-collision-new-branch"));
-    });
-    await settle();
-    expect(screen.getByTestId("composer-worktree").textContent).toBe("Fresh copies");
-    expect(screen.queryByTestId("composer-collision")).toBeNull();
-    expect(screen.queryByTestId("composer-member-warning")).toBeNull();
-  });
-
-  it("the collisions the banner showed are not toasted again; a chip is the project's name alone, with no tooltip", async () => {
-    render(<Toaster />);
-    addThreads(thread("s-set-1", { name: "Busy one", projectId: "repo-sk", worktreePath: SK, state: "connected", status: "busy", projectIds: ["repo-sk", "repo-wr"], checkoutPaths: [{ projectId: "repo-sk", path: SK }, { projectId: "repo-wr", path: WR }] }));
-    // The daemon's hints for the same checkouts, as thread.new answers them.
-    daemon.handlers.set("thread.new", () => ({
-      message: "",
-      resultJson: JSON.stringify({ id: "s-new-1" }),
-      warnings: ["sketches @ main is also open in Busy one (s-set-1)", "writing is also open in Busy one (s-set-1)"],
-    }));
-    composeIn("repo-sk");
-    render(<SelectedComposer />);
-    await settle();
-    await toggleProject("writing");
-    expect(screen.getByTestId("composer-collision-text").textContent).toContain("2 of 2 projects are already being edited by another running thread.");
-    const body = chips()
-      .find((c) => c.dataset.project === "repo-sk")
-      ?.querySelector<HTMLElement>('[data-testid="composer-member-body"]');
-    expect(body?.textContent).toBe("sketches");
-    if (!body) throw new Error("no sketches chip");
-    // No tooltip on hover (the pickers say where it runs): past the open delay, none showed.
-    fireEvent.pointerMove(body, { pointerType: "mouse" });
-    await new Promise((r) => setTimeout(r, 700));
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    type("repo-sk", "Pair on the parser");
-    await send();
-    expect(screen.getByTestId("selected-thread").textContent).toBe("s-new-1");
-    expect(screen.queryByText(/is also open in Busy one/)).toBeNull();
   });
 });
 

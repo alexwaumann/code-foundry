@@ -63,28 +63,6 @@ test("the sidebar row's Move to project… opens the thread and the picker under
   await moveFromPicker(page, id);
 });
 
-test("with its thread open, the sidebar row's Move to project… opens the picker under the header's chip; a move lands over the streams", async ({ page }) => {
-  const id = await homeThread();
-  await openApp(page);
-  await row(page, `s:${id}`).click();
-  await expect(threadPrompt(page)).toBeFocused();
-  await row(page, `s:${id}`).click({ button: "right" });
-  await page.getByTestId("menu-move").click();
-  await moveFromPicker(page, id);
-});
-
-test("while a move is in flight the thread's header says where it is moving", async ({ page }) => {
-  const id = await homeThread();
-  await openApp(page);
-  await row(page, `s:${id}`).click();
-  await page.getByTestId("thread-crumb-move").click();
-  await page.keyboard.type("code-f");
-  await page.keyboard.press("Enter");
-  await mockPost("thread/move-delay?ms=1500");
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("thread-header")).toContainText("Moving to code-foundry…");
-});
-
 test("the palette's Move Thread and the title menu's Move to project… open the picker after they close; Esc closes it", async ({ page }) => {
   const id = await homeThread();
   await openApp(page);

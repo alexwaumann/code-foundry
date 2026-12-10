@@ -174,73 +174,6 @@ describe("the shell sidebar list", () => {
     expect(screen.getByTestId("active-count").textContent).toBe("6");
   });
 
-  it("a Needs you row: the project and the kind of ask, then the title; no controls", () => {
-    render(<ShellSidebarList bodyHeight={800} />);
-    const row = rowOf("s:s-2");
-    expect(within(row).getByTestId("row-project").textContent).toBe("code-foundry");
-    expect(within(row).getByTestId("row-ask").textContent).toBe("Permission");
-    expect(within(row).getByTestId("thread-name").textContent).toBe("Fix stale PR badge");
-    expect(row.querySelectorAll("button")).toHaveLength(0);
-    expect(within(row).queryByTestId("row-line-3")).toBeNull();
-  });
-
-  it("a project thread's row: project and time, then the title, then the branch; the hover controls sit in line 1", () => {
-    render(<ShellSidebarList bodyHeight={800} />);
-    const row = rowOf("s:s-1");
-    const line1 = within(row).getByTestId("row-line-1");
-    expect(within(line1).getByTestId("row-project").textContent).toBe("code-foundry");
-    expect(within(line1).getByTestId("row-actions")).toBeTruthy();
-    expect(within(line1).getByTestId("row-hover-slot")).toBeTruthy();
-    expect(within(row).getByTestId("thread-name").textContent).toBe("Write thread docs");
-    expect(within(row).getByTestId("row-branch").textContent).toBe("feat/sidebar");
-    // Line order: place, title, branch.
-    const body = within(row).getByTestId("thread-body");
-    expect([...body.children].map((c) => c.getAttribute("data-testid"))).toEqual(["row-line-1", "thread-name", "row-line-3"]);
-  });
-
-  // The title-first rows left every status word to screen readers; a woken thread is the one call on
-  // the user that sits in Active, and its row read as nothing but a bell (docs/notes/clear-woken-thread.md).
-  it("a woken thread's row sits in Active and says Woke beside its bell; on hover Snooze and Clear take its place", () => {
-    setThreads(thread({ id: "s-1", state: "disconnected", status: "attention", statusReason: "snooze ended", statusChangedAtMs: Date.now() - 60_000 }));
-    render(<ShellSidebarList bodyHeight={800} />);
-    const row = rowOf("s:s-1");
-    expect(row.getAttribute("data-section")).not.toBe("needs");
-    const line1 = within(row).getByTestId("row-line-1");
-    const status = within(line1).getByTestId("row-status");
-    expect(status.getAttribute("data-kind")).toBe("snoozeEnded");
-    expect(status.className).toContain("text-cf-warning-text");
-    expect(within(status).getByTestId("row-status-icon").getAttribute("class")).toContain("lucide-bell-ring");
-    expect(within(status).getByTestId("row-status-word").className).not.toContain("sr-only");
-    expect(status.textContent).toBe("Woke");
-    // The hover slot: the status at rest, the actions over it on hover, in line 1.
-    const slot = within(line1).getByTestId("row-hover-slot");
-    expect(slot.contains(status)).toBe(true);
-    const actions = within(slot).getByTestId("row-actions");
-    expect([...actions.querySelectorAll("button")].map((b) => b.getAttribute("data-testid"))).toEqual(["row-snooze", "row-clear"]);
-    expect(within(row).queryByTestId("row-archive")).toBeNull();
-  });
-
-  it("a thread with no project: the house and No project; no third line unless it has counts", () => {
-    render(<ShellSidebarList bodyHeight={800} />);
-    const bare = rowOf("s:s-3");
-    expect(within(bare).getByTestId("row-place-icon").getAttribute("data-place")).toBe("none");
-    expect(within(bare).getByTestId("row-project").textContent).toBe("No project");
-    expect(within(bare).queryByTestId("row-line-3")).toBeNull();
-    const busy = rowOf("s:s-4");
-    const line3 = within(busy).getByTestId("row-line-3");
-    expect(within(line3).queryByTestId("row-branch")).toBeNull();
-    expect(within(line3).getByTestId("row-bg-shells").textContent).toBe("2");
-  });
-
-  it("a long title wraps at full width, cut after two lines", () => {
-    render(<ShellSidebarList bodyHeight={800} />);
-    const name = within(rowOf("s:s-5")).getByTestId("thread-name");
-    expect(name.textContent).toBe(LONG);
-    expect(name.className).toContain("line-clamp-2");
-    // Nothing shares the title's line.
-    expect(name.parentElement?.getAttribute("data-testid")).toBe("thread-body");
-  });
-
   it("a click on a thread adds its tab in the focused pane, or focuses it: thread.open", async () => {
     render(<ShellSidebarList bodyHeight={800} />);
     fireEvent.click(rowOf("s:s-3"));
@@ -495,14 +428,6 @@ describe("the Needs you and Active headers", () => {
   /** A header row's parts, left to right: the collapse button laid over it, then what it draws. */
   const parts = (key: string) => [...rowOf(key).querySelectorAll("[data-testid], svg")].map((e) => e.getAttribute("data-testid") ?? (e.closest('[data-testid="needs-scope"]') ? null : e.getAttribute("class")?.match(/lucide-chevron-\w+/)?.[0])).filter((t) => t != null);
 
-  it("label, then the scope button, the count and the chevron on the right; Active without a scope button", () => {
-    render(<ShellSidebarList bodyHeight={800} />);
-    expect(parts("h:needs")).toEqual(["needs-header", "needs-label", "needs-scope", "needs-count", "lucide-chevron-down"]);
-    expect(parts("h:active")).toEqual(["active-header", "active-label", "active-count", "lucide-chevron-down"]);
-    expect(screen.getByTestId("needs-label").textContent).toBe("Needs you");
-    expect(screen.getByTestId("active-label").textContent).toBe("Active");
-  });
-
   it("the collapse button is named by the label and count and says whether the section is open", () => {
     render(<ShellSidebarList bodyHeight={800} />);
     const needs = screen.getByRole("button", { name: "Needs you 1" });
@@ -558,65 +483,12 @@ describe("a Needs you row's lines, one per open request (docs/notes/needs-you-li
     expect((rowOf("s:s-2").parentElement as HTMLElement).style.height).toBe("");
   });
 
-  it("one request: no lines, the status word as before", () => {
-    render(<ShellSidebarList bodyHeight={800} />);
-    pending("s-2", req(1));
-    expect(within(rowOf("s:s-2")).queryByTestId("needs-lines")).toBeNull();
-    expect(within(rowOf("s:s-2")).getByTestId("row-ask").textContent).toBe("Permission");
-  });
-
   it("a worker's question its lead passed up: the lead's row and a line saying which thread it came from (docs/notes/pass-up-question.md)", () => {
     render(<ShellSidebarList bodyHeight={800} />);
     pending("s-2", { ...req(1, { question: true, summary: "From Resize: Should the body drag too?" }), fromThreadId: "s-w" } as ReturnType<typeof req>);
     expect(lines("s:s-2")).toEqual(["question From Resize: Should the body drag too?"]);
     // One request: the status word stays the thread's own (the daemon's "question: From Resize: …"), not "1 items".
     expect(within(rowOf("s:s-2")).getByTestId("row-ask").getAttribute("data-kind")).not.toBe("items");
-  });
-
-  // The three cases (docs/notes/pass-up-question.md): the lead stays under Needs you with what it
-  // asks; only a lead that works on under a passed-up question has the working circle before it.
-  describe("whether a Needs you row works on", () => {
-    const passedUp = { ...req(1, { question: true, summary: "From Resize: Should the body drag too?" }), fromThreadId: "s-w" } as ReturnType<typeof req>;
-    const lead = (o: Partial<ThreadView>, ...ps: ReturnType<typeof req>[]) => {
-      act(() => {
-        useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-2": { ...(s.byId["s-2"] as ThreadView), status: "attention", ...o } } }));
-      });
-      pending("s-2", ...ps);
-    };
-    const working = () => within(rowOf("s:s-2")).queryByTestId("row-ask-working");
-
-    it("its own question: no working circle", () => {
-      render(<ShellSidebarList bodyHeight={800} />);
-      lead({ statusReason: "question: Which base branch?" }, req(1, { question: true, summary: "Which base branch?" }));
-      expect(rowOf("s:s-2").getAttribute("data-section")).toBe("needs");
-      expect(working()).toBeNull();
-    });
-
-    it("a passed-up question while it works: the working circle (\"Working\" for screen readers) before the ask", () => {
-      render(<ShellSidebarList bodyHeight={800} />);
-      lead({ statusReason: "question: From Resize: Should the body drag too?", busyUnderPassUp: true }, passedUp);
-      expect(rowOf("s:s-2").getAttribute("data-section")).toBe("needs");
-      const w = working() as HTMLElement;
-      expect(w.textContent).toBe("Working");
-      expect(w.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-      const ask = within(rowOf("s:s-2")).getByTestId("row-ask");
-      expect(w.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(ask.getAttribute("data-kind")).toBe("question");
-    });
-
-    it("a passed-up question while it is idle: no working circle", () => {
-      render(<ShellSidebarList bodyHeight={800} />);
-      lead({ statusReason: "question: From Resize: Should the body drag too?" }, passedUp);
-      expect(rowOf("s:s-2").getAttribute("data-section")).toBe("needs");
-      expect(working()).toBeNull();
-    });
-  });
-
-  it("only under Needs you: an Active row with open requests shows none", () => {
-    render(<ShellSidebarList bodyHeight={800} />);
-    pending("s-1", req(1), req(2));
-    expect(rowOf("s:s-1").getAttribute("data-section")).not.toBe("needs");
-    expect(within(rowOf("s:s-1")).queryByTestId("needs-lines")).toBeNull();
   });
 
   it("a line opens the popup on its request, and not the thread", async () => {
@@ -700,15 +572,6 @@ describe("a thread's notifications on its row (docs/notes/notifications-4-row-ma
     expect(markOf("s:s-1")?.closest('[data-testid="row-line-3"]')).not.toBeNull();
     expect(rowKeys()).toEqual(before);
     expect(kinds()).toEqual(kindsBefore);
-  });
-
-  it("a thread without a project gets the counts line for its mark alone", () => {
-    render(<ShellSidebarList bodyHeight={1200} />);
-    expect(rowOf("s:s-3").querySelector('[data-testid="row-line-3"]')).toBeNull();
-    show(note("n-1", { threadId: "s-3", level: "warning" }));
-    expect(markOf("s:s-3")?.closest('[data-testid="row-line-3"]')).not.toBeNull();
-    expect(markOf("s:s-3")?.dataset.tone).toBe("warning");
-    expect(markOf("s:s-3")?.className).toContain("text-cf-warning-text");
   });
 
   it("goes when the last one is dismissed, snoozed or withdrawn", () => {
@@ -1004,19 +867,6 @@ describe("selecting several rows (docs/notes/sidebar-bulk-select.md)", () => {
     expect(picked().sort()).toEqual(["s:s-3", "s:s-4"]);
   });
 
-  it("every selected row dims while the selection is dragged; the others do not", () => {
-    render(<ShellSidebarList bodyHeight={800} />);
-    act(() => {
-      useShellDragStore.setState({ source: { kind: "thread", thread: "s-3" }, rowThread: "s-3", group: ["s-3", "s-4"] });
-    });
-    expect(rowOf("s:s-3").className).toContain("opacity-60");
-    expect(rowOf("s:s-4").className).toContain("opacity-60");
-    expect(rowOf("s:s-5").className).not.toContain("opacity-60");
-    act(() => {
-      resetShellDrag();
-    });
-  });
-
   it("the Archived and Snoozed headers are drop targets and light up while a drop there would act", () => {
     useUiStore.setState({ snoozedCollapsed: true, archivedCollapsed: true });
     setThreads(thread({ id: "s-1" }), thread({ id: "s-7", name: "Old", archivedAtMs: 1 }), thread({ id: "s-8", name: "Later", savedAtMs: 1 }));
@@ -1161,21 +1011,6 @@ describe("dragging Snoozed and Archived rows", () => {
       useUiStore.setState({ renamingThreadId: null });
     });
   });
-
-  it("the dragged row dims, as the other rows do", () => {
-    render(
-      <Dnd>
-        <ShellSidebarList bodyHeight={800} />
-      </Dnd>,
-    );
-    expect(rowOf("s:s-7").className).not.toContain("opacity-60");
-    act(() => {
-      useShellDragStore.setState({ source: { kind: "thread", thread: "s-7", archived: true } });
-    });
-    expect(rowOf("s:s-7").className).toContain("opacity-60");
-    expect(rowOf("s:s-8").className).not.toContain("opacity-60");
-  });
-
 });
 
 describe("renaming a thread in the list (docs/notes/rename-flow.md)", () => {

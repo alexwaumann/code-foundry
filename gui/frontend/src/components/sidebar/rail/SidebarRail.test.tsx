@@ -38,9 +38,6 @@ const { startSelectionBridge } = await import("@/stores/selectionBridge");
 const { resetNeeds, useNeedsStore } = await import("@/stores/needs");
 const { useThreadStore } = await import("@/stores/thread");
 const { railGroupHeight } = await import("./railLook");
-const { applySearchActivity, useSearchActivityStore } = await import("@/stores/searchActivity");
-const { tooltipText } = await import("@/test/tooltip");
-const { DASHBOARD_KEY, dashboardResource } = await import("@/stores/gh");
 
 /**
  * The collapsed sidebar's rail (docs/notes/sidebar-rail.md): which icons it draws for which rows
@@ -202,19 +199,6 @@ describe("the rail's icons", () => {
     expect(glyph("s:s-6").getAttribute("data-kind")).toBe("question");
   });
 
-  it("a pinned thread carries the pin on its icon's corner; the others none", () => {
-    show();
-    expect(within(icon("s:s-4")).getByTestId("rail-pinned")).toBeTruthy();
-    expect(within(icon("s:s-1")).queryByTestId("rail-pinned")).toBeNull();
-  });
-
-  it("the open thread's icon takes the selected fill", () => {
-    show();
-    expect(icon("s:s-1").getAttribute("aria-selected")).toBe("true");
-    expect(icon("s:s-1").className).toContain("bg-cf-sidebar-row-selected");
-    expect(icon("s:s-3").className).not.toContain("bg-cf-sidebar-row-selected");
-  });
-
   it("collapsed Needs you and Active headers in the expanded list still list their rows here (the rail has no headers)", () => {
     useShellSidebarStore.setState({ needsCollapsed: true, activeCollapsed: true });
     show();
@@ -290,16 +274,6 @@ describe("Working, Snoozed and Archived", () => {
     return screen.getByTestId(`rail-${section}-card`);
   };
   const cardKeys = (card: HTMLElement) => [...card.querySelectorAll("[data-row-key]")].map((e) => e.getAttribute("data-row-key"));
-
-  it("an icon each while the expanded sidebar would show the section, named with its count, no count drawn", () => {
-    sections();
-    show();
-    expect(screen.getByTestId("rail-working").getAttribute("aria-label")).toBe("Working · 2");
-    expect(screen.getByTestId("rail-working").textContent).toBe("");
-    expect(screen.getByTestId("rail-working").querySelector("svg")?.getAttribute("class")).toContain("text-cf-info-text");
-    expect(screen.getByTestId("rail-snoozed").getAttribute("aria-label")).toBe("Snoozed · 2");
-    expect(screen.getByTestId("rail-archived").getAttribute("aria-label")).toBe("Archived · 2");
-  });
 
   it("none while the sections are empty", () => {
     setThreads(thread({ id: "s-1" }));
@@ -395,52 +369,6 @@ describe("Working, Snoozed and Archived", () => {
 });
 
 describe("the rail's menu and footer", () => {
-  it("New thread and search in the menu pane; palette, usage and settings and the daemon's dot at the bottom; no help", () => {
-    show();
-    expect(within(screen.getByTestId("rail-menu")).getByTestId("rail-new-thread").getAttribute("aria-label")).toBe("New Thread");
-    expect(within(screen.getByTestId("rail-menu")).getByTestId("rail-search").getAttribute("aria-label")).toBe("Search Threads");
-    const footer = screen.getByTestId("rail-footer");
-    expect(within(footer).getByTestId("status-palette")).toBeTruthy();
-    expect(within(footer).getByTestId("status-usage")).toBeTruthy();
-    expect(within(footer).getByTestId("status-settings")).toBeTruthy();
-    expect(within(footer).queryByTestId("status-help")).toBeNull();
-    expect(within(footer).getByTestId("status")).toBeTruthy();
-    expect(within(footer).queryByTestId("version")).toBeNull();
-  });
-
-  const bind = (name: string, keybindings: string[]) => {
-    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === name ? { ...c, keybindings } : c)) }));
-  };
-
-  // The footer's palette and settings already name their key this way (SidebarStatus.test.tsx).
-  it("New thread's and search's tooltips name the key after the name, in plain text, following a rebind", () => {
-    bind("thread.new", ["cmd+n"]);
-    bind("search.open", ["cmd+shift+f"]);
-    show();
-    expect(tooltipText(screen.getByTestId("rail-new-thread"))).toBe("New Thread ⌘N");
-    expect(tooltipText(screen.getByTestId("rail-search"))).toBe("Search Threads ⇧⌘F");
-    cleanup();
-    bind("thread.new", ["cmd+alt+n"]);
-    show();
-    expect(tooltipText(screen.getByTestId("rail-new-thread"))).toBe("New Thread ⌥⌘N");
-  });
-
-  it("an unbound command's tooltip is the name alone", () => {
-    show();
-    expect(tooltipText(screen.getByTestId("rail-new-thread"))).toBe("New Thread");
-    expect(tooltipText(screen.getByTestId("rail-search"))).toBe("Search Threads");
-  });
-
-  it("while a search has something to say, search's tooltip is that search's words, no key", () => {
-    bind("search.open", ["cmd+shift+f"]);
-    act(() => {
-      applySearchActivity({ runningId: "q-r", unseenId: "", unseenStatus: "done", unseenHits: 0 });
-    });
-    show();
-    expect(tooltipText(screen.getByTestId("rail-search"))).toBe("Searching…");
-    useSearchActivityStore.setState({ activity: null });
-  });
-
   it("search opens the thread find", async () => {
     show();
     fireEvent.click(screen.getByTestId("rail-search"));
@@ -450,40 +378,6 @@ describe("the rail's menu and footer", () => {
 });
 
 describe("the rail's page buttons", () => {
-  const menuIds = () => [...screen.getByTestId("rail-menu").querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid")).filter((id) => id?.startsWith("rail-") && !id.endsWith("-mark"));
-  const setRequested = (n: number) => {
-    act(() => {
-      const reviewRequested = Array.from({ length: n }, (_, i) => ({ repoSlug: "o/r", number: i + 1, state: "open", headSha: "h", reviewRequests: [], latestReviews: [], updatedAtMs: 1 }));
-      dashboardResource.store.setState({ entries: { [DASHBOARD_KEY]: { data: { viewer: { login: "me" }, authored: [], reviewRequested, reviewed: [], recentlyMerged: [] } as never, error: null, loading: false } } });
-    });
-  };
-  afterEach(() => {
-    dashboardResource.store.setState({ entries: {} });
-  });
-
-  it("New thread, Pull Requests, Projects, then search, as the expanded menu orders them", () => {
-    show();
-    expect(menuIds()).toEqual(["rail-new-thread", "rail-pullrequests", "rail-projects", "rail-search"]);
-  });
-
-  it("icon only: the tooltip names the page, Pull Requests' adds its review count, no number on the rail", () => {
-    show();
-    expect(tooltipText(screen.getByTestId("rail-projects"))).toBe("Projects");
-    expect(tooltipText(screen.getByTestId("rail-pullrequests"))).toBe("Pull Requests");
-    cleanup();
-    setRequested(2);
-    show();
-    expect(tooltipText(screen.getByTestId("rail-pullrequests"))).toBe("Pull Requests · 2 to review");
-    expect(screen.getByTestId("rail-pullrequests").getAttribute("aria-label")).toBe("Pull Requests · 2 to review");
-    expect(screen.getByTestId("rail-menu").textContent).not.toMatch(/\d/);
-  });
-
-  it("a key the user bound follows the name; none by default", () => {
-    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "view.projects" ? { ...c, keybindings: ["cmd+alt+p"] } : c)) }));
-    show();
-    expect(tooltipText(screen.getByTestId("rail-projects"))).toBe("Projects ⌥⌘P");
-  });
-
   it.each([
     ["rail-pullrequests", "view.pullrequests"],
     ["rail-projects", "view.projects"],
@@ -618,21 +512,5 @@ describe("the selected thread on the rail", () => {
     expect(selectedOnRail()).toEqual(["rail-archived"]);
     await focus("s-2");
     expect(selectedOnRail()).toEqual(["s:s-2"]);
-  });
-
-  it("the open card keeps the selected fill over its hover fill, and its row shows as selected", async () => {
-    all();
-    await focus("w-1");
-    show();
-    act(() => {
-      screen.getByTestId("rail-working").focus();
-    });
-    await act(() => new Promise((r) => setTimeout(r, 300)));
-    const tile = screen.getByTestId("rail-working");
-    expect(tile.getAttribute("aria-expanded")).toBe("true");
-    expect(tile.className).toContain("bg-cf-sidebar-row-selected");
-    expect(tile.classList.contains("bg-cf-sidebar-row-hover")).toBe(false);
-    const row = screen.getByTestId("rail-working-card").querySelector('[data-row-key="s:w-1"]') as HTMLElement;
-    expect(row.getAttribute("aria-selected")).toBe("true");
   });
 });

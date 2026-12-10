@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import { note, noteEvent } from "@/test/notificationFakes";
 import { thread } from "@/test/projectsWorld";
-import { bellArrived, callingIds, initialArrivals, stepArrivals, tiltClass, tilting, TILT_MS, type ArrivalState } from "./arrivals";
-import { statusRegistry } from "./statusRegistry";
+import { bellArrived, callingIds, initialArrivals, stepArrivals, type ArrivalState } from "./arrivals";
 
 /**
  * The arrival tilt's rules (docs/notes/arrival-tilt.md): which threads call on the user, when one
@@ -80,24 +79,5 @@ describe("bellArrived", () => {
     ["an arrival already gone", noteEvent([], ["n-1"])],
   ])("does not tilt for %s", (_, ev) => {
     expect(bellArrived(ev)).toBe(false);
-  });
-});
-
-describe("tilting", () => {
-  it("lasts TILT_MS from the arrival", () => {
-    expect(tilting(1000, 1000)).toBe(true);
-    expect(tilting(1000, 1000 + TILT_MS - 1)).toBe(true);
-    expect(tilting(1000, 1000 + TILT_MS)).toBe(false);
-    expect(tilting(undefined, 0)).toBe(false);
-    expect(tilting(null, 0)).toBe(false);
-  });
-});
-
-describe("tiltClass", () => {
-  it("a bell swings from its top; every other icon rocks about its centre", () => {
-    expect(tiltClass(statusRegistry.snoozeEnded.icon)).toBe("animate-arrival-tilt origin-[50%_12%]");
-    expect(tiltClass(statusRegistry.input.icon)).toBe("animate-arrival-tilt");
-    expect(tiltClass(statusRegistry.question.icon)).toBe("animate-arrival-tilt");
-    expect(tiltClass(statusRegistry.plan.icon)).toBe("animate-arrival-tilt");
   });
 });

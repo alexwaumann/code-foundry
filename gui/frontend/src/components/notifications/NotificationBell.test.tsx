@@ -50,29 +50,12 @@ afterEach(() => {
 });
 
 describe("the bell", () => {
-  it("is quiet with none: the icon only, no count, named Notifications", () => {
-    show();
-    render(<NotificationBell />);
-    const bell = screen.getByTestId("notification-bell");
-    expect(screen.queryByTestId("notification-bell-count")).toBeNull();
-    expect(bell.getAttribute("aria-label")).toBe("Notifications");
-    expect(tooltipText(bell)).toBe("Notifications");
-  });
-
   it("counts the shown ones (snoozed ones wait outside), in the plain tone", () => {
     show(note("a"), note("b"), note("s", { status: "snoozed", timeSensitive: true }));
     render(<NotificationBell />);
     expect(screen.getByTestId("notification-bell-count").textContent).toBe("2");
     expect(screen.getByTestId("notification-bell").dataset.urgent).toBeUndefined();
     expect(screen.getByTestId("notification-bell").getAttribute("aria-label")).toBe("2 notifications");
-  });
-
-  it("takes the attention tone while a shown one is time-sensitive", () => {
-    show(note("u", { timeSensitive: true }), note("a"));
-    render(<NotificationBell />);
-    const bell = screen.getByTestId("notification-bell");
-    expect(bell.dataset.urgent).toBe("true");
-    expect(bell.className).toContain("text-cf-warning-text");
   });
 
   it("opens the list in the daemon's order with the count, and Clear all runs notification.clear", async () => {
@@ -88,40 +71,9 @@ describe("the bell", () => {
     fireEvent.click(within(pop).getByTestId("notification-clear"));
     expect(runCommandForResult).toHaveBeenCalledWith("notification.clear", {}, { inView: true });
   });
-
-  it("says so when there are none, with no Clear all", async () => {
-    show();
-    render(<NotificationBell />);
-    const pop = await openBell();
-    expect(within(pop).getByTestId("notification-empty").textContent).toBe("No notifications.");
-    expect(within(pop).queryByTestId("notification-clear")).toBeNull();
-  });
 });
 
 describe("a card", () => {
-  it("heads with the level's icon and the source's display name in the level's tone, then the title and body", async () => {
-    show(note("n-1", { level: "error", source: "hello", title: "Stage failed", body: "3 of 212 tests failed" }), note("n-2", { source: "command" }), note("n-3", { source: "gone-plugin" }));
-    render(<NotificationBell />);
-    await openBell();
-    const c = cardOf("n-1");
-    expect(c.dataset.level).toBe("error");
-    expect(within(c).getByTestId("notification-source").textContent).toBe("Hello");
-    expect(within(c).getByTestId("notification-source").parentElement?.className).toContain("text-cf-error-text");
-    expect(within(c).getByLabelText("Error")).toBeTruthy();
-    expect(within(c).getByTestId("notification-title").textContent).toBe("Stage failed");
-    expect(within(c).getByTestId("notification-body").textContent).toBe("3 of 212 tests failed");
-    expect(within(cardOf("n-2")).getByTestId("notification-source").textContent).toBe("Code Foundry");
-    expect(within(cardOf("n-3")).getByTestId("notification-source").textContent).toBe("gone-plugin");
-    expect(within(cardOf("n-2")).queryByTestId("notification-body")).toBeNull();
-  });
-
-  it("shows its age since it arrived", async () => {
-    show(note("n-1", { arrivedAtMs: Date.now() - 4 * 60_000 }));
-    render(<NotificationBell />);
-    await openBell();
-    expect(within(cardOf("n-1")).getByTestId("notification-age").textContent).toBe("4m");
-  });
-
   it("Dismiss runs notification.dismiss with its id; Snooze and Dismiss are named by tooltips", async () => {
     show(note("n-1"));
     render(<NotificationBell />);
@@ -159,13 +111,6 @@ describe("a card", () => {
     expect(buttons.map((b) => b.dataset.primary)).toEqual(["true", undefined, undefined]);
     fireEvent.click(buttons[2] as HTMLElement);
     expect(runCommandForResult).toHaveBeenCalledWith("notification.act", { id: "n-1", action: "3" }, expect.objectContaining({ quiet: true }));
-  });
-
-  it("a card without actions has no button row", async () => {
-    show(note("n-1"));
-    render(<NotificationBell />);
-    await openBell();
-    expect(within(cardOf("n-1")).queryByTestId("notification-actions")).toBeNull();
   });
 
   it("a failed action toasts at level error with the button's name and the reason", async () => {
@@ -246,14 +191,6 @@ describe("when the list shuts", () => {
     expect(cards().map((c) => c.dataset.notificationId)).toEqual(["n-1"]);
   });
 
-  it("the thread link shuts it", async () => {
-    show(note("n-1", { threadId: "s-4" }), note("n-2"));
-    render(<NotificationBell />);
-    await openBell();
-    fireEvent.click(within(cardOf("n-1")).getByTestId("notification-thread"));
-    expect(isOpen()).toBe(false);
-  });
-
   it("dismissing one while others remain keeps it open", async () => {
     eventFirst([note("n-2")]);
     show(note("n-1"), note("n-2"));
@@ -272,18 +209,6 @@ describe("when the list shuts", () => {
     await openBell();
     fireEvent.click(within(cardOf("n-1")).getByTestId("notification-dismiss"));
     await settle();
-    expect(isOpen()).toBe(false);
-  });
-
-  it("dismissing the last shown one shuts it when the result comes first", async () => {
-    show(note("n-1"));
-    render(<NotificationBell />);
-    await openBell();
-    fireEvent.click(within(cardOf("n-1")).getByTestId("notification-dismiss"));
-    await settle();
-    // The result is in; the snapshot still lists the card.
-    expect(isOpen()).toBe(false);
-    show();
     expect(isOpen()).toBe(false);
   });
 

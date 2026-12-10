@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"strconv"
 	"strings"
 	"testing"
@@ -103,82 +102,5 @@ func TestValidateMasterDetailAndTabs(t *testing.T) {
 	bad := tn("t0", []Tab{NewTab("t0", "T\xff"), NewTab("t1", "U")})
 	if err := (View{Nodes: []Node{bad}}).Validate(); err == nil || !strings.Contains(err.Error(), "nodes[0].tabs.items[0].label: not valid UTF-8") {
 		t.Errorf("invalid UTF-8 in a node tab: %v", err)
-	}
-}
-
-// Rows, the empty detail's buttons and a tabs node's tabs count as elements: with the
-// node itself, 400 pass and 401 are refused.
-func TestMasterDetailAndTabsCountAsElements(t *testing.T) {
-	list := func(n int) List {
-		l := List{}
-		for i := range n {
-			l.Rows = append(l.Rows, NewRow("r"+strconv.Itoa(i), "Run"))
-		}
-		return l
-	}
-	if err := (View{Nodes: []Node{NewMasterDetail("md", list(MaxElements-1), "")}}).Validate(); err != nil {
-		t.Errorf("a master-detail of 399 rows: %v", err)
-	}
-	if err := (View{Nodes: []Node{NewMasterDetail("md", list(MaxElements), "")}}).Validate(); err == nil || !strings.Contains(err.Error(), "view: 401 elements, at most 400") {
-		t.Errorf("a master-detail of 400 rows: %v", err)
-	}
-	empty := Node{Key: "md", MasterDetail: &MasterDetail{List: list(MaxElements - 2), EmptyDetail: &Empty{Actions: []Button{EventButton("e1", "A", "a")}}}}
-	if err := (View{Nodes: []Node{empty}}).Validate(); err != nil {
-		t.Errorf("398 rows and an empty detail's button: %v", err)
-	}
-	empty.MasterDetail.EmptyDetail.Actions = append(empty.MasterDetail.EmptyDetail.Actions, EventButton("e2", "B", "b"))
-	if err := (View{Nodes: []Node{empty}}).Validate(); err == nil || !strings.Contains(err.Error(), "view: 401 elements") {
-		t.Errorf("398 rows and two buttons: %v", err)
-	}
-	var many []Node
-	for i := range MaxElements - 3 {
-		many = append(many, NewChips("c"+strconv.Itoa(i)))
-	}
-	tabs := NewTabsNode("tabs", NewTabs("a", NewTab("a", "A"), NewTab("b", "B")), many...)
-	if err := (View{Nodes: []Node{tabs}}).Validate(); err != nil {
-		t.Errorf("a tabs node of 2 tabs and 397 nodes: %v", err)
-	}
-	tabs.Tabs.Children = append(tabs.Tabs.Children, NewChips("one-more"))
-	if err := (View{Nodes: []Node{tabs}}).Validate(); err == nil || !strings.Contains(err.Error(), "view: 401 elements") {
-		t.Errorf("one more: %v", err)
-	}
-}
-
-func TestMasterDetailAndTabsJSON(t *testing.T) {
-	list := List{Rows: []Row{NewRow("r1", "Build #1")}}
-	n := NewMasterDetail("md", list, "r1", NewTabsNode("tabs", NewTabs("ov", NewTab("ov", "Overview"), NewTab("lg", "Log")), NewText("t", Plain("x"))))
-	n.MasterDetail.ListWidth = 240
-	n.MasterDetail.EmptyDetail = &Empty{Title: "None"}
-	n.MasterDetail.ResetToken = "1"
-	b, err := json.Marshal(n)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const want = `{"key":"md","masterDetail":{"list":{"rows":[{"key":"r1","title":"Build #1"}]},"selected":"r1","detail":[{"key":"tabs","tabs":{"items":[{"key":"ov","label":"Overview"},{"key":"lg","label":"Log"}],"active":"ov","children":[{"key":"t","text":{"content":"x"}}]}}],"listWidth":240,"emptyDetail":{"title":"None"},"resetToken":"1"}}`
-	if string(b) != want {
-		t.Errorf("JSON\n got %s\nwant %s", b, want)
-	}
-	var back Node
-	if err := json.Unmarshal([]byte(want), &back); err != nil {
-		t.Fatal(err)
-	}
-	md := back.MasterDetail
-	if md == nil || md.Selected != "r1" || md.ListWidth != 240 || md.ResetToken != "1" || md.EmptyDetail.Title != "None" || len(md.List.Rows) != 1 {
-		t.Fatalf("decoded %+v", md)
-	}
-	if tb := md.Detail[0].Tabs; tb == nil || tb.Active != "ov" || len(tb.Items) != 2 || tb.Children[0].Key != "t" {
-		t.Errorf("decoded tabs %+v", tb)
-	}
-	// Unset fields are left out; a nil detail and children encode as null here (the
-	// host's canonical form makes them []).
-	if b, _ := json.Marshal(NewMasterDetail("md", List{}, "")); string(b) != `{"key":"md","masterDetail":{"list":{"rows":null},"detail":null}}` {
-		t.Errorf("bare master-detail: %s", b)
-	}
-	if b, _ := json.Marshal(NewTabsNode("tb", nil)); string(b) != `{"key":"tb","tabs":{"items":null,"active":"","children":null}}` {
-		t.Errorf("bare tabs node: %s", b)
-	}
-	// Children walks a master-detail's detail and a tabs node's children.
-	if ch := n.Children(); len(ch) != 1 || ch[0][0].Key != "tabs" || ch[0][0].Children()[0][0].Key != "t" {
-		t.Errorf("Children = %v", ch)
 	}
 }

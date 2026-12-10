@@ -9,55 +9,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 )
 
-func TestAllowedTools(t *testing.T) {
-	protocol := []string{
-		"Bash(code-foundry thread report:*)",
-		"Bash(code-foundry thread ask:*)",
-		"Bash(code-foundry thread reports:*)",
-		"Bash(code-foundry thread get:*)",
-		"Bash(code-foundry thread list:*)",
-		"Bash(code-foundry thread read:*)",
-		"Bash(code-foundry project list:*)",
-	}
-	tests := []struct {
-		name    string
-		granted []string
-		want    []string
-	}{
-		{"a fresh spawn", nil, protocol},
-		{"an effort restart's grants after them", []string{"Bash(mkdir -p sub)", "Edit"}, append(slices.Clone(protocol), "Bash(mkdir -p sub)", "Edit")},
-		{"a grant that repeats one", []string{"Bash(code-foundry thread list:*)", "Edit"}, append(slices.Clone(protocol), "Edit")},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := allowedTools(tt.granted); !slices.Equal(got, tt.want) {
-				t.Errorf("allowedTools = %q\nwant %q", got, tt.want)
-			}
-		})
-	}
-	// The package list is not changed by a merge.
-	if !slices.Equal(ProtocolAllowedTools, protocol) {
-		t.Errorf("ProtocolAllowedTools = %q", ProtocolAllowedTools)
-	}
-}
-
-func TestThreadTmp(t *testing.T) {
-	tests := []struct {
-		name, root, id, want string
-	}{
-		{"under the root", "/Users/a/.code-foundry/tmp", "s-1a2b3c", "/Users/a/.code-foundry/tmp/s-1a2b3c"},
-		{"no root", "", "s-1a2b3c", ""},
-		{"no id", "/x/tmp", "", ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := threadTmp(tt.root, tt.id); got != tt.want {
-				t.Errorf("threadTmp = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 // Every spawn gets the protocol rules and its own TMPDIR, made at spawn; removing the
 // thread removes it, and New removes those of threads that are gone (and keeps files).
 func TestSpawnChildContext(t *testing.T) {

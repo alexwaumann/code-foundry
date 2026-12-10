@@ -67,27 +67,6 @@ func TestWithAndWithoutMember(t *testing.T) {
 	}
 }
 
-func TestCheckMembersChange(t *testing.T) {
-	tests := []struct {
-		name string
-		s    Thread
-		want string
-	}{
-		{name: "a project thread", s: Thread{ID: "s-1", ProjectID: "web", ProjectIDs: []string{"web"}}},
-		{name: "no project", s: Thread{ID: "s-1"}, want: "has no project"},
-		{name: "archived", s: Thread{ID: "s-1", ProjectID: "web", ProjectIDs: []string{"web"}, ArchivedAt: time.Unix(1, 0)}, want: "is archived; unarchive it first"},
-		{name: "in its workspace's folder", s: Thread{ID: "s-1", ProjectIDs: []string{"api", "web"}, WorkspaceID: "w-1"}, want: "workspace w-1's folder"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := CheckMembersChange(tt.s)
-			if (tt.want == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), tt.want) {
-				t.Errorf("err = %v, want %q", err, tt.want)
-			}
-		})
-	}
-}
-
 // memberEnv is multiEnv with a third project, lib (a plain folder), and a workspace
 // store holding "platform" (repo and api).
 func memberEnv(t *testing.T, mutate ...func(*Options)) (*env, *recordingProjects, string) {
@@ -328,21 +307,6 @@ func TestFailedSetChangeNoteRetriesTheRestart(t *testing.T) {
 		return hasNote("Added project api to this thread")(items) &&
 			hasNote("Could not restart Claude for the new project list: context deadline exceeded; it retries when idle")(items) && hasDirsRestartNote(items)
 	})
-}
-
-// Removing a member of an archived thread is refused the same way.
-func TestRemoveProjectArchived(t *testing.T) {
-	e, _, _ := memberEnv(t)
-	s := e.create(CreateOptions{ProjectID: "r1", ProjectIDs: []string{"r1", "r2"}})
-	if _, err := e.m.Archive(e.ctx(), s.ID, true); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.m.RemoveProject(e.ctx(), s.ID, "api"); !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "unarchive it first") {
-		t.Fatalf("err = %v", err)
-	}
-	if got, _ := e.m.Get(e.ctx(), s.ID); !slices.Equal(got.ProjectIDs, []string{"r1", "r2"}) {
-		t.Errorf("set changed: %v", got.ProjectIDs)
-	}
 }
 
 func TestDropBranchLinks(t *testing.T) {

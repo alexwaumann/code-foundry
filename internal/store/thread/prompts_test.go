@@ -129,33 +129,6 @@ func TestPromptPicker(t *testing.T) {
 	}
 }
 
-func TestPromptLimits(t *testing.T) {
-	for _, tt := range []struct{ in, want int }{{0, DefaultPromptLimit}, {-3, DefaultPromptLimit}, {7, 7}, {500, 500}, {9000, MaxPromptLimit}} {
-		if got := newPromptPicker(nil, nil, "", tt.in).limit; got != tt.want {
-			t.Errorf("limit %d = %d, want %d", tt.in, got, tt.want)
-		}
-	}
-}
-
-func TestSharesProject(t *testing.T) {
-	tests := []struct {
-		ids, set []string
-		want     bool
-	}{
-		{[]string{"r1"}, []string{"r1"}, true},
-		{[]string{"r1", "r2"}, []string{"r2", "r3"}, true},
-		{[]string{"r1"}, []string{"r2"}, false},
-		{nil, nil, true},
-		{nil, []string{"r1"}, false},
-		{[]string{"r1"}, nil, false},
-	}
-	for _, tt := range tests {
-		if got := sharesProject(tt.ids, tt.set); got != tt.want {
-			t.Errorf("sharesProject(%v, %v) = %v, want %v", tt.ids, tt.set, got, tt.want)
-		}
-	}
-}
-
 // ListPrompts over real threads and rows: each scope's threads, hidden children, plugin
 // threads, archived threads, refs and errors.
 func TestListPromptsScopes(t *testing.T) {

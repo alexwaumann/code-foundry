@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { appPath, mockPost, mockUrl, openStreams, resetMock } from "./fixtures";
+import { appPath, mockUrl, openStreams, resetMock } from "./fixtures";
 
 /**
  * Terminal tabs and the quick terminal in the window shell (docs/notes/shell-13-terminals.md),
@@ -8,7 +8,6 @@ import { appPath, mockPost, mockUrl, openStreams, resetMock } from "./fixtures";
  * pushing the conversation up or overlaying the pane at two pane heights, opened by cmd+j through
  * the keymap. Names, icons, the hint's condition, cmd+j's states and the restored line are
  * vitest's (lib/terminalName, shell/quickTerminal, shell/terminalActions, components/shell).
- * Set SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
  */
 
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };
@@ -107,39 +106,3 @@ test("the quick terminal pushes the conversation up in a tall pane and overlays 
   await page.setViewportSize({ width: 1400, height: 900 });
   await expect(quick).toHaveAttribute("data-mode", "push");
 });
-
-/** SHOTS=<dir>: a terminal tab, the quick terminal pushing and overlaying, and the Reset hint; dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell terminal screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const out = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1400, height: 900 });
-    // A terminal tab running `make dev`, beside its thread, with an idle shell behind it.
-    await mockPost("terminal/facts?id=t-s1-shell&foreground=make%20dev");
-    await seed(BESIDE, "p-1");
-    await openShell(page);
-    await expect(page.getByTestId("shell-terminal-host")).toHaveAttribute("data-attach-phase", "live");
-    await expect(page.locator('[data-testid="shell-tab"][data-tab-id="t-shell"]')).toContainText("make dev");
-    await page.mouse.move(700, 880);
-    await page.screenshot({ path: out("terminal-tab") });
-
-    // The quick terminal pushing.
-    await seed(pane("p-1", [thread("s-1")]), "p-1");
-    await openQuick(page);
-    await expect(page.getByTestId("quick-terminal")).toHaveAttribute("data-mode", "push");
-    await page.screenshot({ path: out("quick-push") });
-
-    // The hint: the shell left the thread's directory.
-    await page.keyboard.type("cd /tmp");
-    await page.keyboard.press("Enter");
-    await expect(page.getByTestId("terminal-cwd-reset")).toBeVisible();
-    await page.screenshot({ path: out("quick-hint") });
-
-    // Overlaying, in a short window.
-    await page.setViewportSize({ width: 1400, height: 520 });
-    await expect(page.getByTestId("quick-terminal")).toHaveAttribute("data-mode", "overlay");
-    await page.screenshot({ path: out("quick-overlay") });
-  });
-}

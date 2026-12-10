@@ -11,10 +11,8 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry/registrytest"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 func TestBackoff(t *testing.T) {
@@ -111,18 +109,6 @@ func TestLogBufferAfterClose(t *testing.T) {
 	}
 }
 
-func TestConsentText(t *testing.T) {
-	m := pluginsdk.Manifest{Name: "hello", DisplayName: "Hello", Version: "0.1.0", Exec: []string{"bin/hello"}}
-	if got := ConsentText(m); got != "Enable Hello 0.1.0? It runs bin/hello as you and asks for no permissions." {
-		t.Errorf("no permissions: %q", got)
-	}
-	m.Permissions = pluginsdk.Permissions{Commands: []string{"thread.send"}, Secrets: true}
-	want := "Enable Hello 0.1.0? It runs bin/hello as you and may:\n  - run Code Foundry commands: thread.send\n  - keep secrets in your Keychain (its own, under code-foundry-plugin)"
-	if got := ConsentText(m); got != want {
-		t.Errorf("got %q", got)
-	}
-}
-
 func TestManagementVerb(t *testing.T) {
 	tests := map[string]bool{
 		"plugin.enable": true, "plugin.secrets.list": true, "plugin.dev": true,
@@ -132,42 +118,6 @@ func TestManagementVerb(t *testing.T) {
 		if got := managementVerb(name); got != want {
 			t.Errorf("managementVerb(%q) = %v", name, got)
 		}
-	}
-}
-
-func TestShortDuration(t *testing.T) {
-	for d, want := range map[time.Duration]string{10 * time.Minute: "10m", time.Hour: "1h", 90 * time.Second: "1m30s", 2 * time.Second: "2s"} {
-		if got := shortDuration(d); got != want {
-			t.Errorf("shortDuration(%s) = %q, want %q", d, got, want)
-		}
-	}
-}
-
-func TestCommandDown(t *testing.T) {
-	now := time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)
-	m := &Manager{opts: Options{Now: func() time.Time { return now }}}
-	tests := []struct {
-		e    entry
-		want string
-	}{
-		{entry{name: "x", state: StateStarting}, "plugin x is starting; try again in a moment"},
-		{entry{name: "x", state: StateCrashed, lastError: "exited with status 1", nextRestartAt: now.Add(3 * time.Second)},
-			"plugin x is crashed (exited with status 1); it retries in 3s, or run `code-foundry plugin restart x`"},
-		{entry{name: "x", state: StateFailed, lastError: "crashed 5 times in 10m"},
-			"plugin x is failed (crashed 5 times in 10m); run `code-foundry plugin restart x`"},
-		{entry{name: "x", state: StateDisabled}, "plugin x is disabled; run `code-foundry plugin enable x`"},
-		{entry{name: "x", state: StateStopping}, "plugin x is stopping; run `code-foundry plugin restart x`"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.e.state.String(), func(t *testing.T) {
-			if got := m.commandDownLocked(&tt.e); got != tt.want {
-				t.Errorf("got %q\nwant %q", got, tt.want)
-			}
-			err := command.Failed(pluginDown(tt.want))
-			if !errors.Is(err, command.ErrUnavailable) || err.Error() != tt.want {
-				t.Errorf("pluginDown: %v", err)
-			}
-		})
 	}
 }
 

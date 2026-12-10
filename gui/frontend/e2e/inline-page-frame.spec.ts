@@ -5,18 +5,15 @@ import { mockPost, openApp, resetMock, row } from "./fixtures";
  * A thread's page frame (docs/notes/inline-page-frame.md) over the mock's scripted threads:
  * no white while a page loads or reloads in a dark theme, and a wheel up over a page that
  * cannot scroll further scrolls the thread instead of bouncing back to the bottom.
- * SHOTS=<dir> saves a page mid-load and loaded, dark and light.
  */
 
 test.beforeEach(async () => {
   await resetMock();
 });
 
-const shots = process.env.SHOTS;
-
 /** The share of a screenshot's pixels that are near white. */
-async function whiteShare(page: Page, el: Locator, path?: string): Promise<number> {
-  const png = await el.screenshot(path ? { path } : {});
+async function whiteShare(page: Page, el: Locator): Promise<number> {
+  const png = await el.screenshot();
   return page.evaluate(async (b64) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;
@@ -76,7 +73,7 @@ for (const scheme of ["dark", "light"] as const) {
       return c;
     });
     await expect(box).toHaveCSS("background-color", surface);
-    const loading = await whiteShare(page, card, shots && `${shots}/frame-loading-${scheme}.png`);
+    const loading = await whiteShare(page, card);
     if (scheme === "dark") expect(loading).toBe(0);
     release();
     // Loaded: shown, painted by the daemon (no stylesheet, no background of its own).
@@ -86,7 +83,7 @@ for (const scheme of ["dark", "light"] as const) {
     const doc = card.frameLocator('[data-testid="thread-html-frame"]');
     await expect(doc.locator("#tall")).toHaveText("A tall page");
     expect(await doc.locator("meta[name=color-scheme]").getAttribute("content")).toBe(scheme);
-    const loaded = await whiteShare(page, card, shots && `${shots}/frame-loaded-${scheme}.png`);
+    const loaded = await whiteShare(page, card);
     // Only the page's own text is white (CanvasText in a dark scheme); a white page would be most of it.
     if (scheme === "dark") expect(loaded).toBeLessThan(0.1);
   });

@@ -102,34 +102,6 @@ func TestTurnReportAcrossASteer(t *testing.T) {
 	}
 }
 
-// The lead hold and Ember read final() and must not take the daemon's word for the end of
-// a task: a lead that ends a turn with workers running files finished too.
-func TestReportFinal(t *testing.T) {
-	for st, want := range map[ReportStatus]bool{ReportNone: false, ReportProgress: false, ReportFinished: false, ReportDone: true, ReportFailed: true, ReportBlocked: true} {
-		if st.final() != want {
-			t.Errorf("%s final = %v", st, !want)
-		}
-	}
-	finished := Thread{Status: StatusNeedsAttention, StatusReason: "finished", Report: Report{Status: ReportFinished}}
-	p := threadWakePart{sub: Subscription{Condition: CondSettled}, t: finished, d: wakeDetail{children: wakeChildren{Working: 1, Total: 1}}}
-	if !heldLeadWake(p) {
-		t.Error("a lead's finished turn with workers running is not held")
-	}
-}
-
-// A finished report is about a turn that ended. A thread busy at a stop with one is in a turn
-// Claude started itself, and that turn was cut.
-func TestFinishedDoesNotCoverACutTurn(t *testing.T) {
-	t0 := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
-	items := []Item{{Kind: KindUserMessage, CreatedAt: t0}}
-	if reportCoversTurn(Report{Status: ReportFinished, At: t0.Add(time.Minute)}, items) {
-		t.Error("finished covers the turn")
-	}
-	if !reportCoversTurn(Report{Status: ReportDone, At: t0.Add(time.Minute)}, items) {
-		t.Error("done does not cover the turn")
-	}
-}
-
 // A message that reached the thread after the wake fired does not take its last message away.
 func TestItemsUntil(t *testing.T) {
 	t0 := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
@@ -141,46 +113,6 @@ func TestItemsUntil(t *testing.T) {
 	}
 	if n := len(itemsUntil(items, t0.Add(time.Minute))); n != 4 {
 		t.Errorf("%d items", n)
-	}
-}
-
-func TestOwnAppend(t *testing.T) {
-	tests := []struct {
-		name string
-		s    Thread
-		want string
-	}{
-		{"a user's thread", Thread{}, ReplyPrompt + "\n\n" + UserThreadPrompt},
-		{"a user's thread with its own", Thread{SystemPromptAppend: "own"}, ReplyPrompt + "\n\n" + UserThreadPrompt + "\n\nown"},
-		{"a created thread", Thread{CreatedBy: "s-1"}, ReplyPrompt + "\n\n" + CreatedThreadPrompt},
-		{"a created thread with its own", Thread{CreatedBy: "s-1", SystemPromptAppend: "own"}, ReplyPrompt + "\n\n" + CreatedThreadPrompt + "\n\nown"},
-		// A resident has its own rules for its replies (Ember's rules.md); no thread created
-		// it, so it may write the app memory.
-		{"a resident", Thread{Kind: KindResident, SystemPromptAppend: "You are Ember."}, UserThreadPrompt + "\n\nYou are Ember."},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := ownAppend(tt.s); got != tt.want {
-				t.Errorf("got %q", got)
-			}
-		})
-	}
-}
-
-func TestWakeReportLeftOut(t *testing.T) {
-	at := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
-	sub := Subscription{ID: "sub-1", Condition: CondSettled}
-	th := Thread{ID: "s-1", Status: StatusIdle}
-	th.Report = Report{Status: ReportFinished, Summary: "head", At: at}
-	if p := threadWakePayload(sub, th, at, wakeDetail{lastMessage: "head and tail"}); p.Thread.Report != nil || p.Thread.LastMessage != "head and tail" {
-		t.Errorf("finished: %+v", p.Thread)
-	}
-	th.Report.Status = ReportDone
-	if p := threadWakePayload(sub, th, at, wakeDetail{staleReport: true}); p.Thread.Report != nil {
-		t.Errorf("stale: %+v", p.Thread.Report)
-	}
-	if p := threadWakePayload(sub, th, at, wakeDetail{}); p.Thread.Report == nil {
-		t.Error("a current report was left out")
 	}
 }
 

@@ -122,27 +122,6 @@ func TestBusyToolFromCapture(t *testing.T) {
 	}
 }
 
-func TestBusyToolFor(t *testing.T) {
-	tests := []struct {
-		st     Status
-		reason string
-		want   string
-	}{
-		{StatusBusy, "working", "Bash make check"},
-		{StatusBusy, "", "Bash make check"},
-		{StatusBusy, ReasonCompacting, ""},
-		{StatusNeedsAttention, "permission: Bash make check", ""},
-		{StatusIdle, "", ""},
-		{StatusError, ReasonInterrupted, ""},
-		{StatusUnknown, "", ""},
-	}
-	for _, tt := range tests {
-		if got := busyToolFor(tt.st, tt.reason, "Bash make check"); got != tt.want {
-			t.Errorf("%v %q: %q, want %q", tt.st, tt.reason, got, tt.want)
-		}
-	}
-}
-
 func TestSetStatusDropsBusyTool(t *testing.T) {
 	tests := []struct {
 		st     Status

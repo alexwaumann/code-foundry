@@ -5,9 +5,7 @@ import { openRowThread } from "./shell-threads";
 /**
  * Answering a thread (rendered threads PR 3, docs/notes/rendered-threads-3-interaction.md):
  * the docked permission and question prompts over the mock's scripted thread
- * (mock/thread.ts), their keyboard and Escape not interrupting. Set SHOTS=<dir>
- * to save screenshots of the panels in both schemes (the light pass runs only then: the panel
- * tests assert nothing theme-specific).
+ * (mock/thread.ts), their keyboard and Escape not interrupting.
  */
 
 test.beforeEach(async () => {
@@ -32,16 +30,6 @@ async function responds(): Promise<string[]> {
   return (await threadCalls()).filter((c) => c.startsWith("respond"));
 }
 
-/** A crop of the composer card (where the prompts dock). */
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (!dir) return;
-  await page.mouse.move(0, 0);
-  await page.waitForTimeout(150);
-  await page.screenshot({ path: `${dir}/${name}.png` });
-  await page.getByTestId("thread-composer").screenshot({ path: `${dir}/${name}-card.png` });
-}
-
 const composer = (page: Page) => page.getByTestId("thread-composer");
 const editor = (page: Page) => composer(page).locator('[contenteditable="true"]');
 
@@ -53,32 +41,6 @@ async function editorFocused(page: Page): Promise<boolean> {
 // answering at once: unit-tested in src/components/thread/PendingPrompt.test.tsx. What the
 // thread does after the answer (Claude's reply, the denied or ran row) is the mock's script;
 // the sidebar's Permission line and the window title's count: SidebarRow.test.tsx, threads.test.ts.
-
-/** SHOTS=<dir>: the docked panels in both schemes. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`panel screenshots (${scheme})`, async ({ page }) => {
-    test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-    await openThread(page, "permission", scheme);
-    const prompt = composer(page).getByTestId("thread-permission");
-    await expect(prompt).toContainText("Allow Claude to run this command?");
-    await shot(page, `permission-${scheme}`);
-    await prompt.getByTestId("thread-permission-deny").click();
-    await expect(prompt.getByTestId("thread-deny-reason")).toBeFocused();
-    await prompt.getByTestId("thread-deny-reason").fill("Use the staging branch instead");
-    await shot(page, `deny-reason-${scheme}`);
-
-    await openThread(page, "question", scheme);
-    const q = composer(page).getByTestId("thread-question");
-    await q.getByRole("radio").nth(0).click();
-    await shot(page, `question-${scheme}`);
-
-    await openThread(page, "multi", scheme);
-    const m = composer(page).getByTestId("thread-question");
-    await m.getByRole("checkbox").nth(0).click();
-    await m.getByRole("checkbox").nth(2).click();
-    await shot(page, `question-multi-${scheme}`);
-  });
-}
 
 test("keyboard: the editor keeps its digits, Tab walks the card, Shift+Tab reaches the prompt whose digits answer, Escape hands focus back", async ({ page }) => {
   await openThread(page, "permission");
@@ -135,7 +97,6 @@ test("a subagent's label cut short by a narrow prompt has a tooltip", async ({ p
   expect(await chip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   await chip.hover();
   await expect(openTooltip(page)).toHaveText("general-purpose · Write the changelog entry");
-  await shot(page, "subagent-dark");
   await page.mouse.move(0, 0);
   await expect(openTooltip(page)).toHaveCount(0);
 });

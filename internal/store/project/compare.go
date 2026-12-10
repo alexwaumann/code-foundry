@@ -983,11 +983,6 @@ func (g *Git) readSide(ctx context.Context, c *comparison, s ResolvedSource, fil
 	return g.readRevSideIn(ctx, cmp.Or(c.repoDir, c.dir), c.commonDir, c.dir, s.SHA, file)
 }
 
-// readRevSide reads file at rev in dir.
-func (g *Git) readRevSide(ctx context.Context, dir, rev, file string) (FileVersion, error) {
-	return g.readRevSideIn(ctx, dir, "", dir, rev, file)
-}
-
 // readRevSideIn reads file at rev: via the pooled `git cat-file --batch-command` workers
 // when using ExecRunner, falling back to `ls-tree` + `cat-file blob` for custom test
 // runners or partial clones with missing promisor objects.

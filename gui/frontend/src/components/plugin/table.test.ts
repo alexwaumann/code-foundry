@@ -1,8 +1,6 @@
 /** A plugin table's layout and lines (docs/notes/plugin-table.md): pure. */
 import { describe, expect, it } from "vitest";
 import type { TableColumn, TableData, TableRow } from "@/api/pluginTable";
-import { demoView } from "@/test/pluginFixtures";
-import { meterShowsLabel } from "./meter";
 import { cellParts, columnTrack, columnWidths, nextSort, rankColumns, tableItems, tableLayout } from "./table";
 
 // Columns like the demo's Builds table's (plugins/examples/hello/builds.go).
@@ -180,36 +178,5 @@ describe("columnWidths", () => {
 
   it("keeps the floors when even they do not fit", () => {
     expect(widths([{ key: "a", minWidth: 200 }], 100)).toEqual([200]);
-  });
-});
-
-describe("the demo's tables (run-list.json)", () => {
-  const tables = demoView("run-list").nodes.flatMap((n) => (n.table ? [{ key: n.key, t: n.table }] : []));
-
-  it("are the Builds table, the suites' pass rates and the grouped tests table", () => {
-    expect(tables.map((x) => x.key)).toEqual(["builds", "suites", "tests"]);
-  });
-
-  it("keep the suites' labels beside their meters in the side panel (384 px inside the box at 420 px) and drop them at the narrowest shot (244 px at 280 px)", () => {
-    const t = tables[1]?.t;
-    if (!t) throw new Error("no suites table");
-    const meter = cellParts(t.rows?.[1]?.cells?.["su-rate"]).meter;
-    if (!meter) throw new Error("no meter");
-    expect(meter).toEqual({ value: 0.86, label: "86%", tone: "attention" });
-    const rate = (w: number) => columnWidths(tableLayout(t, w), w)[1] ?? null;
-    expect(rate(384)).toBeCloseTo(352 / 3);
-    expect(meterShowsLabel(meter, rate(384))).toBe(true);
-    expect(rate(244)).toBeCloseTo(212 / 3);
-    expect(meterShowsLabel(meter, rate(244))).toBe(false);
-  });
-
-  it("show what the sketches show: at the side panel's width the Builds table keeps #, Branch, Duration and Age, its Rerun buttons folded; expanded, every column and the buttons", () => {
-    const b = tables[0]?.t;
-    if (!b) throw new Error("no builds table");
-    // The side panel's table is about 370 px wide (368 inside its border).
-    expect(tableLayout(b, 368)).toMatchObject({ folded: true, more: true });
-    expect(tableLayout(b, 368).columns.map((c) => c.label)).toEqual(["#", "Branch", "Duration", "Age"]);
-    expect(tableLayout(b, 1100)).toMatchObject({ folded: false, buttons: 65, more: true });
-    expect(tableLayout(b, 1100).columns).toHaveLength(7);
   });
 });

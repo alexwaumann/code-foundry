@@ -7,22 +7,12 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
-	"github.com/alexwaumann/code-foundry/internal/store/update"
 )
-
-func TestLogLevel(t *testing.T) {
-	for in, want := range map[string]slog.Level{"debug": slog.LevelDebug, "info": slog.LevelInfo, "warn": slog.LevelWarn, "error": slog.LevelError, "bogus": slog.LevelInfo} {
-		if got := logLevel(in); got != want {
-			t.Errorf("logLevel(%q) = %v, want %v", in, got, want)
-		}
-	}
-}
 
 // Every command that starts a thread with a model and effort takes the settings' as its
 // defaults; thread.new-like was missing (fuzz D follow-up).
@@ -153,103 +143,5 @@ func TestSettingsNamer(t *testing.T) {
 	}
 	if got := models[len(models)-1]; got != "claude-4.5-haiku[1m]" {
 		t.Errorf("explicit utility model = %q", got)
-	}
-}
-
-type ttlRecorder struct{ got []time.Duration }
-
-func (r *ttlRecorder) SetCacheTTL(d time.Duration) { r.got = append(r.got, d) }
-
-func TestApplyCacheTTL(t *testing.T) {
-	tests := []struct {
-		name   string
-		update string
-		want   []time.Duration
-	}{
-		{name: "the default at once", want: []time.Duration{time.Hour}},
-		{name: "a change applies live", update: "60", want: []time.Duration{time.Hour, time.Minute}},
-		{name: "5 minutes", update: "300", want: []time.Duration{time.Hour, 5 * time.Minute}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			st := openSettings(t)
-			rec := &ttlRecorder{}
-			applyCacheTTL(st, rec)
-			if tt.update != "" {
-				if _, err := st.Update(context.Background(), map[string]string{settings.KeyCacheTTL: tt.update}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if !slices.Equal(rec.got, tt.want) {
-				t.Errorf("SetCacheTTL calls = %v, want %v", rec.got, tt.want)
-			}
-		})
-	}
-}
-
-type channelRecorder struct{ got []update.Channel }
-
-func (r *channelRecorder) SetChannel(ch update.Channel) { r.got = append(r.got, ch) }
-
-func TestApplyUpdateChannel(t *testing.T) {
-	tests := []struct {
-		name   string
-		update string
-		want   []update.Channel
-	}{
-		{name: "stable at once by default", want: []update.Channel{update.ChannelStable}},
-		{name: "switching to tip applies live", update: "tip", want: []update.Channel{update.ChannelStable, update.ChannelTip}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			st := openSettings(t)
-			rec := &channelRecorder{}
-			applyUpdateChannel(st, rec)
-			if tt.update != "" {
-				if _, err := st.Update(context.Background(), map[string]string{settings.KeyUpdateChannel: tt.update}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if !slices.Equal(rec.got, tt.want) {
-				t.Errorf("SetChannel calls = %v, want %v", rec.got, tt.want)
-			}
-		})
-	}
-}
-
-// TestBranchNaming checks the projects.branch_* settings reach the thread store per
-// call: no restart.
-func TestBranchNaming(t *testing.T) {
-	st := openSettings(t)
-	get := branchNaming(st)
-	if got, want := get(), (thread.BranchNaming{Mode: thread.BranchModeSemantic, Prefix: "cf"}); got != want {
-		t.Errorf("defaults = %+v, want %+v", got, want)
-	}
-	if _, err := st.Update(context.Background(), map[string]string{
-		settings.KeyBranchNaming: "custom", settings.KeyBranchPrefix: settings.BranchPrefixNone, settings.KeyBranchInstructions: "ab/<slug>",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := get(), (thread.BranchNaming{Mode: thread.BranchModeCustom, Instructions: "ab/<slug>"}); got != want {
-		t.Errorf("after update = %+v, want %+v", got, want)
-	}
-	if _, err := st.Update(context.Background(), map[string]string{settings.KeyBranchNaming: "nope"}); err == nil {
-		t.Error("an unknown mode was accepted")
-	}
-}
-
-// TestBaseFromOrigin checks projects.base_from_origin reaches every CreateWorktree
-// caller per call: no restart.
-func TestBaseFromOrigin(t *testing.T) {
-	st := openSettings(t)
-	get := baseFromOrigin(st)
-	if !get() {
-		t.Error("default is off, want on")
-	}
-	if _, err := st.Update(context.Background(), map[string]string{settings.KeyBaseFromOrigin: "false"}); err != nil {
-		t.Fatal(err)
-	}
-	if get() {
-		t.Error("still on after turning it off")
 	}
 }

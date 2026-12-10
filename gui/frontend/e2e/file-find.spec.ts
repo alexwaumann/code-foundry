@@ -144,26 +144,3 @@ test("Rendered markdown: the page's text is searched and painted", async ({ page
   });
   expect(painted).toEqual(["worktree", true]);
 });
-
-/** SHOTS=<dir>: the bar under the header with matches painted, in view and edit mode, dark and light (2x). */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("the find bar in a File tab", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      const dir = String(shots);
-      await openFile(page, "src/app.ts");
-      await code(page).locator('[data-content] [data-line="2"]').click();
-      await page.keyboard.press("Meta+f");
-      await page.keyboard.type("value2");
-      await page.keyboard.press("Enter");
-      await page.waitForTimeout(350);
-      await page.screenshot({ path: `${dir}/file-find-view-${scheme}.png` });
-      await file(page).getByTestId("file-edit").click();
-      await expect(file(page).locator('[data-content][contenteditable="true"]')).toBeVisible();
-      await page.waitForTimeout(350);
-      await page.screenshot({ path: `${dir}/file-find-edit-${scheme}.png` });
-    });
-  });
-}

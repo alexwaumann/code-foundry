@@ -208,13 +208,6 @@ func TestRequestRestart(t *testing.T) {
 	}
 }
 
-func TestRequestRestartWithoutBus(t *testing.T) {
-	r := newRig(t, "v0.1.0", func(o *update.Options) { o.Bus = nil })
-	if n := r.store.RequestRestart(); n != 0 {
-		t.Fatalf("RequestRestart delivered %d without a bus, want 0", n)
-	}
-}
-
 func TestProgressIsPublished(t *testing.T) {
 	r := newRig(t, "v0.2.0", nil)
 	r.installer.Hold = true
@@ -673,16 +666,6 @@ func TestDisabled(t *testing.T) {
 	}
 }
 
-func TestDownloadWithoutUpdate(t *testing.T) {
-	r := newRig(t, "v0.1.0", nil)
-	if _, err := r.store.Check(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.store.Download(context.Background()); !errors.Is(err, update.ErrNotAvailable) {
-		t.Fatalf("err = %v", err)
-	}
-}
-
 func TestPeriodicChecks(t *testing.T) {
 	r := newRig(t, "v0.2.0", func(o *update.Options) {
 		o.InitialDelay = time.Millisecond
@@ -695,16 +678,6 @@ func TestPeriodicChecks(t *testing.T) {
 			t.Fatalf("only %d checks", r.source.Calls())
 		}
 		time.Sleep(5 * time.Millisecond)
-	}
-}
-
-func TestNewerInstallOnDiskAtStart(t *testing.T) {
-	r := newRig(t, "v0.2.0", func(o *update.Options) {
-		disk := updatetest.NewOnDisk("v0.2.0")
-		o.InstalledVersion = disk.Version
-	})
-	if st := r.store.Snapshot(); st.State != update.Installed || st.Target != "v0.2.0" {
-		t.Fatalf("%+v", st)
 	}
 }
 

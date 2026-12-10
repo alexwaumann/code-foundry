@@ -5,7 +5,7 @@ import { mockPost, openApp, resetMock, row, infoCardOff } from "./fixtures";
  * The page library (docs/notes/page-library.md): pages the model shows inline, built on the
  * daemon's /cf/react.js, /cf/ui.js, /cf/ui.css, /cf/icons.js, /cf/jsx.js and /cf/tailwind.js
  * (served by the mock from internal/pagelib/dist). The scripted thread's "pagelib" state
- * (mock/thread.ts) shows mock/pagelib/*.html. SHOTS=<dir> saves each card in both schemes.
+ * (mock/thread.ts) shows mock/pagelib/*.html.
  */
 
 test.beforeEach(async () => {
@@ -13,8 +13,6 @@ test.beforeEach(async () => {
   // Written for a conversation with no card beside it (layout.thread_info is on by default).
   await infoCardOff();
 });
-
-const shots = process.env.SHOTS;
 
 const card = (page: Page, file: string) => page.getByTestId("thread-html").filter({ hasText: `${file}.html` }).getByTestId("thread-html-card");
 const doc = (page: Page, file: string) => card(page, file).frameLocator('[data-testid="thread-html-frame"]');
@@ -24,17 +22,6 @@ async function openPages(page: Page): Promise<void> {
   await mockPost("thread?state=pagelib");
   await openApp(page);
   await row(page, "s:s-r1").click();
-}
-
-async function snap(page: Page, file: string): Promise<void> {
-  if (!shots) return;
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(500);
-    await card(page, file).scrollIntoViewIfNeeded();
-    await card(page, file).screenshot({ path: `${shots}/pagelib-${file}-${scheme}.png` });
-  }
-  await page.emulateMedia({ colorScheme: null });
 }
 
 /** The computed style property of the first element matching selector in a card's page. */
@@ -47,7 +34,6 @@ test("a React page with @cf/ui renders its Tabs, Table, Dialog and icons from th
   const board = doc(page, "board");
   await card(page, "board").scrollIntoViewIfNeeded();
   await expect(board.locator("html")).toHaveAttribute("data-cf-jsx", "ready");
-  if (shots) await page.screenshot({ path: `${shots}/pagelib-thread.png` });
   // The Table, filled by cf.on("thread-list") inside a React effect.
   await expect(board.getByTestId("count")).toHaveText(/^\d+ open$/);
   await expect(board.locator('[data-slot="table-row"]').nth(1)).toBeVisible();
@@ -68,9 +54,6 @@ test("a React page with @cf/ui renders its Tabs, Table, Dialog and icons from th
   const dialog = board.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading")).not.toHaveText("");
-  if (shots) {
-    await card(page, "board").screenshot({ path: `${shots}/pagelib-board-dialog-dark.png` });
-  }
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
   // A theme switch repaints it (the bridge applies the new slots; the variables move).
@@ -78,7 +61,6 @@ test("a React page with @cf/ui renders its Tabs, Table, Dialog and icons from th
   await expect.poll(() => style(page, "board", '[data-slot="card"]', "background-color")).not.toBe(dark);
   await expect(board.locator("html")).toHaveAttribute("data-cf-jsx", "ready");
   await page.emulateMedia({ colorScheme: null });
-  await snap(page, "board");
 });
 
 test("a Tailwind-runtime page styles itself with the app's tokens, arbitrary values and its own @theme", async ({ page }) => {
@@ -97,10 +79,9 @@ test("a Tailwind-runtime page styles itself with the app's tokens, arbitrary val
   // The type role from index.css, through the runtime.
   expect(await box.evaluate((el) => getComputedStyle(el).fontSize)).toBe("15px");
   await expect.poll(() => tw.locator("#brand").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 107, 53)");
-  await snap(page, "tailwind");
 });
 
-// A TSX syntax error's box with its line: the "errors name the page's file and line" test below (broken.html), which takes its screenshot too.
+// A TSX syntax error's box with its line: the "errors name the page's file and line" test below (broken.html).
 
 test("a mockup with its own CSS and no theme.css renders its own look, React and icons", async ({ page }) => {
   await openPages(page);
@@ -111,7 +92,6 @@ test("a mockup with its own CSS and no theme.css renders its own look, React and
   expect(await mockup.locator("html").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(251, 247, 240)");
   // No theme: the slots are not there, only the bridge's (which sizes the card).
   expect(await mockup.locator("link[href*='/cf/theme.css']").count()).toBe(0);
-  await snap(page, "mockup");
 });
 
 /** A card's page, scrolled into view and run (its frame loads only on screen). */
@@ -147,7 +127,6 @@ test("a colour or weight utility beats a type role, in both schemes: Badge and B
     }
   }
   await page.emulateMedia({ colorScheme: null });
-  await snap(page, "roles");
 });
 
 // Strings that read like imports left alone: src/pagelib/source.test.ts ("leaves strings that only read
@@ -175,7 +154,6 @@ test("the card shows a margin around the page's only child, and the error box wh
   expect(await doc(page, "margin").getByTestId("boxed").evaluate((el) => getComputedStyle(el).marginBottom)).toBe("12px");
   await shown(page, "broken", "error");
   await expect.poll(() => fits("broken", "[data-cf-jsx-error]")).toBeGreaterThanOrEqual(-0.5);
-  await snap(page, "margin");
 });
 
 test("ui.css with the Tailwind runtime keeps the theme's border colour", async ({ page }) => {
@@ -185,7 +163,6 @@ test("ui.css with the Tailwind runtime keeps the theme's border colour", async (
   await expect.poll(() => cardEl.evaluate((el) => getComputedStyle(el).width)).toBe("260px");
   const border = await colour(page, "both", "ref-border");
   expect(await cardEl.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(border);
-  await snap(page, "both");
 });
 
 test("errors name the page's file and line: a mismatched tag, a syntax error, a render that throws", async ({ page }) => {
@@ -205,8 +182,6 @@ test("errors name the page's file and line: a mismatched tag, a syntax error, a 
   await expect(thrown).toContainText("render exploded");
   await expect(thrown).toContainText("throw.html:12");
   await expect(thrown).not.toContainText("blob:");
-  await snap(page, "mismatch");
-  await snap(page, "broken");
 });
 
 test("a page pinned to light stays light in the dark app, and its type follows the root font-size", async ({ page }) => {

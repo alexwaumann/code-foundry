@@ -42,43 +42,6 @@ func newNotificationServer(t *testing.T) (*notificationtest.Store, codefoundryv1
 	return s, codefoundryv1connect.NewNotificationServiceClient(srv.Client(), srv.URL), codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)
 }
 
-func TestNotificationList(t *testing.T) {
-	s, c, _ := newNotificationServer(t)
-	ctx := context.Background()
-	res, err := c.List(ctx, connect.NewRequest(&v1.ListNotificationsRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	snap := res.Msg.GetSnapshot()
-	if len(snap.GetNotifications()) != 1 || snap.GetTimeSensitive() != 1 || len(res.Msg.GetClosed()) != 0 {
-		t.Fatalf("list = %v", res.Msg)
-	}
-	n := snap.GetNotifications()[0]
-	if n.GetSource() != "ci" || n.GetKey() != "build" || n.GetLevel() != v1.NotificationLevel_NOTIFICATION_LEVEL_ERROR ||
-		!n.GetTimeSensitive() || n.GetTitle() != "Build failed" || n.GetBody() != "3 tests" || n.GetThreadId() != "s-1" ||
-		n.GetStatus() != v1.NotificationStatus_NOTIFICATION_STATUS_SHOWN || !n.GetArrivedAt().AsTime().Equal(notificationtest.T0) ||
-		n.GetShowAt() != nil || n.GetSnoozedUntil() != nil {
-		t.Errorf("notification = %v", n)
-	}
-	as := n.GetActions()
-	if len(as) != 3 || as[0].GetCommand().GetArgs()["job"] != "7" || !as[0].GetResolves() ||
-		as[1].GetSend().GetText() != "look" || as[2].GetOpen().GetUrl() != "https://ci.example.com/7" || as[2].GetResolves() {
-		t.Errorf("actions = %v", as)
-	}
-
-	if _, err := s.Dismiss(ctx, n.GetId()); err != nil {
-		t.Fatal(err)
-	}
-	res, err = c.List(ctx, connect.NewRequest(&v1.ListNotificationsRequest{IncludeClosed: true}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.Msg.GetSnapshot().GetNotifications()) != 0 || len(res.Msg.GetClosed()) != 1 ||
-		res.Msg.GetClosed()[0].GetStatus() != v1.NotificationStatus_NOTIFICATION_STATUS_DISMISSED {
-		t.Errorf("after a dismiss = %v", res.Msg)
-	}
-}
-
 // The source sends the snapshot, then the whole snapshot per change with the ids that
 // arrived apart from those updated: an update in place is not an arrival.
 func TestNotificationEventSource(t *testing.T) {

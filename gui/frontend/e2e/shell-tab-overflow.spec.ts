@@ -7,7 +7,6 @@ import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "
  * the tabs scroll inside their own area, the "+", Collapse and Full screen controls stay in the
  * pane, and the active tab is scrolled into view when it changes. Geometry, so a real browser's;
  * how tabs shorten to fit is vitest's (shell/geometry/tabFit.test.ts, PaneTabStrip.test.tsx).
- * SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
  */
 
 const files = Array.from({ length: 18 }, (_, i) => {
@@ -53,18 +52,3 @@ test("many tabs: the controls stay in the pane and the active tab stays in view"
   await expect.poll(() => within(active(), scroller)).toBe(true);
   await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(0);
 });
-
-/** SHOTS=<dir>: the pane with many tabs, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`tab overflow screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await openShellApp(page);
-    const pane = paneOf(page, "p-2");
-    await expect(pane.locator('[data-testid="shell-tab"][data-active]')).toBeVisible();
-    await page.mouse.move(10, 790);
-    const b = await boxOf(pane);
-    await page.screenshot({ path: `${shots ?? ""}/tab-overflow${scheme === "light" ? "-light" : ""}.png`, clip: { x: b.x - 8, y: b.y - 8, width: b.width + 16, height: 120 } });
-  });
-}

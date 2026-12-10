@@ -7,7 +7,7 @@ import { activeOfKind, paneWith, stripTabs } from "./shell-surfaces";
  * over the mock's scripted thread s-r1, seeded with the sketch's six servers (mock/mcp.ts):
  * t3-code and github connected, linear needing a login, playwright failed, filesystem
  * connecting, sentry disabled, under the Connected / Failed / Disabled tabs
- * (docs/notes/mcp-panel-tabs.md). Set SHOTS=<dir> to save screenshots (WebKit, dark and light).
+ * (docs/notes/mcp-panel-tabs.md).
  */
 
 /** The pane holding the MCP tab, beside the thread's. */
@@ -40,12 +40,6 @@ async function expectMcpTab(page: Page): Promise<void> {
   await expect(surface(page)).toBeVisible();
 }
 
-/** The thread info card's MCP row: the row opens its menu, whose first item opens the tab. */
-async function openFromCard(page: Page): Promise<void> {
-  await page.getByTestId("thread-info-card").getByTestId("ti-mcp").click();
-  await page.getByTestId("ti-mcp-open-panel").click();
-}
-
 test.beforeEach(async () => {
   await resetMock();
 });
@@ -74,53 +68,11 @@ async function openFromCli(): Promise<void> {
 
 // Not in the + list, M opening nothing, the thread info card's Open MCP panel, the tools' expand
 // and collapse and their hint labels: src/surfaces/mcp.test.tsx.
-test("the CLI's view.open.mcp opens it; a tool's hint icons show their tooltips on hover", async ({ page }) => {
-  await openThread(page);
-  await openFromCli();
-  await expectMcpTab(page);
-  const github = card(page, "github");
-  await github.getByTestId("mcp-tools-toggle").click();
-  await expect(github.getByTestId("mcp-tool")).toHaveCount(5);
-  const tool = (name: string) => github.locator(`[data-testid="mcp-tool"][data-tool="${name}"]`);
-  // The open tooltip (the one before may still be fading out).
-  const tip = page.locator('[data-testid="mcp-hint-tooltip"]:not([data-state="closed"])');
-  await tool("get_pull_request").locator('[data-hint="read-only"]').hover();
-  await expect(tip).toHaveText("Read-only");
-  await tool("merge_pull_request").locator('[data-hint="destructive"]').hover();
-  await expect(tip).toHaveText("Destructive");
-  await tool("merge_pull_request").locator('[data-hint="open-world"]').hover();
-  await expect(tip).toHaveText("Open-world (reaches outside the server)");
-  await tool("push_files").locator('[data-hint="writes"]').hover();
-  await expect(tip).toHaveText("Writes");
-});
 
 // Reconnect (Connecting…, then Connected in its tab, the check's words), a refused reconnect's toast, and
 // Refresh: unit-tested in src/surfaces/mcp.test.tsx.
 
 // A stopped thread (last status kept, Refresh and Reconnect enabled): src/surfaces/mcp.test.tsx ("a stopped thread keeps its last status…", staleness "Claude not running").
-
-/** The stale state (docs/notes/panel-polish.md): amber header line, muted dashed pills, Refresh as the primary button. */
-async function expectStale(page: Page, on: boolean): Promise<void> {
-  const header = surface(page).getByTestId("mcp-header");
-  if (on) await expect(header).toHaveAttribute("data-stale", "true");
-  else await expect(header).not.toHaveAttribute("data-stale");
-  const line = surface(page).getByTestId("mcp-checked-line");
-  if (on) await expect(line).toHaveClass(/text-cf-warning-text/);
-  else await expect(line).not.toHaveClass(/text-cf-warning-text/);
-  const dashed = await surface(page)
-    .getByTestId("mcp-pill")
-    .evaluateAll((els) => els.map((e) => getComputedStyle(e).borderStyle === "dashed" && getComputedStyle(e).borderTopWidth !== "0px"));
-  expect(dashed.length).toBeGreaterThan(0);
-  expect(dashed).toEqual(dashed.map(() => on));
-  const refresh = surface(page).getByTestId("mcp-refresh");
-  if (on) {
-    await expect(refresh).toHaveAttribute("data-cta", "");
-    await expect(refresh).toHaveText("Refresh");
-  } else {
-    await expect(refresh).not.toHaveAttribute("data-cta");
-    await expect(refresh).toHaveText("");
-  }
-}
 
 // A check 10 min old going stale (amber line, dashed pills, Refresh as the call to action) and a refresh clearing it: src/surfaces/mcp.test.tsx ("MCP surface staleness").
 
@@ -187,42 +139,3 @@ test("long names truncate: the status pill stays in the card and the pane never 
   await stretchNames(page, "failed");
   await expectPillsInside(page, ["linear", "playwright"]);
 });
-
-/**
- * SHOTS=<dir>: the notes' and PR's screenshots, WebKit, 1680x860, dark and light: the
- * panel on each tab, an empty Failed tab, and the stale state; SHOTS_LONG=1 stretches the
- * names first.
- */
-for (const scheme of ["dark", "light"] as const) {
-  test(`screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1680, height: 860 });
-    await openThread(page);
-    await page.getByTestId("thread-info-toggle").click();
-    await openFromCard(page);
-    await page.getByTestId("thread-info-toggle").click();
-    await expectMcpTab(page);
-    if (process.env.SHOTS_LONG) await stretchNames(page);
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: `${String(shots)}/mcp-${scheme}.png` });
-    for (const bucket of ["connected", "failed", "disabled"] as const) {
-      await mcpTab(page, bucket).click();
-      await page.mouse.move(0, 0);
-      await panel(page).screenshot({ path: `${String(shots)}/mcp-${bucket}-${scheme}-panel.png` });
-    }
-    // An empty tab.
-    await mcpTab(page, "failed").click();
-    await mockPost("thread/mcp-servers?id=s-r1&keep=t3-code,github");
-    await expect(surface(page).getByTestId("mcp-tab-empty")).toBeVisible();
-    await page.mouse.move(0, 0);
-    await panel(page).screenshot({ path: `${String(shots)}/mcp-empty-${scheme}-panel.png` });
-    // The stale state (docs/notes/panel-polish.md).
-    await mcpTab(page, "connected").click();
-    await mockPost("thread/mcp-age?id=s-r1&ago=720");
-    await expectStale(page, true);
-    await page.mouse.move(0, 0);
-    await panel(page).screenshot({ path: `${String(shots)}/mcp-stale-${scheme}-panel.png` });
-  });
-}

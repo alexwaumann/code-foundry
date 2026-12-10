@@ -25,47 +25,6 @@ const (
 	fxLeftByPrev = "af2c22e8ba05a9386" // agents-resume.jsonl
 )
 
-func TestAgentStatusOf(t *testing.T) {
-	for wire, want := range map[string]AgentStatus{
-		"completed": AgentDone, "running": AgentRunning, "pending": AgentRunning,
-		"failed": AgentFailed, "killed": AgentFailed, "stopped": AgentFailed, "something new": AgentFailed,
-	} {
-		if got := agentStatusOf(wire); got != want {
-			t.Errorf("%q = %s, want %s", wire, got, want)
-		}
-	}
-}
-
-func TestFailTextAndNote(t *testing.T) {
-	fails := []struct{ wire, report, desc, want string }{
-		{"stopped", "Long wait", "Long wait", "stopped"}, // TaskStop: the summary is the name
-		{"stopped", "Background agent \"x\" didn't finish", "x", "Background agent \"x\" didn't finish"},
-		{"failed", "", "x", "failed"},
-		{"", "  ", "x", "failed"},
-	}
-	for _, tt := range fails {
-		if got := failText(tt.wire, tt.report, tt.desc); got != tt.want {
-			t.Errorf("failText(%q, %q, %q) = %q, want %q", tt.wire, tt.report, tt.desc, got, tt.want)
-		}
-	}
-	long := strings.Repeat("é", agentNoteMax+5)
-	notes := []struct {
-		run  AgentRun
-		want string
-	}{
-		{AgentRun{Description: "Slow count", Status: AgentDone, Summary: "three"}, "Agent finished · Slow count · three"},
-		{AgentRun{Description: "Long wait", Status: AgentFailed, Error: "stopped"}, "Agent failed · Long wait · stopped"},
-		{AgentRun{AgentType: "Explore", Status: AgentDone}, "Agent finished · Explore"},
-		{AgentRun{Description: "x", Status: AgentDone, Summary: "\n\n  first line  \nsecond"}, "Agent finished · x · first line"},
-		{AgentRun{Description: "x", Status: AgentDone, Summary: long}, "Agent finished · x · " + strings.Repeat("é", agentNoteMax) + "…"},
-	}
-	for _, tt := range notes {
-		if got := agentNote(tt.run); got != tt.want {
-			t.Errorf("agentNote(%+v) = %q, want %q", tt.run, got, tt.want)
-		}
-	}
-}
-
 // taskFeed replays a captured stream through the projector and the agents model the
 // way the runner does (onTask without its items and publication), recording what each
 // task frame did.

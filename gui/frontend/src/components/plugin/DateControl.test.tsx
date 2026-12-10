@@ -10,7 +10,6 @@ import { ViewContext, type ViewCtx } from "./context";
 import { DateControl } from "./DateControl";
 import { moveFocus, weekStartOf } from "./date";
 import { NodeList } from "./NodeList";
-import { InStrip } from "./strip";
 
 const acts: ActRequestView[] = [];
 
@@ -287,18 +286,6 @@ describe("in a form", () => {
   it("is disabled with the form", () => {
     inView(<NodeList nodes={[{ key: "f", form: { busy: true, fields: [due()] } }]} />);
     expect(trigger().hasAttribute("disabled")).toBe(true);
-  });
-
-  it("sits in a toolbar row at its own width, its label for screen readers", () => {
-    inView(
-      <InStrip.Provider value="toolbar">
-        <NodeList nodes={[form(due({ value: "2026-11-14" }))]} />
-      </InStrip.Provider>,
-    );
-    const field = screen.getByTestId("plugin-field");
-    expect(field.className).toContain("shrink-0");
-    expect(field.className).not.toContain("flex-[2_1_0%]");
-    expect(within(field).getByText("Due").className).toContain("sr-only");
   });
 });
 

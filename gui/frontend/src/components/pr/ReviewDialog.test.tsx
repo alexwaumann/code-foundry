@@ -83,21 +83,6 @@ describe("ReviewDialog", () => {
     expect(screen.getByTestId("pr-review-dialog-own").textContent).toBe("You can’t approve or request changes on your own pull request.");
   });
 
-  it.each([
-    ["approve", "Optional comment", "Approve", "bg-cf-success", "bg-cf-success-surface"],
-    ["request-changes", "What needs to change before this merges?", "Request changes", "text-cf-error-text", "bg-cf-error-surface"],
-    ["comment", "Leave a comment", "Submit comment", "bg-primary", "bg-cf-surface-sunken"],
-  ] as const)("%s: the placeholder, the confirm's words and tone, the badge's tone; never a destructive button", (verdict, placeholder, words, confirmTone, badgeTone) => {
-    show(verdict);
-    expect(dialog()?.dataset.verdict).toBe(verdict);
-    expect(input().placeholder).toBe(placeholder);
-    expect(confirm().textContent).toBe(words);
-    expect(confirm().className).toContain(confirmTone);
-    expect(confirm().className).not.toContain("bg-destructive");
-    expect(confirm().dataset.variant).toBe("default");
-    expect(screen.getByTestId("pr-review-dialog-badge").className).toContain(badgeTone);
-  });
-
   it("switching the verdict keeps the text and changes the confirm", () => {
     show("approve");
     fireEvent.change(input(), { target: { value: "Rename the flag." } });

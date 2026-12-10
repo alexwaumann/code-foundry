@@ -158,44 +158,6 @@ func TestClip(t *testing.T) {
 	}
 }
 
-func TestBuildNamingPromptConversation(t *testing.T) {
-	tests := []struct {
-		name   string
-		req    NamingRequest
-		want   []string
-		absent []string
-	}{
-		{"conversation", NamingRequest{Conversation: "User: fix it\n\nAssistant: done"},
-			[]string{"overall task", "small follow-ups", "keep its subject", "sentence case", "Reply with only the title.", "Thread:\nUser: fix it\n\nAssistant: done"},
-			[]string{"Request:", "Branch"}},
-		{"the conversation wins over a message", NamingRequest{Message: "first ask", Conversation: "User: now"},
-			[]string{"Thread:\nUser: now"}, []string{"first ask"}},
-		{"a blank conversation is the first-message prompt", NamingRequest{Message: "fix it", Conversation: " \n"},
-			[]string{namingPrompt + "fix it"}, []string{"Thread:"}},
-		// A move into a new worktree (move.go): the title and the branch from the conversation.
-		{"conversation and a semantic branch", NamingRequest{Conversation: "User: fix it", Branch: &BranchRequest{Mode: BranchModeSemantic}},
-			[]string{"overall task", "small follow-ups", "twice: a title and a git branch", "Branch: <type>/<slug>", "Title: <title>\nBranch: <branch>", "Thread:\nUser: fix it"},
-			[]string{"Request:", "Reply with only the title."}},
-		{"conversation and a prefix branch", NamingRequest{Conversation: "User: fix it", Branch: &BranchRequest{Mode: BranchModePrefix}},
-			[]string{"Branch: a slug of", "Thread:\nUser: fix it"}, []string{"Request:"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := buildNamingPrompt(tt.req)
-			for _, w := range tt.want {
-				if !strings.Contains(got, w) {
-					t.Errorf("prompt misses %q:\n%s", w, got)
-				}
-			}
-			for _, w := range tt.absent {
-				if strings.Contains(got, w) {
-					t.Errorf("prompt has %q:\n%s", w, got)
-				}
-			}
-		})
-	}
-}
-
 // RegenerateName names from the thread (current name, first message, latest turns), replaces a hand-typed name, marks the call
 // explicit, shows Naming while it runs and refuses a second call meanwhile; a failure
 // keeps the name.

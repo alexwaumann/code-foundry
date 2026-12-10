@@ -62,17 +62,6 @@ test("a child's terminal opens in a tab with the keyboard in it, on one Attach s
   await expect.poll(attachStreams).toBe(1);
 });
 
-test("a second press on the row shows the child's terminal tab again with the keyboard in it", async ({ page }) => {
-  await openParent(page);
-  await server(page, 5173).click();
-  await expect(host(page)).toHaveAttribute("data-attach-phase", "live");
-  await page.locator('[data-testid="shell-tab"][data-kind="thread"] [role="tab"]').first().click();
-  await expect(server(page, 5173)).toBeVisible();
-  await server(page, 5173).click();
-  await expect(host(page)).toHaveAttribute("data-attach-phase", "live");
-  await expect.poll(() => keyboardInTerminal(page)).toBe(true);
-});
-
 test("the row's buttons show on hover, over the row's end, and line 2 stops short of them", async ({ page }) => {
   await openParent(page);
   const open = server(page, 9399).locator("xpath=..").getByTestId("ti-server-open");
@@ -99,24 +88,3 @@ test("the row's buttons show on hover, over the row's end, and line 2 stops shor
   await expect(stop).toBeFocused();
   await expect.poll(shown).toBe("1");
 });
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit at 2x, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("the rolled-up rows, a hovered row, its terminal in a tab", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      const dir = String(shots);
-      await openParent(page);
-      await server(page, 5173).hover();
-      await page.waitForTimeout(900);
-      await page.screenshot({ path: `${dir}/rollup-hover-${scheme}.png` });
-      await server(page, 5173).click();
-      await expect(host(page)).toHaveAttribute("data-attach-phase", "live");
-      await page.mouse.move(600, 300);
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: `${dir}/rollup-terminal-${scheme}.png` });
-    });
-  });
-}

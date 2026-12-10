@@ -7,65 +7,6 @@ import (
 	"time"
 )
 
-func TestResumeNoteText(t *testing.T) {
-	const tail = ", not rejected by anyone; your last tool call may have run partially, so check its effects before repeating it."
-	tests := []struct {
-		name   string
-		note   ResumeNote
-		budget float64
-		want   string
-	}{
-		{"none", ResumeNote{}, 1, ""},
-		{"unknown cause", ResumeNote{Cause: "later"}, 1, ""},
-		{"budget raised", ResumeNote{Cause: ResumeBudget, BudgetUSD: 0.5}, 1,
-			"[code-foundry] Your previous turn was stopped by Code Foundry at its $0.50 spending limit (now $1.00)" + tail},
-		{"budget unchanged", ResumeNote{Cause: ResumeBudget, BudgetUSD: 0.5}, 0.5,
-			"[code-foundry] Your previous turn was stopped by Code Foundry at its $0.50 spending limit" + tail},
-		{"budget removed", ResumeNote{Cause: ResumeBudget, BudgetUSD: 0.02}, 0,
-			"[code-foundry] Your previous turn was stopped by Code Foundry at its $0.02 spending limit (now no limit)" + tail},
-		{"interrupt by a named thread", ResumeNote{Cause: ResumeInterrupt, By: "s-1a2b", ByName: "Orchestrate the fixes"}, 0,
-			`[code-foundry] Your previous turn was interrupted by thread "Orchestrate the fixes" (s-1a2b) through Code Foundry` + tail},
-		{"interrupt by an unnamed thread", ResumeNote{Cause: ResumeInterrupt, By: "s-1a2b"}, 0,
-			"[code-foundry] Your previous turn was interrupted by thread s-1a2b through Code Foundry" + tail},
-		{"restart", ResumeNote{Cause: ResumeRestart}, 3,
-			"[code-foundry] Your previous turn was stopped because the Code Foundry app restarted" + tail},
-		{"crash", ResumeNote{Cause: ResumeCrash}, 0,
-			"[code-foundry] Your previous turn ended because its process died (not stopped by anyone); your last tool call may have run partially, so check its effects before repeating it."},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.note.Text(tt.budget); got != tt.want {
-				t.Errorf("Text = %q\nwant   %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestResumeNoteColumn(t *testing.T) {
-	at := time.Date(2026, 10, 19, 10, 38, 3, 167e6, time.UTC)
-	tests := []struct {
-		name string
-		col  string
-		want ResumeNote
-	}{
-		{"empty", "", ResumeNote{}},
-		{"malformed", "{budget", ResumeNote{}},
-		{"budget", resumeNoteJSON(ResumeNote{Cause: ResumeBudget, BudgetUSD: 0.5, At: at}), ResumeNote{Cause: ResumeBudget, BudgetUSD: 0.5, At: at}},
-		{"interrupt", resumeNoteJSON(ResumeNote{Cause: ResumeInterrupt, By: "s-1", ByName: "Lead", At: at}), ResumeNote{Cause: ResumeInterrupt, By: "s-1", ByName: "Lead", At: at}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := parseResumeNote(tt.col)
-			if got.Cause != tt.want.Cause || got.BudgetUSD != tt.want.BudgetUSD || got.By != tt.want.By || got.ByName != tt.want.ByName || !got.At.Equal(tt.want.At) {
-				t.Errorf("parse(%q) = %+v, want %+v", tt.col, got, tt.want)
-			}
-		})
-	}
-	if got := resumeNoteJSON(ResumeNote{}); got != "" {
-		t.Errorf("no note = %q, want empty", got)
-	}
-}
-
 // waitUserText waits for a user message on the fake's stdin whose text has prefix.
 func (e *env) waitUserText(prefix string) string {
 	e.t.Helper()

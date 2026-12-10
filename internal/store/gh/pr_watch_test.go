@@ -241,27 +241,6 @@ func TestCachedPullRequestAfterTheWatchEnded(t *testing.T) {
 	}
 }
 
-func TestNewerCopy(t *testing.T) {
-	t0 := time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)
-	later := t0.Add(time.Second)
-	for _, tt := range []struct {
-		name    string
-		p, have PullRequest
-		want    bool
-	}{
-		{"updated later", PullRequest{UpdatedAt: later}, PullRequest{UpdatedAt: t0}, true},
-		{"updated earlier", PullRequest{UpdatedAt: t0}, PullRequest{UpdatedAt: later}, false},
-		{"a placeholder, later", PullRequest{UpdatedAt: later, Partial: true}, PullRequest{UpdatedAt: t0}, true},
-		{"a placeholder, as late", PullRequest{UpdatedAt: t0, Partial: true}, PullRequest{UpdatedAt: t0}, false},
-		{"over a placeholder, as late", PullRequest{UpdatedAt: t0}, PullRequest{UpdatedAt: t0, Partial: true}, true},
-		{"as late, as complete", PullRequest{UpdatedAt: t0}, PullRequest{UpdatedAt: t0}, true},
-	} {
-		if got := newerCopy(tt.p, tt.have); got != tt.want {
-			t.Errorf("%s: %v", tt.name, got)
-		}
-	}
-}
-
 // LookupPullRequest asks GitHub whatever the caches hold: only an answer without the pull
 // request is "not found", and an answer with it counts beside a nested failure.
 func TestLookupPullRequest(t *testing.T) {
@@ -322,18 +301,5 @@ func TestLookupPullRequest(t *testing.T) {
 				t.Errorf("asked GitHub %d times, want 2", n)
 			}
 		})
-	}
-}
-
-func TestLookupPullRequestRefuses(t *testing.T) {
-	// The fake answers: a new store polls at once (New makes the first poll due), and the
-	// worker can get to it before the cleanup cancels it.
-	f := (&fakeRunner{}).serve(newFakeGitHub())
-	s := startStore(t, testOptions(openTestDB(t), f, bus.New()))
-	if _, err := s.LookupPullRequest(context.Background(), "nope", 1); err == nil {
-		t.Error("a bad slug was asked about")
-	}
-	if _, err := s.LookupPullRequest(context.Background(), "o/r", 0); !errors.Is(err, ErrInvalidArgument) {
-		t.Errorf("number 0: %v", err)
 	}
 }

@@ -5,23 +5,12 @@ import { mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
 /**
  * One live card per page (docs/notes/inline-page-shows.md) over the mock's "html-repeat"
  * state: docs/hello.html shown in three turns. The last show is the card; the two before it
- * are link rows that bring it into view and ring it. SHOTS=<dir> saves the rows and card.
+ * are link rows that bring it into view and ring it.
  */
 
 test.beforeEach(async () => {
   await resetMock();
 });
-
-const shots = process.env.SHOTS;
-async function shot(page: Page, name: string): Promise<void> {
-  if (!shots) return;
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${shots}/${name}-${scheme}.png` });
-  }
-  await page.emulateMedia({ colorScheme: null });
-}
 
 const timeline = (page: Page) => page.getByTestId("thread-timeline");
 const earlier = (page: Page) => page.getByTestId("thread-html-earlier");
@@ -88,14 +77,12 @@ test("the same page shown three times: one card, two link rows; a link row bring
   // The card is the last show (its title is the third's).
   await expect(page.getByTestId("thread-html-row")).toContainText("Hello, third show");
   await expect.poll(() => inView(page, card(page))).toBe(false);
-  await shot(page, "page-shows-links");
   await first.click();
   // The ring lasts a second from the click: check it before the scroll settles.
   await expect(card(page)).toHaveAttribute("data-flash", "", { timeout: 900 });
   await expect.poll(() => inView(page, card(page))).toBe(true);
   // The ring goes after about a second.
   await expect(card(page)).not.toHaveAttribute("data-flash", "", { timeout: 2500 });
-  await shot(page, "page-shows-card");
   // By keyboard: Enter on the second link row does the same.
   await toStart(page);
   await expect.poll(() => inView(page, card(page))).toBe(false);

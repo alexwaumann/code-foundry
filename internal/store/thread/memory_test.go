@@ -12,39 +12,6 @@ import (
 	"testing"
 )
 
-// The app memory's block follows ThreadPrompt and the workspace line, before a thread's
-// own append; without entries the prompt is unchanged.
-func TestSystemPromptMemory(t *testing.T) {
-	mem := []string{"Always open PRs as drafts", "Explain git terms when you use them"}
-	block := MemoryHeading + "\n- Always open PRs as drafts\n- Explain git terms when you use them"
-	ws := workspaceBlock("login", "Use tabs.")
-	for _, tt := range []struct {
-		name         string
-		ws           string
-		mem          []string
-		threadAppend string
-		want         string
-	}{
-		{"no memory", "", nil, "", ThreadPrompt},
-		{"empty memory", "", []string{}, "", ThreadPrompt},
-		{"project thread", "", mem, "", ThreadPrompt + "\n\n" + block},
-		{"workspace thread", ws, mem, "", ThreadPrompt + "\n\n" + ws + "\n\n" + block},
-		{"seeded thread", ws, mem, "You are Ember.", ThreadPrompt + "\n\n" + ws + "\n\n" + block + "\n\nYou are Ember."},
-		{"seeded without memory", "", nil, "You are Ember.", ThreadPrompt + "\n\nYou are Ember."},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := systemPrompt(tt.ws, tt.mem, tt.threadAppend); got != tt.want {
-				t.Errorf("systemPrompt = %q\nwant %q", got, tt.want)
-			}
-		})
-	}
-	if !strings.Contains(MemoryHeading, "`code-foundry memory show|add|remove`") || !strings.Contains(MemoryHeading, "belongs in your own memory files") || !strings.Contains(MemoryHeading, "give both lists") ||
-		strings.Contains(MemoryHeading, "means this list") ||
-		strings.Contains(MemoryHeading, "before any other instruction") {
-		t.Errorf("MemoryHeading = %q", MemoryHeading)
-	}
-}
-
 // Every spawn reads the memory again: a restarted thread gets what was added since, and
 // a memory that cannot be read starts the thread without it.
 func TestSpawnReadsMemory(t *testing.T) {

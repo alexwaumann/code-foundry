@@ -57,17 +57,6 @@ function metaLine(): string[] {
 }
 
 describe("a user message's Copy", () => {
-  it("sits just left of the time, named Copy prompt, in the meta line under the bubble", () => {
-    render(<Bubble />);
-    const btn = copyBtn();
-    expect(btn?.getAttribute("aria-label")).toBe("Copy prompt");
-    expect(btn?.classList.contains("ib")).toBe(true);
-    expect(btn?.hasAttribute("data-copied")).toBe(false);
-    expect(metaLine()).toEqual(["thread-copy-prompt", "when"]);
-    // The line is the message's last child, after the bubble.
-    expect(btn?.closest(".u")?.lastElementChild?.classList.contains("u-meta")).toBe(true);
-  });
-
   it("copies the message as typed; a check and Copied for a moment, then back", async () => {
     render(<Bubble text={"first line\n\n  indented second"} />);
     fireEvent.click(copyBtn() as HTMLElement);

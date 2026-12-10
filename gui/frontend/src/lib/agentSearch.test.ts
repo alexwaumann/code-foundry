@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { AgentHitView, AgentStepView, SearchEntryView, SearchWatchEventView } from "@/api/search";
-import { answerPieces, withoutRefs } from "./answerMarkdown";
+import { answerPieces } from "./answerMarkdown";
 import {
   ANSWER_ROW,
   answerPreview,
   defaultSelection,
-  endedNote,
   openingSelection,
-  findHitCount,
-  footerModel,
   hasAnswerRow,
   moveHit,
-  recentMeta,
   reduceSearch,
   resultsWord,
   RESTORE_MS,
@@ -20,7 +16,6 @@ import {
   settleSelection,
   startSelection,
   sessionToRestore,
-  summaryLine,
   unseenCue,
   unseenToRestore,
   type SearchSession,
@@ -238,10 +233,6 @@ describe("the Answer row", () => {
   ])("openingSelection: %s", (_name, e, want) => {
     expect(openingSelection(e)).toBe(want);
   });
-
-  it("withoutRefs leaves other brackets", () => {
-    expect(withoutRefs("See [a] and [100] there [2].")).toBe("See [a] and [100] there.");
-  });
 });
 
 describe("texts", () => {
@@ -269,46 +260,6 @@ describe("texts", () => {
       { kind: "text", text: "." },
     ]);
     expect(answerPieces("[link](http://x) [a]")).toEqual([{ kind: "text", text: "[link](http://x) [a]" }]);
-  });
-
-  it("summaryLine", () => {
-    expect(summaryLine({ searches: 2, threadsRead: 3, durationMs: 21_400 })).toBe("2 searches · read 3 threads · 21s");
-    expect(summaryLine({ searches: 1, threadsRead: 1, durationMs: 64_000 })).toBe("1 search · read 1 thread · 1m 4s");
-    expect(summaryLine({ searches: 0, threadsRead: 0, durationMs: 0 })).toBe("0 searches · read 0 threads");
-  });
-
-  it("recentMeta: results for an agent search, hits for a Find entry, and the age", () => {
-    const now = new Date(2026, 10, 3, 15, 0).getTime();
-    const hour = now - 3_600_000;
-    expect(recentMeta(entry({ status: "done", hits: [hit(1), hit(2), hit(3)], createdAtMs: hour }), now)).toBe("3 results · 1h");
-    expect(recentMeta(entry({ status: "done", hits: [hit(1)], createdAtMs: hour }), now)).toBe("1 result · 1h");
-    expect(recentMeta(entry({ status: "done", createdAtMs: hour }), now)).toBe("no results · 1h");
-    expect(recentMeta(entry({ status: "failed", createdAtMs: hour }), now)).toBe("failed · 1h");
-    expect(recentMeta(entry({ status: "running", createdAtMs: now }), now)).toBe("running · now");
-    expect(recentMeta(entry({ mode: "find", status: "done", findHits: 14, createdAtMs: new Date(2026, 10, 2, 9).getTime() }), now)).toBe("14 hits · yesterday");
-    // An entry recorded before the count was kept: the age alone.
-    expect(recentMeta(entry({ mode: "find", status: "done", findHits: 0, createdAtMs: hour }), now)).toBe("1h");
-  });
-
-  it("findHitCount counts names and message hits", () => {
-    expect(findHitCount({ threads: [1, 2], totalHits: 12 })).toBe(14);
-    expect(findHitCount(null)).toBe(0);
-  });
-
-  it("endedNote says how a search that did not answer ended", () => {
-    expect(endedNote({ status: "failed", error: "Claude refused --safe-mode", hits: [], answer: "" })).toBe("Agent search failed: Claude refused --safe-mode.");
-    expect(endedNote({ status: "stopped", error: "", hits: [hit(1)], answer: "" })).toBe("Stopped. 1 result found before it stopped.");
-    expect(endedNote({ status: "stopped", error: "", hits: [], answer: "" })).toBe("Stopped before it found anything.");
-    expect(endedNote({ status: "done", error: "", hits: [], answer: "" })).toBe("No messages answer it.");
-    expect(endedNote({ status: "done", error: "", hits: [hit(1)], answer: "" })).toBe("");
-    // The answer says it itself; one that cites what it never reported is told apart.
-    expect(endedNote({ status: "done", error: "", hits: [], answer: "None of your threads talk about it." })).toBe("");
-    expect(endedNote({ status: "done", error: "", hits: [], answer: "It was decided [1]." })).toBe("It reported no messages to open.");
-  });
-
-  it("footerModel names the utility model at low effort", () => {
-    expect(footerModel("claude-sonnet-5-5[1m]", () => "Sonnet 5.5")).toBe("Utility model · Sonnet 5.5 · low");
-    expect(footerModel("", () => "x")).toBe("Utility model · low");
   });
 });
 

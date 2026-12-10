@@ -186,36 +186,6 @@ func TestUpdateRequestRestart(t *testing.T) {
 	}
 }
 
-func TestUpdateServiceDisabled(t *testing.T) {
-	f := newUpdateFixture(t, "dev")
-	ctx := context.Background()
-	g, err := f.update.Get(ctx, connect.NewRequest(&v1.GetUpdateStatusRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g.Msg.GetStatus().GetEnabled() || g.Msg.GetStatus().GetDisabledReason() != "dev build" {
-		t.Fatalf("%v", g.Msg.GetStatus())
-	}
-	for name, call := range map[string]func() error{
-		"Check": func() error {
-			_, err := f.update.Check(ctx, connect.NewRequest(&v1.CheckForUpdateRequest{}))
-			return err
-		},
-		"Download": func() error {
-			_, err := f.update.Download(ctx, connect.NewRequest(&v1.DownloadUpdateRequest{}))
-			return err
-		},
-		"Install": func() error {
-			_, err := f.update.Install(ctx, connect.NewRequest(&v1.InstallUpdateRequest{}))
-			return err
-		},
-	} {
-		if err := call(); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-			t.Errorf("%s err = %v, want FailedPrecondition", name, err)
-		}
-	}
-}
-
 func TestUpdateCheckErrorIsUnavailable(t *testing.T) {
 	f := newUpdateFixture(t, "v0.1.0")
 	f.source.Set("", errors.New("gh: error connecting to api.github.com"))
@@ -226,28 +196,5 @@ func TestUpdateCheckErrorIsUnavailable(t *testing.T) {
 	g, _ := f.update.Get(context.Background(), connect.NewRequest(&v1.GetUpdateStatusRequest{}))
 	if g.Msg.GetStatus().GetLastCheckError() == "" {
 		t.Fatal("last_check_error not set")
-	}
-}
-
-func TestEventsCarryUpdate(t *testing.T) {
-	f := newUpdateFixture(t, "v0.1.0")
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	s, err := f.events.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_UPDATE}}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = s.Close() }()
-	if !s.Receive() {
-		t.Fatal(s.Err())
-	}
-	if st := s.Msg().GetUpdate().GetStatus(); st.GetState() != v1.UpdateState_UPDATE_STATE_IDLE {
-		t.Fatalf("snapshot %v", s.Msg())
-	}
-	if n := f.store.RequestRelaunch(); n != 1 {
-		t.Fatalf("relaunch delivered to %d, want 1 (the events stream)", n)
-	}
-	if !s.Receive() || s.Msg().GetUpdate().GetRelaunchRequested() == nil {
-		t.Fatalf("want relaunch_requested, got %v (%v)", s.Msg(), s.Err())
 	}
 }

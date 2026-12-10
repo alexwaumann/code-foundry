@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { composeProject, freshCopyByDefault, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
+import { composeProject, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 import { openHeaderMenu } from "./shell-threads";
 
 /**
@@ -17,14 +17,6 @@ interface ThreadSummary {
   workspaceId: string;
   branch: string;
   createdWorktree: boolean;
-}
-
-/** The heading's picker (one pick: a workspace or a project). */
-async function openSetPicker(page: Page) {
-  await page.getByTestId("composer-project-trigger").click();
-  const list = page.getByTestId("composer-project-list");
-  await expect(list).toBeVisible();
-  return list;
 }
 
 /** The chip row's "Add project" (a multi-select that stays open). */
@@ -102,29 +94,3 @@ test("New thread on this branch: Escape goes back to the thread; from the palett
   await expect(page.getByTestId("composer")).toHaveAttribute("data-like", t.id);
   await expect(page.getByTestId("composer-input")).toBeFocused();
 });
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit, 1440x900, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await freshCopyByDefault();
-    await mockPost("workspace?name=shop&projects=repo-cf,repo-dot");
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openApp(page);
-    await composeProject(page, 1);
-    const heading = await openSetPicker(page);
-    await heading.locator('[data-workspace="w-000000000001"]').click();
-    const add = await openAddProject(page);
-    await option(add, "ghostty-playground").click();
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: `${String(shots)}/add-project-${scheme}.png` });
-    await page.keyboard.press("Escape");
-    await expect(add).toHaveCount(0);
-    await page.getByTestId("composer-input").click();
-    await page.keyboard.type("Ship the shop banner");
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: `${String(shots)}/set-${scheme}.png` });
-  });
-}

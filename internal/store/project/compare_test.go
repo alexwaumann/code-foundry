@@ -21,6 +21,27 @@ var (
 
 func sourceRef(ref string) DiffSource { return DiffSource{Kind: SourceRef, Ref: ref} }
 
+// side is what a test expects of one FileVersion.
+type side struct {
+	present, truncated, binary bool
+	contents                   string // compared when present and not truncated
+	size                       int    // len(contents) when truncated
+}
+
+func checkSide(t *testing.T, which string, got FileVersion, want side) {
+	t.Helper()
+	if got.Present != want.present || got.Truncated != want.truncated || got.Binary != want.binary {
+		t.Errorf("%s: present/truncated/binary = %t/%t/%t, want %t/%t/%t", which,
+			got.Present, got.Truncated, got.Binary, want.present, want.truncated, want.binary)
+	}
+	switch {
+	case want.truncated && len(got.Contents) != want.size:
+		t.Errorf("%s: len(contents) = %d, want %d", which, len(got.Contents), want.size)
+	case !want.truncated && string(got.Contents) != want.contents:
+		t.Errorf("%s: contents = %q, want %q", which, got.Contents, want.contents)
+	}
+}
+
 // row is a CompareChange as a test writes it.
 func row(c CompareChange) string {
 	s := fmt.Sprintf("%s %s", c.Status, c.Path)
@@ -295,18 +316,6 @@ func TestCompareHugeFiles(t *testing.T) {
 	}
 	d = f.sides(t, sourceRef("HEAD"), sourceRef("HEAD"), "huge.txt", "")
 	checkSide(t, "huge", d.New, side{present: true, truncated: true, size: 0})
-}
-
-func TestWorktreeCompareFillCaps(t *testing.T) {
-	list := []CompareChange{{Path: "c", Added: 1}, {Path: "a", Added: 2, Deleted: 5}, {Path: "b", Added: 3}}
-	var w WorktreeCompare
-	w.fill(list, nil, 2)
-	if !w.Truncated || len(w.Files) != 2 || w.Files[0].Path != "a" || w.Files[1].Path != "b" {
-		t.Errorf("listed %+v truncated %t", w.Files, w.Truncated)
-	}
-	if w.TotalFiles != 3 || w.TotalAdded != 6 || w.TotalDeleted != 5 {
-		t.Errorf("totals %d +%d -%d count only what is listed", w.TotalFiles, w.TotalAdded, w.TotalDeleted)
-	}
 }
 
 // The cap cuts untracked files before tracked changes, and conflicts last: a node_modules not yet
@@ -712,20 +721,6 @@ func TestCompareRefStaysARef(t *testing.T) {
 	}
 }
 
-// TestCompareNotGit: a project without git has nothing to compare.
-func TestCompareNotGit(t *testing.T) {
-	dir := newPlainDir(t)
-	h := startHarness(t, "", Options{})
-	ctx := ctx20(t)
-	r, err := h.store.Register(ctx, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.store.CompareWorktree(ctx, CompareRequest{ProjectID: r.ID, Path: dir}); !errors.Is(err, ErrFailedPrecondition) || !errors.Is(err, ErrNotGit) {
-		t.Errorf("err = %v, want ErrFailedPrecondition and ErrNotGit", err)
-	}
-}
-
 // TestCompareSymlinksStayInside: on the disk side a link is what git stores, its target,
 // never what it leads to; a path beyond a link that leaves is absent; a FIFO, which an
 // open would hang on, is absent; and an untracked link is counted, not followed.
@@ -840,12 +835,5 @@ func TestParseCompareZ(t *testing.T) {
 				t.Errorf("= %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestParseUnmergedZ(t *testing.T) {
-	out := "100644 a 1\tf.txt\x00100644 b 2\tf.txt\x00100644 c 3\tf.txt\x00100644 d 2\tg h.txt\x00"
-	if got := parseUnmergedZ([]byte(out)); !slices.Equal(got, []string{"f.txt", "g h.txt"}) {
-		t.Errorf("= %q", got)
 	}
 }

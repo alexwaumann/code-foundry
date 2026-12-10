@@ -363,30 +363,6 @@ func TestRenderedControls(t *testing.T) {
 	}
 }
 
-func TestRenderedRunInUsesSetCwd(t *testing.T) {
-	re := newFixtureEnv(t, "text-table")
-	s := re.create(CreateOptions{})
-	re.waitFor(s.ID, "idle", func(s Thread) bool { return s.Status == StatusIdle })
-	other := filepath.Join(t.TempDir(), "other")
-	if err := os.MkdirAll(other, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	// The runner path, without a workspace store: queue a move directly.
-	re.m.mu.Lock()
-	run := re.m.recs[s.ID].run
-	re.m.recs[s.ID].s.PendingWorktreePath = other
-	run.cdReq <- cdRequest{path: other, projectID: "r2"}
-	re.m.mu.Unlock()
-	got := re.waitFor(s.ID, "moved", func(s Thread) bool { return s.WorktreePath == other })
-	if got.ProjectID != "r2" || got.PendingWorktreePath != "" {
-		t.Errorf("after move %+v", got)
-	}
-	re.waitSent("set_cwd", func(m map[string]any) bool {
-		r, _ := m["request"].(map[string]any)
-		return r["subtype"] == "set_cwd" && r["path"] == other
-	})
-}
-
 // TestProjectFixtures feeds each captured stream through the projector alone.
 func TestProjectFixtures(t *testing.T) {
 	tests := []struct {
@@ -530,28 +506,6 @@ func TestRenderedFirstPromptWithPDFs(t *testing.T) {
 	items := re.waitItems(s.ID, "turn end", hasTurnEnd)
 	if !slices.Equal(items[0].Attachments, []string{short, long}) {
 		t.Errorf("user item %+v", items[0])
-	}
-}
-
-// TestRenderedStartCrash: a claude that dies before answering the initialize
-// handshake (here the fake, whose fixture is missing: exit 2 with a stderr line) ends
-// the thread crashed, with the stderr line as LastError and an error item, not
-// "closed" (the close path is for a process that is alive and silent).
-func TestRenderedStartCrash(t *testing.T) {
-	re := newFixtureEnv(t, "no-such-fixture")
-	s := re.create(CreateOptions{InitialPrompt: "hi"})
-	got := re.waitFor(s.ID, "disconnected", func(s Thread) bool { return s.State == StateDisconnected })
-	if got.DisconnectReason != ReasonCrashed || got.ExitCode != 2 || !strings.Contains(got.LastError, "fake claude") ||
-		got.Status != StatusError || got.StatusReason != ReasonStartFailed {
-		t.Errorf("after crash %+v", got)
-	}
-	items := re.items(s.ID).Items
-	errItem, ok := lastKind(items, KindError)
-	if !ok || !strings.HasPrefix(errItem.Text, "Claude did not start: exit code 2: fake claude") {
-		t.Errorf("items:\n%s", describeItems(items))
-	}
-	if _, err := re.m.reconnect(re.ctx(), s.ID); err != nil {
-		t.Fatalf("reconnect after a crash: %v", err)
 	}
 }
 

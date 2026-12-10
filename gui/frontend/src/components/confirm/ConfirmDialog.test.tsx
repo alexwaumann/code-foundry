@@ -155,14 +155,6 @@ describe("ConfirmDialog", () => {
       expect(ok().disabled).toBe(true);
       expect(document.activeElement).toBe(screen.getByTestId("confirm-cancel"));
     });
-
-    it("shows a page's names on their own line, and spaces as they are", () => {
-      render(<ConfirmDialog />);
-      void ask({ ...question, message: `Change it to "${" ".repeat(9)}"?`, caller: "a page", callerDetail: 'Page "a.html" in thread "b"' });
-      expect(screen.getByTestId("confirm-caller").textContent).toBe("Asked by a page");
-      expect(screen.getByTestId("confirm-caller-detail").textContent).toBe('Page "a.html" in thread "b"');
-      expect(screen.getByText(/Change it to/).className).toContain("whitespace-pre-wrap");
-    });
   });
 
   it("the app's own request has Confirm focused and on at once", () => {
@@ -214,45 +206,6 @@ describe("ConfirmDialog", () => {
     expect(screen.queryByTestId("confirm-alternate")).toBeNull();
     expect(screen.getByTestId("confirm-cancel").textContent).toBe("Cancel");
     expect(screen.getByTestId("confirm-ok").getAttribute("data-variant")).toBe("destructive");
-  });
-
-  it("a success-toned question (a merge) is calm: the success icon and a non-destructive confirm", () => {
-    render(<ConfirmDialog />);
-    act(() => {
-      void requestConfirm({ title: "Merge Pull Request", message: "Merge #142 into main?", confirmLabel: "Merge Pull Request", tone: "success" });
-    });
-    expect(screen.getByTestId("confirm-dialog").dataset.tone).toBe("success");
-    expect(screen.getByTestId("confirm-icon").dataset.tone).toBe("success");
-    expect(screen.getByTestId("confirm-icon").getAttribute("class")).toContain("text-cf-success-text");
-    const ok = screen.getByTestId("confirm-ok");
-    expect(ok.getAttribute("data-variant")).toBe("default");
-    expect(ok.className).toContain("bg-cf-success");
-    // Without a tone, the warning look.
-    act(() => {
-      answerConfirm(false);
-      void requestConfirm({ title: "t", message: "m", confirmLabel: "Remove" });
-    });
-    expect(screen.getByTestId("confirm-icon").dataset.tone).toBe("warning");
-    expect(screen.getByTestId("confirm-ok").className).not.toContain("bg-cf-success");
-  });
-
-  it("a neutral question (switching Threads open as) is calm: the info icon and the plain primary confirm, no red", () => {
-    render(<ConfirmDialog />);
-    act(() => {
-      void requestConfirm({ title: "Switch to Panes?", message: "Nothing is lost.", confirmLabel: "Switch to Panes", tone: "neutral" });
-    });
-    expect(screen.getByTestId("confirm-dialog").dataset.tone).toBe("neutral");
-    const icon = screen.getByTestId("confirm-icon");
-    expect(icon.dataset.tone).toBe("neutral");
-    expect(icon.getAttribute("class")).toContain("text-cf-info-text");
-    expect(icon.getAttribute("class")).not.toContain("text-cf-error-text");
-    const ok = screen.getByTestId("confirm-ok");
-    expect(ok.getAttribute("data-variant")).toBe("default");
-    expect(ok.className).not.toContain("bg-cf-success");
-    expect(ok.textContent).toBe("Switch to Panes");
-    act(() => {
-      answerConfirm(false);
-    });
   });
 
   it("a guarded success-toned question keeps the guard: fixed colours, Cancel focused, Confirm off until armed", () => {

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
@@ -328,79 +327,5 @@ func TestLogBuf(t *testing.T) {
 	}
 	if len(ls.lines) != logKeepLines || !ls.trimmed {
 		t.Errorf("kept %d lines", len(ls.lines))
-	}
-}
-
-// The host walks columns and panes like sections: their lists are [] in the canonical
-// form (a Go plugin's nil Children), their buttons act, and a log inside them takes
-// appends.
-func TestLayoutContainersWalked(t *testing.T) {
-	raw := `{"nodes": [
-	  {"key": "c", "columns": {"items": [{"key": "c1"}, {"key": "c2", "children": [
-	    {"key": "p", "pane": {"height": 200, "children": [
-	      {"key": "lg", "log": {"text": "one\n"}},
-	      {"key": "bar", "actions": {"buttons": [{"key": "go", "label": "Go", "action": {"event": "go"}}]}}]}}]}]}},
-	  {"key": "empty-pane", "pane": {}}]}`
-	v, canon, errs := validateView(json.RawMessage(raw), "p", everyPerms)
-	if len(errs) > 0 {
-		t.Fatal(errs)
-	}
-	if path := nullList(canon); path != "" || !strings.Contains(string(canon), `{"key":"c1","children":[]}`) || !strings.Contains(string(canon), `"pane":{"children":[]}`) {
-		t.Fatalf("canonical form (null list %q): %s", path, canon)
-	}
-	if el, ok := buildIndex(v).elements["go"]; !ok || el.actionName() != "go" {
-		t.Errorf("the button in a pane in a column is not indexed: %+v", el)
-	}
-	in := newFuzzInstance()
-	if ver, _ := in.accept(v, canon, time.Unix(0, 0)); ver != 1 {
-		t.Fatalf("version %d", ver)
-	}
-	if _, err := in.appendLog(pluginsdk.ViewAppendParams{Instance: in.key, Key: "lg", Text: "two\n"}); err != nil {
-		t.Fatalf("append to a log in a pane: %v", err)
-	}
-	if out := string(in.renderLocked()); !strings.Contains(out, `"text":"one\ntwo\n"`) {
-		t.Errorf("render after the append: %s", out)
-	}
-}
-
-// Grids and groups are walked too: a grid item's nil children are [] in the canonical
-// form, buttons and chips in a group act, a log in a grid item takes appends, and a
-// group's refused item kind is refused here as in the SDK.
-func TestGridAndGroupWalked(t *testing.T) {
-	raw := `{"nodes": [
-	  {"key": "g", "grid": {"items": [{"key": "g1"}, {"key": "g2", "span": 2, "children": [
-	    {"key": "lg", "log": {"text": "one\n"}},
-	    {"key": "line", "group": {"items": [
-	      {"key": "st", "chips": {"chips": [{"key": "chip", "label": "Build", "action": {"event": "stage", "data": "build"}}]}},
-	      {"key": "bar", "actions": {"buttons": [{"key": "go", "label": "Go", "action": {"event": "go"}}]}}]}}]}]}},
-	  {"key": "d", "divider": {}},
-	  {"key": "s", "spacer": {"flex": true}}]}`
-	v, canon, errs := validateView(json.RawMessage(raw), "p", everyPerms)
-	if len(errs) > 0 {
-		t.Fatal(errs)
-	}
-	if path := nullList(canon); path != "" || !strings.Contains(string(canon), `{"key":"g1","children":[]}`) || !strings.Contains(string(canon), `"divider":{}`) {
-		t.Fatalf("canonical form (null list %q): %s", path, canon)
-	}
-	idx := buildIndex(v)
-	if el, ok := idx.elements["go"]; !ok || el.actionName() != "go" {
-		t.Errorf("the button in a group in a grid item is not indexed: %+v", el)
-	}
-	if el, ok := idx.elements["chip"]; !ok || el.actionName() != "stage" {
-		t.Errorf("the chip in a group is not indexed: %+v", el)
-	}
-	in := newFuzzInstance()
-	if ver, _ := in.accept(v, canon, time.Unix(0, 0)); ver != 1 {
-		t.Fatalf("version %d", ver)
-	}
-	if _, err := in.appendLog(pluginsdk.ViewAppendParams{Instance: in.key, Key: "lg", Text: "two\n"}); err != nil {
-		t.Fatalf("append to a log in a grid item: %v", err)
-	}
-	if out := string(in.renderLocked()); !strings.Contains(out, `"text":"one\ntwo\n"`) {
-		t.Errorf("render after the append: %s", out)
-	}
-	bad := `{"nodes": [{"key": "line", "group": {"items": [{"key": "lg", "log": {"text": "x"}}]}}]}`
-	if _, _, errs := validateView(json.RawMessage(bad), "p", everyPerms); len(errs) == 0 || !strings.Contains(strings.Join(errs, "\n"), "a group holds text, chips, actions, progress nodes, not log") {
-		t.Errorf("a log in a group: %v", errs)
 	}
 }

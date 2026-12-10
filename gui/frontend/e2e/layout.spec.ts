@@ -62,20 +62,6 @@ test("the sidebar starts at 240 (the top bar's toggle), a width saved by an olde
   await expect.poll(width).toBe(240);
 });
 
-/** SHOTS=<dir>: the PR's screenshots of the 240px default, WebKit, 1280x800, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`sidebar default screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.emulateMedia({ colorScheme: scheme });
-    await openApp(page);
-    await expect.poll(async () => (await box(page, "sidebar")).width).toBe(240);
-    await page.mouse.move(640, 400);
-    await page.screenshot({ path: `${String(shots)}/sidebar-240-${scheme}.png` });
-  });
-}
-
 test("the daemon status sits at the bottom of the sidebar, its glyphs on the pane's bottom edge", async ({ page }) => {
   await seedLayout(paneNode("p-1", [threadTab("s-3")]), "p-1");
   await openShellApp(page);

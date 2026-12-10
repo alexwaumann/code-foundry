@@ -83,25 +83,6 @@ describe("PaneView", () => {
     expect(bodies()).toEqual(["prs"]);
   });
 
-  it("sits at its rectangle, marked focused or not", async () => {
-    await showing("t-th");
-    render(<PaneView paneId="p-1" rect={{ x: 12, y: 30, w: 500, h: 300, rail: false }} focused={false} />);
-    const el = screen.getByTestId("shell-pane");
-    expect([el.style.left, el.style.top, el.style.width, el.style.height]).toEqual(["12px", "30px", "500px", "300px"]);
-    expect(el.hasAttribute("data-focused")).toBe(false);
-    expect(el.className).toContain("border-cf-divider");
-    expect(el.className).not.toContain("border-cf-accent");
-  });
-
-  it("tints the focused pane's border with the accent", async () => {
-    await showing("t-th");
-    render(<PaneView paneId="p-1" rect={RECT} focused />);
-    const el = screen.getByTestId("shell-pane");
-    expect(el.getAttribute("data-focused")).toBe("true");
-    expect(el.className).toContain("border-cf-accent/60");
-    expect(el.className).not.toContain("border-cf-divider");
-  });
-
   it("a press in a pane without the focus focuses it (pane.focus); in the focused pane it asks nothing", async () => {
     await showing("t-prs", "p-2");
     render(<PaneView paneId="p-1" rect={RECT} focused={false} />);

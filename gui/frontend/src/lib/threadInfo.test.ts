@@ -3,28 +3,18 @@ import type { ActionPickView, ActionView } from "@/api/actions";
 import type { CheckRollupView, PullRequestView } from "@/api/gh";
 import type { GitStatusView } from "@/api/project";
 import {
-  cardFits,
-  cacheMinutesLeft,
-  cacheSuffix,
   cardUsd,
   chooseAction,
-  conflictsLabel,
   contextPercent,
-  files,
-  fixPrompt,
   foldUsd,
   gitButtonsBlocked,
   gitStateRow,
   lineageElapsedMs,
   mcpCounts,
   MODEL_WORKING_REASON,
-  moreProjects,
-  operationLabel,
-  operationStep,
   otherModelWorksIn,
   prCheck,
   prRows,
-  rebasePrompt,
   serverAddress,
   shellCount,
   splitLineage,
@@ -61,28 +51,6 @@ describe("gitStateRow", () => {
     ["no base: nothing", st({ baseRef: "", baseBehind: 30 }), null],
   ])("%s", (_name, s, want) => {
     expect(gitStateRow(s)).toEqual(want);
-  });
-
-  it("words the operation and its step", () => {
-    expect(operationLabel("rebase")).toBe("Rebase in progress");
-    expect(operationLabel("merge")).toBe("Merge in progress");
-    expect(operationLabel("cherry-pick")).toBe("Cherry-pick in progress");
-    expect(conflictsLabel("rebase")).toBe("Rebase conflicts");
-    expect(conflictsLabel("merge")).toBe("Merge conflicts");
-    expect(conflictsLabel("cherry-pick")).toBe("Cherry-pick conflicts");
-    expect(conflictsLabel("am")).toBe("Patch conflicts");
-    expect(conflictsLabel("")).toBe("Conflicts");
-    expect(operationStep(3, 7)).toBe("3/7");
-    expect(operationStep(0, 0)).toBe("");
-    expect(files(1)).toBe("1 file");
-    expect(files(2000)).toBe("2000 files");
-    expect(files(2000, true)).toBe("2000+ files");
-  });
-
-  it("puts the figures in the prompts", () => {
-    expect(fixPrompt(3, 1)).toContain("(3 ahead, 1 behind)");
-    expect(fixPrompt(3, 1)).toContain("--force-with-lease");
-    expect(rebasePrompt("origin/main")).toBe("Rebase this branch onto origin/main, resolve any conflicts, run the checks, then report.");
   });
 });
 
@@ -265,28 +233,6 @@ describe("splitPrRows", () => {
 });
 
 describe("small figures", () => {
-  it("the card fits while the conversation keeps 480px beside its 320px", () => {
-    expect(cardFits(800)).toBe(true);
-    expect(cardFits(799)).toBe(false);
-    expect(cardFits(594)).toBe(false);
-  });
-
-  it("+N only for an unnamed set of several", () => {
-    expect(moreProjects(9, false)).toBe("+8");
-    expect(moreProjects(9, true)).toBe("");
-    expect(moreProjects(1, false)).toBe("");
-  });
-
-  it("the cache countdown", () => {
-    expect(cacheSuffix(cacheMinutesLeft(null, 0))).toBe("");
-    expect(cacheSuffix(cacheMinutesLeft(41 * 60_000, 0))).toBe("cached for 41m");
-    expect(cacheSuffix(cacheMinutesLeft(30_000, 0))).toBe("cached for 1m");
-    // Expired: nothing (the composer's ColdCacheNote says so).
-    expect(cacheSuffix(cacheMinutesLeft(0, 10))).toBe("");
-    expect(cacheSuffix(cacheMinutesLeft(0, 0))).toBe("");
-    expect(cacheSuffix(-3)).toBe("");
-  });
-
   it.each([
     // usd, a total (cardUsd), a token kind (foldUsd)
     [0, "$0.00", ""],

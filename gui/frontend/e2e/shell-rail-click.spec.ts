@@ -7,8 +7,7 @@ import { appPath, CF, mockUrl, resetMock } from "./fixtures";
  * pointer on the empty part of a collapsed rail in a row, of a collapsed strip in a column and of
  * a rail folded for lack of room opens that pane; a tab dragged out of a collapsed rail moves and
  * the rail stays collapsed (the drag is not a click). Which click runs which verb is vitest's
- * (components/shell/PaneRail.click.test.tsx). SHOTS=<dir> for the PR's screenshots (WebKit, dark
- * and light): a hovered rail.
+ * (components/shell/PaneRail.click.test.tsx).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -125,22 +124,3 @@ test("a tab dragged out of a collapsed rail moves, and the rail stays collapsed"
   await expect.poll(storedPanes).toEqual({ "p-l": "t-projects *", "p-m": "t-s-1", "p-r": "t-diff-s-1,t-prs" });
   await expect(railEl(page, "p-l")).toHaveAttribute("data-collapsed", "true");
 });
-
-/** SHOTS=<dir>: a collapsed rail with the pointer on its empty part, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell rail click screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/rail-${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await seed({ ...ROW, kids: [collapsed(ROW.kids[0] as Node), ROW.kids[1] as Node, ROW.kids[2] as Node] }, "p-m");
-    await openShell(page, 1800, 760);
-    await expect(page.getByTestId("thread-pane")).toBeVisible();
-    const p = await emptyPoint(page, "p-l");
-    await page.mouse.move(p.x, p.y - 300);
-    const r = await railEl(page, "p-l").boundingBox();
-    if (!r) throw new Error("no rail");
-    await page.screenshot({ path: at("hover"), clip: { x: Math.max(0, r.x - 12), y: Math.max(0, r.y - 12), width: 240, height: 260 } });
-    await page.screenshot({ path: at("hover-full") });
-  });
-}

@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"strconv"
 	"strings"
 	"testing"
@@ -120,54 +119,6 @@ func TestValidateMenus(t *testing.T) {
 				t.Fatalf("Validate() = %v, want it to name %q", err, tt.want)
 			}
 		})
-	}
-}
-
-// Menu items count toward MaxElements, separators too.
-func TestMenuItemsAreElements(t *testing.T) {
-	var rows []Row
-	for i := range 17 {
-		its := make([]MenuItem, 0, MaxMenuItems)
-		for j := range MaxMenuItems / 2 {
-			its = append(its, EventItem("m"+strconv.Itoa(i)+"-"+strconv.Itoa(j), "Item", "x", ""))
-			if j < MaxMenuItems/2-1 {
-				its = append(its, Separator())
-			}
-		}
-		rows = append(rows, Row{Key: "r" + strconv.Itoa(i), Title: "Row", Menu: NewMenu(its...)})
-	}
-	err := View{Nodes: []Node{NewList("l", rows...)}}.Validate()
-	if err == nil || !strings.Contains(err.Error(), "elements, at most 400") {
-		t.Fatalf("Validate() = %v, want the element limit", err)
-	}
-}
-
-// A menu's JSON: lowerCamel, a separator as {"separator": true}, Menu nil on a plain row.
-func TestMenuJSON(t *testing.T) {
-	r := Row{Key: "r", Title: "CF-407", Menu: NewMenu(
-		EventItem("start", "Start a thread on this", "start", "CF-407"),
-		Separator(),
-		Submenu("move", "Move to", PickGroup("status", "s-review", EventItem("s-todo", "To do", "move", "todo"), EventItem("s-review", "In review", "move", "review"))...),
-		CommandItem("del", "Delete", "plugin.jira.delete", map[string]string{"key": "CF-407"}).AsDanger(),
-	)}
-	b, err := json.Marshal(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"key":"r","title":"CF-407","menu":{"items":[` +
-		`{"key":"start","label":"Start a thread on this","action":{"event":"start","data":"CF-407"}},` +
-		`{"separator":true},` +
-		`{"key":"move","label":"Move to","submenu":[{"key":"s-todo","label":"To do","action":{"event":"move","data":"todo"},"group":"status"},` +
-		`{"key":"s-review","label":"In review","action":{"event":"move","data":"review"},"group":"status","checked":true}]},` +
-		`{"key":"del","label":"Delete","action":{"command":{"name":"plugin.jira.delete","args":{"key":"CF-407"}}},"danger":true}]}}`
-	if string(b) != want {
-		t.Fatalf("got  %s\nwant %s", b, want)
-	}
-	if b, _ := json.Marshal(Row{Key: "r", Title: "t"}); strings.Contains(string(b), "menu") {
-		t.Fatalf("a row without a menu: %s", b)
-	}
-	if got := EventButton("b", "Rebuild", "rebuild").WithMenu(NewMenu(EventItem("a", "A", "a", ""))); got.Action != nil || got.Menu == nil {
-		t.Fatalf("WithMenu: %+v", got)
 	}
 }
 

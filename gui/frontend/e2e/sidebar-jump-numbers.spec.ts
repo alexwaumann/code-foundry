@@ -7,7 +7,7 @@ import { mockPost, openApp, resetMock } from "./fixtures";
  * whole row, line 1's right slot hidden in place and nothing on the row moving, and on the rail the
  * tile centred where the icon was. When cmd counts as held, which row gets which number and what is
  * suppressed are vitest's (keys/jumpHold.test.ts, components/sidebar/jumpHints.test.tsx,
- * lib/jumpOrder.test.ts). SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
+ * lib/jumpOrder.test.ts).
  */
 
 test.beforeEach(async () => {
@@ -82,34 +82,3 @@ test("held cmd on the rail: the number centred in the icon's tile, the icon hidd
   await expect(hints(page)).toHaveCount(0);
   expect(await visibility(glyph)).toBe("visible");
 });
-
-/** SHOTS=<dir>: the expanded sidebar and the rail at rest and with cmd held, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`jump numbers screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/jump-${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1280, height: 1100 });
-    await openApp(page);
-    await page.locator('[data-row-key="s:s-3"]').click();
-    // The list's top, so the first numbers are in the shot (the click scrolled its row into view).
-    await page.getByTestId("sidebar-main").evaluate((e) => {
-      e.scrollTop = 0;
-    });
-    await page.mouse.move(900, 600);
-    const sidebar = await box(page.getByTestId("sidebar"));
-    const shoot = (name: string, width: number) => page.screenshot({ path: at(name), clip: { x: 0, y: 0, width, height: 1100 } });
-    await shoot("expanded-rest", sidebar.width);
-    await holdCmd(page);
-    await shoot("expanded-held", sidebar.width);
-    await page.keyboard.up("Meta");
-    await page.getByTestId("top-bar-sidebar-toggle").click();
-    await expect(page.getByTestId("sidebar-rail")).toBeVisible();
-    await page.mouse.move(900, 600);
-    await shoot("rail-rest", 120);
-    await holdCmd(page);
-    await shoot("rail-held", 120);
-    await page.keyboard.up("Meta");
-  });
-}

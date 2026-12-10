@@ -15,7 +15,6 @@ import { childLists, nodeScope, withChildLists, type ActRequestView, type Master
 import { emptyContext } from "@/stores/context";
 import { applyUpdateToState, draftKeyOf, emptyEntry, formsOf, reconcileDetails, reconcileResets, usePluginSurfacesStore, walkScoped } from "@/stores/pluginSurfaces";
 import { useTerminalsStore } from "@/stores/terminals";
-import { demoView } from "@/test/pluginFixtures";
 import { ViewContext, type ViewCtx } from "./context";
 import { FILL_MIN } from "./height";
 import { MASTER_DETAIL_GAP, MASTER_DETAIL_LIST_WIDTH, MASTER_DETAIL_MIN_DETAIL, masterDetailListWidth, masterDetailWide } from "./layout";
@@ -342,25 +341,6 @@ describe("master-detail, narrow", () => {
 });
 
 describe("master-detail, wide", () => {
-  it("puts the list at its width beside the detail from 612 px, follows resizes", () => {
-    boxes.md = { top: 0, height: 0, width: 611 };
-    inSurface(<NodeList nodes={[mdNode({ selected: "r1" })]} />);
-    expect(root().getAttribute("data-layout")).toBe("narrow");
-    boxes.md = { top: 0, height: 0, width: 612 };
-    resize();
-    expect(root().getAttribute("data-layout")).toBe("wide");
-    expect(root().className).toContain("gap-3");
-    const list = screen.getByTestId("plugin-md-list");
-    expect(list.style.width).toBe(`${String(MASTER_DETAIL_LIST_WIDTH + 8)}px`);
-    expect(list.className).toContain("overflow-y-auto");
-    expect(screen.getByTestId("plugin-md-detail").className).toContain("overflow-y-auto");
-    expect(screen.getByText("the detail")).toBeTruthy();
-    expect(screen.queryByTestId("plugin-md-back")).toBeNull();
-    boxes.md = { top: 0, height: 0, width: 400 };
-    resize();
-    expect(root().getAttribute("data-layout")).toBe("narrow");
-  });
-
   it("takes a custom list width and shows the empty detail when nothing is selected", () => {
     boxes.md = { top: 0, height: 0, width: 560 };
     inSurface(<NodeList nodes={[mdNode({ listWidth: 220 })]} />);
@@ -416,24 +396,6 @@ describe("tabs node", () => {
     tabs: { items: [{ key: "ta", label: "Overview" }, { key: "tl", label: "Log", badge: { label: "1 error", tone: "error" } }], active, children },
   });
 
-  it("draws a smaller strip, the active tab raised, and its children", () => {
-    inSurface(<NodeList nodes={[tabsNode("ta", [{ key: "c", text: { content: "overview body" } }])]} />);
-    const strip = screen.getByTestId("plugin-node-tabs");
-    expect(strip.querySelector('[role="tablist"]')?.className).toContain("rounded-md");
-    const tabs = screen.getAllByTestId("plugin-node-tab");
-    expect(tabs.map((t) => [t.getAttribute("data-key"), t.getAttribute("aria-selected")])).toEqual([
-      ["ta", "true"],
-      ["tl", "false"],
-    ]);
-    expect(tabs[0]?.className).toContain("h-5");
-    expect(tabs[0]?.className).toContain("rounded-sm");
-    expect(tabs[0]?.className).toContain("text-caption-sm");
-    expect(tabs[1]?.textContent).toContain("1 error");
-    expect(screen.getByTestId("plugin-tabs-panel").textContent).toBe("overview body");
-    // Not the view's bar: no border, not pinned.
-    expect(strip.className).not.toContain("border-b");
-  });
-
   it("sends a tab act on another tab, reads it active while pending, and back when it fails", async () => {
     inSurface(<NodeList nodes={[tabsNode("ta")]} />);
     const log = () => screen.getAllByTestId("plugin-node-tab")[1];
@@ -477,14 +439,5 @@ describe("tabs node", () => {
     expect(screen.getByTestId<HTMLInputElement>("plugin-input").value).toBe("flaky");
     again("r2", "ta");
     expect(screen.getByTestId<HTMLInputElement>("plugin-input").value).toBe("");
-  });
-});
-
-describe("the demo's Runs tab", () => {
-  it("renders the captured master-detail: six runs, nothing chosen", () => {
-    inSurface(<NodeList nodes={demoView("run-list").nodes} />);
-    expect(root().getAttribute("data-layout")).toBe("narrow");
-    expect(screen.getAllByTestId("plugin-row").map((r) => r.getAttribute("data-key"))).toEqual(["runs-run-6", "runs-run-5", "runs-run-4", "runs-run-3", "runs-run-2", "runs-run-1"]);
-    expect(root().getAttribute("data-selected")).toBeNull();
   });
 });

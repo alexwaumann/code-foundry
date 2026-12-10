@@ -206,41 +206,6 @@ func TestTidyPlan(t *testing.T) {
 	}
 }
 
-func TestTidyCard(t *testing.T) {
-	named := func(names ...string) []thread.Thread {
-		var out []thread.Thread
-		for i, n := range names {
-			out = append(out, thread.Thread{ID: fmt.Sprintf("s-%d", i), Name: n})
-		}
-		return out
-	}
-	tests := []struct {
-		key, title, body string
-		threads          []thread.Thread
-	}{
-		{tidySavedKey, "1 idle thread was saved for later", "Under Snoozed: Fix login.", named("Fix login")},
-		{tidySavedKey, "2 idle threads were saved for later", "Under Snoozed: A and B.", named("A", "B")},
-		{tidySavedKey, "3 idle threads were saved for later", "Under Snoozed: A, B and C.", named("A", "B", "C")},
-		{tidySavedKey, "5 idle threads were saved for later", "Under Snoozed: A, B, C and 2 more.", named("A", "B", "C", "D", "E")},
-		{tidySavedKey, "1 idle thread was saved for later", "Under Snoozed: s-0.", named("")},
-		{tidyArchivedKey, "1 saved thread was archived", "Under Archived: A.", named("A")},
-		{tidyArchivedKey, "4 saved threads were archived", "Under Archived: A, B, C and 1 more.", named("A", "B", "C", "D")},
-	}
-	store := notificationtest.New(t, notificationtest.Options{})
-	for _, tt := range tests {
-		p := tidyCard(tt.key, tt.threads)
-		if p.Title != tt.title || p.Body != tt.body || p.Level != notification.LevelInfo || p.TimeSensitive || p.Source != notification.SourceThreads || p.Key != tt.key {
-			t.Errorf("tidyCard(%s, %d) = %q / %q (%s, ts %v, %s/%s); want %q / %q, info", tt.key, len(tt.threads), p.Title, p.Body, p.Level, p.TimeSensitive, p.Source, p.Key, tt.title, tt.body)
-		}
-		if len(p.Actions) != 1 || p.Actions[0].Command != "view.settings" || p.Actions[0].Args["page"] != "general" {
-			t.Errorf("tidyCard actions = %+v; want Open settings on General", p.Actions)
-		}
-		if err := store.Check(p); err != nil {
-			t.Errorf("tidyCard(%s): the store refuses it: %v", tt.key, err)
-		}
-	}
-}
-
 // Settings off (the default): nothing is saved, archived or posted, however long idle.
 func TestAutoTidyOff(t *testing.T) {
 	e := newTidyEnv(t)

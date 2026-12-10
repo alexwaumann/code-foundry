@@ -6,7 +6,7 @@ import { openThread } from "./shell";
  * The log preview (docs/notes/file-previews-6-logs.md). Parsing, the layout of a row, the
  * filter and which kind a file is are vitest's (src/components/files/previews/); this file
  * keeps what only a browser shows: where the list is scrolled when it opens and after a
- * re-read, and the SHOTS-gated screenshots. SHOTS=<dir> saves them.
+ * re-read.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");
@@ -66,37 +66,4 @@ test("a log opens at its bottom, stays there when the file grows, and otherwise 
   await expect(file(page).getByTestId("file-meta")).toContainText("3.1 MB · Log");
   await expect.poll(async () => (/line \d+/.exec(await topRow(page)) ?? [""])[0]).toBe(reading);
   expect(await fromBottom(page)).toBeGreaterThan(100);
-});
-
-const shots = process.env.SHOTS;
-
-test("log preview screenshots", async ({ page }) => {
-  test.skip(!shots, "SHOTS not set");
-  await mockPost(`fs/log?bytes=${String(38 * MiB)}`);
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await openApp(page);
-  await openThread(page, "s-1");
-  const shot = async (name: string) => {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(250);
-      await page
-        .getByTestId("shell-pane")
-        .filter({ has: file(page) })
-        .screenshot({ path: `${shots ?? ""}/${name}-${scheme}.png` });
-    }
-  };
-  await openFile(page, "logs/daemon.log");
-  await expect(rows(page).getByTestId("file-log-row").first()).toBeVisible();
-  await shot("log");
-  await file(page).getByTestId("file-log-filter-error").click();
-  await expect(rows(page).getByTestId("file-log-row")).toHaveCount(5);
-  await shot("log-error");
-  await openFile(page, "logs/test-run.txt");
-  await expect(rows(page).getByTestId("file-log-row").last()).toContainText("Duration");
-  await shot("ansi");
-  await openFile(page, "logs/big.log");
-  await expect(file(page).getByTestId("file-truncated-start")).toBeVisible();
-  await expect(rows(page).getByTestId("file-log-row").last()).toContainText("· the end");
-  await shot("log-tail");
 });

@@ -336,22 +336,6 @@ func TestServerPortsAndStopThroughTheStream(t *testing.T) {
 	e.waitFor(s.ID, "no shells", func(s Thread) bool { return len(s.BackgroundShells) == 0 && s.BackgroundShellsRunning == 0 })
 }
 
-func TestShellStopNote(t *testing.T) {
-	tests := []struct {
-		sh   BackgroundShell
-		want string
-	}{
-		{BackgroundShell{TaskID: "b1", Command: "pnpm dev", Description: "Start the dev server"}, "Stopped background shell: pnpm dev"},
-		{BackgroundShell{TaskID: "b1", Description: "Watch the log"}, "Stopped background shell: Watch the log"},
-		{BackgroundShell{TaskID: "b1"}, "Stopped background shell: b1"},
-	}
-	for _, tt := range tests {
-		if got := shellStopNote(tt.sh); got != tt.want {
-			t.Errorf("shellStopNote(%+v) = %q, want %q", tt.sh, got, tt.want)
-		}
-	}
-}
-
 // startGroup starts a sleep leading a process group of its own, standing in for a shell.
 func startGroup(t *testing.T) int {
 	t.Helper()

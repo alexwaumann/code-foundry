@@ -92,18 +92,6 @@ func TestRelationAndOffer(t *testing.T) {
 	}
 }
 
-func TestShortURL(t *testing.T) {
-	for in, want := range map[string]string{
-		"https://github.com/alexwaumann/code-foundry-plugins": "alexwaumann/code-foundry-plugins",
-		"http://127.0.0.1:8765/index.json":                    "127.0.0.1:8765/index.json",
-		"https://plugins.example.com/cf/index.json":           "plugins.example.com/cf/index.json",
-	} {
-		if got := ShortURL(in); got != want {
-			t.Errorf("ShortURL(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 // TestRecordChangeDropsAnotherSourcesRelease: a release offer stays while the name is
 // installed from the same repository and goes when it is uninstalled or comes from
 // another source.

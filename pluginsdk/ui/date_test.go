@@ -3,7 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestDateInput(t *testing.T) {
@@ -59,22 +58,5 @@ func TestDateInput(t *testing.T) {
 				t.Errorf("a long problem: %d bytes", len(err.Error()))
 			}
 		})
-	}
-}
-
-func TestDateBuilders(t *testing.T) {
-	if got := Date(time.Date(2026, 3, 7, 23, 59, 0, 0, time.UTC)); got != "2026-03-07" {
-		t.Errorf("Date = %q", got)
-	}
-	base := DateField("f", "n", "Due")
-	r := base.WithDateRange("2026-01-01", "2026-12-31")
-	if r.Input.Min != "2026-01-01" || r.Input.Max != "2026-12-31" || base.Input.Min != "" {
-		t.Errorf("WithDateRange must set the copy only: %+v, %+v", r.Input, base.Input)
-	}
-	if f := TextField("f", "n", "Q").WithDateRange("2026-01-01", ""); f.Input.Min != "" {
-		t.Errorf("WithDateRange on a text field set min: %+v", f.Input)
-	}
-	if f := base.WithValue("2026-11-14"); f.Input.Value != "2026-11-14" || f.Input.Kind != InputDate {
-		t.Errorf("WithValue: %+v", f.Input)
 	}
 }

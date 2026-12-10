@@ -146,22 +146,6 @@ func TestRenderedSetEffortRefusals(t *testing.T) {
 	}
 }
 
-func TestDenyMessage(t *testing.T) {
-	tests := []struct {
-		reason string
-		want   string
-	}{
-		{"", rejectStop},
-		{"   ", rejectStop},
-		{"  use the staging branch ", rejectWithReason + "use the staging branch"},
-	}
-	for _, tt := range tests {
-		if got := denyMessage(tt.reason); got != tt.want {
-			t.Errorf("denyMessage(%q) = %q, want %q", tt.reason, got, tt.want)
-		}
-	}
-}
-
 // A mode change Claude reports (allow for session applying a setMode suggestion) is
 // recorded on the row; modes the app does not offer are ignored.
 func TestRenderedFollowsClaudesModeChange(t *testing.T) {

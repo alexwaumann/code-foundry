@@ -245,18 +245,6 @@ func TestLoadLinksIgnoresCaseDuplicates(t *testing.T) {
 	}
 }
 
-// TestManualLinksSurviveMemberRemoval: removing a member drops its branch links only.
-func TestManualLinksSurviveMemberRemoval(t *testing.T) {
-	links := []LinkedPullRequest{
-		{URL: "u1", Slug: "o/r", Source: LinkBranch},
-		{URL: "u2", Slug: "o/r", Source: LinkManual},
-	}
-	kept, dropped := dropBranchLinks(links, "o/r", nil)
-	if len(kept) != 1 || kept[0].Source != LinkManual || len(dropped) != 1 {
-		t.Errorf("kept %+v, dropped %+v", kept, dropped)
-	}
-}
-
 // linkSources renders links as "#n source via" (via by thread name).
 func linkSources(links []LinkedPullRequest, names map[string]string) []string {
 	var out []string

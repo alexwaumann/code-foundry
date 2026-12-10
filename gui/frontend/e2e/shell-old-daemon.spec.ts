@@ -7,7 +7,7 @@ import { appPath, mockPost, resetMock } from "./fixtures";
  * tunnel, and its event stream never sends a layout. What only the real transport shows: that 404
  * reaches the window as "no such service", and after the wait the notice with Restart now takes
  * the waiting text's place. What the notice and Restart now do is vitest's (shell/layoutService,
- * components/shell/ShellNotice and Shell tests). SHOTS=<dir> for the PR's screenshots.
+ * components/shell/ShellNotice and Shell tests).
  */
 
 async function open(page: Page): Promise<void> {
@@ -31,16 +31,3 @@ test("a daemon without the layout service: after the wait, the notice says so an
   await expect(page.getByText("Waiting for the daemon to send this window's layout…")).toHaveCount(0);
   await expect(page.getByTestId("shell-grid")).toHaveCount(0);
 });
-
-/** SHOTS=<dir>: the notice, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`old daemon notice screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await open(page);
-    await expect(page.getByTestId("shell-old-daemon")).toBeVisible({ timeout: 15_000 });
-    await page.mouse.move(1390, 890);
-    await page.screenshot({ path: `${shots ?? ""}/old-daemon${scheme === "light" ? "-light" : ""}.png` });
-  });
-}

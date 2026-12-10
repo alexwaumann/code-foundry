@@ -7,7 +7,7 @@ import { appPath, invocations, mockPost, mockUrl, openStreams, resetMock, thread
  * keeps, focus moving between panes by a press and by ctrl+cmd+h/j/k/l through the keymap, and the
  * WatchThread streams of visible and hidden thread tabs. Which body mounts, the strip's fitting, the
  * selection bridge and the key table are vitest's (components/shell, stores/selectionBridge,
- * the commands' keybindings). Set SHOTS=<dir> for the PR's screenshots (WebKit, 1400x900, dark and light).
+ * the commands' keybindings).
  */
 
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };
@@ -234,28 +234,3 @@ test("a layout a newer build wrote: one quiet line under the grid, which shrinks
   await mockPost("layout/newer?on=0");
   await expect(line).toHaveCount(0);
 });
-
-/** SHOTS=<dir>: the grid with three panes and the empty space, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell grid screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const suffix = scheme === "light" ? "-light" : "";
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1400, height: 900 });
-    await seed(THREE, "p-1");
-    await openShell(page);
-    await expect(page.getByTestId("thread-pane")).toBeVisible();
-    await page.mouse.move(700, 880);
-    await page.screenshot({ path: `${shots ?? ""}/shell-grid${suffix}.png` });
-    await seed(null, "");
-    await expect(page.getByTestId("shell-empty-space")).toBeVisible();
-    await page.screenshot({ path: `${shots ?? ""}/shell-empty${suffix}.png` });
-    // A newer build's layout: the line under the grid.
-    await seed(THREE, "p-1");
-    await mockPost("layout/newer?on=1");
-    await expect(page.getByTestId("shell-newer-layout")).toBeVisible();
-    await page.mouse.move(700, 880);
-    await page.screenshot({ path: `${shots ?? ""}/shell-newer-layout${suffix}.png` });
-  });
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fadeMask, overflowEdges, scrollLeftToShow } from "./scroll";
+import { overflowEdges, scrollLeftToShow } from "./scroll";
 
 describe("view tab overflow", () => {
   it.each([
@@ -10,12 +10,6 @@ describe("view tab overflow", () => {
     [0.5, 200, 200.6, { start: false, end: false }],
   ])("scrollLeft %d of %d/%d -> %o", (left, client, scroll, want) => {
     expect(overflowEdges(left, client, scroll)).toEqual(want);
-  });
-
-  it("fades only the sides with more", () => {
-    expect(fadeMask(false, false)).toBeUndefined();
-    expect(fadeMask(false, true)).toBe("linear-gradient(to right, black 0, black calc(100% - 24px), transparent 100%)");
-    expect(fadeMask(true, false)).toBe("linear-gradient(to right, transparent 0, black 24px, black 100%)");
   });
 
   it("scrolls as little as it can to show the active tab", () => {

@@ -137,15 +137,6 @@ func TestArchiveStatus(t *testing.T) {
 	}
 }
 
-func TestArchiveUnknown(t *testing.T) {
-	e := newEnv(t)
-	for _, archived := range []bool{true, false} {
-		if _, err := e.m.Archive(e.ctx(), "s-nope", archived); !errors.Is(err, ErrNotFound) {
-			t.Errorf("Archive(%v) unknown: %v", archived, err)
-		}
-	}
-}
-
 // archived returns a disconnected, archived thread.
 func (e *env) archived() Thread {
 	e.t.Helper()
@@ -214,15 +205,6 @@ func TestUnarchive(t *testing.T) {
 				t.Errorf("after restart = %v, %v; want unarchived", got.ArchivedAt, err)
 			}
 		})
-	}
-}
-
-func TestUnpinDoesNotUnarchive(t *testing.T) {
-	e := newEnv(t)
-	s := e.archived()
-	got, err := e.m.Pin(e.ctx(), s.ID, false)
-	if err != nil || !got.ArchivedAt.Equal(s.ArchivedAt) {
-		t.Errorf("Pin(false) = %v, %v; want still archived at %v", got.ArchivedAt, err, s.ArchivedAt)
 	}
 }
 

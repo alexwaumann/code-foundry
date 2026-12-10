@@ -78,30 +78,3 @@ test("Browse all reads the next pages as the list scrolls to its end", async ({ 
     .toBe(1);
   await expect(page.getByTestId("skill-more")).toHaveCount(0);
 });
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit, 1280x800, dark and light: default, search, Browse all, Update all. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("default, search, Browse all, Update all", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      await openSkills(page);
-      const shot = (name: string) => page.screenshot({ path: `${shots ?? ""}/skills-${name}-${scheme}.png` });
-      await shot("default");
-      await page.getByTestId("skill-search").fill("sql");
-      await expect(page.getByTestId("skill-entry").first()).toBeVisible();
-      await page.getByTestId("skill-entry").first().getByTestId("catalog-chevron").click();
-      await shot("search");
-      await page.getByTestId("skill-search").fill("");
-      await page.getByTestId("skill-browse-all").click();
-      await expect(page.getByTestId("skill-catalog-rows")).toHaveAttribute("data-virtual", "true");
-      await shot("browse");
-      await page.getByTestId("skill-browse-all").click();
-      await mockPost(`skills?fail=skill.update&error=${encodeURIComponent("claude plugin update failed: could not reach the marketplace.")}`);
-      await page.getByTestId("skill-update-all").click();
-      await expect(page.getByTestId("skill-update-all")).toContainText("Updating 2 of 3");
-      await shot("update-all");
-    });
-  });
-}

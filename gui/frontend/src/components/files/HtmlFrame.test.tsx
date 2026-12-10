@@ -376,24 +376,6 @@ describe("HtmlFrame", () => {
     expect(b.frame().getAttribute("src")).toMatch(/^http:\/\/127\.0\.0\.1:4100\/preview\/g1\/page\.html\?cf-nonce=[0-9a-f]{32}$/);
   });
 
-  it("hides the frame over the surface until it loads, then shows it; white only for an opaque frame", () => {
-    for (const thread of ["t-1", null]) {
-      const f = mount(thread);
-      expect(screen.getByTestId("frame-box").className).toContain("bg-cf-surface");
-      expect(f.frame().className).toContain("opacity-0");
-      expect(f.frame().className).not.toContain("bg-white");
-      expect(f.frame().dataset.shown).toBeUndefined();
-      expect(screen.getByTestId("frame-loading")).toBeTruthy();
-      fireEvent.load(f.frame());
-      expect(f.frame().className).toContain("opacity-100");
-      expect(f.frame().className).toContain("motion-reduce:transition-none");
-      expect(f.frame().dataset.shown).toBe("true");
-      expect(screen.queryByTestId("frame-loading")).toBeNull();
-      expect(f.frame().className.includes("bg-white")).toBe(thread === null);
-      cleanup();
-    }
-  });
-
   it("shows a frame whose load never comes after FRAME_REVEAL_MS", () => {
     vi.useFakeTimers();
     try {

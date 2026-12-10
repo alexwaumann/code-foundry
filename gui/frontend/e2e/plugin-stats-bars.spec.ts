@@ -6,8 +6,7 @@ import { fullScreenSurface, setSurfaceWidth } from "./shell-surfaces";
  * Plugin stats and bars in a real browser (docs/notes/plugin-stats-bars.md): what the unit
  * tests cannot see. The figures fit their cards in a narrow pane and full screen (real text
  * widths), a pointer over the chart shows the one tooltip inside the surface, and the
- * Failing toggle narrows the chart through the mock's hello demo. Set SHOTS=<dir> to save
- * the PR's screenshots.
+ * Failing toggle narrows the chart through the mock's hello demo.
  */
 
 const surface = (page: Page) => page.getByTestId("plugin-surface");
@@ -74,38 +73,3 @@ test("a pointer over a bar shows its tooltip inside the panel and dims the other
   await expect(surface(page).getByTestId("plugin-bar")).toHaveCount(4);
   await expect(surface(page).getByTestId("plugin-bars-axis")).toHaveText("#1264#1285");
 });
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit, 1280x800 at 2x, dark and light: a narrow pane and full screen, a bar hovered. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("stats and bars", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      test.setTimeout(60_000);
-      const dir = String(shots);
-      const settle = () => page.waitForTimeout(350);
-      await openDemo(page);
-      await setSurfaceWidth(page, "plugin-surface", 420);
-      const hover = async (f: number) => {
-        const box = await plot(page).boundingBox();
-        if (!box) throw new Error("no plot");
-        await page.mouse.move(box.x + box.width * f, box.y + box.height / 2);
-        await expect(tip(page)).toBeVisible();
-      };
-      await hover(0.55);
-      await settle();
-      await page.screenshot({ path: `${dir}/stats-bars-panel-${scheme}.png` });
-      await fullScreenSurface(page, "plugin-surface");
-      await expect(stats(page)).toHaveAttribute("data-columns", "4");
-      await hover(0.72);
-      await settle();
-      await page.screenshot({ path: `${dir}/stats-bars-wide-${scheme}.png` });
-      await surface(page).getByRole("button", { name: /Failing/ }).click();
-      await expect(surface(page).getByTestId("plugin-bar")).toHaveCount(4);
-      await hover(0.4);
-      await settle();
-      await page.screenshot({ path: `${dir}/stats-bars-filtered-${scheme}.png` });
-    });
-  });
-}

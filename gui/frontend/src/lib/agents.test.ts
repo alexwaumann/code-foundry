@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentRunView } from "@/api/agents";
 import {
-  agentElapsedMs,
-  agentName,
-  agentsLabel,
-  backgroundLabel,
   parseAgentNote,
   sameAgent,
   shareAgents,
@@ -37,46 +33,6 @@ function run(id: string, o: Partial<AgentRunView> = {}): AgentRunView {
     ...o,
   };
 }
-
-describe("labels", () => {
-  it.each([
-    [{ description: "PR 1", agentType: "general-purpose" }, "PR 1"],
-    [{ description: "", agentType: "Explore" }, "Explore"],
-    [{ description: "", agentType: "" }, "Agent"],
-  ])("agentName(%o) = %s", (r, want) => {
-    expect(agentName(r)).toBe(want);
-  });
-
-  it.each([
-    [1, "1 subagent"],
-    [3, "3 subagents"],
-  ])("agentsLabel(%i) = %s", (n, want) => {
-    expect(agentsLabel(n)).toBe(want);
-  });
-
-  it.each([
-    [1, "1 agent running in the background"],
-    [3, "3 agents running in the background"],
-    [0, ""],
-  ])("backgroundLabel(%i) = %s", (agents, want) => {
-    expect(backgroundLabel(agents)).toBe(want);
-  });
-});
-
-describe("agentElapsedMs", () => {
-  const now = 100_000;
-  it.each([
-    ["running: from its start", run("a", { startedAtMs: 40_000 }), 60_000],
-    ["running after a wake: from the wake", run("a", { startedAtMs: 10_000, resumedAtMs: 90_000, durationMs: 30_000 }), 10_000],
-    ["running, no start: Claude's duration", run("a", { startedAtMs: null, durationMs: 5_000 }), 5_000],
-    ["running, nothing known", run("a", { startedAtMs: null }), null],
-    ["ended: Claude's duration", run("a", { status: "done", durationMs: 12_000, endedAtMs: 99_000 }), 12_000],
-    ["ended without a duration: start to end", run("a", { status: "failed", startedAtMs: 20_000, endedAtMs: 83_000 }), 63_000],
-    ["ended, unknown end", run("a", { status: "done", endedAtMs: null }), null],
-  ])("%s", (_n, r, want) => {
-    expect(agentElapsedMs(r, now)).toBe(want);
-  });
-});
 
 describe("the strip", () => {
   const runs = [

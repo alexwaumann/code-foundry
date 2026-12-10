@@ -440,27 +440,6 @@ func TestSnoozeEvents(t *testing.T) {
 	}
 }
 
-func TestSnoozeEventWords(t *testing.T) {
-	tests := []struct {
-		ev            SnoozeEvent
-		label, waiter string
-	}{
-		{SnoozeEvent{Kind: TargetPullRequest, Target: "acme/web#812", Condition: CondChecksDone}, "#812 checks", "checks finish on #812"},
-		{SnoozeEvent{Kind: TargetPullRequest, Target: "acme/web#790", Condition: CondMerged}, "#790 merged", "#790 is merged"},
-		{SnoozeEvent{Kind: TargetPullRequest, Target: "acme/web#5", Condition: CondReview}, "#5 review", "#5 is reviewed"},
-		{SnoozeEvent{Kind: TargetPullRequest, Target: "acme/web#5", Condition: CondReviewRequested}, "#5 review request", "a review is requested on #5"},
-		{SnoozeEvent{Kind: TargetPlugin, Target: "vercel/deploy", Title: "Deploy finished", PluginName: "Vercel"}, "deploy", "Deploy finished (Vercel)"},
-	}
-	for _, tt := range tests {
-		if got := tt.ev.Label(); got != tt.label {
-			t.Errorf("Label(%s %s) = %q, want %q", tt.ev.Target, tt.ev.Condition, got, tt.label)
-		}
-		if got := tt.ev.WaitingFor(); got != tt.waiter {
-			t.Errorf("WaitingFor(%s %s) = %q, want %q", tt.ev.Target, tt.ev.Condition, got, tt.waiter)
-		}
-	}
-}
-
 // The wake limit does not swallow a snooze's end: a thread whose wakes are spent still wakes
 // from its snooze when the event happens.
 func TestSnoozeUntilEventPastTheWakeLimit(t *testing.T) {

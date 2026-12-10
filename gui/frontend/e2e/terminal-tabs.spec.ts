@@ -234,23 +234,6 @@ test("switching between two threads with open quick terminals keeps one Attach s
   await expect.poll(attachStreams).toBe(1);
 });
 
-test("cmd+j on a thread without a quick terminal starts one with the keyboard in it; after its shell exits, the next cmd+j starts a fresh one", async ({ page }) => {
-  await openApp(page);
-  await openThreadTab(page, "s-3");
-  const first = await openQuick(page);
-
-  // The shell exits (`exit` typed): the daemon draws the quick terminal closed.
-  await mockPost(`terminal/exit?id=${first}&code=0`);
-  await quickGoneAsDaemon("s-3");
-  await expect(quick(page)).toHaveCount(0);
-
-  await threadPrompt(page).click();
-  await page.keyboard.press("Meta+j");
-  await expect(quickHost(page)).toHaveAttribute("data-attach-phase", "live");
-  await expect(quickHost(page)).not.toHaveAttribute("data-terminal-id", first);
-  await expect.poll(() => keyboardIn(page, "quick-terminal-host")).toBe(true);
-});
-
 test("cmd+j on a thread without shells starts one with the keyboard in it; its exit hands the keyboard back; the next cmd+j starts a fresh one", async ({ page }) => {
   await openApp(page);
   await openThreadTab(page, "s-3");

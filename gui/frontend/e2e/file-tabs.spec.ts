@@ -8,7 +8,7 @@ import { activeOfKind, paneWith, stripTabs } from "./shell-surfaces";
  * daemon's files (mock/files.ts), for what only a browser shows: @pierre/diffs drawing a
  * diff and marking a line (scrolled into view), the HTML sandbox's interactive page,
  * images decoding, pdf.js drawing a PDF's pages. Their headers, states and choices are
- * src/components/files/*.test.tsx's. SHOTS=<dir> saves screenshots.
+ * src/components/files/*.test.tsx's.
  */
 
 /** The pane of the thread's linked tabs, beside its own. */
@@ -154,36 +154,3 @@ test("a PDF shows its pages; a 1.5 MB image comes back whole", async ({ page }) 
 // A missing file, Retry, the re-read when the worktree changes and Refresh: src/components/files/FileTab.test.tsx.
 
 // A path missing at the checkout opening the one file that ends with it, two candidates staying not found: src/components/files/FileTab.test.tsx ("a path not found at the checkout opens the one file…", "a path in two places…"); the line marked is the tests above.
-
-// ---- screenshots (SHOTS=<dir>) ------------------------------------------------------
-
-const shots = process.env.SHOTS;
-
-test("file and diff tab screenshots", async ({ page }) => {
-  test.skip(!shots, "SHOTS not set");
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await openApp(page);
-  await worktreeTab(page, "s-1");
-  const shot = async (name: string) => {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(250);
-      await panel(page).screenshot({ path: `${shots ?? ""}/${name}-${scheme}.png` });
-    }
-  };
-  await changeRow(page, "README.md").hover();
-  await shot("changes-hover");
-  await changeRow(page, "README.md").click();
-  await expect(diff(page).locator('[data-line-type="change-addition"]').first()).toBeVisible();
-  await shot("diff-unified");
-  await diff(page).getByTestId("diff-open-file").click();
-  await expect(file(page).getByTestId("file-markdown")).toBeVisible();
-  await shot("md-rendered");
-  await file(page).getByTestId("file-mode-source").click();
-  await shot("md-source");
-  await file(page).getByTestId("file-mode-rendered").click();
-  await openFile(page, "src/app.ts", 43);
-  await shot("ts-line");
-  await openFile(page, "docs/preview.html");
-  await shot("html");
-});

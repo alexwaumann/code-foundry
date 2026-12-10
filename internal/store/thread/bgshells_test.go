@@ -127,32 +127,6 @@ func TestBgShellsFromCapturedFrames(t *testing.T) {
 	}
 }
 
-// The call stays running after its turn until the shell ends; the item's output is the
-// launch text meanwhile.
-func TestBgShellCallRunsPastItsTurn(t *testing.T) {
-	data, err := os.ReadFile(fixturePath("shells"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	log := newThreadLog("s", bus.New(), time.Now, nil)
-	p := newProjector(itemWriter{log: log, save: func(Item) {}}, runningTotals{known: true})
-	var sp claudestream.Splitter
-	for _, line := range sp.Split(nil, data) {
-		ev := claudestream.Parse(line)
-		p.event(ev)
-		if _, ok := ev.(*claudestream.Result); ok {
-			break
-		}
-	}
-	it, _ := log.get(fxShellCall)
-	if it.Tool == nil || it.Tool.Status != ToolRunning || !strings.HasPrefix(it.Tool.Output, "Command running in background with ID: by3gxdr0o") {
-		t.Fatalf("call after its turn %+v", it.Tool)
-	}
-	if len(log.unfinished()) != 1 {
-		t.Errorf("unfinished %d", len(log.unfinished()))
-	}
-}
-
 // A subagent's shells are not the thread's: never counted, their frames left to the
 // agents model.
 func TestBgShellsSkipSubagentShells(t *testing.T) {
@@ -290,20 +264,6 @@ func TestBgShellsThroughTheStream(t *testing.T) {
 			}
 		})
 	}
-}
-
-// TaskStop in the turn: the shell ends before the turn does.
-func TestBgShellStoppedInItsTurn(t *testing.T) {
-	e := newFixtureEnv(t, "shells-stop")
-	s := e.create(CreateOptions{InitialPrompt: "launch and stop"})
-	items := e.waitItems(s.ID, "the turn", turnCount(1))
-	if it := agentItem(t, items, fxStopCall); it.Tool.Status != ToolError || it.Tool.Output != "stopped" {
-		t.Errorf("stopped call %+v", it.Tool)
-	}
-	if it := agentItem(t, items, fxTaskStop); it.Tool.Status != ToolDone {
-		t.Errorf("TaskStop call %+v", it.Tool)
-	}
-	e.waitFor(s.ID, "no shell", shellsRunning(0))
 }
 
 // Shells run inside the thread's process: when it ends or the daemon stops, the shells

@@ -2,13 +2,30 @@ package gh
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 )
+
+type countingDB struct {
+	DB
+	queries atomic.Int64
+}
+
+func (c *countingDB) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	c.queries.Add(1)
+	return c.DB.QueryRowContext(ctx, query, args...)
+}
+
+func (c *countingDB) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	c.queries.Add(1)
+	return c.DB.QueryContext(ctx, query, args...)
+}
 
 func TestPullRequestUsesInMemoryCacheBeforeSQLite(t *testing.T) {
 	ctx := context.Background()

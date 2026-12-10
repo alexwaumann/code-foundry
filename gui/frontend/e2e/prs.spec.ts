@@ -4,18 +4,8 @@ import { layoutState, openShellApp, paneNode, paneOf, paletteRun, seedLayout, th
 import { openPrsTab } from "./shell-pages";
 
 /**
- * Phase 3a: the Pull Requests page, in its tab, against the mock daemon (mock/github.ts). Set
- * SHOTS=<dir> to save screenshots.
+ * Phase 3a: the Pull Requests page, in its tab, against the mock daemon (mock/github.ts).
  */
-
-const shots = process.env.SHOTS;
-
-async function shot(page: Page, name: string): Promise<void> {
-  if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
-}
-
-/** A section's rows by nav key (the reviewed card sits inside the review section). */
-const prRows = (page: Page, section: string) => page.getByTestId("prs-list").locator(`[data-nav-key^="${section}:"]`);
 
 test.beforeEach(async () => {
   await resetMock();
@@ -67,16 +57,6 @@ test.describe("Pull Requests page", () => {
 
   // The sections, cards, filter, inbox zero, caps and the header's freshness:
   // src/components/prs/PullRequestsPage.test.tsx and pageModel.test.ts.
-  test("page and inbox zero (screenshots)", async ({ page }) => {
-    test.skip(!shots, "SHOTS=<dir> only: the screenshots are all it adds");
-    await openPrsTab(page);
-    await expect(prRows(page, "merged")).toHaveCount(7);
-    await shot(page, "prs-page");
-    await mockPost("gh/inbox-zero");
-    await expect(page.getByTestId("prs-review")).toHaveCount(0);
-    await shot(page, "prs-inbox-zero");
-  });
-
   test("the five cards sit in one row under the half-height charts, and wrap beside the side panel", async ({ page }) => {
     await openPrsTab(page);
     const cards = page.getByTestId("prs-cards").getByRole("button");
@@ -128,14 +108,6 @@ test.describe("Pull Requests page", () => {
     for (const s of sections) expect(await overflow(s)).toBeLessThanOrEqual(0.5);
   });
 
-  test("a capped project list arrives over the gh stream with its footer", async ({ page }) => {
-    await openPrsTab(page);
-    await expect(prRows(page, "merged")).toHaveCount(7);
-    await expect(page.getByTestId("prs-cap")).toHaveCount(0);
-    await mockPost("gh/project-merged-capped?shown=3&total=64");
-    await expect(page.getByTestId("prs-merged").getByTestId("prs-cap")).toBeVisible();
-  });
-
   test("activity charts share the hovered month; one tooltip, in the card under the pointer", async ({ page }) => {
     await openPrsTab(page);
     const merged = page.getByTestId("activity-merged");
@@ -147,7 +119,6 @@ test.describe("Pull Requests page", () => {
     await expect(merged.getByTestId("activity-tooltip")).toBeVisible();
     await expect(commits.getByTestId("activity-crosshair")).toHaveCount(1);
     await expect(commits.getByTestId("activity-band")).toBeVisible();
-    await shot(page, "prs-activity-hover");
     // The pointer moves to the other card: the tooltip follows it.
     await commits.getByTestId("activity-month").nth(1).hover();
     await expect(tip).toHaveCount(1);

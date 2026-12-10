@@ -6,7 +6,7 @@ import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "
 // two threads, each body's cite layer paints its own quote under the same highlight name,
 // and one ending its mark leaves the other's. Only what needs the real highlight registry
 // and two mounted layers; the paint owners' union and each stale-mark case are vitest
-// (cite/citeDom.test.ts, cite/CiteLayer.test.tsx). SHOTS=<dir> saves the PR's screenshots.
+// (cite/citeDom.test.ts, cite/CiteLayer.test.tsx).
 
 test.beforeEach(async () => {
   await resetMock();
@@ -51,13 +51,4 @@ test("two panes' quotes are marked at once; one pane's flash ending leaves the o
   await expect.poll(() => marks(page)).toEqual(["p-1: the branch is pushed", "p-2: All 412 tests pass"]);
   await expect.poll(() => marks(page)).toEqual(["p-1: the branch is pushed"]);
   await expect(page.getByTestId("cite-popover")).toBeVisible();
-
-  const dir = process.env.SHOTS;
-  if (!dir) return;
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await flashInP2(page, true);
-    await expect.poll(() => marks(page)).toHaveLength(2);
-    await page.screenshot({ path: `${dir}/cite-panes-${scheme}.png` });
-  }
 });

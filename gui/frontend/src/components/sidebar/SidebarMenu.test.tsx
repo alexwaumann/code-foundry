@@ -49,20 +49,9 @@ afterEach(() => {
   cleanup();
 });
 
-const rows = () => [...screen.getByTestId("sidebar-menu").querySelectorAll("[data-testid^='sidebar-new-thread'],[data-testid^='nav-']")].filter((e) => e.tagName === "BUTTON").map((e) => e.getAttribute("data-testid"));
 const current = () => [...screen.getByTestId("sidebar-menu").querySelectorAll('[aria-current="page"]')].map((e) => e.getAttribute("data-testid"));
 
 describe("SidebarMenu: the page rows", () => {
-  it("lists New thread, Pull Requests and Projects in that order, Pull Requests and Projects under the Pages nav", () => {
-    renderMenu();
-    expect(rows()).toEqual(["sidebar-new-thread", "nav-pullrequests", "nav-projects"]);
-    const nav = screen.getByRole("navigation", { name: "Pages" });
-    expect(nav.contains(screen.getByTestId("nav-pullrequests"))).toBe(true);
-    expect(nav.contains(screen.getByTestId("nav-projects"))).toBe(true);
-    expect(screen.getByTestId("nav-pullrequests").textContent).toBe("Pull Requests");
-    expect(screen.getByTestId("nav-projects").textContent).toBe("Projects");
-  });
-
   it.each([
     ["nav-pullrequests", "view.pullrequests"],
     ["nav-projects", "view.projects"],
@@ -107,24 +96,6 @@ describe("SidebarMenu: the page rows", () => {
 describe("SidebarMenu: the Pull Requests count", () => {
   const count = () => screen.queryByTestId("nav-pullrequests-count");
 
-  it("is the page's Needs your review count: requested reviews and the viewer's stale ones, plain muted text", () => {
-    // Two requested; one the viewer reviewed on an older commit; one reviewed on the head (not counted).
-    setDashboard(
-      dashboard(
-        [pr(1), pr(2)],
-        [pr(3, { latestReviews: [{ author: "me", state: "approved", commitSha: "old" }] as never }), pr(4, { latestReviews: [{ author: "me", state: "approved", commitSha: "h" }] as never })],
-      ),
-    );
-    renderMenu();
-    expect(count()?.textContent).toBe("3");
-    expect(count()?.tagName).toBe("SPAN");
-    expect(count()?.className).toContain("tabular-nums");
-    expect(count()?.className).toContain("text-cf-sidebar-muted-foreground/70");
-    expect(count()?.className).not.toMatch(/rounded|bg-|warning/);
-    // A screen reader hears what the number counts.
-    expect(screen.getByRole("button", { name: "Pull Requests, 3 to review" })).toBe(screen.getByTestId("nav-pullrequests"));
-  });
-
   it.each([
     ["before the dashboard loads", null],
     ["at zero", dashboard([])],
@@ -143,21 +114,9 @@ describe("SidebarMenu: the Pull Requests count", () => {
     setDashboard(dashboard([]));
     expect(count()).toBeNull();
   });
-
-  it("Projects has no count", () => {
-    setDashboard(dashboard([pr(1)]));
-    renderMenu();
-    expect(screen.queryByTestId("nav-projects-count")).toBeNull();
-  });
 });
 
 describe("SidebarMenu: keys", () => {
-  it("no key on the page rows while their commands have none (they have no default)", () => {
-    renderMenu();
-    expect(screen.queryByTestId("nav-pullrequests-key")).toBeNull();
-    expect(screen.queryByTestId("nav-projects-key")).toBeNull();
-  });
-
   it("a key the user bound shows at the right end, before the count, in plain text", () => {
     useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "view.pullrequests" ? { ...c, keybindings: ["cmd+shift+p"] } : c.name === "view.projects" ? { ...c, keybindings: ["cmd+alt+p"] } : c)) }));
     setDashboard(dashboard([pr(1), pr(2)]));

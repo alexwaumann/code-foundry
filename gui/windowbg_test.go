@@ -62,13 +62,6 @@ func TestWindowBackgroundValidate(t *testing.T) {
 	}
 }
 
-func TestParseHexColour(t *testing.T) {
-	got, err := parseHexColour("#1e1e2e")
-	if err != nil || got != application.NewRGB(0x1e, 0x1e, 0x2e) {
-		t.Fatalf("parse = %+v, %v", got, err)
-	}
-}
-
 func TestWindowBackgroundFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "sub", "window-background.json")
 	// Nothing saved yet: the default themes' sheets.

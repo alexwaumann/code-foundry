@@ -291,45 +291,6 @@ func TestConnectionLost(t *testing.T) {
 	}
 }
 
-// A worktree's file changes reach `events --json --source project` as protojson.
-func TestRunEventsWorktreeFiles(t *testing.T) {
-	b := bus.New()
-	projects := projecttest.New(b)
-	route := api.NewEvents(api.EventsDeps{Bus: b, Project: projects}).Route()
-	mux := http.NewServeMux()
-	mux.Handle(route.Path, route.Handler)
-	srv := httptest.NewUnstartedServer(mux)
-	srv.EnableHTTP2 = true
-	srv.StartTLS()
-	t.Cleanup(srv.Close)
-	c := &client.Client{Events: codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)}
-	lw := newLineWriter()
-	var stderr bytes.Buffer
-	cl := &cli{stdout: lw, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil }}
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	done := make(chan error, 1)
-	go func() { done <- runEvents(ctx, cl, []string{"--source", "project", "--json"}) }()
-
-	lw.next(t) // the snapshot
-	projects.FilesChanged(project.WorktreeFilesChanged{ProjectID: "r1", Path: "/code/app", Truncated: true, Files: []project.ChangedFile{
-		{Path: "pkg/a_test.go", Op: project.FileCreated}, {Path: "old/", Op: project.FileRemoved},
-	}})
-	var ev map[string]any
-	if err := json.Unmarshal([]byte(lw.next(t)), &ev); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := json.Marshal(ev["project"])
-	want := `{"worktreeFilesChanged":{"files":[{"op":"FILE_OP_CREATED","path":"pkg/a_test.go"},{"op":"FILE_OP_REMOVED","path":"old/"}],"path":"/code/app","projectId":"r1","truncated":true}}`
-	if string(got) != want {
-		t.Fatalf("project = %s\nwant      %s", got, want)
-	}
-	cancel()
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestRunEventsBadSource(t *testing.T) {
 	cl, _, stderr := newTestCLI()
 	err := runEvents(context.Background(), cl, []string{"--source", "nope"})

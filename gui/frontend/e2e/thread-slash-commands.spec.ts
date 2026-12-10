@@ -6,9 +6,8 @@ import { mockPost, openApp, resetMock, row, threadCalls } from "./fixtures";
  * (docs/notes/slash-commands-2-gui.md) over the mock's scripted thread: the project's and
  * the user's skills as before, a plugin's under "Skills", Claude Code's own under "Claude
  * Code" (plain text when inserted); aliases match. A message starting with a command the
- * app replaces is refused with the daemon's text under the composer, the text kept. Set
- * SHOTS=<dir> to save screenshots (the card in both schemes: its light pass runs only then,
- * nothing in it is theme-specific). Matching and aliases: src/lib/completion.test.ts.
+ * app replaces is refused with the daemon's text under the composer, the text kept.
+ * Matching and aliases: src/lib/completion.test.ts.
  */
 
 test.beforeEach(async () => {
@@ -25,29 +24,12 @@ async function openThread(page: Page, scheme: "dark" | "light" = "dark"): Promis
   await page.getByTestId("thread-composer").locator('[contenteditable="true"]').click();
 }
 
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
-
 const card = (page: Page) => page.getByTestId("completion-card");
 const labels = (page: Page) => card(page).getByTestId("completion-label");
-const headings = (page: Page) => card(page).getByTestId("completion-group");
 const prompt = (page: Page) => page.getByTestId("thread-composer").getByTestId("composer-prompt");
 
 // The card's groups (Claude Code last), the hint and a description's first line: unit-tested in
 // src/components/compose/SlashCommandCard.test.tsx.
-
-/** SHOTS=<dir>: the card in both schemes. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`the card screenshot (${scheme})`, async ({ page }) => {
-    test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-    await openThread(page, scheme);
-    await page.keyboard.type("/");
-    await expect(headings(page)).toHaveText(["User", "Skills", "Claude Code"]);
-    await shot(page, `slash-card-${scheme}`);
-  });
-}
 
 test("a built-in inserts plain text; a skill keeps its tag; the text goes as typed", async ({ page }) => {
   await openThread(page);
@@ -77,7 +59,6 @@ test("a refused command's message under the composer goes once the text is edite
   const error = page.getByTestId("thread-composer-error");
   await expect(error).toHaveText("Start a new thread instead of clearing this one.");
   await expect(prompt(page)).toHaveAttribute("data-value", "/clear please");
-  await shot(page, "slash-refused-light");
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("/name new title");
   await expect(error).toBeHidden();

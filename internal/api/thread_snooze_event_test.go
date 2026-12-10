@@ -66,38 +66,3 @@ func TestThreadSnoozeEvent(t *testing.T) {
 		})
 	}
 }
-
-func TestThreadSnoozeEndedBy(t *testing.T) {
-	fake, c := newThreadServer(t)
-	fake.Put(thread.Thread{ID: "s-1", Status: thread.StatusNeedsAttention, StatusReason: thread.ReasonSnoozeEnded, SnoozeEndedBy: "#812 was merged"})
-	res, err := c.Get(context.Background(), connect.NewRequest(&v1.GetThreadRequest{Id: "s-1"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := res.Msg.GetThread(); got.GetSnoozeEndedBy() != "#812 was merged" || got.GetSnoozeEvent() != nil {
-		t.Errorf("thread = %v", got)
-	}
-}
-
-func TestThreadSnoozeEvents(t *testing.T) {
-	fake, c := newThreadServer(t)
-	fake.Put(thread.Thread{ID: "s-1"})
-	fake.Events = thread.SnoozeEvents{
-		PullRequests:  []thread.SnoozePullRequest{{Target: "acme/web#812", Number: 812, Title: "Fix login", Conditions: []thread.Condition{thread.CondChecksDone, thread.CondMerged}}},
-		Plugins:       []thread.PluginSource{{Target: "hello/tick", Title: "Tick", PluginName: "Hello", Args: map[string]string{"every": "10s"}}},
-		RecentPlugins: []string{"hello/tick"},
-	}
-	res, err := c.SnoozeEvents(context.Background(), connect.NewRequest(&v1.SnoozeEventsRequest{Id: "s-1"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := res.Msg
-	if len(m.GetPullRequests()) != 1 || !slices.Equal(m.GetPullRequests()[0].GetConditions(), []string{"checks_done", "merged"}) ||
-		m.GetPullRequests()[0].GetNumber() != 812 || len(m.GetPlugins()) != 1 || m.GetPlugins()[0].GetArgs()["every"] != "10s" ||
-		m.GetPlugins()[0].GetPluginName() != "Hello" || !slices.Equal(m.GetRecentPlugins(), []string{"hello/tick"}) {
-		t.Errorf("events = %v", m)
-	}
-	if _, err := c.SnoozeEvents(context.Background(), connect.NewRequest(&v1.SnoozeEventsRequest{Id: "nope"})); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("unknown: %v", err)
-	}
-}

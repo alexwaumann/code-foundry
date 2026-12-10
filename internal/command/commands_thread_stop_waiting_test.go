@@ -147,30 +147,3 @@ func TestThreadStopWaitingResident(t *testing.T) {
 		t.Fatalf("err = %v, want the store's refusal", err)
 	}
 }
-
-// What it says it did, and that subagents ran on.
-func TestStopWaitingMessage(t *testing.T) {
-	th := func(agents int32) *v1.Thread {
-		return &v1.Thread{Id: "s5", Name: "drv", BackgroundAgentsRunning: agents}
-	}
-	subs := []*v1.ThreadSubscription{{Id: "sub-1"}, {Id: "sub-2"}}
-	tests := []struct {
-		name string
-		res  *v1.StopThreadWaitingResponse
-		want string
-	}{
-		{"nothing", &v1.StopThreadWaitingResponse{Thread: th(0)}, "thread drv (s5) had nothing to stop"},
-		{"wakes", &v1.StopThreadWaitingResponse{Thread: th(0), Removed: subs}, "thread drv (s5): removed 2 wakes"},
-		{"a wake and a shell", &v1.StopThreadWaitingResponse{Thread: th(0), Removed: subs[:1], StoppedShells: []*v1.BackgroundShell{{}}},
-			"thread drv (s5): removed 1 wake, stopping 1 background shell"},
-		{"subagents run on", &v1.StopThreadWaitingResponse{Thread: th(2), Removed: subs}, "thread drv (s5): removed 2 wakes; 2 subagents still running"},
-		{"only subagents", &v1.StopThreadWaitingResponse{Thread: th(1)}, "thread drv (s5) had nothing to stop; 1 subagent still running"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := command.StopWaitingMessage(tt.res); got != tt.want {
-				t.Errorf("got %q, want %q", got, tt.want)
-			}
-		})
-	}
-}

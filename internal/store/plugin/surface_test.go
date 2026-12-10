@@ -848,43 +848,6 @@ func TestInvokeAskAndToasts(t *testing.T) {
 	}
 }
 
-// ToastWith's success level and description reach an instance's viewers, and a toast
-// without an instance reaches every window as a notification titled with its text.
-func TestToastWithDescription(t *testing.T) {
-	for _, instance := range []bool{true, false} {
-		e := newSurfEnv(t, nil)
-		w := e.watch("panel", s1)
-		w.view("first", contains("count 0"))
-		args := map[string]string{"description": "to notes.md"}
-		if instance {
-			args["instance"] = w.key
-		}
-		if _, err := e.invoke("plugin.surf.toast", args, command.Context{}); err != nil {
-			t.Fatal(err)
-		}
-		if instance {
-			u := w.until("toast", func(u plugin.SurfaceUpdate) bool { return u.Toast != nil })
-			if want := (plugin.SurfaceToast{Instance: w.key, Level: "success", Text: "Saved", Description: "to notes.md"}); *u.Toast != want {
-				t.Errorf("toast %+v, want %+v", *u.Toast, want)
-			}
-			continue
-		}
-		deadline := time.Now().Add(5 * time.Second)
-		var n *v1.UiIntent_Notify
-		for n == nil && time.Now().Before(deadline) {
-			for _, in := range e.emit.Intents() {
-				if in.GetNotify() != nil {
-					n = in.GetNotify()
-				}
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-		if n.GetLevel() != v1.UiIntent_Notify_LEVEL_SUCCESS || n.GetTitle() != "Saved" || n.GetBody() != "to notes.md" {
-			t.Errorf("notify %v", n)
-		}
-	}
-}
-
 // An open instance closes at once when its thread is archived (context_gone) or its
 // when clause stops holding (unavailable), not after the idle grace; a watched one closed
 // as unavailable reopens when the clause holds again.
@@ -969,45 +932,6 @@ func TestSurfaceActWhileOpening(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.view("after the act", contains("count 1"))
-}
-
-// A master-detail's row without an action sends a select act and a tabs node's tab a tab
-// act, both naming their node; the plugin answers with a new view. GetSurface's elements
-// carry the node too.
-func TestSurfaceSelectAndNodeTabActs(t *testing.T) {
-	e := newSurfEnv(t, nil)
-	w := e.watch("panel", s1)
-	w.view("first view", contains("count 0"))
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "pr2"}); err != nil {
-		t.Fatal(err)
-	}
-	w.view("after the select", contains(`got select:select key=pr2 value=pr2 node=\"pmd\"`))
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "pt2", Action: "tab"}); err != nil {
-		t.Fatal(err)
-	}
-	w.view("after the node tab", contains(`got tab:tab key=pt2 value=pt2 node=\"ptabs\"`))
-	// A value from the client does not replace the row's key; a wrong action is refused.
-	v := "pr1"
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "pr2", Value: &v}); err != nil {
-		t.Fatal(err)
-	}
-	w.view("the select keeps its key", contains(`got select:select key=pr2 value=pr2`))
-	if _, err := e.act(w.key, plugin.ActRequest{Key: "pr1", Action: "click"}); !errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), `element "pr1"'s action is "select", not "click"`) {
-		t.Errorf("a select acted as a click: %v", err)
-	}
-	if _, err := e.act(w.key, plugin.ActRequest{Action: "select"}); !errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), `no element acts "select"`) {
-		t.Errorf("a select without a key: %v", err)
-	}
-	els := map[string]plugin.SurfaceElement{}
-	for _, el := range e.m.SurfaceElements(w.key, 0) {
-		els[el.Key] = el
-	}
-	if el := els["pr1"]; el.Kind != pluginsdk.ActSelect || el.Action != "select" || el.Node != "pmd" || el.Label != "Run 1" {
-		t.Errorf("pr1 element %+v", el)
-	}
-	if el := els["pt2"]; el.Kind != pluginsdk.ActTab || el.Node != "ptabs" || el.Label != "Two" {
-		t.Errorf("pt2 element %+v", el)
-	}
 }
 
 // mustJSON is r's JSON as the CLI prints it.

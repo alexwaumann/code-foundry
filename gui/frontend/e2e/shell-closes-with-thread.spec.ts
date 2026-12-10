@@ -8,7 +8,6 @@ import { appPath, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixt
  * switch keeps its words; in a 300px terminal-only pane the words drop, the switch and Reset stay,
  * and nothing spills past the row. The order things give way, the switch's state and the verb it
  * runs are vitest's (shell/linkedRowFit.test.ts, components/shell/closesWithThread.test.tsx).
- * SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
  */
 
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };
@@ -93,33 +92,3 @@ test("at the pane's minimum a long name is cut and the switch keeps its words; a
   await page.locator(`${row} [data-testid="shell-linked-row-closes-switch"]`).hover();
   await expect(page.getByRole("tooltip")).toHaveText("Closes with thread");
 });
-
-/** SHOTS=<dir>: the linked row normal, with a long name, at 480px, and a terminal at 300px; dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`closes with thread screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1400, height: 900 });
-    await page.goto(`${appPath}&shell=1`);
-    await expect(page.getByTestId("shell-grid")).toBeVisible();
-    await mockPost(`link-pr?thread=s-1&slug=${SLUG}&number=1853`);
-    const shot = async (name: string, paneId = "p-2") => {
-      await page.mouse.move(10, 880);
-      const box = await paneEl(page, paneId).boundingBox();
-      if (!box) throw new Error("no pane");
-      await page.screenshot({ path: at(name), clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 140) } });
-    };
-    await besideAt(page, [pr], 640);
-    await shot("row-normal");
-    await renameS1(page, LONG);
-    await expect(paneEl(page, "p-2").getByTestId("shell-linked-row-name")).toHaveText(LONG);
-    await shot("row-long-name");
-    await besideAt(page, [pr], 480);
-    await shot("row-480");
-    await mockPost("terminal/facts?id=t-s1-shell&foreground=make%20dev&liveCwd=/tmp");
-    await besideAt(page, [term], 300);
-    await shot("row-terminal-300");
-  });
-}

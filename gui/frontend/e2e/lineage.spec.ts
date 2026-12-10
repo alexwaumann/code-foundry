@@ -13,8 +13,7 @@ import { mockPost, mockUrl, openApp, resetMock, row, threadsOpenAsTabs } from ".
  * A thread another thread created is out of the sidebar while its creator exists, with no
  * setting or override to change that (docs/notes/no-sidebar-override-1-gui.md); it is
  * reached through its creator's thread info card. POST /__mock/thread/forget removes a
- * creator alone, leaving its children orphaned: they join the sidebar. Set SHOTS=<dir> to
- * save screenshots (WebKit, dark and light).
+ * creator alone, leaving its children orphaned: they join the sidebar.
  */
 
 const P = "s-l-parent";
@@ -164,57 +163,3 @@ test.describe("child threads", () => {
 
   // Archiving the creator asking (its working children counted) and archiving them with it: the daemon's (internal/command/commands_thread_cascade_test.go); only the creator under Archived: src/lib/inSidebar.test.ts.
 });
-
-/** SHOTS=<dir>: the notes' screenshots, WebKit, 1440x900, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openApp(page);
-    await open(page, P);
-    await openFromCard(page, C, "Add retry to login redirect");
-    await openCard(page);
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: `${String(shots)}/lineage-mock-${scheme}.png` });
-  });
-}
-
-/** SHOTS=<dir>: a child opened from its creator's card, its tab a preview (the strip and the card), dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`child preview tab screenshot (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openApp(page);
-    await open(page, P);
-    await openCard(page);
-    await openFromCard(page, C, "Add retry to login redirect");
-    await page.mouse.move(0, 0);
-    await page.waitForTimeout(150);
-    await page.screenshot({ path: `${String(shots)}/child-preview-${scheme}.png` });
-  });
-}
-
-/** SHOTS=<dir>: the creator's wake notes (a report, a child's question, a finished child with no report), dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`wake notes screenshot (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await openApp(page);
-    await open(page, P);
-    const notes = page.getByTestId("thread-wake-note");
-    await expect(notes).toHaveCount(3);
-    await notes.last().scrollIntoViewIfNeeded();
-    await page.mouse.move(0, 0);
-    const box = await page.getByTestId("thread-pane").boundingBox();
-    const first = await notes.first().boundingBox();
-    const last = await notes.last().boundingBox();
-    if (!box || !first || !last) throw new Error("no layout");
-    await page.screenshot({ path: `${String(shots)}/wake-notes-${scheme}.png`, clip: { x: box.x, y: first.y - 16, width: box.width, height: last.y + last.height - first.y + 32 } });
-  });
-}

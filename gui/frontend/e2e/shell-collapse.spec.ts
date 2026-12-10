@@ -8,7 +8,6 @@ import { appPath, CF, invocations, mockUrl, resetMock, threadsOpenAsTabs } from 
  * direction keys passing over a collapsed pane, a drop on one, and the divider's computed cursor
  * under a real pointer. Which verb a control runs, the tooltips and the cursor rule's table are
  * vitest's (components/shell/PaneGrid.collapse.test.tsx, shell/collapse.test.ts, shell/resize.test.ts).
- * SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -271,62 +270,5 @@ for (const shape of ["row", "column"] as const) {
     await page.locator(`${rail} [data-testid="shell-rail-expand"]`).click();
     await expect(paneEl(page, "p-a")).toBeVisible();
     await expect.poll(storedCollapsed).toEqual([]);
-  });
-}
-
-/** SHOTS=<dir>: a pane collapsed in a row and in a column (before: open), the strip's button, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell collapse screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/collapse-${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await seed(ROW, "p-l", ["t-prs", "t-s-1"]);
-    await openShell(page, 1800, 760);
-    await expect(page.getByTestId("thread-pane")).toBeVisible();
-    await page.mouse.move(1390, 750);
-    await page.screenshot({ path: at("row-before") });
-    // The strip's button and its tooltip (hovered).
-    await paneEl(page, "p-l").getByTestId("shell-collapse").hover();
-    await expect(page.getByRole("tooltip")).toBeVisible();
-    await page.screenshot({ path: at("strip-button"), clip: { x: 260, y: 40, width: 560, height: 120 } });
-    await page.keyboard.press("Meta+Shift+m");
-    await expect(railEl(page, "p-l")).toBeVisible();
-    await page.mouse.move(1390, 750);
-    await page.screenshot({ path: at("row-after") });
-    await seed(COL, "p-m", ["t-s-1", "t-prs"]);
-    await page.reload();
-    await expect(page.getByTestId("thread-pane")).toBeVisible();
-    await page.screenshot({ path: at("col-before") });
-    await paneEl(page, "p-a").getByTestId("shell-collapse").click();
-    await expect(railEl(page, "p-a")).toBeVisible();
-    await page.mouse.move(1390, 750);
-    await page.screenshot({ path: at("col-after") });
-  });
-}
-
-/**
- * SHOTS=<dir>: a gutter between two collapsed panes hovered (its handle) and dragged 200px right,
- * dark and light. Its locator takes a fixed gutter too, so it shoots the same steps before the fix.
- */
-for (const scheme of ["dark", "light"] as const) {
-  test(`resize across collapsed screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/across-${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await seed({ ...ROW, kids: [pane("p-l", [prs]), collapsed(pane("p-m", [thread("s-1")])), collapsed(pane("p-x", [projects])), pane("p-r", [diff("s-1")])], sizes: [0.3, 0.2, 0.2, 0.3] }, "p-l");
-    await openShell(page, 1800, 760);
-    const g = await page.locator('[data-split="s-r"][data-index="1"]').boundingBox();
-    if (!g) throw new Error("no gutter");
-    const x = g.x + g.width / 2;
-    const y = g.y + g.height / 2;
-    await page.mouse.move(x, y);
-    await page.screenshot({ path: at("hover") });
-    await page.mouse.down();
-    await page.mouse.move(x + 200, y, { steps: 4 });
-    await page.mouse.up();
-    await page.mouse.move(1790, 750);
-    await page.screenshot({ path: at("dragged") });
   });
 }

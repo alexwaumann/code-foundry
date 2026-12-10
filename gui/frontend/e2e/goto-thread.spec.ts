@@ -6,8 +6,7 @@ import { appPath, mockUrl, resetMock, threadPrompt } from "./fixtures";
  * the palette reaching the page, Escape handing the keyboard back to the prompt that had it,
  * and Enter opening a thread that lives in another space (the window switches to it). The
  * rows, their order, matching, dimming and which thread Enter or a click opens are vitest
- * (lib/gotoThread.test.ts, components/palette/GotoThread.test.tsx). SHOTS=<dir> saves the
- * PR's screenshots (WebKit, 1400x900 at 2x, dark and light).
+ * (lib/gotoThread.test.ts, components/palette/GotoThread.test.tsx).
  */
 
 type Tab = { id: string; kind: string; thread: string };
@@ -65,21 +64,3 @@ test("Escape hands the keyboard back; Enter opens a thread in another space with
   await expect(page.getByTestId("shell-grid")).toHaveAttribute("data-space-id", "sp-rel");
   await expect(page.locator('[data-testid="shell-pane"][data-pane-id="p-8"]').getByTestId("composer-input")).toBeFocused();
 });
-
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("the page, empty and with a query", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      const dir = String(shots);
-      await openShell(page);
-      await openGoto(page);
-      await page.waitForTimeout(350);
-      await page.screenshot({ path: `${dir}/goto-thread-${scheme}.png` });
-      await page.keyboard.type("re");
-      await page.waitForTimeout(350);
-      await page.screenshot({ path: `${dir}/goto-thread-query-${scheme}.png` });
-    });
-  });
-}

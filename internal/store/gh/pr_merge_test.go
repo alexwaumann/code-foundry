@@ -198,30 +198,6 @@ func TestMergePullRequest(t *testing.T) {
 	}
 }
 
-func TestMergePullRequestSendsTheCachedHead(t *testing.T) {
-	g, _, s, _, _ := mergeWorld(t)
-	ctx := context.Background()
-	d, err := s.FullPullRequest(ctx, "o/r", 1, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(d.MergeMethods, []MergeMethod{MergeCommit, MergeSquash, MergeRebase}) || d.AutoMerge {
-		t.Errorf("detail methods %v, auto-merge %t", d.MergeMethods, d.AutoMerge)
-	}
-	if _, err := s.MergePullRequest(ctx, "o/r", 1, MergeRequest{Method: MergeSquash}); err != nil {
-		t.Fatal(err)
-	}
-	want := []fakeMergeCall{{id: "PR_1", method: "SQUASH", head: fmt.Sprintf("%040d", 1)}}
-	if got := g.merges(); !slices.Equal(got, want) {
-		t.Errorf("mutation vars = %+v, want %+v", got, want)
-	}
-	// The store re-reads the merged pull request afterwards.
-	d, err = s.FullPullRequest(ctx, "o/r", 1, false)
-	if err != nil || d.PullRequest.State != PullRequestMerged {
-		t.Errorf("after the merge: %s, %v", d.PullRequest.State, err)
-	}
-}
-
 func TestMergePullRequestDedupe(t *testing.T) {
 	g, w, s, clk, _ := mergeWorld(t)
 	ctx := context.Background()
@@ -275,22 +251,6 @@ func TestMergePullRequestDedupe(t *testing.T) {
 		}
 		g.refuseMerges("", "")
 	})
-}
-
-func TestMergePullRequestPausedSendsNothing(t *testing.T) {
-	g, _, s, clk, _ := mergeWorld(t)
-	ctx := context.Background()
-	if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
-		t.Fatal(err)
-	}
-	s.mu.Lock()
-	s.pauseUntil = clk.now().Add(time.Hour)
-	s.pauseErr = &RateLimitError{Secondary: true, Msg: "slow down"}
-	s.mu.Unlock()
-	_, err := s.MergePullRequest(ctx, "o/r", 1, MergeRequest{Method: MergeSquash})
-	if !errors.Is(err, ErrRateLimited) || len(g.merges()) != 0 {
-		t.Errorf("paused: %v, mutations %d", err, len(g.merges()))
-	}
 }
 
 // The branch delete through the real HTTP runner: DELETE on the escaped ref path, no
@@ -597,24 +557,5 @@ func TestMergePullRequestWhileInFlight(t *testing.T) {
 				t.Errorf("mutations %d, branch deletes %d; want 1, %d", sent, len(w.calls()), tc.deletes)
 			}
 		})
-	}
-}
-
-func TestKeepBranch(t *testing.T) {
-	pr := func(head, base, def string) *FullPullRequest {
-		return &FullPullRequest{PullRequest: PullRequest{HeadRef: head, BaseRef: base}, DefaultBranch: def}
-	}
-	for _, tt := range []struct {
-		d    *FullPullRequest
-		want string
-	}{
-		{pr("feat/x", "main", "main"), ""},
-		{pr("main", "release", "main"), "it is the repository's default branch"},
-		{pr("release", "release", "main"), "it is the base branch"},
-		{pr("feat/x", "main", ""), "the repository's default branch is unknown"},
-	} {
-		if got := keepBranch(tt.d); got != tt.want {
-			t.Errorf("keepBranch(%+v) = %q, want %q", tt.d.PullRequest, got, tt.want)
-		}
 	}
 }

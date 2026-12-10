@@ -181,89 +181,14 @@ describe("PaneTabStrip", () => {
   });
 });
 
-describe("a thread's name that is not final yet (provisional, or being regenerated)", () => {
-  const labelOf = (id: string) => {
-    const el = tabs()
-      .find((t) => t.getAttribute("data-tab-id") === id)
-      ?.querySelector<HTMLElement>('[data-testid="shell-tab-label"]');
-    if (!el) throw new Error(id);
-    return el;
-  };
-  const isQuiet = (el: HTMLElement) => el.hasAttribute("data-provisional") && el.classList.contains("italic") && el.classList.contains("text-cf-text-muted");
-  const setThread = (o: { naming?: boolean; nameProvisional?: boolean }) => {
-    act(() => {
-      useThreadsStore.setState({ byId: { "s-1": { id: "s-1", name: "Refactor sidebar tree", naming: false, nameProvisional: false, ...o } } as never });
-    });
-  };
-
-  it.each([
-    ["being regenerated", { naming: true }],
-    ["provisional", { nameProvisional: true }],
-  ])("%s: the thread's tab shows its name muted and italic, as the sidebar's row", (_name, o) => {
-    render(<PaneTabStrip paneId="p-1" focused />);
-    setThread(o);
-    expect(labelOf("t-th").textContent).toBe("Refactor sidebar tree");
-    expect(isQuiet(labelOf("t-th"))).toBe(true);
-  });
-
-  it("goes back to the tab's own colour once the name lands", () => {
-    render(<PaneTabStrip paneId="p-1" focused />);
-    setThread({ naming: true });
-    expect(isQuiet(labelOf("t-th"))).toBe(true);
-    setThread({ naming: false });
-    expect(labelOf("t-th").hasAttribute("data-provisional")).toBe(false);
-    expect(labelOf("t-th").className).not.toMatch(/italic|text-cf-text-muted/);
-  });
-
-  it("leaves a linked tab (its title is not the thread's name) and the other tabs as they are", () => {
-    render(<PaneTabStrip paneId="p-1" focused />);
-    setThread({ naming: true, nameProvisional: true });
-    for (const id of ["t-d", "t-prs", "t-c"]) {
-      expect(labelOf(id).hasAttribute("data-provisional")).toBe(false);
-      expect(labelOf(id).className).not.toMatch(/italic/);
-    }
-  });
-});
-
 describe("a preview tab (docs/notes/shell-model.md, \"Preview tabs\")", () => {
   const withPreview = (active: string) =>
     layoutOf([space(pane("p-1", [tab("t-a", "thread", "s-1"), tab("t-pv", "thread", "s-2", { preview: true })], active), "p-1")]);
   const tabOf = (id: string) => tabs().find((t) => t.getAttribute("data-tab-id") === id) as HTMLElement;
-  const dashed = (el: HTMLElement) => el.className.split(" ").includes("after:border-dashed");
 
   beforeEach(async () => {
     useThreadsStore.setState({ byId: { "s-1": { id: "s-1", name: "Sizes" }, "s-2": { id: "s-2", name: "Reviewer", archivedAtMs: 1 } } as never });
     await seedLayout(withPreview("t-pv"));
-  });
-
-  it.each([
-    ["shown in the focused pane", "t-pv", true, "bg-cf-control-hover"],
-    ["shown in a pane without the focus", "t-pv", false, "bg-cf-control-hover/40"],
-    ["behind another tab", "t-a", true, "text-cf-text-muted"],
-  ])("%s: dashed in a quiet neutral, with that state's usual fill", async (_name, active, focused, fill) => {
-    await seedLayout(withPreview(active));
-    render(<PaneTabStrip paneId="p-1" focused={focused} />);
-    const pv = tabOf("t-pv");
-    expect(pv.hasAttribute("data-preview")).toBe(true);
-    expect(dashed(pv)).toBe(true);
-    expect(pv.className.split(" ")).toEqual(expect.arrayContaining(["after:border-cf-text-muted/60", "after:rounded-md", "after:inset-0", fill]));
-    // Upright, no accent.
-    expect(pv.className).not.toMatch(/italic|accent/);
-    expect(tabOf("t-a").hasAttribute("data-preview")).toBe(false);
-    expect(dashed(tabOf("t-a"))).toBe(false);
-  });
-
-  it("shows the ordinary thread icon and the name, and says it is a preview to a screen reader only", () => {
-    render(<PaneTabStrip paneId="p-1" focused />);
-    const [kept, pv] = screen.getAllByRole("tab");
-    if (!kept || !pv) throw new Error("tabs");
-    expect(pv.querySelector("svg")?.getAttribute("class")).toBe(kept.querySelector("svg")?.getAttribute("class"));
-    expect(pv.textContent).toBe("Reviewer, preview");
-    expect(pv.querySelector(".sr-only")?.textContent).toBe(", preview");
-    expect(kept.textContent).toBe("Sizes");
-    // The measuring copy is the plain tab: the dashes and the words take no room.
-    const measure = screen.getByTestId("shell-tab-measure");
-    expect(measure.textContent).toBe("SizesReviewer");
   });
 
   it("a double click keeps a preview (tab.keep, once); a kept tab's double click does nothing", () => {

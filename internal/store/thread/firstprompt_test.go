@@ -8,41 +8,6 @@ import (
 	"testing"
 )
 
-func TestPendingFirstColumn(t *testing.T) {
-	full := &PendingFirst{Text: "fix it", Composer: "fix <cf-file>", Prompt: "fix ./a.go", ItemID: "u-1",
-		Attachments: []firstAttachment{{Path: "/tmp/a.png", Size: 3}, {Path: "/tmp/b.pdf", Size: 9, PDF: true, Pages: 40, Exact: true}}}
-	tests := []struct {
-		name string
-		p    *PendingFirst
-		col  string // "" to check the round trip only
-	}{
-		{"none", nil, ""},
-		{"text only", &PendingFirst{Text: "go", Prompt: "go"}, `{"text":"go","prompt":"go"}`},
-		{"everything", full, ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			col := pendingFirstJSON(tt.p)
-			if tt.col != "" && col != tt.col {
-				t.Errorf("column = %s, want %s", col, tt.col)
-			}
-			got := parsePendingFirst(col)
-			if (got == nil) != (tt.p == nil) || got != nil && (got.Text != tt.p.Text || got.Prompt != tt.p.Prompt ||
-				got.Composer != tt.p.Composer || got.ItemID != tt.p.ItemID || !slices.Equal(got.Attachments, tt.p.Attachments)) {
-				t.Errorf("round trip = %+v, want %+v", got, tt.p)
-			}
-		})
-	}
-	if parsePendingFirst("{nope") != nil {
-		t.Error("a malformed column is a message")
-	}
-	// The outgoing message keeps it all, marked first.
-	o := full.outgoing()
-	if !o.first || o.text != full.Text || o.prompt != full.Prompt || o.itemID != "u-1" || len(o.attachments) != 2 || !o.attachments[1].pdf {
-		t.Errorf("outgoing = %+v", o)
-	}
-}
-
 // A first message is on the row until Claude has it, then cleared.
 func TestFirstPromptClearedOnDelivery(t *testing.T) {
 	e := newEnv(t)

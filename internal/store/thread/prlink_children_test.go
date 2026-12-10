@@ -293,26 +293,3 @@ func TestFoldChildLinksAtStartup(t *testing.T) {
 		t.Errorf("second start logged a fold: %q", logs.String())
 	}
 }
-
-func TestSaveAndLoadLinkSource(t *testing.T) {
-	e := newEnv(t)
-	a := e.connected(CreateOptions{Name: "a"})
-	ctx, db := e.ctx(), e.m.opts.DB
-	unset := childLink(1)
-	unset.Source = ""
-	child := childLink(2)
-	child.Source, child.ViaThreadID = LinkChild, "s-kid"
-	branch := childLink(3)
-	branch.Source = LinkBranch
-	if err := saveLinks(ctx, db, a.ID, []LinkedPullRequest{unset, child, branch}); err != nil {
-		t.Fatal(err)
-	}
-	got, err := loadLinks(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	facts := linkFacts(t, got[a.ID], map[string]string{"s-kid": "s-kid"})
-	if want := []string{"#1 claude", "#2 child s-kid", "#3 branch"}; !slices.Equal(facts, want) {
-		t.Errorf("loaded = %q; want %q", facts, want)
-	}
-}

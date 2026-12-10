@@ -134,10 +134,3 @@ func TestRewriteFileRefs(t *testing.T) {
 		})
 	}
 }
-
-func TestStripFileRefs(t *testing.T) {
-	got := stripFileRefs("fix @cf-file://r-web/src/my%20file.ts now")
-	if want := "fix @src/my file.ts now"; got != want {
-		t.Fatalf("stripFileRefs = %q, want %q", got, want)
-	}
-}

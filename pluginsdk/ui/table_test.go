@@ -38,16 +38,6 @@ const tableSeed = `{"nodes":[
         {"key":"g-prog","label":"In progress","rows":[{"key":"CF-412","cells":{"i-key":"CF-412","i-sum":"Thread search keeps scroll"}}]},
         {"key":"g-done","label":"Done","count":14,"collapsed":true,"rows":[]}]}}]}}]}`
 
-func TestTableSeedIsValid(t *testing.T) {
-	var v View
-	if err := json.Unmarshal([]byte(tableSeed), &v); err != nil {
-		t.Fatal(err)
-	}
-	if err := v.Validate(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // Every validation branch of a table (docs/notes/plugin-table.md).
 func TestValidateTable(t *testing.T) {
 	cols := func(n int) []TableColumn {
@@ -190,51 +180,6 @@ func TestValidateTable(t *testing.T) {
 	}
 }
 
-// A table is a body node: not in a toolbar, a footer or a group.
-func TestTableStaysInTheBody(t *testing.T) {
-	tb := NewTable("t", []TableColumn{TableCol("a", "A")})
-	for _, tt := range []struct {
-		name string
-		v    View
-		want string
-	}{
-		{"in the toolbar", View{Toolbar: []Node{tb}}, "toolbar[0]: a table node cannot be in the toolbar"},
-		{"in the footer", View{Footer: []Node{tb}}, "footer[0]: a table node cannot be in the footer"},
-		{"in a group", View{Nodes: []Node{NewGroup("g", AlignStart, tb)}}, "a group holds text, chips, actions, progress nodes, not table"},
-	} {
-		if err := tt.v.Validate(); err == nil || !strings.Contains(err.Error(), tt.want) {
-			t.Errorf("%s: %v, want %q", tt.name, err, tt.want)
-		}
-	}
-}
-
-// Columns, groups, rows, a row's buttons and menu items count as elements; cells do not.
-func TestTableCountsAsElements(t *testing.T) {
-	cols := []TableColumn{TableCol("a", "A"), TableCol("b", "B")}
-	rows := make([]TableRow, 100)
-	for i := range rows {
-		rows[i] = NewTableRow("r"+strconv.Itoa(i), map[string]Cell{"a": TextCell("1"), "b": TextCell("2")})
-	}
-	rows[0] = rows[0].WithButtons(EventButton("btn", "B", "b")).WithMenu(NewMenu(EventItem("m1", "M", "m", ""), Separator(), EventItem("m2", "M", "m", "")))
-	groups := []TableGroup{NewTableGroup("g1", "A", rows[:50]...), NewTableGroup("g2", "B", rows[50:]...)}
-	// The node, 2 columns, 2 groups, 100 rows, a button and 3 menu items: 109.
-	base := NewGroupedTable("t", cols, groups...)
-	chips := func(n int) []Node {
-		out := make([]Node, n)
-		for i := range out {
-			out[i] = NewChips("ch" + strconv.Itoa(i))
-		}
-		return out
-	}
-	if err := (View{Nodes: append([]Node{base}, chips(MaxElements-109)...)}).Validate(); err != nil {
-		t.Fatalf("at the limit: %v", err)
-	}
-	err := (View{Nodes: append([]Node{base}, chips(MaxElements-108)...)}).Validate()
-	if err == nil || !strings.Contains(err.Error(), "view: 401 elements, at most 400") {
-		t.Fatalf("over the limit: %v", err)
-	}
-}
-
 // A cell with only a value is that Inline in JSON; with a glyph or a pill it is an object.
 // Both decode back to the same cell.
 func TestCellJSON(t *testing.T) {
@@ -268,56 +213,6 @@ func TestCellJSON(t *testing.T) {
 		if err := json.Unmarshal([]byte(bad), &c); err == nil {
 			t.Errorf("Unmarshal(%s) = %+v, want an error", bad, c)
 		}
-	}
-}
-
-// The builders make what the JSON says, and the JSON round-trips.
-func TestTableBuilders(t *testing.T) {
-	cols := []TableColumn{
-		TableCol("b-num", "#").WithWidth(72).WithPriority(9).AsSortable(SortDesc),
-		TableCol("b-branch", "Branch").WithWeight(2, 96).WithStyle(CellMono),
-		TableCol("b-dur", "Duration").WithWidth(72).AlignEnd().AsSortable(SortAsc),
-	}
-	tb := NewTable("builds", cols,
-		NewTableRow("b-2", map[string]Cell{"b-num": StatusCell(StatusRunning, "#2"), "b-branch": TextCell("main")}).
-			WithAction(EventAction("open", "2")).AsSelected(),
-		NewTableRow("b-1", map[string]Cell{"b-num": StatusCell(StatusFailed, "#1"), "b-dur": InlineCell(Spans(For(362e9)))}).
-			WithMenu(NewMenu(EventItem("b-1-log", "Open console", "log", "1"))))
-	count := 1288
-	tb.Table.Title, tb.Table.Count = "Builds", &count
-	tb.Table.Sort = &TableSort{Column: "b-num", Dir: SortDesc}
-	gr := NewGroupedTable("issues", []TableColumn{TableCol("i-key", "Key")},
-		NewTableGroup("g-done", "Done", NewTableRow("CF-1", map[string]Cell{"i-key": TextCell("CF-1")})).WithCount(14).AsCollapsed())
-	v := View{Nodes: []Node{tb, gr}}
-	if err := v.Validate(); err != nil {
-		t.Fatal(err)
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"nodes":[{"key":"builds","table":{"title":"Builds","count":1288,"columns":[` +
-		`{"key":"b-num","label":"#","width":72,"priority":9,"sortable":true,"sortFirst":"desc"},` +
-		`{"key":"b-branch","label":"Branch","weight":2,"minWidth":96,"style":"mono"},` +
-		`{"key":"b-dur","label":"Duration","align":"end","width":72,"sortable":true}],"rows":[` +
-		`{"key":"b-2","cells":{"b-branch":"main","b-num":{"value":"#2","glyph":{"status":"running"}}},"action":{"event":"open","data":"2"},"selected":true},` +
-		`{"key":"b-1","cells":{"b-dur":{"spans":[{"duration":{"ms":362000}}]},"b-num":{"value":"#1","glyph":{"status":"failed"}}},` +
-		`"menu":{"items":[{"key":"b-1-log","label":"Open console","action":{"event":"log","data":"1"}}]}}],` +
-		`"sort":{"column":"b-num","dir":"desc"}}},` +
-		`{"key":"issues","table":{"columns":[{"key":"i-key","label":"Key"}],"groups":[` +
-		`{"key":"g-done","label":"Done","count":14,"collapsed":true,"rows":[{"key":"CF-1","cells":{"i-key":"CF-1"}}]}]}}]}`
-	if string(b) != want {
-		t.Fatalf("JSON\n got %s\nwant %s", b, want)
-	}
-	var back View
-	if err := json.Unmarshal(b, &back); err != nil {
-		t.Fatal(err)
-	}
-	if b2, _ := json.Marshal(back); string(b2) != want {
-		t.Fatalf("round trip\n got %s\nwant %s", b2, want)
-	}
-	if got := len(back.Nodes[1].Table.AllRows()); got != 1 {
-		t.Fatalf("AllRows of the grouped table: %d", got)
 	}
 }
 

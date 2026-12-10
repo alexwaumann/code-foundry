@@ -5,8 +5,7 @@ import { openApp, resetMock } from "./fixtures";
  * The Usage page (view.usage), in its sheet, over the mock's usage buckets
  * (mock/usage.ts): two weeks of models from four families on s-1..s-4, an unpriced
  * claude-opus-4-1 on s-3, and a retired ledger with claude-opus-4-8 12 days ago, opus
- * 20, 33 and 60 days ago and <synthetic> ("Other") 5 days ago. Set
- * SHOTS=<dir> for the PR's screenshots. The sheet itself: usage-sheet.spec.ts.
+ * 20, 33 and 60 days ago and <synthetic> ("Other") 5 days ago. The sheet itself: usage-sheet.spec.ts.
  */
 
 test.beforeEach(async () => {
@@ -57,21 +56,3 @@ test("the bucket strip ends with Cache savings, right-aligned at the strip's edg
 });
 
 // Tokens / Cost, the axis and a day's tooltip: unit-tested in src/components/usage/UsageSheet.test.tsx.
-
-/** SHOTS=<dir>: the PR screenshots, WebKit, 1440x900, dark and light, tokens and cost. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const suffix = scheme === "light" ? "-light" : "";
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openUsage(page);
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: `${String(shots)}/usage-page${suffix}.png` });
-    await page.getByTestId("usage-page-mode-cost").click();
-    await page.getByTestId("usage-page-day").nth(-4).hover();
-    await expect(page.getByTestId("usage-page-tooltip")).toBeVisible();
-    await page.screenshot({ path: `${String(shots)}/usage-page-cost${suffix}.png` });
-  });
-}

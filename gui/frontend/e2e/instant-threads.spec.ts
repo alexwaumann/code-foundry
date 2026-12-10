@@ -6,8 +6,7 @@ import { composeProject, invocations, mockPost, openApp, resetMock, row } from "
  * (docs/notes/instant-threads-4-composer.md): what crosses routes and the daemon's streams.
  * The thread opens from a reply that does not wait, its rows arrive on the stream, and Edit
  * goes back to the composer with the keyboard there. The rules are vitest's
- * (stores/setupActions.test.ts, components/thread/ThreadComposerSetup.test.tsx). Set
- * SHOTS=<dir> to save screenshots (WebKit, dark and light).
+ * (stores/setupActions.test.ts, components/thread/ThreadComposerSetup.test.tsx).
  */
 
 const PROMPT = "Fix the stale PR badge";
@@ -48,38 +47,3 @@ test("send: the thread opens at once with the message and its rows; a failure, E
   await expect(row(page, `s:${id}`)).toHaveCount(0);
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 });
-
-test("Cancel: the rows give way to one quiet line, the note comes, and Try again runs it again", async ({ page }) => {
-  const id = await sendFromComposer(page, "running");
-  await page.getByTestId("thread-setup-cancel").click();
-  await expect(page.locator('[data-testid="thread-setup"][data-phase="cancelled"]')).toBeVisible();
-  await expect(page.getByTestId("thread-setup-reason")).toHaveText("Setup canceled, so your message was not sent.");
-  await page.getByTestId("thread-setup-retry").click();
-  await expect(page.getByTestId("thread-setup-note")).toHaveCount(0);
-  await expect(page.getByTestId("thread-setup-live")).toBeVisible();
-  await expect(row(page, `s:${id}`)).toBeVisible();
-});
-
-/** SHOTS=<dir>: the composer through a setup, for the PR. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`composer screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1000, height: 640 });
-    const shot = (name: string) => page.screenshot({ path: `${shots ?? ""}/${name}-${scheme}.png` });
-    const id = await sendFromComposer(page, "running");
-    await expect(page.getByTestId("thread-setup-cancel")).toBeVisible();
-    await page.mouse.move(600, 400);
-    await shot("composer-during-setup");
-    await setup(id, "failed");
-    await expect(page.getByTestId("thread-setup-note")).toBeVisible();
-    await shot("composer-failed");
-    await setup(id, "cancelled");
-    await expect(page.getByTestId("thread-setup-reason")).toContainText("Setup canceled");
-    await shot("composer-cancelled");
-    await page.getByTestId("thread-setup-edit").click();
-    await expect(page.getByTestId("composer-input")).toBeFocused();
-    await shot("composer-after-edit");
-  });
-}

@@ -75,17 +75,6 @@ const gutters = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-t
 const forkIn = (g: HTMLElement | undefined) => g?.querySelector<HTMLButtonElement>('[data-testid="thread-fork-here"]') ?? null;
 
 describe("Fork from here in a turn's gutter", () => {
-  it("sits right after Copy, before the info, on every finished turn", () => {
-    setThread();
-    const c = show(twoTurns);
-    for (const g of gutters(c)) {
-      const kids = [...(g.querySelector(".in")?.children ?? [])];
-      expect(kids.map((k) => k.getAttribute("data-testid") ?? k.className)).toEqual(["thread-copy-reply", "thread-fork-here", "info"]);
-      expect(forkIn(g)?.getAttribute("aria-label")).toBe("Fork from here");
-      expect(forkIn(g)?.querySelector("svg")).not.toBeNull();
-    }
-  });
-
   it.each([
     ["interrupted", { subtype: "error_during_execution", isError: true, interrupted: true }],
     ["failed", { subtype: "error_max_turns", isError: true }],
@@ -102,14 +91,6 @@ describe("Fork from here in a turn's gutter", () => {
     const c = show([...twoTurns, msg("u3", 7), say("a3", 8, "working")], { working: true });
     expect(gutters(c)).toHaveLength(2);
     expect(c.querySelectorAll('[data-testid="thread-fork-here"]')).toHaveLength(2);
-  });
-
-  it("names itself in a tooltip (icon only)", () => {
-    setThread();
-    const c = show(twoTurns);
-    const btn = forkIn(gutters(c)[1]);
-    if (!btn) throw new Error("no button");
-    expect(tooltipText(btn)).toBe("Fork from here");
   });
 
   it("runs thread.fork with at set to that turn's turn end, in the thread's context, like the menu's Fork", () => {

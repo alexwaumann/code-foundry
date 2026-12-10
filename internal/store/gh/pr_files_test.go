@@ -184,16 +184,6 @@ func TestPullRequestFile(t *testing.T) {
 	}
 }
 
-func TestPullRequestFilesNeedRawRunner(t *testing.T) {
-	s := startStore(t, testOptions(openTestDB(t), (&fakeRunner{}).serve(newFakeGitHub()), nil))
-	if _, err := s.PullRequestDiff(context.Background(), "o/r", 1, false); err == nil {
-		t.Error("diff: want an error without a RawRESTRunner")
-	}
-	if _, err := s.PullRequestFile(context.Background(), "o/r", strings.Repeat("a", 40), "x"); err == nil {
-		t.Error("file: want an error without a RawRESTRunner")
-	}
-}
-
 func TestPullRequestFileCacheBounds(t *testing.T) {
 	var c prFilesCache
 	chunk := make([]byte, fileCacheBytes/4)

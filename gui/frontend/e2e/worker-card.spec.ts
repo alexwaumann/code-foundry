@@ -10,8 +10,7 @@ import { fullScreenSurface } from "./shell-surfaces";
  * frozen card folds and opens in the list, and the live card's pinned title line hands off
  * to and from the card with no jump while the list scrolls. Grouping, lines, states, the pin
  * decision and what folds the pinned line's lines are unit tested (lib/workerRuns.test.ts,
- * lib/workerPin.test.ts, components/thread/WorkerCard.test.tsx). SHOTS=<dir> saves the PR's
- * screenshots, dark and light.
+ * lib/workerPin.test.ts, components/thread/WorkerCard.test.tsx).
  */
 
 test.beforeEach(async () => {
@@ -41,11 +40,6 @@ async function openLeadOnly(page: Page, state: State, scheme: "dark" | "light" =
   await openRowThread(page, "s-wl-lead");
 }
 
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
-
 /** Each mounted row above the card: its key and its top in the list's content (not the viewport, which follows the bottom). */
 async function rowsAbove(page: Page): Promise<string[]> {
   return page.getByTestId("thread-timeline").evaluate((el) => {
@@ -62,7 +56,6 @@ test("the live card updates in place: a worker finishing moves no row above it a
   const card = page.getByTestId("thread-workers");
   await expect(card.locator(".ttl")).toHaveText("Working with 3 threads");
   await expect(card.locator('[data-thread="s-wl-3"] [data-testid="thread-worker-state"]')).toHaveText("working");
-  await shot(page, "worker-card-live-dark");
   const before = await rowsAbove(page);
   await card.evaluate((el) => {
     (el as HTMLElement & { cfMark?: boolean }).cfMark = true;
@@ -75,7 +68,6 @@ test("the live card updates in place: a worker finishing moves no row above it a
   // The same element: updated, not remounted.
   expect(await card.evaluate((el) => (el as HTMLElement & { cfMark?: boolean }).cfMark === true)).toBe(true);
   expect(await rowsAbove(page)).toEqual(before);
-  await shot(page, "worker-card-stacked-dark");
 });
 
 test("a frozen card is one line; a click opens its lines and another folds it", async ({ page }) => {
@@ -86,32 +78,13 @@ test("a frozen card is one line; a click opens its lines and another folds it", 
   await expect(frozen).toHaveAttribute("data-folded", "true");
   await expect(frozen.getByTestId("thread-worker")).toHaveCount(0);
   await expect(cards.last().locator(".ttl")).toHaveText("Worked with 1 thread");
-  await shot(page, "worker-card-frozen-dark");
 
   await frozen.locator("button.wh").click();
   await expect(frozen.getByTestId("thread-worker")).toHaveCount(3);
   await expect(frozen.locator('[data-thread="s-wl-3"] [data-testid="thread-worker-state"]')).toHaveText("working");
-  await shot(page, "worker-card-frozen-open-dark");
 
   await frozen.locator("button.wh").click();
   await expect(frozen.getByTestId("thread-worker")).toHaveCount(0);
-});
-
-test("screenshots: light, and a worker that needs the user", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "only for the PR's screenshots");
-  await openLead(page, "needs");
-  await shot(page, "worker-card-needs-dark");
-  for (const state of ["live", "needs", "frozen"] as const) {
-    await openLead(page, state, "light");
-    await shot(page, `worker-card-${state}-light`);
-  }
-  await openLead(page, "frozen", "light");
-  await page.getByTestId("thread-workers").first().locator("button.wh").click();
-  await shot(page, "worker-card-frozen-open-light");
-  await openLead(page, "live", "light");
-  await mockPost("workers/step");
-  await expect(page.getByText("All three fixes are in")).toBeVisible();
-  await shot(page, "worker-card-stacked-light");
 });
 
 /** The right edges on screen of a card's (or the pinned line's) title time, its chevron (null without one) and each line's time. */
@@ -149,41 +122,6 @@ test("the title line ends on the lines' right edge: the live card's time, the pi
   await frozen.locator("button.wh").click();
   await expect(frozen.getByTestId("thread-worker")).toHaveCount(3);
   endsOnLines(await rightEdges(frozen));
-});
-
-/**
- * SHOTS=<dir>: close-ups of the title line at 2x, dark and light: the live card, the pinned line
- * folded and opened, a frozen card folded and opened. Waits only on what main has too, so it
- * makes the PR's before shots as well.
- */
-test.describe("title line screenshots", () => {
-  test.use({ deviceScaleFactor: 2 });
-  for (const scheme of ["dark", "light"] as const) {
-    test(`title line screenshots (${scheme})`, async ({ page }) => {
-      test.skip(!process.env.SHOTS, "only for the PR's screenshots");
-      const around = async (el: Locator, name: string) => {
-        await page.mouse.move(1270, 10);
-        const b = await el.boundingBox();
-        if (!b) throw new Error(`nothing to shoot for ${name}`);
-        await page.screenshot({ path: `${String(process.env.SHOTS)}/title-${name}-${scheme}.png`, scale: "device", clip: { x: b.x - 16, y: b.y - 16, width: b.width + 32, height: b.height + 32 } });
-      };
-      await openLead(page, "live", scheme);
-      await around(page.getByTestId("thread-workers"), "live");
-      await openLeadOnly(page, "long", scheme);
-      const pin = page.getByTestId("thread-workers-pin");
-      await expect(pin).toHaveAttribute("data-pinned", "true");
-      await around(pin, "pinned");
-      await pin.getByRole("button").first().click();
-      await expect(page.getByTestId("thread-workers-pin-lines")).toBeVisible();
-      await around(pin, "pinned-open");
-      await openLead(page, "frozen", scheme);
-      const frozen = page.getByTestId("thread-workers").first();
-      await around(frozen, "frozen");
-      await frozen.locator("button.wh").click();
-      await expect(frozen.getByTestId("thread-worker")).toHaveCount(3);
-      await around(frozen, "frozen-open");
-    });
-  }
 });
 
 /** One look at the thread pane: where the scroll is, the card's title line in the flow (the track), the pinned line, the visible title lines and each mounted row's place. */
@@ -431,7 +369,6 @@ test.describe("the pinned line", () => {
         return hit !== null && el.contains(hit);
       }),
     ).toBe(true);
-    await shot(page, "worker-pin-open-dark");
     await page.getByTestId("thread-pane").getByTestId("thread-timeline").hover({ position: { x: 300, y: 500 } });
     await page.mouse.wheel(0, -60);
     await expect(lines).toHaveCount(0);
@@ -483,73 +420,3 @@ test.describe("placement under the turn's header", () => {
     await expect(cards.last().getByTestId("thread-worker")).toHaveCount(1);
   });
 });
-
-/**
- * SHOTS=<dir>: the PR's before and after screenshots, dark and light, at 2x: the first
- * turn with two threads just started, that turn ended, a worker reported, the next turn just
- * started, the bottom of a long thread (the pinned line), the pinned line opened and the find bar open (1280x1100),
- * and the top of the thread close up with the pinned line, with and without the find bar. Waits only
- * on text both before and after have, so it runs against main too.
- */
-test.describe("placement screenshots", () => {
-  test.use({ deviceScaleFactor: 2 });
-  for (const scheme of ["dark", "light"] as const) placementShots(scheme);
-});
-
-function placementShots(scheme: "dark" | "light"): void {
-  test(`placement screenshots (${scheme})`, async ({ page }) => {
-    test.skip(!process.env.SHOTS, "only for the PR's screenshots");
-    test.setTimeout(60_000);
-    await page.setViewportSize({ width: 1280, height: 1100 });
-    await page.emulateMedia({ colorScheme: scheme });
-    const pane = page.getByTestId("thread-pane");
-    const snap = async (name: string) => {
-      await page.mouse.move(1270, 890);
-      // The list settles at the bottom and the clock ticks over: two frames.
-      await page.evaluate(async () => {
-        for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
-      });
-      await page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png`, scale: "device" });
-    };
-    // The top of the thread's scroll area, close up: the gap above the pinned line.
-    const snapTop = async (name: string) => {
-      const box = await pane.getByTestId("thread-timeline").boundingBox();
-      if (!box) throw new Error("no thread list");
-      await page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png`, scale: "device", clip: { x: box.x, y: box.y - 40, width: box.width, height: 200 } });
-    };
-    await mockPost("workers?state=running");
-    await openApp(page);
-    await openRowThread(page, "s-wl-lead");
-    await mockPost("workers/step");
-    await mockPost("workers/step");
-    await expect(pane.getByText('--name "Resize across collapsed panes"')).toBeVisible();
-    await snap("first-turn-started");
-    await mockPost("workers/step");
-    await mockPost("workers/step");
-    await expect(pane.getByText("Three workers are running")).toBeVisible();
-    await snap("turn-ended");
-    await openLeadOnly(page, "live", scheme);
-    await expect(pane.getByText("#798 is merged")).toBeVisible();
-    await snap("worker-reported");
-    await openLeadOnly(page, "next-turn", scheme);
-    await expect(pane.getByText("also bump the cache key")).toBeVisible();
-    await snap("next-turn-started");
-    await openLeadOnly(page, "long", scheme);
-    await expect(pane.getByText("question 24:", { exact: false })).toBeVisible();
-    await snap("long-bottom");
-    await snapTop("pin-top");
-    const toggle = pane.getByTestId("thread-workers-pin").getByRole("button");
-    if ((await toggle.count()) > 0) {
-      await toggle.click();
-      await expect(pane.getByTestId("thread-workers-pin-lines")).toBeVisible();
-      await snap("pinned-open");
-      await page.keyboard.press("Escape");
-    }
-    // The find bar open: the line rests under it.
-    await pane.getByTestId("thread-timeline").click({ position: { x: 5, y: 300 } });
-    await page.keyboard.press("Meta+f");
-    await expect(pane.getByTestId("thread-find")).toBeVisible();
-    await snap("long-find");
-    await snapTop("pin-top-find");
-  });
-}

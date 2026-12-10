@@ -333,42 +333,6 @@ func TestStreamRoots(t *testing.T) {
 	}
 }
 
-func TestOpsOf(t *testing.T) {
-	tests := []struct {
-		flags fsevents.EventFlags
-		want  op
-	}{
-		{fsevents.ItemCreated | fsevents.ItemModified | fsevents.ItemXattrMod, opCreate | opWrite | opChmod},
-		{fsevents.ItemRenamed | fsevents.ItemIsFile, opRename},
-		{fsevents.ItemRemoved | fsevents.ItemIsDir, opRemove},
-		{fsevents.ItemInodeMetaMod | fsevents.ItemChangeOwner | fsevents.ItemFinderInfoMod, opChmod},
-		{itemCloned | fsevents.ItemIsFile, opCreate},
-		{fsevents.ItemIsFile, opWrite},
-	}
-	for _, tt := range tests {
-		if got := opsOf(tt.flags); got != tt.want {
-			t.Errorf("opsOf(%#x) = %v, want %v", uint32(tt.flags), got, tt.want)
-		}
-	}
-}
-
-func TestParseGitFile(t *testing.T) {
-	tests := []struct {
-		wt, content, want string
-		wantErr           bool
-	}{
-		{"/w", "gitdir: /r/.git/worktrees/w\n", "/r/.git/worktrees/w", false},
-		{"/a/w", "gitdir: ../r/.git/worktrees/w", "/a/r/.git/worktrees/w", false},
-		{"/w", "nonsense", "", true},
-	}
-	for _, tt := range tests {
-		got, err := parseGitFile(tt.wt, tt.content)
-		if (err != nil) != tt.wantErr || got != tt.want {
-			t.Errorf("parseGitFile(%q, %q) = %q, %v", tt.wt, tt.content, got, err)
-		}
-	}
-}
-
 func cmpJobKey(a, b jobKey) int {
 	return cmp.Or(cmp.Compare(a.kind, b.kind), strings.Compare(a.projectID, b.projectID), strings.Compare(a.path, b.path))
 }

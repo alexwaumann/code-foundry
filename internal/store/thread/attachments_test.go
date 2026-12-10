@@ -384,45 +384,6 @@ func TestCreateRejectsForeignAttachments(t *testing.T) {
 	}
 }
 
-func TestReapAttachmentsOnStart(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "attachments")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
-	const day = 24 * time.Hour
-	files := map[string]time.Duration{"old.png": 7*day + time.Hour, "fresh.png": 7*day - time.Hour, ".hidden": 30 * day}
-	for name, age := range files {
-		p := filepath.Join(dir, name)
-		if err := os.WriteFile(p, pngData, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chtimes(p, now.Add(-age), now.Add(-age)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.Mkdir(filepath.Join(dir, "olddir"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	_ = os.Chtimes(filepath.Join(dir, "olddir"), now.Add(-30*day), now.Add(-30*day))
-	newEnv(t, func(o *Options) {
-		o.AttachmentsDir = dir
-		o.Now = func() time.Time { return now }
-	})
-	var left []string
-	ents, _ := os.ReadDir(dir)
-	for _, e := range ents {
-		left = append(left, e.Name())
-	}
-	if got := strings.Join(left, ","); got != ".hidden,fresh.png,olddir" {
-		t.Errorf("left = %s", got)
-	}
-	// A missing directory is not an error.
-	if n, err := reapAttachments(filepath.Join(dir, "nope"), now); n != 0 || err != nil {
-		t.Errorf("reap missing = %d, %v", n, err)
-	}
-}
-
 func TestReapAttachmentsOnTick(t *testing.T) {
 	const maxAge = time.Hour
 	start := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)

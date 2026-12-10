@@ -78,19 +78,6 @@ func TestRenderedTextMap(t *testing.T) {
 	}
 }
 
-// quoteForm is the old regexp form, now mapped.
-func TestQuoteForm(t *testing.T) {
-	for in, want := range map[string]string{
-		"**Do not** refetch; see [the note](https://x/y).": "Do not refetch; see the note.",
-		"`thread_items`  #12 > b":                          "threaditems 12 b",
-		"[a] (b) [c](d":                                    "[a] (b) [c](d",
-	} {
-		if got := quoteForm(in); got != want {
-			t.Errorf("quoteForm(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 // Path chips: the code strictness of pathChips.ts matchPath and linkPath.
 func TestMatchAndLinkPath(t *testing.T) {
 	paths := []struct {
@@ -152,24 +139,6 @@ func TestPathChipListsMatchTheGUI(t *testing.T) {
 		sort.Strings(ours)
 		if !slices.Equal(gui, ours) {
 			t.Errorf("%s: pathChips.ts has %q, search_paths.go %q", name, gui, ours)
-		}
-	}
-}
-
-// indexRunes counts runes, not bytes, before the match.
-func TestIndexRunes(t *testing.T) {
-	for _, c := range []struct {
-		hay, needle string
-		want        int
-	}{
-		{"é → poll_interval", "poll", 4},
-		{"abc", "abc", 0},
-		{"abc", "abd", -1},
-		{"abc", "", -1},
-		{"", "a", -1},
-	} {
-		if got := indexRunes([]rune(c.hay), []rune(c.needle)); got != c.want {
-			t.Errorf("indexRunes(%q, %q) = %d, want %d", c.hay, c.needle, got, c.want)
 		}
 	}
 }

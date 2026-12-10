@@ -5,7 +5,7 @@ import { composeProject, invocations, mockPost, openApp, resetMock, row } from "
 // "Files" lists up to three active threads by name (not archived, not snoozed, never the
 // thread being written in), from the thread list the GUI already holds. The mock's
 // threads: s-3 "Fix resize race" (code-foundry, idle), s-7 "Spike a canvas sidebar"
-// (archived), s-8 "Refactor the gh poller" (snoozed). Set SHOTS=<dir> for screenshots.
+// (archived), s-8 "Refactor the gh poller" (snoozed).
 
 async function setFiles(project: string, files: readonly string[]): Promise<void> {
   await mockPost(`files?project=${project}&${files.map((f) => `path=${encodeURIComponent(f)}`).join("&")}`);
@@ -15,11 +15,6 @@ test.beforeEach(async () => {
   await resetMock();
   await setFiles("repo-cf", ["docs/resize.md", "README.md"]);
 });
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
 
 const value = (page: Page) => page.getByTestId("composer-prompt").first();
 const card = (page: Page) => page.getByTestId("completion-card");
@@ -38,7 +33,6 @@ test("@res: a Threads group above Files; Enter inserts the thread tag", async ({
   await expect(headings(page)).toHaveText(["Threads", "Files"]);
   await expect(labels(page)).toHaveText(["Fix resize race", "resize.md"]);
   await expect(rows(page).nth(0)).toHaveAttribute("aria-selected", "true");
-  await shot(page, "threads-card");
 
   await page.keyboard.press("Enter");
   await expect(card(page)).toHaveCount(0);
@@ -49,7 +43,6 @@ test("@res: a Threads group above Files; Enter inserts the thread tag", async ({
   // The tooltip: the thread's project, then what it is doing.
   await tags(page).nth(0).hover();
   await expect(tip(page)).toHaveText(["code-foundry", "Idle"]);
-  await shot(page, "thread-tag-tooltip");
   await page.mouse.move(0, 0);
 
   // The row's project and status, the card's name, and the send's projection for the daemon: unit-tested in
@@ -109,5 +102,4 @@ test("a thread's composer: the tag typed in, sent, and drawn in the bubble", asy
   const bubble = page.getByTestId("thread-user").last();
   await expect(bubble).toContainText("has the same race");
   await expect(bubble.locator('[data-tag-kind="thread"]')).toHaveText("Fix resize race");
-  await shot(page, "thread-bubble");
 });

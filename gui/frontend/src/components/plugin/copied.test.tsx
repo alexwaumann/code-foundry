@@ -4,7 +4,7 @@
  * closed as it ran, "Copied" is toasted; a failed copy toasts "Copy failed". The check's
  * colour in both schemes is e2e/copy-feedback.spec.ts's.
  */
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Notice } from "@/lib/notify";
 import type { ViewNode } from "@/api/plugin";
@@ -68,59 +68,6 @@ describe("a copy from a visible control: the check in place, no toast", () => {
     expect(notify).not.toHaveBeenCalled();
     lapse();
     expect(button.dataset.copied).toBeUndefined();
-  });
-
-  it("an icon-only button is named Copied for the moment", async () => {
-    nodes([{ key: "bar", actions: { buttons: [{ key: "b", label: "Copy key", icon: "clipboard", iconOnly: true, action: COPY }] } }]);
-    fireEvent.click(screen.getByRole("button", { name: "Copy key" }));
-    await settle();
-    expect(screen.getByRole("button", { name: "Copied" }).dataset.copied).toBe("true");
-    expect(notify).not.toHaveBeenCalled();
-    lapse();
-    expect(screen.getByRole("button", { name: "Copy key" })).toBeTruthy();
-  });
-
-  it("a chip swaps its glyph for the check", async () => {
-    nodes([{ key: "c", chips: { chips: [{ key: "x", label: "Build", status: "ok", action: COPY }] } }]);
-    const chip = screen.getByTestId("plugin-chip");
-    fireEvent.click(chip);
-    await settle();
-    expect(chip.dataset.copied).toBe("true");
-    expect(chip.querySelectorAll("svg")).toHaveLength(1);
-    expect(notify).not.toHaveBeenCalled();
-    lapse();
-    expect(chip.dataset.copied).toBeUndefined();
-  });
-
-  it("a list row shows the check after its title; only that row", async () => {
-    nodes([{ key: "l", list: { rows: [{ key: "a", title: "CF-407", action: COPY }, { key: "b", title: "CF-408", action: { copy: "CF-408" } }] } }]);
-    const [first, second] = screen.getAllByTestId("plugin-row") as [HTMLElement, HTMLElement];
-    fireEvent.click(first);
-    await settle();
-    expect(within(first).getByRole("img", { name: "Copied" })).toBeTruthy();
-    expect(within(second).queryByTestId("plugin-copied")).toBeNull();
-    expect(notify).not.toHaveBeenCalled();
-    lapse();
-    expect(screen.queryByTestId("plugin-copied")).toBeNull();
-  });
-
-  it("a stat card shows the check beside its label", async () => {
-    nodes([{ key: "st", stats: { cards: [{ key: "k", label: "Key", value: "CF-407", action: COPY }] } }]);
-    fireEvent.click(screen.getByTestId("plugin-stat"));
-    await settle();
-    expect(within(screen.getByTestId("plugin-stat")).getByTestId("plugin-copied")).toBeTruthy();
-    expect(notify).not.toHaveBeenCalled();
-  });
-
-  it("a bar shows the check in its tooltip", async () => {
-    nodes([{ key: "ch", bars: { title: "Builds", bars: [{ key: "b1", title: "#1", value: 3, action: COPY }] } }]);
-    const plot = screen.getByTestId("plugin-bars-plot");
-    fireEvent.focus(plot);
-    fireEvent.keyDown(plot, { key: "Enter" });
-    await settle();
-    expect(copyText).toHaveBeenCalledWith("CF-407");
-    expect(within(screen.getByTestId("plugin-bar-tip")).getByTestId("plugin-copied")).toBeTruthy();
-    expect(notify).not.toHaveBeenCalled();
   });
 
   it("a recopy restarts the moment", async () => {

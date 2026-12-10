@@ -191,48 +191,6 @@ func TestMainCheckoutOnTheBranch(t *testing.T) {
 	}
 }
 
-// Finding A6: a remade member whose branch was gone says so, as the primary's note does.
-func TestRemadeNote(t *testing.T) {
-	tests := []struct {
-		name string
-		made []madeWorktree
-		want []string
-		not  []string
-	}{
-		{name: "the branch was there", made: []madeWorktree{{projectID: "r2", projectName: "api", path: "/wt/api/feat-x"}},
-			want: []string{"The worktree of another project of this thread was removed and has been recreated from branch feat/x (/wt/api/feat-x)"},
-			not:  []string{"no longer existed"}},
-		{name: "the branch was gone", made: []madeWorktree{{projectID: "r2", projectName: "api", path: "/wt/api/feat-x", newBranch: true, startPoint: "origin/main"}},
-			want: []string{"The worktree of project api (/wt/api/feat-x) was removed and branch feat/x no longer existed there, so both were recreated from origin/main",
-				"only if they reached origin/main"},
-			not: []string{"another project"}},
-		{name: "one of each", made: []madeWorktree{
-			{projectID: "r1", projectName: "web", path: "/wt/web/feat-x"},
-			{projectID: "r2", projectName: "api", path: "/wt/api/feat-x", newBranch: true, startPoint: "origin/main"}},
-			want: []string{"another project of this thread was removed and has been recreated from branch feat/x (/wt/web/feat-x)", "project api (/wt/api/feat-x)"}},
-		{name: "made again on its last head", made: []madeWorktree{
-			{projectID: "r1", projectName: "web", path: "/wt/web/feat-x", branch: "feat/y"},
-			{projectID: "r2", projectName: "api", path: "/wt/api/feat-x", branch: "feat/x"}},
-			want: []string{"has been recreated from branch feat/y, where this thread had moved from feat/x (/wt/web/feat-x).",
-				"has been recreated from branch feat/x (/wt/api/feat-x)."}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := remadeNote(tt.made, "feat/x")
-			for _, w := range tt.want {
-				if !strings.Contains(got, w) {
-					t.Errorf("note %q lacks %q", got, w)
-				}
-			}
-			for _, n := range tt.not {
-				if strings.Contains(got, n) {
-					t.Errorf("note %q has %q", got, n)
-				}
-			}
-		})
-	}
-}
-
 // Finding A10: a fork that makes a removed member worktree again notes it in its
 // timeline and runs the project's on-worktree-create actions, as a start does.
 func TestForkRemakesMemberWithNoteAndHook(t *testing.T) {

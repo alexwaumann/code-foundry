@@ -6,8 +6,7 @@ import { infoCardOff, mockPost, openApp, resetMock, row, threadPrompt } from "./
 // Cancel appears and goes, and after Cancel the keyboard is in the composer with the text.
 // Which controls show when, the commands they run and the draft rule: vitest
 // (src/components/thread/MessageActions.test.tsx, src/stores/cancelMessage.test.ts). Over the
-// mock's s-r1 "Fix stale PR badge" (streaming), steers held queued. SHOTS=<dir> saves the
-// PR's screenshots.
+// mock's s-r1 "Fix stale PR badge" (streaming), steers held queued.
 
 test.beforeEach(async () => {
   await resetMock();
@@ -66,34 +65,3 @@ test("after Cancel the message is gone and the keyboard is in the composer, afte
   await page.keyboard.insertText(" please");
   await expect(threadPrompt(page)).toHaveText(/Also add a README table please$/);
 });
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit at 2x, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1100, height: 760 } });
-    test("queued, not sent, and the composer after Cancel", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      test.setTimeout(60_000);
-      const dir = String(shots);
-      const shot = async (name: string) => {
-        await page.waitForTimeout(400);
-        await pane(page).screenshot({ path: `${dir}/${name}-${scheme}.png` });
-      };
-      await openStreaming(page);
-      await steer(page, "Also add a README table listing each algorithm with its average time complexity.");
-      await shot("cancel-queued");
-      await threadPrompt(page).click();
-      await page.keyboard.insertText("And keep it short.");
-      await pane(page).getByTestId("thread-message-cancel").click();
-      await expect(threadPrompt(page)).toBeFocused();
-      await shot("cancel-composer");
-      await page.keyboard.press("Enter");
-      await expect(pane(page).locator('[data-delivery="queued"]')).toBeVisible();
-      await pane(page).getByRole("button", { name: "Interrupt" }).click();
-      await expect(pane(page).locator('[data-delivery="unsent"]')).toBeVisible();
-      await expect(page.getByTestId("thread-working")).toHaveCount(0);
-      await shot("cancel-not-sent");
-    });
-  });
-}

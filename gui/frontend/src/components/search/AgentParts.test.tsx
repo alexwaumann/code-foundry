@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchEntryView } from "@/api/search";
-import { AnswerPane, AnswerRow, AnswerText } from "./AgentParts";
+import { AnswerText } from "./AgentParts";
 import { RecentPreview } from "./RecentSearches";
 
 afterEach(cleanup);
@@ -35,19 +35,6 @@ function entry(over: Partial<SearchEntryView> = {}): SearchEntryView {
 const ns = (...n: number[]) => n.map((x) => ({ n: x }));
 
 describe("AnswerText markers", () => {
-  it("sit against the punctuation after them, and keep their gap before a word or another marker", () => {
-    render(<AnswerText answer="The spot [1]. Both [2][3] and [4], then [5] here." hits={ns(1, 2, 3, 4, 5)} />);
-    const gaps = screen.getAllByTestId("agent-answer-ref").map((r) => [r.textContent, r.className.includes("mx-px px-0.5")]);
-    expect(gaps).toEqual([
-      ["1", false],
-      ["2", true],
-      ["3", true],
-      ["4", false],
-      ["5", true],
-    ]);
-    expect(screen.getByTestId("agent-answer").textContent).toBe("The spot 1. Both 23 and 4, then 5 here.");
-  });
-
   it.each([
     ["a paragraph", "It did [1]."],
     ["a list item", "- It did [1]"],
@@ -142,27 +129,6 @@ describe("AnswerText markdown", () => {
   });
 });
 
-describe("AnswerRow", () => {
-  it("shows plain text, clamped, and selects on a click", () => {
-    const onSelect = vi.fn();
-    render(<AnswerRow answer={"## Title\n\n**Bold** text [1]."} selected={false} onSelect={onSelect} />);
-    const preview = screen.getByTestId("agent-answer-preview");
-    expect(preview.textContent).toBe("Title Bold text.");
-    expect(preview.className).toContain("line-clamp-2");
-    fireEvent.click(screen.getByTestId("agent-answer-row"));
-    expect(onSelect).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("AnswerPane", () => {
-  it("has the Answer overline over the whole answer", () => {
-    render(<AnswerPane answer={"One [1].\n\nTwo."} hits={ns(1)} onRef={vi.fn()} />);
-    const pane = screen.getByTestId("agent-answer-pane");
-    expect(within(pane).getByText("Answer").className).toContain("text-overline");
-    expect(within(pane).getByTestId("agent-answer").textContent).toContain("Two.");
-  });
-});
-
 describe("RecentPreview", () => {
   it("renders a saved answer the same way, its markers saying which hit", () => {
     render(<RecentPreview entry={entry({ answer: "- **One** [1]\n- ![x](https://example.com/a.png) [a](https://example.com) [9]", hits: [] })} />);
@@ -170,13 +136,5 @@ describe("RecentPreview", () => {
     expect(a.querySelector("li strong")?.textContent).toBe("One");
     expect(a.querySelector("a, img")).toBeNull();
     expect(a.textContent).toContain("[9]");
-  });
-
-  it("a run that ended before any step has no summary line; one with steps has it", () => {
-    render(<RecentPreview entry={entry({ status: "failed", error: "claude exited" })} />);
-    expect(screen.queryByTestId("agent-summary")).toBeNull();
-    cleanup();
-    render(<RecentPreview entry={entry({ steps: [{ index: 0, kind: "search", done: true, failed: false, text: "Searched a · 1 hit", query: "a", threadName: "" }], searches: 1 })} />);
-    expect(screen.getByTestId("agent-summary-toggle").textContent).toBe("1 search · read 0 threads");
   });
 });

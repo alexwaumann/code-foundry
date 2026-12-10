@@ -6,7 +6,6 @@ import { appPath, invocations, mockPost, mockUrl, resetMock, threadsOpenAsTabs }
  * wrapping to two lines at full width and cut after them, the hover controls taking the status's
  * place without moving the title, and a row dragged into the pane grid. Which rows, lines and
  * verbs are vitest's (lib/shellSections.test.ts, sidebar/shell/ShellSidebarList.test.tsx).
- * SHOTS=<dir> for the PR's screenshots (WebKit, at the sidebar's narrowest width, dark and light).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -51,18 +50,6 @@ async function box(page: Page, selector: string): Promise<Box> {
   const b = await page.locator(selector).first().boundingBox();
   if (!b) throw new Error(`${selector} has no box`);
   return b;
-}
-
-/** Wait out finite animations (a menu's or tooltip's fade); a spinner runs for ever. */
-async function still(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  );
 }
 
 test.beforeEach(async () => {
@@ -243,80 +230,3 @@ test("a draft sent with an attachment becomes the thread, even when another draf
   await expect(paneB.getByTestId("composer-prompt")).toHaveAttribute("data-value", "Keep me too");
   await expect(page.locator('[data-row-kind="draft"]')).toHaveCount(1);
 });
-
-/** SHOTS=<dir>: the whole sidebar, a hovered row, rows without a project, drafts, the scope button both ways; dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell sidebar screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    // Port renderer (s-2) asks from the other space: "This space" leaves it out.
-    await seed(
-      pane("p-1", [thread("s-1"), { id: "t-c", kind: "compose", params: { draft: "d-notes" } }], "t-c"),
-      "p-1",
-      [
-        { id: "d-notes", label: "Write up the shell's sidebar for the release notes, every section and what moved", params: { project: "repo-cf" } },
-        { id: "d-empty", label: "", params: {} },
-      ],
-      ["s-2"],
-    );
-    await openShell(page);
-    await page.setViewportSize({ width: 1400, height: 1100 });
-    await expect(rowEl(page, "s-sb-flaky")).toBeVisible();
-    // The sidebar with the top bar's part above it (the bar spans the window; PR 15).
-    const sidebar = {
-      screenshot: async (o: { path: string }) => {
-        const b = await box(page, '[data-testid="sidebar"]');
-        await page.screenshot({ path: o.path, clip: { x: 0, y: 0, width: b.x + b.width + 120, height: b.y + b.height } });
-      },
-    };
-    await page.mouse.move(800, 600);
-    await still(page);
-    await sidebar.screenshot({ path: at("sidebar") });
-
-    await rowEl(page, "s-sb-flaky").hover();
-    await expect(rowEl(page, "s-sb-flaky").getByTestId("row-actions")).toHaveCSS("opacity", "1");
-    await still(page);
-    await sidebar.screenshot({ path: at("sidebar-hover") });
-
-    // Rows without a project, with and without a third line.
-    await page.mouse.move(800, 600);
-    const clipOf = async (ids: string[]) => {
-      const boxes = await Promise.all(ids.map((id) => box(page, `[data-row-key="${id}"]`)));
-      const x = Math.min(...boxes.map((b) => b.x)) - 4;
-      const y = Math.min(...boxes.map((b) => b.y)) - 4;
-      const r = Math.max(...boxes.map((b) => b.x + b.width)) + 4;
-      const bottom = Math.max(...boxes.map((b) => b.y + b.height)) + 4;
-      return { x, y, width: r - x, height: bottom - y };
-    };
-    await still(page);
-    await page.screenshot({ path: at("no-project-rows"), clip: await clipOf(["s:s-sb-trip", "s:s-sb-charts"]) });
-    await rowEl(page, "s-sb-notes").scrollIntoViewIfNeeded();
-    await page.locator('[data-row-key="d:d-notes"]').hover();
-    await still(page);
-    await page.screenshot({ path: at("drafts"), clip: await clipOf(["h:active", "d:d-notes", "d:d-empty"]) });
-
-    await page.mouse.move(800, 600);
-    const header = page.locator('[data-row-key="h:needs"]');
-    await still(page);
-    await header.screenshot({ path: at("scope-all") });
-    await page.getByTestId("needs-scope").click();
-    await expect(page.getByTestId("needs-scope")).toHaveAttribute("data-scope", "space");
-    await page.mouse.move(800, 600);
-    await still(page);
-    await expect(page.locator('[data-row-key="s:s-2"]')).toHaveCount(0);
-    await header.screenshot({ path: at("scope-space") });
-    await sidebar.screenshot({ path: at("sidebar-this-space") });
-
-    // The row's menu: Open ▸ and Move to space ▸ (the second space, Review, holds Port renderer).
-    await page.getByTestId("needs-scope").click();
-    await rowEl(page, "s-sb-trip").click({ button: "right" });
-    await page.getByTestId("row-menu-move-to-space").hover();
-    await expect(page.getByTestId("row-menu-move-to-space-spaces")).toBeVisible();
-    await still(page);
-    await page.screenshot({ path: at("row-menu-move"), clip: { x: 0, y: 0, width: 760, height: 1100 } });
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-  });
-}

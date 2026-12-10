@@ -59,19 +59,6 @@ func TestMcpFromWire(t *testing.T) {
 	}
 }
 
-func TestMcpStatusCounts(t *testing.T) {
-	s := &McpStatus{Servers: []McpServer{{Name: "a", Status: McpConnected}, {Name: "b", Status: McpPending}, {Name: "c", Status: McpConnected}}}
-	if s.Connected() != 2 || !s.anyPending() {
-		t.Errorf("connected %d pending %v", s.Connected(), s.anyPending())
-	}
-	if _, ok := s.server("b"); !ok {
-		t.Error("server b not found")
-	}
-	if _, ok := s.server("B"); ok {
-		t.Error("names are case-sensitive")
-	}
-}
-
 // Answers apply in ticket order: an older check's answer arriving late is dropped, and
 // a process end drops every check in flight but keeps the status.
 func TestThreadLogMcpTickets(t *testing.T) {

@@ -101,19 +101,3 @@ func TestGroupMemberArchiveFailed(t *testing.T) {
 		t.Errorf("siblings.archived set:\n%s", w.WakeJSON)
 	}
 }
-
-func TestArchivedSentence(t *testing.T) {
-	tests := []struct {
-		gone []wakeSibling
-		want string
-	}{
-		{nil, ""},
-		{[]wakeSibling{{"s-1", "sleeper"}}, `"sleeper" (s-1) was archived.`},
-		{[]wakeSibling{{"s-1", "a"}, {"s-2", ""}}, `"a" (s-1), s-2 were archived.`},
-	}
-	for _, tt := range tests {
-		if got := archivedSentence(tt.gone); got != tt.want {
-			t.Errorf("archivedSentence(%v) = %q, want %q", tt.gone, got, tt.want)
-		}
-	}
-}

@@ -8,8 +8,6 @@ import { appPath, CF, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
  * under a thread is no target for a thread's tab it has no room for, and the sidebar's right edge
  * lines up with the top bar's toggle. Which drops fit, the "+" menu and the fit rule are vitest's
  * (shell/drag/room.test.ts, targets.test.ts, geometry/fit.test.ts; the daemon's in Go).
- * SHOTS=<dir> for the PR's screenshots (WebKit, dark and light); they run on the tree before the
- * change as well, for the "before".
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -18,10 +16,7 @@ type Node = { t: "pane"; id: string; tabs: Tab[]; active: string; collapsed?: bo
 const thread = (id: string): Tab => ({ id: `t-${id}`, kind: "thread", thread: id });
 const diff = (thread: string): Tab => ({ id: `t-diff-${thread}`, kind: "diff", thread, params: { project: "repo-cf", worktree: CF }, title: "Diff" });
 const terminal = (id: string, term: string, thread = ""): Tab => ({ id, kind: "terminal", ...(thread ? { thread } : {}), params: { terminal: term } });
-const prs: Tab = { id: "t-prs", kind: "prs", title: "Pull Requests" };
-const projects: Tab = { id: "t-projects", kind: "projects", title: "Projects" };
 const pane = (id: string, tabs: Tab[], active = tabs[0]?.id ?? ""): Node => ({ t: "pane", id, tabs, active });
-const collapsed = (n: Node): Node => ({ ...n, collapsed: true }) as Node;
 const split = (id: string, dir: "row" | "col", sizes: number[], ...kids: Node[]): Node => ({ t: "split", id, dir, sizes, kids });
 
 const paneEl = (page: Page, id: string) => page.locator(`[data-testid="shell-pane"][data-pane-id="${id}"]`);
@@ -191,46 +186,3 @@ test("the top bar's row is one line: every control centred on the band, groups 1
   expect([name.x - gutter.r, toggle.x - name.r, back.x - toggle.r, forward.x - back.r, tab.x - forward.r].map(Math.round)).toEqual([12, 12, 12, 2, 12]);
   expect(Math.round(back.x)).toBe(Math.round((await boxOf(page, "p-a")).x));
 });
-
-/** SHOTS=<dir>: the scenes of docs/notes/shell-25f-sizes.md, dark and light; the same scenes on the tree before it. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell sizes screenshots (${scheme})`, async ({ page }, info) => {
-    test.setTimeout(60_000);
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/sizes-${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-
-    // 1440 x 900: two panes open in the row, and Pull Requests collapsed beside them.
-    await seed(split("s-r", "row", [0.4, 0.2, 0.4], pane("p-a", [thread("s-1"), thread("s-3")]), collapsed(pane("p-c", [prs, projects])), pane("p-b", [diff("s-1")])), "p-a", ["t-s-1"]);
-    await openShell(page, 1440, 900);
-    await settled(page);
-    await page.mouse.move(5, 5);
-    await page.screenshot({ path: at("1-window") });
-
-    // A drag over the diff's pane at the limit, near its right edge: the highlight is the whole pane.
-    await seed(LIMIT, "p-a", ["t-s-1"]);
-    await openShell(page, 1440, 800);
-    const b = await boxOf(page, "p-b");
-    await dragTabOver(page, "t-s-3", { x: b.x + b.w - 30, y: b.y + b.h / 2 });
-    await previewBox(page);
-    await page.screenshot({ path: at("2-drag-at-limit") });
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("shell-drag-shield")).toHaveCount(0);
-
-    // A terminal strip under a thread, a thread's tab dragged over it.
-    await seed(TERMS, "p-a", ["t-s-1"]);
-    await openShell(page, 1440, 700);
-    const t = await boxOf(page, "p-t");
-    await dragTabOver(page, "t-s-3", { x: t.x + t.w / 2, y: t.y + t.h / 2 + 20 });
-    // Before this change the strip took the tab (a highlight); now it shows none.
-    await previewBox(page);
-    await page.screenshot({ path: at("3-terminal-strip") });
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("shell-drag-shield")).toHaveCount(0);
-
-    // The sidebar at its minimum beside the top bar.
-    await page.mouse.move(700, 400);
-    await page.screenshot({ path: at("4-sidebar"), clip: { x: 0, y: 0, width: 520, height: 420 } });
-  });
-}

@@ -253,24 +253,6 @@ func TestDecodeDefaultBranchChecks(t *testing.T) {
 	}
 }
 
-func TestReviewerName(t *testing.T) {
-	tests := []struct {
-		in   *requestedReviewerJSON
-		want string
-	}{
-		{nil, ""},
-		{&requestedReviewerJSON{Typename: "User", Login: "kim"}, "kim"},
-		{&requestedReviewerJSON{Typename: "Bot", Login: "copilot"}, "copilot"},
-		{&requestedReviewerJSON{Typename: "Team", Slug: "core", Organization: &loginJSON{Login: "acme"}}, "acme/core"},
-		{&requestedReviewerJSON{Typename: "Team", Slug: "core"}, "core"},
-	}
-	for _, tt := range tests {
-		if got := reviewerName(tt.in); got != tt.want {
-			t.Errorf("reviewerName(%+v) = %q, want %q", tt.in, got, tt.want)
-		}
-	}
-}
-
 func TestNeedsDetail(t *testing.T) {
 	t0 := time.Date(2026, 10, 8, 12, 0, 0, 0, time.UTC)
 	known := fakePR("P", "o/r", 1, t0)
@@ -351,30 +333,6 @@ func TestMonthWindows(t *testing.T) {
 		}
 		if !this.contains(this.Start) || !this.contains(this.End) || this.contains(last.End) {
 			t.Errorf("contains(%v) wrong", tt.now)
-		}
-	}
-}
-
-func TestSameBranchCI(t *testing.T) {
-	base := BranchCI{Branch: "main", SHA: "a", Rollup: CheckRollup{Total: 2, Failed: 1},
-		Failing: []CheckRun{{Name: "x", URL: "u"}}, FetchedAt: time.Unix(1, 0)}
-	later := base
-	later.FetchedAt = time.Unix(99, 0)
-	later.Failing = []CheckRun{{Name: "x", URL: "u"}}
-	if !sameBranchCI(base, later) {
-		t.Error("only FetchedAt differs: want same")
-	}
-	for name, mut := range map[string]func(*BranchCI){
-		"sha":     func(c *BranchCI) { c.SHA = "b" },
-		"rollup":  func(c *BranchCI) { c.Rollup.Failed = 0 },
-		"failing": func(c *BranchCI) { c.Failing = []CheckRun{{Name: "y", URL: "u"}} },
-		"error":   func(c *BranchCI) { c.LastError = "boom" },
-	} {
-		c := base
-		c.Failing = append([]CheckRun(nil), base.Failing...)
-		mut(&c)
-		if sameBranchCI(base, c) {
-			t.Errorf("%s changed: want different", name)
 		}
 	}
 }

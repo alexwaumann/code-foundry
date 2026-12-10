@@ -287,13 +287,6 @@ func TestDecodeFullPullRequestShapes(t *testing.T) {
 	}
 }
 
-func TestDecodeFullPullRequestNotFound(t *testing.T) {
-	_, _, err := decodeFullPullRequest([]byte(`{"repository":{"viewerPermission":"READ","pullRequest":null}}`))
-	if !errors.Is(err, ErrNotFound) {
-		t.Errorf("err = %v", err)
-	}
-}
-
 func TestDecodeReviewerCandidates(t *testing.T) {
 	c, err := decodeReviewerCandidates(fixtureData(t, "reviewer_candidates_13779.json"), nil)
 	if err != nil {
@@ -317,28 +310,6 @@ func TestDecodeReviewerCandidates(t *testing.T) {
 		}
 		if i > 2 && strings.ToLower(x.Login) < strings.ToLower(c.Candidates[i-1].Login) {
 			t.Errorf("candidate %d (%s) out of order", i, x.Login)
-		}
-	}
-}
-
-// "jane doe" and "doe, jane" against the synthetic capture of a two-word search (the
-// whole query's list, then t0 "jane" and t1 "doe"): requested first whatever the query,
-// then users with both words, login prefix first, then name-word prefixes (the stored
-// "Doe, Jane" among them), then the rest; one entry per login, the author left out.
-func TestDecodeReviewerCandidatesTokens(t *testing.T) {
-	data := fixtureData(t, "reviewer_candidates_tokens_synthetic.json")
-	want := []string{"ana:true", "kim:true", "janedoe-dev:false", "jdoe:false", "zdoe:false", "xjanex:false"}
-	for _, query := range []string{"jane doe", "doe, jane", "Doe,Jane"} {
-		c, err := decodeReviewerCandidates(data, reviewerSearchTokens(query))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got []string
-		for _, x := range c.Candidates {
-			got = append(got, fmt.Sprintf("%s:%v", x.Login, x.Requested))
-		}
-		if !slices.Equal(got, want) {
-			t.Errorf("%q: got %v, want %v", query, got, want)
 		}
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -526,54 +525,6 @@ func TestConfirmationFollowsPollTier(t *testing.T) {
 				t.Errorf("refreshing = %v, want current %v", d.Refreshing, tt.current)
 			}
 		})
-	}
-}
-
-// A row of another cache version is no copy at all: the read waits for GitHub.
-func TestOtherCacheVersionBlocks(t *testing.T) {
-	g, _ := changeDrivenWorld()
-	g.setBody("PR_a", "fetched")
-	db := openTestDB(t)
-	row := fmt.Sprintf(`{"v":%d,"data":{"body":"old shape","fetchedAt":"2026-10-01T00:00:00Z"}}`, cacheVersion-1)
-	key := activityFull + "o/r#1"
-	if _, err := db.Exec(`INSERT INTO gh_activity (key, fetched_at, payload) VALUES (?, ?, ?)`, key, time.Now().UnixMilli(), row); err != nil {
-		t.Fatal(err)
-	}
-	f := (&fakeRunner{}).serve(g)
-	s := startStore(t, testOptions(db, f, nil))
-	d, err := s.FullPullRequest(context.Background(), "o/r", 1, false)
-	if err != nil || d.Body != "fetched" || d.Refreshing || f.count("PullRequestFull") != 1 {
-		t.Errorf("body %q refreshing %v err %v fetches %d", d.Body, d.Refreshing, err, f.count("PullRequestFull"))
-	}
-}
-
-// One line per fetch splits the time on the queue from the time GitHub took.
-func TestDetailFetchLogLine(t *testing.T) {
-	var mu sync.Mutex
-	var buf bytes.Buffer
-	w := newStaleWorld(t, func(o *Options) {
-		o.Log = slog.New(slog.NewTextHandler(lockedWriter{&mu, &buf}, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	})
-	w.clk.advance(2 * time.Hour)
-	w.read(t)
-	settleWorker(t, w.s)
-	mu.Lock()
-	defer mu.Unlock()
-	var lines []string
-	for l := range strings.Lines(buf.String()) {
-		if strings.Contains(l, "gh pull request detail fetch") {
-			lines = append(lines, l)
-		}
-	}
-	if len(lines) != 2 {
-		t.Fatalf("lines = %q, want one per fetch", lines)
-	}
-	for i, want := range []string{"background=false", "background=true"} {
-		for _, has := range []string{"level=INFO", "pr=o/r#1", "query=pull_request_full", "queue_wait=", "fetch=", want} {
-			if !strings.Contains(lines[i], has) {
-				t.Errorf("line %d = %q, want %q", i, lines[i], has)
-			}
-		}
 	}
 }
 

@@ -38,11 +38,8 @@ async function bottomGeometry(page: Page) {
   });
 }
 
-// Set SHOTS=<dir> to save a screenshot of the end state in each scheme (PR bodies).
-const schemes = process.env.SHOTS ? (["dark", "light"] as const) : (["dark"] as const);
-for (const scheme of schemes) {
-  test(`after a switch to another thread and back, the answer's end clears the composer and the row above it (${scheme})`, async ({ page }) => {
-  await page.emulateMedia({ colorScheme: scheme });
+test("after a switch to another thread and back, the answer's end clears the composer and the row above it (dark)", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await mockPost("thread?state=streaming");
   await openApp(page);
   await openScripted(page);
@@ -62,7 +59,4 @@ for (const scheme of schemes) {
   expect(g.dockHeight).toBeGreaterThan(100);
   expect(g.rowTop).toBeLessThan(g.composerTop);
   expect(g.lastBottom).toBeLessThanOrEqual(g.rowTop);
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/thread-dock-height-${scheme}.png` });
-  });
-}
+});

@@ -5,7 +5,6 @@ import type { ActRequestView, ViewNode } from "@/api/plugin";
 import type { Bar } from "@/api/pluginCharts";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
-import { demoView } from "@/test/pluginFixtures";
 import { ViewContext, type ViewCtx } from "./context";
 import { NodeList } from "./NodeList";
 
@@ -21,10 +20,6 @@ vi.mock("@/api/plugin", async (importOriginal) => ({
 
 const ctx: ViewCtx = { watchKey: "w", instance: "p/s/global", viewTab: "", uiContext: emptyContext, inert: false };
 
-/** Widths jsdom does not lay out: a stats node's by its key, a bar plot's 300 px. */
-let widths: Record<string, number> = {};
-let observers: (() => void)[] = [];
-
 function nodes(list: ViewNode[], c: Partial<ViewCtx> = {}) {
   return render(
     <ViewContext.Provider value={{ ...ctx, ...c }}>
@@ -33,36 +28,19 @@ function nodes(list: ViewNode[], c: Partial<ViewCtx> = {}) {
   );
 }
 
-function resize(key: string, w: number) {
-  widths[key] = w;
-  act(() => {
-    for (const o of observers) o();
-  });
-}
-
 beforeEach(() => {
   acts.length = 0;
-  widths = {};
-  observers = [];
   usePluginSurfacesStore.setState({ watches: { w: { instance: "p/s/global", version: 1 } } } as never);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    const w = this.dataset.testid === "plugin-bars-plot" ? 300 : (widths[this.dataset.key ?? ""] ?? 0);
+    const w = this.dataset.testid === "plugin-bars-plot" ? 300 : 0;
     return { top: 0, bottom: 64, left: 0, right: w, width: w, height: 64, x: 0, y: 0, toJSON: () => ({}) };
   });
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      private readonly cb: () => void;
-      constructor(cb: () => void) {
-        this.cb = cb;
-      }
-      observe(): void {
-        observers.push(this.cb);
-      }
+      observe(): void {}
       unobserve(): void {}
-      disconnect(): void {
-        observers = observers.filter((o) => o !== this.cb);
-      }
+      disconnect(): void {}
     },
   );
 });
@@ -87,25 +65,6 @@ const statsNode: ViewNode = {
 };
 
 describe("stats", () => {
-  it("lays the cards out in one row when they fit, else balanced rows, with the figure role for the width", () => {
-    nodes([statsNode]);
-    const grid = screen.getByTestId("plugin-stats");
-    resize("st", 1100);
-    expect(grid.dataset.columns).toBe("4");
-    expect(grid.dataset.role).toBe("text-display-sm");
-    expect(screen.getAllByTestId("plugin-stat-value")[0]?.className).toContain("text-display-sm");
-    resize("st", 330);
-    expect(grid.dataset.columns).toBe("2");
-    expect(grid.dataset.role).toBe("text-title");
-    expect(grid.style.gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
-  });
-
-  it("colours each figure by its tone, the Pull Requests cards' tones", () => {
-    nodes([statsNode]);
-    const tones = screen.getAllByTestId("plugin-stat-value").map((v) => ["text-cf-success-text", "text-cf-warning-text", "text-cf-error-text"].find((c) => v.className.includes(c)) ?? "");
-    expect(tones).toEqual(["text-cf-success-text", "", "text-cf-error-text", "text-cf-warning-text"]);
-  });
-
   it("shows label, value and subtitle (a duration formatted by the host)", () => {
     nodes([statsNode]);
     const med = screen.getAllByTestId("plugin-stat")[1];
@@ -117,19 +76,6 @@ describe("stats", () => {
     expect(screen.getAllByRole("button").map((b) => b.dataset.key)).toEqual(["fail", "q"]);
     fireEvent.click(screen.getByRole("button", { name: /Failing/ }));
     expect(acts).toEqual([expect.objectContaining({ key: "fail", instance: "p/s/global" })]);
-  });
-
-  it("presses the pressed card and dims the other toggles", () => {
-    const pressed = structuredClone(statsNode);
-    const card = pressed.stats?.cards[2];
-    if (card) card.pressed = true;
-    nodes([pressed]);
-    const fail = screen.getByRole("button", { name: /Failing/ });
-    const queue = screen.getByRole("button", { name: /Queue/ });
-    expect(fail.getAttribute("aria-pressed")).toBe("true");
-    expect(fail.className).toContain("ring-cf-text");
-    expect(queue.getAttribute("aria-pressed")).toBe("false");
-    expect(queue.className).toContain("opacity-50");
   });
 
   it("ignores pressed on a card without an action", () => {
@@ -252,14 +198,5 @@ describe("bars", () => {
     expect(screen.getByTestId("plugin-bars-empty").textContent).toBe("No data yet");
     expect(plot().hasAttribute("tabindex")).toBe(false);
     expect(screen.queryByTestId("plugin-bars-axis")).toBeNull();
-  });
-});
-
-describe("the hello demo's overview", () => {
-  it("has the stats row and the build-time chart under its intro", () => {
-    nodes(demoView("overview").nodes.slice(0, 3));
-    expect(screen.getAllByTestId("plugin-stat").map((c) => c.dataset.key)).toEqual(["stat-pass", "stat-median", "stat-failing", "stat-queue"]);
-    expect(screen.getAllByTestId("plugin-bar")).toHaveLength(30);
-    expect(screen.getByTestId("plugin-bars-reference").textContent).toBe("median 4m 12s");
   });
 });

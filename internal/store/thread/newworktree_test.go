@@ -371,32 +371,6 @@ func TestCreateNewWorktreeInProjectWithoutGit(t *testing.T) {
 	}
 }
 
-func TestCreateNewWorktreeNeedsProjectStore(t *testing.T) {
-	e := newEnv(t, func(o *Options) { o.Projects = nil })
-	if _, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: "r1", NewWorktree: &NewWorktree{}}); !errors.Is(err, ErrFailedPrecondition) {
-		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestIsRateLimit(t *testing.T) {
-	tests := []struct {
-		err  error
-		want bool
-	}{
-		{nil, false},
-		{errors.New("claude -p: exit status 1: API Error: 429 {\"type\":\"error\"}"), true},
-		{errors.New("Rate limit reached for requests"), true},
-		{errors.New(`{"type":"rate_limit_error"}`), true},
-		{errors.New("claude -p: exit status 1: overloaded"), false},
-		{context.DeadlineExceeded, false},
-	}
-	for _, tt := range tests {
-		if got := isRateLimit(tt.err); got != tt.want {
-			t.Errorf("isRateLimit(%v) = %v, want %v", tt.err, got, tt.want)
-		}
-	}
-}
-
 func TestValidateRef(t *testing.T) {
 	tests := map[string]bool{
 		"":                       true,

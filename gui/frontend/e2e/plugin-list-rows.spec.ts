@@ -88,32 +88,3 @@ test("dragging to a scrolled pane's edge scrolls it, and a virtualized list take
   const keys = await pane.locator('[data-testid="plugin-row"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-key")));
   expect(keys.indexOf("r1")).toBe(keys.indexOf(after) + 1);
 });
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit, 1280x800, dark and light: the Todo tab, a drag, a rename with text in the add input. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("todo, drag, edit and add", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      await openTodo(page);
-      const shot = (name: string) => page.screenshot({ path: `${shots ?? ""}/list-rows-${name}-${scheme}.png` });
-      await rowEl(page, "todo-2").hover();
-      await page.waitForTimeout(200);
-      await shot("todo");
-      const from = await grab(page, "todo-3");
-      const first = await rowEl(page, "todo-2").boundingBox();
-      await page.mouse.move(from.x + 6, (first?.y ?? 0) + 6, { steps: 8 });
-      await page.waitForTimeout(150);
-      await shot("drag");
-      await page.mouse.up();
-      await expect.poll(() => order(page, "todo-open")).toEqual(["todo-1", "todo-3", "todo-2", "todo-4", "todo-5"]);
-      await surface(page).getByRole("textbox", { name: "Add a task" }).fill("Check the zoom fix on a 4K display");
-      await rowEl(page, "todo-4").getByTestId("plugin-row-title").locator("span").first().dblclick();
-      await page.keyboard.press("Meta+ArrowRight");
-      await page.keyboard.type(" for v0.22");
-      await page.waitForTimeout(150);
-      await shot("edit");
-    });
-  });
-}

@@ -8,8 +8,7 @@ import { keyboardPane } from "./shell-surfaces";
  * insertion bar as it goes, the drop landing as one `tab.move` or `pane.move`, Escape, a drag over
  * an iframe and over a terminal's xterm, a tab with a context menu (a terminal's) and the press
  * that must not drag it, and the panes tiling the grid with no gap after every drop. Which zone a
- * point is in and what a drop sends are vitest's (src/shell/drag). Set SHOTS=<dir> for the PR's
- * screenshots (WebKit, 1400x900, dark and light).
+ * point is in and what a drop sends are vitest's (src/shell/drag).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -363,39 +362,3 @@ test("a terminal tab drags like any tab; a press in its name field or its contex
   expect((await moves()).length).toBe(sent);
   await expectStored("row([t-s-1,t-top] [t-term])");
 });
-
-/** SHOTS=<dir>: mid-drag over a strip (the bar), over a pane's edge and over the outer edge (a tab, then a diff pane), dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell drag screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const suffix = scheme === "light" ? "-light" : "";
-    await page.emulateMedia({ colorScheme: scheme });
-    await seed(THREE, "p-1");
-    await openShell(page);
-    await expect(page.getByTestId("thread-pane").first()).toBeVisible();
-    const target = await tabBox(page, "t-prs");
-    await lift(page, centre(await tabBox(page, "t-s-3")), { x: target.x + 4, y: target.y + target.h / 2 });
-    await expect(page.getByTestId("shell-drop-bar")).toBeVisible();
-    await page.screenshot({ path: `${shots ?? ""}/shell-drag-strip${suffix}.png` });
-    const p1 = await paneBox(page, "p-1");
-    await page.mouse.move(p1.x + p1.w - 40, p1.y + p1.h / 2, { steps: 6 });
-    await expect(preview(page)).toHaveAttribute("data-kind", "edge");
-    await previewBox(page);
-    await page.screenshot({ path: `${shots ?? ""}/shell-drag-edge${suffix}.png` });
-    const grid = await boxOf(page, '[data-testid="shell-grid"]');
-    await page.mouse.move(grid.x + grid.w / 2, grid.y + grid.h - 3, { steps: 6 });
-    await expect(preview(page)).toHaveAttribute("data-kind", "outer");
-    await previewBox(page);
-    await page.screenshot({ path: `${shots ?? ""}/shell-drag-outer${suffix}.png` });
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-    // A diff pane over the outer bottom edge: its kind's size (0.45), not half.
-    await lift(page, await stripGrip(page, "p-2"), { x: grid.x + grid.w / 2, y: grid.y + grid.h - 3 });
-    await expect(preview(page)).toHaveAttribute("data-kind", "outer");
-    await previewBox(page);
-    await page.screenshot({ path: `${shots ?? ""}/shell-drag-outer-pane${suffix}.png` });
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-  });
-}

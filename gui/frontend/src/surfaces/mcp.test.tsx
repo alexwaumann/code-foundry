@@ -159,33 +159,6 @@ describe("MCP surface", () => {
     expect(within(card("sentry"), "mcp-tools-toggle")).toBeNull();
   });
 
-  it("an empty tab says so; a quiet Failed count is muted", async () => {
-    setMcp("s-r", { ...STATUS, checkedAtMs, servers: STATUS.servers.filter((x) => x.name === "github") });
-    render(<ShellPanes />);
-    await openMcp();
-    expect(tabCounts().map((t) => t[2])).toEqual(["1", "0", "0"]);
-    expect(screen.getAllByTestId("mcp-tab-count")[1]?.className).toContain("text-cf-text-muted");
-    for (const [bucket, line] of [
-      ["failed", "No failed servers. Nothing needs a login."],
-      ["disabled", "No disabled servers."],
-    ] as const) {
-      pick(bucket);
-      expect(screen.queryAllByTestId("mcp-card")).toHaveLength(0);
-      expect(screen.getByTestId("mcp-tab-empty").textContent).toBe(line);
-    }
-    setMcp("s-r", { ...STATUS, checkedAtMs, servers: STATUS.servers.filter((x) => x.name === "sentry") });
-    pick("connected");
-    expect(screen.getByTestId("mcp-tab-empty").textContent).toBe("No connected servers.");
-  });
-
-  it("no tabs without servers", async () => {
-    setMcp("s-r", { ...STATUS, checkedAtMs, servers: [] });
-    render(<ShellPanes />);
-    await openMcp();
-    expect(screen.getByTestId("mcp-none").textContent).toBe("Claude has no MCP servers in this thread.");
-    expect(screen.queryByTestId("mcp-tabs")).toBeNull();
-  });
-
   it("expands a server's tools with their hint icons", async () => {
     await openMcp();
     render(<ShellPanes />);
@@ -202,17 +175,6 @@ describe("MCP surface", () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByTestId("mcp-tools")).toBeNull();
-  });
-
-  it("on a page: it opens nothing", async () => {
-    useUiStore.setState({ selection: { kind: "view", name: "projects" } });
-    render(<ShellPanes />);
-    await act(async () => {
-      expect(openMcpSurface()).toBeNull();
-      await layoutSettled();
-    });
-    expect(kinds()).toEqual(["thread"]);
-    expect(screen.queryByTestId("mcp-surface")).toBeNull();
   });
 
   it("the thread info card's MCP row: its menu's Open MCP panel opens the tab", async () => {

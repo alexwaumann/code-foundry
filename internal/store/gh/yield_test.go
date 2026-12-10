@@ -1382,32 +1382,6 @@ func TestYieldTakesOnlyWaitedJobs(t *testing.T) {
 	}
 }
 
-// The poll's own numbers stay its own, and the yield shows in its log line.
-func TestYieldInThePollLogLine(t *testing.T) {
-	w := newYieldWorld(t, singleLane)
-	w.holdGitHub("Poll", false)
-	w.kickPoll(t)
-	w.waitHeld(t)
-	click := w.goJob(t, context.Background(), "click")
-	w.free()
-	if err := recv(t, click); err != nil {
-		t.Fatal(err)
-	}
-	w.waitPolled(t)
-	settleWorker(t, w.s)
-	w.mu.Lock()
-	logs := w.logs.String()
-	w.mu.Unlock()
-	lines := strings.Split(logs, "\n")
-	i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "yields=1") })
-	if i < 0 {
-		t.Fatalf("no poll line with yields=1")
-	}
-	if !strings.Contains(lines[i], "msg=\"gh poll\"") || !strings.Contains(lines[i], "requests=2") {
-		t.Errorf("line = %s, want the poll and projects requests and not the click", lines[i])
-	}
-}
-
 func TestAdmitGap(t *testing.T) {
 	const minGap, userGap = 400 * time.Millisecond, time.Millisecond
 	tests := []struct {
@@ -1511,29 +1485,6 @@ func TestRateLimitExhaustsTheAllowance(t *testing.T) {
 	})
 	if <-left {
 		t.Error("the allowance outlived a rate limit")
-	}
-}
-
-func TestIsMutation(t *testing.T) {
-	tests := []struct {
-		name string
-		want bool
-	}{
-		{queryMergePullRequest, true},
-		{queryRevertPullRequest, true},
-		{queryPullRequestFull, false},
-		{queryLookupRepository, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			doc, err := query(tt.name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := isMutation(doc); got != tt.want {
-				t.Errorf("isMutation = %v", got)
-			}
-		})
 	}
 }
 

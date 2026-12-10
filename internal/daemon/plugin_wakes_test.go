@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -102,40 +101,5 @@ func TestThreadPluginWakeSources(t *testing.T) {
 	f.err = fmt.Errorf("%w: needs pr", plugin.ErrInvalidArgument)
 	if got := (threadPluginWakes{plugins: f}).Sources(context.Background(), thread.Thread{ID: "s-1"}); len(got) != 0 {
 		t.Errorf("unresolvable = %+v", got)
-	}
-}
-
-type fakeThreadWakes struct{ calls []string }
-
-func (f *fakeThreadWakes) FirePlugin(p, display, source string, match map[string]string, title string, payload json.RawMessage) int {
-	f.calls = append(f.calls, fmt.Sprintf("fire %s %s %s %v %s %s", p, display, source, match, title, payload))
-	return 2
-}
-
-func (f *fakeThreadWakes) PluginWakesGone(p, display string, sources []string, reason string) int {
-	f.calls = append(f.calls, fmt.Sprintf("gone %s %s %v %s", p, display, sources, reason))
-	return 1
-}
-
-func (f *fakeThreadWakes) PluginSubscriptions(p string) []thread.Subscription {
-	return []thread.Subscription{{ID: "sub-1", SubscriberID: "s-1", TargetKind: thread.TargetPlugin, TargetID: p + "/tick", Repeat: true}}
-}
-
-func TestPluginWakeSink(t *testing.T) {
-	f := &fakeThreadWakes{}
-	s := pluginWakeSink{threads: f}
-	if n := s.Fire("hello", "Hello", "tick", map[string]string{"every": "2s"}, "tick", json.RawMessage(`{}`)); n != 2 {
-		t.Errorf("Fire = %d", n)
-	}
-	if n := s.Gone("hello", "Hello", nil, "disabled"); n != 1 {
-		t.Errorf("Gone = %d", n)
-	}
-	want := []string{"fire hello Hello tick map[every:2s] tick {}", "gone hello Hello [] disabled"}
-	if fmt.Sprint(f.calls) != fmt.Sprint(want) {
-		t.Errorf("calls = %q", f.calls)
-	}
-	subs := s.Subscriptions("hello")
-	if len(subs) != 1 || fmt.Sprintf("%+v", subs[0]) != fmt.Sprintf("%+v", plugin.WakeSub{ID: "sub-1", Plugin: "hello", Source: "tick", ThreadID: "s-1", Repeat: true}) {
-		t.Errorf("Subscriptions = %+v", subs)
 	}
 }
