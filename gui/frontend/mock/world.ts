@@ -184,6 +184,13 @@ export interface MockThread {
    */
   busyTool: string;
   /**
+   * The projector's running tool (busytool.go busyCalls.line): the line of the latest started
+   * top-level call in flight, "" for none; set once a tool call came and went in the thread's
+   * own turns (MockThreadLogs.busyLine). A status change publishes busy_tool from it, as the
+   * runner's readStatus does; a fixture that never ran a tool keeps its scripted busyTool.
+   */
+  runningTool?: string;
+  /**
    * Thread.busy_under_pass_up: the status shows a worker's question it passed up
    * (passUpOverlay) and its own status under it is busy.
    */
@@ -967,7 +974,13 @@ export class World {
       },
       agentsChanged: (id) => {
         const s = this.threads.get(id);
+        // A background launch's call is no tool running now once it launched (busyCalls).
+        if (s?.runningTool !== undefined) this.noteTools(s);
         if (s) this.publishThread(s);
+      },
+      toolsChanged: (id) => {
+        const s = this.threads.get(id);
+        if (s && this.noteTools(s)) this.publishThread(s);
       },
       wakesChanged: (id) => {
         this.rewait(id);
@@ -3540,6 +3553,9 @@ export class World {
     s.disconnectReason = reason;
     s.exitCode = code;
     s.settleIn = 0;
+    // finish: its tool calls ended with it (BusyTool ""), and the next process's projector starts empty.
+    s.busyTool = "";
+    if (s.runningTool !== undefined) s.runningTool = "";
     // A stop while starting: the queued reply never comes (the daemon drops it with the process).
     s.onReady = [];
     // A steer Claude had not read yet never will be (closeUnfinished: Unsent).
@@ -3838,16 +3854,31 @@ export class World {
     const own = pu.raw.status === ThreadStatus.NEEDS_ATTENTION && /^(permission|question):/.test(pu.raw.reason);
     if (own) this.setStatus(s, pu.raw.status, pu.raw.reason);
     else {
+      const tool = s.runningTool ?? s.busyTool;
       this.setStatus(s, ThreadStatus.NEEDS_ATTENTION, pu.question);
       // The raw tool stays while it is busy (runner.go publishStatus reads the raw status).
-      if (pu.raw.status === ThreadStatus.BUSY) s.busyTool = busyToolFor(pu.raw.status, pu.raw.reason, s.busyTool);
+      if (pu.raw.status === ThreadStatus.BUSY) s.busyTool = busyToolFor(pu.raw.status, pu.raw.reason, tool);
     }
     s.busyUnderPassUp = !own && pu.raw.status === ThreadStatus.BUSY;
   }
 
+  /**
+   * The projector's running tool changed (a top-level tool call started or got its result, a
+   * background launch launched): busy_tool follows it under the raw status (runner.go
+   * publishStatus, busyToolFor). Whether busy_tool changed.
+   */
+  private noteTools(s: MockThread): boolean {
+    s.runningTool = this.logs.busyLine(s.id, s.worktreePath);
+    const raw = this.passUpOverlay.get(s.id)?.raw ?? { status: s.status, reason: s.statusReason };
+    const next = busyToolFor(raw.status, raw.reason, s.runningTool);
+    if (next === s.busyTool) return false;
+    s.busyTool = next;
+    return true;
+  }
+
   /** Sets status and reason, stamping statusChangedAt when either changes (Thread.setStatus). */
   setStatus(s: MockThread, status: ThreadStatus, reason: string = defaultReason(status)): void {
-    s.busyTool = busyToolFor(status, reason, s.busyTool);
+    s.busyTool = busyToolFor(status, reason, s.runningTool ?? s.busyTool);
     if (s.status === status && s.statusReason === reason) return;
     if (status === ThreadStatus.BUSY && s.status !== ThreadStatus.BUSY) s.turnStartedAt = new Date();
     s.status = status;

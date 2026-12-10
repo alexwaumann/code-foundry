@@ -59,6 +59,7 @@ import { CommandError } from "./errors";
 import { goQuote } from "./invoke";
 import { HOME } from "./filesystem";
 import { claudeKnows } from "./models";
+import { toolLine } from "./busyTool";
 import { Hub } from "./hub";
 import { mcpFixture, type McpStatusInit } from "./mcp";
 import { SETUP_PROMPT, type SetupMessage } from "./setup";
@@ -149,6 +150,8 @@ export interface ThreadWorld {
   recordCompaction(id: string, tokens: number): void;
   /** The thread's subagent runs changed: its thread's running counts follow (mock/agents.ts). */
   agentsChanged(id: string): void;
+  /** A top-level tool call started or ended: busy_tool follows (busyLine). */
+  toolsChanged(id: string): void;
   /** The thread's subscriptions changed: whether it waits follows (waiting.go: Subscribe, Unsubscribe rewait). */
   wakesChanged(id: string): void;
   /** noteTurnMessage (waiting_reminder.go): a message that starts a turn sets whether a timer's wake started it; one joining a turn only sets it. */
@@ -852,6 +855,7 @@ export class MockThreadLogs {
     l.items.push(it);
     l.seq++;
     this.publish(id, { event: { case: "appended", value: { threadId: id, seq: BigInt(l.seq), item: it } } });
+    if (it.payload?.case === "toolCall" && !it.parentToolUseId) this.world.toolsChanged(id);
     return it;
   }
 
@@ -863,6 +867,20 @@ export class MockThreadLogs {
     l.seq++;
     this.publish(id, { event: { case: "updated", value: { threadId: id, seq: BigInt(l.seq), item: it } } });
     this.requestSettled(id, it);
+    if (it.payload?.case === "toolCall" && !it.parentToolUseId) this.world.toolsChanged(id);
+  }
+
+  /**
+   * The projector's running tool (busytool.go busyCalls.line): the latest started top-level
+   * tool call whose result has not arrived, as its line; "" for none. A background Agent or
+   * shell call stays running here until its run ends, but its launch was its result there.
+   */
+  busyLine(id: string, cwd: string): string {
+    const live = new Set<string>();
+    for (const r of this.agents.get(id) ?? []) if (r.status === ThreadAgentStatus.RUNNING && r.toolUseId) live.add(r.toolUseId);
+    for (const sh of this.shells.get(id) ?? []) if (sh.toolUseId) live.add(sh.toolUseId);
+    const it = this.log(id).items.findLast((x) => x.payload?.case === "toolCall" && !x.parentToolUseId && x.payload.value.status === ToolCallStatus.RUNNING && !live.has(x.id ?? ""));
+    return it?.payload?.case === "toolCall" ? toolLine(it.payload.value.name ?? "", it.payload.value.inputJson ?? "", cwd) : "";
   }
 
   /** requestSettled (passup.go): a worker's request that left pending withdraws its pass-up, after the caller. */
