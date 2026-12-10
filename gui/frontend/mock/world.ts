@@ -15,7 +15,7 @@ import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry } fro
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
-import { PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadSetupStepKind, ThreadState, ThreadStatus, RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadSetupStepKind, ThreadSetupStepStatus, ThreadState, ThreadStatus, RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { PullRequestState, ReviewDecision } from "../src/gen/codefoundry/v1/gh_pb";
 import { TerminalState, type AttachEventSchema, type TerminalEventSchema, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
@@ -42,8 +42,9 @@ import { MockBackdrops } from "./backdrops";
 import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
 import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
-import { provisionalName, trimSpace } from "./areas/provisionalName";
-import { newBranchName } from "./areas/lifecycleBackend";
+import { provisionalName } from "./areas/provisionalName";
+import { trimSpace } from "./goStrings";
+import { newBranchName, validRef } from "./areas/lifecycleBackend";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
 import { CommandError } from "./errors";
@@ -56,7 +57,7 @@ import { backgroundRun } from "./liveCount";
 import type { ShellCall } from "./shells";
 import { shownWaiting, wakeLimitShows, waitingOf, type StatusVal, type WaitWorld } from "./waiting";
 import { deliverAnswer, passUpAnswerWake, wakeQueued } from "./wakeText";
-import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupMessage, setupRowState, setupScript, type RanStep, type SetupHold, type SetupMessage } from "./setup";
+import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupEnded, setupFailed, setupMessage, setupOnBranch, setupPlanned, setupRowState, setupScript, setupStep, type PlannedStep, type RanStep, type SetupHold, type SetupMessage, type StepEdit } from "./setup";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
 import { shellLine, type ShellStep } from "./shellLine";
@@ -182,6 +183,13 @@ export interface MockThread {
    * thread. POST /__mock/thread/status?…&busyTool=… sets it.
    */
   busyTool: string;
+  /**
+   * The projector's running tool (busytool.go busyCalls.line): the line of the latest started
+   * top-level call in flight, "" for none; set once a tool call came and went in the thread's
+   * own turns (MockThreadLogs.busyLine). A status change publishes busy_tool from it, as the
+   * runner's readStatus does; a fixture that never ran a tool keeps its scripted busyTool.
+   */
+  runningTool?: string;
   /**
    * Thread.busy_under_pass_up: the status shows a worker's question it passed up
    * (passUpOverlay) and its own status under it is busy.
@@ -372,7 +380,7 @@ export function snoozeUntil(args: Record<string, string>, now = Date.now()): Dat
   if (clear && until) throw new CommandError("invalid", "invalid until: give until or clear, not both");
   if (clear) return null;
   if (!until) throw new CommandError("invalid", "invalid until: give until (1h, tomorrow, …) or clear");
-  const d = /^(\d+)([smh])$/.exec(until.trim());
+  const d = /^(\d+)([smh])$/.exec(trimSpace(until));
   const ms = d ? now + Number(d[1]) * { s: 1_000, m: 60_000, h: 3_600_000 }[d[2] as "s" | "m" | "h"] : Date.parse(until);
   if (!Number.isFinite(ms)) throw new CommandError("invalid", `invalid snooze time: ${until}`);
   if (ms <= now) throw new CommandError("invalid", `invalid snooze time: ${new Date(ms).toISOString()} is in the past`);
@@ -966,7 +974,13 @@ export class World {
       },
       agentsChanged: (id) => {
         const s = this.threads.get(id);
+        // A background launch's call is no tool running now once it launched (busyCalls).
+        if (s?.runningTool !== undefined) this.noteTools(s);
         if (s) this.publishThread(s);
+      },
+      toolsChanged: (id) => {
+        const s = this.threads.get(id);
+        if (s && this.noteTools(s)) this.publishThread(s);
       },
       wakesChanged: (id) => {
         this.rewait(id);
@@ -1766,7 +1780,7 @@ export class World {
       const message = `failed precondition: ${first?.name ?? ""} is not a git repository; threads run in its current checkout`;
       return { members: list.map((p) => ({ ...base(p), outcome: PlacementOutcome.REFUSED, message })) };
     }
-    const b = branch.trim();
+    const b = trimSpace(branch);
     return {
       branch: b,
       branchNamedAtCreate: b === "",
@@ -1901,7 +1915,7 @@ export class World {
 
   /** validateRef (newworktree.go): a base ref git could take for an option, or too long, or with spaces. */
   checkBaseRef(base: string): void {
-    if (base.startsWith("-") || base.length > 250 || /[\s\p{Cc}]/u.test(base)) throw new CommandError("invalid", `invalid argument: base ref ${JSON.stringify(base)}`);
+    if (!validRef(base)) throw new CommandError("invalid", `invalid argument: base ref ${goQuote(base)}`);
   }
 
   /** projects.base_from_origin, or thread new's --base-from-origin over it. */
@@ -1916,7 +1930,7 @@ export class World {
    * existing one is checked out, its base ignored), then each git member's worktree on it,
    * made from its base where there is none yet. Thread.base_ref is the start point of the
    * worktree made, else the base given, else what its status compares against, else the
-   * default branch. The steps are the setup's (setupDone) for what ran, from t0 to now.
+   * default branch. The steps are what ran, from t0 to now (runSetupSteps publishes them).
    */
   placeThreadWorktrees(members: readonly { project: MockProject; base: string }[], branch: string, fromOrigin: boolean, t0: Date): { members: { projectId: string; path: string; baseRef: string; made: boolean }[]; steps: RanStep[] } {
     // makeWorktrees: a main checkout on the branch, or its default path holding another branch, refuses the lot first.
@@ -1926,7 +1940,7 @@ export class World {
     const now = new Date();
     const span = Math.max(0, now.getTime() - t0.getTime());
     const at = (f: number) => new Date(t0.getTime() + Math.round(span * f));
-    const existing = members.some(({ project: p }) => p.git !== false && (p.worktrees.some((w) => w.branch === branch) || (p.branches ?? []).includes(branch)));
+    const existing = this.branchExists(members.map((m) => m.project), branch);
     const steps: RanStep[] = [{ kind: ThreadSetupStepKind.NAME, branch, ...(existing ? { existing: true } : {}), startedAt: t0, endedAt: at(0.1) }];
     // setupSteps: each project's fetch, then its worktree, the projects in id order.
     const perProject: { id: string; steps: RanStep[] }[] = [];
@@ -1947,6 +1961,26 @@ export class World {
     });
     perProject.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     return { members: out, steps: [...steps, ...perProject.flatMap((x) => x.steps)] };
+  }
+
+  /** Whether branch is there to check out in a git project of the set (the name step's existing). */
+  private branchExists(projects: readonly MockProject[], branch: string): boolean {
+    return projects.some((p) => p.git !== false && (p.worktrees.some((w) => w.branch === branch) || (p.branches ?? []).includes(branch)));
+  }
+
+  /**
+   * The steps a setup that makes worktrees plans (setup_run.go setupSteps): naming the
+   * branch, then each git project's fetch (bases from origin) and worktree, in id order.
+   */
+  private worktreePlan(members: readonly { project: MockProject; base: string }[], fromOrigin: boolean): PlannedStep[] {
+    const plan: PlannedStep[] = [{ kind: ThreadSetupStepKind.NAME }];
+    for (const { project: p, base } of [...members].sort((a, b) => (a.project.id < b.project.id ? -1 : a.project.id > b.project.id ? 1 : 0))) {
+      if (p.git === false) continue;
+      const who = { projectId: p.id, projectName: p.name };
+      if (fromOrigin) plan.push({ kind: ThreadSetupStepKind.FETCH, ...who, ref: `origin/${(base || p.defaultBranch || "main").replace(/^origin\//, "")}` });
+      plan.push({ kind: ThreadSetupStepKind.WORKTREE, ...who });
+    }
+    return plan;
   }
 
   /**
@@ -2973,7 +3007,7 @@ export class World {
       const p = this.projectRef(ids[0] ?? "");
       throw new CommandError("unavailable", `${p.name} is not a git repository; threads run in its current checkout`);
     }
-    if (newWorktree) this.checkBaseRef((args.base ?? "").trim());
+    if (newWorktree) this.checkBaseRef(trimSpace(args.base ?? ""));
     // moveNaming: the namer (the mock's MOVED_NAME) names it from its conversation; without one the name stays and the branch falls back.
     const conv = this.logs.snapshotValue(s.id).items.some((it) => it.payload?.case === "userMessage");
     const branch = newWorktree ? newBranchName(this, args.branch ?? "", conv ? promptSlug(MOVED_NAME) : "", s.id, ids.map((id) => this.projectRef(id))) : "";
@@ -2988,7 +3022,7 @@ export class World {
     let baseRef = "";
     if (newWorktree) {
       // Placed as thread.new places one (move.go), projects.base_from_origin applying.
-      const placed = this.placeThreadWorktrees(ids.map((id) => ({ project: this.projectRef(id), base: (args.base ?? "").trim() })), branch, this.baseFromOrigin(undefined), new Date());
+      const placed = this.placeThreadWorktrees(ids.map((id) => ({ project: this.projectRef(id), base: trimSpace(args.base ?? "") })), branch, this.baseFromOrigin(undefined), new Date());
       for (const m of placed.members) {
         paths[m.projectId] = m.path;
         if (m.made) made.push(m.projectId);
@@ -3539,6 +3573,9 @@ export class World {
     s.disconnectReason = reason;
     s.exitCode = code;
     s.settleIn = 0;
+    // finish: its tool calls ended with it (BusyTool ""), and the next process's projector starts empty.
+    s.busyTool = "";
+    if (s.runningTool !== undefined) s.runningTool = "";
     // A stop while starting: the queued reply never comes (the daemon drops it with the process).
     s.onReady = [];
     // A steer Claude had not read yet never will be (closeUnfinished: Unsent).
@@ -3633,7 +3670,7 @@ export class World {
    * own (keepManualLocked); a new one is appended and copied up the creator chain.
    */
   linkPullRequestByHand(id: string, ref: string): { linked: boolean; link: MockThread["linkedPullRequests"][number] } {
-    const t = ref.trim();
+    const t = trimSpace(ref);
     const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
     const name = "([A-Za-z0-9._-]{1,100})";
     const m = new RegExp(`^${owner}/${name}#([0-9]{1,9})$`).exec(t) ?? new RegExp(`^(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/pull/([0-9]{1,9})(?:[/?#].*)?$`).exec(t);
@@ -3837,16 +3874,31 @@ export class World {
     const own = pu.raw.status === ThreadStatus.NEEDS_ATTENTION && /^(permission|question):/.test(pu.raw.reason);
     if (own) this.setStatus(s, pu.raw.status, pu.raw.reason);
     else {
+      const tool = s.runningTool ?? s.busyTool;
       this.setStatus(s, ThreadStatus.NEEDS_ATTENTION, pu.question);
       // The raw tool stays while it is busy (runner.go publishStatus reads the raw status).
-      if (pu.raw.status === ThreadStatus.BUSY) s.busyTool = busyToolFor(pu.raw.status, pu.raw.reason, s.busyTool);
+      if (pu.raw.status === ThreadStatus.BUSY) s.busyTool = busyToolFor(pu.raw.status, pu.raw.reason, tool);
     }
     s.busyUnderPassUp = !own && pu.raw.status === ThreadStatus.BUSY;
   }
 
+  /**
+   * The projector's running tool changed (a top-level tool call started or got its result, a
+   * background launch launched): busy_tool follows it under the raw status (runner.go
+   * publishStatus, busyToolFor). Whether busy_tool changed.
+   */
+  private noteTools(s: MockThread): boolean {
+    s.runningTool = this.logs.busyLine(s.id, s.worktreePath);
+    const raw = this.passUpOverlay.get(s.id)?.raw ?? { status: s.status, reason: s.statusReason };
+    const next = busyToolFor(raw.status, raw.reason, s.runningTool);
+    if (next === s.busyTool) return false;
+    s.busyTool = next;
+    return true;
+  }
+
   /** Sets status and reason, stamping statusChangedAt when either changes (Thread.setStatus). */
   setStatus(s: MockThread, status: ThreadStatus, reason: string = defaultReason(status)): void {
-    s.busyTool = busyToolFor(status, reason, s.busyTool);
+    s.busyTool = busyToolFor(status, reason, s.runningTool ?? s.busyTool);
     if (s.status === status && s.statusReason === reason) return;
     if (status === ThreadStatus.BUSY && s.status !== ThreadStatus.BUSY) s.turnStartedAt = new Date();
     s.status = status;
@@ -3968,20 +4020,34 @@ export class World {
   }
 
   /**
-   * A new thread in STARTING. Unnamed for ~1s, then named `pendingName` (the daemon
-   * names it in the background), connected after ~2s.
+   * A new thread in STARTING, its setup only Claude's start, run at once. Unnamed for ~1s,
+   * then named `pendingName` (the daemon names it in the background), connected after ~2s.
    */
   createThread(projectId: string, path: string, model: string, effort: string, extra: Partial<MockThread> = {}): MockThread {
+    const s = this.openThread(projectId, path, model, effort, extra);
+    this.startClaude(s);
+    return s;
+  }
+
+  /**
+   * Create's commit (internal/store/thread/setup_run.go beginSetup): the thread listed at
+   * once, STARTING and busy "setting up", its setup running with the planned steps pending
+   * (setupSteps) and its first message written. One whose worktrees are still to be made has
+   * no cwd yet (path ""). The setup's run publishes each step (runSetup); startClaude ends it.
+   * A fork (extra.setup null) has no setup and no status: nothing is published before spawn's commit.
+   */
+  private openThread(projectId: string, path: string, model: string, effort: string, extra: Partial<MockThread>, plan: readonly PlannedStep[] = [], background = false): MockThread {
     const id = this.upcomingThreadId();
     this.upcomingId = "";
     const now = new Date();
-    // Spawn's commit: with a first prompt the thread is on that turn already; without one the
-    // fresh process has no status until its handshake (StatusUnknown).
-    const status = extra.firstMessage ? { status: ThreadStatus.BUSY, statusReason: "working" } : { status: ThreadStatus.UNSPECIFIED, statusReason: "" };
-    // No conversation is saved until Claude writes its transcript (the first turn; World.logs'
-    // setStatus); its setup ended with Claude started, which is all a thread placed in an
-    // existing checkout does (a caller that made worktrees passes its own).
-    const s = this.addThread({ id, projectId, worktreePath: path, name: "", model, effort, state: ThreadState.STARTING, settleIn: 2, nameIn: 1, pendingName: `thread-${id}`, createdAt: now, claudeSessionId: "", setup: setupDone(now, now, [], false), ...status, ...extra });
+    // No conversation is saved until Claude writes its transcript (the first turn; World.logs' setStatus).
+    const fork = extra.setup === null;
+    const setup = fork ? { status: ThreadStatus.UNSPECIFIED, statusReason: "" } : { status: ThreadStatus.BUSY, statusReason: "setting up", setup: setupPlanned(now, plan, background) };
+    const s = this.addThread({ id, projectId, worktreePath: path, name: "", model, effort, state: ThreadState.STARTING, nameIn: 1, pendingName: `thread-${id}`, createdAt: now, claudeSessionId: "", ...extra, ...setup });
+    // Only the namer's title sets auto_named (a fork's is its parent's).
+    if (extra.autoNamed === undefined) s.autoNamed = false;
+    // Unplaced: no checkout is recorded until the placement lands.
+    if (!path) s.checkoutPaths = {};
     this.logs.noCommandsYet(id);
     // provisional.go: a thread with a first message and no name is named from it at once, until the namer's title lands.
     const first = s.firstMessage;
@@ -3993,8 +4059,92 @@ export class World {
     }
     // Create writes the first message as sent at once; it goes out after the handshake.
     if (first) this.logs.send(id, first.text, first.attachments, first.composerText, { first: true });
-    this.publishThread(s);
+    if (!fork) this.publishThread(s);
     return s;
+  }
+
+  /** A step of s's setup edited and published, as the daemon's tracker does (setupTracker.edit). */
+  private stepSetup(s: MockThread, kind: ThreadSetupStepKind, projectId: string, edit: StepEdit): void {
+    if (!s.setup) return;
+    s.setup = setupStep(s.setup, kind, projectId, edit);
+    this.publishThread(s);
+  }
+
+  /** The branch named (setupTracker.named): the name step ends, and every worktree step goes on that branch. */
+  private nameSetup(s: MockThread, branch: string, existing: boolean): void {
+    this.stepSetup(s, ThreadSetupStepKind.NAME, "", { do: "begin" });
+    if (!s.setup) return;
+    s.setup = setupOnBranch(s.setup, branch);
+    this.stepSetup(s, ThreadSetupStepKind.NAME, "", { do: "end", status: ThreadSetupStepStatus.DONE, fields: { branch, ...(existing ? { existing } : {}) } });
+  }
+
+  /**
+   * Each project's fetch and worktree as placeThreadWorktrees ran them (setupTracker.progress,
+   * fetched, made, nothingToMake), in the planned order: a fetch that fetched nothing and the
+   * steps of a worktree that was there already are dropped.
+   */
+  private runSetupSteps(s: MockThread, ran: readonly RanStep[]): void {
+    const ids = [...new Set((s.setup?.steps ?? []).map((st) => st.projectId ?? "").filter(Boolean))];
+    for (const id of ids) {
+      const fetch = ran.find((r) => r.kind === ThreadSetupStepKind.FETCH && r.projectId === id);
+      const made = ran.find((r) => r.kind === ThreadSetupStepKind.WORKTREE && r.projectId === id);
+      if (!made) {
+        if (!s.setup) return;
+        s.setup = setupStep(setupStep(s.setup, ThreadSetupStepKind.FETCH, id, { do: "drop" }), ThreadSetupStepKind.WORKTREE, id, { do: "drop" });
+        this.publishThread(s);
+        continue;
+      }
+      if (fetch) {
+        this.stepSetup(s, ThreadSetupStepKind.FETCH, id, { do: "begin" });
+        this.stepSetup(s, ThreadSetupStepKind.FETCH, id, { do: "end", status: ThreadSetupStepStatus.DONE, fields: { ref: fetch.ref ?? "" } });
+      } else if (s.setup?.steps?.some((st) => st.kind === ThreadSetupStepKind.FETCH && st.projectId === id)) {
+        this.stepSetup(s, ThreadSetupStepKind.FETCH, id, { do: "drop" });
+      }
+      this.stepSetup(s, ThreadSetupStepKind.WORKTREE, id, { do: "begin" });
+      this.stepSetup(s, ThreadSetupStepKind.WORKTREE, id, { do: "end", status: ThreadSetupStepStatus.DONE, fields: { ref: made.ref ?? "", branch: made.branch ?? "" } });
+    }
+  }
+
+  /**
+   * Claude started after the setup (runSetup's end): the start step runs, then spawn's commit
+   * ends the setup. With a first prompt the thread is on that turn already; without one the
+   * fresh process has no status until its handshake (StatusUnknown). Connected ~2s later.
+   */
+  private startClaude(s: MockThread): void {
+    this.stepSetup(s, ThreadSetupStepKind.START, "", { do: "begin" });
+    if (s.setup) s.setup = setupEnded(s.setup);
+    if (s.firstMessage) this.setStatus(s, ThreadStatus.BUSY, "working");
+    else this.setStatus(s, ThreadStatus.UNSPECIFIED, "");
+    s.settleIn = 2;
+    s.lastActivityAt = new Date();
+    this.publishThread(s);
+  }
+
+  /**
+   * A setup that failed (setup_run.go): a creator that waited gets the error and the thread
+   * goes as if never made (discardCreate: no tombstone); a background one stays, failed, for
+   * Try again or Discard.
+   */
+  private failCreate(s: MockThread, err: unknown, background: boolean): void {
+    const why = err instanceof Error ? err.message : String(err);
+    if (!s.setup || !this.threads.has(s.id)) throw err;
+    // A worktree that could not be made fails its step (setupTracker.worktreeFailed), a start that could not run the start step.
+    const add = s.setup.steps?.find((st) => st.kind === ThreadSetupStepKind.WORKTREE && st.status !== ThreadSetupStepStatus.DONE);
+    if (add) s.setup = setupStep(s.setup, ThreadSetupStepKind.WORKTREE, add.projectId ?? "", { do: "begin" });
+    // A waited setup's step ends alone; its record goes with the thread.
+    s.setup = setupFailed(s.setup, why, background);
+    if (!background) {
+      this.publishThread(s);
+      this.threads.delete(s.id);
+      this.threadListEvents.publish({ event: { case: "removedId", value: s.id } });
+      throw err;
+    }
+    const row = setupRowState(ThreadSetupPhase.FAILED);
+    s.state = row.state;
+    this.setStatus(s, row.status, row.reason);
+    s.disconnectReason = row.reason;
+    s.lastError = why;
+    this.publishThread(s);
   }
 
   /**
@@ -4429,7 +4579,8 @@ export class World {
         continue;
       }
       // threads.auto_name off: the namer refuses (settingsNamer's errAutoNameOff) and the name stays as it is.
-      if (s.nameIn > 0 && --s.nameIn === 0 && (!s.name || s.nameProvisional) && this.settings.value("threads.auto_name") !== "false") {
+      // The namer takes seconds: its countdown starts once a setup is over (a mock setup takes a moment).
+      if (s.nameIn > 0 && s.setup?.phase !== ThreadSetupPhase.RUNNING && --s.nameIn === 0 && (!s.name || s.nameProvisional) && this.settings.value("threads.auto_name") !== "false") {
         // applyNamerTitle: the title replaces a provisional name.
         s.name = s.pendingName;
         s.autoNamed = true;
@@ -5039,19 +5190,21 @@ export class World {
 
   /**
    * thread.new like the daemon: an explicit worktree, or (new-worktree) a cf/<slug>
-   * worktree made from `base` first, which takes a moment. A prompt containing FAIL
-   * fails the way a git error would, before any thread exists. The settings' model and effort
+   * worktree made from `base` first, which takes a moment. The thread is listed at once,
+   * setting up (openThread), and each step published as it runs. A prompt containing FAIL
+   * fails the way a git error would: a waited setup's thread goes, a background one stays
+   * failed. `init`: Create's own fields (brief, labels, budget). The settings' model and effort
    * are in args when thread.new ran (effectiveRegistry, as the daemon's ArgDefaults);
    * ThreadService.Create gets none, so a request without them makes a thread with Claude's
    * defaults (model and effort "").
    */
-  async newThread(ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> {
-    if (args["no-project"] === "true") return this.newHomeThread(ctx, args);
-    if (args.like) return this.newLikeThread(args.like, args);
-    if (args.workspace || args.projects) return this.newWorkspaceThread(args);
+  async newThread(ctx: UiContext | undefined, args: Record<string, string>, init: Partial<MockThread> = {}): Promise<InvokeOut> {
+    if (args["no-project"] === "true") return this.newHomeThread(ctx, args, init);
+    if (args.like) return this.newLikeThread(args.like, args, init);
+    if (args.workspace || args.projects) return this.newWorkspaceThread(args, init);
     // Like the daemon: from a thread (its CLI, or a page it shows) with no placement, where that thread runs.
     const caller = !args.project && !args.worktree && ctx?.activeView === "" && ctx.activeThreadId ? this.threads.get(ctx.activeThreadId) : undefined;
-    if (caller && !caller.projectId) return this.newHomeThread(undefined, args);
+    if (caller && !caller.projectId) return this.newHomeThread(undefined, args, init);
     const project = this.projects.get(args.project || ctx?.activeProjectId || caller?.projectId || "") ?? this.worktreeOf(ctx)?.project;
     if (!project) throw new CommandError("invalid", "a worktree or project is required");
     const first = firstMessageOf(args);
@@ -5069,49 +5222,66 @@ export class World {
       if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
     };
     let path = args.worktree ?? caller?.worktreePath ?? "";
-    let baseRef = "";
-    let branch = "";
     let madePath = "";
     const created = args["new-worktree"] === "true";
     if (created) requireGit(project);
     const scripted = this.scriptedSetup(args);
+    const background = args["background-setup"] === "true";
+    const fromOrigin = this.baseFromOrigin(args["base-from-origin"]);
     const t0 = new Date();
-    let steps: RanStep[] = [];
+    const base = created ? trimSpace(args.base ?? "") : "";
+    let branch = "";
     if (created) {
-      const base = (args.base ?? "").trim();
       this.checkBaseRef(base);
-      if (!scripted) await settle(this.worktreeDelayMs);
-      if (prompt.includes("FAIL")) {
-        const failRef = base || (project.remotes.length > 0 ? `origin/${project.defaultBranch}` : project.defaultBranch);
-        throw new CommandError("unavailable", project.remotes.length > 0 ? `create worktree: git fetch origin ${failRef.replace(/^origin\//, "")}: exit status 128` : `create worktree: git worktree add: invalid reference: ${failRef}`);
-      }
       branch = newBranchName(this, args.branch ?? "", slug, this.upcomingThreadId(), [project]);
-      const placed = this.placeThreadWorktrees([{ project, base }], branch, this.baseFromOrigin(args["base-from-origin"]), t0);
-      const p = placed.members[0];
-      path = p?.path ?? "";
-      baseRef = p?.baseRef ?? "";
-      madePath = p?.made ? path : "";
-      steps = placed.steps;
     } else {
       path ||= project.worktrees.find((w) => w.isMain)?.path ?? project.path;
       if (!project.worktrees.some((w) => w.path === path)) throw new CommandError("unavailable", `failed precondition: ${path} is not a worktree of project ${project.id}`);
-      await settle(150);
-      if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
     }
-    const s = this.createThread(project.id, path, args.model ?? "", args.effort ?? "", {
-      name: args.name ?? "",
-      autoNamed: !args.name,
-      // Named in the background a moment after it starts (1–2 ticks), like the daemon.
-      nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
-      permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
-      baseRef,
-      createdWorktree: created,
-      branch,
-      setup: setupDone(t0, new Date(), steps, args["background-setup"] === "true"),
-      firstMessage: scripted ? null : first,
-      ...lineage,
-    });
+    const s = this.openThread(
+      project.id,
+      created ? "" : path,
+      args.model ?? "",
+      args.effort ?? "",
+      {
+        ...init,
+        name: args.name ?? "",
+        // Named in the background a moment after it starts (1–2 ticks), like the daemon; nothing to name it from without a message.
+        nameIn: args.name || !first ? 0 : 2,
+        pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
+        permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
+        firstMessage: scripted ? null : first,
+        ...lineage,
+      },
+      created ? this.worktreePlan([{ project, base }], fromOrigin) : [],
+      background,
+    );
+    try {
+      if (created) {
+        if (!scripted) this.nameSetup(s, branch, this.branchExists([project], branch));
+        if (!scripted) await settle(this.worktreeDelayMs);
+        if (prompt.includes("FAIL")) {
+          const failRef = base || (project.remotes.length > 0 ? `origin/${project.defaultBranch}` : project.defaultBranch);
+          throw new CommandError("unavailable", project.remotes.length > 0 ? `create worktree: git fetch origin ${failRef.replace(/^origin\//, "")}: exit status 128` : `create worktree: git worktree add: invalid reference: ${failRef}`);
+        }
+        const placed = this.placeThreadWorktrees([{ project, base }], branch, fromOrigin, t0);
+        if (!scripted) this.runSetupSteps(s, placed.steps);
+        const p = placed.members[0];
+        path = p?.path ?? "";
+        madePath = p?.made ? path : "";
+        // landPlacement: the cwd, base and branch, published before Claude starts.
+        Object.assign(s, { worktreePath: path, baseRef: p?.baseRef ?? "", createdWorktree: true, branch });
+        s.checkoutPaths = this.recordedPaths(s);
+        if (!scripted) this.publishThread(s);
+      } else {
+        await settle(150);
+        if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
+      }
+      if (!scripted) this.startClaude(s);
+    } catch (err) {
+      this.failCreate(s, err, background);
+      madePath = "";
+    }
     this.holdForSetup(s, scripted, args, first);
     // Like the daemon's WorktreeCreated: the project's on-worktree-create actions, in the background, for a worktree it made.
     if (madePath) this.actions.worktreeCreated(s.id, project.id, madePath);
@@ -5137,7 +5307,7 @@ export class World {
    * Empty without it.
    */
   private createdByArgs(args: Record<string, string>): Partial<Pick<MockThread, "createdBy" | "createdByName">> {
-    const by = (args["created-by"] ?? "").trim();
+    const by = trimSpace(args["created-by"] ?? "");
     if (!by) return {};
     const creator = this.threads.get(by);
     if (!creator) throw new CommandError("invalid", `created-by: no thread ${by}`);
@@ -5149,7 +5319,7 @@ export class World {
    * home directory. Refuses any arg that places it, a project or worktree from the caller's
    * context included.
    */
-  async newHomeThread(ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> {
+  async newHomeThread(ctx: UiContext | undefined, args: Record<string, string>, init: Partial<MockThread> = {}): Promise<InvokeOut> {
     for (const name of ["project", "worktree", "workspace", "projects", "new-worktree", "base"]) {
       if (args[name]) throw new CommandError("invalid", `no-project starts a thread without a project; it does not take ${name}`);
     }
@@ -5159,17 +5329,19 @@ export class World {
     const permission = args.permission ?? "";
     const lineage = this.createdByArgs(args);
     const gen = this.generation;
-    await sleep(150);
-    if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
-    const s = this.createThread("", HOME, args.model ?? "", args.effort ?? "", {
+    const first = firstMessageOf(args);
+    const s = this.openThread("", HOME, args.model ?? "", args.effort ?? "", {
+      ...init,
       name: args.name ?? "",
-      autoNamed: !args.name,
-      nameIn: args.name ? 0 : 2,
+      nameIn: args.name || !first ? 0 : 2,
       pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
-      firstMessage: firstMessageOf(args),
+      firstMessage: first,
       ...lineage,
     });
+    await sleep(150);
+    if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
+    this.startClaude(s);
     this.focusCreated(s, args);
     return { message: `created thread ${s.id} in ${HOME} (no project)`, resultJson: JSON.stringify({ id: s.id, worktreePath: HOME }) };
   }
@@ -5181,7 +5353,7 @@ export class World {
    * else the first project. With new-worktree every git project gets a worktree on the new
    * branch (`branch`, else cf/<slug>); otherwise each runs in its own checkout.
    */
-  private async newWorkspaceThread(args: Record<string, string>): Promise<InvokeOut> {
+  private async newWorkspaceThread(args: Record<string, string>, init: Partial<MockThread> = {}): Promise<InvokeOut> {
     const created = args["new-worktree"] === "true";
     const prompt = args.prompt ?? "";
     const permission = args.permission ?? "";
@@ -5199,13 +5371,13 @@ export class World {
     const ws = args.workspace ? this.workspaceRef(args.workspace) : undefined;
     // project:base (placement.go): a project's own base over --base; each base checked as validateRef does.
     const bases: Record<string, string> = {};
-    const base = (args.base ?? "").trim();
+    const base = trimSpace(args.base ?? "");
     if (created) this.checkBaseRef(base);
-    const refs = (args.projects ?? "").split(",").map((r) => r.trim()).filter(Boolean).map((r) => {
+    const refs = (args.projects ?? "").split(",").map((r) => trimSpace(r)).filter(Boolean).map((r) => {
       const at = r.indexOf(":");
-      const own = at < 0 ? "" : r.slice(at + 1).trim();
+      const own = at < 0 ? "" : trimSpace(r.slice(at + 1));
       if (own) this.checkBaseRef(own);
-      const id = this.projectRef(at < 0 ? r : r.slice(0, at).trim()).id;
+      const id = this.projectRef(at < 0 ? r : trimSpace(r.slice(0, at))).id;
       if (own) bases[id] = own;
       return id;
     });
@@ -5215,37 +5387,56 @@ export class World {
     if (primary === "workspace" && !ws) throw new CommandError("invalid", "project workspace needs a workspace");
     if (primary !== "workspace" && !ids.includes(primary)) ids.push(primary);
     const t0 = new Date();
-    await settle(created ? this.worktreeDelayMs : 150);
-    if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
     const slug = promptSlug(prompt);
     const branch = created ? newBranchName(this, args.branch ?? "", slug, this.upcomingThreadId(), ids.map((id) => this.projectRef(id))) : "";
-    let cwd = ws && primary === "workspace" ? this.workspaceDirOf(ws) : "";
-    let baseRef = "";
-    let steps: RanStep[] = [];
+    const background = args["background-setup"] === "true";
+    const fromOrigin = this.baseFromOrigin(args["base-from-origin"]);
+    const members = ids.map((id) => ({ project: this.projectRef(id), base: bases[id] || base }));
+    let cwd = ws && primary === "workspace" ? this.workspaceDirOf(ws) : created ? "" : this.mainPathOf(primary);
     const madePaths: { projectId: string; path: string }[] = [];
-    if (created) {
-      const placed = this.placeThreadWorktrees(ids.map((id) => ({ project: this.projectRef(id), base: bases[id] || base })), branch, this.baseFromOrigin(args["base-from-origin"]), t0);
-      for (const m of placed.members) {
-        if (m.made) madePaths.push({ projectId: m.projectId, path: m.path });
-        if (m.projectId === primary) [cwd, baseRef] = [m.path, m.baseRef];
+    const s = this.openThread(
+      primary === "workspace" ? "" : primary,
+      cwd,
+      args.model ?? "",
+      args.effort ?? "",
+      {
+        ...init,
+        name: args.name ?? "",
+        nameIn: args.name || !first ? 0 : 2,
+        pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
+        permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
+        projectIds: [...ids].sort(),
+        workspaceId: ws?.id ?? "",
+        firstMessage: scripted ? null : first,
+        ...lineage,
+      },
+      created ? this.worktreePlan(members, fromOrigin) : [],
+      background,
+    );
+    // Unplaced: no member's checkout is recorded until the placement lands.
+    if (created) s.checkoutPaths = {};
+    try {
+      if (created && !scripted) this.nameSetup(s, branch, this.branchExists(members.map((m) => m.project), branch));
+      await settle(created ? this.worktreeDelayMs : 150);
+      if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
+      if (created) {
+        const placed = this.placeThreadWorktrees(members, branch, fromOrigin, t0);
+        if (!scripted) this.runSetupSteps(s, placed.steps);
+        let baseRef = "";
+        for (const m of placed.members) {
+          if (m.made) madePaths.push({ projectId: m.projectId, path: m.path });
+          if (m.projectId === primary) [cwd, baseRef] = [m.path, m.baseRef];
+        }
+        // landPlacement: the cwd, base and branch, published before Claude starts.
+        Object.assign(s, { worktreePath: cwd, baseRef, createdWorktree: true, branch });
+        s.checkoutPaths = this.recordedPaths(s);
+        if (!scripted) this.publishThread(s);
       }
-      steps = placed.steps;
-    } else for (const id of ids) if (id === primary) cwd = this.mainPathOf(id);
-    const s = this.createThread(primary === "workspace" ? "" : primary, cwd, args.model ?? "", args.effort ?? "", {
-      name: args.name ?? "",
-      autoNamed: !args.name,
-      nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
-      permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
-      baseRef,
-      createdWorktree: created,
-      branch,
-      projectIds: [...ids].sort(),
-      workspaceId: ws?.id ?? "",
-      setup: setupDone(t0, new Date(), steps, args["background-setup"] === "true"),
-      firstMessage: scripted ? null : first,
-      ...lineage,
-    });
+      if (!scripted) this.startClaude(s);
+    } catch (err) {
+      this.failCreate(s, err, background);
+      madePaths.length = 0;
+    }
     this.holdForSetup(s, scripted, args, first);
     for (const m of madePaths) this.actions.worktreeCreated(s.id, m.projectId, m.path);
     this.focusCreated(s, args);
@@ -5305,7 +5496,7 @@ export class World {
   /** thread.workspace: the reference set or cleared (""); a thread in its workspace's folder keeps it. */
   setThreadWorkspace(s: MockThread, ref: string): string {
     const label = s.name ? `${s.name} (${s.id})` : s.id;
-    const id = ref.trim() ? this.workspaceRef(ref.trim()).id : "";
+    const id = trimSpace(ref) ? this.workspaceRef(trimSpace(ref)).id : "";
     if (id === s.workspaceId) return `thread ${label} ${id ? `references workspace ${id}` : "references no workspace"}`;
     if (!s.projectId && s.workspaceId) throw new CommandError("unavailable", `thread ${label} runs in its workspace's folder; its workspace cannot change`);
     s.workspaceId = id;
@@ -5318,7 +5509,7 @@ export class World {
    * workspace reference and mode; `project` picks another primary of the set (or
    * `workspace`). A worktree-mode member whose worktree is gone gets it again.
    */
-  private async newLikeThread(srcId: string, args: Record<string, string>): Promise<InvokeOut> {
+  private async newLikeThread(srcId: string, args: Record<string, string>, init: Partial<MockThread> = {}): Promise<InvokeOut> {
     const src = this.threads.get(srcId);
     if (!src) throw new CommandError("notfound", `thread ${srcId} not found`);
     const set = this.projectIdsOf(src);
@@ -5333,9 +5524,6 @@ export class World {
     const lineage = this.createdByArgs(args);
     const scripted = this.scriptedSetup(args);
     const gen = this.generation;
-    await sleep(150);
-    if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
-    if (prompt.includes("FAIL")) throw new CommandError("unavailable", 'start claude: exec: "claude": executable file not found in $PATH');
     const worktreeMode = src.createdWorktree && src.branch !== "";
     // The daemon's sharedCheckouts: the same mode and branch, so the same checkouts, whatever they have checked out.
     const shared = this.recordedPaths(src);
@@ -5347,10 +5535,11 @@ export class World {
       return worktreeMode && p.git !== false ? (p.worktrees.find((w) => w.branch === src.branch)?.path ?? this.addWorktree(p, src.branch, src.baseRef || p.defaultBranch).path) : this.mainPathOf(primary);
     };
     const path = placeOf();
-    const s = this.createThread(primary, path, args.model ?? "", args.effort ?? "", {
+    const background = args["background-setup"] === "true";
+    const s = this.openThread(primary, path, args.model ?? "", args.effort ?? "", {
+      ...init,
       name: args.name ?? "",
-      autoNamed: !args.name,
-      nameIn: args.name ? 0 : 2,
+      nameIn: args.name || !first ? 0 : 2,
       pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       baseRef: src.baseRef,
@@ -5361,7 +5550,15 @@ export class World {
       workspaceId: src.workspaceId,
       firstMessage: scripted ? null : first,
       ...lineage,
-    });
+    }, [], background);
+    try {
+      await sleep(150);
+      if (gen !== this.generation) throw new CommandError("unavailable", "mock reset while thread.new ran");
+      if (prompt.includes("FAIL")) throw new CommandError("unavailable", 'start claude: exec: "claude": executable file not found in $PATH');
+      if (!scripted) this.startClaude(s);
+    } catch (err) {
+      this.failCreate(s, err, background);
+    }
     this.holdForSetup(s, scripted, args, first);
     this.focusCreated(s, args);
     const warnings = this.hintsFor(s);

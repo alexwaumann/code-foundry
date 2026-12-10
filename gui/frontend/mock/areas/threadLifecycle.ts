@@ -72,6 +72,7 @@ import {
   type InvokeResult,
   type ThreadsResult,
 } from "./lifecycleWords";
+import { trimSpace } from "../goStrings";
 
 type Args = Record<string, string>;
 type Ctx = UiContext | undefined;
@@ -80,7 +81,7 @@ type Ctx = UiContext | undefined;
 
 const has = (a: Args, name: string) => a[name] !== undefined && a[name] !== "";
 const bool = (a: Args, name: string) => a[name] === "true";
-const splitList = (s: string | undefined) => (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const splitList = (s: string | undefined) => (s ?? "").split(",").map((x) => trimSpace(x)).filter(Boolean);
 const hasThread = (c: Ctx) => Boolean(c?.activeThreadId);
 const view = (c: Ctx) => c?.activeView ?? "";
 const hasThreadOrCLI = (c: Ctx) => hasThread(c) || view(c) === "";
@@ -165,7 +166,7 @@ function noProjectAlone(a: Args): CommandError | undefined {
 
 /** parseUSD. */
 function parseUsd(s: string): number {
-  const raw = s.trim().replace(/^\$/, "");
+  const raw = trimSpace(s).replace(/^\$/, "");
   const v = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(raw) ? Number(raw) : NaN;
   if (!Number.isFinite(v) || v < 0) throw B.argError(`"${s}" is not an amount in USD (5, 5.00, 0.25; 0 for none)`);
   return v;
@@ -217,7 +218,7 @@ function threadNewAsk(w: World, c: Ctx, a: Args): CreateAsk {
     if (!placed) throw B.argError("a worktree, project, or workspace is required (or no-project)");
     if (ask.noProject && noProjectAlone(a)) throw B.argError("the thread this runs in has no project, so the new thread has none either; name a project for a worktree or branch");
   }
-  if (ask.notify && !ask.createdBy.trim()) throw B.argError("needs created-by (the thread to wake; the CLI defaults it to $CODE_FOUNDRY_THREAD inside a thread)");
+  if (ask.notify && !trimSpace(ask.createdBy)) throw B.argError("needs created-by (the thread to wake; the CLI defaults it to $CODE_FOUNDRY_THREAD inside a thread)");
   if (ask.notifyRepeat && !ask.notify) throw B.argError("only applies with notify or notify-group");
   if (a.budget !== undefined) ask.budgetUsd = parseUsd(a.budget);
   const fromOrigin = a["base-from-origin"] ?? "";
@@ -305,18 +306,18 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
   if (effort && !EFFORTS.includes(effort)) throw B.invalidArgument(`effort ${goQuote(effort)} (want one of ${EFFORTS.join(", ")})`);
   if (ask.permissionMode !== undefined && (ask.permissionMode < 0 || ask.permissionMode > 3)) throw B.invalidArgument(`permission mode ${String(ask.permissionMode)}`);
   const name = ask.rest.name ?? "";
-  if (name.trim()) B.cleanName(name);
+  if (trimSpace(name)) B.cleanName(name);
   const brief = B.cleanBrief(ask.brief);
   const labels = B.cleanLabels(ask.labels);
   if (ask.budgetUsd !== undefined && !(Number.isFinite(ask.budgetUsd) && ask.budgetUsd >= 0)) throw B.invalidArgument(`budget ${Number.isNaN(ask.budgetUsd) ? "NaN" : ask.budgetUsd === Infinity ? "+Inf" : ask.budgetUsd === -Infinity ? "-Inf" : String(ask.budgetUsd)}: give 0 (none) or a positive amount in USD`);
   B.cleanSeed(ask.systemPromptAppend ?? "", [], "");
-  const by = ask.createdBy.trim();
+  const by = trimSpace(ask.createdBy);
   if (by && !w.threads.has(by)) throw B.invalidArgument(`created by ${by}: no such thread`);
   if (ask.notify) checkNotify(w, ask.notify, ask.notifyGroup, by);
   if (ask.noProject && (ask.project || ask.worktree || ask.newWorktree || ask.workspace || ask.projects.length > 0 || ask.like || ask.newBranch || ask.checkoutMode))
     throw B.invalidArgument("no_project excludes a project, projects, worktree, new worktree, like and workspace");
   if (ask.newWorktree && ask.checkoutMode) throw B.invalidArgument("checkout mode excludes a new worktree or branch");
-  const placed = ask.noProject || ask.like.trim() || ask.project || ask.worktree || ask.workspace.trim() || ask.projects.some((x) => x.split(":")[0]?.trim());
+  const placed = ask.noProject || trimSpace(ask.like) || ask.project || ask.worktree || trimSpace(ask.workspace) || ask.projects.some((x) => trimSpace(x.split(":")[0] ?? ""));
   if (!placed && ask.newBranch && !by) throw B.invalidArgument("new branch needs like (or a creating thread with a project) to branch from");
   if (!placed && !by) throw B.invalidArgument(ask.newWorktree ? "a project is required for a new worktree" : "a project, a worktree path, a workspace or no project is required");
   if (ask.worktree && !ask.worktree.startsWith("/")) throw B.invalidArgument(`worktree path "${ask.worktree}" must be absolute`);
@@ -330,11 +331,13 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
   const placementArgs = new Set(["project", "worktree", "workspace", "projects", "like", "no-project", "new-worktree", "new-branch", "base", "branch", "created-by"]);
   const args: Args = Object.fromEntries(Object.entries(ask.rest).filter(([k]) => !placementArgs.has(k)));
   if (by) args["created-by"] = by;
+  // cleanName(name, optional): the name as the thread keeps it.
+  if (args.name !== undefined) args.name = trimSpace(args.name);
   const projectOfPath = (path: string) => [...w.projects.values()].find((p) => p.worktrees.some((x) => x.path === path) || p.path === path)?.id ?? "";
   if (ask.noProject) {
     args["no-project"] = "true";
-  } else if (ask.like.trim()) {
-    const src = w.threads.get(ask.like.trim());
+  } else if (trimSpace(ask.like)) {
+    const src = w.threads.get(trimSpace(ask.like));
     if (!src) throw B.invalidArgument(`like: thread ${ask.like} not found`);
     const set = w.projectIdsOf(src);
     if (ask.checkoutMode || ask.newWorktree) {
@@ -361,7 +364,7 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
         throw B.notFound(`project ${ref} is not registered`);
       }
     };
-    if (ask.workspace.trim()) {
+    if (trimSpace(ask.workspace)) {
       const ws = w.workspaces.get(ask.workspace) ?? [...w.workspaces.values()].find((x) => x.name.toLowerCase() === ask.workspace.toLowerCase());
       if (!ws) throw B.notFound(`workspace: not found: workspace "${ask.workspace}"`);
       args.workspace = ws.id;
@@ -372,8 +375,8 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
       const items: string[] = [];
       for (const item of ask.projects) {
         const at = item.indexOf(":");
-        const ref = (at < 0 ? item : item.slice(0, at)).trim();
-        const base = at < 0 ? "" : item.slice(at + 1).trim();
+        const ref = trimSpace(at < 0 ? item : item.slice(0, at));
+        const base = at < 0 ? "" : trimSpace(item.slice(at + 1));
         if (!ref) continue;
         if (base) w.checkBaseRef(base);
         const id = projectId(ref);
@@ -402,22 +405,16 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
     }
   }
   const before = checkoutFacts(w);
-  const out = await w.newThread(undefined, args);
+  // Create's own fields are on the record it commits, in its first event.
+  const out = await w.newThread(undefined, args, { brief, labels, ...(ask.budgetUsd !== undefined ? { budgetUsd: ask.budgetUsd } : {}) });
   const id = (JSON.parse(out.resultJson) as { id: string }).id;
   const s = w.thread(id);
-  // Nothing to name a thread from without a message: it stays unnamed (provisional.go, the namer).
-  if (!s.name && !s.firstMessage && !s.setupHold?.first) {
-    s.nameIn = 0;
-    s.pendingName = "";
-    s.autoNamed = false;
-  }
   // A worktree-mode thread records its branch, as the store's placement does.
-  if (s.createdWorktree && !s.branch && s.projectId) s.branch = w.projects.get(s.projectId)?.worktrees.find((x) => x.path === s.worktreePath)?.branch ?? "";
-  s.brief = brief;
-  s.labels = labels;
-  if (ask.budgetUsd !== undefined) s.budgetUsd = ask.budgetUsd;
+  if (s.createdWorktree && !s.branch && s.projectId) {
+    s.branch = w.projects.get(s.projectId)?.worktrees.find((x) => x.path === s.worktreePath)?.branch ?? "";
+    if (s.branch) w.publishThread(s);
+  }
   if (requestId) st.requests.set(key, { id: s.id, at: Date.now() });
-  w.publishThread(s);
   // The creator's wake (setup_run.go): a subscription to the new thread, kept with its other wakes.
   if (ask.notify) notifyCreator(w, by, s.id, ask.notifyGroup, ask.notifyRepeat);
   const facts = ask.backgroundSetup ? noFacts() : placedFacts(w, s, before, false);
@@ -633,8 +630,8 @@ function snoozeRequest(a: Args, now: Date): SnoozeReq {
   const unsnooze = bool(a, "clear");
   const save = bool(a, "save");
   const hasUntil = a.until !== undefined;
-  const pr = (a["until-pr"] ?? "").trim();
-  const plugin = (a["until-plugin"] ?? "").trim();
+  const pr = trimSpace(a["until-pr"] ?? "");
+  const plugin = trimSpace(a["until-plugin"] ?? "");
   let wake: Record<string, string> | undefined;
   try {
     wake = parseWakeArgs(a.arg ?? "");
@@ -701,7 +698,7 @@ const LIST_STATES: Record<string, ThreadState> = { starting: ThreadState.STARTIN
 
 /** pluginOwner. */
 function pluginOwner(name: string): string {
-  name = name.trim();
+  name = trimSpace(name);
   return name === "" ? "" : name === "*" ? "plugin:" : `plugin:${name}`;
 }
 
@@ -722,7 +719,7 @@ function listResponse(w: World, f: Parameters<typeof B.list>[1], caller: string)
 function runList(w: World, c: Ctx, a: Args): InvokeResult {
   const limit = Number(a.limit ?? "50");
   if (limit < 0) throw B.argError(`limit must be 0 (no limit) or more, not ${String(limit)}`);
-  let by = (a["created-by"] ?? "").trim();
+  let by = trimSpace(a["created-by"] ?? "");
   if (by && by !== "user") by = resolveId("thread", by, [...w.threads.keys()]);
   const f = {
     all: bool(a, "all"),
@@ -730,8 +727,8 @@ function runList(w: World, c: Ctx, a: Args): InvokeResult {
     includeRemoved: bool(a, "all"),
     status: LIST_STATUSES[a.status ?? ""] ?? ThreadStatus.UNSPECIFIED,
     state: LIST_STATES[a.state ?? ""] ?? ThreadState.UNSPECIFIED,
-    project: (a.project ?? "").trim(),
-    workspace: (a.workspace ?? "").trim(),
+    project: trimSpace(a.project ?? ""),
+    workspace: trimSpace(a.workspace ?? ""),
     labels: splitList(a.label),
     limit,
     owner: pluginOwner(a.plugin ?? ""),
@@ -1103,7 +1100,7 @@ export const commands: AreaCommands = (w) => {
     verb("thread.checkouts", {
       run: (c, a) => {
         // No id and no cwd: the active thread (the palette's, or a thread's own CLI).
-        const id = (a.id ?? "").trim() || (a.cwd ? "" : (c?.activeThreadId ?? ""));
+        const id = trimSpace(a.id ?? "") || (a.cwd ? "" : (c?.activeThreadId ?? ""));
         const m = create(ThreadCheckoutsResponseSchema, B.checkouts(w, id, a.cwd ?? ""));
         return out(result(formatCheckouts(m), toJsonString(ThreadCheckoutsResponseSchema, m)));
       },
@@ -1118,7 +1115,7 @@ export const commands: AreaCommands = (w) => {
       when: hasThread,
       run: (_c, a) => {
         for (const line of (a["add-dir"] ?? "").split("\n")) {
-          const d = line.trim();
+          const d = trimSpace(line);
           if (d && !d.startsWith("/") && !d.startsWith("~")) throw B.argError(`path "${d}" must be absolute`);
         }
         B.cleanSeed(a["system-prompt"] ?? "", [], a.prefix ?? "");
@@ -1165,7 +1162,7 @@ function storeWords(err: unknown): unknown {
 
 /** The store's Move: World.moveThread with the store's refusals and the facts of the placement. */
 async function storeMove(w: World, req: { id: string; project: string; workspace: string; worktree: string; newWorktree?: { base: string; branch: string }; checkoutMode: boolean }): Promise<{ s: MockThread; facts: CreateFacts; hints: string[]; message: string }> {
-  if (!req.project.trim() && !req.workspace.trim() && !req.worktree) throw B.invalidArgument("a project or a workspace to move the thread to is required");
+  if (!trimSpace(req.project) && !trimSpace(req.workspace) && !req.worktree) throw B.invalidArgument("a project or a workspace to move the thread to is required");
   if (req.newWorktree && req.checkoutMode) throw B.invalidArgument("a new worktree and the project's folder exclude each other");
   const s = w.thread(req.id);
   checkMove(w, s);
@@ -1198,7 +1195,7 @@ async function storeMove(w: World, req: { id: string; project: string; workspace
 /** thread.move's Run: moveRequest, the project-then-workspace retry, movedMessage. */
 async function moveThread(w: World, _c: Ctx, a: Args): Promise<{ t: Thread; message: string; hints: string[] }> {
   const req = { id: a.id ?? "", project: a.project ?? "", workspace: a.workspace ?? "", worktree: a.worktree ?? "", checkoutMode: false, newWorktree: undefined as { base: string; branch: string } | undefined };
-  const to = (a.to ?? "").trim();
+  const to = trimSpace(a.to ?? "");
   if (to) {
     if (req.project) throw B.argError("give the project once: as the positional place or as project");
     req.project = to;

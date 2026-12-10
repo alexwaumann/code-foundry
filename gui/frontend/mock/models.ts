@@ -18,10 +18,12 @@ const CLAUDE_ALIASES = ["default", "best", "opus", "sonnet", "haiku", "opusplan"
 
 /**
  * Whether a running Claude knows model (its set_model answers "Model 'x' not found" else): an
- * alias or a registry model, current or retired, with or without its "[1m]". The mock's
- * stand-in for Claude's own list, which the daemon does not hold.
+ * alias or a claude-* model id, with or without its "[1m]". The mock's stand-in for Claude's
+ * own list, which the daemon does not hold: the daemon passes any well-formed model to Claude
+ * (validateModelEffort), so a model outside the registry (claude-fable-5-2, an older
+ * claude-haiku-4-5) is Claude's to take, and only a name that is no Claude model is refused.
  */
 export function claudeKnows(model: string): boolean {
   const base = model.replace(/\[1m\]$/, "");
-  return CLAUDE_ALIASES.includes(base) || [...MODELS.map((m) => m.value), ...Object.keys(RETIRED_MODELS)].some((v) => v.replace(/\[1m\]$/, "") === base);
+  return CLAUDE_ALIASES.includes(base) || /^claude-[a-z0-9.-]+$/.test(base);
 }

@@ -12,6 +12,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { SlashCommandSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { CommandError } from "./errors";
+import { trimLeftSpace } from "./goStrings";
 
 export type SlashCommandInit = MessageInitShape<typeof SlashCommandSchema>;
 
@@ -57,11 +58,12 @@ const ALIASES: Readonly<Record<string, string>> = { reset: "clear", new: "clear"
  * command, or with an alias of one the thread does not offer as its own command (offers).
  */
 export function refuseSlashCommand(text: string, offers?: (name: string) => boolean): void {
-  const first = text.split(/\r?\n/).find((l) => l.trim() !== "") ?? "";
-  const m = /^\s*\/(\S+)/.exec(first);
-  if (!m?.[1]) return;
-  const alias = ALIASES[m[1]];
-  const name = alias && !offers?.(m[1]) ? alias : m[1];
+  // leadingSlashCommand: the first line after leading white space (unicode.IsSpace), up to the next.
+  const line = trimLeftSpace(text).split("\n")[0] ?? "";
+  const cmd = line.startsWith("/") ? (line.slice(1).split(/\p{White_Space}/u)[0] ?? "") : "";
+  if (!cmd) return;
+  const alias = ALIASES[cmd];
+  const name = alias && !offers?.(cmd) ? alias : cmd;
   const refusal = REFUSALS[name];
   if (refusal) throw new CommandError("invalid", refusal);
 }

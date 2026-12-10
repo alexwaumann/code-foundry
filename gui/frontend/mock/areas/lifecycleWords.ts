@@ -10,6 +10,7 @@ import { PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, Thr
 import type { InvokeOut } from "../gitops";
 import { CommandError } from "../errors";
 import { goQuote } from "../invoke";
+import { fields, trimSpace } from "../goStrings";
 
 /** plural: "1 thread", "2 threads". */
 export function plural(n: number, word: string): string {
@@ -581,7 +582,7 @@ function withReportAndCost(msg: string, r: RemovedThread): string {
   if (!st) out += "\nno report";
   else {
     out += `\nlast report: ${st}`;
-    const summary = r.reportSummary.split(/\s+/).filter(Boolean).join(" ");
+    const summary = fields(r.reportSummary).join(" ");
     if (summary) out += ` — ${summary}`;
     if (r.reportData) out += `\n${indentJson(r.reportData)}`;
   }
@@ -826,7 +827,7 @@ function parseSnoozeDate(s: string): Date | undefined {
 
 /** parseSnoozeUntil: until as an absolute time, for now in the local zone; throws the daemon's words. */
 export function parseSnoozeUntil(raw: string, now: Date): Date {
-  const input = raw.trim().toLowerCase();
+  const input = trimSpace(raw).toLowerCase();
   if (input === "") throw new Error(`invalid snooze time: empty; want ${SNOOZE_UNTIL_HELP}`);
   const day = (offset: number) => wallTime(now.getFullYear(), now.getMonth(), now.getDate() + offset, 9, 0);
   const daysUntil = (wd: number) => {
@@ -844,7 +845,7 @@ export function parseSnoozeUntil(raw: string, now: Date): Date {
       if (d <= 0) throw new Error(`invalid snooze time: duration ${goQuote(raw)} is not positive`);
       t = new Date(now.getTime() + d);
     } else {
-      const parsed = parseSnoozeDate(raw.trim());
+      const parsed = parseSnoozeDate(trimSpace(raw));
       if (!parsed) throw new Error(`invalid snooze time: ${goQuote(raw)}; want ${SNOOZE_UNTIL_HELP}`);
       t = parsed;
     }
@@ -868,14 +869,14 @@ export function formatSnoozeTime(t: Date, now: Date): string {
 export function parseWakeArgs(raw: string): Record<string, string> | undefined {
   let out: Record<string, string> | undefined;
   for (const l of raw.split("\n")) {
-    const line = l.trim();
+    const line = trimSpace(l);
     if (!line) continue;
     const eq = line.indexOf("=");
-    const k = eq < 0 ? "" : line.slice(0, eq).trim();
+    const k = eq < 0 ? "" : trimSpace(line.slice(0, eq));
     if (eq < 0 || !k) throw new CommandError("invalid", `${goQuote(line)} is not name=value`);
     if (out && k in out) throw new CommandError("invalid", `${k} given twice`);
     out ??= {};
-    out[k] = line.slice(eq + 1).trim();
+    out[k] = trimSpace(line.slice(eq + 1));
   }
   return out;
 }

@@ -29,6 +29,7 @@ import type { MockThread, World } from "../world";
 import { midTurn as midTurnOf } from "./lifecycleWords";
 import { resolveProject, resolveWorkspace } from "./projectRules";
 import { endArchive, unwatchForArchive } from "./conversation/subscriptions";
+import { trimSpace } from "../goStrings";
 
 type ThreadInit = MessageInitShape<typeof ThreadSchema>;
 type RemovedInit = MessageInitShape<typeof RemovedThreadSchema>;
@@ -236,7 +237,7 @@ export function list(w: World, f: Partial<ThreadFilter>): Listed {
   if (o.workspace) o.workspace = listWorkspace(w, o.workspace);
   if (o.archiveCascadeOf && o.descendantsOf) throw invalidArgument("descendants_of and archive_cascade_of are exclusive");
   const order = o.descendantsOf ? subtree(w, o.descendantsOf) : o.archiveCascadeOf ? cascade(w, o.archiveCascadeOf) : null;
-  const labels = (o.labels ?? []).map((l) => l.trim().toLowerCase()).filter(Boolean);
+  const labels = (o.labels ?? []).map((l) => trimSpace(l).toLowerCase()).filter(Boolean);
   const matches = (t: { archived: boolean; owner: string; resident: boolean; status?: ThreadStatus; state?: ThreadState; projectId: string; projectIds: string[]; workspaceId: string; createdBy: string; labels: string[] }) => {
     if (!o.all && !o.includeArchived && t.archived) return false;
     const owner = o.owner ?? "";
@@ -338,7 +339,7 @@ export function getThread(w: World, id: string, withDetail: boolean): ThreadInit
 
 /** cleanName: trimmed, one line, at most 200 characters. */
 export function cleanName(name: string): string {
-  const n = name.trim();
+  const n = trimSpace(name);
   if (!n) throw invalidArgument("name is empty");
   if (runeCount(n) > 200 || /[\n\r]/.test(n)) throw invalidArgument("name must be one line of at most 200 characters");
   return n;
@@ -366,7 +367,7 @@ export async function regenerateName(w: World, id: string): Promise<MockThread> 
   if (s.resident) throw precondition(`thread ${s.id} is the resident ${s.resident} thread; it cannot be renamed`);
   if (s.naming) throw precondition("the thread's name is already being regenerated");
   // threadNamingContext: a user message of the thread's own (not a subagent's, not a wake) with text.
-  const hasMessage = s.firstMessage !== null || w.logs.snapshotValue(s.id).items.some((it) => it.payload?.case === "userMessage" && !it.parentToolUseId && !it.payload.value.wakeTitle && (it.payload.value.text ?? "").trim() !== "");
+  const hasMessage = s.firstMessage !== null || w.logs.snapshotValue(s.id).items.some((it) => it.payload?.case === "userMessage" && !it.parentToolUseId && !it.payload.value.wakeTitle && trimSpace(it.payload.value.text ?? "") !== "");
   if (!hasMessage) throw precondition("nothing to name yet (the thread has no message)");
   const gen = w.generation;
   s.naming = true;
@@ -383,7 +384,7 @@ export async function regenerateName(w: World, id: string): Promise<MockThread> 
 
 /** Fork (manager.go): a new thread on the parent's conversation, named at once, in its places. */
 export function fork(w: World, id: string, name: string, at: string): MockThread {
-  const given = name.trim() ? cleanName(name) : "";
+  const given = trimSpace(name) ? cleanName(name) : "";
   const s = w.thread(id);
   refuseResident(s, "forked");
   const refused = setupRefusal(s, "forked");
@@ -612,7 +613,7 @@ function threadPullRequests(s: MockThread): string[] {
 
 /** ParsePullRequestTarget (subscriptions_pr.go over prlink_manual.go's ParsePullRequestLink): owner/name#123 or a GitHub URL, lower-cased. */
 function parsePrTarget(pr: string): string {
-  const t = pr.trim();
+  const t = trimSpace(pr);
   const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
   const name = "([A-Za-z0-9._-]{1,100})";
   const m = new RegExp(`^${owner}/${name}#([0-9]{1,9})$`).exec(t) ?? new RegExp(`^(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/pull/([0-9]{1,9})(?:[/?#].*)?$`).exec(t);
@@ -640,8 +641,8 @@ function snoozeTarget(s: MockThread, pr: string): string {
 
 /** SnoozeUntilEvent (snooze_event.go). */
 function snoozeUntilEvent(w: World, s: MockThread, ev: NonNullable<SnoozeAsk["event"]>, by: string): MockThread {
-  const pr = ev.pullRequest.trim();
-  const plugin = ev.plugin.trim();
+  const pr = trimSpace(ev.pullRequest);
+  const plugin = trimSpace(ev.plugin);
   if ((pr === "") === (plugin === "")) throw invalidArgument("give a pull request or a plugin's wake source to snooze until");
   if (plugin && ev.condition && ev.condition !== "fired") throw invalidArgument("a plugin's wake source ends a snooze when it fires; leave the condition out");
   if (pr && Object.keys(ev.args).length > 0) throw invalidArgument("args are for a plugin's wake source");
@@ -828,7 +829,7 @@ function refuseSetChange(w: World, s: MockThread): void {
 
 /** A project by id or name (workspace.ResolveProject), not found in the store's words. */
 function projectByRef(w: World, raw: string): string {
-  const ref = raw.trim();
+  const ref = trimSpace(raw);
   try {
     return resolveProject(w.projects.values(), ref).id;
   } catch (err) {
@@ -870,7 +871,7 @@ export function removeProject(w: World, id: string, ref: string): MockThread {
 
 /** SetWorkspace (set_workspace.go). */
 export function setWorkspace(w: World, id: string, ref: string): MockThread {
-  ref = ref.trim();
+  ref = trimSpace(ref);
   let wsId = "";
   if (ref) {
     const ws = w.workspaces.get(ref) ?? [...w.workspaces.values()].find((x) => x.name.toLowerCase() === ref.toLowerCase());
@@ -890,8 +891,8 @@ export function setWorkspace(w: World, id: string, ref: string): MockThread {
 /** Checkouts (checkouts.go): by id, or the thread a path is inside. */
 export function checkouts(w: World, id: string, cwd: string): MessageInitShape<typeof ThreadCheckoutsResponseSchema> {
   let s: MockThread | undefined;
-  if (id.trim()) {
-    s = w.thread(id.trim());
+  if (trimSpace(id)) {
+    s = w.thread(trimSpace(id));
   } else if (cwd) {
     if (!cwd.startsWith("/")) throw invalidArgument(`path "${cwd}" must be absolute`);
     const within = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
@@ -960,21 +961,21 @@ function slug(name: string): string {
   return s;
 }
 
-/** validateRef, roughly git check-ref-format. */
-function validRef(ref: string): boolean {
-  return ref !== "" && !/(^[-/.])|([/.]$)|\.\.|[\s~^:?*[\\]|@\{|\/\/|\.lock$/.test(ref);
+/** validateRef (newworktree.go): no leading "-", at most 250 bytes, no white space (unicode.IsSpace) or control character. */
+export function validRef(ref: string): boolean {
+  return ref === "" || !(ref.startsWith("-") || Buffer.byteLength(ref) > 250 || /[\p{White_Space}\p{Cc}]/u.test(ref));
 }
 
 /** The branch CheckPlacement names (newBranchChoice, existingBranchChoice, knownBranch). */
 function placementBranch(w: World, flag: string, gitIds: readonly string[]): { branch: string; known: boolean } {
-  flag = flag.trim();
+  flag = trimSpace(flag);
   if (!flag) return { branch: "", known: false };
   if (flag.includes("/")) {
-    if (!validRef(flag)) throw invalidArgument(`branch "${flag}"`);
+    if (!validRef(flag)) throw invalidArgument(`branch ${goQuote(flag)}`);
     return { branch: flag, known: true };
   }
   const hint = slug(flag);
-  if (!hint) throw invalidArgument(`branch "${flag}" has no ASCII letters or digits to make a branch name from; type the whole branch with a slash (for example feat/${flag}) to use it as written`);
+  if (!hint) throw invalidArgument(`branch ${goQuote(flag)} has no ASCII letters or digits to make a branch name from; type the whole branch with a slash (for example feat/${flag}) to use it as written`);
   const exists = validRef(flag) && gitIds.some((id) => {
     const p = w.projects.get(id);
     return p !== undefined && (p.worktrees.some((x) => x.branch === flag) || (p.branches ?? []).includes(flag));
@@ -1023,18 +1024,18 @@ export function branchType(named: string): string {
  * generated branch that is taken gets -2..-9; nothing usable is cf/<id>.
  */
 export function newBranchName(w: World, flag: string, named: string, id: string, projects: readonly { git?: boolean; worktrees: { branch: string }[]; branches?: string[]; id: string }[]): string {
-  flag = flag.trim();
+  flag = trimSpace(flag);
   const git = projects.filter((p) => p.git !== false);
   const has = (b: string) => git.some((p) => p.worktrees.some((x) => x.branch === b) || (p.branches ?? []).includes(b) || w.listRefs(p.id).refs.includes(`origin/${b}`));
   if (flag.includes("/")) {
-    if (flag.startsWith("-") || flag.length > 250 || /[\s\p{Cc}]/u.test(flag)) throw invalidArgument(`branch ${JSON.stringify(flag)}`);
+    if (!validRef(flag)) throw invalidArgument(`branch ${goQuote(flag)}`);
     return flag;
   }
   let hint = "";
   if (flag) {
     hint = slug(flag);
-    if (!hint) throw invalidArgument(`branch ${JSON.stringify(flag)} has no ASCII letters or digits to make a branch name from; type the whole branch with a slash (for example feat/${flag}) to use it as written`);
-    if (!/[\s\p{Cc}]/u.test(flag) && !flag.startsWith("-") && has(flag)) return flag;
+    if (!hint) throw invalidArgument(`branch ${goQuote(flag)} has no ASCII letters or digits to make a branch name from; type the whole branch with a slash (for example feat/${flag}) to use it as written`);
+    if (validRef(flag) && has(flag)) return flag;
   }
   const mode = w.settings.value("projects.branch_naming") || "semantic";
   const s = hint || named;
@@ -1057,7 +1058,7 @@ export function newBranchName(w: World, flag: string, named: string, id: string,
 export function checkPlacement(w: World, refs: readonly string[], branch: string, checkoutMode: boolean): MessageInitShape<typeof CheckPlacementResponseSchema> {
   const ids: string[] = [];
   for (const item of refs) {
-    const ref = (item.split(":")[0] ?? "").trim();
+    const ref = trimSpace(item.split(":")[0] ?? "");
     if (!ref) continue;
     const pid = projectByRef(w, ref);
     if (ids.includes(pid)) throw invalidArgument(`project ${ref} is listed twice`);
@@ -1111,7 +1112,7 @@ export function discardSetup(w: World, id: string): { json: string; queued: numb
 
 /** CleanLabel. */
 function cleanLabel(l: string): string {
-  l = l.trim().toLowerCase();
+  l = trimSpace(l).toLowerCase();
   if (!l || runeCount(l) > 40) throw invalidArgument(`label "${l}" must have 1 to 40 characters`);
   if (!/^[a-z0-9\-_./]+$/.test(l)) throw invalidArgument(`label "${l}" may only have lowercase letters, digits, -, _, . and /`);
   return l;
@@ -1126,7 +1127,7 @@ export function cleanLabels(labels: readonly string[]): string[] {
 
 /** CleanBrief. */
 export function cleanBrief(b: string): string {
-  b = b.trim();
+  b = trimSpace(b);
   if (b.includes("\0")) throw invalidArgument("brief contains a NUL byte");
   const n = runeCount(b);
   if (n > 500) throw invalidArgument(`brief is ${String(n)} characters; at most 500`);
@@ -1185,7 +1186,7 @@ export function cleanSeed(prompt: string, dirs: readonly string[], prefix: strin
   if (bytes(prompt) > 64 << 10) throw invalidArgument(`the system prompt append has ${String(bytes(prompt))} bytes (at most ${String(64 << 10)})`);
   if (bytes(prefix) > 256 << 10) throw invalidArgument(`the prefix has ${String(bytes(prefix))} bytes (at most ${String(256 << 10)})`);
   if (prompt.includes("\0") || prefix.includes("\0")) throw invalidArgument("the seed contains a NUL byte");
-  for (const d of dirs) if (d.trim() !== "" && !d.trim().startsWith("/")) throw invalidArgument(`add-dir ${goQuote(d.trim())} is not an absolute path`);
+  for (const d of dirs) if (trimSpace(d) !== "" && !trimSpace(d).startsWith("/")) throw invalidArgument(`add-dir ${goQuote(trimSpace(d))} is not an absolute path`);
 }
 
 export function reseed(w: World, id: string, prefix = ""): { s: MockThread; stopped: boolean } {
@@ -1227,7 +1228,7 @@ export function pullRequestOwner(w: World, id: string, slugs: readonly string[],
   for (let cur = id, hops = 0; ; hops++) {
     const t = w.threads.get(cur);
     if (!t) return id;
-    const l = t.linkedPullRequests.find((x) => x.number === n && slugs.some((sl) => sl.trim() !== "" && sl.trim().toLowerCase() === x.slug.toLowerCase()));
+    const l = t.linkedPullRequests.find((x) => x.number === n && slugs.some((sl) => trimSpace(sl) !== "" && trimSpace(sl).toLowerCase() === x.slug.toLowerCase()));
     if (!l) return id;
     if (!l.via) return cur;
     if (seen.has(l.via) || hops >= 8) return id;

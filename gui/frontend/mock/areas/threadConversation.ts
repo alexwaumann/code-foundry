@@ -24,6 +24,7 @@ import { stageCommands } from "./conversation/stage";
 import { usageCommands } from "./conversation/usage";
 import { listSubscriptions, subscriptionCommands, subscriptionIds, subscriptionRpcs } from "./conversation/subscriptions";
 import { waitCommands, waitRpc } from "./conversation/wait";
+import { trimSpace } from "../goStrings";
 
 export const commands: AreaCommands = (world) => {
   // Invoke resolves a subscription id's suffix against every thread's (resolve.go SubscriptionID).
@@ -83,7 +84,7 @@ export const threadService: AreaService<typeof ThreadService> = (world) => {
     // AddNote (internal/store/thread note.go): one line, at most 500 characters.
     addNote: (req) =>
       rpc(() => {
-        const text = oneLine(req.text, 500).trim();
+        const text = trimSpace(oneLine(req.text, 500));
         if (text === "") throw new ConnectError("invalid argument: a note needs text", Code.InvalidArgument);
         world.thread(req.threadId);
         return { item: world.logs.note(req.threadId, { text }) };

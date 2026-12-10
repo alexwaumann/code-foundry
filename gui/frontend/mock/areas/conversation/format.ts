@@ -9,6 +9,7 @@ import { MessageOrigin, MessageDelivery, ThreadRequestState, ToolCallStatus, typ
 import { CommandError } from "../../errors";
 import { goQuote } from "../../invoke";
 import { requestStateWord } from "../../thread";
+import { fields, trimSpace } from "../../goStrings";
 
 export type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
 export type PendingInit = MessageInitShape<typeof ThreadPendingRequestSchema>;
@@ -52,7 +53,7 @@ export function questionTexts(items: readonly ItemInit[], itemId: string): strin
 
 /** parseAnswers: a JSON object of question to label, or a bare label for exactly one question. */
 export function parseAnswers(answer: string, questions: string[]): Record<string, string> {
-  const a = answer.trim();
+  const a = trimSpace(answer);
   if (a === "") throw new CommandError("invalid", `this request is a question; give answer (questions: ${questions.join(" | ")})`);
   if (a.startsWith("{")) {
     let m: unknown;
@@ -112,7 +113,7 @@ export function pendingIds(pending: readonly PendingInit[]): string {
 export function requestWhat(it: ItemInit): string {
   const r = itemRequest(it);
   if (it.payload?.case === "question") return questionsOf(r?.inputJson)[0]?.question || "question";
-  return `${r?.displayName || r?.toolName || ""} ${r?.description || r?.title || ""}`.trim();
+  return trimSpace(`${r?.displayName || r?.toolName || ""} ${r?.description || r?.title || ""}`);
 }
 
 /** requestResolved: answered or cancelled. */
@@ -173,13 +174,13 @@ export function respondedBefore(items: readonly ItemInit[], pending: readonly Pe
 /** FormatThreadItems: a thread's items as a readable log, one entry per item. */
 export function formatThreadItems(threadId: string, items: readonly ItemInit[], full: boolean): string {
   const line = (raw: string): string => {
-    const s = raw.trim();
+    const s = trimSpace(raw);
     if (full) return s;
     const nl = s.indexOf("\n");
     let first = nl < 0 ? s : s.slice(0, nl);
     const rest = nl < 0 ? "" : s.slice(nl + 1);
     if (Array.from(first).length > 160) first = `${Array.from(first).slice(0, 160).join("")}…`;
-    else if (nl >= 0 && rest.trim() !== "") first += " …";
+    else if (nl >= 0 && trimSpace(rest) !== "") first += " …";
     return first;
   };
   const out: string[] = [];
@@ -197,7 +198,7 @@ export function formatThreadItems(threadId: string, items: readonly ItemInit[], 
         body = `${who}: ${line(u.text ?? "")}`;
         if (u.origin === MessageOrigin.WAKE) {
           body = `wake: ${line(u.wakeTitle ?? "")}`;
-          if (full && u.wakeJson) body += `\n${u.wakeJson.trim()}`;
+          if (full && u.wakeJson) body += `\n${trimSpace(u.wakeJson)}`;
         }
         if (u.resumeNote) body += `\n${indent}    ${line(u.resumeNote)}`;
         if (u.queued) body += " (queued)";
@@ -305,7 +306,7 @@ function compactInput(raw: string): string {
   } catch {
     // not JSON: as it is
   }
-  s = s.split(/\s+/).filter(Boolean).join(" ");
+  s = fields(s).join(" ");
   const bytes = Buffer.from(s, "utf8");
   if (bytes.length <= 600) return s;
   let cut = 600;
@@ -327,7 +328,7 @@ export function pendingLines(s: ThreadInit, items: readonly ItemInit[], pending:
       const hint = qs.length <= 1 ? '"<label>"' : `'${JSON.stringify(Object.fromEntries(qs.map((q) => q.question).sort(byGo).map((q) => [q, "<label>"]))).replaceAll("'", "'\\''")}'`;
       return `pending question ${p.requestId ?? ""}: ${described}; answer with: ${cmd} --answer ${hint}`;
     }
-    const what = `${p.toolName ?? ""} ${compactInput(req?.inputJson ?? "")}`.trim() || (p.summary ?? "");
+    const what = trimSpace(`${p.toolName ?? ""} ${compactInput(req?.inputJson ?? "")}`) || (p.summary ?? "");
     return `pending permission ${p.requestId ?? ""}: ${what}; answer with: ${cmd} allow (or deny --message "why")`;
   });
 }

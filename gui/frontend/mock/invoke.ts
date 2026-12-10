@@ -13,6 +13,7 @@ import { ArgType, CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/c
 import type { ArgDef } from "./command";
 import { CommandError } from "./errors";
 import { ID_KINDS, MIN_ID_SUFFIX, type DeclaredArg, type DeclaredCommand } from "./gen";
+import { trimSpace } from "./goStrings";
 import { HOME } from "./filesystem";
 
 /** command.Context's fields an arg can bind to (ArgSpec.Context). */
@@ -143,6 +144,8 @@ export function goQuote(s: string): string {
     else if (c === 0x0c) out += "\\f";
     else if (c === 0x0b) out += "\\v";
     else if (c < 0x20 || c === 0x7f) out += `\\x${c.toString(16).padStart(2, "0")}`;
+    // strconv.IsPrint: letters, marks, numbers, punctuation, symbols and the ASCII space; any other rune is escaped.
+    else if (c >= 0x80 && !/[\p{L}\p{M}\p{N}\p{P}\p{S}]/u.test(ch)) out += c > 0xffff ? `\\U${c.toString(16).padStart(8, "0")}` : `\\u${c.toString(16).padStart(4, "0")}`;
     else out += ch;
   }
   return `${out}"`;
@@ -284,7 +287,7 @@ export interface IdSources {
 /** needsResolve: v may be a suffix (long enough, and not a full id with the kind's prefix). */
 function needsResolve(kind: IdKind, v: string): boolean {
   const k = ID_KINDS[kind];
-  return k.prefix !== "" && v.length >= MIN_ID_SUFFIX && !v.startsWith(k.prefix);
+  return k.prefix !== "" && Buffer.byteLength(v) >= MIN_ID_SUFFIX && !v.startsWith(k.prefix);
 }
 
 /** ResolveID: the id itself when listed, else the one id ending in ref. */
@@ -337,7 +340,7 @@ export function resolveIds(command: string, specs: ArgDef[], declared: DeclaredC
     if (d?.idList && v !== "") {
       const ids = sources.list(kind);
       const out: string[] = [];
-      for (const ref of v.replaceAll("\n", ",").split(",").map((p) => p.trim()).filter(Boolean)) {
+      for (const ref of v.replaceAll("\n", ",").split(",").map((p) => trimSpace(p)).filter(Boolean)) {
         const full = ids && needsResolve(kind, ref) ? named(() => resolveRef(sources, kind, ref, ids)) : ref;
         if (!out.includes(full)) out.push(full);
       }
@@ -374,7 +377,7 @@ export function shortIdHint(specs: ArgDef[], declared: DeclaredCommand | undefin
     const v = args.values[s.name] ?? "";
     if (!kind) continue;
     const prefix = ID_KINDS[kind].prefix;
-    if (prefix === "" || !args.given.has(s.name) || v === "" || v.length >= MIN_ID_SUFFIX || v.startsWith(prefix)) continue;
+    if (prefix === "" || !args.given.has(s.name) || v === "" || Buffer.byteLength(v) >= MIN_ID_SUFFIX || v.startsWith(prefix)) continue;
     return ` (an id suffix needs at least ${String(MIN_ID_SUFFIX)} characters)`;
   }
   return "";
