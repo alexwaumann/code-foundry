@@ -23,7 +23,7 @@ import { prDetailCall } from "./prDetail";
 import { prTaskCommand, type PrThreadDeps } from "./prTask";
 import { prThreadCommands } from "./prThreads";
 import { sendMessage, sendNext } from "./areas/conversation/messages";
-import { firePlugin, pullRequestChanged, runFinished, subscribe } from "./areas/conversation/subscriptions";
+import { firePlugin, pluginWakesGone, pullRequestChanged, runFinished, subscribe } from "./areas/conversation/subscriptions";
 import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionCondition } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { GhWorld, ghEvent } from "./github";
@@ -1108,16 +1108,7 @@ export class World {
       withdrawAll: (source) => this.notifications.withdrawAll(source),
     },
     fireWake: (plugin, display, source, match, title, payload) => firePlugin(this, plugin, display, source, match, title, payload),
-    endWakes: (plugin, display, why) => {
-      let n = 0;
-      for (const t of this.threads.values()) {
-        const ev = t.snoozeEvent;
-        if (ev?.kind !== "plugin" || !ev.target.startsWith(`${plugin}/`)) continue;
-        this.endEventSnooze(t.id, `${display || plugin}: ${ev.title || ev.target.slice(plugin.length + 1)} can no longer fire (${why})`);
-        n++;
-      }
-      return n;
-    },
+    endWakes: (plugin, display, why) => pluginWakesGone(this, plugin, display, null, why),
   });
   /** The Skills marketplace (mock/skills.ts); the EventService skill source. */
   readonly skills = new MockSkills({
@@ -1241,6 +1232,9 @@ export class World {
   readonly update = new MockUpdater(
     (v) => this.events.publish({ source: EventSource.UPDATE, event: { event: { case: "update", value: v } } }),
     () => this.restartCost(),
+    () => {
+      this.restartDaemon();
+    },
   );
 
   /** The daemon's command.RestartCostOf over the threads (ActiveThread: archiveInterrupts). */
@@ -1258,11 +1252,43 @@ export class World {
     }
     return c;
   }
+  /**
+   * The GitHub notifications' reconcile (internal/daemon/github_notifications.go), its
+   * withdrawing half: each card of source "github" whose condition the dashboard shows gone
+   * goes (all of them with github.dashboards_enabled off; none while no viewer is known): its
+   * pull request merged or closed; a review request now in the reviewed or authored list, or
+   * a draft; a review-again now requested or the viewer's own; a changes-requested or
+   * conflict card now someone else's. The rules the mock's rows cannot say (review commits,
+   * mergeability, a list missing it) keep the card; the cards are the seeded ones.
+   */
+  private withdrawGitHubCards(): void {
+    const off = this.settings.value("github.dashboards_enabled") === "false";
+    const d = this.gh.dashboard;
+    if (!off && (!d.authenticated || !d.fetchedAt)) return;
+    type Row = (typeof d.authored)[number];
+    const by = (list: readonly Row[]) => new Map(list.map((p) => [`${p.repoSlug.toLowerCase()}#${String(p.number)}`, p]));
+    const [req, rev, auth, merged] = [by(d.reviewRequested), by(d.reviewed), by(d.authored), by(d.recentlyMerged)];
+    const closed = (k: string) => merged.has(k) || [req, rev, auth].some((m) => { const st = m.get(k)?.state; return st !== undefined && st !== PullRequestState.UNSPECIFIED && st !== PullRequestState.OPEN; });
+    for (const key of this.notifications.keys("github")) {
+      const m = /^pr\/(.+#\d+)\/(review-requested|review-again|changes-requested|conflict)$/.exec(key);
+      let gone = off || !m;
+      if (m) {
+        const [, k = "", kind] = m;
+        if (closed(k)) gone = true;
+        else if (kind === "review-requested") gone = req.has(k) ? req.get(k)?.draft === true : rev.has(k) || auth.has(k);
+        else if (kind === "review-again") gone = req.has(k) || auth.has(k);
+        else gone = !auth.has(k) && (req.has(k) || rev.has(k));
+      }
+      if (gone) this.notifications.withdrawActive("github", key);
+    }
+  }
+
   /** Phase 3a GitHub dashboards/activity and worktree details (mock/github.ts). */
   readonly gh = new GhWorld(
     (e) => {
       this.events.publish(ghEvent(e));
       if (e.event?.case === "dashboardUpdated" || e.event?.case === "branchPullRequestsUpdated") this.scheduleBranchLinks();
+      if (e.event?.case === "dashboardUpdated") this.withdrawGitHubCards();
       // startWakePullRequests: every PullRequestChanged goes to the thread store's subscriptions.
       if (e.event?.case === "pullRequestChanged") pullRequestChanged(this, e.event.value);
     },
@@ -3691,6 +3717,7 @@ export class World {
     // setStatus); its setup ended with Claude started, which is all a thread placed in an
     // existing checkout does (a caller that made worktrees passes its own).
     const s = this.addThread({ id, projectId, worktreePath: path, name: "", model, effort, state: ThreadState.STARTING, settleIn: 2, nameIn: 1, pendingName: `thread-${id}`, createdAt: now, claudeSessionId: "", setup: setupDone(now, now, [], false), ...status, ...extra });
+    this.logs.noCommandsYet(id);
     // provisional.go: a thread with a first message and no name is named from it at once, until the namer's title lands.
     const first = s.firstMessage;
     const cut = !s.name && first ? provisionalName(first.composerText, first.text) : "";
@@ -4111,6 +4138,7 @@ export class World {
       if (s.settleIn > 0 && --s.settleIn === 0) {
         if (s.state === ThreadState.STARTING) {
           s.state = ThreadState.CONNECTED;
+          this.logs.handshake(s.id);
           // A message waiting for the handshake keeps it busy (the reply follows below).
           if (s.onReady.length === 0 && !s.firstMessage) this.setStatus(s, ThreadStatus.IDLE);
           this.publishThread(s);
@@ -4202,6 +4230,8 @@ export class World {
   private tick(): void {
     this.seconds++;
     this.tickThreads();
+    // startAutoTidy: the daemon's auto-tidy runs every SnoozeCheckInterval (30 s); with both settings off (the default) it does nothing.
+    if (this.seconds % 30 === 0) this.autoTidy();
     for (const t of this.terms.values()) {
       if (t.state !== TerminalState.RUNNING) continue;
       t.tick++;
@@ -4479,10 +4509,17 @@ export class World {
   /**
    * A daemon restart as the GUI sees it: every shell is gone (the daemon prunes them) with
    * no `removed` events, and the event streams end, so the GUI reconnects and learns it
-   * from TerminalService.List. Threads and other terminals stay. The shells the layout
+   * from TerminalService.List. Threads stay, stopped; other terminals stay. The shells the layout
    * holds come back fresh (the daemon's termsave and layout_restore.go): see restoreShown.
    */
   restartDaemon(): void {
+    // runner.shutdown: every Claude process goes with the daemon; a turn running is
+    // interrupted, and the thread disconnects "daemon stopped".
+    for (const s of this.threads.values()) {
+      if (s.state === ThreadState.DISCONNECTED) continue;
+      this.logs.restartCut(s.id);
+      this.stopThread(s.id, "daemon stopped", 0);
+    }
     const saved: { id: string; shell: SavedShell }[] = [];
     for (const t of [...this.terms.values()]) {
       if (!isPanel(t.labels)) continue;
@@ -4492,6 +4529,8 @@ export class World {
     }
     this.actions.restart();
     this.searches.restarted();
+    // The updater starts again as a new daemon's does (from the install on disk).
+    this.update.comeBack();
     this.ember.endAll();
     // A new instance: a new epoch and numbering (the GUI reloads its schema), pid and uptime.
     this.events.restart();

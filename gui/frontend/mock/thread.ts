@@ -586,7 +586,29 @@ export class MockThreadLogs {
   /** ThreadService.SlashCommands: the running thread's list ([] when none). Throws for an unknown thread. */
   slashCommandsOf(id: string): SlashCommandInit[] {
     this.world.worktreeOf(id);
+    this.world.refuseTranscriptMissing(id); // a thread that cannot continue offers nothing
     return this.commandsOf(id);
+  }
+
+  /** A new thread's Claude has not answered initialize yet: it offers none (the daemon's nil list). */
+  noCommandsYet(id: string): void {
+    this.slash.set(id, []);
+  }
+
+  /**
+   * Claude answered initialize (runner.onSlashCommands): its list replaces the cached one,
+   * and a change (setSlashCommands) publishes the Watch's `commands` event.
+   */
+  handshake(id: string): void {
+    const next = slashCommandsFixture();
+    if (JSON.stringify(this.commandsOf(id)) === JSON.stringify(next)) {
+      this.slash.set(id, next);
+      return;
+    }
+    this.slash.set(id, next);
+    const l = this.log(id);
+    l.seq++;
+    this.publish(id, { event: { case: "commands", value: { threadId: id, seq: BigInt(l.seq), commands: next } } });
   }
 
   /** Whether the thread offers a slash command called name (the daemon's offersSlashCommand). */
@@ -1981,6 +2003,40 @@ export class MockThreadLogs {
       const who = name && name !== by ? `"${name}" (${by})` : by;
       l.resumeNote = `[code-foundry] Your previous turn was interrupted by thread ${who} through Code Foundry, not rejected by anyone; your last tool call may have run partially, so check its effects before repeating it.`;
     }
+  }
+
+  /**
+   * runner.shutdown: the daemon's stop cuts a running turn (busy, or asking the user). What
+   * it left open closes (closeUnfinished "the daemon stopped": streaming items end, running
+   * tool calls fail, its own requests are cancelled), the turn gets the daemon's turn end
+   * (process_ended, interrupted), and the next message carries the restart's resume note.
+   * The thread's own stop (World.stopThread) follows.
+   */
+  restartCut(id: string): void {
+    const l = this.log(id);
+    const own = l.pending.filter((p) => !p.fromThreadId);
+    if (this.world.statusOf(id) !== ThreadStatus.BUSY && own.length === 0) return;
+    const why = "the daemon stopped";
+    const now = timestampFromDate(new Date());
+    for (const x of [...l.items]) {
+      const p = x.payload;
+      const running = p?.case === "toolCall" && p.value.status === ToolCallStatus.RUNNING;
+      const asking = (p?.case === "permission" || p?.case === "question") && p.value.state === ThreadRequestState.PENDING && own.some((o) => o.itemId === x.id);
+      if (!x.streaming && !running && !asking) continue;
+      let payload = p;
+      if (running) payload = { case: "toolCall", value: { ...p.value, status: ToolCallStatus.ERROR, output: p.value.output || `Interrupted: ${why}.` } };
+      if (asking) payload = { case: p.case, value: { ...p.value, state: ThreadRequestState.CANCELLED, message: why } };
+      this.update(id, { ...x, streaming: false, updatedAt: now, payload } as ItemInit);
+    }
+    if (own.length > 0) this.setPending(id, l.pending.filter((p) => p.fromThreadId));
+    // closeOpenTurn: the turn opened by the first message after the last turn end.
+    const lastEnd = l.items.findLastIndex((x) => x.payload?.case === "turnEnd" && !x.parentToolUseId);
+    const opening = l.items.slice(lastEnd + 1).find((x) => x.payload?.case === "userMessage" && x.payload.value.delivery !== MessageDelivery.QUEUED);
+    if (opening) {
+      const started = opening.createdAt ? Number(opening.createdAt.seconds) * 1000 + Math.floor((opening.createdAt.nanos ?? 0) / 1e6) : Date.now();
+      this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "process_ended", interrupted: true, durationMs: BigInt(Math.max(0, Date.now() - started)) } }, { id: `turn-synth-${opening.id ?? ""}` }));
+    }
+    l.resumeNote = "[code-foundry] Your previous turn was stopped because the Code Foundry app restarted, not rejected by anyone; your last tool call may have run partially, so check its effects before repeating it.";
   }
 
   /** The newest permission or question item of request `requestId` (thread_respond_resolved.go requestItem). */

@@ -111,6 +111,8 @@ export class MockUpdater {
   failNext = "";
   /** Every download fails with this reason until cleared (a broken release asset). */
   failAlways = "";
+  /** The next install fails with this reason (cleared after use): the installer's error. */
+  failInstall = "";
   /** Download progress step interval. */
   stepMs = 250;
   relaunches = 0;
@@ -131,6 +133,10 @@ export class MockUpdater {
     private readonly publish: (e: UpdateEventInit) => number,
     /** What a restart cuts off (the daemon's command.RestartCostOf). */
     private readonly restartCost: () => RestartCost,
+    /** The daemon's Restart: the whole daemon goes down and a new one starts (World.restartDaemon, which calls comeBack), once the reply is out. */
+    private readonly restartDaemon: () => void = () => {
+      this.comeBack();
+    },
   ) {
     this.reset();
   }
@@ -146,6 +152,7 @@ export class MockUpdater {
     this.checkError = "";
     this.failNext = "";
     this.failAlways = "";
+    this.failInstall = "";
     this.stepMs = 250;
     this.relaunches = 0;
     this.restarts = 0;
@@ -364,6 +371,15 @@ export class MockUpdater {
     // Restart Now does not wait for a newer download: install the one staged.
     this.cancelReplace();
     const target = newer(this.staged, s.targetVersion) ? this.staged : s.targetVersion;
+    const reason = this.onDisk === target ? "" : this.failInstall;
+    this.failInstall = "";
+    if (reason) {
+      // Install: Failed with the installer's error, which is the answer (updateError: Unavailable).
+      this.moveTo(UpdateState.FAILED, target);
+      s.failureReason = reason;
+      this.emit();
+      throw new ConnectError(reason, Code.Unavailable);
+    }
     this.onDisk = target;
     this.staged = "";
     this.moveTo(UpdateState.INSTALLED, target);
@@ -417,7 +433,7 @@ export class MockUpdater {
    * from the install on disk. It installs nothing; a running download is cut off (the new
    * daemon downloads again at its first check) and one staged is noticed at start (applyDisk).
    */
-  private comeBack(): void {
+  comeBack(): void {
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
     this.cancelReplace();
@@ -432,24 +448,21 @@ export class MockUpdater {
   /** daemon.restart. */
   restart(): string {
     const n = this.restartCost();
-    this.comeBack();
+    setTimeout(this.restartDaemon, 0);
     return `restarting the daemon${cutOff(n)}; the next client starts the installed version`;
   }
 
   /** app.restart: installs a download first (a failed install restarts nothing), announces the restart, then restarts. */
   restartApp(): { message: string; json: string } {
     const target = this.downloadedTarget();
-    if (target) {
-      try {
-        this.install();
-      } catch (err) {
-        throw new CommandError(err instanceof CommandError ? err.kind : "unavailable", `install ${target}: failed_precondition: ${(err as Error).message}`);
-      }
-    }
+    // A failed install restarts nothing; its error is Install's own (commandError answers the
+    // connect error inside "install <v>: …").
+    if (target) this.install();
     const n = this.restartCost();
     const notified = this.requestRestart();
     this.restarts++;
-    this.comeBack();
+    // The daemon's Restart follows the reply.
+    setTimeout(this.restartDaemon, 0);
     let msg = `restarting Code Foundry${cutOff(n)}; the app relaunches once the daemon has stopped`;
     if (notified === 0) msg = `restarting the daemon${cutOff(n)}; no app window is connected (open it with \`code-foundry gui\`)`;
     if (target) msg = `installed ${target}; ${msg}`;
