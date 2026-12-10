@@ -33,6 +33,7 @@ import { retiredUsage } from "../usage";
 import type { MockThread, World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import * as B from "./lifecycleBackend";
+import { checkNotify, notifyCreator } from "./conversation/subscriptions";
 import {
   afterCount,
   archiveInterrupts,
@@ -362,6 +363,7 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
       }
     }
   }
+  checkNotify(w, ask.notify, ask.notifyGroup, by);
   const before = checkoutFacts(w);
   const out = await w.newThread(undefined, args);
   const id = (JSON.parse(out.resultJson) as { id: string }).id;
@@ -379,6 +381,8 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
   if (ask.budgetUsd !== undefined) s.budgetUsd = ask.budgetUsd;
   if (requestId) st.requests.set(key, { id: s.id, at: Date.now() });
   w.publishThread(s);
+  // The creator's wake (setup_run.go): a subscription to the new thread, kept with its other wakes.
+  if (ask.notify) notifyCreator(w, by, s.id, ask.notifyGroup, ask.notifyRepeat);
   const facts = ask.backgroundSetup ? noFacts() : placedFacts(w, s, before, dropped);
   const hints = !ask.backgroundSetup || s.worktreePath !== "" ? w.hintsFor(s) : [];
   return { s, reused: false, hints, facts, warnings: [] };

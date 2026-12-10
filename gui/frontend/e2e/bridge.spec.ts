@@ -243,6 +243,9 @@ test("a click in the card shows in the tab, and one in the tab in the card, with
 const NONCE = () => /[?&]cf-nonce=([^&]+)/.exec(location.search)?.[1] ?? "";
 
 /** The mock's thread.wait calls, each held until its caller aborts it (mock/bridge.ts). */
+const holdWaits = async (): Promise<void> => {
+  await fetch(`${mockUrl}/__mock/waits/hold?on=true`, { method: "POST" });
+};
 const mockWaitList = async (): Promise<unknown> => (await fetch(`${mockUrl}/__mock/waits`)).json();
 
 test("a frame led to another grant's page, or to its own without its nonce, has no bridge there", async ({ page }) => {
@@ -361,6 +364,8 @@ test("a File tab page with no thread is opaque: it cannot reach a thread's page 
 
 test("a run id already in flight is refused, and a page's cancel or reload aborts the daemon's wait", async ({ page }) => {
   await openBridgeThread(page);
+  // Held, so the waits stay open until the page's cancel or reload ends them.
+  await holdWaits();
   // Raw posts, as a page could send without the script (it reads its own nonce).
   const results = await doc(page)
     .locator("body")

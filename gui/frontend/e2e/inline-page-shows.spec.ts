@@ -50,12 +50,12 @@ async function toStart(page: Page): Promise<void> {
     .toBe(0);
 }
 
-/** ThreadService.ShowHtml on the mock, as `code-foundry view.inline` calls it. */
+/** ThreadService.ShowHtml on the mock, as `code-foundry view.inline --again` calls it: always a new card. */
 async function showHtml(path: string): Promise<void> {
   const res = await fetch(`${mockUrl}/codefoundry.v1.ThreadService/ShowHtml`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${MOCK_TOKEN}` },
-    body: JSON.stringify({ threadId: "s-r1", path, title: "" }),
+    body: JSON.stringify({ threadId: "s-r1", path, title: "", again: true }),
   });
   expect(res.ok).toBe(true);
 }

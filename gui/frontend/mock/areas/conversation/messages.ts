@@ -1,0 +1,406 @@
+/**
+ * Messages, requests and a thread's settings: thread.send, .compact, .interrupt, .respond,
+ * .message.cancel and .resend, .set-model, .set-mode and .set-effort, and their RPCs
+ * (internal/command/commands_thread.go, commands_thread_compact.go,
+ * commands_thread_message.go; internal/api/thread.go, thread_cancel.go).
+ */
+import { randomBytes } from "node:crypto";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { PermissionMode, ThreadSchema, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import {
+  ReplyMark,
+  ResendThreadMessageResponseSchema,
+  ThreadDecision,
+  ThreadItemSchema,
+  ThreadRelation,
+  type SendThreadMessageRequest,
+} from "../../../src/gen/codefoundry/v1/thread_pb";
+import { ThreadSubscriptionCondition, ThreadSubscriptionTarget } from "../../../src/gen/codefoundry/v1/thread_subscriptions_pb";
+import { verb, type CommandEntry } from "../../command";
+import { CommandError } from "../../errors";
+import { callerThread, givenArg, goQuote } from "../../invoke";
+import { MODELS } from "../../models";
+import { oneLine } from "../../thread";
+import type { WakeInit } from "../../wakes";
+import type { World } from "../../world";
+import { answeredLine, describeRequest, parseAnswers, pendingIds, questionTexts, requestItem, requestResolved, respondedBefore, stillPending, threadLabel, askingThread, type ItemInit } from "./format";
+import { result } from "./rpc";
+import { waitThread } from "./wait";
+
+const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
+
+/** A new subscription id: "sub-" and 12 hex digits. */
+export function newSubscriptionId(): string {
+  return `sub-${randomBytes(6).toString("hex")}`;
+}
+
+const REPLY_MARKS: Record<string, ReplyMark> = { wanted: ReplyMark.WANTED, none: ReplyMark.NONE };
+
+/** The conditions a thread's answer to a message meets (answerConditions). */
+const ANSWER_CONDITIONS = [ThreadSubscriptionCondition.SETTLED, ThreadSubscriptionCondition.IDLE, ThreadSubscriptionCondition.ATTENTION];
+
+/** answerSubscription: a subscription of thread by to thread id its answer meets; "" for none. */
+export function answerSubscription(world: World, by: string, id: string): string {
+  if (by === "" || by === id || !world.threads.has(by)) return "";
+  const sub = world.logs.listWakes(by).find((s) => s.target === ThreadSubscriptionTarget.THREAD && s.targetId === id && ANSWER_CONDITIONS.includes(s.condition ?? ThreadSubscriptionCondition.UNSPECIFIED));
+  return sub?.id ?? "";
+}
+
+/** sendNext: what the sender does next about message n to thread id. */
+export function sendNext(world: World, caller: string, id: string, n: bigint): string {
+  const sub = answerSubscription(world, caller, id);
+  if (sub) return `you are subscribed (${sub}): end your turn; it wakes you`;
+  return `wait with: code-foundry thread wait ${id} --after ${String(n)}`;
+}
+
+/** sentReply: what thread by is told after sending thread id the message #n marked `marked`. */
+function sentReply(world: World, by: string, id: string, marked: ReplyMark, n: bigint): string {
+  const sub = answerSubscription(world, by, id);
+  if (marked === ReplyMark.NONE) {
+    let out = "Delivered, no reply expected. You will not hear back, not even a confirmation, unless that thread needs something from you.";
+    if (sub) out += ` (Your subscription ${sub} to it still wakes you when its turn ends.)`;
+    return out;
+  }
+  if (!sub) return `Delivered, but no wake could be set up for its answer: wait with code-foundry thread wait ${id} --after ${String(n)}`;
+  return "Delivered. You will be woken when it answers; do not poll it.";
+}
+
+/** sentText (replies.go): a sent note's text. */
+function sentText(to: string, toName: string, rel: ThreadRelation, wanted: boolean): string {
+  let who = toName ? `${goQuote(oneLine(toName, 80))} (${to})` : to;
+  if (rel === ThreadRelation.LEAD) who = `your lead ${who}`;
+  else if (rel === ThreadRelation.WORKER) who = `your worker ${who}`;
+  return wanted ? `Asked ${who} · waiting for a reply` : `Told ${who} · no reply needed`;
+}
+
+/**
+ * ThreadService.Send: the store's Send (MockThreadLogs.send), then afterThreadSend for a
+ * message from another thread: the sender's note (not for a message to its own worker)
+ * and, for a wanted reply it is not told to skip, a reply-wait on the receiver.
+ */
+export function sendMessage(world: World, req: Pick<SendThreadMessageRequest, "threadId" | "text" | "attachments" | "composerText" | "byThreadId" | "noNotify" | "reply">): ItemInit {
+  const id = req.threadId;
+  const reply = req.reply === ReplyMark.WANTED ? "wanted" : req.reply === ReplyMark.NONE ? "none" : "";
+  const item = world.logs.send(id, req.text, req.attachments, req.composerText, { by: req.byThreadId, reply });
+  const by = req.byThreadId.trim();
+  const u = item.payload?.case === "userMessage" ? item.payload.value : undefined;
+  if (!by || by === id || !u?.reply || !world.threads.has(by)) return item;
+  // What the receiver is to the sender.
+  const rel = world.logs.relation(by, id);
+  const to = world.thread(id);
+  if (rel !== ThreadRelation.WORKER) {
+    world.logs.note(by, {
+      text: sentText(id, to.name, rel, u.reply === ReplyMark.WANTED),
+      sent: { toThreadId: id, toName: to.name, relation: rel, reply: u.reply, itemId: item.id ?? "", ordinal: item.ordinal ?? 0n },
+    });
+  }
+  if (u.reply === ReplyMark.WANTED && !req.noNotify && (item.ordinal ?? 0n) > 0n) {
+    const wakes = world.logs.listWakes(by);
+    const note = `waiting for its answer to your message #${String(item.ordinal ?? 0n)}`;
+    const same = wakes.find((s) => s.target === ThreadSubscriptionTarget.THREAD && s.targetId === id && s.condition === ThreadSubscriptionCondition.IDLE);
+    const row: WakeInit = same
+      ? { ...same, note }
+      : {
+          id: newSubscriptionId(),
+          subscriberThreadId: by,
+          target: ThreadSubscriptionTarget.THREAD,
+          targetId: id,
+          condition: ThreadSubscriptionCondition.IDLE,
+          createdAt: timestampFromDate(new Date()),
+          subscriberName: world.thread(by).name,
+          targetName: to.name,
+          targetStatus: "busy",
+          note,
+        };
+    world.logs.setWakes(by, same ? wakes.map((s) => (s === same ? row : s)) : [...wakes, row]);
+  }
+  return item;
+}
+
+/** model.Label: a listed model's label, else the value. */
+function modelLabel(value: string): string {
+  return MODELS.find((m) => m.value === value)?.label ?? value;
+}
+
+/** notRunning: no Claude process up. */
+function notRunning(world: World, id: string): boolean {
+  const st = world.thread(id).state;
+  return st === ThreadState.DISCONNECTED || st === ThreadState.CLOSING;
+}
+
+/** respondDecision: the RPC's decision as the store's words; the RPC refuses UNSPECIFIED. */
+function decisionWord(d: ThreadDecision): "allow" | "allow-session" | "deny" {
+  switch (d) {
+    case ThreadDecision.ALLOW:
+      return "allow";
+    case ThreadDecision.ALLOW_FOR_SESSION:
+      return "allow-session";
+    case ThreadDecision.DENY:
+      return "deny";
+  }
+  throw new ConnectError("a decision is required: allow, allow for session, or deny", Code.InvalidArgument);
+}
+
+/** The RPC's permission mode as thread.new's word; the store refuses any other. */
+function permissionWord(mode: PermissionMode): string {
+  switch (mode) {
+    case PermissionMode.SUPERVISED:
+      return "supervised";
+    case PermissionMode.ACCEPT_EDITS:
+      return "accept-edits";
+    case PermissionMode.AUTO:
+      return "auto";
+  }
+  throw new CommandError("invalid", `invalid argument: permission mode ${String(mode)} (want supervised, accept edits or auto)`);
+}
+
+/** messageItemID: ref's item id, or the item whose ordinal #N (or N) names. */
+function messageItemId(world: World, threadId: string, ref: string): string {
+  const r = ref.trim();
+  const m = /^#?([+-]?\d+)$/.exec(r);
+  const n = m ? Number(m[1]) : NaN;
+  if (!Number.isSafeInteger(n) || n <= 0) return r;
+  world.thread(threadId);
+  const it = world.logs.itemsOf(threadId).find((x) => x.ordinal === BigInt(n));
+  if (!it) throw new ConnectError(`thread ${threadId} has no message #${String(n)}`, Code.NotFound);
+  return it.id ?? "";
+}
+
+/** The thread as ThreadService answers it. */
+function threadOf(world: World, id: string) {
+  return world.threadMsg(world.thread(id));
+}
+
+export function messageCommands(world: World): CommandEntry[] {
+  const logs = world.logs;
+  return [
+    verb("thread.send", {
+      when: hasThread,
+      run: async (ctx, a) => {
+        const id = a.id ?? "";
+        const caller = askingThread(ctx, callerThread(ctx));
+        // notSelfSend: from inside a thread with no --id, the context default is the sender itself.
+        if (!ctx?.activeView && !givenArg(ctx, "id") && caller !== "" && id === caller) {
+          throw new CommandError("invalid", `not sending to the thread this runs in (${id}) without --id; name the thread the message is for with --id`);
+        }
+        const wait = a.wait === "true";
+        let limit = 0;
+        if (wait) limit = waitLimitOf(a.for ?? "");
+        const by = a.by || caller;
+        let reply = a.reply ?? "";
+        if (wait) {
+          if (reply === "none") throw new CommandError("invalid", "--wait waits for its answer, so it goes with --reply wanted (or none given), not none");
+          reply = "wanted";
+        }
+        const atts = (a.attachments ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+        logs.calls.push(`send ${id} ${a.text ?? ""}${atts.length > 0 ? ` [${atts.join(",")}]` : ""}`);
+        const item = sendMessage(world, {
+          threadId: id,
+          text: a.text ?? "",
+          attachments: atts,
+          composerText: a["composer-text"] ?? "",
+          byThreadId: by,
+          noNotify: a.notify === "false" || wait,
+          reply: REPLY_MARKS[reply] ?? ReplyMark.UNSPECIFIED,
+        });
+        let sent = `sent to thread ${id}`;
+        const n = item.ordinal ?? 0n;
+        if (n > 0n) sent += ` (#${String(n)})`;
+        const marked = item.payload?.case === "userMessage" ? (item.payload.value.reply ?? ReplyMark.UNSPECIFIED) : ReplyMark.UNSPECIFIED;
+        if (!wait && marked !== ReplyMark.UNSPECIFIED) sent += `. ${sentReply(world, by, id, marked, n)}`;
+        else if (!wait && n > 0n) sent += `; ${sendNext(world, caller, id, n)}`;
+        if (!wait) return result(sent, ThreadItemSchema, item);
+        return waitThread(world, { id, until: "settled", after: item.id ?? "", limitMs: limit, what: `${sent}; `, by }, undefined);
+      },
+    }),
+    verb("thread.compact", {
+      when: hasThread,
+      run: (ctx, a) => {
+        const id = a.id ?? "";
+        logs.calls.push(`compact ${id}`);
+        const item = logs.compact(id);
+        let msg = `compacting thread ${id}`;
+        const n = item.ordinal ?? 0n;
+        if (n > 0n) msg += ` (#${String(n)}); ${sendNext(world, askingThread(ctx, callerThread(ctx)), id, n)}`;
+        return result(msg, ThreadItemSchema, item);
+      },
+    }),
+    verb("thread.interrupt", {
+      when: hasThread,
+      run: (_ctx, a) => {
+        const id = a.id ?? "";
+        logs.calls.push(`interrupt ${id}`);
+        world.thread(id);
+        logs.interrupt(id, a.by ?? "");
+        return `interrupted thread ${id}`;
+      },
+    }),
+    verb("thread.message.cancel", {
+      when: hasThread,
+      run: (_ctx, a) => {
+        const id = a.id ?? "";
+        logs.calls.push(`cancel-message ${id} ${a.message ?? ""}`);
+        const it = logs.cancelMessage(id, messageItemId(world, id, a.message ?? ""));
+        const text = it.payload?.case === "userMessage" ? (it.payload.value.text ?? "") : "";
+        return result(`cancelled #${String(it.ordinal ?? 0n)} of thread ${id}; it said:\n${text}`, ThreadItemSchema, it);
+      },
+    }),
+    verb("thread.message.resend", {
+      when: hasThread,
+      run: (_ctx, a) => {
+        const id = a.id ?? "";
+        logs.calls.push(`resend-message ${id} ${a.message ?? ""}`);
+        const r = logs.resendMessage(id, messageItemId(world, id, a.message ?? ""));
+        let msg = `sent again to thread ${id} as #${String(r.item.ordinal ?? 0n)}`;
+        if (r.gone.length > 0) msg += `; without ${r.gone.join(", ")}: no longer staged`;
+        return result(msg, ResendThreadMessageResponseSchema, { item: r.item, goneAttachments: r.gone });
+      },
+    }),
+    verb("thread.respond", {
+      when: hasThread,
+      run: (_ctx, a) => {
+        const id = a.id ?? "";
+        const decision = (a.decision || "allow") as "allow" | "allow-session" | "deny";
+        const req = a.request ?? "";
+        const message = (a.message ?? "").trim();
+        logs.calls.push(`respond ${id} ${decision}${req ? ` ${req}` : ""}${a.answer ? ` answer=${a.answer}` : ""}${message ? ` message=${message}` : ""}`);
+        world.thread(id);
+        const items = logs.itemsOf(id);
+        const pendingList = logs.pendingOf(id);
+        const pending = pendingList.find((p) => req === "" || p.requestId === req);
+        if (!pending) {
+          // Nothing about the arguments is wrong: the command's own failure, exit 1.
+          if (req === "") throw new CommandError("unavailable", `thread ${id} has no pending request`, true);
+          const it = requestItem(items, req);
+          if (it && requestResolved(it)) {
+            const r = respondedBefore(items, pendingList, it, decision, a.answer ?? "");
+            return result(r.message, ThreadItemSchema, r.item);
+          }
+          throw new CommandError("invalid", `thread ${id} has no request ${req}${pendingIds(pendingList)}`);
+        }
+        let answers: Record<string, string> = {};
+        if (pending.question && decision !== "deny") answers = parseAnswers(a.answer ?? "", questionTexts(items, pending.itemId ?? ""));
+        const it = logs.respond(id, pending.requestId ?? "", decision, answers, message, a.interrupt === "true");
+        let line = `${pending.summary ?? ""}: ${describeRequest(it)}`;
+        if (it.payload?.case === "question" && Object.keys(it.payload.value.answers ?? {}).length > 0) line = answeredLine(it.payload.value.answers ?? {});
+        line += `; ${stillPending(logs.pendingOf(id), pending.requestId ?? "")}`;
+        return result(line, ThreadItemSchema, it);
+      },
+    }),
+    verb("thread.set-model", {
+      when: hasThread,
+      run: (_ctx, a) => {
+        const id = a.id ?? "";
+        logs.calls.push(`set-model ${id} ${a.model ?? ""}`);
+        logs.setModel(id, a.model ?? "");
+        const s = threadOf(world, id);
+        return result(`thread ${threadLabel(s)} uses ${modelLabel(s.model ?? "")}`, ThreadSchema, s);
+      },
+    }),
+    verb("thread.set-mode", {
+      when: hasThread,
+      run: (_ctx, a) => {
+        const id = a.id ?? "";
+        logs.calls.push(`set-mode ${id} ${a.permission ?? ""}`);
+        logs.setPermission(id, a.permission ?? "");
+        const s = threadOf(world, id);
+        return result(`thread ${threadLabel(s)} runs ${a.permission ?? ""}`, ThreadSchema, s);
+      },
+    }),
+    verb("thread.set-effort", {
+      when: hasThread,
+      run: (_ctx, a) => {
+        const id = a.id ?? "";
+        logs.calls.push(`set-effort ${id} ${a.effort ?? ""}`);
+        logs.setEffort(id, a.effort ?? "");
+        const s = threadOf(world, id);
+        const label = threadLabel(s);
+        let msg = `thread ${label} restarts with effort ${s.effort ?? ""}`;
+        if (s.effortPending && onTurn(world, id)) msg = `thread ${label} switches to effort ${s.effort ?? ""} after this turn`;
+        else if (notRunning(world, id)) msg = `thread ${label} uses effort ${s.effort ?? ""} from its next message`;
+        return result(msg, ThreadSchema, s);
+      },
+    }),
+  ];
+}
+
+/** onTurn: working, or asking within its turn. */
+function onTurn(world: World, id: string): boolean {
+  const s = world.thread(id);
+  if (s.status === ThreadStatus.BUSY) return true;
+  return s.status === ThreadStatus.NEEDS_ATTENTION && /^(permission|question)/.test(s.statusReason);
+}
+
+/** waitLimit: the for arg as milliseconds; refuses what is not a duration, or out of range. */
+export function waitLimitOf(raw: string): number {
+  const ms = parseGoDuration(raw.trim());
+  if (ms === undefined) throw new CommandError("invalid", `${goQuote(raw)} is not a duration (30s, 10m, 2h)`);
+  if (ms <= 0 || ms > 24 * 3600_000) throw new CommandError("invalid", `${formatGoDuration(ms)} is out of range: give more than 0 and at most 24h`);
+  return ms;
+}
+
+const UNITS: Record<string, number> = { ns: 1e-6, us: 1e-3, "µs": 1e-3, ms: 1, s: 1000, m: 60_000, h: 3600_000 };
+
+/** time.ParseDuration, in milliseconds; undefined when it does not parse. */
+export function parseGoDuration(s: string): number | undefined {
+  if (s === "0") return 0;
+  const m = /^([+-]?)((?:\d+(?:\.\d*)?|\.\d+)(?:ns|us|µs|ms|s|m|h))+$/.exec(s);
+  if (!m) return undefined;
+  let total = 0;
+  for (const part of s.replace(/^[+-]/, "").matchAll(/(\d+(?:\.\d*)?|\.\d+)(ns|us|µs|ms|s|m|h)/g)) total += Number(part[1]) * (UNITS[part[2] ?? ""] ?? 0);
+  return m[1] === "-" ? -total : total;
+}
+
+/** time.Duration.String for a whole number of milliseconds. */
+export function formatGoDuration(ms: number): string {
+  if (ms === 0) return "0s";
+  const neg = ms < 0;
+  let rest = Math.abs(ms);
+  if (rest < 1000) return `${neg ? "-" : ""}${String(rest)}ms`;
+  const h = Math.floor(rest / 3600_000);
+  rest -= h * 3600_000;
+  const m = Math.floor(rest / 60_000);
+  rest -= m * 60_000;
+  const sec = rest / 1000;
+  let out = "";
+  if (h > 0) out += `${String(h)}h`;
+  if (h > 0 || m > 0) out += `${String(m)}m`;
+  out += `${String(sec)}s`;
+  return (neg ? "-" : "") + out;
+}
+
+/** The ThreadService RPCs of messages, requests and settings. */
+export function messageRpcs(world: World) {
+  const logs = world.logs;
+  return {
+    send: (req: SendThreadMessageRequest) => ({ item: sendMessage(world, req) }),
+    compact: (req: { threadId: string }) => ({ item: logs.compact(req.threadId) }),
+    interrupt: (req: { threadId: string; byThreadId: string }) => {
+      logs.interrupt(req.threadId, req.byThreadId);
+      return {};
+    },
+    respond: (req: { threadId: string; requestId: string; decision: ThreadDecision; answers: Record<string, string>; message: string; interrupt: boolean }) => {
+      const decision = decisionWord(req.decision);
+      return { item: logs.respond(req.threadId, req.requestId, decision, req.answers, req.message, req.interrupt) };
+    },
+    cancelMessage: (req: { threadId: string; itemId: string }) => ({ item: logs.cancelMessage(req.threadId, req.itemId) }),
+    resendMessage: (req: { threadId: string; itemId: string }) => {
+      const r = logs.resendMessage(req.threadId, req.itemId);
+      return { item: r.item, goneAttachments: r.gone };
+    },
+    setModel: (req: { threadId: string; model: string }) => {
+      logs.setModel(req.threadId, req.model);
+      return { thread: threadOf(world, req.threadId) };
+    },
+    setPermissionMode: (req: { threadId: string; permissionMode: PermissionMode }) => {
+      logs.setPermission(req.threadId, permissionWord(req.permissionMode));
+      return { thread: threadOf(world, req.threadId) };
+    },
+    setEffort: (req: { threadId: string; effort: string }) => {
+      logs.setEffort(req.threadId, req.effort);
+      return { thread: threadOf(world, req.threadId) };
+    },
+  };
+}
+

@@ -17,11 +17,8 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { AgentRunStatus, type AgentRunSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadAgentStatus, ToolCallStatus, type ThreadAgentRunSchema, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
-import type { EmitResult } from "./emit";
-import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { launchShell, type ShellCall } from "./shells";
-import type { UiIntentInit } from "./world";
 
 export type AgentRunInit = MessageInitShape<typeof ThreadAgentRunSchema>;
 type AgentRunListInit = MessageInitShape<typeof AgentRunSchema>;
@@ -348,78 +345,3 @@ export type Command = {
   when: (ctx: UiContext | undefined) => boolean;
   run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
 };
-
-/** The thread.agents header's tail: " · N shell(s) in the background", "" for none. */
-function shellsNote(n: number): string {
-  if (n <= 0) return "";
-  return ` · ${String(n)} ${n === 1 ? "shell" : "shells"} in the background`;
-}
-
-/** thread.agents, thread.agent.open and thread.agent.up, like the daemon's. */
-export function agentsCommands(threads: AgentThreads, emit: (i: UiIntentInit) => EmitResult): Command[] {
-  const when = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId);
-  return [
-    {
-      cmd: {
-        name: "thread.agents", noPalette: true,
-        title: "Show Thread Agents",
-        category: "Thread",
-        description: "Print a thread's subagent runs in spawn order, foreground and background, nested ones under their parent.",
-        keybindings: [],
-        args: [{ name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" }],
-      },
-      when,
-      run: (ctx, a) => {
-        const id = a.id || ctx?.activeThreadId || "";
-        threads.calls.push(`agents ${id}`);
-        const runs = threads.agentsOf(id);
-        const shells = shellsNote(threads.shellsOf(id));
-        if (runs.length === 0) return Promise.resolve({ message: `no subagent runs in this thread${shells}`, resultJson: JSON.stringify({ threadId: id, agents: [] }) });
-        const c = agentCounts(runs);
-        return Promise.resolve({
-          message: `Agents: ${String(c.agentsRunning)} running (${String(c.backgroundAgentsRunning)} in the background) · ${String(runs.length)} this thread${shells}`,
-          resultJson: JSON.stringify({ threadId: id, agents: runs.map((r) => ({ id: r.id, description: r.description })) }),
-        });
-      },
-    },
-    {
-      cmd: {
-        name: "thread.agent.open", noPalette: true,
-        title: "Open Subagent",
-        category: "Thread",
-        description: "Show one of a thread's own subagent runs read-only in the GUI: its prompt, work log and report, under the thread.",
-        keybindings: [],
-        args: [
-          { name: "run", type: ArgType.STRING, required: true, description: "Agent run id (or its start)" },
-          { name: "id", type: ArgType.STRING, required: true, description: "Thread id" },
-        ],
-      },
-      when,
-      run: (ctx, a) => {
-        const id = a.id || ctx?.activeThreadId || "";
-        threads.calls.push(`agent open ${id} ${a.run ?? ""}`);
-        const runs = threads.agentsOf(id);
-        const ref = a.run ?? "";
-        const exact = runs.find((r) => r.id === ref);
-        const match = exact ? [exact] : runs.filter((r) => (r.id ?? "").startsWith(ref));
-        if (match.length !== 1) throw new CommandError(match.length === 0 ? "notfound" : "invalid", match.length === 0 ? `thread ${id} has no agent run "${ref}"` : `agent run "${ref}" is ambiguous`);
-        const run = match[0];
-        if ((run?.spawnDepth ?? 1) > 1) throw new CommandError("invalid", `agent run ${run?.id ?? ""} was spawned by another agent: only a thread's own runs open`);
-        return emit({ intent: { case: "showAgentRun", value: { threadId: id, runId: run?.id ?? "" } } }).cliResult(ctx);
-      },
-    },
-    {
-      cmd: {
-        name: "thread.agent.up",
-        title: "Back to Parent Thread",
-        category: "Thread",
-        description: "Leave the subagent view for the thread that ran the subagent.",
-        keybindings: ["escape"],
-        args: [],
-      },
-      // Like the daemon's: while the GUI shows a subagent (active view thread.agent), or from the CLI.
-      when: (ctx) => ctx?.activeView === "thread.agent" || !ctx?.activeView,
-      run: (ctx) => emit({ intent: { case: "showView", value: { name: "agent.up" } } }).cliResult(ctx),
-    },
-  ];
-}

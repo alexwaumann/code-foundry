@@ -36,11 +36,13 @@ import { sampleWakes, scriptWaiting, type WakeInit } from "./wakes";
 import { ANSWER, ANSWER_HEAD, ANSWER_STREAMING, EDIT_NEW, EDIT_OLD, EDIT_PATCH, FAIL_OUTPUT, GO_BLOCK, GREP_OUTPUT, MOCK_ATTACHMENT, PUSH, QUESTIONS } from "./threadScript";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import {
   MessageDelivery,
   MessageOrigin,
+  ReplyMark,
+  ThreadRelation,
   ThreadAgentStatus,
   ThreadItemDelta_Field,
   ThreadRequestState,
@@ -54,6 +56,7 @@ import { scriptAgents, type AgentRunInit } from "./agents";
 import { scriptEmberChat, scriptEmberLive } from "./emberChat";
 import type { WorkerCardScript } from "./workerCard";
 import { CommandError } from "./errors";
+import { goQuote } from "./invoke";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
 import { mcpFixture, type McpStatusInit } from "./mcp";
@@ -140,10 +143,126 @@ export interface ThreadWorld {
   recordCompaction(id: string, tokens: number): void;
   /** The thread's subagent runs changed: its thread's running counts follow (mock/agents.ts). */
   agentsChanged(id: string): void;
+  /** What the conversation's rules read of a thread; undefined for none. */
+  facts(id: string): ThreadFacts | undefined;
+  /** Whether thread `by` is above `id` in the creator chain (holds.go createdByLocked). */
+  createdByChain(id: string, by: string): boolean;
+  /**
+   * After a message went: the user's (or a /compact) unarchives and unsnoozes the thread, its
+   * creator's unarchives it (holds.go backToList).
+   */
+  backToList(id: string, rv: Revive): void;
+  /** Whether the attachment path is a staged one (in the attachments dir, not reaped), and its size. */
+  stagedSize(path: string): number | undefined;
   /** One of the user's themes as a theme card's file (mock/userThemes.ts), for the scripted theme state. */
   themeCard(id: string): ThemeItemInit["theme"];
   /** Puts a scheme's slot on a theme (the settings), as theme save --apply does. */
   setThemeSlot(scheme: "dark" | "light", id: string): void;
+}
+
+/** Who a message comes from, for what it may do to an archived or snoozed thread (holds.go revive). */
+export interface Revive {
+  user: boolean;
+  by: string;
+}
+
+/** A thread as the conversation's refusals read it. */
+export interface ThreadFacts {
+  name: string;
+  createdBy: string;
+  archived: boolean;
+  snoozed: boolean;
+  /** Its setup runs (Thread.SettingUp). */
+  settingUp: boolean;
+  /** Its setup runs in the background (the creator does not wait for it). */
+  setupBackground: boolean;
+  /** Its setup did not finish: running, failed or canceled (setupUnfinished). */
+  setupUnfinished: boolean;
+  setupError: string;
+  /** Its effort as recorded (the row's). */
+  effort: string;
+}
+
+/** thread.send's message: who sends it and what it asks (internal/store/thread Message). */
+export interface SendOpts {
+  /** The sending thread (SendThreadMessageRequest.by_thread_id); "" for the user. */
+  by?: string;
+  reply?: string;
+  noNotify?: boolean;
+  origin?: MessageOrigin;
+  /** A /compact: sent by the thread itself, left out of prompt history. */
+  compact?: boolean;
+}
+
+/** Thread.SettingUp's refusal, or the unfinished setup's (setup.go setupRefusal); "" for neither. */
+export function setupRefusal(id: string, f: ThreadFacts, doing: string): string {
+  if (f.settingUp) return `failed precondition: thread ${id} is still being set up; it cannot be ${doing} yet`;
+  if (f.setupUnfinished) return `failed precondition: thread ${id} did not finish its setup, so it cannot be ${doing}: ${f.setupError || "it was canceled"}; try its setup again first`;
+  return "";
+}
+
+/** Claude's effort levels (internal/store/thread Efforts). */
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+
+/** holds.go archivedRefusal: a thread asked to do what would unarchive a thread it did not create. */
+export function archivedRefusal(id: string, what: string): string {
+  return `failed precondition: thread ${id} is archived, and a thread cannot ${what}: only the user can unarchive it. Read it instead (code-foundry thread read ${id}), or, if it is needed, tell the user`;
+}
+
+/** filepath.Clean of an absolute path. */
+function cleanAbs(p: string): string {
+  const out: string[] = [];
+  for (const part of p.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") out.pop();
+    else out.push(part);
+  }
+  return `/${out.join("/")}`;
+}
+
+type RequestValue = Extract<NonNullable<MessageInitShape<typeof ThreadItemSchema>["payload"]>, { case: "permission" }>["value"];
+
+/** A request state as the store names it (items.go RequestState). */
+export function requestStateWord(state: ThreadRequestState): string {
+  switch (state) {
+    case ThreadRequestState.PENDING:
+      return "pending";
+    case ThreadRequestState.ALLOWED:
+      return "allowed";
+    case ThreadRequestState.DENIED:
+      return "denied";
+    case ThreadRequestState.CANCELLED:
+      return "cancelled";
+    default:
+      return "";
+  }
+}
+
+/** respond_resolved.go resolution: a resolved request's outcome in words. */
+export function resolution(r: RequestValue): string {
+  const state = requestStateWord(r.state ?? ThreadRequestState.UNSPECIFIED);
+  const answers = Object.entries(r.answers ?? {});
+  if (r.state === ThreadRequestState.ALLOWED && answers.length > 0) {
+    return `answered ${answers
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([q, a]) => `${goQuote(q)}: ${a}`)
+      .join("; ")}`;
+  }
+  let out = state;
+  if (r.decision && r.state !== ThreadRequestState.CANCELLED) out += ` (${r.decision})`;
+  if (r.message) out += `: ${r.message}`;
+  return out;
+}
+
+/** The most media one message sends inline (attachments.go MaxMessageMediaBytes). */
+const MAX_MESSAGE_MEDIA = 24 << 20;
+
+/** subscriptions_fire.go oneLine: whitespace runs as one space, at most max characters (cut with "…"). */
+export function oneLine(s: string, max: number): string {
+  const t = s.split(/\s+/).filter(Boolean).join(" ");
+  const r = Array.from(t);
+  if (r.length <= max) return t;
+  return `${r.slice(0, max - 1).join("").trim()}…`;
 }
 
 interface Log {
@@ -155,6 +274,14 @@ interface Log {
   watchers: number;
   /** thread.set-effort while on a turn: applied when it ends. */
   pendingEffort: string;
+  /** The effort the running Claude has (st.effort); "" until it started. */
+  runningEffort: string;
+  /** Ids the user cancelled (wasCancelled): a second cancel says so. */
+  cancelled: Set<string>;
+  /** An interrupt by another thread mid-turn: the next message starts with it (resumenote.go). */
+  resumeNote: string;
+  /** The last `subscriptions` list sent to watchers, as JSON: the next goes only when it differs. */
+  sentWakes: string;
 }
 
 /** The staged image the scripted first message refers to (MOCK_ATTACHMENT), a 48×32 PNG. */
@@ -243,13 +370,15 @@ export class MockThreadLogs {
   /** Running background shells per thread, oldest first (mock/shells.ts); absent: none. */
   private shells = new Map<string, ShellCall[]>();
   /** Every thread event, for the Watch streams. */
-  private readonly hub = new Hub<{ threadId: string; event: ThreadEventInit }>();
+  private readonly hub = new Hub<{ threadId: string; event?: ThreadEventInit; removed?: boolean }>();
   /** thread.* calls, for GET /__mock/thread/calls. */
   calls: string[] = [];
   /** Bumped by reset(): a scripted reply still sleeping from before stops. */
   private generation = 0;
   /** Threads whose /compact is running. */
   private readonly compacting = new Set<string>();
+  /** Threads whose Claude restarts (thread.restart, an effort change): a /compact waits. */
+  private readonly restarting = new Set<string>();
   /**
    * POST /__mock/thread/fail-turn[?subtype=…]: the next message's turn ends in error before
    * Claude writes any text (a turn_end with is_error and that subtype, default
@@ -291,7 +420,7 @@ export class MockThreadLogs {
   private log(id: string): Log {
     let l = this.logs.get(id);
     if (!l) {
-      l = { seq: 0, items: [], pending: [], nextOrdinal: 1, watchers: 0, pendingEffort: "" };
+      l = { seq: 0, items: [], pending: [], nextOrdinal: 1, watchers: 0, pendingEffort: "", runningEffort: "", cancelled: new Set(), resumeNote: "", sentWakes: "[]" };
       this.logs.set(id, l);
     }
     return l;
@@ -301,11 +430,21 @@ export class MockThreadLogs {
     this.hub.publish({ threadId: id, event });
   }
 
-  /** ListItems' snapshot. */
-  snapshotValue(id: string): { threadId: string; seq: bigint; items: ItemInit[]; pending: PendingInit[]; mcp?: McpStatusInit; commands: SlashCommandInit[]; agents: AgentRunInit[]; subscriptions: WakeInit[] } {
+  /** ListItems' snapshot; WatchThread's adds the subscriptions (itemsSnapshotToProto sets none). */
+  snapshotValue(id: string, withWakes = false): { threadId: string; seq: bigint; items: ItemInit[]; pending: PendingInit[]; mcp?: McpStatusInit; commands: SlashCommandInit[]; agents: AgentRunInit[]; subscriptions: WakeInit[] } {
     this.world.worktreeOf(id);
     const l = this.log(id);
-    return { threadId: id, seq: BigInt(l.seq), items: l.items, pending: l.pending, mcp: this.mcp.get(id), commands: this.slash.get(id) ?? [], agents: this.agents.get(id) ?? [], subscriptions: this.wakes.get(id) ?? [] };
+    return { threadId: id, seq: BigInt(l.seq), items: l.items, pending: l.pending, mcp: this.mcp.get(id), commands: this.slash.get(id) ?? [], agents: this.agents.get(id) ?? [], subscriptions: withWakes ? (this.wakes.get(id) ?? []) : [] };
+  }
+
+  /** The thread's items (no check), for the verbs that read them. */
+  itemsOf(id: string): readonly ItemInit[] {
+    return this.logs.get(id)?.items ?? [];
+  }
+
+  /** The thread's pending requests (no check). */
+  pendingOf(id: string): readonly PendingInit[] {
+    return this.logs.get(id)?.pending ?? [];
   }
 
   /** ListSubscriptions: the thread's, or every thread's for "". */
@@ -313,10 +452,17 @@ export class MockThreadLogs {
     return id ? (this.wakes.get(id) ?? []) : [...this.wakes.values()].flat();
   }
 
-  /** Replaces the thread's subscriptions and publishes the Watch's `subscriptions` event (the whole list, no seq). */
-  private setWakes(id: string, wakes: WakeInit[]): void {
+  /**
+   * Replaces the thread's subscriptions and publishes the Watch's `subscriptions` event (the
+   * whole list, no seq) when it differs from the one sent last, as the daemon's watch does.
+   */
+  setWakes(id: string, wakes: WakeInit[]): void {
     if (wakes.length > 0) this.wakes.set(id, wakes);
     else this.wakes.delete(id);
+    const l = this.log(id);
+    const json = JSON.stringify(wakes, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v));
+    if (json === l.sentWakes) return;
+    l.sentWakes = json;
     this.publish(id, { event: { case: "subscriptions", value: { threadId: id, subscriptions: wakes } } });
   }
 
@@ -447,7 +593,7 @@ export class MockThreadLogs {
 
   /** The Watch's first event. */
   snapshot(id: string): ThreadEventInit {
-    return { event: { case: "snapshot", value: this.snapshotValue(id) } };
+    return { event: { case: "snapshot", value: this.snapshotValue(id, true) } };
   }
 
   /** The EventService thread source's snapshot: pending requests of threads that have any. */
@@ -461,19 +607,36 @@ export class MockThreadLogs {
     return (this.logs.get(id)?.watchers ?? 0) > 0;
   }
 
-  /** ThreadService.WatchThread: the snapshot, then this thread's events; counts as a viewer while open. */
-  async *watch(id: string, signal: AbortSignal): AsyncGenerator<ThreadEventInit> {
+  /**
+   * ThreadService.WatchThread: the snapshot, then this thread's events; counts as a viewer
+   * while open. An unknown thread throws here, before any event (NotFound); a thread removed
+   * while watched ends the stream with NotFound (api/thread.go), via `removed`.
+   */
+  watch(id: string, signal: AbortSignal): AsyncGenerator<ThreadEventInit> {
     this.world.worktreeOf(id);
+    return this.watchLive(id, signal);
+  }
+
+  private async *watchLive(id: string, signal: AbortSignal): AsyncGenerator<ThreadEventInit> {
     const l = this.log(id);
     l.watchers++;
     this.seen(id);
     try {
       const live = this.hub.subscribe(signal);
       yield this.snapshot(id);
-      for await (const { threadId, event } of live) if (threadId === id) yield event;
+      for await (const { threadId, event, removed } of live) {
+        if (threadId !== id) continue;
+        if (removed) throw new ConnectError(`thread not found: thread ${id} was removed`, Code.NotFound);
+        if (event) yield event;
+      }
     } finally {
       l.watchers--;
     }
+  }
+
+  /** The thread was removed: its open watches end with NotFound, its log goes. */
+  removed(id: string): void {
+    this.hub.publish({ threadId: id, removed: true });
   }
 
   /**
@@ -505,8 +668,11 @@ export class MockThreadLogs {
     const l = this.log(id);
     const { at, until, ...rest } = over;
     const created = at ?? new Date();
+    // Consecutive, like the daemon's (items.go nextOrd++): `#N` counts items.
     const n = l.nextOrdinal++;
-    return { id: `${id}-i${String(n)}`, ordinal: BigInt(n * 10), createdAt: timestampFromDate(created), updatedAt: timestampFromDate(until ?? created), payload, ...rest } as ItemInit;
+    // Every message that is not a wake is the user's origin, as the daemon sends it (MESSAGE_ORIGIN_USER).
+    const p = payload?.case === "userMessage" && !payload.value.origin ? { case: "userMessage" as const, value: { ...payload.value, origin: MessageOrigin.USER } } : payload;
+    return { id: `${id}-i${String(n)}`, ordinal: BigInt(n), createdAt: timestampFromDate(created), updatedAt: timestampFromDate(until ?? created), payload: p, ...rest } as ItemInit;
   }
 
   private append(id: string, it: ItemInit): ItemInit {
@@ -639,7 +805,8 @@ export class MockThreadLogs {
 
   /** The restart with the new effort is done: the timeline says so, the flag clears. */
   private applyEffort(id: string, effort: string): void {
-    this.append(id, this.item(id, { case: "commandOutput", value: { text: `Set effort to ${effort}` } }));
+    this.append(id, this.item(id, { case: "commandOutput", value: { text: `Set effort to ${effort || "Claude's default"}` } }));
+    this.log(id).runningEffort = effort;
     this.world.setEffort(id, effort, false);
   }
 
@@ -655,7 +822,9 @@ export class MockThreadLogs {
       this.finish(id, { interrupted: true });
     }
     const gen = this.generation;
+    this.restarting.add(id);
     setTimeout(() => {
+      this.restarting.delete(id);
       if (gen === this.generation) this.append(id, this.item(id, { case: "commandOutput", value: { text: "Restarted Claude" } }));
     }, 300);
   }
@@ -666,27 +835,63 @@ export class MockThreadLogs {
   }
 
   /**
-   * thread.set-effort: at once when idle (after a short "restart"), else when the turn ends.
-   * A stopped thread just keeps it for its next start, like the daemon (nothing restarts).
+   * thread.set-effort / ThreadService.SetEffort (effort.go): an effort that is not one of
+   * Claude's is refused, and so is a thread whose setup runs. A stopped thread only keeps it
+   * for its next start. A running one restarts with it once idle (after a short "restart":
+   * "Set effort to …"), or when its turn ends; an effort the running Claude has already
+   * changes nothing (no pending flag, no restart).
    */
   setEffort(id: string, effort: string): "after-turn" | "restart" | "next-message" {
+    if (!EFFORTS.includes(effort)) throw new CommandError("invalid", `invalid argument: effort ${goQuote(effort)} (want one of ${EFFORTS.join(", ")})`);
+    this.world.worktreeOf(id);
+    const f = this.world.facts(id);
+    if (f?.settingUp) throw new CommandError("unavailable", setupRefusal(id, f, "given an effort change"));
     if (!this.world.isConnected(id)) {
       this.world.setEffort(id, effort, false);
       return "next-message";
     }
     const l = this.log(id);
+    l.runningEffort ||= f?.effort ?? "";
     const status = this.world.statusOf(id);
     const onTurn = status === ThreadStatus.BUSY || l.pending.length > 0;
-    this.world.setEffort(id, effort, true);
+    const pending = effort !== l.runningEffort;
+    this.world.setEffort(id, effort, pending);
+    if (!pending) {
+      l.pendingEffort = "";
+      return onTurn ? "after-turn" : "restart";
+    }
     if (onTurn) {
       l.pendingEffort = effort;
       return "after-turn";
     }
     const gen = this.generation;
+    this.restarting.add(id);
     setTimeout(() => {
+      this.restarting.delete(id);
       if (gen === this.generation) this.applyEffort(id, effort);
     }, 300);
     return "restart";
+  }
+
+  /**
+   * ThreadService.SetModel (conversation.go SetModel): a model is required and must look
+   * like one (validateModelEffort); a thread whose setup runs refuses.
+   */
+  setModel(id: string, model: string): void {
+    if (model === "") throw new CommandError("invalid", "invalid argument: a model is required");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._\-[\]]{0,79}$/.test(model)) throw new CommandError("invalid", `invalid argument: model ${goQuote(model)}`);
+    this.world.worktreeOf(id);
+    const f = this.world.facts(id);
+    if (f?.settingUp) throw new CommandError("unavailable", setupRefusal(id, f, "given a model change"));
+    this.world.setModel(id, model);
+  }
+
+  /** ThreadService.SetPermissionMode: supervised, accept-edits or auto (thread.new's words); a thread whose setup runs refuses. */
+  setPermission(id: string, permission: string): void {
+    this.world.worktreeOf(id);
+    const f = this.world.facts(id);
+    if (f?.settingUp) throw new CommandError("unavailable", setupRefusal(id, f, "given a permission mode change"));
+    this.world.setPermission(id, permission);
   }
 
   /**
@@ -701,7 +906,18 @@ export class MockThreadLogs {
     if (!item) throw new Error(`thread ${id} has no passed-up question`);
     l.pending = [{ requestId: PASSUP_REQUEST, itemId: item.id ?? "", question: true, toolName: "AskUserQuestion", summary: `From ${w.name}: ${PASSUP_QUESTION}`, fromThreadId: w.id }];
     this.world.passUp(id, `question: From ${w.name}: ${PASSUP_QUESTION}`);
-    this.source({ event: { case: "pending", value: { threadId: id, seq: BigInt(l.seq), pending: l.pending } } });
+    this.setPending(id, l.pending);
+  }
+
+  /**
+   * A worker's request passed up to lead `id` (thread.pass-up, mock/areas/conversation/metadata.ts):
+   * the item on the lead, its pending entry with from_thread_id, the lead's status the request.
+   */
+  passUpTo(id: string, payload: ItemInit["payload"], pending: { requestId: string; question: boolean; toolName: string; summary: string; fromThreadId: string }, reason: string): ItemInit {
+    const it = this.append(id, this.item(id, payload));
+    this.world.passUp(id, reason);
+    this.setPending(id, [...this.log(id).pending, { ...pending, itemId: it.id ?? "" }]);
+    return it;
   }
 
   /**
@@ -715,7 +931,7 @@ export class MockThreadLogs {
     if (!item) throw new Error(`thread ${id} has no passed-up permission prompt`);
     l.pending = [{ requestId: p.request, itemId: item.id ?? "", question: false, toolName: "Bash", summary: PASSUP_PERMISSION_SUMMARY, fromThreadId: p.worker.id }];
     this.world.passUp(id, `permission: ${PASSUP_PERMISSION_SUMMARY}`);
-    this.source({ event: { case: "pending", value: { threadId: id, seq: BigInt(l.seq), pending: l.pending } } });
+    this.setPending(id, l.pending);
   }
 
   /** respond for a passed-up permission prompt: as the daemon (passup.go answerPassUp, passup_permission.go). */
@@ -773,26 +989,37 @@ export class MockThreadLogs {
   }
 
   /**
-   * ThreadService.Respond / thread.respond: resolves the request (the oldest pending one when
-   * requestId is empty). Once nothing is pending, the turn carries on: an allowed tool
-   * finishes, Claude streams a short reply to what was decided, and the turn ends.
+   * ThreadService.Respond / thread.respond (conversation.go Respond): resolves request
+   * `requestId`. A worker's request passed up to the user is answered whatever the lead's
+   * state; else a thread that is not running has none pending (FailedPrecondition), and a
+   * request no longer pending is NotFound, both naming how it was resolved. Once nothing is
+   * pending, the turn carries on: an allowed tool finishes, Claude streams a short reply to
+   * what was decided, and the turn ends. A deny with `interrupt` holds the user's queued
+   * messages and stops the turn instead.
    */
-  respond(id: string, requestId: string, decision: "allow" | "allow-session" | "deny", answers: Record<string, string>, message: string): ItemInit {
+  respond(id: string, requestId: string, decision: "allow" | "allow-session" | "deny", answers: Record<string, string>, message: string, interrupt = false): ItemInit {
+    if (requestId === "") throw new CommandError("invalid", "invalid argument: a request id is required");
+    this.world.worktreeOf(id);
     const l = this.log(id);
-    const p = requestId ? l.pending.find((x) => x.requestId === requestId) : l.pending[0];
-    if (!p) throw new CommandError("notfound", requestId ? `no pending request ${requestId} on thread ${id}` : `thread ${id} has no pending request`);
+    const p = l.pending.find((x) => x.requestId === requestId);
+    if (!p?.fromThreadId) {
+      if (!this.world.isConnected(id) && !this.world.isStarting(id)) throw this.notPending("unavailable", id, requestId, ": Claude is not running");
+      if (!p) throw this.notPending("notfound", id, requestId, "");
+    }
     const req = l.items.find((x) => x.id === p.itemId);
-    if (req?.payload?.case !== "permission" && req?.payload?.case !== "question") throw new Error(`request ${p.requestId ?? ""} has no item`);
+    if (req?.payload?.case !== "permission" && req?.payload?.case !== "question") throw new CommandError("notfound", `thread not found: request ${requestId} has no item`);
     const r = req.payload.value;
     const isQuestion = req.payload.case === "question";
     const deny = decision === "deny";
     if (isQuestion && !deny) {
       const qs = (JSON.parse(r.inputJson ?? "{}") as { questions?: { question: string }[] }).questions ?? [];
       const missing = qs.find((q) => !(answers[q.question] ?? "").trim());
-      if (missing) throw new Error(`no answer for question "${missing.question}"`);
+      if (missing) throw new CommandError("invalid", `invalid argument: no answer for question ${goQuote(missing.question)}`);
     }
     if (isQuestion && r.passedUp) return this.answerPassUp(id, p, req, deny, answers);
     if (r.passedUp) return this.answerPassUpPermission(id, p, req, decision, message);
+    // A deny that stops the turn stops like Interrupt: the user's queued messages are held (cancel.go).
+    if (deny && interrupt) this.dropQueued(id);
     const resolved = {
       ...req,
       updatedAt: timestampFromDate(new Date()),
@@ -823,6 +1050,11 @@ export class MockThreadLogs {
     }
     const rest = l.pending.filter((x) => x.requestId !== p.requestId);
     this.setPending(id, rest);
+    if (deny && interrupt) {
+      this.generation++;
+      this.finish(id, { interrupted: true });
+      return resolved;
+    }
     const next = rest[0];
     if (next) {
       this.world.setStatus(id, ThreadStatus.NEEDS_ATTENTION, `${next.question ? "question" : "permission"}: ${next.summary ?? ""}`);
@@ -1479,7 +1711,7 @@ export class MockThreadLogs {
     for (const src of turn ? src0.slice(0, turn.end + 1) : src0) {
       if (src.streaming) continue;
       const it = structuredClone(src);
-      it.ordinal = BigInt(l.nextOrdinal++ * 10);
+      it.ordinal = BigInt(l.nextOrdinal++);
       const p = it.payload;
       if (p?.case === "toolCall" && p.value.status === ToolCallStatus.RUNNING) {
         p.value.status = ToolCallStatus.ERROR;
@@ -1519,16 +1751,58 @@ export class MockThreadLogs {
   }
 
   /**
-   * ThreadService.ShowHtml (code-foundry view.inline; docs/notes/inline-html.md): an html
-   * item at the end of the log, its path relative to the thread's cwd when inside it, unless
-   * that cwd is home (a thread of no project: absolute reads as `~/…`). Only the extension is
-   * checked here (the daemon also wants a file under home or the pages root).
+   * ThreadService.ShowHtml (code-foundry view.inline; internal/store/thread html.go): the
+   * path must be absolute, a .html or .htm file under home (the pages root is in it here),
+   * there and not a directory; it is kept relative to the thread's cwd when inside it,
+   * unless that cwd is home (a thread of no project: absolute reads as `~/…`). Unless
+   * `again`, a card of the same page since the user's last message (with `panel`, anywhere)
+   * is reused, its title changed in place, instead of a new card; a new card names an older
+   * one of the page in `earlier`.
    */
-  showHtml(id: string, path: string, title: string): ItemInit {
-    if (!/\.html?$/i.test(path)) throw new CommandError("invalid", `${path} is not an .html or .htm file`);
-    const cwd = this.world.worktreeOf(id);
-    const rel = cwd && cwd !== HOME && path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path;
-    return this.append(id, this.item(id, { case: "html", value: { path: rel, title, baseDir: cwd } }));
+  showHtml(id: string, path: string, title: string, o: { again?: boolean; panel?: boolean }, fileAt: (abs: string) => "file" | "dir" | undefined): { item: ItemInit; reused: boolean; earlier: string } {
+    const cwd = this.world.worktreeOf(id) || HOME;
+    if (path === "" || !path.startsWith("/")) throw new CommandError("invalid", `invalid argument: path ${goQuote(path)} is not an absolute path`);
+    const abs = cleanAbs(path);
+    if (!/\.html?$/i.test(abs)) throw new CommandError("invalid", `invalid argument: ${abs} is not an .html or .htm file: view.inline shows pages; view.open.file shows any other file in a tab`);
+    if (abs !== HOME && !abs.startsWith(`${HOME}/`)) {
+      throw new CommandError(
+        "invalid",
+        `invalid argument: ${abs} is outside your home directory, and a page shown inline must be under it: write it to your pages directory ($CODE_FOUNDRY_PAGES) or elsewhere under home, or show it without the bridge in a tab with view.open.file`,
+      );
+    }
+    const at = fileAt(abs);
+    if (at === undefined) throw new CommandError("notfound", `no file at ${abs}`);
+    if (at === "dir") throw new CommandError("invalid", `invalid argument: ${abs} is a directory, not a file: show a page in it by its own path`);
+    const t = title.trim();
+    const l = this.log(id);
+    const absOf = (it: ItemInit): string => {
+      const v = it.payload?.case === "html" ? it.payload.value : undefined;
+      const p = v?.path ?? "";
+      return p.startsWith("/") ? p : cleanAbs(`${v?.baseDir ?? ""}/${p}`);
+    };
+    // htmlItems: newest first, since the user's last message unless anywhere.
+    const shown = (anywhere: boolean): ItemInit | undefined => {
+      for (let i = l.items.length - 1; i >= 0; i--) {
+        const it = l.items[i];
+        if (!it) continue;
+        const u = it.payload?.case === "userMessage" ? it.payload.value : undefined;
+        if (!anywhere && u && !u.queued && u.delivery !== MessageDelivery.QUEUED && u.delivery !== MessageDelivery.UNSENT) return undefined;
+        if (it.payload?.case === "html" && absOf(it) === abs) return it;
+      }
+      return undefined;
+    };
+    const prev = shown(o.panel === true);
+    if (prev && !o.again && prev.payload?.case === "html") {
+      if (t && t !== prev.payload.value.title) {
+        const changed = { ...prev, payload: { case: "html", value: { ...prev.payload.value, title: t } } } as ItemInit;
+        this.update(id, changed);
+        return { item: changed, reused: true, earlier: "" };
+      }
+      return { item: prev, reused: true, earlier: "" };
+    }
+    const earlier = shown(true)?.id ?? "";
+    const rel = cwd !== HOME && abs.startsWith(`${cwd}/`) ? abs.slice(cwd.length + 1) : abs;
+    return { item: this.append(id, this.item(id, { case: "html", value: { path: rel, title: t, baseDir: cwd } })), reused: false, earlier };
   }
 
   /**
@@ -1547,38 +1821,150 @@ export class MockThreadLogs {
   }
 
   /**
-   * thread.send: the user message at once, then a short streamed reply and the turn's end.
-   * A stopped thread starts first, like the daemon's Send: the reply waits for Claude.
-   * Sent while a turn runs it is a steer, like the daemon's (docs/notes/steer-segments.md):
-   * the message lands queued, and Claude reads it 600ms later (or when POST
-   * /__mock/thread/steer?do=read says, after do=hold): the text streaming at that moment
-   * completes, the message is placed after the newest item that is not queued and marked
-   * read, and Claude replies to it in the same turn (or, once the turn ended, as the next).
+   * thread.send / ThreadService.Send (internal/store/thread conversation.go Send): the
+   * message at once, then a short streamed reply and the turn's end. Refused, in the
+   * daemon's order, for an unknown or missing reply mark from another thread, an archived
+   * thread the sender may not unarchive, a setup that does not take it, a transcript that
+   * is gone, a slash command the app replaces, an attachment that is not staged (or more
+   * than 24 MiB of them), an empty message and a NUL byte. A stopped thread starts first,
+   * like the daemon's Send: the reply waits for Claude. Sent while a turn runs it is a
+   * steer (docs/notes/steer-segments.md): the message lands queued, and Claude reads it
+   * 600ms later (or when POST /__mock/thread/steer?do=read says, after do=hold): the text
+   * streaming at that moment completes, the message is placed after the newest item that
+   * is not queued and marked read, and Claude replies to it in the same turn (or, once the
+   * turn ended, as the next). The user's message (or a /compact) then unarchives and
+   * unsnoozes the thread; its creator's message unarchives it.
    */
-  send(id: string, text: string, attachments: string[], composerText = ""): ItemInit {
-    // Like the daemon's: nothing is recorded for a thread whose transcript is gone.
+  send(id: string, text: string, attachments: string[], composerText = "", opts: SendOpts = {}): ItemInit {
+    const origin = opts.origin ?? MessageOrigin.USER;
+    const by = (opts.by ?? "").trim();
+    let reply = opts.reply ?? "";
+    // replies.go checkReply.
+    if (reply !== "" && reply !== "wanted" && reply !== "none") throw new CommandError("invalid", `invalid argument: reply ${goQuote(reply)} (want wanted or none)`);
+    const fromThread = by !== "" && by !== id && origin === MessageOrigin.USER && !opts.compact;
+    if (fromThread && reply === "") {
+      throw new CommandError(
+        "invalid",
+        `invalid argument: thread ${by} is sending this to thread ${id}, so it needs a reply mark: --reply wanted when you need its answer ` +
+          "(a question, or a request whose result you need; you are woken when it answers), or --reply none for an instruction, a hand-off " +
+          "or information (it will not confirm or report back). Nothing was sent; send it again with one of them",
+      );
+    }
+    if (!fromThread) reply = "";
+    this.world.worktreeOf(id);
+    const f = this.world.facts(id);
+    // holds.go sender: a /compact is the user's, a wake no one's, else the sending thread's.
+    const rv: Revive = opts.compact ? { user: true, by: "" } : origin === MessageOrigin.WAKE ? { user: false, by: "" } : by ? { user: false, by } : { user: true, by: "" };
+    if (f?.archived && !rv.user && !this.world.createdByChain(id, rv.by)) {
+      if (rv.by === "") throw new CommandError("unavailable", `failed precondition: thread ${id} is archived; a wake does not unarchive it`);
+      throw new CommandError("unavailable", archivedRefusal(id, "message an archived thread it did not create"));
+    }
+    if (f?.setupUnfinished && (origin !== MessageOrigin.USER || (f.settingUp && !f.setupBackground))) throw new CommandError("unavailable", setupRefusal(id, f, "sent to"));
     this.world.refuseTranscriptMissing(id);
+    refuseSlashCommand(text, (name) => this.offersSlashCommand(id, name));
+    let inline = 0;
+    for (const p of attachments) {
+      const size = this.world.stagedSize(p);
+      if (size === undefined) throw new CommandError("invalid", `invalid argument: attachment ${goQuote(p)} is not a staged attachment`);
+      inline += size;
+    }
+    if (inline > MAX_MESSAGE_MEDIA) throw new CommandError("invalid", `invalid argument: the attachments sent with one message total ${String(inline)} bytes; the limit is ${String(MAX_MESSAGE_MEDIA >> 20)} MiB`);
+    if (text.trim() === "" && attachments.length === 0) throw new CommandError("invalid", "invalid argument: the message is empty");
+    if (text.includes("\0")) throw new CommandError("invalid", "invalid argument: message contains a NUL byte");
+    const l = this.log(id);
+    const value: Extract<NonNullable<ItemInit["payload"]>, { case: "userMessage" }>["value"] = { text: text.trim(), attachments, composerText: composerText.trim(), origin };
+    if (by) value.sentByThreadId = by;
+    if (fromThread) {
+      value.senderRelation = this.relation(id, by);
+      value.reply = reply === "wanted" ? ReplyMark.WANTED : ReplyMark.NONE;
+    }
+    if (!opts.compact && l.resumeNote) {
+      value.resumeNote = l.resumeNote;
+      l.resumeNote = "";
+    }
     const held = this.world.heldBySetup(id, { text, attachments, composerText });
-    if (held) return this.append(id, this.item(id, { case: "userMessage", value: { text, attachments, composerText, queued: true } }));
-    if (this.world.statusOf(id) === ThreadStatus.BUSY && this.world.isConnected(id)) {
-      const msg = this.append(id, this.item(id, { case: "userMessage", value: { text, attachments, composerText, queued: true, delivery: MessageDelivery.QUEUED } }));
+    let msg: ItemInit;
+    if (held) msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true } }));
+    else if (this.world.statusOf(id) === ThreadStatus.BUSY && this.world.isConnected(id)) {
+      msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true, delivery: MessageDelivery.QUEUED } }));
       if (!this.holdSteers) {
         const gen = this.generation;
+        const itemId = msg.id ?? "";
         setTimeout(() => {
-          if (gen === this.generation) this.readQueued(id, msg.id ?? "");
+          if (gen === this.generation) this.readQueued(id, itemId);
         }, 600);
       }
-      return msg;
+    } else {
+      msg = this.append(id, this.item(id, { case: "userMessage", value }));
+      if (this.world.isConnected(id)) this.reply(id);
+      else {
+        const gen = this.generation;
+        this.world.start(id, () => {
+          if (gen === this.generation) this.reply(id);
+        });
+      }
     }
-    const msg = this.append(id, this.item(id, { case: "userMessage", value: { text, attachments, composerText } }));
-    if (this.world.isConnected(id)) this.reply(id);
-    else {
-      const gen = this.generation;
-      this.world.start(id, () => {
-        if (gen === this.generation) this.reply(id);
-      });
-    }
+    this.world.backToList(id, rv);
     return msg;
+  }
+
+  /** What thread `by` is to thread `to` (replies.go relationOf): its lead, its worker, or another. */
+  relation(to: string, by: string): ThreadRelation {
+    const t = this.world.facts(to);
+    const b = this.world.facts(by);
+    if (!b) return ThreadRelation.OTHER;
+    if (t?.createdBy && t.createdBy === by) return ThreadRelation.LEAD;
+    if (b.createdBy && b.createdBy === to) return ThreadRelation.WORKER;
+    return ThreadRelation.OTHER;
+  }
+
+  /** A daemon note on a thread (AddNote, a sent message's note): the given payload at the end of its log. */
+  note(id: string, value: Extract<NonNullable<ItemInit["payload"]>, { case: "note" }>["value"]): ItemInit {
+    this.world.worktreeOf(id);
+    return this.append(id, this.item(id, { case: "note", value }));
+  }
+
+  /**
+   * ThreadService.Interrupt (conversation.go Interrupt): nothing for a thread in setup or
+   * not running. A live one first holds the user's queued messages (not sent), then stops
+   * its turn: only a running turn (busy, or asking within the turn) ends, as interrupted.
+   * With by (another thread) mid-turn, the next message starts with the resume note.
+   */
+  interrupt(id: string, by = ""): void {
+    this.world.worktreeOf(id);
+    if (this.world.facts(id)?.settingUp) return;
+    if (!this.world.isConnected(id) && !this.world.isStarting(id)) return;
+    const l = this.log(id);
+    const midTurn = this.world.statusOf(id) === ThreadStatus.BUSY || l.pending.some((p) => !p.fromThreadId);
+    this.dropQueued(id);
+    if (!midTurn) return;
+    this.generation++;
+    this.finish(id, { interrupted: true });
+    if (by && by !== id) {
+      const name = this.world.facts(by)?.name ?? "";
+      const who = name && name !== by ? `"${name}" (${by})` : by;
+      l.resumeNote = `[code-foundry] Your previous turn was interrupted by thread ${who} through Code Foundry, not rejected by anyone; your last tool call may have run partially, so check its effects before repeating it.`;
+    }
+  }
+
+  /** The newest permission or question item of request `requestId` (thread_respond_resolved.go requestItem). */
+  requestItem(id: string, requestId: string): ItemInit | undefined {
+    const items = this.logs.get(id)?.items ?? [];
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      const p = it?.payload;
+      if ((p?.case === "permission" || p?.case === "question") && p.value.requestId === requestId) return it;
+    }
+    return undefined;
+  }
+
+  /** respond_resolved.go notPending: the request's outcome when it was resolved, else that none is pending. */
+  private notPending(kind: "unavailable" | "notfound", id: string, requestId: string, why: string): CommandError {
+    const prefix = kind === "unavailable" ? "failed precondition" : "thread not found";
+    const it = this.requestItem(id, requestId);
+    const r = it?.payload?.case === "permission" || it?.payload?.case === "question" ? it.payload.value : undefined;
+    if (r && r.state !== ThreadRequestState.PENDING) return new CommandError(kind, `${prefix}: request ${requestId} on thread ${id} is no longer pending: ${resolution(r)}`);
+    return new CommandError(kind, `${prefix}: no pending request ${requestId} on thread ${id}${why}`);
   }
 
   /** POST /__mock/thread/steer?do=hold: a message sent mid-turn stays queued until do=read or do=drop. */
@@ -1604,6 +1990,22 @@ export class MockThreadLogs {
     }
     const value = { ...it.payload.value, queued: false, delivery, ...(delivery === MessageDelivery.READ ? { readAt: timestampFromDate(now) } : {}) };
     this.update(id, { ...it, updatedAt: timestampFromDate(now), ...(anchor > (it.ordinal ?? 0n) ? { placedAfter: anchor } : {}), payload: { case: "userMessage", value } } as ItemInit);
+    // The log stays in itemOrder (queued.go): a message Claude read later sits after its anchor.
+    const l = this.log(id);
+    const key = (x: ItemInit) => x.placedAfter ?? x.ordinal ?? 0n;
+    l.items = l.items
+      .map((x, i) => ({ x, i }))
+      .sort((a, b) => {
+        const ka = key(a.x);
+        const kb = key(b.x);
+        if (ka !== kb) return ka < kb ? -1 : 1;
+        // Placed after its anchor: after the anchor itself, then by ordinal.
+        const pa = a.x.placedAfter ? 1 : 0;
+        const pb = b.x.placedAfter ? 1 : 0;
+        if (pa !== pb) return pa - pb;
+        return a.i - b.i;
+      })
+      .map((e) => e.x);
   }
 
   /**
@@ -1631,12 +2033,19 @@ export class MockThreadLogs {
   /** POST /__mock/thread/steer?do=late: the next Cancel finds the message read (Claude read it first), and Claude reads it. */
   cancelLate = false;
 
-  /** The user's own message Cancel or Re-send may take back (queued or not sent), or why not, like the daemon's (internal/store/thread cancel.go). */
-  private takeBackTarget(id: string, itemId: string, done: string): ItemInit {
-    const it = this.log(id).items.find((x) => x.id === itemId);
-    if (it?.payload?.case !== "userMessage") throw new CommandError("notfound", `thread ${id} has no message ${itemId}`);
+  /** The user's own message Cancel or Re-send may take back (queued or not sent), or why not, like the daemon's (internal/store/thread cancel.go takeBackTarget). */
+  private takeBackTarget(id: string, itemId: string, verb: string, done: string): ItemInit {
+    if (itemId === "") throw new CommandError("invalid", "invalid argument: a message id is required");
+    this.world.worktreeOf(id);
+    if (this.world.facts(id)?.archived) throw new CommandError("unavailable", `failed precondition: thread ${id} is archived; unarchive it to ${verb} its messages`);
+    const l = this.log(id);
+    const it = l.items.find((x) => x.id === itemId);
+    if (!it && l.cancelled.has(itemId)) throw new CommandError("unavailable", `failed precondition: message ${itemId} was cancelled already`);
+    if (!it) throw new CommandError("notfound", `thread not found: thread ${id} has no message ${itemId}`);
+    if (it.payload?.case !== "userMessage" || it.parentToolUseId) throw new CommandError("invalid", `invalid argument: item ${itemId} of thread ${id} is not a message you sent`);
     const v = it.payload.value;
-    if (v.origin === MessageOrigin.WAKE || v.sentByThreadId) throw new CommandError("unavailable", `failed precondition: message ${itemId} is not yours: only your own messages can be ${done}`);
+    if (v.origin === MessageOrigin.WAKE) throw new CommandError("unavailable", `failed precondition: message ${itemId} is a wake, not yours: only your own messages can be ${done}`);
+    if (v.sentByThreadId) throw new CommandError("unavailable", `failed precondition: message ${itemId} was sent by thread ${v.sentByThreadId}, not by you: only your own messages can be ${done}`);
     if (v.delivery !== MessageDelivery.QUEUED && v.delivery !== MessageDelivery.UNSENT)
       throw new CommandError("unavailable", `failed precondition: message ${itemId}: already read by Claude; only a queued or not sent message can be ${done}`);
     return it;
@@ -1647,6 +2056,7 @@ export class MockThreadLogs {
     if (it.payload?.case !== "userMessage") return it;
     const l = this.log(id);
     l.items = l.items.filter((x) => x.id !== it.id);
+    l.cancelled.add(it.id ?? "");
     l.seq++;
     const gone = { ...it, payload: { case: "userMessage", value: { ...it.payload.value, queued: false, delivery: MessageDelivery.CANCELLED } } } as ItemInit;
     this.publish(id, { event: { case: "updated", value: { threadId: id, seq: BigInt(l.seq), item: gone } } });
@@ -1655,35 +2065,52 @@ export class MockThreadLogs {
 
   /** thread.message.cancel: a queued message leaves Claude's queue (unless cancelLate: Claude read it first), a not sent one just goes. */
   cancelMessage(id: string, itemId: string): ItemInit {
-    const it = this.takeBackTarget(id, itemId, "cancelled");
+    const it = this.takeBackTarget(id, itemId, "cancel", "cancelled");
     if (this.cancelLate && it.payload?.case === "userMessage" && it.payload.value.delivery === MessageDelivery.QUEUED) {
       this.cancelLate = false;
       this.readQueued(id, itemId, false);
-      throw new CommandError("unavailable", `failed precondition: message ${itemId}: already read by Claude before it could be cancelled`);
+      throw new CommandError("unavailable", `failed precondition: message ${itemId}: already read by Claude`);
     }
     return this.takeBack(id, it);
   }
 
-  /** thread.message.resend: a not sent message goes again as a new one (a send), and the old one leaves. */
-  resendMessage(id: string, itemId: string): ItemInit {
-    const it = this.takeBackTarget(id, itemId, "re-sent");
+  /**
+   * thread.message.resend: a not sent message goes again as a new one (a send), and the old
+   * one leaves. Attachments no longer staged are left out of what goes (the item still shows
+   * them), and their base names returned.
+   */
+  resendMessage(id: string, itemId: string): { item: ItemInit; gone: string[] } {
+    const it = this.takeBackTarget(id, itemId, "re-send", "re-sent");
     if (it.payload?.case !== "userMessage" || it.payload.value.delivery !== MessageDelivery.UNSENT)
       throw new CommandError("unavailable", `failed precondition: message ${itemId} is still queued: Claude reads it at its next tool call; cancel it to take it back`);
-    const { text, attachments, composerText } = it.payload.value;
-    const sent = this.send(id, text ?? "", [...(attachments ?? [])], composerText ?? "");
+    const { text, attachments = [], composerText } = it.payload.value;
+    const keep = attachments.filter((p) => this.world.stagedSize(p) !== undefined);
+    const gone = attachments.filter((p) => !keep.includes(p));
+    const sent = this.send(id, text ?? "", keep, composerText ?? "");
+    if (gone.length > 0 && sent.payload?.case === "userMessage") {
+      // msg.shownAttachments: the bubble shows a gone one dashed, as on any message.
+      sent.payload.value.attachments = [...attachments];
+    }
     this.takeBack(id, it);
-    return sent;
+    return { item: sent, gone: gone.map((p) => p.slice(p.lastIndexOf("/") + 1)) };
   }
 
   /**
-   * thread.compact, like the daemon's Manager.Compact (internal/store/thread/compact.go):
-   * refused unless Claude is at its prompt; a stopped thread starts with it.
+   * thread.compact, like the daemon's Manager.Compact (internal/store/thread/compact.go): a
+   * setup that has not finished refuses, and so does a thread with no conversation yet; then
+   * /compact goes as the thread's own message (sent_by_thread_id the thread itself: no prompt
+   * history, no Cancel), refused unless Claude is at its prompt; a stopped thread starts with it.
    */
   compact(id: string): ItemInit {
+    this.world.worktreeOf(id);
+    const f = this.world.facts(id);
+    if (f?.setupUnfinished) throw new CommandError("unavailable", setupRefusal(id, f, "compacted"));
+    const l = this.log(id);
+    if (!l.items.some((x) => x.payload?.case === "userMessage")) throw new CommandError("unavailable", `failed precondition: thread ${id} has no conversation to compact yet`);
     this.world.refuseTranscriptMissing(id);
     const hold = this.compactHold(id);
-    if (hold) throw new CommandError("unavailable", `failed precondition: thread ${id} ${hold}`);
-    const msg = this.append(id, this.item(id, { case: "userMessage", value: { text: "/compact" } }));
+    if (hold) throw new CommandError("unavailable", `failed precondition: thread ${id} ${hold}; compact it once Claude is back at its prompt`);
+    const msg = this.append(id, this.item(id, { case: "userMessage", value: { text: "/compact", attachments: [], sentByThreadId: id } }));
     if (this.world.isConnected(id)) this.runCompact(id);
     else {
       const gen = this.generation;
@@ -1691,18 +2118,20 @@ export class MockThreadLogs {
         if (gen === this.generation) this.runCompact(id);
       });
     }
+    this.world.backToList(id, { user: true, by: "" });
     return msg;
   }
 
-  /** What the daemon says after "thread <id>" when it refuses a compaction; "" when it would not. */
+  /** What the daemon says after "thread <id>" when Claude cannot take a /compact now (streamState.compactHold); "" when it can. */
   private compactHold(id: string): string {
     const l = this.log(id);
-    const later = "; compact it once Claude is back at its prompt";
-    if (!l.items.some((x) => x.payload?.case === "userMessage")) return "has no conversation to compact yet";
-    if (this.world.isStarting(id)) return `is starting${later}`;
-    if (l.pending.length > 0) return `is waiting for an answer${later}`;
-    if (this.world.statusOf(id) !== ThreadStatus.BUSY) return "";
-    return `${this.compacting.has(id) ? "is already compacting" : "is in the middle of a turn"}${later}`;
+    if (this.world.isStarting(id)) return "is starting";
+    if (this.restarting.has(id)) return "is restarting";
+    if (!this.world.isConnected(id)) return "";
+    if (this.compacting.has(id)) return "is already compacting";
+    if (l.pending.length > 0) return "is waiting for an answer";
+    if (this.world.statusOf(id) === ThreadStatus.BUSY) return "is in the middle of a turn";
+    return "";
   }
 
   /** The compaction's stream: busy "compacting", then its row, Claude's "Compacted" and a turn with no request. */
@@ -1765,135 +2194,6 @@ export class MockThreadLogs {
       if (gen !== this.generation || !this.log(id).items.some((x) => x.streaming)) return;
       this.finish(id);
     })();
-  }
-
-  /** The thread.* commands (mock/world.ts registry): the GUI passes the thread as `id`. */
-  commands(): {
-    cmd: { name: string; title: string; category: string; description: string; keybindings: string[]; noPalette?: boolean; args: { name: string; type: ArgType; required: boolean; description: string; enumValues?: string[] }[] };
-    when: (ctx: UiContext | undefined) => boolean;
-    run: (ctx: UiContext | undefined, args: Record<string, string>) => string;
-  }[] {
-    // Every thread (the CLI's context has no view; the GUI's has "thread").
-    const when = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId);
-    // Like the daemon's: an arg with a context default is listed as not required (the GUI
-    // does not prompt for it) and filled from the context when omitted.
-    const id = { name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" };
-    const list: ReturnType<MockThreadLogs["commands"]> = [
-      {
-        cmd: { name: "thread.send", noPalette: true, title: "Send to Thread", category: "Thread", description: "Send a message to a thread", keybindings: [], args: [id, { name: "text", type: ArgType.STRING, required: true, description: "The message" }, { name: "attachments", type: ArgType.STRING, required: false, description: "Comma-separated image paths" }, { name: "composer-text", type: ArgType.STRING, required: false, description: "The composer's text with its tag tokens" }] },
-        when,
-        run: (_ctx, a) => {
-          const atts = (a.attachments ?? "").split(",").filter(Boolean);
-          // Like the daemon's Manager.Send: nothing reaches Claude and nothing is recorded.
-          refuseSlashCommand(a.text ?? "", (name) => this.offersSlashCommand(a.id ?? "", name));
-          this.calls.push(`send ${a.id ?? ""} ${a.text ?? ""}${atts.length > 0 ? ` [${atts.join(",")}]` : ""}`);
-          this.send(a.id ?? "", a.text ?? "", atts, a["composer-text"] ?? "");
-          // The daemon's message is for the CLI (commands_thread.go sendNext); the GUI must not toast it as is.
-          return `sent to thread ${a.id ?? ""}; wait with: code-foundry thread wait ${a.id ?? ""}`;
-        },
-      },
-      {
-        cmd: { name: "thread.compact", title: "Compact Thread", category: "Thread", description: "Have Claude replace a thread's conversation with its summary", keybindings: [], args: [id] },
-        when,
-        run: (_ctx, a) => {
-          this.compact(a.id ?? "");
-          this.calls.push(`compact ${a.id ?? ""}`);
-          return `compacting thread ${a.id ?? ""}`;
-        },
-      },
-      {
-        cmd: { name: "thread.interrupt", title: "Interrupt Thread", category: "Thread", description: "Stop a thread's running turn", keybindings: [], args: [id] },
-        when,
-        run: (_ctx, a) => {
-          this.calls.push(`interrupt ${a.id ?? ""}`);
-          this.generation++;
-          // Interrupt stops: the user's queued steers are held, not started (docs/notes/cancel-queued-messages.md).
-          this.dropQueued(a.id ?? "");
-          this.finish(a.id ?? "", { interrupted: true });
-          return `interrupted thread ${a.id ?? ""}`;
-        },
-      },
-      {
-        cmd: { name: "thread.message.cancel", noPalette: true, title: "Cancel Message", category: "Thread", description: "Take back a message Claude has not read", keybindings: [], args: [{ name: "message", type: ArgType.STRING, required: true, description: "The message" }, id] },
-        when,
-        run: (_ctx, a) => {
-          this.calls.push(`cancel-message ${a.id ?? ""} ${a.message ?? ""}`);
-          const it = this.cancelMessage(a.id ?? "", a.message ?? "");
-          return `cancelled message ${it.id ?? ""} of thread ${a.id ?? ""}`;
-        },
-      },
-      {
-        cmd: { name: "thread.message.resend", noPalette: true, title: "Re-send Message", category: "Thread", description: "Send a not sent message again", keybindings: [], args: [{ name: "message", type: ArgType.STRING, required: true, description: "The message" }, id] },
-        when,
-        run: (_ctx, a) => {
-          this.calls.push(`resend-message ${a.id ?? ""} ${a.message ?? ""}`);
-          const it = this.resendMessage(a.id ?? "", a.message ?? "");
-          return `sent again to thread ${a.id ?? ""} as ${it.id ?? ""}`;
-        },
-      },
-      {
-        cmd: {
-          name: "thread.respond", noPalette: true,
-          title: "Answer Thread Request",
-          category: "Thread",
-          description: "Answer a pending permission request or question",
-          keybindings: [],
-          args: [
-            id,
-            { name: "decision", type: ArgType.ENUM, required: false, description: "allow, allow-session or deny", enumValues: ["allow", "allow-session", "deny"] },
-            { name: "request", type: ArgType.STRING, required: false, description: "Request id" },
-            { name: "answer", type: ArgType.STRING, required: false, description: "A question's answer" },
-            { name: "message", type: ArgType.STRING, required: false, description: "With deny: the reason" },
-          ],
-        },
-        when,
-        run: (_ctx, a) => {
-          const decision = (a.decision || "allow") as "allow" | "allow-session" | "deny";
-          const sid = a.id ?? "";
-          this.calls.push(`respond ${sid} ${decision}${a.request ? ` ${a.request}` : ""}${a.answer ? ` answer=${a.answer}` : ""}${a.message ? ` message=${a.message}` : ""}`);
-          let answers: Record<string, string> = {};
-          const answer = (a.answer ?? "").trim();
-          if (answer.startsWith("{")) answers = JSON.parse(answer) as Record<string, string>;
-          else if (answer) {
-            const l = this.log(sid);
-            const p = a.request ? l.pending.find((x) => x.requestId === a.request) : l.pending[0];
-            if (p?.summary) answers = { [p.summary]: answer };
-          }
-          const it = this.respond(sid, a.request ?? "", decision, answers, a.message ?? "");
-          const r = it.payload?.case === "permission" || it.payload?.case === "question" ? it.payload.value : undefined;
-          return `${r?.toolName ?? ""}: ${decision === "deny" ? "denied" : "allowed"}`;
-        },
-      },
-      {
-        cmd: { name: "thread.set-effort", title: "Set Thread Effort", category: "Thread", description: "Change a thread's effort level", keybindings: [], args: [id, { name: "effort", type: ArgType.ENUM, required: true, description: "Effort", enumValues: ["low", "medium", "high", "xhigh", "max"] }] },
-        when,
-        run: (_ctx, a) => {
-          this.calls.push(`set-effort ${a.id ?? ""} ${a.effort ?? ""}`);
-          const when = this.setEffort(a.id ?? "", a.effort ?? "");
-          if (when === "next-message") return `thread uses effort ${a.effort ?? ""} from its next message`;
-          return when === "after-turn" ? `thread switches to effort ${a.effort ?? ""} after this turn` : `thread restarts with effort ${a.effort ?? ""}`;
-        },
-      },
-      {
-        cmd: { name: "thread.set-model", title: "Set Thread Model", category: "Thread", description: "Switch a thread's model", keybindings: [], args: [id, { name: "model", type: ArgType.STRING, required: true, description: "Model" }] },
-        when,
-        run: (_ctx, a) => {
-          this.calls.push(`set-model ${a.id ?? ""} ${a.model ?? ""}`);
-          this.world.setModel(a.id ?? "", a.model ?? "");
-          return `thread uses ${a.model ?? ""}`;
-        },
-      },
-      {
-        cmd: { name: "thread.set-mode", title: "Set Thread Permissions", category: "Thread", description: "Switch a thread's permission mode", keybindings: [], args: [id, { name: "permission", type: ArgType.ENUM, required: true, description: "supervised, accept-edits or auto", enumValues: ["supervised", "accept-edits", "auto"] }] },
-        when,
-        run: (_ctx, a) => {
-          this.calls.push(`set-mode ${a.id ?? ""} ${a.permission ?? ""}`);
-          this.world.setPermission(a.id ?? "", a.permission ?? "");
-          return `thread runs ${a.permission ?? ""}`;
-        },
-      },
-    ];
-    return list.map((c) => ({ ...c, run: (ctx, a) => c.run(ctx, { ...a, id: a.id || ctx?.activeThreadId || "" }) }));
   }
 
   /** Text for the streaming answer's remainder (finish). */

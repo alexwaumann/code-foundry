@@ -277,7 +277,7 @@ export class MockNotifications {
   }
 
   /** NotificationView: a notification in the notification.* commands' JSON. */
-  private view(n: Note): Record<string, unknown> {
+  view(n: Note): Record<string, unknown> {
     return {
       id: n.id,
       source: n.source,
@@ -536,6 +536,16 @@ export class MockNotifications {
     return new Set(this.notes.filter((n) => n.state === "active" && n.threadId !== "").map((n) => n.threadId));
   }
 
+  /** The source's active notification under key (the daemon's snapshot holds only active ones). */
+  activeByKey(key: string, source = COMMAND_SOURCE): Note | undefined {
+    return this.notes.find((n) => n.source === source && n.key === key && n.state === "active");
+  }
+
+  /** Whether a thread's own tab is open in the space the window shows (thread.look). */
+  threadOnScreen(id: string): boolean {
+    return this.deps.onScreen?.(id) ?? false;
+  }
+
   /** closeAs: an active one closed in state s; a closed one is returned as it is. */
   private closeAs(n: Note, s: State): Note {
     if (n.state !== "active") return n;
@@ -696,25 +706,6 @@ export class MockNotifications {
                   ? `updated notification ${n.id} in place (${st}): ${n.title}`
                   : `unchanged: notification ${n.id} says this already (${st})`;
           return out(message, { outcome: res.outcome, notification: this.view(n) });
-        },
-      }),
-      // thread.look (internal/command/commands_thread_look.go): one warning, time-sensitive request per thread,
-      // key look:<thread>, skipped while the thread is on screen in the window's space.
-      verb("thread.look", {
-        run: (c: UiContext | undefined, a) => {
-          record("thread.look", a);
-          const thread = a.id || c?.activeThreadId || "";
-          if (!thread) throw new CommandError("invalid", "id: give the thread asking");
-          const key = `look:${thread}`;
-          if (a.withdraw === "true") {
-            if (!this.notes.some((n) => n.source === "command" && n.key === key && n.state === "active")) return `thread ${thread} was not asking the user to look`;
-            this.withdraw(key);
-            return `withdrew thread ${thread}'s request to look`;
-          }
-          if (!a.title) throw new CommandError("invalid", "title: say what the user should look at");
-          if (this.deps.onScreen?.(thread)) return `not needed: thread ${thread} is on screen in the space the user's window shows; nothing was posted`;
-          const n = this.post({ key, level: "warning", timeSensitive: true, title: a.title, body: a.body ?? "", threadId: thread });
-          return `asked the user to look: the bell and this thread's row show it until they open the thread (${n.id})`;
         },
       }),
       verb("notification.list", {
