@@ -9,30 +9,25 @@
  *        with tokens and no ago, sets the context and leaves the result's time
  */
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { lookup } from "./usage";
 
 /** The part of a mock thread the context fields read. */
 export interface MockContext {
   contextTokens: number;
   /** The model that answered the last turn ("" unknown). */
   contextModel: string;
+  /** The thread's model as picked. */
+  model: string;
   /** When the last turn ended; null before the first result. */
   lastResultAt: Date | null;
 }
 
-/** Cache-write rates, USD per million tokens (internal/pricing's rows). */
-const WRITE: Readonly<Record<string, { m5: number; h1: number }>> = {
-  "claude-fable-5-1": { m5: 12.5, h1: 20 },
-  "claude-opus-4-8": { m5: 6.25, h1: 10 },
-  "claude-opus-5-5": { m5: 5, h1: 8 },
-  "claude-sonnet-5": { m5: 2.5, h1: 4 },
-  "claude-haiku-5-5": { m5: 0.125, h1: 0.2 },
-};
-
 /** The Thread message's context_tokens, cache_expires_at and context_reread_usd. */
 export function contextFields(c: MockContext, ttlSeconds: number) {
   if (!c.lastResultAt || c.contextTokens <= 0) return { contextTokens: 0n, contextRereadUsd: 0 };
-  const w = WRITE[c.contextModel];
-  const rate = w ? (ttlSeconds > 300 ? w.h1 : w.m5) : 0;
+  // contextRereadUSD: the reply's model, else the thread's, priced as pricing.RereadCost.
+  const r = lookup(c.contextModel) ?? lookup(c.model);
+  const rate = r ? (ttlSeconds > 300 ? r.cacheWrite1h : r.cacheWrite5m) : 0;
   return {
     contextTokens: BigInt(c.contextTokens),
     cacheExpiresAt: timestampFromDate(new Date(c.lastResultAt.getTime() + ttlSeconds * 1000)),
