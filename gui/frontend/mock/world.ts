@@ -54,6 +54,7 @@ import { backgroundRun, waitingReason } from "./liveCount";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupMessage, setupRowState, setupScript, type RanStep, type SetupHold, type SetupMessage } from "./setup";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
+import { shellLine, type ShellStep } from "./shellLine";
 import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
 import { layoutCommands } from "./layoutVerbs";
 import { DEFAULT_SHELL, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
@@ -4468,11 +4469,27 @@ export class World {
           out += prompt(t.liveCwd);
           this.publishTerm(t);
         } else {
-          if (cmd) {
-            t.lastCommand = cmd;
-            this.publishTerm(t);
+          // mock/shellLine.ts: builtins print, sleep is a foreground job until it ends (then the
+          // last command, as the process table reads it), an unknown command runs nothing.
+          const ran = shellLine(cmd);
+          const play = (step: ShellStep) => {
+            if (step.text) this.output(t, step.text);
+            if (step.foreground !== undefined) {
+              if (t.foreground) t.lastCommand = t.foreground;
+              t.foreground = step.foreground;
+              this.publishTerm(t);
+            }
+          };
+          for (const step of ran.steps.filter((x) => x.at === 0)) {
+            if (step.text) out += step.text;
+            if (step.foreground !== undefined) play({ at: 0, foreground: step.foreground });
           }
-          out += cmd ? `zsh: command not found: ${cmd.split(" ")[0] ?? ""}\r\n${prompt(t.liveCwd)}` : prompt(t.liveCwd);
+          if (ran.end === 0) out += prompt(t.liveCwd);
+          else {
+            const live = () => t.state === TerminalState.RUNNING;
+            for (const step of ran.steps.filter((x) => x.at > 0)) setTimeout(() => live() && play(step), step.at);
+            setTimeout(() => live() && this.output(t, prompt(t.liveCwd)), ran.end);
+          }
         }
       } else if (ch === "\x7f") {
         if (t.line.length > 0) {
