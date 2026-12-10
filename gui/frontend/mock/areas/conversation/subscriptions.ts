@@ -1266,11 +1266,22 @@ export function unsubscribe(world: World, req: Pick<UnsubscribeThreadRequest, "s
   let target = "";
   if (req.targetTimer && given.length > 0) throw new CommandError("invalid", "invalid argument: give one target: timers or another");
   if (req.targetTimer) kind = ThreadSubscriptionTarget.TIMER;
-  else if (given.length !== 1) throw new CommandError("invalid", "invalid argument: give a subscription id, or a subscriber and a target");
-  else if (req.targetThreadId.trim()) [kind, target] = [ThreadSubscriptionTarget.THREAD, req.targetThreadId.trim()];
-  else if (req.targetRunId.trim()) [kind, target] = [ThreadSubscriptionTarget.ACTION_RUN, req.targetRunId.trim()];
-  else if (req.targetPullRequest.trim()) [kind, target] = [ThreadSubscriptionTarget.PULL_REQUEST, prTarget(req.targetPullRequest.trim())];
-  else [kind, target] = [ThreadSubscriptionTarget.PLUGIN, req.targetPlugin.trim()];
+  else {
+    // subscribeTarget's refusal of any kind is this one word to an unsubscribe.
+    const noTarget = () => new CommandError("invalid", "invalid argument: give a subscription id, or a subscriber and a target");
+    const plugin = req.targetPlugin.trim().split("/");
+    if (given.length !== 1) throw noTarget();
+    else if (req.targetThreadId.trim()) [kind, target] = [ThreadSubscriptionTarget.THREAD, req.targetThreadId.trim()];
+    else if (req.targetRunId.trim()) [kind, target] = [ThreadSubscriptionTarget.ACTION_RUN, req.targetRunId.trim()];
+    else if (req.targetPullRequest.trim()) {
+      try {
+        [kind, target] = [ThreadSubscriptionTarget.PULL_REQUEST, prTarget(req.targetPullRequest.trim())];
+      } catch {
+        throw noTarget();
+      }
+    } else if (plugin.length !== 2 || !plugin[0] || !plugin[1]) throw noTarget();
+    else [kind, target] = [ThreadSubscriptionTarget.PLUGIN, req.targetPlugin.trim()];
+  }
   const subscriber = req.subscriberThreadId.trim();
   if (subscriber === "") throw new CommandError("invalid", "invalid argument: a subscriber thread is required with a target");
   const wakes = world.logs.listWakes(subscriber);

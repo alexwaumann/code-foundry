@@ -376,7 +376,11 @@ const world = new World();
 /** Files on disk and worktree file diffs, over the worktree details' changed files. */
 const mockFiles = new MockFiles((path) => {
   const d = world.gh.details.get(path);
-  if (!d) return undefined;
+  if (!d) {
+    // A registered git worktree with no fixture detail: nothing changed in it (GetWorktreeDetail's empty one).
+    const p = [...world.projects.values()].find((r) => r.git !== false && r.worktrees.some((w) => w.path === path));
+    return p ? { projectId: p.id, baseRef: "", files: [] } : undefined;
+  }
   return { projectId: d.projectId ?? "", baseRef: d.baseRef, files: (d.files ?? []).map((f) => ({ path: f.path ?? "", status: f.status ?? "", oldPath: f.oldPath, binary: f.binary, uncommitted: f.uncommitted })) };
 });
 world.files = mockFiles;

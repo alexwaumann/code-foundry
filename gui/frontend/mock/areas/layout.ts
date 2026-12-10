@@ -27,6 +27,7 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { SETTING_PAGES } from "../gen";
 import type { InvokeOut } from "../gitops";
+import { goReadValue } from "../goJson";
 import { blankArg, callerIsUser, callerThread, callerUntrusted, fromWindow, givenArg, goQuote } from "../invoke";
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
@@ -1074,21 +1075,43 @@ export function plainNote(s: string): string {
   return out;
 }
 
-/** parseGalleryImages. */
+/** A JSON value's kind as encoding/json's UnmarshalTypeError names it. */
+function goJsonKind(x: unknown): string {
+  if (Array.isArray(x)) return "array";
+  if (typeof x === "boolean") return "bool";
+  return typeof x === "object" ? "object" : typeof x;
+}
+
+/**
+ * parseGalleryImages: a json.Decoder with DisallowUnknownFields reading []galleryEntry: its
+ * syntax error, else the first type error or unknown field (fields match case-insensitively,
+ * null leaves a value as it is), then anything after the array.
+ */
 function parseGalleryImages(raw: string): { path: string; caption: string }[] {
-  let v: unknown;
-  try {
-    v = JSON.parse(raw);
-  } catch (err) {
-    return invalid(`${GALLERY_SHAPE}: ${err instanceof Error ? err.message : String(err)}`);
-  }
-  if (!Array.isArray(v)) invalid(`${GALLERY_SHAPE}: not an array`);
-  for (const e of v) {
-    if (typeof e !== "object" || e === null || Array.isArray(e)) invalid(`${GALLERY_SHAPE}: an image is not an object`);
-    const extra = Object.keys(e as object).find((k) => k !== "path" && k !== "caption");
-    if (extra) invalid(`${GALLERY_SHAPE}: json: unknown field ${goQuote(extra)}`);
-  }
-  const entries = (v as { path?: unknown; caption?: unknown }[]).map((e) => ({ path: typeof e.path === "string" ? e.path : "", caption: typeof e.caption === "string" ? e.caption : "" }));
+  const data = new TextEncoder().encode(raw);
+  const read = goReadValue(data);
+  if (!read.ok) return invalid(`${GALLERY_SHAPE}: ${"syntax" in read ? read.syntax : read.eof === "eof" ? "EOF" : "unexpected EOF"}`);
+  const v = JSON.parse(new TextDecoder().decode(data.subarray(0, read.end))) as unknown;
+  if (v !== null && !Array.isArray(v)) invalid(`${GALLERY_SHAPE}: json: cannot unmarshal ${goJsonKind(v)} into Go value of type []command.galleryEntry`);
+  let first = "";
+  const entries = ((v ?? []) as unknown[]).map((e) => {
+    const entry = { path: "", caption: "" };
+    if (e === null) return entry;
+    if (typeof e !== "object" || Array.isArray(e)) {
+      first ||= `json: cannot unmarshal ${goJsonKind(e)} into Go value of type command.galleryEntry`;
+      return entry;
+    }
+    for (const [k, x] of Object.entries(e as Record<string, unknown>)) {
+      const field = (["path", "caption"] as const).find((f) => f === k.toLowerCase());
+      if (!field) first ||= `json: unknown field ${goQuote(k)}`;
+      else if (typeof x === "string") entry[field] = x;
+      else if (x !== null) first ||= `json: cannot unmarshal ${goJsonKind(x)} into Go struct field galleryEntry.${field} of type string`;
+    }
+    return entry;
+  });
+  if (first) invalid(`${GALLERY_SHAPE}: ${first}`);
+  // dec.Token after the array: anything but JSON's white space.
+  if (/[^ \t\r\n]/.test(new TextDecoder().decode(data.subarray(read.end)))) invalid(`${GALLERY_SHAPE}: there is more after the array`);
   if (entries.length === 0) invalid(`${GALLERY_SHAPE}: it is empty`);
   if (entries.length > MAX_GALLERY_IMAGES) invalid(`${String(entries.length)} images, at most ${String(MAX_GALLERY_IMAGES)}: show the ones that matter, or split them over two titles`);
   entries.forEach((e, i) => {

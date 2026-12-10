@@ -6,7 +6,8 @@
  */
 import { randomBytes } from "node:crypto";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { PermissionMode, ThreadSchema, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { create } from "@bufbuild/protobuf";
+import { PermissionMode, RemovedThreadSchema, ThreadSchema, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import {
   ReplyMark,
   ResendThreadMessageResponseSchema,
@@ -23,6 +24,7 @@ import { MODELS } from "../../models";
 import { oneLine } from "../../thread";
 import type { World } from "../../world";
 import { answeredLine, describeRequest, parseAnswers, pendingIds, questionTexts, requestItem, requestResolved, respondedBefore, stillPending, threadLabel, askingThread, type ItemInit } from "./format";
+import { removedWaitResult } from "../lifecycleWords";
 import { result } from "./rpc";
 import { answerAsks, answersAsk, awaitReply, renotify } from "./subscriptions";
 import { waitThread } from "./wait";
@@ -188,6 +190,9 @@ export function messageCommands(world: World): CommandEntry[] {
         }
         const atts = (a.attachments ?? "").split(",").map((s) => s.trim()).filter(Boolean);
         logs.calls.push(`send ${id} ${a.text ?? ""}${atts.length > 0 ? ` [${atts.join(",")}]` : ""}`);
+        // A removed thread: removedWaitResult, exit 1 (not a usage error).
+        const gone = world.threads.has(id) ? undefined : world.threadNotFound(id).detail?.removed;
+        if (gone) return removedWaitResult(create(RemovedThreadSchema, gone), "");
         const item = sendMessage(world, {
           threadId: id,
           text: a.text ?? "",

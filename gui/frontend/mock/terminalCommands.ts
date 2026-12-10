@@ -15,7 +15,7 @@ import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
 import { callerIsUser, callerUntrusted, givenArg, goQuote, pageAskFits, untrusted } from "./invoke";
 import { pageAsks } from "./areas/settingsCommands";
-import { layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
+import { GO_RESULT, goStruct, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
 import type { World } from "./world";
 
 /** defaultShell: the user's login shell ($SHELL of the mock's user). */
@@ -170,6 +170,18 @@ function within(path: string, root: string): boolean {
   return p === r || p.startsWith(`${r.replace(/\/$/, "")}/`);
 }
 
+/** The top-level folders of a Mac's disk: outside the home, the mock takes a path under one as a folder. */
+const ROOT_FOLDERS = new Set(["Applications", "Library", "System", "Users", "Volumes", "bin", "cores", "dev", "etc", "opt", "private", "sbin", "tmp", "usr", "var"]);
+
+/** Whether the mock's machine has a folder at abs (the terminal store's os.Stat): a checkout and anything in it, a folder of the home the mock knows, a path under a top-level folder outside the home. */
+function folderOnDisk(world: World, abs: string): boolean {
+  if (abs === "/") return true;
+  for (const p of world.projects.values()) if ([p.path, ...p.worktrees.map((w) => w.path)].some((root) => within(abs, root))) return true;
+  if (world.files?.kindAt(abs) === "dir") return true;
+  if (within(abs, HOME)) return false;
+  return ROOT_FOLDERS.has(abs.split("/")[1] ?? "");
+}
+
 /**
  * shellOwner: the active thread; else the active worktree (matched with the active project
  * when given, else the registered worktree containing it); else the worktree containing cwd,
@@ -218,7 +230,7 @@ function apply(world: World, op: Op, keepFocus: boolean): { rev: number; changed
 function layoutResult(ctx: UiContext | undefined, c: { rev: number; changed: boolean; result: Result }, message: string, json?: unknown): InvokeOut {
   return {
     message: ctx?.activeView ? "" : message + (c.changed ? "" : " (nothing changed)"),
-    resultJson: JSON.stringify(json ?? { rev: c.rev, changed: c.changed, ...c.result }),
+    resultJson: JSON.stringify(json ?? { rev: c.rev, changed: c.changed, ...(goStruct(c.result, GO_RESULT) as object) }),
   };
 }
 
@@ -373,6 +385,8 @@ export function terminalCommands(world: World): CommandEntry[] {
         }
         const owner = shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
         const labels = quick ? quickLabels(owner.thread, owner.project, owner.worktree) : shellLabels(owner.thread, owner.project, owner.worktree);
+        // Manager.Create: the shell starts only in a folder.
+        if (!folderOnDisk(world, owner.cwd)) throw new CommandError("invalid", `invalid terminal spec: cwd ${goQuote(owner.cwd)} is not a directory`);
         const t = world.create(argv, owner.cwd, labels, "shell");
         let msg = `${busy}created terminal ${t.id}`;
         if (quick) msg = `created thread ${owner.thread}'s quick terminal ${t.id}`;

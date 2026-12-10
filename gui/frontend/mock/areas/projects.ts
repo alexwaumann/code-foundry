@@ -511,7 +511,8 @@ function projectCommands(world: World): CommandEntry[] {
       when: hasProject,
       run: (_ctx, a) => {
         const r = renameProjectIn(world, a.project ?? "", a.name ?? "");
-        return `renamed project ${r.id} to ${r.name}`;
+        const p = world.projects.get(r.id);
+        return Promise.resolve({ message: `renamed project ${r.id} to ${r.name}`, resultJson: p ? projectJson(world, p) : "" });
       },
     }),
     verb("project.files.include", {

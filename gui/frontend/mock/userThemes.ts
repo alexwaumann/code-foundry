@@ -162,8 +162,19 @@ const issueText = (i: MockReport["issues"][number]) => `${short(i.label || `${i.
 /** Why a version was not checked (themeNotOpen, themeNotYet): no window to ask, or none reported in time. */
 const NOT_OPEN = "the app is not open";
 const NOT_YET = "the app has not reported on this version yet";
+/** themeFromTheApp: a save from the app's editor waits for no report, the editor shows one. */
+const FROM_APP = "saved from the app, whose editor shows it";
+
+/** The daemon's ThemeCheck as JSON: the report on t's version, or why there is none. */
+const checkJson = (t: MockUserTheme, r: MockReport | string) => ({
+  id: t.id,
+  version: versionOf(t),
+  checked: typeof r !== "string",
+  ...(typeof r === "string" ? { reason: r } : { ...(r.issues.length ? { issues: r.issues } : {}), ...(r.stale.length ? { stale: r.stale } : {}) }),
+});
 
 function reportLines(id: string, r: MockReport | string, full: boolean): string[] {
+  if (r === FROM_APP) return ["contrast: shown in the Themes page's editor"];
   if (r === NOT_OPEN) return [`contrast: not checked (${r})`];
   if (typeof r === "string") return [`contrast: not checked yet (${r}; theme check ${id} in a moment)`];
   const n = r.issues.length;
@@ -371,10 +382,11 @@ export class MockThemes {
     return [`${replaced ? "replaced" : "saved"} ${t.name} (${t.id}), a ${t.scheme} theme`, from, `pinned: ${String(pinned)} ${pinned === 1 ? "slot" : "slots"}`, ...contrast, `written to: ${DIR}/${t.id}.json (change it with theme save, not in place: an edit there adds no card)`];
   }
 
-  /** The save's contrast lines: from the app's editor none is waited for, as the daemon. */
-  private async contrastLines(c: UiContext | undefined, t: MockUserTheme): Promise<string[]> {
-    if (c?.activeView) return ["contrast: shown in the Themes page's editor"];
-    return reportLines(t.id, await this.reportOn(t), false);
+  /** The save's contrast check: from the app's editor none is waited for, as the daemon. */
+  private async contrastOf(c: UiContext | undefined, t: MockUserTheme): Promise<MockReport | string> {
+    if (!c?.activeView) return this.reportOn(t);
+    const r = this.reports.get(t.id);
+    return r?.version === versionOf(t) ? r : FROM_APP;
   }
 
   /**
@@ -458,8 +470,19 @@ export class MockThemes {
     return this.user.some((u) => u.id === id);
   }
 
-  private savedJson(t: MockUserTheme, replaced: boolean, applied = ""): string {
-    return JSON.stringify({ id: t.id, name: t.name, scheme: t.scheme, from: t.from, created_by: t.createdBy, pinned: Object.keys(t.overrides ?? {}).length, path: `${DIR}/${t.id}.json`, replaced, ...(applied ? { applied } : {}) });
+  private savedJson(t: MockUserTheme, replaced: boolean, contrast: MockReport | string, applied = ""): string {
+    return JSON.stringify({
+      id: t.id,
+      name: t.name,
+      scheme: t.scheme,
+      ...(t.from ? { from: t.from } : {}),
+      ...(t.createdBy ? { created_by: t.createdBy } : {}),
+      pinned: Object.keys(t.overrides ?? {}).length,
+      path: `${DIR}/${t.id}.json`,
+      replaced,
+      ...(applied ? { applied } : {}),
+      contrast: checkJson(t, contrast),
+    });
   }
 
   commands(): CommandEntry[] {
@@ -510,8 +533,9 @@ export class MockThemes {
             after.push(`applied: ${t.scheme} theme = ${t.name} (${t.id})`);
           }
           if (by) this.fromThread(by, t, a.apply === "true", before, was, previousVersion);
-          const lines = [...this.lines(t, replaced, await this.contrastLines(c, t)), ...after];
-          return { message: lines.join("\n"), resultJson: this.savedJson(t, replaced, applied) };
+          const contrast = await this.contrastOf(c, t);
+          const lines = [...this.lines(t, replaced, reportLines(t.id, contrast, false)), ...after];
+          return { message: lines.join("\n"), resultJson: this.savedJson(t, replaced, contrast, applied) };
         },
       }),
       verb("theme.duplicate", {
@@ -535,7 +559,8 @@ export class MockThemes {
             createdBy: thread(c),
           };
           this.save(t);
-          return { message: this.lines(t, false, await this.contrastLines(c, t)).join("\n"), resultJson: this.savedJson(t, false) };
+          const contrast = await this.contrastOf(c, t);
+          return { message: this.lines(t, false, reportLines(t.id, contrast, false)).join("\n"), resultJson: this.savedJson(t, false, contrast) };
         },
       }),
       verb("theme.restore", {
@@ -544,9 +569,10 @@ export class MockThemes {
           const kept = (this.history.get(a.theme ?? "") ?? []).find((h) => versionOf(h) === a.version);
           if (!kept) throw new CommandError("notfound", `the version of "${a.theme ?? ""}" from before is no longer kept (only the last 10 are)`);
           const { replaced } = this.save({ ...kept });
-          const lines = this.lines(kept, replaced, await this.contrastLines(c, kept));
+          const contrast = await this.contrastOf(c, kept);
+          const lines = this.lines(kept, replaced, reportLines(kept.id, contrast, false));
           lines[0] = `restored ${kept.name} (${kept.id}) to an earlier version`;
-          return { message: lines.join("\n"), resultJson: this.savedJson(kept, replaced) };
+          return { message: lines.join("\n"), resultJson: this.savedJson(kept, replaced, contrast) };
         },
       }),
       verb("theme.check", {
@@ -556,7 +582,7 @@ export class MockThemes {
           if (!t) throw new CommandError("invalid", `argument "theme": "${a.theme ?? ""}" is not one of your themes`);
           const r = await this.reportOn(t);
           const message = [`${t.name} (${t.id}), a ${t.scheme} theme`, ...reportLines(t.id, r, true)].join("\n");
-          return { message, resultJson: JSON.stringify({ id: t.id, version: versionOf(t), checked: typeof r !== "string", ...(typeof r !== "string" ? { issues: r.issues, stale: r.stale } : { reason: r }) }) };
+          return { message, resultJson: JSON.stringify(checkJson(t, r)) };
         },
       }),
       verb("theme.delete", {
