@@ -329,6 +329,7 @@ import { SearchService } from "../src/gen/codefoundry/v1/search_pb";
 import { LayoutService } from "../src/gen/codefoundry/v1/layout_pb";
 import { OP_KIND_OF } from "./gitops";
 import { setThreadFacts } from "./areas/lifecycleBackend";
+import { fireScripted } from "./areas/conversation/subscriptions";
 import { groups as settingsGroups, SettingsValidation } from "./settings";
 import { type UpdateEventInit } from "./update";
 import { MockFiles } from "./files";
@@ -1336,8 +1337,8 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     }
     case "POST /__mock/thread/wake-fire":
-      // sub=sub-pr: a one-shot fires, so its row goes (mock/wakes.ts).
-      json(res, world.logs.removeWake(q.get("sub") ?? "") ? 200 : 404, { ok: true });
+      // sub=sub-pr: it fires: its wake goes to the subscriber, a one-shot's row goes (areas/conversation/subscriptions.ts).
+      json(res, fireScripted(world, q.get("sub") ?? "") ? 200 : 404, { ok: true });
       break;
     case "POST /__mock/thread/wakes":
       world.logs.addSampleWakes(q.get("id") ?? "s-r1");

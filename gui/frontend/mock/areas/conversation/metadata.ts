@@ -4,8 +4,8 @@
  * internal/command/commands_thread_metadata.go, commands_thread_passup.go).
  *
  * An ask is kept here (the daemon keeps it on the row, unpersisted): a creator's wait answers
- * with it (conversation/wait.ts setAskSource), and pass-up can pass it up. Like the mock's
- * subscriptions, the ask's wake is not written into the creator's log.
+ * with it (conversation/wait.ts setAskSource), and pass-up can pass it up. The ask's wake goes
+ * into the creator's conversation (mock/wakeText.ts deliverAsk), within its wake limit.
  */
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { ThreadReportStatus, ThreadSchema, ThreadState, ThreadStatus, type AskThreadRequest, type ReportThreadRequest, type SetThreadBudgetRequest } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
@@ -16,6 +16,7 @@ import type { World } from "../../world";
 import { goTable, questionsOf, threadLabel, type ItemInit, type ThreadInit } from "./format";
 import { plainResult, result } from "./rpc";
 import { setAskSource } from "./wait";
+import { deliverAsk, WAKE_LIMIT } from "../../wakeText";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 const hasThreadOrCLI = (ctx: { activeThreadId?: string; activeView?: string } | undefined) => Boolean(ctx?.activeThreadId) || !ctx?.activeView;
@@ -126,6 +127,9 @@ export function ask(world: World, req: Pick<AskThreadRequest, "id" | "question" 
   const now = Date.now();
   const last = st.asked.get(s.id);
   if (last && last.question === question && now - last.at < ASK_REPEAT_MS) return { creator: proto(world, c.id), repeated: true };
+  if (!deliverAsk(world, { id: s.id, name: s.name }, c.id, question, assuming, new Date(now))) {
+    throw new CommandError("unavailable", `failed precondition: thread ${c.id} reached its wake limit (${String(WAKE_LIMIT)} an hour): nothing was sent; go on with your assumption`);
+  }
   st.asked.set(s.id, { question, assuming, at: now });
   world.logs.calls.push(`ask ${s.id} ${question}`);
   return { creator: proto(world, c.id), repeated: false };
