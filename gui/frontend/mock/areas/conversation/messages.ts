@@ -378,7 +378,8 @@ export function formatGoDuration(ms: number): string {
  * setLive (conversation.go): a starting process gets the setting once it answered the
  * handshake; a thread still being set up is refused at once (apply's refusal).
  */
-async function liveSetting(world: World, id: string, apply: () => void): Promise<void> {
+async function liveSetting(world: World, id: string, apply: () => void, check?: () => void): Promise<void> {
+  check?.(); // the store checks the value before it looks the thread up
   const s = world.thread(id);
   if (s.state === ThreadState.STARTING && s.setup?.phase !== ThreadSetupPhase.RUNNING) await world.untilStarted(id);
   apply();
@@ -412,14 +413,22 @@ export function messageRpcs(world: World) {
       return { item: r.item, goneAttachments: r.gone };
     },
     setModel: async (req: { threadId: string; model: string }) => {
-      await liveSetting(world, req.threadId, () => {
-        logs.setModel(req.threadId, req.model);
-      });
+      await liveSetting(
+        world,
+        req.threadId,
+        () => {
+          logs.setModel(req.threadId, req.model);
+        },
+        () => {
+          logs.checkModel(req.model);
+        },
+      );
       return { thread: threadOf(world, req.threadId) };
     },
     setPermissionMode: async (req: { threadId: string; permissionMode: PermissionMode }) => {
+      const word = permissionWord(req.permissionMode);
       await liveSetting(world, req.threadId, () => {
-        logs.setPermission(req.threadId, permissionWord(req.permissionMode));
+        logs.setPermission(req.threadId, word);
       });
       return { thread: threadOf(world, req.threadId) };
     },

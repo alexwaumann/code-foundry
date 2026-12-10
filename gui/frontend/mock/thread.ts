@@ -1177,9 +1177,13 @@ export class MockThreadLogs {
    * like one (validateModelEffort); a thread whose setup runs refuses, and a running Claude
    * refuses a model it does not know.
    */
-  setModel(id: string, model: string): void {
+  checkModel(model: string): void {
     if (model === "") throw new CommandError("invalid", "invalid argument: a model is required");
     if (!/^[A-Za-z0-9][A-Za-z0-9._\-[\]]{0,79}$/.test(model)) throw new CommandError("invalid", `invalid argument: model ${goQuote(model)}`);
+  }
+
+  setModel(id: string, model: string): void {
+    this.checkModel(model);
     this.world.worktreeOf(id);
     const f = this.world.facts(id);
     if (f?.settingUp) throw new CommandError("unavailable", setupRefusal(id, f, "given a model change"));
