@@ -56,6 +56,14 @@ export interface PrInit {
   reviewRequests?: string[];
   /** Each reviewer's latest review; commitSha is the head it was submitted on ("" when GitHub has none). */
   latestReviews?: { author: string; state: PullRequestReviewState; submittedAt?: Timestamp; commitSha: string }[];
+  /**
+   * The store's gh.PullRequest.ReviewCommits (not on the wire): its reviews' commits were read, so
+   * a review's commit is known; the GitHub notifications' review-again and changes-requested
+   * rules need it (mock/ghNotifications.ts). Unset as a pull request from an old cache.
+   */
+  reviewCommits?: boolean;
+  /** gh.PullRequest.Partial (not on the wire): known only by its fingerprint, its detail not fetched yet. */
+  partial?: boolean;
 }
 /** One project-wide search (GetDashboardResponse.project_open / project_merged). */
 interface ProjectListInit {
@@ -144,6 +152,10 @@ export class GhWorld {
   calls: Record<string, number> = {};
   /** Answers as a daemon before its first poll (setCold). */
   private cold = false;
+  /** Whether it answers as a daemon before its first poll. */
+  get isCold(): boolean {
+    return this.cold;
+  }
   /** The pull request detail panel's fixtures (mock/prDetail.ts). */
   prDetails!: PrDetailWorld;
   /** The Code tab's diff and files (mock/prDiff.ts). */
@@ -596,6 +608,11 @@ export class GhWorld {
   private coldDashboard(): DashboardInit {
     const none = { pullRequests: [], totalCount: 0, searchUrl: "" };
     return { ...this.dashboard, authored: [], reviewRequested: [], reviewed: [], recentlyMerged: [], projectOpen: none, projectMerged: none, fetchedAt: undefined, projectsFetchedAt: undefined };
+  }
+
+  /** Announces a dashboard a control changed (its fetch time), as a poll that saw it would. */
+  dashboardChanged(): void {
+    this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
   }
 
   /** Answers as a daemon before its first poll, or (off) as one whose first poll just found the lists. */

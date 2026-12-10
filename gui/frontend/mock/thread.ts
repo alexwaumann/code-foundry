@@ -37,7 +37,7 @@ import { ANSWER, ANSWER_HEAD, ANSWER_STREAMING, EDIT_NEW, EDIT_OLD, EDIT_PATCH, 
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { ThreadReportStatus, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import {
   MessageDelivery,
   MessageOrigin,
@@ -260,6 +260,25 @@ export function resolution(r: RequestValue): string {
 const MAX_MESSAGE_MEDIA = 24 << 20;
 
 /** subscriptions_fire.go oneLine: whitespace runs as one space, at most max characters (cut with "…"). */
+/**
+ * reportCoversTurn (restartcut.go): report is a final one (done, failed, blocked) filed at or
+ * after the last top-level user message in items (to the millisecond); false without one.
+ */
+/** denyMessage (project.go): Claude Code's own rejection, with the user's reason when there is one. */
+function denyMessage(reason: string): string {
+  const reject = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
+  const why = reason.trim();
+  return why ? `${reject} To tell you how to proceed, the user said:\n${why}` : `${reject} STOP what you are doing and wait for the user to tell you how to proceed.`;
+}
+
+export function reportCoversTurn(report: { status: ThreadReportStatus; at: Date } | undefined, items: readonly ItemInit[]): boolean {
+  if (!report || (report.status !== ThreadReportStatus.DONE && report.status !== ThreadReportStatus.FAILED && report.status !== ThreadReportStatus.BLOCKED)) return false;
+  const last = items.findLast((x) => x.payload?.case === "userMessage" && !x.parentToolUseId);
+  if (!last?.createdAt) return false;
+  const at = Number(last.createdAt.seconds ?? 0n) * 1000 + Math.floor((last.createdAt.nanos ?? 0) / 1e6);
+  return report.at.getTime() >= at;
+}
+
 export function oneLine(s: string, max: number): string {
   const t = s.split(/\s+/).filter(Boolean).join(" ");
   const r = Array.from(t);
@@ -573,8 +592,43 @@ export class MockThreadLogs {
     this.world.agentsChanged(id);
   }
 
+  /**
+   * endRuns and endBgShells (agents_runner.go, bgshells_runner.go): the process is gone
+   * (why, "the daemon stopped"), so the runs still running fail with `<why> before the agent
+   * finished` and the shells end with `<why> before the shell finished`; a background call's
+   * error becomes its output.
+   */
+  orphanBackground(id: string, why: string): void {
+    const now = new Date();
+    const ms = (t: AgentRunInit["startedAt"]) => (t ? Number(t.seconds ?? 0n) * 1000 + Math.floor((t.nanos ?? 0) / 1e6) : 0);
+    const endCall = (toolUseId: string, output: string) => {
+      const call = this.log(id).items.find((x) => x.id === toolUseId);
+      if (call?.payload?.case !== "toolCall") return;
+      this.update(id, { ...call, updatedAt: timestampFromDate(now), payload: { case: "toolCall", value: { ...call.payload.value, status: ToolCallStatus.ERROR, isError: true, output } } } as ItemInit);
+    };
+    const runs = this.agents.get(id) ?? [];
+    if (runs.some((r) => r.status === ThreadAgentStatus.RUNNING)) {
+      const ended = runs.map((r): AgentRunInit => {
+        if (r.status !== ThreadAgentStatus.RUNNING) return r;
+        const from = ms(r.resumedAt) || ms(r.startedAt);
+        const ran = from > 0 ? now.getTime() - from : 0;
+        return { ...r, status: ThreadAgentStatus.FAILED, error: `${why} before the agent finished`, endedAt: timestampFromDate(now), durationMs: BigInt(Math.max(Number(r.durationMs ?? 0n), ran)) };
+      });
+      for (const r of ended) if (r.background && r.toolUseId && r.error === `${why} before the agent finished`) endCall(r.toolUseId, r.error);
+      this.setAgents(id, ended);
+    }
+    const shells = this.shells.get(id) ?? [];
+    if (shells.length === 0) return;
+    for (const sh of shells) if (sh.toolUseId) endCall(sh.toolUseId, `${why} before the shell finished`);
+    this.shells.delete(id);
+    this.world.agentsChanged(id);
+  }
+
   /** Replaces the thread's runs, publishes the Watch's `agents` event (the whole list) and the thread's counts. */
   setAgents(id: string, runs: AgentRunInit[]): void {
+    // runList: by start time (none last), then id.
+    const by = <T>(x: T, y: T) => (x < y ? -1 : x > y ? 1 : 0);
+    runs = runs.toSorted((a, b) => by(!a.startedAt, !b.startedAt) || by(a.startedAt?.seconds ?? 0n, b.startedAt?.seconds ?? 0n) || by(a.startedAt?.nanos ?? 0, b.startedAt?.nanos ?? 0) || by(a.id ?? "", b.id ?? ""));
     if (runs.length > 0) this.agents.set(id, runs);
     else this.agents.delete(id);
     const l = this.log(id);
@@ -814,14 +868,16 @@ export class MockThreadLogs {
       for (const p of own) {
         const req = l.items.find((x) => x.id === p.itemId);
         if (req && (req.payload?.case === "permission" || req.payload?.case === "question")) {
-          this.update(id, { ...req, payload: { case: req.payload.case, value: { ...req.payload.value, state: ThreadRequestState.CANCELLED, message: "interrupted" } } } as ItemInit);
+          this.update(id, { ...req, payload: { case: req.payload.case, value: { ...req.payload.value, state: ThreadRequestState.CANCELLED, message: "withdrawn by Claude" } } } as ItemInit);
         }
       }
       this.setPending(id, l.pending.filter((p) => p.fromThreadId));
     }
-    // A background Agent call stays running until its run ends (mock/agents.ts endAgent); so do its run's calls.
+    // A background Agent call stays running until its run ends (mock/agents.ts endAgent); so do its
+    // run's calls, and a background shell's call until the shell ends (bgshells.go).
     const runs = this.agents.get(id) ?? [];
     const live = new Set(runs.filter((r) => r.status === ThreadAgentStatus.RUNNING).map((r) => r.toolUseId ?? ""));
+    for (const sh of this.shells.get(id) ?? []) if (sh.toolUseId) live.add(sh.toolUseId);
     for (const x of l.items) {
       if (x.payload?.case === "toolCall" && x.payload.value.status === ToolCallStatus.RUNNING && !live.has(x.id ?? "") && !live.has(x.parentToolUseId ?? "")) {
         this.update(id, { ...x, payload: { case: "toolCall", value: { ...x.payload.value, status: ToolCallStatus.ERROR, isError: true, output: "Interrupted" } } } as ItemInit);
@@ -1095,7 +1151,7 @@ export class MockThreadLogs {
     const tool = l.items.find((x) => x.payload?.case === "toolCall" && x.payload.value.toolUseId === r.toolUseId);
     if (tool?.payload?.case === "toolCall") {
       const output = deny
-        ? message || "The user doesn't want to proceed with this tool use."
+        ? denyMessage(message)
         : isQuestion
           ? Object.entries(answers)
               .map(([q, a]) => `"${q}"="${a}"`)
@@ -1923,7 +1979,11 @@ export class MockThreadLogs {
     for (const p of attachments) {
       const size = this.world.stagedSize(p);
       if (size === undefined) throw new CommandError("invalid", `invalid argument: attachment ${goQuote(p)} is not a staged attachment`);
-      inline += size;
+      // attachment.inline: a PDF over MaxInlinePDFPages (its count from the staged name, else
+      // ceil(size / 100 KiB)) is read with Claude's Read tool, not sent inline.
+      const named = /-~?([1-9][0-9]{0,6})p\.pdf$/i.exec(p);
+      const pages = named ? Number(named[1]) : Math.max(1, Math.ceil(size / (100 << 10)));
+      if (!/\.pdf$/i.test(p) || pages <= 10) inline += size;
     }
     if (inline > MAX_MESSAGE_MEDIA) throw new CommandError("invalid", `invalid argument: the attachments sent with one message total ${String(inline)} bytes; the limit is ${String(MAX_MESSAGE_MEDIA >> 20)} MiB`);
     if (text.trim() === "" && attachments.length === 0) throw new CommandError("invalid", "invalid argument: the message is empty");
@@ -2009,13 +2069,17 @@ export class MockThreadLogs {
    * runner.shutdown: the daemon's stop cuts a running turn (busy, or asking the user). What
    * it left open closes (closeUnfinished "the daemon stopped": streaming items end, running
    * tool calls fail, its own requests are cancelled), the turn gets the daemon's turn end
-   * (process_ended, interrupted), and the next message carries the restart's resume note.
-   * The thread's own stop (World.stopThread) follows.
+   * (process_ended, interrupted), and the next message carries the restart's resume note,
+   * unless the turn had filed its final report after its last message (restartcut.go
+   * reportCoversTurn): it finished, all but its last words, so no note, and true (the
+   * runner's reportedAtStop: a busy thread ends needs attention "finished"). The thread's own
+   * stop (World.stopThread) follows.
    */
-  restartCut(id: string): void {
+  restartCut(id: string, report?: { status: ThreadReportStatus; at: Date }): boolean {
     const l = this.log(id);
     const own = l.pending.filter((p) => !p.fromThreadId);
-    if (this.world.statusOf(id) !== ThreadStatus.BUSY && own.length === 0) return;
+    if (this.world.statusOf(id) !== ThreadStatus.BUSY && own.length === 0) return false;
+    const reported = reportCoversTurn(report, l.items);
     const why = "the daemon stopped";
     const now = timestampFromDate(new Date());
     for (const x of [...l.items]) {
@@ -2036,7 +2100,8 @@ export class MockThreadLogs {
       const started = opening.createdAt ? Number(opening.createdAt.seconds) * 1000 + Math.floor((opening.createdAt.nanos ?? 0) / 1e6) : Date.now();
       this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "process_ended", interrupted: true, durationMs: BigInt(Math.max(0, Date.now() - started)) } }, { id: `turn-synth-${opening.id ?? ""}` }));
     }
-    l.resumeNote = "[code-foundry] Your previous turn was stopped because the Code Foundry app restarted, not rejected by anyone; your last tool call may have run partially, so check its effects before repeating it.";
+    if (!reported) l.resumeNote = "[code-foundry] Your previous turn was stopped because the Code Foundry app restarted, not rejected by anyone; your last tool call may have run partially, so check its effects before repeating it.";
+    return reported;
   }
 
   /** The newest permission or question item of request `requestId` (thread_respond_resolved.go requestItem). */
@@ -2221,7 +2286,8 @@ export class MockThreadLogs {
     if (this.restarting.has(id)) return "is restarting";
     if (!this.world.isConnected(id)) return "";
     if (this.compacting.has(id)) return "is already compacting";
-    if (l.pending.length > 0) return "is waiting for an answer";
+    // Its own Claude's asks: a worker's question passed up to it is no ask of its stream.
+    if (l.pending.some((p) => !p.fromThreadId)) return "is waiting for an answer";
     if (this.world.statusOf(id) === ThreadStatus.BUSY) return "is in the middle of a turn";
     return "";
   }
@@ -2239,7 +2305,7 @@ export class MockThreadLogs {
       const pre = this.world.contextTokensOf(id);
       const post = Math.round(pre / 12);
       this.append(id, this.item(id, { case: "compaction", value: { trigger: "manual", preTokens: BigInt(pre), postTokens: BigInt(post), summary: "The conversation so far, in short." } }));
-      this.append(id, this.item(id, { case: "commandOutput", value: { text: "<local-command-stdout>Compacted </local-command-stdout>" } }));
+      this.append(id, this.item(id, { case: "commandOutput", value: { text: "Compacted" } }));
       this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", durationMs: BigInt(COMPACT_MS), numTurns: 0 } }));
       this.world.recordCompaction(id, post);
       this.world.setStatus(id, this.attendedBy(l) ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, this.attendedBy(l) ? "at prompt" : "finished");

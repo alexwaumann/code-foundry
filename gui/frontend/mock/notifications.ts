@@ -26,7 +26,8 @@
  *        posts when it turned the plugin off, running: withdrawn)
  *   POST /__mock/notifications/github[?quiet=1&seen=0|1]   (the daemon's four GitHub cards: review again,
  *        review requested, changes requested naming s-4, a merge conflict; Open PR runs
- *        view.open.pr --repo-slug --number --focus, the pull request's tab of no thread)
+ *        view.open.pr --repo-slug --number --focus, the pull request's tab of no thread. The
+ *        world turns its dashboard into one the rules post them for, mock/ghNotifications.ts)
  *   POST /__mock/notifications/act-fail?message=…   (the next notification.act fails with it; empty: none)
  *   GET  /__mock/notifications                  ({ notifications, calls }: every one with its state)
  */
@@ -230,6 +231,8 @@ export class MockNotifications {
       onScreen?: (threadId: string) => boolean;
       /** The plugin-health control's shortcut: sets a plugin's state, whose card the plugin store posts. */
       pluginState?: (name: string, state: string, reason: string) => void;
+      /** The github control: turns the dashboard into one whose rules post the four cards (World.githubCardsFixture). */
+      githubCards?: (opts: { quiet: boolean; seen: boolean }) => void;
     },
   ) {
     setInterval(() => {
@@ -530,6 +533,18 @@ export class MockNotifications {
     return true;
   }
 
+  /**
+   * A card the user dismissed before this daemon's state was taken (the GitHub notifications of
+   * the seeded dashboard): stored as dismissed, so the same content does not arrive again;
+   * nothing is published (a reset publishes the whole snapshot after it).
+   */
+  dismissedHistory(p: PostInput): void {
+    const input = this.normalize(p);
+    if (this.notes.some((n) => n.source === input.source && n.key === input.key)) return;
+    const now = new Date();
+    this.notes.push({ id: `n-${String(this.nextId++).padStart(12, "0")}`, ...input, state: "dismissed", createdAt: now, updatedAt: now, arrivedAt: now, snoozedUntil: null, seen: true });
+  }
+
   /** A post (postResult's notification). */
   post(p: PostInput, opts: { quiet?: boolean; arrivedAt?: Date; seen?: boolean } = {}): Note {
     try {
@@ -641,30 +656,6 @@ export class MockNotifications {
     this.changed([], []);
   }
 
-  /**
-   * The daemon's four GitHub notifications (docs/notes/notifications-github.md), as it words them,
-   * for pull requests the mock's dashboard holds (mock/github.ts), so Open PR's tab shows one; the
-   * changes-requested one names s-4, a thread linked to its pull request.
-   */
-  seedGitHub(quiet: boolean, seen = quiet): void {
-    const t = Date.now();
-    const at = (min: number) => ({ quiet, seen, arrivedAt: new Date(t - min * MINUTE) });
-    // Open PR: the pull request's tab in the app (view.open.pr --repo-slug, a tab of no thread), brought forward; the card stays.
-    const open = (url: string): Action => {
-      const [, slug = "", number = ""] = /\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(url) ?? [];
-      return { label: "Open PR", kind: "command", arg: "view.open.pr", args: { "repo-slug": slug, number, focus: "true" }, resolves: false };
-    };
-    const start = (label: string, prompt: string): Action => ({ label, kind: "start", arg: prompt, resolves: true });
-    const cf = "alexwaumann/code-foundry";
-    const gp = "alexwaumann/ghostty-playground";
-    const url = (slug: string, n: number) => `https://github.com/${slug}/pull/${String(n)}`;
-    this.post({ source: "github", key: `pr/${gp}#14/review-again`, timeSensitive: true, title: "Review again", body: `${gp} #14 renderer: subpixel glyph positioning · by teammate-kim, changed since your review`, actions: [open(url(gp, 14)), start("Review in a thread", `Review pull request ${gp}#14 again.`)] }, at(1));
-    this.post({ source: "github", key: `pr/${cf}#139/review-requested`, timeSensitive: true, title: "Review requested", body: `${cf} #139 feat(thread): JSONL transcript discovery · by teammate-kim, requested from you`, actions: [open(url(cf, 139)), start("Review in a thread", `Review pull request ${cf}#139.`)] }, at(3));
-    this.post({ source: "github", key: `pr/${cf}#145/changes-requested`, level: "warning", title: "Changes requested on your PR", body: `${cf} #145 fix(terminal): resize race between attach and first output · teammate-lee requested changes`, threadId: "s-4", actions: [open(url(cf, 145)), { label: "Send to thread", kind: "send", arg: `Changes were requested on ${cf}#145: address them and push.`, threadId: "s-4", resolves: true }] }, at(6));
-    this.post({ source: "github", key: `pr/${gp}#12/conflict`, level: "warning", title: "Merge conflict on your PR", body: `${gp} #12 renderer: port glyph cache to the new atlas · conflicts with main`, actions: [open(url(gp, 12)), start("Fix in a thread", `My pull request ${gp}#12 has a merge conflict with main: resolve it and push.`)] }, at(12));
-    this.changed([], []);
-  }
-
   /** POST /__mock/notifications/<action>. */
   control(action: string, q: URLSearchParams): unknown {
     switch (action) {
@@ -696,7 +687,10 @@ export class MockNotifications {
         this.deps.pluginState?.(q.get("name") ?? "hello", q.get("state") ?? "failed", q.get("reason") ?? "");
         return {};
       case "github":
-        this.seedGitHub(q.get("quiet") === "1", seenParam(q));
+        {
+          const quiet = q.get("quiet") === "1";
+          this.deps.githubCards?.({ quiet, seen: seenParam(q) ?? quiet });
+        }
         return { notifications: this.active().length };
       case "act-fail":
         this.actFail = q.get("message") ?? "";
