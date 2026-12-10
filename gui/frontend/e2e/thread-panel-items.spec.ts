@@ -37,7 +37,9 @@ test("a thread's model opens a file, a diff and a pull request in its own panel;
 
   expect(await inS1("view.open.file", { path: `${CF}/README.md`, line: "3" })).toBe("opened a file tab for thread s-1");
   expect(await inS1("view.panel.diff", { path: `${CF}/README.md` })).toBe("opened a diff tab for thread s-1");
-  expect(await inS1("view.open.pr", { number: "145" })).toBe("opened a pullrequest tab for thread s-1");
+  expect(await inS1("view.open.pr", { number: "145" })).toMatch(
+    /^thread s-1's tab is not open, so tab t-\w+ opened in pane p-\w+, the focused pane of its space, behind the tab shown there; windows=1$/,
+  );
 
   // The user's view did not move: s-1 has no tab in the space, so its three tabs wait in the
   // focused pane behind s-2's, each placed after the active tab. A Diff tab is named by its

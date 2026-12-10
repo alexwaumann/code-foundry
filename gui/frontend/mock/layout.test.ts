@@ -25,31 +25,6 @@ interface OpCase {
 
 const cases = Object.entries(files).map(([path, raw]) => ({ name: path.replace(/^.*\//, "").replace(/\.json$/, ""), c: JSON.parse(raw) as OpCase }));
 
-/**
- * Why a case is not run against the mock. The mock does not port the rules, which are tested in
- * Go: the thread ops (open_thread with its restore, close_thread, move_thread, archive, snooze),
- * placement rules 2 to 6 for a linked surface beside its open thread, a thread's remembered
- * set, and smart swap. Nor the terminal ops the daemon's lifecycle glue applies itself
- * (internal/daemon/layout.go; docs/notes/shell-6-lifecycle.md): no GUI sends them, and nor does
- * it send set_snoozed, the glue's word that a thread was snoozed or woke (preview.go). set_quick
- * is ported: the quick terminal's height drag sends it (docs/notes/shell-13-terminals.md).
- */
-const TERMINAL_GLUE_OPS = ["drop_terminal", "replace_terminal", "set_snoozed"];
-
-function notPorted(c: OpCase): string | null {
-  if (TERMINAL_GLUE_OPS.includes(c.op.op)) return "the daemon's terminal glue";
-  if (!PORTED_OPS.includes(c.op.op)) return `${c.op.op} is a rule`;
-  // The reopen history (internal/layout reopen.go) is kept by the mock's verbs, not its state.
-  if (c.op.record === true) return "the reopen history";
-  if (c.result?.swapped?.length) return "smart swap";
-  if (c.result?.rule && /^[2-6]$/.test(c.result.rule)) return "placement rules 2 to 6";
-  // A pane moved to another space with threads places their other linked tabs by the rules.
-  if (c.op.op === "move_pane" && c.result?.placed?.length) return "linked tabs placed by the rules";
-  const remembers = Object.values(c.state.threads ?? {}).some((ts) => ts.remembered);
-  if (c.result?.kept?.length || (c.op.op === "open_surface" && remembers)) return "a remembered set";
-  return null;
-}
-
 /** A state as the cases compare it: keys left out (Decode derives them), sizes to 1e-9. */
 function comparable(st: State): string {
   const c = structuredClone(st);
@@ -66,27 +41,13 @@ function comparable(st: State): string {
 }
 
 describe("the mock's layout ops against internal/layout's cases", () => {
-  const run = cases.filter(({ c }) => notPorted(c) === null);
-
-  it("reads the cases and runs every ported op at least once", () => {
+  it("reads the cases and runs every op at least once", () => {
     expect(cases.length).toBeGreaterThan(100);
-    const ran = new Set(run.map(({ c }) => c.op.op));
+    const ran = new Set(cases.map(({ c }) => c.op.op));
     expect([...PORTED_OPS].sort()).toEqual([...ran].sort());
   });
 
-  it("skips only the rules", () => {
-    const skipped = (why: string) => cases.filter(({ c }) => notPorted(c) === why).map(({ name }) => name).sort();
-    const ops = new Set(cases.filter(({ c }) => notPorted(c)?.endsWith("is a rule")).map(({ c }) => c.op.op));
-    expect([...ops].sort()).toEqual(["archive_thread", "close_thread", "conform", "move_thread", "open_thread", "reopen_closed", "snooze_thread"]);
-    expect(skipped("the reopen history")).toEqual(["close_other_tabs-record", "close_other_tabs-record-one", "close_other_tabs-with-thread", "close_pane-record", "close_pane-record-preview", "close_tab-record", "close_tab-record-cap", "close_tab-record-empty-composer", "close_tab-record-last", "close_tab-record-preview"]);
-    expect(skipped("smart swap")).toEqual(["close_tab-smart-swap-on-return", "focus_tab-smart-swap", "focus_tab-smart-swap-last", "focus_tab-smart-swap-mru"]);
-    // remove_space puts a moved thread's linked tabs into its set (Result.kept).
-    expect(skipped("a remembered set")).toEqual(["close_pane-closes-threads", "close_pane-owner-lead-and-child", "open_surface-drops-remembered", "remove_space-default", "remove_space-keeps-linked-terminals"]);
-    expect(skipped("placement rules 2 to 6").every((n) => /^open_surface-(rule[2-6]|kind)-/.test(n))).toBe(true);
-    expect(skipped("linked tabs placed by the rules")).toEqual(["move_pane-thread-to-space"]);
-  });
-
-  it.each(run.map(({ name, c }) => [name, c] as const))("%s", (_name, c) => {
+  it.each(cases.map(({ name, c }) => [name, c] as const))("%s", (_name, c) => {
     const st = decodeState(c.state);
     const before = canon(st);
     if (c.error) {
@@ -187,7 +148,6 @@ describe("the mock's LayoutService", () => {
     const { layout } = service();
     layout.seed("one-thread");
     expect(() => layout.apply({ op: "close_tab", tab: "t-gone" })).toThrow(expect.objectContaining({ code: "not_found" }) as Error);
-    expect(() => layout.apply({ op: "archive_thread", thread: "s-1" })).toThrow(expect.objectContaining({ code: "unimplemented" }) as Error);
     expect(layout.rev).toBe(1);
   });
 
@@ -201,7 +161,7 @@ describe("the mock's LayoutService", () => {
     }
   });
 
-  it("opens a linked surface right of its thread and another thread beside the first (the simplified rules)", () => {
+  it("opens a linked surface right of its thread and another thread beside the first", () => {
     const { layout } = service();
     layout.seed("one-thread");
     const diff = layout.apply({ op: "open_surface", tab: { id: "", kind: "diff", thread: "s-1", params: { project: "p", worktree: "w" } }, focus: true });
@@ -212,8 +172,10 @@ describe("the mock's LayoutService", () => {
     // Smart placement: the focused pane holds no thread, so the thread opens beside s-1.
     const opened = layout.apply({ op: "open_thread", thread: "s-2", focus: true });
     expect(opened.result).toMatchObject({ pane: "p-1", rule: "near" });
+    // Closing the thread closes its linked tabs, which it remembers for a reopen.
     layout.apply({ op: "close_thread", thread: "s-1" });
-    expect(JSON.stringify(layout.state())).not.toMatch(/"thread":"s-1"/);
+    expect(JSON.stringify(layout.state().spaces)).not.toMatch(/"thread":"s-1"/);
+    expect(layout.state().threads?.["s-1"]?.remembered?.tabs.map((r) => r.tab.kind)).toEqual(["diff", "file"]);
   });
 
   // layout.smart_placement (the mock's deps.smartPlacement, read at every op as the daemon reads
@@ -253,13 +215,13 @@ describe("the mock's LayoutService", () => {
   describe("a thread put away keeps a pane whose only tab was its own", () => {
     const tabsOf = (layout: MockLayout) => layout.state().spaces[0]?.root;
 
-    it("a snooze: New thread in its place (its diff, beside, closes), and the wake puts it back in place of that composer", () => {
+    it("a snooze: New thread in its place (its diff, beside, closes), and the wake puts it and its set back in place of that composer", () => {
       const { layout } = service();
       layout.seed("thread-and-diff");
       layout.threadSnoozed("s-1");
       expect(tabsOf(layout)).toMatchObject({ t: "pane", id: "p-1", tabs: [{ kind: "compose" }] });
       layout.threadChanged("s-1", { woke: true, keep: true });
-      expect(tabsOf(layout)).toMatchObject({ t: "pane", id: "p-1", tabs: [{ kind: "thread", thread: "s-1" }] });
+      expect(tabsOf(layout)).toMatchObject({ t: "split", kids: [{ id: "p-1", tabs: [{ kind: "thread", thread: "s-1" }] }, { id: "p-2", tabs: [{ kind: "diff" }] }] });
     });
 
     it("the wake leaves a composer the user typed in (a draft) and goes back beside it", () => {

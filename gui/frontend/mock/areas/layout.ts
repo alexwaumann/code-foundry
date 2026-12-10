@@ -1,0 +1,1356 @@
+/**
+ * The layout area: the verbs that act on the window's spaces, panes and tabs (internal/command
+ * commands_layout.go, commands_space.go, commands_pane*.go, commands_tab*.go,
+ * commands_layout_threads_open_as.go), the view.* verbs that show a page or steer the window
+ * (commands_view*.go), and the ui.* verbs (commands_ui*.go), over the mock's layout
+ * (mock/layout.ts, a port of internal/layout).
+ *
+ * Two rules from commands_layout.go hold for every layout verb: from inside a thread (a page,
+ * a plugin, a thread's CLI: not Context.FromUser) a verb acts only on the ids it is given (the
+ * user's focus is no default there), and it never moves the user's focus without --focus (the
+ * op runs with keep_focus; a verb that only moves the focus is refused). A message goes to the
+ * CLI only: the app shows the change.
+ *
+ * thread.open, thread.close, thread.info, thread.space.move and composer.* stay in
+ * mock/layoutVerbs.ts with the thread verbs; view.open.file and view.open.diff in
+ * mock/panelItemVerbs.ts with the files.
+ */
+import { create, toJsonString } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { UiContextSchema, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { ThreadSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { UiIntent_Notify_Level } from "../../src/gen/codefoundry/v1/ui_pb";
+import { plainLine } from "../../src/lib/plainText";
+import { verb, type CommandEntry } from "../command";
+import { CommandError } from "../errors";
+import { SETTING_PAGES } from "../gen";
+import type { InvokeOut } from "../gitops";
+import { callerIsUser, callerThread, callerUntrusted, fromWindow, goQuote } from "../invoke";
+import { conformPreview, goG, identify, layoutRpcError, panes, parseMode, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
+import { Layout, lastOpen, type Edge } from "../layoutcore/model";
+import type { World } from "../world";
+import type { AreaCommands } from "./area";
+
+type Ctx = UiContext | undefined;
+type Args = Record<string, string>;
+type UiIntentInit = Parameters<World["emit"]>[0];
+
+/** What FilesystemService.ReadFile answers that the item verbs read (World.readFile). */
+export interface DiskRead {
+  resolvedPath?: string;
+  notFound?: boolean;
+  isDir?: boolean;
+  mimeType?: string;
+  size?: bigint;
+  modifiedAt?: bigint;
+  outsideHome?: boolean;
+}
+
+const out = (message: string, resultJson = ""): Promise<InvokeOut> => Promise.resolve({ message, resultJson });
+
+/** fmt's plural. */
+function plural(n: number, word: string): string {
+  return `${String(n)} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function invalid(msg: string): never {
+  throw new CommandError("invalid", msg);
+}
+
+function precondition(msg: string): never {
+  throw new CommandError("unavailable", msg);
+}
+
+function notFound(msg: string): never {
+  throw new CommandError("notfound", msg);
+}
+
+// --- ids (RegisterLayout's listers and resolveSpace) ---
+
+function eachNode(st: State, f: (n: Node) => void): void {
+  const walk = (n: Node | null | undefined): void => {
+    if (!n) return;
+    f(n);
+    for (const k of n.kids ?? []) walk(k);
+  };
+  for (const sp of st.spaces) walk(sp.root);
+}
+
+/** The tab, pane, split and draft ids in the layout now (World.ids listers). */
+export function layoutIdListers(state: () => State): Record<"tab" | "pane" | "split" | "draft", () => string[]> {
+  const nodes = (pick: (n: Node, add: (id: string) => void) => void) => () => {
+    const ids: string[] = [];
+    eachNode(state(), (n) => {
+      pick(n, (id) => ids.push(id));
+    });
+    return ids;
+  };
+  return {
+    tab: nodes((n, add) => {
+      for (const tb of n.tabs ?? []) add(tb.id);
+    }),
+    pane: nodes((n, add) => {
+      if (n.t === "pane") add(n.id);
+    }),
+    split: nodes((n, add) => {
+      if (n.t !== "pane") add(n.id);
+    }),
+    draft: () => state().spaces.flatMap((sp) => (sp.drafts ?? []).map((d) => d.id)),
+  };
+}
+
+/** layout.resolveSpace: a space's id, a name (any case), or a unique suffix of 4+ characters. */
+export function resolveSpaceRef(st: State, ref: string): string {
+  const byName: string[] = [];
+  const bySuffix: string[] = [];
+  for (const sp of st.spaces) {
+    if (sp.id === ref) return ref;
+    if (sp.name.toLowerCase() === ref.toLowerCase()) byName.push(sp.id);
+    else if (ref.length >= 4 && sp.id.endsWith(ref)) bySuffix.push(sp.id);
+  }
+  for (const ids of [byName, bySuffix]) {
+    if (ids.length === 1) return ids[0] ?? "";
+    if (ids.length > 1) invalid(`${goQuote(ref)} names ${String(ids.length)} spaces (${ids.join(", ")}); pass an id`);
+  }
+  return notFound(`no space ${goQuote(ref)} (code-foundry space list)`);
+}
+
+// --- the caller (commands_layout.go) ---
+
+/** wantsFocus: --focus when given, else only the user in person. */
+function wantsFocus(ctx: Ctx, a: Args): boolean {
+  return a.focus !== undefined ? a.focus === "true" : callerIsUser(ctx);
+}
+
+/** onlyFocus: a verb that only moves the focus is refused from inside a thread without --focus. */
+function onlyFocus(ctx: Ctx, a: Args, name: string): void {
+  if (!wantsFocus(ctx, a)) precondition(`${name} only moves the user's focus; from inside a thread pass --focus, and only when the user asked to be taken there`);
+}
+
+/** implicit: the user's focus is no default for a call from inside a thread. */
+function implicit(ctx: Ctx, arg: string, noun: string): void {
+  if (!callerIsUser(ctx)) invalid(`from inside a thread, name the ${noun} (--${arg}): the user's focused ${noun} is not yours to act on; \`code-foundry layout show\` lists the ids`);
+}
+
+function findSpace(st: State, id: string): Space | undefined {
+  return st.spaces.find((s) => s.id === id);
+}
+
+function findPane(st: State, id: string): { sp: Space; pane: Node } | undefined {
+  for (const sp of st.spaces) {
+    const pane = panes(sp.root).find((p) => p.id === id);
+    if (pane) return { sp, pane };
+  }
+  return undefined;
+}
+
+function findTab(st: State, id: string): { sp: Space; pane: Node; tab: Tab } | undefined {
+  for (const sp of st.spaces) {
+    for (const pane of panes(sp.root)) {
+      const tab = (pane.tabs ?? []).find((t) => t.id === id);
+      if (tab) return { sp, pane, tab };
+    }
+  }
+  return undefined;
+}
+
+/** layout.space: arg's space, else the current one for the user. */
+function spaceArg(st: State, ctx: Ctx, a: Args, arg: string): Space {
+  let id = a[arg] ?? "";
+  if (!id) {
+    implicit(ctx, arg, "space");
+    id = st.current_space;
+  }
+  return findSpace(st, id) ?? notFound(`no space ${id}`);
+}
+
+/** focused: the current space and its focused pane, the user's default. */
+function focused(st: State, ctx: Ctx, arg: string, noun: string): { sp: Space; pane: Node } {
+  implicit(ctx, arg, noun);
+  const sp = findSpace(st, st.current_space);
+  if (!sp?.focus) precondition("the current space has no pane");
+  const pane = panes(sp.root).find((p) => p.id === sp.focus) ?? precondition("the current space has no pane");
+  return { sp, pane };
+}
+
+/** layout.pane: arg's pane, else the focused one for the user. */
+function paneArg(st: State, ctx: Ctx, a: Args, arg: string): { sp: Space; pane: Node } {
+  const id = a[arg] ?? "";
+  if (!id) return focused(st, ctx, arg, "pane");
+  return findPane(st, id) ?? notFound(`no pane ${id}`);
+}
+
+/** layout.tab: arg's tab, else the focused tab for the user. */
+function tabArg(st: State, ctx: Ctx, a: Args, arg: string): { sp: Space; pane: Node; tab: Tab } {
+  const id = a[arg] ?? "";
+  if (!id) {
+    const { sp, pane } = focused(st, ctx, arg, "tab");
+    const tab = (pane.tabs ?? []).find((t) => t.id === pane.active) ?? precondition("no tab has the focus");
+    return { sp, pane, tab };
+  }
+  return findTab(st, id) ?? notFound(`no tab ${id}`);
+}
+
+/** frac: --frac between 0 and 1, 0 when not given. */
+function frac(a: Args): number {
+  const v = a.frac ?? "";
+  if (!v) return 0;
+  const f = Number(v.trim() === v ? v : NaN);
+  if (!(f > 0 && f < 1)) invalid(`--frac ${goQuote(v)}: a number between 0 and 1`);
+  return f;
+}
+
+interface Commit {
+  rev: number;
+  changed: boolean;
+  result: Result;
+}
+
+/** layout.apply: the op through the store; keep runs it without moving the user's focus. */
+function apply(world: World, ctx: Ctx, op: Op, keep: boolean): Commit {
+  try {
+    return world.layout.apply(op, "", keep ? { keep_focus: true } : {}, fromWindow(ctx));
+  } catch (err) {
+    throw layoutRpcError(err) as Error;
+  }
+}
+
+/**
+ * JSON as the daemon encodes the layout: a tab's params are `omitempty`, so an empty map (a
+ * page tab's, which the layout keeps: it resets an open tab's params) is left out.
+ */
+function goJson(v: unknown): string {
+  return JSON.stringify(v, (k, x: unknown) => (k === "params" && x !== null && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length === 0 ? undefined : x));
+}
+
+/** layoutResult: the commit's JSON, with msg for the CLI only. */
+function layoutResult(ctx: Ctx, c: Commit, msg: string): Promise<InvokeOut> {
+  const json = goJson({ rev: c.rev, changed: c.changed, ...c.result });
+  if (ctx?.activeView) return out("", json);
+  return out(c.changed ? msg : `${msg} (nothing changed)`, json);
+}
+
+/** cliOnly: a message for the CLI, nothing for the app. */
+function cliOnly(ctx: Ctx, msg: string): Promise<InvokeOut> {
+  return out(ctx?.activeView ? "" : msg);
+}
+
+/** nextMessage: what --next opened in a closed thread's place. */
+function nextMessage(r: Result): string {
+  return r.next ? `; thread ${r.next} opened in its place` : "";
+}
+
+// --- intents (commands_ui.go EmitResult) ---
+
+const NO_WINDOW = "no app window is open: nothing was shown";
+
+/**
+ * EmitTo: the intent sent, with the windows it can show in and the subscriptions that got it.
+ * The mock counts the UI watchers as its windows.
+ */
+function emitTo(world: World, intent: UiIntentInit): { windows: number; receivers: number } {
+  const receivers = world.emit(intent);
+  return { windows: world.uiEventWatchers, receivers };
+}
+
+/** EmitResult.Result: `windows=N` (or that none is open) and the JSON, wherever it was asked from. */
+function emitResult(r: { windows: number; receivers: number }): Promise<InvokeOut> {
+  return out(r.windows === 0 ? NO_WINDOW : `windows=${String(r.windows)}`, JSON.stringify(r));
+}
+
+/** EmitResult.CLIResult: no message in the app. */
+function cliResult(ctx: Ctx, r: { windows: number; receivers: number }): Promise<InvokeOut> {
+  return ctx?.activeView ? out("", JSON.stringify(r)) : emitResult(r);
+}
+
+function showView(name: string, params?: Record<string, string>): UiIntentInit {
+  return { intent: { case: "showView", value: { name, ...(params ? { params } : {}) } } };
+}
+
+/** The windows (the UI watchers here). */
+function windowsOf(world: World): number {
+  return world.uiEventWatchers;
+}
+
+/** refusePage: a thread's CLI call while no window shows that thread needs --focus. */
+function refusePage(world: World, ctx: Ctx, a: Args): void {
+  const fromThread = !ctx?.activeView && callerThread(ctx) !== "";
+  if (fromThread && a.focus !== "true" && windowsOf(world) > 0 && !viewed(world, callerThread(ctx))) {
+    precondition("the user is looking at something else; pass --focus to take them there anyway");
+  }
+}
+
+/** Manager.Viewed: a window has the thread's view open (a WatchThread stream). */
+function viewed(world: World, id: string): boolean {
+  return world.logs.viewed(id);
+}
+
+// --- layout.show, space.list, tab.list ---
+
+/** layoutFor: a page's or an unnamed caller's copy leaves out the command lines a terminal ran. */
+function layoutFor(ctx: Ctx, st: State): State {
+  if (!callerUntrusted(ctx)) return st;
+  const c = structuredClone(st);
+  const withoutRan = (tb: Tab | undefined) => {
+    if (!tb?.params?.ran) return;
+    delete tb.params.ran;
+    if (Object.keys(tb.params).length === 0) delete tb.params;
+  };
+  for (const sp of c.spaces) for (const p of panes(sp.root)) for (const tb of p.tabs ?? []) withoutRan(tb);
+  for (const ts of Object.values(c.threads ?? {})) {
+    if (ts.quick) ts.quick.ran = "";
+    for (const rt of ts.remembered?.tabs ?? []) {
+      withoutRan(rt.tab);
+      if (rt.fresh) rt.fresh.ran = "";
+    }
+  }
+  return c;
+}
+
+/** tabWords: a tab's kind, its thread, and its title or manual name. */
+function tabWords(tb: Tab, names: Map<string, string> | null): string {
+  let w = tb.kind;
+  if (tb.thread) {
+    w += (tb.kind === "thread" ? " " : " of ") + tb.thread;
+    const n = names?.get(tb.thread);
+    if (n) w += ` ${goQuote(n)}`;
+  }
+  const term = tb.params?.terminal;
+  if (tb.kind === "terminal" && term) w += ` terminal ${term}`;
+  if (tb.name) w += ` named ${goQuote(tb.name)}`;
+  else if (tb.title) w += ` ${goQuote(tb.title)}`;
+  if (tb.preview) w += " (preview)";
+  return w;
+}
+
+function writeNode(lines: string[], sp: Space, n: Node | null | undefined, depth: number, names: Map<string, string>): void {
+  if (!n) return;
+  const pad = "  ".repeat(depth);
+  if (n.t !== "pane") {
+    lines.push(`${pad}${n.dir ?? ""} ${n.id} [${(n.sizes ?? []).map((s) => s.toFixed(2)).join(" ")}]`);
+    for (const k of n.kids ?? []) writeNode(lines, sp, k, depth + 1, names);
+    return;
+  }
+  lines.push(`${pad}pane ${n.id}${n.collapsed ? " (collapsed)" : ""}${n.id === sp.focus ? " (focused)" : ""}`);
+  for (const tb of n.tabs ?? []) lines.push(`${pad}  ${tb.id === n.active ? "*" : " "} ${tb.id} ${tabWords(tb, names)}`);
+}
+
+function writeThreads(lines: string[], threads: Record<string, ThreadState>, defaultSpace: string, names: Map<string, string>): void {
+  const ids = Object.keys(threads)
+    .sort()
+    .filter((id) => {
+      const ts = threads[id];
+      return !(ts && ts.space === defaultSpace && (!ts.quick || (!ts.quick.open && !ts.quick.fresh)) && !ts.remembered && ts.info === undefined);
+    });
+  if (ids.length === 0) return;
+  lines.push("threads");
+  for (const id of ids) {
+    const ts = threads[id];
+    if (!ts) continue;
+    let line = `  thread ${id}`;
+    const n = names.get(id);
+    if (n) line += ` ${goQuote(n)}`;
+    line += ` in space ${ts.space}`;
+    if (ts.quick?.fresh) line += ", quick terminal comes back open as a fresh shell";
+    else if (ts.quick?.open) line += ", quick terminal open";
+    if (ts.quick?.ran) line += ` (ran ${goQuote(ts.quick.ran)})`;
+    if (ts.info !== undefined) line += ts.info ? ", info card shown" : ", info card hidden";
+    lines.push(line);
+    for (const rt of ts.remembered?.tabs ?? []) {
+      let r = `    remembered ${rt.tab.id} ${tabWords(rt.tab, null)}`;
+      if (rt.pane) {
+        r += ` in pane ${rt.pane}`;
+        if (rt.space && rt.space !== ts.space) r += ` of space ${rt.space}`;
+      } else {
+        r += ", placed fresh beside the thread";
+      }
+      if (rt.fresh) r += ` (comes back as a fresh shell${rt.fresh.ran ? `; ran ${goQuote(rt.fresh.ran)}` : ""})`;
+      lines.push(r);
+    }
+  }
+}
+
+function threadNames(world: World): Map<string, string> {
+  return new Map([...world.threads.values()].map((t) => [t.id, t.name]));
+}
+
+function readCommands(world: World): CommandEntry[] {
+  const L = world.layout;
+  return [
+    verb("layout.show", {
+      run: (ctx, a) => {
+        const st = layoutFor(ctx, L.state());
+        const vp = L.viewport;
+        const only = a.space ?? "";
+        const spaces = st.spaces.filter((sp) => !only || sp.id === only);
+        const threads = only ? Object.fromEntries(Object.entries(st.threads ?? {}).filter(([, ts]) => ts.space === only)) : (st.threads ?? {});
+        const names = threadNames(world);
+        const lines = [`rev ${String(L.rev)}, laid out in ${goG(vp.width)}x${goG(vp.height)}`];
+        if (L.newer.length > 0) lines.push(`a newer build wrote the stored layout (${L.newer.join("; ")}): this is what this build understands of it, and no change is saved`);
+        for (const sp of spaces) {
+          lines.push(`space ${sp.id} ${goQuote(sp.name)}${sp.id === st.current_space ? " (current)" : ""}${sp.id === st.default_space ? " (default: threads with no space live here)" : ""}`);
+          if (!sp.root) lines.push("  (no panes)");
+          writeNode(lines, sp, sp.root, 1, names);
+        }
+        writeThreads(lines, threads, st.default_space, names);
+        const view = { rev: L.rev, width: vp.width, height: vp.height, current_space: st.current_space, default_space: st.default_space, spaces, ...(Object.keys(threads).length > 0 ? { threads } : {}) };
+        return out(lines.join("\n"), goJson(view));
+      },
+    }),
+    verb("space.list", {
+      run: () => {
+        const st = L.state();
+        const rows = st.spaces.map((sp) => {
+          const ps = panes(sp.root);
+          return { id: sp.id, name: sp.name, ...(sp.id === st.current_space ? { current: true } : {}), panes: ps.length, tabs: ps.reduce((n, p) => n + (p.tabs?.length ?? 0), 0) };
+        });
+        const lines = rows.map((r, i) => `${r.current ? "*" : " "} ${String(i + 1)}. ${r.id}  ${r.name}  ${plural(r.panes, "pane")}, ${plural(r.tabs, "tab")}`);
+        return out(lines.join("\n"), goJson(rows.length > 0 ? rows : null));
+      },
+    }),
+    verb("tab.list", {
+      run: (ctx, a) => {
+        const st = layoutFor(ctx, L.state());
+        const rows: Record<string, unknown>[] = [];
+        const lines: string[] = [];
+        for (const sp of st.spaces) {
+          if (a.space && a.space !== sp.id) continue;
+          for (const p of panes(sp.root)) {
+            for (const tb of p.tabs ?? []) {
+              if (a.thread && tb.thread !== a.thread) continue;
+              rows.push({ space: sp.id, pane: p.id, ...(p.active === tb.id ? { active: true } : {}), ...tb });
+              lines.push(`${tb.id}  ${sp.id}  ${p.id}  ${tabWords(tb, null)}`);
+            }
+          }
+        }
+        if (rows.length === 0) return out("no tabs", "[]");
+        return out(lines.join("\n"), goJson(rows));
+      },
+    }),
+    verb("layout.threads-open-as.preview", {
+      run: (_ctx, a) => {
+        let mode;
+        try {
+          mode = parseMode(a.to ?? "");
+        } catch (err) {
+          return invalid(err instanceof Error ? err.message : String(err));
+        }
+        const vp = L.viewport;
+        let c;
+        try {
+          c = conformPreview(L.state(), mode, vp.width, vp.height);
+        } catch (err) {
+          throw layoutRpcError(err) as Error;
+        }
+        const parts: string[] = [];
+        if (c.thread_tabs > 0) parts.push(`close ${plural(c.thread_tabs, "thread tab")}`);
+        if (c.composers > 0) parts.push(`close ${plural(c.composers, "composer tab")}`);
+        if (c.panes > 0) parts.push(`close ${plural(c.panes, "thread pane")}`);
+        if (c.moved > 0) parts.push(`move ${plural(c.moved, "tab")} out of thread panes`);
+        const msg = parts.length === 0 ? `switching threads open as to ${mode} changes nothing` : `switching threads open as to ${mode} would ${parts.join(", ")}, in ${plural(c.spaces, "space")}`;
+        return out(msg, goJson({ to: mode, ...c }));
+      },
+    }),
+  ];
+}
+
+// --- space.* (commands_space.go) ---
+
+interface Removal {
+  space: Space;
+  to: Space | null;
+  tabs: number;
+  threads: string[];
+}
+
+/** layout.removal: what space.remove would do, or its refusal. */
+function removal(world: World, ctx: Ctx, a: Args): Removal {
+  const st = world.layout.state();
+  const sp = spaceArg(st, ctx, a, "space");
+  if (st.spaces.length === 1) precondition(`${goQuote(sp.name)} is the last space: it cannot be removed`);
+  const tabs = panes(sp.root).reduce((n, p) => n + (p.tabs?.length ?? 0), 0);
+  const archive = a.archive === "true";
+  if (archive && a.to) invalid("move its threads (--to) or archive them (--archive), not both");
+  let to: Space | null = null;
+  if (!archive) {
+    let id = a.to ?? "";
+    if (!id) {
+      const i = st.spaces.findIndex((s) => s.id === sp.id);
+      id = (i === 0 ? st.spaces[1] : st.spaces[Math.max(i - 1, 0)])?.id ?? "";
+    }
+    to = findSpace(st, id) ?? null;
+    if (!to || id === sp.id) invalid("--to must name another space");
+  }
+  // The sidebar's threads (the user's, and children whose creator is gone) that are not archived.
+  const threads = [...world.threads.values()]
+    .filter((t) => t.archivedAt === null && (!t.createdBy || !world.threads.has(t.createdBy)) && (st.threads?.[t.id]?.space ?? st.default_space) === sp.id)
+    .map((t) => t.id);
+  return { space: sp, to, tabs, threads };
+}
+
+function removalQuestion(rm: Removal): string {
+  const its = (n: number, noun: string, one: string, many: string) => (n === 1 ? `its ${noun} ${one}` : `its ${String(n)} ${noun}s ${many}`);
+  const parts: string[] = [];
+  if (rm.tabs > 0) parts.push(its(rm.tabs, "tab", "closes", "close"));
+  const n = rm.threads.length;
+  if (n > 0) parts.push(rm.to ? its(n, "thread", `moves to ${goQuote(rm.to.name)}`, `move to ${goQuote(rm.to.name)}`) : its(n, "thread", "is archived", "are archived"));
+  let q = `Remove space ${goQuote(rm.space.name)}?`;
+  const [first, second] = parts;
+  if (first) {
+    q += ` ${first.charAt(0).toUpperCase()}${first.slice(1)}`;
+    if (second) q += `, and ${second}`;
+    q += ".";
+  }
+  return q;
+}
+
+function spaceCommands(world: World): CommandEntry[] {
+  const L = world.layout;
+  const nameOf = (id: string) => findSpace(L.state(), id)?.name ?? "";
+  return [
+    verb("space.new", {
+      run: (ctx, a) => {
+        const c = apply(world, ctx, { op: "new_space", ...(a.name ? { name: a.name } : {}), switch: wantsFocus(ctx, a) }, false);
+        return layoutResult(ctx, c, `new space ${c.result.space ?? ""} ${goQuote(nameOf(c.result.space ?? ""))}`);
+      },
+    }),
+    verb("space.rename", {
+      run: (ctx, a) => {
+        const sp = spaceArg(L.state(), ctx, a, "space");
+        const c = apply(world, ctx, { op: "rename_space", space: sp.id, name: a.name ?? "" }, false);
+        return layoutResult(ctx, c, `space ${sp.id} is ${goQuote(a.name ?? "")}`);
+      },
+    }),
+    verb("space.remove", {
+      confirm: (ctx, a) => {
+        try {
+          return removalQuestion(removal(world, ctx, a));
+        } catch {
+          return "";
+        }
+      },
+      confirmIf: (ctx, a) => {
+        try {
+          const rm = removal(world, ctx, a);
+          return rm.tabs > 0 || rm.threads.length > 0;
+        } catch {
+          return false;
+        }
+      },
+      run: (ctx, a) => {
+        const rm = removal(world, ctx, a);
+        if (!rm.to) for (const id of rm.threads) world.archiveThread(id, true);
+        const c = apply(world, ctx, { op: "remove_space", space: rm.space.id, ...(rm.to ? { to: rm.to.id } : {}) }, !callerIsUser(ctx));
+        let msg = `removed space ${rm.space.id} ${goQuote(rm.space.name)}`;
+        if (rm.threads.length > 0) msg += rm.to ? `; ${plural(rm.threads.length, "thread")} moved to ${goQuote(rm.to.name)}` : `; archived ${plural(rm.threads.length, "thread")}`;
+        return layoutResult(ctx, c, msg);
+      },
+    }),
+    verb("space.switch", {
+      run: (ctx, a) => {
+        onlyFocus(ctx, a, "space.switch");
+        const st = L.state();
+        let id = a.space ?? "";
+        if (a.index !== undefined && id) invalid("give a space or --index, not both");
+        if (a.index !== undefined) {
+          const i = Number(a.index);
+          if (i < 1 || i > st.spaces.length) invalid(`index ${String(i)}: there are ${String(st.spaces.length)} spaces`);
+          id = st.spaces[i - 1]?.id ?? "";
+        } else if (!id) {
+          invalid("name a space, or its place with --index");
+        }
+        const c = apply(world, ctx, { op: "switch_space", space: id }, false);
+        return layoutResult(ctx, c, `switched to space ${id} ${goQuote(nameOf(id))}`);
+      },
+    }),
+    verb("space.move", {
+      run: (ctx, a) => {
+        const st = L.state();
+        const id = a.space ?? "";
+        const order = st.spaces.map((s) => s.id).filter((s) => s !== id);
+        if (order.length === st.spaces.length) notFound(`no space ${id}`);
+        const i = Number(a.index);
+        if (i < 1 || i > st.spaces.length) invalid(`index ${String(i)}: there are ${String(st.spaces.length)} spaces`);
+        order.splice(i - 1, 0, id);
+        const c = apply(world, ctx, { op: "reorder_spaces", order }, false);
+        return layoutResult(ctx, c, `space ${id} is now ${String(i)} of ${String(order.length)}`);
+      },
+    }),
+  ];
+}
+
+// --- pane.* (commands_pane*.go) ---
+
+const DIRS: { name: string; side: Edge; words: string }[] = [
+  { name: "left", side: "left", words: "left of" },
+  { name: "down", side: "bottom", words: "below" },
+  { name: "up", side: "top", words: "above" },
+  { name: "right", side: "right", words: "right of" },
+];
+
+function paneCommands(world: World): CommandEntry[] {
+  const L = world.layout;
+  // layout.neighbour: --to when the caller resolved it, else the neighbour in the stored layout.
+  const neighbour = (ctx: Ctx, a: Args, side: Edge) => {
+    const { sp, pane } = paneArg(L.state(), ctx, a, "pane");
+    if (a.to) return { pane, to: a.to };
+    const vp = L.viewport;
+    return { pane, to: new Layout(sp.root, vp.width, vp.height).neighbour(sp.root, pane.id, side, sp.mru ?? []) };
+  };
+  return [
+    verb("pane.focus", {
+      run: (ctx, a) => {
+        onlyFocus(ctx, a, "pane.focus");
+        const c = apply(world, ctx, { op: "focus_pane", pane: a.pane ?? "" }, false);
+        return layoutResult(ctx, c, `focused pane ${a.pane ?? ""}`);
+      },
+    }),
+    verb("pane.move", {
+      run: (ctx, a) => {
+        const f = frac(a);
+        const pane = a.pane ?? "";
+        if (["beside", "into", "outer", "space"].filter((k) => a[k]).length !== 1) invalid("give one of --beside (with --edge), --into, --outer or --space");
+        let op: Op;
+        if (a.beside) {
+          if (!a.edge) invalid("--beside needs --edge");
+          op = { op: "move_pane", pane, target: a.beside, edge: a.edge, ...(f ? { frac: f } : {}) };
+        } else if (a.into) {
+          op = { op: "merge_pane", pane, target: a.into, ...(a.index !== undefined ? { index: Number(a.index) } : {}) };
+        } else if (a.outer) {
+          op = { op: "move_pane", pane, edge: a.outer, ...(f ? { frac: f } : {}) };
+        } else {
+          op = { op: "move_pane", pane, space: a.space };
+        }
+        const c = apply(world, ctx, op, !wantsFocus(ctx, a));
+        return layoutResult(ctx, c, `moved pane ${pane} (now pane ${c.result.pane ?? ""} in space ${c.result.space ?? ""})`);
+      },
+    }),
+    verb("pane.split", {
+      run: (ctx, a) => {
+        const { pane } = paneArg(L.state(), ctx, a, "pane");
+        let tab = a.tab ?? "";
+        if (!tab) tab = pane.active ?? "";
+        else if (!(pane.tabs ?? []).some((t) => t.id === tab)) invalid(`tab ${tab} is not in pane ${pane.id}`);
+        if ((pane.tabs ?? []).length < 2) precondition(`pane ${pane.id} has one tab: nothing to split off`);
+        const f = frac(a);
+        const c = apply(world, ctx, { op: "move_tab", tab, pane: pane.id, edge: a.edge ?? "right", ...(f ? { frac: f } : {}) }, !wantsFocus(ctx, a));
+        return layoutResult(ctx, c, `split tab ${tab} off pane ${pane.id} into pane ${c.result.pane ?? ""}`);
+      },
+    }),
+    verb("pane.close", {
+      run: (ctx, a) => {
+        const { pane } = paneArg(L.state(), ctx, a, "pane");
+        const user = callerIsUser(ctx);
+        const c = apply(world, ctx, { op: "close_pane", pane: pane.id, record: user, ...(a.next ? { next: a.next } : {}) }, !user);
+        return layoutResult(ctx, c, `closed pane ${pane.id} (${plural(c.result.closed?.length ?? 0, "tab")})${nextMessage(c.result)}`);
+      },
+    }),
+    verb("pane.resize", {
+      run: (ctx, a) => {
+        const sizes = (a.sizes ?? "").split(",").map((s) => {
+          const t = s.trim();
+          const n = t === "" ? NaN : Number(t);
+          if (!Number.isFinite(n)) invalid(`--sizes ${goQuote(a.sizes ?? "")}: comma-separated numbers`);
+          return n;
+        });
+        const c = apply(world, ctx, { op: "set_sizes", split: a.split ?? "", sizes }, !callerIsUser(ctx));
+        return layoutResult(ctx, c, `resized split ${a.split ?? ""}`);
+      },
+    }),
+    ...DIRS.flatMap(({ name, side, words }) => [
+      verb(`pane.focus.${name}`, {
+        run: (ctx, a) => {
+          onlyFocus(ctx, a, `pane.focus.${name}`);
+          const { pane, to } = neighbour(ctx, a, side);
+          if (!to) return cliOnly(ctx, `no pane ${words} pane ${pane.id}`);
+          const c = apply(world, ctx, { op: "focus_pane", pane: to }, false);
+          return layoutResult(ctx, c, `focused pane ${to}`);
+        },
+      }),
+      verb(`pane.move.${name}`, {
+        run: (ctx, a) => {
+          const { pane, to } = neighbour(ctx, a, side);
+          if (!to) return cliOnly(ctx, `no pane ${words} pane ${pane.id}`);
+          const c = apply(world, ctx, { op: "swap_pane", pane: pane.id, target: to }, !callerIsUser(ctx));
+          return layoutResult(ctx, c, `swapped pane ${pane.id} with ${to}`);
+        },
+      }),
+    ]),
+    verb("pane.collapse", {
+      run: (ctx, a) => {
+        if (a.on === "true" && a.off === "true") invalid("--on and --off together");
+        const { sp, pane } = paneArg(L.state(), ctx, a, "pane");
+        const collapse = a.on === "true" ? true : a.off === "true" ? false : !pane.collapsed;
+        if (collapse && !pane.collapsed && lastOpen(sp, pane.id)) precondition(`pane ${pane.id} is the last open pane of its space: it cannot be collapsed`);
+        const c = apply(world, ctx, { op: "set_collapsed", pane: pane.id, collapsed: collapse }, !callerIsUser(ctx));
+        return layoutResult(ctx, c, `${collapse ? "collapsed" : "opened"} pane ${pane.id}`);
+      },
+    }),
+    verb("pane.fullscreen", {
+      run: (ctx, a) => {
+        onlyFocus(ctx, a, "pane.fullscreen");
+        if (a.on === "true" && a.off === "true") invalid("--on and --off together");
+        const mode = a.on === "true" ? "on" : a.off === "true" ? "off" : "toggle";
+        const params: Record<string, string> = { mode };
+        if (a.pane) {
+          if (mode === "off") invalid("--pane with --off: full screen ends for the whole window");
+          params.pane = a.pane;
+        }
+        return cliResult(ctx, emitTo(world, showView("pane.fullscreen", params)));
+      },
+    }),
+  ];
+}
+
+// --- tab.* (commands_tab*.go) ---
+
+/** layout.closingOthers: the tabs tab.close-others would close, and the terminals among them that end. */
+function closingOthers(world: World, ctx: Ctx, a: Args): { others: Tab[]; ending: number } {
+  const { pane, tab } = tabArg(world.layout.state(), ctx, a, "tab");
+  const others = (pane.tabs ?? []).filter((t) => t.id !== tab.id);
+  const threads = others.filter((t) => t.kind === "thread").map((t) => t.thread ?? "");
+  const ending = others.filter((t) => t.kind === "terminal" && !(t.thread && !t.stays && threads.includes(t.thread))).length;
+  return { others, ending };
+}
+
+/** layout.goneTabs: the closed tabs that cannot come back (a thread archived or gone, a file gone). */
+function goneTabs(world: World, sp: Space): string[] {
+  const gone: string[] = [];
+  for (const e of sp.closed ?? []) {
+    for (const tb of e.tabs) {
+      if (tb.thread) {
+        const t = world.threads.get(tb.thread);
+        if (!t || t.archivedAt !== null) {
+          gone.push(tb.id);
+          continue;
+        }
+      }
+      if (tb.kind === "file" && !fileExists(world, tb.params?.path ?? "", tb.params?.base ?? "")) gone.push(tb.id);
+    }
+  }
+  return gone;
+}
+
+function fileExists(world: World, path: string, base: string): boolean {
+  if (!path) return false;
+  const abs = !path.startsWith("/") && base ? `${base}/${path}` : path;
+  try {
+    return !(world.readFile?.("", abs).notFound ?? false);
+  } catch {
+    // Outside home: the daemon stats it; the mock's disk has nothing there.
+    return false;
+  }
+}
+
+/** layout.renameThread: a thread's tab renames the thread, or names it again. */
+async function renameThread(world: World, thread: string, name: string, auto: boolean): Promise<InvokeOut> {
+  if (!auto && !name) invalid("a thread's tab is the thread: give --name, or --auto to generate one");
+  const ctx = create(UiContextSchema, { activeThreadId: thread });
+  await world.invoke(auto ? "thread.regenerate-name" : "thread.rename", ctx, auto ? {} : { name });
+  const t = world.thread(thread);
+  const label = t.name ? `${t.name} (${t.id})` : t.id;
+  return { message: `renamed thread ${label}`, resultJson: toJsonString(ThreadSchema, create(ThreadSchema, world.threadMsg(t))) };
+}
+
+function tabCommands(world: World): CommandEntry[] {
+  const L = world.layout;
+  const renameTab = (ctx: Ctx, a: Args, name: string, auto: boolean): Promise<InvokeOut> => {
+    const { tab } = tabArg(L.state(), ctx, a, "tab");
+    if (tab.kind === "thread") return renameThread(world, tab.thread ?? "", name, auto);
+    const c = apply(world, ctx, { op: "rename_tab", tab: tab.id, name }, !callerIsUser(ctx));
+    return layoutResult(ctx, c, name ? `renamed tab ${tab.id} to ${goQuote(name)}` : `tab ${tab.id} goes by its automatic name`);
+  };
+  const step = (name: string, by: number) =>
+    verb(name, {
+      run: (ctx, a) => {
+        const { pane } = paneArg(L.state(), ctx, a, "pane");
+        const tabs = pane.tabs ?? [];
+        const n = tabs.length;
+        const i = tabs.findIndex((t) => t.id === pane.active);
+        const next = tabs[(((i + by) % n) + n) % n]?.id ?? "";
+        const c = apply(world, ctx, { op: "focus_tab", tab: next }, !wantsFocus(ctx, a));
+        return layoutResult(ctx, c, `focused tab ${next}`);
+      },
+    });
+  return [
+    verb("tab.focus", {
+      run: (ctx, a) => {
+        const c = apply(world, ctx, { op: "focus_tab", tab: a.tab ?? "" }, !wantsFocus(ctx, a));
+        return layoutResult(ctx, c, `focused tab ${a.tab ?? ""}`);
+      },
+    }),
+    verb("tab.move", {
+      run: (ctx, a) => {
+        const f = frac(a);
+        const op: Op = { op: "move_tab", tab: a.tab ?? "", ...(a.space ? { space: a.space } : {}), ...(f ? { frac: f } : {}) };
+        const one = "give one of --pane, --split (with --edge), --outer or --space";
+        if ((a.pane && (a.split || a.outer)) || (a.split && a.outer)) invalid(one);
+        if (a.pane) {
+          op.pane = a.pane;
+          if (a.index !== undefined) op.index = Number(a.index);
+        } else if (a.split) {
+          if (!a.edge) invalid("--split needs --edge");
+          op.pane = a.split;
+          op.edge = a.edge;
+        } else if (a.outer) {
+          op.edge = a.outer;
+        } else if (!a.space) {
+          invalid(one);
+        }
+        if (a.edge && !a.split) invalid("--edge goes with --split; an edge of the whole area is --outer");
+        const c = apply(world, ctx, op, !wantsFocus(ctx, a));
+        return layoutResult(ctx, c, `moved tab ${a.tab ?? ""} to pane ${c.result.pane ?? ""} in space ${c.result.space ?? ""}`);
+      },
+    }),
+    verb("tab.close", {
+      run: (ctx, a) => {
+        const { tab } = tabArg(L.state(), ctx, a, "tab");
+        const user = callerIsUser(ctx);
+        const op: Op = tab.kind === "thread" ? { op: "close_thread", thread: tab.thread ?? "", record: user, ...(a.next ? { next: a.next } : {}) } : { op: "close_tab", tab: tab.id, record: user };
+        const c = apply(world, ctx, op, !user);
+        let msg = `closed tab ${tab.id}`;
+        const kept = c.result.kept?.length ?? 0;
+        if (kept > 0) msg += `; ${plural(kept, "linked tab")} of its thread remembered`;
+        return layoutResult(ctx, c, msg + nextMessage(c.result));
+      },
+    }),
+    verb("tab.reopen", {
+      run: (ctx, a) => {
+        const sp = spaceArg(L.state(), ctx, a, "space");
+        const c = apply(world, ctx, { op: "reopen_closed", space: sp.id, gone: goneTabs(world, sp) }, !wantsFocus(ctx, a));
+        const r = c.result;
+        if (!r.tab) return cliOnly(ctx, `nothing to reopen in space ${sp.id} ${goQuote(sp.name)}`);
+        if (r.existing) return layoutResult(ctx, c, `tab ${r.tab} is open again already: focused it in pane ${r.pane ?? ""}`);
+        if (r.collapsed) return layoutResult(ctx, c, `reopened tab ${r.tab} in pane ${r.pane ?? ""}, collapsed: there is no room to open it here`);
+        return layoutResult(ctx, c, `reopened tab ${r.tab} in pane ${r.pane ?? ""}`);
+      },
+    }),
+    verb("tab.close-others", {
+      confirmIf: (ctx, a) => {
+        try {
+          return closingOthers(world, ctx, a).ending > 0;
+        } catch {
+          return false;
+        }
+      },
+      confirm: (ctx, a) => {
+        try {
+          const { others, ending } = closingOthers(world, ctx, a);
+          if (ending === 0) return "";
+          return `Close ${plural(others.length, "other tab")}? ${plural(ending, "terminal")} ${ending === 1 ? "ends" : "end"}.`;
+        } catch {
+          return "";
+        }
+      },
+      run: (ctx, a) => {
+        const { pane, tab } = tabArg(L.state(), ctx, a, "tab");
+        const user = callerIsUser(ctx);
+        const c = apply(world, ctx, { op: "close_other_tabs", tab: tab.id, record: user }, !user);
+        const n = c.result.closed?.length ?? 0;
+        if (n === 0) return layoutResult(ctx, c, `pane ${pane.id} has no other tabs`);
+        let msg = `closed ${plural(n, "other tab")} in pane ${pane.id}`;
+        const kept = c.result.kept?.length ?? 0;
+        if (kept > 0) msg += `; ${plural(kept, "linked tab")} remembered`;
+        return layoutResult(ctx, c, msg);
+      },
+    }),
+    verb("tab.keep", {
+      run: (ctx, a) => {
+        const { tab } = tabArg(L.state(), ctx, a, "tab");
+        const c = apply(world, ctx, { op: "keep_tab", tab: tab.id }, !callerIsUser(ctx));
+        return layoutResult(ctx, c, tab.preview ? `kept tab ${tab.id}` : `tab ${tab.id} is no preview: nothing to keep`);
+      },
+    }),
+    verb("tab.rename", {
+      run: (ctx, a) => {
+        if (a.auto === "true" && a.name) invalid("--auto and --name together");
+        return renameTab(ctx, a, a.name ?? "", a.auto === "true");
+      },
+    }),
+    verb("tab.auto-name", { run: (ctx, a) => renameTab(ctx, a, "", true) }),
+    verb("tab.closes-with-thread", {
+      run: (ctx, a) => {
+        const { tab } = tabArg(L.state(), ctx, a, "tab");
+        // Toggle: off now means on next.
+        const on = a.on !== undefined ? a.on === "true" : Boolean(tab.stays);
+        const c = apply(world, ctx, { op: "set_closes_with_thread", tab: tab.id, on }, !callerIsUser(ctx));
+        return layoutResult(ctx, c, on ? `tab ${tab.id} now closes with its thread` : `tab ${tab.id} now stays open when its thread closes`);
+      },
+    }),
+    step("tab.next", 1),
+    step("tab.previous", -1),
+  ];
+}
+
+// --- view.* (commands_view*.go) ---
+
+/** PanelResult: where the layout has an item verb's tab. */
+interface PanelResult {
+  windows: number;
+  thread: string;
+  tab?: string;
+  pane?: string;
+  space?: string;
+  rule?: string;
+  existing?: boolean;
+  tab_thread?: string;
+  thread_not_open?: boolean;
+  behind?: boolean;
+  other_space?: boolean;
+  joins_set?: boolean;
+  tab_focused?: boolean;
+}
+
+const RULE_PHRASES: Record<string, string> = {
+  "2": "beside the thread's other tabs",
+  "3": "in a pane next to the thread's",
+  "4": "in a pane of linked tabs",
+  "5": "in a new pane right of the thread",
+  "6": "in the thread's own pane",
+  pane: "in the pane asked for",
+  focused: "in the focused pane",
+  near: "in the pane of the nearest thread",
+  kind: "beside the thread's other tabs of its kind",
+  "kind-any": "with the open tabs of its kind",
+};
+
+/** PanelResult.tabMessage. */
+function panelMessage(r: PanelResult): string {
+  let msg = r.thread ? `opened tab ${r.tab ?? ""} in pane ${r.pane ?? ""} for thread ${r.thread}` : `opened tab ${r.tab ?? ""} (of no thread) in pane ${r.pane ?? ""} of space ${r.space ?? ""}`;
+  const phrase = RULE_PHRASES[r.rule ?? ""];
+  if (phrase) msg += ` (${phrase})`;
+  if (r.existing && !r.tab_thread) {
+    msg = `tab ${r.tab ?? ""} (of no thread) is already open in pane ${r.pane ?? ""} (nothing new opened)`;
+  } else if (r.existing) {
+    msg = `thread ${r.tab_thread ?? ""}'s tab ${r.tab ?? ""} is already open in pane ${r.pane ?? ""} (nothing new opened)`;
+  } else if (r.joins_set) {
+    msg = `thread ${r.thread}'s tab is not open, and no app window has loaded the layout yet: tab ${r.tab ?? ""} joins the thread's set of tabs when one does, and shows beside the thread when the thread is opened`;
+  } else if (r.thread_not_open) {
+    const where = r.rule === "kind" || r.rule === "kind-any" ? "with the open tabs of its kind" : "the focused pane of its space";
+    msg = `thread ${r.thread}'s tab is not open, so tab ${r.tab ?? ""} opened in pane ${r.pane ?? ""}, ${where}`;
+    if (r.other_space) msg += ` (${r.space ?? ""}, not the space the user is in)`;
+    if (r.behind) msg += ", behind the tab shown there";
+  }
+  if (r.tab_focused) msg += "; it has the user's focus";
+  return r.windows === 0 ? `${msg}; no app window is open` : `${msg}; windows=${String(r.windows)}`;
+}
+
+/** The tab of an item (itemTab): its title is the file's name, "#n", or the gallery's title. */
+function itemTab(kind: string, thread: string, params: Record<string, string>): Tab {
+  let title = "";
+  if (kind === "file") title = params.title || (params.path ?? "").split("/").pop() || "";
+  else if (kind === "pullrequest") title = `#${params.number ?? ""}`;
+  else if (kind === "gallery" || kind === "diff") title = params.title ?? "";
+  return { id: "", kind, ...(thread ? { thread } : {}), params: { ...params }, ...(title ? { title } : {}) };
+}
+
+/** tabs.open: an open_surface op, the user's when FromUser. */
+function openTab(world: World, ctx: Ctx, tab: Tab, pane: string, focus: boolean): Commit {
+  try {
+    return world.layout.apply({ op: "open_surface", tab, ...(pane ? { pane } : {}), focus, user: callerIsUser(ctx) }, "", focus ? {} : { keep_focus: true }, fromWindow(ctx));
+  } catch (err) {
+    const e = layoutRpcError(err);
+    if (e instanceof ConnectError) throw new ConnectError(`could not open its tab: ${e.rawMessage}`, e.code);
+    throw e as Error;
+  }
+}
+
+function threadTabOpen(st: State, thread: string): boolean {
+  return st.spaces.some((sp) => panes(sp.root).some((p) => (p.tabs ?? []).some((t) => t.kind === "thread" && t.thread === thread)));
+}
+
+/** tabs.where: whether the thread's tab is open, and where the item's tab went when it is not. */
+function where(world: World, r: PanelResult, thread: string): void {
+  const st = world.layout.state();
+  const hit = findTab(st, r.tab ?? "");
+  if (!hit) return;
+  if (hit.tab.thread) r.tab_thread = hit.tab.thread;
+  if (threadTabOpen(st, thread) || r.existing) return;
+  r.thread_not_open = true;
+  if (hit.pane.active !== hit.tab.id) r.behind = true;
+  if (hit.sp.id !== st.current_space) r.other_space = true;
+  const holdsThread = panes(hit.sp.root).some((p) => (p.tabs ?? []).some((t) => t.kind === "thread"));
+  if (!world.layout.legacyImported && hit.tab.thread && (st.threads?.[hit.tab.thread]?.space ?? st.default_space) === hit.sp.id && !holdsThread) r.joins_set = true;
+}
+
+function placed(c: Commit, focus: boolean, r: PanelResult): void {
+  const res = c.result;
+  if (res.tab) r.tab = res.tab;
+  if (res.pane) r.pane = res.pane;
+  if (res.space) r.space = res.space;
+  if (res.rule) r.rule = res.rule;
+  if (res.existing) r.existing = true;
+  if (focus) r.tab_focused = true;
+}
+
+/** The result's JSON in Go's field order (encoding/json follows the struct). */
+function panelJson(r: PanelResult): string {
+  const keys: (keyof PanelResult)[] = ["windows", "thread", "tab", "pane", "space", "rule", "existing", "tab_thread", "thread_not_open", "behind", "other_space", "joins_set", "tab_focused"];
+  return JSON.stringify(Object.fromEntries(keys.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])));
+}
+
+/** showTab: an item's tab beside its thread, after the item's check. */
+function showTab(world: World, ctx: Ctx, a: Args, id: string, kind: string, check: (id: string) => Record<string, string>): InvokeOut {
+  world.thread(id);
+  const params = check(id);
+  const focus = wantsFocus(ctx, a);
+  const c = openTab(world, ctx, itemTab(kind, id, params), a.pane ?? "", focus);
+  const r: PanelResult = { windows: windowsOf(world), thread: id };
+  placed(c, focus, r);
+  where(world, r, id);
+  return { message: ctx?.activeView ? "" : panelMessage(r), resultJson: panelJson(r) };
+}
+
+/** repoSlugArg: --repo-slug as "owner/name", "" when not given. */
+function repoSlugArg(a: Args, given: boolean): string {
+  const slug = (a["repo-slug"] ?? "").trim();
+  if (!slug) {
+    if (given) invalid('want a GitHub repository, "owner/name"');
+    return "";
+  }
+  const i = slug.indexOf("/");
+  const owner = i < 0 ? "" : slug.slice(0, i);
+  const name = i < 0 ? "" : slug.slice(i + 1);
+  if (!owner || !name || name.includes("/") || /\s/.test(slug)) invalid(`want a GitHub repository, "owner/name", got ${goQuote(slug)}`);
+  return slug;
+}
+
+function prNumber(a: Args): number {
+  const n = Number(a.number ?? "0");
+  if (!(n > 0)) invalid(`want a pull request number from 1, got ${String(n)}`);
+  return n;
+}
+
+/** readPR: the tab's params once the gh store can read the pull request. */
+function readPR(world: World, slug: string, n: number): Record<string, string> {
+  if (world.gh.prDetails.shas(slug, n) === null) notFound(`no pull request #${String(n)} in ${slug}`);
+  return { slug, number: String(n) };
+}
+
+const MAX_TITLE = 100;
+const MAX_GALLERY_IMAGES = 200;
+const MAX_GALLERY_PATH = 1024;
+const MAX_GALLERY_CAPTION = 200;
+const MAX_GALLERY_TITLE = 80;
+const MAX_GALLERY_WARNINGS = 5;
+/** fsx.MaxReadBytes and MaxBinaryReadBytes: what a tab reads of a text and of any other file. */
+const TEXT_READ_LIMIT = 1n << 20n;
+const BINARY_READ_LIMIT = 32n << 20n;
+const GALLERY_SHAPE = 'want a JSON array like [{"path":"/tmp/a.png","caption":"Before"}]';
+
+function runeCount(s: string): number {
+  return Array.from(s).length;
+}
+
+/** parseGalleryImages. */
+function parseGalleryImages(raw: string): { path: string; caption: string }[] {
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch (err) {
+    return invalid(`${GALLERY_SHAPE}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (!Array.isArray(v)) invalid(`${GALLERY_SHAPE}: not an array`);
+  for (const e of v) {
+    if (typeof e !== "object" || e === null || Array.isArray(e)) invalid(`${GALLERY_SHAPE}: an image is not an object`);
+    const extra = Object.keys(e as object).find((k) => k !== "path" && k !== "caption");
+    if (extra) invalid(`${GALLERY_SHAPE}: json: unknown field ${goQuote(extra)}`);
+  }
+  const entries = (v as { path?: unknown; caption?: unknown }[]).map((e) => ({ path: typeof e.path === "string" ? e.path : "", caption: typeof e.caption === "string" ? e.caption : "" }));
+  if (entries.length === 0) invalid(`${GALLERY_SHAPE}: it is empty`);
+  if (entries.length > MAX_GALLERY_IMAGES) invalid(`${String(entries.length)} images, at most ${String(MAX_GALLERY_IMAGES)}: show the ones that matter, or split them over two titles`);
+  entries.forEach((e, i) => {
+    e.path = e.path.trim();
+    if (!e.path) invalid(`image ${String(i + 1)} has no path: ${GALLERY_SHAPE}`);
+    const bytes = Buffer.byteLength(e.path, "utf8");
+    if (bytes > MAX_GALLERY_PATH) invalid(`image ${String(i + 1)}'s path has ${String(bytes)} bytes, at most ${String(MAX_GALLERY_PATH)}`);
+    e.caption = plainLine(e.caption);
+    const n = runeCount(e.caption);
+    if (n > MAX_GALLERY_CAPTION) invalid(`image ${String(i + 1)}'s caption has ${String(n)} characters, at most ${String(MAX_GALLERY_CAPTION)}: a line under a tile`);
+  });
+  return entries;
+}
+
+function galleryWarnings(failed: string[]): string[] {
+  if (failed.length <= MAX_GALLERY_WARNINGS) return failed;
+  return [...failed.slice(0, MAX_GALLERY_WARNINGS), `and ${String(failed.length - MAX_GALLERY_WARNINGS)} more images that cannot be shown`];
+}
+
+function readDisk(world: World, base: string, path: string): DiskRead {
+  const read = world.readFile ?? (() => ({ notFound: true, resolvedPath: path }));
+  return read(base, path);
+}
+
+function connectMessage(err: unknown): string {
+  return err instanceof ConnectError ? err.rawMessage : err instanceof Error ? err.message : String(err);
+}
+
+/** galleryCheck: the title, the images and what each can show, read through FilesystemService. */
+function galleryCheck(world: World, thread: string, a: Args): { params: Record<string, string>; warnings: string[] } {
+  const title = plainLine(a.title ?? "");
+  if (!title) invalid("needs a title: the tab's name");
+  const n = runeCount(title);
+  if (n > MAX_GALLERY_TITLE) invalid(`${String(n)} characters, at most ${String(MAX_GALLERY_TITLE)}: it names a tab`);
+  const entries = parseGalleryImages(a.images ?? "");
+  const t = world.thread(thread);
+  const base = t.worktreePath;
+  const failed: string[] = [];
+  const images = entries.map((e) => {
+    const img: { path: string; caption?: string; stamp?: number } = { path: e.path, ...(e.caption ? { caption: e.caption } : {}) };
+    let why = "";
+    try {
+      const f = readDisk(world, base, e.path);
+      if (f.resolvedPath) img.path = f.resolvedPath;
+      const mime = f.mimeType ?? "";
+      const limit = mime.startsWith("text/") ? TEXT_READ_LIMIT : BINARY_READ_LIMIT;
+      if (f.notFound) why = "no such file";
+      else if (f.isDir) why = "a directory, not an image";
+      else if (!mime.startsWith("image/")) why = `not an image (${mime})`;
+      else if ((f.size ?? 0n) > limit) why = `larger than the ${String(limit >> 20n)} MiB the tab reads`;
+      else if (f.modifiedAt) img.stamp = Number(f.modifiedAt);
+    } catch (err) {
+      why = connectMessage(err).replace(/^invalid argument: /, "");
+    }
+    if (why) failed.push(`${e.path}: ${why}`);
+    return why ? { path: img.path, ...(img.caption ? { caption: img.caption } : {}) } : img;
+  });
+  if (failed.length === images.length) invalid(`none of the ${String(images.length)} images can be shown: ${galleryWarnings(failed).join("; ")}`);
+  return { params: { title, images: JSON.stringify(images), project: t.projectId, base }, warnings: galleryWarnings(failed) };
+}
+
+/** pageCheck: an .html file the thread's checkout can read, under home. */
+function pageCheck(world: World, thread: string, a: Args): Record<string, string> {
+  const path = a.path ?? "";
+  // filepath.Ext: from the last dot of the last element.
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const ext = name.includes(".") ? name.slice(name.lastIndexOf(".")).toLowerCase() : "";
+  if (ext !== ".html" && ext !== ".htm") invalid(`${path} is not an .html or .htm file (view.open.file shows any file)`);
+  const t = world.thread(thread);
+  const f = readDisk(world, t.worktreePath, path);
+  const resolved = f.resolvedPath ?? path;
+  if (f.notFound) notFound(`no file at ${resolved}`);
+  if (f.isDir) invalid(`${resolved} is a directory, not a file`);
+  if (f.outsideHome) {
+    invalid(`${path} is outside your home directory, and a page with the thread's bridge must be under it: move it to your pages directory ($CODE_FOUNDRY_PAGES) or elsewhere under home, or show it without the bridge with view.open.file`);
+  }
+  const params: Record<string, string> = { path: resolved, project: t.projectId, base: t.worktreePath, page: "1" };
+  const title = plainLine(a.title ?? "");
+  const n = runeCount(title);
+  if (n > MAX_TITLE) invalid(`${String(n)} characters, at most ${String(MAX_TITLE)}`);
+  if (title) params.title = title;
+  return params;
+}
+
+/** prCheck: the pull request a thread's tab shows: --repo-slug's, else one the thread links, else its project's. */
+function prCheck(world: World, thread: string, a: Args, slugGiven: boolean): Record<string, string> {
+  const n = prNumber(a);
+  const slug = repoSlugArg(a, slugGiven);
+  if (slug) return readPR(world, slug, n);
+  const t = world.thread(thread);
+  const linked = [...new Set(t.linkedPullRequests.filter((l) => l.number === n).map((l) => l.slug.toLowerCase()))];
+  if (linked.length > 1) invalid(`thread ${thread} links #${String(n)} in ${String(linked.length)} repositories (${linked.join(", ")}); name one with --repo-slug`);
+  const own = linked[0] ?? (world.projects.get(t.projectId)?.githubSlug ?? "").toLowerCase();
+  if (!own) precondition(`thread ${thread} links no pull request #${String(n)} and its project has no GitHub repository`);
+  return readPR(world, own, n);
+}
+
+const NEEDS_THREAD = "needs a thread whose tab to open (--thread, or run it inside a thread)";
+
+function itemCommands(world: World): CommandEntry[] {
+  const hasThread = (ctx: Ctx) => Boolean(ctx?.activeThreadId);
+  const pr = (name: string) =>
+    verb(name, {
+      run: (ctx, a) => {
+        // An empty --repo-slug is refused as the daemon refuses one given blank.
+        const slugGiven = a["repo-slug"] !== undefined;
+        if (a.thread) return Promise.resolve(showTab(world, ctx, a, a.thread, "pullrequest", (id) => prCheck(world, id, a, slugGiven)));
+        const slug = repoSlugArg(a, slugGiven);
+        if (!slug) invalid(`${NEEDS_THREAD}, or --repo-slug for a pull request's tab of no thread`);
+        const params = readPR(world, slug, prNumber(a));
+        const focus = wantsFocus(ctx, a);
+        const c = openTab(world, ctx, itemTab("pullrequest", "", params), a.pane ?? "", focus);
+        const r: PanelResult = { windows: windowsOf(world), thread: "" };
+        placed(c, focus, r);
+        const tb = findTab(world.layout.state(), r.tab ?? "")?.tab;
+        if (tb?.thread) r.tab_thread = tb.thread;
+        return out(ctx?.activeView ? "" : panelMessage(r), panelJson(r));
+      },
+    });
+  const page = (name: string) =>
+    verb(name, {
+      when: hasThread,
+      run: (ctx, a) => {
+        const id = a.thread ?? "";
+        if (!id) invalid(NEEDS_THREAD);
+        const res = showTab(world, ctx, a, id, "file", (t) => pageCheck(world, t, a));
+        // PageShown: the thread showed the page, so it owns it now.
+        world.pages.shown(a.path ?? "", id);
+        return Promise.resolve(res);
+      },
+    });
+  const gallery = (name: string) =>
+    verb(name, {
+      when: hasThread,
+      run: (ctx, a) => {
+        const id = a.thread ?? "";
+        if (!id) invalid(NEEDS_THREAD);
+        let warnings: string[] = [];
+        const res = showTab(world, ctx, a, id, "gallery", (t) => {
+          const g = galleryCheck(world, t, a);
+          warnings = g.warnings;
+          return g.params;
+        });
+        return Promise.resolve({ ...res, ...(warnings.length > 0 ? { warnings } : {}) });
+      },
+    });
+  return [pr("view.open.pr"), pr("view.panel.pr"), page("view.open.page"), page("view.panel.page"), gallery("view.open.gallery"), gallery("view.panel.gallery")];
+}
+
+/** settingsPageIDs: the schema's pages, with the window's own pages put after the one before them. */
+function settingsPageIDs(): string[] {
+  const ids = SETTING_PAGES.map((p) => p.id);
+  const gui = ["plugins", "skills", "memory"];
+  gui.forEach((id, i) => {
+    if (ids.includes(id)) return;
+    let at = ids.length;
+    const before = gui[i - 1];
+    if (i > 0 && before !== undefined) {
+      const j = ids.indexOf(before);
+      if (j >= 0) at = j + 1;
+    }
+    ids.splice(at, 0, id);
+  });
+  return ids;
+}
+
+/** PageTabResult in Go's field order. */
+function pageTabJson(windows: number, c: Commit): string {
+  return JSON.stringify({ windows, tab: c.result.tab ?? "", pane: c.result.pane ?? "", space: c.result.space ?? "", ...(c.result.existing ? { existing: true } : {}) });
+}
+
+function viewCommands(world: World): CommandEntry[] {
+  const show = (name: string, view: string, extra: Partial<Parameters<typeof verb>[1]> = {}) => verb(name, { ...extra, run: (ctx) => cliResult(ctx, emitTo(world, showView(view))) });
+  // showPage: a page every window moves to, refused from a thread no window shows.
+  const showPage = (ctx: Ctx, a: Args, view: string, params?: Record<string, string>) => {
+    refusePage(world, ctx, a);
+    return cliResult(ctx, emitTo(world, showView(view, params)));
+  };
+  // showPageTab: the page's tab in the current space.
+  const showPageTab = (ctx: Ctx, a: Args, kind: string, params: Record<string, string>) => {
+    refusePage(world, ctx, a);
+    const c = openTab(world, ctx, { id: "", kind, params: { ...params } }, a.pane ?? "", wantsFocus(ctx, a));
+    const n = windowsOf(world);
+    const json = pageTabJson(n, c);
+    if (ctx?.activeView) return out("", json);
+    const r = c.result;
+    const msg = r.existing ? `${kind} tab ${r.tab ?? ""} is already open in pane ${r.pane ?? ""} of space ${r.space ?? ""}` : `opened ${kind} tab ${r.tab ?? ""} in pane ${r.pane ?? ""} of space ${r.space ?? ""}`;
+    return out(`${msg}; ${n === 0 ? "no app window is open" : `windows=${String(n)}`}`, json);
+  };
+  const findInThread = (ctx: Ctx) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId));
+  return [
+    verb("view.usage", { run: (ctx, a) => showPage(ctx, a, "usage") }),
+    verb("view.help", { run: (ctx, a) => showPage(ctx, a, "help") }),
+    verb("view.settings", {
+      run: (ctx, a) => {
+        const page = a.page ?? "";
+        const key = (a.setting ?? "").trim();
+        if (key) {
+          if (page) invalid("give --page or --setting, not both: --setting opens the setting's own page");
+          const on = world.settings.fields().find((f) => f.key === key)?.page ?? "";
+          if (!on) invalid(`no setting ${goQuote(key)}; settings list names them`);
+          return showPage(ctx, a, `settings.${on}`, { setting: key });
+        }
+        if (!page) return showPage(ctx, a, "settings");
+        const ids = settingsPageIDs();
+        if (!ids.includes(page)) invalid(`no settings page ${goQuote(page)}; the pages are ${ids.join(", ")}`);
+        return showPage(ctx, a, `settings.${page}`);
+      },
+    }),
+    verb("view.pullrequests", { run: (ctx, a) => showPageTab(ctx, a, "prs", {}) }),
+    verb("view.projects", {
+      run: (ctx, a) => {
+        const project = a.project ?? "";
+        const ws = (a.workspace ?? "").trim();
+        if (project && ws) invalid("give --project or --workspace, not both");
+        if (project) return showPageTab(ctx, a, "projects", { project });
+        if (ws) {
+          const w = [...world.workspaces.values()].find((x) => x.id === ws || x.name.toLowerCase() === ws.toLowerCase());
+          if (!w) throw new ConnectError(`workspace ${ws} not found (code-foundry workspace list)`, Code.NotFound);
+          return showPageTab(ctx, a, "projects", { workspace: w.id });
+        }
+        return showPageTab(ctx, a, "projects", {});
+      },
+    }),
+    show("view.back", "back"),
+    show("view.forward", "forward"),
+    show("thread.previous", "thread.previous"),
+    show("thread.next", "thread.next"),
+    show("view.thread-info", "thread-info"),
+    show("thread.needs.next", "needs.next"),
+    show("thread.finished.next", "finished.next"),
+    show("thread.goto", "thread.goto"),
+    show("pr.goto", "pr.goto"),
+    verb("search.open", { run: (ctx, a) => cliResult(ctx, emitTo(world, showView("search.open", a.id ? { id: a.id } : undefined))) }),
+    ...["thread.find", "thread.find.next", "thread.find.previous"].map((name) => show(name, name, { when: findInThread, whyUnavailable: () => "no thread is on screen" })),
+    verb("view.thread-diff", {
+      run: (ctx, a) => {
+        onlyFocus(ctx, a, "view.thread-diff");
+        const st = world.layout.state();
+        const { tab } = tabArg(st, ctx, a, "tab");
+        const thread = tab.thread ?? "";
+        if (!thread) precondition(`tab ${tab.id} belongs to no thread`);
+        if (tab.kind === "diff") {
+          const c = apply(world, ctx, { op: "open_thread", thread, focus: true }, false);
+          return layoutResult(ctx, c, `back to thread ${thread} (tab ${c.result.tab ?? ""})`);
+        }
+        const t = world.thread(thread);
+        if (!t.projectId || !t.worktreePath) precondition(`thread ${thread} runs in no project worktree, so it has no diff`);
+        const want = itemTab("diff", thread, { project: t.projectId, worktree: t.worktreePath, own: "1" });
+        // openLinked: the same diff open in the thread's space is focused as it is.
+        const key = identify(want).key;
+        const sp = findSpace(st, st.threads?.[thread]?.space ?? st.default_space);
+        const open = sp ? panes(sp.root).flatMap((p) => p.tabs ?? []).find((x) => x.key === key)?.id ?? "" : "";
+        const op: Op = open ? { op: "focus_tab", tab: open } : { op: "open_surface", tab: want, focus: true, user: callerIsUser(ctx) };
+        const c = apply(world, ctx, op, false);
+        return layoutResult(ctx, c, `thread ${thread}'s diff is tab ${open || c.result.tab || ""}`);
+      },
+    }),
+  ];
+}
+
+// --- ui.* (commands_ui*.go) ---
+
+const NOTIFY_LEVELS: Record<string, UiIntent_Notify_Level> = { success: UiIntent_Notify_Level.SUCCESS, info: UiIntent_Notify_Level.INFO, warning: UiIntent_Notify_Level.WARNING, error: UiIntent_Notify_Level.ERROR };
+
+function uiCommands(world: World): CommandEntry[] {
+  return [
+    verb("ui.palette.open", {
+      // A page's query is not put in front of the user.
+      run: (ctx, a) => emitResult(emitTo(world, { intent: { case: "openPalette", value: { query: callerUntrusted(ctx) ? "" : (a.query ?? "") } } })),
+    }),
+    verb("ui.notify", {
+      run: (_ctx, a) => emitResult(emitTo(world, { intent: { case: "notify", value: { level: NOTIFY_LEVELS[a.level ?? "info"] ?? UiIntent_Notify_Level.INFO, title: a.title ?? "", body: a.body ?? "" } } })),
+    }),
+    verb("ui.focus.project", {
+      run: (_ctx, a) => emitResult(emitTo(world, { intent: { case: "focusProject", value: { projectId: a.project ?? "", worktreePath: a.worktree ?? "" } } })),
+    }),
+    verb("ui.presence", {
+      run: (_ctx, a) => {
+        const thread = a.thread ?? "";
+        if (thread) world.thread(thread);
+        // The mock's windows are in front and focused while one is open (internal/presence Of).
+        const windows = windowsOf(world);
+        const kind = windows === 0 ? "none" : "foreground";
+        const attended = windows > 0;
+        const isViewed = thread ? viewed(world, thread) : false;
+        const res = { state: attended ? `${kind}+attended` : kind, attended, windows, ...(thread ? { thread } : {}), viewed: isViewed };
+        const words = attended ? "the user is looking at the app" : "no app window is open";
+        let msg = `presence: ${res.state} (${words})\nwindows: ${String(windows)}`;
+        if (thread) msg += isViewed ? (kind === "foreground" ? `\nthread ${thread}: viewed (a window shows it)` : `\nthread ${thread}: viewed (a window has it open; the window is hidden or covered)`) : `\nthread ${thread}: not viewed (no window shows it)`;
+        return out(msg, JSON.stringify(res));
+      },
+    }),
+  ];
+}
+
+export const commands: AreaCommands = (world) => [...readCommands(world), ...spaceCommands(world), ...paneCommands(world), ...tabCommands(world), ...itemCommands(world), ...viewCommands(world), ...uiCommands(world)];

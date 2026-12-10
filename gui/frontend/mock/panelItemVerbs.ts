@@ -48,8 +48,6 @@ function newAskId(): string {
 export interface ItemThread {
   projectId: string;
   worktreePath: string;
-  /** The thread's project's GitHub repository, "" without one. */
-  githubSlug: string;
   /** The thread's other checkouts (a workspace's projects), each a project and its root. */
   checkouts?: { projectId: string; path: string }[];
 }
@@ -166,26 +164,10 @@ export function intoUsersDiff(st: State, op: Op, asker: string, listed: (root: s
   return { ...op, tab: { ...tab, params: picked } };
 }
 
-/** A tab's title as the daemon gives it (internal/command itemTab): a file's name or a page's title, "#n", a gallery's or diff's title. */
+/** A tab's title as the daemon gives it (internal/command itemTab): a file's name or a diff's title. */
 function itemTitle(kind: string, p: Record<string, string>): { title?: string } {
-  const title = kind === "file" ? p.title || (p.path ?? "").split("/").pop() || "" : kind === "pullrequest" ? `#${p.number ?? ""}` : p.title ?? "";
+  const title = kind === "file" ? p.title || (p.path ?? "").split("/").pop() || "" : p.title ?? "";
   return title ? { title } : {};
-}
-
-/** view.open.pr's --repo-slug, trimmed ("" when not given), refused unless "owner/name" (internal/command repoSlugArg). */
-function repoSlug(args: Record<string, string>): string {
-  if (args["repo-slug"] === undefined) return "";
-  const slug = args["repo-slug"].trim();
-  const [owner = "", name = "", ...rest] = slug.split("/");
-  if (!owner || !name || rest.length > 0 || /\s/.test(slug)) throw new CommandError("invalid", `want a GitHub repository, "owner/name", got ${JSON.stringify(slug)}`);
-  return slug;
-}
-
-/** view.open.pr's number, from 1 (internal/command prNumber). */
-function prNumber(args: Record<string, string>): string {
-  const n = Number(args.number);
-  if (!Number.isInteger(n) || n <= 0) throw new CommandError("invalid", `want a pull request number from 1, got ${args.number ?? ""}`);
-  return String(n);
 }
 
 /** Applies a layout op; keepFocus runs it without moving the user's focus (a thread's call). */
@@ -210,7 +192,7 @@ function side(param: string | undefined, def: "merge-base" | "working"): DiffSou
 export type CompareFn = (projectId: string, root: string, base: DiffSource, head: DiffSource, paths: string[]) => MessageInitShape<typeof CompareWorktreeResponseSchema>;
 
 /** The item verbs over `lookup`, opening their tabs through `place`; a diff is compared with `compare`. */
-export function panelItemCommands(lookup: (id: string) => ItemThread | undefined, place?: PlaceTab, pageShown?: (path: string, thread: string) => void, compare?: CompareFn): Command[] {
+export function panelItemCommands(lookup: (id: string) => ItemThread | undefined, place?: PlaceTab, compare?: CompareFn): Command[] {
   const when = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId);
   const show = (ctx: UiContext | undefined, args: Record<string, string>, kind: string, params: (t: ItemThread, id: string) => Record<string, string>): string => {
     const id = args.thread || ctx?.activeThreadId || "";
@@ -252,49 +234,6 @@ export function panelItemCommands(lookup: (id: string) => ItemThread | undefined
               : {};
           return { path, project: t.projectId, base: t.worktreePath, ...(args.line ? { line: args.line } : {}), ...asked };
         }),
-    },
-    {
-      cmd: {
-        name: "view.open.page", noPalette: true,
-        title: "Open HTML Page Tab",
-        category: "View",
-        description: `Open an HTML page in a File tab ${lead}the page alone, no card in the conversation, run with the thread's /cf/bridge.js as view.inline --panel's is.`,
-        keybindings: [],
-        args: [
-          { name: "path", type: ArgType.PATH, required: true, description: "The .html or .htm file: absolute, ~/…, or relative to the current directory; under the home directory" },
-          { name: "title", type: ArgType.STRING, required: false, description: "The tab's title (default: the file's name), at most 100 characters" },
-          ...itemThreadArgs,
-          paneArg,
-        ],
-      },
-      when,
-      run: (ctx, args) =>
-        show(ctx, args, "file", (t, id) => {
-          const path = args.path ?? "";
-          if (!path.startsWith("/")) throw new CommandError("invalid", `want an absolute path, got "${path}"`);
-          if (!/\.html?$/i.test(path)) throw new CommandError("invalid", `${path} is not an .html or .htm file (view.open.file shows any file)`);
-          // The thread showed the page: it owns it now (docs/notes/page-ownership-daemon.md).
-          pageShown?.(path, id);
-          const title = tabTitle(args);
-          return { path, project: t.projectId, base: t.worktreePath, page: "1", ...(title ? { title } : {}) };
-        }),
-    },
-    {
-      cmd: {
-        name: "view.open.gallery", noPalette: true,
-        title: "Open Images Tab",
-        category: "View",
-        description: `Open a set of images in a Gallery tab ${lead}a grid of captioned images, each opening large over a filmstrip.`,
-        keybindings: [],
-        args: [
-          { name: "title", type: ArgType.STRING, required: true, description: "The tab's title; the same title updates the same tab" },
-          { name: "images", type: ArgType.STRING, required: true, description: "The images in order, a JSON array of path and caption" },
-          ...itemThreadArgs,
-          paneArg,
-        ],
-      },
-      when,
-      run: (ctx, args) => show(ctx, args, "gallery", (t) => ({ title: args.title ?? "", images: args.images ?? "", project: t.projectId, base: t.worktreePath })),
     },
     {
       cmd: {
@@ -376,41 +315,6 @@ export function panelItemCommands(lookup: (id: string) => ItemThread | undefined
           };
         });
         return Promise.resolve({ message, resultJson: "", ...(warnings.length > 0 ? { warnings } : {}) });
-      },
-    },
-    {
-      cmd: {
-        name: "view.open.pr", noPalette: true,
-        title: "Open Pull Request Tab",
-        category: "View",
-        description: `Open a pull request ${lead}its summary, checks, reviews, timeline and changed files, with Merge and Review. With --repo-slug and no thread, any pull request GitHub shows you, in a tab of no thread in the user's current space, as the Pull Requests page opens one.`,
-        keybindings: [],
-        args: [
-          { name: "number", type: ArgType.INT, required: true, description: "Pull request number: one the thread links, else one in its project's GitHub repository (with --repo-slug: one there)" },
-          { name: "repo-slug", type: ArgType.STRING, required: false, description: 'GitHub repository, "owner/name", of the pull request: with no thread, its tab is one of no thread; with one, it names the repository instead of the thread\'s links and project' },
-          ...itemThreadArgs,
-          paneArg,
-        ],
-      },
-      // Like the daemon: any caller; with no thread, --repo-slug names the pull request.
-      when: () => true,
-      run: (ctx, args) => {
-        const slug = repoSlug(args);
-        if (!args.thread && !ctx?.activeThreadId) {
-          if (!slug) throw new CommandError("invalid", "needs a thread whose tab to open (--thread, or run it inside a thread), or --repo-slug for a pull request's tab of no thread");
-          const p = { slug, number: prNumber(args) };
-          // Like the daemon's wantsFocus: a caller with no thread is the user's (the app, the CLI outside a thread).
-          const focus = args.focus === undefined || args.focus === "true";
-          // A tab of no thread, in the current space's focused pane: what the Pull Requests page's rows open.
-          place?.({ op: "open_surface", tab: { id: "", kind: "pullrequest", params: p, ...itemTitle("pullrequest", p) }, focus, ...(args.pane ? { pane: args.pane } : {}) }, !focus);
-          return ctx?.activeView ? "" : `opened a pullrequest tab of no thread`;
-        }
-        return show(ctx, args, "pullrequest", (t, id) => {
-          const number = prNumber(args);
-          if (slug) return { slug, number };
-          if (!t.githubSlug) throw new CommandError("unavailable", `thread ${id} links no pull request #${number} and its project has no GitHub repository`);
-          return { slug: t.githubSlug, number };
-        });
       },
     },
   ];

@@ -21,7 +21,6 @@ import { CommandError } from "../errors";
 import { resolveCheckout } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
-import { viewCommands } from "../github";
 import { splitIncludeSetting, suggestIncludeIgnored } from "../includeIgnored";
 import { blankArg, byteSize, confirmedIn, givenArg, goQuote, untrusted } from "../invoke";
 import { pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
@@ -333,30 +332,6 @@ function guardExport(p: string): void {
   if (previewGuarded(p)) throw new ConnectError(`${p} is in a protected folder (Code Foundry's own data, credentials or ~/Library)`, Code.InvalidArgument);
 }
 
-// ---- view.projects (commands_view_projects.go) ----
-
-function projectsCommand(world: World): CommandEntry {
-  const base = viewCommands((kind, pane, params, focus) => {
-    world.layout.apply({ op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind, ...(params ? { params } : {}) }, focus }, "", { keep_focus: !focus });
-  }).find((c) => c.cmd.name === "view.projects");
-  if (!base) throw new Error("view.projects is not in mock/github.ts viewCommands");
-  return verb("view.projects", {
-    run: (ctx, a) => {
-      const project = a.project ?? "";
-      const ws = (a.workspace ?? "").trim();
-      if (project && ws) throw new CommandError("invalid", "give --project or --workspace, not both");
-      if (ws) {
-        // findWorkspace: by id or name, case-insensitively.
-        const w = [...world.workspaces.values()].find((x) => x.id === ws || x.name.toLowerCase() === ws.toLowerCase());
-        if (!w) throw new CommandError("notfound", `workspace ${ws} not found (code-foundry workspace list)`);
-        return base.run(ctx, { ...a, workspace: w.id });
-      }
-      const { workspace: _w, ...rest } = a;
-      return base.run(ctx, rest);
-    },
-  });
-}
-
 export const commands: AreaCommands = (world) => [
   verb("file.find", { when: canFindFiles, whyUnavailable: whyNoFind, run: (ctx) => showView(world, ctx, "file.find") }),
   verb("file.find.text", { when: canFindFiles, whyUnavailable: whyNoFind, run: (ctx) => showView(world, ctx, "file.find.text") }),
@@ -370,7 +345,6 @@ export const commands: AreaCommands = (world) => [
   exportCommand(world),
   ...pageCommands(world),
   inlineCommand(world),
-  projectsCommand(world),
 ];
 
 // ---- RPCs ----
