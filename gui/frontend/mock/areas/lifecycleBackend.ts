@@ -971,12 +971,38 @@ function placementBranch(w: World, flag: string, gitIds: readonly string[]): { b
 }
 
 /**
+ * The semantic branch types the naming prompt offers (branchname.go BranchTypes) and the
+ * words the mock's namer stand-in reads each from: the prompt's first word found here picks
+ * the type, as a model would from what the task does; none found is chore (defaultBranchType).
+ */
+const BRANCH_TYPE_WORDS: Record<string, string> = {
+  ...Object.fromEntries(["fix", "fixes", "bug", "broken", "crash", "crashes", "repair", "resolve", "stop", "restore"].map((w) => [w, "fix"])),
+  ...Object.fromEntries(["add", "implement", "support", "introduce", "allow", "enable", "create", "new", "feat", "feature"].map((w) => [w, "feat"])),
+  ...Object.fromEntries(["doc", "docs", "document", "readme", "changelog"].map((w) => [w, "docs"])),
+  ...Object.fromEntries(["test", "tests", "spec", "specs", "e2e", "coverage"].map((w) => [w, "test"])),
+  ...Object.fromEntries(["refactor", "rename", "extract", "simplify", "restructure", "split", "move", "inline"].map((w) => [w, "refactor"])),
+  ...Object.fromEntries(["perf", "speed", "faster", "optimize", "optimise", "slow"].map((w) => [w, "perf"])),
+  ...Object.fromEntries(["ci", "workflow", "workflows", "pipeline"].map((w) => [w, "ci"])),
+  ...Object.fromEntries(["build", "makefile", "bundle", "compile"].map((w) => [w, "build"])),
+};
+
+/** The type the namer stand-in gives a semantic branch for a prompt's slug. */
+export function branchType(named: string): string {
+  for (const word of named.split("-")) {
+    const t = BRANCH_TYPE_WORDS[word];
+    if (t) return t;
+  }
+  return "chore";
+}
+
+/**
  * The branch a new worktree gets (branchname.go: newBranchChoice, existingBranchChoice,
  * composeBranch, pickBranch). `flag` is --branch: with a slash, or naming a branch one of
  * the projects has (locally or on origin), it is the branch as typed; else its slug wins
- * over the namer's. The mock's namer stand-in answers `named` (the prompt's slug) with no
- * type, so a semantic branch is chore/<slug>; custom mode keeps its model-less shape
- * (cf/<hint>). A generated branch that is taken gets -2..-9; nothing usable is cf/<id>.
+ * over the namer's. The mock's namer stand-in answers `named` (the prompt's slug) with a
+ * type read from it (branchType), so a semantic branch is <type>/<slug>, the type chosen
+ * for a slug the user gave too; custom mode keeps its model-less shape (cf/<hint>). A
+ * generated branch that is taken gets -2..-9; nothing usable is cf/<id>.
  */
 export function newBranchName(w: World, flag: string, named: string, id: string, projects: readonly { git?: boolean; worktrees: { branch: string }[]; branches?: string[]; id: string }[]): string {
   flag = flag.trim();
@@ -999,7 +1025,7 @@ export function newBranchName(w: World, flag: string, named: string, id: string,
   else if (s && mode === "prefix") {
     const prefix = (w.settings.value("projects.branch_prefix") || "").replace(/^[/ ]+|[/ ]+$/g, "");
     b = prefix ? `${prefix}/${s}` : s;
-  } else if (s) b = `chore/${s}`;
+  } else if (s) b = `${branchType(named)}/${s}`;
   if (!b) return `cf/${id}`;
   if (hint) return b;
   for (let i = 1; i <= 9; i++) {
