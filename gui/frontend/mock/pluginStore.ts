@@ -735,7 +735,8 @@ export class MockPlugins {
    */
   private fireTick(every: string, n: number, timeSensitive: boolean): { woke: number; key: string; outcome: string } {
     const display = displayName(this.plugins.get("hello")?.manifest ?? helloManifest());
-    const woke = this.deps.fireWake?.("hello", display, "tick", { every }, `tick ${String(n)} (every ${every})`, { n, every, at: new Date().toISOString().replace(/\.\d+Z$/, "Z") }) ?? 0;
+    // The payload as hello's Go map marshals it: keys sorted.
+    const woke = this.deps.fireWake?.("hello", display, "tick", { every }, `tick ${String(n)} (every ${every})`, { at: new Date().toISOString().replace(/\.\d+Z$/, "Z"), every, n }) ?? 0;
     if (woke > 0 && !timeSensitive) return { woke, key: `tick-${every}`, outcome: "routed" };
     const r = this.hostNotify(
       {

@@ -18,6 +18,8 @@ const dialog = (page: Page) => page.getByTestId("search-dialog");
 /** Starts a search in the dialog and closes it behind the run. */
 async function searchAndClose(page: Page, question: string): Promise<void> {
   await page.keyboard.press("Meta+Shift+F");
+  // Typed before the dialog's input has focus, the first keys go elsewhere.
+  await expect(page.getByTestId("search-input")).toBeFocused();
   await page.keyboard.type(question);
   await page.keyboard.press("Enter");
   await expect(dialog(page).getByTestId("agent-results")).toHaveAttribute("data-status", "running");
