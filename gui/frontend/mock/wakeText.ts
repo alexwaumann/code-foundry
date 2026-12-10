@@ -1522,7 +1522,7 @@ export function removedWake(sub: WakeInit, r: Pick<ThreadInit, "id" | "name" | "
   const p: Record<string, unknown> = { kind: "thread", subscription_id: sub.id ?? "" };
   if (sub.note) p.note = sub.note;
   let report: unknown = null;
-  if (hasReport(r as ThreadInit) && !daemonReport(r as ThreadInit)) {
+  if (hasReport(r) && !daemonReport(r)) {
     let data: unknown;
     try {
       data = r.reportData ? JSON.parse(r.reportData) : null;

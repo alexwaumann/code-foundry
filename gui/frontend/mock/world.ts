@@ -1232,7 +1232,9 @@ export class World {
   readonly update = new MockUpdater(
     (v) => this.events.publish({ source: EventSource.UPDATE, event: { event: { case: "update", value: v } } }),
     () => this.restartCost(),
-    () => this.restartDaemon(),
+    () => {
+      this.restartDaemon();
+    },
   );
 
   /** The daemon's command.RestartCostOf over the threads (ActiveThread: archiveInterrupts). */
@@ -1264,7 +1266,7 @@ export class World {
     const d = this.gh.dashboard;
     if (!off && (!d.authenticated || !d.fetchedAt)) return;
     type Row = (typeof d.authored)[number];
-    const by = (list: readonly Row[]) => new Map(list.map((p) => [`${(p.repoSlug ?? "").toLowerCase()}#${String(p.number ?? 0)}`, p]));
+    const by = (list: readonly Row[]) => new Map(list.map((p) => [`${p.repoSlug.toLowerCase()}#${String(p.number)}`, p]));
     const [req, rev, auth, merged] = [by(d.reviewRequested), by(d.reviewed), by(d.authored), by(d.recentlyMerged)];
     const closed = (k: string) => merged.has(k) || [req, rev, auth].some((m) => { const st = m.get(k)?.state; return st !== undefined && st !== PullRequestState.UNSPECIFIED && st !== PullRequestState.OPEN; });
     for (const key of this.notifications.keys("github")) {
@@ -4228,6 +4230,8 @@ export class World {
   private tick(): void {
     this.seconds++;
     this.tickThreads();
+    // startAutoTidy: the daemon's auto-tidy runs every SnoozeCheckInterval (30 s); with both settings off (the default) it does nothing.
+    if (this.seconds % 30 === 0) this.autoTidy();
     for (const t of this.terms.values()) {
       if (t.state !== TerminalState.RUNNING) continue;
       t.tick++;
