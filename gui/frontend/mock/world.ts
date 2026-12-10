@@ -1055,8 +1055,11 @@ export class World {
       this.kill(id);
       if (this.terms.get(id)?.state === TerminalState.EXITED) this.remove(id);
     },
+    invoke: (name, args, ctx) => this.invoke(name, ctx, args, false, true),
     notes: {
       post: (p) => void this.notifications.post(p),
+      pluginPost: (p) => this.notifications.pluginPost(p),
+      withdrawActive: (source, key) => this.notifications.withdrawActive(source, key),
       keys: (source) => this.notifications.keys(source),
       retire: (source, key) => {
         this.notifications.retire(source, key);
@@ -3500,6 +3503,8 @@ export class World {
     });
     retire(this.retired, s.usage);
     this.threadListEvents.publish({ event: { case: "removedId", value: s.id } });
+    // The daemon's startNotificationThreads: a removed thread's notifications are withdrawn.
+    this.notifications.threadGone(s.id);
     if (s.usage.length > 0) this.threadListEvents.publish({ event: { case: "retiredUsage", value: { buckets: retiredUsage(this.retired) } } });
   }
 

@@ -44,13 +44,14 @@ import { folderInfo, HOME } from "./filesystem";
 import type { DeclaredArg, DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
 import { Hub } from "./hub";
-import { confirmDigest as confirmDigestOf, type CallContext } from "./invoke";
+import { confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./invoke";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
 import { consentText, describeLine, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, needsConsent, perms, wakeSubscribeLine, type Manifest, type ManifestSurface, type Perms } from "./pluginManifests";
-import { DemoInstance, fuzzControl, HELLO_TERMINAL, HELLO_THREAD, simpleView, type DemoAct, type SurfaceUpdateInit } from "./plugins";
+import { DemoInstance, fuzzControl, HELLO_TERMINAL, HELLO_THREAD, minimalView, simpleView, type DemoAct, type SurfaceUpdateInit } from "./plugins";
 import { actionName, actValues, findElement, MAX_ACT_VALUES, rowOpValue, searchQuery, sortDir, surfaceElements, withChange } from "./pluginSurface";
 import { threadsWords } from "./pluginFormat";
 import type { RowOp } from "./pluginRows";
+import type { MockNotificationAction } from "./notifications";
 
 export type { PluginEventInit } from "./pluginRegistry";
 export { HELLO_TERMINAL, HELLO_THREAD };
@@ -167,6 +168,8 @@ export interface ThreadFacts {
 
 export interface PluginDeps {
   publish: (ev: PluginEventInit) => void;
+  /** A plugin's host/invoke: a registry command run with the plugin's origin (hello's open-run shows the demo). */
+  invoke?: (name: string, args: Record<string, string>, ctx: UiContext) => string | Promise<InvokeOut>;
   /** thread.send (the demo's Send hello to its own thread, Ask the main thread through host/invoke). */
   sendToThread: (id: string, text: string) => void;
   /** The plugins.registries setting (mock/pluginRegistry.ts). */
@@ -192,7 +195,11 @@ export interface PluginDeps {
   closeTerminal: (id: string) => void;
   /** The bell, for plugin health cards (source "plugins") and a plugin's own notifications (source = its name). */
   notes: {
-    post: (p: { source: string; key: string; level: "warning" | "error"; title: string; body: string; actions: { label: string; kind: "command"; arg: string; args: Record<string, string>; resolves: boolean }[] }) => void;
+    post: (p: { source: string; key: string; level: "warning" | "error"; title: string; body: string; actions: MockNotificationAction[] }) => void;
+    /** A plugin's own Notify: the key, the outcome and the status. */
+    pluginPost: (p: { source: string; key: string; level: string; title: string; body?: string; threadId: string; timeSensitive?: boolean; actions?: { label: string; kind: "command" | "open"; arg: string; args?: Record<string, string>; resolves: boolean }[] }) => { key: string; outcome: string; status: string };
+    /** A plugin's WithdrawNotification: whether one was active. */
+    withdrawActive: (source: string, key: string) => boolean;
     keys: (source: string) => string[];
     retire: (source: string, key: string) => void;
     withdrawAll: (source: string) => number;
@@ -329,6 +336,12 @@ interface Instance {
   /** Closed: its context went away (closed: <why>), its plugin stopped, or no one watched it for the grace. */
   closed: boolean;
   grace: ReturnType<typeof setTimeout> | null;
+}
+
+/** commandToProto: a context-bound arg's description, as List gives it, says its default (ContextField.Describe). */
+function listed(desc: string, context: string | undefined): string {
+  if (!context || desc.includes("(default:")) return desc;
+  return `${desc} (default: the active ${context})`;
 }
 
 /** surface.go SurfaceGrace: an instance no one watches closes after this. */
@@ -570,23 +583,46 @@ export class MockPlugins {
    */
   private health(): void {
     const keys = this.deps.notes.keys("plugins");
-    const open = { label: "Open plugins", kind: "command" as const, arg: "view.settings", args: { page: "plugins" }, resolves: false };
+    const open: MockNotificationAction = { label: "Open plugins", kind: "command", arg: "view.settings", args: { page: "plugins" }, resolves: false };
+    const isControl = (ch: string) => /\p{Cc}/u.test(ch);
+    // sentence: control characters but line breaks and tabs dropped, the first letter upper case.
     const sentence = (s: string) => {
-      const t = s.trim();
+      const t = Array.from(s.trim())
+        .filter((ch) => ch === "\n" || ch === "\t" || !(isControl(ch) || ch === "\ufffd"))
+        .join("");
       return t.charAt(0).toUpperCase() + t.slice(1);
     };
+    const clip = (s: string, max: number) => {
+      const r = Array.from(s);
+      return r.length <= max ? s : `${r.slice(0, max - 1).join("").trim()}…`;
+    };
+    // healthCard: the name on one line, clipped so the title fits; the reason clipped to the body's cap.
+    const card = (p: MockPlugin, level: "warning" | "error", what: string, reason: string, actions: MockNotificationAction[]) => {
+      const name = clip(displayName(p.manifest).split(/\p{Cc}+/u).filter(Boolean).join(" "), 120 - what.length - 1);
+      return { source: "plugins", key: p.name, level, title: `${name} ${what}`, body: clip(sentence(reason), 1000), actions };
+    };
+    // healthPlan: what to retire, then what to post, as reconcilePluginHealth runs them.
+    const posts: ReturnType<typeof card>[] = [];
+    const retire: string[] = [];
     for (const p of this.plugins.values()) {
-      const display = displayName(p.manifest);
       if (p.state === PluginState.RUNNING || (!p.enabled && !p.disabledReason)) {
-        if (keys.includes(p.name)) this.deps.notes.retire("plugins", p.name);
+        if (keys.includes(p.name)) retire.push(p.name);
       } else if (!p.enabled) {
-        this.deps.notes.post({ source: "plugins", key: p.name, level: "warning", title: `${display} was turned off`, body: sentence(p.disabledReason), actions: [open] });
+        posts.push(card(p, "warning", "was turned off", p.disabledReason, [open]));
       } else if (p.state === PluginState.FAILED && p.lastError.trim()) {
-        const restart = { label: "Restart", kind: "command" as const, arg: "plugin.restart", args: { name: p.name }, resolves: false };
-        this.deps.notes.post({ source: "plugins", key: p.name, level: "error", title: `${display} stopped`, body: sentence(p.lastError), actions: [restart, open] });
+        const restart: MockNotificationAction = { label: "Restart", kind: "command", arg: "plugin.restart", args: { name: p.name }, resolves: false };
+        posts.push(card(p, "error", "stopped", p.lastError, [restart, open]));
       }
     }
-    for (const k of keys) if (!this.plugins.has(k)) this.deps.notes.retire("plugins", k);
+    for (const k of keys) if (!this.plugins.has(k) && !retire.includes(k)) retire.push(k);
+    for (const k of retire) this.deps.notes.retire("plugins", k);
+    for (const p of posts) {
+      try {
+        this.deps.notes.post(p);
+      } catch {
+        // The daemon logs a post it could not make and goes on.
+      }
+    }
   }
 
   // -------------------------------------------------------------------------------------
@@ -640,6 +676,12 @@ export class MockPlugins {
     );
     if (this.plugins.has(name)) this.log(name, `secret deleted by the user: ${key}`);
   }
+
+  /** hello's tick counts by every (its ticker's n). */
+  private readonly helloTicks = new Map<string, number>();
+
+  /** The word hello's remember stored (its Keychain value; the mock keeps only the key's row otherwise). */
+  private helloWord = "";
 
   private storeSecret(name: string, key: string): void {
     const list = (this.secrets.get(name) ?? []).filter((x) => x.key !== key);
@@ -1378,6 +1420,7 @@ export class MockPlugins {
     this.later(150, () => {
       if (this.instances.get(i.key) !== i || i.closed || p.state !== PluginState.RUNNING) return;
       if (p.name === "hello" && s.id === "demo") i.demo.render();
+      else if (p.name === "minimal" && s.id === "status") i.demo.show(minimalView(p.manifest.version, i.demo.threadId, i.demo.openedAt, i.demo.count));
       else i.demo.show(simpleView({ name: p.name, version: p.manifest.version }, s, i.demo.threadId));
     });
   }
@@ -1595,6 +1638,13 @@ export class MockPlugins {
     this.acts.push(`${key} ${el.key}${viewer ? ` viewer=${viewer}` : ""} ${JSON.stringify(req.values ?? {})}${req.value !== undefined ? ` value=${req.value}` : ""}${op ? ` action=${op.kind}` : ""}`);
     this.log(inst.plugin, `${el.kind} ${el.key} on ${key} (version ${String(ver)})`);
     const run = () => {
+      if (inst.plugin === "minimal") {
+        // The minimal example's Act: count and reset render again (its view has no other event).
+        inst.demo.count = act.event === "count" ? inst.demo.count + 1 : 0;
+        const p = this.plugins.get("minimal");
+        inst.demo.show(minimalView(p?.manifest.version ?? "", inst.demo.threadId, inst.demo.openedAt, inst.demo.count));
+        return ver;
+      }
       inst.demo.act(act, vals, (text, level = "info", description = "") => inst.demo.hub.publish({ update: { case: "toast", value: { instance: inst.key, level, text, description } } }), viewer, value ?? "");
       return ver;
     };
@@ -1672,7 +1722,7 @@ export class MockPlugins {
             name: a.name,
             type,
             required: (a.required ?? false) && !context,
-            description: a.description ?? "",
+            description: listed(a.description ?? "", context),
             enumValues: a.enum ?? [],
             defaultValue: a.default ?? "",
             positional: a.positional ?? false,
@@ -1703,23 +1753,27 @@ export class MockPlugins {
   }
 
   /** runCommand: refused while the plugin is not running; else what the plugin answers. */
-  private runCommand(name: string, cmd: string, ctx: UiContext | undefined, a: Record<string, string>): string {
+  private runCommand(name: string, cmd: string, ctx: UiContext | undefined, a: Record<string, string>): string | Promise<InvokeOut> {
     const p = this.plugins.get(name);
     if (p?.state !== PluginState.RUNNING) throw new CommandError("unavailable", this.commandDown(p, name), true);
+    // hello's greet and minimal's hello: the greeting, and its JSON for --json.
+    const greeting = (who: string) => Promise.resolve({ message: `Hello, ${who}!`, resultJson: JSON.stringify({ greeting: `Hello, ${who}!` }) });
+    if (name === "minimal" && cmd === "hello") return greeting(a.name ?? "");
     if (name !== "hello") return "";
     const thread = a.thread || ctx?.activeThreadId || "";
     switch (cmd) {
       case "greet":
-        return `Hello, ${a.name || "world"}!`;
+        return greeting(a.name ?? "");
       case "send":
         if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --context-thread <id>", true);
         this.deps.sendToThread(thread, a.text || "Hello from the hello plugin.");
         return `sent: sent to thread ${thread}`;
       case "remember":
         this.storeSecret("hello", "word");
+        this.helloWord = a.word ?? "";
         return "remembered (in the Keychain)";
       case "recall":
-        return (this.secrets.get("hello") ?? []).some((x) => x.key === "word") ? "the word is hello" : "nothing remembered yet (code-foundry plugin hello remember <word>)";
+        return (this.secrets.get("hello") ?? []).some((x) => x.key === "word") ? `the word is ${this.helloWord || "hello"}` : "nothing remembered yet (code-foundry plugin hello remember <word>)";
       case "forget":
         this.secrets.set(
           "hello",
@@ -1730,10 +1784,88 @@ export class MockPlugins {
         this.pinned.delete(thread);
         this.bumpEpoch();
         return `unpinned from ${thread}`;
+      case "open-run": {
+        // openRun: pick the run in the thread's demo and show the demo beside the thread, focused.
+        if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --thread <id>", true);
+        const m = /^runs-run-(\d+)$/.exec(a.run ?? "");
+        const n = m ? Number(m[1]) : 0;
+        if (n < 1 || n > 6) throw new CommandError("unavailable", `no run ${goQuote(a.run ?? "")}`, true);
+        const open = [...this.instances.values()].some((i) => i.plugin === "hello" && !i.closed && i.ref.context?.activeThreadId === thread);
+        const where = open ? "the open demo switched to it" : "the demo opens on it";
+        const shown = this.deps.invoke?.("plugin.hello.show.demo", { focus: "true" }, { activeThreadId: thread, origin: CallOrigin.PLUGIN } as UiContext) ?? "";
+        return Promise.resolve(shown)
+          .catch((err: unknown) => {
+            throw new CommandError("unavailable", `show the demo: ${err instanceof Error ? err.message : String(err)}`, true);
+          })
+          .then((res) => {
+            const msg = typeof res === "string" ? res : res.message;
+            return { message: `Build #${String(n)} on ${thread}: ${where}${msg ? ` (${msg})` : ""}`, resultJson: "" };
+          });
+      }
       case "events":
-        return "0 thread list events";
+        return Promise.resolve({ message: "0 thread list events", resultJson: JSON.stringify({ events: 0 }) });
+      case "fire-tick":
+        // The mock models no thread subscribed to tick.
+        if (!a.every) return "nobody subscribes to tick; subscribe a thread with: code-foundry thread subscribe --plugin hello/tick --arg every=2s";
+      {
+        // FireWakeNotify: nobody woke, so the notification is posted.
+        const every = a.every;
+        const n = (this.helloTicks.get(every) ?? 0) + 1;
+        this.helloTicks.set(every, n);
+        const r = this.hostNotify(
+          {
+            source: "hello",
+            key: `tick-${every}`,
+            level: "info",
+            timeSensitive: a["time-sensitive"] === "true",
+            threadId: "",
+            title: `Tick ${String(n)} (every ${every})`,
+            body: "hello's tick wake source fired.",
+            actions: [{ label: "Fire again", kind: "command", arg: "fire-tick", args: { every }, resolves: true }],
+          },
+          `fire tick (every ${every})`,
+        );
+        return `fired tick for every=${every}: woke 0; notification ${r.key} ${r.outcome}\nWait for the next one: code-foundry thread subscribe --plugin hello/tick --arg every=${every}`;
+      }
+      case "mark": {
+        if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --context-thread <id>", true);
+        const level = a.level ?? "";
+        if (level === "none") return this.deps.notes.withdrawActive("hello", `mark:${thread}`) ? `withdrew the mark on ${thread}` : `no mark on ${thread}`;
+        const r = this.hostNotify({ source: "hello", key: `mark:${thread}`, level, title: a.reason ?? "", threadId: thread }, "mark");
+        return `${level} mark on ${thread}: ${a.reason ?? ""} (${r.outcome}, ${r.status})`;
+      }
+      case "notify": {
+        if (a.withdraw === "true") return this.deps.notes.withdrawActive("hello", "build-5") ? "withdrew build-5" : "no notification to withdraw";
+        if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --thread <id>", true);
+        const r = this.hostNotify(
+          {
+            source: "hello",
+            key: "build-5",
+            level: a.level || "error",
+            timeSensitive: a["time-sensitive"] === "true",
+            threadId: thread,
+            title: "Build #5 failed on cf/fix",
+            body: "The demo's Runs tab has its log.",
+            actions: [
+              { label: "Open run", kind: "command", arg: "open-run", args: { run: "runs-run-5", thread }, resolves: true },
+              { label: "Docs", kind: "open", arg: "https://github.com/alexwaumann/code-foundry", resolves: false },
+            ],
+          },
+          "notify",
+        );
+        return `notification ${r.key} ${r.outcome} (${r.status})`;
+      }
       default:
         return "";
+    }
+  }
+
+  /** host notify on behalf of a plugin command: a refusal is the command's error, prefixed as the example wraps it. */
+  private hostNotify(p: Parameters<PluginDeps["notes"]["pluginPost"]>[0], what: string): { key: string; outcome: string; status: string } {
+    try {
+      return this.deps.notes.pluginPost(p);
+    } catch (err) {
+      throw new CommandError("unavailable", `${what}: ${(err as Error).message}`, true);
     }
   }
 
@@ -1746,15 +1878,15 @@ export class MockPlugins {
     const declArgs: Record<string, DeclaredArg> = { pane: { id: "pane" } };
     if (threadScoped) {
       args.push(
-        { name: "thread", type: ArgType.STRING, required: false, description: "Thread id; the tab opens beside it without taking the user's focus (or a unique suffix of 4+ characters)", id: true, contextBound: true },
+        { name: "thread", type: ArgType.STRING, required: false, description: listed("Thread id; the tab opens beside it without taking the user's focus (or a unique suffix of 4+ characters)", "thread"), id: true, contextBound: true },
         { name: "focus", type: ArgType.BOOL, required: false, description: "Also take the user's focus to the tab; only when the user asked to be taken there" },
       );
       declArgs.thread = { context: "thread", id: "thread" };
     } else if (scope === "project") {
-      args.push({ name: "project", type: ArgType.STRING, required: false, description: "Project id", contextBound: true });
+      args.push({ name: "project", type: ArgType.STRING, required: false, description: listed("Project id", "project"), contextBound: true });
       declArgs.project = { context: "project" };
     } else if (scope === "worktree") {
-      args.push({ name: "worktree", type: ArgType.PATH, required: false, description: "Worktree path", contextBound: true });
+      args.push({ name: "worktree", type: ArgType.PATH, required: false, description: listed("Worktree path", "worktree"), contextBound: true });
       declArgs.worktree = { context: "worktree" };
     }
     args.push({ name: "pane", type: ArgType.STRING, required: false, description: "Open the tab in this pane (the pane's + menu); an open one is focused where it is (or a unique suffix of 4+ characters)", id: true });

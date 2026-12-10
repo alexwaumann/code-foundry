@@ -284,6 +284,8 @@ export class DemoInstance {
   phase = SurfacePhase.OPENING;
   message = "";
   readonly openedAt = Date.now();
+  /** The minimal example's counter (its status surface). */
+  count = 0;
   readonly hub = new Hub<SurfaceUpdateInit>();
   private timers: ReturnType<typeof setTimeout>[] = [];
 
@@ -641,6 +643,35 @@ export class DemoInstance {
     for (const t of this.timers) clearTimeout(t);
     this.hub.endAll();
   }
+}
+
+/** The minimal example's status view (plugins/examples/minimal main.go render): the thread, when it opened, the count. */
+export function minimalView(version: string, thread: string, openedAt: number, count: number): Record<string, unknown> {
+  return {
+    header: { title: "Minimal", trailing: `v${version}`, subline: { spans: [{ text: "thread " }, { text: thread, mono: true }] } },
+    nodes: [
+      {
+        key: "facts",
+        pairs: {
+          items: [
+            { key: "thread", label: "Thread", value: { spans: [{ text: thread, mono: true }] }, copyable: true },
+            { key: "opened", label: "Opened", value: { spans: [{ time: { at: new Date(openedAt).toISOString(), style: "relative" } }] } },
+            { key: "count", label: "Count", value: String(count) },
+          ],
+        },
+      },
+      {
+        key: "actions",
+        actions: {
+          buttons: [
+            { key: "add", label: "Count", style: "attention", action: { event: "count" } },
+            { key: "reset", label: "Reset", action: { event: "reset" } },
+            { key: "greet", label: "Say hello", action: { command: { name: "plugin.minimal.hello", args: { name: "panel" } } } },
+          ],
+        },
+      },
+    ],
+  };
 }
 
 /** The view of a surface other than hello's demo: who it is and where. */
