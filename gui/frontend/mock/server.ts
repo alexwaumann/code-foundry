@@ -351,8 +351,8 @@ import { withHeartbeats } from "./heartbeat";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
 import { areaService } from "./areas";
-import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setMockFiles } from "./filesystem";
-import { resetText, searchText, setMockText, setTextDelay } from "./textSearch";
+import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setMockFiles, setWrittenUnder } from "./filesystem";
+import { listedAt, resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
 import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting } from "./includeIgnored";
@@ -414,6 +414,8 @@ mockFiles.onWorktreeChange = (path, rel, before, after) => {
   world.projectEvents.publish({ event: { case: "worktreeDetailUpdated", value: { projectId: project.id, path, computedAt } } });
 };
 setFileAt((abs) => mockFiles.kindAt(abs) === "file");
+setWrittenUnder((checkout) => mockFiles.writtenUnder(checkout));
+mockFiles.listedAt = (abs) => listedAt(world.projects, abs, splitIncludeSetting(world.settings.value("files.include_ignored")));
 world.readFile = (baseDir, path) => mockFiles.readFile(baseDir, path, 1n);
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
 world.pages.world = {

@@ -608,6 +608,7 @@ export class MockFiles {
   reset(): void {
     this.committed.clear();
     this.rows.clear();
+    this.written.clear();
     this.mediaGrants.clear();
     this.grants.clear();
     this.extraCompareFiles = 0;
@@ -672,6 +673,15 @@ export class MockFiles {
   /** The last derived row of each written file. */
   private rows = new Map<string, ChangedFile | undefined>();
 
+  /** Every file written since the reset, by its path on disk. */
+  private written = new Set<string>();
+
+  /** The files written under dir since the reset and still there, relative to it, as a walk of it finds them. */
+  writtenUnder(dir: string): string[] {
+    const root = systemReal(dir);
+    return [...this.written].filter((p) => p.startsWith(`${root}/`) && this.disk.get(p)?.dir !== true && this.disk.has(p)).map((p) => p.slice(root.length + 1));
+  }
+
   /** Where a path's link leads, for ReadFile's real_path; POST /__mock/fs/link. */
   readonly links = new Map<string, string>();
 
@@ -698,6 +708,7 @@ export class MockFiles {
       return;
     }
     const c = this.beforeWrite(systemReal(path));
+    this.written.add(systemReal(path));
     this.disk.set(path, { ...text(s, was?.mime ?? "text/plain; charset=utf-8"), modifiedAt });
     this.afterWrite(systemReal(path), c);
   }
@@ -713,12 +724,19 @@ export class MockFiles {
     return undefined;
   }
 
-  /** The file on disk now, fixtures first, then a changed file's generated contents. */
+  /** What a checkout's search listing (mock/textSearch.ts listedAt) has at abs: its text, a folder, or nothing. */
+  listedAt: (abs: string) => string | "dir" | null = () => null;
+
+  /** The file on disk now, fixtures first, then a changed file's generated contents, then a file the search listing names. */
   private onDisk(abs: string): Entry | undefined {
     const e = this.disk.get(abs);
     if (e) return e;
     const c = this.changed(abs);
-    if (!c || c.file.status === "D") return undefined;
+    if (!c) {
+      const listed = this.listedAt(systemReal(abs));
+      return typeof listed === "string" && listed !== "dir" ? text(listed) : undefined;
+    }
+    if (c.file.status === "D") return undefined;
     if (c.file.binary) return { data: PNG, mime: "image/png", binary: true };
     return text(generated(c.file.path));
   }
@@ -748,7 +766,7 @@ export class MockFiles {
 
   /** A folder is at abs: a fixture folder, one holding a fixture, a folder of the mock's tree or a registered checkout. */
   isFolder(abs: string): boolean {
-    return this.hasFolder(abs) || this.folderAt(abs) || this.checkouts().includes(abs) || this.holdsChanged(abs);
+    return this.hasFolder(abs) || this.folderAt(abs) || this.checkouts().includes(abs) || this.holdsChanged(abs) || this.listedAt(systemReal(abs)) === "dir";
   }
 
   /** A folder of a worktree holding one of its changed files (onDisk reads those). */
@@ -993,6 +1011,7 @@ export class MockFiles {
     const real = this.realOf(t.abs);
     const was = this.disk.get(real);
     const committed = this.beforeWrite(real);
+    this.written.add(systemReal(real));
     this.disk.set(real, { data: Uint8Array.from(req.contents), mime: was?.mime ?? e?.mime ?? "text/plain; charset=utf-8", ...(e?.binary ? { binary: true } : {}), modifiedAt: Math.max(Date.now(), (e?.modifiedAt ?? 0) + 1) });
     this.afterWrite(real, committed);
     const now = this.disk.get(real);
