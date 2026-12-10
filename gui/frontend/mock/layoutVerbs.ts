@@ -12,7 +12,7 @@ import { neighbour, type Direction } from "../src/shell/geometry/neighbours";
 import { plainRects } from "../src/shell/geometry/rects";
 import type { GeoNode } from "../src/shell/geometry/types";
 import { CommandError } from "./errors";
-import { givenArg, callerThread, untrusted } from "./invoke";
+import { callerIsUser, callerUntrusted, givenArg } from "./invoke";
 import { afterCount, eachThread } from "./areas/lifecycleWords";
 import { conformPreview, identify, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State, type Tab } from "./layout";
 
@@ -182,8 +182,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
   // The thread verbs' own words (internal/command commands_thread_open.go, commands_thread_info.go,
   // commands_composer_drafts.go): Context.FromUser, wantsFocus, implicit, and layoutResult's
   // message (the CLI's only, "(nothing changed)" when the op changed nothing).
-  // No context: a call outside Invoke (a test's), as the user's CLI.
-  const fromUser = (c: UiContext | undefined) => !c || (!untrusted(c) && c.origin !== CallOrigin.PLUGIN && (Boolean(c.activeView) || callerThread(c) === ""));
+  const fromUser = callerIsUser;
   const wantsFocus = (c: UiContext | undefined, a: Record<string, string>) => (givenArg(c, "focus") ? a.focus === "true" : fromUser(c));
   const IMPLICIT = "from inside a thread, name the thread (--id): the user's focused thread is not yours to act on; `code-foundry layout show` lists the ids";
   const implicitThread = (c: UiContext | undefined, a: Record<string, string>) => {
@@ -197,7 +196,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
   const placed = (r: ReturnType<MockLayout["apply"]>) => `tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""} of space ${r.result.space ?? ""}`;
   // usersDraftOp: a thread does not end the user's draft (a page's ask is Invoke's, by the declaration).
   const usersDraft = (c: UiContext | undefined, name: string, id: string) => {
-    if (c && !untrusted(c) && !fromUser(c) && c.origin !== CallOrigin.PLUGIN) refuse(`${name}: draft ${id} is the user's: a thread does not end it (the user can, from its row in the sidebar)`, "unavailable");
+    if (!callerUntrusted(c) && !fromUser(c) && c?.origin !== CallOrigin.PLUGIN) refuse(`${name}: draft ${id} is the user's: a thread does not end it (the user can, from its row in the sidebar)`, "unavailable");
   };
   // The other tabs of the pane tab.close-others would close, and the terminals among them whose
   // shells end (one linked to a thread closing with them is put away and keeps running).
