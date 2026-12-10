@@ -175,9 +175,13 @@ function parseValue(spec: ArgDef, v: string): string {
       if (["1", "t", "T", "TRUE", "true", "True"].includes(v)) return "true";
       if (["0", "f", "F", "FALSE", "false", "False"].includes(v)) return "false";
       throw new Error(`want true or false, got ${goQuote(v)}`);
-    case ArgType.INT:
+    case ArgType.INT: {
+      // strconv.Atoi: a sign, decimal digits, and within int64.
       if (!/^[+-]?\d+$/.test(v)) throw new Error(`want an integer, got ${goQuote(v)}`);
-      return String(Number(v));
+      const n = BigInt(v);
+      if (n > 9223372036854775807n || n < -9223372036854775808n) throw new Error(`want an integer, got ${goQuote(v)}`);
+      return n.toString();
+    }
     case ArgType.ENUM: {
       const values = spec.enumValues ?? [];
       if (values.includes(v)) return v;
@@ -316,7 +320,9 @@ function resolveRef(sources: IdSources, kind: IdKind, ref: string, ids: string[]
 
 /**
  * resolveIDs: every id arg given as a suffix becomes the full id, in args and, for a
- * context-bound one, in the context. A resolution error carries the command's name.
+ * context-bound one, in the context. Invoke wraps a resolution error in the command's
+ * name, which an *ArgError keeps (InvalidArgument: an ambiguous suffix or name, a list of
+ * blanks) and a Connect error drops (commandError returns the NotFound as it is).
  */
 export function resolveIds(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, ctx: UiContext | undefined, sources: IdSources): UiContext | undefined {
   let eff = ctx;
@@ -324,7 +330,7 @@ export function resolveIds(command: string, specs: ArgDef[], declared: DeclaredC
     try {
       return fn();
     } catch (err) {
-      if (err instanceof CommandError) throw new CommandError(err.kind, `${command}: ${err.message}`, err.failed);
+      if (err instanceof CommandError && err.kind === "invalid") throw new CommandError(err.kind, `${command}: ${err.message}`, err.failed);
       throw err;
     }
   };
@@ -349,8 +355,7 @@ export function resolveIds(command: string, specs: ArgDef[], declared: DeclaredC
     if (byRef) {
       // Only a value the caller gave: a context's is an id already.
       if (v === "" || !args.given.has(s.name)) continue;
-      // The resolver's own error, as the daemon returns it (no command name before it).
-      full = byRef(v);
+      full = named(() => byRef(v));
     } else {
       if (!needsResolve(kind, v)) continue;
       const ids = sources.list(kind);

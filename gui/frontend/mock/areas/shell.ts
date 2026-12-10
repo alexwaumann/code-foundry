@@ -19,11 +19,10 @@ import type { ActionService } from "../../src/gen/codefoundry/v1/action_pb";
 import type { TerminalService } from "../../src/gen/codefoundry/v1/terminal_pb";
 import type { UiService } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CommandError } from "../errors";
-import { HOME } from "../filesystem";
 import { MockShots } from "../shots";
 import { WELCOME_PAGE } from "../files";
 import { daemonCommands, MOCK_BUILD } from "../daemonCommands";
-import { terminalCommands } from "../terminalCommands";
+import { checkTerminalSpec, terminalCommands } from "../terminalCommands";
 import { capabilitiesCommand } from "../capabilities";
 import type { AreaCommands, AreaService } from "./area";
 
@@ -85,7 +84,8 @@ export const terminalService: AreaService<typeof TerminalService> = (world) => (
       const cols = req.cols || 80;
       const rows = req.rows || 24;
       if (cols > MAX_DIMENSION || rows > MAX_DIMENSION) throw new CommandError("invalid", `invalid terminal spec: size ${String(cols)}x${String(rows)}`);
-      const t = world.create(req.argv, req.cwd || HOME, req.labels, "shell", { cols, rows });
+      const cwd = checkTerminalSpec(world, req.argv, req.cwd, req.env);
+      const t = world.create(req.argv, cwd, req.labels, "shell", { cols, rows });
       return { terminal: world.terminalMsg(t) };
     }),
   write: (req) => rpc(() => (world.write(req.id, req.data), {})),
