@@ -6,17 +6,19 @@
  *
  * Before the upgrade, as the daemon: exactly one Origin, one the API allows (mock/origin.ts),
  * else 403; a server-streaming procedure the generated code declares, with no query or
- * escapes, else 404. Then the head (text) and the body (binary) within 5 s and 64 KiB, else
+ * escapes, else 404; then the WebSocket handshake as coder/websocket checks it (426, 405 or
+ * 400 with its words). A request under /stream/ that is no upgrade gets the same answers
+ * (streamRefusal, from the mock's request handler); an upgrade anywhere else is plain HTTP
+ * (tunnelUpgrade turns it away from the upgrade event). Then the head (text) and the body (binary) within 5 s and 64 KiB, else
  * the socket closes 1008; only Connect's headers and the token are forwarded, and Origin is
  * the upgrade's. Past the body a count ("1048576") moves the window (8 MiB uncounted at
  * most); anything else is the client's close, which cancels the call. A failed write closes
  * 1013.
  */
-import { readdirSync } from "node:fs";
-import { request, type IncomingHttpHeaders, type Server } from "node:http";
+import { request, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
-import type { DescService } from "@bufbuild/protobuf";
 import { allowedHost, allowedOrigin } from "./origin";
+import { procedures } from "./procedures";
 
 const PREFIX = "/stream/";
 
@@ -45,20 +47,67 @@ const FORWARDED: Record<string, string> = {
 const NOT_IN_HEAD = new Set(["connection", "keep-alive", "transfer-encoding", "date", "vary", "access-control-allow-origin", "access-control-expose-headers"]);
 
 /** Every server-streaming procedure the generated code declares (protoregistry.GlobalFiles), as /<service>/<Method>. */
-const streaming: Promise<Set<string>> = (async () => {
-  const dir = new URL("../src/gen/codefoundry/v1/", import.meta.url);
-  const out = new Set<string>();
-  for (const f of readdirSync(dir)) {
-    if (!f.endsWith("_pb.ts")) continue;
-    const mod = (await import(new URL(f, dir).href)) as Record<string, unknown>;
-    for (const v of Object.values(mod)) {
-      const s = v as Partial<DescService> | undefined;
-      if (s?.kind !== "service" || !s.methods) continue;
-      for (const m of s.methods) if (m.methodKind === "server_streaming") out.add(`/${s.typeName ?? ""}/${m.name}`);
-    }
-  }
-  return out;
-})();
+const streaming: Promise<Set<string>> = procedures.then((all) => new Set([...all].filter(([, m]) => m.methodKind === "server_streaming").map(([path]) => path)));
+
+/** A refusal before the upgrade, as Go's http.Error writes it. */
+interface Refusal {
+  status: number;
+  text: string;
+  headers?: Record<string, string>;
+}
+
+/** Go's %q of a header value. */
+function quote(v: string): string {
+  const named: Record<string, string> = { "\x07": "\\a", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t", "\v": "\\v" };
+  // oxlint-disable-next-line no-control-regex
+  return `"${v.replace(/["\\]/g, "\\$&").replace(/[\u0000-\u001f\u007f]/g, (c) => named[c] ?? `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`)}"`;
+}
+
+/** headerTokens: every comma-separated token of a header's values. */
+function tokens(req: IncomingMessage, name: string): string[] {
+  return (req.headersDistinct[name] ?? []).flatMap((v) => v.trim().split(",").map((t) => t.trim()));
+}
+
+/** coder/websocket's verifyClientRequest. */
+function handshakeRefusal(req: IncomingMessage): Refusal | undefined {
+  const upgrade = { Connection: "Upgrade", Upgrade: "websocket" };
+  const first = (name: string) => req.headersDistinct[name]?.[0] ?? "";
+  if (req.httpVersionMajor < 1 || (req.httpVersionMajor === 1 && req.httpVersionMinor < 1)) return { status: 426, text: `WebSocket protocol violation: handshake request must be at least HTTP/1.1: ${quote(`HTTP/${req.httpVersion}`)}` };
+  if (!tokens(req, "connection").some((t) => t.toLowerCase() === "upgrade")) return { status: 426, text: `WebSocket protocol violation: Connection header ${quote(first("connection"))} does not contain Upgrade`, headers: upgrade };
+  if (!tokens(req, "upgrade").some((t) => t.toLowerCase() === "websocket")) return { status: 426, text: `WebSocket protocol violation: Upgrade header ${quote(first("upgrade"))} does not contain websocket`, headers: upgrade };
+  if (req.method !== "GET") return { status: 405, text: `WebSocket protocol violation: handshake request method is not GET but ${quote(req.method ?? "")}` };
+  if (first("sec-websocket-version") !== "13") return { status: 400, text: `unsupported WebSocket protocol version (only 13 is supported): ${quote(first("sec-websocket-version"))}`, headers: { "Sec-WebSocket-Version": "13" } };
+  const keys = req.headersDistinct["sec-websocket-key"] ?? [];
+  if (keys.length === 0) return { status: 400, text: "WebSocket protocol violation: missing Sec-WebSocket-Key" };
+  if (keys.length > 1) return { status: 400, text: "WebSocket protocol violation: multiple Sec-WebSocket-Key headers" };
+  const key = (keys[0] ?? "").trim();
+  if (!/^[A-Za-z0-9+/]{22}==$/.test(key)) return { status: 400, text: `WebSocket protocol violation: invalid Sec-WebSocket-Key ${quote(key)}, must be a 16 byte base64 encoded string` };
+  return undefined;
+}
+
+/** The tunnel's checks before an upgrade (Tunnel.ServeHTTP up to websocket.Accept); undefined when it may upgrade. */
+async function gate(req: IncomingMessage, pagesPort: number): Promise<Refusal | undefined> {
+  // Origin first, needing no token: a WebSocket is exempt from CORS.
+  const origins = req.headersDistinct.origin ?? [];
+  if (origins.length !== 1 || !allowedOrigin(origins[0] ?? "", pagesPort)) return { status: 403, text: "forbidden origin" };
+  // Only a server-streaming procedure, named plainly: no query, nothing percent-encoded.
+  const { pathname, search } = new URL(req.url ?? "/", "http://mock");
+  const raw = (req.url ?? "").split("?")[0] ?? "";
+  if (search !== "" || raw !== pathname || raw.includes("%") || !(await streaming).has(pathname.slice(PREFIX.length - 1))) return { status: 404, text: "404 page not found" };
+  return handshakeRefusal(req);
+}
+
+/** The server's shouldUpgradeCallback: only the tunnel's path upgrades; any other upgrade request is plain HTTP, as on the daemon. */
+export function tunnelUpgrade(req: IncomingMessage): boolean {
+  return new URL(req.url ?? "/", "http://mock").pathname.startsWith(PREFIX);
+}
+
+/** Answers a request under /stream/ that is no upgrade, as the tunnel's handler does. */
+export async function streamRefusal(req: IncomingMessage, res: ServerResponse, pagesPort: number): Promise<void> {
+  const refused = (await gate(req, pagesPort)) ?? { status: 426, text: "WebSocket protocol violation: not an upgrade" };
+  res.writeHead(refused.status, { ...refused.headers, "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
+  res.end(`${refused.text}\n`);
+}
 
 function flatHeaders(headers: IncomingHttpHeaders): Record<string, string> {
   return Object.fromEntries(Object.entries(headers).filter(([k]) => !NOT_IN_HEAD.has(k)).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : (v ?? "")]));
@@ -77,9 +126,10 @@ function allowedHeaders(input: Record<string, unknown>): Record<string, string> 
 }
 
 /** http.Error / http.NotFound on a socket that has not been upgraded. */
-function refuse(socket: import("node:stream").Duplex, status: number, text: string): void {
-  const reason = { 403: "Forbidden", 404: "Not Found", 421: "Misdirected Request" }[status] ?? "";
-  socket.end(`HTTP/1.1 ${String(status)} ${reason}\r\nContent-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\nContent-Length: ${String(Buffer.byteLength(text))}\r\n\r\n${text}`);
+function refuse(socket: import("node:stream").Duplex, status: number, text: string, headers: Record<string, string> = {}): void {
+  const reason = { 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 421: "Misdirected Request", 426: "Upgrade Required" }[status] ?? "";
+  const extra = Object.entries(headers).map(([k, v]) => `${k}: ${v}\r\n`).join("");
+  socket.end(`HTTP/1.1 ${String(status)} ${reason}\r\n${extra}Content-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\nContent-Length: ${String(Buffer.byteLength(text))}\r\n\r\n${text}`);
 }
 
 /** Sends one call to the mock and its answer down the socket. */
@@ -141,29 +191,16 @@ function replay(ws: WebSocket, port: number, path: string, origin: string, heade
 export function serveTunnel(server: Server, port: number, pagesPort: () => number): () => void {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: READ_LIMIT });
   server.on("upgrade", (req, socket, head) => {
-    const { pathname, search } = new URL(req.url ?? "/", "http://mock");
-    if (!pathname.startsWith(PREFIX)) {
-      socket.destroy();
-      return;
-    }
     // loopbackHost wraps the tunnel too: a Host that is not a loopback name with this port is 421.
     if (!allowedHost(req.headers.host, port)) {
       refuse(socket, 421, "misdirected request\n");
       return;
     }
-    // Origin next, needing no token: a WebSocket is exempt from CORS.
-    const origins = req.headersDistinct.origin ?? [];
-    const origin = origins[0] ?? "";
-    if (origins.length !== 1 || !allowedOrigin(origin, pagesPort())) {
-      refuse(socket, 403, "forbidden origin\n");
-      return;
-    }
-    const raw = (req.url ?? "").split("?")[0] ?? "";
-    const proc = pathname.slice(PREFIX.length - 1);
-    void streaming.then((procs) => {
-      // Only a server-streaming procedure, named plainly: no query, nothing percent-encoded.
-      if (search !== "" || raw !== pathname || raw.includes("%") || !procs.has(proc)) {
-        refuse(socket, 404, "404 page not found\n");
+    const proc = new URL(req.url ?? "/", "http://mock").pathname.slice(PREFIX.length - 1);
+    const origin = req.headersDistinct.origin?.[0] ?? "";
+    void gate(req, pagesPort()).then((refused) => {
+      if (refused) {
+        refuse(socket, refused.status, `${refused.text}\n`, refused.headers);
         return;
       }
       sockets.handleUpgrade(req, socket, head, (ws) => {

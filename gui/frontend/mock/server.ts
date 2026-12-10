@@ -342,7 +342,8 @@ import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
 import { holdWait, holdWaits, mockWaits, resetWaits, waitsHeld } from "./bridge";
-import { serveTunnel } from "./tunnel";
+import { serveTunnel, streamRefusal, tunnelUpgrade } from "./tunnel";
+import { checkedRpc } from "./requestBody";
 import { allowedHost, allowedOrigin, CORS_ALLOW_HEADERS, CORS_EXPOSE_HEADERS } from "./origin";
 import { withHeartbeats } from "./heartbeat";
 import { watchEvents } from "./eventStream";
@@ -947,7 +948,14 @@ async function* tracked<T>(name: string, src: AsyncIterable<T>, onOpen?: () => (
   }
 }
 
-const rpc = connectNodeAdapter({ routes });
+// A path no route serves: Go's ServeMux 404, as the daemon's mux answers it behind the token.
+const rpc = connectNodeAdapter({
+  routes,
+  fallback: (_req, res) => {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
+    res.end("404 page not found\n");
+  },
+});
 
 const allowHeaders = [...connectCors.allowedHeaders, "Authorization"].join(", ");
 const exposeHeaders = connectCors.exposedHeaders.join(", ");
@@ -1799,13 +1807,30 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
   }
 }
 
-const server = createServer((req, res) => {
+const server = createServer({ shouldUpgradeCallback: tunnelUpgrade }, (req, res) => {
   // loopbackHost: a Host that is not a loopback name with this port is refused before anything else.
   if (!allowedHost(req.headers.host, port)) {
     httpError(res, 421, "misdirected request");
     return;
   }
   const url = new URL(req.url ?? "/", "http://mock");
+  // Go's ServeMux sends the tunnel's subtree without its slash to the subtree (http.Redirect).
+  if (url.pathname === "/stream") {
+    const location = `/stream/${url.search}`;
+    if (req.method === "GET" || req.method === "HEAD") {
+      res.writeHead(307, { Location: location, "Content-Type": "text/html; charset=utf-8" });
+      res.end(req.method === "GET" ? `<a href="${location}">Temporary Redirect</a>.\n\n` : undefined);
+    } else {
+      res.writeHead(307, { Location: location });
+      res.end();
+    }
+    return;
+  }
+  // The tunnel's path is its own handler's, outside CORS and the token, upgrade or not.
+  if (url.pathname.startsWith("/stream/")) {
+    void streamRefusal(req, res, mockFiles.pagesPort);
+    return;
+  }
   // The pages listener's routes are not the API's (the daemon's loopbackHandler): 404, no CORS.
   if (url.pathname.startsWith("/preview/") || url.pathname.startsWith("/cf/")) {
     notFound(res);
@@ -1870,7 +1895,7 @@ const server = createServer((req, res) => {
     httpError(res, 401, "unauthorized", { "WWW-Authenticate": 'Bearer realm="code-foundry"' });
     return;
   }
-  rpc(req, res);
+  void checkedRpc(req, res, rpc);
 });
 
 // Streams are long-lived: no request timeout (Node's default would cut them at 5 min).
