@@ -421,7 +421,9 @@ mockFiles.onWorktreeChange = (path, rel, before, after) => {
   }
   tw.detail = true;
 };
-mockFiles.onFileTouched = (worktree, rel, existed) => treeWindows.touch(worktree, rel, existed);
+mockFiles.onFileTouched = (worktree, rel, existed) => {
+  treeWindows.touch(worktree, rel, existed);
+};
 /** The worktrees with a live thread (daemon liveWorktrees): in a project, not archived, saved or snoozed. */
 function liveWorktree(path: string): boolean {
   const now = Date.now();

@@ -173,11 +173,13 @@ function within(path: string, root: string): boolean {
 /** The top-level folders of a Mac's disk: outside the home, the mock takes a path under one as a folder. */
 const ROOT_FOLDERS = new Set(["Applications", "Library", "System", "Users", "Volumes", "bin", "cores", "dev", "etc", "opt", "private", "sbin", "tmp", "usr", "var"]);
 
-/** Whether the mock's machine has a folder at abs (the terminal store's os.Stat): a checkout and anything in it, a folder of the home the mock knows, a path under a top-level folder outside the home. */
-function folderOnDisk(world: World, abs: string): boolean {
+/** Whether the mock's machine has a folder at abs (the terminal store's os.Stat): a checkout, a folder on the mock's disk, a path under a top-level folder outside the home. */
+export function folderOnDisk(world: World, abs: string): boolean {
+  if (!abs.startsWith("/")) return false;
   if (abs === "/") return true;
-  for (const p of world.projects.values()) if ([p.path, ...p.worktrees.map((w) => w.path)].some((root) => within(abs, root))) return true;
+  for (const p of world.projects.values()) if ([p.path, ...p.worktrees.map((w) => w.path)].includes(abs)) return true;
   if (world.files?.kindAt(abs) === "dir") return true;
+  if (world.files?.kindAt(abs) === "file") return false;
   if (within(abs, HOME)) return false;
   return ROOT_FOLDERS.has(abs.split("/")[1] ?? "");
 }

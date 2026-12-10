@@ -7,7 +7,7 @@ import { mockPost, openApp, resetMock } from "./fixtures";
 // status line. Mock seeds
 // (mock/actions.ts): code-foundry (s-1's project) has Dev (runs until stopped), Test
 // (exits 1 after ~2.6 s), Check, Build, Install deps (on worktree create) and Debug daemon
-// (ignores SIGHUP: Stop ends it with 137 after ~1.5 s); every other project has none.
+// (ignores SIGHUP: Stop ends it with 137 after ~3 s); every other project has none.
 
 test.beforeEach(async () => {
   await resetMock();

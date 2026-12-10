@@ -6,7 +6,8 @@
  * finish with their script's exit code, or when their terminal is killed (129), exits
  * (TerminalService.Kill, terminal.close, ^C: 130) or is removed while running (-1). Debug
  * daemon ignores SIGHUP like a real `make dev` child: terminal.kill ends it with SIGKILL
- * (137) after KILL_GRACE_MS, like the daemon's grace period.
+ * (137) after KILL_GRACE_MS, like the daemon's grace period, as does a command that runs
+ * `trap '' HUP` first.
  *
  * Seeds (repo-cf only, in order; ids fixed for e2e):
  *   a-dev000000000  Dev           play       pnpm dev          terminal, runs until stopped
@@ -16,7 +17,7 @@
  *   a-install00000  Install deps  configure  pnpm install      terminal, on worktree create, exits 0 after ~1.2 s
  *   a-debug0000000  Debug daemon  debug      make dev          terminal, runs until stopped
  * pnpm dev listens on 5173 once Vite says so, and a run's end clears its ports, as the daemon's probe does (docs/notes/action-run-ports.md).
- * echo, true, false, exit N and sleep N (joined by ;, && or ||) print and end as sh runs them.
+ * echo, true, false, exit N, sleep N and trap '' HUP (joined by ;, && or ||) print and end as sh runs them.
  * Any other command prints two lines and exits after ~1.2 s with the code in "exit N"
  * (else 0); one containing "sleep infinity" or the word "dev" runs until stopped.
  * Store refusals read like internal/store/action's: the sentinel first ("failed
@@ -131,8 +132,8 @@ interface Script {
   ignoresHangup?: boolean;
 }
 
-/** How long terminal.kill waits before SIGKILL for a run that ignores SIGHUP (the daemon's is ~3 s). */
-export const KILL_GRACE_MS = 1500;
+/** How long terminal.kill waits before SIGKILL for a run that ignores SIGHUP (the terminal store's KillGrace). */
+export const KILL_GRACE_MS = 3000;
 
 const RUNS_PER_PROJECT = 50;
 const OUTPUT_CAP = 64 * 1024;
@@ -264,6 +265,7 @@ function simpleScript(command: string): Script | undefined {
   const steps: Script["steps"] = [];
   let at = 0;
   let code = 0;
+  let ignoresHangup = false;
   for (let i = 0; i < parts.length; i += 2) {
     const op = i === 0 ? ";" : parts[i - 1];
     const words = (parts[i] ?? "").match(/(?:'[^']*'|"[^"]*"|[^\s'"]+)+/g)?.map((w) => w.replace(/'([^']*)'|"([^"]*)"/g, "$1$2")) ?? [];
@@ -277,15 +279,19 @@ function simpleScript(command: string): Script | undefined {
       if (rest[0]?.startsWith("-")) return undefined;
       steps.push({ at, text: `${rest.join(" ")}\n` });
       code = 0;
+    } else if (name === "trap" && rest.length === 2 && rest[0] === "" && ["HUP", "SIGHUP", "1"].includes(rest[1] ?? "")) {
+      // The shell and what it runs from now on ignore SIGHUP: a stop ends them with SIGKILL after the grace.
+      ignoresHangup = true;
+      code = 0;
     } else if (name === "true" || name === ":") code = 0;
     else if (name === "false") code = 1;
-    else if (name === "exit" && rest.length <= 1 && /^\d*$/.test(rest[0] ?? "")) return { steps, exit: { at, code: rest[0] ? Number(rest[0]) % 256 : code } };
+    else if (name === "exit" && rest.length <= 1 && /^\d*$/.test(rest[0] ?? "")) return { steps, exit: { at, code: rest[0] ? Number(rest[0]) % 256 : code }, ignoresHangup };
     else if (name === "sleep" && rest.length === 1 && /^\d+(\.\d+)?$/.test(rest[0] ?? "")) {
       at += Number(rest[0]) * 1000;
       code = 0;
     } else return undefined;
   }
-  return { steps, exit: { at, code } };
+  return { steps, exit: { at, code }, ignoresHangup };
 }
 
 /** The script a command plays (see the header). */

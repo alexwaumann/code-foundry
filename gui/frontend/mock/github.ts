@@ -695,7 +695,9 @@ export class GhWorld {
     // Unwatched, the detail job runs: a first computation, or one that differs from the cache, is published.
     if (!this.detailWatched(clean) && (!this.detailComputed.has(clean) || this.detailStale.has(clean))) {
       const computedAt = d.computedAt;
-      setTimeout(() => this.publishProjectEvent({ event: { case: "worktreeDetailUpdated", value: { projectId, path: clean, computedAt } } }), 0);
+      setTimeout(() => {
+        this.publishProjectEvent({ event: { case: "worktreeDetailUpdated", value: { projectId, path: clean, computedAt } } });
+      }, 0);
     }
     this.detailRequested.set(clean, Date.now());
     this.detailComputed.add(clean);

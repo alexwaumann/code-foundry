@@ -25,7 +25,7 @@ import { goQuote } from "../invoke";
 import { HOME } from "../filesystem";
 import { WELCOME_PAGE } from "../files";
 import { daemonCommands, MOCK_BUILD } from "../daemonCommands";
-import { terminalCommands } from "../terminalCommands";
+import { folderOnDisk, terminalCommands } from "../terminalCommands";
 import { capabilitiesCommand } from "../capabilities";
 import type { AreaCommands, AreaService } from "./area";
 
@@ -101,8 +101,11 @@ export const terminalService: AreaService<typeof TerminalService> = (world) => (
       const cols = req.cols || 80;
       const rows = req.rows || 24;
       if (cols > MAX_DIMENSION || rows > MAX_DIMENSION) throw new CommandError("invalid", `invalid terminal spec: size ${String(cols)}x${String(rows)}`);
+      // prepare: the cwd (home when unset) must be a folder, before the program is looked up.
+      const cwd = req.cwd || HOME;
+      if (!folderOnDisk(world, cwd)) throw new CommandError("invalid", `invalid terminal spec: cwd ${goQuote(cwd)} is not a directory`);
       lookPath(req.argv[0] ?? "");
-      const t = world.create(req.argv, req.cwd || HOME, req.labels, "shell", { cols, rows });
+      const t = world.create(req.argv, cwd, req.labels, "shell", { cols, rows });
       return { terminal: world.terminalMsg(t) };
     }),
   write: (req) => rpc(() => (world.write(req.id, req.data), {})),

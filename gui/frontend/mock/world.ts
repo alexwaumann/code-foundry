@@ -62,7 +62,7 @@ import { MockActions } from "./actions";
 import { shellLine, type ShellStep } from "./shellLine";
 import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
 import { layoutCommands } from "./layoutVerbs";
-import { DEFAULT_SHELL, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
+import { DEFAULT_SHELL, folderOnDisk, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
 import { MockMemory } from "./memory";
 import { APP_SOURCE, MockNotifications } from "./notifications";
 import { MockThemes } from "./userThemes";
@@ -351,12 +351,6 @@ interface SavedShell {
   labels: Record<string, string>;
   cwd: string;
   foreground: string;
-}
-
-/** A tab of the layout by id. */
-function findLayoutTab(st: ReturnType<MockLayout["state"]>, id: string) {
-  for (const sp of st.spaces) for (const p of layoutPanes(sp.root)) for (const t of p.tabs ?? []) if (t.id === id) return t;
-  return undefined;
 }
 
 /** What the layout glue remembers of a thread between its changes. */
@@ -4916,8 +4910,7 @@ export class World {
       }
       const t = this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
       // replace_terminal with the old shell's foreground command as the tab's "Run again" line.
-      const tab = findLayoutTab(this.layout.state(), x.tab);
-      if (tab) this.layout.apply({ op: "set_tab_params", tab: x.tab, params: { ...tab.params, terminal: t.id, ...(s.foreground ? { ran: s.foreground } : {}) } });
+      this.layout.apply({ op: "replace_terminal", old: x.old, new: t.id, ...(s.foreground ? { ran: s.foreground } : {}) });
     }
     for (const th of quick) {
       const s = this.pendingQuick.get(th);
@@ -4931,6 +4924,7 @@ export class World {
         continue;
       }
       this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
+      if (s.foreground) this.layout.apply({ op: "set_quick", thread: th, open: true, ran: s.foreground });
     }
   }
 
@@ -4941,18 +4935,21 @@ export class World {
    * gone (a free shell's folder is the home directory).
    */
   private restoreSpec(thread: string, s: SavedShell, quick: boolean): { cwd: string; labels: Record<string, string> } | null {
+    // restoreCwd: the saved folder while it is a folder still, else the fallback.
+    const cwdOr = (fallback: string) => (s.cwd !== "" && folderOnDisk(this, s.cwd) ? s.cwd : fallback);
     if (thread) {
       const th = this.threads.get(thread);
-      if (!th?.worktreePath) return null;
+      if (!th?.worktreePath || !folderOnDisk(this, th.worktreePath)) return null;
       const labels = shellLabels(th.id, th.projectId, th.worktreePath);
-      return { cwd: s.cwd || th.worktreePath, labels: quick ? { ...labels, slot: "quick" } : labels };
+      return { cwd: cwdOr(th.worktreePath), labels: quick ? { ...labels, slot: "quick" } : labels };
     }
     if (quick || s.labels[LABEL_KIND] !== KIND_SHELL) return null;
     const { replaces: _replaces, ...labels } = s.labels;
     let fallback = labels[LABEL_WORKTREE] ?? "";
-    if (fallback && ![...this.projects.values()].some((p) => p.worktrees.some((w) => w.path === fallback))) return null;
+    // The reaper's rule: its worktree is gone from disk.
+    if (fallback && !folderOnDisk(this, fallback)) return null;
     fallback ||= HOME;
-    return { cwd: s.cwd || fallback, labels };
+    return { cwd: cwdOr(fallback), labels };
   }
 
   remove(id: string): void {
