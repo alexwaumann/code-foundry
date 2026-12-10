@@ -45,7 +45,7 @@ import { provisionalName } from "./areas/provisionalName";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
 import { CommandError } from "./errors";
-import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, originPathOf, parseGitHubSlug, resolveProject, resolveWorkspace } from "./areas/projectRules";
+import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, originPathOf, parseGitHubSlug, resolveProject, resolveWorkspace, systemFolder } from "./areas/projectRules";
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
 export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as const;
@@ -4932,8 +4932,12 @@ export class World {
     } catch (err) {
       throw new CommandError("invalid", (err as Error).message);
     }
-    // The mock's disk is under home: a path outside it exists for all the mock knows.
-    if (path !== HOME && !path.startsWith(`${HOME}/`)) throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
+    // Outside home the mock's disk has only a Mac's system folders (systemFolder); a path
+    // there that exists is outside home, any other does not exist.
+    if (path !== HOME && !path.startsWith(`${HOME}/`)) {
+      if (systemFolder(path) === undefined) throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
+      throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
+    }
     if (projectFolder(path) || cloneExists(path) || this.files?.hasFolder(path)) return path;
     if ((this.files?.textOf(path) ?? null) !== null) return path.slice(0, path.lastIndexOf("/"));
     throw new CommandError("invalid", `invalid argument: ${path} does not exist`);

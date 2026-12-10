@@ -172,16 +172,65 @@ export function nameFree(workspaces: readonly WorkspaceLike[], name: string, exc
 }
 
 /**
- * cleanRoot: "" for none; else absolute, a folder on the mock's disk, inside home but not
- * home, and in no registered project's folder or worktree.
+ * SYSTEM_FOLDERS: the folders outside home the mock's disk has, as a Mac has them, each
+ * to its real path (EvalSymlinks: /etc, /tmp and /var are links into /private).
+ */
+const SYSTEM_FOLDERS: Readonly<Record<string, string>> = {
+  "/": "/",
+  "/Applications": "/Applications",
+  "/Library": "/Library",
+  "/Users": "/Users",
+  "/etc": "/private/etc",
+  "/opt": "/opt",
+  "/private": "/private",
+  "/private/etc": "/private/etc",
+  "/private/tmp": "/private/tmp",
+  "/private/var": "/private/var",
+  "/tmp": "/private/tmp",
+  "/usr": "/usr",
+  "/var": "/private/var",
+};
+
+/** systemFolder: the real path of a folder outside home the mock's disk has, else undefined. */
+export function systemFolder(abs: string): string | undefined {
+  return SYSTEM_FOLDERS[cleanPath(abs)];
+}
+
+/** cleanPath: filepath.Clean of an absolute path ("." and ".." segments, doubled and trailing slashes). */
+export function cleanPath(abs: string): string {
+  const out: string[] = [];
+  for (const seg of abs.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") out.pop();
+    else out.push(seg);
+  }
+  return `/${out.join("/")}`;
+}
+
+/**
+ * rootFolder (internal/store/workspace/store.go): absolute, then a folder (os.Stat), then
+ * its real path inside home but not home. The message names the path as given until the
+ * folder check passes, the real path after.
+ */
+function rootFolder(root: string): string {
+  if (!root.startsWith("/")) throw new CommandError("invalid", `invalid argument: root ${goQuote(root)} must be an absolute path`);
+  const clean = cleanPath(root);
+  const system = SYSTEM_FOLDERS[clean];
+  if (system === undefined && !projectFolder(clean)) throw new CommandError("invalid", `invalid argument: root ${root} is not a folder`);
+  const real = system ?? clean;
+  if (!within(HOME, real)) throw new CommandError("invalid", `invalid argument: root ${real} is outside your home directory`);
+  if (real === HOME) throw new CommandError("invalid", "invalid argument: your home directory cannot be a workspace's root (its .claude is your own Claude config); pick a folder inside it");
+  return real;
+}
+
+/**
+ * cleanRoot: "" for none; else rootFolder's real path, in no registered project's folder
+ * or worktree.
  */
 export function cleanRoot(raw: string, projects: Iterable<ProjectLike>): string {
-  const root = raw.trim();
-  if (root === "") return "";
-  if (!root.startsWith("/")) throw new CommandError("invalid", `invalid argument: root ${goQuote(root)} must be an absolute path`);
-  if (!projectFolder(root)) throw new CommandError("invalid", `invalid argument: root ${root} is not a folder`);
-  if (!within(HOME, root)) throw new CommandError("invalid", `invalid argument: root ${root} is outside your home directory`);
-  if (root === HOME) throw new CommandError("invalid", "invalid argument: your home directory cannot be a workspace's root (its .claude is your own Claude config); pick a folder inside it");
+  const trimmed = raw.trim();
+  if (trimmed === "") return "";
+  const root = rootFolder(trimmed);
   for (const r of projects) {
     for (const p of [r.path, ...r.worktrees.map((w) => w.path)]) {
       if (p && within(p, root)) throw new CommandError("invalid", `invalid argument: root ${root} is inside project ${r.name} (${p}); add the project with projects instead`);

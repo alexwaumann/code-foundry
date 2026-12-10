@@ -15,7 +15,7 @@ import { EDITOR_APPS, type InvokeOut, type OpTarget, type Outcome } from "../git
 import { callerThread, goQuote } from "../invoke";
 import type { MockProject, MockWorktree, World } from "../world";
 import type { AreaService } from "./area";
-import { within } from "./projectRules";
+import { cleanPath, systemFolder, within } from "./projectRules";
 
 const PR = "https://github.com/alexwaumann/code-foundry/pull/128";
 const base = (p: string) => p.replace(/\/+$/, "").split("/").pop() ?? p;
@@ -194,12 +194,12 @@ function openPROp(world: World, path: string): Promise<GitOp> {
   );
 }
 
-/** resolveFile: a file made absolute against the worktree, inside home. */
+/** resolveFile: a file made absolute against the worktree and cleaned, its real path inside home. */
 function resolveFile(t: OpTarget, file: string): string {
   if (!file) return "";
   const p = file.startsWith("/") ? file : `${t.path}/${file}`;
-  const clean = p.replace(/\/+$/, "");
-  if (!within(HOME, clean)) throw new CommandError("invalid", `invalid argument: ${file} is outside your home directory`);
+  const clean = cleanPath(p);
+  if (!within(HOME, systemFolder(clean) ?? clean)) throw new CommandError("invalid", `invalid argument: ${file} is outside your home directory`);
   return clean;
 }
 
