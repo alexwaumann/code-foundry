@@ -5,6 +5,7 @@
  * messages. Pure functions of the messages the commands' RPCs answer.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import { HOME } from "./filesystem";
 import { timestampDate, type Timestamp, type TimestampSchema } from "@bufbuild/protobuf/wkt";
 import { ThreadKind, ThreadState, ThreadStatus, type ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { TerminalState, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
@@ -122,9 +123,19 @@ export function permissionSummary(p: PermsInit | undefined): string {
   return out.length === 0 ? "-" : out.join(" ");
 }
 
-/** formatPlugins: plugin.list's table. */
-export function formatPlugins(ps: PluginInit[]): string {
-  if (ps.length === 0) return "no plugins (put one in ~/.code-foundry/plugins/<name>, or: code-foundry plugin dev <folder>)";
+/** tildePath: p with the home directory as "~". */
+function tildePath(p: string): string {
+  if (p === HOME) return "~";
+  return p.startsWith(`${HOME}/`) ? `~${p.slice(HOME.length)}` : p;
+}
+
+/** formatPlugins: plugin.list's table; with none, where to put one: dir, the plugins folder ("~" for the home). */
+export function formatPlugins(ps: PluginInit[], dir: string): string {
+  if (ps.length === 0) {
+    const clean = dir.replace(/\/+$/, "");
+    const where = clean === "" ? "the plugins folder" : `${tildePath(clean)}/<name>`;
+    return `no plugins (put one in ${where}, or: code-foundry plugin dev <folder>)`;
+  }
   const lines = ["NAME\tVERSION\tSTATE\tPERMISSIONS\tCOMMANDS\tSURFACES\tWAKES\tNOTE"];
   for (const p of ps) {
     let state = pluginStateWord(p.state);

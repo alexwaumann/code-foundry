@@ -18,6 +18,8 @@ type Plugin struct {
 	Calls
 	Err     error
 	Plugins []*v1.Plugin
+	// PluginsDir is the plugins folder List answers.
+	PluginsDir string
 	// Lines is what Logs returns.
 	Lines []*v1.PluginLogLine
 	// Secrets is what ListSecrets returns.
@@ -46,7 +48,7 @@ func (f *Plugin) List(_ context.Context, r *connect.Request[v1.ListPluginsReques
 	if err := f.do(r.Msg); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.ListPluginsResponse{Plugins: f.Plugins}), nil
+	return connect.NewResponse(&v1.ListPluginsResponse{Plugins: f.Plugins, PluginsDir: f.PluginsDir}), nil
 }
 
 func (f *Plugin) enable(p *v1.Plugin, consent bool) (*v1.Plugin, bool) {

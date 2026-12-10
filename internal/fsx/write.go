@@ -91,7 +91,8 @@ type Writer struct {
 // Force on a file that was gone, so either may still end in a Conflict.
 //
 // Symlinks are written through. The file they lead to, or a new file's directory, must be
-// under Root and clear of Protected. That, a directory or anything else that is not a
+// under Root and clear of Protected, and neither it nor the path asked may be in a
+// repository's .git (inGitDir). That, a directory or anything else that is not a
 // regular file, contents over MaxWriteBytes, Create with Force, Create or Force without
 // the file's directory, and Force on a symlink leading nowhere (replacing it would drop
 // the link), a name too long or holding a NUL wrap ErrInvalidArgument. A symlink loop is a
@@ -266,6 +267,8 @@ func (w *Writer) locate(p, path string) (writeTarget, error) {
 		return t, fmt.Errorf("%w: %s is outside your home directory", ErrInvalidArgument, path)
 	case w.Protected != nil && w.Protected(t.real):
 		return t, fmt.Errorf("%w: %s is Code Foundry's own data, which cannot be edited", ErrInvalidArgument, path)
+	case inGitDir(p) || inGitDir(t.real):
+		return t, fmt.Errorf("%w: %s is Git's own data (.git), which cannot be edited", ErrInvalidArgument, path)
 	case t.noDir:
 		return t, nil
 	}

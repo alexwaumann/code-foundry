@@ -10,7 +10,7 @@ import { EmberTaskState } from "../../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { type CommandEntry, verb } from "../command";
 import { type BoardTask, type BoardThread, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate } from "../ember";
-import { CommandError } from "../errors";
+import { CommandError, wrapError } from "../errors";
 import { goJSON } from "../goJson";
 import { confirmedIn, goQuote } from "../invoke";
 import { table } from "../tabwriter";
@@ -519,19 +519,28 @@ function taskStart(world: World): CommandEntry {
       };
       for (const name of ["brief", "budget", "base"]) if (a[name]) raw[name] = a[name] ?? "";
       if (newWorktree) raw["new-worktree"] = "true";
-      // The daemon wraps thread.new's refusal ("the worker did not start, …: %w"), but connect
-      // answers the wrapped connect error's own code and words, so a client sees thread.new's.
-      const r = world.invoke("thread.new", c, raw, confirmedIn(c));
-      const out = typeof r === "string" ? { message: r, resultJson: "" } : await r;
+      // thread.new's refusal, in its code and words after the worker's.
+      const worker = p.existing ? `the worker did not start; task ${p.id} stays ${p.state}` : "the worker did not start, so no task was added";
+      let out: { message: string; resultJson: string };
+      try {
+        const r = world.invoke("thread.new", c, raw, confirmedIn(c));
+        out = typeof r === "string" ? { message: r, resultJson: "" } : await r;
+      } catch (err) {
+        throw wrapError(worker, err);
+      }
       const w = (out.resultJson ? JSON.parse(out.resultJson) : {}) as { id?: string; worktreePath?: string; baseRef?: string };
       const tid = w.id ?? "";
       if (!tid) throw new CommandError("unavailable", `thread.new answered no thread for task ${p.id}`, true);
-      // Likewise "thread … started, but task … is not written: %w" reaches a client as emberErr's error alone.
-      const id = call(() =>
-        p.existing
-          ? ember.updateTask(p.id, { state: EmberTaskState.DOING, threadId: tid, outcome: "" })
-          : ember.addTask({ id: p.id, title: p.title, detail: a.detail ?? "", parentId: a.parent ?? "", threadId: tid, state: EmberTaskState.DOING }),
-      );
+      let id: string;
+      try {
+        id = call(() =>
+          p.existing
+            ? ember.updateTask(p.id, { state: EmberTaskState.DOING, threadId: tid, outcome: "" })
+            : ember.addTask({ id: p.id, title: p.title, detail: a.detail ?? "", parentId: a.parent ?? "", threadId: tid, state: EmberTaskState.DOING }),
+        );
+      } catch (err) {
+        throw wrapError(`thread ${tid} started, but task ${p.id} is not written`, err);
+      }
       const all = ember.derived();
       const t = all.find((x) => x.id === id);
       const worktreePath = w.worktreePath ?? "";

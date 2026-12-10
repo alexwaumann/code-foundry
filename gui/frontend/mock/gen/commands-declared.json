@@ -2083,7 +2083,8 @@
       "args": {
         "theme": {
           "required": true,
-          "enumFunc": true
+          "enumFunc": true,
+          "enumMiss": true
         }
       }
     },

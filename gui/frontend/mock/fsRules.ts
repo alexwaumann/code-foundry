@@ -80,6 +80,11 @@ export function inConfigHome(p: string): boolean {
   return inConfigHomeOutside(p, CHECKOUTS) || inConfigHomeOutside(dir, CHECKOUTS);
 }
 
+/** fsx.inGitDir: p is a repository's .git or under one, its name in any case. */
+export function inGitDir(p: string): boolean {
+  return p.split("/").some((name) => name.toLowerCase() === ".git");
+}
+
 /**
  * Floor.ScopeOK: dir may be a grant's whole tree: under home or a temp folder, not guarded,
  * and holding none of home, a temp folder, the config home or a credential folder.

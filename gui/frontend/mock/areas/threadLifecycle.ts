@@ -26,7 +26,7 @@ import {
 import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
 import { verb, type CommandEntry } from "../command";
 import { panes as layoutPanes } from "../layout";
-import { CommandError } from "../errors";
+import { CommandError, wrapError } from "../errors";
 import type { InvokeOut } from "../gitops";
 import { blankArg, givenArg, callerThread, goQuote, resolveId } from "../invoke";
 import { EFFORTS } from "../thread";
@@ -40,7 +40,6 @@ import {
   afterCount,
   archiveInterrupts,
   changeCounts,
-  connectErrorText,
   createdMessage,
   eachThread,
   formatCheckouts,
@@ -241,7 +240,7 @@ function callerPlacement(w: World, c: Ctx, ask: CreateAsk): boolean {
   try {
     t = w.thread(caller);
   } catch (err) {
-    throw new CommandError(err instanceof CommandError ? err.kind : "notfound", `the thread this runs in (${caller}): ${connectErrorText(err)}`);
+    throw wrapError(`the thread this runs in (${caller})`, err);
   }
   if (t.projectIds.length === 0 && !t.projectId && !t.workspaceId) ask.noProject = true;
   else ask.like = caller;

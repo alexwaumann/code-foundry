@@ -26,7 +26,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { HOME } from "./filesystem";
 import { cleanPath } from "./ghRules";
 import { goQuote } from "./invoke";
-import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
+import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inGitDir, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
 import { PAGES_ROOT } from "./pages";
 import { mockLog, tailOf } from "./media";
 import { UNPLAYABLE_WEBM } from "./mediaPlayer";
@@ -1025,7 +1025,7 @@ export class MockFiles {
 
   /**
    * fsx.Writer.Lookup's and Write's checks of where a write lands: in reach (home), clear of
-   * the config home, not a folder, its folder there; `within` keeps it in a tree
+   * the config home and of any repository's .git, not a folder, its folder there; `within` keeps it in a tree
    * (file.export's checkout). The path as asked names it in every refusal.
    */
   private locate(baseDir: string, path: string, within_ = ""): { abs: string; entry: Entry | undefined; noDir: boolean } {
@@ -1042,6 +1042,7 @@ export class MockFiles {
     }
     if (!within(HOME, real)) throw invalidArg(`${path} is outside your home directory`);
     if (inConfigHome(real)) throw invalidArg(`${path} is Code Foundry's own data, which cannot be edited`);
+    if (inGitDir(abs) || inGitDir(real)) throw invalidArg(`${path} is Git's own data (.git), which cannot be edited`);
     if (within_ && !noDir && (!within(within_, real) || real === within_)) throw invalidArg(`${path} leads outside ${within_}`);
     const entry = noDir ? undefined : (this.onDisk(real) ?? (this.isFolder(real) ? { data: new Uint8Array(), mime: "", dir: true } : undefined));
     noDir = noDir && !entry;

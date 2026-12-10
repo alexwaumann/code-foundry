@@ -158,7 +158,7 @@ func commandError(name string, err error) error {
 	case errors.Is(err, command.ErrUnavailable):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.As(err, &ce):
-		return ce
+		return withWords(err, ce)
 	case errors.Is(err, context.Canceled):
 		return connect.NewError(connect.CodeCanceled, err)
 	case errors.Is(err, context.DeadlineExceeded):
@@ -167,6 +167,34 @@ func commandError(name string, err error) error {
 		return connect.NewError(connect.CodeUnknown, err)
 	}
 }
+
+// withWords is ce, the Connect error err wraps, answered in err's words: what a command
+// wrapped it in ("install v1.2.0: …", "the worker did not start, …: …") reaches the
+// client, with ce's code, details and metadata. ce's own Error() leads with its code
+// ("unavailable: …"), so its Message takes that place in the words.
+func withWords(err error, ce *connect.Error) *connect.Error {
+	if e, ok := err.(*connect.Error); ok && e == ce {
+		return ce
+	}
+	msg := strings.Replace(err.Error(), ce.Error(), ce.Message(), 1)
+	out := connect.NewError(ce.Code(), &worded{msg: msg, err: err})
+	for _, d := range ce.Details() {
+		out.AddDetail(d)
+	}
+	for k, v := range ce.Meta() {
+		out.Meta()[k] = v
+	}
+	return out
+}
+
+// worded is an error chain told in other words.
+type worded struct {
+	msg string
+	err error
+}
+
+func (w *worded) Error() string { return w.msg }
+func (w *worded) Unwrap() error { return w.err }
 
 // callerContext is an Invoke's context. The app's controls always send a view and a CLI
 // says it is one, so a call with neither is from something that did not say who it is

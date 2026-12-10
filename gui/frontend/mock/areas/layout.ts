@@ -24,7 +24,7 @@ import { UiIntent_Notify_Level } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CompareWorktreeResponseSchema, DiffSourceKind, DiffSourceSchema, type CompareWorktreeResponse, type DiffSource } from "../../src/gen/codefoundry/v1/project_pb";
 import { formatPresence } from "../capabilities";
 import { verb, type CommandEntry } from "../command";
-import { CommandError } from "../errors";
+import { CommandError, wrapError } from "../errors";
 import { SETTING_PAGES } from "../gen";
 import type { InvokeOut } from "../gitops";
 import { goReadValue } from "../goJson";
@@ -543,8 +543,16 @@ function spaceCommands(world: World): CommandEntry[] {
       run: (ctx, a) => {
         const rm = removal(world, ctx, a);
         // ThreadService.Archive with the asking thread (askingThread: the CLI's thread, "" for the window);
-        // a refusal is the Archive's own code and words (commandError unwraps the connect error).
-        if (!rm.to) for (const id of rm.threads) B.archive(world, id, true, ctx?.activeView ? "" : callerThread(ctx));
+        // a refusal is the Archive's code and words after "archive thread <id>: ".
+        if (!rm.to) {
+          for (const id of rm.threads) {
+            try {
+              B.archive(world, id, true, ctx?.activeView ? "" : callerThread(ctx));
+            } catch (err) {
+              throw wrapError(`archive thread ${id}`, err);
+            }
+          }
+        }
         const c = apply(world, ctx, { op: "remove_space", space: rm.space.id, ...(rm.to ? { to: rm.to.id } : {}) }, !callerIsUser(ctx));
         let msg = `removed space ${rm.space.id} ${goQuote(rm.space.name)}`;
         if (rm.threads.length > 0) msg += rm.to ? `; ${plural(rm.threads.length, "thread")} moved to ${goQuote(rm.to.name)}` : `; archived ${plural(rm.threads.length, "thread")}`;

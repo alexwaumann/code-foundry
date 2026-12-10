@@ -1,6 +1,7 @@
 package command
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -187,6 +188,36 @@ func TestRepeatableArgValidation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if err := tt.spec.validate(); (err == nil) != tt.ok {
 				t.Errorf("validate = %v, want ok %t", err, tt.ok)
+			}
+		})
+	}
+}
+
+func TestParseEnum(t *testing.T) {
+	many := make([]string, maxEnumListed+2)
+	for i := range many {
+		many[i] = fmt.Sprintf("v%d", i)
+	}
+	tests := []struct {
+		name string
+		spec ArgSpec
+		v    string
+		want string
+	}{
+		{name: "one of them", spec: ArgSpec{Type: Enum, Enum: []string{"a", "b"}}, v: "b"},
+		{name: "not one of them", spec: ArgSpec{Type: Enum, Enum: []string{"a", "b"}}, v: "c", want: `want one of a, b, got "c"`},
+		{name: "none to choose from", spec: ArgSpec{Type: Enum}, v: "c", want: `there is nothing to choose from, got "c"`},
+		{name: "the miss explains", spec: ArgSpec{Type: Enum, EnumMiss: func(v string) error { return fmt.Errorf("no %q", v) }}, v: "c", want: `no "c"`},
+		{name: "a long list is counted", spec: ArgSpec{Type: Enum, Enum: many}, v: "x", want: "v29 and 2 more, got \"x\""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.spec.parse(tt.v)
+			switch {
+			case tt.want == "" && (err != nil || got != tt.v):
+				t.Errorf("parse(%q) = %v, %v", tt.v, got, err)
+			case tt.want != "" && (err == nil || !strings.HasSuffix(err.Error(), tt.want)):
+				t.Errorf("parse(%q) err = %v, want it to end %q", tt.v, err, tt.want)
 			}
 		})
 	}

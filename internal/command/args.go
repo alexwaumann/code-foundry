@@ -351,6 +351,9 @@ func (s ArgSpec) parse(v string) (any, error) {
 					return nil, err
 				}
 			}
+			if len(s.Enum) == 0 { // an EnumFunc's list can be empty: the user's themes
+				return nil, fmt.Errorf("there is nothing to choose from, got %q", v)
+			}
 			list := strings.Join(s.Enum[:min(len(s.Enum), maxEnumListed)], ", ")
 			if n := len(s.Enum) - maxEnumListed; n > 0 {
 				list += fmt.Sprintf(" and %d more", n)
