@@ -16,6 +16,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { RepositoryVisibility, type CloneProjectEventSchema, type GitHubRepositorySchema } from "../src/gen/codefoundry/v1/project_pb";
 import { validSlug } from "./create";
+import { goQuote } from "./invoke";
 import { HOME } from "./filesystem";
 import type { World } from "./world";
 
@@ -92,7 +93,14 @@ function find(owner: string, name: string): Fixture | undefined {
   return fixtures.find((f) => f.owner.toLowerCase() === owner.toLowerCase() && f.name.toLowerCase() === name.toLowerCase());
 }
 
+/** gh.NormalizeSlug's pattern (internal/store/gh slugRE), over the lower-cased, trimmed slug. */
+const SLUG = /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9._-]{1,100}$/;
+
 export function lookupGitHub(owner: string, name: string): { repository: GitHubRepoInit } {
+  // gh.NormalizeSlug: a slug that is not "owner/name" is refused before GitHub is asked.
+  const slug = `${owner}/${name}`;
+  const s = slug.trim().toLowerCase();
+  if (!SLUG.test(s) || s.endsWith("/.") || s.endsWith("/..")) throw new ConnectError(`invalid repository slug (want "owner/name"): ${goQuote(slug)}`, Code.InvalidArgument);
   const f = find(owner, name);
   if (!f) throw new ConnectError(`not found on github: Could not resolve to a Repository with the name '${owner}/${name}'.`, Code.NotFound);
   return { repository: toMsg(f) };
