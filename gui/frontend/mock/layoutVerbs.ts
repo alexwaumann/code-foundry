@@ -12,7 +12,7 @@ import { CommandError } from "./errors";
 import { callerIsUser, callerUntrusted, fromWindow, givenArg } from "./invoke";
 import { pageAsks } from "./areas/settingsCommands";
 import { afterCount, eachThread } from "./areas/lifecycleWords";
-import { layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
+import { GO_RESULT, goStruct, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
 
 interface Out {
   message: string;
@@ -121,7 +121,8 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     } catch (err) {
       throw layoutRpcError(err) as Error;
     }
-    return { message: msg(out), resultJson: goJson({ rev: out.rev, changed: out.changed, ...out.result }) };
+    // LayoutResult: rev and changed, then layout.Result's fields embedded, in the struct's order.
+    return { message: msg(out), resultJson: goJson({ rev: out.rev, changed: out.changed, ...(goStruct(out.result, GO_RESULT) as object) }) };
   };
   // The thread verbs' own words (internal/command commands_thread_open.go, commands_thread_info.go,
   // commands_composer_drafts.go): Context.FromUser, wantsFocus, implicit, and layoutResult's
