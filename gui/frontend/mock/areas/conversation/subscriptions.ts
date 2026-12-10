@@ -17,7 +17,7 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ThreadKind, ThreadState, ThreadWaitCondition, type BackgroundShellSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { StopThreadWaitingResponseSchema } from "../../../src/gen/codefoundry/v1/thread_pb";
+import { ReplyMark, StopThreadWaitingResponseSchema } from "../../../src/gen/codefoundry/v1/thread_pb";
 import {
   ListThreadSubscriptionsResponseSchema,
   SubscribeThreadResponseSchema,
@@ -36,7 +36,7 @@ import { goQuote } from "../../invoke";
 import type { WakeInit } from "../../wakes";
 import type { World } from "../../world";
 import { byGo, goTable, plural, threadLabel, waitStatus } from "./format";
-import { formatGoDuration, newSubscriptionId, parseGoDuration } from "./messages";
+import { formatGoDuration, newSubscriptionId, parseGoDuration, sentText } from "./messages";
 import { checkPullRequest, lookupPullRequest, matchPullRequest, pluginWarning, prAlreadyMet, prCannotFire, prChanges, prInfo, prStatusWords, prTargetName, prTerminal, threadWarning } from "./prWakes";
 import { plainResult, result } from "./rpc";
 import { meets } from "./wait";
@@ -49,6 +49,8 @@ import {
   endArchiving,
   finishedTurn,
   fireThreadWake,
+  heldExtra,
+  wakeExtras,
   forgetHeld,
   handledThrough,
   heldOnly,
@@ -57,6 +59,7 @@ import {
   prEndedWake,
   prWake,
   releaseHeld,
+  removedWake,
   replyArchivedWake,
   requestKey,
   runWake,
@@ -185,6 +188,43 @@ interface Rec {
   through: number;
   armReq: string;
   keep: number;
+  /** Notes for one wake only (a forward onto an existing subscription), after the stored note: each on the first wake whose target handled through. */
+  extra: { text: string; through: number }[];
+}
+
+/** addExtraLocked: note on r's first wake about a target that handled through (0: the next wake), unless the stored note says it. */
+function addExtra(r: Rec, row: WakeInit, note: string, through: number): void {
+  if (note === "" || note === (row.note ?? "")) return;
+  const x = r.extra.find((e) => e.text === note);
+  if (x) x.through = Math.max(x.through, through);
+  else r.extra.push({ text: note, through });
+}
+
+/**
+ * fireThreadLocked and fireLaterLocked's notes: a held wake's extra notes go on this one first;
+ * the wake carries the ones its target handled (a one-shot: all), its Note the stored one
+ * joined with them; the rest wait for a later wake once it is queued.
+ */
+function fireRec(world: World, row: WakeInit, r: Rec, id: string): boolean {
+  const held = heldExtra(world, id, row.id ?? "");
+  if (held.length > 0) {
+    const later = r.extra;
+    r.extra = [];
+    for (const n of held) addExtra(r, row, n, 0);
+    for (const x of later) addExtra(r, row, x.text, x.through);
+  }
+  const handled = handledThrough(world.logs.itemsOf(id));
+  let due = r.extra.filter((x) => handled >= x.through).map((x) => x.text);
+  let rest = r.extra.filter((x) => handled < x.through);
+  if (!row.repeat) [due, rest] = [[...due, ...rest.map((x) => x.text)], []];
+  let sub = row;
+  if (due.length > 0) {
+    sub = { ...row, note: [row.note ?? "", ...due].filter((n) => n !== "").join("; ") };
+    wakeExtras.set(sub, due);
+  }
+  if (!fireThreadWake(world, sub, id)) return false;
+  r.extra = rest;
+  return true;
 }
 
 /** Per world: the subscriptions made here, and the ended notify records (never listed, never fired). */
@@ -262,7 +302,7 @@ function recMeets(world: World, row: WakeInit, r: Rec, id: string): boolean {
 
 /** endsLocked: a notify subscription whose thread finished, with no message of its subscriber's still waiting for a turn. */
 function ends(world: World, row: WakeInit, r: Rec, id: string): boolean {
-  return untilFinished(row) && handledThrough(world.logs.itemsOf(id)) >= r.keep && finishedTurn(world, id);
+  return untilFinished(row) && r.extra.length === 0 && handledThrough(world.logs.itemsOf(id)) >= r.keep && finishedTurn(world, id);
 }
 
 /** endLocked: it goes as a fired one-shot goes, and an ended record takes its place. */
@@ -318,9 +358,37 @@ function observe(world: World, id: string): void {
     // answeredIntoFinishLocked: a prompt answered and the turn's end published as one change.
     const answeredIntoFinish = untilFinished(row) && wasReq !== "" && req === "" && finishedTurn(world, id);
     if (!now || (was && !newRequest && !answeredIntoFinish)) continue;
-    if (fireThreadWake(world, row, id)) firedThread(world, row, r, id);
+    if (fireRec(world, row, r, id)) {
+      firedThread(world, row, r, id);
+      replyWaitFired(world, row);
+    }
   }
   releaseHeld(world, id);
+}
+
+/**
+ * fireRemovedLocked: each thread subscribed to thread id, just removed, gets the removed wake
+ * once, under its oldest subscription (whatever it subscribed to); one waiting on its
+ * reply records that none came.
+ */
+function fireRemoved(world: World, id: string): void {
+  const r = world.removedThreads.get(id);
+  if (!r) return;
+  const st = live(world);
+  const hit = allSubscriptions(world)
+    .filter((x) => x.target === ThreadSubscriptionTarget.THREAD && x.targetId === id)
+    .sort((a, b) => (tsMs(a.createdAt) ?? 0) - (tsMs(b.createdAt) ?? 0) || byGo(a.id ?? "", b.id ?? ""));
+  const told = new Set<string>();
+  for (const row of hit) {
+    const who = row.subscriberThreadId ?? "";
+    if (told.has(who)) continue;
+    told.add(who);
+    if (isReplyWait(row)) closeAsks(world, who, id, "removed");
+    // fireLocked: every extra note rides on it.
+    const extra = st.recs.get(row.id ?? "")?.extra.map((x) => x.text) ?? [];
+    const note = [row.note ?? "", ...extra].filter((n) => n !== "").join("; ");
+    deliverWake(world, who, removedWake({ ...row, note }, r, new Date()));
+  }
 }
 
 /** forgetLocked: thread id's subscriptions and those to it go, with its held wakes, queued wakes and ended records. */
@@ -337,6 +405,7 @@ function forget(world: World, id: string): void {
 
 /** A thread removed: its subscriptions go, and its creator's held wakes may go. */
 function removed(world: World, id: string): void {
+  fireRemoved(world, id);
   forget(world, id);
   const by = world.removedThreads.get(id)?.createdBy ?? "";
   if (by) releaseHeld(world, by);
@@ -377,6 +446,7 @@ function replyArchived(world: World, id: string, by: string): void {
     const who = r.subscriberThreadId ?? "";
     if (!isReplyWait(r) || r.target !== ThreadSubscriptionTarget.THREAD || r.targetId !== id || told.has(who)) continue;
     told.add(who);
+    closeAsks(world, who, id, "archived");
     if (who === by) continue;
     deliverWake(world, who, replyArchivedWake(r, world.threadMsg(s), new Date()));
   }
@@ -697,18 +767,20 @@ type Result = { subscription: WakeInit; existed: boolean; fired: boolean; warnin
  * until the turn that handles the message. It fires at once when its target now meets the
  * condition and did not before.
  */
-function arm(world: World, row: WakeInit, ordinal: number): Result {
+function arm(world: World, row: WakeInit, ordinal: number, note: string): Result {
   const r = live(world).recs.get(row.id ?? "");
   const out = { subscription: row, existed: true, fired: false, warnings: [] as string[] };
   if (!r) return out;
   const id = row.targetId ?? "";
   if (r.unarmed) [r.unarmed, r.through, r.armReq] = [false, ordinal, requestKey(world.threadMsg(world.thread(id)))];
   else if (r.through > 0) r.through = Math.max(r.through, ordinal);
+  addExtra(r, row, note, ordinal);
   if (untilFinished(row)) r.keep = Math.max(r.keep, ordinal);
   const was = r.sat;
   [r.sat, r.req] = [recMeets(world, row, r, id), requestKey(world.threadMsg(world.thread(id)))];
-  if (!r.sat || was || !fireThreadWake(world, row, id)) return out;
+  if (!r.sat || was || !fireRec(world, row, r, id)) return out;
   firedThread(world, row, r, id);
+  replyWaitFired(world, row);
   return { ...out, fired: true };
 }
 
@@ -839,7 +911,7 @@ export function subscribe(
   const same = wakes.find((r) => r.target === kind && r.targetId === targetId && r.condition === cond && sameArgs(r.args, args));
   if (same) {
     if (beforeSend) return { subscription: same, existed: true, fired: false, warnings: [] };
-    if (afterOrdinal > 0) return arm(world, same, afterOrdinal);
+    if (afterOrdinal > 0) return arm(world, same, afterOrdinal, note);
     // A notify subscription made again (renotify) leaves the one there as it is.
     if (own.endsOnFinish) return { subscription: same, existed: true, fired: false, warnings: [] };
     // Subscribing again: this answer is fresh, so a pull request condition it meets fires now.
@@ -874,13 +946,13 @@ export function subscribe(
     args,
     note,
   };
-  const r: Rec = { sat: false, req: "", unarmed: beforeSend, through: afterOrdinal, armReq: "", keep: 0 };
+  const r: Rec = { sat: false, req: "", unarmed: beforeSend, through: afterOrdinal, armReq: "", keep: 0, extra: [] };
   let fired = false;
   if (kind === ThreadSubscriptionTarget.THREAD) {
     const target = world.threadMsg(world.thread(targetId));
     if (afterOrdinal > 0) r.armReq = requestKey(target);
     [r.sat, r.req] = [recMeets(world, row, r, targetId), requestKey(target)];
-    if (r.sat) fired = fireThreadWake(world, row, targetId);
+    if (r.sat) fired = fireRec(world, row, r, targetId);
   } else if (kind === ThreadSubscriptionTarget.ACTION_RUN) {
     // A run that already finished fires at once (fireLocked with runWake).
     const ended = wakeRunOf(world, targetId);
@@ -900,7 +972,10 @@ export function subscribe(
     st.ended.set(id, { ...row, id, args: { ...args, ended: String(Date.now()) } });
     return { subscription: row, existed: false, fired: true, warnings: [] };
   }
-  if (fired && (!repeat || prTerminal(cond))) return { subscription: row, existed: false, fired: true, warnings: [] };
+  if (fired && (!repeat || prTerminal(cond))) {
+    replyWaitFired(world, row);
+    return { subscription: row, existed: false, fired: true, warnings: [] };
+  }
   world.logs.setWakes(subscriber, [...wakes, row]);
   st.recs.set(row.id ?? "", r);
   if (kind === ThreadSubscriptionTarget.TIMER) scheduleTimer(world, row);
@@ -1004,8 +1079,8 @@ export function answersAsk(world: World, id: string, by: string): boolean {
   return world.logs.listWakes(id).some((r) => isReplyWait(r) && r.target === ThreadSubscriptionTarget.THREAD && r.targetId === by);
 }
 
-/** answerAsks: thread by's message to asker answers asker's open questions to it: their reply-waits go. */
-export function answerAsks(world: World, asker: string, by: string): void {
+/** answerAsks: thread by's message itemId, delivered into asker, answers asker's open questions to it: their reply-waits go, and their notes say replied. */
+export function answerAsks(world: World, asker: string, by: string, itemId: string): void {
   removeRows(
     world,
     world.logs
@@ -1013,6 +1088,41 @@ export function answerAsks(world: World, asker: string, by: string): void {
       .filter((r) => isReplyWait(r) && r.target === ThreadSubscriptionTarget.THREAD && r.targetId === by)
       .map((r) => r.id ?? ""),
   );
+  const now = timestampFromDate(new Date());
+  editAsks(world, asker, by, (x) => ({ ...x, repliedAt: now, replyItemId: itemId, unanswered: "" }));
+}
+
+type SentInit = NonNullable<Extract<NonNullable<ItemInitOf["payload"]>, { case: "note" }>["value"]["sent"]>;
+type ItemInitOf = ReturnType<World["logs"]["itemsOf"]>[number];
+
+/**
+ * editAsks: each note in thread asker's timeline recording a wanted reply from thread to that
+ * has not come (openAsks: not replied, and not given up on for good) changed by fn, its text
+ * rewritten (sentText).
+ */
+function editAsks(world: World, asker: string, to: string, fn: (s: SentInit) => SentInit): void {
+  if (!world.threads.has(asker)) return;
+  for (const it of world.logs.itemsOf(asker)) {
+    const s = it.payload?.case === "note" ? it.payload.value.sent : undefined;
+    if (!s || s.toThreadId !== to || s.reply !== ReplyMark.WANTED || s.repliedAt || (s.unanswered && s.unanswered !== "turn ended")) continue;
+    const next = fn({ ...s });
+    world.logs.patch(asker, it.id ?? "", (x) => {
+      const value = x.payload?.case === "note" ? x.payload.value : { text: "" };
+      const text = sentText(next.toThreadId ?? "", next.toName ?? "", next.relation ?? 0, true, next.repliedAt !== undefined, next.unanswered ?? "");
+      return { ...x, updatedAt: timestampFromDate(new Date()), payload: { case: "note", value: { ...value, text, sent: next } } } as ItemInitOf;
+    });
+  }
+}
+
+/** closeAsks: thread asker's open questions to thread to record why no answer came. */
+function closeAsks(world: World, asker: string, to: string, why: string): void {
+  editAsks(world, asker, to, (x) => ({ ...x, unanswered: why }));
+}
+
+/** replyWaitFiredLocked: a reply-wait fired, so the turn that read the message ended without an answer (a worker's last message is its answer). */
+function replyWaitFired(world: World, row: WakeInit): void {
+  if (!isReplyWait(row) || row.args?.reply === "worker") return;
+  closeAsks(world, row.subscriberThreadId ?? "", row.targetId ?? "", "turn ended");
 }
 
 /** ThreadService.Unsubscribe (Manager.Unsubscribe): by id (a held wake's too), or every subscription of a subscriber to a target. */

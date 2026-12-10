@@ -1219,6 +1219,16 @@ function flush(world: World, subscriber: string): void {
  * window for others to the same subscriber, then goes as one message; a wake that joins an
  * open batch takes no limit slot.
  */
+/**
+ * A held wake's extra notes (Subscription.wakeExtra): the forward notes its Note carries
+ * after the stored one; [] when none is held for sub about target.
+ */
+export const wakeExtras = new WeakMap<WakeInit, string[]>();
+export function heldExtra(world: World, target: string, sub: string): string[] {
+  const h = stateOf(world).held.get(target)?.get(sub);
+  return h ? (wakeExtras.get(h) ?? []) : [];
+}
+
 export function fireThreadWake(world: World, sub: WakeInit, targetId: string): boolean {
   const subscriber = sub.subscriberThreadId ?? "";
   const now = Date.now();
@@ -1505,6 +1515,28 @@ export function replyArchivedWake(sub: WakeInit, t: ThreadInit, at: Date): WakeM
     `Thread ${wakeWho(t)} was archived before it answered your message, so no answer will come. Read it (code-foundry thread read ${t.id ?? ""}) for what it did, or tell the user if you still need the answer.`,
     p,
   );
+}
+
+/** removedWake (subscriptions_removed.go): the wake of sub about thread r, just removed, fired at. */
+export function removedWake(sub: WakeInit, r: Pick<ThreadInit, "id" | "name" | "projectId" | "createdBy" | "labels" | "reportStatus" | "reportSummary" | "reportData" | "reportAt"> & { removedAt?: ThreadInit["reportAt"] }, at: Date): WakeMessage {
+  const p: Record<string, unknown> = { kind: "thread", subscription_id: sub.id ?? "" };
+  if (sub.note) p.note = sub.note;
+  let report: unknown = null;
+  if (hasReport(r as ThreadInit) && !daemonReport(r as ThreadInit)) {
+    let data: unknown;
+    try {
+      data = r.reportData ? JSON.parse(r.reportData) : null;
+    } catch {
+      data = null;
+    }
+    report = { status: reportName(r.reportStatus), summary: r.reportSummary ?? "", data, at: wakeTime(r.reportAt ? new Date(tms(r.reportAt)) : undefined) };
+  }
+  Object.assign(p, {
+    condition: "removed",
+    fired_at: wakeTime(at),
+    thread: { id: r.id ?? "", name: r.name ?? "", project_id: r.projectId ?? "", created_by: r.createdBy ?? "", labels: r.labels ?? [], removed_at: wakeTime(r.removedAt ? new Date(tms(r.removedAt)) : undefined), report },
+  });
+  return wakeMessage(`Thread ${wakeWho(r)} was removed.`, p);
 }
 
 /** finishedTurn (subscriptions_until.go): t's turn ended plainly, it waits on nothing of its own, no child works, no current blocked or failed report. */

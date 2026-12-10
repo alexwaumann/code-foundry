@@ -65,12 +65,16 @@ function sentReply(world: World, by: string, id: string, marked: ReplyMark, n: b
   return "Delivered. You will be woken when it answers; do not poll it.";
 }
 
-/** sentText (replies.go): a sent note's text. */
-function sentText(to: string, toName: string, rel: ThreadRelation, wanted: boolean): string {
+/** sentText (replies.go): a sent note's text: told, or asked and waiting, replied, or why no answer came (unanswered). */
+export function sentText(to: string, toName: string, rel: ThreadRelation, wanted: boolean, replied = false, unanswered = ""): string {
   let who = toName ? `${goQuote(oneLine(toName, 80))} (${to})` : to;
   if (rel === ThreadRelation.LEAD) who = `your lead ${who}`;
   else if (rel === ThreadRelation.WORKER) who = `your worker ${who}`;
-  return wanted ? `Asked ${who} · waiting for a reply` : `Told ${who} · no reply needed`;
+  if (!wanted) return `Told ${who} · no reply needed`;
+  if (replied) return `Asked ${who} · replied`;
+  if (unanswered === "turn ended") return `Asked ${who} · no answer yet: it ended its turn`;
+  if (unanswered !== "") return `Asked ${who} · no answer: it was ${unanswered}`;
+  return `Asked ${who} · waiting for a reply`;
 }
 
 /**
@@ -90,7 +94,7 @@ export function sendMessage(world: World, req: Pick<SendThreadMessageRequest, "t
   if (!by || by === id || !u || !world.threads.has(by)) return item;
   const ordinal = Number(item.ordinal ?? 0n);
   const notified = !req.noNotify && (u.reply !== ReplyMark.NONE || answers) && renotify(world, by, id, ordinal);
-  answerAsks(world, id, by);
+  answerAsks(world, id, by, item.id ?? "");
   if (!u.reply) return item;
   // What the receiver is to the sender.
   const rel = world.logs.relation(by, id);
