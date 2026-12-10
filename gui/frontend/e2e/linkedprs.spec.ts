@@ -40,12 +40,14 @@ test("the sidebar tag opens its pull requests as tabs in the thread's panel, the
   await row(page, "s:s-3").getByTestId("row-linked-prs").click();
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-3");
   await expect(page.getByTestId("pr-surface")).toBeVisible();
-  await expect(page.getByTestId("pr-repo")).toHaveText("alexwaumann/ghostty-playground #12");
-  // Both are tabs linked to s-3, in one pane beside the thread's.
+  // s-3 works on fix/resize, so it also has that branch's #145 (a branch link, as the
+  // daemon's); a draft with failing checks, it is the worst state and the one shown.
+  await expect(page.getByTestId("pr-repo")).toHaveText("alexwaumann/code-foundry #145");
+  // All three are tabs linked to s-3, in one pane beside the thread's.
   const prTabs = page.locator('[data-testid="shell-tab"][data-kind="pullrequest"]');
-  await expect(prTabs).toHaveCount(2);
+  await expect(prTabs).toHaveCount(3);
   const prPane = page.locator('[data-testid="shell-pane"]').filter({ has: prTabs.first() });
-  await expect(prPane.locator('[data-testid="shell-tab"][data-kind="pullrequest"]')).toHaveCount(2);
+  await expect(prPane.locator('[data-testid="shell-tab"][data-kind="pullrequest"]')).toHaveCount(3);
   await expect(prPane.locator('[data-testid="thread-pane"]')).toHaveCount(0);
   await expect(card(page)).toHaveCount(0);
   // The row's own click did not run: the prompt does not take the keyboard.

@@ -5,8 +5,9 @@
  * without, a thread starts on the pull request's head branch, its worktree reused or
  * created, after cloning the repository as a project when none is a clone of it
  * (into ~/.code-foundry/projects/<owner>/<name>, as ProjectService.Clone). The result
- * JSON is the daemon's PRTaskResult. The prompt is a one-line stand-in for the daemon's
- * (prtaskprompt.go); the mock's threads never read it.
+ * JSON is the daemon's PRTaskResult. The prompt is the daemon's (prtaskprompt.go, in
+ * mock/prPrompts.ts); a worktree made for the head is preceded by a fetch of
+ * origin/<head> in the main worktree, a git op the client sees (createPRWorktree).
  *
  * With thread, a link the thread has through a thread it created (a child copy: `via`)
  * is forwarded as the daemon does (docs/notes/pr-task-forward.md): the task goes to the
@@ -15,18 +16,24 @@
  * thread is subscribed, one-shot, to the owner settling from the task, before the send
  * (unarmed: it waits for the send's turn); when it cannot be, the note and the result say
  * why it will not be woken. POST /__mock/link-pr?…&up=1 copies a link up
- * the creator chain with via. A project whose origin is not a github.com URL is never
- * refused as a clone (unrecognisedClone): the mock's projects carry no origin path.
+ * the creator chain with via. A project whose origin names the repository on a host that
+ * is not github.com refuses a clone (unrecognisedClone).
  *
  * Kept apart from world.ts's pr.ask/pr.explain/pr.fix.findings so a change to those does
  * not touch this. POST /__mock/gh/pr-fail?command=pr.task fails the next run with the
  * daemon's fork refusal; POST /__mock/gh/pr-delay?ms=… delays it too.
  */
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { PullRequestDetailSchema, type PullRequest } from "../src/gen/codefoundry/v1/gh_pb";
+import type { RemovedThread } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { removedWaitResult } from "./areas/lifecycleWords";
+import { originPathOf } from "./areas/projectRules";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { PROJECTS, cloneExists } from "./clone";
 import { callerThread, given } from "./invoke";
+import { PR_TASK_PROMPTS, WORST_CHECKOUT, type PrCheckout, type PromptDetail } from "./prPrompts";
 
 /** pr.task's kinds, as the daemon's PRTaskKinds. */
 export const PR_TASK_KINDS = ["checks", "review", "conversations", "conflicts", "behind", "review-request"] as const;
@@ -41,16 +48,6 @@ const TITLES: Readonly<Record<(typeof PR_TASK_KINDS)[number], string>> = {
   "review-request": "Review it (read-only)",
 };
 
-/** The stand-in prompt's lead per kind (the daemon's prTaskHeader leads). */
-const LEADS: Readonly<Record<(typeof PR_TASK_KINDS)[number], string>> = {
-  checks: "Fix the failing checks on",
-  review: "Address the requested changes on",
-  conversations: "Address the unresolved review conversations on",
-  conflicts: "Resolve the merge conflicts on",
-  behind: "Bring the branch up to date with its base on",
-  "review-request": "Review",
-};
-
 /** pr.task's args that only a new thread uses (the daemon's prTaskNewThreadArgs). */
 const NEW_THREAD_ARGS = ["worktree", "model", "effort", "focus"] as const;
 
@@ -60,33 +57,37 @@ export interface TaskWorktree {
   branch: string;
   head: string;
   isMain: boolean;
-  status: { upstream: string };
+  detached?: boolean;
+  status: { upstream: string; behind: number; dirty: boolean };
+}
+
+/** prCheckoutOf: what a prompt says of the worktree a thread starts in. */
+export function checkoutOf(w: TaskWorktree | undefined): PrCheckout {
+  return { behind: w?.status.behind ?? 0, dirty: w?.status.dirty ?? false };
 }
 
 /** The project shape pr.task reads (world.ts's MockProject). */
 interface TaskProject {
   id: string;
   path: string;
+  name: string;
   githubSlug: string;
+  /** origin's URL (Project.origin_path is read from it). */
+  origin?: string;
   worktrees: TaskWorktree[];
 }
 
-/** The pull request fields pr.task reads. */
-interface TaskPullRequest {
-  /** GitHub's current name for the repository. */
-  repoSlug?: string;
-  title?: string;
-  url?: string;
-  baseRef?: string;
-  headRef?: string;
-  headSha?: string;
-  isCrossRepository?: boolean;
-}
+/** The pull request detail pr.task reads (its pull_request always set, naming its repository). */
+type TaskDetail = PromptDetail & { pullRequest: PullRequest };
 
 /** What pr.task needs from the world. */
 export interface PrTaskDeps {
-  /** The pull request (GetPullRequestDetail; refreshed for the tasks that push). */
-  pullRequest(slug: string, n: number, refresh: boolean): TaskPullRequest | undefined;
+  /** The pull request's detail (GetPullRequestDetail; refreshed for the tasks that push). */
+  pullRequest(slug: string, n: number, refresh: boolean): MessageInitShape<typeof PullRequestDetailSchema> | undefined;
+  /** GitOpsService.Fetch of origin/<branch> in a main worktree, waited for (a failed op throws gitOpResult's error). */
+  fetch(mainPath: string, branch: string): Promise<void>;
+  /** A thread removed in the last day (its tombstone), for thread.send's removed answer. */
+  removed(id: string): RemovedThread | undefined;
   projects(): TaskProject[];
   /** Registers a clone (world.addClone). */
   addClone(owner: string, name: string, path: string): TaskProject;
@@ -127,17 +128,70 @@ export function checkPrPromptSize(n: number, prompt: string): void {
   throw new ConnectError(`the prompt for #${String(n)} would be ${String((size + 1023) >> 10)} KiB, over the ${String(MAX_PR_PROMPT_BYTES >> 10)} KiB a thread can start with`, Code.InvalidArgument);
 }
 
-/** readPR: a failed read keeps its code under "read #N"; no pull request is NotFound. */
-export function readPr(d: PrTaskDeps, slug: string, n: number, refresh: boolean): TaskPullRequest {
-  let pr: TaskPullRequest | undefined;
+/** wrapStep: a step's failure keeps its code, its message prefixed with the step. */
+export function wrapStep(step: string, err: unknown): ConnectError {
+  const ce = ConnectError.from(err);
+  return new ConnectError(`${step}: ${ce.rawMessage}`, ce.code, undefined, ce.details.flatMap((x) => ("desc" in x ? [x] : [])));
+}
+
+/** readPR: a failed read keeps its code under "read #N"; no pull request is NotFound; the pull request names its repository. */
+export function readPr(d: PrTaskDeps, slug: string, n: number, refresh: boolean): TaskDetail {
+  let init: MessageInitShape<typeof PullRequestDetailSchema> | undefined;
   try {
-    pr = d.pullRequest(slug, n, refresh);
+    init = d.pullRequest(slug, n, refresh);
   } catch (err) {
-    const ce = ConnectError.from(err);
-    throw new ConnectError(`read #${String(n)}: ${ce.rawMessage}`, ce.code);
+    throw wrapStep(`read #${String(n)}`, err);
   }
-  if (!pr) throw new ConnectError(`pull request ${slug}#${String(n)} was not returned`, Code.NotFound);
-  return pr;
+  const detail = init ? create(PullRequestDetailSchema, init) : undefined;
+  const pr = detail?.pullRequest;
+  if (!detail || !pr) throw new ConnectError(`pull request ${slug}#${String(n)} was not returned`, Code.NotFound);
+  if (pr.repoSlug === "") pr.repoSlug = slug;
+  return Object.assign(detail, { pullRequest: pr });
+}
+
+/**
+ * createPRWorktree: fetch origin/<head> in the clone's main worktree, then the worktree
+ * for the head from origin/<head>; a failed fetch is the step "fetch origin/<head>".
+ */
+export async function createPrWorktree(d: PrTaskDeps, project: TaskProject, head: string, headSha: string): Promise<TaskWorktree> {
+  const main = project.worktrees.find((w) => w.isMain)?.path ?? project.path;
+  try {
+    await d.fetch(main, head);
+  } catch (err) {
+    throw wrapStep(`fetch origin/${head}`, err);
+  }
+  try {
+    return d.addWorktree(project, head, headSha || "c0ffee00");
+  } catch (err) {
+    throw wrapStep(`create a worktree for ${head}`, err);
+  }
+}
+
+/** originNames: origin's URL path is <owner>/<repo> or ends in /<owner>/<repo>, case aside, with or without .git. */
+function originNames(origin: string, slug: string): boolean {
+  const o = origin.toLowerCase().replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
+  const s = slug.trim().toLowerCase();
+  if (o === "" || s.split("/").length !== 2) return false;
+  return o === s || o.endsWith(`/${s}`);
+}
+
+/**
+ * unrecognisedClone: a project whose origin path names one of slugs though its GitHub slug
+ * does not (an SSH host alias, another host) is most likely a clone: refused rather than
+ * cloned again.
+ */
+function unrecognisedClone(projects: readonly TaskProject[], slugs: readonly string[]): void {
+  for (const p of projects) {
+    const origin = originPathOf(p.origin ?? "");
+    for (const slug of slugs) {
+      if (!originNames(origin, slug)) continue;
+      throw new ConnectError(
+        `project ${p.name || p.path} looks like a clone of ${slug} (its origin is …/${origin.replace(/^\/+/, "")}) but its origin is not a github.com URL, so it is not used and no second clone is made: ` +
+          `pass --worktree with one of its worktrees, or point its origin at github.com (\`git remote set-url origin git@github.com:${slug}.git\`)`,
+        Code.FailedPrecondition,
+      );
+    }
+  }
 }
 
 /** A thread's link as pr.task's forward reads it: via is the direct child a copy came through. */
@@ -207,29 +261,32 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       }
       if (d.failNext.delete("pr.task")) throw forkRefusal(n, slug);
       const push = kind !== "review-request";
-      const pr = readPr(d, slug, n, push);
-      const head = pr.headRef ?? "";
-      const cross = pr.isCrossRepository ?? false;
+      const detail = readPr(d, slug, n, push);
+      const pr = detail.pullRequest;
+      const head = pr.headRef;
+      const cross = pr.isCrossRepository;
       // GitHub's current name for the repository; clones match it too.
       const canon = pr.repoSlug || slug;
       // prTaskBy: from a thread's CLI, the message is that thread's.
       const by = ctx?.activeView ? "" : callerThread(ctx);
-      const prompt = (followUp: boolean, from = "", noWake = false): string => {
-        const lead = followUp ? `Follow-up task: ${LEADS[kind].charAt(0).toLowerCase()}${LEADS[kind].slice(1)}` : LEADS[kind];
-        // forwardedLine.
-        const who = ctx?.activeView ? "The user sent this task" : "This task was sent";
-        const forwarded = from ? ` ${who} from thread \`${from}\`, which has this PR through you${noWake ? "." : "; it is woken with your last message when you finish."}` : "";
-        return `${lead} PR \`${canon}#${String(n)}\` (branch \`${head}\`).${forwarded}`;
-      };
+      const taskPrompt = PR_TASK_PROMPTS[kind] ?? (() => "");
 
       // --thread: a follow-up message, no focus; forwarded to the link's owner.
       if (threadId) {
-        checkPrPromptSize(n, prompt(true));
+        checkPrPromptSize(n, taskPrompt(detail, { followUp: true }));
         const t = d.thread(threadId);
-        if (!t) throw new ConnectError(`find thread ${threadId}: thread not found: ${threadId}`, Code.NotFound);
+        if (!t) {
+          // A removed thread answers as thread.send does (exit 1).
+          const r = d.removed(threadId);
+          if (r) return removedWaitResult(r, "");
+          throw new ConnectError(`find thread ${threadId}: thread not found: ${threadId}`, Code.NotFound);
+        }
         const ownerId = linkOwner(t.id, [slug, canon], n, (id) => d.thread(id)?.linkedPullRequests);
         const owner = ownerId === t.id ? undefined : d.thread(ownerId);
         const to = owner ?? t;
+        const forwarded = { followUp: true, forwardedFrom: label(t), forwardedByUser: Boolean(ctx?.activeView) };
+        // The prompt that promises the wake is the longer one: it bounds both.
+        if (owner) checkPrPromptSize(n, taskPrompt(detail, forwarded));
         // forwardPRTask: the sender subscribed to the owner settling from the task, before the send.
         let noWake = "";
         let made = "";
@@ -240,7 +297,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         }
         let ordinal: number;
         try {
-          ordinal = d.send(to.id, prompt(true, owner ? label(t) : "", noWake !== ""), by);
+          ordinal = d.send(to.id, taskPrompt(detail, owner ? { ...forwarded, forwardedNoWake: noWake !== "" } : { followUp: true }), by);
         } catch (err) {
           if (made) d.dropWake(made);
           throw err;
@@ -259,28 +316,44 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       // A new thread on the head (checkedOutIn: a same-repository head by branch name, a
       // fork's by commit or by an upstream on a remote other than origin).
       const onHead = (w: TaskWorktree): boolean => {
-        if (!cross) return head !== "" && w.branch === head;
+        if (!cross) return head !== "" && !w.detached && w.branch === head;
         if (pr.headSha && w.head.toLowerCase() === pr.headSha.toLowerCase()) return true;
         if (!head || !w.status.upstream.endsWith(`/${head}`)) return false;
         const remote = w.status.upstream.slice(0, -head.length - 1);
         return remote !== "" && remote !== "origin";
       };
-      checkPrPromptSize(n, prompt(false));
-      // An explicit worktree is used as is (the daemon resolves its project).
+      // The worst-case checkout bounds the prompt, whatever the worktree turns out to be.
+      for (const offHead of [false, true]) checkPrPromptSize(n, taskPrompt(detail, { checkout: WORST_CHECKOUT, offHead }));
+      const all = d.projects();
+      const worktreeAt = (path: string): TaskWorktree | undefined => {
+        for (const p of all) {
+          const w = p.worktrees.find((x) => x.path === path);
+          if (w) return w;
+        }
+        return undefined;
+      };
+      const defaults = d.defaults();
+      // An explicit worktree is used as is (the daemon resolves its project); a review
+      // there reads off the head unless the worktree is known to be on it.
       if (args.worktree) {
-        const owner = d.projects().find((p) => p.worktrees.some((w) => w.path === args.worktree));
-        const defaults = d.defaults();
-        const t = d.startThread(owner?.id ?? "", args.worktree, args.model ?? defaults.model, args.effort ?? defaults.effort, prompt(false));
+        const owner = all.find((p) => p.worktrees.some((w) => w.path === args.worktree));
+        const wt = worktreeAt(args.worktree);
+        const offHead = wt === undefined || !onHead(wt);
+        const t = d.startThread(owner?.id ?? "", args.worktree, args.model ?? defaults.model, args.effort ?? defaults.effort, taskPrompt(detail, { checkout: checkoutOf(wt), offHead }));
         if (args.focus !== "false" && !t.createdBy) d.focusThread(t.id);
         // As the daemon's PRTaskResult, empty and false fields are left out.
         const result: PrTaskResult = { threadId: t.id, sent: false, ...(owner ? { projectId: owner.id } : {}), worktreePath: args.worktree };
         return { message: `Started thread ${label(t)} for PR #${String(n)}`, resultJson: JSON.stringify(result) };
       }
       // Clones match the argument or GitHub's current name (a renamed repository).
-      const clonesOf = (s: string) => d.projects().filter((p) => p.githubSlug !== "" && p.githubSlug.toLowerCase() === s.toLowerCase());
+      const clonesOf = (s: string) => all.filter((p) => p.githubSlug !== "" && p.githubSlug.toLowerCase() === s.toLowerCase());
       let clones = clonesOf(slug).length > 0 ? clonesOf(slug) : clonesOf(canon);
       let cloned = false;
+      let match = clonesOf(slug).length > 0 ? slug : canon;
+      let clonedAt = "";
       if (clones.length === 0) {
+        // A project whose origin names the repository on another host is most likely a clone.
+        unrecognisedClone(all, [slug, canon]);
         // Refused before cloning when a fresh clone could not place it either.
         if (push && head === "") throw noHeadRefusal(n);
         if (push && cross) {
@@ -291,39 +364,51 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         }
         const [owner = "", name = ""] = canon.split("/");
         const path = `${PROJECTS}/${owner}/${name}`;
-        if (cloneExists(path) || d.projects().some((p) => p.path.toLowerCase() === path.toLowerCase())) {
+        if (cloneExists(path) || all.some((p) => p.path.toLowerCase() === path.toLowerCase())) {
           throw new ConnectError(`clone ${canon}: ${path} already exists`, Code.AlreadyExists);
         }
-        clones = [d.addClone(owner, name, path)];
+        const p = d.addClone(owner, name, path);
+        clones = [p];
         cloned = true;
+        match = p.githubSlug || canon;
+        clonedAt = p.path || "the projects folder";
       }
-      let target: { projectId: string; path: string } | null = null;
+      // A step that fails after a clone says the clone stays a project: a retry finds it.
+      const afterClone = (err: unknown): unknown => (cloned ? wrapStep(`cloned ${match} into ${clonedAt}, which stays a project`, err) : err);
+      let target: { projectId: string; path: string; wt?: TaskWorktree; offHead?: boolean } | null = null;
       for (const p of clones) {
         const w = p.worktrees.find(onHead);
         if (w) {
-          target = { projectId: p.id, path: w.path };
+          target = { projectId: p.id, path: w.path, wt: w };
           break;
         }
       }
       const first = clones[0];
       let createdWorktree = false;
       if (!target && first) {
-        if (head !== "" && !cross) {
-          target = { projectId: first.id, path: d.addWorktree(first, head, pr.headSha ?? "c0ffee00").path };
-          createdWorktree = true;
-        } else if (push) {
-          throw head === "" ? noHeadRefusal(n) : forkRefusal(n, first.githubSlug);
+        const main = first.worktrees.find((w) => w.isMain);
+        if (!push && (head === "" || cross)) {
+          target = { projectId: first.id, path: main?.path ?? first.path, wt: main, offHead: true };
+        } else if (head === "") {
+          throw afterClone(noHeadRefusal(n));
+        } else if (cross) {
+          throw afterClone(forkRefusal(n, match));
         } else {
-          target = { projectId: first.id, path: first.worktrees.find((w) => w.isMain)?.path ?? first.path };
+          try {
+            const w = await createPrWorktree(d, first, head, pr.headSha);
+            target = { projectId: first.id, path: w.path, wt: w };
+          } catch (err) {
+            throw afterClone(err);
+          }
+          createdWorktree = true;
         }
       }
       if (!target) throw new CommandError("unavailable", `no registered project is a clone of ${slug}`);
-      const defaults = d.defaults();
-      const t = d.startThread(target.projectId, target.path, args.model ?? defaults.model, args.effort ?? defaults.effort, prompt(false));
+      const t = d.startThread(target.projectId, target.path, args.model ?? defaults.model, args.effort ?? defaults.effort, taskPrompt(detail, { checkout: checkoutOf(target.wt), offHead: target.offHead ?? false }));
       if (args.focus !== "false" && !t.createdBy) d.focusThread(t.id);
       const result: PrTaskResult = { threadId: t.id, sent: false, projectId: target.projectId, worktreePath: target.path, ...(createdWorktree ? { createdWorktree } : {}), ...(cloned ? { cloned } : {}) };
       const started = `started thread ${label(t)} for PR #${String(n)}`;
-      return { message: cloned ? `Cloned ${canon} and ${started}` : `S${started.slice(1)}`, resultJson: JSON.stringify(result) };
+      return { message: cloned ? `Cloned ${match} and ${started}` : `S${started.slice(1)}`, resultJson: JSON.stringify(result) };
     },
   });
 }

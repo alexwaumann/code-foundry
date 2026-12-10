@@ -212,3 +212,61 @@ export function describeWorkspace(w: { id: string; name: string; members: readon
   }
   return `${s}, folder ${w.managedDir}`;
 }
+
+/** A remote URL with a scheme and host (Go's url.Parse with Scheme and Host set): its scheme, host name (no user or port) and path. */
+function urlParts(remote: string): { scheme: string; host: string; path: string } | null {
+  const m = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)([^?#]*)/.exec(remote);
+  if (!m) return null;
+  const auth = m[2] ?? "";
+  const hostPort = auth.slice(auth.lastIndexOf("@") + 1);
+  const host = hostPort.startsWith("[") ? hostPort.slice(1, hostPort.indexOf("]")) : hostPort.replace(/:\d*$/, "");
+  return { scheme: (m[1] ?? "").toLowerCase(), host, path: m[3] ?? "" };
+}
+
+/** githubHosts: remote hosts treated as GitHub. */
+const GITHUB_HOSTS = new Set(["github.com", "www.github.com", "ssh.github.com"]);
+
+/**
+ * parseGitHubSlug (store/project/parse.go): "owner/name" from a GitHub remote URL
+ * (git@github.com:o/n.git, ssh://, https://, git://), else "".
+ */
+export function parseGitHubSlug(raw: string): string {
+  const remote = raw.trim();
+  let host: string;
+  let p: string;
+  const u = urlParts(remote);
+  if (u && u.host !== "") {
+    if (!["https", "http", "ssh", "git", "git+ssh", "ssh+git"].includes(u.scheme)) return "";
+    host = u.host;
+    p = u.path;
+  } else {
+    const at = remote.indexOf("@");
+    const colon = remote.indexOf(":");
+    if (colon < 0 || remote.slice(0, colon).includes("/")) return "";
+    host = remote.slice(at + 1, colon);
+    p = remote.slice(colon + 1);
+  }
+  if (!GITHUB_HOSTS.has(host.toLowerCase())) return "";
+  p = p.replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
+  const slash = p.indexOf("/");
+  if (slash < 0) return "";
+  const owner = p.slice(0, slash);
+  const name = p.slice(slash + 1);
+  if (owner === "" || name === "" || name.includes("/")) return "";
+  return `${owner}/${name}`;
+}
+
+/**
+ * originPath (store/project/parse.go): a remote URL's path without its host, user and
+ * credentials ("org/repo.git" for git@host-alias:org/repo.git, "/org/repo.git" for an
+ * https URL, the path itself for a local one); "" for no remote.
+ */
+export function originPathOf(raw: string): string {
+  const remote = raw.trim();
+  if (remote === "") return "";
+  const u = urlParts(remote);
+  if (u && (u.host !== "" || u.scheme === "file")) return u.path;
+  const colon = remote.indexOf(":");
+  if (colon >= 0 && !remote.slice(0, colon).includes("/")) return remote.slice(colon + 1);
+  return remote;
+}

@@ -14,7 +14,7 @@ import { asDaemonDeclares, listOrder, type CmdDef, type CommandEntry } from "./c
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
-import { PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus, type RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus, RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { PullRequestState, ReviewDecision } from "../src/gen/codefoundry/v1/gh_pb";
 import { TerminalState, type AttachEventSchema, type TerminalEventSchema, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
@@ -45,7 +45,7 @@ import { provisionalName } from "./areas/provisionalName";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
 import { CommandError } from "./errors";
-import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, resolveProject, resolveWorkspace } from "./areas/projectRules";
+import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, originPathOf, parseGitHubSlug, resolveProject, resolveWorkspace } from "./areas/projectRules";
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
 export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as const;
@@ -71,6 +71,8 @@ import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, typ
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
 import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
 import { MockPages } from "./pages";
+import { fetchOp, gitOpResult } from "./areas/projectGitOps";
+import { branchLinksFor } from "./branchLinks";
 import { createHints, type SetThread } from "./projectSets";
 
 type TerminalInit = MessageInitShape<typeof TerminalSchema>;
@@ -250,7 +252,8 @@ export interface MockThread {
   onReady: (() => void)[];
   /** Claude's pr-link records: one per URL, first-seen order (POST /__mock/link-pr). */
   /** via: the direct child a copy came through (the daemon's LinkChild); absent for the thread's own link. */
-  linkedPullRequests: { slug: string; number: number; url: string; linkedAt: Date; via?: string }[];
+  /** branch: found on a branch the thread works on (the daemon's LinkBranch; mock/branchLinks.ts). */
+  linkedPullRequests: { slug: string; number: number; url: string; linkedAt: Date; via?: string; branch?: true }[];
   /** Token usage buckets (mock/usage.ts). */
   usage: MockUsage[];
   /** The thread's context totals (mock/context.ts). */
@@ -474,6 +477,9 @@ export interface MockWorktree {
   managed?: boolean;
   /** Its commits landed in baseRef as a rebased or squash-merged copy (the daemon's BaseMerged). */
   baseMerged?: boolean;
+  /** When the app made it and its HEAD right after (the daemon's made records; managed worktrees only). */
+  createdAt?: Date;
+  createdHead?: string;
 }
 
 export interface MockProject {
@@ -481,7 +487,10 @@ export interface MockProject {
   path: string;
   name: string;
   defaultBranch: string;
+  /** The owner/name of origin's GitHub repository (parseGitHubSlug of origin); "" when origin is not on github.com. */
   githubSlug: string;
+  /** origin's URL ("" or absent: no origin); githubSlug and Project.origin_path are read from it. */
+  origin?: string;
   /** git remotes; empty for a local-only repository (no fetch, pull, push or PRs). */
   remotes: string[];
   /** Local branches with no worktree (ListRefs lists them too). */
@@ -509,10 +518,14 @@ const BRANCH_AGE_MIN: Readonly<Record<string, number>> = { "feat/sidebar": 90, m
 /** When the seeded projects were registered. */
 const SEEDED_AT = new Date(Date.now() - 30 * 86_400_000);
 
-/** Project.origin_path: origin's URL path without its host (the mock's origins are https URLs). */
+/** Project.origin_path: origin's URL path without its host or credentials (the daemon's originPath). */
 function originPath(r: MockProject): string {
-  if (!r.remotes.includes("origin")) return "";
-  return `/${r.githubSlug || `git/${r.name}`}.git`;
+  return originPathOf(r.origin ?? "");
+}
+
+/** A project's origin and what the daemon reads from it: the GitHub slug (parseGitHubSlug) and the origin remote. */
+function withOrigin(url: string): Pick<MockProject, "origin" | "githubSlug"> {
+  return { origin: url, githubSlug: parseGitHubSlug(url) };
 }
 
 /** A project without git refuses what needs git, like the daemon (FailedPrecondition). */
@@ -621,40 +634,45 @@ function landed(w: MockWorktree): boolean {
   return Boolean(st.baseRef) && !st.error && ((st.baseAhead ?? 0) === 0 || w.baseMerged === true);
 }
 
-/** The daemon's CleanupVerdict reason (simplified like mergedClean): why it is kept, or why it may go. */
-function verdictReason(w: MockWorktree): string {
-  const st = w.status;
-  if (w.isMain) return "main worktree";
-  if (!managed(w)) return "not a Code Foundry worktree";
-  if (w.detached || !w.branch) return "detached HEAD";
-  if (st.error) return `git status failed: ${st.error}`;
-  if (st.operation) return `${st.operation} in progress`;
-  if (st.dirty || st.staged + st.modified + st.untracked + (st.conflicted ?? 0) > 0) return "uncommitted changes";
-  if (!st.baseRef) return "no remote default branch to compare with";
-  const ahead = st.baseAhead ?? 0;
-  if (ahead > 0 && w.baseMerged) return `a rebased or squash-merged copy is in ${st.baseRef}`;
-  if (ahead > 0) return `${String(ahead)} ${ahead === 1 ? "commit" : "commits"} not in ${st.baseRef}`;
-  return removedReason(w);
+/** project.FreshFor: how long cleanup keeps a worktree the app made while its HEAD is still the commit it was made at. */
+const FRESH_FOR_MS = 10 * 60_000;
+
+/** The daemon's justMade: made less than FreshFor before now and HEAD has not moved since (or the head it was made at is unknown). */
+function justMade(w: MockWorktree, now: number): boolean {
+  return w.createdAt !== undefined && now - w.createdAt.getTime() < FRESH_FOR_MS && (!w.createdHead || w.head === w.createdHead);
 }
 
-/** Why the daemon's cleanup may remove w (merged or squash-merged; the mock does not model "no commits"). */
-function removedReason(w: MockWorktree): string {
-  const base = w.status.baseRef ?? "origin/main";
-  return (w.status.baseAhead ?? 0) > 0 && w.baseMerged ? `a rebased or squash-merged copy is in ${base}` : `branch is in ${base}`;
-}
-
-/** removedReason's kind (CleanupKind: 1 merged, 2 squash-merged). */
-export function removedKind(w: MockWorktree): number {
-  return (w.status.baseAhead ?? 0) > 0 && w.baseMerged ? 2 : 1;
-}
+/** project.CleanupKind: 0 other, 1 merged, 2 squash-merged, 3 no commits. */
+type CleanupKind = 0 | 1 | 2 | 3;
 
 /**
- * The daemon's project.CleanupVerdict removable: not main, made by the app, on a branch, nothing uncommitted, every
- * commit in baseRef. The mock tells "made by the app" by path and does not model the 10-minute grace or rebased copies.
+ * The daemon's cleanupJudge (store/project/cleanup.go): whether cleanup may remove w at now
+ * without losing work, why (or why not), and the kind of a removable verdict. `abandoned`
+ * lifts the FreshFor rule (every thread that worked in w is archived or removed).
  */
-export function mergedClean(w: MockWorktree): boolean {
+export function cleanupJudge(w: MockWorktree, now = Date.now(), abandoned = false): { removable: boolean; reason: string; kind: CleanupKind } {
   const st = w.status;
-  return !w.isMain && managed(w) && !w.detached && w.branch !== "" && !st.dirty && !st.error && !st.operation && st.staged + st.modified + st.untracked === 0 && Boolean(st.baseRef) && ((st.baseAhead ?? 0) === 0 || w.baseMerged === true);
+  const keep = (reason: string) => ({ removable: false, reason, kind: 0 as const });
+  if (w.isMain) return keep("main worktree");
+  if (!managed(w)) return keep("not a Code Foundry worktree");
+  if (w.detached || !w.branch) return keep("detached HEAD");
+  if (st.error) return keep(`git status failed: ${st.error}`);
+  if (st.operation) return keep(`${st.operation} in progress`);
+  if (st.dirty || st.staged + st.modified + st.untracked + (st.conflicted ?? 0) > 0) return keep("uncommitted changes");
+  if (!st.baseRef) return keep("no remote default branch to compare with");
+  const ahead = st.baseAhead ?? 0;
+  const fresh = justMade(w, now);
+  if (fresh && !abandoned) return keep(`no commits yet, made less than ${String(FRESH_FOR_MS / 60_000)} minutes ago`);
+  if (fresh && ahead === 0) return { removable: true, reason: "no commits since it was made; its threads are archived or removed", kind: 3 };
+  if (ahead > 0 && w.baseMerged) return { removable: true, reason: `a rebased or squash-merged copy is in ${st.baseRef}`, kind: 2 };
+  if (ahead > 0) return keep(`${String(ahead)} ${ahead === 1 ? "commit" : "commits"} not in ${st.baseRef}`);
+  if (w.createdHead && w.head === w.createdHead) return { removable: true, reason: "no commits since it was made", kind: 3 };
+  return { removable: true, reason: `branch is in ${st.baseRef}`, kind: 1 };
+}
+
+/** The daemon's project.CleanupVerdict removable (Worktree.merged_clean): cleanupJudge at now, not abandoned. */
+export function mergedClean(w: MockWorktree): boolean {
+  return cleanupJudge(w).removable;
 }
 
 function initialProjects(): MockProject[] {
@@ -664,7 +682,7 @@ function initialProjects(): MockProject[] {
       path: CF,
       name: "code-foundry",
       defaultBranch: "main",
-      githubSlug: "alexwaumann/code-foundry",
+      ...withOrigin("git@github.com:alexwaumann/code-foundry.git"),
       remotes: ["origin"],
       worktrees: [
         { path: CF, branch: "main", head: "3c3c4651", isMain: true, status: clean() },
@@ -677,7 +695,7 @@ function initialProjects(): MockProject[] {
       path: GP,
       name: "ghostty-playground",
       defaultBranch: "main",
-      githubSlug: "alexwaumann/ghostty-playground",
+      ...withOrigin("https://github.com/alexwaumann/ghostty-playground.git"),
       remotes: ["origin"],
       worktrees: [{ path: GP, branch: "main", head: "77aa55cc", isMain: true, status: clean({ staged: 1, dirty: true }) }],
     },
@@ -686,8 +704,9 @@ function initialProjects(): MockProject[] {
       path: `${HOME}/dotfiles`,
       name: "dotfiles",
       defaultBranch: "main",
-      githubSlug: "",
-      // A remote that is not GitHub: fetch/pull/push work, PRs do not.
+      // A remote that is not GitHub: fetch/pull/push work, PRs do not; its origin names
+      // alexwaumann/dotfiles on another host, so pr.task refuses to clone that one again.
+      ...withOrigin("git@git.example.com:alexwaumann/dotfiles.git"),
       remotes: ["origin"],
       worktrees: [{ path: `${HOME}/dotfiles`, branch: "main", head: "0badc0de", isMain: true, status: clean({ upstream: "", baseRef: "" }) }],
     },
@@ -807,7 +826,7 @@ export class World {
    * The threads removed in the last day (the daemon's tombstones, internal/store/thread
    * tombstones.go): a lookup of one is NotFound with its RemovedThread.
    */
-  removedThreads = new Map<string, MessageInitShape<typeof RemovedThreadSchema> & { removedAtMs: number; createdAt: Date; workspaceId: string; owner: string }>();
+  removedThreads = new Map<string, MessageInitShape<typeof RemovedThreadSchema> & { removedAtMs: number; createdAt: Date; workspaceId: string; owner: string; worktreePath: string }>();
   /** The retired usage ledger: removed threads' buckets (the daemon's RetiredUsage). */
   retired: MockUsage[] = retiredFixture();
   workspaces = new Map<string, MockWorkspace>();
@@ -818,6 +837,7 @@ export class World {
     this.events.publish({ source: EventSource.PROJECT, event: { event: { case: "project", value: v } } });
     // A repository that became tracked or untracked is announced (mock/github.ts).
     this.gh.projectsChanged();
+    this.scheduleBranchLinks();
   });
   readonly workspaceEvents = new Hub<WorkspaceEventInit>((v) => this.events.publish({ source: EventSource.WORKSPACE, event: { event: { case: "workspace", value: v } } }));
   /** Whom a thread list event concerns inside the mock (a wake subscription's target: areas/conversation/subscriptions.ts). */
@@ -825,6 +845,7 @@ export class World {
   readonly threadListEvents = new Hub<ThreadListEventInit>((v) => {
     this.events.publish({ source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: v } } });
     for (const f of this.threadWatchers) f(v);
+    if (v.event?.case === "updated") this.scheduleBranchLinks();
     // The pages it owned have no owner now: the page source says so, as the daemon's (api/page_events.go).
     if (v.event?.case === "removedId") this.pages.publish({ removedThread: v.event.value });
     // A surface whose thread was archived or removed closes (internal/store/plugin surface_close.go).
@@ -1216,7 +1237,10 @@ export class World {
   }
   /** Phase 3a GitHub dashboards/activity and worktree details (mock/github.ts). */
   readonly gh = new GhWorld(
-    (e) => this.events.publish(ghEvent(e)),
+    (e) => {
+      this.events.publish(ghEvent(e));
+      if (e.event?.case === "dashboardUpdated" || e.event?.case === "branchPullRequestsUpdated") this.scheduleBranchLinks();
+    },
     (e) => this.projectEvents.publish(e),
     { setting: (key) => this.settings.value(key), projects: () => [...this.projects.values()] },
   );
@@ -1288,6 +1312,8 @@ export class World {
     this.moveFail = null;
     this.moveDelayMs = MOVE_MS;
     this.generation++;
+    if (this.branchLinkTimer !== null) clearTimeout(this.branchLinkTimer);
+    this.branchLinkTimer = null;
     this.gitops.reset();
     this.settings.reset();
     this.backdrops.reset();
@@ -1336,6 +1362,8 @@ export class World {
     this.addThread({ id: HELLO_THREAD, projectId: "", worktreePath: `${HOME}/.code-foundry/plugin-data/hello`, name: "Hello assistant", model: "claude-haiku-5-5[1m]", effort: "low", state: ThreadState.DISCONNECTED, disconnectReason: "idle", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(2), createdAt: ago(3), lastActivityAt: ago(2), owner: "plugin:hello", usage: sampleUsage() });
     this.addTerm({ id: HELLO_TERMINAL, argv: ["sh", "-c", "while true; do date; sleep 2; done"], cwd: `${HOME}/.code-foundry/plugin-data/hello`, title: "", kind: "clock", labels: { kind: "plugin", plugin: "hello", title: "Clock" }, startedAt: ago(3) });
     for (const [id, h] of Object.entries(SEEDS)) if (h) this.logs.seed(id, h);
+    // The daemon's branch links run a pass at once on start (startBranchLinks).
+    this.linkBranchPullRequests();
     // Republish so connected watchers converge on the reset state.
     for (const t of this.terms.values()) this.termEvents.publish({ event: { case: "updated", value: this.terminalMsg(t) } });
     for (const r of this.projects.values()) this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(r) } });
@@ -1439,13 +1467,13 @@ export class World {
     const spike = `${root}/cf-perf-spike`;
     const copy = `${root}/cf-old-copy`;
     const shaders = `${project.path}-shaders`;
-    add({ path: spike, branch: "cf/perf-spike", head: "5p1ke000", isMain: false, managed: true, status: clean({ upstream: "origin/cf/perf-spike", baseRef: base, baseAhead: 3, baseBehind: 9 }) });
-    add({ path: copy, branch: "cf/old-copy", head: "01dc0b1e", isMain: false, managed: true, status: clean({ upstream: "", modified: 2, untracked: 2, dirty: true, baseRef: base, baseAhead: 0, baseBehind: 30 }) });
+    add({ path: spike, branch: "cf/perf-spike", head: "5p1ke000", isMain: false, managed: true, createdAt: daysAgo(14), createdHead: "0ld5ta7e", status: clean({ upstream: "origin/cf/perf-spike", baseRef: base, baseAhead: 3, baseBehind: 9 }) });
+    add({ path: copy, branch: "cf/old-copy", head: "01dc0b1e", isMain: false, managed: true, createdAt: daysAgo(23), createdHead: "0ld5ta7e", status: clean({ upstream: "", modified: 2, untracked: 2, dirty: true, baseRef: base, baseAhead: 0, baseBehind: 30 }) });
     add({ path: shaders, branch: "exp/shaders", head: "5had3r50", isMain: false, managed: false, status: clean({ upstream: "", baseRef: base, baseAhead: 0, baseBehind: 4 }) });
     const out = [spike, copy, shaders];
     if (withClean) {
       const polish = `${root}/cf-usage-polish`;
-      add({ path: polish, branch: "cf/usage-polish", head: "9011sh00", isMain: false, managed: true, status: clean({ upstream: "", baseRef: base }) });
+      add({ path: polish, branch: "cf/usage-polish", head: "9011sh00", isMain: false, managed: true, createdAt: daysAgo(5), createdHead: "0ld5ta7e", status: clean({ upstream: "", baseRef: base }) });
       out.push(polish);
     }
     const archived: [string, string, string, number][] = [
@@ -1482,23 +1510,42 @@ export class World {
   }
 
   /** ProjectService.CleanupWorktrees: what project.worktree.cleanup removes (dry: only says so) and what it keeps, with why. */
-  cleanupWorktrees(projectRef: string, path: string, dry: boolean): { removed: MockWorktree[]; skipped: { w: MockWorktree; reason: string }[] } {
+  cleanupWorktrees(projectRef: string, path: string, dry: boolean): { removed: { w: MockWorktree; reason: string; kind: number }[]; skipped: { w: MockWorktree; reason: string }[] } {
     const project = this.projectRef(projectRef);
     // project.Cleanup: its not-git refusal names no project.
     if (project.git === false) throw new CommandError("unavailable", "failed precondition: not a git repository");
     const candidates = path ? project.worktrees.filter((w) => w.path === path) : project.worktrees.filter((w) => !w.isMain);
     if (path && candidates.length === 0) throw noWorktree(path, project.name);
-    const out: { removed: MockWorktree[]; skipped: { w: MockWorktree; reason: string }[] } = { removed: [], skipped: [] };
+    const out: { removed: { w: MockWorktree; reason: string; kind: number }[]; skipped: { w: MockWorktree; reason: string }[] } = { removed: [], skipped: [] };
+    const now = Date.now();
     for (const w of candidates) {
-      const reason = !mergedClean(w) ? verdictReason(w) : this.cleanupHold(w.path);
+      const v = cleanupJudge(w, now, this.cleanupAbandoned(w.path));
+      const reason = v.removable ? this.cleanupHold(w.path) : v.reason;
       if (reason) {
         out.skipped.push({ w, reason });
         continue;
       }
       if (!dry) this.dropWorktree(w.path);
-      out.removed.push(w);
+      out.removed.push({ w, reason: v.reason, kind: v.kind });
     }
     return out;
+  }
+
+  /**
+   * The daemon's cleanupAbandoned (daemon/cleanup.go): no thread that is not archived is on
+   * path (its cwd is the worktree or inside it), and an archived one or a removed one (its
+   * tombstone) was. Cleanup then removes it although it was made less than FreshFor ago.
+   */
+  cleanupAbandoned(path: string): boolean {
+    const inside = (p: string) => p !== "" && (p === path || p.startsWith(`${path.replace(/\/$/, "")}/`));
+    let was = false;
+    for (const t of this.threads.values()) {
+      if (!inside(t.worktreePath)) continue;
+      if (t.archivedAt === null) return false;
+      was = true;
+    }
+    for (const r of this.removedThreads.values()) if (inside(r.worktreePath)) was = true;
+    return was;
   }
 
   /**
@@ -1510,7 +1557,7 @@ export class World {
     const res = this.cleanupWorktrees(projectRef, path, dry);
     const kept = res.skipped[0];
     if (path && !dry && res.removed.length === 0 && kept) throw new ConnectError(`${kept.w.branch || (kept.w.path.split("/").pop() ?? "")} was not removed: ${kept.reason}`, Code.FailedPrecondition);
-    return { projectId: project.id, removed: res.removed.map((w) => ({ worktree: this.worktreeMsg(project.id, w), reason: removedReason(w), kind: removedKind(w) })) };
+    return { projectId: project.id, removed: res.removed.map((x) => ({ worktree: this.worktreeMsg(project.id, x.w), reason: x.reason, kind: x.kind })) };
   }
 
   /**
@@ -1579,6 +1626,9 @@ export class World {
       head: "c0ffee00",
       isMain: false,
       status: clean({ upstream: "", baseRef }),
+      // The made record (recordMade): when and at which HEAD, for cleanup's FreshFor rule.
+      createdAt: new Date(),
+      createdHead: "c0ffee00",
     };
     project.worktrees.push(w);
     this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(project.id, w) } });
@@ -2406,7 +2456,7 @@ export class World {
         for (const n of names) {
           if (this.projects.has(`repo-${n}`)) continue;
           const path = `${HOME}/src/${n}`;
-          const r: MockProject = { id: `repo-${n}`, path, name: n, defaultBranch: "main", githubSlug: `acme/${n}`, remotes: ["origin"], worktrees: [{ path, branch: "main", head: "a1b2c3d4", isMain: true, status: clean() }] };
+          const r: MockProject = { id: `repo-${n}`, path, name: n, defaultBranch: "main", ...withOrigin(`https://github.com/acme/${n}.git`), remotes: ["origin"], worktrees: [{ path, branch: "main", head: "a1b2c3d4", isMain: true, status: clean() }] };
           this.projects.set(r.id, r);
           this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(r) } });
         }
@@ -2508,6 +2558,11 @@ export class World {
     s.projectIds = this.projectIdsOf(s).filter((x) => x !== id);
     const { [id]: _gone, ...rest } = s.checkoutPaths;
     s.checkoutPaths = rest;
+    // dropBranchLinks: the branch links of its repository go, unless another member works in it.
+    const slug = (p?.githubSlug ?? "").toLowerCase();
+    if (slug && !s.projectIds.some((x) => (this.projects.get(x)?.githubSlug ?? "").toLowerCase() === slug)) {
+      s.linkedPullRequests = s.linkedPullRequests.filter((l) => l.branch !== true || l.slug.toLowerCase() !== slug);
+    }
     this.logs.addNote(s.id, `Removed project ${name} from this thread.${path ? ` Its checkout (${path}) stays on disk.` : ""}${left}`);
     this.publishThread(s);
     return s;
@@ -3066,6 +3121,46 @@ export class World {
     return true;
   }
 
+  private branchLinkTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** startBranchLinks: a pass branchLinkDelay (200 ms) after the first event that may change what it finds. */
+  private scheduleBranchLinks(): void {
+    if (this.branchLinkTimer !== null) return;
+    const gen = this.generation;
+    this.branchLinkTimer = setTimeout(() => {
+      this.branchLinkTimer = null;
+      if (gen === this.generation) this.linkBranchPullRequests();
+    }, 200);
+  }
+
+  /**
+   * One branch-link pass (the daemon's linkBranchPullRequests): every thread that is not
+   * archived gets the cached pull requests on its branches it has not linked, each copied up
+   * the creator chain. Returns how many were added.
+   */
+  linkBranchPullRequests(): number {
+    const threads = [...this.threads.values()].map((t) => ({
+      id: t.id,
+      createdAt: t.createdAt,
+      archived: t.archivedAt !== null,
+      branch: t.branch,
+      linkedUrls: t.linkedPullRequests.map((l) => l.url),
+      checkouts: this.checkoutsOf(t),
+    }));
+    let n = 0;
+    for (const f of branchLinksFor(threads, (id) => this.projects.get(id), this.gh.cachedPullRequests(), new Date())) {
+      const s = this.threads.get(f.id);
+      if (!s) continue;
+      const added = f.links.filter((l) => !s.linkedPullRequests.some((x) => x.url.toLowerCase() === l.url.toLowerCase()));
+      if (added.length === 0) continue;
+      s.linkedPullRequests = [...s.linkedPullRequests, ...added.map((l) => ({ slug: l.slug, number: l.number, url: l.url, linkedAt: l.linkedAt, branch: true as const }))];
+      this.publishThread(s);
+      for (const l of added) this.copyLinkUp(s, { slug: l.slug, number: l.number, url: l.url, linkedAt: l.linkedAt });
+      n += added.length;
+    }
+    return n;
+  }
+
   /**
    * A new link copied up the creator chain as the daemon does (prlink_children.go
    * propagateLinksLocked), via the direct child at each hop; a creator that has the URL
@@ -3113,7 +3208,8 @@ export class World {
     const at = s.linkedPullRequests.findIndex((l) => l.url.toLowerCase() === url.toLowerCase());
     const had = s.linkedPullRequests[at];
     if (had) {
-      if (had.via === undefined) return { linked: false, link: had };
+      // keepManualLocked: a branch link or a child's copy becomes the thread's own.
+      if (had.via === undefined && had.branch !== true) return { linked: false, link: had };
       const own = { slug: had.slug, number: had.number, url: had.url, linkedAt: had.linkedAt };
       s.linkedPullRequests = s.linkedPullRequests.map((l, i) => (i === at ? own : l));
       this.publishThread(s);
@@ -3499,6 +3595,7 @@ export class World {
       budgetUsd: s.budgetUsd ?? 0,
       removedAtMs: Date.now(),
       createdAt: s.createdAt,
+      worktreePath: s.worktreePath,
       workspaceId: s.workspaceId,
       owner: s.owner,
     });
@@ -4793,7 +4890,7 @@ export class World {
   // ---- Project API -----------------------------------------------------------------
 
   worktreeMsg(projectId: string, w: MockWorktree): WorktreeInit {
-    return { projectId, path: w.path, branch: w.branch, head: w.head, detached: w.detached ?? false, isMain: w.isMain, mergedClean: mergedClean(w), managed: managed(w), landed: landed(w), cleanupReason: verdictReason(w), status: { ...w.status, refreshedAt: timestampFromDate(new Date()) } };
+    return { projectId, path: w.path, branch: w.branch, head: w.head, detached: w.detached ?? false, isMain: w.isMain, mergedClean: mergedClean(w), managed: managed(w), landed: landed(w), cleanupReason: cleanupJudge(w).reason, status: { ...w.status, refreshedAt: timestampFromDate(new Date()) } };
   }
 
   projectMsg(r: MockProject): ProjectInit {
@@ -4901,7 +4998,8 @@ export class World {
       path,
       name,
       defaultBranch: "main",
-      githubSlug: `${owner}/${name}`,
+      // gh repo clone's origin (https, gh's default protocol).
+      ...withOrigin(`https://github.com/${owner}/${name}.git`),
       remotes: ["origin"],
       worktrees: [{ path, branch: "main", head: "c1013ed0", isMain: true, status: clean() }],
     };
@@ -5001,7 +5099,7 @@ export class World {
     const project = this.projects.get(id);
     if (!project) return;
     project.remotes = ["origin"];
-    project.githubSlug = slug;
+    Object.assign(project, withOrigin(`https://github.com/${slug}.git`));
     project.worktrees = project.worktrees.map((w) => (w.isMain ? { ...w, status: { ...w.status, upstream: "origin/main", baseRef: "origin/main" } } : w));
     this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
   }
@@ -5020,14 +5118,25 @@ export class World {
   /** pr.ask, pr.explain, pr.fix.findings (mock/prThreads.ts) and pr.task (mock/prTask.ts), over the world. */
   private prThreadEntries(): CommandEntry[] {
     const d: PrThreadDeps = {
-      pullRequest: (slug, n, refresh) => prDetailCall(() => this.gh.prDetails.get(slug, n, refresh)).pullRequest,
+      pullRequest: (slug, n, refresh) => prDetailCall(() => this.gh.prDetails.get(slug, n, refresh)),
+      fetch: async (mainPath, branch) => {
+        gitOpResult(await fetchOp(this, mainPath, "origin", branch));
+      },
+      removed: (id) => {
+        const r = this.removedThreads.get(id);
+        return r && Date.now() - r.removedAtMs < 86_400_000 ? create(RemovedThreadSchema, r) : undefined;
+      },
       projects: () => [...this.projects.values()],
       addClone: (owner, name, path) => this.addClone(owner, name, path),
       addWorktree: (project, branch, head) => {
         const p = this.projects.get(project.id);
         if (!p) throw new CommandError("notfound", `project ${project.id} not found`);
-        const w: MockWorktree = { path: `${HOME}/.code-foundry/worktrees/${p.githubSlug}/${branch.replace(/\//g, "-")}`, branch, head, isMain: false, status: clean({ upstream: `origin/${branch}`, baseRef: "" }) };
+        // CreateWorktree from origin/<head>: the branch tracks it; status compares with origin's default branch.
+        const path = this.worktreePathFor(p, branch);
+        if (p.worktrees.some((x) => x.path === path)) throw new CommandError("unavailable", `failed precondition: ${path} already exists`);
+        const w: MockWorktree = { path, branch, head, isMain: false, status: clean({ upstream: `origin/${branch}`, baseRef: `origin/${p.defaultBranch || "main"}` }), createdAt: new Date(), createdHead: head };
         p.worktrees.push(w);
+        p.branches = (p.branches ?? []).filter((b) => b !== branch);
         this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(p.id, w) } });
         return w;
       },
