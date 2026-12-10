@@ -24,6 +24,7 @@ import { ThreadSubscriptionCondition as C, ThreadSubscriptionTarget } from "../s
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { WakeInit } from "./wakes";
 import type { World } from "./world";
+import { wakeLimitShows } from "./waiting";
 
 type ThreadInit = MessageInitShape<typeof ThreadSchema>;
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
@@ -1186,8 +1187,10 @@ function limitReached(world: World, subscriber: string, now: number): void {
   st.noted.set(subscriber, now);
   const s = world.threads.get(subscriber);
   if (!s) return;
+  world.wakeLimited.add(subscriber);
   world.logs.addNote(subscriber, `Wake limit reached (${String(WAKE_LIMIT)}/hour); wakes are being dropped.`);
-  world.setStatus(s, ThreadStatus.NEEDS_ATTENTION, "wake limit");
+  // Shown only while Claude does not work (stream_status.go Status).
+  if (wakeLimitShows(s.status, s.statusReason)) world.setStatus(s, ThreadStatus.NEEDS_ATTENTION, "wake limit");
 }
 
 /** Whether a thread is a resident (its wakes carry no reply note). */

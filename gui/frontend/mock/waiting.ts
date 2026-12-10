@@ -76,3 +76,8 @@ function pending(w: WaitWorld, id: string, seen: Set<string>): boolean {
   if (own.agents + own.shells > 0 || own.wake || w.wakeQueued(id)) return true;
   return w.waitTargets(id).some((x) => pending(w, x, seen));
 }
+
+/** stream_status.go Status: what the wake limit shows over (a turn's end, a woken snooze, the prompt), not work or a question. */
+export function wakeLimitShows(status: ThreadStatus, reason: string): boolean {
+  return (status === ThreadStatus.IDLE && reason === "at prompt") || (status === ThreadStatus.NEEDS_ATTENTION && (reason === "finished" || reason === "snooze ended"));
+}

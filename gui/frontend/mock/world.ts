@@ -52,7 +52,7 @@ export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as 
 import { agentCounts, finishedRuns, listRuns, type AgentRunInit } from "./agents";
 import { backgroundRun } from "./liveCount";
 import type { ShellCall } from "./shells";
-import { shownWaiting, waitingOf, type StatusVal, type WaitWorld } from "./waiting";
+import { shownWaiting, wakeLimitShows, waitingOf, type StatusVal, type WaitWorld } from "./waiting";
 import { deliverAnswer, passUpAnswerWake, wakeQueued } from "./wakeText";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupMessage, setupRowState, setupScript, type RanStep, type SetupHold, type SetupMessage } from "./setup";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
@@ -901,6 +901,8 @@ export class World {
       },
       setStatus: (id, status, reason) => {
         const s = this.thread(id);
+        // stream_status.go Status: the wake limit shows over a turn's end until the user's message or a look.
+        if (this.wakeLimited.has(id) && wakeLimitShows(status, reason)) [status, reason] = [ThreadStatus.NEEDS_ATTENTION, "wake limit"];
         // A turn under way: Claude has written its transcript, which the daemon's runner
         // discovers as the thread's saved conversation (discoverTranscript).
         if (status === ThreadStatus.BUSY && !s.claudeSessionId && s.state === ThreadState.CONNECTED) s.claudeSessionId = `cl-${s.id}`;
@@ -990,6 +992,7 @@ export class World {
       wakesChanged: (id) => {
         this.rewait(id);
       },
+      clearWakeLimit: (id) => this.wakeLimited.delete(id),
       tellLead: (lead, worker, kind, r, decision, answers, message) => {
         const l = this.thread(lead);
         if (l.archivedAt) return;
@@ -1478,6 +1481,7 @@ export class World {
     this.attachmentBytes.clear();
     this.logs.reset();
     this.passUpOverlay.clear();
+    this.wakeLimited.clear();
     this.waitShown.clear();
     this.reminder.clear();
     this.worktreeDelayMs = 700;
@@ -3817,6 +3821,8 @@ export class World {
    * The open passed-up questions' overlay by lead (internal/store/thread/waiting.go shownLocked):
    * the question shown over the lead's own status (raw), unless that is a request of its own.
    */
+  /** Threads whose wakes reached the wake limit (stream_status.go wakeLimit): cleared by the user's message or a look. */
+  readonly wakeLimited = new Set<string>();
   private readonly passUpOverlay = new Map<string, { question: string; raw: { status: ThreadStatus; reason: string } }>();
 
   /** Shows a lead's status under its passed-up question's overlay (applyWaitingLocked). */

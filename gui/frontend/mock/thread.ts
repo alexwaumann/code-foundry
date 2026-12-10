@@ -153,6 +153,8 @@ export interface ThreadWorld {
   wakesChanged(id: string): void;
   /** noteTurnMessage (waiting_reminder.go): a message that starts a turn sets whether a timer's wake started it; one joining a turn only sets it. */
   noteTurnMessage(id: string, newTurn: boolean, timer: boolean): void;
+  /** The user's message or a look ends the wake limit (stream_status.go sent, Acknowledge); whether it was reached. */
+  clearWakeLimit(id: string): boolean;
   /** tellLeadLocked (passup.go): the wake telling lead what the user answered of a request worker passed up. */
   tellLead(lead: string, worker: string, kind: PassUpKind, r: PassUpRequest, decision: "allow" | "allow-session" | "deny", answers: Record<string, string>, message: string): void;
   /** What the conversation's rules read of a thread; undefined for none. */
@@ -824,6 +826,10 @@ export class MockThreadLogs {
 
   private seen(id: string): void {
     const l = this.log(id);
+    if (this.attendedBy(l) && this.world.clearWakeLimit(id) && this.world.reasonOf(id) === "wake limit") {
+      this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
+      return;
+    }
     const last = l.items[l.items.length - 1];
     // A thread reading waiting stays so: the overlay outlives a look, like the daemon's (mock/wakes.ts).
     if (this.attendedBy(l) && l.pending.length === 0 && last?.payload?.case === "turnEnd" && this.world.statusOf(id) !== ThreadStatus.ERROR && this.world.reasonOf(id) !== "snooze ended" && !this.wakes.has(id)) this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
@@ -2167,6 +2173,8 @@ export class MockThreadLogs {
     const held = this.world.heldBySetup(id, { text, attachments, composerText });
     // A timer's wake starting (or joining) a turn: its end needs attention (waiting_reminder.go).
     const timer = origin === MessageOrigin.WAKE && isTimerWake(opts.wake?.json ?? "");
+    // stream_status.go sent: a message that is not a wake ends the wake limit.
+    if (origin !== MessageOrigin.WAKE && !held) this.world.clearWakeLimit(id);
     let msg: ItemInit;
     if (held) msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true } }));
     else if (opts.first) msg = this.append(id, this.item(id, { case: "userMessage", value }));
