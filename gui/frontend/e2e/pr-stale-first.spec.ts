@@ -30,8 +30,9 @@ test("the fetch landing behind a stale copy leaves the panel where it was scroll
     }, to);
   // Scrolled into the header, above the timeline: a new entry at the timeline's top would move
   // what is under it, and scroll anchoring would then move scrollTop with it, as it should.
-  const before = await scrollTop(80);
-  expect(before).toBeGreaterThan(40);
+  // The timeline arrives after the tab is picked; until it has, the surface has nothing to scroll.
+  await expect.poll(() => scrollTop(80).catch(() => -1)).toBeGreaterThan(40);
+  const before = await scrollTop();
 
   await mockPost(`gh/pr-stale?repo=${SLUG}&number=145&ms=100&body=Added%20while%20the%20copy%20was%20stale`);
   await mockPost(`gh/pr-comment?repo=${SLUG}&number=145&body=A%20new%20comment`); // the event that brings the read of the copy
