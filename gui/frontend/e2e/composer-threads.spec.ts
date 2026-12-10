@@ -31,7 +31,9 @@ test("@res: a Threads group above Files; Enter inserts the thread tag", async ({
   await composeProject(page);
   await page.keyboard.type("@res");
   await expect(headings(page)).toHaveText(["Threads", "Files"]);
-  await expect(labels(page)).toHaveText(["Fix resize race", "resize.md"]);
+  // The thread first, then files: resize.md, then the fixture files on the checkout's disk that match.
+  await expect(labels(page).nth(0)).toHaveText("Fix resize race");
+  await expect(labels(page).nth(1)).toHaveText("resize.md");
   await expect(rows(page).nth(0)).toHaveAttribute("aria-selected", "true");
 
   await page.keyboard.press("Enter");
