@@ -25,6 +25,7 @@ import {
 } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
 import { verb, type CommandEntry } from "../command";
+import { panes as layoutPanes } from "../layout";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
 import { blankArg, givenArg, callerThread, resolveId } from "../invoke";
@@ -163,24 +164,15 @@ function parseUsd(s: string): number {
   return v;
 }
 
-/** checkComposer. */
+/** checkComposer: --compose names a composer tab of the layout (State.FindTab), before the thread is made. */
 function checkComposer(w: World, compose: string): void {
   if (!compose) return;
-  const st = w.layout.state();
-  for (const sp of st.spaces) {
-    const stack = [sp.root];
-    while (stack.length > 0) {
-      const n = stack.pop() as { tabs?: { id: string; kind: string }[]; children?: unknown[] } | undefined;
-      if (!n) continue;
-      const tab = n.tabs?.find((t) => t.id === compose);
-      if (tab) {
-        if (tab.kind === "compose") return;
-        throw B.argError(`tab ${compose} is not a composer tab`);
-      }
-      for (const k of (n.children ?? []) as never[]) stack.push(k);
-    }
-  }
-  throw B.argError(`tab ${compose} is not a composer tab`);
+  const tab = w.layout
+    .state()
+    .spaces.flatMap((sp) => layoutPanes(sp.root))
+    .flatMap((p) => p.tabs ?? [])
+    .find((t) => t.id === compose);
+  if (tab?.kind !== "compose") throw B.argError(`tab ${compose} is not a composer tab`);
 }
 
 /** thread.new's Run up to b.Create: the request, or its refusal. */

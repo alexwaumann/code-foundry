@@ -74,8 +74,9 @@ test("cmd+n: project picker, cmd+1, type, Enter starts a thread in a new worktre
   // While Claude starts the timeline looks like any working thread.
   await expect(page.getByTestId("thread-working")).toContainText("Working");
   await expect.poll(() => promptFocused(page)).toBe(true);
-  // Unnamed at first: the id stands in until the daemon names it.
-  await expect(created.getByTestId("thread-name")).toHaveText(key.slice(2));
+  // Named from the prompt at first (a provisional name) until the daemon's namer names it.
+  await expect(created.getByTestId("thread-name")).toHaveText("Add a dark mode toggle");
+  await expect(created.getByTestId("thread-name")).toHaveAttribute("data-provisional", "true");
   await expect(created.getByTestId("thread-name")).toHaveText("Add a dark mode", { timeout: 5000 });
   // The window shell runs layout verbs after the send: the send is the last thread.new.
   expect((await invocations()).filter((i) => i.name === "thread.new").at(-1)?.args.prompt).toBe("Add a dark mode toggle\nin settings");
