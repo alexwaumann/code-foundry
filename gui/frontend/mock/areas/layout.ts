@@ -18,10 +18,11 @@
  */
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { UiContextSchema, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { ThreadSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { UiIntent_Notify_Level } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CompareWorktreeResponseSchema, DiffSourceKind, DiffSourceSchema, type CompareWorktreeResponse, type DiffSource } from "../../src/gen/codefoundry/v1/project_pb";
+import { formatPresence } from "../capabilities";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { SETTING_PAGES } from "../gen";
@@ -30,10 +31,11 @@ import { blankArg, callerIsUser, callerThread, callerUntrusted, fromWindow, give
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
-import { conformPreview, goG, identify, layoutRpcError, panes, parseMode, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
+import { conformPreview, GO_CONFORMED, GO_RESULT, goG, goSpaces, goStruct, goTab, goThreads, identify, layoutRpcError, panes, parseMode, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
 import { Layout, lastOpen, type Edge } from "../layoutcore/model";
 import type { World } from "../world";
 import type { AreaCommands } from "./area";
+import * as B from "./lifecycleBackend";
 
 type Ctx = UiContext | undefined;
 type Args = Record<string, string>;
@@ -195,12 +197,34 @@ function tabArg(st: State, ctx: Ctx, a: Args, arg: string): { sp: Space; pane: N
   return findTab(st, id) ?? notFound(`no tab ${id}`);
 }
 
+/** strconv.ParseFloat's syntax (decimal, hex with a p exponent, inf, infinity, nan); null where it errs. */
+function goParseFloat(s: string): number | null {
+  const sign = s.startsWith("-") ? -1 : 1;
+  const body = s.replace(/^[+-]/, "");
+  if (/^(inf|infinity)$/i.test(body)) return sign * Infinity;
+  if (/^nan$/i.test(body) && body.length === s.length) return NaN;
+  // Underscores only go with a base prefix; past the largest float64 is ErrRange.
+  if (/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(body)) {
+    const n = Number(body);
+    return Number.isFinite(n) ? sign * n : null;
+  }
+  const hex = /^0[xX]((?:_?[0-9a-fA-F])*)(?:\.([0-9a-fA-F]*))?[pP]([+-]?\d+)$/.exec(body);
+  if (hex && ((hex[1] ?? "") + (hex[2] ?? "")).replace(/_/g, "") !== "") {
+    const int = (hex[1] ?? "").replace(/_/g, "");
+    const fr = hex[2] ?? "";
+    let m = int ? parseInt(int, 16) : 0;
+    for (let i = 0; i < fr.length; i++) m += parseInt(fr.charAt(i), 16) / 16 ** (i + 1);
+    return sign * m * 2 ** Number(hex[3]);
+  }
+  return null;
+}
+
 /** frac: --frac between 0 and 1, 0 when not given. */
 function frac(a: Args): number {
   const v = a.frac ?? "";
   if (!v) return 0;
-  const f = Number(v.trim() === v ? v : NaN);
-  if (!(f > 0 && f < 1)) invalid(`--frac ${goQuote(v)}: a number between 0 and 1`);
+  const f = goParseFloat(v);
+  if (f === null || !(f > 0 && f < 1)) invalid(`--frac ${goQuote(v)}: a number between 0 and 1`);
   return f;
 }
 
@@ -219,17 +243,10 @@ function apply(world: World, ctx: Ctx, op: Op, keep: boolean): Commit {
   }
 }
 
-/**
- * JSON as the daemon encodes the layout: a tab's params are `omitempty`, so an empty map (a
- * page tab's, which the layout keeps: it resets an open tab's params) is left out.
- */
-function goJson(v: unknown): string {
-  return JSON.stringify(v, (k, x: unknown) => (k === "params" && x !== null && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length === 0 ? undefined : x));
-}
-
 /** layoutResult: the commit's JSON, with msg for the CLI only. */
 function layoutResult(ctx: Ctx, c: Commit, msg: string): Promise<InvokeOut> {
-  const json = goJson({ rev: c.rev, changed: c.changed, ...c.result });
+  // LayoutResult: rev and changed, then layout.Result's fields embedded.
+  const json = JSON.stringify({ rev: c.rev, changed: c.changed, ...(goStruct(c.result, GO_RESULT) as object) });
   if (ctx?.activeView) return out("", json);
   return out(c.changed ? msg : `${msg} (nothing changed)`, json);
 }
@@ -246,34 +263,13 @@ function nextMessage(r: Result): string {
 
 // --- intents (commands_ui.go EmitResult) ---
 
-const NO_WINDOW = "no app window is open: nothing was shown";
-
-/**
- * EmitTo: the intent sent, with the windows it can show in and the subscriptions that got it.
- * The mock counts the UI watchers as its windows.
- */
-function emitTo(world: World, intent: UiIntentInit): { windows: number; receivers: number } {
-  const receivers = world.emit(intent);
-  return { windows: world.uiEventWatchers, receivers };
-}
-
-/** EmitResult.Result: `windows=N` (or that none is open) and the JSON, wherever it was asked from. */
-function emitResult(r: { windows: number; receivers: number }): Promise<InvokeOut> {
-  return out(r.windows === 0 ? NO_WINDOW : `windows=${String(r.windows)}`, JSON.stringify(r));
-}
-
-/** EmitResult.CLIResult: no message in the app. */
-function cliResult(ctx: Ctx, r: { windows: number; receivers: number }): Promise<InvokeOut> {
-  return ctx?.activeView ? out("", JSON.stringify(r)) : emitResult(r);
-}
-
 function showView(name: string, params?: Record<string, string>): UiIntentInit {
   return { intent: { case: "showView", value: { name, ...(params ? { params } : {}) } } };
 }
 
-/** The windows (the UI watchers here). */
+/** Windows: the app windows connected now (GUI EventService streams, mock/clients.ts). */
 function windowsOf(world: World): number {
-  return world.uiEventWatchers;
+  return world.clients.windows();
 }
 
 /** refusePage: a thread's CLI call while no window shows that thread needs --focus. */
@@ -302,10 +298,11 @@ function layoutFor(ctx: Ctx, st: State): State {
   };
   for (const sp of c.spaces) for (const p of panes(sp.root)) for (const tb of p.tabs ?? []) withoutRan(tb);
   for (const ts of Object.values(c.threads ?? {})) {
-    if (ts.quick) ts.quick.ran = "";
+    // Ran is omitempty: emptied, it leaves the JSON.
+    if (ts.quick) delete ts.quick.ran;
     for (const rt of ts.remembered?.tabs ?? []) {
       withoutRan(rt.tab);
-      if (rt.fresh) rt.fresh.ran = "";
+      if (rt.fresh) delete rt.fresh.ran;
     }
   }
   return c;
@@ -397,8 +394,9 @@ function readCommands(world: World): CommandEntry[] {
           writeNode(lines, sp, sp.root, 1, names);
         }
         writeThreads(lines, threads, st.default_space, names);
-        const view = { rev: L.rev, width: vp.width, height: vp.height, current_space: st.current_space, default_space: st.default_space, spaces, ...(Object.keys(threads).length > 0 ? { threads } : {}) };
-        return out(lines.join("\n"), goJson(view));
+        // LayoutView: a nil Spaces is null; Threads is omitempty.
+        const view = { rev: L.rev, width: vp.width, height: vp.height, current_space: st.current_space, default_space: st.default_space, spaces: goSpaces(spaces), ...(Object.keys(threads).length > 0 ? { threads: goThreads(threads) } : {}) };
+        return out(lines.join("\n"), JSON.stringify(view));
       },
     }),
     verb("space.list", {
@@ -409,7 +407,7 @@ function readCommands(world: World): CommandEntry[] {
           return { id: sp.id, name: sp.name, ...(sp.id === st.current_space ? { current: true } : {}), panes: ps.length, tabs: ps.reduce((n, p) => n + (p.tabs?.length ?? 0), 0) };
         });
         const lines = rows.map((r, i) => `${r.current ? "*" : " "} ${String(i + 1)}. ${r.id}  ${r.name}  ${plural(r.panes, "pane")}, ${plural(r.tabs, "tab")}`);
-        return out(lines.join("\n"), goJson(rows.length > 0 ? rows : null));
+        return out(lines.join("\n"), JSON.stringify(rows.length > 0 ? rows : null));
       },
     }),
     verb("tab.list", {
@@ -422,13 +420,13 @@ function readCommands(world: World): CommandEntry[] {
           for (const p of panes(sp.root)) {
             for (const tb of p.tabs ?? []) {
               if (a.thread && tb.thread !== a.thread) continue;
-              rows.push({ space: sp.id, pane: p.id, ...(p.active === tb.id ? { active: true } : {}), ...tb });
+              rows.push({ space: sp.id, pane: p.id, ...(p.active === tb.id ? { active: true } : {}), ...(goTab(tb) as object) });
               lines.push(`${tb.id}  ${sp.id}  ${p.id}  ${tabWords(tb, null)}`);
             }
           }
         }
         if (rows.length === 0) return out("no tabs", "[]");
-        return out(lines.join("\n"), goJson(rows));
+        return out(lines.join("\n"), JSON.stringify(rows));
       },
     }),
     verb("layout.threads-open-as.preview", {
@@ -452,7 +450,7 @@ function readCommands(world: World): CommandEntry[] {
         if (c.panes > 0) parts.push(`close ${plural(c.panes, "thread pane")}`);
         if (c.moved > 0) parts.push(`move ${plural(c.moved, "tab")} out of thread panes`);
         const msg = parts.length === 0 ? `switching threads open as to ${mode} changes nothing` : `switching threads open as to ${mode} would ${parts.join(", ")}, in ${plural(c.spaces, "space")}`;
-        return out(msg, goJson({ to: mode, ...c }));
+        return out(msg, JSON.stringify({ to: mode, ...(goStruct(c, GO_CONFORMED) as object) }));
       },
     }),
   ];
@@ -652,9 +650,9 @@ function paneCommands(world: World): CommandEntry[] {
     verb("pane.resize", {
       run: (ctx, a) => {
         const sizes = (a.sizes ?? "").split(",").map((s) => {
-          const t = s.trim();
-          const n = t === "" ? NaN : Number(t);
-          if (!Number.isFinite(n)) invalid(`--sizes ${goQuote(a.sizes ?? "")}: comma-separated numbers`);
+          // strings.TrimSpace, then strconv.ParseFloat: inf and nan parse, and set_sizes refuses them.
+          const n = goParseFloat(s.trim());
+          if (n === null) invalid(`--sizes ${goQuote(a.sizes ?? "")}: comma-separated numbers`);
           return n;
         });
         const c = apply(world, ctx, { op: "set_sizes", split: a.split ?? "", sizes }, !callerIsUser(ctx));
@@ -700,7 +698,7 @@ function paneCommands(world: World): CommandEntry[] {
           if (mode === "off") invalid("--pane with --off: full screen ends for the whole window");
           params.pane = a.pane;
         }
-        return cliResult(ctx, emitTo(world, showView("pane.fullscreen", params)));
+        return world.emitTo(showView("pane.fullscreen", params)).cliResult(ctx);
       },
     }),
   ];
@@ -746,12 +744,14 @@ function fileExists(world: World, path: string, base: string): boolean {
   }
 }
 
-/** layout.renameThread: a thread's tab renames the thread, or names it again. */
+/** layout.renameThread: a thread's tab renames the thread (ThreadService.Rename), or names it again (RegenerateName). */
 async function renameThread(world: World, thread: string, name: string, auto: boolean): Promise<InvokeOut> {
-  if (!auto && !name) invalid("a thread's tab is the thread: give --name, or --auto to generate one");
-  const ctx = create(UiContextSchema, { activeThreadId: thread });
-  await world.invoke(auto ? "thread.regenerate-name" : "thread.rename", ctx, auto ? {} : { name });
-  const t = world.thread(thread);
+  let t;
+  if (auto) t = await B.regenerateName(world, thread);
+  else {
+    if (!name) invalid("a thread's tab is the thread: give --name, or --auto to generate one");
+    t = B.rename(world, thread, name);
+  }
   const label = t.name ? `${t.name} (${t.id})` : t.id;
   return { message: `renamed thread ${label}`, resultJson: toJsonString(ThreadSchema, create(ThreadSchema, world.threadMsg(t))) };
 }
@@ -1566,11 +1566,11 @@ function pageTabJson(windows: number, c: Commit): string {
 }
 
 function viewCommands(world: World): CommandEntry[] {
-  const show = (name: string, view: string, extra: Partial<Parameters<typeof verb>[1]> = {}) => verb(name, { ...extra, run: (ctx) => cliResult(ctx, emitTo(world, showView(view))) });
+  const show = (name: string, view: string, extra: Partial<Parameters<typeof verb>[1]> = {}) => verb(name, { ...extra, run: (ctx) => world.emitTo(showView(view)).cliResult(ctx) });
   // showPage: a page every window moves to, refused from a thread no window shows.
   const showPage = (ctx: Ctx, a: Args, view: string, params?: Record<string, string>) => {
     refusePage(world, ctx, a);
-    return cliResult(ctx, emitTo(world, showView(view, params)));
+    return world.emitTo(showView(view, params)).cliResult(ctx);
   };
   // showPageTab: the page's tab in the current space.
   const showPageTab = (ctx: Ctx, a: Args, kind: string, params: Record<string, string>) => {
@@ -1627,7 +1627,7 @@ function viewCommands(world: World): CommandEntry[] {
     show("thread.finished.next", "finished.next"),
     show("thread.goto", "thread.goto"),
     show("pr.goto", "pr.goto"),
-    verb("search.open", { run: (ctx, a) => cliResult(ctx, emitTo(world, showView("search.open", a.id ? { id: a.id } : undefined))) }),
+    verb("search.open", { run: (ctx, a) => world.emitTo(showView("search.open", a.id ? { id: a.id } : undefined)).cliResult(ctx) }),
     ...["thread.find", "thread.find.next", "thread.find.previous"].map((name) => show(name, name, { when: findInThread, whyUnavailable: () => "no thread is on screen" })),
     verb("view.thread-diff", {
       run: (ctx, a) => {
@@ -1663,28 +1663,22 @@ function uiCommands(world: World): CommandEntry[] {
   return [
     verb("ui.palette.open", {
       // A page's query is not put in front of the user.
-      run: (ctx, a) => emitResult(emitTo(world, { intent: { case: "openPalette", value: { query: callerUntrusted(ctx) ? "" : (a.query ?? "") } } })),
+      run: (ctx, a) => world.emitTo({ intent: { case: "openPalette", value: { query: callerUntrusted(ctx) ? "" : (a.query ?? "") } } }).result(),
     }),
     verb("ui.notify", {
-      run: (_ctx, a) => emitResult(emitTo(world, { intent: { case: "notify", value: { level: NOTIFY_LEVELS[a.level ?? "info"] ?? UiIntent_Notify_Level.INFO, title: a.title ?? "", body: a.body ?? "" } } })),
+      run: (_ctx, a) => world.emitTo({ intent: { case: "notify", value: { level: NOTIFY_LEVELS[a.level ?? "info"] ?? UiIntent_Notify_Level.INFO, title: a.title ?? "", body: a.body ?? "" } } }).result(),
     }),
     verb("ui.focus.project", {
-      run: (_ctx, a) => emitResult(emitTo(world, { intent: { case: "focusProject", value: { projectId: a.project ?? "", worktreePath: a.worktree ?? "" } } })),
+      run: (_ctx, a) => world.emitTo({ intent: { case: "focusProject", value: { projectId: a.project ?? "", worktreePath: a.worktree ?? "" } } }).result(),
     }),
     verb("ui.presence", {
       run: (_ctx, a) => {
         const thread = a.thread ?? "";
         if (thread) world.thread(thread);
-        // The mock's windows are in front and focused while one is open (internal/presence Of).
-        const windows = windowsOf(world);
-        const kind = windows === 0 ? "none" : "foreground";
-        const attended = windows > 0;
-        const isViewed = thread ? viewed(world, thread) : false;
-        const res = { state: attended ? `${kind}+attended` : kind, attended, windows, ...(thread ? { thread } : {}), viewed: isViewed };
-        const words = attended ? "the user is looking at the app" : "no app window is open";
-        let msg = `presence: ${res.state} (${words})\nwindows: ${String(windows)}`;
-        if (thread) msg += isViewed ? (kind === "foreground" ? `\nthread ${thread}: viewed (a window shows it)` : `\nthread ${thread}: viewed (a window has it open; the window is hidden or covered)`) : `\nthread ${thread}: not viewed (no window shows it)`;
-        return out(msg, JSON.stringify(res));
+        // presence.Tracker.Current: what the GUI clients' SetClientState reports make (mock/clients.ts).
+        const st = world.clients.presence();
+        const res = { state: st.attended ? `${st.kind}+attended` : st.kind, attended: st.attended, windows: windowsOf(world), ...(thread ? { thread } : {}), viewed: thread !== "" && viewed(world, thread) };
+        return out(formatPresence(st, res), JSON.stringify(res));
       },
     }),
   ];

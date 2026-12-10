@@ -23,6 +23,11 @@ let published: MockFrame | null = null;
 /** Every slot name, as the daemon reads them from the defaults (internal/theme SlotNames). */
 const slotNames = Object.keys(defaults.dark.vars).sort();
 
+/** theme.IsSlot: one of the GUI's slots. */
+export function isThemeSlot(name: string): boolean {
+  return slotNames.includes(name);
+}
+
 /**
  * Why the daemon would refuse f (Frame.Check's slot-set rule: exactly every slot), or null.
  * The id, scheme and value checks are the daemon's tests' job; the mock only mirrors the

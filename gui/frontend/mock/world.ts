@@ -1112,6 +1112,8 @@ export class World {
     smartSwap: () => this.settings.value("layout.smart_swap") !== "false",
     smartPlacement: () => this.settings.value("layout.smart_placement") !== "false",
     threadsOpenAs: () => this.threadsOpenAs(),
+    // Manager.SetWindowVisible(clients.Visible): the newest report of a visible window is the viewport.
+    visible: (id) => this.clients.visible(id),
     creators: () => {
       const out: Record<string, string> = {};
       for (const t of this.threads.values()) if (t.createdBy && this.threads.has(t.createdBy)) out[t.id] = t.createdBy;
