@@ -5123,7 +5123,9 @@ export class World {
   // ---- Project API -----------------------------------------------------------------
 
   worktreeMsg(projectId: string, w: MockWorktree): WorktreeInit {
-    return { projectId, path: w.path, branch: w.branch, head: w.head, detached: w.detached ?? false, isMain: w.isMain, mergedClean: mergedClean(w), managed: managed(w), landed: landed(w), cleanupReason: cleanupJudge(w).reason, status: { ...w.status, refreshedAt: timestampFromDate(new Date()) } };
+    return { projectId, path: w.path, branch: w.branch, head: w.head, detached: w.detached ?? false, isMain: w.isMain, mergedClean: mergedClean(w), managed: managed(w), landed: landed(w), cleanupReason: cleanupJudge(w).reason,
+      // A folder without git is never read by git status: its status stays empty, without a refresh time.
+      status: this.projects.get(projectId)?.git === false ? {} : { ...w.status, refreshedAt: timestampFromDate(new Date()) } };
   }
 
   projectMsg(r: MockProject): ProjectInit {
@@ -5214,7 +5216,8 @@ export class World {
     let id = `repo-${name.toLowerCase()}`;
     for (let n = 2; this.projects.has(id); n++) id = `repo-${name.toLowerCase()}-${String(n)}`;
     const project: MockProject = folder.git
-      ? { id, path: folder.path, name, defaultBranch: "main", githubSlug: "", remotes: [], worktrees: [{ path: folder.path, branch: "main", head: "deadbeef", isMain: true, status: clean() }] }
+      ? // No remote: no upstream and no base ref (the daemon's BaseRef wants origin's default branch).
+        { id, path: folder.path, name, defaultBranch: "main", githubSlug: "", remotes: [], worktrees: [{ path: folder.path, branch: "main", head: "deadbeef", isMain: true, status: clean({ upstream: "", baseRef: "" }) }] }
       : {
           id,
           path: folder.path,
