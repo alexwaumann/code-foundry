@@ -212,6 +212,7 @@
  *                                                 its download, a long one holds it in Downloading)
  *   POST /__mock/update/fail?reason=…[&always=1]  (the next download fails; always=1: every one until a call without a reason)
  *   POST /__mock/update/checkfail?reason=…        (the next checks fail with reason; no reason clears it)
+ *   POST /__mock/update/installfail[?reason=…]    (the next install fails: Failed with the installer's error)
  *        latest?channel=tip&version=… sets the tip channel's latest ("" follows stable)
  *        app.restart (Restart now) and daemon.restart come back as the installed version;
  *        GET /__mock/update counts app.restart runs (restarts)
@@ -902,6 +903,10 @@ function updateControl(res: ServerResponse, action: string, q: URLSearchParams):
     case "fail":
       if (q.get("always") === "1") u.failAlways = q.get("reason") ?? "";
       else u.failNext = q.get("reason") ?? "installer: exit status 1: error: checksum mismatch";
+      break;
+    case "installfail":
+      // The installer's error for the next install (app.restart, UpdateService.Install).
+      u.failInstall = q.get("reason") ?? "installer: exit status 1: error: rename: permission denied";
       break;
     case "checkfail":
       // Source.Latest's error for the next checks; no reason clears it.
