@@ -1,14 +1,12 @@
 /**
- * Mock updater: the daemon's UpdateService state machine (internal/store/update) with
- * timers instead of gh and the installer. Driven by the app.* commands and by test
- * controls (see server.ts /__mock/update/*). A check that finds a newer release downloads
- * it at once (Available → Downloading → Downloaded). An automatic download that fails goes
- * back to Available with the reason and the next check tries again (not the one the
- * failure itself runs); after MAX_AUTO_ATTEMPTS failures of the same version it is Failed
- * and checks stop downloading it. Download (app.update) checks first, then downloads by
- * hand (failing → Failed). A newer release while Downloaded downloads in the background
- * and replaces the target when done, staying Downloaded throughout. Install, which
- * app.restart runs first, swaps it in: Downloaded → Installed.
+ * Mock updater: the daemon's UpdateService state machine (internal/store/update), ported
+ * transition for transition (decide, applyLatest, autoLocked, Download, Install,
+ * RequestRelaunch, SetChannel), with timers instead of gh and the installer and a mock disk
+ * (the version installed and the one staged) instead of the app directory. A check
+ * publishes checking first, then its answer; a newer release downloads at once; an
+ * automatic download that fails goes back to Available until MAX_AUTO_ATTEMPTS, then
+ * Failed; a newer release while Downloaded replaces it in the background. app.restart and
+ * daemon.restart come back as a new daemon started from the install on disk.
  *
  * Initial state: v0.1.0, up to date, latest release v0.1.0. POST
  * /__mock/update/latest?version=v0.2.0 publishes a newer release for the next check.
@@ -18,6 +16,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { UpdateState, UpdateStatusSchema, type UpdateEventSchema } from "../src/gen/codefoundry/v1/update_pb";
 import { asDaemonDeclares, verb, type CommandEntry } from "./command";
 import { daemonCommand } from "./gen";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { CommandError } from "./errors";
 import { goJSON } from "./goJson";
 
@@ -102,17 +101,28 @@ function cutOff(c: RestartCost): string {
 
 export class MockUpdater {
   status!: MockStatus;
+  /** The latest release on the stable channel (what the next check finds). */
   latest = "v0.1.0";
+  /** The latest release on the tip channel; "" follows the stable one. */
+  latestTip = "";
+  /** The next checks fail with this (Source.Latest's error) until cleared. */
+  checkError = "";
   /** The next download fails with this reason (cleared after use). */
   failNext = "";
+  /** Every download fails with this reason until cleared (a broken release asset). */
+  failAlways = "";
   /** Download progress step interval. */
   stepMs = 250;
   relaunches = 0;
   /** app.restart runs (Restart now). */
   restarts = 0;
   private timers: ReturnType<typeof setTimeout>[] = [];
-  /** A newer release is replacing the download (one at a time). */
-  private replacing = false;
+  /** The mock's disk: the version of the install the daemon runs from, and of the download staged beside it ("" none). */
+  private onDisk = "v0.1.0";
+  private staged = "";
+  /** The newer version downloading in the background while Downloaded ("" none), and its timer. */
+  private replacing = "";
+  private replaceTimer: ReturnType<typeof setTimeout> | null = null;
   /** The version whose download failed last, and how many times in a row. */
   private failedTag = "";
   private failCount = 0;
@@ -128,21 +138,32 @@ export class MockUpdater {
   reset(): void {
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
-    this.replacing = false;
+    this.cancelReplace();
     this.failedTag = "";
     this.failCount = 0;
     this.latest = "v0.1.0";
+    this.latestTip = "";
+    this.checkError = "";
     this.failNext = "";
+    this.failAlways = "";
     this.stepMs = 250;
     this.relaunches = 0;
     this.restarts = 0;
-    this.status = {
+    this.onDisk = "v0.1.0";
+    this.staged = "";
+    this.status = this.fresh("v0.1.0", "stable");
+    this.emit();
+  }
+
+  /** A daemon's status as Start makes it: Idle, never checked. */
+  private fresh(current: string, channel: string): MockStatus {
+    return {
       state: UpdateState.IDLE,
-      currentVersion: "v0.1.0",
+      currentVersion: current,
       enabled: true,
       disabledReason: "",
       releaseRepo: REPO,
-      channel: "stable",
+      channel,
       checking: false,
       lastCheckedAt: null,
       lastCheckError: "",
@@ -152,7 +173,6 @@ export class MockUpdater {
       progress: "",
       failureReason: "",
     };
-    this.emit();
   }
 
   msg(): UpdateStatusInit {
@@ -164,87 +184,110 @@ export class MockUpdater {
     return { event: { case: "status", value: this.msg() } };
   }
 
+  /** publishLocked: every change is published, equal or not. */
   private emit(): void {
     this.publish(this.event());
   }
 
-  /** Moves to state (test control and internal transitions). */
-  set(state: UpdateState, target = this.status.targetVersion, extra: Partial<MockStatus> = {}): void {
-    const notesUrl = target ? `https://github.com/${REPO}/releases/tag/${target}` : "";
-    this.status = { ...this.status, state, targetVersion: target, notesUrl, progress: "", failureReason: "", ...extra };
-    this.emit();
+  private disabled(): CommandError {
+    return new CommandError("unavailable", `updates are disabled: ${this.status.disabledReason}`);
   }
 
-  /** Whether a check of mode must not download tag by itself (the daemon's skipAutoLocked). */
-  private skipAuto(mode: AutoMode, tag: string): boolean {
-    return mode === "none" || (tag === this.failedTag && (mode === "new" || this.failCount >= MAX_AUTO_ATTEMPTS));
-  }
-
-  check(mode: AutoMode = "all"): MockStatus {
-    if (!this.status.enabled) throw new CommandError("unavailable", `updates are disabled: ${this.status.disabledReason}`);
+  /** moveTo: state and target, with the per-state fields kept consistent. */
+  private moveTo(state: UpdateState, target: string): void {
     const s = this.status;
-    s.lastCheckedAt = new Date();
-    s.latestVersion = this.latest;
-    s.lastCheckError = "";
-    // A download running decides; a failure of the latest stays (Try again).
-    if (s.state === UpdateState.DOWNLOADING || (s.state === UpdateState.FAILED && s.targetVersion === this.latest)) {
-      this.emit();
-      return s;
-    }
-    const newer = this.latest !== s.currentVersion && this.latest > s.currentVersion;
-    // A download or an install of the latest stays; a newer release is downloaded over it.
-    const installedTarget = s.state === UpdateState.DOWNLOADED || s.state === UpdateState.INSTALLED || s.state === UpdateState.RESTART_REQUIRED ? s.targetVersion : "";
-    if (newer && s.state === UpdateState.DOWNLOADED && this.latest > s.targetVersion) {
-      this.emit();
-      if (mode !== "none") this.replace(this.latest);
-    } else if (newer && this.latest !== installedTarget) {
-      // Already offered: the state and its failure reason stay.
-      if (s.state !== UpdateState.AVAILABLE || s.targetVersion !== this.latest) this.set(UpdateState.AVAILABLE, this.latest);
-      else this.emit();
-      if (!this.skipAuto(mode, this.latest)) this.startDownload(true);
-    } else if (!installedTarget) this.set(UpdateState.IDLE, "");
-    else this.emit();
-    return this.status;
+    if (s.state === state && s.targetVersion === target) return;
+    s.state = state;
+    s.targetVersion = target;
+    s.notesUrl = target ? `https://github.com/${REPO}/releases/tag/${target}` : "";
+    if (state !== UpdateState.DOWNLOADING) s.progress = "";
+    if (state !== UpdateState.FAILED) s.failureReason = "";
   }
 
-  /** The background replacement of a download by a newer release: Downloaded stays until it is done. */
-  private replace(target: string): void {
-    if (this.replacing) return;
-    this.replacing = true;
-    this.timers.push(
-      setTimeout(
-        () => {
-          this.replacing = false;
-          if (this.status.state === UpdateState.DOWNLOADED) this.set(UpdateState.DOWNLOADED, target);
-        },
-        this.stepMs * (PROGRESS.length + 1),
-      ),
-    );
+  private noteFailure(tag: string): void {
+    if (this.failedTag === tag) this.failCount++;
+    else [this.failedTag, this.failCount] = [tag, 1];
+  }
+
+  /** skipAutoLocked: a check of mode must not download tag by itself. */
+  private skipAuto(mode: AutoMode, tag: string): boolean {
+    return tag === this.failedTag && (mode === "new" || this.failCount >= MAX_AUTO_ATTEMPTS);
+  }
+
+  /** Store.Check: asks the source, then moves the state; a newer release starts downloading at once. */
+  check(mode: AutoMode = "all"): MockStatus {
+    if (!this.status.enabled) throw this.disabled();
+    const s = this.status;
+    s.checking = true;
+    this.emit();
+    s.checking = false;
+    const tag = s.channel === "tip" ? this.latestTip || this.latest : this.latest;
+    const err = this.checkError;
+    s.lastCheckedAt = new Date();
+    if (err) {
+      s.lastCheckError = err;
+    } else {
+      s.lastCheckError = "";
+      s.latestVersion = tag;
+      this.applyLatest(tag);
+      this.auto(mode);
+    }
+    this.emit();
+    // updateError: a failed check is Unavailable.
+    if (err) throw new ConnectError(err, Code.Unavailable);
+    return s;
+  }
+
+  /** applyLatest: the state after a check that saw tag (a download kept installable while a newer one replaces it). */
+  private applyLatest(tag: string): void {
+    const s = this.status;
+    const [next, target] = decide(s.state, s.targetVersion, s.currentVersion, this.onDisk, this.staged, tag);
+    if (s.state === UpdateState.DOWNLOADED && next === UpdateState.AVAILABLE && this.staged === s.targetVersion) return;
+    this.moveTo(next, target);
+  }
+
+  /** autoLocked: the download of an available version, or the replacement of a download by a newer release. */
+  private auto(mode: AutoMode): void {
+    const s = this.status;
+    if (mode === "none") return;
+    if (s.state === UpdateState.AVAILABLE) {
+      if (this.replacing !== "" || this.skipAuto(mode, s.targetVersion)) return;
+      this.startDownload(s.targetVersion, true);
+    } else if (s.state === UpdateState.DOWNLOADED) {
+      if (this.replacing !== "" || !newer(s.latestVersion, s.targetVersion) || this.skipAuto(mode, s.latestVersion)) return;
+      this.startReplace(s.latestVersion);
+    }
   }
 
   /** UpdateService.Download: checks for the latest release, then stages it in the background (app.update). */
-  download(): string {
-    if (!this.status.enabled) throw new CommandError("unavailable", `updates are disabled: ${this.status.disabledReason}`);
-    this.check("none");
+  download(): MockStatus {
+    if (!this.status.enabled) throw this.disabled();
+    try {
+      this.check("none");
+    } catch {
+      // A failed check downloads the version already offered.
+    }
     const s = this.status;
     if ((s.state !== UpdateState.AVAILABLE && s.state !== UpdateState.FAILED) || s.targetVersion === "") {
       if (s.state === UpdateState.DOWNLOADING) throw new CommandError("unavailable", `no update available: already downloading ${s.targetVersion}`);
       if (s.state === UpdateState.DOWNLOADED) throw new CommandError("unavailable", `no update available: ${s.targetVersion} is already downloaded; restart Code Foundry to install it`);
       throw new CommandError("unavailable", "no update available");
     }
-    return this.startDownload(false);
+    this.startDownload(s.targetVersion, false);
+    return s;
   }
 
-  /** Downloads the target; auto: a check started it, so a failure goes back to Available until MAX_AUTO_ATTEMPTS. */
-  private startDownload(auto: boolean): string {
-    const target = this.status.targetVersion;
-    this.set(UpdateState.DOWNLOADING, target, { progress: "starting installer" });
+  /** startDownloadLocked + runDownload: auto marks a download no one asked for, whose failure goes back to Available. */
+  private startDownload(target: string, auto: boolean): void {
+    this.moveTo(UpdateState.DOWNLOADING, target);
+    this.status.progress = "starting download";
+    this.emit();
     PROGRESS.forEach((line, i) => {
       this.timers.push(
         setTimeout(
           () => {
             if (this.status.state !== UpdateState.DOWNLOADING) return;
-            this.status = { ...this.status, progress: line.replace("{v}", target) };
+            this.status.progress = line.replace("{v}", target);
             this.emit();
           },
           this.stepMs * (i + 1),
@@ -254,51 +297,98 @@ export class MockUpdater {
     this.timers.push(
       setTimeout(
         () => {
-          if (this.failNext) {
-            const reason = this.failNext;
-            this.failNext = "";
-            if (this.failedTag === target) this.failCount++;
-            else [this.failedTag, this.failCount] = [target, 1];
-            if (auto && this.failCount < MAX_AUTO_ATTEMPTS) this.set(UpdateState.AVAILABLE, target, { failureReason: reason });
-            else this.set(UpdateState.FAILED, target, { failureReason: reason });
-            // The release may be gone since it was offered: check again at once.
-            if (this.status.enabled) this.check("new");
+          const reason = this.failNext || this.failAlways;
+          this.failNext = "";
+          if (!reason) this.staged = target;
+          if (reason) this.noteFailure(target);
+          if (reason && auto && this.failCount < MAX_AUTO_ATTEMPTS) {
+            this.moveTo(UpdateState.AVAILABLE, target);
+            this.status.failureReason = reason;
+          } else if (reason) {
+            this.moveTo(UpdateState.FAILED, target);
+            this.status.failureReason = reason;
           } else {
             if (this.failedTag === target) [this.failedTag, this.failCount] = ["", 0];
-            this.set(UpdateState.DOWNLOADED, target);
+            this.moveTo(UpdateState.DOWNLOADED, target);
+            this.auto("new");
+          }
+          this.emit();
+          if (!reason) return;
+          // The release may be gone since it was offered: check again at once.
+          try {
+            this.check("new");
+          } catch {
+            // In the status.
           }
         },
         this.stepMs * (PROGRESS.length + 1),
       ),
     );
-    return `downloading ${target}`;
   }
 
-  /** UpdateService.Install: the synchronous swap app.restart runs before restarting. */
-  install(): string {
-    if (!this.status.enabled) throw new CommandError("unavailable", `updates are disabled: ${this.status.disabledReason}`);
-    if (this.status.state !== UpdateState.DOWNLOADED) throw new CommandError("unavailable", "no update available: nothing downloaded to install");
-    this.set(UpdateState.INSTALLED);
-    return this.status.targetVersion;
+  /** startReplaceLocked + runReplace: a newer release downloads in the background while Downloaded stays installable. */
+  private startReplace(tag: string): void {
+    this.replacing = tag;
+    this.replaceTimer = setTimeout(
+      () => {
+        this.replaceTimer = null;
+        this.replacing = "";
+        const reason = this.failNext || this.failAlways;
+        this.failNext = "";
+        if (reason) {
+          this.noteFailure(tag);
+          return;
+        }
+        this.staged = tag;
+        if (this.status.state !== UpdateState.DOWNLOADED) return;
+        if (this.failedTag === tag) [this.failedTag, this.failCount] = ["", 0];
+        this.moveTo(UpdateState.DOWNLOADED, tag);
+        this.emit();
+        this.auto("new");
+      },
+      this.stepMs * (PROGRESS.length + 1),
+    );
+  }
+
+  private cancelReplace(): void {
+    if (this.replaceTimer) clearTimeout(this.replaceTimer);
+    this.replaceTimer = null;
+    this.replacing = "";
+  }
+
+  /** UpdateService.Install: the synchronous swap app.restart runs before restarting (the staged download becomes the install). */
+  install(): MockStatus {
+    const s = this.status;
+    if (!s.enabled) throw this.disabled();
+    if (s.state !== UpdateState.DOWNLOADED) throw new CommandError("unavailable", "no update available: nothing downloaded to install");
+    // Restart Now does not wait for a newer download: install the one staged.
+    this.cancelReplace();
+    const target = newer(this.staged, s.targetVersion) ? this.staged : s.targetVersion;
+    this.onDisk = target;
+    this.staged = "";
+    this.moveTo(UpdateState.INSTALLED, target);
+    this.emit();
+    return s;
   }
 
   private downloadedTarget(): string {
     return this.status.state === UpdateState.DOWNLOADED ? this.status.targetVersion : "";
   }
 
-  /** UpdateService.RequestRestart: RestartRequested to every GUI listening; how many heard it. */
+  /** UpdateService.RequestRestart: RestartRequested to every GUI listening; how many heard it. The status stays. */
   requestRestart(): number {
     return this.publish({ event: { case: "restartRequested", value: {} } });
   }
 
   /**
-   * Store.SetChannel (update.channel): a new channel forgets the latest release and checks
-   * again in the background.
+   * Store.SetChannel (update.channel): a new channel forgets the latest release, stops a
+   * replacement of the old channel, and checks again in the background.
    */
   setChannel(channel: string): void {
     if (this.status.channel === channel) return;
-    this.status = { ...this.status, channel, latestVersion: "" };
-    this.replacing = false;
+    this.status.channel = channel;
+    this.cancelReplace();
+    this.status.latestVersion = "";
     this.emit();
     if (!this.status.enabled) return;
     this.timers.push(
@@ -312,30 +402,37 @@ export class MockUpdater {
     );
   }
 
+  /** RequestRelaunch: Installed becomes RestartRequired, then RelaunchRequested. */
   relaunch(): number {
     this.relaunches++;
-    if (this.status.state === UpdateState.INSTALLED) this.set(UpdateState.RESTART_REQUIRED);
+    if (this.status.state === UpdateState.INSTALLED) {
+      this.moveTo(UpdateState.RESTART_REQUIRED, this.status.targetVersion);
+      this.emit();
+    }
     return this.publish({ event: { case: "relaunchRequested", value: {} } });
   }
 
   /**
-   * daemon.restart: the mock keeps running but comes back as the installed version. It
-   * installs nothing: a download survives (the new daemon starts in Downloaded), and one
-   * still running is cut off (the real daemon downloads again at its first check).
+   * The daemon restarting: the mock keeps running but comes back as a new daemon started
+   * from the install on disk. It installs nothing; a running download is cut off (the new
+   * daemon downloads again at its first check) and one staged is noticed at start (applyDisk).
    */
-  restart(): string {
-    if (this.status.state === UpdateState.DOWNLOADING) {
-      for (const t of this.timers) clearTimeout(t);
-      this.timers = [];
-    }
-    this.replacing = false;
+  private comeBack(): void {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+    this.cancelReplace();
     this.failedTag = "";
     this.failCount = 0;
+    this.status = this.fresh(this.onDisk, this.status.channel);
+    const [next, target] = decide(UpdateState.IDLE, "", this.status.currentVersion, this.onDisk, this.staged, "");
+    this.moveTo(next, target);
+    this.emit();
+  }
+
+  /** daemon.restart. */
+  restart(): string {
     const n = this.restartCost();
-    const installed = this.status.state === UpdateState.INSTALLED || this.status.state === UpdateState.RESTART_REQUIRED;
-    if (installed) this.status.currentVersion = this.status.targetVersion;
-    if (this.status.state !== UpdateState.DOWNLOADED) this.set(UpdateState.IDLE, "");
-    else this.emit();
+    this.comeBack();
     return `restarting the daemon${cutOff(n)}; the next client starts the installed version`;
   }
 
@@ -346,13 +443,13 @@ export class MockUpdater {
       try {
         this.install();
       } catch (err) {
-        throw new CommandError(err instanceof CommandError ? err.kind : "unavailable", `install ${target}: ${(err as Error).message}`);
+        throw new CommandError(err instanceof CommandError ? err.kind : "unavailable", `install ${target}: failed_precondition: ${(err as Error).message}`);
       }
     }
     const n = this.restartCost();
     const notified = this.requestRestart();
     this.restarts++;
-    this.restart();
+    this.comeBack();
     let msg = `restarting Code Foundry${cutOff(n)}; the app relaunches once the daemon has stopped`;
     if (notified === 0) msg = `restarting the daemon${cutOff(n)}; no app window is connected (open it with \`code-foundry gui\`)`;
     if (target) msg = `installed ${target}; ${msg}`;
@@ -431,7 +528,7 @@ export class MockUpdater {
         },
       }),
       {
-        ...verb("app.update", { when: () => this.installable(), run: () => Promise.resolve({ message: this.download(), resultJson: this.statusJson() }) }),
+        ...verb("app.update", { when: () => this.installable(), run: () => Promise.resolve(this.download()).then((st) => ({ message: `downloading ${st.targetVersion}`, resultJson: this.statusJson() })) }),
         // DynamicTitle: "Download vX" while one is installable.
         cmd: asDaemonDeclares({ name: "app.update", title: this.installable() ? `Download ${this.status.targetVersion}` : (daemonCommand("app.update")?.title ?? ""), category: "", description: "", keybindings: [], args: [] }),
       },
@@ -462,12 +559,55 @@ export class MockUpdater {
   }
 }
 
-/** update.Newer: whether a is a newer version than b. */
-function newer(a: string, b: string): boolean {
-  const parse = (v: string) => /^v?(\d+)\.(\d+)\.(\d+)/.exec(v)?.slice(1).map(Number);
-  const x = parse(a);
-  const y = parse(b);
-  if (!x || !y) return false;
-  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
-  return false;
+const SEMVER = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
+
+/** update.ParseVersion: major, minor, patch and the pre-release identifiers; null when malformed. */
+function parseVersion(v: string): { n: bigint[]; pre: string[] } | null {
+  const m = SEMVER.exec(v);
+  if (!m) return null;
+  return { n: [BigInt(m[1] ?? 0), BigInt(m[2] ?? 0), BigInt(m[3] ?? 0)], pre: m[4] ? m[4].split(".") : [] };
+}
+
+const cmp = <T extends bigint | string | number>(a: T, b: T) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Version.Compare: semver precedence (a release above its pre-releases, numeric identifiers below alphanumeric). */
+function compareVersions(a: { n: bigint[]; pre: string[] }, b: { n: bigint[]; pre: string[] }): number {
+  for (let i = 0; i < 3; i++) {
+    const c = cmp(a.n[i] ?? 0n, b.n[i] ?? 0n);
+    if (c !== 0) return c;
+  }
+  if (a.pre.length === 0 && b.pre.length === 0) return 0;
+  if (a.pre.length === 0) return 1;
+  if (b.pre.length === 0) return -1;
+  for (let i = 0; i < a.pre.length && i < b.pre.length; i++) {
+    const x = a.pre[i] ?? "";
+    const y = b.pre[i] ?? "";
+    const xn = /^\d+$/.test(x);
+    const yn = /^\d+$/.test(y);
+    const c = xn && yn ? cmp(BigInt(x), BigInt(y)) : xn ? -1 : yn ? 1 : cmp(x, y);
+    if (c !== 0) return c;
+  }
+  return cmp(a.pre.length, b.pre.length);
+}
+
+/** update.Newer: whether candidate is a newer version than current (false when either is not semver). */
+export function newer(candidate: string, current: string): boolean {
+  const a = parseVersion(candidate);
+  const b = parseVersion(current);
+  return a !== null && b !== null && compareVersions(a, b) > 0;
+}
+
+/**
+ * update.decide: the state after a check that saw latest ("" when nothing is published),
+ * given the state and target, the running version, and the versions of the install on disk
+ * and of the staged download.
+ */
+function decide(state: UpdateState, target: string, current: string, onDisk: string, staged: string, latest: string): [UpdateState, string] {
+  if (state === UpdateState.DOWNLOADING) return [state, target];
+  const installed = newer(onDisk, current) ? onDisk : current;
+  const keepFailed = (next: UpdateState, v: string): [UpdateState, string] => (state === UpdateState.FAILED && target === v ? [UpdateState.FAILED, target] : [next, v]);
+  if (newer(latest, installed) && (staged === "" || newer(latest, staged))) return keepFailed(UpdateState.AVAILABLE, latest);
+  if (newer(staged, installed)) return keepFailed(UpdateState.DOWNLOADED, staged);
+  if (installed !== current) return state === UpdateState.RESTART_REQUIRED && target === installed ? [UpdateState.RESTART_REQUIRED, target] : [UpdateState.INSTALLED, installed];
+  return [UpdateState.IDLE, ""];
 }

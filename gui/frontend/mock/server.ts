@@ -210,7 +210,9 @@
  *   GET  /__mock/update
  *   POST /__mock/update/latest?version=v0.2.0[&stepMs=250]   (what the next check finds; stepMs paces
  *                                                 its download, a long one holds it in Downloading)
- *   POST /__mock/update/fail?reason=…             (the next download fails)
+ *   POST /__mock/update/fail?reason=…[&always=1]  (the next download fails; always=1: every one until a call without a reason)
+ *   POST /__mock/update/checkfail?reason=…        (the next checks fail with reason; no reason clears it)
+ *        latest?channel=tip&version=… sets the tip channel's latest ("" follows stable)
  *        app.restart (Restart now) and daemon.restart come back as the installed version;
  *        GET /__mock/update counts app.restart runs (restarts)
  *   POST /__mock/gh/inbox-zero                (empties the review queue, leaving the reviews that wait on their authors)
@@ -889,11 +891,17 @@ function updateControl(res: ServerResponse, action: string, q: URLSearchParams):
   const u = world.update;
   switch (action) {
     case "latest":
-      u.latest = q.get("version") ?? "v0.2.0";
+      if (q.get("channel") === "tip") u.latestTip = q.get("version") ?? "";
+      else u.latest = q.get("version") ?? "v0.2.0";
       if (q.has("stepMs")) u.stepMs = Math.max(1, Number(q.get("stepMs")) || 250);
       break;
     case "fail":
-      u.failNext = q.get("reason") ?? "installer: exit status 1: error: checksum mismatch";
+      if (q.get("always") === "1") u.failAlways = q.get("reason") ?? "";
+      else u.failNext = q.get("reason") ?? "installer: exit status 1: error: checksum mismatch";
+      break;
+    case "checkfail":
+      // Source.Latest's error for the next checks; no reason clears it.
+      u.checkError = q.get("reason") ?? "";
       break;
     default:
       json(res, 404, { error: "unknown update action" });

@@ -5315,6 +5315,8 @@ export class World {
     const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, untrusted: isUntrusted, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
+    // ConfirmError.Title is the command's own Title, not its DynamicTitle.
+    const title = daemonCommand(name)?.title ?? cmd.title;
     if (decl?.confirm) {
       // Command.Confirm: the daemon's template, with what it computes when asked from the entry.
       if (!confirmed && (computed.has("confirmIf") && cmd.confirmIf ? cmd.confirmIf(call, values) : true)) {
@@ -5324,16 +5326,16 @@ export class World {
         if (computed.has("confirmLabel") && typeof cmd.confirmLabel === "function") label = cmd.confirmLabel(call, values) || label;
         const bind: Record<string, string> = {};
         if (decl.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, message) : confirmDigest(message);
-        throw new ConfirmNeeded(name, cmd.title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind);
+        throw new ConfirmNeeded(name, title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind);
       }
     } else if (cmd.confirm && !confirmed && (cmd.confirmIf?.(call, values) ?? true)) {
       // No template: a plugin's command, or a question the daemon's own Run raises.
       const label = typeof cmd.confirmLabel === "function" ? cmd.confirmLabel(call, values) : cmd.confirmLabel;
       const message = cmd.confirm(call, values);
-      throw new ConfirmNeeded(name, cmd.title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, cmd.confirmTone ?? "");
+      throw new ConfirmNeeded(name, title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, cmd.confirmTone ?? "");
     }
     if (!confirmed && isUntrusted && asksPage(cmd.readOnly ?? false, cmd.args, decl, args)) {
-      throw new ConfirmNeeded(name, cmd.title, pageQuestion(name, cmd.args, decl, args, cmd.pageDetail?.(call, values) ?? ""), "Allow");
+      throw new ConfirmNeeded(name, title, pageQuestion(name, cmd.args, decl, args, cmd.pageDetail?.(call, values) ?? ""), "Allow");
     }
     // shortIDHint: a NotFound after an id too short to be a suffix says so.
     const hinted = (err: unknown): unknown => {
