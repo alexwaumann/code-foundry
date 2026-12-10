@@ -214,8 +214,9 @@ export interface SendOpts {
   /** A wake's header and JSON (origin WAKE: mock/wakeText.ts). */
   wake?: { title: string; json: string };
   /**
-   * A new thread's first message: written as sent when the thread is created (Create), it
-   * goes out once Claude answered the handshake (stream.go deliver, replyFirst).
+   * A new thread's first message: written as sent when the thread is created (Create's
+   * commit, before its setup runs, which neither refuses nor holds it), it goes out once
+   * Claude answered the handshake (stream.go deliver, replyFirst).
    */
   first?: boolean;
 }
@@ -2158,7 +2159,7 @@ export class MockThreadLogs {
       if (rv.by === "") throw new CommandError("unavailable", `failed precondition: thread ${id} is archived; a wake does not unarchive it`);
       throw new CommandError("unavailable", archivedRefusal(id, "message an archived thread it did not create"));
     }
-    if (f?.setupUnfinished && (origin !== MessageOrigin.USER || (f.settingUp && !f.setupBackground))) throw new CommandError("unavailable", setupRefusal(id, f, "sent to"));
+    if (!opts.first && f?.setupUnfinished && (origin !== MessageOrigin.USER || (f.settingUp && !f.setupBackground))) throw new CommandError("unavailable", setupRefusal(id, f, "sent to"));
     this.world.refuseTranscriptMissing(id);
     refuseSlashCommand(text, (name) => this.offersSlashCommand(id, name));
     let inline = 0;
@@ -2189,7 +2190,7 @@ export class MockThreadLogs {
     const seed = opts.compact ? "" : this.world.takeSeedPrefix(id);
     if (seed) value.seedPrefix = seed;
     if (origin === MessageOrigin.USER && !l.items.some((x) => x.payload?.case === "userMessage")) this.world.nameFromFirstMessage(id, trimSpace(composerText), trimSpace(text));
-    const held = this.world.heldBySetup(id, { text, attachments, composerText });
+    const held = !opts.first && this.world.heldBySetup(id, { text, attachments, composerText });
     // A timer's wake starting (or joining) a turn: its end needs attention (waiting_reminder.go).
     const timer = origin === MessageOrigin.WAKE && isTimerWake(opts.wake?.json ?? "");
     // stream_status.go sent: a message that is not a wake ends the wake limit.

@@ -405,22 +405,16 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
     }
   }
   const before = checkoutFacts(w);
-  const out = await w.newThread(undefined, args);
+  // Create's own fields are on the record it commits, in its first event.
+  const out = await w.newThread(undefined, args, { brief, labels, ...(ask.budgetUsd !== undefined ? { budgetUsd: ask.budgetUsd } : {}) });
   const id = (JSON.parse(out.resultJson) as { id: string }).id;
   const s = w.thread(id);
-  // Nothing to name a thread from without a message: it stays unnamed (provisional.go, the namer).
-  if (!s.name && !s.firstMessage && !s.setupHold?.first) {
-    s.nameIn = 0;
-    s.pendingName = "";
-    s.autoNamed = false;
-  }
   // A worktree-mode thread records its branch, as the store's placement does.
-  if (s.createdWorktree && !s.branch && s.projectId) s.branch = w.projects.get(s.projectId)?.worktrees.find((x) => x.path === s.worktreePath)?.branch ?? "";
-  s.brief = brief;
-  s.labels = labels;
-  if (ask.budgetUsd !== undefined) s.budgetUsd = ask.budgetUsd;
+  if (s.createdWorktree && !s.branch && s.projectId) {
+    s.branch = w.projects.get(s.projectId)?.worktrees.find((x) => x.path === s.worktreePath)?.branch ?? "";
+    if (s.branch) w.publishThread(s);
+  }
   if (requestId) st.requests.set(key, { id: s.id, at: Date.now() });
-  w.publishThread(s);
   // The creator's wake (setup_run.go): a subscription to the new thread, kept with its other wakes.
   if (ask.notify) notifyCreator(w, by, s.id, ask.notifyGroup, ask.notifyRepeat);
   const facts = ask.backgroundSetup ? noFacts() : placedFacts(w, s, before, false);

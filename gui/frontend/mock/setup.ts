@@ -184,6 +184,60 @@ export function setupDone(startedAt: Date, endedAt: Date, steps: readonly RanSte
   };
 }
 
+/** A setup and a step as the mock builds them: plain inits, never messages. */
+type PlainSetup = Exclude<SetupInit, { $typeName: string }>;
+type PlainStep = Exclude<StepInit, { $typeName: string }>;
+
+/** A step Create plans (setup_run.go setupSteps): pending until the run reaches it. */
+export type PlannedStep = Pick<PlainStep, "kind" | "projectId" | "projectName" | "ref">;
+
+/** Thread.setup as Create commits it (beginSetup): running, every planned step pending, the start step last. */
+export function setupPlanned(startedAt: Date, plan: readonly PlannedStep[], background: boolean): SetupInit {
+  return { phase: ThreadSetupPhase.RUNNING, startedAt: timestampFromDate(startedAt), error: "", background, steps: [...plan, { kind: START }].map((st) => ({ ...st, status: PENDING })) };
+}
+
+/** What the tracker does to a step: begin (a pending one runs), end (one that never ran took no time), drop. */
+export type StepEdit = { do: "begin" } | { do: "end"; status: ThreadSetupStepStatus; fields?: Partial<PlainStep> } | { do: "drop" };
+
+/** setup with the steps of kind (for project id) edited as Setup.edit does: a copy, each step its own. */
+export function setupStep(setup: SetupInit, kind: ThreadSetupStepKind, projectId: string, edit: StepEdit): SetupInit {
+  const now = timestampFromDate(new Date());
+  const mine = (st: PlainStep) => st.kind === kind && (st.projectId ?? "") === projectId;
+  const plain = setup as PlainSetup;
+  const steps = ((plain.steps ?? []) as PlainStep[]).filter((st) => !(edit.do === "drop" && mine(st))).map((st): PlainStep => {
+    if (!mine(st)) return { ...st };
+    if (edit.do === "drop") return { ...st };
+    if (edit.do === "begin") return st.status === PENDING ? { ...st, status: RUNNING, startedAt: now } : { ...st };
+    return { ...st, ...edit.fields, status: edit.status, startedAt: st.startedAt ?? now, endedAt: now };
+  });
+  return { ...plain, steps };
+}
+
+/** setup with every worktree step on branch (Setup.name's other half). */
+export function setupOnBranch(setup: SetupInit, branch: string): SetupInit {
+  const plain = setup as PlainSetup;
+  return { ...plain, steps: ((plain.steps ?? []) as PlainStep[]).map((st) => (st.kind === WORKTREE ? { ...st, branch } : { ...st })) };
+}
+
+/** Spawn's commit (Setup.done): the start step and the setup end now. */
+export function setupEnded(setup: SetupInit): SetupInit {
+  return { ...(setupStep(setup, START, "", { do: "end", status: DONE }) as PlainSetup), phase: ThreadSetupPhase.DONE, endedAt: timestampFromDate(new Date()) };
+}
+
+/**
+ * Setup.failed: each running step fails with why, else the first pending one, so the list
+ * shows where it stopped. ended false: only the step fails (setupTracker.worktreeFailed), as
+ * a waited setup's does before its thread goes.
+ */
+export function setupFailed(setup: SetupInit, why: string, ended = true): SetupInit {
+  const now = timestampFromDate(new Date());
+  const plain = setup as PlainSetup;
+  const steps = ((plain.steps ?? []) as PlainStep[]).map((st): PlainStep => (st.status === RUNNING ? { ...st, error: why, status: FAILED, startedAt: st.startedAt ?? now, endedAt: now } : { ...st }));
+  const first = steps.some((st) => st.status === FAILED) ? undefined : steps.find((st) => st.status === PENDING);
+  if (first) Object.assign(first, { error: why, status: FAILED, startedAt: now, endedAt: now });
+  return ended ? { ...plain, steps, phase: ThreadSetupPhase.FAILED, endedAt: now, error: why } : { ...plain, steps };
+}
+
 /** The script of a state; POST /__mock/thread/setup's refusal otherwise. */
 export function setupScript(state: string): SetupScript {
   const script = SETUP_SCRIPTS[state];
