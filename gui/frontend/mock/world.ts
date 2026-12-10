@@ -1005,6 +1005,7 @@ export class World {
   readonly memory = new MockMemory({
     publish: (v) => this.events.publish({ source: EventSource.MEMORY, event: { event: { case: "memory", value: v } } }),
     emit: (i) => this.emit(i),
+    thread: (id) => this.threads.get(id),
   });
   /** The bell's notifications (mock/notifications.ts); the EventService notification source. */
   readonly notifications = new MockNotifications({
