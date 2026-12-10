@@ -155,6 +155,35 @@ export function setupMessage(script: SetupScript, now: Date): SetupInit {
   };
 }
 
+/** A step of a setup that ran, as setupDone takes it: what it did and when. */
+export interface RanStep {
+  kind: ThreadSetupStepKind;
+  projectId?: string;
+  projectName?: string;
+  ref?: string;
+  branch?: string;
+  existing?: boolean;
+  startedAt: Date;
+  endedAt: Date;
+}
+
+/**
+ * Thread.setup of a thread whose setup ended with Claude started (spawn's commit,
+ * internal/store/thread/setup.go done): every Create records one, a thread that only starts
+ * Claude with just its start step. A fork, a resident thread and the seeded fixtures (made
+ * before setups were recorded) have none.
+ */
+export function setupDone(startedAt: Date, endedAt: Date, steps: readonly RanStep[], background: boolean): SetupInit {
+  return {
+    phase: ThreadSetupPhase.DONE,
+    startedAt: timestampFromDate(startedAt),
+    endedAt: timestampFromDate(endedAt),
+    error: "",
+    background,
+    steps: [...steps, { kind: START, startedAt: steps.at(-1)?.endedAt ?? startedAt, endedAt }].map(({ startedAt: s, endedAt: e, ...st }) => ({ ...st, status: DONE, startedAt: timestampFromDate(s), endedAt: timestampFromDate(e) })),
+  };
+}
+
 /** The script of a state; POST /__mock/thread/setup's refusal otherwise. */
 export function setupScript(state: string): SetupScript {
   const script = SETUP_SCRIPTS[state];

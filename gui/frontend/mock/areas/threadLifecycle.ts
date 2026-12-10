@@ -343,7 +343,23 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
       if (!ws) throw B.notFound(`workspace: not found: workspace "${ask.workspace}"`);
       args.workspace = ws.id;
     }
-    if (ask.projects.length > 0) args.projects = ask.projects.map((r) => projectId(r.split(":")[0] ?? "")).join(",");
+    if (ask.projects.length > 0) {
+      // placeRequest: each "<ref>[:<base>]", its base checked before the ref resolves; a project listed twice is refused.
+      const seen: string[] = [];
+      const items: string[] = [];
+      for (const item of ask.projects) {
+        const at = item.indexOf(":");
+        const ref = (at < 0 ? item : item.slice(0, at)).trim();
+        const base = at < 0 ? "" : item.slice(at + 1).trim();
+        if (!ref) continue;
+        if (base) w.checkBaseRef(base);
+        const id = projectId(ref);
+        if (seen.includes(id)) throw B.invalidArgument(`project ${ref} is listed twice`);
+        seen.push(id);
+        items.push(base ? `${id}:${base}` : id);
+      }
+      args.projects = items.join(",");
+    }
     const project = ask.project === "workspace" ? "workspace" : ask.project ? projectId(ask.project) : ask.worktree ? projectOfPath(ask.worktree) : "";
     if (ask.worktree && !project) throw B.precondition(`${ask.worktree} is not a worktree of a registered project (register it first)`);
     if (project) args.project = project;
@@ -947,6 +963,7 @@ export const commands: AreaCommands = (w) => {
     }),
     verb("thread.setup.retry", {
       when: hasThread,
+      pageDetail: () => "It runs the actions set to run when a thread's worktree is made.",
       run: (c, a) => {
         const s = msg(w, B.retrySetup(w, a.id ?? "", askingThread(c)));
         return out(result(`trying the setup of thread ${threadLabel(s)} again; thread wait follows it`, json(s)));
@@ -1218,6 +1235,7 @@ export const threadService: AreaService<typeof ThreadService> = (w) => ({
           ...(req.attachments.length > 0 ? { attachments: req.attachments.join(",") } : {}),
           ...(req.backgroundSetup ? { "background-setup": "true" } : {}),
           ...(req.draftJson ? { "draft-json": req.draftJson } : {}),
+          ...(req.newWorktree?.baseFromOrigin !== undefined ? { "base-from-origin": req.newWorktree.baseFromOrigin ? "yes" : "no" } : {}),
           focus: "false",
         },
       };

@@ -84,7 +84,7 @@ test("cmd+n: project picker, cmd+1, type, Enter starts a thread in a new worktre
   await expect(page.getByTestId("thread-user").first()).toContainText("Add a dark mode toggle", { timeout: 8000 });
   // The thread's row names its project and the new worktree's branch; it is the newest thread.
   await expect(created.getByTestId("row-project")).toHaveText("code-foundry");
-  await expect(created.getByTestId("row-branch")).toHaveText("cf/add-a-dark-mode");
+  await expect(created.getByTestId("row-branch")).toHaveText("chore/add-a-dark-mode");
   // Starting, it sits under Working; once idle it joins the idle threads (sorted by their
   // last activity, so where among them depends on what else just ran).
   await expect(created).toHaveAttribute("data-section", "idle", { timeout: 8000 });

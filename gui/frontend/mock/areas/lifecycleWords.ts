@@ -591,29 +591,32 @@ function withReportAndCost(msg: string, r: RemovedThread): string {
   return out;
 }
 
-/** removedReport: a removed thread as thread.reports' --json has it. */
+/** removedReport: a removed thread as thread.reports' --json has it (ThreadReport's omitempty fields left out when empty). */
 export function removedReport(r: RemovedThread): Record<string, unknown> {
   const at = ts(r.reportAt);
   const removedAt = ts(r.removedAt);
+  // reportDataJSON: the object as it is, a JSON string should it not parse.
   let data: unknown;
-  try {
-    data = r.reportData ? JSON.parse(r.reportData) : undefined;
-  } catch {
-    data = undefined;
+  if (r.reportData) {
+    try {
+      data = JSON.parse(r.reportData);
+    } catch {
+      data = r.reportData;
+    }
   }
   return {
     id: r.id,
     name: r.name,
     status: "removed",
     reportStatus: reportStatusName(r.reportStatus) || "none",
-    reportSummary: r.reportSummary,
+    ...(r.reportSummary ? { reportSummary: r.reportSummary } : {}),
     ...(data !== undefined ? { reportData: data } : {}),
     ...(at ? { reportAt: at.toISOString() } : {}),
     createdBy: r.createdBy,
     labels: [...r.labels],
     removed: true,
     ...(removedAt ? { removedAt: removedAt.toISOString() } : {}),
-    costUsd: r.costUsd,
+    ...(r.costUsd ? { costUsd: r.costUsd } : {}),
   };
 }
 

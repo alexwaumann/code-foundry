@@ -24,6 +24,7 @@ import {
   type ThreadPendingDetailSchema,
 } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { CommandError } from "../errors";
+import { goQuote } from "../invoke";
 import type { MockThread, World } from "../world";
 import { midTurn as midTurnOf } from "./lifecycleWords";
 
@@ -161,7 +162,7 @@ export interface Listed {
 /** The tombstones of the last day, oldest dropped. */
 export function tombstones(w: World): (RemovedInit & { removedAtMs: number; createdAt: Date; workspaceId: string; owner: string })[] {
   const cutoff = Date.now() - 24 * 3600_000;
-  for (const [id, r] of w.removedThreads) if (r.removedAtMs < cutoff) w.removedThreads.delete(id);
+  for (const [id, r] of w.removedThreads) if (r.removedAtMs <= cutoff) w.removedThreads.delete(id);
   return [...w.removedThreads.values()];
 }
 
@@ -393,6 +394,8 @@ export function fork(w: World, id: string, name: string, at: string): MockThread
     createdWorktree: s.createdWorktree,
     branch: s.branch,
     checkoutPaths: { ...s.checkoutPaths },
+    // A fork has no setup: it resumes the parent's conversation where the parent runs.
+    setup: null,
   });
   w.logs.fork(s.id, f.id, s.name || s.id, turn);
   return f;
@@ -590,19 +593,22 @@ function threadPullRequests(s: MockThread): string[] {
   return s.linkedPullRequests.map((l) => `${l.slug.toLowerCase()}#${String(l.number)}`);
 }
 
-/** ParsePullRequestTarget: owner/name#123 or a GitHub URL. */
+/** ParsePullRequestTarget (subscriptions_pr.go over prlink_manual.go's ParsePullRequestLink): owner/name#123 or a GitHub URL, lower-cased. */
 function parsePrTarget(pr: string): string {
-  const url = /^https?:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/.exec(pr);
-  const short = /^([^/\s#]+\/[^/\s#]+)#(\d+)$/.exec(pr);
-  const m = url ?? short;
-  if (!m || Number(m[2]) <= 0) throw invalidArgument(`"${pr}" is not a pull request (owner/name#123 or its URL)`);
-  return `${(m[1] ?? "").toLowerCase()}#${String(Number(m[2]))}`;
+  const t = pr.trim();
+  const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
+  const name = "([A-Za-z0-9._-]{1,100})";
+  const m = new RegExp(`^${owner}/${name}#([0-9]{1,9})$`).exec(t) ?? new RegExp(`^(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/pull/([0-9]{1,9})(?:[/?#].*)?$`).exec(t);
+  if (!m || m[2] === "." || m[2] === "..") throw invalidArgument(`${goQuote(t)} is not a GitHub pull request (want a https://github.com/owner/name/pull/123 URL or owner/name#123)`);
+  const n = Number(m[3]);
+  if (n <= 0) throw invalidArgument(`pull request number in ${goQuote(t)}`);
+  return `${(m[1] ?? "").toLowerCase()}/${(m[2] ?? "").toLowerCase()}#${String(n)}`;
 }
 
 /** snoozeTarget: a ref to owner/name#n, #n through the thread's pull requests. */
 function snoozeTarget(s: MockThread, pr: string): string {
   let num = pr.startsWith("#") ? pr.slice(1) : "";
-  const short = pr.startsWith("#") || /^\d+$/.test(pr);
+  const short = pr.startsWith("#") || /^[+-]?\d+$/.test(pr);
   if (!short) return parsePrTarget(pr);
   if (!num) num = pr;
   const n = Number(num);
@@ -958,6 +964,45 @@ function placementBranch(w: World, flag: string, gitIds: readonly string[]): { b
   return { branch: "", known: false };
 }
 
+/**
+ * The branch a new worktree gets (branchname.go: newBranchChoice, existingBranchChoice,
+ * composeBranch, pickBranch). `flag` is --branch: with a slash, or naming a branch one of
+ * the projects has (locally or on origin), it is the branch as typed; else its slug wins
+ * over the namer's. The mock's namer stand-in answers `named` (the prompt's slug) with no
+ * type, so a semantic branch is chore/<slug>; custom mode keeps its model-less shape
+ * (cf/<hint>). A generated branch that is taken gets -2..-9; nothing usable is cf/<id>.
+ */
+export function newBranchName(w: World, flag: string, named: string, id: string, projects: readonly { git?: boolean; worktrees: { branch: string }[]; branches?: string[]; id: string }[]): string {
+  flag = flag.trim();
+  const git = projects.filter((p) => p.git !== false);
+  const has = (b: string) => git.some((p) => p.worktrees.some((x) => x.branch === b) || (p.branches ?? []).includes(b) || w.listRefs(p.id).refs.includes(`origin/${b}`));
+  if (flag.includes("/")) {
+    if (flag.startsWith("-") || flag.length > 250 || /[\s\p{Cc}]/u.test(flag)) throw invalidArgument(`branch ${JSON.stringify(flag)}`);
+    return flag;
+  }
+  let hint = "";
+  if (flag) {
+    hint = slug(flag);
+    if (!hint) throw invalidArgument(`branch ${JSON.stringify(flag)} has no ASCII letters or digits to make a branch name from; type the whole branch with a slash (for example feat/${flag}) to use it as written`);
+    if (!/[\s\p{Cc}]/u.test(flag) && !flag.startsWith("-") && has(flag)) return flag;
+  }
+  const mode = w.settings.value("projects.branch_naming") || "semantic";
+  const s = hint || named;
+  let b = "";
+  if (mode === "custom") b = hint ? `cf/${hint}` : "";
+  else if (s && mode === "prefix") {
+    const prefix = (w.settings.value("projects.branch_prefix") || "").replace(/^[/ ]+|[/ ]+$/g, "");
+    b = prefix ? `${prefix}/${s}` : s;
+  } else if (s) b = `chore/${s}`;
+  if (!b) return `cf/${id}`;
+  if (hint) return b;
+  for (let i = 1; i <= 9; i++) {
+    const c = i > 1 ? `${b}-${String(i)}` : b;
+    if (!has(c)) return c;
+  }
+  return `cf/${id}`;
+}
+
 /** CheckPlacement (placement_check.go). */
 export function checkPlacement(w: World, refs: readonly string[], branch: string, checkoutMode: boolean): MessageInitShape<typeof CheckPlacementResponseSchema> {
   const ids: string[] = [];
@@ -1089,10 +1134,11 @@ export function reseed(w: World, id: string): { s: MockThread; stopped: boolean 
   s.epoch = Math.max(s.epoch, 1) + 1;
   let stopped = false;
   if (s.state === ThreadState.CONNECTED || s.state === ThreadState.STARTING) {
-    if (midTurnOf(msgOf(w, s)) !== "") {
+    // onReseed: pending, and Claude stops now unless something holds it (reseedHoldOf: starting, a turn, an open request).
+    if (s.state === ThreadState.STARTING || midTurnOf(msgOf(w, s)) !== "") {
       s.reseedPending = true;
     } else {
-      w.stopThread(s.id, "closed", 0);
+      w.stopThread(s.id, "reseed", 0);
       stopped = true;
     }
   }
