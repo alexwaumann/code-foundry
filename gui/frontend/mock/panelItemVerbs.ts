@@ -10,12 +10,17 @@
  * one of its checkouts for a diff, and a GitHub repository for a pull request (view.open.pr
  * --repo-slug with no thread, a tab of no thread as the Pull Requests page opens: the slug's
  * shape only; the daemon asks the gh store). It does not
- * read files, and of a diff only which files changed (to tell a file from a directory); of
+ * read files; a diff is compared as the daemon's diffCheck compares it (CompareWorktree over
+ * mock/files.ts), with its refusals and its warnings for paths with no changes; of
  * view.panel.file --edit's refusals only --note without --edit: they are Go's to test, as is
  * cleaning the note. A page's or diff's --title is cleaned and capped as there, and a diff's
  * params are the daemon's (commands_view_diff.go diffCheck).
  */
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { DiffSourceKind, DiffSourceSchema, type CompareWorktreeResponseSchema, type DiffSource } from "../src/gen/codefoundry/v1/project_pb";
+import { callerThread, givenArg } from "./invoke";
 import { plainLine } from "../src/lib/plainText";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
@@ -47,8 +52,6 @@ export interface ItemThread {
   githubSlug: string;
   /** The thread's other checkouts (a workspace's projects), each a project and its root. */
   checkouts?: { projectId: string; path: string }[];
-  /** A checkout's changed files, relative to its root; undefined when the mock has none for it. */
-  changed?: (root: string) => readonly string[] | undefined;
 }
 
 type Command = {
@@ -196,8 +199,18 @@ function alias(c: Command): Command {
   return { ...c, cmd: { ...c.cmd, name: c.cmd.name.replace("view.open.", "view.panel."), noPalette: true, description: `The old name of ${c.cmd.name}, kept for one stable release. ${c.cmd.description}` } };
 }
 
-/** The item verbs over `lookup`, opening their tabs through `place`. */
-export function panelItemCommands(lookup: (id: string) => ItemThread | undefined, place?: PlaceTab, pageShown?: (path: string, thread: string) => void): Command[] {
+/** A diff tab's side param as the source CompareWorktree is asked for (diffSource): undefined for its default. */
+function side(param: string | undefined, def: "merge-base" | "working"): DiffSource {
+  const v = param ?? def;
+  const kind = v === "working" ? DiffSourceKind.WORKING_TREE : v === "staged" ? DiffSourceKind.STAGED : v === "merge-base" ? DiffSourceKind.MERGE_BASE : DiffSourceKind.REF;
+  return create(DiffSourceSchema, { kind, ref: kind === DiffSourceKind.REF ? v.replace(/^ref:/, "") : "" });
+}
+
+/** ProjectService.CompareWorktree as view.open.diff asks it (mock/files.ts MockFiles.compare). */
+export type CompareFn = (projectId: string, root: string, base: DiffSource, head: DiffSource, paths: string[]) => MessageInitShape<typeof CompareWorktreeResponseSchema>;
+
+/** The item verbs over `lookup`, opening their tabs through `place`; a diff is compared with `compare`. */
+export function panelItemCommands(lookup: (id: string) => ItemThread | undefined, place?: PlaceTab, pageShown?: (path: string, thread: string) => void, compare?: CompareFn): Command[] {
   const when = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId);
   const show = (ctx: UiContext | undefined, args: Record<string, string>, kind: string, params: (t: ItemThread, id: string) => Record<string, string>): string => {
     const id = args.thread || ctx?.activeThreadId || "";
@@ -303,37 +316,67 @@ export function panelItemCommands(lookup: (id: string) => ItemThread | undefined
         ],
       },
       when,
-      run: (ctx, args) =>
-        show(ctx, args, "diff", (t, id) => {
+      run: (ctx, args) => {
+        // Like the daemon's runPanelDiff: a tab of the thread's own names the thread that asked.
+        const id = args.thread || ctx?.activeThreadId || "";
+        const caller = callerThread(ctx);
+        const asker = !ctx?.activeView && caller ? caller : id;
+        let warnings: string[] = [];
+        const message = show(ctx, args, "diff", (t) => {
           if (!t.projectId) throw new CommandError("unavailable", `thread ${id} runs in no project worktree`);
-          if (args.scope !== undefined && (args.base || args.head)) throw new CommandError("invalid", "says the same as --base and --head: give one or the other");
+          // diffSources: --scope given (default or not) says the same as --base and --head.
+          if (givenArg(ctx, "scope") && (args.base || args.head)) throw new CommandError("invalid", "says the same as --base and --head: give one or the other");
           const base = diffSource(args.base, "merge-base");
           const head = args.scope === "branch" ? "ref:HEAD" : diffSource(args.head, "working");
           const c = diffCheckout(t, id, (args.path ?? "").split("\n").filter(Boolean));
           const title = tabTitle(args);
           const hide = (args.hide ?? "").split("\n").filter(Boolean);
           for (const h of hide) if (!DIFF_HIDES.includes(h)) throw new CommandError("invalid", `want ${DIFF_HIDES.join(" or ")}, got ${JSON.stringify(h)}`);
-          // One changed file is picked in the whole list; anything else (a directory, several) narrows it.
-          const changed = t.changed?.(c.root);
+          // diffCheck: the comparison the tab would show, refused when it shows nothing.
+          const m = compare?.(c.project, c.root, side(base, "merge-base"), side(head, "working"), c.rels);
+          const listed: string[] = [];
+          warnings = [];
+          if (m) {
+            const branch = args.scope === "branch";
+            const what = c.rels.length === 0 ? "this checkout" : c.rels.join(", ");
+            if (m.error) throw new ConnectError(`cannot compare: ${m.error}`, Code.FailedPrecondition);
+            if (branch && !m.baseRef) throw new ConnectError(`cannot diff ${what} (branch): the worktree has no base branch to compare with`, Code.FailedPrecondition);
+            if (branch && !m.mergeBase) throw new ConnectError(`cannot diff ${what} (branch): HEAD has no merge base with ${m.baseRef ?? ""}`, Code.FailedPrecondition);
+            const [b, h] = [m.base?.label ?? "", m.head?.label ?? ""];
+            if ((m.files ?? []).length === 0) {
+              if (c.rels.length === 0) throw new ConnectError(`nothing differs between ${b} and ${h} in thread ${id}'s checkout`, Code.FailedPrecondition);
+              if (c.rels.length > 1) throw new ConnectError(`none of ${c.rels.join(", ")} has changes in thread ${id}'s worktree (${b} against ${h})`, Code.FailedPrecondition);
+              const against = branch ? "the last commit" : m.head?.kind === DiffSourceKind.WORKING_TREE ? "the file on disk" : h;
+              throw new ConnectError(`${c.rels[0] ?? ""} has no changes in thread ${id}'s worktree (${b} against ${against})`, Code.FailedPrecondition);
+            }
+            for (const rel of c.rels) {
+              if ((m.unmatchedPaths ?? []).includes(rel)) warnings.push(`${rel} has no changes here (${b} against ${h}), so it is not listed`);
+              else listed.push(rel);
+            }
+          } else listed.push(...c.rels);
+          // One file stays in the whole list; anything else narrows it.
           const [only] = c.rels;
-          const one = c.rels.length === 1 && only !== undefined && (!changed || changed.includes(only)) ? only : undefined;
-          const paths = one === undefined && c.rels.length > 0 ? c.rels.join("\n") : "";
-          // Like the daemon: anything but choosing a file gets a tab of its own, the checkout's being the user's.
-          const framed = args.base !== undefined || args.head !== undefined || args.scope !== undefined || title || args.note || hide.length > 0 || paths;
+          const file = c.rels.length === 1 && only !== undefined ? (m ? (m.files ?? []).find((f) => f.path === only) : { path: only, oldPath: "" }) : undefined;
+          const paths = file === undefined && c.rels.length > 0 ? listed.join("\n") : "";
+          // Anything but choosing a file is the thread's, in a tab of its own: the checkout's is the user's.
+          const framed = givenArg(ctx, "base") || givenArg(ctx, "head") || givenArg(ctx, "scope") || title || args.note || hide.length > 0 || paths;
           return {
             project: c.project,
             worktree: c.root,
             ...(c.root === t.worktreePath ? { own: "1" } : {}),
-            ...(framed ? { thread: id } : {}),
+            ...(framed ? { thread: asker } : {}),
             ...(base ? { base } : {}),
             ...(head ? { head } : {}),
-            ...(one !== undefined ? { path: one } : {}),
+            ...(file ? { path: only ?? "" } : {}),
+            ...(file?.oldPath ? { oldPath: file.oldPath } : {}),
             ...(paths ? { paths } : {}),
             ...(title ? { title } : {}),
             ...(args.note ? { note: args.note } : {}),
             ...(hide.length > 0 ? { hide: hide.join(",") } : {}),
           };
-        }),
+        });
+        return Promise.resolve({ message, resultJson: "", ...(warnings.length > 0 ? { warnings } : {}) });
+      },
     },
     {
       cmd: {

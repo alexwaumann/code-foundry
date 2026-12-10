@@ -1,0 +1,390 @@
+/**
+ * view.inline's static page checks, as the daemon runs them on the page it showed
+ * (internal/command commands_view_inline.go pageChecks and pageListChecks, with
+ * commands_view_inline_arbitrary.go, _classes.go and _scan.go): what a page the model wrote
+ * misses or gets wrong, said back at once. The class set is read from the /cf/ui.css the
+ * daemon serves (internal/pagelib/dist), as pagelib.UIClass reads it.
+ */
+import { readFileSync } from "node:fs";
+
+const THEME_CSS = "/cf/theme.css";
+const BRIDGE = "/cf/bridge.js";
+const JSX = "/cf/jsx.js";
+const TAILWIND = "/cf/tailwind.js";
+const UI_CSS = "/cf/ui.css";
+
+export const WARN_NO_THEME_CSS =
+  "page does not link /cf/theme.css, so it will not follow the user's theme; add " +
+  `<link rel="stylesheet" href="/cf/theme.css"> and use --cf-* variables (--cf-surface, --cf-text, ` +
+  "--cf-text-muted, --cf-accent, --cf-border, …), not fixed colors or prefers-color-scheme";
+export const WARN_NO_RESIZE =
+  "page does not load /cf/bridge.js, so its card keeps the default height; add " +
+  `<script src="/cf/bridge.js"></script>` +
+  " (it sizes the card); the code-foundry-pages skill says how pages are made";
+export const WARN_NO_BRIDGE = "page uses cf.* but does not load /cf/bridge.js, so window.cf is undefined; add " + `<script src="/cf/bridge.js"></script> before your own scripts`;
+const WARN_POLLING =
+  "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.on(source, fn) for live data " +
+  "(thread-list, thread, gh, settings, …) and re-run a read only inside its callback; a timer that only redraws " +
+  "(a clock, relative times) or refreshes a cf.fetch is fine";
+const WARN_CONFIRM = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " + "(merging a PR, archiving a busy thread); remove it";
+const WARN_RESERVED_ARG = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " + "verb needs it (yes is refused)";
+const WARN_NO_JSX_LOADER =
+  "page has text/tsx, text/jsx or text/babel scripts, or imports react, @cf/ui or @cf/icons, " +
+  "but does not load /cf/jsx.js, so none of it runs; add " +
+  `<script src="/cf/jsx.js"></script>` +
+  " in <head>, " +
+  'before any module script, and put the code in <script type="text/tsx">';
+const WARN_NO_UI_CSS = "page imports @cf/ui but does not link /cf/ui.css, so the components are unstyled; add " + `<link rel="stylesheet" href="/cf/ui.css">` + " after /cf/theme.css";
+const WARN_CDN = "page loads React, Babel or Tailwind from the internet: use the app's own, /cf/jsx.js (React, @cf/ui, " + "@cf/icons, TSX) and /cf/tailwind.js, which work offline and match the app";
+const WARN_ARBITRARY_CLASS =
+  "page uses Tailwind arbitrary values (classes like min-h-[420px]) without /cf/tailwind.js, and " +
+  "/cf/ui.css has none, so they do nothing; use the scale (sizes go in 4px steps: min-h-112 is 448px, max-h-96 is 384px), " +
+  `a style attribute, or add <script src="/cf/tailwind.js"></script>`;
+const WARN_UNKNOWN_CLASS =
+  "page uses classes /cf/ui.css does not have, so they do nothing: %s. /cf/ui.css is a fixed set, " +
+  "not all of Tailwind: layout, spacing, sizes on the 4px scale, the type roles, rounded-*, the cf colors " +
+  "(bg-, text-, border- and hover:bg-cf-surface-raised, text-cf-text-muted, bg-cf-error-surface…); use one of those, " +
+  `a style attribute or a rule in the page's own <style>, or add <script src="/cf/tailwind.js"></script> for any utility`;
+/** WarnShownBefore, with the earlier card's item id for %s. */
+export const WARN_SHOWN_BEFORE =
+  "this page was already shown in this thread (%s), and that card reloaded with your edit: " + "this second card runs the page again; after an edit, do not run view.inline for the same file";
+
+const bridgeCall = /\bcf\.(run|on|ready|storage|thread)\b/;
+const confirmCall = /(?:^|[^\w.$]|window\.)confirm\s*\(/;
+const reservedArg = /cf\.run\(\s*[^,)]+,\s*\{(?:[^}]*?[,\s])?(?:"(?:yes|force)"|'(?:yes|force)'|yes|force)\s*:/;
+const timerCall = /\bset(Interval|Timeout)\s*\(/g;
+const jsxScript = /<script[^>]*\btype\s*=\s*["']?text\/(tsx|jsx|babel)\b/i;
+const libImport = /\bfrom\s*["'](react|react-dom|react-dom\/client|@cf\/ui|@cf\/icons)["']/;
+const uiImport = /["'](@cf\/ui|\/cf\/ui\.js)["']/;
+const cdnLib = /src\s*=\s*["']https?:\/\/[^"']*(react|babel|tailwind)/i;
+const plainCall = /\b([A-Za-z_$][\w$]*)\s*\(/g;
+
+/** How far pollsCfRun reads a timer's arguments, or a function's head, when its brackets do not close. */
+const TIMER_REACH = 400;
+/** How many unknown classes the warning names before "…". */
+const UNKNOWN_CLASS_MAX = 8;
+
+interface Page {
+  text: string;
+  hasBridge: boolean;
+  app: boolean;
+}
+
+/** skipJS: past a string, template or comment at s[i], or i. */
+function skipJS(s: string, i: number): number {
+  const c = s[i];
+  if (c === '"' || c === "'" || c === "`") {
+    for (let j = i + 1; j < s.length; j++) {
+      if (s[j] === "\\") j++;
+      else if (s[j] === c) return j + 1;
+      else if (s[j] === "\n" && c !== "`") return j + 1;
+    }
+    return s.length;
+  }
+  if (c === "/" && s[i + 1] === "/") {
+    const j = s.indexOf("\n", i);
+    return j >= 0 ? j + 1 : s.length;
+  }
+  if (c === "/" && s[i + 1] === "*") {
+    const j = s.indexOf("*/", i + 2);
+    return j >= 0 ? j + 2 : s.length;
+  }
+  return i;
+}
+
+/** closeOf: the index of the bracket closing s[open], or -1. */
+function closeOf(s: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < s.length; ) {
+    const j = skipJS(s, i);
+    if (j !== i) {
+      i = j;
+      continue;
+    }
+    const c = s[i];
+    if (c === "(" || c === "{" || c === "[") depth++;
+    else if (c === ")" || c === "}" || c === "]") {
+      depth--;
+      if (depth === 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+const isIdent = (c: string | undefined) => c !== undefined && /[\w$]/.test(c);
+
+function identBefore(s: string, end: number): string {
+  let e = end;
+  while (e > 0 && (s[e - 1] === " " || s[e - 1] === "\t")) e--;
+  let start = e;
+  while (start > 0 && isIdent(s[start - 1])) start--;
+  return s.slice(start, e);
+}
+
+function timerCallbackName(raw: string): string {
+  const args = raw.trim();
+  let i = 0;
+  while (i < args.length && isIdent(args[i])) i++;
+  if (i === 0 || /[0-9]/.test(args[0] ?? "")) return "";
+  const rest = args.slice(i).trim();
+  return rest === "" || rest.startsWith(",") ? args.slice(0, i) : "";
+}
+
+function definitionOf(text: string, name: string): string {
+  const q = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = new RegExp(`\\bfunction\\s*\\*?\\s*${q}\\s*\\(|(?:^|[^\\w$.])${q}\\s*=[^=>]`).exec(text);
+  if (!m) return "";
+  const start = m.index;
+  const end0 = m.index + m[0].length;
+  if (m[0].endsWith("(")) {
+    const params = closeOf(text, end0 - 1);
+    if (params < 0) return "";
+    const open = text.indexOf("{", params);
+    if (open >= 0) {
+      const end = closeOf(text, open);
+      if (end >= 0) return text.slice(start, end + 1);
+    }
+    return text.slice(start, Math.min(text.length, params + TIMER_REACH));
+  }
+  for (let i = end0 - 1; i < text.length; ) {
+    const j = skipJS(text, i);
+    if (j !== i) {
+      i = j;
+      continue;
+    }
+    const c = text[i];
+    if (c === "(" || c === "[") {
+      const end = closeOf(text, i);
+      if (end < 0) return text.slice(start, Math.min(text.length, i + TIMER_REACH));
+      i = end + 1;
+      continue;
+    }
+    if (c === "{") {
+      const end = closeOf(text, i);
+      return end >= 0 ? text.slice(start, end + 1) : text.slice(start, Math.min(text.length, i + TIMER_REACH));
+    }
+    if (c === ";" || c === "<") return text.slice(start, i);
+    if (c === "\n") {
+      const prev = text.slice(start, i).replace(/[ \t]+$/, "");
+      if (!prev.endsWith("=>") && !prev.endsWith("=")) return text.slice(start, i);
+    }
+    i++;
+  }
+  return text.slice(start);
+}
+
+function callsCfRun(text: string, code: string, depth: number): boolean {
+  if (code.includes("cf.run(")) return true;
+  if (depth === 0) return false;
+  for (const m of code.matchAll(plainCall)) {
+    if (m.index > 0 && code[m.index - 1] === ".") continue;
+    const def = definitionOf(text, m[1] ?? "");
+    if (def !== "" && callsCfRun(text, def, depth - 1)) return true;
+  }
+  return false;
+}
+
+function pollsCfRun(text: string): boolean {
+  if (!text.includes("cf.run(")) return false;
+  for (const m of text.matchAll(timerCall)) {
+    const open = m.index + m[0].length - 1;
+    let end = closeOf(text, open);
+    if (end < 0) end = Math.min(text.length, m.index + m[0].length + TIMER_REACH);
+    let args = text.slice(open + 1, end);
+    const name = timerCallbackName(args);
+    if (name !== "") args = definitionOf(text, name);
+    if (callsCfRun(text, args, 2)) return true;
+  }
+  return false;
+}
+
+const appPage = (text: string) => bridgeCall.test(text) || uiImport.test(text) || text.includes(UI_CSS) || text.includes("var(--cf-");
+
+const classAttr = /\bclass(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(?:cn\()?["'`]([^"'`]*))/g;
+
+function firstArbitraryClass(text: string): string {
+  for (const m of text.matchAll(classAttr)) {
+    for (const c of fields((m[1] ?? "") + (m[2] ?? "") + (m[3] ?? ""))) {
+      const i = c.indexOf("[");
+      if (i >= 0 && c.indexOf("]", i) > i) return c;
+    }
+  }
+  return "";
+}
+
+const fields = (s: string) => s.split(/\s+/).filter(Boolean);
+
+/** pagelib.CSSClasses: the class names css's selectors name, unescaped. */
+function cssClasses(css: string): Set<string> {
+  const out = new Set<string>();
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] !== ".") continue;
+    const [name, end] = cssIdent(css, i + 1);
+    if (name !== "") out.add(name);
+    i = end - 1;
+  }
+  return out;
+}
+
+function cssIdent(s: string, from: number): [string, number] {
+  let b = "";
+  let i = from;
+  while (i < s.length) {
+    const c = s[i] ?? "";
+    if (c === "\\" && i + 1 < s.length) {
+      let j = i + 1;
+      while (j < s.length && j - i <= 6 && /[0-9a-fA-F]/.test(s[j] ?? "")) j++;
+      if (j > i + 1) {
+        b += String.fromCodePoint(parseInt(s.slice(i + 1, j), 16));
+        if (s[j] === " ") j++;
+        i = j;
+        continue;
+      }
+      b += s[i + 1] ?? "";
+      i += 2;
+    } else if (/[-_0-9a-zA-Z]/.test(c) || c.charCodeAt(0) >= 0x80) {
+      b += c;
+      i++;
+    } else return [b, i];
+  }
+  return [b, i];
+}
+
+let uiClasses: Set<string> | undefined;
+function uiClass(name: string): boolean {
+  uiClasses ??= cssClasses(readFileSync(new URL("../../../internal/pagelib/dist/ui.css", import.meta.url), "utf8"));
+  return uiClasses.has(name);
+}
+
+const quotedClass = /\bclass(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+const exprClass = /\bclass(?:Name)?\s*=\s*\{/g;
+const hookClass = /(?:getElementsByClassName|classList\.contains)\(\s*["']([^"']+)["']/g;
+const classToken = /^-?[A-Za-z_][A-Za-z0-9_:/.%@-]*!?$/;
+const classCall = new Set(["cn", "clsx", "cx", "classNames", "classnames", "twMerge", "twJoin"]);
+
+function templateText(lit: string): string[] {
+  const out: string[] = [];
+  let rest = lit;
+  for (;;) {
+    const i = rest.indexOf("${");
+    if (i < 0) return [...out, rest];
+    out.push(rest.slice(0, i));
+    const end = closeOf(rest, i + 1);
+    if (end < 0) return out;
+    rest = rest.slice(end + 1);
+  }
+}
+
+function templateExprs(lit: string): string[] {
+  const out: string[] = [];
+  let rest = lit;
+  for (;;) {
+    const i = rest.indexOf("${");
+    if (i < 0) return out;
+    const end = closeOf(rest, i + 1);
+    if (end < 0) return out;
+    out.push(rest.slice(i + 2, end));
+    rest = rest.slice(end + 1);
+  }
+}
+
+function compared(expr: string, start: number, end: number): boolean {
+  const before = expr.slice(0, start).replace(/[ \t\n]+$/, "");
+  const after = expr.slice(end).replace(/^[ \t\n]+/, "");
+  return before.endsWith("==") || before.endsWith("!=") || after.startsWith("==") || after.startsWith("!=");
+}
+
+function classStrings(expr: string): string[] {
+  const out: string[] = [];
+  const stack = [true];
+  const top = () => stack[stack.length - 1] ?? true;
+  for (let i = 0; i < expr.length; ) {
+    const c = expr[i];
+    if (c === "(") {
+      const name = identBefore(expr, i);
+      stack.push((name === "" && top()) || classCall.has(name));
+      i++;
+      continue;
+    }
+    if (c === "[") {
+      stack.push(false);
+      i++;
+      continue;
+    }
+    if (c === "{") {
+      stack.push(top());
+      i++;
+      continue;
+    }
+    if (c === ")" || c === "]" || c === "}") {
+      if (stack.length > 1) stack.pop();
+      i++;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      const end = skipJS(expr, i);
+      const lit = expr.slice(i + 1, Math.max(i + 1, end - 1));
+      if (top() && !compared(expr, i, end)) {
+        if (c === "`") out.push(...templateText(lit));
+        else out.push(lit);
+      }
+      if (c === "`") for (const e of templateExprs(lit)) out.push(...classStrings(e));
+      i = end;
+      continue;
+    }
+    const j = skipJS(expr, i);
+    i = j !== i ? j : i + 1;
+  }
+  return out;
+}
+
+function pageClasses(text: string): string[] {
+  const found: { i: number; text: string }[] = [];
+  for (const m of text.matchAll(quotedClass)) found.push({ i: m.index, text: templateText(m[1] ?? m[2] ?? "").join(" ") });
+  for (const m of text.matchAll(exprClass)) {
+    const open = m.index + m[0].length - 1;
+    const end = closeOf(text, open);
+    if (end < 0) continue;
+    for (const s of classStrings(text.slice(open + 1, end))) found.push({ i: m.index, text: s });
+  }
+  // A stable sort, as Go's SortStableFunc.
+  found.sort((a, b) => a.i - b.i);
+  return found.flatMap((f) => fields(f.text).filter((c) => classToken.test(c)));
+}
+
+function unknownClasses(p: Page): string[] {
+  if (!p.text.includes(UI_CSS) || p.text.includes(TAILWIND)) return [];
+  const own = cssClasses(p.text);
+  for (const m of p.text.matchAll(hookClass)) for (const c of fields(m[1] ?? "")) own.add(c);
+  const out: string[] = [];
+  for (const c of pageClasses(p.text)) {
+    if (/[[\]]/.test(c) || own.has(c) || uiClass(c) || out.includes(c)) continue;
+    if (out.length === UNKNOWN_CLASS_MAX) return [...out, "…"];
+    out.push(c);
+  }
+  return out;
+}
+
+const pageChecks: [string, (p: Page) => boolean][] = [
+  [WARN_NO_THEME_CSS, (p) => p.app && !p.text.includes(THEME_CSS)],
+  [WARN_NO_RESIZE, (p) => !p.hasBridge && !p.text.includes("cf:resize") && !bridgeCall.test(p.text)],
+  [WARN_NO_BRIDGE, (p) => !p.hasBridge && bridgeCall.test(p.text)],
+  [WARN_NO_JSX_LOADER, (p) => !p.text.includes(JSX) && (jsxScript.test(p.text) || (libImport.test(p.text) && !p.text.includes('type="importmap"')))],
+  [WARN_NO_UI_CSS, (p) => uiImport.test(p.text) && !p.text.includes(UI_CSS)],
+  [WARN_CDN, (p) => cdnLib.test(p.text)],
+  [WARN_POLLING, (p) => pollsCfRun(p.text)],
+  [WARN_CONFIRM, (p) => confirmCall.test(p.text)],
+  [WARN_RESERVED_ARG, (p) => reservedArg.test(p.text)],
+  // commands_view_inline_arbitrary.go's init appends it.
+  [WARN_ARBITRARY_CLASS, (p) => !p.text.includes(TAILWIND) && firstArbitraryClass(p.text) !== ""],
+];
+
+/** pageWarnings over a page's text: pageChecks' warnings in order, then the class list's. */
+export function pageWarnings(text: string): string[] {
+  const p: Page = { text, hasBridge: text.includes(BRIDGE), app: appPage(text) };
+  const out = pageChecks.filter(([, warn]) => warn(p)).map(([w]) => w);
+  const names = unknownClasses(p);
+  if (names.length > 0) out.push(WARN_UNKNOWN_CLASS.replace("%s", names.join(", ")));
+  return out;
+}

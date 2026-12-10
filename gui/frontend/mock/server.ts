@@ -298,13 +298,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
-import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
-import { durationFromMs, timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
+import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { FilesystemService } from "../src/gen/codefoundry/v1/filesystem_pb";
-import { PageAccessSchema, PageService } from "../src/gen/codefoundry/v1/page_pb";
+import { PageService } from "../src/gen/codefoundry/v1/page_pb";
 import { GhService } from "../src/gen/codefoundry/v1/gh_pb";
 import { HealthService } from "../src/gen/codefoundry/v1/health_pb";
 import { ProjectService } from "../src/gen/codefoundry/v1/project_pb";
@@ -328,22 +328,19 @@ import { OP_KIND_OF } from "./gitops";
 import { groups as settingsGroups, SettingsValidation } from "./settings";
 import { type UpdateEventInit } from "./update";
 import { MockFiles, WELCOME_PAGE } from "./files";
-import { serveMedia } from "./media";
+import { notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
-import { frameTag, navigated } from "./frame";
-import { insertInHead, mockPaintTag, mockThemeJson, publishMockTheme, resetMockTheme, themeRoute } from "./theme";
-import { bridgeRoute, holdWait, mockWaits, resetWaits } from "./bridge";
-import { pagelibRoute } from "./pagelib";
+import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
+import { holdWait, mockWaits, resetWaits } from "./bridge";
 import { serveTunnel } from "./tunnel";
 import { areaService } from "./areas";
-import { completionCalls, listDirectories, listSkills, resetCompletion, searchFiles, setMockFiles } from "./filesystem";
+import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setMockFiles } from "./filesystem";
 import { resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
-import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting, suggestIncludeIgnored } from "./includeIgnored";
+import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting } from "./includeIgnored";
 import { createProject, listPublishOwners } from "./create";
 import { ghEvent } from "./github";
-import { prDetailCall } from "./prDetail";
 import { retiredUsage } from "./usage";
 import { ageMcp, keepMcpServers, reconnectMcp, refreshMcp } from "./mcp";
 import { pageStorageOf, resetPageStorage, setPageStorage } from "./pageStorage";
@@ -367,17 +364,15 @@ const mockFiles = new MockFiles((path) => {
   if (!d) return undefined;
   return { projectId: d.projectId ?? "", baseRef: d.baseRef, files: (d.files ?? []).map((f) => ({ path: f.path ?? "", status: f.status ?? "", oldPath: f.oldPath, binary: f.binary, uncommitted: f.uncommitted })) };
 });
-world.exportDisk = mockFiles;
+world.files = mockFiles;
+// A preview's scope is the deepest registered checkout holding the file; folders are the mock tree's too.
+mockFiles.checkouts = () => [...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]);
+mockFiles.folderAt = (abs) => folderExists(abs);
+setFileAt((abs) => mockFiles.kindAt(abs) === "file");
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
 world.pages.world = {
-  resolve: (path) => {
-    try {
-      const r = mockFiles.readWithLink("", path, 1n);
-      return r.notFound || r.isDir ? undefined : (r.realPath ?? r.resolvedPath ?? path);
-    } catch {
-      return undefined;
-    }
-  },
+  resolve: (path) => mockFiles.realOf(path),
+  kindAt: (path) => mockFiles.kindAt(path),
   shownBy: (abs) => world.logs.shownBy(abs),
   threadExists: (id) => world.threads.has(id),
 };
@@ -449,11 +444,6 @@ async function* attach(id: string, signal: AbortSignal): AsyncGenerator<AttachEv
   }
 }
 
-/** GitHub slugs of the mock's registered projects (what the real daemon tracks). */
-function trackedSlugs(): string[] {
-  return [...world.projects.values()].map((r) => r.githubSlug.toLowerCase()).filter(Boolean).sort();
-}
-
 function routes(router: ConnectRouter): void {
   router.service(HealthService, areaService(HealthService, world, {
     ping: () => ({ pid: process.pid, version: "mock", uptime: durationFromMs(Date.now() - world.startedAt) }),
@@ -511,15 +501,6 @@ function routes(router: ConnectRouter): void {
       return { project: world.projectMsg(project) };
     },
     listPublishOwners: () => listPublishOwners(),
-    getWorktreeDetail: (req) => {
-      const detail = world.gh.getWorktreeDetail(req.projectId, req.path);
-      if (!detail) throw new ConnectError(`worktree ${req.path} not found`, Code.NotFound);
-      return { detail };
-    },
-    compareWorktree: (req) => mockFiles.compare(req.path, req.base, req.head),
-    getWorktreeCompareFile: (req) => mockFiles.compareFile(req.path, req.base, req.head, req.file, req.oldPath),
-    listCompareCommits: (req) => mockFiles.compareCommits(req.path),
-    getCompareCommit: (req) => mockFiles.compareCommitBody(req.path, req.sha),
     // Like the daemon: the snapshot first, then what changes.
     watch: (_req, ctx) =>
       tracked("ProjectService/Watch", world.projectEvents.subscribe(ctx.signal, [{ event: { case: "snapshot", value: { projects: world.projectsInOrder().map((r) => world.projectMsg(r)) } } }])),
@@ -537,71 +518,24 @@ function routes(router: ConnectRouter): void {
         "FilesystemService/SearchText",
         searchText(world.projects, req, splitIncludeSetting(world.settings.value("files.include_ignored")), (abs) => mockFiles.textOf(abs), ctx.signal),
       ),
-    suggestIncludeIgnored: (req) => {
-      const p = world.projects.get(req.projectId);
-      if (req.projectId === "") throw new ConnectError("project_id is required", Code.InvalidArgument);
-      if (!p) throw new ConnectError(`project ${req.projectId} not found`, Code.NotFound);
-      const effective = [...splitIncludeSetting(world.settings.value("files.include_ignored")), ...(p.includeIgnored ?? [])];
-      return suggestIncludeIgnored(p.id, p.git !== false, effective, req.text, req.limit);
-    },
-    readFile: (req) => mockFiles.readWithLink(req.baseDir, req.path, req.maxBytes, req.tail),
-    writeFile: (req) => mockFiles.writeFile(req),
-    // With who owns the page and the user's answer (mock/pages.ts).
-    previewFile: (req) => {
-      const r = mockFiles.previewFile(req.baseDir, req.path);
-      return { ...r, page: create(PageAccessSchema, world.pages.previewPage(mockFiles.readFile(req.baseDir, req.path, 1n).resolvedPath ?? req.path)) };
-    },
-    streamFile: (req) => mockFiles.streamFile(req.baseDir, req.path),
   }));
 
-  // Who owns a page and the user's answer; storage and fetch for a page no thread owns (mock/pages.ts).
+  // A page no thread owns fetches only once the user allowed it; the rest is the files area's (mock/areas/files.ts).
   router.service(PageService, areaService(PageService, world, {
-    getPage: (req) => world.pages.getPage(req.path),
-    pageStorage: (req) => world.pages.pageStorage(req.path),
-    setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),
     proxyFetch: (req, ctx) => (world.pages.checkFetch(req.path), mockProxyFetch(req, ctx.signal)),
-    checkPage: (req) => world.pages.checkPage(req.path),
   }));
-  router.service(GhService, areaService(GhService, world, {
-    getViewer: () => ({ viewer: world.gh.dashboard.viewer, authenticated: world.gh.authenticated, fetchedAt: world.gh.dashboard.fetchedAt }),
-    getDashboard: () => world.gh.getDashboard(trackedSlugs()),
-    getRepoActivity: (req) => world.gh.getRepoActivity(req.repoSlug.toLowerCase()),
-    getBranchPullRequests: (req) => {
-      if (!req.headRef) throw new ConnectError("head_ref is required", Code.InvalidArgument);
-      return world.gh.getBranchPullRequests(req.repoSlug.toLowerCase(), req.headRef);
-    },
-    getBranchesPullRequests: (req) => {
-      for (const b of req.branches) {
-        if (!b.headRef) throw new ConnectError("head_ref is required", Code.InvalidArgument);
-      }
-      return world.gh.getBranchesPullRequests(req.branches);
-    },
-    getPullRequestDetail: (req) => world.gh.prDetails.delayed(() => prDetailCall(() => ({ detail: world.gh.prDetails.get(req.repoSlug, req.number, req.refresh) }))),
-    listReviewerCandidates: (req) => prDetailCall(() => world.gh.prDetails.listCandidates(req.repoSlug, req.number, req.query)),
-    setReviewRequest: (req) =>
-      prDetailCall(() => ({ requested: world.gh.prDetails.setReviewRequest(req.repoSlug, req.number, req.login, req.kind, req.requested) })),
-    revertPullRequest: (req) => prDetailCall(() => world.gh.prDetails.revert(req.repoSlug, req.number)),
-    mergePullRequest: (req) => prDetailCall(() => world.gh.prDetails.merge(req.repoSlug, req.number, req.method, req.deleteBranch, req.expectedHeadSha)),
-    submitPullRequestReview: (req) => prDetailCall(() => world.gh.prDetails.submitReview(req.repoSlug, req.number, req.event, req.body)),
-    addPullRequestComment: (req) => prDetailCall(() => world.gh.prDetails.postComment(req.repoSlug, req.number, req.body)),
-    setPullRequestDraft: (req) => prDetailCall(() => world.gh.prDetails.setDraft(req.repoSlug, req.number, req.draft)),
-    setPullRequestClosed: (req) => prDetailCall(() => world.gh.prDetails.setClosed(req.repoSlug, req.number, req.closed)),
-    setPullRequestCheckbox: (req) => prDetailCall(() => world.gh.prDetails.setCheckbox(req.repoSlug, req.number, req.index, req.text, req.checked)),
-    setPullRequestAutoMerge: (req) =>
-      prDetailCall(() => world.gh.prDetails.setAutoMerge(req.repoSlug, req.number, req.enabled, req.enabled ? req.method : 0, req.enabled ? req.expectedHeadSha : "")),
-    getPullRequestDiff: (req) => world.gh.prDiffs.diff(req.repoSlug, req.number, req.refresh),
-    getPullRequestFile: (req) => world.gh.prDiffs.file(req.repoSlug, req.ref, req.path),
-  }));
+  // GhService is mock/areas/github.ts's.
+  router.service(GhService, areaService(GhService, world, {}));
 
   router.service(CommandService, areaService(CommandService, world, {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
+      // A page no thread owns runs nothing unless the user allowed it, as the daemon's Invoke: before any command.
+      world.pages.checkInvoke(req.context?.pagePath ?? "");
       // Held until the caller aborts it (mock/bridge.ts holdWait).
       if (req.name === "thread.wait") return holdWait(req.args, ctx.signal);
       try {
-        // A page no thread owns runs nothing unless the user allowed it, as the daemon's Invoke.
-        world.pages.checkInvoke(req.context?.pagePath ?? "");
         const out = await world.invoke(req.name, req.context, req.args, req.confirmed, true);
         return typeof out === "string" ? { message: out, resultJson: "" } : out;
       } catch (err) {
@@ -654,11 +588,6 @@ function routes(router: ConnectRouter): void {
   router.service(ThreadService, areaService(ThreadService, world, {
     list: () => ({ threads: [...world.threads.values()].map((s) => world.threadMsg(s)), retiredUsage: retiredUsage() }),
     get: (req) => guard(() => ({ thread: world.threadMsg(world.thread(req.id)) })),
-    linkPullRequest: (req) =>
-      guard(() => {
-        const r = world.linkPullRequestByHand(req.id, req.pullRequest);
-        return { thread: world.threadMsg(world.thread(req.id)), linked: r.linked, link: { slug: r.link.slug, number: r.link.number, url: r.link.url, linkedAt: timestampFromDate(r.link.linkedAt) } };
-      }),
     create: () => {
       throw new ConnectError("use the thread.new command in the mock", Code.Unimplemented);
     },
@@ -927,7 +856,7 @@ function routes(router: ConnectRouter): void {
         ...[...world.terms.values()].map((t) => ({ source: EventSource.TERMINAL, event: { event: { case: "terminal" as const, value: { event: { case: "updated" as const, value: world.terminalMsg(t) } } } } })),
         { source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: world.threadListSnapshot() } } },
         { source: EventSource.THREAD, event: { event: { case: "thread", value: world.logs.pendingSnapshot() } } },
-        ghEvent(world.gh.polledEvent()),
+        ...world.gh.snapshotEvents().map(ghEvent),
         { source: EventSource.GITOPS, event: { event: { case: "gitops", value: world.gitops.snapshot() } } },
         { source: EventSource.THEME, event: { event: { case: "theme", value: world.themes.event() } } },
         { source: EventSource.SETTINGS, event: { event: { case: "settings", value: { event: { case: "snapshot", value: world.settings.snapshot() } } } } },
@@ -1871,6 +1800,25 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
 }
 
 const server = createServer((req, res) => {
+  const url = new URL(req.url ?? "/", "http://mock");
+  // The pages listener's routes are not the API's (the daemon's loopbackHandler): 404, no CORS.
+  if (url.pathname.startsWith("/preview/") || url.pathname.startsWith("/cf/")) {
+    notFound(res);
+    return;
+  }
+  // The media route authenticates by the grant in its URL, like the daemon's (internal/preview/media.go).
+  // No CORS here, as on the daemon: a media element needs none, and no page may read the bytes.
+  if (url.pathname.startsWith("/media/")) {
+    if (!onlyGet(req, res)) return;
+    const e = mockFiles.mediaEntry(url.pathname);
+    if (!e) {
+      notFound(res);
+      return;
+    }
+    const headers = { "Content-Type": e.mime, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "sandbox" };
+    serveContent(req, res, headers, e.data, e.modifiedAt);
+    return;
+  }
   const origin = req.headers.origin;
   if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
@@ -1886,56 +1834,8 @@ const server = createServer((req, res) => {
     res.end();
     return;
   }
-  const url = new URL(req.url ?? "/", "http://mock");
   if (url.pathname.startsWith("/__mock/")) {
     control(req, res, url.pathname, url.searchParams);
-    return;
-  }
-  // The frame stylesheet, the bridge script and the page library need no credential, like
-  // the daemon's (internal/theme/frame.go, internal/bridge, internal/pagelib).
-  if (url.pathname.startsWith("/cf/")) {
-    const r = bridgeRoute(url.pathname) ?? themeRoute(url.pathname, url.searchParams.get("scheme")) ?? pagelibRoute(url.pathname);
-    res.writeHead(r ? 200 : 404, { "Content-Type": r?.type ?? "text/plain", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*" });
-    res.end(r?.body ?? "404 page not found\n");
-    return;
-  }
-  // The HTML preview's route authenticates by the grant in its URL, like the daemon's (internal/preview).
-  if (url.pathname.startsWith("/preview/")) {
-    const e = mockFiles.previewEntry(url.pathname);
-    if (!e) {
-      res.writeHead(404, { "Content-Type": "text/plain" });
-      res.end("not found\n");
-      return;
-    }
-    res.writeHead(200, {
-      "Content-Type": e.mime,
-      "Cache-Control": "no-store",
-      "Referrer-Policy": "no-referrer",
-      "X-Content-Type-Options": "nosniff",
-      // allow-same-origin as the frame has it (the bridge's storage); the pages listener's
-      // origin is not the app's (docs/notes/bridge-2-gui.md).
-      "Content-Security-Policy": "sandbox allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads",
-    });
-    // A thread's page is painted in the theme from its first byte, and a document a frame
-    // navigates to gets the frame's script, as the daemon does.
-    const html = e.mime.startsWith("text/html");
-    const themed = html && url.searchParams.get("cf-page") === "1";
-    const dest = req.headers["sec-fetch-dest"];
-    const tag = (themed ? mockPaintTag() : "") + (html && navigated(typeof dest === "string" ? dest : undefined, themed) ? frameTag : "");
-    res.end(tag ? insertInHead(new TextDecoder().decode(e.data), tag) : e.data);
-    return;
-  }
-  // The media route authenticates by the grant in its URL, like the daemon's (internal/preview/media.go).
-  if (url.pathname.startsWith("/media/")) {
-    // No CORS here, as on the daemon: a media element needs none, and no page may read the bytes.
-    for (const h of ["Access-Control-Allow-Origin", "Vary", "Access-Control-Expose-Headers"]) res.removeHeader(h);
-    const e = req.method === "GET" || req.method === "HEAD" ? mockFiles.mediaEntry(url.pathname) : undefined;
-    if (!e) {
-      res.writeHead(404, { "Content-Type": "text/plain" });
-      res.end("not found\n");
-      return;
-    }
-    serveMedia(req, res, e.data, e.mime);
     return;
   }
   // A daemon from before the shell: its mux has no LayoutService route (Go's ServeMux 404).
@@ -1958,10 +1858,14 @@ server.keepAliveTimeout = 60_000;
 
 const dropTunnels = serveTunnel(server, port);
 
+// Pages on a listener of their own (mock/pagesListener.ts): MOCK_PAGES_PORT, else any free port.
+const pages = await startPagesListener(mockFiles, Number(process.env.MOCK_PAGES_PORT ?? 0));
+
 server.listen(port, "127.0.0.1", () => {
   world.start();
   const url = `http://127.0.0.1:${String(port)}`;
   console.log(`mock daemon listening on ${url}`);
+  console.log(`pages listening on http://127.0.0.1:${String(mockFiles.pagesPort)}`);
   console.log(`token: ${token}`);
   console.log(`browser: http://127.0.0.1:9245/?daemon=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`);
 });
@@ -1971,6 +1875,8 @@ function shutdown(): void {
   // Upgraded sockets have left the server's connection list, and close() would wait for them.
   dropTunnels();
   server.closeAllConnections();
+  pages.closeAllConnections();
+  pages.close();
   server.close(() => process.exit(0));
 }
 process.on("SIGINT", shutdown);

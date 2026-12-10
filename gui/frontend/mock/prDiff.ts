@@ -12,6 +12,8 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { GetPullRequestDiffResponseSchema, GetPullRequestFileResponseSchema } from "../src/gen/codefoundry/v1/gh_pb";
+import { cleanPath, fullKeyOf, ghConnectError, isCommitSha, normalizeSlug, prDetailCall, prNotFound } from "./ghRules";
+import { goQuote } from "./invoke";
 
 export interface PrDiffHooks {
   /** The pull request's head and base commits; null when there is no such pull request. */
@@ -269,20 +271,27 @@ export class PrDiffWorld {
 
   diff(slug: string, number: number, refresh: boolean) {
     this.h.count(refresh ? "GetPullRequestDiff refresh" : "GetPullRequestDiff");
+    prDetailCall(() => fullKeyOf(slug, number));
     const shas = this.h.shas(slug, number);
-    if (!shas) throw new ConnectError(`Could not resolve to a PullRequest with the number of ${String(number)}.`, Code.NotFound);
+    if (!shas) throw ghConnectError(prNotFound(number));
     if (number === TOO_LARGE) throw new ConnectError(TOO_LARGE_MESSAGE, Code.FailedPrecondition);
     const head = diffHead(number, shas.head);
-    this.heads.add(`${slug.toLowerCase()}@${head}`);
+    this.heads.add(`${slug.trim().toLowerCase()}@${head.toLowerCase()}`);
     const diff = this.long.has(number) ? PR_DIFF + LONG_DIFF : PR_DIFF;
     return create(GetPullRequestDiffResponseSchema, { diff, headSha: head, baseSha: shas.base, truncated: false, fetchedAt: timestampFromDate(new Date()) });
   }
 
   file(slug: string, ref: string, path: string) {
     this.h.count(`GetPullRequestFile ${path}`);
-    if (!/^[0-9a-f]{40}$/.test(ref)) throw new ConnectError("ref must be a full commit SHA", Code.InvalidArgument);
-    const f = path === LONG_PATH ? { head: LONG_TEXT, base: null } : FILES[path];
-    const side = f ? (this.heads.has(`${slug.toLowerCase()}@${ref}`) ? f.head : f.base) : null;
+    // pr_files.go: the slug normalized, a full commit SHA, a repository-relative path.
+    const key = prDetailCall(() => normalizeSlug(slug));
+    if (!isCommitSha(ref)) throw new ConnectError(`invalid argument: ref ${goQuote(ref)} is not a full commit SHA`, Code.InvalidArgument);
+    const clean = cleanPath(path);
+    if (path === "" || clean.startsWith("/") || clean === "." || clean === ".." || clean.startsWith("../")) {
+      throw new ConnectError(`invalid argument: path ${goQuote(path)} must be repository-relative`, Code.InvalidArgument);
+    }
+    const f = clean === LONG_PATH ? { head: LONG_TEXT, base: null } : FILES[clean];
+    const side = f ? (this.heads.has(`${key}@${ref.toLowerCase()}`) ? f.head : f.base) : null;
     if (side === null) return create(GetPullRequestFileResponseSchema, { notFound: true });
     if (typeof side !== "string") return create(GetPullRequestFileResponseSchema, { contents: side, binary: true });
     return create(GetPullRequestFileResponseSchema, { contents: new TextEncoder().encode(side) });

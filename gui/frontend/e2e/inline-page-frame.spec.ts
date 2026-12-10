@@ -45,7 +45,7 @@ async function holdPage(page: Page): Promise<() => void> {
   const gate = new Promise<void>((r) => {
     release = r;
   });
-  await page.route(/\/preview\/.*\/docs\/tall\.html/, async (route) => {
+  await page.route(/\/docs\/tall\.html(\?|$)/, async (route) => {
     await gate;
     await route.continue();
   });

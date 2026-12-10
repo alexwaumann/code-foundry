@@ -2,7 +2,7 @@
  * In-memory fake daemon state: projects, worktrees, threads (mock/thread.ts), shells with
  * scripted output, the command registry, and intent fan-out. Deterministic initial state; reset() restores it.
  */
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, toJson, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
@@ -13,17 +13,18 @@ import { asDaemonDeclares, listOrder, type CmdDef, type CommandEntry } from "./c
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
-import { PermissionMode, PlacementOutcome, ThreadKind, ThreadSetupPhase, ThreadState, ThreadStatus, type ThreadListEventSchema, type ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { PermissionMode, PlacementOutcome, ThreadKind, ThreadSetupPhase, ThreadState, ThreadStatus, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { PullRequestState, ReviewDecision } from "../src/gen/codefoundry/v1/gh_pb";
 import { TerminalState, type AttachEventSchema, type TerminalEventSchema, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { UiIntent_Notify_Level, UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
 import type { WorkspaceEventSchema, WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import { MockGitOps, type GitOpsEventInit, type InvokeOut, type ThreadLinkOut } from "./gitops";
 import { prDetailCall } from "./prDetail";
-import { prTaskCommand } from "./prTask";
+import { prTaskCommand, type PrThreadDeps } from "./prTask";
+import { prThreadCommands } from "./prThreads";
 import { GhWorld, ghEvent, viewCommands } from "./github";
 import { bridgeCommands } from "./bridgeCommands";
-import { fileExportCommands, type ExportDisk } from "./fileExport";
+import type { MockFiles } from "./files";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
@@ -829,7 +830,11 @@ export class World {
   /** EventService: every hub below tees into this one, so its order is publish order. */
   readonly events = new Hub<{ source: EventSource; event: EventInit }>();
   readonly termEvents = new Hub<TerminalEventInit>((v) => this.events.publish({ source: EventSource.TERMINAL, event: { event: { case: "terminal", value: v } } }));
-  readonly projectEvents = new Hub<ProjectEventInit>((v) => this.events.publish({ source: EventSource.PROJECT, event: { event: { case: "project", value: v } } }));
+  readonly projectEvents = new Hub<ProjectEventInit>((v) => {
+    this.events.publish({ source: EventSource.PROJECT, event: { event: { case: "project", value: v } } });
+    // A repository that became tracked or untracked is announced (mock/github.ts).
+    this.gh.projectsChanged();
+  });
   readonly workspaceEvents = new Hub<WorkspaceEventInit>((v) => this.events.publish({ source: EventSource.WORKSPACE, event: { event: { case: "workspace", value: v } } }));
   readonly threadListEvents = new Hub<ThreadListEventInit>((v) => {
     this.events.publish({ source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: v } } });
@@ -934,6 +939,8 @@ export class World {
       this.dictation.settingsChanged();
       // update.channel: the updater follows it (internal/daemon applyUpdateChannel).
       this.update.setChannel(this.settings.value("update.channel"));
+      // A flipped github.dashboards_enabled is announced (mock/github.ts).
+      this.gh.settingsChanged();
     },
   );
   /** Agent search and the search history (mock/agentSearch.ts; SearchService). */
@@ -1135,6 +1142,7 @@ export class World {
   readonly gh = new GhWorld(
     (e) => this.events.publish(ghEvent(e)),
     (e) => this.projectEvents.publish(e),
+    { setting: (key) => this.settings.value(key), projects: () => [...this.projects.values()] },
   );
   /** EventService watchers that include UI intents (they count toward Emit's `delivered`). */
   uiEventWatchers = 0;
@@ -1156,8 +1164,8 @@ export class World {
   /** Bumped by reset(), so a thread.new still sleeping from before a reset does nothing. */
   private generation = 0;
   invocations: Invocation[] = [];
-  /** The files file.export writes (server.ts sets mock/files.ts's MockFiles). */
-  exportDisk: ExportDisk | null = null;
+  /** The mock's disk (mock/files.ts), which server.ts sets: the files area reads and writes it. */
+  files: MockFiles | null = null;
   writes: { id: string; data: string }[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private seconds = 0;
@@ -2928,46 +2936,67 @@ export class World {
     const linkedAt = new Date(Date.now() - agoMs);
     s.linkedPullRequests = [...s.linkedPullRequests, { slug, number, url, linkedAt }];
     this.publishThread(s);
-    // up: copied up the creator chain as the daemon does (prlink_children.go), via the
-    // direct child at each hop; a creator that has the URL keeps its row.
-    const seen = new Set([id]);
-    let child = s;
-    while (up) {
-      const p = this.threads.get(child.createdBy);
-      if (!p || seen.has(p.id)) break;
-      seen.add(p.id);
-      if (!p.linkedPullRequests.some((l) => l.url.toLowerCase() === url.toLowerCase())) {
-        p.linkedPullRequests = [...p.linkedPullRequests, { slug, number, url, linkedAt, via: child.id }];
-        this.publishThread(p);
-      }
-      child = p;
-    }
+    if (up) this.copyLinkUp(s, { slug, number, url, linkedAt });
     return true;
   }
 
   /**
-   * A pull request linked to the thread by hand (thread.pr.link, ThreadService.LinkPullRequest):
-   * a GitHub pull request URL or owner/name#N, appended unless its URL (case aside) is
-   * linked already, like the daemon (which also copies it up the creator chain; the mock
-   * does not). Anything else is refused as not a pull request.
+   * A new link copied up the creator chain as the daemon does (prlink_children.go
+   * propagateLinksLocked), via the direct child at each hop; a creator that has the URL
+   * keeps its row.
+   */
+  private copyLinkUp(s: MockThread, link: { slug: string; number: number; url: string; linkedAt: Date }): void {
+    const seen = new Set([s.id]);
+    let child = s;
+    for (;;) {
+      const p = this.threads.get(child.createdBy);
+      if (!p || seen.has(p.id)) break;
+      seen.add(p.id);
+      if (!p.linkedPullRequests.some((l) => l.url.toLowerCase() === link.url.toLowerCase())) {
+        p.linkedPullRequests = [...p.linkedPullRequests, { ...link, via: child.id }];
+        this.publishThread(p);
+      }
+      child = p;
+    }
+  }
+
+  /**
+   * A pull request linked to the thread by hand (thread.pr.link, ThreadService.LinkPullRequest),
+   * as the daemon's Manager.LinkPullRequest: a GitHub pull request URL or owner/name#N, its
+   * slug GitHub's when the gh cache knows the pull request (a renamed repository, case). A
+   * URL linked already (case aside) is kept, and a copy from a child becomes the thread's
+   * own (keepManualLocked); a new one is appended and copied up the creator chain.
    */
   linkPullRequestByHand(id: string, ref: string): { linked: boolean; link: MockThread["linkedPullRequests"][number] } {
-    const s = this.thread(id);
     const t = ref.trim();
     const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
     const name = "([A-Za-z0-9._-]{1,100})";
     const m = new RegExp(`^${owner}/${name}#([0-9]{1,9})$`).exec(t) ?? new RegExp(`^(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/pull/([0-9]{1,9})(?:[/?#].*)?$`).exec(t);
-    const number = Number(m?.[3] ?? "0");
-    if (!m || m[2] === "." || m[2] === ".." || number <= 0) {
-      throw new CommandError("invalid", `invalid argument: "${t}" is not a GitHub pull request (want a https://github.com/owner/name/pull/123 URL or owner/name#123)`);
+    if (!m || m[2] === "." || m[2] === "..") {
+      throw new CommandError("invalid", `invalid argument: ${goQuote(t)} is not a GitHub pull request (want a https://github.com/owner/name/pull/123 URL or owner/name#123)`);
     }
-    const slug = `${m[1] ?? ""}/${m[2] ?? ""}`;
+    const number = Number(m[3] ?? "0");
+    if (number <= 0) throw new CommandError("invalid", `invalid argument: pull request number in ${goQuote(t)}`);
+    let slug = `${m[1] ?? ""}/${m[2] ?? ""}`;
+    // canonicalPullRequestSlug: GitHub's name for it, from the cached pull request's URL.
+    const known = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(this.gh.findPr(slug, number)?.url ?? "");
+    if (known && Number(known[2]) === number) slug = known[1] ?? slug;
     const url = `https://github.com/${slug}/pull/${String(number)}`;
-    const had = s.linkedPullRequests.find((l) => l.url.toLowerCase() === url.toLowerCase());
-    if (had) return { linked: false, link: had };
+    // The ref is parsed before the thread is looked up (Manager.LinkPullRequest).
+    const s = this.thread(id);
+    const at = s.linkedPullRequests.findIndex((l) => l.url.toLowerCase() === url.toLowerCase());
+    const had = s.linkedPullRequests[at];
+    if (had) {
+      if (had.via === undefined) return { linked: false, link: had };
+      const own = { slug: had.slug, number: had.number, url: had.url, linkedAt: had.linkedAt };
+      s.linkedPullRequests = s.linkedPullRequests.map((l, i) => (i === at ? own : l));
+      this.publishThread(s);
+      return { linked: false, link: own };
+    }
     const link = { slug, number, url, linkedAt: new Date() };
     s.linkedPullRequests = [...s.linkedPullRequests, link];
     this.publishThread(s);
+    this.copyLinkUp(s, link);
     return { linked: true, link };
   }
 
@@ -4532,8 +4561,8 @@ export class World {
     }
     // The mock's disk is under home: a path outside it exists for all the mock knows.
     if (path !== HOME && !path.startsWith(`${HOME}/`)) throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
-    if (projectFolder(path) || cloneExists(path) || this.exportDisk?.hasFolder(path)) return path;
-    if ((this.exportDisk?.textOf(path) ?? null) !== null) return path.slice(0, path.lastIndexOf("/"));
+    if (projectFolder(path) || cloneExists(path) || this.files?.hasFolder(path)) return path;
+    if ((this.files?.textOf(path) ?? null) !== null) return path.slice(0, path.lastIndexOf("/"));
     throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
   }
 
@@ -4712,130 +4741,33 @@ export class World {
     return null;
   }
 
-  /**
-   * pr.ask, pr.explain and pr.fix.findings (internal/command/commands_prthread.go): start a
-   * thread about a pull request and focus it. The worktree rules follow the daemon's
-   * pickPRWorktree; the prompt is not built here (the mock's threads never read it).
-   */
-  private prThreadCommands(): ReturnType<World["registry"]> {
-    const slugArg = { name: "repo-slug", type: ArgType.STRING, required: true, description: 'GitHub repository, "owner/name"' };
-    const numberArg = { name: "number", type: ArgType.INT, required: true, description: "Pull request number" };
-    const worktreeArg = { name: "worktree", type: ArgType.PATH, required: false, description: "Worktree to start the thread in (default: picked from the registered clones of repo-slug and the pull request's branch)" };
-    const modelArg = { name: "model", type: ArgType.ENUM, required: false, description: "Model (default: settings threads.default_model, else Claude's default)", enumValues: MODEL_VALUES };
-    const effortArg = { name: "effort", type: ArgType.ENUM, required: false, description: "Effort level (default: settings threads.default_effort, else Claude's default)", enumValues: ["low", "medium", "high", "xhigh", "max"] };
-    const start =
-      (fix: boolean) =>
-      async (ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> => {
-        // POST /__mock/gh/pr-delay?ms=800: these commands take that long (fetch, worktree, start).
-        if (this.gh.prDetails.threadDelayMs > 0) await new Promise((r) => setTimeout(r, this.gh.prDetails.threadDelayMs));
-        const slug = args["repo-slug"] ?? "";
-        const n = Number(args.number);
-        if (!slug.trim()) throw new CommandError("invalid", "repo-slug is required");
-        if (!Number.isInteger(n) || n <= 0) throw new CommandError("invalid", "number must be a positive pull request number");
-        // POST /__mock/gh/pr-fail?command=pr.fix.findings (or pr.ask, pr.explain): the next run fails.
-        // Codes as the daemon's (internal/command/commands_prthread.go): the fork is a
-        // FailedPrecondition, a GitHub 502 while reading the pull request is Unavailable.
-        if (this.gh.prDetails.failNext.delete(fix ? "pr.fix.findings" : (args.question ?? "") !== "" ? "pr.ask" : "pr.explain")) {
-          throw fix
-            ? new ConnectError(
-                `#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out (for example \`gh pr checkout ${String(n)}\` in a worktree) and pass --worktree`,
-                Code.FailedPrecondition,
-              )
-            : new ConnectError(`read #${String(n)}: github graphql: 502 Bad Gateway`, Code.Unavailable);
-        }
-        const pr = prDetailCall(() => this.gh.prDetails.get(slug, n, fix)).pullRequest;
-        const head = pr?.headRef ?? "";
-        const headSha = pr?.headSha ?? "";
-        const cross = pr?.isCrossRepository ?? false;
-        // checkedOutIn: a same-repository head by branch name; a fork's head by commit, or
-        // by an upstream <remote>/<head> on a remote other than origin.
-        const onHead = (w: MockWorktree): boolean => {
-          if (!cross) return head !== "" && w.branch === head;
-          if (headSha && w.head.toLowerCase() === headSha.toLowerCase()) return true;
-          if (!head || !w.status.upstream.endsWith(`/${head}`)) return false;
-          const remote = w.status.upstream.slice(0, -head.length - 1);
-          return remote !== "" && remote !== "origin";
-        };
-        const clones = [...this.projects.values()].filter((r) => r.githubSlug !== "" && r.githubSlug.toLowerCase() === slug.toLowerCase());
-        const find = (pred: (w: MockWorktree) => boolean): { projectId: string; path: string } | null => {
-          for (const r of clones) {
-            const w = r.worktrees.find(pred);
-            if (w) return { projectId: r.id, path: w.path };
-          }
-          return null;
-        };
-        let target: { projectId: string; path: string } | null = null;
-        if (args.worktree) {
-          const owner = [...this.projects.values()].find((r) => r.worktrees.some((w) => w.path === args.worktree));
-          target = { projectId: owner?.id ?? "", path: args.worktree };
-        } else {
-          const first = clones[0];
-          if (!first) throw new CommandError("unavailable", `no registered project is a clone of ${slug}: add one with \`code-foundry project add <folder>\`, or pass --worktree`);
-          const active = ctx?.activeWorktreePath;
-          if (!fix && active) target = find((w) => w.path === active);
-          if (!target) target = find(onHead);
-          if (!target && !fix) target = { projectId: first.id, path: first.worktrees.find((w) => w.isMain)?.path ?? first.path };
-          if (!target) {
-            if (!head) throw new CommandError("unavailable", `#${String(n)} has no head branch to check out: pass --worktree`);
-            if (cross) throw new CommandError("unavailable", `#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out (for example \`gh pr checkout ${String(n)}\` in a worktree) and pass --worktree`);
-            // The daemon fetches origin/<head> and creates the branch tracking it.
-            const w: MockWorktree = { path: `${HOME}/.code-foundry/worktrees/${first.githubSlug}/${head.replace(/\//g, "-")}`, branch: head, head: pr?.headSha ?? "c0ffee00", isMain: false, status: clean({ upstream: `origin/${head}`, baseRef: "" }) };
-            first.worktrees.push(w);
-            this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(first.id, w) } });
-            target = { projectId: first.id, path: w.path };
-          }
-        }
-        const defaults = this.threadDefaults();
-        const s = this.createThread(target.projectId, target.path, args.model ?? defaults.model, args.effort ?? defaults.effort);
-        this.focusThread(s.id);
-        // Like the daemon: the result JSON is the created Thread (protojson).
-        return {
-          message: `Started thread ${s.id} for PR #${String(n)}`,
-          resultJson: JSON.stringify({ id: s.id, projectId: s.projectId, worktreePath: s.worktreePath, model: s.model, effort: s.effort }),
-        };
-      };
-    const always = () => true;
-    return [
-      {
-        cmd: {
-          name: "pr.ask", noPalette: true,
-          title: "Ask About Pull Request",
-          category: "Pull Request",
-          description: "Start a thread that answers a question about a pull request without changing code.",
-          keybindings: [],
-          args: [slugArg, numberArg, { name: "question", type: ArgType.STRING, required: true, description: "What to ask" }, worktreeArg, modelArg, effortArg],
-        },
-        when: always,
-        run: (ctx, args) => {
-          if (!(args.question ?? "").trim()) throw new CommandError("invalid", "question is required");
-          return start(false)(ctx, args);
-        },
+  /** pr.ask, pr.explain, pr.fix.findings (mock/prThreads.ts) and pr.task (mock/prTask.ts), over the world. */
+  private prThreadEntries(): CommandEntry[] {
+    const d: PrThreadDeps = {
+      pullRequest: (slug, n, refresh) => prDetailCall(() => this.gh.prDetails.get(slug, n, refresh)).pullRequest,
+      projects: () => [...this.projects.values()],
+      addClone: (owner, name, path) => this.addClone(owner, name, path),
+      addWorktree: (project, branch, head) => {
+        const p = this.projects.get(project.id);
+        if (!p) throw new CommandError("notfound", `project ${project.id} not found`);
+        const w: MockWorktree = { path: `${HOME}/.code-foundry/worktrees/${p.githubSlug}/${branch.replace(/\//g, "-")}`, branch, head, isMain: false, status: clean({ upstream: `origin/${branch}`, baseRef: "" }) };
+        p.worktrees.push(w);
+        this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(p.id, w) } });
+        return w;
       },
-      {
-        cmd: {
-          name: "pr.explain", noPalette: true,
-          title: "Explain Pull Request",
-          category: "Pull Request",
-          description: "Start a thread that walks through a pull request for a first-time reviewer.",
-          keybindings: [],
-          args: [slugArg, numberArg, worktreeArg, modelArg, effortArg],
-        },
-        when: always,
-        run: start(false),
+      thread: (id) => this.threads.get(id),
+      addNote: (id, text) => {
+        this.logs.addNote(id, text);
       },
-      {
-        cmd: {
-          name: "pr.fix.findings", noPalette: true,
-          title: "Fix Pull Request Findings",
-          category: "Pull Request",
-          description: "Start a thread on the pull request's branch that fixes its unresolved review comments and failing checks.",
-          keybindings: [],
-          args: [slugArg, numberArg, worktreeArg, modelArg, effortArg],
-        },
-        when: always,
-        run: start(true),
-      },
-    ];
+      startThread: (projectId, path, model, effort, text) => this.createThread(projectId, path, model, effort, { firstMessage: { text, attachments: [], composerText: "" } }),
+      send: (id, text) => Number(this.logs.send(id, text, []).ordinal ?? 0n),
+      focusThread: (id) => this.focusThread(id),
+      defaults: () => this.threadDefaults(),
+      failNext: this.gh.prDetails.failNext,
+      delayMs: () => this.gh.prDetails.threadDelayMs,
+      threadJson: (id) => toJson(ThreadSchema, create(ThreadSchema, this.threadMsg(this.thread(id)))),
+    };
+    return [...prThreadCommands(d), prTaskCommand(d)];
   }
 
   /** The registry: definitions plus a `when` predicate over the caller's context. */
@@ -4848,7 +4780,6 @@ export class World {
         this.layout.apply({ op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind, ...(params ? { params } : {}) }, focus }, "", { keep_focus: !focus });
       }),
       ...bridgeCommands(() => [...this.threads.values()]),
-      ...fileExportCommands((id) => this.threads.get(id)?.worktreePath, () => this.exportDisk),
       ...this.logs.commands(),
       ...mcpCommands(this.logs, this.placeItemTab),
       ...panelItemCommands((id) => {
@@ -4859,12 +4790,13 @@ export class World {
           worktreePath: t.worktreePath,
           githubSlug: this.projects.get(t.projectId)?.githubSlug ?? "",
           checkouts: Object.entries(t.checkoutPaths).filter(([, path]) => path).map(([projectId, path]) => ({ projectId, path })),
-          changed: (root) => this.gh.details.get(root)?.files?.map((f) => f.path ?? ""),
         };
       }, this.placeItemTab, (path, thread) => {
         this.pages.shown(path, thread);
+      }, (project, root, base, head, paths) => {
+        if (!this.files) throw new ConnectError("no comparisons here", Code.Unimplemented);
+        return this.files.compare(project, root, base, head, paths);
       }),
-      ...this.pages.commands(),
       ...agentsCommands(this.logs, (i) => this.emit(i)),
       ...shellCommands(this.logs),
       ...this.actions.commands(),
@@ -5146,28 +5078,6 @@ export class World {
         run: (ctx, args) => {
           const s = this.addThreadProject(this.thread(args.id || (ctx?.activeThreadId ?? "")), args.project ?? "");
           return `added ${args.project ?? ""} to thread ${s.name ? `${s.name} (${s.id})` : s.id} (${String(this.projectIdsOf(s).length)} projects)`;
-        },
-      },
-      {
-        cmd: {
-          name: "thread.pr.link", noPalette: true,
-          title: "Link Pull Request to Thread",
-          category: "Thread",
-          description: "Link a GitHub pull request to a thread by hand, like Claude's links (never removed).",
-          keybindings: [],
-          args: [
-            { name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" },
-            { name: "pr", type: ArgType.STRING, required: true, description: "The pull request: its GitHub URL or owner/name#123" },
-          ],
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const id = args.id || (ctx?.activeThreadId ?? "");
-          const r = this.linkPullRequestByHand(id, args.pr ?? "");
-          const s = this.thread(id);
-          const label = s.name ? `${s.name} (${s.id})` : s.id;
-          const pr = `${r.link.slug}#${String(r.link.number)}`;
-          return r.linked ? `linked ${pr} to thread ${label}` : `thread ${label} already has ${pr} linked`;
         },
       },
       {
@@ -5693,32 +5603,7 @@ export class World {
         when: always,
         run: () => `mock daemon pid ${String(process.pid)}, up ${String(Math.round((Date.now() - this.startedAt) / 1000))}s`,
       },
-      ...this.gh.prDetails.commands(),
-      ...this.prThreadCommands(),
-      prTaskCommand({
-        pullRequest: (slug, n, refresh) => prDetailCall(() => this.gh.prDetails.get(slug, n, refresh)).pullRequest,
-        projects: () => [...this.projects.values()],
-        addClone: (owner, name, path) => this.addClone(owner, name, path),
-        addWorktree: (project, branch, head) => {
-          const p = this.projects.get(project.id);
-          if (!p) throw noProject(project.id);
-          const w: MockWorktree = { path: `${HOME}/.code-foundry/worktrees/${p.githubSlug}/${branch.replace(/\//g, "-")}`, branch, head, isMain: false, status: clean({ upstream: `origin/${branch}`, baseRef: "" }) };
-          p.worktrees.push(w);
-          this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(p.id, w) } });
-          return w;
-        },
-        thread: (id) => this.threads.get(id),
-        addNote: (id, text) => {
-          this.logs.addNote(id, text);
-        },
-        threadIds: () => [...this.threads.keys()],
-        startThread: (projectId, path, model, effort, text) => this.createThread(projectId, path, model, effort, { firstMessage: { text, attachments: [], composerText: "" } }),
-        send: (id, text) => Number(this.logs.send(id, text, []).ordinal ?? 0n),
-        focusThread: (id) => this.focusThread(id),
-        defaults: () => this.threadDefaults(),
-        failNext: this.gh.prDetails.failNext,
-        delayMs: () => this.gh.prDetails.threadDelayMs,
-      }),
+      ...this.prThreadEntries(),
       ...layoutCommands({
         layout: this.layout,
         hasThread: (id) => this.threads.has(id),
@@ -5804,26 +5689,6 @@ export class World {
         },
       },
       {
-        // internal/command canFindFiles: a thread view with a project or workspace; the CLI always.
-        cmd: { name: "file.find", title: "Go to File…", category: "View", description: "Find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead).", keybindings: ["cmd+p"], args: [] },
-        when: (ctx) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId) && Boolean(ctx.activeProjectId || ctx.activeWorkspaceId)),
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "file.find" } } }))}`,
-      },
-      {
-        // internal/command file.find.text: file.find's availability (canFindFiles).
-        cmd: { name: "file.find.text", title: "Search in Files…", category: "View", description: "Search the text of the thread's checkouts' files and open a match as a tab beside the thread at its line (⌘⏎ puts the file and line in the prompt as an @ file instead).", keybindings: ["cmd+shift+p"], args: [] },
-        when: (ctx) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId) && Boolean(ctx.activeProjectId || ctx.activeWorkspaceId)),
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "file.find.text" } } }))}`,
-      },
-      {
-        // internal/command file.save: listed for the chord; the window presents it, and anything that invokes it is refused.
-        cmd: { name: "file.save", title: "Save File", category: "View", description: "Save the file being edited in the focused File tab. Only from the window: refused from the CLI.", keybindings: ["cmd+s"], args: [] },
-        when: always,
-        run: () => {
-          throw new ConnectError("file.save: unavailable: only the user can save a draft, from the window", Code.FailedPrecondition);
-        },
-      },
-      {
         // internal/command search.open: from anywhere.
         cmd: { name: "search.open", title: "Search Threads", category: "View", description: "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.", keybindings: ["cmd+shift+f"], args: [{ name: "id", type: ArgType.STRING, required: false, description: "An agent search to open on (q-…; search.recent lists them)" }] },
         when: always,
@@ -5877,18 +5742,6 @@ export class World {
       ).map(([name, title, description, chord]) => ({
         cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
         when: (ctx: UiContext | undefined) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name } } }))}`,
-      })),
-      // internal/command canSearchFile: a thread view (the GUI's palette further asks for a File tab that can search); the CLI always.
-      ...(
-        [
-          ["file.search", "Find in File", "Find in the File tab. Searches the file a File tab shows, viewed or edited, or a markdown file as rendered; case-sensitive once the query has a capital letter.", "cmd+f"],
-          ["file.search.next", "Find Next in File", "Next match in the File tab. Opens the File tab's find bar when it is closed.", "cmd+g"],
-          ["file.search.previous", "Find Previous in File", "Previous match in the File tab. Opens the File tab's find bar when it is closed.", "cmd+shift+g"],
-        ] as const
-      ).map(([name, title, description, chord]) => ({
-        cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
-        when: (ctx: UiContext | undefined) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId)),
         run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name } } }))}`,
       })),
       {
@@ -6136,7 +5989,7 @@ export class World {
     checkRequired(name, cmd.args, decl, args);
     const isUntrusted = fromRpc && untrusted(ctx);
     const caller = ctx?.activeThreadId ?? "";
-    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, untrusted: isUntrusted, fromUser: !fromRpc || fromUser(ctx, caller) };
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, untrusted: isUntrusted, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank };
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     if (decl?.confirm) {

@@ -17,8 +17,9 @@ import * as services from "./services";
 import * as themes from "./themes";
 import * as plugins from "./plugins";
 import * as ember from "./ember";
+import * as files from "./files";
 
-const areas = [threadLifecycle, threadConversation, projects, github, shell, services, themes, plugins, ember];
+const areas = [threadLifecycle, threadConversation, projects, github, shell, services, themes, plugins, ember, files];
 
 /** Every area's commands, in area order. */
 export function areaCommands(world: World): CommandEntry[] {

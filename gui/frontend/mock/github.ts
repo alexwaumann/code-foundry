@@ -23,6 +23,10 @@ import {
 import type { ProjectEventSchema, WorktreeDetailSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { PrDetailWorld } from "./prDetail";
 import { PrDiffWorld } from "./prDiff";
+import { cleanPath, PrDetailError, normalizeSlug } from "./ghRules";
+import { applyMark, changedEvent, diffSeen, seenOf, type MarkedLists, type Seen } from "./ghMarks";
+import { goQuote } from "./invoke";
+import { PullRequestChangeKind } from "../src/gen/codefoundry/v1/gh_pb";
 
 /** Plain init shapes (no $typeName arm), so spreads stay assignable to the RPC responses. */
 export interface PrInit {
@@ -125,6 +129,12 @@ const searchUrl = (q: string): string => `https://github.com/search?${new URLSea
 /** A 40-character commit id from a short tag ("14a" -> "14a000…"). */
 const sha = (tag: string): string => tag.padEnd(40, "0");
 
+/** What GhWorld reads from the rest of the world: the settings and the registered projects. */
+export interface GhLookup {
+  setting(key: string): string | undefined;
+  projects(): readonly { id: string; name: string; githubSlug: string; git?: boolean; worktrees: readonly { path: string }[] }[];
+}
+
 /** All the mock's GitHub-side state; reset() restores it. */
 export class GhWorld {
   t0 = Date.now();
@@ -141,10 +151,20 @@ export class GhWorld {
   prDiffs!: PrDiffWorld;
   /** Viewer is authenticated (POST /__mock/gh/auth?ok=false flips it). */
   authenticated = true;
+  /** What the last poll saw of each listed pull request (pr_changes.go's previous summaries), by "slug#n". */
+  private seen = new Map<string, Seen>();
+  /** The open list a closed pull request left, for its reopen (localMark.originSection). */
+  private closedFrom = new Map<string, "authored" | "reviewRequested" | "reviewed">();
+  /** Branches polled since the reset that no fixture lists: when ("slug\0head" → ms). */
+  private polledBranches = new Map<string, number>();
+  /** The tracked slugs and github.dashboards_enabled as last announced. */
+  private trackedSeen = "";
+  private dashboardsSeen = true;
 
   constructor(
     private readonly publishGh: (e: GhEventInit) => void,
     private readonly publishProjectEvent: (e: ProjectEventInit) => void,
+    private readonly lookup: GhLookup = { setting: () => undefined, projects: () => [] },
   ) {
     this.reset();
   }
@@ -185,6 +205,9 @@ export class GhWorld {
     this.calls = {};
     this.cold = false;
     this.authenticated = true;
+    this.seen = new Map();
+    this.closedFrom = new Map();
+    this.polledBranches = new Map();
     const now = new Date(this.t0);
     const cf = "alexwaumann/code-foundry";
     const gp = "alexwaumann/ghostty-playground";
@@ -373,28 +396,116 @@ export class GhWorld {
       findPr: (slug, number) => this.findPr(slug, number),
       makePr: (slug, number, title, o) => this.pr(slug, number, title, o),
       addAuthored: (pr) => {
+        // A poll finds it: the dashboard, then the pull request new in the viewer's scope.
         this.dashboard = { ...this.dashboard, authored: [pr, ...this.dashboard.authored], fetchedAt: timestampFromDate(new Date()) };
         this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
+        this.seen.set(`${pr.repoSlug.toLowerCase()}#${String(pr.number)}`, seenOf(pr));
+        this.publishGh(changedEvent(pr, [{ kind: PullRequestChangeKind.APPEARED }]));
       },
-      markMerged: (pr) => {
-        const d = this.dashboard;
-        this.dashboard = {
-          ...d,
-          authored: d.authored.filter((p) => p !== pr),
-          recentlyMerged: [pr, ...d.recentlyMerged.filter((p) => p !== pr)],
-          fetchedAt: timestampFromDate(new Date()),
-        };
-        this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
-        for (const [k, prs] of this.branches) {
-          if (!prs.includes(pr)) continue;
-          const [repoSlug = "", headRef = ""] = k.split("\u0000");
-          this.publishGh({ event: { case: "branchPullRequestsUpdated", value: { repoSlug, headRef, fetchedAt: this.dashboard.fetchedAt } } });
-        }
+      mark: (slug, number, patch) => {
+        this.mark(slug, number, patch);
       },
       count: (rpc) => {
         this.count(rpc);
       },
     });
+    for (const p of this.listed()) this.seen.set(`${p.repoSlug.toLowerCase()}#${String(p.number)}`, seenOf(p));
+    this.trackedSeen = this.trackedSlugs().join(",");
+    this.dashboardsSeen = this.dashboardsEnabled();
+  }
+
+  /** Every pull request the dashboards and watched branches list (the viewer's scope). */
+  private listed(): PrInit[] {
+    const d = this.dashboard;
+    return [...d.authored, ...d.reviewRequested, ...d.reviewed, ...d.recentlyMerged, ...[...this.branches.values()].flat()];
+  }
+
+  /**
+   * The local mark of a write (mock/ghMarks.ts): the listed rows take patch and move lists,
+   * dashboard_updated goes out when a dashboard list held it, branch_pull_requests_updated
+   * for each branch that lists it, then the poll's pull_request_changed with what changed.
+   */
+  mark(slug: string, number: number, patch: Partial<PrInit>): void {
+    const lists: MarkedLists = { ...this.dashboard, projectOpen: { ...this.dashboard.projectOpen }, projectMerged: { ...this.dashboard.projectMerged } };
+    const key = `${slug.toLowerCase()}#${String(number)}`;
+    const before = this.seen.get(key);
+    const { changed, row } = applyMark(lists, this.branches.values(), slug, number, patch, this.closedFrom, VIEWER);
+    if (!row) return;
+    if (changed) {
+      const d = this.dashboard;
+      this.dashboard = {
+        ...d,
+        authored: lists.authored,
+        reviewRequested: lists.reviewRequested,
+        reviewed: lists.reviewed,
+        recentlyMerged: lists.recentlyMerged,
+        projectOpen: { ...d.projectOpen, ...lists.projectOpen },
+        projectMerged: { ...d.projectMerged, ...lists.projectMerged },
+      };
+      this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
+    }
+    for (const [k, prs] of this.branches) {
+      if (!prs.some((p) => p.repoSlug.toLowerCase() === slug.toLowerCase() && p.number === number)) continue;
+      const [repoSlug = "", headRef = ""] = k.split("\u0000");
+      this.publishGh({ event: { case: "branchPullRequestsUpdated", value: { repoSlug, headRef, fetchedAt: this.branchFetchedAt(k) } } });
+    }
+    const after = seenOf(row);
+    this.seen.set(key, after);
+    const changes = before ? diffSeen(before, after, VIEWER) : [];
+    if (changes.length > 0) this.publishGh(changedEvent(row, changes));
+  }
+
+  /** The slugs of the registered projects' GitHub repositories, sorted (the store's tracked set). */
+  trackedSlugs(): string[] {
+    return [...new Set(this.lookup.projects().map((p) => p.githubSlug.toLowerCase()).filter(Boolean))].sort();
+  }
+
+  private dashboardsEnabled(): boolean {
+    return this.lookup.setting("github.dashboards_enabled") !== "false";
+  }
+
+  /**
+   * The projects changed: a repository that became tracked or untracked announces it
+   * (setTracked: repo_activity_updated for the slug, then dashboard_updated).
+   */
+  projectsChanged(): void {
+    const now = this.trackedSlugs();
+    const was = this.trackedSeen === "" ? [] : this.trackedSeen.split(",");
+    if (now.join(",") === this.trackedSeen) return;
+    this.trackedSeen = now.join(",");
+    const moved = [...now.filter((x) => !was.includes(x)), ...was.filter((x) => !now.includes(x))].sort();
+    for (const slug of moved) this.publishGh({ event: { case: "repoActivityUpdated", value: { repoSlug: slug, fetchedAt: this.activity.get(slug)?.defaultBranch?.fetchedAt } } });
+    this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
+  }
+
+  /** The settings changed: github.dashboards_enabled flipped is the next poll's (poll.go: dashboard_updated, then polled). */
+  settingsChanged(): void {
+    const on = this.dashboardsEnabled();
+    if (on === this.dashboardsSeen) return;
+    this.dashboardsSeen = on;
+    this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
+    this.publishGh(this.polledEvent());
+  }
+
+  /**
+   * The gh snapshot a new EventService.Watch gets (api/events.go ghSource.snapshot): the
+   * viewer, polled, the dashboard, then each cached repository's activity in slug order.
+   */
+  snapshotEvents(): GhEventInit[] {
+    const slugs = [...new Set([...this.activity.keys(), ...this.trackedSlugs()])].sort();
+    return [
+      { event: { case: "viewerUpdated", value: { fetchedAt: this.cold ? undefined : this.dashboard.fetchedAt } } },
+      this.polledEvent(),
+      { event: { case: "dashboardUpdated", value: { fetchedAt: this.cold ? undefined : this.dashboard.fetchedAt } } },
+      ...slugs.map((slug): GhEventInit => ({ event: { case: "repoActivityUpdated", value: { repoSlug: slug, fetchedAt: this.activity.get(slug)?.defaultBranch?.fetchedAt } } })),
+    ];
+  }
+
+  /** When a branch list was fetched: a fixture's 30 s ago, one first polled since then at that poll; undefined before its first poll. */
+  private branchFetchedAt(k: string): Timestamp | undefined {
+    const at = this.polledBranches.get(k);
+    if (at !== undefined) return timestampFromDate(new Date(at));
+    return this.branches.has(k) ? this.at(30_000) : undefined;
   }
 
   /**
@@ -462,11 +573,19 @@ export class GhWorld {
     this.calls[rpc] = (this.calls[rpc] ?? 0) + 1;
   }
 
-  /** Like the daemon: every list in full, whatever the projects; `tracked` only fills tracked_slugs. */
-  getDashboard(tracked: string[]): DashboardInit {
+  /**
+   * GetDashboard: every list in full, whatever the projects (tracked_slugs is the projects'
+   * repositories); with github.dashboards_enabled off, empty lists and dashboards_disabled.
+   */
+  getDashboard(): DashboardInit {
     this.count("GetDashboard");
-    if (this.cold) return { ...this.coldDashboard(), authenticated: this.authenticated, trackedSlugs: tracked };
-    return { ...this.dashboard, authenticated: this.authenticated, trackedSlugs: tracked };
+    const trackedSlugs = this.trackedSlugs();
+    if (this.cold) return { ...this.coldDashboard(), authenticated: this.authenticated, trackedSlugs };
+    if (!this.dashboardsEnabled()) {
+      const none = { pullRequests: [], totalCount: 0, searchUrl: "" };
+      return { ...this.dashboard, authored: [], reviewRequested: [], reviewed: [], recentlyMerged: [], projectOpen: none, projectMerged: none, dashboardsDisabled: true, authenticated: this.authenticated, trackedSlugs };
+    }
+    return { ...this.dashboard, authenticated: this.authenticated, trackedSlugs };
   }
 
   /** What a daemon holds before its first poll: empty lists and no fetch time. */
@@ -483,33 +602,65 @@ export class GhWorld {
     this.publishGh(this.polledEvent());
   }
 
-  getRepoActivity(slug: string): ActivityInit {
+  /** GetRepoActivity: the slug normalized; tracked when a project's repository is it. */
+  getRepoActivity(repoSlug: string): ActivityInit {
     this.count("GetRepoActivity");
-    const a = this.activity.get(slug) ?? { repoSlug: slug, tracked: false, stats: {}, recentlyMerged: [] };
-    return { ...a, recentlyMerged: this.dashboard.recentlyMerged.filter((p) => p.repoSlug === slug) };
+    const slug = normalizeSlug(repoSlug);
+    const a = this.activity.get(slug) ?? { repoSlug: slug, stats: {}, recentlyMerged: [] };
+    const merged = this.dashboardsEnabled() ? this.dashboard.recentlyMerged.filter((p) => p.repoSlug === slug) : [];
+    return { ...a, tracked: this.trackedSlugs().includes(slug), recentlyMerged: merged };
   }
 
   getBranchPullRequests(slug: string, head: string) {
     this.count("GetBranchPullRequests");
-    const prs = this.branches.get(`${slug}\u0000${head}`) ?? [];
-    return { pullRequests: prs, fetchedAt: this.at(30_000), lastError: "" };
+    const [e] = this.branchEntries([{ repoSlug: slug, headRef: head }]);
+    return { pullRequests: e?.pullRequests ?? [], fetchedAt: e?.fetchedAt, lastError: "" };
   }
 
   getBranchesPullRequests(branches: readonly { repoSlug: string; headRef: string }[]) {
     this.count("GetBranchesPullRequests");
-    const at = this.at(30_000);
-    return {
-      entries: branches.map((b) => {
-        const slug = b.repoSlug.toLowerCase();
-        const prs = this.branches.get(`${slug}\u0000${b.headRef}`) ?? [];
-        return { repoSlug: slug, headRef: b.headRef, pullRequests: prs, fetchedAt: at, lastError: "" };
-      }),
-    };
+    return { entries: this.branchEntries(branches) };
   }
 
-  getWorktreeDetail(projectId: string, path: string): DetailInit | null {
+  /**
+   * BranchesPullRequests (activity.go): each slug normalized and head trimmed (1-255
+   * characters), in input order. A branch never polled answers empty with no fetch time and
+   * goes into the next poll, which announces it (branch_pull_requests_updated).
+   */
+  private branchEntries(branches: readonly { repoSlug: string; headRef: string }[]) {
+    const keys = branches.map((b) => {
+      const slug = normalizeSlug(b.repoSlug);
+      const head = b.headRef.trim();
+      if (head === "" || head.length > 255) throw new PrDetailError("invalid_argument", `invalid argument: head branch ${goQuote(head)}`);
+      return { slug, head, k: `${slug}\u0000${head}` };
+    });
+    for (const { slug, head, k } of keys) {
+      if (this.branches.has(k) || this.polledBranches.has(k)) continue;
+      this.polledBranches.set(k, -1);
+      setTimeout(() => {
+        if (this.polledBranches.get(k) !== -1) return;
+        this.polledBranches.set(k, Date.now());
+        this.publishGh({ event: { case: "branchPullRequestsUpdated", value: { repoSlug: slug, headRef: head, fetchedAt: timestampFromDate(new Date()) } } });
+      }, 200);
+    }
+    return keys.map(({ slug, head, k }) => {
+      const polled = this.polledBranches.get(k);
+      const fetchedAt = polled === -1 ? undefined : this.branchFetchedAt(k);
+      return { repoSlug: slug, headRef: head, pullRequests: this.branches.get(k) ?? [], fetchedAt, lastError: "" };
+    });
+  }
+
+  /**
+   * ProjectService.GetWorktreeDetail (project/detail.go): only a registered worktree of the
+   * project (NotFound otherwise), in a project with git (FailedPrecondition otherwise).
+   */
+  getWorktreeDetail(projectId: string, path: string): DetailInit {
     this.count("GetWorktreeDetail");
-    return this.details.get(path) ?? (path.startsWith(HOME) ? { projectId, path, baseRef: "", files: [], computedAt: timestampFromDate(new Date()) } : null);
+    const clean = cleanPath(path); // filepath.Clean
+    const project = this.lookup.projects().find((p) => p.id === projectId);
+    if (!project?.worktrees.some((w) => w.path === clean)) throw new PrDetailError("not_found", `not found: no worktree ${goQuote(clean)} in project ${projectId}`);
+    if (project.git === false) throw new PrDetailError("failed_precondition", `failed precondition: ${project.name} is not a git repository`);
+    return this.details.get(clean) ?? { projectId, path: clean, baseRef: "", files: [], computedAt: timestampFromDate(new Date()) };
   }
 
   // ---- controls (POST /__mock/gh/...) -------------------------------------------------

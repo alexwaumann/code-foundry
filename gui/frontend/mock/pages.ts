@@ -18,10 +18,10 @@
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { ArgType, CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { create } from "@bufbuild/protobuf";
 import { PageAccessSchema, PageConsent, PageOwnerSource, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { HOME } from "./filesystem";
+import { cleanAbs, guarded } from "./fsRules";
 
 type PageAccessInit = MessageInitShape<typeof PageAccessSchema>;
 type PageEventInit = MessageInitShape<typeof PageEventSchema>;
@@ -31,8 +31,10 @@ export const PAGES_ROOT = `${HOME}/.code-foundry/pages`;
 
 /** What the mock needs from the rest of the world. */
 export interface PageWorld {
-  /** The path as the daemon resolves it (links followed); undefined when nothing is there. */
-  resolve: (path: string) => string | undefined;
+  /** The path as the daemon resolves it (links followed). */
+  resolve: (path: string) => string;
+  /** What is at the path: a file, a folder, or nothing (undefined). */
+  kindAt: (path: string) => "file" | "dir" | undefined;
   /** Every thread whose log showed the file, and when it first did (ms). */
   shownBy: (abs: string) => { threadId: string; at: number }[];
   threadExists: (id: string) => boolean;
@@ -42,6 +44,8 @@ type How = "shown" | "written";
 type Answer = "allowed" | "refused";
 
 const MAX = 256 << 10;
+/** pagestorage.KeyMax: a key's most bytes. */
+const KEY_MAX = 1024;
 
 export class MockPages {
   world: PageWorld | null = null;
@@ -63,18 +67,27 @@ export class MockPages {
     this.calls = [];
   }
 
-  /** The page's path resolved, or why it is no page (a ConnectError the RPCs throw). */
-  private resolved(path: string): string {
-    let abs = path.startsWith("~/") ? HOME + path.slice(1) : path;
-    if (!abs.startsWith("/")) throw new ConnectError(`${path} is not an absolute path`, Code.InvalidArgument);
+  /**
+   * The page's path resolved (page.Store.Resolve), or why it is no page: in the store's order,
+   * a relative path, nothing there, not .html or .htm (after links), a protected folder,
+   * outside home and the pages root, not a file. Its messages name the path as given; `~/`
+   * is expanded first (ExpandPagePath), as the RPCs and the page.* verbs do.
+   */
+  private resolved(given: string): string {
+    const path = given === "~" ? HOME : given.startsWith("~/") ? HOME + given.slice(1) : given;
+    if (path === "" || !path.startsWith("/")) throw new ConnectError(`invalid argument: ${JSON.stringify(path)} is not an absolute path`, Code.InvalidArgument);
+    const abs = cleanAbs(path);
     const why = this.unavailable.get(abs);
-    if (why !== undefined) throw new ConnectError(why, Code.InvalidArgument);
-    if (!/\.html?$/i.test(abs)) throw new ConnectError(`${abs} is not an .html or .htm file`, Code.InvalidArgument);
-    if (!abs.startsWith(`${HOME}/`)) throw new ConnectError(`${abs} is not under your home folder`, Code.InvalidArgument);
-    const real = this.world?.resolve(abs);
-    if (real === undefined) throw new ConnectError(`${abs} does not exist`, Code.NotFound);
-    abs = real;
-    return abs;
+    if (why !== undefined) throw new ConnectError(`invalid argument: ${why}`, Code.InvalidArgument);
+    const kind = this.world?.kindAt(abs);
+    if (!kind) throw new ConnectError(`not found: no file at ${abs}`, Code.NotFound);
+    const real = this.world?.resolve(abs) ?? abs;
+    if (!/\.html?$/i.test(real)) throw new ConnectError(`invalid argument: ${abs} is not an .html or .htm file`, Code.InvalidArgument);
+    if (guarded(abs) || guarded(real)) throw new ConnectError(`guarded: ${abs} is in a protected folder (Code Foundry's own data, credentials or ~/Library)`, Code.PermissionDenied);
+    const inside = (root: string) => real.startsWith(`${root}/`);
+    if (!inside(HOME) && !inside(PAGES_ROOT)) throw new ConnectError(`invalid argument: ${abs} is outside your home directory`, Code.InvalidArgument);
+    if (kind !== "file") throw new ConnectError(`invalid argument: ${abs} is not a file`, Code.InvalidArgument);
+    return real;
   }
 
   /** Every thread that owns the resolved page and how: its pages directory's thread first, then by when each first showed or wrote it. */
@@ -123,7 +136,9 @@ export class MockPages {
     try {
       return this.accessOf(this.resolved(abs));
     } catch (err) {
-      return { consent: PageConsent.UNAVAILABLE, answer: PageConsent.UNAVAILABLE, unavailableReason: err instanceof Error ? err.message : String(err) };
+      // UnavailablePage: the reason without the store's sentinel.
+      const reason = (err instanceof ConnectError ? err.rawMessage : String(err)).replace(/^(invalid argument|not found|guarded): /, "");
+      return { consent: PageConsent.UNAVAILABLE, answer: PageConsent.UNAVAILABLE, unavailableReason: reason };
     }
   }
 
@@ -136,8 +151,8 @@ export class MockPages {
     const abs = this.resolved(path);
     if (this.ownersOf(abs).length > 0) return abs;
     const a = this.answers.get(abs);
-    if (a === "refused") throw new ConnectError("the user did not allow this page", Code.PermissionDenied);
-    if (a !== "allowed") throw new ConnectError("the user has not answered for this page yet", Code.FailedPrecondition);
+    if (a === "refused") throw new ConnectError(`refused: the user did not allow ${abs} to use Code Foundry`, Code.PermissionDenied);
+    if (a !== "allowed") throw new ConnectError(`not asked: the user has not allowed ${abs} to use Code Foundry yet`, Code.FailedPrecondition);
     return abs;
   }
 
@@ -146,18 +161,25 @@ export class MockPages {
   }
 
   setPageStorage(path: string, key: string, value: string | undefined): { values: Record<string, string> } {
-    const abs = this.allowed(path);
-    if (key === "") throw new ConnectError("page storage needs a key", Code.InvalidArgument);
-    let vals = { ...this.storage.get(abs) };
-    if (value === undefined) vals = Object.fromEntries(Object.entries(vals).filter(([k]) => k !== key));
-    else {
+    // pagestorage.Check runs before the page's consent is looked at.
+    const bad = (msg: string) => new ConnectError(`invalid argument: invalid page storage: ${msg}`, Code.InvalidArgument);
+    if (key === "") throw bad("page storage needs a key");
+    if (Buffer.byteLength(key, "utf8") > KEY_MAX) throw bad(`page storage keys are at most ${String(KEY_MAX)} bytes`);
+    if (value !== undefined) {
       try {
         JSON.parse(value);
       } catch {
-        throw new ConnectError(`page storage value for "${key}" is not JSON`, Code.InvalidArgument);
+        throw bad(`page storage value for ${JSON.stringify(key)} is not JSON`);
       }
+    }
+    const abs = this.allowed(path);
+    let vals = { ...this.storage.get(abs) };
+    if (value === undefined) vals = Object.fromEntries(Object.entries(vals).filter(([k]) => k !== key));
+    else {
       vals[key] = value;
-      if (JSON.stringify(vals).length > MAX) throw new ConnectError("page storage is full (256 KiB per page); remove something first", Code.InvalidArgument);
+      // The file's bytes as pagestorage.Set writes them: the keys in order, each value compact.
+      const sorted = Object.fromEntries(Object.keys(vals).sort().map((k) => [k, JSON.parse(vals[k] ?? "null") as unknown]));
+      if (Buffer.byteLength(JSON.stringify(sorted), "utf8") > MAX) throw bad("page storage is full (256 KiB per page); remove something first");
     }
     const before = this.storage.get(abs)?.[key];
     this.storage.set(abs, vals);
@@ -222,40 +244,42 @@ export class MockPages {
     return this.previewPage(abs);
   }
 
-  /** page.get, page.allow, page.disallow, as the daemon registers them (internal/command/commands_page.go). */
-  commands() {
-    const pathArg = { name: "path", type: ArgType.PATH, required: true, positional: true, description: "The page's .html or .htm file: absolute or ~/…" };
-    const view = (path: string) => {
-      const p = this.getPage(path).page;
-      const consent = { [PageConsent.OWNED]: "owned", [PageConsent.ALLOWED]: "allowed", [PageConsent.REFUSED]: "refused", [PageConsent.NOT_ASKED]: "not-asked" } as Record<number, string>;
-      const how = { [PageOwnerSource.SHOWN]: "shown", [PageOwnerSource.WRITTEN]: "written", [PageOwnerSource.PAGES_DIRECTORY]: "pages-directory" } as Record<number, string>;
-      const owners = (p.owners ?? []).map((o) => ({ thread: o.threadId ?? "", source: how[o.source ?? 0] ?? "" }));
-      return JSON.stringify({ path: p.path, owner_thread: p.ownerThread, owner_source: how[p.ownerSource ?? 0] ?? "", owners, consent: consent[p.consent ?? 0] ?? "", answer: consent[p.answer ?? 0] ?? "" });
-    };
-    const answer = (ctx: UiContext | undefined, args: Record<string, string>, a: Answer) => {
-      // The answer is the user's about the page's script: never the page's own call.
-      if (ctx?.origin === CallOrigin.PAGE) throw new ConnectError(`a page cannot answer for itself; the user ${a === "allowed" ? "allows" : "stops allowing"} it`, Code.PermissionDenied);
-      const abs = this.resolved(args.path ?? "");
-      const before = this.answers.get(abs);
-      this.answers.set(abs, a);
-      if (before !== a) this.publish({ paths: [abs] });
-      this.calls.push(`${a === "allowed" ? "allow" : "disallow"} ${abs}`);
-      return Promise.resolve({ message: `${a === "allowed" ? "allowed" : "not allowed"}: ${abs}`, resultJson: view(abs) });
-    };
-    const always = () => true;
-    const def = (name: string, title: string, description: string, readOnly = false) => ({ name, title, category: "Pages", description, keybindings: [], noPalette: true, readOnly, args: [pathArg] });
-    return [
-      { cmd: def("page.get", "Show Page Access", "Who owns an HTML page and whether the user allowed it to use Code Foundry", true), when: always, run: (_ctx: UiContext | undefined, args: Record<string, string>) => Promise.resolve({ message: args.path ?? "", resultJson: view(args.path ?? "") }) },
-      { cmd: def("page.allow", "Allow Page", "Let an HTML page no thread owns use Code Foundry"), when: always, run: (ctx: UiContext | undefined, args: Record<string, string>) => answer(ctx, args, "allowed") },
-      { cmd: def("page.disallow", "Stop Allowing Page", "Stop an HTML page no thread owns from using Code Foundry"), when: always, run: (ctx: UiContext | undefined, args: Record<string, string>) => answer(ctx, args, "refused") },
-      // The mock has no app host to render a page in: it says so, as the daemon does with no window.
-      { cmd: def("page.check", "Check Page", "Render an HTML page once in the app, off screen, and say what that render saw", true), when: always, run: (_ctx: UiContext | undefined, args: Record<string, string>) => this.checkPage(args.path ?? "").then(() => ({ message: "", resultJson: "" })) },
-    ];
+  /** page.allow / page.disallow (page.Store.SetConsent): the user's answer for the page, published when it changed. */
+  answer(path: string, a: Answer): PageAccessInit {
+    const abs = this.resolved(path);
+    const before = this.answers.get(abs);
+    this.answers.set(abs, a);
+    if (before !== a) this.publish({ paths: [abs] });
+    this.calls.push(`${a === "allowed" ? "allow" : "disallow"} ${abs}`);
+    return this.accessOf(abs);
   }
 
-  /** PageService.CheckPage (docs/notes/page-self-check.md): the mock has no app host to render a page in, so it answers as a daemon with no window open does, after the path's own errors. */
-  checkPage(path: string): Promise<never> {
-    this.resolved(path);
+  /**
+   * PageService.CheckPage (internal/api page_check.go): the bounds, the page, the thread it
+   * acts for (checkThread); then the mock, which has no app host to render it in, answers as
+   * a daemon with no window open does.
+   */
+  checkPage(path: string, threadId = "", width = 0, settleMs = 0): Promise<never> {
+    if (width !== 0 && (width < 280 || width > 1600)) throw new ConnectError(`width ${String(width)} is out of bounds (280 to 1600)`, Code.InvalidArgument);
+    if (settleMs < 0 || settleMs > 10_000) throw new ConnectError(`settle ${goDuration(settleMs)} is out of bounds (up to 10s)`, Code.InvalidArgument);
+    const abs = this.resolved(path);
+    // checkThread: an owned page acts for the asker or its first owner; one no thread owns needs the user's yes.
+    void threadId;
+    if (this.ownersOf(abs).length === 0 && this.answers.get(abs) !== "allowed") {
+      throw new ConnectError(`no thread owns ${abs} and the user has not allowed it, so it would run without Code Foundry; show it first (code-foundry view.inline)`, Code.FailedPrecondition);
+    }
     return Promise.reject(new ConnectError("no Code Foundry window is open to render the page, so nothing was checked (open the app: code-foundry gui)", Code.FailedPrecondition));
   }
+}
+
+/** time.Duration.String of a whole number of milliseconds. */
+function goDuration(ms: number): string {
+  if (ms === 0) return "0s";
+  const sign = ms < 0 ? "-" : "";
+  const abs = Math.abs(ms);
+  if (abs < 1000) return `${sign}${String(abs)}ms`;
+  const h = Math.floor(abs / 3_600_000);
+  const m = Math.floor((abs % 3_600_000) / 60_000);
+  const sec = (abs % 60_000) / 1000;
+  return `${sign}${h ? `${String(h)}h` : ""}${h || m ? `${String(m)}m` : ""}${String(sec)}s`;
 }
