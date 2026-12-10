@@ -67,7 +67,7 @@ import { MockDictation } from "./dictation";
 import { MockSearches } from "./agentSearch";
 import { LEAD as WORKER_LEAD, WORKERS, leadWorks, passedUp, scriptLead, scriptRound, scriptRunningStep, scriptStep, workerPlans, type WorkerCardState } from "./workerCard";
 import { A as PEER_A, B as PEER_B, C as PEER_C, W as PEER_W, scriptReceiver, scriptSender, stepReceiver, stepSender, type PeerLinesState } from "./peerLines";
-import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
+import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, oneLine, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
 import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
 import { MockShots } from "./shots";
@@ -959,6 +959,14 @@ export class World {
         recordResult(s, model);
         this.publishThread(s);
       },
+      turnReport: (id, startedMs, text) => {
+        const s = this.thread(id);
+        if (!s.createdBy) return;
+        const r = s.report;
+        if (r && r.status !== ThreadReportStatus.UNSPECIFIED && r.status !== ThreadReportStatus.FINISHED && r.at.getTime() >= startedMs) return;
+        s.report = { status: ThreadReportStatus.FINISHED, summary: oneLine(text, 1000), data: "", at: new Date() };
+        this.publishThread(s);
+      },
       contextTokensOf: (id) => this.thread(id).contextTokens,
       isStarting: (id) => this.thread(id).state === ThreadState.STARTING,
       recordCompaction: (id, tokens) => {
@@ -997,6 +1005,19 @@ export class World {
         if (!s) return;
         if (s.archivedAt !== null && (rv.user || this.createdByChain(id, rv.by))) this.archiveThread(id, false);
         if (rv.user && (s.snoozedUntil !== null || s.savedAt !== null)) this.snoozeThread(id, null);
+      },
+      nameFromFirstMessage: (id, composer, text) => {
+        const s = this.threads.get(id);
+        if (!s || s.name || s.resident) return;
+        const cut = provisionalName(composer, text);
+        if (!cut) return;
+        s.name = cut;
+        s.autoNamed = false;
+        s.nameProvisional = true;
+        // The namer runs once the transcript has the message (runner.go startNaming).
+        s.nameIn = 2;
+        s.pendingName = `thread-${id}`;
+        this.publishThread(s);
       },
       stagedSize: (path) => (path === MOCK_ATTACHMENT ? MOCK_ATTACHMENT_PNG.length : this.attachments.get(path)?.size),
     },
@@ -3726,11 +3747,13 @@ export class World {
     // The agents panel sketch's thread (mock/agents.ts).
     if (state === "agents") s.name = "Agents panel";
     if (state === "crashed") {
-      // Before the handshake (the daemon's failStart): no turn ran; status error "did not start".
-      s.lastError = `Claude did not start: exit code 1: ${CRASH_STDERR}`;
+      // Claude exited before its handshake (maybeExited, !initialized): no turn ran, so no
+      // transcript; a non-zero exit is "crashed" with its last stderr line, status error "did not start".
+      s.lastError = CRASH_STDERR;
+      s.claudeSessionId = "";
       s.contextTokens = 0;
       s.lastResultAt = null;
-      this.stopThread(id, "spawn failed", 1, ThreadStatus.UNSPECIFIED);
+      this.stopThread(id, "crashed", 1, ThreadStatus.UNSPECIFIED);
       this.setStatus(s, ThreadStatus.ERROR, "did not start");
     }
     this.publishThread(s);
@@ -3805,7 +3828,7 @@ export class World {
     const now = new Date();
     // Spawn's commit: with a first prompt the thread is on that turn already; without one the
     // fresh process has no status until its handshake (StatusUnknown).
-    const status = extra.firstMessage ? { status: ThreadStatus.BUSY, statusReason: "working", turnStartedAt: now } : { status: ThreadStatus.UNSPECIFIED, statusReason: "" };
+    const status = extra.firstMessage ? { status: ThreadStatus.BUSY, statusReason: "working" } : { status: ThreadStatus.UNSPECIFIED, statusReason: "" };
     // No conversation is saved until Claude writes its transcript (the first turn; World.logs'
     // setStatus); its setup ended with Claude started, which is all a thread placed in an
     // existing checkout does (a caller that made worktrees passes its own).
@@ -3819,6 +3842,8 @@ export class World {
       s.autoNamed = false;
       s.nameProvisional = true;
     }
+    // Create writes the first message as sent at once; it goes out after the handshake.
+    if (first) this.logs.send(id, first.text, first.attachments, first.composerText, { first: true });
     this.publishThread(s);
     return s;
   }
@@ -3872,7 +3897,11 @@ export class World {
 
   /** Removes one thread: closes Claude, removes its shells, stops its background runs, forgets it. */
   removeOne(s: MockThread): void {
-    if (s.state !== ThreadState.DISCONNECTED) this.stopThread(s.id, "closed", 0);
+    if (s.state !== ThreadState.DISCONNECTED) {
+      // Closed first, as an archive closes it: watchers see the cut turn before the thread goes.
+      this.logs.closeCut(s.id);
+      this.stopThread(s.id, "closed", 0);
+    }
     this.closeShells((l) => l[LABEL_THREAD] === s.id);
     this.actions.stopBackground((r) => r.threadId === s.id);
     this.threads.delete(s.id);
@@ -3943,7 +3972,12 @@ export class World {
 
   /** Archives one thread (no cascade): closes Claude, removes its shells, stops its background runs, unpins, unsnoozes, stamps it. */
   archiveOne(s: MockThread): void {
-    if (s.state !== ThreadState.DISCONNECTED) this.stopThread(s.id, "closed", 0);
+    if (s.state !== ThreadState.DISCONNECTED) {
+      // A turn the close cuts off reads idle "archived", not error "interrupted" (putaway.go).
+      const cut = this.logs.closeCut(s.id);
+      this.stopThread(s.id, "closed", 0);
+      if (cut) this.setStatus(s, ThreadStatus.IDLE, "archived");
+    }
     this.closeShells((l) => l[LABEL_THREAD] === s.id);
     this.actions.stopBackground((r) => r.threadId === s.id);
     s.pinned = false;
@@ -4252,14 +4286,18 @@ export class World {
       if (s.settleIn > 0 && --s.settleIn === 0) {
         if (s.state === ThreadState.STARTING) {
           s.state = ThreadState.CONNECTED;
-          this.logs.handshake(s.id);
-          // A message waiting for the handshake keeps it busy (the reply follows below).
-          if (s.onReady.length === 0 && !s.firstMessage) this.setStatus(s, ThreadStatus.IDLE);
-          this.publishThread(s);
-          // A new thread: its first message goes out once Claude answered the handshake.
+          // A new thread: its first message (written at its creation) goes out once Claude
+          // answered the handshake (stream.go deliver), and starts the turn.
           const first = s.firstMessage;
           s.firstMessage = null;
-          if (first) this.logs.send(s.id, first.text, first.attachments, first.composerText);
+          if (first) {
+            s.turnStartedAt = new Date();
+            this.logs.replyFirst(s.id);
+          }
+          this.logs.handshake(s.id);
+          // A message waiting for the handshake keeps it busy (the reply follows below).
+          if (s.onReady.length === 0 && !first) this.setStatus(s, ThreadStatus.IDLE);
+          this.publishThread(s);
           // A stopped thread started by a message: the reply follows now.
           const ready = s.onReady;
           s.onReady = [];
@@ -4648,6 +4686,8 @@ export class World {
    * holds come back fresh (the daemon's termsave and layout_restore.go): see restoreShown.
    */
   restartDaemon(): void {
+    // The daemon's streams end as it stops: a watch learns the cut from its next snapshot.
+    this.logs.endWatches();
     // Manager.Shutdown: nothing fires while it stops (a thread wake is recorded for the next
     // start) and the held wakes are recorded too (subscriptions_restart.go).
     stopWakes(this);
@@ -4675,6 +4715,7 @@ export class World {
     // A new instance: a new epoch and numbering (the GUI reloads its schema), pid and uptime.
     this.events.restart();
     this.termEvents.endAll();
+    this.logs.renumber();
     this.startedAt = Date.now();
     this.pid += 1;
     this.loadSaved(saved);

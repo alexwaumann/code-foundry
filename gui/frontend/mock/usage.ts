@@ -72,7 +72,7 @@ function canonical(model: string): string | undefined {
 }
 
 /** pricing.Lookup: a bucket's rate by model, tier and speed; undefined when unpriced. */
-function lookup(model: string, tier = "", speed = ""): Rate | undefined {
+export function lookup(model: string, tier = "", speed = ""): Rate | undefined {
   const id = canonical(model);
   if (!id) return undefined;
   let r = RATES[id];
