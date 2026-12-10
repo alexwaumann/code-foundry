@@ -211,7 +211,7 @@ function rawSearchText(it: ItemInit): { raw: string; speaker: SearchSpeaker } | 
     case "assistantText":
       return { raw: p.value.apiError ? "" : (p.value.text ?? "").trim(), speaker: SearchSpeaker.ASSISTANT };
     case "question": {
-      let qs: { question?: unknown }[] = [];
+      let qs: { question?: unknown }[];
       try {
         qs = (JSON.parse(p.value.inputJson ?? "{}") as { questions?: { question?: unknown }[] }).questions ?? [];
       } catch {

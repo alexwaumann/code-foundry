@@ -324,7 +324,8 @@ export function resolveIds(command: string, specs: ArgDef[], declared: DeclaredC
     try {
       return fn();
     } catch (err) {
-      if (err instanceof CommandError) throw new CommandError(err.kind, `${command}: ${err.message}`, err.failed);
+      // Invoke wraps it with the name, but a NotFound is a connect error, whose own message is all the caller sees.
+      if (err instanceof CommandError && err.kind !== "notfound") throw new CommandError(err.kind, `${command}: ${err.message}`, err.failed);
       throw err;
     }
   };

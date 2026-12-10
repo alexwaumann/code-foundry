@@ -22,6 +22,7 @@ import type { ThemeEventSchema, ThemeSnapshotSchema, UserThemeSchema } from "../
 import { UiIntent_Notify_Level, type ThemeReport, type UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
 import { themeById, themes as curated, type ThemeBase, type ThemeFile, type ThemeScheme } from "../src/themes";
 import { parseThemeFile } from "../src/themes/slots";
+import { readThemeFile } from "./themeFile";
 import { CommandError } from "./errors";
 import { type CommandEntry, verb } from "./command";
 import { goQuote } from "./invoke";
@@ -85,12 +86,9 @@ const SEED_ISSUES = [{ file: "draft.json", message: 'base.accent: "#5fb3" is not
 
 /** The daemon's theme.ParseFile: the GUI's parseThemeFile in user mode, which it mirrors. */
 function parse(text: string): MockUserTheme {
-  let v: unknown;
-  try {
-    v = JSON.parse(text);
-  } catch {
-    throw new CommandError("invalid", "the theme does not validate: not JSON");
-  }
+  // The daemon's ParseFile words a refusal (mock/themeFile.ts); what it takes, the GUI's parser reads.
+  const { problem, file: v } = readThemeFile(text);
+  if (problem) throw new CommandError("invalid", `the theme does not validate: ${problem}`);
   try {
     const { from = "", createdBy = "", ...file } = parseThemeFile(v, { user: true });
     return { ...file, from, createdBy };
@@ -101,6 +99,8 @@ function parse(text: string): MockUserTheme {
 
 /** The file as the daemon writes it (theme.File's JSON names). */
 function fileJson(t: MockUserTheme): Record<string, unknown> {
+  const b = t.base;
+  const term = b.terminal;
   return {
     id: t.id,
     name: t.name,
@@ -109,14 +109,38 @@ function fileJson(t: MockUserTheme): Record<string, unknown> {
     ...(t.from ? { from: t.from } : {}),
     ...(t.createdBy ? { created_by: t.createdBy } : {}),
     ...(t.source ? { source: t.source } : {}),
-    base: t.base,
+    // theme.Base's field order, link and the terminal's optional colours left out when empty.
+    base: {
+      canvas: b.canvas,
+      surface: b.surface,
+      text: b.text,
+      accent: b.accent,
+      success: b.success,
+      warning: b.warning,
+      error: b.error,
+      info: b.info,
+      highlight: b.highlight,
+      ...(b.link ? { link: b.link } : {}),
+      terminal: {
+        foreground: term.foreground,
+        ...(term.cursor ? { cursor: term.cursor } : {}),
+        ...(term.cursorText ? { cursorText: term.cursorText } : {}),
+        ...(term.selection ? { selection: term.selection } : {}),
+        ansi: term.ansi,
+      },
+    },
     ...(t.overrides && Object.keys(t.overrides).length ? { overrides: t.overrides } : {}),
   };
 }
 
 /** The file's version: a hash of what it holds, as the daemon's theme.File.Version. */
 export function versionOf(t: MockUserTheme): string {
-  return createHash("sha256").update(JSON.stringify(fileJson(t))).digest("hex").slice(0, 32);
+  // File.Marshal: encoding/json's MarshalIndent (two spaces, HTML characters escaped) and a newline.
+  const goEscape = (j: string) => j.replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return createHash("sha256")
+    .update(`${goEscape(JSON.stringify(fileJson(t), null, 2))}\n`)
+    .digest("hex")
+    .slice(0, 32);
 }
 
 /** What a theme paints with: a save that changes none of it repaints nothing. */
@@ -134,8 +158,13 @@ const short = (s: string) => s.replaceAll("--cf-", "");
 const issueText = (i: MockReport["issues"][number]) => `${short(i.label || `${i.slot} on ${i.against}`)} ${ratioText(i.ratio)} (needs ${String(i.required)})`;
 
 /** The report in words, as the daemon's ThemeCheck.lines: inline for save, one per line for check. */
-function reportLines(id: string, r: MockReport | undefined, full: boolean): string[] {
-  if (!r) return [`contrast: not checked yet (the app has not reported on this version yet; theme check ${id} in a moment)`];
+/** Why a version was not checked (themeNotOpen, themeNotYet): no window to ask, or none reported in time. */
+const NOT_OPEN = "the app is not open";
+const NOT_YET = "the app has not reported on this version yet";
+
+function reportLines(id: string, r: MockReport | string, full: boolean): string[] {
+  if (r === NOT_OPEN) return [`contrast: not checked (${r})`];
+  if (typeof r === "string") return [`contrast: not checked yet (${r}; theme check ${id} in a moment)`];
   const n = r.issues.length;
   const plural = `${String(n)} ${n === 1 ? "issue" : "issues"}`;
   const out =
@@ -189,6 +218,8 @@ export class MockThemes {
       card?: (threadId: string, card: { theme: UserThemeInit; applied: boolean; previous: string; previousVersion: string; previousGone: boolean }) => void;
       /** Shows a toast in the window (UiIntent). */
       emit?: (intent: IntentInit) => void;
+      /** The app windows open (Emitter.Windows): with none, a save waits for no contrast report. */
+      windows?: () => number;
     },
   ) {}
 
@@ -248,8 +279,8 @@ export class MockThemes {
     for (const w of [...this.reportWaiters]) w();
   }
 
-  /** The report on this version of t, waiting up to ms for it. */
-  private async reportOn(t: MockUserTheme, ms = 1500): Promise<MockReport | undefined> {
+  /** The report on this version of t, waiting up to ms for it while a window is open; else why there is none. */
+  private async reportOn(t: MockUserTheme, ms = 1500): Promise<MockReport | string> {
     const version = versionOf(t);
     const now = () => {
       const r = this.reports.get(t.id);
@@ -257,8 +288,9 @@ export class MockThemes {
     };
     const there = now();
     if (there) return there;
+    if ((this.deps.windows?.() ?? 1) === 0) return NOT_OPEN;
     return new Promise((resolve) => {
-      const done = (r: MockReport | undefined) => {
+      const done = (r: MockReport | string) => {
         clearTimeout(timer);
         this.reportWaiters.delete(check);
         resolve(r);
@@ -268,7 +300,7 @@ export class MockThemes {
         if (r) done(r);
       };
       const timer = setTimeout(() => {
-        done(undefined);
+        done(NOT_YET);
       }, ms);
       this.reportWaiters.add(check);
     });
@@ -493,7 +525,7 @@ export class MockThemes {
           if (!t) throw new CommandError("invalid", `argument "theme": "${a.theme ?? ""}" is not one of your themes`);
           const r = await this.reportOn(t);
           const message = [`${t.name} (${t.id}), a ${t.scheme} theme`, ...reportLines(t.id, r, true)].join("\n");
-          return { message, resultJson: JSON.stringify({ id: t.id, version: versionOf(t), checked: !!r, ...(r ? { issues: r.issues, stale: r.stale } : { reason: "the app has not reported on this version yet" }) }) };
+          return { message, resultJson: JSON.stringify({ id: t.id, version: versionOf(t), checked: typeof r !== "string", ...(typeof r !== "string" ? { issues: r.issues, stale: r.stale } : { reason: r }) }) };
         },
       }),
       verb("theme.delete", {

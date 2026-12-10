@@ -36,7 +36,6 @@ import { EventHub } from "./eventHub";
 import { EmitResult } from "./emit";
 import { contextWindow, MockSettings } from "./settings";
 import { MockBackdrops } from "./backdrops";
-import { themesFor } from "../src/themes";
 import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
 import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
@@ -1177,6 +1176,7 @@ export class World {
   }
   /** The user's themes (mock/userThemes.ts); the EventService theme source. */
   readonly themes: MockThemes = new MockThemes({
+    windows: () => this.clients.windows(),
     publish: (v) => {
       // Like the user theme store: the settings see the new themes (SetThemes) before the theme event.
       this.settings.refresh();
@@ -5118,23 +5118,6 @@ export class World {
         when: always,
         run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx),
       },
-      // Like internal/command/commands_theme.go.
-      {
-        cmd: { name: "theme.list", noPalette: true, title: "List Themes", category: "Settings", description: "Print every color theme by scheme, marking the dark and light themes in use.", keybindings: [], args: [] },
-        when: always,
-        run: () => {
-          const v = this.settings.values();
-          return (["dark", "light"] as const)
-            .map(
-              (s) =>
-                `${s} themes:\n` +
-                [...this.themes.choices(s).map((t) => ({ ...t, yours: true })), ...themesFor(s).map((t) => ({ id: t.id, name: t.name, yours: false }))]
-                  .map((t) => `${t.id === v[`appearance.theme_${s}`] ? "*" : " "} ${t.id}  ${t.name}${t.yours ? "  [yours]" : ""}`)
-                  .join("\n"),
-            )
-            .join("\n\n");
-        },
-      },
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
       {
         cmd: {
@@ -5149,23 +5132,6 @@ export class World {
         run: (ctx: UiContext | undefined, args: Record<string, string>) => {
           const name = args.slot ? `themes.${args.slot}` : "themes";
           return this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx);
-        },
-      },
-      // Like internal/command/commands_theme_edit.go: the Themes page editing one of the user's themes.
-      {
-        cmd: {
-          name: "theme.edit",
-          title: "Edit Theme…",
-          category: "Settings",
-          description: "Open one of your themes in the Themes page's editor. A curated theme is copied first (theme duplicate <id>).",
-          keybindings: [],
-          args: [{ name: "theme", type: ArgType.ENUM, required: true, description: "One of your themes' ids (theme list marks them)", enumValues: [...this.themes.choices("dark"), ...this.themes.choices("light")].map((t) => t.id) }],
-        },
-        when: always,
-        run: (ctx: UiContext | undefined, args: Record<string, string>) => {
-          const id = args.theme ?? "";
-          if (!this.themes.isUser(id)) throw new CommandError("invalid", `argument "theme": ${JSON.stringify(id)} is not one of your themes`);
-          return this.emitTo({ intent: { case: "showView", value: { name: `themes.edit.${id}` } } }).cliResult(ctx);
         },
       },
       ...this.update.commands(),
