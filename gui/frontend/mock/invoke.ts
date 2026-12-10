@@ -52,6 +52,16 @@ export type CallContext = UiContext & {
   blank?: ReadonlySet<string>;
 };
 
+/** Args.Given of the call `ctx` came with: the caller passed `name` (not a context's or a default). */
+export function givenArg(ctx: UiContext | undefined, name: string): boolean {
+  return (ctx as Partial<CallContext> | undefined)?.given?.has(name) ?? false;
+}
+
+/** Args.Blank of the call `ctx` came with: the caller passed `name` empty. */
+export function blankArg(ctx: UiContext | undefined, name: string): boolean {
+  return (ctx as Partial<CallContext> | undefined)?.blank?.has(name) ?? false;
+}
+
 /** Context.CallerThreadID of a context a command was run with; "" outside Invoke. */
 export function callerThread(ctx: UiContext | undefined): string {
   return (ctx as Partial<CallContext> | undefined)?.callerThreadId ?? "";
@@ -370,11 +380,10 @@ export function confirmDigest(message: string): string {
   return createHash("sha256").update(message, "utf8").digest("hex").slice(0, 32);
 }
 
-/** byteSize as page_ask.go words a value's size. */
-function byteSize(n: number): string {
-  if (n < 1024) return `${String(n)} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+/** The daemon's byteSize (commands_file_export.go), as page_ask.go words a value's size. */
+export function byteSize(n: number): string {
+  if (n < 1024) return n === 1 ? "1 byte" : `${String(n)} bytes`;
+  return `${(n / 1024).toFixed(1)} KiB`;
 }
 
 /** pageCall: the call in the CLI's words, every arg with a value, defaults and context included. */

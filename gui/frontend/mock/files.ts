@@ -20,9 +20,12 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import type { PreviewFileResponseSchema, ReadFileResponseSchema, StreamFileResponseSchema, WriteFileRequest, WriteFileResponseSchema } from "../src/gen/codefoundry/v1/filesystem_pb";
 import { DiffSourceKind, type CompareWorktreeResponseSchema, type DiffSource, type GetWorktreeCompareFileResponseSchema, type ListCompareCommitsResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { HOME } from "./filesystem";
+import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, within } from "./fsRules";
+import { PAGES_ROOT } from "./pages";
 import { mockLog, tailOf } from "./media";
 import { UNPLAYABLE_WEBM } from "./mediaPlayer";
 import { MERMAID_FILES } from "./mermaid";
@@ -71,9 +74,6 @@ const PNG = Uint8Array.from(
   Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVQIW2P8z8DwnwEIGBkZGRgYGAA2sAQB7sfJ5gAAAABJRU5ErkJggg==", "base64"),
 );
 /** The daemon's caps: at most 1 MiB of a text file, at most 32 MiB of anything else. */
-/** The temp folders, as spelled and resolved (fsx.TempRoots): readable, unlike the rest outside home. */
-const TEMP_ROOTS = ["/tmp", "/private/tmp"];
-const inTemp = (abs: string) => TEMP_ROOTS.some((t) => abs === t || abs.startsWith(`${t}/`));
 const TEXT_MAX = MiB;
 const READ_MAX = 32 * MiB;
 /** The 2×2 PNG grown past 1 MiB with bytes after its end, which decoders ignore: whole only under the larger cap. */
@@ -320,6 +320,12 @@ document.getElementById("probe").textContent = out.join(", ") || "no siblings";
 </body></html>
 `;
 
+/** What a preview grant serves: the tree dir, or only file in it. */
+interface Grant {
+  dir: string;
+  file: string;
+}
+
 interface Entry {
   data: Uint8Array;
   mime: string;
@@ -419,6 +425,7 @@ export class MockFiles {
 
   reset(): void {
     this.mediaGrants.clear();
+    this.grants.clear();
     this.extraCompareFiles = 0;
     this.firstCompareFiles = 0;
     this.extraCompareCommits = 0;
@@ -429,13 +436,6 @@ export class MockFiles {
 
   /** Where a path's link leads, for ReadFile's real_path; POST /__mock/fs/link. */
   readonly links = new Map<string, string>();
-
-  /** ReadFile's answer with where its file really is: a link if one was set, and 0644 behind one. */
-  readWithLink(baseDir: string, path: string, maxBytes: bigint, tail = false): ReadInit {
-    const r = this.readFile(baseDir, path, maxBytes, tail);
-    const real = this.links.get(r.resolvedPath ?? "");
-    return real === undefined ? r : { ...r, realPath: real, mode: 0o644 };
-  }
 
   /** A file's contents as text; null when nothing is there. */
   textOf(path: string): string | null {
@@ -482,37 +482,99 @@ export class MockFiles {
     return text(generated(c.file.path));
   }
 
-  /** Grants mock/preview-<n> ids per scope: code-foundry's checkout for its files, else the file's directory (a temp folder is no tree: the response names the file alone). */
-  private grants = new Map<string, string>();
+  /** Grants (preview.Grants): an id per tree or file, the daemon's 32 hex digits, the same for the same scope across restarts. */
+  private grants = new Map<string, Grant>();
 
-  previewFile(baseDir: string, path: string): PreviewInit {
+  /** The pages listener's port (mock/pagesListener.ts): PreviewFile's URLs are on it. */
+  pagesPort = 0;
+  /** Every registered project's and worktree's path (server.ts): a preview's scope is the deepest holding the file. */
+  checkouts: () => readonly string[] = () => [];
+  /** Whether a folder the mock's tree knows is at abs (mock/filesystem.ts), beside the fixtures' own. */
+  folderAt: (abs: string) => boolean = () => false;
+
+  /** Where the path leads: a link's target (POST /__mock/fs/link), else itself. */
+  realOf(abs: string): string {
+    return this.links.get(abs) ?? abs;
+  }
+
+  /** What is at abs, a link followed: a file, a folder, or nothing. */
+  kindAt(abs: string): "file" | "dir" | undefined {
+    const real = this.realOf(abs);
+    const e = this.onDisk(real);
+    if (e && !e.dir) return "file";
+    return this.isFolder(real) ? "dir" : undefined;
+  }
+
+  /** A folder is at abs: a fixture folder, one holding a fixture, a folder of the mock's tree or a registered checkout. */
+  isFolder(abs: string): boolean {
+    return this.hasFolder(abs) || this.folderAt(abs) || this.checkouts().includes(abs);
+  }
+
+  private mint(dir: string, file = ""): string {
+    // preview's derive: what the grant serves, hashed, so the same tree gets the same id (and origin).
+    const id = createHash("sha256").update(`code-foundry page grant v1\0${file ? "file" : "dir"}\0${dir}\0${file}`).digest("hex").slice(0, 32);
+    this.grants.set(id, { dir, file });
+    return id;
+  }
+
+  /** Filesystem.previewScope: the deepest registered checkout holding the file, else its folder, as long as the floor allows the tree; else the file alone. */
+  private previewScope(file: string): { scope: string; single: boolean } {
+    let best = "";
+    for (const p of this.checkouts()) if (p.length > best.length && within(p, file) && p !== file && scopeOK(p)) best = p;
+    if (best) return { scope: best, single: false };
+    const dir = file.slice(0, file.lastIndexOf("/")) || "/";
+    return scopeOK(dir) ? { scope: dir, single: false } : { scope: file, single: true };
+  }
+
+  /** FilesystemService.PreviewFile: a grant for the file's scope and its URL on the pages listener. */
+  previewFile(baseDir: string, path: string, grantHost: boolean): Omit<PreviewInit, "page"> & { resolvedPath: string } {
     const r = this.readFile(baseDir, path, 1n);
     const abs = r.resolvedPath ?? "";
     if (r.notFound) throw new ConnectError(`${abs} does not exist`, Code.NotFound);
     if (r.isDir) throw new ConnectError(`${abs} is a directory`, Code.InvalidArgument);
-    const scope = abs.startsWith(`${CF}/`) ? CF : abs.slice(0, abs.lastIndexOf("/"));
-    let grant = this.grants.get(scope);
-    if (!grant) {
-      grant = `mock-preview-${String(this.grants.size + 1)}`;
-      this.grants.set(scope, grant);
-    }
-    const rel = abs.slice(scope.length + 1);
-    const single = TEMP_ROOTS.includes(scope);
-    return { url: `/preview/${grant}/${rel.split("/").map(encodeURIComponent).join("/")}`, scope: single ? abs : scope, singleFile: single, pageThread: "" };
+    const real = r.realPath ?? abs;
+    if (guarded(abs) || guarded(real)) throw new ConnectError(`${abs} is in a protected folder (Code Foundry's own data, credentials or ~/Library), so it cannot be previewed`, Code.InvalidArgument);
+    if (r.outsideHome && !inTemp(abs)) throw new ConnectError(`${abs} links into a temp folder, so it cannot be previewed from here: open ${real}`, Code.InvalidArgument);
+    const { scope, single } = this.previewScope(abs);
+    const grant = single ? this.mint(abs.slice(0, abs.lastIndexOf("/")), abs) : this.mint(scope);
+    const rel = single ? abs.slice(abs.lastIndexOf("/") + 1) : abs.slice(scope.length + 1);
+    const port = String(this.pagesPort);
+    // The pages listener's grant hosts come with it; until then every page is on the preview route.
+    void grantHost;
+    const url = `http://127.0.0.1:${port}/preview/${grant}/${escapePath(rel)}`;
+    // Filesystem.pageThread: the first folder under the pages root, never the root's own files.
+    const m = new RegExp(`^${PAGES_ROOT.replace(/[.]/g, "\\.")}/([^/]+)/.`).exec(real);
+    return { url, scope, singleFile: single, pageThread: m?.[1] ?? "", resolvedPath: abs };
   }
 
-  /** GET /preview/<grant>/<path>: the file under the grant's scope (a directory serves its index.html), or undefined. */
-  previewEntry(pathname: string): { data: Uint8Array; mime: string } | undefined {
-    const m = /^\/preview\/([^/]+)\/(.*)$/.exec(pathname);
-    if (!m) return undefined;
-    const scope = [...this.grants].find(([, id]) => id === m[1])?.[0];
-    if (scope === undefined) return undefined;
-    const rel = decodeURIComponent(m[2] ?? "");
-    if (rel.split("/").includes("..")) return undefined;
-    const abs = normalize(`${scope}/${rel}`);
-    if (abs !== scope && !abs.startsWith(`${scope}/`)) return undefined;
-    const e = this.onDisk(abs) ?? this.onDisk(`${abs}/index.html`);
-    return e && !e.dir ? { data: e.data, mime: e.mime } : undefined;
+  /**
+   * What the preview route serves for `rel` under `grant` (preview.open): the file, a
+   * folder (the route redirects to its slash, then serves its index.html), or undefined for
+   * 404: an unknown grant, a path above its tree, outside its one file, guarded, or missing.
+   */
+  previewEntry(grant: string, rel: string): { kind: "file"; data: Uint8Array; mime: string; modifiedAt: number; abs: string } | { kind: "dir" } | undefined {
+    const g = this.grants.get(grant);
+    if (!g) return undefined;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(rel);
+    } catch {
+      return undefined;
+    }
+    const abs = cleanAbs(`${g.dir}/${cleanAbs(`/${decoded}`)}`);
+    if (g.file && abs !== g.file) return undefined;
+    if (!within(g.dir, abs) || guarded(abs) || guarded(this.realOf(abs))) return undefined;
+    // A temp grant reads only its own tree, a home grant nothing in a temp folder.
+    if (inTemp(g.dir) !== inTemp(this.realOf(abs))) return undefined;
+    const e = this.onDisk(this.realOf(abs));
+    if (e && !e.dir) return { kind: "file", data: e.data, mime: e.mime, modifiedAt: e.modifiedAt ?? FIXTURE_MTIME, abs };
+    if (!this.isFolder(this.realOf(abs))) return undefined;
+    return { kind: "dir" };
+  }
+
+  /** The index.html of a folder a grant serves, as previewEntry answers for it. */
+  previewIndex(grant: string, rel: string) {
+    return this.previewEntry(grant, `${rel.replace(/\/+$/, "")}/index.html`.replace(/^\//, ""));
   }
 
   /** POST /__mock/fs/log: a generated log of `bytes` at `path` (mock/media.ts mockLog). */
@@ -520,93 +582,168 @@ export class MockFiles {
     this.disk.set(path ?? `${CF}/logs/big.log`, { ...text(mockLog(bytes)), modifiedAt: Date.now() });
   }
 
-  /** StreamFile's grants: mock-media-<n> per path, as asked. */
+  /** StreamFile's grants (preview.GrantMedia): a random id per path, new each run. */
   private mediaGrants = new Map<string, string>();
 
-  /** StreamFile: a URL streaming a video or audio file; ReadFile's refusals, and InvalidArgument for anything else. */
+  /** FilesystemService.StreamFile (fsx.OpenMedia): a URL streaming a video or audio file, on the API listener. */
   streamFile(baseDir: string, path: string): StreamInit {
+    const p = resolveReadPath(baseDir, path);
+    const mime = mediaType(p);
+    if (!mime) throw invalidArg(`${path} is not a video or audio file`);
     const r = this.readFile(baseDir, path, 1n);
-    const abs = r.resolvedPath ?? "";
-    if (r.notFound) throw new ConnectError(`${abs} does not exist`, Code.NotFound);
-    if (r.isDir) throw new ConnectError(`${abs} is a directory`, Code.InvalidArgument);
-    if (!r.media) throw new ConnectError(`${abs} is not a video or audio file`, Code.InvalidArgument);
-    let grant = this.mediaGrants.get(abs);
+    if (r.notFound) throw new ConnectError(`${path} does not exist`, Code.NotFound);
+    if (r.isDir) throw invalidArg(`${path} is a directory`);
+    const real = r.realPath ?? p;
+    if (!mediaType(real)) throw invalidArg(`${path} leads to ${real}, which is not a video or audio file`);
+    let grant = [...this.mediaGrants].find(([, a]) => a === p)?.[0];
     if (!grant) {
-      grant = `mock-media-${String(this.mediaGrants.size + 1)}`;
-      this.mediaGrants.set(abs, grant);
+      grant = randomBytes(16).toString("hex");
+      this.mediaGrants.set(grant, p);
     }
-    const name = abs.slice(abs.lastIndexOf("/") + 1);
-    return { url: `/media/${grant}/${encodeURIComponent(name)}`, mimeType: r.mimeType, size: r.size, modifiedAt: r.modifiedAt };
+    return { url: `/media/${grant}/${escapeSegment(p.slice(p.lastIndexOf("/") + 1))}`, mimeType: mime, size: r.size, modifiedAt: r.modifiedAt };
   }
 
-  /** GET /media/<grant>/<name>: the media file the grant streams, or undefined (404) for anything else. */
-  mediaEntry(pathname: string): { data: Uint8Array; mime: string } | undefined {
-    const m = /^\/media\/([^/]+)\/([^/]+)$/.exec(pathname);
+  /** GET /media/<grant>/<name>: the media file the grant streams, checked again (fsx.OpenMedia), or undefined (404). */
+  mediaEntry(pathname: string): { data: Uint8Array; mime: string; modifiedAt: number } | undefined {
+    const m = /^\/media\/([^/]+)\/(.*)$/.exec(pathname);
     if (!m) return undefined;
-    const abs = [...this.mediaGrants].find(([, id]) => id === m[1])?.[0];
-    if (abs === undefined || decodeURIComponent(m[2] ?? "") !== abs.slice(abs.lastIndexOf("/") + 1)) return undefined;
+    const abs = this.mediaGrants.get(m[1] ?? "");
+    if (abs === undefined) return undefined;
+    let name: string;
+    try {
+      name = decodeURIComponent(m[2] ?? "");
+    } catch {
+      return undefined;
+    }
+    if (name !== abs.slice(abs.lastIndexOf("/") + 1)) return undefined;
+    const mime = mediaType(abs);
     const e = this.onDisk(abs);
-    return e?.media ? { data: e.data, mime: e.mime } : undefined;
+    if (!mime || !e || e.dir || !readable(this.realOf(abs)) || !mediaType(this.realOf(abs))) return undefined;
+    return { data: e.data, mime, modifiedAt: e.modifiedAt ?? FIXTURE_MTIME };
   }
 
+  /** FilesystemService.ReadFile (fsx.ReadFile): ReadTail with `tail`. */
   readFile(baseDir: string, path: string, maxBytes: bigint, tail = false): ReadInit {
-    if (maxBytes < 0n) throw new ConnectError("max_bytes is negative", Code.InvalidArgument);
-    let abs = path;
-    if (path === "~" || path.startsWith("~/")) abs = HOME + path.slice(1);
-    else if (!path.startsWith("/")) {
-      if (!baseDir.startsWith("/")) throw new ConnectError(`base_dir ${JSON.stringify(baseDir)} must be absolute`, Code.InvalidArgument);
-      abs = `${baseDir}/${path}`;
-    }
-    abs = normalize(abs);
-    const outsideHome = abs !== HOME && !abs.startsWith(`${HOME}/`);
-    if (outsideHome && !inTemp(abs)) throw new ConnectError(`${abs} is outside your home directory and the temp folders`, Code.InvalidArgument);
+    if (maxBytes < 0n) throw invalidArg(`max_bytes ${String(maxBytes)} is negative`);
+    const abs = resolveReadPath(baseDir, path);
     const e = this.onDisk(abs);
-    if (!e) return { resolvedPath: abs, notFound: true, outsideHome };
+    if (!e) {
+      if (!readable(abs)) throw invalidArg(`${path} is outside your home directory and the temp folders`);
+      const outsideHome = !within(HOME, abs) || (inTemp(abs) && !within(HOME, abs));
+      return { resolvedPath: abs, notFound: true, outsideHome, realPath: this.realOf(abs) };
+    }
+    const real = this.realOf(abs);
+    if (!readable(real)) throw invalidArg(`${path} is outside your home directory and the temp folders`);
+    const outsideHome = !within(HOME, real) || (inTemp(abs) && !within(HOME, abs));
+    const linked = this.links.has(abs) ? { mode: 0o644 } : {};
+    const base = { resolvedPath: abs, realPath: real, outsideHome, ...linked };
     const modifiedAt = BigInt(e.modifiedAt ?? FIXTURE_MTIME);
-    if (e.dir) return { resolvedPath: abs, isDir: true, size: BigInt(e.size ?? 0), modifiedAt, outsideHome };
+    if (e.dir) return { ...base, isDir: true, size: BigInt(e.size ?? 0), modifiedAt };
     const size = e.size ?? e.data.length;
-    if (e.media) return { resolvedPath: abs, size: BigInt(size), binary: true, media: true, mimeType: e.mime, modifiedAt, outsideHome };
+    const media = mediaType(abs);
+    if (media) return { ...base, size: BigInt(size), binary: true, media: true, mimeType: media, modifiedAt };
     // Zero is 1 MiB; text never more than 1 MiB, anything else up to 32 MiB.
-    const cap = e.binary ? READ_MAX : TEXT_MAX;
-    const limit = maxBytes === 0n ? TEXT_MAX : Number(maxBytes > BigInt(cap) ? BigInt(cap) : maxBytes);
+    const asked = maxBytes === 0n ? TEXT_MAX : maxBytes > BigInt(READ_MAX) ? READ_MAX : Number(maxBytes);
+    const limit = Math.min(asked, e.binary ? READ_MAX : TEXT_MAX);
     if (tail && !e.binary && e.data.length > limit) {
       const t = tailOf(e.data, limit);
-      return { resolvedPath: abs, contents: t.contents, size: BigInt(size), truncatedStart: true, offset: BigInt(t.offset), mimeType: e.mime, modifiedAt, outsideHome };
+      return { ...base, contents: t.contents, size: BigInt(size), truncatedStart: true, offset: BigInt(t.offset), mimeType: e.mime, modifiedAt };
     }
-    return {
-      resolvedPath: abs,
-      contents: e.data.slice(0, limit),
-      size: BigInt(size),
-      truncated: size > Math.min(limit, e.data.length),
-      binary: e.binary ?? false,
-      mimeType: e.mime,
-      modifiedAt,
-      outsideHome,
-    };
+    return { ...base, contents: e.data.slice(0, limit), size: BigInt(size), truncated: size > Math.min(limit, e.data.length), binary: e.binary ?? false, mimeType: e.mime, modifiedAt };
   }
 
-  /** internal/fsx Writer: a changed or vanished file is a conflict, nothing written; force writes whatever is there; create takes a place where nothing is. */
-  writeFile(req: WriteFileRequest): WriteInit {
-    const abs = req.path.startsWith("/") ? normalize(req.path) : normalize(`${req.baseDir}/${req.path}`);
-    const e = this.onDisk(abs);
-    if (e?.dir) throw new ConnectError(`${abs} is a directory`, Code.InvalidArgument);
-    if (req.create) {
-      if (e) return { resolvedPath: abs, modifiedAt: BigInt(e.modifiedAt ?? FIXTURE_MTIME), size: BigInt(e.size ?? e.data.length), conflict: true };
-    } else if (!req.force) {
-      if (!e) return { resolvedPath: abs, conflict: true, notFound: true };
-      const modifiedAt = BigInt(e.modifiedAt ?? FIXTURE_MTIME);
-      const size = BigInt(e.size ?? e.data.length);
-      if (modifiedAt !== req.modifiedAt || size !== req.size) return { resolvedPath: abs, modifiedAt, size, conflict: true };
+  /**
+   * fsx.Writer.Lookup's and Write's checks of where a write lands: in reach (home), clear of
+   * the config home, not a folder, its folder there; `within` keeps it in a tree
+   * (file.export's checkout). The path as asked names it in every refusal.
+   */
+  private locate(baseDir: string, path: string, within_ = ""): { abs: string; entry: Entry | undefined; noDir: boolean } {
+    if (path.includes("\0") || baseDir.includes("\0")) throw invalidArg("the path holds a NUL");
+    const abs = resolveReadPath(baseDir, path);
+    const real = this.realOf(abs);
+    const dir = real.slice(0, real.lastIndexOf("/")) || "/";
+    let noDir = !this.isFolder(dir);
+    // A parent that is a file: not a directory.
+    for (let d = dir; d !== "/" && noDir; d = d.slice(0, d.lastIndexOf("/")) || "/") {
+      const e = this.disk.get(d);
+      if (e && !e.dir) throw invalidArg(`a parent of ${path} is not a directory`);
+      if (this.isFolder(d)) break;
     }
-    this.write(abs, new TextDecoder().decode(req.contents));
-    const now = this.onDisk(abs);
-    return { resolvedPath: abs, modifiedAt: BigInt(now?.modifiedAt ?? 0), size: BigInt(now?.data.length ?? 0) };
+    if (!within(HOME, real)) throw invalidArg(`${path} is outside your home directory`);
+    if (inConfigHome(real)) throw invalidArg(`${path} is Code Foundry's own data, which cannot be edited`);
+    if (within_ && !noDir && (!within(within_, real) || real === within_)) throw invalidArg(`${path} leads outside ${within_}`);
+    const entry = noDir ? undefined : (this.onDisk(real) ?? (this.isFolder(real) ? { data: new Uint8Array(), mime: "", dir: true } : undefined));
+    noDir = noDir && !entry;
+    return { abs, entry, noDir };
   }
 
-  /** What a comparison lists: the detail's files, cut down to what the two sources can differ in. */
-  compare(worktree: string, base: CompareSide, head: CompareSide): CompareInit {
-    const detail = this.detailOf(worktree);
-    if (!detail) throw new ConnectError(`worktree ${worktree} not found`, Code.NotFound);
+  /** fsx.Writer.Lookup: what a write would find there, writing nothing. */
+  lookupWrite(baseDir: string, path: string, within_ = ""): { path: string; notFound: boolean; size: number; modifiedAt: number } {
+    const t = this.locate(baseDir, path, within_);
+    if (t.noDir) throw invalidArg(`the directory of ${path} does not exist`);
+    if (!t.entry) return { path: t.abs, notFound: true, size: 0, modifiedAt: 0 };
+    if (t.entry.dir) throw invalidArg(`${path} is a directory`);
+    return { path: t.abs, notFound: false, size: t.entry.size ?? t.entry.data.length, modifiedAt: t.entry.modifiedAt ?? FIXTURE_MTIME };
+  }
+
+  /**
+   * fsx.Writer.Write: a changed or vanished file is a conflict, nothing written; force writes
+   * whatever is there; create takes a place where nothing is. Its refusals in its order.
+   */
+  writeFile(req: Pick<WriteFileRequest, "baseDir" | "path" | "contents" | "modifiedAt" | "size" | "force" | "create">, within_ = ""): WriteInit {
+    if (req.contents.length > TEXT_MAX) throw invalidArg(`contents are ${String(req.contents.length)} bytes, at most ${String(TEXT_MAX)}`);
+    if (req.force && req.create) throw invalidArg("set force or create, not both");
+    const t = this.locate(req.baseDir, req.path, within_);
+    const e = t.entry;
+    if (e?.dir) throw invalidArg(`${req.path} is a directory`);
+    const stamp = (x: Entry) => ({ modifiedAt: BigInt(x.modifiedAt ?? FIXTURE_MTIME), size: BigInt(x.size ?? x.data.length) });
+    if (req.create && e) return { resolvedPath: t.abs, ...stamp(e), conflict: true };
+    if (!req.create && !req.force) {
+      if (!e) return { resolvedPath: t.abs, conflict: true, notFound: true };
+      const s = stamp(e);
+      if (s.modifiedAt !== req.modifiedAt || s.size !== req.size) return { resolvedPath: t.abs, ...s, conflict: true };
+    }
+    if (t.noDir) throw invalidArg(`the directory of ${req.path} does not exist`);
+    const real = this.realOf(t.abs);
+    const was = this.disk.get(real);
+    this.disk.set(real, { data: Uint8Array.from(req.contents), mime: was?.mime ?? e?.mime ?? "text/plain; charset=utf-8", ...(e?.binary ? { binary: true } : {}), modifiedAt: Math.max(Date.now(), (e?.modifiedAt ?? 0) + 1) });
+    const now = this.disk.get(real);
+    return { resolvedPath: t.abs, modifiedAt: BigInt(now?.modifiedAt ?? 0), size: BigInt(now?.data.length ?? 0) };
+  }
+
+  /**
+   * The worktree a comparison names, as the daemon's RPCs and store check it: both fields
+   * required, the worktree one of the project's (store refusals keep their "not found: " prefix).
+   */
+  private compareDetail(projectId: string, worktree: string): DetailFiles {
+    if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);
+    const detail = this.detailOf(cleanAbs(worktree));
+    if (!detail || detail.projectId !== projectId) throw new ConnectError(`not found: no worktree ${JSON.stringify(cleanAbs(worktree))} in project ${projectId}`, Code.NotFound);
+    return detail;
+  }
+
+  /** What a comparison lists: the detail's files, cut down to what the two sources can differ in, and to `paths` (matchesPath). */
+  compare(projectId: string, worktree: string, base: CompareSide, head: CompareSide, paths: readonly string[] = []): CompareInit {
+    if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);
+    // The store's checks of the paths come before the worktree's (compare.go CompareWorktree, comparePath).
+    if (paths.length > 1000) throw invalidArg(`${String(paths.length)} paths, at most 1000`);
+    const asked = paths.map((p) => {
+      if (Buffer.byteLength(p, "utf8") > 1024) throw invalidArg(`path is ${String(Buffer.byteLength(p, "utf8"))} bytes, at most 1024`);
+      if (p.includes("\0")) throw invalidArg(`file ${JSON.stringify(p)} holds a NUL`);
+      // worktreeRelative: cleaned, and local (not absolute, not climbing out).
+      const segs: string[] = [];
+      let escapes = false;
+      for (const x of p.split("/")) {
+        if (x === "" || x === ".") continue;
+        if (x !== "..") segs.push(x);
+        else if (segs.pop() === undefined) escapes = true;
+      }
+      const c = segs.join("/") || ".";
+      if (p === "" || p.startsWith("/") || escapes) throw invalidArg(`file ${JSON.stringify(p)} must be a path inside the worktree`);
+      if (c.split("/").some((x) => x.toLowerCase() === ".git")) throw invalidArg(`file ${JSON.stringify(p)} is inside .git`);
+      return c;
+    });
+    const detail = this.compareDetail(projectId, worktree);
     const baseRef = detail.baseRef ?? "";
     const resolved = (s: CompareSide) => {
       if (s?.kind === DiffSourceKind.REF) return { kind: s.kind, label: s.ref, sha: "ddc0461310bb" };
@@ -621,45 +758,67 @@ export class MockFiles {
     const committedOnly = head?.kind === DiffSourceKind.REF && !isCommit(head);
     const uncommittedOnly = base?.kind === DiffSourceKind.STAGED;
     const generated = (n: number, name: (i: number) => string) => Array.from({ length: n }, (_, i) => ({ path: name(i), oldPath: "", status: "A", added: 1, deleted: 0, binary: false }));
-    const files = generated(this.firstCompareFiles, (i) => `.first/file-${String(i).padStart(4, "0")}.ts`)
+    let files = generated(this.firstCompareFiles, (i) => `.first/file-${String(i).padStart(4, "0")}.ts`)
       .concat((detail.files ?? [])
       .filter((f) => (committedOnly ? !f.uncommitted : uncommittedOnly ? f.uncommitted : true))
       .map((f) => ({ path: f.path, oldPath: f.oldPath ?? "", status: f.status, added: f.added ?? 0, deleted: f.deleted ?? 0, binary: f.binary ?? false })))
       .concat(generated(this.extraCompareFiles, (i) => `generated/file-${String(i).padStart(4, "0")}.ts`));
-    return { ...meta, files, totalFiles: files.length, totalAdded: files.reduce((n, f) => n + f.added, 0), totalDeleted: files.reduce((n, f) => n + f.deleted, 0) };
+    const unmatchedPaths: string[] = [];
+    if (asked.length > 0) {
+      const matches = (file: string, p: string) => p === "." || file === p || file.startsWith(`${p}/`);
+      const matched = new Set<string>();
+      files = files.filter((f) => {
+        let keep = false;
+        for (const p of asked) {
+          if (matches(f.path, p) || (f.oldPath !== "" && matches(f.oldPath, p))) {
+            matched.add(p);
+            keep = true;
+          }
+        }
+        return keep;
+      });
+      for (const p of asked) if (!matched.has(p)) unmatchedPaths.push(p);
+    }
+    return { ...meta, files, totalFiles: files.length, totalAdded: files.reduce((n, f) => n + f.added, 0), totalDeleted: files.reduce((n, f) => n + f.deleted, 0), unmatchedPaths };
   }
 
-  /** The commits of a comparison, whatever the sides (the count compare/commits sets), each the next one's child; the last is a root. */
-  compareCommits(worktree: string): CompareLogInit {
-    const log = this.compareLog(worktree);
+  /** The commits of a comparison, newest first, each the next one's child; the last is a root. None when the base side is no commit before the head. */
+  compareCommits(projectId: string, worktree: string, base: CompareSide, head: CompareSide): CompareLogInit {
+    const detail = this.compareDetail(projectId, worktree);
+    const missing = [base, head].find((s) => s?.kind === DiffSourceKind.REF && s.ref.startsWith("gone/"));
+    if (missing) return { error: `${missing.ref} does not name a commit in this checkout` };
+    // The working tree and the index are HEAD's: nothing is committed between them and the head.
+    if (base?.kind === DiffSourceKind.WORKING_TREE || base?.kind === DiffSourceKind.STAGED) return { commits: [], total: 0 };
+    void detail;
+    const log = this.compareLog();
     const commits = log.map((e, i) => ({ sha: e.sha, shortSha: e.shortSha, subject: i === 0 ? `${e.subject}${" long".repeat(this.longCommitSubject / 5)}` : e.subject, authoredAt: e.authoredAt, parent: log[i + 1]?.sha ?? "" }));
     return { commits, total: commits.length };
   }
 
-  /** The commits asked for, newest first. */
-  private compareLog(worktree: string) {
-    if (!this.detailOf(worktree)) throw new ConnectError(`worktree ${worktree} not found`, Code.NotFound);
+  /** The commits the mock has, newest first (the count compare/commits sets). */
+  private compareLog() {
     return Array.from({ length: this.extraCompareCommits }, (_, i) => ({ sha: `e${String(i).padStart(39, "0")}`, shortSha: `e${String(i).padStart(6, "0")}`, subject: `Older commit ${String(i).padStart(4, "0")}`, authoredAt: timestampFromMs(Date.now() - (i + 1) * 3_600_000) }));
   }
 
   /** The message under a commit's subject: the newest commit has one. */
-  compareCommitBody(worktree: string, sha: string): { body: string; error: string } {
+  compareCommitBody(projectId: string, worktree: string, sha: string): { body: string; error: string } {
+    this.compareDetail(projectId, worktree);
     const body = "Why it changed, in a few words.\n\nA second paragraph.";
-    return { body: this.compareLog(worktree)[0]?.sha === sha ? (this.longCommitSubject ? `${body}\n`.repeat(20) : body) : "", error: "" };
+    return { body: this.compareLog()[0]?.sha === sha ? (this.longCommitSubject ? `${body}\n`.repeat(20) : body) : "", error: "" };
   }
 
   /** One file of a comparison: fileDiff's two sides, a ref on the head side being the branch. */
-  compareFile(worktree: string, base: CompareSide, head: CompareSide, file: string, oldPath: string): CompareFileInit {
+  compareFile(projectId: string, worktree: string, base: CompareSide, head: CompareSide, file: string, oldPath: string): CompareFileInit {
+    this.compareDetail(projectId, worktree);
     const missing = [base, head].find((s) => s?.kind === DiffSourceKind.REF && s.ref.startsWith("gone/"));
     if (missing) return { error: `${missing.ref} does not name a commit in this checkout` };
-    return this.fileDiff(worktree, file, oldPath, head?.kind === DiffSourceKind.REF && !isCommit(head));
+    return this.fileDiff(projectId, worktree, file, oldPath, head?.kind === DiffSourceKind.REF && !isCommit(head));
   }
 
   /** A file's two sides against the merge base: the branch's (branch) or the working tree's. */
-  fileDiff(worktree: string, file: string, oldPath: string, branch: boolean): CompareFileInit {
-    if (!file || file.startsWith("/") || file.split("/").includes("..")) throw new ConnectError(`file ${JSON.stringify(file)} must be a path inside the worktree`, Code.InvalidArgument);
-    const detail = this.detailOf(worktree);
-    if (!detail) throw new ConnectError(`worktree ${worktree} not found`, Code.NotFound);
+  fileDiff(projectId: string, worktree: string, file: string, oldPath: string, branch: boolean): CompareFileInit {
+    if (!file || file.startsWith("/") || file.split("/").includes("..")) throw invalidArg(`file ${JSON.stringify(file)} must be a path inside the worktree`);
+    const detail = this.compareDetail(projectId, worktree);
     if (branch && !detail.baseRef) return { error: "the worktree has no base branch to compare with" };
     const change = detail.files?.find((f) => f.path === file);
     const disk = this.onDisk(`${worktree}/${file}`);
@@ -691,14 +850,4 @@ export class MockFiles {
         return { old: side(true, olderOf(file, nowText), binary), new: side(true, nowText, binary), status: "M" };
     }
   }
-}
-
-function normalize(p: string): string {
-  const out: string[] = [];
-  for (const seg of p.split("/")) {
-    if (seg === "" || seg === ".") continue;
-    if (seg === "..") out.pop();
-    else out.push(seg);
-  }
-  return `/${out.join("/")}`;
 }

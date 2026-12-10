@@ -66,7 +66,7 @@ function isFolder(world: World, path: string): boolean {
   for (const w of world.workspaces.values()) {
     if (within(world.managedDirOf(w), path) || (w.rootPath && within(w.rootPath, path))) return true;
   }
-  return Boolean(projectFolder(path)) || (world.exportDisk?.hasFolder(path) ?? false);
+  return Boolean(projectFolder(path)) || (world.files?.hasFolder(path) ?? false);
 }
 
 /** The store's resolvePath: the path checked, with the worktree it is in (if any). */
@@ -76,12 +76,12 @@ function resolvePath(world: World, raw: string): OpTarget & { project?: MockProj
   const path = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
   if (!isFolder(world, path)) {
     // EvalSymlinks fails on the first part that does not exist; a file is not a directory.
-    if ((world.exportDisk?.textOf(path) ?? null) !== null) throw new CommandError("invalid", `invalid argument: ${raw} is not a directory`);
+    if ((world.files?.textOf(path) ?? null) !== null) throw new CommandError("invalid", `invalid argument: ${raw} is not a directory`);
     const parts = path.split("/").filter(Boolean);
     let missing = path;
     for (let i = 1; i <= parts.length; i++) {
       const p = `/${parts.slice(0, i).join("/")}`;
-      if (!isFolder(world, p) && (world.exportDisk?.textOf(p) ?? null) === null) {
+      if (!isFolder(world, p) && (world.files?.textOf(p) ?? null) === null) {
         missing = p;
         break;
       }

@@ -14,6 +14,7 @@ import {
   type SkillSchema,
 } from "../src/gen/codefoundry/v1/filesystem_pb";
 import { includedIgnored, includedIgnoredCapped, mergeIncludes, setMockIgnored } from "./includeIgnored";
+import { MAX_WORDS, rankSources, words as fuzzyWords } from "./fuzzy";
 
 export const HOME = "/Users/dev";
 const MAX_ENTRIES = 200;
@@ -69,6 +70,11 @@ function lookup(abs: string): Dir | undefined {
     node = node?.children?.[seg];
   }
   return node;
+}
+
+/** Whether the mock's tree has a folder at abs (mock/files.ts asks, beside its fixtures). */
+export function folderExists(abs: string): boolean {
+  return lookup(abs) !== undefined;
 }
 
 /** Normalizes "." and ".." segments of an absolute path. */
@@ -165,10 +171,9 @@ export function folderInfo(abs: string): { path: string; isRepo: boolean; childR
 // Every project has the same small file list unless a test sets its own
 // (POST /__mock/files?project=repo-cf&path=a.ts&path=src/b.ts, or several projects at once:
 // ?project=repo-cf&path=a.ts&project=repo-gh&path=b.zig; no path: an empty project), and
-// the project skills `review` and `deploy`; the user has `commit`. A plain ranking, not the
-// daemon's (internal/fuzzy, tested in Go): every query word must match the path, a word in
-// the base name before one elsewhere in the path before a scattered one, then the shorter
-// path; several sources are ranked in one list.
+// the project skills `review` and `deploy`; the user has `commit`. Ranked as the daemon ranks
+// (internal/fuzzy, ported in mock/fuzzy.ts), several sources in one list, a query's leading or
+// trailing words matching a project's name.
 
 /** A project the completion RPCs can see: its id, name and main worktree (world.ts MockProject). */
 export interface CompletionProject {
@@ -179,6 +184,8 @@ export interface CompletionProject {
   git?: boolean;
   /** The project's own include patterns (mock/includeIgnored.ts). */
   includeIgnored?: string[];
+  /** Its registered worktrees, each a checkout that exists (world.ts MockProject). */
+  worktrees?: readonly { path: string }[];
 }
 
 export const DEFAULT_FILES: readonly string[] = [
@@ -220,13 +227,37 @@ export function resetCompletion(): void {
 type SkillInit = MessageInitShape<typeof SkillSchema>;
 type SearchInit = MessageInitShape<typeof SearchFilesResponseSchema>;
 
-/** The checkout a request names: path (one of the project's) or the main worktree. */
+/**
+ * The checkout a request names, as the daemon's Filesystem.resolve: path (absolute, under
+ * home, an existing directory) or the project's main worktree. Its refusals carry no
+ * "invalid argument: " prefix. The mock's disk is its tree and every registered checkout.
+ */
 function completionCheckout(projects: ReadonlyMap<string, CompletionProject>, projectId: string, path: string): CompletionProject {
-  if (projectId === "") throw invalid("project_id is required");
+  if (projectId === "") throw new ConnectError("project_id is required", Code.InvalidArgument);
   const project = projects.get(projectId);
   if (!project) throw new ConnectError(`project ${projectId} not found`, Code.NotFound);
-  if (path !== "" && !within(clean(path))) throw invalid(`${path} is outside your home directory`);
+  const dir = path || project.path;
+  if (!dir.startsWith("/")) throw new ConnectError(`path ${JSON.stringify(dir)} must be absolute`, Code.InvalidArgument);
+  const abs = clean(dir);
+  if (!within(abs)) throw new ConnectError(`${dir} is outside your home directory`, Code.InvalidArgument);
+  const registered = [...projects.values()].some((p) => p.path === abs || (p.worktrees ?? []).some((w) => w.path === abs));
+  if (!registered && !lookup(abs)) {
+    if (fileAt(abs)) throw new ConnectError(`${dir} is not a directory`, Code.InvalidArgument);
+    throw new ConnectError(`checkout ${dir} does not exist`, Code.NotFound);
+  }
   return project;
+}
+
+/** Whether a file (not a folder) is at abs on the mock's disk (mock/files.ts, set by server.ts). */
+let fileAt: (abs: string) => boolean = () => false;
+
+export function setFileAt(fn: (abs: string) => boolean): void {
+  fileAt = fn;
+}
+
+/** Filesystem.resolve's project and checkout, for the RPCs that name one (SuggestIncludeIgnored). */
+export function resolveCheckout(projects: ReadonlyMap<string, CompletionProject>, projectId: string, path: string): CompletionProject {
+  return completionCheckout(projects, projectId, path);
 }
 
 export function listSkills(
@@ -237,9 +268,14 @@ export function listSkills(
   completionCalls.push(`skills ${sources.map((s) => s.projectId).join(",") || "-"} ${String(includeUser)}`);
   const out: SkillInit[] = [];
   for (const src of sources) {
-    // Like the daemon: an unknown project is skipped; a malformed source fails.
-    if (src.projectId !== "" && !projects.has(src.projectId)) continue;
-    const project = completionCheckout(projects, src.projectId, src.path);
+    // Like the daemon: a malformed source (InvalidArgument) fails; a gone project or checkout is skipped.
+    let project: CompletionProject;
+    try {
+      project = completionCheckout(projects, src.projectId, src.path);
+    } catch (err) {
+      if (err instanceof ConnectError && err.code === Code.InvalidArgument) throw err;
+      continue;
+    }
     const dir = src.path || project.path;
     for (const s of PROJECT_SKILLS) {
       out.push({ name: s.name, description: s.description, scope: SkillScope.PROJECT, projectId: project.id, path: `${dir}/${s.file}` });
@@ -327,64 +363,36 @@ export interface SearchRequest {
 }
 
 const MAX_SOURCES = 16;
-const MAX_WORDS = 8;
-
-/**
- * How well one query word matches a path, and where: 3 a substring of the base name, 2 a
- * substring of the path, 1 a subsequence of the path, 0 no match. Case-insensitive;
- * positions are code-point indices into the path.
- */
-function wordMatch(path: string, word: string): { tier: number; pos: number[] } {
-  const p = path.toLowerCase();
-  const w = word.toLowerCase();
-  const span = (k: number) => {
-    const start = Array.from(p.slice(0, k)).length;
-    return Array.from(w, (_, j) => start + j);
-  };
-  const inBase = p.indexOf(w, p.lastIndexOf("/") + 1);
-  if (inBase >= 0) return { tier: 3, pos: span(inBase) };
-  const inPath = p.indexOf(w);
-  if (inPath >= 0) return { tier: 2, pos: span(inPath) };
-  const chars = Array.from(p);
-  const want = Array.from(w);
-  const pos: number[] = [];
-  for (let i = 0; i < chars.length && pos.length < want.length; i++) if (chars[i] === want[pos.length]) pos.push(i);
-  return pos.length === want.length ? { tier: 1, pos } : { tier: 0, pos: [] };
-}
-
 /**
  * settingIncludes is files.include_ignored's patterns; each git project adds its own and the
  * ignored files they include are listed too, marked (mock/includeIgnored.ts).
  */
 export function searchFiles(projects: ReadonlyMap<string, CompletionProject>, req: SearchRequest, settingIncludes: readonly string[] = []): SearchInit {
   const { query, limit } = req;
-  if (limit < 0) throw invalid(`limit ${String(limit)} is negative`);
+  // The daemon's own refusals here carry no "invalid argument: " prefix (internal/api SearchFiles).
+  const refuse = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
+  if (limit < 0) throw refuse(`limit ${String(limit)} is negative`);
   let named: readonly SearchSource[] = req.sources;
   if (named.length === 0) named = [{ projectId: req.projectId, path: req.path }];
-  else if (req.projectId !== "" || req.path !== "") throw invalid("set sources or project_id and path, not both");
-  else if (named.length > MAX_SOURCES) throw invalid(`${String(named.length)} sources, at most ${String(MAX_SOURCES)}`);
-  const words = query.split(/\s+/).filter((w) => w !== "");
-  if (words.length > MAX_WORDS) throw invalid(`query has ${String(words.length)} words, at most ${String(MAX_WORDS)}`);
+  else if (req.projectId !== "" || req.path !== "") throw refuse("set sources or project_id and path, not both");
+  else if (named.length > MAX_SOURCES) throw refuse(`${String(named.length)} sources, at most ${String(MAX_SOURCES)}`);
+  const n = fuzzyWords(query).length;
+  if (n > MAX_WORDS) throw refuse(`query has ${String(n)} words, at most ${String(MAX_WORDS)}`);
   const sources = resolveSources(projects, named);
   completionCalls.push(`search ${sources.map((s) => s.project.id).join(",")} ${query}`);
-  const hits = sources.flatMap((src, si) =>
-    sourceEntries(src, settingIncludes)
-      .filter((e) => !req.filesOnly || !e.isDir)
-      .map((e) => {
-        const each = words.map((w) => wordMatch(e.path, w));
-        const tier = each.length === 0 ? 1 : Math.min(...each.map((m) => m.tier));
-        return { ...e, si, src, tier, pos: [...new Set(each.flatMap((m) => m.pos))].sort((a, b) => a - b) };
-      })
-      .filter((h) => h.tier > 0),
+  const lists = sources.map((src) => sourceEntries(src, settingIncludes).filter((e) => !req.filesOnly || !e.isDir));
+  const { hits, truncated } = rankSources(
+    sources.map((src, i) => ({ name: src.project.name, paths: (lists[i] ?? []).map((e) => e.path) })),
+    query,
+    Math.min(limit === 0 ? DEFAULT_FILE_LIMIT : limit, MAX_FILE_LIMIT),
   );
-  // The best tier first, then the shorter path, then the path, then the source's order.
-  hits.sort((a, b) => b.tier - a.tier || a.path.length - b.path.length || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0) || a.si - b.si);
-  const n = Math.min(limit === 0 ? DEFAULT_FILE_LIMIT : limit, MAX_FILE_LIMIT);
   return {
-    matches: hits
-      .slice(0, n)
-      .map((h) => ({ path: h.path, isDir: h.isDir, projectId: h.src.project.id, checkout: h.src.checkout, pathPositions: h.pos, projectPositions: [], ignored: h.ignored })),
-    truncated: hits.length > n,
+    matches: hits.map((h) => {
+      const src = sources[h.source];
+      const e = lists[h.source]?.[h.index];
+      return { path: e?.path ?? "", isDir: e?.isDir ?? false, projectId: src?.project.id ?? "", checkout: src?.checkout ?? "", pathPositions: h.pathPositions, projectPositions: h.namePositions, ignored: e?.ignored ?? false };
+    }),
+    truncated,
     includedCapped: sourcesIncludeCapped(sources, settingIncludes),
   };
 }

@@ -24,7 +24,7 @@ import { prTaskCommand, type PrThreadDeps } from "./prTask";
 import { prThreadCommands } from "./prThreads";
 import { GhWorld, ghEvent, viewCommands } from "./github";
 import { bridgeCommands } from "./bridgeCommands";
-import { fileExportCommands, type ExportDisk } from "./fileExport";
+import type { MockFiles } from "./files";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
@@ -1164,8 +1164,8 @@ export class World {
   /** Bumped by reset(), so a thread.new still sleeping from before a reset does nothing. */
   private generation = 0;
   invocations: Invocation[] = [];
-  /** The files file.export writes (server.ts sets mock/files.ts's MockFiles). */
-  exportDisk: ExportDisk | null = null;
+  /** The mock's disk (mock/files.ts), which server.ts sets: the files area reads and writes it. */
+  files: MockFiles | null = null;
   writes: { id: string; data: string }[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private seconds = 0;
@@ -4561,8 +4561,8 @@ export class World {
     }
     // The mock's disk is under home: a path outside it exists for all the mock knows.
     if (path !== HOME && !path.startsWith(`${HOME}/`)) throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
-    if (projectFolder(path) || cloneExists(path) || this.exportDisk?.hasFolder(path)) return path;
-    if ((this.exportDisk?.textOf(path) ?? null) !== null) return path.slice(0, path.lastIndexOf("/"));
+    if (projectFolder(path) || cloneExists(path) || this.files?.hasFolder(path)) return path;
+    if ((this.files?.textOf(path) ?? null) !== null) return path.slice(0, path.lastIndexOf("/"));
     throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
   }
 
@@ -4780,7 +4780,6 @@ export class World {
         this.layout.apply({ op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind, ...(params ? { params } : {}) }, focus }, "", { keep_focus: !focus });
       }),
       ...bridgeCommands(() => [...this.threads.values()]),
-      ...fileExportCommands((id) => this.threads.get(id)?.worktreePath, () => this.exportDisk),
       ...this.logs.commands(),
       ...mcpCommands(this.logs, this.placeItemTab),
       ...panelItemCommands((id) => {
@@ -4791,12 +4790,13 @@ export class World {
           worktreePath: t.worktreePath,
           githubSlug: this.projects.get(t.projectId)?.githubSlug ?? "",
           checkouts: Object.entries(t.checkoutPaths).filter(([, path]) => path).map(([projectId, path]) => ({ projectId, path })),
-          changed: (root) => this.gh.details.get(root)?.files?.map((f) => f.path ?? ""),
         };
       }, this.placeItemTab, (path, thread) => {
         this.pages.shown(path, thread);
+      }, (project, root, base, head, paths) => {
+        if (!this.files) throw new ConnectError("no comparisons here", Code.Unimplemented);
+        return this.files.compare(project, root, base, head, paths);
       }),
-      ...this.pages.commands(),
       ...agentsCommands(this.logs, (i) => this.emit(i)),
       ...shellCommands(this.logs),
       ...this.actions.commands(),
@@ -5689,26 +5689,6 @@ export class World {
         },
       },
       {
-        // internal/command canFindFiles: a thread view with a project or workspace; the CLI always.
-        cmd: { name: "file.find", title: "Go to File…", category: "View", description: "Find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead).", keybindings: ["cmd+p"], args: [] },
-        when: (ctx) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId) && Boolean(ctx.activeProjectId || ctx.activeWorkspaceId)),
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "file.find" } } }))}`,
-      },
-      {
-        // internal/command file.find.text: file.find's availability (canFindFiles).
-        cmd: { name: "file.find.text", title: "Search in Files…", category: "View", description: "Search the text of the thread's checkouts' files and open a match as a tab beside the thread at its line (⌘⏎ puts the file and line in the prompt as an @ file instead).", keybindings: ["cmd+shift+p"], args: [] },
-        when: (ctx) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId) && Boolean(ctx.activeProjectId || ctx.activeWorkspaceId)),
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "file.find.text" } } }))}`,
-      },
-      {
-        // internal/command file.save: listed for the chord; the window presents it, and anything that invokes it is refused.
-        cmd: { name: "file.save", title: "Save File", category: "View", description: "Save the file being edited in the focused File tab. Only from the window: refused from the CLI.", keybindings: ["cmd+s"], args: [] },
-        when: always,
-        run: () => {
-          throw new ConnectError("file.save: unavailable: only the user can save a draft, from the window", Code.FailedPrecondition);
-        },
-      },
-      {
         // internal/command search.open: from anywhere.
         cmd: { name: "search.open", title: "Search Threads", category: "View", description: "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.", keybindings: ["cmd+shift+f"], args: [{ name: "id", type: ArgType.STRING, required: false, description: "An agent search to open on (q-…; search.recent lists them)" }] },
         when: always,
@@ -5762,18 +5742,6 @@ export class World {
       ).map(([name, title, description, chord]) => ({
         cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
         when: (ctx: UiContext | undefined) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name } } }))}`,
-      })),
-      // internal/command canSearchFile: a thread view (the GUI's palette further asks for a File tab that can search); the CLI always.
-      ...(
-        [
-          ["file.search", "Find in File", "Find in the File tab. Searches the file a File tab shows, viewed or edited, or a markdown file as rendered; case-sensitive once the query has a capital letter.", "cmd+f"],
-          ["file.search.next", "Find Next in File", "Next match in the File tab. Opens the File tab's find bar when it is closed.", "cmd+g"],
-          ["file.search.previous", "Find Previous in File", "Previous match in the File tab. Opens the File tab's find bar when it is closed.", "cmd+shift+g"],
-        ] as const
-      ).map(([name, title, description, chord]) => ({
-        cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
-        when: (ctx: UiContext | undefined) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId)),
         run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name } } }))}`,
       })),
       {

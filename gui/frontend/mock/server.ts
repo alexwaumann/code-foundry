@@ -298,13 +298,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
-import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
+import { fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { FilesystemService } from "../src/gen/codefoundry/v1/filesystem_pb";
-import { PageAccessSchema, PageService } from "../src/gen/codefoundry/v1/page_pb";
+import { PageService } from "../src/gen/codefoundry/v1/page_pb";
 import { GhService } from "../src/gen/codefoundry/v1/gh_pb";
 import { HealthService } from "../src/gen/codefoundry/v1/health_pb";
 import { ProjectService } from "../src/gen/codefoundry/v1/project_pb";
@@ -336,11 +336,11 @@ import { bridgeRoute, holdWait, mockWaits, resetWaits } from "./bridge";
 import { pagelibRoute } from "./pagelib";
 import { serveTunnel } from "./tunnel";
 import { areaService } from "./areas";
-import { completionCalls, listDirectories, listSkills, resetCompletion, searchFiles, setMockFiles } from "./filesystem";
+import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setMockFiles } from "./filesystem";
 import { resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
-import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting, suggestIncludeIgnored } from "./includeIgnored";
+import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting } from "./includeIgnored";
 import { createProject, listPublishOwners } from "./create";
 import { ghEvent } from "./github";
 import { retiredUsage } from "./usage";
@@ -366,17 +366,16 @@ const mockFiles = new MockFiles((path) => {
   if (!d) return undefined;
   return { projectId: d.projectId ?? "", baseRef: d.baseRef, files: (d.files ?? []).map((f) => ({ path: f.path ?? "", status: f.status ?? "", oldPath: f.oldPath, binary: f.binary, uncommitted: f.uncommitted })) };
 });
-world.exportDisk = mockFiles;
+world.files = mockFiles;
+// A preview's scope is the deepest registered checkout holding the file; folders are the mock tree's too.
+mockFiles.checkouts = () => [...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]);
+mockFiles.folderAt = (abs) => folderExists(abs);
+mockFiles.pagesPort = port;
+setFileAt((abs) => mockFiles.kindAt(abs) === "file");
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
 world.pages.world = {
-  resolve: (path) => {
-    try {
-      const r = mockFiles.readWithLink("", path, 1n);
-      return r.notFound || r.isDir ? undefined : (r.realPath ?? r.resolvedPath ?? path);
-    } catch {
-      return undefined;
-    }
-  },
+  resolve: (path) => mockFiles.realOf(path),
+  kindAt: (path) => mockFiles.kindAt(path),
   shownBy: (abs) => world.logs.shownBy(abs),
   threadExists: (id) => world.threads.has(id),
 };
@@ -505,10 +504,6 @@ function routes(router: ConnectRouter): void {
       return { project: world.projectMsg(project) };
     },
     listPublishOwners: () => listPublishOwners(),
-    compareWorktree: (req) => mockFiles.compare(req.path, req.base, req.head),
-    getWorktreeCompareFile: (req) => mockFiles.compareFile(req.path, req.base, req.head, req.file, req.oldPath),
-    listCompareCommits: (req) => mockFiles.compareCommits(req.path),
-    getCompareCommit: (req) => mockFiles.compareCommitBody(req.path, req.sha),
     // Like the daemon: the snapshot first, then what changes.
     watch: (_req, ctx) =>
       tracked("ProjectService/Watch", world.projectEvents.subscribe(ctx.signal, [{ event: { case: "snapshot", value: { projects: world.projectsInOrder().map((r) => world.projectMsg(r)) } } }])),
@@ -526,30 +521,11 @@ function routes(router: ConnectRouter): void {
         "FilesystemService/SearchText",
         searchText(world.projects, req, splitIncludeSetting(world.settings.value("files.include_ignored")), (abs) => mockFiles.textOf(abs), ctx.signal),
       ),
-    suggestIncludeIgnored: (req) => {
-      const p = world.projects.get(req.projectId);
-      if (req.projectId === "") throw new ConnectError("project_id is required", Code.InvalidArgument);
-      if (!p) throw new ConnectError(`project ${req.projectId} not found`, Code.NotFound);
-      const effective = [...splitIncludeSetting(world.settings.value("files.include_ignored")), ...(p.includeIgnored ?? [])];
-      return suggestIncludeIgnored(p.id, p.git !== false, effective, req.text, req.limit);
-    },
-    readFile: (req) => mockFiles.readWithLink(req.baseDir, req.path, req.maxBytes, req.tail),
-    writeFile: (req) => mockFiles.writeFile(req),
-    // With who owns the page and the user's answer (mock/pages.ts).
-    previewFile: (req) => {
-      const r = mockFiles.previewFile(req.baseDir, req.path);
-      return { ...r, page: create(PageAccessSchema, world.pages.previewPage(mockFiles.readFile(req.baseDir, req.path, 1n).resolvedPath ?? req.path)) };
-    },
-    streamFile: (req) => mockFiles.streamFile(req.baseDir, req.path),
   }));
 
-  // Who owns a page and the user's answer; storage and fetch for a page no thread owns (mock/pages.ts).
+  // A page no thread owns fetches only once the user allowed it; the rest is the files area's (mock/areas/files.ts).
   router.service(PageService, areaService(PageService, world, {
-    getPage: (req) => world.pages.getPage(req.path),
-    pageStorage: (req) => world.pages.pageStorage(req.path),
-    setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),
     proxyFetch: (req, ctx) => (world.pages.checkFetch(req.path), mockProxyFetch(req, ctx.signal)),
-    checkPage: (req) => world.pages.checkPage(req.path),
   }));
   // GhService is mock/areas/github.ts's.
   router.service(GhService, areaService(GhService, world, {}));
@@ -558,11 +534,11 @@ function routes(router: ConnectRouter): void {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
+      // A page no thread owns runs nothing unless the user allowed it, as the daemon's Invoke: before any command.
+      world.pages.checkInvoke(req.context?.pagePath ?? "");
       // Held until the caller aborts it (mock/bridge.ts holdWait).
       if (req.name === "thread.wait") return holdWait(req.args, ctx.signal);
       try {
-        // A page no thread owns runs nothing unless the user allowed it, as the daemon's Invoke.
-        world.pages.checkInvoke(req.context?.pagePath ?? "");
         const out = await world.invoke(req.name, req.context, req.args, req.confirmed, true);
         return typeof out === "string" ? { message: out, resultJson: "" } : out;
       } catch (err) {
@@ -1857,8 +1833,10 @@ const server = createServer((req, res) => {
   }
   // The HTML preview's route authenticates by the grant in its URL, like the daemon's (internal/preview).
   if (url.pathname.startsWith("/preview/")) {
-    const e = mockFiles.previewEntry(url.pathname);
-    if (!e) {
+    const [, , grant = "", ...rest] = url.pathname.split("/");
+    const found = mockFiles.previewEntry(grant, rest.join("/"));
+    const e = found?.kind === "dir" ? mockFiles.previewIndex(grant, rest.join("/")) : found;
+    if (e?.kind !== "file") {
       res.writeHead(404, { "Content-Type": "text/plain" });
       res.end("not found\n");
       return;
