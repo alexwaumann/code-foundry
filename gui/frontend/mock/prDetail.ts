@@ -68,10 +68,9 @@
  * on a closed pull request (closeFields), on every read. #131 is closed: Reopen. A change
  * flips the fixture's state (and the summary the dashboards list) and announces it.
  */
-import { create, toJson, type MessageInitShape } from "@bufbuild/protobuf";
+import { type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import {
   CheckConclusion,
   CheckRollupState,
@@ -84,22 +83,17 @@ import {
   ReviewDecision,
   ReviewerKind,
   type GhEventSchema,
-  PullRequestDetailSchema,
+  type PullRequestDetailSchema,
   PullRequestMergeMethod,
-  AddPullRequestCommentResponseSchema,
-  SubmitPullRequestReviewResponseSchema,
-  SetPullRequestAutoMergeResponseSchema,
-  SetPullRequestCheckboxResponseSchema,
-  SetPullRequestClosedResponseSchema,
-  SetPullRequestDraftResponseSchema,
   MergeStateStatus,
   Mergeable,
   type ReviewerCandidateSchema,
 } from "../src/gen/codefoundry/v1/gh_pb";
 import { matchesReviewerSearch, reviewerSearchTokens } from "../src/components/pr/reviewerSearch";
 import { setTaskLine, taskMessage } from "./taskBody";
+import { PrDetailError, prDetailCall, fullKeyOf, isCommitSha, prNotFound, REVIEWER_LOGIN_RE, TEAM_SLUG_RE } from "./ghRules";
 import type { PrInit } from "./github";
-import type { InvokeOut } from "./gitops";
+import { goQuote } from "./invoke";
 
 type DetailInit = MessageInitShape<typeof PullRequestDetailSchema>;
 type CandidateInit = MessageInitShape<typeof ReviewerCandidateSchema>;
@@ -119,32 +113,7 @@ interface CommentInit {
 }
 type GhEventInit = MessageInitShape<typeof GhEventSchema>;
 
-/** Thrown for RPC errors; prDetailCall maps `code` to a ConnectError code. */
-export class PrDetailError extends Error {
-  constructor(
-    readonly code: "not_found" | "failed_precondition" | "invalid_argument" | "permission_denied",
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-const prDetailCodes = {
-  not_found: Code.NotFound,
-  failed_precondition: Code.FailedPrecondition,
-  invalid_argument: Code.InvalidArgument,
-  permission_denied: Code.PermissionDenied,
-};
-
-/** Runs a pull request detail RPC or command, mapping PrDetailError to its Connect code. */
-export function prDetailCall<T>(fn: () => T): T {
-  try {
-    return fn();
-  } catch (err) {
-    if (err instanceof PrDetailError) throw new ConnectError(err.message, prDetailCodes[err.code]);
-    throw err;
-  }
-}
+export { PrDetailError, prDetailCall };
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -152,11 +121,11 @@ const DAY = 24 * HOUR;
 const CF = "alexwaumann/code-foundry";
 
 const ALL_METHODS = [PullRequestMergeMethod.MERGE, PullRequestMergeMethod.SQUASH, PullRequestMergeMethod.REBASE];
-const methodNames: Record<string, PullRequestMergeMethod> = { merge: PullRequestMergeMethod.MERGE, squash: PullRequestMergeMethod.SQUASH, rebase: PullRequestMergeMethod.REBASE };
-const methodWords: Record<string, string> = { merge: "a merge commit", squash: "squash", rebase: "rebase" };
+export const methodNames: Record<string, PullRequestMergeMethod> = { merge: PullRequestMergeMethod.MERGE, squash: PullRequestMergeMethod.SQUASH, rebase: PullRequestMergeMethod.REBASE };
+export const methodWords: Record<string, string> = { merge: "a merge commit", squash: "squash", rebase: "rebase" };
 
 /** pr.review's verdicts: the event, the state the review gets, and the daemon's message ("Approved #N"). */
-const reviewVerdicts: Record<string, { event: PullRequestReviewEvent; done: string }> = {
+export const reviewVerdicts: Record<string, { event: PullRequestReviewEvent; done: string }> = {
   approve: { event: PullRequestReviewEvent.APPROVE, done: "Approved #%d" },
   "request-changes": { event: PullRequestReviewEvent.REQUEST_CHANGES, done: "Requested changes on #%d" },
   comment: { event: PullRequestReviewEvent.COMMENT, done: "Commented on #%d (review)" },
@@ -281,8 +250,13 @@ export interface PrDetailHooks {
   findPr: (slug: string, number: number) => PrInit | undefined;
   /** A new pull request authored by the viewer (a revert): add it to the dashboard. */
   addAuthored: (pr: PrInit) => void;
-  /** pr (its state already MERGED) leaves the authored list for recently merged; announce it. */
-  markMerged: (pr: PrInit) => void;
+  /**
+   * The store's local mark (pr_merged_overlay.go applyLocalMark) and the poll after it: the
+   * rows the dashboards and branches list for slug#number take patch (a merged or closed one
+   * leaves the open lists, a reopened one comes back), announced as the daemon does
+   * (dashboard_updated, branch_pull_requests_updated, then pull_request_changed).
+   */
+  mark: (slug: string, number: number, patch: Partial<PrInit>) => void;
   /** A pull request summary built like the dashboards' (for fixtures on no dashboard). */
   makePr: (slug: string, number: number, title: string, o?: Partial<PrInit> & { ageMs?: number }) => PrInit;
   count: (rpc: string) => void;
@@ -293,8 +267,11 @@ export class PrDetailWorld {
   /** The details a next read serves as a stale copy (markStale); timer: the fetch behind it started. */
   private readonly stale = new Map<string, { ms: number; timer: ReturnType<typeof setTimeout> | null; apply: ((now: DetailInit) => void) | null }>();
   private readonly candidates = new Map<string, CandidateInit[]>();
-  private readonly reverts = new Map<string, { number: number; url: string }>();
-  private readonly merges = new Map<string, { res: MergeOut; deleteAsked: boolean }>();
+  /** Revert and merge outcomes, kept for gh's writeMemoTTL (at: when). */
+  private readonly reverts = new Map<string, { at: number; res: { number: number; url: string } }>();
+  private readonly merges = new Map<string, { at: number; res: MergeOut; deleteAsked: boolean }>();
+  /** The merge state a pull request had before pr.draft (GitHub's DRAFT replaces it), for pr.ready. */
+  private readonly beforeDraft = new Map<string, MergeStateStatus>();
   /** Review and comment outcomes by write (pull request, kind, trimmed text), like the daemon's write memos. */
   private readonly writeMemos = new Map<string, { at: number; result?: unknown; error?: ConnectError }>();
   private nextNumber = 151;
@@ -749,12 +726,14 @@ export class PrDetailWorld {
     };
   }
 
+  /** The detail of slug#number: the slug checked (gh.fullKeyOf), GitHub's NOT_FOUND when nothing has it. */
   private detailOf(slug: string, number: number): DetailInit {
+    fullKeyOf(slug, number);
     const k = key(slug, number);
     let d = this.details.get(k);
     if (!d) {
       const pr = this.h.findPr(slug, number);
-      if (!pr) throw new PrDetailError("not_found", `Could not resolve to a PullRequest with the number of ${String(number)}.`);
+      if (!pr) throw prNotFound(number);
       d = this.fromSummary(pr);
       this.details.set(k, d);
     }
@@ -857,318 +836,69 @@ export class PrDetailWorld {
     return list;
   }
 
-  /** Requests or withdraws a review; updates the candidates and the detail's reviewers and announces it. */
+  /**
+   * Requests or withdraws a review (SetReviewRequest), as the daemon: a user login or a team
+   * slug ("org/" dropped) checked against GitHub's rules, matched case-insensitively. The
+   * candidates, the detail's reviewers and its pending requests are updated and announced.
+   * Returns the pending requests afterwards (logins and "org/team").
+   */
   setReviewRequest(slug: string, number: number, login: string, kind: ReviewerKind, requested: boolean): string[] {
     this.h.count("SetReviewRequest");
-    if (!login.trim()) throw new PrDetailError("invalid_argument", "login is required");
-    const d = this.detailOf(slug, number);
-    const list = this.candidateList(slug, number);
+    const [owner = ""] = fullKeyOf(slug, number).split("/");
     const isTeam = kind === ReviewerKind.TEAM;
-    if (requested && NO_ACCESS.has(login.toLowerCase())) {
-      // GitHub answered without adding them; the daemon checks and refuses (SetReviewRequest).
-      throw new PrDetailError("failed_precondition", `failed precondition: GitHub did not add ${login} as a reviewer (they may lack access to the repository)`);
+    let name = login.trim();
+    if (isTeam) {
+      const cut = name.indexOf("/");
+      if (cut >= 0) name = name.slice(cut + 1);
+      if (!TEAM_SLUG_RE.test(name)) throw new PrDetailError("invalid_argument", `invalid argument: team ${goQuote(login)}`);
+    } else if (!REVIEWER_LOGIN_RE.test(name)) {
+      throw new PrDetailError("invalid_argument", `invalid argument: login ${goQuote(login)}`);
     }
-    let cand = list.find((c) => c.login === login);
+    const d = this.detailOf(slug, number);
+    const pr = d.pullRequest;
+    const list = this.candidateList(slug, number);
+    const same = (a: string | undefined, b: string) => (a ?? "").toLowerCase() === b.toLowerCase();
+    if (requested && NO_ACCESS.has(name.toLowerCase())) {
+      // GitHub answered without adding them; the daemon checks and refuses (SetReviewRequest).
+      throw new PrDetailError("failed_precondition", `failed precondition: GitHub did not add ${name} as a reviewer (they may lack access to the repository)`);
+    }
+    let cand = isTeam ? list.find((c) => c.kind === ReviewerKind.TEAM && (same(c.login, name) || (c.login ?? "").toLowerCase().endsWith(`/${name.toLowerCase()}`))) : list.find((c) => c.kind !== ReviewerKind.TEAM && same(c.login, name));
     if (!cand) {
-      cand = { id: `${isTeam ? "T" : "U"}_${login}`, kind: isTeam ? ReviewerKind.TEAM : ReviewerKind.USER, login, name: "", avatarUrl: avatar(login) };
+      const full = isTeam ? `${owner}/${name}` : name;
+      cand = { id: `${isTeam ? "T" : "U"}_${full}`, kind: isTeam ? ReviewerKind.TEAM : ReviewerKind.USER, login: full, name: "", avatarUrl: avatar(full) };
       list.push(cand);
     }
+    const who = cand.login ?? name;
+    // The pending requests GitHub answers with: the pull request's and the candidates' before, this one moved.
+    const pending = new Map<string, string>();
+    for (const l of [...(pr?.reviewRequests ?? []), ...list.filter((c) => c.isRequested).map((c) => c.login ?? "")]) if (l) pending.set(l.toLowerCase(), l);
+    if (requested) pending.set(who.toLowerCase(), who);
+    else pending.delete(who.toLowerCase());
     cand.isRequested = requested;
     const reviewers = d.reviewers ?? [];
-    const cur = reviewers.find((r) => r.login === login);
+    const cur = reviewers.find((r) => same(r.login, who));
     if (cur) {
       cur.requested = requested;
     } else if (requested) {
-      reviewers.unshift({ login, isTeam, requested: true, avatarUrl: avatar(login) });
+      reviewers.unshift({ login: who, isTeam, requested: true, avatarUrl: avatar(who) });
     }
     // A reviewer who never reviewed leaves the list with their request.
     d.reviewers = reviewers.filter((r) => r.requested || r.state);
+    const reviewRequests = [...pending.values()];
+    if (pr) pr.reviewRequests = reviewRequests;
     this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
-    return list.filter((c) => c.isRequested).map((c) => c.login ?? "");
+    // The requests moved: the poll the daemon asks for sees them.
+    this.h.mark(slug, number, { reviewRequests });
+    return reviewRequests;
   }
 
-  /** The pull request detail panel's commands, as the daemon registers them (internal/command/commands_pr.go). */
-  commands() {
-    const slugArg = { name: "repo-slug", type: ArgType.STRING, required: true, description: 'GitHub repository, "owner/name"' };
-    const numberArg = { name: "number", type: ArgType.INT, required: true, description: "Pull request number" };
-    const target = (args: Record<string, string>): [string, number] => {
-      const n = Number(args.number);
-      if (!Number.isInteger(n) || n <= 0) throw new ConnectError("number must be a positive pull request number", Code.InvalidArgument);
-      return [args["repo-slug"] ?? "", n];
-    };
-    const always = () => true;
-    const out = (message: string, json: unknown): Promise<InvokeOut> => Promise.resolve({ message, resultJson: JSON.stringify(json) });
-    return [
-      {
-        cmd: {
-          name: "pr.merge", noPalette: true,
-          title: "Merge Pull Request",
-          confirmTone: "success" as const,
-          category: "Pull Request",
-          description:
-            "Merge an open pull request with a merge commit, squash, or rebase (GitHub's merge button); --delete-branch deletes its branch on GitHub afterwards (never local branches or worktrees).",
-          keybindings: [],
-          args: [
-            slugArg,
-            numberArg,
-            { name: "method", type: ArgType.ENUM, required: true, description: "How to merge: a merge commit, squash, or rebase", enumValues: ["merge", "squash", "rebase"] },
-            {
-              name: "delete-branch",
-              type: ArgType.BOOL,
-              required: false,
-              description: "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees",
-            },
-            { name: "head-sha", type: ArgType.STRING, required: false, description: "Merge only if the head is still this commit (full SHA): refused when the pull request changed since you looked" },
-          ],
-          // Like the daemon's DynamicConfirm: the title, base and repository, what merges without
-          // head-sha, and the branch it deletes (origin's; not a fork's, the default or base).
-          confirm: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-            const method = args.method ?? "";
-            const k = key(args["repo-slug"] ?? "", Number(args.number));
-            const d = this.details.get(k);
-            const pr = d?.pullRequest ?? this.h.findPr(args["repo-slug"] ?? "", Number(args.number));
-            const slug = args["repo-slug"] ?? "";
-            if (!pr?.baseRef) return `Merge #${args.number ?? ""} in ${slug} with ${method}?`;
-            let what = `#${args.number ?? ""}`;
-            const title = (pr.title ?? "").trim();
-            // The daemon cuts at 80 runes; the mock's titles are short and plain.
-            if (title) what += ` “${title.length > 80 ? `${title.slice(0, 79).trim()}…` : title}”`;
-            if (!args["head-sha"] && pr.headSha) {
-              const c = d?.commitCount ?? 0;
-              what += ` (${c === 1 ? "1 commit" : `${String(c)} commits`}, head ${pr.headSha.slice(0, 7)})`;
-            }
-            let msg = `Merge ${what} into ${pr.baseRef} in ${slug} with ${methodWords[method] ?? method}?`;
-            if (args["delete-branch"] === "true" && keepBranch(pr, d?.defaultBranch ?? "main") === "") msg += ` Branch origin/${pr.headRef ?? ""} is deleted afterwards.`;
-            return msg;
-          },
-        },
-        when: always,
-        run: async (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          const method = methodNames[args.method ?? ""];
-          if (method === undefined) throw new ConnectError("method must be merge, squash, or rebase", Code.InvalidArgument);
-          if (this.threadDelayMs > 0) await new Promise((r) => setTimeout(r, this.threadDelayMs));
-          const r = prDetailCall(() => this.merge(slug, n, method, args["delete-branch"] === "true", args["head-sha"] ?? ""));
-          return out(r.message, r);
-        },
-      },
-      {
-        cmd: {
-          name: "pr.revert", noPalette: true,
-          title: "Revert Pull Request",
-          category: "Pull Request",
-          description: "Open a pull request that reverses a merged one (GitHub's Revert button).",
-          keybindings: [],
-          args: [slugArg, numberArg],
-          confirm: (_ctx: UiContext | undefined, args: Record<string, string>) => `This opens a new pull request that reverses the changes merged by #${args.number ?? ""}.`,
-        },
-        when: always,
-        run: async (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          if (this.threadDelayMs > 0) await new Promise((r) => setTimeout(r, this.threadDelayMs));
-          const r = prDetailCall(() => this.revert(slug, n));
-          return out(`Opened #${String(r.number)} to revert #${String(n)}: ${r.url}`, r);
-        },
-      },
-      {
-        cmd: {
-          name: "pr.review.request", noPalette: true,
-          title: "Request Review",
-          category: "Pull Request",
-          description: "Request a review on a pull request from a user or team, or withdraw the request (--requested=false).",
-          keybindings: [],
-          args: [
-            slugArg,
-            numberArg,
-            { name: "login", type: ArgType.STRING, required: true, description: 'User login, or a team as "org/team" (or its slug)' },
-            { name: "kind", type: ArgType.ENUM, required: false, description: "Whether login is a user or a team", enumValues: ["user", "team"], defaultValue: "user" },
-            { name: "requested", type: ArgType.BOOL, required: false, description: "Request the review (false withdraws the request)", defaultValue: "true" },
-          ],
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          const login = (args.login ?? "").trim();
-          const requested = args.requested !== "false";
-          const kind = args.kind === "team" ? ReviewerKind.TEAM : ReviewerKind.USER;
-          const pending = prDetailCall(() => this.setReviewRequest(slug, n, login, kind, requested));
-          return out(requested ? `Requested a review from ${login} on #${String(n)}` : `Withdrew the review request for ${login} on #${String(n)}`, { requested: pending });
-        },
-      },
-      {
-        cmd: {
-          name: "pr.review", noPalette: true,
-          title: "Review Pull Request",
-          category: "Pull Request",
-          description: "Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two).",
-          keybindings: [],
-          args: [
-            slugArg,
-            numberArg,
-            { name: "verdict", type: ArgType.ENUM, required: true, description: "The review: approve, request-changes, or comment", enumValues: ["approve", "request-changes", "comment"] },
-            { name: "body", type: ArgType.STRING, required: false, positional: true, description: "The review's text (Markdown); required for request-changes and comment" },
-          ],
-        },
-        when: always,
-        run: async (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          const v = reviewVerdicts[args.verdict ?? ""];
-          if (!v) throw new ConnectError("verdict must be approve, request-changes, or comment", Code.InvalidArgument);
-          if (this.threadDelayMs > 0) await new Promise((r) => setTimeout(r, this.threadDelayMs));
-          // Like the daemon's command: the body as typed; the write checks it.
-          const r = prDetailCall(() => this.submitReview(slug, n, v.event, args.body ?? "", this.failNext.delete("pr.review")));
-          // The daemon's result is protojson of the response.
-          return out(v.done.replace("%d", String(n)), toJson(SubmitPullRequestReviewResponseSchema, create(SubmitPullRequestReviewResponseSchema, r)));
-        },
-      },
-      {
-        cmd: {
-          name: "pr.comment", noPalette: true,
-          title: "Comment on Pull Request",
-          category: "Pull Request",
-          description: "Post a comment on a pull request's conversation (not a review).",
-          keybindings: [],
-          args: [slugArg, numberArg, { name: "body", type: ArgType.STRING, required: true, positional: true, description: "The comment's text (Markdown)" }],
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          const r = prDetailCall(() => this.postComment(slug, n, args.body ?? ""));
-          return out(`Commented on #${String(n)}`, toJson(AddPullRequestCommentResponseSchema, create(AddPullRequestCommentResponseSchema, r)));
-        },
-      },
-      ...(["pr.ready", "pr.draft"] as const).map((name) => ({
-        cmd: {
-          name, noPalette: true,
-          title: name === "pr.ready" ? "Mark Pull Request Ready for Review" : "Convert Pull Request to Draft",
-          category: "Pull Request",
-          description:
-            name === "pr.ready"
-              ? "Mark a draft pull request ready for review (GitHub's Ready for review button)."
-              : "Convert an open pull request to a draft; reviewers are not asked again until it is marked ready.",
-          keybindings: [],
-          args: [slugArg, numberArg],
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          const r = prDetailCall(() => this.setDraft(slug, n, name === "pr.draft"));
-          return out(r.message, toJson(SetPullRequestDraftResponseSchema, create(SetPullRequestDraftResponseSchema, r)));
-        },
-      })),
-      ...(["pr.close", "pr.reopen"] as const).map((name) => ({
-        cmd: {
-          name, noPalette: true,
-          title: name === "pr.close" ? "Close Pull Request" : "Reopen Pull Request",
-          category: "Pull Request",
-          description:
-            name === "pr.close"
-              ? "Close an open pull request without merging it (GitHub's Close pull request button); pr.reopen reopens it."
-              : "Reopen a closed pull request that was not merged (GitHub's Reopen pull request button).",
-          keybindings: [],
-          args: [slugArg, numberArg],
-          // Like the daemon: only pr.close asks, naming the pull request by its title.
-          ...(name === "pr.close"
-            ? {
-                confirmIf: (_ctx: UiContext | undefined, args: Record<string, string>) => Number(args.number) > 0 && (args["repo-slug"] ?? "").trim() !== "",
-                confirm: (_ctx: UiContext | undefined, args: Record<string, string>) => this.closeConfirm(args["repo-slug"] ?? "", Number(args.number)),
-                confirmLabel: "Close pull request",
-              }
-            : {}),
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          const r = prDetailCall(() => this.setClosed(slug, n, name === "pr.close"));
-          return out(r.message, toJson(SetPullRequestClosedResponseSchema, create(SetPullRequestClosedResponseSchema, r)));
-        },
-      })),
-      {
-        cmd: {
-          name: "pr.checkbox", noPalette: true,
-          title: "Set Pull Request Task",
-          category: "Pull Request",
-          description: "Tick or untick one task-list item of a pull request's description, as on GitHub. Refused if the item moved or changed since it was read.",
-          keybindings: [],
-          args: [
-            slugArg,
-            numberArg,
-            { name: "index", type: ArgType.INT, required: true, description: "Which task-list item, counted from 0 in the order they are written (nested ones too)" },
-            { name: "checked", type: ArgType.BOOL, required: true, description: "Tick it (--checked=false: untick it)" },
-            { name: "text", type: ArgType.STRING, required: false, description: "The item's text as shown: its source line after the box. Refused unless it still reads the same" },
-          ],
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          const r = prDetailCall(() => this.setCheckbox(slug, n, Number(args.index), args.text ?? "", args.checked === "true"));
-          return out(r.message, toJson(SetPullRequestCheckboxResponseSchema, create(SetPullRequestCheckboxResponseSchema, r)));
-        },
-      },
-      {
-        cmd: {
-          name: "pr.auto-merge", noPalette: true,
-          title: "Auto-merge Pull Request",
-          confirmTone: "success" as const,
-          category: "Pull Request",
-          description:
-            "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--off).",
-          keybindings: [],
-          args: [
-            slugArg,
-            numberArg,
-            { name: "method", type: ArgType.ENUM, required: false, description: "How GitHub merges it once the requirements pass: a merge commit, squash, or rebase (required unless --off)", enumValues: ["merge", "squash", "rebase"] },
-            { name: "off", type: ArgType.BOOL, required: false, description: "Turn auto-merge off instead" },
-            { name: "head-sha", type: ArgType.STRING, required: false, description: "Turn it on only if the head is still this commit (full SHA): refused when the pull request changed since you looked" },
-          ],
-          // Like the daemon: only a request it would send asks (turning it on with a method).
-          confirmIf: (_ctx: UiContext | undefined, args: Record<string, string>) => args.off !== "true" && methodNames[args.method ?? ""] !== undefined,
-          confirm: (_ctx: UiContext | undefined, args: Record<string, string>) =>
-            `Turn on auto-merge for #${args.number ?? ""} in ${args["repo-slug"] ?? ""}? GitHub merges it with ${methodWords[args.method ?? ""] ?? args.method ?? ""} once its required checks and reviews pass.`,
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          const off = args.off === "true";
-          const m = args.method ?? "";
-          if (off && (m || args["head-sha"])) throw new ConnectError("--off takes no --method or --head-sha", Code.InvalidArgument);
-          if (!off && !m) throw new ConnectError("method is required to turn auto-merge on (merge, squash, or rebase), or --off to turn it off", Code.InvalidArgument);
-          const method = off ? PullRequestMergeMethod.UNSPECIFIED : methodNames[m];
-          if (method === undefined) throw new ConnectError("method must be merge, squash, or rebase", Code.InvalidArgument);
-          const r = prDetailCall(() => this.setAutoMerge(slug, n, !off, method, args["head-sha"] ?? ""));
-          // The daemon's result is protojson of the response.
-          return out(r.message, toJson(SetPullRequestAutoMergeResponseSchema, create(SetPullRequestAutoMergeResponseSchema, r)));
-        },
-      },
-      {
-        cmd: {
-          name: "pr.refresh", noPalette: true,
-          title: "Refresh Pull Request",
-          category: "Pull Request",
-          description: "Fetch a pull request's detail from GitHub now instead of from the daemon's cache.",
-          keybindings: [],
-          args: [slugArg, numberArg],
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          const [slug, n] = target(args);
-          if (this.failNext.delete("pr.refresh")) {
-            // Like the daemon: GitHub failed, so it answered with its cached copy and the command fails.
-            throw new ConnectError(`refresh #${String(n)} failed, the cached copy is unchanged: github graphql: 502 Bad Gateway`, Code.Unavailable);
-          }
-          const d = prDetailCall(() => this.get(slug, n, true));
-          return out(`Refreshed #${String(n)}: ${d.pullRequest?.title ?? ""}`, toJson(PullRequestDetailSchema, create(PullRequestDetailSchema, d)));
-        },
-      },
-    ];
-  }
-
-  /** Opens a revert PR for a merged one (once; repeats return the same) and announces it. */
+  /** Opens a revert PR for a merged one (repeats within gh's writeMemoTTL return the same) and announces it. */
   revert(slug: string, number: number): { number: number; url: string } {
     this.h.count("RevertPullRequest");
+    fullKeyOf(slug, number);
     const k = key(slug, number);
     const done = this.reverts.get(k);
-    if (done) return done;
+    if (done && Date.now() - done.at < WRITE_MEMO_TTL_MS) return done.res;
     const state = this.detailOf(slug, number).pullRequest?.state;
     const pr = this.h.findPr(slug, number);
     if (state !== PullRequestState.MERGED || !pr) {
@@ -1177,7 +907,7 @@ export class PrDetailWorld {
     }
     const n = this.nextNumber++;
     const res = { number: n, url: `https://github.com/${slug}/pull/${String(n)}` };
-    this.reverts.set(k, res);
+    this.reverts.set(k, { at: Date.now(), res });
     this.h.addAuthored({
       ...pr,
       number: n,
@@ -1195,25 +925,28 @@ export class PrDetailWorld {
   }
 
   /**
-   * Merges an open pull request (once; repeats in the thread return the same, saying
-   * when only the repeat asked for the branch), like the daemon: refused when it is not
-   * open, a draft, conflicting, blocked, the method is not allowed, the viewer cannot
-   * write, or expectedHeadSha is not its head. A success marks it merged, moves it to the
-   * dashboard's recently merged and announces it. The branch (origin/<head>) is deleted
-   * when asked, except a fork's, the default branch and the base branch.
+   * Merges an open pull request (repeats within gh's writeMemoTTL return the first's
+   * outcome, saying when only the repeat asked for the branch), like the daemon: refused
+   * when it is not open, a draft, conflicting, blocked, the method is not allowed, the
+   * viewer cannot write, or expectedHeadSha is not a full SHA or not its head. A success
+   * marks it merged (auto-merge off), moves it to the dashboard's recently merged and
+   * announces it. The branch (origin/<head>) is deleted when asked, except a fork's, the
+   * default branch and the base branch.
    */
   merge(slug: string, number: number, method: PullRequestMergeMethod, deleteBranch: boolean, expectedHeadSha = ""): MergeOut {
     this.h.count("MergePullRequest");
+    fullKeyOf(slug, number);
+    if (method === PullRequestMergeMethod.UNSPECIFIED) throw new PrDetailError("invalid_argument", "method is required: merge, squash, or rebase");
+    if (expectedHeadSha && !isCommitSha(expectedHeadSha)) throw new PrDetailError("invalid_argument", `invalid argument: expected head ${goQuote(expectedHeadSha)} is not a full commit SHA`);
     const k = key(slug, number);
     const done = this.merges.get(k);
-    if (done) {
+    if (done && Date.now() - done.at < WRITE_MEMO_TTL_MS) {
       if (deleteBranch && !done.deleteAsked) return { ...done.res, message: `${done.res.message}; branch not deleted: the first merge did not ask` };
       return done.res;
     }
     const d = this.detailOf(slug, number);
     const pr = d.pullRequest;
-    if (method === PullRequestMergeMethod.UNSPECIFIED) throw new PrDetailError("invalid_argument", "method is required: merge, squash, or rebase");
-    if (!pr) throw new PrDetailError("not_found", `Could not resolve to a PullRequest with the number of ${String(number)}.`);
+    if (!pr) throw prNotFound(number);
     const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: ${why}`);
     if (pr.state !== PullRequestState.OPEN) throw refuse(`pull request #${String(number)} is ${pr.state === PullRequestState.MERGED ? "merged" : "closed"}, not open`);
     if (pr.draft) throw refuse(`pull request #${String(number)} is a draft`);
@@ -1240,8 +973,9 @@ export class PrDetailWorld {
     d.mergedBy = this.h.viewer;
     d.closedAt = now;
     d.fetchedAt = now;
-    const found = this.h.findPr(slug, number);
-    if (found) this.h.markMerged(found);
+    // pr_merge.go: a merged pull request has no auto-merge and cannot be reopened.
+    d.autoMergeEnabled = false;
+    d.autoMergeMethod = PullRequestMergeMethod.UNSPECIFIED;
     let message = `Merged #${String(number)} (${sha.slice(0, 7)})`;
     let branchDeleted = false;
     const branch = pr.headRef ?? "";
@@ -1255,57 +989,104 @@ export class PrDetailWorld {
       }
     }
     const res: MergeOut = { merged: true, sha, message, branchDeleted };
-    this.merges.set(k, { res, deleteAsked: deleteBranch });
+    this.merges.set(k, { at: Date.now(), res, deleteAsked: deleteBranch });
     this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    this.h.mark(slug, number, { state: PullRequestState.MERGED, mergedAt: now, updatedAt: now });
     return res;
   }
 
   /**
    * Marks a draft ready for review or converts an open pull request to a draft
    * (SetPullRequestDraft, pr.ready, pr.draft), refused like the daemon: not open, already
-   * so, no write access. The fixture flips (and the dashboards' row with a summary-built
-   * detail) and it is announced.
+   * so, no write access. A draft takes GitHub's DRAFT merge state and loses auto-merge
+   * (pr_draft.go); marked ready it gets its merge state back. The fixture flips, the
+   * listed rows follow, and it is announced.
    */
   setDraft(slug: string, number: number, draft: boolean): { draft: boolean; message: string } {
     this.h.count("SetPullRequestDraft");
     const d = this.detailOf(slug, number);
     const pr = d.pullRequest;
-    if (!pr) throw new PrDetailError("not_found", `Could not resolve to a PullRequest with the number of ${String(number)}.`);
+    if (!pr) throw prNotFound(number);
     const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} ${why}`);
     if (pr.state !== PullRequestState.OPEN) throw refuse(`is ${stateWord(pr.state)}, not open`);
     if (draft && pr.draft) throw refuse("is already a draft");
     if (!draft && !pr.draft) throw refuse("is already ready for review");
     if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
+    const k = key(slug, number);
+    let mergeStateStatus: MergeStateStatus;
+    if (draft) {
+      this.beforeDraft.set(k, pr.mergeStateStatus ?? MergeStateStatus.UNSPECIFIED);
+      mergeStateStatus = MergeStateStatus.DRAFT;
+      d.autoMergeEnabled = false;
+      d.autoMergeMethod = PullRequestMergeMethod.UNSPECIFIED;
+    } else {
+      const was = this.beforeDraft.get(k) ?? pr.mergeStateStatus ?? MergeStateStatus.UNSPECIFIED;
+      this.beforeDraft.delete(k);
+      mergeStateStatus = was === MergeStateStatus.DRAFT || was === MergeStateStatus.UNSPECIFIED ? MergeStateStatus.BLOCKED : was;
+    }
     pr.draft = draft;
-    this.touch(d, timestampFromDate(new Date()));
+    pr.mergeStateStatus = mergeStateStatus;
+    const now = timestampFromDate(new Date());
+    this.touch(d, now);
     this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    this.h.mark(slug, number, { draft, mergeStateStatus, updatedAt: now });
     return { draft, message: draft ? `Converted #${String(number)} to a draft` : `Marked #${String(number)} ready for review` };
   }
 
-  /** pr.close's question: "Close #N “title” in owner/name without merging it? …", or without the title when there is no detail. */
-  private closeConfirm(slug: string, number: number): string {
-    let title = "";
+  /** pr.close's question: "Close #N “title” in owner/name without merging it? …"; "" (the static question) when the detail cannot be read. */
+  closeConfirm(slug: string, number: number): string {
+    let title: string;
     try {
-      title = (this.detailOf(slug, number).pullRequest?.title ?? "").trim();
+      title = (this.get(slug, number, false).pullRequest?.title ?? "").trim();
     } catch {
-      // the daemon's static question
+      return "";
     }
-    if (!title) return `Close #${String(number)} in ${slug} without merging it?`;
-    const cut = title.length > 80 ? `${title.slice(0, 79).trim()}…` : title;
-    return `Close #${String(number)} “${cut}” in ${slug} without merging it? It can be reopened later.`;
+    const what = title ? `#${String(number)} “${cutTitle(title)}”` : `#${String(number)}`;
+    return `Close ${what} in ${slug} without merging it? It can be reopened later.`;
+  }
+
+  /**
+   * pr.merge's question (commands_pr_merge.go mergeConfirm): the title, the commits and head
+   * when no head-sha pins it, the base and repository, the method, and the branch it deletes
+   * (origin's; not a fork's, the default or base). "" (the static question) when the detail
+   * cannot be read or has no base.
+   */
+  mergeConfirm(slug: string, number: number, method: string, deleteBranch: boolean, headSha: string): string {
+    const words = methodWords[method];
+    if (!words) return "";
+    let d: DetailInit;
+    try {
+      d = this.get(slug, number, headSha === "");
+    } catch {
+      return "";
+    }
+    const pr = d.pullRequest;
+    if (!pr?.baseRef) return "";
+    let what = `#${String(number)}`;
+    const title = (pr.title ?? "").trim();
+    if (title) what += ` “${cutTitle(title)}”`;
+    if (!headSha && pr.headSha) {
+      const c = d.commitCount ?? 0;
+      what += ` (${c === 1 ? "1 commit" : `${String(c)} commits`}, head ${pr.headSha.slice(0, 7)})`;
+    }
+    let msg = `Merge ${what} into ${pr.baseRef} in ${slug} with ${words}?`;
+    const head = pr.headRef ?? "";
+    if (deleteBranch && head !== "" && !pr.isCrossRepository && head !== d.defaultBranch && head !== pr.baseRef) msg += ` Branch origin/${head} is deleted afterwards.`;
+    return msg;
   }
 
   /**
    * Closes an open pull request or reopens a closed one (SetPullRequestClosed, pr.close,
    * pr.reopen), refused like the daemon: closing what is not open, reopening what is open
-   * or merged, and a viewer who may not (closeFields). The fixture's state flips (and the
-   * summary the dashboards list) and it is announced.
+   * or merged, and a viewer who may not (closeFields). The fixture's state flips (a closed
+   * one loses auto-merge, pr_close.go), the listed rows follow (a closed one leaves the
+   * open lists, a reopened one comes back), and it is announced.
    */
   setClosed(slug: string, number: number, closed: boolean): { state: PullRequestState; message: string } {
     this.h.count("SetPullRequestClosed");
     const d = closeFields(this.detailOf(slug, number), this.h.viewer);
     const pr = d.pullRequest;
-    if (!pr) throw new PrDetailError("not_found", `Could not resolve to a PullRequest with the number of ${String(number)}.`);
+    if (!pr) throw prNotFound(number);
     const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} ${why}`);
     if (closed && pr.state !== PullRequestState.OPEN) throw refuse(`is ${stateWord(pr.state)}, not open`);
     if (!closed && pr.state === PullRequestState.MERGED) throw refuse("is merged; a merged pull request cannot be reopened");
@@ -1316,51 +1097,68 @@ export class PrDetailWorld {
     const now = timestampFromDate(new Date());
     const state = closed ? PullRequestState.CLOSED : PullRequestState.OPEN;
     pr.state = state;
-    pr.updatedAt = now;
     d.closedAt = closed ? now : undefined;
-    const found = this.h.findPr(slug, number);
-    if (found && found !== pr) {
-      found.state = state;
-      found.updatedAt = now;
+    if (closed) {
+      d.autoMergeEnabled = false;
+      d.autoMergeMethod = PullRequestMergeMethod.UNSPECIFIED;
     }
     this.touch(d, now);
     this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    this.h.mark(slug, number, { state, updatedAt: now });
     return { state, message: `${closed ? "Closed" : "Reopened"} #${String(number)}` };
   }
 
   /**
    * Ticks or unticks a task of the description (SetPullRequestCheckbox, pr.checkbox), in any
-   * state, refused like the daemon: the item gone or reading differently, no write access
-   * (#140). POST /__mock/gh/pr-fail?command=pr.checkbox refuses the next one as edited on
-   * GitHub. A change edits the fixture's body and is announced.
+   * state, as the daemon: a negative index is refused, then the item is checked against the
+   * description (gone or reading differently: refused; already so: nothing is written), and
+   * only a write meets GitHub's permission (#140 refuses). POST
+   * /__mock/gh/pr-fail?command=pr.checkbox refuses the next one as edited on GitHub. A change
+   * edits the fixture's body and is announced.
    */
   setCheckbox(slug: string, number: number, index: number, text: string, checked: boolean): { changed: boolean; message: string } {
     this.h.count("SetPullRequestCheckbox");
+    fullKeyOf(slug, number);
+    if (index < 0) throw new PrDetailError("invalid_argument", `invalid argument: task index ${String(index)}`);
     const d = this.detailOf(slug, number);
-    if (!d.pullRequest) throw new PrDetailError("not_found", `Could not resolve to a PullRequest with the number of ${String(number)}.`);
-    const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} ${why}; look again and retry`);
+    if (!d.pullRequest) throw prNotFound(number);
+    const announce = () => {
+      this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    };
+    const refuse = (why: string) => {
+      // GitHub's description is not the client's: it must re-read (invalidateFull).
+      announce();
+      return new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} ${why}; look again and retry`);
+    };
     if (this.failNext.delete("pr.checkbox")) throw refuse(`has a different task ${String(index + 1)} in its description now ("edited on GitHub", was "${text}")`);
-    if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
     const r = setTaskLine(d.body ?? "", index, text, checked);
     if ("refusal" in r) throw refuse(r.refusal);
+    if (!r.changed) {
+      announce();
+      return { changed: false, message: `Task ${String(index + 1)} on #${String(number)} was already ${checked ? "checked" : "unchecked"}` };
+    }
+    if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
     d.body = r.body;
     this.touch(d, timestampFromDate(new Date()));
-    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
-    return { changed: r.changed, message: taskMessage(number, index, checked) };
+    announce();
+    return { changed: true, message: taskMessage(number, index, checked) };
   }
 
   /**
    * Turns GitHub's auto-merge on with a method, or off (SetPullRequestAutoMerge,
-   * pr.auto-merge), refused like the daemon: not open, already so (or on with another
-   * method), a draft, the repository disallowing auto-merge or the method, another head
-   * than expectedHeadSha, a clean pull request (GitHub's "clean status"), no write access.
+   * pr.auto-merge), refused like the daemon: a method missing or a head that is not a full
+   * SHA, not open, already so (or on with another method), a draft, the repository
+   * disallowing auto-merge or the method, another head than expectedHeadSha, a clean pull
+   * request (GitHub's "clean status"), no write access.
    */
   setAutoMerge(slug: string, number: number, enabled: boolean, method: PullRequestMergeMethod, expectedHeadSha = "") {
     this.h.count("SetPullRequestAutoMerge");
+    fullKeyOf(slug, number);
     if (enabled && method === PullRequestMergeMethod.UNSPECIFIED) throw new PrDetailError("invalid_argument", "method is required to enable auto-merge: merge, squash, or rebase");
+    if (enabled && expectedHeadSha && !isCommitSha(expectedHeadSha)) throw new PrDetailError("invalid_argument", `invalid argument: expected head ${goQuote(expectedHeadSha)} is not a full commit SHA`);
     const d = this.detailOf(slug, number);
     const pr = d.pullRequest;
-    if (!pr) throw new PrDetailError("not_found", `Could not resolve to a PullRequest with the number of ${String(number)}.`);
+    if (!pr) throw prNotFound(number);
     const n = String(number);
     const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: pull request #${n} ${why}`);
     const words = (m: PullRequestMergeMethod | undefined) => methodWords[PullRequestMergeMethod[m ?? PullRequestMergeMethod.MERGE].toLowerCase()] ?? "a merge commit";
@@ -1394,17 +1192,25 @@ export class PrDetailWorld {
   /**
    * Submits a review as the viewer (SubmitPullRequestReview, pr.review): the body is
    * checked like the daemon's; approving or requesting changes on the viewer's own pull
-   * request is refused with GitHub's message. The review joins the comments, the viewer's
-   * reviewer entry takes its state (a pending request is answered), and it is announced.
+   * request is refused with GitHub's message. The review joins the comments and patches
+   * the detail as the daemon's patchPullRequestReview does, and it is announced.
    */
   submitReview(slug: string, number: number, event: PullRequestReviewEvent, body: string, unconfirmed = false) {
     this.h.count("SubmitPullRequestReview");
+    fullKeyOf(slug, number);
     const state = reviewStates[event];
     if (state === undefined) throw new PrDetailError("invalid_argument", "event is required: approve, request changes, or comment");
     const b = normalizeBody(body, event !== PullRequestReviewEvent.APPROVE);
     return this.once(`${key(slug, number)}|review|${PullRequestReviewEvent[event]}|${b}`, "review", number, unconfirmed, () => this.postReview(slug, number, event, state, b));
   }
 
+  /**
+   * The review written, as patchPullRequestReview: the viewer's reviewer entry and latest
+   * review take its state, except that a COMMENTED one never replaces an APPROVED or
+   * CHANGES_REQUESTED; its pending request is answered; the review count rises; and the
+   * decision moves with an approval or a change request (GitHub's, here worked out from
+   * the reviewers). The listed rows follow.
+   */
   private postReview(slug: string, number: number, event: PullRequestReviewEvent, state: PullRequestReviewState, b: string) {
     const d = this.detailOf(slug, number);
     const pr = d.pullRequest;
@@ -1420,21 +1226,44 @@ export class PrDetailWorld {
     const id = `PRR_mock_${String(number)}_${String((d.comments ?? []).length + 1)}`;
     const url = `https://github.com/${slug}/pull/${String(number)}#pullrequestreview-${id}`;
     d.comments = [...(d.comments ?? []), { id, kind: PullRequestCommentKind.REVIEW, author: this.h.viewer, authorAvatarUrl: avatar(this.h.viewer), body: b, createdAt: now, url, reviewState: state }];
+    const opinionated = (s: PullRequestReviewState | undefined) => s === PullRequestReviewState.APPROVED || s === PullRequestReviewState.CHANGES_REQUESTED;
+    const keeps = (s: PullRequestReviewState | undefined) => state === PullRequestReviewState.COMMENTED && opinionated(s);
     // Requested first, then the most recent review first: the viewer leads the reviewed.
-    const rest = (d.reviewers ?? []).filter((r) => (r.login ?? "").toLowerCase() !== viewer);
+    const isViewer = (r: { login?: string; isTeam?: boolean }) => !r.isTeam && (r.login ?? "").toLowerCase() === viewer;
+    const mine = (d.reviewers ?? []).find(isViewer);
+    const rest = (d.reviewers ?? []).filter((r) => !isViewer(r));
     const requested = rest.filter((r) => r.requested);
     const reviewed = rest.filter((r) => !r.requested);
-    d.reviewers = [...requested, { login: this.h.viewer, state, submittedAt: now, requested: false, stale: false, avatarUrl: avatar(this.h.viewer) }, ...reviewed];
+    const entry = mine && keeps(mine.state) ? { ...mine, requested: false } : { login: this.h.viewer, state, submittedAt: now, requested: false, stale: false, avatarUrl: avatar(this.h.viewer) };
+    d.reviewers = [...requested, entry, ...reviewed];
     const cand = this.candidates.get(key(slug, number))?.find((c) => (c.login ?? "").toLowerCase() === viewer);
     if (cand) cand.isRequested = false;
-    this.touch(d, now);
+    const patch: Partial<PrInit> = { updatedAt: now };
+    if (pr) {
+      const latest = [...(pr.latestReviews ?? [])];
+      const rev = { author: this.h.viewer, state, submittedAt: now, commitSha: pr.headSha ?? "" };
+      const at = latest.findIndex((r) => (r.author ?? "").toLowerCase() === viewer);
+      if (at < 0) latest.push(rev);
+      else if (!keeps(latest[at]?.state)) latest[at] = rev;
+      patch.latestReviews = latest.map((r) => ({ author: r.author ?? "", state: r.state ?? PullRequestReviewState.UNSPECIFIED, submittedAt: r.submittedAt as Timestamp | undefined, commitSha: r.commitSha ?? "" }));
+      patch.reviewRequests = (pr.reviewRequests ?? []).filter((l) => l.includes("/") || l.toLowerCase() !== viewer);
+      patch.reviewCount = (pr.reviewCount ?? 0) + 1;
+      if (opinionated(state) && pr.reviewDecision !== undefined && pr.reviewDecision !== ReviewDecision.UNSPECIFIED) {
+        const states = (d.reviewers ?? []).filter((r) => !r.isTeam).map((r) => r.state);
+        patch.reviewDecision = states.includes(PullRequestReviewState.CHANGES_REQUESTED) ? ReviewDecision.CHANGES_REQUESTED : ReviewDecision.APPROVED;
+      }
+      Object.assign(pr, patch);
+    }
+    d.fetchedAt = now;
     this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    this.h.mark(slug, number, patch);
     return { id, url, state, author: this.h.viewer, submittedAt: now };
   }
 
   /** Posts an issue comment as the viewer (AddPullRequestComment, pr.comment) and announces it. */
   postComment(slug: string, number: number, body: string) {
     this.h.count("AddPullRequestComment");
+    fullKeyOf(slug, number);
     const b = normalizeBody(body, true);
     return this.once(`${key(slug, number)}|comment|${b}`, "comment", number, false, () => this.appendComment(slug, number, b));
   }
@@ -1473,7 +1302,10 @@ export class PrDetailWorld {
     const url = `https://github.com/${slug}/pull/${String(number)}#issuecomment-${id}`;
     d.comments = [...(d.comments ?? []), { id, kind: PullRequestCommentKind.ISSUE_COMMENT, author: this.h.viewer, authorAvatarUrl: avatar(this.h.viewer), body: b, createdAt: now, url }];
     this.touch(d, now);
+    const commentCount = (d.pullRequest?.commentCount ?? 0) + 1;
+    if (d.pullRequest) d.pullRequest.commentCount = commentCount;
     this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    this.h.mark(slug, number, { commentCount, updatedAt: now });
     return { id, url, createdAt: now };
   }
 
@@ -1484,15 +1316,35 @@ export class PrDetailWorld {
     d.fetchedAt = now;
   }
 
-  /** A poll saw the pull request change: a new comment, announced like the daemon does. */
+  /** A poll saw the pull request change: a new comment, announced like the daemon does (detail, then the change). */
   addComment(slug: string, number: number, body: string): boolean {
     const d = this.details.get(key(slug, number));
     if (!d) return false;
+    const now = timestampFromDate(new Date());
     const id = `IC_mock_${String((d.comments ?? []).length + 1)}`;
-    d.comments = [...(d.comments ?? []), { id, kind: PullRequestCommentKind.ISSUE_COMMENT, author: "teammate-kim", authorAvatarUrl: avatar("teammate-kim"), body, createdAt: timestampFromDate(new Date()), url: `https://github.com/${slug}/pull/${String(number)}#${id}` }];
-    d.fetchedAt = timestampFromDate(new Date());
+    d.comments = [...(d.comments ?? []), { id, kind: PullRequestCommentKind.ISSUE_COMMENT, author: "teammate-kim", authorAvatarUrl: avatar("teammate-kim"), body, createdAt: now, url: `https://github.com/${slug}/pull/${String(number)}#${id}` }];
+    d.fetchedAt = now;
+    const commentCount = (d.pullRequest?.commentCount ?? 0) + 1;
+    if (d.pullRequest) {
+      d.pullRequest.commentCount = commentCount;
+      d.pullRequest.updatedAt = now;
+    }
     this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    this.h.mark(slug, number, { commentCount, updatedAt: now });
     return true;
   }
 
+  /** GetPullRequest (gh.Store.PullRequest): the summary and its head's checks, from the detail. */
+  pullRequest(slug: string, number: number) {
+    this.h.count("GetPullRequest");
+    const d = this.detailOf(slug, number);
+    const pr: Partial<PrInit> = { ...(d.pullRequest as Partial<PrInit> | undefined), repoSlug: d.pullRequest?.repoSlug || slug.trim().toLowerCase() };
+    return { pullRequest: pr, checks: d.checks ?? [], fetchedAt: d.fetchedAt, lastError: "" };
+  }
+}
+
+/** truncateRunes at mergeTitleMax (80): cut and trimmed, with an ellipsis. */
+function cutTitle(t: string): string {
+  const r = Array.from(t);
+  return r.length <= 80 ? t : `${r.slice(0, 79).join("").trim()}…`;
 }

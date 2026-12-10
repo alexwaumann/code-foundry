@@ -299,7 +299,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
-import { durationFromMs, timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
@@ -343,7 +343,6 @@ import { renameProjectIn } from "./projectRename";
 import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting, suggestIncludeIgnored } from "./includeIgnored";
 import { createProject, listPublishOwners } from "./create";
 import { ghEvent } from "./github";
-import { prDetailCall } from "./prDetail";
 import { retiredUsage } from "./usage";
 import { ageMcp, keepMcpServers, reconnectMcp, refreshMcp } from "./mcp";
 import { pageStorageOf, resetPageStorage, setPageStorage } from "./pageStorage";
@@ -449,11 +448,6 @@ async function* attach(id: string, signal: AbortSignal): AsyncGenerator<AttachEv
   }
 }
 
-/** GitHub slugs of the mock's registered projects (what the real daemon tracks). */
-function trackedSlugs(): string[] {
-  return [...world.projects.values()].map((r) => r.githubSlug.toLowerCase()).filter(Boolean).sort();
-}
-
 function routes(router: ConnectRouter): void {
   router.service(HealthService, areaService(HealthService, world, {
     ping: () => ({ pid: process.pid, version: "mock", uptime: durationFromMs(Date.now() - world.startedAt) }),
@@ -511,11 +505,6 @@ function routes(router: ConnectRouter): void {
       return { project: world.projectMsg(project) };
     },
     listPublishOwners: () => listPublishOwners(),
-    getWorktreeDetail: (req) => {
-      const detail = world.gh.getWorktreeDetail(req.projectId, req.path);
-      if (!detail) throw new ConnectError(`worktree ${req.path} not found`, Code.NotFound);
-      return { detail };
-    },
     compareWorktree: (req) => mockFiles.compare(req.path, req.base, req.head),
     getWorktreeCompareFile: (req) => mockFiles.compareFile(req.path, req.base, req.head, req.file, req.oldPath),
     listCompareCommits: (req) => mockFiles.compareCommits(req.path),
@@ -562,36 +551,8 @@ function routes(router: ConnectRouter): void {
     proxyFetch: (req, ctx) => (world.pages.checkFetch(req.path), mockProxyFetch(req, ctx.signal)),
     checkPage: (req) => world.pages.checkPage(req.path),
   }));
-  router.service(GhService, areaService(GhService, world, {
-    getViewer: () => ({ viewer: world.gh.dashboard.viewer, authenticated: world.gh.authenticated, fetchedAt: world.gh.dashboard.fetchedAt }),
-    getDashboard: () => world.gh.getDashboard(trackedSlugs()),
-    getRepoActivity: (req) => world.gh.getRepoActivity(req.repoSlug.toLowerCase()),
-    getBranchPullRequests: (req) => {
-      if (!req.headRef) throw new ConnectError("head_ref is required", Code.InvalidArgument);
-      return world.gh.getBranchPullRequests(req.repoSlug.toLowerCase(), req.headRef);
-    },
-    getBranchesPullRequests: (req) => {
-      for (const b of req.branches) {
-        if (!b.headRef) throw new ConnectError("head_ref is required", Code.InvalidArgument);
-      }
-      return world.gh.getBranchesPullRequests(req.branches);
-    },
-    getPullRequestDetail: (req) => world.gh.prDetails.delayed(() => prDetailCall(() => ({ detail: world.gh.prDetails.get(req.repoSlug, req.number, req.refresh) }))),
-    listReviewerCandidates: (req) => prDetailCall(() => world.gh.prDetails.listCandidates(req.repoSlug, req.number, req.query)),
-    setReviewRequest: (req) =>
-      prDetailCall(() => ({ requested: world.gh.prDetails.setReviewRequest(req.repoSlug, req.number, req.login, req.kind, req.requested) })),
-    revertPullRequest: (req) => prDetailCall(() => world.gh.prDetails.revert(req.repoSlug, req.number)),
-    mergePullRequest: (req) => prDetailCall(() => world.gh.prDetails.merge(req.repoSlug, req.number, req.method, req.deleteBranch, req.expectedHeadSha)),
-    submitPullRequestReview: (req) => prDetailCall(() => world.gh.prDetails.submitReview(req.repoSlug, req.number, req.event, req.body)),
-    addPullRequestComment: (req) => prDetailCall(() => world.gh.prDetails.postComment(req.repoSlug, req.number, req.body)),
-    setPullRequestDraft: (req) => prDetailCall(() => world.gh.prDetails.setDraft(req.repoSlug, req.number, req.draft)),
-    setPullRequestClosed: (req) => prDetailCall(() => world.gh.prDetails.setClosed(req.repoSlug, req.number, req.closed)),
-    setPullRequestCheckbox: (req) => prDetailCall(() => world.gh.prDetails.setCheckbox(req.repoSlug, req.number, req.index, req.text, req.checked)),
-    setPullRequestAutoMerge: (req) =>
-      prDetailCall(() => world.gh.prDetails.setAutoMerge(req.repoSlug, req.number, req.enabled, req.enabled ? req.method : 0, req.enabled ? req.expectedHeadSha : "")),
-    getPullRequestDiff: (req) => world.gh.prDiffs.diff(req.repoSlug, req.number, req.refresh),
-    getPullRequestFile: (req) => world.gh.prDiffs.file(req.repoSlug, req.ref, req.path),
-  }));
+  // GhService is mock/areas/github.ts's.
+  router.service(GhService, areaService(GhService, world, {}));
 
   router.service(CommandService, areaService(CommandService, world, {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
@@ -654,11 +615,6 @@ function routes(router: ConnectRouter): void {
   router.service(ThreadService, areaService(ThreadService, world, {
     list: () => ({ threads: [...world.threads.values()].map((s) => world.threadMsg(s)), retiredUsage: retiredUsage() }),
     get: (req) => guard(() => ({ thread: world.threadMsg(world.thread(req.id)) })),
-    linkPullRequest: (req) =>
-      guard(() => {
-        const r = world.linkPullRequestByHand(req.id, req.pullRequest);
-        return { thread: world.threadMsg(world.thread(req.id)), linked: r.linked, link: { slug: r.link.slug, number: r.link.number, url: r.link.url, linkedAt: timestampFromDate(r.link.linkedAt) } };
-      }),
     create: () => {
       throw new ConnectError("use the thread.new command in the mock", Code.Unimplemented);
     },
@@ -927,7 +883,7 @@ function routes(router: ConnectRouter): void {
         ...[...world.terms.values()].map((t) => ({ source: EventSource.TERMINAL, event: { event: { case: "terminal" as const, value: { event: { case: "updated" as const, value: world.terminalMsg(t) } } } } })),
         { source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: world.threadListSnapshot() } } },
         { source: EventSource.THREAD, event: { event: { case: "thread", value: world.logs.pendingSnapshot() } } },
-        ghEvent(world.gh.polledEvent()),
+        ...world.gh.snapshotEvents().map(ghEvent),
         { source: EventSource.GITOPS, event: { event: { case: "gitops", value: world.gitops.snapshot() } } },
         { source: EventSource.THEME, event: { event: { case: "theme", value: world.themes.event() } } },
         { source: EventSource.SETTINGS, event: { event: { case: "settings", value: { event: { case: "snapshot", value: world.settings.snapshot() } } } } },

@@ -35,8 +35,9 @@ const CONTEXT_PHRASE: Record<ContextField, string> = {
 
 /**
  * The context a command's `when` and `run` see: the caller's with the explicit
- * context-bound args laid over (command.Context after parseArgs and resolveIDs), and the
- * thread the caller itself is in (Context.CallerThreadID), which `when` must not read.
+ * context-bound args laid over (command.Context after parseArgs and resolveIDs), the
+ * thread the caller itself is in (Context.CallerThreadID), which `when` must not read, and
+ * which args the caller gave (Args.Given) or gave empty (Args.Blank), for `run`.
  */
 export type CallContext = UiContext & {
   callerThreadId: string;
@@ -46,6 +47,9 @@ export type CallContext = UiContext & {
   untrusted?: boolean;
   /** Context.FromUser as the call came in; true for the mock's own calls. */
   fromUser?: boolean;
+  /** Args.Given and Args.Blank: the args the caller passed, and passed empty. */
+  given?: ReadonlySet<string>;
+  blank?: ReadonlySet<string>;
 };
 
 /** Context.CallerThreadID of a context a command was run with; "" outside Invoke. */
@@ -73,6 +77,17 @@ export function fromUser(ctx: UiContext | undefined, caller: string): boolean {
   const origin = ctx?.origin ?? CallOrigin.UNSPECIFIED;
   if (origin === CallOrigin.UNSPECIFIED) return !!ctx?.activeView;
   return origin === CallOrigin.CLI && (!!ctx?.activeView || caller === "");
+}
+
+/** Args.Given: the caller passed a value for name (not a context's or a default). Outside Invoke every value counts as given. */
+export function given(ctx: UiContext | undefined, name: string, args: Record<string, string> = {}): boolean {
+  const set = (ctx as Partial<CallContext> | undefined)?.given;
+  return set ? set.has(name) : args[name] !== undefined;
+}
+
+/** Args.Blank: the caller passed name empty (an opt-out such as --created-by=). */
+export function blank(ctx: UiContext | undefined, name: string): boolean {
+  return (ctx as Partial<CallContext> | undefined)?.blank?.has(name) ?? false;
 }
 
 /** Context.Untrusted: a page, or a caller that named neither an origin nor a view (internal/api callerContext). */
