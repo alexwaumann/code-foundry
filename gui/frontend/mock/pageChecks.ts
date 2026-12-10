@@ -394,3 +394,105 @@ export function nextCheckLine(path: string, warnings: number): string {
   const w = warnings === 0 ? "no warnings" : warnings === 1 ? "1 warning" : `${String(warnings)} warnings`;
   return `static checks: ${w}; next: code-foundry page.check ${path} to see what it does when it runs`;
 }
+
+/** What formatPageCheck reads of a CheckPageResponse (commands_page_check.go FormatPageCheck). */
+interface CheckedPage {
+  path: string;
+  width: number;
+  threadId: string;
+  png: Uint8Array;
+  report?: {
+    failure: string;
+    loaded: boolean;
+    settled: boolean;
+    settleMs: number;
+    height: number;
+    pageHeight: number;
+    resized: boolean;
+    loader: string;
+    busy: number;
+    storageWrites: number;
+    shotError: string;
+    problems: { kind: string; message: string; where: string; call: string; code: string; count: number }[];
+  };
+}
+
+/** PageCheckFailed: the page did not render or load, or a problem. */
+export function pageCheckFailed(r: CheckedPage["report"]): boolean {
+  return !r || r.failure !== "" || !r.loaded || r.problems.length > 0;
+}
+
+const plural = (n: number, word: string) => (n === 1 ? `1 ${word}` : `${String(n)} ${word}s`);
+
+/** problemText: one problem as a line. */
+function problemText(p: NonNullable<CheckedPage["report"]>["problems"][number]): string {
+  const at = p.where ? ` at ${p.where}` : "";
+  switch (p.kind) {
+    case "script":
+      return `error${at}: ${p.message}`;
+    case "rejection":
+      return `unhandled rejection${at}: ${p.message}`;
+    case "loader":
+      return p.message;
+    case "resource":
+      return `did not load: ${p.where}`;
+    case "bridge":
+      return `${p.call}: ${p.code}: ${p.message.startsWith(`${p.call}: `) ? p.message.slice(p.call.length + 2) : p.message}`;
+    case "unsupported":
+      return `${p.call}: ${p.message}`;
+  }
+  return p.message + at;
+}
+
+/** clip: at most 8 lines and 600 characters. */
+function clipProblem(text: string): string {
+  let s = text.trim();
+  let cut = false;
+  const lines = s.split("\n");
+  if (lines.length > 8) {
+    s = lines.slice(0, 8).join("\n");
+    cut = true;
+  }
+  const r = Array.from(s);
+  if (r.length > 600) {
+    s = r.slice(0, 600).join("");
+    cut = true;
+  }
+  return cut ? `${s} …` : s;
+}
+
+/** FormatPageCheck: page.check's text. shotPath is where the CLI writes the PNG ("" for none asked). */
+export function formatPageCheck(res: CheckedPage, shotPath: string): string {
+  const r = res.report;
+  const path = res.path;
+  if (!r) return `checked ${path}: the app sent no report`;
+  const settle = `${(r.settleMs / 1000).toFixed(1)} s`;
+  const shape = `${String(res.width)} px wide, card ${String(r.height)} px tall`;
+  const n = r.problems.reduce((sum, p) => sum + Math.max(p.count, 1), 0);
+  let b: string;
+  if (r.failure !== "") b = `checked ${path}: not rendered: ${r.failure}`;
+  else if (!r.loaded) b = `checked ${path}: the page did not load in ${settle}`;
+  else if (n === 0) b = `checked ${path}: loaded, no errors (settled in ${settle}; ${shape})`;
+  else b = `checked ${path}: ${plural(n, "problem")} (settled in ${settle}; ${shape})`;
+  for (const p of r.problems) {
+    b += `\n- ${clipProblem(problemText(p)).replaceAll("\n", "\n  ")}`;
+    if (p.count > 1) b += ` (${String(p.count)} times)`;
+  }
+  if (r.loader === "running") b += "\nthe TSX loader (/cf/jsx.js) had not finished its scripts";
+  if (!r.settled && r.failure === "") {
+    b += `\nstill busy when the check stopped at ${settle}`;
+    if (r.busy > 0) b += `: ${plural(r.busy, "call")} waiting`;
+  }
+  if (r.loaded && r.pageHeight > r.height + 1) {
+    b += r.resized ? `\nthe page is ${String(r.pageHeight)} px tall; the card shows ${String(r.height)} px of it and scrolls` : `\nthe page is ${String(r.pageHeight)} px tall but its card stays ${String(r.height)} px: load /cf/bridge.js and the card follows the page`;
+  }
+  if (r.storageWrites > 0) b += `\n${plural(r.storageWrites, "cf.storage write")} on load (kept in the check, not saved)`;
+  if (res.threadId) b += `\nacted for thread ${res.threadId}`;
+  if (shotPath !== "") {
+    if (res.png.length > 0) b += `\nscreenshot: ${shotPath} (${String(res.width)} by ${String(r.height)} CSS px)`;
+    else if (r.shotError !== "") b += `\nno screenshot: ${r.shotError}`;
+    else b += "\nno screenshot: the page was not drawn";
+  }
+  if (r.loaded) b += "\nonly what the page does as it loads ran: clicks and what they start were not tried";
+  return b;
+}

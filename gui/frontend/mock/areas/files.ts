@@ -9,11 +9,11 @@
  * (mock/areas/index.ts). The disk is mock/files.ts (world.files), the page store
  * mock/pages.ts (world.pages).
  */
-import { create } from "@bufbuild/protobuf";
+import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_pb";
-import { PageAccessSchema, PageConsent, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
+import { CheckPageResponseSchema, PageAccessSchema, PageConsent, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { ThreadService, type ShowThreadHtmlResponse } from "../../src/gen/codefoundry/v1/thread_pb";
 import { verb, type CommandEntry } from "../command";
@@ -22,8 +22,8 @@ import { resolveCheckout } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { splitIncludeSetting, suggestIncludeIgnored } from "../includeIgnored";
-import { blankArg, byteSize, confirmedIn, givenArg, goQuote, untrusted } from "../invoke";
-import { nextCheckLine, pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
+import { blankArg, byteSize, callSignal, confirmedIn, givenArg, goQuote, untrusted } from "../invoke";
+import { formatPageCheck, nextCheckLine, pageCheckFailed, pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import { areaService } from "./index";
@@ -119,13 +119,16 @@ function pageCommands(world: World): CommandEntry[] {
         if (width < 280 || width > 1600) throw new CommandError("invalid", `--width ${String(width)} is out of bounds (280 to 1600)`);
         const settle = parseGoDuration(a.settle ?? "");
         if (settle === undefined || settle <= 0 || settle > 10_000) throw new CommandError("invalid", `${goQuote(a.settle ?? "")} is not a duration up to 10s (2s, 500ms)`);
+        const shotPath = a.shot ?? "";
+        let res;
         try {
-          return await world.pages.checkPage(a.path ?? "", a.thread ?? "", width, Math.trunc(settle));
+          res = create(CheckPageResponseSchema, await world.pages.checkPage(world.shots, { path: a.path ?? "", threadId: a.thread ?? "", width, settleMs: Math.trunc(settle), png: shotPath !== "" }, callSignal(ctx)));
         } catch (err) {
           // No window, a page nobody may run, no answer in time: a state, not a usage mistake.
           if (err instanceof ConnectError && [Code.FailedPrecondition, Code.DeadlineExceeded, Code.Unavailable].includes(err.code)) throw failed(err);
           throw err;
         }
+        return { message: formatPageCheck(res, shotPath), resultJson: toJsonString(CheckPageResponseSchema, res), ...(pageCheckFailed(res.report) ? { exitCode: 1 } : {}) };
       },
     }),
   ];
@@ -371,7 +374,7 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
   getPage: (req) => world.pages.getPage(req.path),
   pageStorage: (req) => world.pages.pageStorage(req.path),
   setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),
-  checkPage: (req) => world.pages.checkPage(req.path, req.threadId, req.width, req.settleMs),
+  checkPage: (req, ctx) => world.pages.checkPage(world.shots, req, ctx.signal),
 });
 
 export const projectService: AreaService<typeof ProjectService> = (world) => ({

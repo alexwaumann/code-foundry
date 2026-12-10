@@ -9,7 +9,7 @@ import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry
 import { daemonCommand, declaredCommand } from "./gen";
 import { asksPage, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, pageConfirm, pageQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, untrusted, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
-import { asDaemonDeclares, listOrder, type CmdDef, type CommandEntry } from "./command";
+import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
@@ -51,7 +51,6 @@ export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as 
 import { agentCounts, finishedRuns, listRuns, type AgentRunInit } from "./agents";
 import { backgroundRun, waitingReason } from "./liveCount";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupMessage, setupRowState, setupScript, type RanStep, type SetupHold, type SetupMessage } from "./setup";
-import { shellCommands } from "./shells";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
 import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
@@ -69,6 +68,7 @@ import { A as PEER_A, B as PEER_B, C as PEER_C, W as PEER_W, scriptReceiver, scr
 import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
 import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
+import { MockShots } from "./shots";
 import { MockPages } from "./pages";
 import { fetchOp, gitOpResult } from "./areas/projectGitOps";
 import { branchLinksFor } from "./branchLinks";
@@ -856,6 +856,8 @@ export class World {
   readonly gitopsEvents = new Hub<GitOpsEventInit>((v) => this.events.publish({ source: EventSource.GITOPS, event: { event: { case: "gitops", value: v } } }));
   /** Who owns each page file and the user's answers (mock/pages.ts); server.ts gives it the files. */
   readonly pages = new MockPages();
+  /** The shot broker (internal/shot): UiService.WatchShots' capturer draws plugin surface shots and page checks. */
+  readonly shots = new MockShots();
   /** Threads' conversations (mock/thread.ts); the EventService thread source carries their pending requests. */
   readonly logs: MockThreadLogs = new MockThreadLogs(
     {
@@ -5346,29 +5348,18 @@ export class World {
 
   /** The registry: definitions plus a `when` predicate over the caller's context. */
   private registry(): CommandEntry[] {
-    const always = () => true;
     return [
-      ...shellCommands(this.logs),
       ...this.actions.commands(),
       ...this.skills.commands(),
       ...this.memory.commands(),
       ...this.notifications.commands(),
       ...this.themes.commands(),
-      {
-        cmd: {
-          name: "thread.move.open",
-          title: "Move Thread to a Project or Workspace…",
-          category: "Thread",
-          description: "Open the move picker for a thread without a project: pick a project or workspace, where it works there, then Move (thread.move).",
-          keybindings: [],
-          args: [{ name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" }],
-        },
+      verb("thread.move.open", {
         // Like the daemon (canOpenMove): a thread without a project or workspace.
         when: (ctx) => Boolean(ctx?.activeThreadId) && !ctx?.activeProjectId && !ctx?.activeWorkspaceId,
-        run: (ctx, args) => {
-          return this.emitTo({ intent: { case: "showView", value: { name: "thread.move", params: { id: args.id || (ctx?.activeThreadId ?? "") } } } }).cliResult(ctx);
-        },
-      },
+        whyUnavailable: (ctx) => (ctx?.activeThreadId ? "the thread has a project already" : "no thread is active"),
+        run: (ctx, args) => this.emitTo({ intent: { case: "showView", value: { name: "thread.move", params: { id: args.id ?? "" } } } }).cliResult(ctx),
+      }),
       ...this.prThreadEntries(),
       ...layoutCommands({
         layout: this.layout,
@@ -5404,45 +5395,16 @@ export class World {
         threadInfoDefault: () => this.settings.value("layout.thread_info") !== "false",
       }),
       // internal/command canFindInTerminal: a terminal with the keyboard; the CLI always.
-      ...(
-        [
-          ["terminal.find", "Find in Terminal", "Find text in the terminal's scrollback, or only its screen under a full-screen program like vim (case-sensitive once the query has a capital letter).", "cmd+f"],
-          ["terminal.find.next", "Find Next in Terminal", "Go to the next match of the terminal's find bar (opens the bar when it is closed).", "cmd+g"],
-          ["terminal.find.previous", "Find Previous in Terminal", "Go to the previous match of the terminal's find bar (opens the bar when it is closed).", "cmd+shift+g"],
-        ] as const
-      ).map(([name, title, description, chord]) => ({
-        cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
-        when: (ctx: UiContext | undefined) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
-        run: (ctx: UiContext | undefined) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
-      })),
-      {
-        cmd: {
-          name: "composer.history",
-          title: "Previous Prompts",
-          category: "View",
-          description: "Show the prompts you sent, to put one back in the composer: above the focused composer, else in the command palette.",
-          keybindings: [],
-          args: [],
-        },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx),
-      },
+      ...(["terminal.find", "terminal.find.next", "terminal.find.previous"] as const).map((name) =>
+        verb(name, {
+          when: (ctx) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
+          whyUnavailable: () => "no terminal has the keyboard",
+          run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
+        }),
+      ),
+      verb("composer.history", { run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx) }),
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
-      {
-        cmd: {
-          name: "theme.pick",
-          title: "Choose Theme…",
-          category: "Settings",
-          description: "Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot.",
-          keybindings: [],
-          args: [{ name: "slot", type: ArgType.ENUM, required: false, description: "The slot to edit first (default: the one in use)", enumValues: ["dark", "light"] }],
-        },
-        when: always,
-        run: (ctx: UiContext | undefined, args: Record<string, string>) => {
-          const name = args.slot ? `themes.${args.slot}` : "themes";
-          return this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx);
-        },
-      },
+      verb("theme.pick", { run: (ctx, args) => this.emitTo({ intent: { case: "showView", value: { name: args.slot ? `themes.${args.slot}` : "themes" } } }).cliResult(ctx) }),
       ...this.update.commands(),
       ...this.dictation.commands(),
       ...this.searches.commands(),

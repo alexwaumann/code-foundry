@@ -19,9 +19,10 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { create } from "@bufbuild/protobuf";
-import { PageAccessSchema, PageConsent, PageOwnerSource, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
+import { PageAccessSchema, PageConsent, PageOwnerSource, type CheckPageResponseSchema, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { HOME } from "./filesystem";
 import { cleanAbs, guarded } from "./fsRules";
+import { pageCheckError, type MockShots } from "./shots";
 
 type PageAccessInit = MessageInitShape<typeof PageAccessSchema>;
 type PageEventInit = MessageInitShape<typeof PageEventSchema>;
@@ -260,21 +261,38 @@ export class MockPages {
 
   /**
    * PageService.CheckPage (internal/api page_check.go): the bounds, the page, the thread it
-   * acts for (checkThread); then the mock, which has no app host to render it in, answers as
-   * a daemon with no window open does.
+   * acts for (checkThread); then the app's host renders it, through the shot broker's
+   * capturer (UiService.WatchShots), and answers with its report.
    */
-  checkPage(path: string, threadId = "", width = 0, settleMs = 0): Promise<never> {
-    if (width !== 0 && (width < 280 || width > 1600)) throw new ConnectError(`width ${String(width)} is out of bounds (280 to 1600)`, Code.InvalidArgument);
+  async checkPage(shots: MockShots, req: { path: string; threadId?: string; width?: number; settleMs?: number; png?: boolean }, signal?: AbortSignal): Promise<MessageInitShape<typeof CheckPageResponseSchema>> {
+    const width = req.width || PAGE_CHECK_WIDTH;
+    if (width < 280 || width > 1600) throw new ConnectError(`width ${String(width)} is out of bounds (280 to 1600)`, Code.InvalidArgument);
+    const settleMs = req.settleMs || PAGE_CHECK_SETTLE_MS;
     if (settleMs < 0 || settleMs > 10_000) throw new ConnectError(`settle ${goDuration(settleMs)} is out of bounds (up to 10s)`, Code.InvalidArgument);
-    const abs = this.resolved(path);
-    // checkThread: an owned page acts for the asker or its first owner; one no thread owns needs the user's yes.
-    void threadId;
-    if (this.ownersOf(abs).length === 0 && this.answers.get(abs) !== "allowed") {
-      throw new ConnectError(`no thread owns ${abs} and the user has not allowed it, so it would run without Code Foundry; show it first (code-foundry view.inline)`, Code.FailedPrecondition);
+    const abs = this.resolved(req.path);
+    // checkThread: the asking thread when it owns the page, else its first owner; "" for a page alone the user allowed.
+    const owners = this.ownersOf(abs);
+    const asking = req.threadId ?? "";
+    let thread: string;
+    if (asking !== "" && owners.some((o) => o.thread === asking)) thread = asking;
+    else if (owners[0]) thread = owners[0].thread;
+    else if (this.answers.get(abs) === "allowed") thread = "";
+    else throw new ConnectError(`no thread owns ${abs} and the user has not allowed it, so it would run without Code Foundry; show it first (code-foundry view.inline)`, Code.FailedPrecondition);
+    let res;
+    try {
+      res = await shots.shoot({ width, height: PAGE_CHECK_HEIGHT, page: { path: abs, threadId: thread, settleMs, png: req.png ?? false } }, signal);
+    } catch (err) {
+      throw pageCheckError(err, NO_WINDOW);
     }
-    return Promise.reject(new ConnectError("no Code Foundry window is open to render the page, so nothing was checked (open the app: code-foundry gui)", Code.FailedPrecondition));
+    return { ...(res.pageReport ? { report: res.pageReport } : {}), png: res.png, width, threadId: thread, path: abs };
   }
 }
+
+/** api.PageCheckWidth, PageCheckHeight, PageCheckSettle, ErrNoWindow. */
+const PAGE_CHECK_WIDTH = 720;
+const PAGE_CHECK_HEIGHT = 2400;
+const PAGE_CHECK_SETTLE_MS = 5000;
+const NO_WINDOW = "no Code Foundry window is open to render the page, so nothing was checked (open the app: code-foundry gui)";
 
 /**
  * A valid JSON text as encoding/json writes a json.RawMessage: no white space outside strings,

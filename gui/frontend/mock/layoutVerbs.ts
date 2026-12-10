@@ -6,22 +6,13 @@
  * space, pane, tab, view and ui verbs are the layout area's (mock/areas/layout.ts).
  * See docs/notes/shell-11-pane-grid.md.
  */
-import { ArgType, CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { callerIsUser, callerUntrusted, fromWindow, givenArg } from "./invoke";
 import { pageAsks } from "./areas/settingsCommands";
 import { afterCount, eachThread } from "./areas/lifecycleWords";
 import { layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
-
-interface Arg {
-  name: string;
-  type: ArgType;
-  required: boolean;
-  description: string;
-  enumValues?: string[];
-  defaultValue?: string;
-  positional?: boolean;
-}
 
 interface Out {
   message: string;
@@ -29,19 +20,7 @@ interface Out {
 }
 
 interface Entry {
-  cmd: {
-    name: string;
-    title: string;
-    category: string;
-    description: string;
-    keybindings: string[];
-    args: Arg[];
-    noPalette?: boolean;
-    confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
-    confirmIf?: (ctx: UiContext | undefined, args: Record<string, string>) => boolean;
-    confirmLabel?: string;
-  };
-  when: (ctx: UiContext | undefined) => boolean;
+  name: string;
   run: (ctx: UiContext | undefined, args: Record<string, string>) => Out;
 }
 
@@ -70,17 +49,8 @@ export interface LayoutVerbsWorld {
   threadInfoDefault?(): boolean;
 }
 
-const CATEGORY = "Layout";
-
-const str = (name: string, description: string, extra: Partial<Arg> = {}): Arg => ({ name, type: ArgType.STRING, required: false, description, ...extra });
-const bool = (name: string, description: string): Arg => ({ name, type: ArgType.BOOL, required: false, description });
-/** --next on the verbs that close a thread (internal/command commands_thread_next.go). */
-export const nextArg: Arg = { name: "next", type: ArgType.STRING, required: false, description: "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it)" };
 /** The op's next, when the call gave one. */
 export const nextOf = (a: Record<string, string>): { next?: string } => (a.next ? { next: a.next } : {});
-const focusArg: Arg = { name: "focus", type: ArgType.BOOL, required: false, description: "Take the user's focus there; from inside a thread only when the user asked to be taken there" };
-const edges = ["left", "right", "top", "bottom"];
-const edgeArg = (name: string, description: string, extra: Partial<Arg> = {}): Arg => ({ name, type: ArgType.ENUM, required: false, description, enumValues: edges, ...extra });
 
 function refuse(message: string, kind: "invalid" | "unavailable" | "notfound" = "invalid"): never {
   throw new CommandError(kind, message);
@@ -126,22 +96,22 @@ function plural(n: number, word: string): string {
 }
 
 /** The verbs as the world registers them (a result with JSON is a promise there). */
-export function layoutCommands(world: LayoutVerbsWorld): (Omit<Entry, "run"> & { run: (ctx: UiContext | undefined, args: Record<string, string>) => Promise<Out> })[] {
-  return verbs(world).map((e) => ({
-    ...e,
-    run: (ctx, args) => {
-      try {
-        return Promise.resolve(e.run(ctx, args));
-      } catch (err) {
-        return Promise.reject(err instanceof Error ? err : new Error(String(err)));
-      }
-    },
-  }));
+export function layoutCommands(world: LayoutVerbsWorld): CommandEntry[] {
+  return verbs(world).map((e) =>
+    verb(e.name, {
+      run: (ctx, args) => {
+        try {
+          return Promise.resolve(e.run(ctx, args));
+        } catch (err) {
+          return Promise.reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      },
+    }),
+  );
 }
 
 function verbs(world: LayoutVerbsWorld): Entry[] {
   const L = world.layout;
-  const always = () => true;
   // l.apply: the op through the store, keep running it without moving the user's focus
   // (ApplyOptions.KeepFocus), a window's own call marked as one; layoutResult's JSON.
   const run = (c: UiContext | undefined, op: Op, keep: boolean, msg: (r: ReturnType<MockLayout["apply"]>) => string): Out => {
@@ -177,27 +147,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
   };
   const entries: Entry[] = [
     {
-      cmd: {
-        name: "thread.open",
-        title: "Open Thread",
-        category: CATEGORY,
-        description: "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: that pane, at --index; --split with --edge: a new pane on that edge of a pane; --outer: a new pane on that edge of the whole pane area), in place of the space's composer when that is all the space shows. An archived thread opens in the current space.",
-        keybindings: [],
-        noPalette: true,
-        args: [
-          str("id", "The thread", { required: true, positional: true }),
-          str("pane", "The pane its tab opens in"),
-          { name: "index", type: ArgType.INT, required: false, description: "With --pane: its place in the strip" },
-          str("split", "In a new pane on --edge of this pane"),
-          edgeArg("edge", "With --split: the edge"),
-          edgeArg("outer", "In a new pane on this edge of the whole area"),
-          focusArg,
-          bool("preview", "As the space's preview tab when the thread is archived, snoozed or a child (otherwise a kept tab)"),
-          str("beside", "In a new pane on the right of this pane, or of this thread's pane; refused when layout.threads_open_as is single"),
-          str("from", "The thread the user opened it from: when that thread created it, under layout.threads_open_as panes it opens beside that thread's pane"),
-        ],
-      },
-      when: always,
+      name: "thread.open",
       run: (c, a) => {
         const id = a.id ?? "";
         if (!id) refuse("name a thread");
@@ -245,8 +195,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
-      cmd: { name: "thread.close", title: "Close Thread Tab", category: CATEGORY, description: "Close a thread's tab from its space, with its linked tabs there.", keybindings: [], args: [str("id", "The thread (default: the active one)", { positional: true }), nextArg] },
-      when: always,
+      name: "thread.close",
       run: (ctx, a) => {
         implicitThread(ctx, a);
         const id = a.id ?? "";
@@ -265,20 +214,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     },
     {
       // internal/command commands_thread_info.go: a thread's info card, kept with the thread.
-      cmd: {
-        name: "thread.info",
-        title: "Show or Hide Thread Info",
-        category: CATEGORY,
-        description: "Show or hide a thread's info card beside its conversation, kept with the thread. Default: toggle.",
-        keybindings: [],
-        noPalette: true,
-        args: [
-          str("id", "The thread (default: the focused tab's)", { positional: true }),
-          { name: "open", type: ArgType.BOOL, required: false, description: "Show it (default: toggle)" },
-          { name: "close", type: ArgType.BOOL, required: false, description: "Hide it (default: toggle)" },
-        ],
-      },
-      when: always,
+      name: "thread.info",
       run: (ctx, a) => {
         if (a.open === "true" && a.close === "true") refuse("--open and --close together");
         const st = L.state();
@@ -303,8 +239,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
-      cmd: { name: "thread.space.move", title: "Move Thread to Space", category: CATEGORY, description: "Move a thread to another space, with its linked tabs there.", keybindings: [], args: [str("id", "The thread (default: the active one)", { positional: true }), str("ids", "Comma-separated thread ids, to move several"), str("space", "The space", { required: true })] },
-      when: always,
+      name: "thread.space.move",
       run: (c, a) => {
         if (a.ids !== undefined) {
           const ids = [...new Set(a.ids.split(",").map((x) => x.trim()).filter(Boolean))];
@@ -332,17 +267,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
-      cmd: {
-        name: "composer.new",
-        title: "New Thread in a Tab",
-        category: CATEGORY,
-        description:
-          "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--beside: a new pane on the right of that pane, refused when layout.threads_open_as is single). --project, --workspace or --like say what the thread will start from.",
-        keybindings: [],
-        noPalette: true,
-        args: [str("space", "The space"), str("pane", "The pane it opens in"), str("beside", "In a new pane on the right of this pane, or of this thread's pane; refused when layout.threads_open_as is single"), str("project", "The project the thread starts in"), str("workspace", "The workspace the thread starts in"), str("like", "A thread the new one starts like"), focusArg],
-      },
-      when: always,
+      name: "composer.new",
       run: (c, a) => {
         const params: Record<string, string> = {};
         for (const k of ["project", "workspace", "like"]) if (a[k]) params[k] = a[k];
@@ -358,34 +283,29 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
-      cmd: { name: "composer.draft.start", title: "Start Draft", category: CATEGORY, description: "Turn an empty composer tab into a draft (its first text was typed). Prints the draft's id.", keybindings: [], noPalette: true, args: [str("tab", "The empty composer's tab", { required: true }), str("id", "The draft's id, when the caller chose one"), str("label", "Its label: the text's first line")] },
-      when: always,
+      name: "composer.draft.start",
       run: (c, a) => said(c, run(c, { op: "start_draft", tab: a.tab ?? "", ...(a.id ? { draft: a.id } : {}), ...(a.label ? { label: a.label } : {}) }, !fromUser(c), (r) => `draft ${r.result.draft ?? ""}`)),
     },
     {
-      cmd: { name: "composer.draft.label", title: "Label Draft", category: CATEGORY, description: "Set a draft's label (one line, at most 80 characters).", keybindings: [], noPalette: true, args: [str("draft", "The draft", { required: true, positional: true }), str("label", "The label", { positional: true })] },
-      when: always,
+      name: "composer.draft.label",
       run: (c, a) => said(c, run(c, { op: "label_draft", draft: a.draft ?? "", label: a.label ?? "" }, !fromUser(c), () => `labeled draft ${a.draft ?? ""}`)),
     },
     {
-      cmd: { name: "composer.draft.clear", title: "Clear Draft", category: CATEGORY, description: "End a draft whose text was deleted: its tab is the space's empty composer again, or closes when the space has one already.", keybindings: [], noPalette: true, args: [str("draft", "The draft", { required: true, positional: true })] },
-      when: always,
+      name: "composer.draft.clear",
       run: (c, a) => {
         usersDraft(c, "composer.draft.clear", "Clear Draft", "Clear", a.draft ?? "");
         return said(c, run(c, { op: "clear_draft", draft: a.draft ?? "" }, !fromUser(c), () => `cleared draft ${a.draft ?? ""}`));
       },
     },
     {
-      cmd: { name: "composer.draft.discard", title: "Discard Draft", category: CATEGORY, description: "End a draft and close its tab when it is open.", keybindings: [], noPalette: true, args: [str("draft", "The draft", { required: true, positional: true })] },
-      when: always,
+      name: "composer.draft.discard",
       run: (c, a) => {
         usersDraft(c, "composer.draft.discard", "Discard Draft", "Discard", a.draft ?? "");
         return said(c, run(c, { op: "discard_draft", draft: a.draft ?? "" }, !fromUser(c), () => `discarded draft ${a.draft ?? ""}`));
       },
     },
     {
-      cmd: { name: "composer.draft.open", title: "Open Draft", category: CATEGORY, description: "Focus a draft's tab, or open it in its space where a thread's tab opens (thread.open).", keybindings: [], noPalette: true, args: [str("draft", "The draft", { required: true, positional: true }), focusArg] },
-      when: always,
+      name: "composer.draft.open",
       run: (c, a) => said(c, run(c, { op: "open_draft", draft: a.draft ?? "", focus: wantsFocus(c, a) }, !wantsFocus(c, a), (r) => `draft ${r.result.draft ?? ""} is tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""}`)),
     },
   ];

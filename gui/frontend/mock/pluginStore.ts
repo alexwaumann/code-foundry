@@ -34,6 +34,7 @@ import {
   type PluginLogLineSchema,
   type PluginSchema,
   type PluginUpdateSchema,
+  type ShotSurfaceResponseSchema,
   type SurfaceActRequest,
   type SurfaceRef,
 } from "../src/gen/codefoundry/v1/plugin_pb";
@@ -53,6 +54,7 @@ import { threadsWords } from "./pluginFormat";
 import { describeWake, HelloTicker, resolveWake, type WakePlugin } from "./pluginWakes";
 import type { RowOp } from "./pluginRows";
 import type { MockNotificationAction } from "./notifications";
+import { surfaceShotError, type MockShots } from "./shots";
 
 export type { PluginEventInit } from "./pluginRegistry";
 export { HELLO_TERMINAL, HELLO_THREAD };
@@ -1723,13 +1725,19 @@ export class MockPlugins {
   }
 
   /** PluginService.ShotSurface: the sizes checked, then no app to draw it (the mock has no window to capture). */
-  shot(req: { ref?: SurfaceRef; instance: string; width: number; height: number }): never {
-    if (!req.instance && !req.ref) throw new ConnectError("name the surface: an instance or a ref", Code.InvalidArgument);
+  shot(shots: MockShots, req: { ref?: SurfaceRef; instance: string; minVersion?: bigint; width: number; height: number }, signal?: AbortSignal): Promise<MessageInitShape<typeof ShotSurfaceResponseSchema>> {
+    if (!req.instance && (!req.ref?.plugin || !req.ref.surface)) throw new ConnectError("name the surface: an instance or a ref", Code.InvalidArgument);
     const w = req.width || SHOT.width;
     const h = req.height || SHOT.height;
     if (w < SHOT.minWidth || w > SHOT.maxWidth) throw new ConnectError(`width ${String(w)} is out of bounds (${String(SHOT.minWidth)} to ${String(SHOT.maxWidth)})`, Code.InvalidArgument);
     if (h < SHOT.minHeight || h > SHOT.maxHeight) throw new ConnectError(`height ${String(h)} is out of bounds (${String(SHOT.minHeight)} to ${String(SHOT.maxHeight)})`, Code.InvalidArgument);
-    throw new ConnectError("no screenshot: the app is not open", Code.FailedPrecondition);
+    // ShotSurface hands the shot to the app's host as asked; the host finds the surface.
+    return shots.shoot({ ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion ?? 0n, width: w, height: h }, signal).then(
+      (r) => ({ png: r.png, width: w, height: h, contentHeight: r.contentHeight }),
+      (err: unknown) => {
+        throw surfaceShotError(err);
+      },
+    );
   }
 
   /** Every open hello demo instance switches to `tab` (POST /__mock/plugin/demotab), as if the plugin did. */

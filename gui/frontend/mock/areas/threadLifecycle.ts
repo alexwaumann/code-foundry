@@ -961,6 +961,14 @@ export const commands: AreaCommands = (w) => {
         return out(result(`${s.pinned ? "pinned" : "unpinned"} thread ${threadLabel(s)}`, json(s)));
       },
     }),
+    // commands_thread_shell.go: Result{JSON: StopThreadShellResponse}.
+    verb("thread.shell.stop", {
+      when: hasThread,
+      run: (_c, a) => {
+        const s = msg(w, B.stopShell(w, a.id ?? "", a.task ?? ""));
+        return out(result(`stopping background shell ${a.task ?? ""} of thread ${threadLabel(s)}`, `{"thread":${json(s)}}`));
+      },
+    }),
     verb("thread.setup.retry", {
       when: hasThread,
       pageDetail: () => "It runs the actions set to run when a thread's worktree is made.",
