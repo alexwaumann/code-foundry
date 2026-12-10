@@ -328,12 +328,10 @@ import { OP_KIND_OF } from "./gitops";
 import { groups as settingsGroups, SettingsValidation } from "./settings";
 import { type UpdateEventInit } from "./update";
 import { MockFiles, WELCOME_PAGE } from "./files";
-import { serveMedia } from "./media";
+import { notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
-import { frameTag, navigated } from "./frame";
-import { insertInHead, mockPaintTag, mockThemeJson, publishMockTheme, resetMockTheme, themeRoute } from "./theme";
-import { bridgeRoute, holdWait, mockWaits, resetWaits } from "./bridge";
-import { pagelibRoute } from "./pagelib";
+import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
+import { holdWait, mockWaits, resetWaits } from "./bridge";
 import { serveTunnel } from "./tunnel";
 import { areaService } from "./areas";
 import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setMockFiles } from "./filesystem";
@@ -370,7 +368,6 @@ world.files = mockFiles;
 // A preview's scope is the deepest registered checkout holding the file; folders are the mock tree's too.
 mockFiles.checkouts = () => [...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]);
 mockFiles.folderAt = (abs) => folderExists(abs);
-mockFiles.pagesPort = port;
 setFileAt((abs) => mockFiles.kindAt(abs) === "file");
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
 world.pages.world = {
@@ -1803,6 +1800,25 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
 }
 
 const server = createServer((req, res) => {
+  const url = new URL(req.url ?? "/", "http://mock");
+  // The pages listener's routes are not the API's (the daemon's loopbackHandler): 404, no CORS.
+  if (url.pathname.startsWith("/preview/") || url.pathname.startsWith("/cf/")) {
+    notFound(res);
+    return;
+  }
+  // The media route authenticates by the grant in its URL, like the daemon's (internal/preview/media.go).
+  // No CORS here, as on the daemon: a media element needs none, and no page may read the bytes.
+  if (url.pathname.startsWith("/media/")) {
+    if (!onlyGet(req, res)) return;
+    const e = mockFiles.mediaEntry(url.pathname);
+    if (!e) {
+      notFound(res);
+      return;
+    }
+    const headers = { "Content-Type": e.mime, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "sandbox" };
+    serveContent(req, res, headers, e.data, e.modifiedAt);
+    return;
+  }
   const origin = req.headers.origin;
   if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
@@ -1818,58 +1834,8 @@ const server = createServer((req, res) => {
     res.end();
     return;
   }
-  const url = new URL(req.url ?? "/", "http://mock");
   if (url.pathname.startsWith("/__mock/")) {
     control(req, res, url.pathname, url.searchParams);
-    return;
-  }
-  // The frame stylesheet, the bridge script and the page library need no credential, like
-  // the daemon's (internal/theme/frame.go, internal/bridge, internal/pagelib).
-  if (url.pathname.startsWith("/cf/")) {
-    const r = bridgeRoute(url.pathname) ?? themeRoute(url.pathname, url.searchParams.get("scheme")) ?? pagelibRoute(url.pathname);
-    res.writeHead(r ? 200 : 404, { "Content-Type": r?.type ?? "text/plain", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*" });
-    res.end(r?.body ?? "404 page not found\n");
-    return;
-  }
-  // The HTML preview's route authenticates by the grant in its URL, like the daemon's (internal/preview).
-  if (url.pathname.startsWith("/preview/")) {
-    const [, , grant = "", ...rest] = url.pathname.split("/");
-    const found = mockFiles.previewEntry(grant, rest.join("/"));
-    const e = found?.kind === "dir" ? mockFiles.previewIndex(grant, rest.join("/")) : found;
-    if (e?.kind !== "file") {
-      res.writeHead(404, { "Content-Type": "text/plain" });
-      res.end("not found\n");
-      return;
-    }
-    res.writeHead(200, {
-      "Content-Type": e.mime,
-      "Cache-Control": "no-store",
-      "Referrer-Policy": "no-referrer",
-      "X-Content-Type-Options": "nosniff",
-      // allow-same-origin as the frame has it (the bridge's storage); the pages listener's
-      // origin is not the app's (docs/notes/bridge-2-gui.md).
-      "Content-Security-Policy": "sandbox allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads",
-    });
-    // A thread's page is painted in the theme from its first byte, and a document a frame
-    // navigates to gets the frame's script, as the daemon does.
-    const html = e.mime.startsWith("text/html");
-    const themed = html && url.searchParams.get("cf-page") === "1";
-    const dest = req.headers["sec-fetch-dest"];
-    const tag = (themed ? mockPaintTag() : "") + (html && navigated(typeof dest === "string" ? dest : undefined, themed) ? frameTag : "");
-    res.end(tag ? insertInHead(new TextDecoder().decode(e.data), tag) : e.data);
-    return;
-  }
-  // The media route authenticates by the grant in its URL, like the daemon's (internal/preview/media.go).
-  if (url.pathname.startsWith("/media/")) {
-    // No CORS here, as on the daemon: a media element needs none, and no page may read the bytes.
-    for (const h of ["Access-Control-Allow-Origin", "Vary", "Access-Control-Expose-Headers"]) res.removeHeader(h);
-    const e = req.method === "GET" || req.method === "HEAD" ? mockFiles.mediaEntry(url.pathname) : undefined;
-    if (!e) {
-      res.writeHead(404, { "Content-Type": "text/plain" });
-      res.end("not found\n");
-      return;
-    }
-    serveMedia(req, res, e.data, e.mime);
     return;
   }
   // A daemon from before the shell: its mux has no LayoutService route (Go's ServeMux 404).
@@ -1892,10 +1858,14 @@ server.keepAliveTimeout = 60_000;
 
 const dropTunnels = serveTunnel(server, port);
 
+// Pages on a listener of their own (mock/pagesListener.ts): MOCK_PAGES_PORT, else any free port.
+const pages = await startPagesListener(mockFiles, Number(process.env.MOCK_PAGES_PORT ?? 0));
+
 server.listen(port, "127.0.0.1", () => {
   world.start();
   const url = `http://127.0.0.1:${String(port)}`;
   console.log(`mock daemon listening on ${url}`);
+  console.log(`pages listening on http://127.0.0.1:${String(mockFiles.pagesPort)}`);
   console.log(`token: ${token}`);
   console.log(`browser: http://127.0.0.1:9245/?daemon=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`);
 });
@@ -1905,6 +1875,8 @@ function shutdown(): void {
   // Upgraded sockets have left the server's connection list, and close() would wait for them.
   dropTunnels();
   server.closeAllConnections();
+  pages.closeAllConnections();
+  pages.close();
   server.close(() => process.exit(0));
 }
 process.on("SIGINT", shutdown);

@@ -241,13 +241,15 @@ const NONCE = () => /[?&]cf-nonce=([^&]+)/.exec(location.search)?.[1] ?? "";
 /** The mock's thread.wait calls, each held until its caller aborts it (mock/bridge.ts). */
 const mockWaitList = async (): Promise<unknown> => (await fetch(`${mockUrl}/__mock/waits`)).json();
 
-test("a page that leads its frame to another grant's page, or is led to its own from outside, has no bridge there", async ({ page }) => {
+test("a frame led to another grant's page, or to its own without its nonce, has no bridge there", async ({ page }) => {
   await openBridgeThread(page);
   const other = await page.evaluate(`__cfModule("/src/api/files.ts").then((m) => m.previewFile("", "/Users/dev/elsewhere/bridge.html")).then((p) => p.url)`);
-  expect(other).toMatch(/\/preview\/mock-preview-\d+\/bridge\.html$/);
+  expect(other).toMatch(/^http:\/\/[0-9a-f]{32}\.localhost:\d+\/bridge\.html$/);
   const before = await bridgeCounters(page);
-  await doc(page).locator("body").evaluate((_b, url) => {
-    location.href = url as string;
+  // Another grant is another host, so the page cannot go there itself (frame.js stops it, as
+  // the daemon's pages do): the frame is led there from outside.
+  await card(page).locator('[data-testid="thread-html-frame"]').evaluate((f: HTMLIFrameElement, url) => {
+    f.src = url as string;
   }, other);
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "no");
   await expect(doc(page).locator("#thread")).toHaveText(/^unavailable: this page was not opened by Code Foundry in this frame/);

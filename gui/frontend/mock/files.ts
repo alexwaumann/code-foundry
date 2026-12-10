@@ -539,9 +539,7 @@ export class MockFiles {
     const grant = single ? this.mint(abs.slice(0, abs.lastIndexOf("/")), abs) : this.mint(scope);
     const rel = single ? abs.slice(abs.lastIndexOf("/") + 1) : abs.slice(scope.length + 1);
     const port = String(this.pagesPort);
-    // The pages listener's grant hosts come with it; until then every page is on the preview route.
-    void grantHost;
-    const url = `http://127.0.0.1:${port}/preview/${grant}/${escapePath(rel)}`;
+    const url = grantHost ? `http://${grant}.localhost:${port}/${escapePath(rel)}` : `http://127.0.0.1:${port}/preview/${grant}/${escapePath(rel)}`;
     // Filesystem.pageThread: the first folder under the pages root, never the root's own files.
     const m = new RegExp(`^${PAGES_ROOT.replace(/[.]/g, "\\.")}/([^/]+)/.`).exec(real);
     return { url, scope, singleFile: single, pageThread: m?.[1] ?? "", resolvedPath: abs };

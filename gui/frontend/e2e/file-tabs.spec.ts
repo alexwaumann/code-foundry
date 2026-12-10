@@ -86,7 +86,7 @@ test("a TypeScript file at a line scrolls to it; the HTML sandbox runs its page;
   await openFile(page, "docs/preview.html");
   await expect(file(page)).toHaveAttribute("data-mode", "rendered");
   // Served by the daemon at a granted URL (with the frame's nonce: docs/notes/bridge-fix-frames.md).
-  await expect(file(page).getByTestId("file-html-frame")).toHaveAttribute("src", /\/preview\/mock-preview-\d+\/docs\/preview\.html\?cf-nonce=[0-9a-f]{32}$/);
+  await expect(file(page).getByTestId("file-html-frame")).toHaveAttribute("src", /^http:\/\/[0-9a-f]{32}\.localhost:\d+\/docs\/preview\.html\?cf-nonce=[0-9a-f]{32}$/);
   // The page is interactive: its script ran, a relative image loaded, a button's handler fires,
   // and an in-page anchor stays in the page (a srcdoc frame navigated into the app's blank shell).
   const inner = page.frameLocator('[data-testid="file-html-frame"]');
