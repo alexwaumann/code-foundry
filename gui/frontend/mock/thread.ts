@@ -586,7 +586,29 @@ export class MockThreadLogs {
   /** ThreadService.SlashCommands: the running thread's list ([] when none). Throws for an unknown thread. */
   slashCommandsOf(id: string): SlashCommandInit[] {
     this.world.worktreeOf(id);
+    this.world.refuseTranscriptMissing(id); // a thread that cannot continue offers nothing
     return this.commandsOf(id);
+  }
+
+  /** A new thread's Claude has not answered initialize yet: it offers none (the daemon's nil list). */
+  noCommandsYet(id: string): void {
+    this.slash.set(id, []);
+  }
+
+  /**
+   * Claude answered initialize (runner.onSlashCommands): its list replaces the cached one,
+   * and a change (setSlashCommands) publishes the Watch's `commands` event.
+   */
+  handshake(id: string): void {
+    const next = slashCommandsFixture();
+    if (JSON.stringify(this.commandsOf(id)) === JSON.stringify(next)) {
+      this.slash.set(id, next);
+      return;
+    }
+    this.slash.set(id, next);
+    const l = this.log(id);
+    l.seq++;
+    this.publish(id, { event: { case: "commands", value: { threadId: id, seq: BigInt(l.seq), commands: next } } });
   }
 
   /** Whether the thread offers a slash command called name (the daemon's offersSlashCommand). */

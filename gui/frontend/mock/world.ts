@@ -3691,6 +3691,7 @@ export class World {
     // setStatus); its setup ended with Claude started, which is all a thread placed in an
     // existing checkout does (a caller that made worktrees passes its own).
     const s = this.addThread({ id, projectId, worktreePath: path, name: "", model, effort, state: ThreadState.STARTING, settleIn: 2, nameIn: 1, pendingName: `thread-${id}`, createdAt: now, claudeSessionId: "", setup: setupDone(now, now, [], false), ...status, ...extra });
+    this.logs.noCommandsYet(id);
     // provisional.go: a thread with a first message and no name is named from it at once, until the namer's title lands.
     const first = s.firstMessage;
     const cut = !s.name && first ? provisionalName(first.composerText, first.text) : "";
@@ -4111,6 +4112,7 @@ export class World {
       if (s.settleIn > 0 && --s.settleIn === 0) {
         if (s.state === ThreadState.STARTING) {
           s.state = ThreadState.CONNECTED;
+          this.logs.handshake(s.id);
           // A message waiting for the handshake keeps it busy (the reply follows below).
           if (s.onReady.length === 0 && !s.firstMessage) this.setStatus(s, ThreadStatus.IDLE);
           this.publishThread(s);
