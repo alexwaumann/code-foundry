@@ -27,6 +27,7 @@ import { CommandError } from "../errors";
 import { goQuote } from "../invoke";
 import type { MockThread, World } from "../world";
 import { midTurn as midTurnOf } from "./lifecycleWords";
+import { endArchive, unwatchForArchive } from "./conversation/subscriptions";
 
 type ThreadInit = MessageInitShape<typeof ThreadSchema>;
 type RemovedInit = MessageInitShape<typeof RemovedThreadSchema>;
@@ -443,15 +444,20 @@ export function archive(w: World, id: string, archived: boolean, by: string): { 
     atTurnEnd(w, s.id, () => w.archiveThread(s.id, true));
     return { s, deferred: true };
   }
-  for (const c of w.archiveCascade(s.id)) if (c.archivedAt === null) archiveOne(w, c);
-  archiveOne(w, s);
+  for (const c of w.archiveCascade(s.id)) if (c.archivedAt === null) archiveOne(w, c, by);
+  archiveOne(w, s, by);
   return { s, deferred: false };
 }
 
-/** archiveOne with unsnoozeLocked's bookkeeping. */
-function archiveOne(w: World, s: MockThread): void {
+/**
+ * archiveOne with unsnoozeLocked's bookkeeping; before the close, unwatchForArchive (by:
+ * the asking thread, "" the user) forgets its wakes so its close wakes no one.
+ */
+function archiveOne(w: World, s: MockThread, by: string): void {
   unsnooze(s);
+  unwatchForArchive(w, s.id, by);
   w.archiveOne(s);
+  endArchive(w, s.id, false);
 }
 
 /** putAway's refusals (snooze.go). */
@@ -1134,8 +1140,9 @@ export function reseed(w: World, id: string): { s: MockThread; stopped: boolean 
   s.epoch = Math.max(s.epoch, 1) + 1;
   let stopped = false;
   if (s.state === ThreadState.CONNECTED || s.state === ThreadState.STARTING) {
-    // onReseed: pending, and Claude stops now unless something holds it (reseedHoldOf: starting, a turn, an open request).
-    if (s.state === ThreadState.STARTING || midTurnOf(msgOf(w, s)) !== "") {
+    // onReseed: pending, and Claude stops now unless something holds it (reseedHoldOf: starting, a restart's
+    // new process starting, a turn, an open request).
+    if (s.state === ThreadState.STARTING || w.logs.isRestarting(s.id) || midTurnOf(msgOf(w, s)) !== "") {
       s.reseedPending = true;
     } else {
       w.stopThread(s.id, "reseed", 0);

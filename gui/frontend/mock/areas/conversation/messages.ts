@@ -5,7 +5,6 @@
  * commands_thread_message.go; internal/api/thread.go, thread_cancel.go).
  */
 import { randomBytes } from "node:crypto";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { PermissionMode, ThreadSchema, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import {
@@ -22,10 +21,10 @@ import { CommandError } from "../../errors";
 import { callerThread, givenArg, goQuote } from "../../invoke";
 import { MODELS } from "../../models";
 import { oneLine } from "../../thread";
-import type { WakeInit } from "../../wakes";
 import type { World } from "../../world";
 import { answeredLine, describeRequest, parseAnswers, pendingIds, questionTexts, requestItem, requestResolved, respondedBefore, stillPending, threadLabel, askingThread, type ItemInit } from "./format";
 import { result } from "./rpc";
+import { answerAsks, answersAsk, awaitReply, renotify } from "./subscriptions";
 import { waitThread } from "./wait";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
@@ -75,17 +74,24 @@ function sentText(to: string, toName: string, rel: ThreadRelation, wanted: boole
 }
 
 /**
- * ThreadService.Send: the store's Send (MockThreadLogs.send), then afterThreadSend for a
- * message from another thread: the sender's note (not for a message to its own worker)
- * and, for a wanted reply it is not told to skip, a reply-wait on the receiver.
+ * ThreadService.Send: the store's Send (MockThreadLogs.send), then afterSend for a message
+ * from another thread: the sender's --notify renewed (renotify) unless it wants no reply
+ * and answers nothing; the receiver's open questions to the sender answered (their
+ * reply-waits go); the sender's note (not for a message to its own worker); and, for a
+ * wanted reply it is not told to skip, a reply-wait on the receiver, armed with the message.
  */
 export function sendMessage(world: World, req: Pick<SendThreadMessageRequest, "threadId" | "text" | "attachments" | "composerText" | "byThreadId" | "noNotify" | "reply">): ItemInit {
   const id = req.threadId;
   const reply = req.reply === ReplyMark.WANTED ? "wanted" : req.reply === ReplyMark.NONE ? "none" : "";
-  const item = world.logs.send(id, req.text, req.attachments, req.composerText, { by: req.byThreadId, reply });
   const by = req.byThreadId.trim();
+  const answers = by !== "" && by !== id && answersAsk(world, id, by);
+  const item = world.logs.send(id, req.text, req.attachments, req.composerText, { by: req.byThreadId, reply });
   const u = item.payload?.case === "userMessage" ? item.payload.value : undefined;
-  if (!by || by === id || !u?.reply || !world.threads.has(by)) return item;
+  if (!by || by === id || !u || !world.threads.has(by)) return item;
+  const ordinal = Number(item.ordinal ?? 0n);
+  const notified = !req.noNotify && (u.reply !== ReplyMark.NONE || answers) && renotify(world, by, id, ordinal);
+  answerAsks(world, id, by);
+  if (!u.reply) return item;
   // What the receiver is to the sender.
   const rel = world.logs.relation(by, id);
   const to = world.thread(id);
@@ -95,25 +101,8 @@ export function sendMessage(world: World, req: Pick<SendThreadMessageRequest, "t
       sent: { toThreadId: id, toName: to.name, relation: rel, reply: u.reply, itemId: item.id ?? "", ordinal: item.ordinal ?? 0n },
     });
   }
-  if (u.reply === ReplyMark.WANTED && !req.noNotify && (item.ordinal ?? 0n) > 0n) {
-    const wakes = world.logs.listWakes(by);
-    const note = `waiting for its answer to your message #${String(item.ordinal ?? 0n)}`;
-    const same = wakes.find((s) => s.target === ThreadSubscriptionTarget.THREAD && s.targetId === id && s.condition === ThreadSubscriptionCondition.IDLE);
-    const row: WakeInit = same
-      ? { ...same, note }
-      : {
-          id: newSubscriptionId(),
-          subscriberThreadId: by,
-          target: ThreadSubscriptionTarget.THREAD,
-          targetId: id,
-          condition: ThreadSubscriptionCondition.IDLE,
-          createdAt: timestampFromDate(new Date()),
-          subscriberName: world.thread(by).name,
-          targetName: to.name,
-          targetStatus: "busy",
-          note,
-        };
-    world.logs.setWakes(by, same ? wakes.map((s) => (s === same ? row : s)) : [...wakes, row]);
+  if (u.reply === ReplyMark.WANTED && !req.noNotify) {
+    awaitReply(world, by, id, rel === ThreadRelation.WORKER ? "worker" : rel === ThreadRelation.LEAD ? "lead" : "other", ordinal, notified);
   }
   return item;
 }

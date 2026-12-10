@@ -50,6 +50,7 @@ import { consentText, describeLine, devFolder, displayName, HELLO_DEV_PATH, hell
 import { DemoInstance, fuzzControl, HELLO_TERMINAL, HELLO_THREAD, minimalView, simpleView, type DemoAct, type SurfaceUpdateInit } from "./plugins";
 import { actionName, actValues, findElement, MAX_ACT_VALUES, rowOpValue, searchQuery, sortDir, surfaceElements, withChange } from "./pluginSurface";
 import { threadsWords } from "./pluginFormat";
+import { describeWake, HelloTicker, resolveWake, type WakePlugin } from "./pluginWakes";
 import type { RowOp } from "./pluginRows";
 import type { MockNotificationAction } from "./notifications";
 
@@ -206,6 +207,8 @@ export interface PluginDeps {
   };
   /** Ends the event snoozes waiting on the plugin's wake sources; how many. */
   endWakes: (plugin: string, display: string, why: string) => number;
+  /** The thread store's FirePlugin: the subscriptions to the source whose args match woken; how many. */
+  fireWake?: (plugin: string, display: string, source: string, match: Record<string, string>, title: string, payload: unknown) => number;
 }
 
 /** devBuildCommand: the dev watch's build, "make build" unless set. */
@@ -677,8 +680,63 @@ export class MockPlugins {
     if (this.plugins.has(name)) this.log(name, `secret deleted by the user: ${key}`);
   }
 
-  /** hello's tick counts by every (its ticker's n). */
-  private readonly helloTicks = new Map<string, number>();
+  /** hello's tick wake source (plugins/examples/hello/wakes.go): a loop per every while hello runs. */
+  private readonly tick = new HelloTicker(
+    (every, n) => {
+      this.fireTick(every, n, false);
+    },
+    () => this.plugins.get("hello")?.state === PluginState.RUNNING,
+  );
+
+  /** A plugin as the wake checks read it. */
+  private wakePlugin(name: string): WakePlugin | undefined {
+    const p = this.plugins.get(name);
+    return p && { name: p.name, enabled: p.enabled, display: displayName(p.manifest), state: stateWord(p.state), manifest: p.manifest };
+  }
+
+  /** ResolveWake for thread threadId's subscription to target "<plugin>/<source>": the args to keep, or the refusal. */
+  resolveWake(threadId: string, target: string, args: Record<string, string>): Record<string, string> {
+    const i = target.indexOf("/");
+    const [plugin, source] = [target.slice(0, i), target.slice(i + 1)];
+    const t = this.deps.thread(threadId);
+    const repo = t?.pr?.slug.toLowerCase() ?? "";
+    const ctx = { thread: threadId, project: t?.projectId ?? "", pr: t?.pr ? `${repo}#${String(t.pr.number)}` : "", repo };
+    return resolveWake(this.wakePlugin(plugin), plugin, source, args, ctx);
+  }
+
+  /** DescribeWake: a target's name and state for listings. */
+  describeWake(target: string): [string, string] {
+    return describeWake(this.wakePlugin(target.slice(0, Math.max(0, target.indexOf("/")))), target);
+  }
+
+  /** WakeChanged: a subscription to a plugin's source came or went (hello arms or disarms its tick). */
+  wakeChanged(id: string, target: string, args: Record<string, string>, added: boolean): void {
+    if (target === "hello/tick") this.tick.changed(id, args, added);
+  }
+
+  /**
+   * hello's fire: tick n for every wakes the subscriptions with that every; its notification
+   * is raised only when no thread got the wake, unless time-sensitive (routeNotification).
+   */
+  private fireTick(every: string, n: number, timeSensitive: boolean): { woke: number; key: string; outcome: string } {
+    const display = displayName(this.plugins.get("hello")?.manifest ?? helloManifest());
+    const woke = this.deps.fireWake?.("hello", display, "tick", { every }, `tick ${String(n)} (every ${every})`, { n, every, at: new Date().toISOString().replace(/\.\d+Z$/, "Z") }) ?? 0;
+    if (woke > 0 && !timeSensitive) return { woke, key: `tick-${every}`, outcome: "routed" };
+    const r = this.hostNotify(
+      {
+        source: "hello",
+        key: `tick-${every}`,
+        level: "info",
+        timeSensitive,
+        threadId: "",
+        title: `Tick ${String(n)} (every ${every})`,
+        body: "hello's tick wake source fired.",
+        actions: [{ label: "Fire again", kind: "command", arg: "fire-tick", args: { every }, resolves: true }],
+      },
+      `fire tick (every ${every})`,
+    );
+    return { woke, key: r.key, outcome: r.outcome };
+  }
 
   /** The word hello's remember stored (its Keychain value; the mock keeps only the key's row otherwise). */
   private helloWord = "";
@@ -854,6 +912,7 @@ export class MockPlugins {
 
   /** The plugin went down: its open instances show why. */
   private pluginDown(p: MockPlugin): void {
+    if (p.name === "hello") this.tick.setRunning(false);
     for (const i of this.instances.values()) {
       if (i.plugin !== p.name || i.closed) continue;
       i.demo.phase = SurfacePhase.PLUGIN_DOWN;
@@ -864,6 +923,7 @@ export class MockPlugins {
 
   /** The plugin answers again: its watched instances open afresh. */
   private pluginUp(p: MockPlugin): void {
+    if (p.name === "hello") this.tick.setRunning(true);
     for (const i of this.instances.values()) {
       if (i.plugin !== p.name || i.closed) continue;
       this.openView(i);
@@ -1804,28 +1864,16 @@ export class MockPlugins {
       }
       case "events":
         return Promise.resolve({ message: "0 thread list events", resultJson: JSON.stringify({ events: 0 }) });
-      case "fire-tick":
-        // The mock models no thread subscribed to tick.
-        if (!a.every) return "nobody subscribes to tick; subscribe a thread with: code-foundry thread subscribe --plugin hello/tick --arg every=2s";
-      {
-        // FireWakeNotify: nobody woke, so the notification is posted.
-        const every = a.every;
-        const n = (this.helloTicks.get(every) ?? 0) + 1;
-        this.helloTicks.set(every, n);
-        const r = this.hostNotify(
-          {
-            source: "hello",
-            key: `tick-${every}`,
-            level: "info",
-            timeSensitive: a["time-sensitive"] === "true",
-            threadId: "",
-            title: `Tick ${String(n)} (every ${every})`,
-            body: "hello's tick wake source fired.",
-            actions: [{ label: "Fire again", kind: "command", arg: "fire-tick", args: { every }, resolves: true }],
-          },
-          `fire tick (every ${every})`,
-        );
-        return `fired tick for every=${every}: woke 0; notification ${r.key} ${r.outcome}\nWait for the next one: code-foundry thread subscribe --plugin hello/tick --arg every=${every}`;
+      case "fire-tick": {
+        // hello's fireTick: for the given every, or for each armed one.
+        const targets = a.every ? [a.every] : this.tick.armed();
+        if (targets.length === 0) return "nobody subscribes to tick; subscribe a thread with: code-foundry thread subscribe --plugin hello/tick --arg every=2s";
+        const lines = targets.map((every) => {
+          const r = this.fireTick(every, this.tick.next(every), a["time-sensitive"] === "true");
+          return `fired tick for every=${every}: woke ${String(r.woke)}${r.outcome === "routed" ? "; a thread got it, so no notification" : `; notification ${r.key} ${r.outcome}`}`;
+        });
+        lines.push(`Wait for the next one: code-foundry thread subscribe --plugin hello/tick --arg every=${targets[0] ?? ""}`);
+        return lines.join("\n");
       }
       case "mark": {
         if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --context-thread <id>", true);

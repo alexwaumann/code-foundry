@@ -541,7 +541,9 @@ function spaceCommands(world: World): CommandEntry[] {
       },
       run: (ctx, a) => {
         const rm = removal(world, ctx, a);
-        if (!rm.to) for (const id of rm.threads) world.archiveThread(id, true);
+        // ThreadService.Archive with the asking thread (askingThread: the CLI's thread, "" for the window);
+        // a refusal is the Archive's own code and words (commandError unwraps the connect error).
+        if (!rm.to) for (const id of rm.threads) B.archive(world, id, true, ctx?.activeView ? "" : callerThread(ctx));
         const c = apply(world, ctx, { op: "remove_space", space: rm.space.id, ...(rm.to ? { to: rm.to.id } : {}) }, !callerIsUser(ctx));
         let msg = `removed space ${rm.space.id} ${goQuote(rm.space.name)}`;
         if (rm.threads.length > 0) msg += rm.to ? `; ${plural(rm.threads.length, "thread")} moved to ${goQuote(rm.to.name)}` : `; archived ${plural(rm.threads.length, "thread")}`;
