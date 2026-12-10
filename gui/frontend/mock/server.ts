@@ -203,6 +203,9 @@
  *   POST /__mock/compare/commits?count=800[&subject=N]   (that many more commits on every comparison's list, older than the rest;
  *        subject: N more characters on the newest commit's subject; reset: none)
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, or touch=1: only its time; reset restores the fixtures)
+ *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
+ *                                                 A plugin's folder is read by plugin.restart and plugin.reload: write its plugin.json
+ *                                                 (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
  *   POST /__mock/fs/link?path=…&real=…            (ReadFile says a link leads from the path to real)
  *   POST /__mock/fs/log?path=…&bytes=N            (a generated log, default ~/src/code-foundry/logs/big.log of 3 MiB: ReadFile's tail)
  *   GET  /media/<grant>/<name>                    (StreamFile's URL: the media file, Range requests answered; mock/media.ts)
@@ -1909,6 +1912,10 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     case "POST /__mock/fs/write":
       mockFiles.write(q.get("path") ?? "", q.get("text") ?? "", q.get("touch") === "1");
+      json(res, 200, { ok: true });
+      break;
+    case "POST /__mock/fs/remove":
+      mockFiles.removeTree(q.get("path") ?? "");
       json(res, 200, { ok: true });
       break;
     case "POST /__mock/fs/link":

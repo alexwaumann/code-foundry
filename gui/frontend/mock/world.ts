@@ -858,7 +858,7 @@ export class World {
     // The pages it owned have no owner now: the page source says so, as the daemon's (api/page_events.go).
     if (v.event?.case === "removedId") this.pages.publish({ removedThread: v.event.value });
     // A surface whose thread was archived or removed closes (internal/store/plugin surface_close.go).
-    this.plugins.threadsChanged();
+    this.plugins.threadsChanged(v.event?.case ?? "");
     // Its open WatchThread streams end with NotFound, as the daemon's (api/thread.go).
     if (v.event?.case === "removedId") this.logs.removed(v.event.value);
   });
@@ -1138,6 +1138,15 @@ export class World {
       if (this.threads.has(id)) this.forgetThread(id);
     },
     threadListEvents: () => this.events.published(EventSource.THREAD_LIST),
+    // A plugin's folder as the mock disk has it: POST /__mock/fs/write of its plugin.json, /__mock/fs/remove of the folder or the file.
+    pluginSource: (dir) => {
+      const f = this.files;
+      if (!f) return "seed";
+      if (f.removed(dir)) return "gone";
+      const text = f.textOf(`${dir}/plugin.json`);
+      if (text !== null) return { text };
+      return f.removed(`${dir}/plugin.json`) ? "nomanifest" : "seed";
+    },
     helloShell: () => {
       // owned.shell: the running Clock terminal, else a new one.
       const t =

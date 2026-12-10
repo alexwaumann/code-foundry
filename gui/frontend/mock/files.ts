@@ -733,6 +733,8 @@ export class MockFiles {
     }
     const c = this.beforeWrite(systemReal(path));
     const existed = this.kindAt(path) === "file";
+    // Writing under a removed folder makes it again (mkdir -p).
+    for (const t of [...this.removedTrees]) if (systemReal(path) === t || systemReal(path).startsWith(`${t}/`)) this.removedTrees.delete(t);
     this.disk.set(path, { ...text(s, was?.mime ?? "text/plain; charset=utf-8"), modifiedAt });
     this.touched(systemReal(path), existed);
     this.afterWrite(systemReal(path), c);
