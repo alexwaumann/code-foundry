@@ -2005,6 +2005,40 @@ export class MockThreadLogs {
     }
   }
 
+  /**
+   * runner.shutdown: the daemon's stop cuts a running turn (busy, or asking the user). What
+   * it left open closes (closeUnfinished "the daemon stopped": streaming items end, running
+   * tool calls fail, its own requests are cancelled), the turn gets the daemon's turn end
+   * (process_ended, interrupted), and the next message carries the restart's resume note.
+   * The thread's own stop (World.stopThread) follows.
+   */
+  restartCut(id: string): void {
+    const l = this.log(id);
+    const own = l.pending.filter((p) => !p.fromThreadId);
+    if (this.world.statusOf(id) !== ThreadStatus.BUSY && own.length === 0) return;
+    const why = "the daemon stopped";
+    const now = timestampFromDate(new Date());
+    for (const x of [...l.items]) {
+      const p = x.payload;
+      const running = p?.case === "toolCall" && p.value.status === ToolCallStatus.RUNNING;
+      const asking = (p?.case === "permission" || p?.case === "question") && p.value.state === ThreadRequestState.PENDING && own.some((o) => o.itemId === x.id);
+      if (!x.streaming && !running && !asking) continue;
+      let payload = p;
+      if (running) payload = { case: "toolCall", value: { ...p.value, status: ToolCallStatus.ERROR, output: p.value.output || `Interrupted: ${why}.` } };
+      if (asking) payload = { case: p.case, value: { ...p.value, state: ThreadRequestState.CANCELLED, message: why } };
+      this.update(id, { ...x, streaming: false, updatedAt: now, payload } as ItemInit);
+    }
+    if (own.length > 0) this.setPending(id, l.pending.filter((p) => p.fromThreadId));
+    // closeOpenTurn: the turn opened by the first message after the last turn end.
+    const lastEnd = l.items.findLastIndex((x) => x.payload?.case === "turnEnd" && !x.parentToolUseId);
+    const opening = l.items.slice(lastEnd + 1).find((x) => x.payload?.case === "userMessage" && x.payload.value.delivery !== MessageDelivery.QUEUED);
+    if (opening) {
+      const started = opening.createdAt ? Number(opening.createdAt.seconds) * 1000 + Math.floor((opening.createdAt.nanos ?? 0) / 1e6) : Date.now();
+      this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "process_ended", interrupted: true, durationMs: BigInt(Math.max(0, Date.now() - started)) } }, { id: `turn-synth-${opening.id ?? ""}` }));
+    }
+    l.resumeNote = "[code-foundry] Your previous turn was stopped because the Code Foundry app restarted, not rejected by anyone; your last tool call may have run partially, so check its effects before repeating it.";
+  }
+
   /** The newest permission or question item of request `requestId` (thread_respond_resolved.go requestItem). */
   requestItem(id: string, requestId: string): ItemInit | undefined {
     const items = this.logs.get(id)?.items ?? [];

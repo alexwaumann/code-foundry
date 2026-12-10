@@ -4515,7 +4515,11 @@ export class World {
   restartDaemon(): void {
     // runner.shutdown: every Claude process goes with the daemon; a turn running is
     // interrupted, and the thread disconnects "daemon stopped".
-    for (const s of this.threads.values()) if (s.state !== ThreadState.DISCONNECTED) this.stopThread(s.id, "daemon stopped", 0);
+    for (const s of this.threads.values()) {
+      if (s.state === ThreadState.DISCONNECTED) continue;
+      this.logs.restartCut(s.id);
+      this.stopThread(s.id, "daemon stopped", 0);
+    }
     const saved: { id: string; shell: SavedShell }[] = [];
     for (const t of [...this.terms.values()]) {
       if (!isPanel(t.labels)) continue;
