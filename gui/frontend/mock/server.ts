@@ -315,7 +315,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
-import { connectNodeAdapter } from "@connectrpc/connect-node";
+import { compressionGzip, connectNodeAdapter } from "@connectrpc/connect-node";
 import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
@@ -1044,6 +1044,9 @@ async function* tracked<T>(name: string, src: AsyncIterable<T>, onOpen?: () => (
 // A path no route serves: Go's ServeMux 404, as the daemon's mux answers it behind the token.
 const rpc = connectNodeAdapter({
   routes,
+  // connect-go's handler: gzip only (no brotli), whatever the message's size.
+  acceptCompression: [compressionGzip],
+  compressMinBytes: 0,
   fallback: (_req, res) => {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
     res.end("404 page not found\n");
