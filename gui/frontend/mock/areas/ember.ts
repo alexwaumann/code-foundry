@@ -519,27 +519,19 @@ function taskStart(world: World): CommandEntry {
       };
       for (const name of ["brief", "budget", "base"]) if (a[name]) raw[name] = a[name] ?? "";
       if (newWorktree) raw["new-worktree"] = "true";
-      let out: { message: string; resultJson: string };
-      try {
-        const r = world.invoke("thread.new", c, raw, confirmedIn(c));
-        out = typeof r === "string" ? { message: r, resultJson: "" } : await r;
-      } catch (err) {
-        const prefix = p.existing ? `the worker did not start; task ${p.id} stays ${p.state}: ` : "the worker did not start, so no task was added: ";
-        if (err instanceof CommandError) throw new CommandError(err.kind, prefix + err.message, err.failed);
-        throw err;
-      }
+      // The daemon wraps thread.new's refusal ("the worker did not start, …: %w"), but connect
+      // answers the wrapped connect error's own code and words, so a client sees thread.new's.
+      const r = world.invoke("thread.new", c, raw, confirmedIn(c));
+      const out = typeof r === "string" ? { message: r, resultJson: "" } : await r;
       const w = (out.resultJson ? JSON.parse(out.resultJson) : {}) as { id?: string; worktreePath?: string; baseRef?: string };
       const tid = w.id ?? "";
       if (!tid) throw new CommandError("unavailable", `thread.new answered no thread for task ${p.id}`, true);
-      let id: string;
-      try {
-        id = p.existing
+      // Likewise "thread … started, but task … is not written: %w" reaches a client as emberErr's error alone.
+      const id = call(() =>
+        p.existing
           ? ember.updateTask(p.id, { state: EmberTaskState.DOING, threadId: tid, outcome: "" })
-          : ember.addTask({ id: p.id, title: p.title, detail: a.detail ?? "", parentId: a.parent ?? "", threadId: tid, state: EmberTaskState.DOING });
-      } catch (err) {
-        const e = err instanceof EmberError ? err.message : String(err);
-        throw new CommandError("unavailable", `thread ${tid} started, but task ${p.id} is not written: ${e}`);
-      }
+          : ember.addTask({ id: p.id, title: p.title, detail: a.detail ?? "", parentId: a.parent ?? "", threadId: tid, state: EmberTaskState.DOING }),
+      );
       const all = ember.derived();
       const t = all.find((x) => x.id === id);
       const worktreePath = w.worktreePath ?? "";
