@@ -120,3 +120,6 @@ export interface CapabilityRow {
  * backend mockgen has not (settings) is left out of texts and details.
  */
 export const CAPABILITIES = read("capabilities.json") as unknown as { groups: CapabilityRow[]; details: Record<string, unknown>; texts: Record<string, string> };
+
+/** The host facts a plugin's when clause may name (plugin.HostFactNames), sorted. */
+export const HOST_FACTS = read("plugin-facts.json") as string[];

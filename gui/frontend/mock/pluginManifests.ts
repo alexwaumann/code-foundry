@@ -8,6 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { HOME } from "./filesystem";
+import { readManifest } from "./pluginSource";
 
 /** pluginsdk.Permissions. */
 export interface Perms {
@@ -180,7 +181,8 @@ const EXAMPLE_MANIFESTS = {
 /** An example's own plugin.json (plugins/examples/<name>). */
 function exampleManifest(name: keyof typeof EXAMPLE_MANIFESTS): Manifest {
   const url = new URL(EXAMPLE_MANIFESTS[name], import.meta.url);
-  return manifest(JSON.parse(readFileSync(url, "utf8")) as Manifest);
+  // Read as the store reads a plugin.json, so the same file on the mock disk is the same manifest.
+  return readManifest(readFileSync(url, "utf8")).m;
 }
 
 /** The hello example's plugin.json. */
