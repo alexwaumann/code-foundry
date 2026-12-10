@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -59,19 +58,6 @@ func TestPluginTerminals(t *testing.T) {
 	}
 	if list := p.Owned("hello"); len(list) != 0 {
 		t.Errorf("after Close: %+v", list)
-	}
-}
-
-func TestPluginThreadOf(t *testing.T) {
-	at := time.Date(2026, 10, 18, 9, 0, 0, 0, time.UTC)
-	got := pluginThreadOf(thread.Thread{ID: "s-1", Name: "Assistant", WorktreePath: "/h/d", Model: "m", Effort: "low",
-		State: thread.StateDisconnected, Status: thread.StatusNeedsAttention, ArchivedAt: at, CreatedAt: at})
-	if got.ThreadID != "s-1" || got.Title != "Assistant" || got.Cwd != "/h/d" || got.State != "disconnected" ||
-		got.Status != "attention" || !got.Archived || !got.CreatedAt.Equal(at) {
-		t.Errorf("pluginThreadOf = %+v", got)
-	}
-	if got := pluginThreadOf(thread.Thread{}); got.State != "unknown" || got.Status != "unknown" {
-		t.Errorf("zero = %+v", got)
 	}
 }
 

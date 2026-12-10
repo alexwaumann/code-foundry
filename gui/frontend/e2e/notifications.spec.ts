@@ -8,7 +8,7 @@ import { mockPost, mockUrl, openApp, resetMock, threadsOpenAsTabs } from "./fixt
  * its own space, and a GitHub card's Open PR opening the pull request's tab across the layout
  * stream. The list's order, counts, tones and which command each control runs:
  * src/components/notifications/NotificationBell.test.tsx; the toast rules:
- * src/stores/notificationToasts.test.ts. SHOTS=<dir> saves the PR's screenshots.
+ * src/stores/notificationToasts.test.ts.
  */
 
 test.beforeEach(async () => {
@@ -120,88 +120,4 @@ test("a GitHub card's Open PR opens the pull request's tab in the app, focused; 
   await press();
   await expect.poll(focusedOne).toBe(first);
   expect((await notifications()).notifications.find((n) => n.title === "Review requested")?.status).toBe("shown");
-});
-
-test("screenshots: the bell closed and open, and an arrival toast, dark and light", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-  const shots = process.env.SHOTS ?? "";
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await openApp(page);
-  await mockPost("notifications/seed?quiet=1");
-  const bar = page.getByTestId("top-bar");
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(400);
-    await bar.screenshot({ path: `${shots}/bell-closed-${scheme}.png` });
-    await page.getByTestId("notification-bell").click();
-    await expect(page.getByTestId("notification-popover")).toBeVisible();
-    await page.mouse.move(640, 700);
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${shots}/bell-open-${scheme}.png` });
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("notification-popover")).toBeHidden();
-  }
-  await post(`title=${enc("CF-213 assigned to you")}&body=${enc("Sidebar count is wrong after archive")}&source=acme-data&action=${enc("Start a thread|start|x")}&action=${enc("Open ticket|open|https://example.com/t")}`);
-  await page.evaluate(() => {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  });
-  const toast = page.locator("[data-sonner-toast]").first();
-  await expect(toast).toBeVisible();
-  await toast.hover();
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${shots}/arrival-toast-${scheme}.png` });
-  }
-});
-
-test("screenshots: the daemon's plugin health cards in the bell, dark and light", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-  const shots = process.env.SHOTS ?? "";
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await openApp(page);
-  await mockPost("notifications/seed?quiet=1");
-  await mockPost(`notifications/plugin-health?name=hello&display=Hello&state=off`);
-  await mockPost(`notifications/plugin-health?name=ci-watch&display=CI Watch&state=failed`);
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.getByTestId("notification-bell").click();
-    await expect(page.getByTestId("notification-popover")).toBeVisible();
-    await page.mouse.move(640, 700);
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${shots}/plugin-health-${scheme}.png` });
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("notification-popover")).toBeHidden();
-  }
-});
-
-test("screenshots: the GitHub notifications in the bell, dark and light", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-  const shots = process.env.SHOTS ?? "";
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await openApp(page);
-  await mockPost("notifications/github?quiet=1");
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(400);
-    await page.getByTestId("notification-bell").click();
-    const popover = page.getByTestId("notification-popover");
-    await expect(popover).toBeVisible();
-    await page.mouse.move(640, 700);
-    await page.waitForTimeout(400);
-    await popover.screenshot({ path: `${shots}/bell-github-${scheme}.png` });
-    await page.keyboard.press("Escape");
-    await expect(popover).toBeHidden();
-  }
-  // Open PR: the pull request's tab in the app.
-  await page.getByTestId("notification-bell").click();
-  await page.getByTestId("notification-card").filter({ hasText: "alexwaumann/code-foundry #139" }).getByTestId("notification-action").filter({ hasText: "Open PR" }).click();
-  await expect(page.getByTestId("pr-surface")).toHaveAttribute("data-pr", "alexwaumann/code-foundry#139");
-  await page.keyboard.press("Escape");
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.mouse.move(640, 790);
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${shots}/github-open-pr-tab-${scheme}.png` });
-  }
 });

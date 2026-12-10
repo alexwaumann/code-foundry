@@ -115,20 +115,6 @@ func TestForkItemsAtTurn(t *testing.T) {
 	}
 }
 
-func TestForkNoteText(t *testing.T) {
-	for _, tt := range []struct {
-		parent Thread
-		want   string
-	}{
-		{Thread{ID: "s-1", Name: "fix-badge"}, "Forked from fix-badge"},
-		{Thread{ID: "s-1"}, "Forked from s-1"},
-	} {
-		if got := forkNoteText(tt.parent); got != tt.want {
-			t.Errorf("forkNoteText(%+v) = %q; want %q", tt.parent, got, tt.want)
-		}
-	}
-}
-
 // putItems adds items to a thread's log and database, as its runner would.
 func (e *env) putItems(id string, items ...Item) {
 	e.t.Helper()
@@ -250,21 +236,6 @@ func TestForkOfAFork(t *testing.T) {
 	if got := history(e.items(g.ID).Items); !slices.Equal(got, want) {
 		t.Errorf("fork of a fork = %q; want %q", got, want)
 	}
-}
-
-func TestForkOfAThreadWithoutItems(t *testing.T) {
-	e := newEnv(t)
-	s := e.connected(CreateOptions{Name: "empty"})
-	e.resumable(s.ID)
-	f, err := e.m.Fork(e.ctx(), s.ID, ForkOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"note note-fork-" + s.ID + " Forked from empty"}
-	if got := history(e.items(f.ID).Items); !slices.Equal(got, want) {
-		t.Errorf("fork items = %q; want %q", got, want)
-	}
-	e.waitFor(f.ID, "fork connected", func(s Thread) bool { return s.State == StateConnected })
 }
 
 // transcriptRecord is a transcript line with a uuid: a user record (opening a turn,

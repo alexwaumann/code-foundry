@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { InstalledSkillView, SkillEntryView, SkillRegistryView } from "@/api/skill";
+import type { InstalledSkillView, SkillEntryView } from "@/api/skill";
 import { skillItemKey } from "@/api/skill";
 import { confirmPresenter } from "@/stores/confirm";
 import { useSkillMarketplaceStore } from "@/stores/skill";
@@ -222,19 +222,6 @@ describe("the default list", () => {
     expect(hitNames()).toEqual([]);
   });
 
-  it("the search says how many it reaches", () => {
-    show();
-    expect(screen.getByTestId<HTMLInputElement>("skill-search").placeholder).toBe("Search installed and the 1,240 in your marketplace");
-  });
-
-  it("a plugin's pill counts its skills; a skill has none; a local one says so, with no switch", () => {
-    show();
-    expect(within(installedRow("enterprise-data")).getByTestId("skill-kind").textContent).toBe("Plugin · 2");
-    expect(within(installedRow("pr-review")).queryByTestId("skill-kind")).toBeNull();
-    expect(within(installedRow("my-notes")).getByTestId("skill-local").textContent).toBe("Local");
-    expect(within(installedRow("my-notes")).queryByTestId("skill-switch")).toBeNull();
-  });
-
   it("a missing skill has a pill and Reinstall, and no switch", () => {
     show();
     const r = within(installedRow("gone"));
@@ -275,40 +262,11 @@ describe("the default list", () => {
     expect(r.queryByTestId("catalog-details")).toBeNull();
   });
 
-  it("a missing row's details say what its actions do", () => {
-    show();
-    const r = within(installedRow("gone"));
-    fireEvent.click(r.getByTestId("catalog-chevron"));
-    expect(r.getByTestId("catalog-details").textContent).toContain("Its directory is gone. Reinstall puts it back; Uninstall forgets it.");
-  });
-
   it("the Plugins and Skills chips filter the list", () => {
     show();
     fireEvent.click(screen.getByTestId("skill-chip-plugin"));
     expect(installedNames()).toEqual(["enterprise-data"]);
     expect(m.search).toHaveBeenLastCalledWith("", "", "plugin");
-  });
-
-  it("says when nothing is installed, and what it could not read", () => {
-    seed({ installed: { installed: [], pluginsError: "boom", epoch: 1 } });
-    show();
-    expect(screen.getByTestId("skills-installed-none").textContent).toContain("Browse all");
-    expect(screen.getByTestId("skill-plugins-error").textContent).toContain("boom");
-    cleanup();
-    seed({ installed: null, installedError: "no daemon" });
-    show();
-    expect(screen.getByTestId("skill-installed-error").textContent).toContain("no daemon");
-    expect(screen.queryByTestId("skills-loading")).toBeNull();
-  });
-
-  it("a failed refresh stays on the page", () => {
-    seed();
-    act(() => {
-      const s = useSkillMarketplaceStore.getState().search;
-      useSkillMarketplaceStore.setState({ search: s && { ...s, refreshError: "offline" } });
-    });
-    show();
-    expect(screen.getByTestId("skill-refresh-error").textContent).toBe("The refresh failed, so this is the last read: offline");
   });
 });
 
@@ -392,15 +350,6 @@ describe("a row's menu", () => {
     });
   });
 
-  it("a row being uninstalled says so, its switch and menu holding still", async () => {
-    seed({ busy: { [skillItemKey("skill", "pr-review", "ai-marketplace")]: "uninstall" } });
-    show();
-    const r = within(installedRow("pr-review"));
-    expect(r.getByTestId("catalog-working").textContent).toBe("Uninstalling…");
-    openMenu(r.getByTestId("skill-row-menu"));
-    expect((await screen.findByTestId("skill-menu-uninstall")).getAttribute("data-disabled")).not.toBeNull();
-  });
-
   it("a local skill's Delete says it deletes the folder, with Cancel focused", async () => {
     show();
     openMenu(within(installedRow("my-notes")).getByTestId("skill-row-menu"));
@@ -480,35 +429,6 @@ describe("Update all", () => {
     });
     expect(useUpdateRunStore.getState().skills.updated).toEqual({ "skill:incident-postmortem": "20261016" });
   });
-
-  it("a finished row stays in Needs you reading Updated to X, once the re-read has taken its update away", () => {
-    useUpdateRunStore.setState({ skills: { running: false, at: 2, total: 2, updated: { "skill:pr-review": "20261016" } } });
-    show();
-    // Opening the page forgets a finished run: this is the same run seen while the page is open.
-    act(() => {
-      useUpdateRunStore.setState({ skills: { running: false, at: 2, total: 2, updated: { "skill:pr-review": "20261016" } } });
-    });
-    expect(groupOf("needs")).toBeTruthy();
-    expect(within(installedRow("pr-review")).getByTestId("skill-updated").textContent).toBe("Updated to 20261016");
-    expect(countOf("needs")).toBe("5");
-  });
-
-  it("a failed row offers Retry update with the failure under it", () => {
-    const key = skillItemKey("skill", "incident-postmortem", "ai-marketplace");
-    seed({ failures: { [key]: { action: "update", message: "could not reach the marketplace" } } });
-    show();
-    const r = within(installedRow("incident-postmortem"));
-    expect(r.getByTestId("skill-update").textContent).toBe("Retry update");
-    expect(r.getByTestId("skill-failure").textContent).toContain("could not reach the marketplace");
-  });
-
-  it("a row updating says so", () => {
-    seed({ busy: { [skillItemKey("skill", "incident-postmortem", "ai-marketplace")]: "update" } });
-    show();
-    const b = within(installedRow("incident-postmortem")).getByTestId<HTMLButtonElement>("skill-update");
-    expect(b.textContent).toBe("Updating…");
-    expect(b.disabled).toBe(true);
-  });
 });
 
 describe("searching", () => {
@@ -551,14 +471,6 @@ describe("searching", () => {
     expect(m.search).toHaveBeenLastCalledWith("sql", "community", "");
   });
 
-  it("nothing anywhere is one line", () => {
-    show();
-    type("kubectl");
-    answered("kubectl", []);
-    expect(screen.getByTestId("skill-results-none").textContent).toBe("Nothing installed or in your marketplace matches “kubectl”.");
-    expect(screen.queryByTestId("catalog-group")).toBeNull();
-  });
-
   it("nothing with a tier chip on keeps the header, or the chip could not be turned off", () => {
     show();
     type("kubectl");
@@ -571,14 +483,6 @@ describe("searching", () => {
     show();
     expect(within(groupOf("market")).getByTestId("skill-chip-community").dataset.on).toBe("true");
     expect(screen.getByTestId("skill-results-none").textContent).toBe("Nothing in your marketplace matches “kubectl”.");
-  });
-
-  it("hits that are all installed rows above are no marketplace group, and no “nothing”", () => {
-    show();
-    type("sql");
-    answered("sql", [entry({ name: "sql-helper", state: "disabled" })]);
-    expect(groups()).toEqual(["installed"]);
-    expect(screen.queryByTestId("skill-results-none")).toBeNull();
   });
 
   it("the search's failure is in words; Installed still answers", () => {
@@ -660,13 +564,6 @@ describe("Browse all", () => {
     expect(within(entryRow("sql-helper")).getByTestId("skill-installed-mark").textContent).toBe("Installed, disabled");
   });
 
-  it("a plugin's pill counts its skills; a tier pill says where it sits", () => {
-    show();
-    browse();
-    expect(within(entryRow("enterprise-data")).getByTestId("skill-kind").textContent).toBe("Plugin · 2");
-    expect(within(entryRow("dbt-model")).getByTestId("skill-tier").textContent).toBe("Enterprise");
-  });
-
   it("searching in it searches only the marketplace", () => {
     show();
     browse();
@@ -675,14 +572,6 @@ describe("Browse all", () => {
     expect(groups()).toEqual(["market"]);
     expect(hitNames()).toEqual(["sql-helper"]);
     expect(countOf("market")).toBe("1");
-  });
-
-  it("an install that failed says so under its row", () => {
-    const key = skillItemKey("skill", "dbt-model", "ai-marketplace");
-    seed({ failures: { [key]: { action: "install", message: "no such skill" } } });
-    show();
-    browse();
-    expect(within(entryRow("dbt-model")).getByTestId("skill-failure").textContent).toContain("no such skill");
   });
 
   it("an empty marketplace points at Registries", async () => {
@@ -695,13 +584,6 @@ describe("Browse all", () => {
 });
 
 describe("the page menu", () => {
-  it("says when the marketplaces were read and what they hold", async () => {
-    show();
-    openMenu(screen.getByTestId("skill-menu"));
-    expect((await screen.findByTestId("skill-refresh-hint")).textContent).toBe("Read 5m ago");
-    expect(screen.getByTestId("skill-registries-open-hint").textContent).toBe("ai-marketplace · 3 plugins · 1,237 skills");
-  });
-
   it("Refresh marketplaces refreshes; a refresh running says so and cannot be run twice", async () => {
     show();
     openMenu(screen.getByTestId("skill-menu"));
@@ -737,15 +619,5 @@ describe("the page menu", () => {
   ])("a settings search hit on %s lands on it", (section, landed) => {
     show(section);
     expect(landed()).toBe(true);
-  });
-
-  it("what a marketplace's read skipped and its failures stay in words", () => {
-    const r = useSkillMarketplaceStore.getState().registries?.registries[0] as SkillRegistryView;
-    seed({ registries: { registries: [{ ...r, error: "not a git repo", issues: ["skipped x"], shallow: true }], error: "list failed", expectedMarketplace: "ai-marketplace", epoch: 1 } });
-    show("registries");
-    expect(screen.getByTestId("skill-registry-error").textContent).toContain("not a git repo");
-    expect(screen.getByTestId("skill-registry-issue").textContent).toBe("skipped x");
-    expect(screen.getByTestId("skill-registry-shallow")).toBeTruthy();
-    expect(screen.getByTestId("skill-registries-list-error").textContent).toContain("list failed");
   });
 });

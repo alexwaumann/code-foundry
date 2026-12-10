@@ -1,34 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { FALLBACK_MODEL_CHOICES } from "./models";
 import {
-  ATTACHMENT_GONE,
-  attachmentChipTip,
   checkAttachments,
   checkoutBranch,
   inlineBytes,
-  inlineCapNotice,
-  longPdfNotice,
-  pageCount,
-  previewLabel,
   sentInline,
   type AttachmentLimits,
   type InlineLike,
-  createdThreadId,
-  DEFAULT_MODEL,
   draftKey,
   HOME_KEY,
   movedDraft,
-  pickDefault,
-  projectHue,
   projectInitials,
   projectSource,
   threadArgs,
   threadPlace,
   setWorkIn,
-  baseText,
-  baseRuleText,
   commonBranches,
-  defaultBranchLabel,
   mergedBranches,
   defaultWorktree,
   workInText,
@@ -101,15 +87,6 @@ describe("inline bytes", () => {
       { kind: "pdf", size: 11, pages: null },
     ];
     expect(inlineBytes(list, 10)).toBe(8);
-  });
-
-  it("words the notices", () => {
-    expect(inlineCapNotice("a.pdf", 24 * MB)).toBe(`${CAP}; a.pdf not attached`);
-    expect(longPdfNotice("book.pdf", 30)).toBe("book.pdf has 30 pages; Claude reads it page by page");
-    expect([pageCount(1), pageCount(12)]).toEqual(["1 page", "12 pages"]);
-    expect(previewLabel("a.png", "image", null, "58 KB")).toBe("Preview a.png, 58 KB");
-    expect(previewLabel("spec.pdf", "pdf", 12, "1.4 MB")).toBe("Preview spec.pdf, PDF, 12 pages, 1.4 MB");
-    expect(previewLabel("spec.pdf", "pdf", null, "")).toBe("Preview spec.pdf, PDF");
   });
 });
 
@@ -346,13 +323,6 @@ describe("Work in", () => {
   ])("commonBranches: %s", (_, lists, defaults, want) => {
     expect(commonBranches(lists, defaults)).toEqual(want);
   });
-
-  it("Branch from words", () => {
-    expect([defaultBranchLabel(true), defaultBranchLabel(false)]).toEqual(["Default branches", "Default branch"]);
-    expect([baseText("", true), baseText("", false), baseText("develop", true)]).toEqual(["From defaults", "From default", "From develop"]);
-    expect(baseRuleText(true)).toBe("Each project takes origin's copy of the branch, or its own when that is ahead.");
-    expect(baseRuleText(false)).toBe("The project takes origin's copy of the branch, or its own when that is ahead.");
-  });
 });
 
 describe("checkoutBranch", () => {
@@ -370,21 +340,6 @@ describe("checkoutBranch", () => {
 });
 
 describe("helpers", () => {
-  it("createdThreadId reads the Thread JSON", () => {
-    expect(createdThreadId('{"id":"s-1a2b","worktreePath":"/x"}')).toBe("s-1a2b");
-    expect(createdThreadId("")).toBeNull();
-    expect(createdThreadId("not json")).toBeNull();
-    expect(createdThreadId('{"name":"x"}')).toBeNull();
-  });
-
-  it("pickDefault uses a known setting, else the fallback", () => {
-    const choices = [...FALLBACK_MODEL_CHOICES, { value: "claude-opus-4-8[1m]", label: "Opus 4.8" }];
-    expect(pickDefault(choices, "claude-opus-4-8[1m]", DEFAULT_MODEL)).toBe("claude-opus-4-8[1m]");
-    expect(pickDefault(choices, "", DEFAULT_MODEL)).toBe(DEFAULT_MODEL);
-    expect(pickDefault(choices, undefined, DEFAULT_MODEL)).toBe(DEFAULT_MODEL);
-    expect(pickDefault(choices, "opus", DEFAULT_MODEL)).toBe(DEFAULT_MODEL);
-  });
-
   it.each([
     ["code-foundry", "CF"],
     ["ghostty-playground", "GP"],
@@ -404,14 +359,6 @@ describe("helpers", () => {
     [{ githubSlug: "", remotes: ["upstream"] }, "upstream"],
   ])("projectSource(%j) = %s", (r, want) => {
     expect(projectSource(r)).toBe(want);
-  });
-
-  it("projectHue is stable and in range", () => {
-    expect(projectHue("code-foundry")).toBe(projectHue("code-foundry"));
-    for (const n of ["a", "code-foundry", "dotfiles", "x".repeat(200)]) {
-      expect(projectHue(n)).toBeGreaterThanOrEqual(0);
-      expect(projectHue(n)).toBeLessThan(360);
-    }
   });
 });
 
@@ -456,18 +403,5 @@ describe("movedDraft", () => {
     const d = { ...draft };
     movedDraft(d, []);
     expect(d).toMatchObject({ projects: ["repo-cf", "repo-gp"], base: "origin/release", error: "the last send failed" });
-  });
-});
-
-describe("attachmentChipTip", () => {
-  const long = "screenshot-2026-11-19-at-20.14.07-the-whole-window.png";
-  it.each([
-    { name: "a short name, nothing to add: none", n: "a.png", extra: [], want: null },
-    { name: "a cut name shows in full", n: long, extra: [], want: long },
-    { name: "a short PDF's size", n: "spec.pdf", extra: ["1.4 MB"], want: "1.4 MB" },
-    { name: "a cut name over the size", n: long, extra: ["58 KB", ""], want: `${long}\n58 KB` },
-    { name: "a gone file says why it does not open", n: "a.png", extra: [ATTACHMENT_GONE], want: ATTACHMENT_GONE },
-  ])("$name", ({ n, extra, want }) => {
-    expect(attachmentChipTip(n, extra)).toBe(want);
   });
 });

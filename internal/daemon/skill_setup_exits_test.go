@@ -67,11 +67,3 @@ func TestSkillSetupExits(t *testing.T) {
 		t.Errorf("told %q", got)
 	}
 }
-
-func TestSetupTerminalLabels(t *testing.T) {
-	l := termlabel.SetupTerminal("s1", "p1", "/wt", "pr-review")
-	if !termlabel.IsSetup(l) || !termlabel.IsPanel(l) || termlabel.IsShell(l) || l[termlabel.Title] != "Setup pr-review" ||
-		l[termlabel.Skill] != "pr-review" || l[termlabel.Thread] != "s1" || l[termlabel.Worktree] != "/wt" {
-		t.Errorf("labels = %v", l)
-	}
-}

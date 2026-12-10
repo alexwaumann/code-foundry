@@ -6,7 +6,7 @@ import { openHelloDemo, resetMock } from "./fixtures";
  * reaches the calendar, Enter on a day picks it (the browser's button activation) and the
  * focus goes back to the field, as it does on Escape. The calendar's days, keys, picks and
  * bounds are src/components/plugin/DateControl.test.tsx's; the coloured log's spans are
- * logAnsi.test.tsx's. Set SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
+ * logAnsi.test.tsx's.
  */
 
 const surface = (page: Page) => page.getByTestId("plugin-surface");
@@ -46,37 +46,3 @@ test("the date field: the keyboard opens the calendar on today, Enter picks a da
   await expect(due(page)).toBeFocused();
   await expect(due(page)).toHaveAttribute("data-value", weekOn ?? "");
 });
-
-/** SHOTS=<dir>: the date popover and the coloured log for the PR, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`date and ANSI log screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const dir = shots ?? "";
-    const suffix = scheme === "light" ? "-light" : "";
-    // A fixed day, so the shots show the same month.
-    await page.clock.setFixedTime(new Date(2026, 10, 11, 10));
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1400, height: 900 });
-    await openHelloDemo(page);
-    await tab(page, "form").click();
-    await due(page).click();
-    await popover(page).locator('[data-day="2026-11-14"]').click();
-    await expect(due(page)).toHaveAttribute("data-value", "2026-11-14");
-    await due(page).scrollIntoViewIfNeeded();
-    await due(page).click();
-    await expect(popover(page)).toBeVisible();
-    // Past the popover's fade-in.
-    await popover(page).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: `${dir}/date-popover${suffix}.png` });
-    await page.keyboard.press("Escape");
-    await tab(page, "log").click();
-    const log = surface(page).locator('[data-testid="plugin-log"]').filter({ hasText: "tests (ANSI)" });
-    await log.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${dir}/ansi-log${suffix}.png` });
-    await page.getByTestId("panel-expand").click();
-    await log.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${dir}/ansi-log-wide${suffix}.png` });
-  });
-}

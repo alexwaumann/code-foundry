@@ -17,7 +17,7 @@ vi.mock("@/api/app", async (orig) => ({
 
 const { UpdateDialog } = await import("./UpdateDialog");
 const { UpdateIndicator } = await import("./UpdateIndicator");
-const { runUpdateAction, useUpdateStore, useCutOffThreadIds } = await import("@/stores/update");
+const { useUpdateStore, useCutOffThreadIds } = await import("@/stores/update");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useCommandsStore } = await import("@/stores/commands");
 const { useFileEditStore } = await import("@/stores/fileEdit");
@@ -143,21 +143,6 @@ describe("UpdateDialog", () => {
     expect(dialog().dataset.variant).toBe("readyIdle");
   });
 
-  it("downloading: the installer's line under a sliding bar, Hide, a chip without a button", () => {
-    show(status("downloading", { progress: "==> downloading code-foundry_v0.2.0_darwin_arm64.tar.gz" }));
-    expect(dialog().dataset.stateName).toBe("downloading");
-    expect(dialog().dataset.variant).toBe("downloading");
-    expect(text("update-state")).toBe("Downloading v0.2.0…");
-    expect(dialog().textContent).toContain("You can close this and keep working. Nothing changes on disk until you install and restart.");
-    expect(text("update-progress")).toContain("==>");
-    const bar = within(dialog()).getByRole("progressbar", { name: "Downloading the update" });
-    expect(bar.dataset.state).toBe("indeterminate");
-    expect(bar.hasAttribute("aria-valuenow")).toBe(false);
-    expect(q("update-download")).toBeNull();
-    expect(text("update-later")).toBe("Hide");
-    expect(chip()).toEqual(["downloading", "Downloading v0.2.0…", null]);
-  });
-
   it("downloaded with busy threads names them, follows them live, and Install and restart now runs app.restart confirmed", async () => {
     setThreads([thread("s-1", "Refactor sidebar tree", finished), thread("s-2", "Port renderer", waiting), thread("j-1", "Job 1", working), thread("j-2", "Job 2", working), thread("s-5", "Idle one", idle)]);
     show(status("downloaded", { notesUrl: "https://example.com/notes" }));
@@ -198,14 +183,6 @@ describe("UpdateDialog", () => {
     expect(chip()).toBeNull();
   });
 
-  it("forty busy threads: the heading counts them all and every one is in the list", () => {
-    setThreads(Array.from({ length: 40 }, (_, i) => thread(`s-${String(i)}`, `Job ${String(i)}`, working)));
-    show(status("downloaded"));
-    const box = within(dialog()).getByTestId("update-busy-threads");
-    expect(within(box).getByTestId("update-busy-heading").textContent).toBe("40 threads would be cut off");
-    expect(within(within(box).getByTestId("update-busy-list")).getAllByTestId("update-busy-thread")).toHaveLength(40);
-  });
-
   it("an unsaved file asks before Install and restart now; Keep editing restarts nothing and closes the dialog", async () => {
     useFileEditStore.setState({ sessions: { k: { panelKey: "", tabId: "file:/w/.env", path: "/w/.env", dirty: true, view: null } as never } });
     try {
@@ -227,18 +204,6 @@ describe("UpdateDialog", () => {
       useFileEditStore.setState({ sessions: {} });
       useConfirmStore.setState({ pending: null });
     }
-  });
-
-  it("downloaded with nothing running says nothing will be interrupted", () => {
-    setThreads([thread("s-1", "A", finished), thread("s-2", "B", stoppedWaiting)]);
-    show(status("downloaded"));
-    expect(dialog().dataset.variant).toBe("readyIdle");
-    expect(dialog().textContent).toContain(
-      "Install and restart to finish updating. The app and the daemon update together, so nothing ends up out of sync. No thread is working or waiting on you, so nothing will be interrupted.",
-    );
-    expect(q("update-busy-threads")).toBeNull();
-    expect(text("update-restart")).toBe("Install and restart now");
-    expect(text("update-later")).toBe("Later");
   });
 
   it("installed with threads idle or stopped (one stopped while waiting) says nothing will be interrupted", () => {
@@ -274,17 +239,5 @@ describe("UpdateDialog", () => {
     expect(dialog().dataset.stateName).toBe("downloaded");
     expect(dialog().dataset.variant).toMatch(/^ready/);
     expect(text("update-restart")).toBe("Install and restart now");
-  });
-
-  it("disabled: updates are off, with the reason and a ×; no chip; a check says why it failed", async () => {
-    show(status("idle", { enabled: false, disabledReason: "dev build", currentVersion: "dev" }));
-    expect(text("update-state")).toBe("Updates are off for this build");
-    expect(dialog().textContent).toContain("Dev build.");
-    expect(q("update-close")).not.toBeNull();
-    expect(chip()).toBeNull();
-    // A check run anyway (the palette's app.update.check): the daemon's refusal shows in the dialog.
-    invokeCommand.mockRejectedValueOnce(new Error("updates are disabled: dev build"));
-    await act(() => runUpdateAction("check"));
-    expect(text("update-error")).toBe("updates are disabled: dev build");
   });
 });

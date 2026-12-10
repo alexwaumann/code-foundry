@@ -271,30 +271,6 @@ test("in the alternate screen it sees the screen; back out, the scrollback", asy
   await expect(count(page)).toHaveText("3 of 3");
 });
 
-/** SHOTS=<dir>: the PR's screenshots, WebKit, 1440x900 at 2x. */
-test.describe("screenshots", () => {
-  test.use({ deviceScaleFactor: 2 });
-  for (const scheme of ["dark", "light"] as const) {
-    test(`screenshots (${scheme})`, async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.setViewportSize({ width: 1440, height: 900 });
-      const id = await shell(page);
-      await printed(page, id, "$ go test ./internal/terminal/... -run Resize -race -count=20\r\n=== RUN   TestResizeDrainsPendingWrites\r\n--- PASS: TestResizeDrainsPendingWrites (0.04s)\r\n=== RUN   TestResizeDuringSnapshot\r\n    actor_test.go:212: snapshot held 3 writes past the resize\r\n\x1b[31m--- FAIL: TestResizeDuringSnapshot (0.11s)\x1b[0m\r\n=== RUN   TestResizeToZero\r\n--- PASS: TestResizeToZero (0.00s)\r\nFAIL\r\n", "FAIL");
-      await page.mouse.move(0, 0);
-      await page.screenshot({ path: `${String(shots)}/before-${scheme}.png` });
-      await page.keyboard.press("Meta+f");
-      await page.keyboard.type("resize");
-      for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+Enter");
-      await expect(count(page)).toHaveText("4 of 9");
-      // The count is synchronous; the WebGL selection is drawn frames later.
-      await page.waitForTimeout(600);
-      await page.screenshot({ path: `${String(shots)}/after-${scheme}.png` });
-    });
-  }
-});
-
 test("Ctrl-C reaches the prompt within seconds of a flood with the bar open on a word on every line", async ({ page }) => {
   // Each highlight is a marker that hears every line a full scrollback drops: kept through a
   // flood, they slowed xterm's parse to KB/s and Ctrl-C waited minutes behind it. Only a browser

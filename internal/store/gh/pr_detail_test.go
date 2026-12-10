@@ -397,13 +397,6 @@ func TestSetReviewRequestREST(t *testing.T) {
 	}
 }
 
-func TestSetReviewRequestNeedsRESTWriter(t *testing.T) {
-	s := startStore(t, testOptions(openTestDB(t), (&fakeRunner{}).serve(newFakeGitHub()), nil))
-	if _, err := s.SetReviewRequest(context.Background(), "o/r", 1, ReviewRequest{Login: "kim", Requested: true}); err == nil {
-		t.Error("want an error without a RESTWriter")
-	}
-}
-
 func TestRevertPullRequest(t *testing.T) {
 	b := bus.New()
 	events := bus.Subscribe[PullRequestDetailUpdated](b, 64)

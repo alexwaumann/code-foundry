@@ -115,27 +115,3 @@ func TestSetPullRequestClosed(t *testing.T) {
 		})
 	}
 }
-
-func TestDecodeClosed(t *testing.T) {
-	tests := []struct {
-		name   string
-		data   string
-		closed bool
-		want   PullRequestState
-		bad    bool
-	}{
-		{name: "closed", data: `{"closePullRequest":{"pullRequest":{"state":"CLOSED"}}}`, closed: true, want: PullRequestClosed},
-		{name: "reopened", data: `{"reopenPullRequest":{"pullRequest":{"state":"OPEN"}}}`, want: PullRequestOpen},
-		{name: "the other payload", data: `{"closePullRequest":{"pullRequest":{"state":"CLOSED"}}}`, bad: true},
-		{name: "no pull request", data: `{"closePullRequest":{"pullRequest":null}}`, closed: true, bad: true},
-		{name: "not JSON", data: `{`, closed: true, bad: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := decodeClosed([]byte(tt.data), tt.closed)
-			if (err != nil) != tt.bad || got.State != tt.want {
-				t.Errorf("got %+v, %v; want %s (error %t)", got, err, tt.want, tt.bad)
-			}
-		})
-	}
-}

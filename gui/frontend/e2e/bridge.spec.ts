@@ -5,14 +5,12 @@ import { CF, invocations, mockPost, mockUrl, openApp, resetMock, row } from "./f
  * The bridge (docs/notes/bridge-2-gui.md): mock/bridge-page.html, shown inline by the
  * scripted thread's "bridge" state (mock/thread.ts, a working turn), loads /cf/bridge.js
  * (the daemon's script, served by the mock) and calls Code Foundry through its frame's
- * host. SHOTS=<dir> saves the card in both schemes.
+ * host.
  */
 
 test.beforeEach(async () => {
   await resetMock();
 });
-
-const shots = process.env.SHOTS;
 
 const card = (page: Page) => page.getByTestId("thread-html").filter({ hasText: "bridge.html" }).getByTestId("thread-html-card");
 const doc = (page: Page) => card(page).frameLocator('[data-testid="thread-html-frame"]');
@@ -61,28 +59,11 @@ test("cf:run reads and mutates in the thread's context; the daemon's errors come
   await expect(doc(page).locator("#error-out")).toHaveText(/^unavailable: /);
   await doc(page).locator("#invalid").click();
   await expect(doc(page).locator("#error-out")).toHaveText(/^invalid: .*title/);
-  if (shots) {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(400);
-      await card(page).screenshot({ path: `${shots}/bridge-card-${scheme}.png` });
-    }
-    await page.emulateMedia({ colorScheme: null });
-  }
 });
 
 // A verb that asks: no declined, yes run confirmed, the page's title as the caller: src/stores/bridgeHost.test.ts
 // ("asks before a verb that wants it…") and src/components/confirm/ConfirmDialog.test.tsx (the caller line); the
-// real gesture through a frame is "the panel copy names the page…" below. This keeps the dialog's screenshot.
-test("SHOTS: a verb that asks opens the app's confirm dialog", async ({ page }) => {
-  test.skip(!shots, "SHOTS=<dir> only");
-  await openBridgeThread(page);
-  await doc(page).locator("#archive").click();
-  const dialog = page.getByTestId("confirm-dialog");
-  await expect(dialog.getByTestId("confirm-caller-detail")).toContainText("Bridge check");
-  await page.screenshot({ path: `${String(shots)}/bridge-confirm.png` });
-  await dialog.getByTestId("confirm-cancel").click();
-});
+// real gesture through a frame is "the panel copy names the page…" below.
 
 // file.export's rules (paths, replacing, the cap, the page's question) are the daemon's: internal/command/commands_file_export_test.go.
 test("a page's Export button saves into its thread's checkout once the user allows it, and shows the path", async ({ page }) => {
@@ -91,28 +72,12 @@ test("a page's Export button saves into its thread's checkout once the user allo
   const dialog = page.getByTestId("confirm-dialog");
   await expect(dialog).toContainText(`Saves 32 bytes to ${CF}/rows.csv`);
   await expect(dialog.getByTestId("confirm-caller-detail")).toContainText("Bridge check");
-  if (shots) {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: `${shots}/page-save-question-${scheme}.png` });
-    }
-    await page.emulateMedia({ colorScheme: null });
-  }
   await expect(dialog.getByTestId("confirm-ok")).toBeEnabled();
   await dialog.getByTestId("confirm-ok").click();
   await expect(doc(page).locator("#export-out")).toHaveText(`Saved to ${CF}/rows.csv`);
   // The app shows where it went too (its actions: src/stores/pageSaved.test.ts).
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Saved rows.csv" });
   await expect(toast).toBeVisible();
-  if (shots) {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: `${shots}/page-saved-toast-${scheme}.png` });
-    }
-    await page.emulateMedia({ colorScheme: null });
-  }
   const saved = (await (await fetch(`${mockUrl}/__mock/fs/text?path=${encodeURIComponent(`${CF}/rows.csv`)}`)).json()) as { text: string | null };
   expect(saved.text).toBe("id,name\ns-r1,Fix stale PR badge\n");
   expect((await invocations()).filter((i) => i.name === "file.export").map((i) => i.confirmed)).toEqual([false, true]);
@@ -209,14 +174,6 @@ test("a page's errors show on its strip; Ask Claude's text lands in the thread's
   await badge.click();
   const pop = page.getByTestId("page-errors-popover");
   await expect(pop).toBeVisible();
-  if (shots) {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: `${shots}/bridge-errors-${scheme}.png` });
-    }
-    await page.emulateMedia({ colorScheme: null });
-  }
   await pop.getByTestId("page-errors-ask").click();
   const prompt = page.getByTestId("thread-composer").getByTestId("composer-prompt");
   await expect(prompt).toHaveAttribute("data-value", /^The page Bridge check \(.*bridge\.html\) got these errors from Code Foundry/);
@@ -256,14 +213,6 @@ test("the card and the tab opened from it are one page: the card's thread and on
   await expect(inner.locator("#thread")).toHaveText(threadName);
   await expect(inner.locator("#visits")).toHaveText("2");
   await expect(page.getByTestId("file-html-footer-owner")).toHaveCount(0);
-  if (shots) {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(600);
-      await page.screenshot({ path: `${shots}/page-card-and-tab-${scheme}.png` });
-    }
-    await page.emulateMedia({ colorScheme: null });
-  }
 });
 
 // docs/notes/page-storage-change-event.md: a page that draws from cf.storage in onChange stays in
@@ -284,14 +233,6 @@ test("a click in the card shows in the tab, and one in the tab in the card, with
   // Neither reloaded: each still shows the visit it counted when it loaded.
   await expect(doc(page).locator("#visits")).toHaveText("1");
   await expect(tab.locator("#visits")).toHaveText("2");
-  if (shots) {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(600);
-      await page.screenshot({ path: `${shots}/page-card-and-tab-in-step-${scheme}.png` });
-    }
-    await page.emulateMedia({ colorScheme: null });
-  }
 });
 
 /** The frame's nonce, as the page reads it from its own URL (lib/bridge.ts withNonce). */
@@ -572,19 +513,6 @@ const mockFetchList = async (): Promise<{ url: string; method: string; headers: 
 // daemon's (internal/proxyfetch/proxyfetch_test.go). Here the page's timeout reaching the daemon.
 test("cf.fetch: a page's timeout aborts the daemon's request", async ({ page }) => {
   await openBridgeThread(page);
-  if (shots) {
-    const out = doc(page).locator("#fetch-out");
-    await doc(page).locator("#fetch").click();
-    await expect(out).toHaveText("200 3 issues");
-    await doc(page).locator("#fetch-local").click();
-    await expect(card(page).getByTestId("page-errors")).toHaveText("1");
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(400);
-      await card(page).screenshot({ path: `${shots}/bridge-fetch-${scheme}.png` });
-    }
-    await page.emulateMedia({ colorScheme: null });
-  }
   // A page's timeout gives up (cf:cancel, 5 s past its own), which aborts the daemon's request.
   const code = await doc(page)
     .locator("body")

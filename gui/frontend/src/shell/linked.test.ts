@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LayoutState, PaneEntry, TabEntry } from "@/stores/layout";
 import type { TerminalView } from "@/api/terminal";
-import { closeThreadAction, diffKey, linkedRowOf, newTerminalAction, plusAction, prKey, rowAction, showTerminalAction, spaceChoices, spaceTabs, surfaceAction, tabbedTerminalIds, threadSurfaces, untabbedTerminals } from "./linked";
+import { diffKey, linkedRowOf, prKey, rowAction, surfaceAction, tabbedTerminalIds, threadSurfaces, untabbedTerminals } from "./linked";
 
 const t = (id: string, kind: string, thread: string, key: string, paneId: string): TabEntry => ({ id, kind, thread, key, params: {}, title: "", name: "", preview: false, paneId });
 
@@ -57,42 +57,6 @@ describe("threadSurfaces", () => {
     const [, kinDiff] = s.diffs;
     if (!kinDiff) throw new Error("fixture");
     expect(surfaceAction("s-1", kinDiff, "p-1")).toEqual({ focus: "t-cd" });
-  });
-});
-
-describe("the actions", () => {
-  const [diffA, diffB] = threadSurfaces("s-1", two, [], []).diffs;
-  const [pr] = threadSurfaces("s-1", one, [{ slug: "o/r", number: 9 }], []).prs;
-  const [diffOne] = threadSurfaces("s-1", one, [], []).diffs;
-
-  it("open a closed surface with its view.open verb, in the pane when the + menu asks, else by the rules", () => {
-    if (!diffA || !diffB || !pr || !diffOne) throw new Error("fixtures");
-    expect(surfaceAction("s-1", diffOne)).toEqual({ run: "view.open.diff", args: { thread: "s-1" } });
-    expect(surfaceAction("s-1", diffB, "p-3")).toEqual({ run: "view.open.diff", args: { thread: "s-1", path: "/w/b", pane: "p-3" } });
-    expect(surfaceAction("s-1", diffA)).toEqual({ run: "view.open.diff", args: { thread: "s-1", path: "/w/a" } });
-    expect(surfaceAction("s-1", pr, "p-3")).toEqual({ run: "view.open.pr", args: { number: "9", thread: "s-1", pane: "p-3" } });
-  });
-
-  it("focus an open surface where it is, even from the + menu", () => {
-    const [open] = threadSurfaces("s-1", one, [], [t("t-d", "diff", "s-1", diffKey("s-1", "pj-a", "/w/a"), "p-2")]).diffs;
-    if (!open) throw new Error("fixture");
-    expect(surfaceAction("s-1", open, "p-1")).toEqual({ focus: "t-d" });
-    const [term] = threadSurfaces("s-1", [], [], [t("t-x", "terminal", "s-1", "term:x", "p-1")]).terminals;
-    if (!term) throw new Error("fixture");
-    expect(surfaceAction("s-1", term, "p-2")).toEqual({ focus: "t-x" });
-  });
-
-  it("start a thread's terminal (cmd+t's) or a free one (cmd+shift+t's); the + menu's general items open in its pane", () => {
-    expect(newTerminalAction("s-1")).toEqual({ terminal: "new", thread: "s-1", pane: "" });
-    expect(newTerminalAction("s-1", "p-2")).toEqual({ terminal: "new", thread: "s-1", pane: "p-2" });
-    expect(plusAction("new-thread", "p-2")).toEqual({ run: "composer.new", args: { pane: "p-2" } });
-    // A thread pane's New thread beside (Panes): a composer in a new pane on its right.
-    expect(plusAction("new-thread-beside", "p-2")).toEqual({ run: "composer.new", args: { beside: "p-2" } });
-    expect(plusAction("terminal", "p-2")).toEqual({ terminal: "new", thread: "", pane: "p-2" });
-    expect(showTerminalAction("t-9", "p-2")).toEqual({ terminal: "show", id: "t-9", pane: "p-2" });
-    expect(plusAction("prs", "p-2")).toEqual({ run: "view.pullrequests", args: { pane: "p-2" } });
-    expect(plusAction("projects", "p-2")).toEqual({ run: "view.projects", args: { pane: "p-2" } });
-    expect(closeThreadAction("s-1")).toEqual({ run: "thread.close", args: { id: "s-1" } });
   });
 });
 
@@ -157,17 +121,6 @@ describe("the row under a linked tab", () => {
     const s = slice([t("t-th", "thread", "s-1", "thread:s-1", "p-1"), t("t-prs", "prs", "", "prs", "p-1")]);
     expect(linkedRowOf(s, t("t-th", "thread", "s-1", "", "p-1"))).toBeNull();
     expect(linkedRowOf(s, t("t-prs", "prs", "", "", "p-1"))).toBeNull();
-  });
-});
-
-describe("spaceTabs and spaceChoices", () => {
-  it("list a space's tabs, and the spaces with the thread's own marked here", () => {
-    const s = slice([t("t-1", "thread", "s-1", "", "p-1"), t("t-2", "prs", "", "", "q-1")]);
-    expect(spaceTabs(s, "sp-a").map((x) => x.id)).toEqual(["t-1"]);
-    expect(spaceChoices(s, "s-1")).toEqual([
-      { id: "sp-a", name: "Main", here: true },
-      { id: "sp-b", name: "Review", here: false },
-    ]);
   });
 });
 

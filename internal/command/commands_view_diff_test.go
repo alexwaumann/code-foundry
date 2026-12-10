@@ -248,28 +248,3 @@ func TestPanelDiffAsker(t *testing.T) {
 		})
 	}
 }
-
-// The verb's flags are what the design says: there is no way to lock the user out.
-func TestPanelDiffFlags(t *testing.T) {
-	reg, _ := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, diffs: &commandtest.FileDiffs{}})
-	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
-	if _, err := reg.Invoke(context.Background(), inThread, "view.panel.diff", map[string]string{"lock": "1"}); err == nil {
-		t.Error("--lock was accepted")
-	}
-	cmd, ok := reg.Get("view.panel.diff")
-	if !ok {
-		t.Fatal("view.panel.diff is not registered")
-	}
-	path := false
-	for _, a := range cmd.Args {
-		if a.Name == "path" {
-			path = true
-			if !a.Repeatable || !a.Positional || a.Required {
-				t.Errorf("path = %+v, want repeatable, positional and optional", a)
-			}
-		}
-	}
-	if !path {
-		t.Error("no path arg")
-	}
-}

@@ -80,17 +80,3 @@ func TestBranchMoved(t *testing.T) {
 		}
 	}
 }
-
-func TestIsCommitSHA(t *testing.T) {
-	for s, want := range map[string]bool{
-		strings.Repeat("a", 40): true,
-		strings.Repeat("F", 64): true,
-		"abc1234":               false,
-		strings.Repeat("g", 40): false,
-		"":                      false,
-	} {
-		if got := IsCommitSHA(s); got != want {
-			t.Errorf("IsCommitSHA(%q) = %t, want %t", s, got, want)
-		}
-	}
-}

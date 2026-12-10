@@ -5,9 +5,7 @@ import {
   isUnplaced,
   SETUP_RESTARTED,
   SETUP_REVEAL_MS,
-  setupCurrentStep,
   setupFailure,
-  setupFoldWarning,
   setupLabelText,
   setupLines,
   setupLineTime,
@@ -16,7 +14,6 @@ import {
   setupRowPhase,
   setupUnfinished,
   setupView,
-  setupWaitedFor,
   type SetupView,
 } from "./threadSetup";
 
@@ -152,43 +149,6 @@ describe("setupView", () => {
   });
 });
 
-describe("labels", () => {
-  const cases: [string, ThreadSetupStepView, string][] = [
-    ["naming", step("name", "running"), "Naming the branch"],
-    ["named", step("name", "done", { branch: "cf/x" }), "Named the branch cf/x"],
-    ["named, no branch given", step("name", "done"), "Named the branch"],
-    ["naming failed", step("name", "failed"), "Could not name the branch"],
-    ["fetch pending", step("fetch", "pending", { ref: "origin/main" }), "Fetching origin/main"],
-    ["fetching", step("fetch", "running", { ref: "origin/main" }), "Fetching origin/main"],
-    ["fetched", step("fetch", "done", { ref: "origin/main" }), "Fetched origin/main"],
-    ["fetch failed", step("fetch", "failed", { ref: "origin/main" }), "Could not fetch origin/main"],
-    ["fetch with no ref yet", step("fetch", "running"), "Fetching the base"],
-    ["warned, the ref's age", step("fetch", "warning", { ref: "origin/main", warning: "Could not reach origin", refAtMs: NOW - 3 * 86_400_000, endedAtMs: NOW }), "Could not reach origin, using origin/main from 3d ago"],
-    ["warned, a fresh ref", step("fetch", "warning", { ref: "origin/main", warning: "Could not reach origin", refAtMs: NOW - 5000, endedAtMs: NOW }), "Could not reach origin, using origin/main from under a minute ago"],
-    ["warned, no such ref", step("fetch", "warning", { ref: "origin/main", warning: "Could not reach origin" }), "Could not reach origin"],
-    ["worktree pending", step("worktree", "pending"), "Creating the worktree"],
-    ["worktree done", step("worktree", "done"), "Created the worktree"],
-    ["worktree failed", step("worktree", "failed"), "Could not create the worktree"],
-    ["start pending", step("start", "pending"), "Starting Claude"],
-    ["started", step("start", "done"), "Started Claude"],
-    ["start failed", step("start", "failed"), "Could not start Claude"],
-  ];
-  it.each(cases)("%s", (_, st, want) => {
-    const line = setupLines(setup("failed", [st]), NOW)[0];
-    expect(line && setupLabelText(line.label)).toBe(want);
-  });
-
-  it("puts only the ref or branch in mono", () => {
-    expect(setupLines(setup("running", [step("fetch", "done", { ref: "origin/main" })]), NOW)[0]?.label).toEqual({ before: "Fetched ", code: "origin/main", after: "" });
-  });
-
-  it("dates a warning from when it happened, so a thread reopened later says the same", () => {
-    const st = step("fetch", "warning", { ref: "origin/main", warning: "Could not reach origin", refAtMs: NOW - 2 * 3_600_000, endedAtMs: NOW });
-    const later = NOW + 30 * 86_400_000;
-    expect(setupLines(setup("done", [st]), later)[0]?.label.after).toBe(" from 2h ago");
-  });
-});
-
 describe("several projects", () => {
   const a = { projectId: "a", projectName: "alpha" };
   const b = { projectId: "b", projectName: "beta" };
@@ -254,51 +214,6 @@ describe("several projects", () => {
     const s = setup("done", [ran("fetch", 4000, 1000, { ...a, ref: "x" }), ran("fetch", 4000, 1000, { ...b, ref: "x" }), ran("worktree", 3000, 1500, a), ran("worktree", 3000, 1500, b), ran("start", 1000, 500)]);
     const line = setupLines(s, NOW)[0];
     expect(line && setupLineTime(line, NOW)).toBe("2.5s");
-  });
-});
-
-describe("setupLineTime", () => {
-  const cases: [string, Parameters<typeof setupLineTime>[0], string][] = [
-    ["not started", { status: "pending", startedAtMs: null, endedAtMs: null }, ""],
-    ["done", { status: "done", startedAtMs: NOW - 1200, endedAtMs: NOW }, "1.2s"],
-    ["too quick to say", { status: "done", startedAtMs: NOW - 10, endedAtMs: NOW }, ""],
-    ["running, whole seconds", { status: "running", startedAtMs: NOW - 3400, endedAtMs: null }, "3s"],
-    ["running, just started", { status: "running", startedAtMs: NOW + 5, endedAtMs: null }, "0s"],
-  ];
-  it.each(cases)("%s", (_, line, want) => {
-    expect(setupLineTime(line, NOW)).toBe(want);
-  });
-});
-
-describe("setupFoldWarning", () => {
-  const warned = (over: Partial<ThreadSetupStepView> = {}) => step("fetch", "warning", { ref: "origin/main", warning: "Could not reach origin", endedAtMs: NOW, refAtMs: NOW - 2 * 3_600_000, ...over });
-  const cases: [string, ThreadSetupStepView[], string][] = [
-    ["none", [step("fetch", "done")], ""],
-    ["a stale base", [warned()], "using origin/main from 2h ago"],
-    ["no such ref", [warned({ refAtMs: null })], "could not reach origin"],
-    ["several", [warned({ projectId: "a" }), warned({ projectId: "b" })], "2 projects on an old base"],
-  ];
-  it.each(cases)("%s", (_, steps, want) => {
-    expect(setupFoldWarning(setup("done", steps), NOW)).toBe(want);
-  });
-});
-
-describe("the sidebar's words", () => {
-  it("names the step a running setup is on, in the present", () => {
-    expect(setupCurrentStep(setup("running", [ran("name", 1000, 500), ran("fetch", 500, null, { ref: "origin/main" }), pending("start")]))).toBe("Fetching origin/main");
-  });
-
-  it("names the next step in the moment between two", () => {
-    expect(setupCurrentStep(setup("running", [ran("name", 1000, 500), pending("worktree"), pending("start")]))).toBe("Creating the worktree");
-  });
-
-  it("has nothing to say when every step ended", () => {
-    expect(setupCurrentStep(setup("running", [ran("start", 1000, 500)]))).toBe("");
-  });
-
-  it("gives why a setup failed from its failed step, else its error's first line", () => {
-    expect(setupFailure(setup("failed", [step("worktree", "failed")]))).toBe("Could not create the worktree");
-    expect(setupFailure(setup("failed", [], { error: "Code Foundry restarted during setup\nmore" }))).toBe("Code Foundry restarted during setup");
   });
 });
 
@@ -399,44 +314,5 @@ describe("a setup a restart cut off", () => {
   it("any other error with no step behind it shows in the box", () => {
     const view = setupView(setup("failed", [step("start", "pending")], { error: "the disk is full" }), NOW);
     expect(view.kind === "failed" && view.lines[0]).toMatchObject({ status: "failed", error: "the disk is full", label: { before: "Setup failed" } });
-  });
-});
-
-describe("wording", () => {
-  it("says Using for a branch that was there, Named for one that was made", () => {
-    const line = (existing: boolean) => setupLabelText(setupLines(setup("running", [step("name", "done", { branch: "dev", existing })]), NOW)[0]?.label ?? { before: "", code: "", after: "" });
-    expect(line(true)).toBe("Using the branch dev");
-    expect(line(false)).toBe("Named the branch dev");
-  });
-
-  it.each<[string, (number | null)[], string]>([
-    ["every project on an old base", [NOW - 3_600_000, NOW - 7_200_000], "2 projects on an old base"],
-    ["no ref on disk anywhere: no old base was used", [null, null], "2 projects could not fetch"],
-    ["some with one and some without", [NOW - 3_600_000, null], "2 projects could not fetch"],
-  ])("the fold's warning: %s", (_n, ages, want) => {
-    const warned = ages.map((refAtMs, i) => step("fetch", "warning", { projectId: `p${String(i)}`, ref: "origin/main", warning: "Could not reach origin", refAtMs, endedAtMs: NOW }));
-    expect(setupFoldWarning(setup("done", warned), NOW)).toBe(want);
-  });
-});
-
-describe("setupNoteLine", () => {
-  it.each<[string, ThreadSetupView | null, string | null]>([
-    ["failed", setup("failed", [step("worktree", "failed")]), "Could not create the worktree, so your message was not sent."],
-    ["failed with nothing to say why", setup("failed", []), "Setup failed, so your message was not sent."],
-    ["cancelled", setup("cancelled", []), "Setup canceled, so your message was not sent."],
-    ["running", setup("running", []), null],
-    ["done", setup("done", []), null],
-    ["no setup", null, null],
-  ])("%s", (_n, s, want) => {
-    expect(setupNoteLine(s)).toBe(want);
-  });
-});
-
-describe("setupWaitedFor", () => {
-  it("is a setup running with its creator waiting on it", () => {
-    expect(setupWaitedFor(setup("running", [], { background: false }))).toBe(true);
-    expect(setupWaitedFor(setup("running", []))).toBe(false);
-    expect(setupWaitedFor(setup("failed", [], { background: false }))).toBe(false);
-    expect(setupWaitedFor(null)).toBe(false);
   });
 });

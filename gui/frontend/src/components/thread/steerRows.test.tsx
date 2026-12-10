@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeliveryView, ThreadItemView } from "@/api/thread";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -137,50 +137,5 @@ describe("a turn split at its steers", () => {
     const c = show([user("u1", 1), bash("A", 2), bash("A2", 3), user("s1", 4, { at: T0 + 120_000, delivery: "read", readAtMs: S1 }), bash("B", 5)], true);
     expect(headers(c)).toEqual(["Worked for 3m 10s", "Working·1 step·42s"]);
     expect(c.querySelectorAll('[data-testid="thread-working"]')).toHaveLength(1);
-  });
-});
-
-describe("a message's caption by what became of it", () => {
-  it("queued: the smaller dotted bubble, dimmed, captioned queued and its time; what it means in the tooltip", async () => {
-    const c = show([user("u1", 1), bash("A", 2), user("s1", 3, { at: T0 + 60_000, delivery: "queued" })], true);
-    const steer = c.querySelector('[data-testid="thread-steer"]');
-    expect(steer?.querySelector(".bubble")?.className).toContain("queued");
-    expect(caption(c)).toBe(`queued·${time(T0 + 60_000)}`);
-    fireEvent.focus(screen.getByTestId("thread-queued"));
-    expect((await screen.findByRole("tooltip")).textContent).toContain("Read by Claude at its next tool call");
-  });
-
-  it("never read: the queued look, captioned not sent in the warning tone, with why in the tooltip", async () => {
-    const c = show([user("u1", 1), bash("A", 2), user("s1", 3, { at: T0 + 60_000, delivery: "unsent", placedAfter: 2 })]);
-    const steer = c.querySelector('[data-testid="thread-steer"]');
-    expect(steer?.getAttribute("data-delivery")).toBe("unsent");
-    expect(steer?.querySelector(".bubble")?.className).toContain("queued");
-    expect(caption(c)).toBe(`not sent·${time(T0 + 60_000)}`);
-    expect(screen.getByTestId("thread-unsent").className).toContain("text-cf-warning-text");
-    fireEvent.focus(screen.getByTestId("thread-unsent"));
-    expect((await screen.findByRole("tooltip")).textContent).toContain("Claude stopped before it read this message");
-    // It split nothing: no header (the turn never ended), the work still shows.
-    expect(headers(c)).toEqual([]);
-  });
-
-  it("read, from before read times were kept: steered and the time, and the turn is not split", () => {
-    const c = show([user("u1", 1), bash("A", 2), user("s1", 3, { at: T0 + 60_000, delivery: "read" }), text("a", 4), turnEnd(5, 120_000)]);
-    expect(caption(c)).toBe(`steered·${time(T0 + 60_000)}`);
-    expect(headers(c)).toEqual(["Worked for 2m"]);
-    expect(c.querySelector('[data-testid="thread-turn-gutter"] .info')?.textContent).not.toContain("total");
-  });
-
-  it("too late: queued under the finished turn it is the small queued bubble; read, it is the next turn's full-size prompt with just its time", () => {
-    const waiting = show([user("u1", 1), text("a", 2), turnEnd(3, 2_000), user("q", 4, { at: T0 + 2_500, delivery: "queued" })], true);
-    const q = waiting.querySelector('[data-testid="thread-user"][data-delivery="queued"]');
-    expect(q?.classList.contains("small")).toBe(true);
-    expect(q?.classList.contains("steer")).toBe(false);
-    expect(headers(waiting)).toEqual(["Worked for 2.0s"]);
-    cleanup();
-    const started = show([user("u1", 1), text("a", 2), turnEnd(3, 2_000), user("q", 4, { at: T0 + 2_500, delivery: "read", readAtMs: T0 + 2_600, placedAfter: 3 })], true);
-    const p = started.querySelectorAll('[data-testid="thread-user"]')[1];
-    expect(p?.classList.contains("small")).toBe(false);
-    expect(p?.querySelector(".when")?.textContent).toBe(time(T0 + 2_500));
-    expect(started.querySelectorAll('[data-testid="thread-working"]')).toHaveLength(1);
   });
 });

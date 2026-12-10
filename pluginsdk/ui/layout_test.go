@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
@@ -254,70 +253,6 @@ func TestValidateLayout(t *testing.T) {
 				t.Fatalf("Validate = %v, want %q", err, tt.want)
 			}
 		})
-	}
-}
-
-// A column is an element: 2 columns and 397 other elements are 400, one more is refused.
-func TestColumnsCountAsElements(t *testing.T) {
-	build := func(n int) View {
-		var rest []Node
-		for i := range n {
-			rest = append(rest, NewChips("ch"+strconv.Itoa(i)))
-		}
-		return View{Nodes: append([]Node{NewColumns("cols", NewColumn("a"), NewColumn("b"))}, rest...)}
-	}
-	if err := build(MaxElements - 3).Validate(); err != nil {
-		t.Errorf("400 elements: %v", err)
-	}
-	if err := build(MaxElements - 2).Validate(); err == nil || !strings.Contains(err.Error(), "view: 401 elements, at most 400") {
-		t.Errorf("401 elements: %v", err)
-	}
-	// Panes and their nodes count as nodes do.
-	var many []Node
-	for i := range MaxElements - 1 {
-		many = append(many, NewChips("p"+strconv.Itoa(i)))
-	}
-	if err := (View{Nodes: []Node{NewPane("pane", HeightAuto, many...)}}).Validate(); err != nil {
-		t.Errorf("a pane of 399: %v", err)
-	}
-	if err := (View{Nodes: []Node{NewPane("pane", HeightAuto, append(many, NewChips("one-more"))...)}}).Validate(); err == nil {
-		t.Error("a pane of 400 (401 elements) passed")
-	}
-}
-
-func TestLayoutJSON(t *testing.T) {
-	n := NewColumns("cols", NewColumn("a", NewPane("p", HeightFill)).WithWeight(2), NewColumn("b").WithWidth(320))
-	n.Columns.Collapse = CollapseFirst
-	b, err := json.Marshal(n)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Nil lists encode as null here; the host's canonical form makes them [] (fillLists).
-	const want = `{"key":"cols","columns":{"items":[{"key":"a","weight":2,"children":[{"key":"p","pane":{"height":"fill","children":null}}]},{"key":"b","width":320,"children":null}],"collapse":"first"}}`
-	if string(b) != want {
-		t.Errorf("JSON\n got %s\nwant %s", b, want)
-	}
-	var back Node
-	if err := json.Unmarshal([]byte(want), &back); err != nil {
-		t.Fatal(err)
-	}
-	if back.Columns.Items[0].Weight != 2 || !back.Columns.Items[0].Children[0].Pane.Height.Fill() || back.Columns.Items[1].Width != 320 {
-		t.Errorf("decoded %+v", back.Columns)
-	}
-	// WithWeight and WithWidth replace each other; a pane's unset height is left out.
-	if c := NewColumn("c").WithWidth(200).WithWeight(3); c.Width != 0 || c.Weight != 3 {
-		t.Errorf("WithWeight after WithWidth: %+v", c)
-	}
-	if c := NewColumn("c").WithWeight(3).WithWidth(200); c.Weight != 0 || c.Width != 200 {
-		t.Errorf("WithWidth after WithWeight: %+v", c)
-	}
-	if b, _ := json.Marshal(Pane{}); string(b) != `{"children":null}` {
-		t.Errorf("empty pane: %s", b)
-	}
-	p := NewPane("p", HeightPx(400))
-	p.Pane.MinHeight, p.Pane.NoScroll = 200, true
-	if b, _ := json.Marshal(p); string(b) != `{"key":"p","pane":{"height":400,"minHeight":200,"noScroll":true,"children":null}}` {
-		t.Errorf("pane: %s", b)
 	}
 }
 

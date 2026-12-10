@@ -9,7 +9,6 @@ import { openRowThread } from "./shell-threads";
 // (the layer unmounts and mounts again), and the pinning against the real list, the pinned
 // running-threads line and the pill. The clamp, the store and the component's rules are
 // vitest (lib/citation.test.ts pinCite, stores/citeComment.test.ts, cite/CiteLayer.test.tsx).
-// SHOTS=<dir> saves the PR's screenshots, dark and light.
 
 test.beforeEach(async () => {
   await resetMock();
@@ -19,17 +18,6 @@ test.beforeEach(async () => {
 const popover = (page: Page) => page.getByTestId("cite-popover");
 const comment = (page: Page) => page.getByTestId("cite-comment");
 const pinnedQuote = (page: Page) => page.getByTestId("cite-pinned-quote");
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (!dir) return;
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(250);
-    await page.screenshot({ path: `${dir}/${name}-${scheme}.png` });
-  }
-  await page.emulateMedia({ colorScheme: "dark" });
-}
 
 async function hasHighlight(page: Page, name: string): Promise<boolean> {
   return page.evaluate((n) => (globalThis as unknown as { CSS: { highlights?: Map<string, unknown> } }).CSS.highlights?.has(n) ?? false, name);
@@ -48,7 +36,6 @@ test("a comment survives a click into another pane and the thread's tab switched
   await page.getByTestId("cite-button").click();
   await expect(comment(page)).toBeFocused();
   await page.keyboard.type("Compare with");
-  await shot(page, "stays-at-quote");
 
   // Into the other pane's composer, typing there: the popover stays with its text and paint.
   const other = paneOf(page, "p-2").getByTestId("thread-composer").locator('[contenteditable="true"]');
@@ -58,7 +45,6 @@ test("a comment survives a click into another pane and the thread's tab switched
   await expect(popover(page)).toBeVisible();
   await expect(comment(page)).toHaveValue("Compare with");
   expect(await hasHighlight(page, "cf-cite-held")).toBe(true);
-  await shot(page, "stays-other-pane");
 
   // Back in the field, the text goes on; the thread's tab switched away and back shows it again.
   await comment(page).click();
@@ -120,7 +106,6 @@ test("scrolled away, the comment rests under the pinned running-threads line or 
   await expect(page.getByTestId("cite-pinned-arrow")).toHaveAttribute("data-dir", "up");
   await expect(comment(page)).toBeFocused();
   await expect(comment(page)).toHaveValue("Is this still true?");
-  await shot(page, "pinned-top-under-line");
 
   // Far up (the quote leaves at the bottom, its row unmounted): above the pill over the composer.
   await wheelUntil(page, -600, async () => page.getByTestId("thread-timeline").evaluate((el) => (el.querySelector(".scroller") ?? el).scrollTop === 0));
@@ -131,7 +116,6 @@ test("scrolled away, the comment rests under the pinned running-threads line or 
   if (!pill || !bottom) throw new Error("no boxes");
   expect(Math.abs(bottom.y + bottom.height - (pill.y - 8))).toBeLessThan(1.5);
   await expect(page.getByTestId("cite-pinned-arrow")).toHaveAttribute("data-dir", "down");
-  await shot(page, "pinned-bottom-above-pill");
 
   // The line brings the quote back: at the quote again, the line gone, the text and keyboard kept.
   await pinnedQuote(page).click();

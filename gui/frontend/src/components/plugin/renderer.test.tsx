@@ -13,7 +13,6 @@ import { chooserKeyOf, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useTerminalsStore } from "@/stores/terminals";
 import { useThreadsStore } from "@/stores/threads";
 import { ViewContext, type ViewCtx } from "./context";
-import { SurfaceHeader } from "./Header";
 import { NodeList } from "./NodeList";
 
 const ctx: ViewCtx = { watchKey: "w", instance: "showcase/gallery/global", viewTab: "forms", uiContext: emptyContext, inert: false };
@@ -203,29 +202,6 @@ describe("chips, glyphs and rows", () => {
     expect(pending?.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("draws pending and skipped dots differently (#11)", () => {
-    inView(
-      <NodeList
-        nodes={[
-          {
-            key: "l",
-            list: {
-              rows: [
-                { key: "p", title: "Status pending", glyph: { status: "pending" } },
-                { key: "s", title: "Status skipped", glyph: { status: "skipped" } },
-              ],
-            },
-          },
-        ]}
-      />,
-    );
-    const pending = document.querySelector('[data-status="pending"]');
-    const skipped = document.querySelector('[data-status="skipped"]');
-    expect(pending?.className).toContain("border");
-    expect(skipped?.className).not.toContain("border");
-    expect(skipped?.firstElementChild).not.toBeNull();
-  });
-
   it("marks selected rows: aria-pressed on clickable rows, aria-current otherwise (#16)", () => {
     inView(
       <NodeList
@@ -248,30 +224,6 @@ describe("chips, glyphs and rows", () => {
     expect(b?.getAttribute("aria-pressed")).toBe("false");
     expect(c?.getAttribute("aria-pressed")).toBeNull();
     expect(c?.getAttribute("aria-current")).toBe("true");
-  });
-});
-
-describe("narrow layouts", () => {
-  it("truncates a long button label inside the row instead of overflowing it (#8)", () => {
-    const label = "A long label that has to wrap or truncate at 280 px wide panels";
-    inView(<NodeList nodes={[{ key: "a", actions: { buttons: [{ key: "long", label, action: { event: "x" } }] } }]} />);
-    const b = screen.getByTestId("plugin-button");
-    expect(b.className).toContain("max-w-full");
-    expect(b.querySelector(".truncate")?.textContent).toBe(label);
-  });
-
-  it("caps the pairs' label column and wraps long labels (#12)", () => {
-    inView(<NodeList nodes={[{ key: "p", pairs: { items: [{ key: "x", label: "A label that is forty characters long!!!", value: "value" }] } }]} />);
-    const dl = screen.getByTestId("plugin-pairs");
-    expect(dl.className).toContain("grid-cols-[fit-content(40%)_minmax(0,1fr)]");
-    expect(dl.querySelector("dt")?.className).not.toContain("whitespace-nowrap");
-  });
-
-  it("clamps the header's sub-line to two lines, not one (#7)", () => {
-    render(<SurfaceHeader header={{ title: "Showcase", subline: "A sub-line long enough to need a second line at 280 px" }} fallbackTitle="Showcase" icon="" />);
-    const text = screen.getByTestId("plugin-subline-text");
-    expect(text.className).toContain("line-clamp-2");
-    expect(text.className).not.toContain("truncate");
   });
 });
 

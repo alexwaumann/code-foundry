@@ -7,7 +7,7 @@ import { mockPost, mockUrl, openApp, resetMock } from "./fixtures";
  * sheet with the Threads open as row scrolled into view and its dropdown focused, leaving the
  * notice in the bell. The step's rules are Go's (internal/store/settings defaultchange_test.go,
  * internal/daemon default_change_test.go), the mock's control mock/world.test.ts, the jump's
- * retry src/stores/views.test.ts. SHOTS=<dir> saves the PR's screenshots (WebKit, dark and light).
+ * retry src/stores/views.test.ts.
  */
 
 test.beforeEach(async () => {
@@ -35,30 +35,3 @@ test("an existing home's notice: Open settings opens Settings at the Threads ope
   await expect(trigger).toHaveAttribute("data-value", "tabs");
   expect(await notices()).toMatchObject([{ status: "shown" }]);
 });
-
-for (const scheme of ["dark", "light"] as const) {
-  test(`the notice and the default marker screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const dir = shots ?? "";
-    const suffix = scheme === "light" ? "-light" : "";
-    await page.emulateMedia({ colorScheme: scheme });
-    await openApp(page);
-    await mockPost("install?state=existing");
-    await page.getByTestId("notification-bell").click();
-    const popover = page.getByTestId("notification-popover");
-    await expect(card(page)).toBeVisible();
-    await page.mouse.move(640, 700);
-    await page.waitForTimeout(400);
-    await popover.screenshot({ path: `${dir}/notice-in-bell${suffix}.png` });
-    await card(page).getByTestId("notification-action").filter({ hasText: "Open settings" }).click();
-    const trigger = page.locator('[data-setting="layout.threads_open_as"]').getByRole("combobox");
-    await expect(trigger).toBeFocused();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${dir}/open-settings-row${suffix}.png` });
-    await trigger.click();
-    await expect(page.getByRole("option", { name: /^Panes \(default\)/ })).toBeVisible();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${dir}/threads-open-as-default-marker${suffix}.png` });
-  });
-}

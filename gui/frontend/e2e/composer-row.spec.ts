@@ -8,8 +8,7 @@ import { openRowThread } from "./shell-threads";
  * are src/components/thread/ComposerRow.test.tsx's and WaitingPanel.test.tsx's, the shortening
  * rule src/lib/composerPill.test.ts's; this keeps what needs a browser: nothing moves when the
  * pill comes and goes (the row 36px either way, the pill 8px above the composer card), the panel opens over the conversation, the list arrives over the
- * thread's stream, and all four segments fit a 480px pane. Set SHOTS=<dir> to save
- * screenshots (WebKit, dark and light).
+ * thread's stream, and all four segments fit a 480px pane.
  */
 
 const pill = (page: Page) => page.getByTestId("composer-pill");
@@ -177,100 +176,5 @@ for (const width of [480, 640]) {
     for (const id of ["pill-working", "pill-snooze", "pill-waiting", "thread-jump-bottom"]) await expect(page.getByTestId(id)).toBeVisible();
     await expect.poll(() => fits(page)).toMatchObject({ overflow: 0, inside: true });
     await expect(page.getByTestId("thread-jump-bottom")).toHaveText("Jump to bottom");
-  });
-}
-
-/** SHOTS=<dir>: the row in each state, WebKit, 1280x800 at 2x, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`composer row shots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
-    const shot = async (page: Page, name: string) => {
-      await page.mouse.move(640, 200);
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: `${String(process.env.SHOTS)}/row-${name}-${scheme}.png` });
-    };
-    test.beforeEach(({ browserName }) => {
-      test.skip(!process.env.SHOTS || browserName !== "webkit", "SHOTS=<dir> with WebKit only");
-    });
-
-    test("empty", async ({ page }) => {
-      await mockPost("thread?state=idle");
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      await expect(page.getByTestId("composer-row")).toBeVisible();
-      await shot(page, "empty");
-    });
-
-    test("working", async ({ page }) => {
-      await mockPost("thread?state=streaming");
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      await expect(page.getByTestId("pill-working")).toBeVisible();
-      await shot(page, "working");
-    });
-
-    test("working, scrolled up", async ({ page }) => {
-      await mockPost("thread?state=streaming");
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      await expect(page.getByTestId("pill-working")).toBeVisible();
-      await scrollUp(page);
-      await shot(page, "working-jump");
-    });
-
-    test("working and waiting", async ({ page }) => {
-      await mockPost("thread?state=streaming");
-      await mockPost("thread/wakes?id=s-r1");
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      await expect(page.getByTestId("pill-waiting")).toBeVisible();
-      await shot(page, "working-waiting");
-    });
-
-    test("idle waiting, closed and opened", async ({ page }) => {
-      await openWaiting(page);
-      await shot(page, "waiting");
-      await page.getByTestId("pill-waiting").click();
-      await expect(page.getByTestId("waiting-row")).toHaveCount(6);
-      await shot(page, "waiting-open");
-    });
-
-    test("snoozed, closed and opened", async ({ page }) => {
-      await mockPost("thread?state=idle");
-      await mockPost("thread/snooze?id=s-r1&until=2h&live=1");
-      await openApp(page);
-      await page.getByTestId("snoozed-header").click();
-      await row(page, "s:s-r1").click();
-      await page.getByTestId("snoozed-header").click();
-      await expect(page.getByTestId("pill-snooze")).toBeVisible();
-      await shot(page, "snoozed");
-      await page.getByTestId("pill-snooze").click();
-      await expect(page.getByTestId("snooze-menu")).toBeVisible();
-      await shot(page, "snoozed-open");
-    });
-
-    test("snooze ended, closed and opened", async ({ page }) => {
-      await mockPost("thread?state=idle");
-      await mockPost("thread/snooze?id=s-r1&until=2m");
-      await mockPost("thread/wake?id=s-r1");
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      await expect(page.getByTestId("pill-snooze")).toHaveAttribute("data-kind", "woken");
-      await shot(page, "snooze-ended");
-      await page.getByTestId("pill-snooze").click();
-      await expect(page.getByTestId("snooze-menu")).toBeVisible();
-      await shot(page, "snooze-ended-open");
-    });
-
-    test("all four at 640px and 480px", async ({ page }) => {
-      await openAllButJump(page);
-      await scrollUp(page);
-      const extra = await page.evaluate(() => window.innerWidth - (document.querySelector('[data-testid="thread-pane"]')?.getBoundingClientRect().width ?? 0));
-      for (const width of [640, 480]) {
-        await page.setViewportSize({ width: Math.round(width + extra), height: 800 });
-        await expect.poll(() => fits(page)).toMatchObject({ overflow: 0, inside: true });
-        await shot(page, `all-${String(width)}`);
-      }
-    });
   });
 }

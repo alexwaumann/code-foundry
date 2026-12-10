@@ -8,7 +8,6 @@ import { openThread } from "./shell";
  * scrubber seeks, a file WebKit cannot decode says so, the player's keys leave the window's
  * chords alone, and closing the tab lets go of the stream. Formatting, the state machine, the
  * re-grant and the controls shown are vitest's (src/components/files/previews/media/).
- * SHOTS=<dir> also saves the PR's screenshots.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");
@@ -95,62 +94,4 @@ test("a file WebKit cannot decode says so, with Open in Finder; no black box", a
   await expect(state).toContainText("This video format cannot be played here");
   await expect(state.getByRole("button", { name: "Open in Finder" })).toBeVisible();
   await expect(file(page).getByTestId("media-controls")).toHaveCount(0);
-});
-
-const shots = process.env.SHOTS;
-
-test("media player screenshots", async ({ page }) => {
-  test.skip(!shots, "SHOTS not set");
-  await page.setViewportSize({ width: 1400, height: 900 });
-  const shot = async (name: string, prepare?: () => Promise<void>) => {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await prepare?.();
-      await page.waitForTimeout(250);
-      await page.getByTestId("shell-pane").filter({ has: file(page) }).screenshot({ path: `${shots ?? ""}/${name}-${scheme}.png` });
-    }
-  };
-  await openFile(page, "docs/media/clip.mp4");
-  await expect(player(page).getByTestId("media-duration")).toHaveText("0:03");
-  const scrubTo = async (fraction: number) => {
-    const bar = await player(page).getByTestId("media-scrubber").boundingBox();
-    if (!bar) throw new Error("no scrubber");
-    await page.mouse.click(bar.x + bar.width * fraction, bar.y + bar.height / 2);
-  };
-  await scrubTo(0.4);
-  await expect(player(page).getByTestId("media-time")).toHaveText("0:01");
-  await page.mouse.move(0, 0);
-  await shot("video-paused");
-
-  // Playing at half speed (6 s of clip), with the speed menu open.
-  await page.evaluate(`__cfModule("/src/stores/mediaPlayer.ts").then((m) => m.setPlaybackRate(0.5))`);
-  await shot("video-playing-speed", async () => {
-    // From near the start, so the clip is still playing for the shot; the menu stays open across both.
-    await page.evaluate(() => {
-      const el = document.querySelector<HTMLMediaElement>('[data-testid="media-element"]');
-      if (!el) return;
-      el.currentTime = 0.3;
-      void el.play();
-    });
-    await expect(player(page)).toHaveAttribute("data-playing", "true");
-    if (!(await page.getByTestId("media-speed-menu").isVisible())) await player(page).getByTestId("media-speed").click();
-    await expect(page.getByTestId("media-speed-menu")).toBeVisible();
-  });
-  await page.keyboard.press("Escape");
-  await page.evaluate(`__cfModule("/src/stores/mediaPlayer.ts").then((m) => m.setPlaybackRate(1))`);
-
-  await shot("volume-open", async () => {
-    await player(page).getByTestId("media-mute").hover();
-  });
-  await page.mouse.move(0, 0);
-
-  await openFile(page, "docs/media/tone.m4a");
-  await expect(player(page).getByTestId("media-duration")).toHaveText("0:02");
-  await scrubTo(0.3);
-  await page.mouse.move(0, 0);
-  await shot("audio");
-
-  await openFile(page, "docs/media/broken.webm");
-  await expect(file(page).getByTestId("file-media-unplayable")).toBeVisible();
-  await shot("cannot-play");
 });

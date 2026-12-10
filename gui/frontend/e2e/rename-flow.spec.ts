@@ -116,21 +116,3 @@ test("Rename from a child thread's header menu: the palette's name prompt keeps 
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await invocations()).at(-1)).toMatchObject({ name: "thread.rename", args: { name: "Child renamed" }, context: { activeThreadId: "s-l-child" } });
 });
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit, 1280x800, dark and light: cmd+R on the open thread scrolled out of the list, then typing. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("rename on a row scrolled out of the list", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      await openScrolledAway(page);
-      await page.keyboard.press("Meta+r");
-      await frames(page);
-      await frames(page);
-      await page.keyboard.type("Resize race");
-      await frames(page);
-      await page.screenshot({ path: `${shots ?? ""}/rename-offscreen-${process.env.SHOTS_TAG ?? "after"}-${scheme}.png` });
-    });
-  });
-}

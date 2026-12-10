@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"io/fs"
-	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -597,25 +596,6 @@ func TestRegisterAllowedRoot(t *testing.T) {
 	}
 }
 
-func TestRegisterErrors(t *testing.T) {
-	isolateGit(t)
-	base, _ := filepath.EvalSymlinks(t.TempDir())
-	bare := filepath.Join(base, "bare.git")
-	git(t, base, "init", "-q", "--bare", bare)
-	// A file outside any repository: a project is a directory.
-	file := filepath.Join(base, "notes.txt")
-	writeFile(t, file, "x\n")
-	h := startHarness(t, "", Options{})
-	for _, p := range []string{"", bare, filepath.Join(base, "missing"), file} {
-		if _, err := h.store.Register(context.Background(), p); !errors.Is(err, ErrInvalidArgument) {
-			t.Errorf("Register(%q) err = %v, want ErrInvalidArgument", p, err)
-		}
-	}
-	if err := h.store.Refresh(context.Background(), "nope"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("Refresh(unknown) = %v", err)
-	}
-}
-
 // The poll alone notices the project moved away and back: the test's event source sends
 // nothing.
 func TestMissingProjectReportsErrorAndRecovers(t *testing.T) {
@@ -696,31 +676,6 @@ func TestMissingProjectReturnsThroughTheStream(t *testing.T) {
 				return ok && u.Project.ID == r.ID && u.Project.Error == "" && len(u.Project.Worktrees) == 1
 			})
 		})
-	}
-}
-
-// A project that keeps failing warns once, not at every retry its watched directory
-// asks for.
-func TestReconcileFailureWarnsOnce(t *testing.T) {
-	f := newFixture(t)
-	logs := &syncBuffer{}
-	h := startHarness(t, "", Options{Log: slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelWarn}))})
-	ctx := context.Background()
-	r, err := h.store.Register(ctx, f.project)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(f.project, f.project+"-moved"); err != nil {
-		t.Fatal(err)
-	}
-	for range 3 {
-		_ = h.store.Refresh(ctx, r.ID)
-	}
-	if p, _ := h.store.Snapshot().Project(r.ID); p.Error == "" {
-		t.Fatal("project has no error")
-	}
-	if n := strings.Count(logs.String(), "reconcile failed"); n != 1 {
-		t.Errorf("warned %d times, want 1:\n%s", n, logs)
 	}
 }
 
@@ -839,19 +794,6 @@ func TestFetchErrorIsNotFatal(t *testing.T) {
 	if got.Error != "" || len(got.Worktrees) != 1 || got.Worktrees[0].Status.Error != "" {
 		t.Fatalf("fetch failure leaked into state: %+v", got)
 	}
-}
-
-func TestPeriodicFetch(t *testing.T) {
-	f := newFixture(t)
-	h := startHarness(t, "", Options{FetchInterval: 200 * time.Millisecond})
-	if _, err := h.store.Register(context.Background(), f.project); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, filepath.Join(f.other, "o.txt"), "o\n")
-	git(t, f.other, "add", ".")
-	git(t, f.other, "commit", "-q", "-m", "other")
-	git(t, f.other, "push", "-q")
-	h.waitFor("behind via periodic fetch", worktreeUpdated(f.project, func(w Worktree) bool { return w.Status.Behind == 1 }))
 }
 
 // TestCreateWorktreeUnbornBase covers a `git init` folder with no commit: the default

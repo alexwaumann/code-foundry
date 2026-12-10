@@ -79,56 +79,6 @@ test("Edit puts the prompt back after the draft and focuses it; sending clears t
 
 // A turn that ends in error before any text, and any message sent clearing it: unit-tested in
 // src/components/thread/ThreadComposerSend.test.tsx.
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit, 1280x800, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.setViewportSize({ width: 1280, height: 800 });
-    // Claude did not start: the message is not sent, with Re-send and Cancel, and no notice.
-    await openThread(page, "crashed", scheme);
-    await expect(page.getByTestId("thread-pane").locator('[data-delivery="unsent"]')).toBeVisible();
-    await expect(note(page)).toHaveCount(0);
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: `${String(shots)}/did-not-start-${scheme}.png` });
-    // The turn-error wording on a thread that has replied before.
-    await resetMock();
-    await openThread(page, "idle", scheme);
-    await sendIntoFailedTurn(page);
-    await page.mouse.move(0, 0);
-    await page.getByTestId("thread-composer").screenshot({ path: `${String(shots)}/composer-request-failed-${scheme}.png` });
-  });
-}
-
-// Claude Code's API failures (docs/notes/api-error-reply-flag.md): a synthetic assistant text
-// with the error wording (api_error set by the daemon) in place of a reply.
-const API_FAILED = "The request failed (invalid API key), so your message was not sent.";
-
-/** Sends "Run the tests" with the mock's next turn ending in Claude Code's API-error text. */
-async function sendIntoAPIError(page: Page): Promise<void> {
-  await mockPost("thread/api-error");
-  await threadPrompt(page).click();
-  await page.keyboard.type("Run the tests");
-  await page.keyboard.press("Enter");
-}
-
 // An API error in place of a reply: the notice and Send again in src/components/thread/ThreadComposerSend.test.tsx; the
 // red error row with no answer and no Copy reply in src/components/thread/rows.test.tsx.
-
 // The reason's first line without Claude Code's prefix, and Edit with no draft: unit-tested in src/lib/failedPrompt.test.ts
-
-/** SHOTS=<dir>: the API-error screenshots, WebKit, 1280x800, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`api error screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await openThread(page, "idle", scheme);
-    await sendIntoAPIError(page);
-    await expect(note(page).getByTestId("thread-failed-reason")).toHaveText(API_FAILED);
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: `${String(shots)}/api-error-${scheme}.png` });
-    await page.getByTestId("thread-composer").screenshot({ path: `${String(shots)}/composer-api-error-${scheme}.png` });
-  });
-}

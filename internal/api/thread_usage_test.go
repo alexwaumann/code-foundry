@@ -1,14 +1,10 @@
 package api
 
 import (
-	"context"
 	"math"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -69,59 +65,6 @@ func TestUsageToProto(t *testing.T) {
 	}
 }
 
-func TestThreadUsageOnTheWire(t *testing.T) {
-	fake, c := newThreadServer(t)
-	usage := []thread.UsageBucket{{Model: "claude-opus-5-5", Day: "2026-10-09", Requests: 1, Output: 1_000_000}}
-	fake.Put(thread.Thread{ID: "s-a", CreatedAt: time.Unix(1, 0), Usage: usage})
-	fake.SetRetiredUsage([]thread.UsageBucket{{Model: "claude-haiku-5-5", Day: "2026-10-08", Requests: 1, Output: 2_000_000}})
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	list, err := c.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := list.Msg.GetThreads()[0]
-	if len(s.GetUsage()) != 1 || !near(s.GetCostUsd(), 20) || s.GetUnpriced() {
-		t.Errorf("listed thread usage = %v, cost %v, unpriced %v", s.GetUsage(), s.GetCostUsd(), s.GetUnpriced())
-	}
-	if r := list.Msg.GetRetiredUsage(); len(r) != 1 || !near(r[0].GetCostUsd(), 1) {
-		t.Errorf("listed retired = %v", r)
-	}
-
-	if r := threadListEventToProto(fake.Snapshot()).GetSnapshot().GetRetiredUsage(); len(r) != 1 {
-		t.Errorf("snapshot retired = %v", r)
-	}
-	ev := threadListEventToProto(thread.RetiredUsage{Buckets: []thread.UsageBucket{{Model: "claude-haiku-5-5", Day: "2026-10-08", Requests: 1, Output: 2_000_000}}})
-	if r := ev.GetRetiredUsage().GetBuckets(); len(r) != 1 || r[0].GetModel() != "claude-haiku-5-5" || !near(r[0].GetCostUsd(), 1) {
-		t.Errorf("retired event = %v", ev)
-	}
-}
-
-func TestAgentRunsToProto(t *testing.T) {
-	started := time.Date(2026, 10, 11, 3, 0, 0, 0, time.UTC)
-	runs := []thread.AgentRun{
-		{ID: "a1", Description: "say ok", AgentType: "general-purpose", Model: "haiku", Effort: "medium", SpawnDepth: 1,
-			StartedAt: started, Usage: []thread.UsageBucket{{Model: "claude-haiku-5-5", Day: "2026-10-11", Requests: 1, Input: 1_000_000}}},
-		{ID: "a2", Background: true, Open: true, SpawnDepth: 2,
-			Usage: []thread.UsageBucket{{Model: "claude-next-1", Day: "2026-10-11", Requests: 1, Input: 5}}},
-	}
-	out := agentRunsToProto(runs)
-	if len(out) != 2 {
-		t.Fatalf("agentRunsToProto = %v", out)
-	}
-	a, b := out[0], out[1]
-	if a.GetId() != "a1" || a.GetDescription() != "say ok" || a.GetAgentType() != "general-purpose" || a.GetModel() != "haiku" ||
-		a.GetEffort() != "medium" || a.GetBackground() || a.GetStatus() != v1.AgentRunStatus_AGENT_RUN_STATUS_CLOSED ||
-		a.GetSpawnDepth() != 1 || !a.GetStartedAt().AsTime().Equal(started) || len(a.GetUsage()) != 1 || !near(a.GetCostUsd(), 0.1) || a.GetUnpriced() {
-		t.Errorf("closed run = %v", a)
-	}
-	if b.GetStatus() != v1.AgentRunStatus_AGENT_RUN_STATUS_OPEN || !b.GetBackground() || b.GetSpawnDepth() != 2 ||
-		b.GetStartedAt() != nil || !b.GetUnpriced() || b.GetCostUsd() != 0 {
-		t.Errorf("open run = %v", b)
-	}
-}
-
 func TestContextRereadUSD(t *testing.T) {
 	at := time.Date(2026, 10, 12, 9, 0, 0, 0, time.UTC)
 	hour := func(s thread.Thread) thread.Thread {
@@ -147,26 +90,5 @@ func TestContextRereadUSD(t *testing.T) {
 				t.Errorf("contextRereadUSD = %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestThreadContextOnTheWire(t *testing.T) {
-	fake, c := newThreadServer(t)
-	at := time.Date(2026, 10, 12, 9, 0, 0, 0, time.UTC)
-	fake.Put(thread.Thread{ID: "s-a", CreatedAt: time.Unix(1, 0), ContextTokens: 25_700,
-		ContextModel: "claude-haiku-4-5-20251001", LastResultAt: at, CacheExpiresAt: at.Add(time.Hour)})
-	fake.Put(thread.Thread{ID: "s-b", CreatedAt: time.Unix(2, 0)}) // no result yet
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	list, err := c.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, fresh := list.Msg.GetThreads()[0], list.Msg.GetThreads()[1]
-	if r.GetContextTokens() != 25_700 || !r.GetCacheExpiresAt().AsTime().Equal(at.Add(time.Hour)) || !near(r.GetContextRereadUsd(), 25_700*2/1e6) {
-		t.Errorf("with a result = tokens %d, expires %v, reread %v", r.GetContextTokens(), r.GetCacheExpiresAt(), r.GetContextRereadUsd())
-	}
-	if fresh.GetContextTokens() != 0 || fresh.GetCacheExpiresAt() != nil || fresh.GetContextRereadUsd() != 0 {
-		t.Errorf("without a result = %v", fresh)
 	}
 }

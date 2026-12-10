@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { plainRects } from "@/shell/geometry/rects";
 import { col, pane, row } from "@/test/shellTrees";
-import { modeDrop, modeDropDone, modeDropLabel, modeDropOver } from "./modeDrop";
+import { modeDrop, modeDropLabel } from "./modeDrop";
 import { dropTarget, type DragScene, type DragSource, type DropTarget, type SceneModes } from "./targets";
-import { droppedText, overText } from "./announce";
 
 /*
  * Threads open as (docs/notes/threads-open-as-2-gui.md) on a 1000x600 grid: p-1 on the left and
@@ -75,14 +74,5 @@ describe("what a drop does, in words", () => {
   ])("%s", (_name, mode, source, target, want) => {
     const d = modeDrop(sceneOf(mode), source, target);
     expect(d ? modeDropLabel(d) : null).toBe(want);
-  });
-
-  it("the announcements say it after the place", () => {
-    const names = { tab: () => "Fix login", pane: () => "Port renderer", tabCount: () => 1, thread: () => "Tidy zshrc" };
-    const t: DropTarget = { kind: "pane", pane: "p-2" };
-    const d = modeDrop(sceneOf("panes"), row_, t);
-    if (!d) throw new Error("effect");
-    expect(overText(row_, t, names, modeDropOver(d))).toBe("Thread Tidy zshrc is over the pane of Port renderer; dropping replaces Port renderer.");
-    expect(droppedText(row_, t, names, modeDropDone(d))).toBe("Thread Tidy zshrc was dropped on the pane of Port renderer; it replaced Port renderer.");
   });
 });

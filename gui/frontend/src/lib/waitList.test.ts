@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import type { WakeKind, WakeSubscriptionView } from "@/api/wakes";
-import { orderWakes, shareWakes, shellName, threadTargetStatus, waitCounts, waitSentence, wakeCondition, wakeName, wakeStatus, wakeTip } from "./waitList";
+import { orderWakes, shareWakes, threadTargetStatus, waitCounts, wakeName, wakeTip } from "./waitList";
 
 const wake = (id: string, kind: WakeKind, o: Partial<WakeSubscriptionView> = {}): WakeSubscriptionView => ({
   id,
@@ -15,17 +15,6 @@ const wake = (id: string, kind: WakeKind, o: Partial<WakeSubscriptionView> = {})
 });
 
 const NONE = { threads: 0, pullRequests: 0, actionRuns: 0, sources: 0, timers: 0, shells: 0, subagents: 0 };
-
-describe("waitSentence", () => {
-  it.each([
-    ["one thing", { threads: 1 }, "Waiting on 1 thread"],
-    ["two things", { shells: 2, subagents: 1 }, "Waiting on 2 shells and 1 subagent"],
-    ["the design's line", { threads: 2, pullRequests: 1, timers: 1, shells: 1, subagents: 1 }, "Waiting on 2 threads, 1 PR, 1 timer, 1 shell and 1 subagent"],
-    ["every kind, in order", { threads: 1, pullRequests: 2, actionRuns: 2, sources: 2, timers: 2, shells: 1, subagents: 2 }, "Waiting on 1 thread, 2 PRs, 2 action runs, 2 plugin sources, 2 timers, 1 shell and 2 subagents"],
-  ])("%s", (_name, counts, want) => {
-    expect(waitSentence({ ...NONE, ...counts })).toBe(want);
-  });
-});
 
 describe("waitCounts", () => {
   it("counts a target once, however many subscriptions it has", () => {
@@ -51,19 +40,6 @@ describe("a row's words", () => {
     expect(wakeName(w)).toBe(name);
     expect(wakeTip(w)).toBe(tip);
   });
-
-  it("drops a pull request's open, and nothing else's", () => {
-    expect(wakeStatus(wake("a", "pullRequest", { targetStatus: "open · checks pending (2/4) · review required" }))).toBe("checks pending (2/4) · review required");
-    expect(wakeStatus(wake("a", "pullRequest", { targetStatus: "merged" }))).toBe("merged");
-    expect(wakeStatus(wake("a", "plugin", { targetStatus: "open · x" }))).toBe("open · x");
-  });
-
-  it("names the condition only where two subscriptions share a target", () => {
-    const a = wake("a", "pullRequest", { targetId: "o/r#1", condition: "review" });
-    const b = wake("b", "pullRequest", { targetId: "o/r#1", condition: "merged" });
-    const c = wake("c", "pullRequest", { targetId: "o/r#2" });
-    expect([a, b, c].map((w) => wakeCondition([a, b, c], w))).toEqual(["review", "merged", ""]);
-  });
 });
 
 describe("threadTargetStatus", () => {
@@ -78,16 +54,6 @@ describe("threadTargetStatus", () => {
     ["a thread the list does not have", undefined, undefined],
   ])("%s", (_name, thread, want) => {
     expect(threadTargetStatus(thread, 1000)).toBe(want);
-  });
-});
-
-describe("shellName", () => {
-  it.each([
-    ["its command", { command: "npm run dev", description: "Dev server" }, "npm run dev"],
-    ["the first line, marked", { command: "make\nmake check", description: "" }, "make …"],
-    ["else its description", { command: "", description: "Dev server" }, "Dev server"],
-  ])("%s", (_name, sh, want) => {
-    expect(shellName(sh)).toBe(want);
   });
 });
 

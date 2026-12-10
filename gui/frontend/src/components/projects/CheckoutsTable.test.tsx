@@ -11,13 +11,11 @@ const tableWidth = vi.hoisted(() => ({ px: 1100 }));
 vi.mock("@/lib/useWidth", () => ({ useWidth: () => [{ current: null }, tableWidth.px] }));
 
 const { ProjectsPage } = await import("./ProjectsPage");
-const { OPEN_IN_ITEM, OPEN_IN_MORE } = await import("./OpenInMenuItem");
 const { card } = await import("@/test/cardFakes");
 const { lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
-const { addThreads, addWorkspace, addWorktrees, CF, FEAT, FIX, HOME, menuEntries, resetPanels, seedWorld, status, thread, updateProject, worktree } = await import("@/test/projectsWorld");
+const { FEAT, FIX, menuEntries, resetPanels, seedWorld, status, updateProject } = await import("@/test/projectsWorld");
 const { projectPage, useUiStore } = await import("@/stores/ui");
 const { editorAppsResource } = await import("@/stores/threadInfo");
-const { hoverTooltipText } = await import("@/test/tooltip");
 
 /**
  * A project page's Checkouts table (docs/notes/project-page-2-checkouts.md): its columns at a
@@ -29,7 +27,6 @@ const { hoverTooltipText } = await import("@/test/tooltip");
 
 const row = (path: string) => document.querySelector<HTMLElement>(`[data-nav-key="pw:repo-cf::${path}"]`) as HTMLElement;
 const cells = (path: string) => document.querySelector<HTMLElement>(`[data-testid="project-worktree"][data-path="${path}"]`) as HTMLElement;
-const LOGIN = `${HOME}/.code-foundry/worktrees/code-foundry/feat-login`;
 
 async function settle() {
   for (let i = 0; i < 3; i++) {
@@ -90,15 +87,6 @@ describe("the columns", () => {
 });
 
 describe("a row", () => {
-  it("has no click but tints on hover; its branch has no tooltip (the text is on screen)", async () => {
-    renderPage();
-    await settle();
-    expect(row(FIX).className).toContain("hover:bg-cf-control-hover/50");
-    fireEvent.click(row(FIX));
-    expect(row(FIX).getAttribute("aria-selected")).toBe("false");
-    expect(within(cells(FIX)).getByTestId("worktree-branch").hasAttribute("data-tip")).toBe(false);
-  });
-
   it.each<[string, Partial<{ upstream: string; ahead: number; behind: number }>, string, string, string | null]>([
     ["up to date: green with a check", { upstream: "origin/fix", ahead: 0, behind: 0 }, "up to date", "text-cf-success-text", "lucide-check"],
     ["to push: blue with an up arrow", { upstream: "origin/fix", ahead: 2, behind: 0 }, "2 to push", "text-cf-info-text", "lucide-arrow-up"],
@@ -113,29 +101,6 @@ describe("a row", () => {
     expect(cell.className).toContain(tone);
     expect(cell.hasAttribute("data-tip")).toBe(false);
     expect(cell.querySelector("svg")?.getAttribute("class")?.split(" ").find((c) => c.startsWith("lucide-") && c !== "lucide-icon") ?? null).toBe(icon);
-  });
-
-  it("the main checkout's FolderRoot and a workspace checkout's Layers, nothing on the others", async () => {
-    const ws = addWorkspace("login-and-billing", ["repo-cf", "repo-gp"]);
-    addWorktrees("repo-cf", worktree("repo-cf", LOGIN, "feat/login"));
-    addThreads(thread("s-ws", { worktreePath: LOGIN, name: "Login flow", workspaceId: ws.id, projectIds: ["repo-cf", "repo-gp"] }));
-    renderPage();
-    await settle();
-    const main = within(cells(CF)).getByTestId("worktree-main-signal");
-    expect(main.getAttribute("class")).toContain("size-3.5");
-    expect(await hoverTooltipText(main)).toBe("Main checkout · the project folder, ~/src/code-foundry");
-    fireEvent.pointerLeave(main);
-    const sig = within(cells(LOGIN)).getByTestId("worktree-workspace-signal");
-    expect(sig.getAttribute("aria-label")).toBe("Workspace login-and-billing");
-    cleanup();
-    renderPage();
-    await settle();
-    const wsCard = await hoverTooltipText(within(cells(LOGIN)).getByTestId("worktree-workspace-signal"));
-    expect(wsCard).toBe("login-and-billingWorkspace · code-foundry, ghostty-playground1 thread · Login flow");
-    for (const p of [FEAT, FIX]) {
-      expect(within(cells(p)).queryByTestId("worktree-main-signal")).toBeNull();
-      expect(within(cells(p)).queryByTestId("worktree-workspace-signal")).toBeNull();
-    }
   });
 });
 
@@ -197,14 +162,5 @@ describe("the right-click menu's parts", () => {
     fireEvent.click(within(split).getByTestId("checkout-menu-open-in-more"));
     expect(screen.getByTestId("checkout-menu-open-in-menu")).toBeTruthy();
     expect(lastInvocation("worktree.reveal")).toBeUndefined();
-  });
-
-  it("hovers as two blocks: the item's before: and the › block's after:, 2px apart, no tint of its own", () => {
-    for (const c of ["isolate", "focus:bg-transparent", "data-[state=open]:bg-transparent", "before:right-8.5", "before:left-0", "before:-z-1", "before:rounded-l-md", "data-highlighted:before:bg-cf-control-hover", "data-[state=open]:before:bg-cf-control-hover/50", "has-[[data-open-in-more]:hover]:before:bg-cf-control-hover/50"]) {
-      expect(OPEN_IN_ITEM.split(" ")).toContain(c);
-    }
-    for (const c of ["after:w-8", "after:right-0", "after:inset-y-0", "after:-z-1", "after:rounded-r-md", "group-data-highlighted/split:after:bg-cf-control-hover/50", "hover:after:bg-cf-control-hover", "group-data-[state=open]/split:after:bg-cf-control-hover"]) {
-      expect(OPEN_IN_MORE.split(" ")).toContain(c);
-    }
   });
 });

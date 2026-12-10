@@ -6,11 +6,7 @@ import { mockPost, openApp, resetMock, row } from "./fixtures";
  * what only a real browser shows, the compiled shimmer on a running row's label (and on the
  * live header's "Working") and that it keeps playing under prefers-reduced-motion. Which rows
  * get the running look, and that no spinner renders, is vitest's (rows.test.tsx, agentRows.test.tsx).
- * SHOTS=<dir> saves the PR's screenshots: the strip row, a parallel batch of running tools and
- * running Agent rows, dark and light.
  */
-
-const shots = process.env.SHOTS;
 
 test.beforeEach(async () => {
   await resetMock();
@@ -63,40 +59,3 @@ test("under prefers-reduced-motion a running row's label still shimmers, and so 
   const working = page.getByTestId("thread-working").locator('.shimmer[data-shimmer="head"]');
   await expect.poll(() => animations(working)).toEqual([{ name: "cf-shimmer", duration: 2000, iterations: Infinity, state: "running" }]);
 });
-
-async function clipAround(page: Page, target: Locator, name: string, pad = { x: 12, y: 8, width: 640 }): Promise<void> {
-  const box = await target.boundingBox();
-  if (!box) throw new Error(`${name}: no box`);
-  await page.screenshot({ path: `${shots ?? ""}/${name}.png`, clip: { x: Math.max(0, box.x - pad.x), y: Math.max(0, box.y - pad.y), width: Math.max(box.width, pad.width) + 2 * pad.x, height: box.height + 2 * pad.y }, scale: "device" });
-}
-
-for (const scheme of ["dark", "light"] as const) {
-  test(`running rows screenshots (${scheme})`, async ({ page }, info) => {
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await openRunning(page, ["go test ./internal/store/pr/...", "ruff check .", "mypy sorts/"]);
-    await page.mouse.move(1270, 890);
-    // 1 · the collapsed strip row: the latest step running under the Working pill.
-    const strip = page.locator('[data-testid="thread-strip-row"][data-running="true"]');
-    await strip.scrollIntoViewIfNeeded();
-    await clipAround(page, strip, `strip-row-${scheme}`, { x: 16, y: 40, width: 640 });
-    // 2 · the strip open: three tools running in parallel.
-    await strip.click();
-    await page.mouse.move(1270, 890);
-    const open = page.locator('[data-testid="thread-strip"][data-open]').last();
-    await expect(open.locator('[data-running="true"]')).toHaveCount(3);
-    await clipAround(page, open, `tool-rows-${scheme}`);
-    // 3 · background Agent runs among finished ones, the turn unfolded.
-    await mockPost("thread?state=agents");
-    await page.getByRole("button", { name: /Show this turn/ }).first().click();
-    await page.mouse.move(1270, 890);
-    await expect(page.locator('[data-tool="Agent"] [data-running="true"]')).toHaveCount(2);
-    const boxes = (await Promise.all((await page.locator("[data-tool]").all()).map((l) => l.boundingBox()))).filter((b) => b !== null);
-    const top = Math.min(...boxes.map((b) => b.y));
-    const bottom = Math.max(...boxes.map((b) => b.y + b.height));
-    const left = Math.min(...boxes.map((b) => b.x));
-    const width = Math.max(...boxes.map((b) => b.width));
-    await page.screenshot({ path: `${shots ?? ""}/agent-rows-${scheme}.png`, clip: { x: left - 12, y: top - 8, width: width + 24, height: bottom - top + 16 }, scale: "device" });
-  });
-}

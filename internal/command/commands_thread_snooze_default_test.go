@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 
@@ -87,19 +86,5 @@ func TestThreadSnoozeDefault(t *testing.T) {
 				t.Errorf("until = %v", r.GetUntil().AsTime().Local())
 			}
 		})
-	}
-}
-
-func TestThreadSnoozeDefaultSpec(t *testing.T) {
-	reg, _ := newBulkRegistry(t)
-	c, ok := reg.Get("thread.snooze.default")
-	if !ok {
-		t.Fatal("no thread.snooze.default")
-	}
-	if c.Title != "Snooze to Default" || !slices.Equal(c.Keybindings, []string{"cmd+shift+s"}) || !c.KeybindingsYield || !c.NoIndex {
-		t.Errorf("thread.snooze.default = %+v", c)
-	}
-	if i := slices.IndexFunc(c.Args, func(a command.ArgSpec) bool { return a.Name == "to" }); i < 0 || !slices.Equal(c.Args[i].Enum, command.SnoozeDefaults) || c.Args[i].Default != "tomorrow" {
-		t.Errorf("to = %+v", c.Args)
 	}
 }

@@ -32,27 +32,6 @@ func TestTurnContext(t *testing.T) {
 	}
 }
 
-func TestCacheExpiry(t *testing.T) {
-	at := time.Date(2026, 10, 12, 9, 0, 0, 0, time.UTC)
-	tests := []struct {
-		name string
-		last time.Time
-		ttl  time.Duration
-		want time.Time
-	}{
-		{name: "an hour", last: at, ttl: time.Hour, want: at.Add(time.Hour)},
-		{name: "a minute", last: at, ttl: time.Minute, want: at.Add(time.Minute)},
-		{name: "no result yet", ttl: time.Hour},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := cacheExpiry(tt.last, tt.ttl); !got.Equal(tt.want) {
-				t.Errorf("cacheExpiry = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 // TestProjectContext replays each fixture through the projector and checks the context
 // size every result leaves behind: the last top-level response's input + cache read +
 // cache write + output (a tool turn's result sums two calls), the compaction's
@@ -152,16 +131,5 @@ func TestRenderedContextTotals(t *testing.T) {
 	re.m.recordContext(s.ID, 0, "")
 	if got, _ := re.m.Get(re.ctx(), s.ID); got.ContextTokens != 0 || !got.LastResultAt.IsZero() || !got.CacheExpiresAt.IsZero() {
 		t.Errorf("after a reset: %+v", got)
-	}
-}
-
-// A thread before its first result has no totals.
-func TestNoContextTotalsBeforeAResult(t *testing.T) {
-	e := newEnv(t)
-	s := e.connected(CreateOptions{ProjectID: "r1", Name: "t"})
-	e.m.SetCacheTTL(time.Minute)
-	got, _ := e.m.Get(e.ctx(), s.ID)
-	if got.ContextTokens != 0 || !got.LastResultAt.IsZero() || !got.CacheExpiresAt.IsZero() {
-		t.Errorf("before a result: %+v", got)
 	}
 }

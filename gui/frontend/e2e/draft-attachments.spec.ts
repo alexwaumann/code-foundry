@@ -6,7 +6,6 @@ import { appPath, invocations, mockUrl, resetMock, threadsOpenAsTabs } from "./f
  * browser shows: a real paste, the page reloading, the tile and chip back from the daemon's file,
  * and the send. What is stored, ids, attachment-only drafts, a file gone, a stage under way and a
  * restart's save: src/shell/composerDrafts.test.ts, src/stores/composeStaging.test.ts.
- * SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
  */
 
 /** A 1x1 transparent PNG. */
@@ -81,54 +80,3 @@ test("a pasted image survives a reload: its tile and chip come back and the mess
   await expect.poll(async () => (await invocations()).find((i) => i.name === "thread.new")?.args.attachments).toBe(up?.path);
   expect((await invocations()).find((i) => i.name === "thread.new")?.args.prompt).toBe(`Match this [Image: shot.png; ref=${up?.path ?? ""}]`);
 });
-
-/** SHOTS=<dir>: a draft with an image after a reload (its bytes loading, then loaded) and a draft of an image alone; dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`draft attachments screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    const composer = page.getByTestId("composer");
-    const settle = () => page.mouse.move(5, 5);
-
-    await seed([{ id: "t-c", kind: "compose", params: { project: "repo-cf" } }], "t-c");
-    await openShell(page);
-    await page.getByTestId("composer-input").click();
-    await page.keyboard.type("Match the spacing in ");
-    await pasteImage(page, "header.png");
-    await page.keyboard.type(" on the settings page");
-    await kept(page, "header.png");
-    // Reads held: the draft is back before its bytes (the mock of a tree without the hold just answers).
-    await fetch(`${mockUrl}/__mock/attachments/read-hold?on=true`, { method: "POST" });
-    await page.reload();
-    await expect(page.getByTestId("prompt-chip")).toHaveCount(1);
-    await settle();
-    await composer.screenshot({ path: at("draft-attachments-1-reloaded") });
-    await fetch(`${mockUrl}/__mock/attachments/read-hold?on=false`, { method: "POST" });
-    if ((await page.getByTestId("attachment").count()) > 0) await expect(page.getByTestId("attachment").locator("img")).toHaveAttribute("src", /^blob:/);
-    await settle();
-    await composer.screenshot({ path: at("draft-attachments-2-loaded") });
-
-    // An image alone in an empty composer.
-    await resetMock();
-    await threadsOpenAsTabs();
-    await seed([{ id: "t-c", kind: "compose", params: { project: "repo-cf" } }], "t-c");
-    await page.evaluate(() => {
-      localStorage.removeItem("code-foundry.shellDrafts");
-    });
-    await openShell(page);
-    await page.getByTestId("composer-input").click();
-    await pasteImage(page, "mockup.png");
-    await expect(page.getByTestId("attachment")).toHaveCount(1);
-    // A tree that keeps no attachment-only draft never stores it.
-    await kept(page, "mockup.png").catch(() => {
-      // Never stored there.
-    });
-    await page.reload();
-    await expect(page.getByTestId("composer")).toBeVisible();
-    if ((await page.getByTestId("attachment").count()) > 0) await expect(page.getByTestId("attachment").locator("img")).toHaveAttribute("src", /^blob:/);
-    await settle();
-    await page.screenshot({ path: at("draft-attachments-3-image-only") });
-  });
-}

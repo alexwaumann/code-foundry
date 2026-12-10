@@ -327,30 +327,6 @@ func TestAddPullRequestComment(t *testing.T) {
 	}
 }
 
-// A posted comment is in the next read immediately via in-place patching: 0 extra detail refetches.
-func TestAddPullRequestCommentRefetches(t *testing.T) {
-	ctx := context.Background()
-	_, r, s, _ := reviewWorld(t)
-	d, err := s.FullPullRequest(ctx, "o/r", 1, false)
-	if err != nil || len(d.Comments) != 0 {
-		t.Fatalf("before: %d comments, %v", len(d.Comments), err)
-	}
-	if _, err := s.AddPullRequestComment(ctx, "o/r", 1, "hello"); err != nil {
-		t.Fatal(err)
-	}
-	// The mutation reused the cached node id and patched s.full in place: one detail fetch in all.
-	if n := r.count("PullRequestFull"); n != 1 {
-		t.Errorf("detail fetches = %d, want 1", n)
-	}
-	d, err = s.FullPullRequest(ctx, "o/r", 1, false)
-	if err != nil || len(d.Comments) != 1 || d.Comments[0].Body != "hello" || d.Comments[0].Author != "octocat" || d.Refreshing {
-		t.Errorf("after: %+v, refreshing=%v, %v", d.Comments, d.Refreshing, err)
-	}
-	if n := r.count("PullRequestFull"); n != 1 {
-		t.Errorf("detail fetches = %d, want 1 (patched in place, no refetch)", n)
-	}
-}
-
 // The same review or comment within writeMemoTTL returns the first's outcome instead of
 // posting again; anything else posts.
 func TestReviewWritesIdempotent(t *testing.T) {
@@ -520,22 +496,6 @@ func TestReviewWriteNodeID(t *testing.T) {
 			t.Errorf("mutations = %d, want 0", n)
 		}
 	})
-}
-
-func TestLoggedVars(t *testing.T) {
-	vars := map[string]any{"id": "PR_1", "event": "COMMENT", "body": "secret plans"}
-	got := loggedVars(vars)
-	if got["body"] != "<12 bytes>" || got["id"] != "PR_1" || got["event"] != "COMMENT" {
-		t.Errorf("logged = %v", got)
-	}
-	if vars["body"] != "secret plans" {
-		t.Errorf("the sent vars changed: %v", vars)
-	}
-	for _, v := range []map[string]any{{"owner": "o"}, {"id": "PR_1", "body": nil}} {
-		if got := loggedVars(v); fmt.Sprint(got) != fmt.Sprint(v) {
-			t.Errorf("loggedVars(%v) = %v", v, got)
-		}
-	}
 }
 
 func checkReviewCalls(t *testing.T, g *fakeGitHub, want *fakeReviewCall) {

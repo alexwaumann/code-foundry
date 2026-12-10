@@ -9,11 +9,9 @@ import { focusedPane, layoutState, openShellApp, paneNode, paneOf, rowNode, seed
  * pane rule in Go (internal/layout keep_pane cases, internal/daemon TestLayoutGlue*) and the mock's
  * copy in mock/layout.test.ts. This keeps what only the browser shows: the toast's corner and
  * margins with the sidebar open and as a rail, cmd+z from a focused composer reaching the toast
- * through the keymap, and a pane whose only tab was put away showing New thread. SHOTS=<dir> makes
- * the PR's screenshots.
+ * through the keymap, and a pane whose only tab was put away showing New thread.
  */
 
-const shots = process.env.SHOTS;
 const MARGIN = 20;
 
 // s-3 "Fix resize race" and s-4: idle, nothing running, so neither asks first.
@@ -98,36 +96,3 @@ test("an archive keeps the pane too; with no undo toast cmd+z is the composer's 
   await expect(prompt).not.toContainText("hello");
   expect((await invocations()).filter((i) => i.name === "thread.archive").map((i) => i.args.archived ?? "")).not.toContain("false");
 });
-
-async function shot(page: Page, name: string): Promise<void> {
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity));
-  await page.screenshot({ path: `${shots ?? ""}/${name}.png` });
-}
-
-for (const scheme of ["dark", "light"] as const) {
-  test(`the undo toast and the kept pane, ${scheme} (screenshots)`, async ({ page }) => {
-    test.skip(!shots, "SHOTS=<dir> only: the screenshots are all it adds");
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1200, height: 760 });
-    await twoPanes();
-    await openShellApp(page);
-    await shot(page, `only-tab-before-${scheme}`);
-    await page.keyboard.press("Meta+Shift+S");
-    const toast = undoToast(page);
-    await expect(toast).toBeVisible();
-    // Held open: the pointer over it pauses its timer.
-    await toast.hover();
-    await shot(page, `undo-toast-sidebar-${scheme}`);
-    await page.keyboard.press("Escape");
-    await expect(toast).toHaveCount(0);
-    await page.mouse.move(600, 300);
-    await shot(page, `only-tab-after-${scheme}`);
-    await page.keyboard.press("Meta+b");
-    await expect(page.getByTestId("sidebar-rail")).toBeVisible();
-    await paneOf(page, "p-2").getByTestId("thread-pane").click();
-    await page.keyboard.press("Meta+Shift+A");
-    await expect(toast).toContainText("Archived");
-    await toast.hover();
-    await shot(page, `undo-toast-rail-${scheme}`);
-  });
-}

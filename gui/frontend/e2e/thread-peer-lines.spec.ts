@@ -8,7 +8,6 @@ import { openRowThread } from "./shell-threads";
  * a line changing in place in the virtualized list moves no row above it and is not
  * remounted. The grouping, the words, the frozen form, the link and the From row's
  * expansion are unit tested (lib/peerLines.test.ts, components/thread/PeerLine.test.tsx).
- * SHOTS=<dir> saves the PR's screenshots, dark and light.
  */
 
 type State = "waiting" | "replied" | "asked-back" | "workers" | "frozen";
@@ -25,11 +24,6 @@ async function open(page: Page, state: State, id: string, scheme: "dark" | "ligh
   await openApp(page);
   await openRowThread(page, id);
   await expect(page.getByTestId("thread-peer").or(page.getByTestId("thread-from")).first()).toBeVisible();
-}
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
 /** Each mounted row up to the last line: its index, type and top in the list's content. */
@@ -49,7 +43,6 @@ test("a line changes in place: the answer moves no row above it and keeps the li
   await open(page, "waiting", "s-pl-a");
   await expect(words(page, "s-pl-c")).toHaveText("told · no reply needed");
   await expect(words(page, "s-pl-b")).toHaveText("asked · waiting for a reply");
-  await shot(page, "peer-waiting-dark");
   const before = await rowsAbove(page);
   const line = page.locator('[data-testid="thread-peer"][data-thread="s-pl-b"]');
   await line.evaluate((el) => {
@@ -61,21 +54,4 @@ test("a line changes in place: the answer moves no row above it and keeps the li
   await expect(page.getByText("so #798 can merge without waiting on it")).toBeVisible();
   expect(await line.evaluate((el) => (el as HTMLElement & { cfMark?: boolean }).cfMark === true)).toBe(true);
   expect(await rowsAbove(page)).toEqual(before);
-});
-
-test("screenshots: both sides in every state, dark and light", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "only for the PR's screenshots");
-  for (const scheme of ["dark", "light"] as const) {
-    for (const state of ["waiting", "replied", "asked-back", "workers", "frozen"] as const) {
-      await open(page, state, "s-pl-a", scheme);
-      await shot(page, `peer-${state}-${scheme}`);
-    }
-    await open(page, "frozen", "s-pl-b", scheme);
-    await shot(page, `peer-receiver-${scheme}`);
-    const from = page.getByTestId("thread-from-line").first();
-    await from.scrollIntoViewIfNeeded();
-    await from.click();
-    await expect(page.getByTestId("thread-from-body").first()).toBeVisible();
-    await shot(page, `peer-receiver-open-${scheme}`);
-  }
 });

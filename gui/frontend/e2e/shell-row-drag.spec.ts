@@ -7,7 +7,7 @@ import { appPath, invocations, mockUrl, resetMock, threadsOpenAsTabs } from "./f
  * space other than the default one (where an archived thread falls back), and of a snoozed row
  * onto a pane's edge; each lands, and the thread stays archived or snoozed. Which rows drag and
  * which command each drop runs are vitest's (shell/drag/threadSource.test.ts,
- * sidebar/shell/ShellSidebarList.test.tsx). SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
+ * sidebar/shell/ShellSidebarList.test.tsx).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -104,28 +104,3 @@ test("a snoozed row dragged onto a pane's edge opens its thread in a new pane th
   await expect(row(page, SNOOZED.id)).toHaveAttribute("data-section", "snoozed");
   expect((await invocations()).filter((i) => i.name === "thread.open").map((i) => i.args)).toEqual([expect.objectContaining({ id: SNOOZED.id, split: "p-1", edge: "right" })]);
 });
-
-/** SHOTS=<dir>: an archived row mid-drag over a pane with the drop highlight, and the window after the drop; dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`archived row drag screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await seed(pane("p-1", [thread("s-1")]));
-    await openShell(page);
-    await expand(page, "archived");
-    const p = await box(page, '[data-testid="shell-pane"][data-pane-id="p-1"]');
-    // The pane's left edge, so the ghost beside the pointer stays in the window.
-    await liftRow(page, ARCHIVED.id, ARCHIVED.name, { x: p.x + 80, y: p.y + p.height / 2 });
-    await expect(page.getByTestId("shell-drop-preview")).toHaveAttribute("data-kind", "edge");
-    // The preview glides between targets: let it settle.
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity));
-    await page.screenshot({ path: at("archived-row-drag") });
-    await page.mouse.up();
-    await expect.poll(() => outline("sp-main")).toBe(`row([${ARCHIVED.id}] [s-1])`);
-    await page.mouse.move(700, 20);
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity));
-    await page.screenshot({ path: at("archived-row-dropped") });
-  });
-}

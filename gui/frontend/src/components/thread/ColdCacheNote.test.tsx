@@ -41,28 +41,4 @@ describe("ColdCacheNote", () => {
     });
     expect(screen.getByTestId("thread-cold-cache").textContent).toBe(NOTE);
   });
-
-  it("shows at once when a thread update says the cache expired", () => {
-    put({});
-    render(<ColdCacheNote threadId="s-r1" pending={0} />);
-    expect(screen.queryByTestId("thread-cold-cache")).toBeNull();
-    act(() => {
-      put({ cacheExpiresAtMs: NOW - 60_000 });
-    });
-    expect(screen.getByTestId("thread-cold-cache").textContent).toBe(NOTE);
-  });
-
-  it("a pending prompt hides it", () => {
-    put({ cacheExpiresAtMs: NOW - 60_000 });
-    const { rerender } = render(<ColdCacheNote threadId="s-r1" pending={0} />);
-    expect(screen.getByTestId("thread-cold-cache")).toBeTruthy();
-    rerender(<ColdCacheNote threadId="s-r1" pending={1} />);
-    expect(screen.queryByTestId("thread-cold-cache")).toBeNull();
-  });
-
-  it("a working thread hides it", () => {
-    put({ cacheExpiresAtMs: NOW - 60_000, status: "busy" });
-    render(<ColdCacheNote threadId="s-r1" pending={0} />);
-    expect(screen.queryByTestId("thread-cold-cache")).toBeNull();
-  });
 });

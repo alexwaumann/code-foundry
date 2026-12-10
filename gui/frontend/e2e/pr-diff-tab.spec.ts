@@ -7,7 +7,7 @@ import { openPrBesidePage, PR_PANE, SLUG } from "./shell-pages";
  * A pull request's diff in a tab of its own (components/diff/PrDiffView.tsx) against the mock's
  * three-file diff (mock/prDiff.ts): where openPullRequestDiff puts it, that a second call finds it,
  * and that its code scrolls; the pull request page's Diff button does the same. What it shows in
- * each state is PrDiffView.test.tsx's. Set SHOTS=<dir> to save screenshots (the tab wide and narrow).
+ * each state is PrDiffView.test.tsx's.
  */
 
 test.beforeEach(async () => {
@@ -63,36 +63,3 @@ test("the pull request's Diff button opens the diff beside its tab; pressed agai
   await pane.getByTestId("pr-diff-button").click();
   await expect.poll(prPaneTabs).toEqual({ kinds: ["pullrequest", "prdiff"], active: "prdiff" });
 });
-
-for (const scheme of ["dark", "light"] as const) {
-  test(`pull request diff tab screenshots (${scheme})`, async ({ page }) => {
-    const dir = process.env.SHOTS;
-    test.skip(!dir, "SHOTS=<dir> only");
-    await page.emulateMedia({ colorScheme: scheme });
-    const pane = paneOf(page, PR_PANE);
-    for (const [name, width] of [
-      ["wide", 760],
-      ["narrow", 480],
-    ] as const) {
-      await resetMock();
-      await openPrBesidePage(page, 145, width);
-      await pane.getByTestId("pr-diff-button").click();
-      await expect(pane.getByTestId("pr-diff")).toHaveAttribute("data-layout", name === "wide" ? "rail" : "menu");
-      if (name === "wide") await pane.getByRole("option").filter({ hasText: "greeting.ts" }).click();
-      else {
-        await pane.getByTestId("pr-diff-files").click();
-        await page.getByTestId("pr-diff-files-menu").getByRole("option").filter({ hasText: "greeting.ts" }).click();
-      }
-      await expect(pane.getByTestId("pr-diff-file")).toHaveAttribute("data-path", "gui/frontend/src/lib/greeting.ts");
-      await expect(pane.getByTestId("diff-code").locator("[data-line-type='change-addition']").first()).toBeVisible();
-      await page.screenshot({ path: `${dir ?? ""}/after-diff-tab-${name}-${scheme}.png` });
-      if (name === "narrow") {
-        await pane.getByTestId("pr-diff-files").click();
-        await expect(page.getByTestId("pr-diff-files-menu")).toBeVisible();
-        // Its fade in done, so the shot is of the menu, not of it half drawn.
-        await page.getByTestId("pr-diff-files-menu").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-        await page.screenshot({ path: `${dir ?? ""}/after-diff-tab-${name}-menu-${scheme}.png` });
-      }
-    }
-  });
-}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { composeProject, invocations, mockPost, openApp, openTooltip, resetMock, row } from "./fixtures";
+import { composeProject, invocations, mockPost, openApp, resetMock, row } from "./fixtures";
 
 // Pull request tags after "#" (docs/notes/composer-thread-pr-tags.md,
 // docs/notes/known-pull-requests.md): the card lists the pull requests the GUI knows in
@@ -8,16 +8,11 @@ import { composeProject, invocations, mockPost, openApp, openTooltip, resetMock,
 // #138 and #136 merged; its project-wide lists add #137 and #135 merged), by number or
 // title, at most five. Only a pick makes a tag: a
 // number nothing has stays text and Enter sends; Enter picks only the exact number or a
-// row the arrow keys moved to (Tab and a click always pick). Set SHOTS=<dir> for screenshots.
+// row the arrow keys moved to (Tab and a click always pick).
 
 test.beforeEach(async () => {
   await resetMock();
 });
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
 
 const value = (page: Page) => page.getByTestId("composer-prompt").first();
 const card = (page: Page) => page.getByTestId("completion-card");
@@ -36,7 +31,6 @@ test("#13: open pull requests first, then merged; #139 + Enter inserts the tag; 
   await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#137", "#136"]);
   await expect(rows(page).nth(0)).toContainText("feat(thread): JSONL transcript discovery");
   await expect(card(page).getByRole("listbox")).toHaveAttribute("aria-label", "Pull requests");
-  await shot(page, "pr-card");
 
   await page.keyboard.type("9");
   await expect(labels(page)).toHaveText(["#139"]);
@@ -48,7 +42,6 @@ test("#13: open pull requests first, then merged; #139 + Enter inserts the tag; 
   await expect(tags(page).nth(0)).toHaveAttribute("data-state", "open");
   await tags(page).nth(0).hover();
   await expect(tip(page)).toHaveText(["feat(thread): JSONL transcript discovery", "alexwaumann/code-foundry#139"]);
-  await shot(page, "pr-tag-tooltip");
   await page.mouse.move(0, 0);
 
   await page.keyboard.type("and say what is left");
@@ -116,7 +109,6 @@ test("a pull request another thread links and one from another repository, each 
   await expect(card(page).getByTestId("completion-hint")).toHaveText(["alexwaumann/ghostty-playground", "acme/web"]);
   // The linked one's title comes from its detail, read once while it is listed.
   await expect(rows(page).nth(1)).toContainText("Use refresh tokens");
-  await shot(page, "pr-card-repos");
 });
 
 // The bubble's chip (#138 in the merged colour, its title and owner/repo#N as the tooltip):
@@ -136,12 +128,4 @@ test("in a thread: a pull request picked in the thread's editor is sent as owner
   const chip = page.getByTestId("thread-user").last().locator('[data-tag-kind="pr"]');
   await expect(chip).toHaveText("#138");
   await expect(page.locator('[data-testid="thread-text"]').last()).toContainText("Got it");
-  if (process.env.SHOTS) {
-    await expect(async () => {
-      await page.mouse.move(0, 0);
-      await chip.hover();
-      await expect(openTooltip(page)).toBeVisible({ timeout: 1500 });
-    }).toPass();
-    await shot(page, "pr-bubble");
-  }
 });

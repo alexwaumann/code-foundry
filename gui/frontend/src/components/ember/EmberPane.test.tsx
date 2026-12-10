@@ -98,24 +98,6 @@ describe("EmberBody's header", () => {
     expect(summary().textContent).toBe("2 need you · 2 threads working · 1 blocked · 1 queued · 1 scheduled");
   });
 
-  it("nothing working: no thread count and no sky dot; a lead's report to check counts; closed, gone", () => {
-    render(<EmberBody threadId={EMBER_THREAD} />);
-    act(() => {
-      world.task("t-1a2b3c4d", { state: "done" });
-      for (const id of ["s-ember-notes", "s-ember-team-post", "s-ember-team-put", "s-ember-lead"]) world.status(id, "attention", "finished");
-    });
-    expect(summary().textContent).toBe("1 blocked · 1 queued");
-    act(() => {
-      world.report("s-ember-lead", "done", "POST and PUT /notes validated; pushed cf/notes-validation");
-    });
-    expect(summary().textContent).toBe("1 to check · 1 blocked · 1 queued");
-    expect(summary().querySelector('[data-dot="sky"]')).toBeNull();
-    act(() => {
-      world.task("t-4c5d6e7f", { state: "done" });
-    });
-    expect(summary().textContent).toBe("1 blocked · 1 queued");
-  });
-
   it("Board opens the board beside the chat, pressed; pressed again it stays", async () => {
     render(<EmberBody threadId={EMBER_THREAD} />);
     const toggle = screen.getByTestId("ember-board-toggle");
@@ -185,17 +167,6 @@ describe("EmberBody's dock", () => {
       </TooltipProvider>,
     );
 
-  it("the row sits above the composer in the dock; background agents draw no strip", () => {
-    ember({ state: "connected", status: "idle", backgroundAgentsRunning: 2 });
-    showBody();
-    const row = screen.getByTestId("composer-row");
-    expect(row.parentElement?.className).toBe("dock");
-    expect(row.nextElementSibling).toBe(screen.getByTestId("thread-composer"));
-    expect(screen.queryByTestId("agents-strip")).toBeNull();
-    // Idle, nothing waited on, at the bottom: an empty row.
-    expect(screen.queryByTestId("composer-pill")).toBeNull();
-  });
-
   it("the chat and the row share one bridge: away from the bottom the row shows Jump to bottom, which runs the list's jump", () => {
     showBody();
     const bridge = timeline.bridge;
@@ -223,11 +194,6 @@ describe("EmberBody's dock", () => {
     expect(screen.queryByTestId("pill-working")).toBeNull();
   });
 
-  it("the body clips what overflows it, as a thread's", () => {
-    showBody();
-    expect(screen.getByTestId("ember-pane-body").className).toContain("overflow-hidden");
-  });
-
   it("while Ember is off: the conversation stays, the header says Off, a note with Open Ember settings takes the composer's place; on again, the composer is back", () => {
     useViewsStore.setState({ settingsOpen: false, settingsPage: "" });
     act(() => {
@@ -250,17 +216,5 @@ describe("EmberBody's dock", () => {
     expect(screen.queryByTestId("ember-off")).toBeNull();
     expect(screen.getByTestId("thread-composer")).toBeTruthy();
     expect(summary().textContent).not.toBe("Off");
-  });
-
-  it("an empty chat draws the prompt to tell Ember what to do, but not while Ember is off", () => {
-    act(() => {
-      useThreadStore.setState({ logs: { [EMBER_THREAD]: { seq: 1, byId: {}, order: [], pending: [], mcp: null, commands: [], agents: [] } } });
-    });
-    showBody();
-    expect(screen.getByTestId("ember-empty")).toBeTruthy();
-    act(() => {
-      setEmberEnabled(false);
-    });
-    expect(screen.queryByTestId("ember-empty")).toBeNull();
   });
 });

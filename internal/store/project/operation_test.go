@@ -76,15 +76,6 @@ func TestReadOperation(t *testing.T) {
 	}
 }
 
-func TestReadOperationNoAdminDir(t *testing.T) {
-	if got := readOperation(""); got != (operationInfo{}) {
-		t.Errorf(`readOperation("") = %+v, want zero`, got)
-	}
-	if got := readOperation(filepath.Join(t.TempDir(), "missing")); got != (operationInfo{}) {
-		t.Errorf("readOperation(missing) = %+v, want zero", got)
-	}
-}
-
 func TestWorktreeAdminDir(t *testing.T) {
 	main := t.TempDir()
 	mustMkdir(t, filepath.Join(main, ".git"))

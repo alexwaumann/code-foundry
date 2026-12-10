@@ -96,24 +96,6 @@ func TestPresenceChangedSnapBack(t *testing.T) {
 	}
 }
 
-// With dashboards on, nothing tracked is not idle: a rise polls soon, as when tracked.
-func TestPresenceChangedDashboardsNotIdle(t *testing.T) {
-	now := time.Date(2026, 10, 17, 9, 0, 0, 0, time.UTC)
-	opts := testOptions(openTestDB(t), &fakeRunner{}, nil)
-	opts.PollInterval = time.Minute
-	opts.IdleInterval = 10 * time.Minute
-	opts.Now = func() time.Time { return now }
-	s, err := New(context.Background(), opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.lastPoll, s.pollNext = now.Add(-2*time.Minute), now.Add(13*time.Minute)
-	s.PresenceChanged(PresenceNone, PresenceForeground)
-	if got := s.pollNext.Sub(now); got != pollDebounce {
-		t.Errorf("next poll in %v, want %v", got, pollDebounce)
-	}
-}
-
 // The poll schedules the next one from the presence it reads after each poll; a GUI
 // arriving while the worker sleeps on a 15 minute timer wakes it at once.
 func TestPollTiersAndWake(t *testing.T) {

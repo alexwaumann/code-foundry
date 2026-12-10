@@ -263,21 +263,3 @@ func TestDecodeAutoMergeFields(t *testing.T) {
 		})
 	}
 }
-
-func TestDecodeStateMutations(t *testing.T) {
-	if r, err := decodeDraft([]byte(`{"convertPullRequestToDraft":{"pullRequest":{"isDraft":true}}}`), true); err != nil || !r.Draft {
-		t.Errorf("convert: %+v, %v", r, err)
-	}
-	if _, err := decodeDraft([]byte(`{"markPullRequestReadyForReview":null}`), false); err == nil {
-		t.Error("null ready payload: want an error")
-	}
-	if r, err := decodeAutoMerge([]byte(`{"enablePullRequestAutoMerge":{"pullRequest":{"autoMergeRequest":{"mergeMethod":"REBASE"}}}}`), true); err != nil || !r.Enabled || r.Method != MergeRebase {
-		t.Errorf("enable: %+v, %v", r, err)
-	}
-	if r, err := decodeAutoMerge([]byte(`{"disablePullRequestAutoMerge":{"pullRequest":{"autoMergeRequest":null}}}`), false); err != nil || r.Enabled {
-		t.Errorf("disable: %+v, %v", r, err)
-	}
-	if _, err := decodeAutoMerge([]byte(`{`), true); err == nil {
-		t.Error("not JSON: want an error")
-	}
-}

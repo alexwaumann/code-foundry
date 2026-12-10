@@ -7,7 +7,6 @@ import { appPath, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixt
  * thread's pane never folds, so the composer's footer stacks and its dock is taller than the
  * conversation's box. The box clips it: the pane's header (its place, thread info, the menu)
  * stays on top and usable. Geometry only a browser shows; what the header holds is vitest's.
- * SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -70,14 +69,3 @@ test("at 200% in a 1100x720 window the composer never covers the thread pane's h
   await pane.getByTestId("thread-header-menu-trigger").click();
   await expect(page.getByTestId("thread-header-menu")).toBeVisible();
 });
-
-/** SHOTS=<dir>: the narrow thread pane at 200% in a 1100x720 window, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`narrow thread pane at 200% screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await narrow(page);
-    await page.screenshot({ path: `${shots ?? ""}/narrow-thread-200${scheme === "light" ? "-light" : ""}.png` });
-  });
-}

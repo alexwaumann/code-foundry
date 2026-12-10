@@ -7,7 +7,7 @@ import { appPath, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
  * stream together); the dashes are a real 1px dashed outline in the strip and the rail, in both
  * themes; and keeping a tab moves none of its neighbours. Which command a row runs, the keeps and
  * what reading does not keep are vitest's (ShellSidebarList, PaneTabStrip, PaneRail,
- * shell/preview tests). SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
+ * shell/preview tests).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -122,46 +122,3 @@ test("a tab kept by a double click moves none of its neighbours", async ({ page 
   expect(await storedPreviews()).toEqual([]);
   expect(await boxes()).toEqual(before);
 });
-
-/**
- * SHOTS=<dir>: the strip with a preview shown in the focused pane, shown in a pane without the
- * focus, behind another tab, and in a rail; dark and light.
- */
-for (const scheme of ["dark", "light"] as const) {
-  test(`preview tab screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1400, height: 900 });
-    const strips = async (name: string) => {
-      const grid = await page.getByTestId("shell-grid").boundingBox();
-      if (!grid) throw new Error("no grid");
-      await page.waitForTimeout(150);
-      await page.screenshot({ path: at(name), clip: { x: grid.x, y: grid.y, width: grid.width, height: 120 } });
-    };
-    const left = (active: string) => pane("p-1", [thread("s-1"), thread("s-2"), preview(ARCHIVED)], active);
-    const right = pane("p-2", [thread("s-3"), thread("s-4")]);
-
-    await seed(twoPanes(left(`t-${ARCHIVED}`), right), "p-1");
-    await openShell(page);
-    await expect(tabOf(page, `t-${ARCHIVED}`)).toBeVisible();
-    await strips("preview-focused");
-
-    await seed(twoPanes(left(`t-${ARCHIVED}`), right), "p-2");
-    await expect(page.locator('[data-testid="shell-pane"][data-pane-id="p-2"]')).toHaveAttribute("data-focused", "true");
-    await strips("preview-unfocused");
-
-    await seed(twoPanes(left("t-s-2"), right), "p-1");
-    await expect(tabOf(page, "t-s-2")).toHaveAttribute("data-active", "true");
-    await strips("preview-behind");
-
-    await seed(twoPanes({ ...left(`t-${ARCHIVED}`), collapsed: true }, right), "p-2");
-    const rail = page.locator('[data-testid="shell-rail"][data-pane-id="p-1"]');
-    await expect(rail).toBeVisible();
-    const r = await rail.boundingBox();
-    if (!r) throw new Error("no rail");
-    await page.waitForTimeout(150);
-    await page.screenshot({ path: at("preview-rail"), clip: { x: r.x - 8, y: r.y - 8, width: 360, height: 200 } });
-  });
-}

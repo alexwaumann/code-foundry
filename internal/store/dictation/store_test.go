@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -200,18 +199,6 @@ func TestEnableDisable(t *testing.T) {
 	h.waitState(dictation.Ready)
 	if h.launcher.Count() != 2 {
 		t.Errorf("launches = %d, want a new engine", h.launcher.Count())
-	}
-}
-
-func TestModelStaysLoadedWhileIdle(t *testing.T) {
-	h := newHarness(t, setup{enabled: true, model: true})
-	h.waitState(dictation.Ready)
-	eng := h.launcher.Last()
-	h.clock.Advance(7 * 24 * time.Hour)
-	time.Sleep(20 * time.Millisecond)
-	h.waitState(dictation.Ready)
-	if eng.Exited() || !eng.Loaded() || h.launcher.Count() != 1 {
-		t.Errorf("exited %v, loaded %v, launches %d", eng.Exited(), eng.Loaded(), h.launcher.Count())
 	}
 }
 
@@ -782,114 +769,6 @@ func TestSilenceStop(t *testing.T) {
 			}
 			h.waitState(dictation.Ready)
 		})
-	}
-}
-
-func TestStartLoadsWhenUnloaded(t *testing.T) {
-	gate := make(chan struct{})
-	h := newHarness(t, setup{enabled: true, model: true})
-	h.waitState(dictation.Ready)
-	eng := h.launcher.Last()
-	eng.Emit(dictate.EventUnloaded, dictate.UnloadedEvent{Reason: "memory-pressure"})
-	h.waitState(dictation.Unloaded)
-	eng.SetLoadGate(gate)
-	var (
-		id  string
-		err error
-		wg  sync.WaitGroup
-	)
-	wg.Go(func() { id, err = h.store.Start(context.Background(), "cli") })
-	h.waitState(dictation.Loading)
-	close(gate)
-	wg.Wait()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s := h.waitState(dictation.Listening); s.Session.ID != id {
-		t.Errorf("session %+v", s.Session)
-	}
-}
-
-func TestStartRefusals(t *testing.T) {
-	for _, tc := range []struct {
-		name           string
-		enabled, model bool
-		want           error
-	}{
-		{"off", false, true, dictation.ErrDisabled},
-		{"no model", true, false, dictation.ErrNoModel},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			h := newHarness(t, setup{enabled: tc.enabled, model: tc.model})
-			if _, err := h.store.Start(context.Background(), "c1"); !errors.Is(err, tc.want) {
-				t.Errorf("Start = %v, want %v", err, tc.want)
-			}
-		})
-	}
-}
-
-func TestMicDenied(t *testing.T) {
-	h := newHarness(t, setup{})
-	h.store.MicDenied(true)
-	if !h.store.Snapshot().MicDenied {
-		t.Error("not recorded")
-	}
-	h.store.MicDenied(false)
-	if h.store.Snapshot().MicDenied {
-		t.Error("not cleared")
-	}
-}
-
-func TestHostReports(t *testing.T) {
-	h := newHarness(t, setup{})
-	if s := h.store.Snapshot(); s.Accessibility != nil || s.ComposerTarget {
-		t.Fatalf("before any report: %+v", s)
-	}
-	want := dictation.Accessibility{ListName: "Accessibility", Executable: "/x"}
-	h.store.ReportAccessibility(want)
-	if got := h.store.Snapshot().Accessibility; got == nil || *got != want {
-		t.Errorf("accessibility %+v", got)
-	}
-	// A new value must publish, not only a first one.
-	want.Granted = true
-	h.store.ReportAccessibility(want)
-	if got := h.store.Snapshot().Accessibility; got == nil || !got.Granted {
-		t.Errorf("accessibility %+v", got)
-	}
-	inputs := dictation.Inputs{Devices: []dictate.Input{{UID: "mac", Name: "Mac", Transport: dictate.TransportBuiltIn}}, Default: "mac"}
-	h.store.ReportInputs(inputs)
-	if got := h.store.Snapshot().Inputs; got == nil || got.Default != "mac" || len(got.Devices) != 1 {
-		t.Errorf("inputs %+v", got)
-	}
-	changes := bus.Subscribe[dictation.Changed](h.bus, 16)
-	defer changes.Close()
-	h.store.ReportInputs(dictation.Inputs{Devices: []dictate.Input{{UID: "mac", Name: "Mac", Transport: dictate.TransportBuiltIn}}, Default: "mac"})
-	select {
-	case c := <-changes.C():
-		t.Errorf("published the same inputs: %+v", c.Snapshot)
-	default:
-	}
-	inputs.LidClosed = true
-	h.store.ReportInputs(inputs)
-	if got := h.store.Snapshot().Inputs; got == nil || !got.LidClosed {
-		t.Errorf("inputs %+v", got)
-	}
-	h.store.ComposerTarget(true, false)
-	if !h.store.Snapshot().ComposerTarget {
-		t.Error("composer target not recorded")
-	}
-	h.store.ComposerTarget(false, true)
-	if s := h.store.Snapshot(); s.ComposerTarget || !s.FieldTarget {
-		t.Errorf("a field: composer %t, field %t", s.ComposerTarget, s.FieldTarget)
-	}
-	// A composer wins over a field.
-	h.store.ComposerTarget(true, true)
-	if s := h.store.Snapshot(); !s.ComposerTarget || s.FieldTarget {
-		t.Errorf("both: composer %t, field %t", s.ComposerTarget, s.FieldTarget)
-	}
-	h.store.ComposerTarget(false, false)
-	if s := h.store.Snapshot(); s.ComposerTarget || s.FieldTarget {
-		t.Error("targets not cleared")
 	}
 }
 

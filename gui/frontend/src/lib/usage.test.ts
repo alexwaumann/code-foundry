@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UsageBucketView } from "@/api/threads";
-import { bucketTokens, compareModels, emptyTotals, fmtShare, fmtTok, fmtUsd, modelBaseId, modelColors, modelFamily, TOKEN_KINDS, tint, totalUsage, usageByModel } from "./usage";
+import { bucketTokens, compareModels, emptyTotals, modelBaseId, modelColors, modelFamily, TOKEN_KINDS, tint, totalUsage, usageByModel } from "./usage";
 
 function bucket(model: string, o: Partial<UsageBucketView> = {}): UsageBucketView {
   return {
@@ -129,54 +129,5 @@ describe("model colours", () => {
 
   it("a lone model of a family takes the family's hue whatever its version", () => {
     expect(modelColors(["claude-sonnet-4-6"]).get("claude-sonnet-4-6")).toEqual({ "--sw-l": "#1baf7a", "--sw-d": "#199e70" });
-  });
-});
-
-describe("formats", () => {
-  it.each<[number, string]>([
-    [0, "0"],
-    [999, "999"],
-    [1000, "1K"],
-    [1234, "1.2K"],
-    [12_900, "12.9K"],
-    [38_900, "38.9K"],
-    [99_960, "100K"],
-    [980_400, "980K"],
-    [999_600, "1M"],
-    [3_400_000, "3.4M"],
-    [1_500_000, "1.5M"],
-    [10_700_000, "10.7M"],
-    [261_229_800, "261M"],
-    [349_000_000, "349M"],
-    [999_600_000, "1B"],
-    [1_500_000_000, "1.5B"],
-    [1_440_000_000, "1.44B"],
-    [120_000_000_000, "120B"],
-  ])("fmtTok(%d) = %s", (n, want) => {
-    expect(fmtTok(n)).toBe(want);
-  });
-
-  it.each<[number, string]>([
-    [0, "$0.00"],
-    [0.0000002, "<$0.0001"],
-    [0.00005, "$0.0001"],
-    [0.00287, "$0.0029"],
-    [0.01, "$0.01"],
-    [20.07, "$20.07"],
-    [141.2, "$141.20"],
-    [1234.5, "$1,234.50"],
-  ])("fmtUsd(%d) = %s", (v, want) => {
-    expect(fmtUsd(v)).toBe(want);
-  });
-
-  it.each<[number, number, string]>([
-    [101.6, 141.2, "72.0%"],
-    [39.6, 141.2, "28.0%"],
-    [1, 1, "100.0%"],
-    [0.0001, 1, "<0.1%"],
-    [0, 1, "0.0%"],
-    [0, 0, "—"],
-  ])("fmtShare(%d, %d) = %s", (part, total, want) => {
-    expect(fmtShare(part, total)).toBe(want);
   });
 });

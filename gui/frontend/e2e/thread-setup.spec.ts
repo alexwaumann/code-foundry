@@ -6,8 +6,7 @@ import { mockPost, openApp, resetMock, row } from "./fixtures";
  * POST /__mock/thread/setup: what only a browser shows, that the rows sit between the
  * message and the turn and nothing above them moves, and that the fold line keeps its place
  * as it opens. Labels, order, the 300ms rule and the fold's contents are vitest's
- * (lib/threadSetup.test.ts, components/thread/SetupRow.test.tsx). Set SHOTS=<dir> to save
- * the PR's screenshots (WebKit, dark and light).
+ * (lib/threadSetup.test.ts, components/thread/SetupRow.test.tsx).
  */
 
 const THREAD = "s-3";
@@ -70,35 +69,3 @@ test("the fold line keeps its place on screen as it opens and closes, in a list 
   await expect(page.getByTestId("thread-setup-line")).toHaveCount(0);
   expect(await top(fold)).toBe(at);
 });
-
-/** SHOTS=<dir>: the PR's screenshots: every state of the timeline, then the sidebar's rows. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`setup screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1000, height: 640 });
-    await setup("running");
-    await row(page, `s:${THREAD}`).click();
-    await expect(page.getByTestId("thread-setup-line")).toHaveCount(4);
-    await page.mouse.move(600, 400);
-    const shot = (name: string) => page.screenshot({ path: `${shots ?? ""}/${name}-${scheme}.png` });
-    await shot("running");
-    for (const state of ["warn", "multi", "failed", "cancelled", "done", "done-warn"]) {
-      await setup(state);
-      await expect(page.locator(`[data-testid="thread-setup"][data-phase]`)).toBeVisible();
-      await shot(state);
-    }
-    await page.getByTestId("thread-setup-fold").click();
-    await expect(page.getByTestId("thread-setup-line")).toHaveCount(4);
-    await shot("done-open");
-
-    await setup("running", "s-3");
-    await setup("failed", "s-4");
-    await setup("cancelled", "s-6");
-    await page.mouse.move(600, 400);
-    const sidebar = await page.getByTestId("sidebar").boundingBox();
-    if (!sidebar) throw new Error("no sidebar");
-    await page.screenshot({ path: `${shots ?? ""}/sidebar-${scheme}.png`, clip: sidebar });
-  });
-}

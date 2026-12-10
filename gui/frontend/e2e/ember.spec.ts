@@ -182,22 +182,6 @@ test("the prompt rail ticks what the user wrote, not the wakes; a tick brings it
   await expect(jumpShown(page)).toBeVisible();
 });
 
-/** SHOTS=<dir>: the chat live at its bottom (the pill's Working), and scrolled up (Jump to bottom); dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shots: Ember's dock, ${scheme}`, async ({ page, browserName }) => {
-    const dir = process.env.SHOTS;
-    test.skip(!dir || browserName !== "webkit", "SHOTS=<dir> with WebKit only");
-    await page.emulateMedia({ colorScheme: scheme });
-    await openLive(page);
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${String(dir)}/ember-dock-live-${scheme}.png` });
-    await wheelUp(page, 900);
-    await expect(jumpShown(page)).toBeVisible();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${String(dir)}/ember-dock-away-${scheme}.png` });
-  });
-}
-
 // A task link's words, its click to the board at its task and its live state: unit-tested in
 // src/components/ember/TaskPointer.test.tsx, EmberPane.test.tsx and BoardSurface.test.tsx.
 
@@ -225,7 +209,6 @@ test("a worker waiting on the user: cmd+shift+n goes to Ember first (its row is 
   const status = emberRow(page).getByTestId("ember-row-status");
   await mockPost(`thread/status?id=s-ember-team-put&status=attention&reason=${encodeURIComponent("question: 404 or 422 for a bad id?")}`);
   await expect(status).toHaveText("Needs input");
-  if (process.env.SHOTS) await page.getByTestId("sidebar-body").screenshot({ path: `${process.env.SHOTS}/ember-row-needs-input.png` });
   await page.keyboard.press("Meta+Shift+n");
   await expect(pane(page)).toBeVisible();
   // Opening the chat does not clear it: only an answer does.

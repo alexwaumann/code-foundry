@@ -84,27 +84,3 @@ test("at the narrowest pane the labels go and each track takes its whole cell", 
   // A sliver of 1 of 5 still shows beside nothing in lint.
   expect(ms[4]?.fill).toBeGreaterThanOrEqual(2);
 });
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit at 2x, dark and light: the suites table at the side panel's width and at the narrowest, as a pane's. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("meters", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      const dir = String(shots);
-      await openSuites(page);
-      await page.mouse.move(0, 0);
-      await suites(page).screenshot({ path: `${dir}/meter-panel-${scheme}.png` });
-      await setPanelWidth(page, 300);
-      await expect(suites(page).getByTestId("plugin-meter-label")).toHaveCount(0);
-      const fuzz = suites(page).locator('[data-testid="plugin-table-row"][data-key="su-fuzz"]').getByTestId("plugin-meter-track");
-      await fuzz.hover();
-      await expect(page.getByRole("tooltip")).toHaveText("3 of 8");
-      await page.waitForTimeout(300);
-      const box = await suites(page).boundingBox();
-      if (!box) throw new Error("no table");
-      await page.screenshot({ path: `${dir}/meter-narrow-${scheme}.png`, clip: { x: box.x - 8, y: box.y - 40, width: box.width + 16, height: box.height + 48 } });
-    });
-  });
-}

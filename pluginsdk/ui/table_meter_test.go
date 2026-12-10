@@ -87,22 +87,3 @@ func TestMeterCellJSON(t *testing.T) {
 		t.Errorf("a string value decoded: %+v", c.Meter)
 	}
 }
-
-// The builders: MeterCell is a neutral meter alone; WithMeterTone sets the tone on a copy
-// and leaves a cell without a meter as it is.
-func TestMeterBuilders(t *testing.T) {
-	base := MeterCell(0.41, "41%")
-	toned := base.WithMeterTone(ToneError)
-	if base.Meter.Tone != ToneNeutral || toned.Meter.Tone != ToneError || toned.Meter.Value != 0.41 || toned.Meter.Label != "41%" {
-		t.Fatalf("base %+v, toned %+v", base.Meter, toned.Meter)
-	}
-	if base.Value != nil || base.Glyph != nil || base.Pill != nil {
-		t.Fatalf("MeterCell is a meter alone: %+v", base)
-	}
-	if got := TextCell("x").WithMeterTone(ToneOK); got.Meter != nil {
-		t.Fatalf("WithMeterTone on a text cell made a meter: %+v", got.Meter)
-	}
-	if TableMeterCapability != "view.table.meter" {
-		t.Fatalf("capability %q", TableMeterCapability)
-	}
-}

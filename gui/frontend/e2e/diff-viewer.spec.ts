@@ -1,13 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { CF, mockPost, resetMock } from "./fixtures";
+import { mockPost, resetMock } from "./fixtures";
 import { openShellApp, paneNode, rowNode, seedLayout, threadTab } from "./shell";
 import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
 
 /**
  * The Diff tab where only a real browser can tell (docs/notes/diff-viewer-2.md): the file list
  * moving between rail and top with its pane's real width, and the list scrolling inside
- * itself. Everything else is src/components/diff/DiffView.test.tsx. Set SHOTS=<dir> to save the
- * pull request's screenshots (WebKit, dark and light, wide and narrow).
+ * itself. Everything else is src/components/diff/DiffView.test.tsx.
  */
 
 const list = (page: Page) => page.getByTestId("diff-file-list");
@@ -163,7 +162,6 @@ for (const [layout, width] of [["top", 480], ["rail", 760]] as const) {
       // The file's header and some of its code, and in the rail some of the list.
       expect((await file(page).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(70);
       if (layout === "rail") expect((await page.getByTestId("diff-file-rows").boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(60);
-      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/commits-open-${layout}-${String(h)}.png` });
     }
     await toggle.click();
     await expect(rows).toHaveCount(0);
@@ -338,57 +336,4 @@ for (const [name, w, h, stacked, listed, code] of [
     if (!whole || !header) throw new Error("no boxes");
     expect(whole.y + whole.height - (header.y + header.height)).toBeGreaterThanOrEqual(code);
   });
-}
-
-for (const scheme of ["dark", "light"] as const) {
-  for (const [layout, width] of [["wide", 800], ["narrow", 420]] as const) {
-    test(`diff viewer screenshots (${scheme}, ${layout})`, async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      await page.emulateMedia({ colorScheme: scheme });
-      await openDiff(page, width);
-      await page.locator('[data-nav-key="f:README.md"]').click();
-      await expect(file(page).locator('[data-line-type="change-addition"]').first()).toBeVisible();
-      await page.mouse.move(5, 5);
-      await page.screenshot({ path: `${shots ?? ""}/diff-${layout}-${scheme}.png` });
-    });
-  }
-}
-
-for (const scheme of ["dark", "light"] as const) {
-  for (const [name, hide, width] of [["framed", [], 700], ["focused", ["compare", "files"], 700], ["framed-narrow", [], 420]] as const) {
-    test(`a thread's framing screenshots (${scheme}, ${name})`, async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      await page.emulateMedia({ colorScheme: scheme });
-      await openDiff(page, width);
-      const target = { project: "repo-cf", worktree: CF, base: { kind: "merge-base" }, head: { kind: "working" }, file: "README.md", oldPath: "", own: true, thread: "t1", paths: ["README.md", "notes/plan.md"], heading: "The two files behind the flake", note: "Row height now comes from one place.", hide };
-      await page.evaluate(`__cfModule("/src/stores/filePanel.ts").then((m) => m.openDiffInPanel("current", ${JSON.stringify(target)}))`);
-      await expect(page.getByTestId("diff-model-title")).toBeVisible();
-      await expect(file(page).locator('[data-line-type="change-addition"]').first()).toBeVisible();
-      await page.mouse.move(5, 5);
-      await page.screenshot({ path: `${shots ?? ""}/diff-${name}-${scheme}.png` });
-    });
-  }
-}
-
-for (const scheme of ["dark", "light"] as const) {
-  for (const [layout, width] of [["wide", 800], ["narrow", 420]] as const) {
-    test(`commits screenshots (${scheme}, ${layout})`, async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      await mockPost("compare/commits?count=6");
-      await page.emulateMedia({ colorScheme: scheme });
-      await openDiff(page, width);
-      await expect(page.getByTestId("diff-commits")).toBeVisible();
-      await page.mouse.move(5, 5);
-      await page.screenshot({ path: `${shots ?? ""}/commits-folded-${layout}-${scheme}.png` });
-      await page.getByTestId("diff-commits-toggle").click();
-      await page.getByTestId("diff-commit-rows").locator("[data-nav-key]").first().click();
-      await expect(page.getByTestId("diff-commit")).toBeVisible();
-      await expect(file(page).locator('[data-line-type="change-addition"]').first()).toBeVisible();
-      await page.mouse.move(5, 5);
-      await page.screenshot({ path: `${shots ?? ""}/commits-open-${layout}-${scheme}.png` });
-    });
-  }
 }

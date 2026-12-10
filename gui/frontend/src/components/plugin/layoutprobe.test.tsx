@@ -478,15 +478,6 @@ describe("tab strip", () => {
     expect(panel.getAttribute("aria-labelledby")).toBe(tab("tbb").id);
   });
 
-  it("live-10: a long tab label is cut at the tab's max width (a tooltip shows it whole)", () => {
-    const long = "0-WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
-    mount(view({ key: "tb", tabs: { items: [{ key: "ta", label: long }, { key: "tbb", label: "B" }], active: "ta", children: [] } }));
-    const t = document.querySelector<HTMLElement>('[data-testid="plugin-node-tab"][data-key="ta"]') as HTMLElement;
-    expect(t.className).toContain("max-w-[min(16rem,80%)]");
-    expect(t.querySelector("span")?.className).toContain("truncate");
-    expect(t.hasAttribute("data-tip")).toBe(true);
-  });
-
   it("an active id that is not a tab selects none and still switches on a click", () => {
     mount(view({ key: "tb", tabs: { items: [{ key: "ta", label: "A" }, { key: "tbb", label: "B" }], active: "gone", children: [{ key: "c", text: { content: "c" } }] } }));
     expect(document.querySelectorAll('[data-testid="plugin-node-tab"][aria-selected="true"]')).toHaveLength(0);

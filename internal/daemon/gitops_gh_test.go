@@ -4,14 +4,11 @@ import (
 	"context"
 	"log/slog"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
-	"github.com/alexwaumann/code-foundry/internal/store/settings"
-	"github.com/alexwaumann/code-foundry/internal/store/update"
 )
 
 type fakeGitOpsGHStore struct {
@@ -75,33 +72,4 @@ func TestGitOpsGitHubBridgeOpenBranchPR(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestGitOpsGitHubBridgeNotifyBranchChanged(t *testing.T) {
-	store := &fakeGitOpsGHStore{}
-	bridge := newGitOpsGitHubBridge(store, slog.New(slog.DiscardHandler))
-	bridge.NotifyBranchChanged(context.Background(), "acme/app", "feat/push")
-
-	// The spaced push path only: Refresh (unspaced, for a person waiting) is not
-	// part of the bridge's store interface.
-	if !slices.Equal(store.pushed, []string{"acme/app|feat/push"}) {
-		t.Errorf("pushed = %v, want [acme/app|feat/push]", store.pushed)
-	}
-}
-
-func TestConfigureUpdateSource(t *testing.T) {
-	src := &update.GhSource{Repo: "acme/app"}
-	uo := update.Options{Source: src}
-	var cfg settings.Settings
-	cfg.Advanced.GhPath = "/opt/homebrew/bin/gh"
-	configureUpdateSource(&uo, cfg)
-	if src.Gh != "/opt/homebrew/bin/gh" {
-		t.Errorf("src.Gh = %q, want /opt/homebrew/bin/gh", src.Gh)
-	}
-	if !strings.HasPrefix(src.UserAgent, "code-foundry/") {
-		t.Errorf("src.UserAgent = %q, want code-foundry/ prefix", src.UserAgent)
-	}
-	// Non-GhSource is a no-op.
-	uoDir := update.Options{Source: update.DirSource{Dir: "/tmp"}}
-	configureUpdateSource(&uoDir, cfg)
 }

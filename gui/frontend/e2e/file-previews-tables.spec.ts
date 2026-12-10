@@ -6,8 +6,7 @@ import { openThread } from "./shell";
  * The CSV, JSON and JSON Lines previews (docs/notes/file-previews-3-tables.md). Parsing,
  * sorting, the tree's keys, the meta and Copy contents are vitest's (previews/data/*.test.ts,
  * previews/DataPreviews.test.tsx); this file keeps what only a browser shows: rows
- * virtualized over a 1 MiB file, the sticky header and gutter while scrolling both ways, and
- * the SHOTS-gated screenshots. SHOTS=<dir> saves them.
+ * virtualized over a 1 MiB file, and the sticky header and gutter while scrolling both ways.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");
@@ -49,44 +48,4 @@ test("a 1 MiB CSV mounts a screenful of rows; the header and the gutter stay put
   const gridLeft = (await grid.boundingBox())?.x ?? 0;
   const gutter = grid.locator("[role=rowheader]", { hasText: /^10400$/ });
   expect(Math.round(((await gutter.boundingBox())?.x ?? 0) - gridLeft)).toBe(0);
-});
-
-const shots = process.env.SHOTS;
-
-test("data preview screenshots", async ({ page }) => {
-  test.skip(!shots, "SHOTS not set");
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await openApp(page);
-  await openThread(page, "s-1");
-  const shot = async (name: string) => {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(250);
-      await page.getByTestId("shell-pane").filter({ has: file(page) }).screenshot({ path: `${shots ?? ""}/${name}-${scheme}.png` });
-    }
-  };
-  await openFile(page, "exports/customers.csv");
-  await expect(file(page).getByTestId("grid-row").first()).toBeVisible();
-  await shot("csv");
-  const mrr = file(page).getByTestId("grid-header").filter({ hasText: "mrr" });
-  await mrr.getByRole("button").click();
-  await mrr.getByRole("button").click();
-  await expect(mrr).toHaveAttribute("aria-sort", "descending");
-  await shot("csv-sorted");
-  await openFile(page, "gui/frontend/package.json");
-  await expect(file(page).getByTestId("file-json-tree")).toBeVisible();
-  await shot("json");
-  await openFile(page, "docs/broken.json");
-  await expect(file(page).getByTestId("file-json-invalid")).toBeVisible();
-  await shot("json-invalid");
-  await openFile(page, "evals/run-07/results.jsonl");
-  await file(page).getByTestId("grid-row").nth(2).locator(".cf-grid-line").click();
-  await expect(file(page).getByTestId("jsonl-record-tree")).toBeVisible();
-  await shot("jsonl-expanded");
-  await openFile(page, "evals/run-07/mixed.jsonl");
-  await expect(file(page).getByTestId("grid-row").first()).toBeVisible();
-  await shot("jsonl-mixed");
-  await openFile(page, "exports/edges.csv");
-  await expect(file(page).getByTestId("grid-row").first()).toBeVisible();
-  await shot("csv-edges");
 });

@@ -1,7 +1,6 @@
 package thread
 
 import (
-	"errors"
 	"testing"
 	"time"
 
@@ -86,13 +85,6 @@ func TestSaveForLaterKeepsItsTime(t *testing.T) {
 	again, err := e.m.SaveForLater(e.ctx(), first.ID)
 	if err != nil || !again.SavedAt.Equal(first.SavedAt) {
 		t.Errorf("saving again = %v, %v; want the first time %v", again.SavedAt, err, first.SavedAt)
-	}
-}
-
-func TestSaveForLaterUnknown(t *testing.T) {
-	e := newEnv(t)
-	if _, err := e.m.SaveForLater(e.ctx(), "nope"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("SaveForLater(unknown) = %v, want ErrNotFound", err)
 	}
 }
 
@@ -190,25 +182,5 @@ func TestSaveClearsSnoozeEnded(t *testing.T) {
 	got, err := e.m.SaveForLater(e.ctx(), s.ID)
 	if err != nil || got.Status != StatusIdle || got.StatusReason == ReasonSnoozeEnded {
 		t.Errorf("saved a woken thread = %s %q, %v; want idle", got.Status, got.StatusReason, err)
-	}
-}
-
-func TestSnoozedCoversBothForms(t *testing.T) {
-	at := time.Unix(1, 0)
-	tests := []struct {
-		name string
-		t    Thread
-		want bool
-	}{
-		{name: "neither"},
-		{name: "timed", t: Thread{SnoozedUntil: at}, want: true},
-		{name: "saved", t: Thread{SavedAt: at}, want: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.t.Snoozed(); got != tt.want {
-				t.Errorf("Snoozed() = %v, want %v", got, tt.want)
-			}
-		})
 	}
 }

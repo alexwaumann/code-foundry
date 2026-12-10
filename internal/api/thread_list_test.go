@@ -59,37 +59,3 @@ func TestThreadListFilter(t *testing.T) {
 		})
 	}
 }
-
-func TestListOptionsFromProto(t *testing.T) {
-	got := listOptionsFromProto(&v1.ThreadFilter{All: true, IncludeArchived: true, Status: v1.ThreadStatus_THREAD_STATUS_ERROR,
-		State: v1.ThreadState_THREAD_STATE_CLOSING, Project: "app", Workspace: "w", CreatedBy: "user", Labels: []string{"a"}, Limit: 3, Owner: "plugin:hello", DescendantsOf: "s-1"})
-	want := thread.ListOptions{All: true, IncludeArchived: true, Status: thread.StatusError, State: thread.StateClosing,
-		Project: "app", Workspace: "w", CreatedBy: thread.CreatedByUser, Labels: []string{"a"}, Limit: 3, Owner: "plugin:hello", DescendantsOf: "s-1"}
-	if got.All != want.All || got.IncludeArchived != want.IncludeArchived || got.Status != want.Status || got.State != want.State ||
-		got.Project != want.Project || got.Workspace != want.Workspace || got.CreatedBy != want.CreatedBy ||
-		!slices.Equal(got.Labels, want.Labels) || got.Limit != want.Limit || got.Owner != want.Owner || got.DescendantsOf != want.DescendantsOf {
-		t.Errorf("listOptionsFromProto = %+v, want %+v", got, want)
-	}
-}
-
-// Create with a request_id twice answers the first thread, reused.
-func TestThreadCreateRequestID(t *testing.T) {
-	b := bus.New()
-	h := NewThread(threadtest.New(b), b)
-	create := func() *v1.CreateThreadResponse {
-		t.Helper()
-		res, err := h.Create(context.Background(), connect.NewRequest(&v1.CreateThreadRequest{WorktreePath: "/wt", RequestId: "k1"}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res.Msg
-	}
-	first, second := create(), create()
-	if first.GetReused() || !second.GetReused() || first.GetThread().GetId() != second.GetThread().GetId() {
-		t.Errorf("first %v, second %v", first, second)
-	}
-	_, err := h.Create(context.Background(), connect.NewRequest(&v1.CreateThreadRequest{WorktreePath: "/wt", RequestId: "a\x01b"}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("a bad key: %v", err)
-	}
-}

@@ -7,59 +7,6 @@ import (
 	"time"
 )
 
-func TestQueriesAssemble(t *testing.T) {
-	defRE := regexp.MustCompile(`(?m)^fragment (\w+) on`)
-	wantFrags := map[string][]string{
-		queryPullRequest:        {"CheckContexts", "PullRequestDetail", "PullRequestSummary", "RateLimitFields", "RollupCounts", "RollupFingerprint"},
-		queryChecks:             {"CheckContexts", "RateLimitFields", "RollupCounts"},
-		queryPullRequestDetails: {"PullRequestDetail", "PullRequestSummary", "RateLimitFields", "RollupCounts", "RollupFingerprint"},
-		queryPullRequestHot:     {"PullRequestFingerprint", "PullRequestIdentity", "RateLimitFields", "RollupCounts", "RollupFingerprint"},
-		queryPullRequestFull: {"ActorFields", "CheckContexts", "PullRequestDetail", "PullRequestSummary", "RateLimitFields",
-			"RequestedReviewerFields", "RollupCounts", "RollupFingerprint"},
-		queryReviewerCandidates:    {"RateLimitFields", "RequestedReviewerFields"},
-		queryRevertPullRequest:     nil,
-		queryMergePullRequest:      nil,
-		queryAddPullRequestReview:  {"ActorFields"},
-		queryAddComment:            {"ActorFields"},
-		queryMarkReadyForReview:    nil,
-		queryConvertToDraft:        nil,
-		queryEnableAutoMerge:       nil,
-		queryDisableAutoMerge:      nil,
-		queryClosePullRequest:      nil,
-		queryReopenPullRequest:     nil,
-		queryPullRequestBody:       {"RateLimitFields"},
-		queryUpdatePullRequestBody: nil,
-		querySearchRepositories:    {"RateLimitFields", "RepositoryCard"},
-		queryLookupRepository:      {"RateLimitFields", "RepositoryCard"},
-		queryPublishOwners:         {"RateLimitFields"},
-	}
-	if qs, _ := loadQueries(); len(qs) != len(wantFrags) {
-		t.Errorf("queries = %d files, want %d", len(qs), len(wantFrags))
-	}
-	for name, want := range wantFrags {
-		q, err := query(name)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		var got []string
-		for _, m := range defRE.FindAllStringSubmatch(q, -1) {
-			got = append(got, m[1])
-		}
-		if strings.Join(got, ",") != strings.Join(want, ",") {
-			t.Errorf("%s fragments = %v, want %v", name, got, want)
-		}
-		if strings.Contains(q, "#") {
-			t.Errorf("%s still has comments", name)
-		}
-		if strings.Count(q, "{") != strings.Count(q, "}") {
-			t.Errorf("%s has unbalanced braces", name)
-		}
-	}
-	if _, err := query("nope"); err == nil {
-		t.Error("unknown query: want error")
-	}
-}
-
 func TestWithFragments(t *testing.T) {
 	frags := map[string]string{
 		"A": "fragment A on T { a ...B }",

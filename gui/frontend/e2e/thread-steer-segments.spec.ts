@@ -7,7 +7,6 @@ import { infoCardOff, mockPost, openApp, resetMock, row, threadPrompt } from "./
 // one's prompt where it waits. The segments, captions, headers and gutter: vitest
 // (src/lib/steerSegments.test.ts, src/components/thread/steerRows.test.tsx). Over the mock's
 // s-r1 "Fix stale PR badge" (streaming), with steers held queued (/__mock/thread/steer).
-// SHOTS=<dir> saves the PR's screenshots.
 
 test.beforeEach(async () => {
   await resetMock();
@@ -114,54 +113,3 @@ test("too late: a message still queued when the turn ends waits under it and bec
   expect(await inRow(prompt.locator(".bubble"))).toEqual(was);
   await expect(headers(page).last()).toHaveAttribute("data-live", "true");
 });
-
-/** SHOTS=<dir>: the PR's screenshots, WebKit at 2x, dark and light, after. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1100, height: 760 } });
-    test("every state of a steered turn", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      test.setTimeout(90_000);
-      const dir = String(shots);
-      const shot = async (name: string) => {
-        await page.waitForTimeout(400);
-        await pane(page).screenshot({ path: `${dir}/${name}-${scheme}.png` });
-      };
-      await openStreaming(page);
-      await steer(page, "Also add a README table listing each algorithm with its average time complexity.");
-      await mockPost("thread/tool?command=python3%20bench.py&done=1");
-      await mockPost("thread/tool?command=python3%20bubble_sort.py");
-      await shot("live-queued");
-      await mockPost("thread/steer?id=s-r1&do=read&reply=0");
-      await mockPost("thread/tool?command=python3%20insertion_sort.py&done=1");
-      await page.waitForTimeout(2500);
-      await shot("live-read");
-      await mockPost("thread/tool?command=python3%20heap_sort.py&done=1");
-      await page.waitForTimeout(2500);
-      await steer(page, "And keep the table sorted by name.");
-      // Read, and answered: the mock's reply ends the turn.
-      await mockPost("thread/steer?id=s-r1&do=read");
-      await expect(page.getByTestId("thread-working")).toHaveCount(0);
-      await shot("two-steers-folded");
-      // The two stretches after the steers open; the first (the scripted turn's long work) stays folded.
-      for (const i of [1, 2]) await headers(page).nth(-i).locator("button").click();
-      await headers(page).nth(-3).scrollIntoViewIfNeeded();
-      await shot("two-steers-open");
-      // Too late: sent as the turn ends, it waits under it; then it is the next prompt.
-      await mockPost("thread/status?id=s-r1&status=busy");
-      await steer(page, "One more thing: bump the version.");
-      await shot("too-late-waiting");
-      await mockPost("thread/steer?id=s-r1&do=read&reply=0");
-      await page.waitForTimeout(1200);
-      await shot("too-late-started");
-      // Never read: the process ends with a steer queued.
-      await steer(page, "Then open a PR.");
-      await mockPost("thread/stop?id=s-r1&reason=crashed&code=1");
-      await expect(pane(page).locator('[data-delivery="unsent"]')).toBeVisible();
-      // The live header lingers 2s past a stop (components/thread/activity.ts).
-      await expect(page.getByTestId("thread-working")).toHaveCount(0);
-      await shot("not-sent");
-    });
-  });
-}

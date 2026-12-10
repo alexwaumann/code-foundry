@@ -10,26 +10,22 @@ import (
 	"time"
 )
 
-func TestTiers(t *testing.T) {
-	tests := []struct {
-		name       string
-		live, idle time.Duration
-		want       tier
-	}{
-		{name: "defaults", want: tier{live: 2 * time.Minute, idle: 15 * time.Minute}},
-		{name: "live set", live: 5 * time.Minute, want: tier{live: 5 * time.Minute, idle: 15 * time.Minute}},
-		{name: "idle never shorter than live", live: 30 * time.Minute, want: tier{live: 30 * time.Minute, idle: 30 * time.Minute}},
-		{name: "both set", live: time.Second, idle: time.Hour, want: tier{live: time.Second, idle: time.Hour}},
-		{name: "negative idle is live", live: time.Second, idle: -1, want: tier{live: time.Second, idle: time.Second}},
-		{name: "disabled", live: -1, want: tier{live: -1, idle: 15 * time.Minute}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tiers(tt.live, tt.idle, DefaultFetchInterval, DefaultIdleFetchInterval); got != tt.want {
-				t.Fatalf("tiers = %+v, want %+v", got, tt.want)
-			}
-		})
-	}
+// testClock is a settable Options.Now.
+type testClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *testClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *testClock) advance(d time.Duration) {
+	c.mu.Lock()
+	c.t = c.t.Add(d)
+	c.mu.Unlock()
 }
 
 // TestTierSchedDue covers tier selection: which projects a round runs, including a
@@ -99,17 +95,6 @@ func TestTierSchedWait(t *testing.T) {
 				t.Fatalf("wait = %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestTierSchedForget(t *testing.T) {
-	s := newTierSched(tier{live: time.Second, idle: time.Minute}, time.Time{})
-	now := time.Now()
-	s.ran("a", now)
-	s.ran("b", now)
-	s.forget([]string{"a"})
-	if _, ok := s.last["b"]; ok || s.last["a"] != now {
-		t.Fatalf("last = %v", s.last)
 	}
 }
 

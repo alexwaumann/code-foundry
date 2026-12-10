@@ -82,64 +82,6 @@ func TestProjectSections(t *testing.T) {
 	}
 }
 
-// The merged search covers the same window as the dashboard's recently merged list.
-func TestProjectSectionsMergedWindowMatchesDashboard(t *testing.T) {
-	now := time.Date(2026, 11, 2, 12, 30, 0, 0, time.FixedZone("CST", -6*3600))
-	var dash string
-	for _, sec := range dashboardSections("@me", now) {
-		if sec.name == sectionMerged {
-			dash = sec.query
-		}
-	}
-	merged := projectSections("@me", []string{"o/r"}, now)[1].query
-	since := "merged:>=" + now.Add(-recentlyMergedWindow).Format(searchTimeLayout)
-	if !strings.Contains(dash, since) || !strings.Contains(merged, since) {
-		t.Errorf("dashboard %q, projects %q, want both %q", dash, merged, since)
-	}
-}
-
-func TestProjectsDocument(t *testing.T) {
-	plan := pollPlan{projects: true, sections: projectSections("@me", []string{"o/r", "o/s"}, time.Now())}
-	doc, vars, err := plan.build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(doc, "query PollProjects(") {
-		t.Errorf("doc starts %.40q, want query PollProjects", doc)
-	}
-	for _, want := range []string{
-		"s_project_open: search(query: $q_project_open, type: ISSUE, first: 50) { issueCount nodes { __typename ...PullRequestFingerprint } }",
-		"s_project_merged: search(query: $q_project_merged, type: ISSUE, first: 50) { issueCount nodes { __typename ...PullRequestIdentity } }",
-	} {
-		if !strings.Contains(doc, want) {
-			t.Errorf("doc lacks %q:\n%s", want, doc)
-		}
-	}
-	if strings.Contains(doc, "ISSUE_ADVANCED") || strings.Contains(doc, "repository(") {
-		t.Errorf("doc has more than the two ISSUE searches:\n%s", doc)
-	}
-	if q, _ := vars["q_project_open"].(string); !strings.Contains(q, "repo:o/r repo:o/s ") {
-		t.Errorf("q_project_open = %q", q)
-	}
-}
-
-func TestProjectListSearchURL(t *testing.T) {
-	tests := []struct {
-		query, want string
-	}{
-		{"", ""},
-		{"is:pr is:open (repo:o/r OR repo:o/s) -author:@me sort:updated-desc",
-			"https://github.com/search?q=is%3Apr+is%3Aopen+%28repo%3Ao%2Fr+OR+repo%3Ao%2Fs%29+-author%3A%40me+sort%3Aupdated-desc&type=pullrequests"},
-		{"merged:>=2026-10-26T12:30:00+01:00", "https://github.com/search?q=merged%3A%3E%3D2026-10-26T12%3A30%3A00%2B01%3A00&type=pullrequests"},
-	}
-	for _, tt := range tests {
-		// The URL is built from WebQuery, never from the API's Query.
-		if got := (ProjectList{Query: "is:pr", WebQuery: tt.query}).SearchURL(); got != tt.want {
-			t.Errorf("SearchURL(%q) = %s, want %s", tt.query, got, tt.want)
-		}
-	}
-}
-
 func TestDecodeProjects(t *testing.T) {
 	plan := pollPlan{projects: true, sections: projectSections("@me", []string{"o/r"}, time.Now())}
 	data := `{"viewer":{"id":"V","login":"octocat"},

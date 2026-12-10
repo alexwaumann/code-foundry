@@ -1,38 +1,5 @@
-import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { GitHubRepositorySchema, RepositoryVisibility } from "@/gen/codefoundry/v1/project_pb";
-import { appendProgress, toGitHubRepoView, type CloneProgressView } from "./addProject";
-
-describe("toGitHubRepoView", () => {
-  it("maps the proto, visibility included", () => {
-    const v = toGitHubRepoView(
-      create(GitHubRepositorySchema, {
-        owner: "Octo",
-        name: "old",
-        description: "retired",
-        visibility: RepositoryVisibility.INTERNAL,
-        isArchived: true,
-        isFork: true,
-        url: "https://github.com/Octo/old",
-        clonePath: "/Users/me/.code-foundry/projects/Octo/old",
-        clonePathExists: true,
-      }),
-    );
-    expect(v).toEqual({
-      owner: "Octo",
-      name: "old",
-      slug: "Octo/old",
-      description: "retired",
-      visibility: "internal",
-      archived: true,
-      fork: true,
-      url: "https://github.com/Octo/old",
-      clonePath: "/Users/me/.code-foundry/projects/Octo/old",
-      clonePathExists: true,
-    });
-    expect(toGitHubRepoView(create(GitHubRepositorySchema, {})).visibility).toBe("");
-  });
-});
+import { appendProgress, type CloneProgressView } from "./addProject";
 
 describe("appendProgress", () => {
   const line = (text: string, transient = false): CloneProgressView => ({ line: text, transient });

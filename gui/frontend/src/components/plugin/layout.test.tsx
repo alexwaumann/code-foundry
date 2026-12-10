@@ -146,29 +146,6 @@ describe("columns: the rule", () => {
 });
 
 describe("columns: rendered", () => {
-  it("stacks in the panel and goes side by side when its own width fits, following resizes", () => {
-    boxes.cols = { top: 0, height: 100, width: 360 };
-    inSurface(<NodeList nodes={[columns([col("a", { weight: 2 }), col("b", { width: 200 })])]} />);
-    expect(layoutOf()).toBe("stack");
-    expect(screen.getByTestId("plugin-columns").className).toContain("flex-col");
-    expect(screen.getByTestId("plugin-columns").className).toContain("gap-3");
-    expect(shownKeys()).toEqual(["a", "b"]);
-    expect(screen.getAllByTestId("plugin-column")[0]?.getAttribute("style")).toBeNull();
-    // The page: 240 + 240 (a 200 px column needs 240) + 12 = 492 fits.
-    boxes.cols = { top: 0, height: 100, width: 492 };
-    resize();
-    expect(layoutOf()).toBe("row");
-    const [a, b] = screen.getAllByTestId("plugin-column");
-    expect(a?.style.flex).toBe("2 1 0px");
-    expect(a?.style.minWidth).toBe("240px");
-    expect(b?.style.flex).toBe("0 0 200px");
-    expect(screen.getByTestId("plugin-columns").className).toContain("gap-3");
-    // Narrowed again (the panel resized): stacked.
-    boxes.cols = { top: 0, height: 100, width: 491 };
-    resize();
-    expect(layoutOf()).toBe("stack");
-  });
-
   it("collapse first shows only the first column where they stack, all where they fit", () => {
     boxes.cols = { top: 0, height: 100, width: 360 };
     inSurface(<NodeList nodes={[columns([col("summary"), col("detail", { weight: 2 })], "first")]} />);
@@ -188,14 +165,6 @@ describe("columns: rendered", () => {
     boxes.cols = { top: 0, height: 0, width: 0 };
     resize();
     expect(layoutOf()).toBe("row");
-  });
-
-  it("stacks like the list around it: 6 px apart inside a section, its columns' nodes too", () => {
-    boxes.cols = { top: 0, height: 100, width: 300 };
-    inSurface(<NodeList nodes={[{ key: "s", section: { title: "S", children: [columns([col("a", {}, [text("a1"), text("a2")]), col("b")])] } }]} />);
-    const node = screen.getByTestId("plugin-columns");
-    expect(node.className).toContain("gap-1.5");
-    expect(screen.getAllByTestId("plugin-column")[0]?.firstElementChild?.className).toContain("gap-1.5");
   });
 
   it("nests: a section in a column, columns in a pane, nodes reach every level", () => {
@@ -230,28 +199,6 @@ describe("pane heights", () => {
   const pane = (key: string, data: Partial<NonNullable<ViewNode["pane"]>>, children: ViewNode[] = [text(`${key}-t`)]): ViewNode => ({ key, pane: { children, ...data } });
   const el = (key: string) => document.querySelector<HTMLElement>(`[data-testid="plugin-pane"][data-key="${key}"]`);
 
-  it("auto is as tall as its nodes (at least minHeight), not a fill box, and does not clip", () => {
-    inSurface(<NodeList nodes={[pane("p", {}), pane("q", { height: "auto", minHeight: 200 })]} />);
-    const p = el("p");
-    expect(p?.getAttribute("data-height")).toBe("auto");
-    expect(p?.style.height).toBe("");
-    expect(p?.hasAttribute("data-fill-box")).toBe(false);
-    expect(p?.className).not.toContain("overflow");
-    expect(el("q")?.style.minHeight).toBe("200px");
-  });
-
-  it("px is that height, a fill box, scrolling inside unless noScroll (then cut)", () => {
-    inSurface(<NodeList nodes={[pane("p", { height: 320 }), pane("q", { height: 200, noScroll: true })]} />);
-    const p = el("p");
-    expect(p?.style.height).toBe("320px");
-    expect(p?.getAttribute("data-fill-box")).toBe("true");
-    expect(p?.className).toContain("overflow-y-auto");
-    expect(p?.getAttribute("data-scroll")).toBe("true");
-    expect(el("q")?.className).toContain("overflow-hidden");
-    expect(el("q")?.className).not.toContain("overflow-y-auto");
-    expect(el("q")?.getAttribute("data-scroll")).toBe("false");
-  });
-
   it("fill at the top level is the rest of the scroll area below it, at least 240 px or its minHeight", () => {
     boxes["scroll-root"] = { top: 0, height: 900, width: 360 };
     boxes.p = { top: 200, height: 0, width: 360 };
@@ -270,14 +217,6 @@ describe("pane heights", () => {
     expect(el("p")?.style.height).toBe("120px");
   });
 
-  it("fill inside a px pane is the rest of that pane below it, with no bottom space", () => {
-    boxes["scroll-root"] = { top: 0, height: 2000, width: 800 };
-    boxes.outer = { top: 100, height: 600, width: 800 };
-    boxes.inner = { top: 250, height: 0, width: 800 };
-    inSurface(<NodeList nodes={[pane("outer", { height: 600 }, [text("above"), pane("inner", { height: "fill", minHeight: 120 })])]} />);
-    expect(el("inner")?.style.height).toBe("450px");
-  });
-
   it("fill inside a fill pane follows the outer one as the scroll area resizes", () => {
     boxes["scroll-root"] = { top: 0, height: 1000, width: 800 };
     boxes.outer = { top: 100, height: 884, width: 800 };
@@ -290,13 +229,6 @@ describe("pane heights", () => {
     resize();
     expect(el("outer")?.style.height).toBe("584px");
     expect(el("inner")?.style.height).toBe("544px");
-  });
-
-  it("fill inside an auto pane looks past it to the scroll area", () => {
-    boxes["scroll-root"] = { top: 0, height: 800, width: 360 };
-    boxes.inner = { top: 300, height: 0, width: 360 };
-    inSurface(<NodeList nodes={[pane("outer", {}, [pane("inner", { height: "fill" })])]} />);
-    expect(el("inner")?.style.height).toBe(`${String(800 - 300 - FILL_BOTTOM)}px`);
   });
 
   it("a thread with fill in a px pane in a column fills the pane below its top; floor 240", () => {

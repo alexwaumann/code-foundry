@@ -5,8 +5,7 @@ import { appPath, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
  * Plugin surfaces in a pane's "+" menu (docs/notes/plus-menu-plugins.md), against the mock's
  * layout: a pick runs the surface's show command with --pane and the mock daemon's layout opens
  * its tab in that pane, which the window then shows. Which surfaces are listed, where, and which
- * verb each pick runs are vitest's (components/shell/plusPlugins.test.tsx). SHOTS=<dir> for the
- * PR's screenshots (WebKit, 1400x900, dark and light).
+ * verb each pick runs are vitest's (components/shell/plusPlugins.test.tsx).
  */
 
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };
@@ -32,18 +31,6 @@ async function openShell(page: Page): Promise<void> {
 const paneEl = (page: Page, id: string) => page.locator(`[data-testid="shell-pane"][data-pane-id="${id}"]`);
 const activeKind = (page: Page, id: string) => paneEl(page, id).locator('[data-testid="shell-tab"][data-active]').getAttribute("data-kind");
 
-/** The page's finite animations (a menu's fade and zoom in) have finished. */
-async function still(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  );
-}
-
 test.beforeEach(async () => {
   await resetMock();
   // A spec about thread tabs: a reset is a new home, on Panes.
@@ -63,30 +50,3 @@ test("a plugin surface picked in a pane's + opens as a tab in that pane", async 
   await page.getByTestId("plus-thread-surfaces").locator('[data-kind="plugin.hello.demo"]').click();
   await expect.poll(() => activeKind(page, "p-1")).toBe("plugin.hello.demo");
 });
-
-/** SHOTS=<dir>: the + menu without a thread and its thread submenu, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`plus menu plugin screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await openShell(page);
-    const clip = { x: 0, y: 0, width: 1400, height: 520 };
-
-    await paneEl(page, "p-1").getByTestId("pane-plus").click();
-    await page.getByTestId("plus-thread").hover();
-    await expect(page.getByTestId("plus-thread-surfaces")).toBeVisible();
-    await still(page);
-    await page.screenshot({ path: at("plus-thread"), clip });
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("pane-plus-menu")).toHaveCount(0);
-
-    await paneEl(page, "p-2").getByTestId("pane-plus").click();
-    await expect(page.getByTestId("pane-plus-menu")).toBeVisible();
-    await page.mouse.move(1390, 890);
-    await still(page);
-    await page.screenshot({ path: at("plus-general"), clip });
-  });
-}

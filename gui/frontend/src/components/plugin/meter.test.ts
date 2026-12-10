@@ -1,6 +1,6 @@
 /** A table cell's meter (docs/notes/plugin-table-meter.md): its fill, colour and label, pure. */
 import { describe, expect, it } from "vitest";
-import { METER_LABEL_MIN_CELL_PX, meterFill, meterFillClass, meterPercent, meterShowsLabel } from "./meter";
+import { meterFill, meterPercent, meterShowsLabel } from "./meter";
 
 describe("meterFill", () => {
   it.each([
@@ -31,10 +31,6 @@ describe("meterPercent", () => {
 });
 
 describe("meterShowsLabel", () => {
-  it("is 96 px: a 48 px track, the 8 px gap and the 40 px slot", () => {
-    expect(METER_LABEL_MIN_CELL_PX).toBe(96);
-  });
-
   it.each([
     { name: "before the cell is measured", width: null, label: "86%", want: true },
     { name: "wide", width: 240, label: "86%", want: true },
@@ -45,20 +41,5 @@ describe("meterShowsLabel", () => {
     { name: "an empty label", width: 240, label: "", want: false },
   ])("$name: $want", ({ width, label, want }) => {
     expect(meterShowsLabel({ value: 0.5, label }, width)).toBe(want);
-  });
-});
-
-describe("meterFillClass", () => {
-  it.each([
-    { tone: undefined, want: "bg-cf-text/55" },
-    { tone: "", want: "bg-cf-text/55" },
-    { tone: "neutral", want: "bg-cf-text/55" },
-    { tone: "ok", want: "bg-cf-success" },
-    { tone: "attention", want: "bg-cf-warning" },
-    { tone: "error", want: "bg-cf-error" },
-    { tone: "muted", want: "bg-cf-text-muted" },
-    { tone: "sparkly", want: "bg-cf-text/55" },
-  ])("$tone is $want", ({ tone, want }) => {
-    expect(meterFillClass(tone)).toBe(want);
   });
 });

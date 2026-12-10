@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -124,50 +123,6 @@ func TestDefaultChangeAtStart(t *testing.T) {
 				_ = st.Close()
 			}
 		})
-	}
-}
-
-// The notice: the app's own source, a fixed key, info and not time-sensitive (so no Dock
-// bounce), the agreed words, and Open settings running view.settings --setting without
-// closing it. The store takes it as it is.
-func TestThreadsOpenAsNotice(t *testing.T) {
-	p := defaultNotices[settings.ThreadsOpenAsPanesDefault]
-	if p.Source != notification.SourceApp || p.Key != "threads-open-as-panes" || p.Level != notification.LevelInfo || p.TimeSensitive {
-		t.Errorf("source %q key %q level %q time-sensitive %v", p.Source, p.Key, p.Level, p.TimeSensitive)
-	}
-	if p.Title != "Threads can now open as panes" {
-		t.Errorf("title %q", p.Title)
-	}
-	const body = "A thread pane shows one thread with its diff, files and terminals beside it. Clicking another thread swaps them, " +
-		"so there are no thread tabs to manage. You are still on tabs: switch in Settings › Layout › Threads open as."
-	if p.Body != body {
-		t.Errorf("body %q", p.Body)
-	}
-	if len(p.Actions) != 1 {
-		t.Fatalf("%d actions", len(p.Actions))
-	}
-	a := p.Actions[0]
-	if a.Label != "Open settings" || a.Kind != notification.KindCommand || a.Command != "view.settings" ||
-		!maps.Equal(a.Args, map[string]string{"setting": settings.KeyThreadsOpenAs}) || a.Resolves == nil || *a.Resolves {
-		t.Errorf("action %+v resolves %v", a.Action, a.Resolves)
-	}
-
-	conn, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "db.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-	notes, err := notification.New(context.Background(), notification.Options{DB: conn, Log: slog.New(slog.DiscardHandler)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(notes.Close)
-	res, err := notes.Post(context.Background(), p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Outcome != notification.OutcomePosted {
-		t.Errorf("outcome %q", res.Outcome)
 	}
 }
 

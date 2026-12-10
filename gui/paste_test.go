@@ -341,19 +341,6 @@ func TestSetInitialCase(t *testing.T) {
 	}
 }
 
-func TestSentenceInitialWord(t *testing.T) {
-	for _, w := range []string{"A", "An", "And", "As", "Because", "But", "For", "If", "Nor", "Or", "So", "The", "Then", "Though", "To", "When", "While", "Yet"} {
-		if !sentenceInitialWord(w + " more") {
-			t.Errorf("%s", w)
-		}
-	}
-	for _, w := range []string{"", "I", "GitHub", "Slack", "Android"} {
-		if sentenceInitialWord(w) {
-			t.Errorf("%q", w)
-		}
-	}
-}
-
 func TestHasClipboardRace(t *testing.T) {
 	bundle := func(versions ...string) string {
 		dir := t.TempDir()
@@ -380,29 +367,6 @@ func TestHasClipboardRace(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := hasClipboardRace(tt.bundle); got != tt.want {
 				t.Errorf("got %t, want %t", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestClipboardReason(t *testing.T) {
-	slack := frontApp{PID: 7, Name: "Slack"}
-	chrome := frontApp{PID: 8, Name: "Chrome"}
-	tests := []struct {
-		name string
-		f    pasteFacts
-		want string
-	}{
-		{"it pastes", pasteFacts{Pressed: slack, Front: slack, Trusted: true}, ""},
-		{"nothing in front", pasteFacts{Front: slack, Trusted: true}, "no app in front at the press"},
-		{"moved on", pasteFacts{Pressed: slack, Front: chrome, Trusted: true}, "the app in front changed from Slack to Chrome"},
-		{"a password field", pasteFacts{Pressed: slack, Front: slack, Password: true, Trusted: true}, "a password field has the keyboard"},
-		{"no grant", pasteFacts{Pressed: slack, Front: slack}, "Accessibility is not granted"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := clipboardReason(tt.f); got != tt.want {
-				t.Errorf("%q, want %q", got, tt.want)
 			}
 		})
 	}

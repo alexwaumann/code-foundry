@@ -6,7 +6,7 @@ import { openApp, resetMock, mockPost, row, threadPrompt, infoCardOff } from "./
 // opens and closes (pinned or not), find and Go to source reaching text under the fold,
 // and a selection across it. The toggle's states, the threshold, who keeps the choice and
 // which messages fold: vitest (src/components/thread/MessageFold.test.tsx). Over the mock's
-// idle s-r1 "Fix stale PR badge". SHOTS=<dir> saves screenshots.
+// idle s-r1 "Fix stale PR badge".
 
 test.beforeEach(async () => {
   await resetMock();
@@ -14,11 +14,6 @@ test.beforeEach(async () => {
   await infoCardOff();
   await mockPost("thread?state=idle");
 });
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
 
 const pane = (page: Page) => page.getByTestId("thread-pane");
 const timeline = (page: Page) => pane(page).getByTestId("thread-timeline");
@@ -123,7 +118,6 @@ test("a long message stops at the fold under a mask, its row measures that, and 
   const button = await toggle(page, "the end of it").boundingBox();
   expect(Math.abs((button?.x ?? 0) + (button?.width ?? 0) / 2 - ((bubble?.x ?? 0) + (bubble?.width ?? 0) / 2))).toBeLessThan(1);
   expect((button?.y ?? 0) + (button?.height ?? 0)).toBeLessThan((bubble?.y ?? 0) + (bubble?.height ?? 0));
-  await shot(page, "folded");
 
   // The reply under it moves down by what the row grew: the row's height is the virtualizer's.
   const reply = pane(page).locator('[data-testid="thread-text"][data-final]').last();
@@ -131,7 +125,6 @@ test("a long message stops at the fold under a mask, its row measures that, and 
   await toggle(page, "the end of it").click();
   await expect(box).toHaveAttribute("data-folded", "false");
   await expect.poll(() => reply.evaluate((r, from) => r.getBoundingClientRect().top - from, before)).toBeGreaterThan(look.content - 200);
-  await shot(page, "unfolded");
 });
 
 test("a pinned list's newest message: Show more keeps its top, stops following the bottom and offers Jump to bottom", async ({ page }) => {
@@ -203,7 +196,6 @@ test("find: a match under the fold opens the message and shows; closing the bar 
   await page.getByTestId("thread-find-input").fill("needle under");
   await expect(box).toHaveAttribute("data-folded", "false");
   await expect.poll(() => currentShows(page)).toBe(true);
-  await shot(page, "find-opened");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("thread-find")).toHaveCount(0);
   await expect(box).toHaveAttribute("data-folded", "true");
@@ -280,43 +272,4 @@ test("the prompt rail's jump lands on a prompt below an opened message", async (
   await rail.locator("button").last().click();
   const target = pane(page).getByTestId("thread-user").filter({ hasText: "the prompt after it" });
   await expect(target).toBeInViewport();
-});
-
-test("the fold in both schemes (screenshots)", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-  await openThread(page);
-  await send(page, longMessage(12));
-  await send(page, "Both are running in the background. Tell me when they end.");
-  await wheelTo(page, fold(page, "the end of it"), 40);
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.mouse.move(700, 20);
-    await page.waitForTimeout(300);
-    await shot(page, `folded-${scheme}`);
-    await toggle(page, "the end of it").hover();
-    await page.waitForTimeout(200);
-    await shot(page, `folded-hover-${scheme}`);
-    await toggle(page, "the end of it").click();
-    await page.mouse.move(700, 20);
-    await page.waitForTimeout(300);
-    await shot(page, `open-${scheme}`);
-    await toggle(page, "the end of it").click();
-    await wheelTo(page, fold(page, "the end of it"), 40);
-  }
-});
-
-test("a steer's fold (screenshot)", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-  await mockPost("thread?state=streaming");
-  await openApp(page);
-  await row(page, "s:s-r1").click();
-  await threadPrompt(page).click();
-  await page.keyboard.insertText(longMessage(10, "a long steer"));
-  await page.keyboard.press("Enter");
-  await expect(pane(page).getByTestId("thread-steer").getByTestId("thread-user-fold")).toHaveAttribute("data-folded", "true");
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(300);
-    await shot(page, `steer-${scheme}`);
-  }
 });

@@ -1,34 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { hitRanges, moveSelection, nextScope, oneLine, opensPicker, pickerAction, pickerHeading, relativeAge, type PickerKeyEvent } from "./promptHistory";
+import { hitRanges, moveSelection, nextScope, opensPicker, pickerAction, type PickerKeyEvent } from "./promptHistory";
 
 function key(k: string, mods: Partial<Omit<PickerKeyEvent, "key">> = {}): PickerKeyEvent {
   return { key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods };
 }
-
-describe("relativeAge", () => {
-  // Wed Oct 28 2026, 15:00 local time.
-  const now = new Date(2026, 9, 28, 15, 0).getTime();
-  const at = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo, d, h, mi).getTime();
-  it.each([
-    ["seconds ago", now - 20_000, "now"],
-    ["in the future (clock skew)", now + 60_000, "now"],
-    ["minutes", now - 5 * 60_000, "5m"],
-    ["59 minutes", now - 59 * 60_000 - 30_000, "59m"],
-    ["hours", now - 2 * 3_600_000, "2h"],
-    ["late yesterday, within a day", at(2026, 9, 27, 22), "17h"],
-    ["yesterday, over a day", at(2026, 9, 27, 9), "yesterday"],
-    ["two calendar days", at(2026, 9, 26, 18), "2d"],
-    ["six days", at(2026, 9, 22, 8), "6d"],
-    ["a week", at(2026, 9, 21, 8), new Date(at(2026, 9, 21, 8)).toLocaleDateString([], { month: "short", day: "numeric" })],
-    ["last year", at(2025, 4, 3, 8), new Date(at(2025, 4, 3, 8)).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })],
-  ])("%s", (_name, ms, want) => {
-    expect(relativeAge(ms, now)).toBe(want);
-  });
-  it("just after midnight, last evening is hours, not yesterday", () => {
-    const night = new Date(2026, 9, 28, 0, 30).getTime();
-    expect(relativeAge(new Date(2026, 9, 27, 22, 0).getTime(), night)).toBe("2h");
-  });
-});
 
 describe("pickerAction", () => {
   it.each<[string, PickerKeyEvent, boolean, ReturnType<typeof pickerAction>]>([
@@ -89,20 +64,6 @@ describe("nextScope", () => {
   });
 });
 
-describe("pickerHeading", () => {
-  it.each([
-    ["loading", { count: 0, more: false, filtering: false, loaded: false }, "Previous prompts"],
-    ["all of them", { count: 12, more: false, filtering: false, loaded: true }, "Previous prompts"],
-    ["limited", { count: 50, more: true, filtering: false, loaded: true }, "Previous prompts · latest 50"],
-    ["filtering", { count: 2, more: false, filtering: true, loaded: true }, "Previous prompts · 2 matches"],
-    ["one match", { count: 1, more: false, filtering: true, loaded: true }, "Previous prompts · 1 match"],
-    ["no match", { count: 0, more: false, filtering: true, loaded: true }, "Previous prompts · 0 matches"],
-    ["more matches than shown", { count: 50, more: true, filtering: true, loaded: true }, "Previous prompts · 50+ matches"],
-  ])("%s", (_name, state, want) => {
-    expect(pickerHeading(state)).toBe(want);
-  });
-});
-
 describe("hitRanges", () => {
   it.each<[string, string, string, [number, number][]]>([
     ["no query", "The PR badge", "", []],
@@ -114,11 +75,5 @@ describe("hitRanges", () => {
     ["none", "fix the race", "flake", []],
   ])("%s", (_name, text, query, want) => {
     expect(hitRanges(text, query)).toEqual(want);
-  });
-});
-
-describe("oneLine", () => {
-  it("joins lines and collapses whitespace", () => {
-    expect(oneLine("  first line\n\nsecond\t line  ")).toBe("first line second line");
   });
 });

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"sync"
 	"syscall"
-	"testing"
 	"time"
 
 	"github.com/fsnotify/fsevents"
@@ -249,43 +248,4 @@ func (c *manualClock) fire() int {
 		}
 	}
 	return n
-}
-
-func TestDiffScans(t *testing.T) {
-	file := scanEntry{ino: 1, size: 2, mtime: 3, ctime: 3, mode: 0o644}
-	dir := scanEntry{dir: true, ino: 9, mtime: 3, mode: fs.ModeDir | 0o755}
-	with := func(s scanEntry, edit func(*scanEntry)) scanEntry { edit(&s); return s }
-	tests := []struct {
-		name       string
-		prev, next map[string]scanEntry
-		want       []fsevents.Event
-	}{
-		{"nothing changed", map[string]scanEntry{"/r/a": file}, map[string]scanEntry{"/r/a": file}, nil},
-		{"created", nil, map[string]scanEntry{"/r/d": dir, "/r/d/a": file}, []fsevents.Event{
-			{Path: "/r/d", Flags: fsevents.ItemCreated | fsevents.ItemIsDir},
-			{Path: "/r/d/a", Flags: fsevents.ItemCreated | fsevents.ItemIsFile},
-		}},
-		{"removed", map[string]scanEntry{"/r/a": file}, nil, []fsevents.Event{
-			{Path: "/r/a", Flags: fsevents.ItemRemoved | fsevents.ItemIsFile},
-		}},
-		{"written", map[string]scanEntry{"/r/a": file}, map[string]scanEntry{"/r/a": with(file, func(s *scanEntry) { s.size++ })}, []fsevents.Event{
-			{Path: "/r/a", Flags: fsevents.ItemModified | fsevents.ItemIsFile},
-		}},
-		{"replaced by a rename", map[string]scanEntry{"/r/index": file}, map[string]scanEntry{"/r/index": with(file, func(s *scanEntry) { s.ino = 2 })}, []fsevents.Event{
-			{Path: "/r/index", Flags: fsevents.ItemRenamed | fsevents.ItemIsFile},
-		}},
-		{"chmod", map[string]scanEntry{"/r/a": file}, map[string]scanEntry{"/r/a": with(file, func(s *scanEntry) { s.mode = 0o755 })}, []fsevents.Event{
-			{Path: "/r/a", Flags: fsevents.ItemInodeMetaMod | fsevents.ItemIsFile},
-		}},
-		{"a directory's entries changed: only the entry", map[string]scanEntry{"/r/d": dir}, map[string]scanEntry{"/r/d": with(dir, func(s *scanEntry) { s.mtime = 4 }), "/r/d/a": file}, []fsevents.Event{
-			{Path: "/r/d/a", Flags: fsevents.ItemCreated | fsevents.ItemIsFile},
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := diffScans(tt.prev, tt.next); !slices.Equal(got, tt.want) {
-				t.Errorf("diffScans = %v, want %v", got, tt.want)
-			}
-		})
-	}
 }

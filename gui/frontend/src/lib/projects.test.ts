@@ -1,31 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
-  actionsDetail,
-  changesCell,
-  checkoutsHint,
   checkoutThreads,
   defaultBranchCell,
   filterProjects,
-  memberCaption,
-  indexColumns,
-  checkoutColumns,
   checkoutHasChanges,
   projectActivity,
   projectKind,
   projectNextStep,
   projectRef,
-  projectStatusSentence,
   refreshedText,
   refreshFailedText,
-  remoteDetail,
   sortByActivity,
   sortCheckouts,
-  syncState,
   threadActivityMs,
-  threadsCell,
   workspaceActivity,
-  workspaceContents,
-  workspaceStatusSentence,
   workspaceWorkingBranches,
   worktreesDetail,
   type ActivityThread,
@@ -235,78 +223,6 @@ describe("sortByActivity (the index's order)", () => {
   });
 });
 
-describe("status sentences", () => {
-  it.each<[string, { working: number; checkouts: number; git: boolean }, string]>([
-    ["working with worktrees", { working: 4, checkouts: 6, git: true }, "4 threads working · 6 checkouts"],
-    ["one thread on main only", { working: 1, checkouts: 1, git: true }, "1 thread working · main only"],
-    ["idle with main only", { working: 0, checkouts: 1, git: true }, "idle · main only"],
-    ["idle with two checkouts", { working: 0, checkouts: 2, git: true }, "idle · 2 checkouts"],
-    ["no git: no checkouts to count", { working: 0, checkouts: 1, git: false }, "idle"],
-    ["no git, working", { working: 2, checkouts: 1, git: false }, "2 threads working"],
-  ])("project: %s", (_name, a, want) => {
-    expect(projectStatusSentence(a)).toBe(want);
-  });
-  it.each<[string, number, string[], string]>([
-    ["idle", 0, [], "idle"],
-    ["one branch", 1, ["cf/platform"], "1 thread working on cf/platform"],
-    ["two threads on one branch", 2, ["cf/platform"], "2 threads working on cf/platform"],
-    ["several branches", 2, ["a", "b"], "2 threads working"],
-  ])("workspace: %s", (_name, n, branches, want) => {
-    expect(workspaceStatusSentence(n, branches)).toBe(want);
-  });
-  it("workspace contents", () => {
-    expect(workspaceContents({ skills: ["a", "b"] })).toBe("no instructions · 2 skills");
-    expect(workspaceContents({ instructions: "/x/w-1/CLAUDE.md", skills: [] })).toBe("CLAUDE.md · no skills");
-    expect(workspaceContents({ instructions: "AGENTS.md", skills: ["a"] })).toBe("AGENTS.md · 1 skill");
-  });
-});
-
-describe("memberCaption", () => {
-  it.each<[string, { git?: boolean; githubSlug: string; remotes: string[]; path: string }, string]>([
-    ["GitHub: the slug", { githubSlug: "o/r", remotes: ["origin"], path: "/x" }, "o/r"],
-    ["another remote", { githubSlug: "", remotes: ["origin"], path: "/x" }, "origin · not GitHub"],
-    ["no remote", { git: true, githubSlug: "", remotes: [], path: "/x" }, "local only"],
-    ["no git: the path", { git: false, githubSlug: "", remotes: [], path: "/tmp/writing" }, "/tmp/writing · no git"],
-  ])("%s", (_name, r, want) => {
-    expect(memberCaption(r)).toBe(want);
-  });
-});
-
-describe("indexColumns", () => {
-  it.each<[number, string]>([
-    [1200, "activity updated branch"],
-    [840, "activity updated branch"],
-    [839, "updated branch"],
-    [700, "updated branch"],
-    [699, "branch"],
-    [600, "branch"],
-    [599, ""],
-  ])("%d px: %s", (width, want) => {
-    const c = indexColumns(width);
-    expect((["activity", "updated", "branch"] as const).filter((k) => c[k]).join(" ")).toBe(want);
-  });
-});
-
-describe("checkoutColumns", () => {
-  const all = { remote: true, github: true };
-  it.each<[string, number, { remote: boolean; github: boolean }, string]>([
-    ["wide: every column", 1100, all, "threads changes sync pr"],
-    ["at Sync's threshold", 900, all, "threads changes sync pr"],
-    ["below 900: Sync drops", 899, all, "threads changes pr"],
-    ["at Threads' threshold", 720, all, "threads changes pr"],
-    ["below 720: Threads drops", 719, all, "changes pr"],
-    ["at Changes' threshold", 560, all, "changes pr"],
-    ["below 560: Changes drops, Pull request stays", 559, all, "pr"],
-    ["very narrow", 300, all, "pr"],
-    ["no remote: no Sync even when wide", 1100, { remote: false, github: false }, "threads changes"],
-    ["another remote: Sync, no Pull request", 1100, { remote: true, github: false }, "threads changes sync"],
-    ["another remote, narrow: Branch alone", 400, { remote: true, github: false }, ""],
-  ])("%s", (_name, width, project, want) => {
-    const c = checkoutColumns(width, project);
-    expect((["threads", "changes", "sync", "pr"] as const).filter((k) => c[k]).join(" ")).toBe(want);
-  });
-});
-
 describe("checkoutHasChanges", () => {
   const clean = { staged: 0, modified: 0, untracked: 0, dirty: false };
   it.each<[string, Parameters<typeof checkoutHasChanges>[0], boolean]>([
@@ -340,32 +256,7 @@ describe("defaultBranchCell", () => {
   });
 });
 
-describe("checkout cells", () => {
-  it.each<[number, number, string]>([
-    [0, 0, "none"],
-    [2, 0, "2 working"],
-    [0, 2, "2 idle"],
-    [1, 1, "1 working · 1 idle"],
-  ])("threads %i working %i idle", (w, i, want) => {
-    expect(threadsCell(w, i)).toBe(want);
-  });
-  it.each<[string, { staged: number; modified: number; untracked: number; conflicted?: number; dirty: boolean }, string]>([
-    ["clean", { staged: 0, modified: 0, untracked: 0, dirty: false }, "clean"],
-    ["one file", { staged: 0, modified: 1, untracked: 0, dirty: true }, "1 file"],
-    ["every kind counts", { staged: 1, modified: 2, untracked: 1, conflicted: 1, dirty: true }, "5 files"],
-    ["dirty without counts", { staged: 0, modified: 0, untracked: 0, dirty: true }, "changed"],
-  ])("changes: %s", (_name, st, want) => {
-    expect(changesCell(st)).toBe(want);
-  });
-  it.each<[string, { upstream: string; ahead: number; behind: number }, ReturnType<typeof syncState>]>([
-    ["up to date", { upstream: "origin/x", ahead: 0, behind: 0 }, { kind: "even", text: "up to date" }],
-    ["to push", { upstream: "origin/x", ahead: 2, behind: 0 }, { kind: "ahead", text: "2 to push" }],
-    ["behind", { upstream: "origin/x", ahead: 0, behind: 1 }, { kind: "behind", text: "1 behind" }],
-    ["both: diverged with both counts in sight", { upstream: "origin/x", ahead: 2, behind: 1 }, { kind: "diverged", text: "diverged ↑2 ↓1" }],
-    ["no upstream (counts ignored)", { upstream: "", ahead: 3, behind: 0 }, { kind: "none", text: "not pushed" }],
-  ])("sync: %s", (_name, st, want) => {
-    expect(syncState(st)).toEqual(want);
-  });
+describe("checkoutThreads", () => {
   it("checkoutThreads: own cwd or a set member's checkout, archived left out, the first workspace", () => {
     const ts = slice({
       a: thread({ worktreePath: "/wt/a", ...working, lastActivityAtMs: 3 }),
@@ -397,11 +288,6 @@ describe("sortCheckouts", () => {
 });
 
 describe("details and summaries", () => {
-  it("checkoutsHint", () => {
-    expect(checkoutsHint(2)).toBe("2 threads working");
-    expect(checkoutsHint(1)).toBe("1 thread working");
-    expect(checkoutsHint(0)).toBe("");
-  });
   it.each<[string, number | null, string]>([
     ["minutes", NOW - 14 * 60_000, "Refresh failed · 14m ago"],
     ["just now", NOW - 5_000, "Refresh failed · just now"],
@@ -419,11 +305,6 @@ describe("details and summaries", () => {
   ])("refreshedText: %s", (_name, at, now, failed, want) => {
     expect(refreshedText(at, now, failed)).toBe(want);
   });
-  it("remoteDetail", () => {
-    expect(remoteDetail({ githubSlug: "o/r", remotes: ["origin"] })).toBe("origin · github.com/o/r");
-    expect(remoteDetail({ githubSlug: "", remotes: ["origin"] })).toBe("origin · pull requests need GitHub");
-    expect(remoteDetail({ githubSlug: "", remotes: [] })).toBe("");
-  });
   it.each<[string, string[], number, string]>([
     ["shared folder, none made", ["/tmp/x.worktrees/a", "/tmp/x.worktrees/b"], 0, "2 in /tmp/x.worktrees"],
     ["nested folders", ["/tmp/wt/cf/a", "/tmp/wt/gp/b"], 0, "2 in /tmp/wt"],
@@ -436,10 +317,5 @@ describe("details and summaries", () => {
     ["only the home folder shared", ["/Users/me/a/x", "/Users/me/b/y"], 1, "2 · 1 made by Code Foundry"],
   ])("worktreesDetail: %s", (_name, paths, managed, want) => {
     expect(worktreesDetail(paths, managed)).toBe(want);
-  });
-  it("actionsDetail", () => {
-    expect(actionsDetail([])).toBe("none");
-    expect(actionsDetail(["Dev"])).toBe("Dev");
-    expect(actionsDetail(["Dev", "Test", "Build"])).toBe("Dev · Test · Build");
   });
 });

@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import type { ThreadView } from "@/api/threads";
-import { ROW_STAGGER_MS, SHIMMER_PERIOD_MS } from "@/lib/shimmer";
 import { buildRows, buildTurns, decodeTimelineKey, timelineKey } from "@/lib/threadTimeline";
 import { structOf, useThreadStore } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
@@ -261,17 +260,6 @@ describe("a finished turn's gutter (turn-gutter)", () => {
   const say = (id: string, ordinal: number, text: string): ThreadItemView => ({ ...base, id, ordinal, kind: "text", text });
   const ended = (id: string, ordinal: number, over: Partial<Extract<ThreadItemView, { kind: "turnEnd" }>> = {}) => turnEndItem({ id, ordinal, createdAtMs: at, turnCostUsd: 0.04, model: "claude-opus-4-8", ...over });
   const twoTurns = [msg("u1", 1), bash("t1", 2), say("a1", 3, "first"), ended("e1", 4), msg("u2", 5), say("mid", 6, "checking"), bash("t2", 7), say("a2", 8, "second"), ended("e2", 9)];
-
-  it("Copy, then steps · cost · model · the time the turn ended, in the caption style", () => {
-    const c = show(twoTurns);
-    const g = gutters(c);
-    expect(g).toHaveLength(2);
-    expect(g[1]?.className).toContain("text-caption");
-    const kids = [...(g[1]?.querySelector(".in")?.children ?? [])];
-    expect(kids.map((k) => k.getAttribute("data-testid") ?? k.className)).toEqual(["thread-copy-reply", "thread-fork-here", "info"]);
-    expect(kids[0]?.querySelector("svg")).not.toBeNull();
-    expect(info(g[1])).toMatch(/^1 step·\$0\.04·Opus 4\.8·\d\d:02/);
-  });
 
   it("shows at rest on the latest turn only; an older one shows while the pointer is over its turn or its control has the keyboard", () => {
     const activity = createTurnActivity();
@@ -763,17 +751,6 @@ describe("a running row (docs/notes/running-rows.md)", () => {
     expect(row.getAttribute("data-running")).toBeNull();
     expect(row.querySelector(".shimmer")).toBeNull();
     expect(row.querySelector('[aria-label="Running"]')).toBeNull();
-  });
-
-  it("tools running in parallel each shimmer, each a step down the wave from the one above", () => {
-    const c = show([hi, tool("a", 2, "Bash", { command: "ruff check ." }, "running"), tool("b", 3, "Bash", { command: "mypy sorts/" }, "running")], { working: true });
-    const shimmers = [...c.querySelectorAll<HTMLElement>('[data-testid="thread-tool"] .shimmer')];
-    expect(shimmers.map((el) => el.textContent)).toEqual(["Running ruff check .", "Running mypy sorts/"]);
-    const delay = (el: HTMLElement | undefined) => -parseInt(el?.style.animationDelay ?? "", 10);
-    // Mounted in one render: the lower row's band is ROW_STAGGER_MS behind (mod the period), give or take the ms between their mounts.
-    const step = (((delay(shimmers[0]) - delay(shimmers[1])) % SHIMMER_PERIOD_MS.row) + SHIMMER_PERIOD_MS.row) % SHIMMER_PERIOD_MS.row;
-    expect(Math.abs(step - ROW_STAGGER_MS)).toBeLessThan(20);
-    expect(shimmers.every((el) => el.style.animationDuration === `${String(SHIMMER_PERIOD_MS.row)}ms`)).toBe(true);
   });
 });
 

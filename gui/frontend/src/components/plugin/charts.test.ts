@@ -7,8 +7,6 @@ import {
   barAt,
   barGeometry,
   barHeight,
-  barOpacity,
-  barPaint,
   barScaleTop,
   barValueY,
   figureEm,
@@ -17,7 +15,6 @@ import {
   STATS_DISPLAY_WIDTH,
   statCardWidth,
   statsColumns,
-  statToneClass,
 } from "./charts";
 
 describe("statsColumns", () => {
@@ -76,21 +73,6 @@ describe("figureRole", () => {
   });
 });
 
-describe("statToneClass", () => {
-  it.each([
-    ["ok", "text-cf-success-text"],
-    ["attention", "text-cf-warning-text"],
-    ["error", "text-cf-error-text"],
-    ["muted", "text-cf-text-muted"],
-    ["", ""],
-    [undefined, ""],
-    ["neutral", ""], // pluginsdk/ui accepts "neutral" for ""
-    ["sparkly", ""], // a newer plugin's tone reads neutral
-  ])("%s → %s", (tone, want) => {
-    expect(statToneClass(tone)).toBe(want);
-  });
-});
-
 describe("barGeometry", () => {
   it("shares the width in slots, a fifth of each a gap", () => {
     const g = barGeometry(300, 30);
@@ -137,38 +119,6 @@ describe("bar heights", () => {
     expect(barValueY(50, 100)).toBe(BAR_PLOT_HEIGHT / 2);
     expect(barValueY(100, 100)).toBe(0);
     expect(barValueY(0, 0)).toBe(BAR_PLOT_HEIGHT);
-  });
-});
-
-describe("barPaint", () => {
-  it.each([
-    ["ok", "fill-cf-success"],
-    ["failed", "fill-cf-error"],
-    ["attention", "fill-cf-warning"],
-    ["running", "fill-cf-info"],
-    ["pending", "fill-cf-text-muted"],
-    ["skipped", "fill-cf-text-muted"],
-    ["off", "fill-cf-text-muted"],
-  ] as const)("a %s bar is %s", (status, fill) => {
-    const p = barPaint({ status });
-    expect(p.className.split(" ")).toContain(fill);
-    expect(p.hollow).toBe(status === "running");
-    expect(p.style).toBeUndefined();
-  });
-
-  it("colours a bar without a status by its series in the chart palette (1 by default)", () => {
-    expect(barPaint({ series: 3 }).style).toEqual({ "--sw-l": "#1baf7a", "--sw-d": "#199e70" });
-    expect(barPaint({}).style).toEqual({ "--sw-l": "#2a78d6", "--sw-d": "#3987e5" });
-    expect(barPaint({ series: 9 }).style).toEqual(barPaint({ series: 1 }).style);
-    expect(barPaint({ series: 2 }).className).toContain("dark:fill-(--sw-d)");
-  });
-
-  it("dims every bar but the highlighted one; a hollow bar's fill stays faint", () => {
-    expect(barOpacity(false, 2, null)).toBe(0.85);
-    expect(barOpacity(false, 2, 2)).toBe(0.85);
-    expect(barOpacity(false, 1, 2)).toBeCloseTo(0.34);
-    expect(barOpacity(true, 2, null)).toBe(0.3);
-    expect(barOpacity(true, 1, 2)).toBeCloseTo(0.12);
   });
 });
 

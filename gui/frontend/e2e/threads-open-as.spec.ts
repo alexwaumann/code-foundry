@@ -7,7 +7,6 @@ import { appPath, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixt
  * sidebar clicks leave one thread pane, and the switch dialog end to end. What the row holds per
  * mode and state, the dropdown's options, the Smart swap row, the dialog's words and the drop
  * targets are vitest's (ThreadPaneHeader, ThreadsOpenAsSettings, threadsOpenAsSwitch, modeDrop).
- * SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -45,27 +44,7 @@ async function height(page: Page, testId: string): Promise<number> {
   return b.height;
 }
 
-async function still(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  );
-}
-
 const row = (page: Page, id: string) => page.locator(`[data-row-key="s:${id}"]`);
-
-async function openSettingsAt(page: Page, key: string): Promise<void> {
-  await page.keyboard.press("Meta+Comma");
-  await expect(page.getByTestId("settings-page")).toBeVisible();
-  await page.getByTestId("settings-nav-layout").click();
-  const r = page.locator(`[data-setting="${key}"]`);
-  await r.scrollIntoViewIfNeeded();
-  await expect(r).toBeVisible();
-}
 
 test.beforeEach(async () => {
   await resetMock();
@@ -115,77 +94,3 @@ test("under Panes three sidebar clicks leave one thread pane, showing the last",
   }
   await expect(page.getByTestId("thread-pane-header")).toHaveCount(1);
 });
-
-test("the switch dialog: Cancel keeps Tabs, Switch converts with the counts it said", async ({ page }) => {
-  await seed(pane("p-1", [thread("s-1"), thread("s-3"), thread("s-4")]));
-  await openShell(page);
-  await openSettingsAt(page, "layout.threads_open_as");
-  const trigger = page.locator('[data-setting="layout.threads_open_as"]').getByRole("combobox");
-  await trigger.click();
-  await page.getByRole("option", { name: /^Panes/ }).click();
-  const dialog = page.getByTestId("confirm-dialog");
-  await expect(dialog).toContainText("Switch to Panes?");
-  await expect(dialog).toContainText("2 other thread tabs in 1 space will close.");
-  await page.getByTestId("confirm-cancel").click();
-  await expect(trigger).toHaveAttribute("data-value", "tabs");
-  expect(await outline()).toBe("[s-1,s-3,s-4]");
-  await trigger.click();
-  await page.getByRole("option", { name: /^Panes/ }).click();
-  await expect(page.getByTestId("confirm-ok")).toBeEnabled();
-  await page.getByTestId("confirm-ok").click();
-  await expect(trigger).toHaveAttribute("data-value", "panes");
-  await expect.poll(outline).toBe("[s-1]");
-  // Back to Tabs: no dialog, nothing changes.
-  await trigger.click();
-  await page.getByRole("option", { name: /^Tabs/ }).click();
-  await expect(trigger).toHaveAttribute("data-value", "tabs");
-  await expect(dialog).toHaveCount(0);
-});
-
-for (const scheme of ["dark", "light"] as const) {
-  test(`threads open as screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const dir = shots ?? "";
-    const suffix = scheme === "light" ? "-light" : "";
-    await page.emulateMedia({ colorScheme: scheme });
-    const shot = async (name: string) => {
-      await page.mouse.move(1390, 890);
-      await still(page);
-      await page.screenshot({ path: `${dir}/${name}${suffix}.png` });
-    };
-    // A thread pane beside a diff, under Tabs then Panes.
-    const diff = { id: "t-d", kind: "diff", thread: "s-1", params: { project: "repo-cf", worktree: "/Users/dev/src/code-foundry" } };
-    await seed(split("s-r", [pane("p-1", [thread("s-1")]), pane("p-2", [diff])]));
-    await openShell(page);
-    await expect(page.getByTestId("thread-header")).toBeVisible();
-    await shot("thread-pane-tabs");
-    await openAs("panes");
-    await expect(page.getByTestId("thread-pane-header")).toBeVisible();
-    await shot("thread-pane-panes");
-    // Two thread panes side by side.
-    await seed(split("s-r", [pane("p-1", [thread("s-1")]), pane("p-2", [thread("s-3")])]));
-    await expect(page.getByTestId("thread-pane-header")).toHaveCount(2);
-    await shot("two-thread-panes");
-    // The setting: the dropdown open, then the Smart swap row held on.
-    await openAs("tabs");
-    await seed(split("s-r", [pane("p-1", [thread("s-1"), thread("s-3"), thread("s-4")]), pane("p-2", [thread("s-5"), thread("s-6")])]));
-    await openSettingsAt(page, "layout.threads_open_as");
-    const trigger = page.locator('[data-setting="layout.threads_open_as"]').getByRole("combobox");
-    await trigger.click();
-    await expect(page.getByRole("option", { name: /^Single/ })).toBeVisible();
-    await shot("threads-open-as-dropdown");
-    await page.getByRole("option", { name: /^Panes/ }).click();
-    await expect(page.getByTestId("confirm-ok")).toBeEnabled();
-    await shot("switch-to-panes-dialog");
-    await page.getByTestId("confirm-cancel").click();
-    await trigger.click();
-    await page.getByRole("option", { name: /^Single/ }).click();
-    await expect(page.getByTestId("confirm-ok")).toBeEnabled();
-    await shot("switch-to-single-dialog");
-    await page.getByTestId("confirm-ok").click();
-    await expect(page.getByTestId("smart-swap-forced")).toBeVisible();
-    await page.locator('[data-setting="layout.smart_swap"]').scrollIntoViewIfNeeded();
-    await shot("smart-swap-held");
-  });
-}

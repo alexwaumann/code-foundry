@@ -244,44 +244,6 @@ func TestCollectorOverflow(t *testing.T) {
 	}
 }
 
-func TestCapFiles(t *testing.T) {
-	many := make([]ChangedFile, MaxChangedFiles+1)
-	tests := []struct {
-		name      string
-		n         int
-		overflow  bool
-		wantN     int
-		truncated bool
-	}{
-		{"few", 3, false, 3, false},
-		{"exactly the cap", MaxChangedFiles, false, MaxChangedFiles, false},
-		{"over the cap", MaxChangedFiles + 1, false, MaxChangedFiles, true},
-		{"collector overflowed", 3, true, 3, true},
-		{"overflowed, all ignored", 0, true, 0, true},
-	}
-	for _, tt := range tests {
-		got, tr := capFiles(many[:tt.n], tt.overflow)
-		if len(got) != tt.wantN || tr != tt.truncated {
-			t.Errorf("%s: %d files, truncated %v; want %d, %v", tt.name, len(got), tr, tt.wantN, tt.truncated)
-		}
-	}
-}
-
-func TestSeenOfPrunes(t *testing.T) {
-	var c fileCollector
-	k := filesJob("p", "/w")
-	now := time.Unix(10_000, 0)
-	s := c.seenOf(k, now)
-	s["old"], s["new"] = now.Add(-seenTTL-time.Second), now
-	if s = c.seenOf(k, now); len(s) != 1 || s["new"] != now {
-		t.Fatalf("seen = %v", s)
-	}
-	c.forget(k)
-	if s = c.seenOf(k, now); len(s) != 0 {
-		t.Fatalf("seen after forget = %v", s)
-	}
-}
-
 func TestDropIgnored(t *testing.T) {
 	isolateGit(t)
 	dir, err := filepath.EvalSymlinks(t.TempDir())

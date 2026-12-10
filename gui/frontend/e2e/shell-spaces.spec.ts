@@ -8,8 +8,7 @@ import { appPath, CF, invocations, mockPost, mockUrl, resetMock, threadsOpenAsTa
  * through the focus across spaces by the keymap's chords (cmd+[, cmd+], ctrl+cmd+n); and the top
  * bar as the window's drag band that still takes clicks on its controls. Which command each
  * control runs, the counts, the glyphs and the remove dialog's outcomes are vitest's
- * (components/shell/TopBar.test.tsx, shell/spaces.test.ts, stores/focusHistory.test.ts). Set
- * SHOTS=<dir> for the PR's screenshots (WebKit, 1400x900, dark and light).
+ * (components/shell/TopBar.test.tsx, shell/spaces.test.ts, stores/focusHistory.test.ts).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -365,104 +364,3 @@ test("at the smallest window the current space is wholly in view", async ({ page
   await page.setViewportSize({ width: 940, height: 500 });
   await expect.poll(() => shown(page, "sp-main")).toBe(true);
 });
-
-/** SHOTS=<dir>: the top bar with three spaces and a badge, a tab over a space tab, the remove dialog, Move to space ▸; dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`spaces screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    // s-2 waits on a permission in Release: with Needs you in this space only, its tab counts 1.
-    await mockPost("settings/external?sidebar.needs_scope=space");
-    await seed([MAIN, RELEASE, REVIEWS]);
-    await openShell(page);
-    await expect(spaceTab(page, "sp-rel").getByTestId("space-tab-count")).toHaveText("1");
-    await page.mouse.move(700, 880);
-    await still(page);
-    await page.screenshot({ path: at("top-bar") });
-    await page.screenshot({ path: at("top-bar-close"), clip: { x: 0, y: 0, width: 900, height: 120 } });
-
-    await lift(page, centre(await boxOf(page, '[data-testid="shell-tab"][data-tab-id="t-diff-s-1"]')), centre(await boxOf(page, '[data-testid="space-tab"][data-space-id="sp-rev"]')));
-    await expect(spaceTab(page, "sp-rev")).toHaveAttribute("data-drop-target", "true");
-    await still(page);
-    await page.screenshot({ path: at("drag-over-space"), clip: { x: 0, y: 0, width: 1000, height: 240 } });
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("shell-drag-shield")).toHaveCount(0);
-    await page.mouse.up();
-
-    await spaceTab(page, "sp-rel").click({ button: "right" });
-    await page.getByTestId("space-tab-remove").click();
-    await expect(page.getByTestId("remove-space-dialog")).toBeVisible();
-    await still(page);
-    await page.screenshot({ path: at("remove-dialog") });
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("remove-space-dialog")).toHaveCount(0);
-
-    await paneEl(page, "p-1").getByTestId("thread-header-menu-trigger").click();
-    await page.getByTestId("menu-move-to-space").hover({ position: { x: 40, y: 8 } });
-    await page.getByTestId("menu-move-to-space").hover({ position: { x: 20, y: 8 } });
-    await expect(page.getByTestId("menu-move-to-space-spaces")).toBeVisible();
-    await still(page);
-    await page.screenshot({ path: at("move-to-space") });
-  });
-}
-
-/**
- * SHOTS=<dir>: the space tabs' counts in both Needs you scopes, two spaces each with threads that
- * need the user (Main: s-sb-badge; Release: s-2 and s-sb-notes); dark and light. Which tab shows
- * a count is vitest's (components/shell/TopBar.test.tsx); these are the PR's pictures.
- */
-for (const scheme of ["dark", "light"] as const) {
-  test(`space tab counts screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await mockPost("shell-sidebar");
-    await seed([MAIN, RELEASE, REVIEWS], "sp-main", { "s-2": { space: "sp-rel" }, "s-sb-notes": { space: "sp-rel" }, "s-sb-badge": { space: "sp-main" } });
-    for (const scope of ["all", "space"] as const) {
-      await mockPost(`settings/external?sidebar.needs_scope=${scope}`);
-      await openShell(page);
-      await page.mouse.move(700, 880);
-      await still(page);
-      await page.screenshot({ path: at(`counts-${scope}`), clip: { x: 0, y: 0, width: 1000, height: 360 } });
-    }
-  });
-}
-
-/**
- * SHOTS=<dir>: the space tabs' unread mark in both Needs you scopes. You are in Main; Release has a
- * blocked ask (s-2) and a finished turn (s-sb-notes, finished here); Reviews only a finished turn
- * (s-sb-trip); Infra only a blocked ask (s-sb-badge); Docs nothing. Which tab gets which mark is
- * vitest's (components/shell/TopBar.test.tsx); these are the PR's pictures. BEFORE=1 names them
- * as the before shots (run on the base branch, where no tab has a mark).
- */
-for (const scheme of ["dark", "light"] as const) {
-  test(`space tab unread screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const when = process.env.BEFORE ? "before" : "after";
-    const at = (name: string) => `${shots ?? ""}/${name}-${when}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await mockPost("shell-sidebar");
-    const infra: SpaceState = { id: "sp-infra", name: "Infra", root: null };
-    const docs: SpaceState = { id: "sp-docs", name: "Docs", root: null };
-    await seed([MAIN, RELEASE, REVIEWS, infra, docs], "sp-main", {
-      "s-2": { space: "sp-rel" },
-      "s-sb-notes": { space: "sp-rel" },
-      "s-sb-trip": { space: "sp-rev" },
-      "s-sb-badge": { space: "sp-infra" },
-    });
-    await mockPost("thread/attention?id=s-sb-notes&reason=finished");
-    await mockPost("thread/attention?id=s-sb-trip&reason=finished");
-    for (const scope of ["all", "space"] as const) {
-      await mockPost(`settings/external?sidebar.needs_scope=${scope}`);
-      await openShell(page);
-      if (!process.env.BEFORE) await expect(spaceTab(page, "sp-rev").getByTestId("space-tab-unread")).toBeVisible();
-      await page.mouse.move(700, 880);
-      await still(page);
-      await page.screenshot({ path: at(`unread-${scope}`), clip: { x: 0, y: 0, width: 900, height: 52 } });
-    }
-  });
-}

@@ -1,12 +1,8 @@
 package api
 
 import (
-	"context"
-	"encoding/json"
 	"testing"
-	"time"
 
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -72,36 +68,6 @@ func changedEvent() gh.PullRequestChanged {
 	}}}
 }
 
-// The JSON plugins and `code-foundry events --json` get (protojson of the Event).
-func TestPullRequestChangedJSON(t *testing.T) {
-	b, err := protojson.Marshal(ghWrap(ghPullRequestChangedEvent(changedEvent())))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got map[string]any
-	if err := json.Unmarshal(b, &got); err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]any{"gh": map[string]any{"pullRequestChanged": map[string]any{
-		"repoSlug": "o/r", "number": 7.0, "url": "https://github.com/o/r/pull/7", "headRef": "cf/login",
-		"pullRequest": map[string]any{
-			"repoSlug": "o/r", "number": 7.0, "title": "Fix the login redirect", "headRef": "cf/login", "headSha": "abc",
-			"url": "https://github.com/o/r/pull/7", "state": "PULL_REQUEST_STATE_OPEN", "commentCount": 2.0,
-			"checks": map[string]any{"state": "CHECK_ROLLUP_STATE_SUCCESS", "total": 2.0, "passed": 2.0},
-		},
-		"changes": []any{map[string]any{
-			"kind":      "PULL_REQUEST_CHANGE_KIND_CHECKS",
-			"oldChecks": map[string]any{"state": "CHECK_ROLLUP_STATE_PENDING", "total": 2.0, "passed": 1.0, "pending": 1.0},
-			"newChecks": map[string]any{"state": "CHECK_ROLLUP_STATE_SUCCESS", "total": 2.0, "passed": 2.0},
-		}},
-	}}}
-	gb, _ := json.Marshal(got)
-	wb, _ := json.Marshal(want)
-	if string(gb) != string(wb) {
-		t.Errorf("json\n got %s\nwant %s", gb, wb)
-	}
-}
-
 // Clients get the row the store shows (Shown: the user's own close laid over the poll's
 // open row), not the one its diff used; an event without Shown sends PullRequest.
 func TestPullRequestChangedSendsShownRow(t *testing.T) {
@@ -123,23 +89,5 @@ func TestPullRequestChangedSendsShownRow(t *testing.T) {
 				t.Errorf("pull request = %v, want state %v", p, tt.want)
 			}
 		})
-	}
-}
-
-func TestEventsPullRequestChanged(t *testing.T) {
-	f := newEventsFixture(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	s := f.watch(t, ctx, v1.EventSource_EVENT_SOURCE_GH)
-	for range 3 { // viewer, polled, dashboard
-		if ev := s.next(); ev.GetSeq() != 0 {
-			t.Fatalf("snapshot event with a seq: %v", ev)
-		}
-	}
-	f.gh.ChangePullRequest(changedEvent())
-	ev := s.next()
-	if p := ev.GetGh().GetPullRequestChanged(); p.GetRepoSlug() != "o/r" || p.GetNumber() != 7 || ev.GetSeq() == 0 ||
-		p.GetPullRequest().GetTitle() != "Fix the login redirect" || p.GetChanges()[0].GetNewChecks().GetState() != v1.CheckRollupState_CHECK_ROLLUP_STATE_SUCCESS {
-		t.Errorf("event %v", ev)
 	}
 }

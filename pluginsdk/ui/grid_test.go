@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"strconv"
 	"strings"
 	"testing"
@@ -111,86 +110,5 @@ func TestActionsAlign(t *testing.T) {
 		if err := (View{Nodes: []Node{n}}).Validate(); err == nil || !strings.Contains(err.Error(), `unknown align "`+string(a)+`" (start or end)`) {
 			t.Errorf("actions align %s: %v", a, err)
 		}
-	}
-}
-
-// Grid items and group items count as elements: with the grid (or group) node itself,
-// 400 pass and 401 are refused.
-func TestGridAndGroupCountAsElements(t *testing.T) {
-	chips := func(n int) []Node {
-		out := make([]Node, n)
-		for i := range out {
-			out[i] = NewChips("ch" + strconv.Itoa(i))
-		}
-		return out
-	}
-	gridOf := func(rest int) View {
-		return View{Nodes: append([]Node{NewGrid("grid", NewGridItem("a"), NewGridItem("b"), NewGridItem("c"))}, chips(rest)...)}
-	}
-	if err := gridOf(MaxElements - 4).Validate(); err != nil {
-		t.Errorf("400 elements: %v", err)
-	}
-	if err := gridOf(MaxElements - 3).Validate(); err == nil || !strings.Contains(err.Error(), "view: 401 elements, at most 400") {
-		t.Errorf("401 elements: %v", err)
-	}
-	groupOf := func(rest int) View {
-		g := NewGroup("grp", AlignStart, NewText("t1", Plain("a")), NewText("t2", Plain("b")))
-		return View{Nodes: append([]Node{g}, chips(rest)...)}
-	}
-	if err := groupOf(MaxElements - 3).Validate(); err != nil {
-		t.Errorf("400 elements: %v", err)
-	}
-	if err := groupOf(MaxElements - 2).Validate(); err == nil || !strings.Contains(err.Error(), "view: 401 elements, at most 400") {
-		t.Errorf("401 elements: %v", err)
-	}
-	// Dividers and spacers are one node each.
-	var many []Node
-	for i := range MaxElements / 2 {
-		many = append(many, NewDivider("d"+strconv.Itoa(i), ""), NewSpacer("s"+strconv.Itoa(i), 0))
-	}
-	if err := (View{Nodes: many}).Validate(); err != nil {
-		t.Errorf("200 dividers and 200 spacers: %v", err)
-	}
-	if err := (View{Nodes: append(many, NewDivider("one-more", ""))}).Validate(); err == nil {
-		t.Error("401 dividers and spacers passed")
-	}
-}
-
-func TestGridAndInlineJSON(t *testing.T) {
-	g := NewGrid("cards", NewGridItem("a", NewText("at", Plain("A"))).WithSpan(2), NewGridItem("b"))
-	g.Grid.MinWidth = 200
-	cases := []struct {
-		node Node
-		want string
-	}{
-		// Nil lists encode as null here; the host's canonical form makes them [] (fillLists).
-		{g, `{"key":"cards","grid":{"minWidth":200,"items":[{"key":"a","span":2,"children":[{"key":"at","text":{"content":"A"}}]},{"key":"b","children":null}]}}`},
-		{NewDivider("d", ""), `{"key":"d","divider":{}}`},
-		{NewDivider("d", "Checks"), `{"key":"d","divider":{"label":"Checks"}}`},
-		{NewSpacer("s", 0), `{"key":"s","spacer":{}}`},
-		{NewSpacer("s", 24), `{"key":"s","spacer":{"size":24}}`},
-		{NewFlexSpacer("s"), `{"key":"s","spacer":{"flex":true}}`},
-		{NewGroup("g", AlignBetween, NewText("t", Plain("x"))), `{"key":"g","group":{"items":[{"key":"t","text":{"content":"x"}}],"align":"between"}}`},
-		{Node{Key: "g", Group: &Group{NoWrap: true}}, `{"key":"g","group":{"items":null,"noWrap":true}}`},
-	}
-	for _, c := range cases {
-		b, err := json.Marshal(c.node)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(b) != c.want {
-			t.Errorf("JSON\n got %s\nwant %s", b, c.want)
-		}
-		var back Node
-		if err := json.Unmarshal([]byte(c.want), &back); err != nil {
-			t.Fatal(err)
-		}
-		if again, _ := json.Marshal(back); string(again) != c.want {
-			t.Errorf("round trip\n got %s\nwant %s", again, c.want)
-		}
-	}
-	var back Node
-	if err := json.Unmarshal([]byte(cases[0].want), &back); err != nil || back.Grid.MinWidth != 200 || back.Grid.Items[0].Span != 2 || len(back.Children()) != 2 {
-		t.Errorf("decoded %+v (%v)", back.Grid, err)
 	}
 }

@@ -6,7 +6,7 @@ import { keyboardIn, quickHost, terminalTabs } from "./shell-terminals";
  * A thread's code blocks' header (components/thread/CodeActions.tsx, docs/notes/code-block-header.md):
  * always shown, Run into the thread's quick terminal (a new linked tab when it is busy), over
  * the mock's scripted thread s-r1. What the header holds is CodeActions.test.tsx's; here only
- * what a browser shows. SHOTS=<dir> saves screenshots.
+ * what a browser shows.
  */
 
 test.beforeEach(async () => {
@@ -23,11 +23,6 @@ const BASH_CMD = "go test ./internal/store/pr/";
 
 function screenText(page: Page): Promise<string> {
   return page.evaluate(() => (window as unknown as { __cfTerminal?: { renderer: { getText(): string } } }).__cfTerminal?.renderer.getText() ?? "");
-}
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
 /** Thread s-r1 streaming its answer; the answer grows to a bash block, still open. */
@@ -51,7 +46,6 @@ test("Run: the header is there while the block streams (no Run yet), then Run ty
   await expect(goBlock(page).getByTestId("code-run")).toHaveCount(0);
   await expect(bashBlock(page).getByTestId("code-lang")).toHaveText("bash");
   await expect(bashBlock(page).getByTestId("code-run")).toHaveCount(0);
-  await shot(page, "code-block-streaming");
 
   await mockPost("thread/finish?rest=" + encodeURIComponent("\n```\n"));
   await expect(pane(page).locator('[data-testid="thread-text"][data-streaming]')).toHaveCount(0);
@@ -66,7 +60,6 @@ test("Run: the header is there while the block streams (no Run yet), then Run ty
   const head = await bashBlock(page).getByTestId("code-head").boundingBox();
   const code = await bashBlock(page).locator("pre").boundingBox();
   expect(head && code && head.y + head.height <= code.y).toBe(true);
-  await shot(page, "code-block-header");
 
   await expect(quickHost(page)).toHaveCount(0);
   await expect(page.getByTestId("thread-timeline")).toHaveAttribute("data-at-bottom", "true");
@@ -84,7 +77,6 @@ test("Run: the header is there while the block streams (no Run yet), then Run ty
   // The thread stays in its pane, its timeline at its end above the quick terminal.
   await expect(pane(page)).toHaveAttribute("data-thread-id", "s-r1");
   await expect(page.getByTestId("thread-timeline")).toHaveAttribute("data-at-bottom", "true");
-  await shot(page, "code-block-ran-quick");
 
   // Busy: a command still runs in the quick terminal. Run never types into it: a new tab linked to the thread runs it.
   await mockPost(`terminal/facts?id=${quick}&foreground=${encodeURIComponent(BASH_CMD)}`);
@@ -98,7 +90,6 @@ test("Run: the header is there while the block streams (no Run yet), then Run ty
   expect((await writes()).filter((w) => w.id === quick)).toHaveLength(1);
   // Renderer-agnostic (WebGL has no DOM text): the tab's host is window.__cfTerminal.
   await expect.poll(() => screenText(page)).toContain(BASH_CMD);
-  await shot(page, "code-block-ran-busy");
 });
 
 test("Copied changes neither the header's height nor where its label and Run sit", async ({ page }) => {
@@ -121,7 +112,6 @@ test("Copied changes neither the header's height nor where its label and Run sit
   const before = await boxes();
   await block.getByTestId("code-copy").click();
   await expect(block.getByTestId("code-copy")).toHaveAttribute("data-copied", "true");
-  await shot(page, "code-block-copied");
   expect(await boxes()).toEqual(before);
 });
 

@@ -9,7 +9,6 @@ import { appPath, mockPost, mockUrl, resetMock } from "./fixtures";
  * user opened while the first draw waited. The import's rules are Go's (internal/layout
  * legacy_test.go), the gate's states vitest's (shell/legacyImport.test.tsx), the key table's
  * keys/shellKeys.test.ts and internal/command TestShellKeyTable.
- * SHOTS=<dir> for the PR's screenshots (WebKit, 1400x900, dark and light).
  */
 
 // What a classic window persisted: a thread's side panel with a file and its bottom panel open.
@@ -93,36 +92,3 @@ test("the palette opened while the first draw waits keeps the keyboard when the 
   await expect(palette).toHaveCount(0);
   await expect(page.getByTestId("composer-heading")).toHaveText("What should we build in code-foundry?");
 });
-
-/** SHOTS=<dir>: the first load after the import (one empty space), the keyboard help's new keys, the failed import; dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`cutover screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await openWithClassicStores(page);
-    await expect(page.getByTestId("shell-empty-space")).toBeVisible();
-    await page.mouse.move(700, 880);
-    await page.screenshot({ path: at("cutover-first-load") });
-
-    await page.keyboard.press("Meta+Slash");
-    await page.getByTestId("help-tab-shortcuts").click();
-    await expect(page.getByTestId("help-shortcuts")).toBeVisible();
-    await expect(page.locator('[data-help-command="pane.focus.left"]')).toBeVisible();
-    await page.screenshot({ path: at("cutover-keyboard-help") });
-    // The View section (back and forward, the thread's diff and info, full screen, the file finder) is below the fold.
-    await page.getByTestId("help-shortcuts").evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
-    await expect(page.locator('[data-help-command="view.thread-diff"]')).toBeInViewport();
-    await page.screenshot({ path: at("cutover-keyboard-help-view") });
-    await page.keyboard.press("Escape");
-
-    await resetMock();
-    await mockPost("layout/import?fail=1&error=unavailable%3A+connection+refused");
-    await page.reload();
-    await expect(page.getByTestId("shell-notice")).toBeVisible();
-    await page.screenshot({ path: at("cutover-import-failed") });
-  });
-}

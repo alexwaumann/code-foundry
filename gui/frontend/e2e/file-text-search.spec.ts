@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { CF, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 import { keyboardPane, paneWith } from "./shell-surfaces";
 
@@ -9,7 +9,7 @@ import { keyboardPane, paneWith } from "./shell-surfaces";
  * Custom Highlight API inside @pierre/diffs' shadow root, and Enter landing in the File tab at
  * the line with the find bar (the keyboard in the panel). Rows, streaming, toggles, errors,
  * selection and the actions' args are src/components/palette/TextFinder.test.tsx's and
- * src/lib/textSearch.test.ts's. SHOTS=<dir> also saves the PR's screenshots.
+ * src/lib/textSearch.test.ts's.
  */
 
 const palette = (page: Page) => page.getByTestId("palette");
@@ -84,50 +84,4 @@ test("cmd+shift+p opens Text mode wide; Tab narrows to Files; the preview centre
   await expect.poll(() => keyboardPane(page)).toBe(paneId);
   // The preview's paint went with the dialog.
   expect(await page.evaluate(() => (CSS as unknown as { highlights: Map<string, unknown> }).highlights.has("cf-text-search-current"))).toBe(false);
-});
-
-const shots = process.env.SHOTS;
-
-/** Screenshots for the PR (both schemes), on the tree as it is: run before and after the change. */
-test("text search screenshots", async ({ page }) => {
-  test.skip(!shots, "SHOTS not set");
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const shot = async (name: string, target: () => Locator) => {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(400);
-      await target().screenshot({ path: `${shots ?? ""}/${name}-${scheme}.png` });
-    }
-  };
-  await openApp(page);
-  await row(page, "s:s-1").click();
-  await expect(threadPrompt(page)).toBeFocused();
-
-  // Files mode (before: no switch, no "tab search text").
-  await page.keyboard.press("Meta+p");
-  await page.keyboard.type("app");
-  await expect(palette(page).getByTestId("finder-row").first()).toBeVisible();
-  await shot("files-mode", () => page.locator('[data-region="palette"]'));
-
-  // Text mode with results and the preview (after only).
-  const text = page.getByTestId("finder-mode-text");
-  if ((await text.count()) > 0) {
-    await page.keyboard.press("Tab");
-    await page.getByTestId("finder-input").fill("renderComposer");
-    await expect(palette(page).locator('[data-testid="text-row"][data-selected]')).toHaveAttribute("data-line", "3");
-    await page.keyboard.press("ArrowDown");
-    await expect(page.getByTestId("text-preview-code")).toHaveAttribute("data-line", "80");
-    await expect.poll(() => currentMatch(page).then((c) => c?.text ?? null)).toBe("renderComposer");
-    await shot("text-mode", () => page.locator('[data-region="palette"]'));
-    await page.keyboard.press("Tab");
-  }
-
-  // The tag in the prompt: app.ts at line 80 (before: the tag has no line).
-  await page.getByRole("combobox").fill("app:80");
-  await expect(palette(page).getByTestId("finder-row").first()).toHaveAttribute("data-path", "src/app.ts");
-  await page.keyboard.press("Meta+Enter");
-  await expect(palette(page)).toHaveCount(0);
-  await expect(threadPrompt(page).getByTestId("prompt-tag")).toBeVisible();
-  await page.keyboard.type("why does this mount twice?");
-  await shot("tag-with-line", () => page.getByTestId("thread-composer"));
 });

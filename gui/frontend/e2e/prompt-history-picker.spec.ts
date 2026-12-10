@@ -6,7 +6,7 @@ import { composeProject, mockPost, openApp, resetMock, row, threadPrompt } from 
  * composer opens a card above it over ThreadService.ListPrompts (mock/prompts.ts), and
  * composer.history opens the palette's prompts page. The thread is the mock's scripted
  * "Fix stale PR badge" (s-r1 in repo-cf, two prompts); Project adds the fixtures of
- * s-1, s-3 and s-4. Set SHOTS=<dir> to save the PR's screenshots in both schemes.
+ * s-1, s-3 and s-4.
  */
 
 test.beforeEach(async () => {
@@ -29,11 +29,6 @@ const card = (page: Page) => page.getByTestId("prompt-history");
 const items = (page: Page) => card(page).getByTestId("prompt-history-item");
 const scopeTab = (root: Locator, s: "thread" | "project" | "all") => root.getByTestId(`prompt-history-scope-${s}`);
 const threadValue = (page: Page) => page.getByTestId("thread-composer").getByTestId("composer-prompt");
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
 
 // The card's scope, rows, times, heading, hints, placeholder, the arrows and Escape: unit-tested in
 // src/components/compose/PromptHistory.test.tsx. What stays: Up in the real editor, the keyboard staying in the
@@ -129,41 +124,3 @@ test("composer.history from the palette opens its prompts page; Enter puts the p
   await expect(threadValue(page)).toHaveAttribute("data-value", SECOND);
   await expect(threadPrompt(page)).toBeFocused();
 });
-
-for (const scheme of ["dark", "light"] as const) {
-  test(`screenshots (${scheme})`, async ({ page }) => {
-    test.skip(!process.env.SHOTS, "set SHOTS=<dir> to write the PR's screenshots");
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await openThread(page, scheme);
-    await page.keyboard.press("ArrowUp");
-    await expect(items(page)).toHaveCount(2);
-    await shot(page, `picker-thread-${scheme}`);
-
-    await page.keyboard.press("Meta+s");
-    await page.keyboard.type("the");
-    await expect(card(page).getByTestId("prompt-history-hit").first()).toBeVisible();
-    await page.waitForTimeout(300);
-    await shot(page, `picker-project-filter-${scheme}`);
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Meta+a");
-    await page.keyboard.press("Backspace");
-
-    await page.keyboard.press("Meta+k");
-    await page.keyboard.type("Previous Prompts");
-    await page.keyboard.press("Enter");
-    const palette = page.getByTestId("palette");
-    await expect(palette).toHaveAttribute("data-mode", "prompts");
-    await page.keyboard.press("Meta+s");
-    await expect(palette.getByTestId("prompt-history-item").first()).toBeVisible();
-    await page.waitForTimeout(300);
-    await shot(page, `palette-${scheme}`);
-    await page.keyboard.press("Escape");
-    await expect(palette).toHaveCount(0);
-
-    await composeProject(page, 1);
-    await page.keyboard.press("ArrowUp");
-    await expect(items(page).first()).toBeVisible();
-    await page.waitForTimeout(300);
-    await shot(page, `picker-new-thread-${scheme}`);
-  });
-}

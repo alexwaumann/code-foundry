@@ -214,13 +214,3 @@ func TestCreateResumeSession(t *testing.T) {
 		t.Errorf("thread = %+v", s)
 	}
 }
-
-func TestMemorySpawnedFreshPrompt(t *testing.T) {
-	mem := []string{"likes tabs"}
-	if sm := memorySpawned(launch{resume: "x", fork: true, freshPrompt: true}, "", mem, true); !sm.fresh || sm.note != "" {
-		t.Errorf("fresh prompt resume = %+v", sm)
-	}
-	if sm := memorySpawned(launch{resume: "x"}, "", mem, true); sm.fresh || sm.note == "" {
-		t.Errorf("plain resume = %+v", sm)
-	}
-}

@@ -5,9 +5,7 @@ import { openRowThread } from "./shell-threads";
 
 /**
  * A thread (components/thread, docs/notes/rendered-threads-2-gui.md) over the
- * mock's scripted "Fix stale PR badge" (mock/thread.ts). Set SHOTS=<dir> to save screenshots
- * (in both schemes: the light pass runs only then, except for the permission row's amber,
- * a colour checked in both).
+ * mock's scripted "Fix stale PR badge" (mock/thread.ts).
  */
 
 test.beforeEach(async () => {
@@ -64,11 +62,6 @@ async function wheelUpTo(page: Page, target: Locator): Promise<void> {
   }
 }
 
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
-
 /**
  * WebKit lets no test read the clipboard back: records what the app writes to it instead
  * (lib/clipboard.ts takes the writeText path when it exists).
@@ -95,7 +88,7 @@ const headers = (page: Page) => page.locator('[data-testid="thread-turn-header"]
 /** The finished turns' gutters (Copy, steps, cost, model, time), in order. */
 const gutters = (page: Page) => page.getByTestId("thread-turn-gutter");
 
-const schemes = process.env.SHOTS ? (["dark", "light"] as const) : (["dark"] as const);
+const schemes = ["dark"] as const;
 
 for (const scheme of schemes) {
   test.describe(scheme, () => {
@@ -126,7 +119,6 @@ for (const scheme of schemes) {
       // The final answer's GFM table: framed, its header filled.
       const answer = await reveal(page, pane(page).locator('[data-testid="thread-text"][data-final]'));
       expect(await answer.locator(".cf-table th").first().evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
-      await shot(page, `thread-timeline-${scheme}`);
     });
 
     // The live header heading the turn's work, the answer growing under it, the header turning
@@ -140,7 +132,6 @@ for (const scheme of schemes) {
       await expect(streaming).toContainText("ReviewState: pr.Revi");
       const caret = await streaming.locator(".cf-streaming pre code").evaluate((el) => getComputedStyle(el, "::after").content);
       expect(caret).toBe('""');
-      await shot(page, `thread-streaming-${scheme}`);
 
       await mockPost("thread/delta?text=" + encodeURIComponent("ewDecision,\n"));
       await expect(streaming).toContainText("ReviewState: pr.ReviewDecision,");
@@ -190,13 +181,6 @@ for (const scheme of schemes) {
           return !!h && !!a && !!t && !!composer && h.y >= t.y && h.y < a.y && a.y + a.height <= composer.y;
         })
         .toBe(true);
-      if (process.env.SHOTS) {
-        // Tall enough for the whole folded turn: the user's bubble, the header, the answer.
-        await page.setViewportSize({ width: 1280, height: 1000 });
-        await page.mouse.move(0, 0);
-        await page.waitForTimeout(300);
-        await shot(page, `thread-folded-${scheme}`);
-      }
     });
 
     test("scrolled up when the turn ends: it stays open in place, its header now Worked for; Jump to bottom folds it", async ({ page }) => {
@@ -240,7 +224,6 @@ for (const scheme of schemes) {
       await expect.poll(async () => [await y(header.locator("xpath=ancestor::*[@data-index][1]")), await y(work)]).toEqual([before.header, before.work]);
       await expect(timeline).not.toHaveAttribute("data-at-bottom", "true");
       expect(await page.evaluate(() => (window as unknown as { foldedSeen: boolean }).foldedSeen)).toBe(false);
-      await shot(page, `thread-open-on-end-${scheme}`);
 
       // Jump to bottom pins the list again: the turn folds there, its header and answer in view
       // (in a window tall enough for the folded turn).
@@ -321,7 +304,6 @@ for (const scheme of ["dark", "light"] as const) {
       const promptBox = await composer.getByTestId("thread-permission").boundingBox();
       const editorBox = await composer.getByTestId("composer-prompt").boundingBox();
       expect(promptBox && editorBox && promptBox.y + promptBox.height <= editorBox.y + 1).toBe(true);
-      await shot(page, `thread-permission-${scheme}`);
     });
   });
 }
@@ -406,19 +388,7 @@ test("leaving a thread scrolled up: back on it, the list is still scrolled up, w
 // The live tool strip (one row per run of work in the running turn, "N steps", expanding in
 // place, gone once the turn ends): src/components/thread/rows.test.tsx ("a live tool strip"),
 // src/lib/threadTimeline.test.ts ("live tool strip (stripRuns)"; finished turns unchanged) and
-// src/components/thread/activity.test.ts (strips on while the thread is on a turn). This keeps
-// the open strip's screenshots.
-for (const scheme of ["dark", "light"] as const) {
-  test(`SHOTS: the live tool strip open (${scheme})`, async ({ page }) => {
-    test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-    await openThread(page, "streaming", scheme);
-    const strip = pane(page).getByTestId("thread-strip");
-    await wheelUpTo(page, strip);
-    await strip.getByTestId("thread-strip-row").click();
-    await expect(strip).toHaveAttribute("data-open", "true");
-    await shot(page, `thread-strip-open-${scheme}`);
-  });
-}
+// src/components/thread/activity.test.ts (strips on while the thread is on a turn).
 
 // Which gutter shows when (the latest at rest, an older one on hover or keyboard focus) is
 // unit-tested in src/components/thread/rows.test.tsx and turnActivity.test.tsx. Left here:
@@ -511,7 +481,6 @@ test("a first message's PDFs: pdf.js draws the chip's and the tile's thumbnails 
   await expect(pages.first()).toHaveAttribute("data-rendered", "true");
   await pages.nth(1).scrollIntoViewIfNeeded();
   await expect(pages.nth(1)).toHaveAttribute("data-rendered", "true");
-  await shot(page, "thread-pdf-preview");
   await page.keyboard.press("Escape");
   await expect(preview).toHaveCount(0);
 
@@ -591,7 +560,6 @@ test("scrolled up, a Jump to bottom chip floats above the composer; a click scro
       return !!c && !!composer && c.y + c.height <= composer.y && Math.abs(c.x + c.width / 2 - (composer.x + composer.width / 2)) <= 2;
     })
     .toBe(true);
-  await shot(page, "thread-jump-bottom");
 
   await chip.click();
   await expect(timeline).toHaveAttribute("data-at-bottom", "true");
@@ -632,17 +600,6 @@ test("only the visible thread holds a Watch; a page holds none", async ({ page }
 // header with no starting word once a message goes, the error kept): unit-tested in
 // src/components/thread/timeline.test.tsx and src/components/sidebar/SidebarRow.test.tsx; the
 // restart on the next message is the daemon's.
-test("a claude that did not start (screenshots)", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-  await openThread(page, "crashed");
-  await expect(pane(page).getByTestId("thread-error")).toBeVisible();
-  await shot(page, "crashed");
-  await page.getByTestId("thread-composer").getByTestId("composer-input").click();
-  await page.keyboard.type("Try again");
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("thread-working")).toContainText("Working");
-  await shot(page, "starting");
-});
 
 test("a fork shows its parent's conversation, ended by a Forked from note", async ({ page }) => {
   await openThread(page, "idle");
@@ -661,20 +618,9 @@ test("a fork shows its parent's conversation, ended by a Forked from note", asyn
   await expect(pane(page).locator('[data-testid="thread-text"]').last()).toContainText("All 412 tests pass and the branch is pushed");
   await expect(page.getByTestId("thread-working")).toHaveCount(0, { timeout: 5000 });
   await expect(page.getByTestId("thread-empty")).toHaveCount(0);
-  await shot(page, "fork-note");
 });
 
 // The follow-up placeholder by whether Claude works, with the one Interrupt; a message sent
 // mid-turn going through thread.send and showing as a steer inside the running turn (one
 // header when it ends): unit-tested in src/components/thread/ThreadComposer.test.tsx,
 // rows.test.tsx and src/lib/threadTimeline.test.ts.
-test("a steer (screenshot)", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-  await openThread(page, "streaming");
-  await page.getByTestId("thread-composer").locator('[contenteditable="true"]').click();
-  await page.keyboard.type("Also say hi when you are done");
-  await page.keyboard.press("Enter");
-  await expect(pane(page).locator('[data-testid="thread-text"]').last()).toContainText("Got it: I'll take a look now.");
-  await expect(pane(page).getByTestId("thread-steer")).toBeVisible();
-  await shot(page, "steer");
-});

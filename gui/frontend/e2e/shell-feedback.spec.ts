@@ -5,8 +5,7 @@ import { appPath, CF, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
  * The owner's test feedback on the shell (docs/notes/shell-25a-test-feedback.md), what only a
  * browser shows: at the window's minimum width the panes of a column fold together rather than
  * being drawn at half their minimum; a short row folds to horizontal strips. Which panes fold is
- * vitest's (shell/geometry/rails.test.ts). SHOTS=<dir> for the PR's screenshots of every item
- * (WebKit, dark and light); they run on the tree before the change as well, for the "before".
+ * vitest's (shell/geometry/rails.test.ts).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -97,73 +96,3 @@ test("a row too short for its panes folds them to horizontal strips", async ({ p
   await expect(page.locator('[data-testid="shell-rail"][data-pane-id="p-a"] [data-testid="shell-rail-tab"]')).toHaveCount(2);
   await expect(page.locator('[data-testid="shell-rail"][data-pane-id="p-a"] [data-testid="shell-rail-tab"][data-active]')).toHaveAttribute("data-tab-id", "t-diff-s-1");
 });
-
-/** SHOTS=<dir>: every item of the feedback, dark and light; the same scenes on the tree before it. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell feedback screenshots (${scheme})`, async ({ page }, info) => {
-    test.setTimeout(60_000);
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    // The pointer off every control, and finite animations (a card's fade) done; a spinner runs for ever.
-    const settle = async () => {
-      await page.mouse.move(5, 5);
-      await page.evaluate(() =>
-        Promise.all(
-          document
-            .getAnimations()
-            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-            .map((a) => a.finished.catch(() => undefined)),
-        ),
-      );
-    };
-
-    // 1 and 3: two threads side by side, the left focused (its accent border); its info toggled off.
-    await seed(split("s-root", "row", [0.5, 0.5], pane("p-1", [thread("s-1")]), pane("p-2", [thread("s-3")])), "p-1", ["t-s-1"]);
-    await openShell(page, 2400, 900);
-    const toggle = page.locator('[data-testid="shell-pane"][data-pane-id="p-1"]').getByTestId("thread-info-toggle");
-    const was = await toggle.getAttribute("aria-pressed");
-    await toggle.click();
-    await expect(toggle).not.toHaveAttribute("aria-pressed", was ?? "");
-    await settle();
-    await page.screenshot({ path: at("feedback-1-3-info-focus") });
-
-    // 5: the owner's layout at the minimum width, the diff focused, then Pull Requests.
-    await seed(ownerLayout("t-diff-s-1"), "p-c", ["t-diff-s-1", "t-s-1"], OWNER_DRAFTS);
-    await openShell(page, 1400, 900);
-    await gridWidth(page, MIN_GRID);
-    await settle();
-    await page.screenshot({ path: at("feedback-5-rails-diff") });
-    await seed(ownerLayout("t-prs"), "p-c", ["t-prs", "t-s-1"], OWNER_DRAFTS);
-    await page.reload();
-    await expect(page.getByTestId("shell-grid")).toBeVisible();
-    await settle();
-    await page.screenshot({ path: at("feedback-5-rails-prs") });
-
-    // 6: a row of two panes over a thread, in a short window.
-    await seed(split("s-root", "col", [0.5, 0.5], split("s-row", "row", [0.5, 0.5], pane("p-a", [diff("s-1"), thread("s-3")]), pane("p-b", [prs, projects])), pane("p-c", [thread("s-1")])), "p-c", ["t-s-1"]);
-    await openShell(page, 1400, 420);
-    await settle();
-    await page.screenshot({ path: at("feedback-6-short-row") });
-
-    // 7 and 9: drafts in the sidebar, and a thread woken from a snooze (s-8, woken in the window's store).
-    await seed(pane("p-1", [thread("s-1"), compose("d-notes")], "t-s-1"), "p-1", ["t-s-1"], [
-      { id: "d-notes", label: "Write up the shell's sidebar for the release notes", params: { project: "repo-cf" } },
-      { id: "d-empty", label: "", params: {} },
-    ]);
-    await openShell(page, 1400, 960);
-    await page.evaluate(`__cfModule("/src/stores/threads.ts").then((m) => {
-      const s = m.useThreadsStore.getState();
-      const t = s.byId["s-8"];
-      m.useThreadsStore.setState({ byId: { ...s.byId, "s-8": { ...t, snoozedUntilMs: null, status: "attention", statusReason: "snooze ended", statusChangedAtMs: Date.now() } } });
-    })`);
-    await settle();
-    await page.screenshot({ path: at("feedback-7-9-sidebar"), clip: { x: 0, y: 0, width: 420, height: 960 } });
-
-    // 8: the sidebar collapsed to its rail, a thread needing the user (docs/notes/sidebar-rail.md).
-    await page.getByTestId("top-bar-sidebar-toggle").click();
-    await settle();
-    await page.screenshot({ path: at("feedback-8-rail"), clip: { x: 0, y: 0, width: 700, height: 960 } });
-  });
-}

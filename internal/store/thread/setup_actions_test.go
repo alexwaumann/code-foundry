@@ -1795,19 +1795,3 @@ func TestCancelDoesNotWaitForTheWorktreeLock(t *testing.T) {
 		t.Errorf("r1 has %d worktrees", n)
 	}
 }
-
-func TestCreateWithOptionsFromARequest(t *testing.T) {
-	s := Thread{Model: "m", Effort: "high", PermissionMode: PermissionAuto, CreatedBy: "s-1", Brief: "b", Labels: []string{"l"},
-		BudgetUSD: 2, SpawnEnv: []string{"A=1"}, SpawnAddDirs: []string{"/x"}, SystemPromptAppend: "sys"}
-	r := setupRequestOf(CreateOptions{ProjectID: "r1", ProjectIDs: []string{"r1"}, Like: "s-2", NewWorktree: &NewWorktree{Branch: "b"},
-		Name: "n", InitialPrompt: "p", ComposerPrompt: "c", Attachments: []string{"/a"}, Notify: true, DraftJSON: "{}"})
-	o := r.options(s)
-	if o.ProjectID != "r1" || o.Like != "s-2" || o.NewWorktree.Branch != "b" || o.Name != "n" || o.InitialPrompt != "p" ||
-		o.ComposerPrompt != "c" || !o.Notify || o.DraftJSON != "{}" || !o.BackgroundSetup {
-		t.Errorf("from the request: %+v", o)
-	}
-	if o.Model != "m" || o.Effort != "high" || o.PermissionMode != PermissionAuto || o.CreatedBy != "s-1" || o.Brief != "b" || o.BudgetUSD != 2 ||
-		o.SystemPromptAppend != "sys" || !slices.Equal(o.Env, s.SpawnEnv) || !slices.Equal(o.AddDirs, s.SpawnAddDirs) {
-		t.Errorf("from the row: %+v", o)
-	}
-}

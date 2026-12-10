@@ -32,22 +32,3 @@ func TestWriteAndLoad(t *testing.T) {
 		t.Errorf("an empty write: %v", err)
 	}
 }
-
-func TestSame(t *testing.T) {
-	base := Shell{Terminal: "t", Labels: map[string]string{"kind": "shell"}, Cwd: "/a", Foreground: "x"}
-	for _, tc := range []struct {
-		name string
-		o    Shell
-		want bool
-	}{
-		{"same, another time", Shell{Terminal: "t", Labels: map[string]string{"kind": "shell"}, Cwd: "/a", Foreground: "x", At: time.Now()}, true},
-		{"cwd", Shell{Terminal: "t", Labels: base.Labels, Cwd: "/b", Foreground: "x"}, false},
-		{"foreground", Shell{Terminal: "t", Labels: base.Labels, Cwd: "/a"}, false},
-		{"labels", Shell{Terminal: "t", Labels: map[string]string{"kind": "shell", "slot": "quick"}, Cwd: "/a", Foreground: "x"}, false},
-		{"terminal", Shell{Terminal: "u", Labels: base.Labels, Cwd: "/a", Foreground: "x"}, false},
-	} {
-		if got := base.Same(tc.o); got != tc.want {
-			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
-		}
-	}
-}

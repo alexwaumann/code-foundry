@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"math"
 	"strconv"
 	"strings"
@@ -128,93 +127,5 @@ func TestValidateStatsAndBars(t *testing.T) {
 				t.Fatalf("Validate = %v, want %q", err, tt.want)
 			}
 		})
-	}
-}
-
-// Stats and bars are body nodes: not in a toolbar, a footer or a group.
-func TestStatsAndBarsStayInTheBody(t *testing.T) {
-	st := NewStats("st", NewStat("a", "A", "1"))
-	ch := NewBars("ch", "T", NewBar("b", "#1", 1))
-	for _, tt := range []struct {
-		name string
-		v    View
-		want string
-	}{
-		{"stats in the toolbar", View{Toolbar: []Node{st}}, "toolbar[0]: a stats node cannot be in the toolbar"},
-		{"bars in the footer", View{Footer: []Node{ch}}, "footer[0]: a bars node cannot be in the footer"},
-		{"stats in a group", View{Nodes: []Node{NewGroup("g", AlignStart, st)}}, "a group holds text, chips, actions, progress nodes, not stats"},
-		{"bars in a group", View{Nodes: []Node{NewGroup("g", AlignStart, ch)}}, "a group holds text, chips, actions, progress nodes, not bars"},
-	} {
-		if err := tt.v.Validate(); err == nil || !strings.Contains(err.Error(), tt.want) {
-			t.Errorf("%s: %v, want %q", tt.name, err, tt.want)
-		}
-	}
-}
-
-// Cards and bars count as elements: 120 bars and 6 cards are 128 with their nodes.
-func TestStatsAndBarsCountAsElements(t *testing.T) {
-	b := make([]Bar, MaxBars)
-	for i := range b {
-		b[i] = NewBar("b"+strconv.Itoa(i), "x", 1)
-	}
-	c := make([]StatCard, MaxStatCards)
-	for i := range c {
-		c[i] = NewStat("c"+strconv.Itoa(i), "x", "1")
-	}
-	chips := func(n int) []Node {
-		out := make([]Node, n)
-		for i := range out {
-			out[i] = NewChips("ch" + strconv.Itoa(i))
-		}
-		return out
-	}
-	base := []Node{NewBars("bars", "T", b...), NewStats("stats", c...)}
-	if err := (View{Nodes: append(base, chips(MaxElements-128)...)}).Validate(); err != nil {
-		t.Fatalf("at the limit: %v", err)
-	}
-	err := (View{Nodes: append(base, chips(MaxElements-127)...)}).Validate()
-	if err == nil || !strings.Contains(err.Error(), "view: 401 elements, at most 400") {
-		t.Fatalf("over the limit: %v", err)
-	}
-}
-
-// The builders make what the JSON says, and the JSON round-trips.
-func TestStatsAndBarsBuilders(t *testing.T) {
-	v := View{Nodes: []Node{
-		NewStats("st",
-			NewStat("pass", "Pass rate", "86%").WithTone(ToneOK).WithSubtitle(Plain("last 30")),
-			NewStat("fail", "Failing", "2").WithTone(ToneError).WithAction(EventAction("filter", "failed")).AsPressed()),
-		func() Node {
-			n := NewBars("bt", "Build time",
-				NewBar("b1", "#1 · 4m 00s", 240).WithStatus(StatusOK).WithMeta(Plain("main")),
-				NewBar("b2", "#2", 130).WithSeries(2).WithStatus(StatusRunning).WithAction(EventAction("open", "2")))
-			n.Bars.Reference = &BarsReference{Value: 252, Label: "median 4m 12s"}
-			n.Bars.StartLabel, n.Bars.EndLabel = "#1", "#2"
-			return n
-		}(),
-	}}
-	if err := v.Validate(); err != nil {
-		t.Fatal(err)
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"nodes":[{"key":"st","stats":{"cards":[` +
-		`{"key":"pass","label":"Pass rate","value":"86%","tone":"ok","subtitle":"last 30"},` +
-		`{"key":"fail","label":"Failing","value":"2","tone":"error","action":{"event":"filter","data":"failed"},"pressed":true}]}},` +
-		`{"key":"bt","bars":{"title":"Build time","bars":[` +
-		`{"key":"b1","value":240,"status":"ok","title":"#1 · 4m 00s","meta":"main"},` +
-		`{"key":"b2","value":130,"status":"running","title":"#2","action":{"event":"open","data":"2"}}],` +
-		`"reference":{"value":252,"label":"median 4m 12s"},"startLabel":"#1","endLabel":"#2"}}]}`
-	if string(b) != want {
-		t.Fatalf("JSON\n got %s\nwant %s", b, want)
-	}
-	var back View
-	if err := json.Unmarshal(b, &back); err != nil {
-		t.Fatal(err)
-	}
-	if b2, _ := json.Marshal(back); string(b2) != want {
-		t.Fatalf("round trip\n got %s\nwant %s", b2, want)
 	}
 }

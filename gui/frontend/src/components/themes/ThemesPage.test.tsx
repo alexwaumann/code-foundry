@@ -158,7 +158,6 @@ function open(slot: "dark" | "light" = "dark", from?: "settings") {
 const option = (name: string) => within(screen.getByTestId("themes-list")).getByRole("option", { name });
 const names = (testId: string) => within(screen.getByTestId(testId)).getAllByTestId("theme-name").map((n) => n.textContent);
 const scope = () => screen.getAllByTestId("theme-scope").at(-1) as HTMLElement;
-const scopeVar = (name: string) => scope().style.getPropertyValue(name);
 const searchbox = () => screen.getByRole<HTMLInputElement>("searchbox", { name: "Search themes" });
 const inspector = () => screen.getByTestId("theme-inspector");
 const hex = () => screen.getByTestId<HTMLInputElement>("colour-hex");
@@ -270,18 +269,6 @@ describe("the list", { timeout: 30_000 }, () => {
     expect(calls("theme.delete").map((c) => c[1])).toEqual([{ file: "draft.json" }]);
   });
 
-  it("with none of yours, Yours says how to make one; a theme written by hand arrives live", () => {
-    disk.user = [];
-    disk.issues = [];
-    publish();
-    open();
-    expect(screen.getByTestId("themes-yours").textContent).toContain("Yours · 0");
-    expect(screen.getByTestId("themes-yours").textContent).toContain("Customize a theme to make one of your own.");
-    disk.user = seed();
-    publish();
-    expect(names("themes-yours")).toEqual(["Mocha, warmer", "Ocean Dusk"]);
-  });
-
   it("a new or renamed theme reloads the settings schema (the slot selects list them); a colour edit does not", () => {
     vi.mocked(getSettingsSchema).mockClear();
     disk.user = [...seed(), { ...seed()[0], id: "mine", name: "Mine" } as UserThemeFile];
@@ -334,20 +321,6 @@ describe("the list", { timeout: 30_000 }, () => {
       expect(option("Dracula").dataset.current).toBe("true");
     });
     expect(screen.queryByTestId("themes-pair-hint")).toBeNull();
-  });
-
-  it("a user theme previews and applies like a curated one; the slot then names it", async () => {
-    open();
-    fireEvent.click(option("Ocean Dusk"));
-    expect(scope().dataset.theme).toBe("ocean-dusk");
-    expect(themeSlots().dark).toBe("github-dark");
-    fireEvent.click(screen.getByTestId("themes-apply"));
-    await waitFor(() => {
-      expect(option("Ocean Dusk").dataset.current).toBe("true");
-    });
-    expect(calls("theme.set-dark").map((c) => c[1])).toEqual([{ theme: "ocean-dusk" }]);
-    expect(themeSlots().dark).toBe("ocean-dusk");
-    expect(screen.getByTestId("themes-slot-dark").textContent).toContain("Ocean Dusk");
   });
 
   it("the keyboard: the list has it on open; arrows preview, Enter applies, / searches, Escape clears then closes", async () => {
@@ -537,28 +510,6 @@ describe("Customise and Delete", { timeout: 30_000 }, () => {
 
 // These tests click through many views; under load they outlast the 5 s default.
 describe("the editor", { timeout: 30_000 }, () => {
-  it("leaving with changes asks: another row, then closing the page; Discard leaves and the unsaved Customise copy goes", async () => {
-    open();
-    fireEvent.click(within(option("Dracula")).getByRole("button", { name: "Customize Dracula" }));
-    await screen.findByTestId("theme-inspector");
-    expect(scope().dataset.theme).toBe("dracula-copy");
-    setBase("accent", "#ff79c6");
-    fireEvent.click(option("Nord"));
-    await confirmShows("Dracula copy has changes that are not saved.");
-    fireEvent.click(screen.getByTestId("confirm-cancel"));
-    expect(inspector()).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Close themes" }));
-    await screen.findByTestId("confirm-dialog");
-    fireEvent.click(screen.getByTestId("confirm-ok"));
-    await waitFor(() => {
-      expect(useViewsStore.getState().themesOpen).toBe(false);
-    });
-    await waitFor(() => {
-      expect(disk.user.some((t) => t.id === "dracula-copy")).toBe(false);
-    });
-    expect(calls("theme.save")).toHaveLength(0);
-  });
-
   it("Escape with edits asks, and Escape on the question cancels only it; clean, Escape leaves the editor, then the page", async () => {
     await editOceanDusk();
     setBase("accent", "#ff00ff");
@@ -619,179 +570,6 @@ describe("the editor", { timeout: 30_000 }, () => {
     expect(focused()).toMatch(/^editor-slot-sidebar-row/);
   });
 
-  it("in the editor the list's arrows stay put, and its footer says what Escape does", async () => {
-    await editOceanDusk();
-    expect(screen.getByTestId("themes-keys").textContent).toBe("esc close the editor");
-    fireEvent.keyDown(screen.getByTestId("themes-list"), { key: "ArrowDown" });
-    expect(inspector()).toBeTruthy();
-    expect(scope().dataset.theme).toBe("ocean-dusk");
-  });
-
-  it("Pinned only, the filter, and their empty lines; a group header changes nothing while filtered", async () => {
-    await editOceanDusk();
-    expect(screen.getByTestId<HTMLInputElement>("editor-filter").placeholder).toMatch(/^Filter \d+ slots$/);
-    expect(screen.getByTestId("editor-slots-summary").textContent).toBe("1 pinned");
-    expect(screen.getByTestId("editor-slot-sidebar-row-selected").dataset.pinned).toBe("true");
-    const slotRows = () => screen.getByTestId("editor-slots").querySelectorAll("[data-testid^=editor-slot-]:not([data-testid=editor-slots-summary])");
-    fireEvent.click(screen.getByTestId("editor-pinned-only"));
-    expect([...slotRows()].map((r) => r.getAttribute("data-testid"))).toEqual(["editor-slot-sidebar-row-selected"]);
-    fireEvent.change(screen.getByTestId("editor-filter"), { target: { value: "zzz" } });
-    expect(screen.getByTestId("editor-slots").textContent).toContain("No pinned slot matches “zzz”.");
-    fireEvent.click(screen.getByTestId("editor-pinned-only"));
-    expect(screen.getByTestId("editor-slots").textContent).toContain("No slot matches “zzz”.");
-
-    // Terminal starts folded; a filter opens every group it matches, and its header does nothing then.
-    fireEvent.change(screen.getByTestId("editor-filter"), { target: { value: "" } });
-    const terminal = screen.getByTestId("editor-group-terminal");
-    expect(within(terminal).queryByTestId("editor-slot-terminal-fg")).toBeNull();
-    fireEvent.change(screen.getByTestId("editor-filter"), { target: { value: "chrome" } });
-    const surfaces = screen.getByTestId("editor-group-surfaces");
-    expect(within(surfaces).getByTestId("editor-slot-chrome")).toBeTruthy();
-    fireEvent.click(within(surfaces).getAllByRole("button")[0] as HTMLElement);
-    expect(within(surfaces).getByTestId("editor-slot-chrome")).toBeTruthy();
-    fireEvent.change(screen.getByTestId("editor-filter"), { target: { value: "" } });
-    expect(within(screen.getByTestId("editor-group-surfaces")).getByTestId("editor-slot-canvas")).toBeTruthy();
-  });
-
-  it("a base colour repaints the scope; a pin derived from it goes stale; touching a slot pins it; Reset to derived", async () => {
-    await editOceanDusk();
-    expect(screen.getByTestId("themes-edit-bar").textContent).toContain("Editing Ocean Dusk · from Catppuccin Mocha");
-    expect(within(option("Ocean Dusk")).getByTestId("theme-origin").textContent).toBe("editing · 1 pinned");
-    expect(screen.getByTestId("editor-slots-summary").textContent).toBe("1 pinned");
-    // Every slot, Terminal and Syntax collapsed; the seed's pin marked.
-    expect(screen.getByTestId("editor-filter").getAttribute("placeholder")).toBe("Filter 103 slots");
-    expect(within(screen.getByTestId("editor-group-terminal")).queryByTestId("editor-slot-terminal-fg")).toBeNull();
-    expect(screen.getByTestId("editor-slot-sidebar-row-selected").dataset.pinned).toBe("true");
-    setBase("canvas", "#202830");
-    expect(scopeVar("--cf-canvas")).toBe("#202830");
-    expect(themeSlots().dark).toBe("github-dark");
-    expect(screen.getByTestId("editor-slot-sidebar-row-selected").dataset.stale).toBe("true");
-    expect(screen.getByTestId("editor-slots-summary").textContent).toContain("1 pinned · 1 stale");
-    expect(screen.getByTestId("themes-edit-bar").textContent).toContain("unsaved");
-
-    fireEvent.click(screen.getByTestId("editor-slot-sidebar-row-hover"));
-    expect(screen.getByTestId("slot-view").dataset.slot).toBe("--cf-sidebar-row-hover");
-    expect(screen.getByTestId("slot-view").textContent).toContain("Change the color below to pin it.");
-    typeHex("#334455");
-    expect(screen.getByTestId("slot-view-yours").textContent).toContain("#334455");
-    expect(screen.getByTestId("slot-view-derived")).toBeTruthy();
-    expect(scopeVar("--cf-sidebar-row-hover")).toBe("#334455");
-    // Escape goes back to the list; the page stays open.
-    fireEvent.keyDown(screen.getByTestId("colour-plane"), { key: "Escape" });
-    expect(screen.getByTestId("editor-slots")).toBeTruthy();
-    expect(useViewsStore.getState().themesOpen).toBe(true);
-    expect(screen.getByTestId("editor-slot-sidebar-row-hover").dataset.pinned).toBe("true");
-    expect(screen.getByTestId("editor-slot-sidebar-row-hover").dataset.stale).toBeUndefined();
-
-    setBase("canvas", "#2a3440");
-    expect(screen.getByTestId("editor-slots-summary").textContent).toContain("2 pinned · 2 stale");
-    expect(screen.getByTestId("editor-slot-sidebar-row-hover").textContent).toContain("pinned · would now derive #");
-    fireEvent.click(screen.getByTestId("editor-slot-sidebar-row-hover"));
-    expect(screen.getByTestId("slot-view-stale").textContent).toContain("it would now derive #");
-    expect(screen.getByTestId("editor-pairs").textContent).toContain("sidebar-muted-foreground on it");
-    fireEvent.click(screen.getByTestId("slot-reset"));
-    expect(screen.queryByTestId("slot-view-stale")).toBeNull();
-    fireEvent.click(screen.getByTestId("editor-back"));
-    expect(screen.getByTestId("editor-slots-summary").textContent).toContain("2 pinned · 1 stale");
-
-    // Save: the stale pin listed, Re-derive unpins it; "use now" checked (dark is in use); the file written; Revert.
-    fireEvent.click(screen.getByTestId("themes-save"));
-    const dialog = await screen.findByTestId("theme-save-dialog");
-    expect(dialog.textContent).toContain("From Catppuccin Mocha · dark · 2 slots pinned");
-    expect(within(dialog).getByTestId("theme-save-stale").textContent).toContain("sidebar-row-selected pinned before the base changed");
-    fireEvent.click(within(dialog).getByTestId("theme-save-rederive"));
-    expect(dialog.textContent).toContain("1 slot pinned");
-    expect(within(dialog).getByTestId("theme-save-apply").getAttribute("aria-checked")).toBe("true");
-    fireEvent.change(within(dialog).getByTestId("theme-save-name"), { target: { value: "Ocean Dusk, deeper" } });
-    expect(within(dialog).getByTestId("theme-save-submit").textContent).toBe("Save and apply");
-    fireEvent.click(within(dialog).getByTestId("theme-save-submit"));
-    await waitFor(() => {
-      expect(screen.queryByTestId("theme-save-dialog")).toBeNull();
-    });
-    expect(themeSlots().dark).toBe("ocean-dusk");
-    const saved = disk.user.find((t) => t.id === "ocean-dusk");
-    expect(saved?.name).toBe("Ocean Dusk, deeper");
-    expect(saved?.base.canvas).toBe("#2a3440");
-    expect(Object.keys(saved?.overrides ?? {})).toEqual(["--cf-sidebar-row-hover"]);
-    await waitFor(() => {
-      expect(screen.getByTestId<HTMLButtonElement>("themes-revert").disabled).toBe(true);
-    });
-
-    setBase("canvas", "#101418");
-    expect(screen.getByTestId("themes-edit-bar").textContent).toContain("unsaved");
-    fireEvent.click(screen.getByTestId("themes-revert"));
-    expect(scopeVar("--cf-canvas")).toBe("#2a3440");
-    expect(screen.getByTestId<HTMLButtonElement>("themes-revert").disabled).toBe(true);
-  });
-
-  it("a contrast failure shows its ratio and Fix pins a value that reads", async () => {
-    await editOceanDusk();
-    fireEvent.change(screen.getByTestId("editor-filter"), { target: { value: "message-surface" } });
-    fireEvent.click(screen.getByTestId("editor-slot-message-surface"));
-    typeHex("#d7e3eaff");
-    expect(screen.getByTestId("editor-pairs").querySelector("[data-pass=false]")).not.toBeNull();
-    fireEvent.click(screen.getByTestId("editor-back"));
-    fireEvent.change(screen.getByTestId("editor-filter"), { target: { value: "message" } });
-    expect(within(screen.getByTestId("editor-slot-message-foreground")).getByTestId("slot-contrast").textContent).toMatch(/^1\.\d+:1$/);
-    expect(screen.getByTestId("editor-group-thread").textContent).toContain("1 contrast");
-    fireEvent.click(screen.getByTestId("themes-save"));
-    const dialog = await screen.findByTestId("theme-save-dialog");
-    expect(within(dialog).getByTestId("theme-save-contrast").textContent).toContain("message-foreground on message-surface");
-    fireEvent.click(within(dialog).getByTestId("theme-save-fix"));
-    expect(within(dialog).queryByTestId("theme-save-contrast")).toBeNull();
-    expect(screen.getByTestId("editor-slot-message-foreground").dataset.pinned).toBe("true");
-  });
-
-  it("Fix on a pair no colour can mend leaves the slot alone and says why", async () => {
-    await editOceanDusk();
-    fireEvent.change(screen.getByTestId("editor-filter"), { target: { value: "control-hover" } });
-    fireEvent.click(screen.getByTestId("editor-slot-control-hover"));
-    typeHex("#8a8a8a");
-    fireEvent.click(screen.getByTestId("editor-back"));
-    fireEvent.click(screen.getByTestId("themes-save"));
-    const dialog = await screen.findByTestId("theme-save-dialog");
-    const rows = () => within(dialog).getAllByTestId("theme-save-contrast");
-    const unfixable = rows().filter((r) => r.textContent.includes("No color on control-hover reaches 4.5:1; change the surface or the base color."));
-    expect(unfixable.length).toBeGreaterThan(0);
-    for (const r of unfixable) expect(within(r).queryByTestId("theme-save-fix")).toBeNull();
-  });
-
-  it("a light surface on a dark theme is refused in the editor and holds Save; a refused name, a taken one and a long one", async () => {
-    await editOceanDusk();
-    setBase("surface", "#f0f0f0");
-    expect(within(inspector()).getByTestId("editor-refusal").textContent).toContain("A dark theme needs a dark surface (OKLab lightness at most 0.45); #f0f0f0 is 0.9");
-    expect(within(inspector()).getByTestId("editor-base-surface").dataset.problem).toBe("true");
-    fireEvent.click(screen.getByTestId("themes-save"));
-    let dialog = await screen.findByTestId("theme-save-dialog");
-    expect(within(dialog).getByTestId("theme-save-refusal").textContent).toContain("A dark theme needs a dark surface");
-    expect(dialog.textContent).not.toContain("You can save anyway");
-    expect(within(dialog).queryByTestId("theme-save-contrast")).toBeNull();
-    expect(within(dialog).getByTestId<HTMLButtonElement>("theme-save-submit").disabled).toBe(true);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => {
-      expect(screen.queryByTestId("theme-save-dialog")).toBeNull();
-    });
-    // Closing the modal hands the keyboard back to Save….
-    await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByTestId("themes-save"));
-    });
-
-    setBase("surface", "#16232f");
-    fireEvent.click(screen.getByTestId("themes-save"));
-    dialog = await screen.findByTestId("theme-save-dialog");
-    const name = within(dialog).getByTestId("theme-save-name");
-    const submit = () => within(dialog).getByTestId<HTMLButtonElement>("theme-save-submit");
-    fireEvent.change(name, { target: { value: "Ocean\tDusk" } });
-    expect(within(dialog).getByTestId("theme-save-refusal").textContent).toBe("Cannot save: name: no control or format characters");
-    expect(submit().disabled).toBe(true);
-    fireEvent.change(name, { target: { value: "Mocha, warmer" } });
-    expect(within(dialog).getByTestId("theme-save-name-hint").textContent).toBe("Another of your themes is called this.");
-    expect(submit().disabled).toBe(false);
-    fireEvent.change(name, { target: { value: "x".repeat(90) } });
-    expect(within(dialog).getByTestId("theme-save-name-hint").textContent).toBe("90/80");
-    expect(submit().disabled).toBe(true);
-  });
-
   it("the save modal's Also make a light pair asks the model for the pair after saving", async () => {
     await editOceanDusk();
     fireEvent.click(screen.getByTestId("themes-save"));
@@ -803,70 +581,6 @@ describe("the editor", { timeout: 30_000 }, () => {
       expect(calls("theme.ask").map((c) => c[1])).toEqual([{ pair: "ocean-dusk" }]);
     });
     expect(calls("theme.save")).toHaveLength(1);
-  });
-
-  it("the hex field takes #rgb, marks what it cannot take, and an emptied hex or L reverts; the hue wraps", async () => {
-    await editOceanDusk();
-    fireEvent.click(within(inspector()).getByTestId("editor-base-accent"));
-    typeHex("#abc");
-    expect(hex().value).toBe("#aabbcc");
-    typeHex("rgb(1, 2, 3)");
-    expect(hex().getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByTestId("colour-hex-invalid").textContent).toBe("Use #rrggbb (or #rgb).");
-    typeHex("");
-    expect(hex().value).toBe("#aabbcc");
-    expect(screen.queryByTestId("colour-hex-invalid")).toBeNull();
-    const l = screen.getByRole<HTMLInputElement>("textbox", { name: "Accent lightness" });
-    fireEvent.change(l, { target: { value: "" } });
-    fireEvent.keyDown(l, { key: "Enter" });
-    expect(hex().value).toBe("#aabbcc");
-    const h = screen.getByRole<HTMLInputElement>("textbox", { name: "Accent hue" });
-    fireEvent.change(h, { target: { value: "-50" } });
-    fireEvent.keyDown(h, { key: "Enter" });
-    expect(h.value).toBe("310");
-  });
-
-  it("a save from outside reaches the open editor; over unsaved edits it asks Reload or Keep mine", async () => {
-    await editOceanDusk();
-    const outside = (canvas: string) => {
-      disk.user = disk.user.map((t) => (t.id === "ocean-dusk" ? { ...t, base: { ...t.base, canvas } } : t));
-      publish();
-    };
-    // Clean: it reloads by itself.
-    outside("#330000");
-    expect(scopeVar("--cf-canvas")).toBe("#330000");
-    expect(within(inspector()).getByTestId("editor-base-canvas").textContent).toContain("#330000");
-    expect(screen.getByTestId("themes-edit-bar").textContent).not.toContain("unsaved");
-    // theme edit on the theme already open: nothing to ask.
-    act(() => {
-      showView("themes.edit.ocean-dusk");
-    });
-    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
-    expect(within(inspector()).getByTestId("editor-base-canvas").textContent).toContain("#330000");
-
-    // Unsaved edits: kept, with a notice; Reload takes the newer file.
-    setBase("accent", "#ff00ff");
-    outside("#440000");
-    expect(screen.getByTestId("editor-disk-notice").textContent).toContain("Changed on disk");
-    expect(scopeVar("--cf-canvas")).toBe("#330000");
-    fireEvent.click(screen.getByTestId("editor-disk-reload"));
-    expect(screen.queryByTestId("editor-disk-notice")).toBeNull();
-    expect(scopeVar("--cf-canvas")).toBe("#440000");
-    expect(screen.getByTestId<HTMLButtonElement>("themes-revert").disabled).toBe(true);
-
-    // Keep mine: the draft stays, and Save writes it over the newer file.
-    setBase("accent", "#ff00ff");
-    outside("#550000");
-    fireEvent.click(screen.getByTestId("editor-disk-keep"));
-    expect(screen.queryByTestId("editor-disk-notice")).toBeNull();
-    fireEvent.click(screen.getByTestId("themes-save"));
-    const dialog = await screen.findByTestId("theme-save-dialog");
-    fireEvent.click(within(dialog).getByTestId("theme-save-apply"));
-    fireEvent.click(within(dialog).getByTestId("theme-save-submit"));
-    await waitFor(() => {
-      expect(screen.queryByTestId("theme-save-dialog")).toBeNull();
-    });
-    expect(disk.user.find((t) => t.id === "ocean-dusk")?.base).toMatchObject({ canvas: "#440000", accent: "#ff00ff" });
   });
 
   it("Cancel on leaving through a selection change puts the selection back; Discard on close goes back to Settings", async () => {

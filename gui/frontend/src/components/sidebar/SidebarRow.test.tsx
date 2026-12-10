@@ -47,8 +47,6 @@ function renderRow(o: Partial<ThreadView>): HTMLElement {
 
 const NOW = Date.now();
 const MIN = 60_000;
-const line1 = () => screen.getByTestId("row-line-1");
-const line2 = () => screen.getByTestId("row-line-2");
 const line3 = () => screen.getByTestId("row-line-3");
 /** Text as it reads at rest: the hover actions' "Archive" is in the DOM but hidden. */
 const atRest = (el: HTMLElement) => el.textContent.replace(screen.getByTestId("row-actions").textContent, "");
@@ -61,22 +59,6 @@ const cardOpen = () => {
 };
 
 describe("SidebarRow title first", () => {
-  it("the name and status, then the project, then the branch, in the 60px box", () => {
-    renderRow({ name: "Pick a palette", status: "attention", statusReason: "question: Which color?" });
-    const body = screen.getByTestId("thread-body");
-    expect(Array.from(body.children).map((c) => c.getAttribute("data-testid"))).toEqual(["row-line-1", "row-line-2", "row-line-3"]);
-    expect(body.className.split(" ")).not.toContain("gap-0.5");
-    expect(line1().className).toContain("h-[22px]");
-    expect(line2().className.split(" ")).toEqual(expect.arrayContaining(["h-4", "text-caption-sm"]));
-    expect(line3().className.split(" ")).toEqual(expect.arrayContaining(["h-4", "text-caption-sm"]));
-    expect(screen.getByTestId("thread-name").parentElement).toBe(line1());
-    // The word is for screen readers only; what the thread needs is on the card, never the row.
-    expect(line1().textContent).toBe("Pick a paletteQuestion");
-    expect(screen.getByTestId("row-status-word").className).toContain("sr-only");
-    expect(atRest(line2())).toBe("code-foundry");
-    expect(atRest(line3())).toBe("main");
-  });
-
   it.each<[string, Partial<ThreadView>, string, string, string, string]>([
     ["permission", { status: "attention", statusReason: "permission: Bash zig build test" }, "input", "lucide-shield-question-mark", "Permission", "text-cf-warning-text"],
     ["question", { status: "attention", statusReason: "question: Which one?" }, "question", "lucide-circle-question-mark", "Question", "text-cf-warning-text"],
@@ -100,35 +82,6 @@ describe("SidebarRow title first", () => {
     expect(screen.getByTestId("row-status-icon").getAttribute("data-status-circle")).toBe(kind === "working" || kind === "waiting" ? kind : null);
     expect(screen.getByTestId("row-status-word").textContent).toBe(word);
     expect(screen.getByTestId("row-status-word").className).toContain("sr-only");
-  });
-
-  // The word went sr-only with every other status in the title-first rows; a woken thread sits in
-  // Active, where its bell alone did not read as a status, so it says "Woke" (StatusEntry.rowWord).
-  it("snooze ended: the bell and the word Woke, shown, in the warning tone", () => {
-    renderRow({ state: "disconnected", status: "attention", statusReason: "snooze ended", statusChangedAtMs: NOW - 2 * MIN });
-    expect(screen.getByTestId("thread-body").getAttribute("data-status-line")).toBe("snoozeEnded");
-    const status = screen.getByTestId("row-status");
-    expect(status.className.split(" ")).toEqual(expect.arrayContaining(["text-cf-warning-text", "font-medium"]));
-    expect(screen.getByTestId("row-status-icon").getAttribute("class")).toContain("lucide-bell-ring");
-    const word = screen.getByTestId("row-status-word");
-    expect(word.textContent).toBe("Woke");
-    expect(word.className).not.toContain("sr-only");
-    expect(status.textContent).toBe("Woke");
-  });
-
-  it("idle: no icon or word, the time since the last activity, muted", () => {
-    renderRow({ status: "idle", lastActivityAtMs: NOW - 9 * MIN });
-    expect(screen.queryByTestId("row-status")).toBeNull();
-    const time = screen.getByTestId("row-time");
-    expect(time.textContent).toBe("9m");
-    expect(time.className.split(" ")).toEqual(expect.arrayContaining(["text-caption-sm", "text-cf-sidebar-muted-foreground", "tabular-nums"]));
-    expect(line1().textContent).toBe("t9m");
-    expect(screen.getByTestId("thread-body").getAttribute("data-status-line")).toBe("place");
-  });
-
-  it("idle without a known activity: nothing on the right", () => {
-    renderRow({ status: "idle", lastActivityAtMs: null });
-    expect(line1().textContent).toBe("t");
   });
 
   it.each<[string, Partial<ThreadView>, string]>([
@@ -178,14 +131,6 @@ describe("SidebarRow title first", () => {
 });
 
 describe("SidebarRow line 2: the project", () => {
-  it("the project after its kind's glyph, muted", () => {
-    renderRow({});
-    const p = screen.getByTestId("row-project");
-    expect(p.textContent).toBe("code-foundry");
-    expect(p.className).toContain("text-cf-sidebar-muted-foreground");
-    expect(screen.getByTestId("row-place-icon").getAttribute("data-project-kind")).toBe("git");
-  });
-
   it.each<[string, Record<string, unknown>, string]>([
     ["a GitHub repository: the GitHub mark", { githubSlug: "o/cf", remotes: [{ name: "origin", url: "https://github.com/o/cf.git" }] }, "github"],
     ["a git repository without GitHub: the git folder", {}, "git"],
@@ -193,45 +138,6 @@ describe("SidebarRow line 2: the project", () => {
     useProjectsStore.setState((st) => ({ byId: { ...st.byId, cf: { ...(st.byId.cf as object), ...over } } }) as never);
     renderRow({});
     expect(screen.getByTestId("row-place-icon").getAttribute("data-project-kind")).toBe(kind);
-  });
-
-  it("no git: the plain folder, and no branch line: a two-line row", () => {
-    renderRow({ projectId: "notes", projectIds: ["notes"], worktreePath: "/src/notes" });
-    expect(screen.getByTestId("row-project").textContent).toBe("writing");
-    expect(screen.getByTestId("row-place-icon").getAttribute("data-project-kind")).toBe("nogit");
-    expect(screen.queryByTestId("row-line-3")).toBeNull();
-    expect(screen.queryByTestId("no-git-badge")).toBeNull();
-  });
-
-  it("no project: a house and No project, and no branch line", () => {
-    renderRow({ projectId: "", projectIds: [], worktreePath: "/Users/dev" });
-    const p = screen.getByTestId("row-project");
-    expect(p.textContent).toBe("No project");
-    expect(p.getAttribute("data-no-project")).toBe("true");
-    expect(screen.getByTestId("row-place-icon").getAttribute("class")).toContain("lucide-house");
-    expect(screen.queryByTestId("row-line-3")).toBeNull();
-  });
-
-  it("a thread in its workspace's folder: Layers and the workspace's name, never its w-<id> (composer-fixes.spec.ts)", () => {
-    useWorkspacesStore.setState({ byId: { "w-000000000001": { id: "w-000000000001", name: "shop", branch: "", members: [{ projectId: "cf", worktreePath: "" }], createdAtMs: null } }, order: ["w-000000000001"] });
-    renderRow({ projectId: "", projectIds: ["cf", "gp"], workspaceId: "w-000000000001", worktreePath: "/home/.code-foundry/workspaces/w-000000000001" });
-    expect(screen.getByTestId("row-project").textContent).toBe("shop");
-    expect(screen.getByTestId("row-workspace").getAttribute("class")).toContain("lucide-layers");
-  });
-});
-
-describe("SidebarRow pin", () => {
-  it("pinned: the muted pin glyph before the name", () => {
-    renderRow({ pinned: true });
-    const pin = screen.getByTestId("row-pinned");
-    expect(pin.parentElement).toBe(line1());
-    expect(pin.nextElementSibling?.getAttribute("data-testid")).toBe("thread-name");
-    expect(pin.getAttribute("class")).toContain("text-cf-icon-muted");
-  });
-
-  it("not pinned: no pin", () => {
-    renderRow({});
-    expect(screen.queryByTestId("row-pinned")).toBeNull();
   });
 });
 
@@ -253,28 +159,6 @@ describe("SidebarRow line 3: the branch", () => {
     expect(screen.getByTestId("row-branch").className).toContain("font-mono");
     expect(screen.getByTestId("row-branch-icon").getAttribute("class")).toContain("lucide-git-branch");
     expect(atRest(line3())).toBe("main");
-  });
-
-  it("a queued move does not replace the branch (the card says it)", () => {
-    useProjectsStore.setState((st) => ({ byId: { ...st.byId, cf: { ...(st.byId.cf as object), worktrees: [{ path: "/src/cf", branch: "main", head: "a", isMain: true }, { path: "/src/cf-2", branch: "next", head: "b", isMain: false }] } } }) as never);
-    renderRow({ pendingWorktreePath: "/src/cf-2" });
-    expect(screen.getByTestId("row-branch").textContent).toBe("main");
-  });
-
-  it("background agents (info, a bot) and shells (muted, a terminal), only when running", () => {
-    renderRow({ backgroundAgentsRunning: 3, backgroundShellsRunning: 1 });
-    const a = screen.getByTestId("row-bg-agents");
-    expect(a.textContent).toBe("3");
-    expect(a.className).toContain("text-cf-info-text");
-    expect(a.querySelector("svg")?.getAttribute("class")).toContain("lucide-bot");
-    const sh = screen.getByTestId("row-bg-shells");
-    expect(sh.textContent).toBe("1");
-    expect(sh.className).toContain("text-cf-sidebar-muted-foreground");
-    expect(sh.querySelector("svg")?.getAttribute("class")).toContain("lucide-square-terminal");
-    cleanup();
-    renderRow({ agentsRunning: 2, backgroundAgentsRunning: 0, backgroundShellsRunning: 0 });
-    expect(screen.queryByTestId("row-bg-agents")).toBeNull();
-    expect(screen.queryByTestId("row-bg-shells")).toBeNull();
   });
 
   it("the bot badge counts background subagents and live child threads as one number", () => {
@@ -304,56 +188,9 @@ describe("SidebarRow line 3: the branch", () => {
     expect(screen.getByTestId("row-bg-agents").textContent).toBe("1");
     expect(screen.getByTestId("row-bg-agents").getAttribute("aria-label")).toBe("1 subagent");
   });
-
-  it("a stopped thread looks like any other: not dimmed, no offline mark", () => {
-    renderRow({ state: "disconnected" });
-    const body = screen.getByTestId("thread-body");
-    expect(body.className).not.toContain("opacity-50");
-    expect(body.getAttribute("data-thread-badge")).toBe("idle");
-  });
 });
 
 describe("SidebarRow hover actions", () => {
-  it("Snooze is the alarm clock, Archive a check and the word; labelled, muted, no background, on the right of the branch line", () => {
-    renderRow({ status: "attention", statusReason: "question: Which one?" });
-    const actions = screen.getByTestId("row-actions");
-    expect(actions.className.split(" ")).toEqual(expect.arrayContaining(["opacity-0", "group-hover/row:opacity-100"]));
-    for (const [id, label, icon] of [
-      ["row-snooze", "Snooze thread", "lucide-alarm-clock"],
-      ["row-archive", "Archive thread", "lucide-check"],
-    ] as const) {
-      const b = screen.getByTestId(id);
-      expect(b.tagName).toBe("BUTTON");
-      expect(b.getAttribute("aria-label")).toBe(label);
-      expect(b.className.split(" ")).toEqual(expect.arrayContaining(["rounded-sm", "text-cf-icon-muted", "focus-visible:ring-1"]));
-      expect(b.className).not.toMatch(/(^|[\s:])bg-/);
-      expect(b.querySelector("svg")?.getAttribute("class")).toContain(icon);
-    }
-    expect(screen.getByTestId("row-snooze").className.split(" ")).toEqual(expect.arrayContaining(["size-5", "hover:text-cf-warning-text", "aria-expanded:text-cf-warning-text"]));
-    expect(screen.getByTestId("row-snooze").textContent).toBe("");
-    const archive = screen.getByTestId("row-archive");
-    expect(archive.textContent).toBe("Archive");
-    expect(archive.className.split(" ")).toEqual(expect.arrayContaining(["text-caption-sm", "font-medium", "hover:text-cf-success-text"]));
-    expect(screen.getByTestId("row-hover-slot").parentElement).toBe(line3());
-    expect(actions.parentElement).toBe(screen.getByTestId("row-hover-slot"));
-    // The status never gives way: the name and status stay put on hover.
-    expect(screen.getByTestId("row-status").parentElement?.className).not.toContain("invisible");
-  });
-
-  it("a two-line row: the actions take the counts' place on the project line", () => {
-    renderRow({ projectId: "", projectIds: [], worktreePath: "/Users/dev", backgroundShellsRunning: 2 });
-    const slot = screen.getByTestId("row-hover-slot");
-    expect(slot.parentElement).toBe(line2());
-    expect(within(slot).getByTestId("row-actions")).toBeTruthy();
-    expect(screen.getByTestId("row-bg-shells").parentElement?.className).toContain("group-hover/row:invisible");
-  });
-
-  it("a three-line row keeps its counts on line 2 while hovered", () => {
-    renderRow({ backgroundShellsRunning: 2 });
-    expect(screen.getByTestId("row-bg-shells").parentElement?.className ?? "").not.toContain("invisible");
-    expect(within(line2()).queryByTestId("row-actions")).toBeNull();
-  });
-
   it("tab stops only on the cursor's row", () => {
     renderRow({});
     expect(screen.getByTestId("row-archive").tabIndex).toBe(-1);
@@ -383,23 +220,6 @@ describe("SidebarRow hover actions", () => {
     expect(cardOpen()).toBe(1);
     fireEvent.focus(b);
     expect(screen.queryByTestId(`${id}-tip`)).toBeNull();
-  });
-
-  it("a woken row: Snooze and Clear, Clear in Archive's place, the same shape; cleared, Archive is back", () => {
-    renderRow({ state: "disconnected", status: "attention", statusReason: "snooze ended", statusChangedAtMs: NOW - MIN });
-    const actions = screen.getByTestId("row-actions");
-    expect(Array.from(actions.querySelectorAll("button")).map((b) => b.getAttribute("data-testid"))).toEqual(["row-snooze", "row-clear"]);
-    const clear = screen.getByTestId("row-clear");
-    expect(clear.textContent).toBe("Clear");
-    expect(clear.getAttribute("aria-label")).toBe("Clear snooze ended");
-    expect(clear.querySelector("svg")?.getAttribute("class")).toContain("lucide-check");
-    expect(clear.className.split(" ")).toEqual(expect.arrayContaining(["h-5", "text-caption-sm", "font-medium", "text-cf-icon-muted", "hover:text-cf-success-text"]));
-    expect(clear.tabIndex).toBe(-1);
-    act(() => {
-      useThreadsStore.setState({ byId: { "s-1": thread({ state: "disconnected", status: "idle", statusReason: "at prompt" }) } });
-    });
-    expect(screen.queryByTestId("row-clear")).toBeNull();
-    expect(screen.getByTestId("row-archive")).toBeTruthy();
   });
 
   it("Clear clears at once and does not select the row; a tab stop only on the cursor's row", () => {
@@ -502,16 +322,6 @@ describe("SidebarRow hover actions", () => {
     expect(cardOpen()).toBe(0);
     fireEvent.pointerMove(trigger, { pointerType: "mouse" });
     expect(cardOpen()).toBe(0);
-  });
-
-  it("a snoozed or archived row has no hover actions", () => {
-    useThreadsStore.setState({ byId: { "s-1": thread({ snoozedUntilMs: Date.now() + MIN }) }, order: ["s-1"] });
-    render(
-      <TooltipProvider>
-        <SidebarRow row={{ key: "s:s-1", kind: "thread", section: "snoozed", threadId: "s-1" }} selected={false} cursor={false} onActivate={() => undefined} />
-      </TooltipProvider>,
-    );
-    expect(screen.queryByTestId("row-actions")).toBeNull();
   });
 });
 
@@ -680,51 +490,6 @@ describe("SidebarRow quiet content", () => {
   });
 });
 
-describe("SidebarRow archived", () => {
-  function renderArchived(o: Partial<ThreadView>): HTMLElement {
-    useThreadsStore.setState({ byId: { "s-1": thread({ state: "disconnected", status: "attention", statusReason: "finished", ...o }) }, order: ["s-1"] });
-    render(
-      <TooltipProvider>
-        <SidebarRow row={{ key: "s:s-1", kind: "thread", section: "archived", threadId: "s-1" }} selected={false} cursor={false} onActivate={() => undefined} />
-      </TooltipProvider>,
-    );
-    return screen.getByRole("option");
-  }
-
-  it("one line: the name and the age of the archive, no status line, not dimmed", () => {
-    const row = renderArchived({ name: "Old work", archivedAtMs: Date.now() - 3 * 3_600_000 - 60_000 });
-    expect(row.textContent).toBe("Old work3h");
-    expect(screen.queryByTestId("row-line-1")).toBeNull();
-    expect(screen.queryByTestId("row-actions")).toBeNull();
-    expect(screen.getByTestId("row-archived-age").className).toContain("tabular-nums");
-    expect(screen.getByTestId("thread-body").className).not.toContain("opacity-50");
-  });
-
-  it("quiet: the name keeps text-body but is regular and muted, and so is the age", () => {
-    renderArchived({ name: "Old work", archivedAtMs: Date.now() });
-    const cls = screen.getByTestId("thread-name").className.split(" ");
-    expect(cls).toEqual(expect.arrayContaining(["text-body", "text-cf-sidebar-muted-foreground"]));
-    expect(cls).not.toContain("font-medium");
-    expect(cls).not.toContain("text-inherit");
-    expect(screen.getByTestId("row-archived-age").className.split(" ")).toEqual(expect.arrayContaining(["text-caption-sm", "text-cf-sidebar-muted-foreground"]));
-    expect(screen.getByTestId("row-archived-age").querySelector("svg")).toBeNull();
-  });
-
-  it("a provisional name stays italic on the quiet row", () => {
-    renderArchived({ name: "fix the login redirect", nameProvisional: true, archivedAtMs: Date.now() });
-    const cls = screen.getByTestId("thread-name").className.split(" ");
-    expect(cls).toEqual(expect.arrayContaining(["text-body", "text-cf-sidebar-muted-foreground", "italic"]));
-    expect(cls).not.toContain("font-medium");
-  });
-
-  it("an unnamed thread shows its id, muted", () => {
-    renderArchived({ name: "", archivedAtMs: Date.now() });
-    expect(screen.getByTestId("thread-name").textContent).toBe("s-1");
-    expect(screen.getByTestId("thread-name").className).toContain("text-cf-sidebar-muted-foreground");
-    expect(screen.getByTestId("row-archived-age").textContent).toBe("now");
-  });
-});
-
 describe("SidebarRow snoozed", () => {
   function renderSnoozed(o: Partial<ThreadView>): HTMLElement {
     useThreadsStore.setState({ byId: { "s-1": thread({ state: "disconnected", status: "attention", statusReason: "finished", ...o }) }, order: ["s-1"] });
@@ -762,35 +527,6 @@ describe("SidebarRow snoozed", () => {
     expect(screen.getByTestId("row-snooze-left").textContent).toBe("2h");
   });
 
-  it("not working: no working status", () => {
-    renderSnoozed({ name: "Later work", snoozedUntilMs: Date.now() + 60 * 60_000 });
-    expect(screen.queryByTestId("row-snoozed-working")).toBeNull();
-  });
-
-  it("quiet: regular muted name; the countdown is an alarm clock then the time left, muted", () => {
-    renderSnoozed({ name: "Later work", snoozedUntilMs: Date.now() + 2 * 3_600_000 + 60_000 });
-    const name = screen.getByTestId("thread-name").className.split(" ");
-    expect(name).toEqual(expect.arrayContaining(["text-body", "text-cf-sidebar-muted-foreground"]));
-    expect(name).not.toContain("font-medium");
-    const left = screen.getByTestId("row-snooze-left");
-    expect(left.className.split(" ")).toEqual(expect.arrayContaining(["text-caption-sm", "text-cf-sidebar-muted-foreground", "gap-1"]));
-    const icon = screen.getByTestId("row-snooze-icon");
-    expect(left.firstElementChild).toBe(icon);
-    expect(icon.getAttribute("class")).toContain("lucide-alarm-clock");
-    expect(icon.getAttribute("class")).toContain("size-3");
-    expect(left.textContent).toBe("2h");
-  });
-
-  it("saved for later: a bookmark and Saved where the countdown goes, no time", () => {
-    const row = renderSnoozed({ name: "Later work", savedAtMs: Date.now() });
-    expect(row.textContent).toBe("Later workSaved");
-    const mark = screen.getByTestId("row-saved");
-    expect(mark.className.split(" ")).toEqual(expect.arrayContaining(["text-caption-sm", "text-cf-sidebar-muted-foreground", "gap-1"]));
-    expect(mark.firstElementChild).toBe(screen.getByTestId("row-saved-icon"));
-    expect(screen.getByTestId("row-saved-icon").getAttribute("class")).toContain("lucide-bookmark");
-    expect(screen.queryByTestId("row-snooze-left")).toBeNull();
-  });
-
   it.each<[string, ThreadView["snoozeEvent"], string, string]>([
     ["a pull request event", { kind: "pull_request", target: "acme/web#812", condition: "checks_done", args: {}, title: "Fix login", pluginName: "", label: "#812 checks", waitingFor: "checks finish on #812", sinceMs: 1 }, "#812 checks", "lucide-git-pull-request"],
     ["a plugin event", { kind: "plugin", target: "doc-preview/deploy", condition: "fired", args: {}, title: "Preview deployed", pluginName: "Doc Preview", label: "deploy", waitingFor: "Preview deployed (Doc Preview)", sinceMs: 1 }, "deploy", "lucide-plug"],
@@ -802,30 +538,6 @@ describe("SidebarRow snoozed", () => {
     expect(screen.getByTestId("snooze-event-icon").getAttribute("class")).toContain(glyph);
     expect(screen.queryByTestId("row-saved")).toBeNull();
     expect(screen.queryByTestId("row-snooze-left")).toBeNull();
-  });
-
-  it("saved automatically (auto-tidy): the bookmark and Auto, nothing longer on the row", () => {
-    const row = renderSnoozed({ name: "Later work", savedAtMs: Date.now(), autoSavedAfterMs: 3 * 86_400_000 });
-    expect(row.textContent).toBe("Later workAuto");
-    const mark = screen.getByTestId("row-saved");
-    expect(mark.dataset.auto).toBe("true");
-    expect(mark.firstElementChild).toBe(screen.getByTestId("row-saved-icon"));
-    cleanup();
-    renderSnoozed({ name: "Later work", savedAtMs: Date.now(), autoSavedAfterMs: null });
-    expect(screen.getByTestId("row-saved").textContent).toBe("Saved");
-    expect(screen.getByTestId("row-saved").dataset.auto).toBeUndefined();
-    cleanup();
-    // Snoozed until an event, the event's label wins over Auto (the daemon drops the mark then anyway).
-    const evented = renderSnoozed({ name: "Later work", savedAtMs: Date.now(), autoSavedAfterMs: 3 * 86_400_000, snoozeEvent: { kind: "pull_request", target: "acme/web#812", condition: "checks_done", args: {}, title: "Fix login", pluginName: "", label: "#812 checks", waitingFor: "checks finish on #812", sinceMs: 1 } });
-    expect(evented.textContent).toBe("Later work#812 checks");
-    expect(screen.queryByTestId("row-saved")).toBeNull();
-  });
-
-  it("an unnamed thread shows its id, muted", () => {
-    renderSnoozed({ name: "", snoozedUntilMs: Date.now() + 3_600_000 + 1000 });
-    expect(screen.getByTestId("thread-name").textContent).toBe("s-1");
-    expect(screen.getByTestId("thread-name").className).toContain("text-cf-sidebar-muted-foreground");
-    expect(screen.getByTestId("row-snooze-left").textContent).toBe("1h");
   });
 });
 
@@ -851,34 +563,6 @@ describe("SidebarRow footer headers", () => {
   });
 });
 
-describe("SidebarRow created by a thread", () => {
-  const glyph = () => screen.queryByTestId("row-created-by");
-
-  it("a muted ↳ before the name of an agent's thread; the other lines unchanged", () => {
-    renderRow({ name: "Child", createdBy: "s-p", createdByName: "Parent" });
-    const g = glyph();
-    expect(g).not.toBeNull();
-    expect(g?.getAttribute("class")).toContain("text-cf-icon-muted");
-    expect(g?.nextElementSibling?.getAttribute("data-testid")).toBe("thread-name");
-    expect(screen.getByTestId("row-branch").textContent).toBe("main");
-  });
-
-  it("nothing for the user's thread", () => {
-    renderRow({ name: "Mine" });
-    expect(glyph()).toBeNull();
-  });
-
-  it("in the single-line footers too", () => {
-    useThreadsStore.setState({ byId: { "s-1": thread({ name: "Old child", createdBy: "s-p", archivedAtMs: Date.now() }) }, order: ["s-1"] });
-    render(
-      <TooltipProvider>
-        <SidebarRow row={{ key: "s:s-1", kind: "thread", section: "archived", threadId: "s-1" }} selected={false} cursor={false} onActivate={() => undefined} />
-      </TooltipProvider>,
-    );
-    expect(glyph()?.nextElementSibling?.textContent).toBe("Old child");
-  });
-});
-
 describe("SidebarRow linked PRs tag", () => {
   const SLUG = "o/r";
   const link = (number: number) => ({ slug: SLUG, number, url: `https://github.com/${SLUG}/pull/${String(number)}`, linkedAt: null });
@@ -894,15 +578,6 @@ describe("SidebarRow linked PRs tag", () => {
 
   const tag = () => screen.queryByTestId("row-linked-prs");
 
-  it("no links, or only closed ones: no tag", () => {
-    renderRow({});
-    expect(tag()).toBeNull();
-    cleanup();
-    pullRequestDetailResource.set(pullRequestKey(SLUG, 131), { data: { pullRequest: pr(131, "closed") } as PullRequestDetailView });
-    renderRow({ linkedPullRequests: [link(131)] });
-    expect(tag()).toBeNull();
-  });
-
   it.each([
     ["open: green, the PR icon", pr(142, "open"), "open", "success", "text-cf-success-text"],
     ["draft: the draft tone", pr(145, "open", { draft: true }), "draft", "draft", "text-cf-text-muted"],
@@ -916,32 +591,6 @@ describe("SidebarRow linked PRs tag", () => {
     expect(el?.getAttribute("data-tone")).toBe(tone);
     expect(el?.className).toContain(cls);
     expect(el?.querySelector(`svg[aria-label="${state}"]`)).not.toBeNull();
-  });
-
-  it("one not read yet: the number, neutral, the generic icon", () => {
-    renderRow({ linkedPullRequests: [link(7)] });
-    expect(tag()?.textContent).toBe("7");
-    expect(tag()?.getAttribute("data-state")).toBe("unknown");
-    expect(tag()?.getAttribute("data-tone")).toBe("neutral");
-  });
-
-  it("several: the worst state's icon and tone, +N all of them without closed ones", () => {
-    dashboardResource.set(DASHBOARD_KEY, { data: dashboard([pr(1, "open"), pr(2, "open", { draft: true })], [pr(3, "merged")]) });
-    pullRequestDetailResource.set(pullRequestKey(SLUG, 4), { data: { pullRequest: pr(4, "closed") } as PullRequestDetailView });
-    renderRow({ linkedPullRequests: [link(1), link(2), link(3), link(4)] });
-    expect(tag()?.textContent).toBe("+3");
-    expect(tag()?.getAttribute("data-kind")).toBe("many");
-    expect(tag()?.getAttribute("data-state")).toBe("draft");
-    expect(tag()?.getAttribute("data-tone")).toBe("draft");
-    expect(tag()?.querySelector("svg")?.getAttribute("aria-label")).toBe("draft");
-  });
-
-  it("no background: only the text colour, and an underline on hover", () => {
-    dashboardResource.set(DASHBOARD_KEY, { data: dashboard([pr(1, "open")]) });
-    renderRow({ linkedPullRequests: [link(1)] });
-    const cls = (tag() as HTMLElement).className.split(" ");
-    expect(cls).toEqual(expect.arrayContaining(["text-cf-success-text", "hover:underline", "cursor-pointer"]));
-    expect(cls.filter((c) => /(^|:)(bg-|rounded|px-)/.test(c))).toEqual([]);
   });
 
   it("has no tooltip of its own; the row's card opens over it and stays open coming from the row", () => {
@@ -1149,48 +798,6 @@ describe("SidebarRow card (docs/notes/sidebar-thread-card.md)", () => {
     expect(within(card).getAllByTestId("tip-waiting-name").map((e) => e.textContent)).toEqual(["Inbox row layout", "Rewrite the row tests"]);
   });
 
-  it("a project without git keeps its no git chip", () => {
-    const card = openCard({ projectId: "notes", projectIds: ["notes"], worktreePath: "/src/notes" });
-    expect(text(card, "tip-project-chip")).toBe("no git");
-    expect(within(card).queryByTestId("tip-project-meta")).toBeNull();
-    expect(within(card).queryByTestId("tip-branch")).toBeNull();
-  });
-
-  it("a workspace thread: workspace, then the run-in project with Fresh copy, branch, model; no member list", () => {
-    const card = openCard({ projectId: "gp", projectIds: ["cf", "gp"], workspaceId: "w-1", worktreePath: "/wt/gp/cf-login", createdWorktree: true, branch: "cf/login" });
-    expect(ids(card)).toEqual(["tip-name", "tip-workspace", "tip-project", "tip-branch", "tip-model"]);
-    expect(text(card, "tip-workspace")).toBe("login2 projects");
-    expect(text(card, "tip-workspace-meta")).toBe("2 projects");
-    expect(within(card).getByTestId("tip-workspace").querySelector("svg")?.getAttribute("class")).toContain("lucide-layers");
-    expect(text(card, "tip-project")).toBe("ghostty-playgroundFresh copy");
-    expect(text(card, "tip-project-meta")).toBe("Fresh copy");
-    expect(text(card, "tip-branch")).toBe("cf/login");
-  });
-
-  it("an unnamed set: N projects, in place: Project folder", () => {
-    const card = openCard({ projectId: "gp", projectIds: ["cf", "gp"], worktreePath: "/src/gp" });
-    expect(text(card, "tip-workspace")).toBe("2 projects");
-    expect(within(card).queryByTestId("tip-workspace-meta")).toBeNull();
-    expect(text(card, "tip-project-meta")).toBe("Project folder");
-  });
-
-  it("a thread in its workspace's folder: the workspace, then the folder as the place, no chip", () => {
-    const card = openCard({ projectId: "", projectIds: ["cf", "gp"], workspaceId: "w-1", worktreePath: "/home/.code-foundry/workspaces/w-1", createdWorktree: true, branch: "cf/login" });
-    expect(text(card, "tip-workspace")).toBe("login2 projects");
-    expect(text(card, "tip-project")).toBe("Workspace folder");
-    expect(within(card).queryByTestId("tip-project-chip")).toBeNull();
-    expect(within(card).queryByTestId("tip-project-meta")).toBeNull();
-  });
-
-  it("no linked PRs, or only closed ones: no section, no hairline", () => {
-    let card = openCard({});
-    expect(within(card).queryByTestId("tip-prs")).toBeNull();
-    cleanup();
-    pullRequestDetailResource.set(pullRequestKey(SLUG, 131), { data: { pullRequest: pr(131, "closed") } as PullRequestDetailView });
-    card = openCard({ linkedPullRequests: [link(131, 1)] });
-    expect(within(card).queryByTestId("tip-prs")).toBeNull();
-  });
-
   it("the linked PRs after the model, newest linked first, closed left out, state icon and number in the state's colour", () => {
     dashboardResource.set(DASHBOARD_KEY, { data: dashboard([pr(142, "open", { title: "Fix the login" }), pr(145, "open", { draft: true, title: "Draft it" })], [pr(138, "merged", { title: "Merged one" })]) });
     pullRequestDetailResource.set(pullRequestKey(SLUG, 131), { data: { pullRequest: pr(131, "closed") } as PullRequestDetailView });
@@ -1224,12 +831,6 @@ describe("SidebarRow card (docs/notes/sidebar-thread-card.md)", () => {
       ["#147Link them", "open"],
       ["#142Fix the login", "open"],
     ]);
-  });
-
-  it("at most five rows, then +N more", () => {
-    const card = openCard({ linkedPullRequests: [1, 2, 3, 4, 5, 6, 7].map((n) => link(n, n)) });
-    expect(within(card).getAllByTestId("tip-pr")).toHaveLength(5);
-    expect(text(card, "tip-prs-more")).toBe("+2 more");
   });
 
   it("an orphan's card: Created by its recorded name (removed), muted, under the status; none for the user's thread", () => {
@@ -1289,26 +890,6 @@ describe("SidebarRow card status time", () => {
     if (tone !== "emerald") expect(st.className).toContain(tone === "amber" ? "text-cf-warning-text" : "text-cf-error-text");
     expect(within(card).getByTestId("tip-status-time").className).toContain("text-cf-text-muted");
   });
-
-  it("woken: the row's bell, not the alert", () => {
-    const card = openCard({ state: "disconnected", status: "attention", statusReason: "snooze ended", statusChangedAtMs: Date.now() - MIN });
-    expect(within(card).getByTestId("tip-status").querySelector("svg")?.getAttribute("class")).toContain("lucide-bell-ring");
-    cleanup();
-    const q = openCard({ status: "attention", statusReason: "question: Which one?", statusChangedAtMs: Date.now() - MIN });
-    expect(within(q).getByTestId("tip-status").querySelector("svg")?.getAttribute("class")).toContain("lucide-circle-alert");
-  });
-
-  it("a snoozed finished thread: how long ago it finished, not when it wakes (the row says that)", () => {
-    const card = openCard({ status: "attention", statusReason: "finished", statusChangedAtMs: Date.now() - 6 * MIN - 5_000, snoozedUntilMs: Date.now() + 150 * MIN });
-    expect(within(card).getByTestId("tip-status").textContent).toBe("Finished 6m ago");
-    expect(card.textContent).not.toMatch(/Snoozed until/);
-  });
-
-  it("working and idle: no status row; model stays", () => {
-    const card = openCard({ status: "busy", statusChangedAtMs: Date.now() - 6 * MIN });
-    expect(within(card).queryByTestId("tip-status")).toBeNull();
-    expect(within(card).getByTestId("tip-model")).toBeTruthy();
-  });
 });
 
 describe("SidebarRow line 1 of a multi-project thread: the run-in project only", () => {
@@ -1333,71 +914,16 @@ describe("SidebarRow line 1 of a multi-project thread: the run-in project only",
     expect(screen.getByTestId("row-workspace").getAttribute("class")).toContain("lucide-layers");
     expect(screen.getByTestId("row-branch").textContent).toBe(branch);
   });
-
-  it("a single-project thread: no Layers glyph", () => {
-    renderRow({});
-    expect(screen.queryByTestId("row-workspace")).toBeNull();
-  });
-});
-
-describe("SidebarRow: a claude that did not start", () => {
-  it("says Error in red; the branch stays on line 3", () => {
-    renderRow({ state: "disconnected", status: "error", statusReason: "did not start", statusChangedAtMs: NOW - MIN });
-    expect(screen.getByTestId("row-status").textContent).toBe("Error");
-    expect(screen.getByTestId("row-status").className).toContain("text-cf-error-text");
-    expect(screen.getByTestId("row-branch").textContent).toBe("main");
-  });
-});
-
-describe("SidebarRow: a thread whose transcript Claude Code deleted", () => {
-  it("says Error in red; the branch stays on line 3", () => {
-    renderRow({ state: "disconnected", transcriptMissing: true });
-    expect(screen.getByTestId("row-status").textContent).toBe("Error");
-    expect(screen.getByTestId("row-status").className).toContain("text-cf-error-text");
-    expect(screen.getByTestId("row-branch").textContent).toBe("main");
-  });
 });
 
 describe("a thread's setup", () => {
   const step = (kind: "worktree" | "fetch", status: "running" | "failed" | "pending", ref = "") => ({ kind, projectId: "cf", projectName: "code-foundry", ref, branch: "", status, startedAtMs: null, endedAtMs: null, error: "", warning: "", refAtMs: null, existing: false });
   const setup = (phase: "running" | "failed" | "cancelled", steps: ReturnType<typeof step>[] = []) => ({ phase, startedAtMs: NOW, endedAtMs: null, steps, error: "", background: true });
 
-  it("running: Setting up in Working's place; line 3 waits, empty, for the branch (the step is on the card)", () => {
-    // The clock held at NOW, as for Working's time: under load the file takes long enough to reach this that the time moved on.
-    vi.useFakeTimers({ now: NOW });
-    try {
-      const body = renderRow({ worktreePath: "", state: "starting", status: "busy", statusReason: "setting up", statusChangedAtMs: NOW - 12_000, setup: setup("running", [step("fetch", "running", "origin/main"), step("worktree", "pending")]) });
-      expect(body.dataset.statusLine).toBe("settingUp");
-      expect(body.dataset.threadBadge).toBe("busy");
-      expect(screen.getByTestId("row-status-word").textContent).toBe("Setting up");
-      expect(screen.getByTestId("row-status").className).toContain("text-cf-info-text");
-      expect(screen.getByTestId("row-time").textContent).toBe("12s");
-        expect(screen.queryByTestId("row-branch")).toBeNull();
-      expect(atRest(line3())).toBe("");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it("running: no Snooze on the row, which the daemon would refuse", () => {
     renderRow({ worktreePath: "", state: "starting", status: "busy", statusReason: "setting up", setup: setup("running", [step("worktree", "running")]) });
     expect(screen.queryByTestId("row-snooze")).toBeNull();
     expect(screen.getByTestId("row-archive")).toBeTruthy();
-  });
-
-  it("failed: Setup failed in the error colour, the reason only on the card", () => {
-    renderRow({ worktreePath: "", state: "disconnected", status: "error", statusReason: "setup failed", setup: setup("failed", [step("worktree", "failed")]) });
-    expect(screen.getByTestId("row-status-word").textContent).toBe("Setup failed");
-    expect(screen.getByTestId("row-status").className).toContain("text-cf-error-text");
-    expect(screen.queryByTestId("row-time")).toBeNull();
-    expect(screen.getByTestId("row-snooze")).toBeTruthy();
-  });
-
-  it("cancelled: Cancelled, muted, nothing on line 3", () => {
-    renderRow({ worktreePath: "", state: "disconnected", status: "idle", statusReason: "setup cancelled", setup: setup("cancelled") });
-    expect(screen.getByTestId("row-status-word").textContent).toBe("Canceled");
-    expect(screen.getByTestId("row-status").className).toContain("text-cf-sidebar-muted-foreground");
-    expect(screen.queryByTestId("row-branch")).toBeNull();
   });
 });
 

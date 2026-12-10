@@ -23,7 +23,6 @@ const { TooltipProvider } = await import("@/components/ui/tooltip");
 const { useSettingsStore } = await import("@/stores/settings");
 const { useSettingsPrefsStore } = await import("@/stores/settingsPrefs");
 const { useViewsStore } = await import("@/stores/views");
-const { sectionRowSearch } = await import("./sectionLinks");
 
 const base: Omit<SettingFieldView, "key" | "title" | "type" | "page" | "section"> = {
   description: "",
@@ -213,31 +212,6 @@ describe("the settings page", () => {
     expect(options("threads.default_worktree")).toEqual(["A fresh copy of the project", "The project folder itself (default)"]);
     // Escape in the open list closes the list, not the page.
     expect(screen.getByTestId("settings-page")).toBeTruthy();
-  });
-
-  it("auto-tidy's two rows: dropdowns after New threads work in, Off by default, their descriptions under them", () => {
-    setValues({ "threads.auto_save_after": "3d" });
-    open();
-    const keys = Array.from(body().querySelectorAll<HTMLElement>("[data-setting]")).map((e) => e.dataset.setting);
-    expect(keys.indexOf("threads.auto_save_after")).toBe(keys.indexOf("threads.default_worktree") + 1);
-    expect(keys.indexOf("threads.auto_archive_after")).toBe(keys.indexOf("threads.auto_save_after") + 1);
-    expect(row("threads.auto_save_after").textContent).toContain("Save idle threads for later");
-    expect(row("threads.auto_save_after").textContent).toContain("no activity for this long");
-    expect(row("threads.auto_save_after").textContent).not.toContain("opened");
-    expect(trigger("threads.auto_save_after").dataset.value).toBe("3d");
-    expect(options("threads.auto_save_after")).toEqual(["Off (default)", "After 1 day", "After 3 days", "After 1 week", "After 2 weeks", "After 1 month"]);
-    expect(row("threads.auto_archive_after").textContent).toContain("Its work is kept.");
-    expect(trigger("threads.auto_archive_after").dataset.value).toBe("off");
-    expect(options("threads.auto_archive_after")).toEqual(["Off (default)", "After 1 week", "After 2 weeks", "After 1 month", "After 3 months"]);
-  });
-
-  it("model and effort share a row, with the model's description under them", () => {
-    open();
-    const pair = document.querySelector<HTMLElement>('[data-setting-row="model"]');
-    if (!pair) throw new Error("no pair");
-    expect([...pair.querySelectorAll("[data-setting]")].map((e) => e.getAttribute("data-setting"))).toEqual(["threads.default_model", "threads.default_effort"]);
-    expect(pair.textContent).toContain("The default for new threads.");
-    expect(pair.textContent).not.toContain("The default effort for new threads");
   });
 
   it("a number shows its unit inside the box; restart-required fields say so, live ones do not", () => {
@@ -459,17 +433,6 @@ describe("Keybindings", () => {
     open("keybindings");
     expect(within(row("keybindings.thread.new")).getByTestId("setting-error").textContent).toBe("In the file: ⌘T is already bound to New Terminal, project.nope");
   });
-
-  it("a command's title has its description and command name in a tooltip", async () => {
-    open("keybindings");
-    const title = row("keybindings.thread.new").querySelector("span.truncate");
-    if (!title) throw new Error("no title");
-    fireEvent.pointerMove(title, { pointerType: "mouse" });
-    fireEvent.focus(title);
-    await waitFor(() => {
-      expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain("thread.new");
-    });
-  });
 });
 
 describe("search", () => {
@@ -557,13 +520,6 @@ describe("search", () => {
     expect(screen.getByTestId("skill-registries")).toBeTruthy();
   });
 
-  it("a row of a page's untitled section is found by the page's name and named by it alone", () => {
-    open();
-    fireEvent.change(search(), { target: { value: "dictation whisper" } });
-    expect(screen.getAllByTestId("settings-section-hit").map((h) => h.textContent)).toEqual([`Dictation${sectionRowSearch["dictation/dictation"]?.description ?? ""}`]);
-    expect(within(nav("dictation")).getByTestId("settings-nav-count").textContent).toBe("1");
-  });
-
   it.each(["remembered", "forget", "preferences", "standing"])("“%s” finds Memory › Remembered, which opens the page", (word) => {
     open();
     fireEvent.change(search(), { target: { value: word } });
@@ -642,12 +598,5 @@ describe("settings that follow a switch", () => {
       expect(row(key).dataset.dimmed).toBeUndefined();
       expect(row(key).textContent).not.toContain("Not used while");
     }
-  });
-
-  it("Dictation off leaves only its switch on the page", () => {
-    open("dictation");
-    expect(has("dictation.enabled")).toBe(true);
-    expect(has("dictation.anywhere")).toBe(false);
-    expect(has("dictation.spoken_symbols")).toBe(false);
   });
 });

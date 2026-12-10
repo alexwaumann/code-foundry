@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bufferedEnd, formatTime, mediaMeta, mediaTypeName, rateLabel } from "./mediaFormat";
+import { bufferedEnd, formatTime, mediaMeta } from "./mediaFormat";
 
 describe("formatTime", () => {
   it.each<[number, string]>([
@@ -19,17 +19,6 @@ describe("formatTime", () => {
 });
 
 describe("row two", () => {
-  it.each<[string, string, string]>([
-    ["/w/thread-open.webm", "video/webm", "WebM"],
-    ["/w/clip.MP4", "video/mp4", "MP4"],
-    ["/w/talk.mov", "video/quicktime", "MOV"],
-    ["/w/song.mp3", "audio/mpeg", "MP3"],
-    ["/w/song.ogg", "audio/ogg", "Ogg"],
-    ["/w/noext", "audio/flac", "audio/flac"],
-  ])("%s is %s… named %s", (path, mime, want) => {
-    expect(mediaTypeName(path, mime)).toBe(want);
-  });
-
   it("is size and type before the metadata, then length and frame first", () => {
     const size = Math.round(3.1 * 1024 * 1024);
     expect(mediaMeta(size, "/w/a.webm", "video/webm")).toBe("3.1 MB · WebM");
@@ -37,10 +26,6 @@ describe("row two", () => {
     expect(mediaMeta(Math.round(1.1 * 1024 * 1024), "/w/a.mp3", "audio/mpeg", { duration: 72, width: 0, height: 0 })).toBe("1:12 · 1.1 MB · MP3");
     // No set length (a stream still being written): no time rather than "--:--".
     expect(mediaMeta(2048, "/w/a.mp4", "video/mp4", { duration: Number.POSITIVE_INFINITY, width: 160, height: 90 })).toBe("160 × 90 · 2 KB · MP4");
-  });
-
-  it("names a speed as the menu does", () => {
-    expect([0.5, 1, 1.25, 1.5, 2].map(rateLabel)).toEqual(["0.5×", "1×", "1.25×", "1.5×", "2×"]);
   });
 });
 

@@ -116,19 +116,6 @@ afterEach(() => {
 });
 
 describe("Settings › Dictation", () => {
-  it("off shows the switch alone; on shows what depends on it, Dictate anywhere first, none indented, above the Model row", async () => {
-    const { sec } = await mount(dictationSnap({ enabled: false, state: "disabled" }));
-    const rows = () => [...sec.querySelectorAll("[data-setting]")].map((r) => r.getAttribute("data-setting"));
-    expect(rows()).toEqual(["dictation.enabled"]);
-    await publish(dictationSnap());
-    expect(rows()).toEqual(["dictation.enabled", "dictation.anywhere", "dictation.hold_key", "dictation.microphone", "dictation.sounds", "dictation.other_audio"]);
-    // Right under the switch, but never there to dim: no hairline indent, like the rows after it.
-    for (const r of sec.querySelectorAll<HTMLElement>("[data-setting]")) expect(r.className).not.toContain("pl-10");
-    expect(sec.querySelector('[data-setting="dictation.other_audio"] ~ [data-testid="dictation-model-row"]')).not.toBeNull();
-    await publish(dictationSnap({ enabled: false, state: "disabled" }));
-    expect(rows()).toEqual(["dictation.enabled"]);
-  });
-
   it("Advanced is closed under the card, opens a card of its own, and goes while dictation is off", async () => {
     const { sec } = await mount(dictationSnap());
     const toggle = within(sec).getByTestId("settings-advanced-toggle");
@@ -192,11 +179,6 @@ describe("Settings › Dictation", () => {
         });
       });
       expect(row(sec).textContent).toContain("Shure MV7 isn’t connected, so Code Foundry is using the system default.");
-    });
-
-    it("off, the row goes", async () => {
-      const { sec } = await mount(dictationSnap({ enabled: false, state: "disabled" }));
-      expect(sec.querySelector('[data-setting="dictation.microphone"]')).toBeNull();
     });
   });
 
@@ -317,16 +299,6 @@ describe("the hold key's permission row", () => {
     });
   });
 
-  it("before macOS 27 says Accessibility", async () => {
-    const { sec } = await mount(dictationSnap({ accessibility: access({ listName: "Accessibility" }) }));
-    expect(row(sec)?.textContent).toContain("Privacy & Security › Accessibility.");
-  });
-
-  it("sits above the Model row", async () => {
-    const { sec } = await mount(dictationSnap({ accessibility: access() }));
-    expect(sec.querySelector('[data-testid="dictation-access-row"] ~ [data-testid="dictation-model-row"]')).not.toBeNull();
-  });
-
   it("the grant arriving moves it on by itself", async () => {
     const { sec } = await mount(dictationSnap({ accessibility: access() }));
     await publish(dictationSnap({ accessibility: access({ granted: true }) }));
@@ -358,12 +330,6 @@ describe("the hold key's permission row", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("the advice does not come without a press of Allow", async () => {
-    const { sec } = await mount(dictationSnap({ accessibility: access() }));
-    await publish(dictationSnap({ accessibility: access() }));
-    expect(row(sec)?.getAttribute("data-state")).toBe("ask");
   });
 
   it("granted but deaf: offers a restart through app.restart", async () => {

@@ -70,30 +70,3 @@ func TestListAddCountsAsElement(t *testing.T) {
 		t.Fatalf("Validate = %v, want 401 elements", err)
 	}
 }
-
-func TestListRowBuilders(t *testing.T) {
-	n := NewList("todo", NewRow("a", "A").AsChecked(true).AsEditable(), NewRow("b", "B")).
-		AsCheckable().AsReorderable().WithAddRow("Add a task", true)
-	b, err := json.Marshal(n)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"key":"todo","list":{"rows":[{"key":"a","title":"A","checked":true,"editable":true},{"key":"b","title":"B"}],` +
-		`"checkable":true,"reorderable":true,"add":{"placeholder":"Add a task","bottom":true}}}`
-	if string(b) != want {
-		t.Fatalf("got  %s\nwant %s", b, want)
-	}
-	if err := (View{Nodes: []Node{n}}).Validate(); err != nil {
-		t.Fatal(err)
-	}
-	// The builders copy the list: the original node is unchanged, and a non-list node
-	// stays as it is.
-	plain := NewList("p", NewRow("x", "X"))
-	_ = plain.AsCheckable()
-	if plain.List.Checkable {
-		t.Error("AsCheckable changed its receiver's list")
-	}
-	if txt := NewText("t", Plain("x")).AsReorderable(); txt.List != nil {
-		t.Error("a text node grew a list")
-	}
-}

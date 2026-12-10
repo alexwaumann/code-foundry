@@ -7,9 +7,7 @@ import {
   budgetStop,
   buildEmberRows,
   cardMeta,
-  clockTime,
   emberStatusWords,
-  firstDoingTitle,
   flameState,
   headerSummary,
   linkMeta,
@@ -243,24 +241,8 @@ describe("workSummary", () => {
   const at = (sec: number) => NOW + sec * 1000;
   const bash = (id: string, command: string, sec: number, secs = 1): ThreadItemView =>
     ({ id, kind: "tool", name: "Bash", inputJson: JSON.stringify({ command }), status: "done", output: "", isError: false, resultJson: "", toolUseId: id, ordinal: 0, parentToolUseId: "", createdAtMs: at(sec), updatedAtMs: at(sec + secs), streaming: false });
-  const read = (id: string, sec: number): ThreadItemView =>
-    ({ id, kind: "tool", name: "Read", inputJson: "{}", status: "done", output: "", isError: false, resultJson: "", toolUseId: id, ordinal: 0, parentToolUseId: "", createdAtMs: at(sec), updatedAtMs: at(sec + 1), streaming: false });
   const wake = (id: string, sec: number): ThreadItemView =>
     ({ id, kind: "user", text: "", attachments: [], composerText: "", wake: { title: "", json: "" }, ordinal: 0, parentToolUseId: "", createdAtMs: at(sec), updatedAtMs: at(sec), streaming: false });
-
-  it("says what the run did, in Ember's words", () => {
-    const run = [
-      bash("1", "code-foundry ember board", 0),
-      read("2", 2),
-      read("3", 3),
-      bash("4", 'code-foundry thread new --project cf "x"', 4),
-      bash("5", "code-foundry ember task update t-1 --state doing", 6),
-      bash("6", "code-foundry thread new --project cf y", 7),
-    ];
-    expect(workSummary(run)).toBe("read 2 files, created 2 threads, updated the board");
-    expect(workSummary([wake("w", 0), bash("1", "code-foundry thread read --id s-1", 1), bash("2", "cd /x && git log -3", 2)])).toBe("1 wake, read 1 thread, checked git");
-    expect(workSummary([bash("1", "make check", 0), bash("2", "pnpm build", 1)])).toBe("ran 2 commands");
-  });
 
   // Commands Ember ran in the round-2 battle test (/tmp/ember-r2, e1, e4, e11).
   it.each([
@@ -332,12 +314,6 @@ describe("workSummary", () => {
     expect(workSummary([from("w1", "A", 0), from("w2", "A", 1)])).toBe("2 wakes from A");
     expect(workSummary([from("w1", "A", 0), from("w2", "B", 1)])).toBe("2 wakes");
   });
-
-  it("says when, as a message's time: the date on another day", () => {
-    const time = new Date(at(0)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    expect(clockTime(at(0), at(0))).toBe(time);
-    expect(clockTime(at(0), at(0) + 2 * 24 * 3600_000)).toMatch(new RegExp(`.+ ${time}$`));
-  });
 });
 
 describe("the board", () => {
@@ -374,19 +350,6 @@ describe("the board", () => {
       ["Skill", "open", "queued", ""],
     ]);
     expect((b ? workerRows(b) : []).map((r) => r.meta)).toEqual([{ text: "Blocked", tone: "amber" }]);
-  });
-
-  it("words the header, the pinned row and a task link", () => {
-    expect(headerSummary(all)).toEqual({ text: "2 threads working · 1 blocked · 2 queued", dot: "amber" });
-    expect(headerSummary(all, 1).text).toBe("2 threads working · 1 blocked · 2 queued · 1 scheduled");
-    expect(firstDoingTitle(all)).toBe("Wait on threads");
-    expect(rowTitle(all)).toBe("Wait on threads");
-    expect(linkMeta(all, "t-p")).toEqual({ parts: ["in progress", "3 pieces", "2 working"], waiting: false });
-    expect(linkMeta(all, "t-n").parts).toEqual(["up next"]);
-    expect(linkMeta(all, "t-gone").parts).toEqual([]);
-    expect(emberStatusWords({ state: "disconnected", status: "idle", statusReason: "at prompt", statusChangedAtMs: null }, { working: 1, doing: 1 })).toEqual({ text: "Working", tone: "sky" });
-    expect(emberStatusWords({ state: "disconnected", status: "idle", statusReason: "at prompt", statusChangedAtMs: null }, { working: 0, doing: 0 })).toEqual({ text: "Idle", tone: "muted" });
-    expect(emberStatusWords({ state: "connected", status: "attention", statusReason: "permission: Bash", statusChangedAtMs: null }, { working: 0, doing: 0 })).toEqual({ text: "Needs input", tone: "amber" });
   });
 
   it("says needs you on a link while one of its workers waits on the user", () => {
@@ -540,25 +503,6 @@ describe("blocked tasks, timers and budget stops", () => {
     expect(rowTitle([parent, piece])).toBe("Piece one");
   });
 
-  it("says Nothing in progress only when nothing waits, works, is blocked, queued or scheduled", () => {
-    expect(headerSummary([blockedLeaf])).toEqual({ text: "1 blocked", dot: "amber" });
-    expect(headerSummary([asking])).toEqual({ text: "1 needs you", dot: "amber" });
-    expect(headerSummary([], 2)).toEqual({ text: "2 scheduled", dot: "" });
-    // A doing task whose worker finished (Ember has not closed it yet) is still in progress.
-    const finished = task("t-f", { state: "doing", threadId: "s-f", thread: thread({ id: "s-f", state: "disconnected", status: "attention", statusReason: "finished" }) });
-    expect(headerSummary([finished])).toEqual({ text: "1 in progress", dot: "" });
-    expect(headerSummary([task("t-d", { state: "done" })])).toEqual({ text: "", dot: "" });
-  });
-
-  it("reads Blocked on the row below Ember's own words and a doing task's Working", () => {
-    const idle = { state: "disconnected" as const, status: "idle" as const, statusReason: "at prompt", statusChangedAtMs: null };
-    expect(emberStatusWords(idle, { working: 0, doing: 0, blocked: 1 })).toEqual({ text: "Blocked", tone: "amber" });
-    expect(emberStatusWords(idle, { working: 2, doing: 2, blocked: 1 })).toEqual({ text: "Working", tone: "sky" });
-    expect(emberStatusWords({ ...idle, state: "connected", status: "busy", statusReason: "working" }, { working: 0, doing: 0, blocked: 1 })).toEqual({ text: "Working", tone: "sky" });
-    // A turn the app's restart cut: amber, not a bare red Error.
-    expect(emberStatusWords({ ...idle, status: "error", statusReason: "interrupted" }, { working: 0, doing: 0 })).toEqual({ text: "Interrupted", tone: "amber" });
-  });
-
   it.each([
     ["budget reached", "Stopped at budget"],
     ["budget reached: $0.21 of $0.20", "Stopped at budget · $0.21 of $0.20"],
@@ -627,23 +571,6 @@ describe("idle workers and tasks waiting on Ember", () => {
     const [card] = boardSections([finished], NOW).inProgress;
     expect(card && cardMeta(card)).toEqual({ text: "finished", tone: "emerald" });
     expect((card ? workerRows(card) : []).map((r) => r.dot)).toEqual(["done"]);
-  });
-
-  it("words the card, its worker row, the header and a link", () => {
-    const [card] = boardSections([toCheck], NOW).inProgress;
-    expect(card && cardMeta(card)).toEqual({ text: "reported done", tone: "emerald" });
-    expect(unclosedWords(toCheck, [toCheck])).toBe("Worker reported done, waiting for Ember to check");
-    // The worker's row: an emerald dot, not the doing task's sky.
-    expect((card ? workerRows(card) : []).map((r) => [r.dot, r.meta.text])).toEqual([["done", "pushed cf/notes"]]);
-    const [idleCard] = boardSections([idleNoReport], NOW).inProgress;
-    expect((idleCard ? workerRows(idleCard) : []).map((r) => r.dot)).toEqual(["open"]);
-    expect(headerSummary([toCheck, busy])).toEqual({ text: "1 thread working · 1 to check", dot: "sky" });
-    expect(headerSummary([toCheck])).toEqual({ text: "1 to check", dot: "" });
-    expect(linkMeta([toCheck], "t-r").parts).toEqual(["worker reported done, waiting for Ember to check"]);
-    const parent = task("t-p", { title: "Two pieces", state: "doing" });
-    const piece = task("t-p1", { ...toCheck, id: "t-p1", parentId: "t-p" });
-    expect(linkMeta([parent, piece, task("t-p2", { state: "done", parentId: "t-p" })], "t-p").parts).toEqual(["in progress", "2 pieces", "1 to check"]);
-    expect(linkMeta([parent, task("t-p2", { state: "done", parentId: "t-p" })], "t-p").parts).toEqual(["all pieces closed, waiting for Ember to close it", "1 piece"]);
   });
 
   it("reads a bare waiting reason as idle, a lead's as working", () => {

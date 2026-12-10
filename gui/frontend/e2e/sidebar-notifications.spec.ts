@@ -7,7 +7,7 @@ import { mockPost, mockUrl, openApp, resetMock, row, threadsOpenAsTabs } from ".
  * the pointer's way from the row into its hover card and onto a card's buttons until the mark goes.
  * Which rows show the mark, its count and tone, the card's list and what each button runs:
  * src/components/sidebar/shell/ShellSidebarList.test.tsx, src/components/sidebar/TipNotifications.test.tsx
- * and src/lib/notifications.test.ts. SHOTS=<dir> saves the PR's screenshots.
+ * and src/lib/notifications.test.ts.
  */
 
 test.beforeEach(async () => {
@@ -102,23 +102,4 @@ test("the pointer goes from the row into its card and presses a card's buttons; 
   // With nothing left to press it shuts as the pointer leaves, as a plain card does.
   await page.mouse.move(900, 700, { steps: 5 });
   await expect(openCard(page)).toHaveCount(0);
-});
-
-test("screenshots: the row with its mark and its open card, dark and light", async ({ page }) => {
-  test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
-  const shots = process.env.SHOTS ?? "";
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await openApp(page);
-  await seed();
-  const sidebar = page.getByTestId("sidebar");
-  for (const scheme of ["dark", "light"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.mouse.move(900, 700);
-    await page.waitForTimeout(400);
-    await sidebar.screenshot({ path: `${shots}/row-mark-${scheme}.png` });
-    await row(page, "s:s-3").getByTestId("thread-name").hover();
-    await expect(openCard(page)).toHaveAttribute("data-thread-id", "s-3");
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${shots}/row-card-${scheme}.png`, clip: { x: 0, y: 0, width: 760, height: 800 } });
-  }
 });

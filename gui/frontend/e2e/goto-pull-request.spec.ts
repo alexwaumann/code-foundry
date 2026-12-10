@@ -7,7 +7,6 @@ import { appPath, mockUrl, resetMock, threadPrompt } from "./fixtures";
  * caret after them), Backspace back to a focused command list, and Enter handing the keyboard
  * to the pull request's tab. The rows, their order, statuses, the jump's rule and what Enter
  * opens are vitest (lib/gotoPullRequest.test.ts, components/palette/GotoPullRequest.test.tsx).
- * SHOTS=<dir> saves the PR's screenshots (WebKit, 1400x900 at 2x, dark and light).
  */
 
 const field = (page: Page) => page.getByTestId("palette").getByRole("combobox");
@@ -62,33 +61,3 @@ test("typed fast into cmd+k, a number becomes the page's query whole; Backspace 
   await expect(threadPrompt(page)).not.toBeFocused();
   await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"][data-active="true"]')).toHaveCount(1);
 });
-
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("the page empty, with a number, and cmd+k after a number", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      const dir = String(shots);
-      await openShell(page);
-      await page.keyboard.press("Meta+k");
-      await page.keyboard.type("go to pull request");
-      await page.keyboard.press("Enter");
-      await expect(page.getByTestId("palette")).toHaveAttribute("data-mode", "pullrequests");
-      await expect(page.getByTestId("goto-row").first()).toBeVisible();
-      await page.waitForTimeout(350);
-      await page.screenshot({ path: `${dir}/goto-pr-${scheme}.png` });
-      await page.keyboard.type("14");
-      await page.waitForTimeout(350);
-      await page.screenshot({ path: `${dir}/goto-pr-number-${scheme}.png` });
-      await page.keyboard.press("Escape");
-      await expect(page.getByTestId("palette")).toHaveCount(0);
-      await page.keyboard.press("Meta+k");
-      await expect(field(page)).toBeFocused();
-      await page.keyboard.type("13");
-      await expect(page.getByTestId("goto-lead")).toBeVisible();
-      await page.waitForTimeout(350);
-      await page.screenshot({ path: `${dir}/goto-pr-jump-${scheme}.png` });
-    });
-  });
-}

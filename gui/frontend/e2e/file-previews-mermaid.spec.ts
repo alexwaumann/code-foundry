@@ -8,7 +8,6 @@ import { openThread } from "./shell";
  * size, a hostile diagram drawn inert, a wide one scrolling, and nothing left in the
  * document. Kinds, meta, the error state's contents, the fence's fallback and the theme
  * mapping are vitest's (src/components/mermaid/, files/previews/MermaidBody.test.tsx).
- * SHOTS=<dir> also saves the PR's screenshots.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");
@@ -105,38 +104,4 @@ test("a diagram that does not parse: the message, and Show source opens Source",
   await file(page).getByTestId("file-mermaid-source").click();
   await expect(file(page).getByTestId("file-mode-source")).toHaveAttribute("aria-checked", "true");
   await expect(file(page).getByTestId("file-meta")).toContainText("lines");
-});
-
-const shots = process.env.SHOTS;
-
-test("mermaid screenshots", async ({ page }) => {
-  test.skip(!shots, "SHOTS not set");
-  await page.setViewportSize({ width: 1400, height: 900 });
-  const pane = () => page.getByTestId("shell-pane").filter({ has: file(page) });
-  const shot = async (name: string, ready: () => Promise<void>) => {
-    for (const scheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(400);
-      await ready();
-      await pane().screenshot({ path: `${shots ?? ""}/${name}-${scheme}.png` });
-    }
-  };
-  await openFile(page, "docs/architecture.mmd");
-  await shot("mermaid-flowchart", () => expect(file(page).locator("[data-testid=file-mermaid-diagram] svg")).toBeVisible());
-  await openFile(page, "docs/sequence.mmd");
-  await shot("mermaid-sequence", () => expect(file(page).locator("[data-testid=file-mermaid-diagram] svg")).toBeVisible());
-  await openFile(page, "docs/diagrams.md");
-  await shot("mermaid-fence", async () => {
-    await expect(file(page).locator("[data-testid=md-mermaid-diagram] svg")).toBeVisible();
-    await file(page).getByTestId("md-mermaid").evaluate((el) => {
-      el.scrollIntoView({ block: "center" });
-    });
-  });
-  await shot("mermaid-fence-error", async () => {
-    await file(page).getByTestId("md-mermaid-note").evaluate((el) => {
-      el.scrollIntoView({ block: "center" });
-    });
-  });
-  await openFile(page, "docs/broken.mmd");
-  await shot("mermaid-error", () => expect(file(page).getByTestId("file-mermaid-message")).toBeVisible());
 });

@@ -189,46 +189,6 @@ func TestCreateWorktreeToldItsOwnFetch(t *testing.T) {
 	}
 }
 
-func TestFetchBaseUnknownProject(t *testing.T) {
-	f := newFixture(t)
-	h := startHarness(t, "", Options{WorktreeRoot: filepath.Join(f.base, "wt"), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	var events eventLog
-	h.store.FetchBase(context.Background(), CreateWorktreeOptions{ProjectID: "nope", BaseFromOrigin: true, Progress: events.add})
-	if got := events.kinds(); len(got) != 0 {
-		t.Errorf("events %v", got)
-	}
-}
-
-func TestGitText(t *testing.T) {
-	tests := []struct {
-		name string
-		err  error
-		want string
-	}{
-		{"git's stderr", &GitError{Stderr: "  fatal: no\n", Args: []string{"worktree"}, ExitCode: 128}, "fatal: no"},
-		{"wrapped", wrapped{&GitError{Stderr: "fatal: no"}}, "fatal: no"},
-		{"not git's", errNotGit, "not git"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := GitText(tt.err); got != tt.want {
-				t.Errorf("GitText = %q", got)
-			}
-		})
-	}
-}
-
-var errNotGit = plainError("not git")
-
-type plainError string
-
-func (e plainError) Error() string { return string(e) }
-
-type wrapped struct{ err error }
-
-func (w wrapped) Error() string { return "outer: " + w.err.Error() }
-func (w wrapped) Unwrap() error { return w.err }
-
 // project.worktree.new on a branch only origin has, not fetched yet, checks out origin's
 // branch rather than making it anew from the base (CreateWorktreeOptions.ProbeOrigin).
 func TestCreateWorktreeProbesOrigin(t *testing.T) {

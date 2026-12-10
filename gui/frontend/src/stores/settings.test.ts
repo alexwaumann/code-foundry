@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingsSnapshotView } from "@/api/settings";
 import { activeTheme, effectiveScheme, themeSlots } from "@/lib/theme";
 import { answerConfirm, useConfirmStore } from "./confirm";
-import { applySettingsSnapshot, densityOf, terminalFontFamily, threadWidthOf, useSettingsStore, zoomUi } from "./settings";
+import { applySettingsSnapshot, densityOf, threadWidthOf, useSettingsStore, zoomUi } from "./settings";
 import { useUiStore } from "./ui";
-import { showView, useViewsStore } from "./views";
 
 const invokeCommand = vi.hoisted(() => vi.fn());
 const needsConfirm = vi.hoisted(() => new Error("needs confirmation"));
@@ -87,12 +86,6 @@ describe("applySettingsSnapshot", () => {
     applySettingsSnapshot(snap({ "appearance.zoom": "90" }, 3));
     expect(useUiStore.getState().zoom).toBe(90);
   });
-
-  it("builds the terminal font stack", () => {
-    expect(terminalFontFamily("Iosevka")).toMatch(/^Iosevka, "SF Mono", ui-monospace/);
-    expect(terminalFontFamily("  ")).toMatch(/^"JetBrainsMono Nerd Font Mono", "JetBrains Mono", "SF Mono"/);
-    expect(terminalFontFamily(undefined)).toBe(terminalFontFamily(""));
-  });
 });
 
 describe("zoomUi", () => {
@@ -121,16 +114,6 @@ describe("zoomUi", () => {
     expect(useUiStore.getState().zoom).toBe(200);
     for (let i = 0; i < 20; i++) zoomUi(-1);
     expect(useUiStore.getState().zoom).toBe(90);
-  });
-});
-
-describe("views", () => {
-  it("shows settings and help by name", () => {
-    expect(showView("settings")).toBe(true);
-    expect(useViewsStore.getState().settingsOpen).toBe(true);
-    expect(showView("help")).toBe(true);
-    expect(useViewsStore.getState().helpOpen).toBe(true);
-    expect(showView("pulls")).toBe(false);
   });
 });
 

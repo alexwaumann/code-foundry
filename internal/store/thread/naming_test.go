@@ -12,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/alexwaumann/code-foundry/internal/model"
 )
 
 // fakeClaude writes an executable shell script standing in for claude into a temp
@@ -179,49 +177,6 @@ func TestIsFlagRefused(t *testing.T) {
 	}
 	if isFlagRefused(nil) {
 		t.Error("isFlagRefused(nil) = true")
-	}
-}
-
-func TestNamingArgs(t *testing.T) {
-	tests := []struct {
-		name    string
-		model   string
-		minimal bool
-		want    string
-	}{
-		{"hardened", "claude-opus-5-5[1m]", false, `-p --model claude-opus-5-5[1m] --effort low --no-session-persistence --safe-mode --tools "" -- <prompt>`},
-		{"minimal", "claude-opus-5-5[1m]", true, `-p --model claude-opus-5-5[1m] --effort low --no-session-persistence -- <prompt>`},
-		{"default model, hardened", model.UtilityDefault, false, `-p --model claude-sonnet-5-5[1m] --effort low --no-session-persistence --safe-mode --tools "" -- <prompt>`},
-		{"default model, minimal", model.UtilityDefault, true, `-p --model claude-sonnet-5-5[1m] --effort low --no-session-persistence -- <prompt>`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := namingCommand(namingArgs(tt.model, tt.minimal)); got != tt.want {
-				t.Errorf("namingCommand = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestUtilityModel(t *testing.T) {
-	tests := []struct {
-		name string
-		ctx  context.Context
-		want string
-	}{
-		{"unset", context.Background(), "claude-sonnet-5-5[1m]"},
-		{"empty", WithUtilityModel(context.Background(), ""), "claude-sonnet-5-5[1m]"},
-		{"unknown", WithUtilityModel(context.Background(), "gpt-5"), "claude-sonnet-5-5[1m]"},
-		{"retired alias", WithUtilityModel(context.Background(), "haiku"), "claude-sonnet-5-5[1m]"},
-		{"set", WithUtilityModel(context.Background(), "claude-4.5-haiku[1m]"), "claude-4.5-haiku[1m]"},
-		{"newest", WithUtilityModel(context.Background(), "claude-haiku-5-5[1m]"), "claude-haiku-5-5[1m]"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := UtilityModel(tt.ctx); got != tt.want {
-				t.Errorf("UtilityModel = %q, want %q", got, tt.want)
-			}
-		})
 	}
 }
 

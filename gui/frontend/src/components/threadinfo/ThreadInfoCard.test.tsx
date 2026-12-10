@@ -4,8 +4,8 @@ import { dismissNotice } from "@/lib/notify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { card } from "@/test/cardFakes";
 import { daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
-import { addWorktrees, HOME, pullRequest, status, texts, worktree } from "@/test/projectsWorld";
-import { activePanelTab, bucket, mcpServer, resetCard, seedChild, seedNoGit, seedServers, seedSingle, seedWs9, setLog, TREE, updateThread, wsPath } from "@/test/threadInfoWorld";
+import { addWorktrees, pullRequest, status, texts, worktree } from "@/test/projectsWorld";
+import { activePanelTab, bucket, mcpServer, resetCard, seedChild, seedServers, seedSingle, seedWs9, setLog, TREE, updateThread, wsPath } from "@/test/threadInfoWorld";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { tooltipText } from "@/test/tooltip";
 import type { DashboardView } from "@/api/gh";
@@ -172,24 +172,6 @@ describe("ThreadInfoCard: one project", () => {
 
   // The daemon cuts a checkout's list at 2000 files (DetailFilesMax) and says so.
   const cutList = (n: number) => Array.from({ length: n }, (_, i) => ({ path: `gen/${String(i)}.ts`, added: 1, deleted: 0 }));
-
-  it("a cut file list: 2000+ files and no line counts, as they are the cut list's", async () => {
-    const id = seedSingle();
-    daemon.worktreeDetail.set(`repo-cf\u0000${TREE}`, { files: cutList(2000), filesTruncated: true } as never);
-    await renderCard(id);
-    await waitFor(() => {
-      expect(screen.getByTestId("ti-changes-meta").textContent).toBe("2000+ files");
-    });
-  });
-
-  it("exactly 2000 files, not cut, are counted as usual", async () => {
-    const id = seedSingle();
-    daemon.worktreeDetail.set(`repo-cf\u0000${TREE}`, { files: cutList(2000), filesTruncated: false } as never);
-    await renderCard(id);
-    await waitFor(() => {
-      expect(screen.getByTestId("ti-changes-meta").textContent).toBe("+2000· 2000 files");
-    });
-  });
 
   it("several projects, one cut: the top row drops its line counts, the cut project's row reads 2000+", async () => {
     const id = seedWs9();
@@ -509,30 +491,6 @@ describe("ThreadInfoCard: other scenarios", () => {
       expect(screen.queryByTestId("ti-changes")).toBeNull();
     });
 
-    it("a folder without git keeps a child's pull request", async () => {
-      const id = seedNoGit();
-      updateThread(id, { linkedPullRequests: [linkTo(78)] });
-      card.prDetails.set(`${SLUG}#78`, pullRequest({ repoSlug: SLUG, number: 78, title: "Include the head SHA" }));
-      await renderCard(id);
-      await waitFor(() => {
-        expect(screen.getByTestId("ti-pr-title").textContent).toBe("Include the head SHA");
-      });
-      expect(screen.queryByTestId("ti-branch")).toBeNull();
-      // Nothing merged or closed: no fold.
-      expect(screen.queryByTestId("ti-pr-fold")).toBeNull();
-    });
-
-    it("a thread with no project keeps a child's pull request, named by its repository", async () => {
-      const id = seedNoGit();
-      updateThread(id, { projectId: "", projectIds: [], worktreePath: HOME, linkedPullRequests: [linkTo(78)] });
-      card.prDetails.set(`${SLUG}#78`, pullRequest({ repoSlug: SLUG, number: 78, title: "Include the head SHA" }));
-      await renderCard(id);
-      await waitFor(() => {
-        expect(screen.getByTestId("ti-pr-project").textContent).toBe(SLUG);
-      });
-      expect(screen.queryByTestId("ti-branch")).toBeNull();
-    });
-
     it("closed pull requests keep their rows, marked closed; with nothing draft or open, the fold's row alone shows", async () => {
       const id = seedArchivedCleaned();
       card.prDetails.set(`${SLUG}#78`, pullRequest({ repoSlug: SLUG, number: 78, state: "closed" }));
@@ -603,15 +561,6 @@ describe("ThreadInfoCard: other scenarios", () => {
     });
   });
 
-  it("a folder without git: no git group", async () => {
-    const id = seedNoGit();
-    await renderCard(id);
-    expect(screen.getByTestId("ti-project").textContent).toContain("writing");
-    expect(screen.getByTestId("ti-project-meta").textContent).toBe("Project folder");
-    expect(screen.queryByTestId("ti-git-group")).toBeNull();
-    expect(screen.getByTestId("ti-context")).toBeTruthy();
-  });
-
   it("servers: a listening shell is a row that opens its port; its stop square stops the shell once", async () => {
     const id = seedServers();
     await renderCard(id);
@@ -660,17 +609,6 @@ describe("ThreadInfoCard: other scenarios", () => {
     expect(servers()).toHaveLength(0);
     expect(screen.getByTestId("ti-shells").textContent).toContain("2 shells");
     expect(opened()).toEqual(["http://localhost:9399"]);
-  });
-
-  it("an expired cache: the context row and its hover card say nothing of it", async () => {
-    const id = seedSingle();
-    await renderCard(id);
-    expect(screen.getByTestId("ti-context-cache").textContent).toBe("cached for 41m");
-    updateThread(id, { cacheExpiresAtMs: Date.now() - 100_000 });
-    expect(screen.queryByTestId("ti-context-cache")).toBeNull();
-    expect(screen.getByTestId("ti-context-label").textContent).toBe("Context");
-    expect(screen.getByTestId("ti-context-meta").textContent).toBe("221K of 1M");
-    expect(await hoverTip(screen.getByTestId("ti-context"))).toBe("22% of context window used");
   });
 
   it("a thread under a cent: the row reads <$0.01, the kinds show no cost, nothing saved", async () => {

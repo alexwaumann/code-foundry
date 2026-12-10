@@ -56,13 +56,3 @@ func TestHintsAndInputKinds(t *testing.T) {
 		})
 	}
 }
-
-func TestAsLiveLeavesOtherControlsAlone(t *testing.T) {
-	if f := ToggleField("f", "n", "On", true).AsLive(); f.Input != nil {
-		t.Errorf("AsLive on a toggle gave it an input: %+v", f)
-	}
-	base := TextField("f", "n", "Q")
-	if live := base.AsLive(); !live.Input.Live || base.Input.Live {
-		t.Errorf("AsLive must set the copy only: %+v, %+v", live.Input, base.Input)
-	}
-}

@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { mockPost, openApp, openProjectPage, resetMock } from "./fixtures";
+import { expect, test } from "@playwright/test";
+import { mockPost, openApp, resetMock } from "./fixtures";
 
 // Actions (docs/notes/actions-2-gui.md): a Projects page checkout's Run action submenu (the thread
 // header's Play menu is gone, docs/notes/thread-header-crumb.md), the thread info card's
@@ -7,51 +7,11 @@ import { mockPost, openApp, openProjectPage, resetMock } from "./fixtures";
 // status line. Mock seeds
 // (mock/actions.ts): code-foundry (s-1's project) has Dev (runs until stopped), Test
 // (exits 1 after ~2.6 s), Check, Build, Install deps (on worktree create) and Debug daemon
-// (ignores SIGHUP: Stop ends it with 137 after ~1.5 s); every other project has none. Set SHOTS=<dir> to save the notes' screenshots.
+// (ignores SIGHUP: Stop ends it with 137 after ~1.5 s); every other project has none.
 
 test.beforeEach(async () => {
   await resetMock();
 });
-
-/** A project's first checkout row on its Projects page. */
-const checkoutRow = (page: Page, project = "repo-cf") => page.locator(`[data-nav-key^="pw:${project}::"]`).first();
-const menu = (page: Page) => page.getByTestId("checkout-menu-actions-menu");
-const card = (page: Page) => page.getByTestId("thread-info-card");
-const items = (page: Page) => menu(page).getByTestId("checkout-menu-action");
-const item = (page: Page, name: string) => items(page).filter({ hasText: name });
-const dialog = (page: Page) => page.getByTestId("action-dialog");
-const bottom = (page: Page) => page.getByTestId("bottom-panel");
-const status = (page: Page) => page.getByTestId("action-status");
-
-/** The row's right-click menu, then its Run action submenu. */
-async function openRunAction(page: Page, project = "repo-cf"): Promise<void> {
-  await checkoutRow(page, project).click({ button: "right" });
-  await page.getByTestId("checkout-menu-actions").hover();
-  await expect(menu(page)).toBeVisible();
-}
-
-async function openMenu(page: Page, project = "repo-cf"): Promise<void> {
-  await openApp(page);
-  await openProjectPage(page, project);
-  await openRunAction(page, project);
-}
-
-/** The selected thread's card, its action row's menu open (its ellipsis). */
-async function openCardActions(page: Page): Promise<void> {
-  if ((await page.getByTestId("thread-info-toggle").getAttribute("aria-pressed")) !== "true") await page.getByTestId("thread-info-toggle").click();
-  await card(page).getByTestId("ti-action-more").click();
-  await expect(page.getByTestId("ti-action-menu")).toBeVisible();
-}
-
-/** Runs an action from the thread info card's action menu and waits for its tab to be the active one. */
-async function runFromMenu(page: Page, name: string): Promise<string> {
-  await openCardActions(page);
-  await page.getByTestId("ti-action-item").filter({ hasText: name }).click();
-  await expect(page.getByTestId("ti-action-menu")).toHaveCount(0);
-  const tab = bottom(page).locator('[data-kind="action"]').filter({ hasText: name }).last();
-  await expect(tab.getByRole("tab")).toHaveAttribute("aria-selected", "true");
-  return (await tab.getAttribute("data-tab-id")) ?? "";
-}
 
 // The submenu's items, their gear, Add action, a run from a checkout, add/edit/delete: src/components/actions/CheckoutActions.test.tsx;
 // the gear's split hover: e2e/thread-info.spec.ts (the same GearMenuItem).
@@ -82,54 +42,3 @@ test("a failed worktree-create run's output at a narrow window: the meta on one 
   expect(await tail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(await out.getByTestId("action-run-path").locator("span").first().evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
 });
-
-/** SHOTS=<dir>: the notes' screenshots, WebKit, 1280x800 at 2x, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test.describe(`screenshots (${scheme})`, () => {
-    test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
-    test("menu, dialogs, running and exited tabs", async ({ page }, info) => {
-      const shots = process.env.SHOTS;
-      test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-      test.setTimeout(60_000);
-      const dir = String(shots);
-      const settle = () => page.waitForTimeout(350);
-      await openMenu(page);
-      await item(page, "Test").hover();
-      await settle();
-      await page.screenshot({ path: `${dir}/menu-${scheme}.png` });
-      await page.keyboard.press("Escape");
-      await expect(menu(page)).toHaveCount(0);
-
-      await openRunAction(page);
-      await menu(page).getByTestId("checkout-menu-add-action").click();
-      await dialog(page).getByTestId("action-name").fill("Install deps");
-      await dialog(page).getByTestId("action-command").fill("cd gui/frontend\npnpm install --frozen-lockfile");
-      await dialog(page).locator('[data-testid="action-icon"][data-icon="configure"]').click();
-      await dialog(page).getByTestId("action-on-create").click();
-      await dialog(page).getByTestId("action-command").focus();
-      await settle();
-      await page.screenshot({ path: `${dir}/dialog-new-${scheme}.png` });
-      await dialog(page).getByTestId("action-cancel").click();
-
-      await openRunAction(page);
-      await item(page, "Test").hover();
-      await item(page, "Test").getByTestId("checkout-menu-action-gear").click();
-      await settle();
-      await page.screenshot({ path: `${dir}/dialog-edit-${scheme}.png` });
-      await dialog(page).getByTestId("action-delete").click();
-      await settle();
-      await page.screenshot({ path: `${dir}/dialog-delete-${scheme}.png` });
-      await dialog(page).getByTestId("action-delete-keep").click();
-      await dialog(page).getByTestId("action-cancel").click();
-
-      await runFromMenu(page, "Check");
-      await page.waitForTimeout(2000);
-      await page.screenshot({ path: `${dir}/panel-running-${scheme}.png` });
-      await runFromMenu(page, "Test");
-      await expect(status(page)).toHaveAttribute("data-status", "failed", { timeout: 8000 });
-      await page.mouse.move(0, 0);
-      await settle();
-      await page.screenshot({ path: `${dir}/panel-exited-${scheme}.png` });
-    });
-  });
-}

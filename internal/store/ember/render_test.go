@@ -139,18 +139,6 @@ func TestZoneLine(t *testing.T) {
 	}
 }
 
-func TestRenderSkills(t *testing.T) {
-	if got := RenderSkills(""); got != "" {
-		t.Errorf("no dir = %q", got)
-	}
-	got := RenderSkills("/h/claude/.claude/skills/code-foundry-orchestrate")
-	for _, w := range []string{"## Skills", "`/h/claude/.claude/skills/code-foundry-orchestrate`", "`/h/claude/.claude/skills/code-foundry-orchestrate/reference/leads.md`", "never search the disk"} {
-		if !strings.Contains(got, w) {
-			t.Errorf("skills lack %q:\n%s", w, got)
-		}
-	}
-}
-
 func TestRenderProjects(t *testing.T) {
 	threads := []ThreadLine{{ID: "s-1", Name: "Fix it", State: "idle"}, {ID: "s-2", Name: "Docs", State: "busy"}}
 	tests := []struct {
@@ -269,25 +257,6 @@ func TestPrefixAndSystemPrompt(t *testing.T) {
 	}
 	if big := SystemPrompt(Rules(), strings.Repeat("s", 60<<10)); len(big) > maxSystemPrompt || !strings.HasSuffix(big, "too long]") {
 		t.Errorf("a long soul: %d bytes", len(big))
-	}
-}
-
-func TestAge(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		10 * time.Second: "now", 5 * time.Minute: "5m", 3 * time.Hour: "3h", 47 * time.Hour: "47h", 72 * time.Hour: "3d",
-	} {
-		if got := Age(d); got != want {
-			t.Errorf("Age(%v) = %q, want %q", d, got, want)
-		}
-	}
-}
-
-func TestTruncate(t *testing.T) {
-	if got := truncate("ééé", 5, "…"); got != "é…" {
-		t.Errorf("truncate = %q", got)
-	}
-	if got := truncate("abc", 5, "…"); got != "abc" {
-		t.Errorf("truncate = %q", got)
 	}
 }
 

@@ -5,7 +5,7 @@ import { infoCardOff, mockPost, openApp, resetMock, row, threadPrompt } from "./
 // cmd+f chord from the prompt, where the bar sits beside the thread info card, the
 // painted ranges, scrolling to a match and unfolding a folded question. Counting, smart
 // case and navigation are vitest (lib/threadFind, FindBar). Over the mock's idle s-r1
-// "Fix stale PR badge". SHOTS=<dir> saves screenshots.
+// "Fix stale PR badge".
 
 test.beforeEach(async () => {
   await resetMock();
@@ -13,11 +13,6 @@ test.beforeEach(async () => {
   await infoCardOff();
   await mockPost("thread?state=idle");
 });
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
 
 const bar = (page: Page) => page.getByTestId("thread-find");
 const field = (page: Page) => page.getByTestId("thread-find-input");
@@ -96,7 +91,6 @@ test("cmd+f from the prompt opens the bar over the card's column; matches paint,
   expect([...(p["cf-find"] ?? []), ...(p["cf-find-current"] ?? [])].every((t) => t.toLowerCase() === "fingerprint")).toBe(true);
   // The match map: a tick per spot along the scrollbar, the current one marked.
   await expect(page.getByTestId("thread-find-map").locator("[data-current]")).toHaveCount(1);
-  await shot(page, "find-typed");
   // cmd+f again selects the query.
   await page.keyboard.press("Meta+f");
   await page.keyboard.type("head sha");
@@ -140,7 +134,6 @@ test("a match in a folded question unfolds its turn and opens the row; moving on
     const r = h ? [...h][0] : undefined;
     return r ? dl.contains(r.startContainer) : false;
   })).toBe(true);
-  await shot(page, "find-question");
   await page.keyboard.press("Enter");
   await expect(count(page)).toHaveText("3 of 3");
   await expect(detail).toHaveCount(0);

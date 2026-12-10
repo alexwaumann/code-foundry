@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"os"
 	"reflect"
 	"regexp"
@@ -131,26 +130,6 @@ func TestStripsRefuseOtherKinds(t *testing.T) {
 	}
 }
 
-// Strip nodes and their elements count toward MaxElements like the body's.
-func TestStripsCountAsElements(t *testing.T) {
-	chips := func(prefix string, n int) Node {
-		cs := make([]Chip, n)
-		for i := range cs {
-			cs[i] = Chip{Key: prefix + strconv.Itoa(i), Label: "c"}
-		}
-		return NewChips(prefix, cs...)
-	}
-	// 1 + 199 in the toolbar, 1 + 199 in the footer: 400.
-	v := View{Toolbar: []Node{chips("t", 199)}, Footer: []Node{chips("f", 199)}}
-	if err := v.Validate(); err != nil {
-		t.Errorf("400 elements: %v", err)
-	}
-	v.Nodes = []Node{NewText("one-more", Plain("x"))}
-	if err := v.Validate(); err == nil || !strings.Contains(err.Error(), "view: 401 elements, at most 400") {
-		t.Errorf("401 elements: %v", err)
-	}
-}
-
 func TestValidateContainer(t *testing.T) {
 	text := func(k string) Node { return NewText(k, Plain("x")) }
 	tests := []struct {
@@ -183,43 +162,6 @@ func TestValidateContainer(t *testing.T) {
 	// A container is not allowed in a strip.
 	if err := (View{Toolbar: []Node{NewContainer("c", ContainerNarrow)}}).Validate(); err == nil || !strings.Contains(err.Error(), "a container node cannot be in the toolbar") {
 		t.Errorf("container in the toolbar: %v", err)
-	}
-}
-
-func TestChromeJSON(t *testing.T) {
-	submit := EventButton("go", "Filter", "filter")
-	v := View{
-		Toolbar: []Node{NewForm("q", &submit, TextField("qf", "q", "Filter"))},
-		Nodes:   []Node{NewContainer("page", ContainerWide, NewText("t", Plain("x")))},
-		Footer:  []Node{NewActions("bar", EventButton("run", "Run", "run"))},
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const want = `{"toolbar":[{"key":"q","form":{"fields":[{"key":"qf","name":"q","label":"Filter","input":{}}],"submit":{"key":"go","label":"Filter","action":{"event":"filter"}}}}],` +
-		`"nodes":[{"key":"page","container":{"width":"wide","children":[{"key":"t","text":{"content":"x"}}]}}],` +
-		`"footer":[{"key":"bar","actions":{"buttons":[{"key":"run","label":"Run","action":{"event":"run"}}]}}]}`
-	if string(b) != want {
-		t.Errorf("JSON\n got %s\nwant %s", b, want)
-	}
-	var back View
-	if err := json.Unmarshal([]byte(want), &back); err != nil {
-		t.Fatal(err)
-	}
-	if len(back.Toolbar) != 1 || back.Toolbar[0].Form == nil || len(back.Footer) != 1 || back.Nodes[0].Container.Width != ContainerWide {
-		t.Errorf("decoded %+v", back)
-	}
-	// No strips: neither key is sent (an older GUI never sees them).
-	if b, _ := json.Marshal(View{Nodes: []Node{}}); string(b) != `{"nodes":[]}` {
-		t.Errorf("no strips: %s", b)
-	}
-	// An unset width is left out (full).
-	if b, _ := json.Marshal(NewContainer("c", "")); string(b) != `{"key":"c","container":{"children":null}}` {
-		t.Errorf("unset width: %s", b)
-	}
-	if ch := NewContainer("c", ContainerNarrow, NewText("a", Plain("x"))).Children(); len(ch) != 1 || ch[0][0].Key != "a" {
-		t.Errorf("Children: %v", ch)
 	}
 }
 

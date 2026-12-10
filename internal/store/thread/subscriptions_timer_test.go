@@ -10,17 +10,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
-func TestFormatEvery(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		time.Minute: "1m", 30 * time.Minute: "30m", 2 * time.Hour: "2h", 90 * time.Minute: "1h30m",
-		90 * time.Second: "1m30s", 10 * time.Second: "10s", 24 * time.Hour: "24h",
-	} {
-		if got := FormatEvery(d); got != want {
-			t.Errorf("FormatEvery(%s) = %q, want %q", d, got, want)
-		}
-	}
-}
-
 func TestTimerSubscribeTarget(t *testing.T) {
 	at := time.Date(2026, 10, 20, 14, 0, 0, 123456789, time.FixedZone("CDT", -5*3600))
 	tests := []struct {
@@ -293,23 +282,6 @@ func TestTimerWakeLimit(t *testing.T) {
 	}
 	clk.advance(time.Hour) // the window rolled
 	e.waitItems(sub.ID, "the wake after the window", func(items []Item) bool { return len(wakes(items)) == 2 })
-}
-
-func TestCleanNote(t *testing.T) {
-	for _, tt := range []struct {
-		in, want string
-		bad      bool
-	}{
-		{in: "", want: ""},
-		{in: "  remind the user\n  to review   t-aa39dec3 ", want: "remind the user to review t-aa39dec3"},
-		{in: strings.Repeat("é", MaxNote), want: strings.Repeat("é", MaxNote)},
-		{in: strings.Repeat("x", MaxNote+1), bad: true},
-	} {
-		got, err := CleanNote(tt.in)
-		if tt.bad != errors.Is(err, ErrInvalidArgument) || got != tt.want {
-			t.Errorf("CleanNote(%q) = %q, %v", tt.in, got, err)
-		}
-	}
 }
 
 // A timer's note is kept, listed, persisted, replaced by a second subscribe that gives

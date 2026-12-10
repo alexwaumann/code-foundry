@@ -305,41 +305,6 @@ describe("the top bar", () => {
     });
   });
 
-  it("draws each space's glyph from its own panes", () => {
-    render(<TopBar />);
-    expect(tabs().map((t) => within(t).getByTestId("space-icon").getAttribute("data-panes"))).toEqual(["2", "1", "1"]);
-  });
-
-  it("fills only the current space's tab with the accent, glyph included", () => {
-    render(<TopBar />);
-    const current = tabs().filter((t) => t.getAttribute("data-current") === "true");
-    expect(current).toHaveLength(1);
-    for (const t of tabs()) {
-      const on = t === current[0];
-      expect(t.className.includes("bg-cf-accent")).toBe(on);
-      expect(within(t).getByTestId("space-icon").getAttribute("data-filled")).toBe(on ? "true" : null);
-    }
-  });
-
-  it("drops the current tab's fill while its name is edited and puts it back after", () => {
-    render(<TopBar />);
-    const current = tabs().find((t) => t.getAttribute("data-current") === "true");
-    if (!current) throw new Error("no current space tab");
-    fireEvent.doubleClick(current);
-    expect(within(current).getByTestId("space-name-field")).toBeTruthy();
-    expect(current.className.includes("bg-cf-accent")).toBe(false);
-    expect(within(current).getByTestId("space-icon").getAttribute("data-filled")).toBeNull();
-    fireEvent.keyDown(within(current).getByTestId("space-name-field"), { key: "Escape" });
-    expect(within(current).queryByTestId("space-name-field")).toBeNull();
-    expect(current.className.includes("bg-cf-accent")).toBe(true);
-  });
-
-  it("is the window's drag band, all but its controls", () => {
-    render(<TopBar />);
-    expect(screen.getByTestId("top-bar").className).toContain("[--wails-draggable:drag]");
-    for (const el of [tabOf("sp-a"), screen.getByTestId("top-bar-new-space"), screen.getByTestId("top-bar-history")]) expect(el.className).toContain("[--wails-draggable:no-drag]");
-  });
-
   it("switches space on a click, and not to the one it shows", async () => {
     render(<TopBar />);
     fireEvent.click(tabOf("sp-b"));

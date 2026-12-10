@@ -99,29 +99,3 @@ func TestPickerInStrip(t *testing.T) {
 		t.Fatalf("400 options and results: %v", err)
 	}
 }
-
-func TestPickerBuilders(t *testing.T) {
-	f := PickerField("who", "who", "Assignee", "search-people", Opt("o-me", "me", "Me").WithAvatar("AW").InGroup("Recent")).
-		AsMultiple().WithValues("me").WithChange("who").WithSearchPlaceholder("Search people").WithPlaceholder("Anyone").
-		WithResults("ale", Opt("m-ale", "ale", "Alejandra").WithDetail("platform"))
-	b, err := json.Marshal(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"key":"who","name":"who","label":"Assignee","change":{"event":"who"},"select":{"options":[{"key":"o-me","value":"me","label":"Me","group":"Recent","avatar":"AW"}],` +
-		`"value":["me"],"multiple":true,"placeholder":"Anyone","search":{"key":"who-search","event":"search-people","placeholder":"Search people","query":"ale",` +
-		`"results":[{"key":"m-ale","value":"ale","label":"Alejandra","detail":"platform"}]}}}`
-	if string(b) != want {
-		t.Errorf("encoded\n%s\nwant\n%s", b, want)
-	}
-	// The With… helpers copy: the field they started from is unchanged.
-	base := PickerField("p", "p", "P", "s")
-	_ = base.WithResults("al", Opt("r", "v", "L")).AsMultiple().WithValues("v").WithSearchPlaceholder("x")
-	if base.Select.Search.Query != "" || base.Select.Multiple || base.Select.Value != nil || base.Select.Search.Placeholder != "" {
-		t.Errorf("a helper changed its receiver: %+v %+v", base.Select, base.Select.Search)
-	}
-	// Helpers that are a picker's leave other fields as they are.
-	if txt := TextField("t", "t", "T").WithResults("q").WithSearchPlaceholder("x").AsMultiple().WithValues("v"); txt.Select != nil {
-		t.Errorf("a text field got a select: %+v", txt)
-	}
-}

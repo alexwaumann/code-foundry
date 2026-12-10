@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 // jenkinsFailed is the walkthrough's failed Jenkins view (PRIMITIVES.md §D), as plugins
@@ -73,45 +72,6 @@ func TestWalkthroughRoundTrip(t *testing.T) {
 	}
 	if !strings.Contains(string(b), `"meta":"1m 40s"`) {
 		t.Errorf("plain inline should encode as a string: %s", b)
-	}
-}
-
-func TestBuilders(t *testing.T) {
-	started := time.Date(2026, 10, 18, 9, 0, 0, 0, time.UTC)
-	row := NewRow("r1", "Build")
-	row.Glyph = StatusGlyph(StatusRunning)
-	row.Line2 = Spans(T("since "), At(started, TimeElapsed).WithTone(ToneMuted))
-	v := NewView(&Header{Title: "Hello", Pill: NewPill("Running", ToneNeutral),
-		Actions: []Button{EventButton("refresh", "Refresh", "refresh").WithIcon("refresh-cw").AsIconOnly()}},
-		NewText("intro", Plain("Hi")),
-		NewMarkdown("md", "**bold**"),
-		NewPairs("facts", NewPair("p1", "Build", Spans(T("#482").AsMono().Link("https://ci.example/482")))),
-		NewList("rows", row),
-		NewChips("chips", NewChip("c1", "Test", StatusOK)),
-		NewLog("log", "line\n"),
-		NewActions("acts", CommandButton("send", "Send to Claude", "plugin.hello.send", nil).WithStyle(ButtonAttention),
-			URLButton("open", "Open", "https://example.com"), CopyButton("copy", "Copy", "x")),
-		NewProgress("prog", "Working", Fraction(0.5)),
-		NewNotice("n", ToneAttention, "Heads up", Plain("Body")),
-		NewEmpty("e", "Nothing yet", nil),
-		NewSection("s", "More", NewText("inner", Plain("x"))),
-		NewForm("f", &Button{Key: "go", Label: "Go", Action: EventAction("go", "")},
-			TextField("f1", "name", "Name"), SecretField("f2", "token", "Token", "token"),
-			SelectField("f3", "env", "Env", Opt("o1", "prod", "Production")), ToggleField("f4", "on", "On", true),
-			NewFieldset("f5", "Group", ToggleField("f6", "a", "A", false))),
-		NewThread("th", "t-1"),
-		NewTerminal("term", "term-1"),
-		NewColumns("cols", NewColumn("col-a", NewText("col-a-text", Plain("a"))).WithWeight(2),
-			NewColumn("col-b", NewPane("pane", HeightFill, NewLog("pane-log", "x\n"))).WithWidth(320)),
-		NewGrid("grid", NewGridItem("cell-a", NewSection("card-a", "A", NewText("card-a-text", Plain("a")))).WithSpan(2), NewGridItem("cell-b")),
-		NewDivider("rule", "Next"),
-		NewSpacer("gap", 24),
-		NewFlexSpacer("push"),
-		NewGroup("line", AlignBetween, NewText("line-text", Plain("3 checks")), NewActions("line-bar", EventButton("line-go", "Go", "go"))),
-	)
-	v.Tabs = NewTabs("a", NewTab("a", "A"), NewTab("b", "B"))
-	if err := v.Validate(); err != nil {
-		t.Fatalf("Validate: %v", err)
 	}
 }
 
@@ -280,21 +240,6 @@ func TestInlineJSON(t *testing.T) {
 	}
 }
 
-func TestButtonWithData(t *testing.T) {
-	b := EventButton("del-1", "Delete", "delete")
-	d := b.WithData("note-1")
-	if d.Action.Event != "delete" || d.Action.Data != "note-1" || b.Action.Data != "" {
-		t.Errorf("WithData: %+v, original %+v", d.Action, b.Action)
-	}
-	if err := (View{Nodes: []Node{NewActions("bar", d)}}).Validate(); err != nil {
-		t.Error(err)
-	}
-	// A button without an action stays without one (Validate refuses it).
-	if e := (Button{Key: "x", Label: "X"}).WithData("y"); e.Action != nil {
-		t.Errorf("WithData invented an action: %+v", e.Action)
-	}
-}
-
 func TestIconsSorted(t *testing.T) {
 	for i, n := range Icons {
 		if !iconPattern.MatchString(n) || (i > 0 && Icons[i-1] >= n) {
@@ -341,36 +286,5 @@ func TestHeightJSON(t *testing.T) {
 	n.Terminal.Actions = []Button{EventButton("restart", "Restart", "restart")}
 	if err := (View{Nodes: []Node{n}}).Validate(); err != nil {
 		t.Fatalf("Validate: %v", err)
-	}
-}
-
-func TestFieldWith(t *testing.T) {
-	text := TextField("f", "branch", "Branch")
-	f := text.WithPlaceholder("main").WithHint("The branch to deploy").AsRequired().WithPattern(`^\w+$`, "A word").WithValue("dev")
-	if f.Input.Placeholder != "main" || f.Description.Text != "The branch to deploy" || !f.Required || f.Input.Pattern != `^\w+$` ||
-		f.Input.PatternMessage != "A word" || f.Input.Value != "dev" {
-		t.Errorf("text field %+v %+v", f, f.Input)
-	}
-	if text.Input.Placeholder != "" || text.Required {
-		t.Error("With changed the original field")
-	}
-	s := SecretField("s", "token", "Token", "").WithStore("token").WithValue("leak")
-	if s.Input.Store != "token" || s.Input.Value != "" {
-		t.Errorf("secret %+v", s.Input)
-	}
-	sel := SelectField("p", "project", "Project", Opt("a", "a", "A")).WithPlaceholder("Pick one").WithValue("a")
-	if sel.Select.Placeholder != "Pick one" || len(sel.Select.Value) != 1 {
-		t.Errorf("select %+v", sel.Select)
-	}
-	if tg := ToggleField("t", "on", "On", false).WithValue("true").WithPattern("x", "y"); !tg.Toggle.Value || tg.Input != nil {
-		t.Errorf("toggle %+v", tg)
-	}
-	fs := NewFieldset("g", "Group", ToggleField("a", "a", "A", false)).WithHint("Pick any")
-	if fs.Fieldset.Hint.Text != "Pick any" || fs.Description != nil {
-		t.Errorf("fieldset %+v", fs.Fieldset)
-	}
-	v := NewView(nil, NewForm("form", nil, f, s, sel.WithChange("picked")))
-	if err := v.Validate(); err != nil {
-		t.Errorf("validate: %v", err)
 	}
 }

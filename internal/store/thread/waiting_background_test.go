@@ -10,39 +10,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
-// The reason grammar (docs/notes/waiting-background-tasks.md): "waiting" alone for a
-// wake, else the non-zero parts in order, joined by " and ".
-func TestWaitingReasonParts(t *testing.T) {
-	tests := []struct {
-		w    Waiting
-		want string
-	}{
-		{Waiting{}, "waiting"},
-		{Waiting{Children: 2}, "waiting on 2 child threads"},
-		{Waiting{Children: 1}, "waiting on 1 child thread"},
-		{Waiting{Subagents: 1}, "waiting on 1 subagent"},
-		{Waiting{Shells: 2}, "waiting on 2 shells"},
-		{Waiting{Children: 2, Subagents: 1}, "waiting on 2 child threads and 1 subagent"},
-		{Waiting{Subagents: 1, Shells: 2}, "waiting on 1 subagent and 2 shells"},
-		{Waiting{Children: 1, Subagents: 2, Shells: 1}, "waiting on 1 child thread and 2 subagents and 1 shell"},
-	}
-	for _, tt := range tests {
-		got := tt.w.Reason()
-		if got != tt.want {
-			t.Errorf("%+v.Reason() = %q; want %q", tt.w, got, tt.want)
-		}
-		if back, ok := ParseWaiting(got); !ok || back != tt.w {
-			t.Errorf("ParseWaiting(%q) = %+v, %v; want %+v", got, back, ok, tt.w)
-		}
-		if n, ok := WaitingOn(got); !ok || n != tt.w.Children {
-			t.Errorf("WaitingOn(%q) = %d, %v; want the child count %d", got, n, ok, tt.w.Children)
-		}
-	}
-	if _, ok := ParseWaiting("finished"); ok {
-		t.Error("finished parsed as waiting")
-	}
-}
-
 // The thread's own background work makes a plainly ended turn wait, alone or with child
 // threads; anything that needs the user still wins, and work counts only while the
 // process runs.

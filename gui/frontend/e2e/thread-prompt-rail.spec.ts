@@ -4,8 +4,7 @@ import { mockPost, openApp, openTooltip, resetMock, row, threadPrompt } from "./
 /**
  * The thread's prompt rail (components/thread/PromptRail.tsx, docs/notes/thread-prompt-rail.md):
  * one tick per prompt in the timeline's left gutter over the mock's scripted "Fix stale PR
- * badge" (mock/thread.ts; idle has two prompts, streaming one). Set SHOTS=<dir> to save
- * screenshots with a tick's tooltip open, in both schemes.
+ * badge" (mock/thread.ts; idle has two prompts, streaming one).
  */
 
 test.beforeEach(async () => {
@@ -45,11 +44,6 @@ async function scrollTimeline(page: Page, to: "top" | "bottom"): Promise<void> {
   await timeline.evaluate((el, top) => {
     el.scrollTop = top ? 0 : el.scrollHeight;
   }, to === "top");
-}
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
 test("the idle thread's two prompts get a rail in the left gutter, clear of the rows and the composer", async ({ page }) => {
@@ -150,23 +144,12 @@ test("a tick is reachable by keyboard and jumps on Enter", async ({ page }) => {
 // Ticks added as prompts arrive (labels, n of m, the newest in view): unit-tested in
 // src/components/thread/PromptRail.test.tsx. Left here: one real send, after which the list is
 // pinned at its end and the new tick is the one in view.
-const schemes = process.env.SHOTS ? (["dark", "light"] as const) : (["dark"] as const);
-
-for (const scheme of schemes) {
-  test(`a sent prompt adds a tick, in view (${scheme})`, async ({ page }) => {
-    await openThread(page, "idle", scheme);
-    await threadPrompt(page).click();
-    await page.keyboard.type("Also check the poller's interval: the note says 30 s, but settings say 20. Which one is right?");
-    await page.keyboard.press("Enter");
-    await expect(ticks(page)).toHaveCount(3);
-    await expect(page.getByTestId("thread-timeline").getByText("Got it: I'll take a look now.")).toHaveCount(1, { timeout: 5000 });
-    await expect.poll(() => inView(page)).toBe("001");
-    if (process.env.SHOTS) {
-      await page.mouse.move(0, 0);
-      await ticks(page).nth(2).hover();
-      await expect(openTooltip(page)).toContainText(" · 3 of 3");
-      await page.waitForTimeout(250);
-      await shot(page, `prompt-rail-${scheme}`);
-    }
-  });
-}
+test("a sent prompt adds a tick, in view (dark)", async ({ page }) => {
+  await openThread(page, "idle", "dark");
+  await threadPrompt(page).click();
+  await page.keyboard.type("Also check the poller's interval: the note says 30 s, but settings say 20. Which one is right?");
+  await page.keyboard.press("Enter");
+  await expect(ticks(page)).toHaveCount(3);
+  await expect(page.getByTestId("thread-timeline").getByText("Got it: I'll take a look now.")).toHaveCount(1, { timeout: 5000 });
+  await expect.poll(() => inView(page)).toBe("001");
+});

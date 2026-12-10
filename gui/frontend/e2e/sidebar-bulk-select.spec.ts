@@ -8,7 +8,6 @@ import { appPath, holdThreads, invocations, mockPost, mockUrl, resetMock, thread
  * Snoozed headers; the ghost's count. Selecting (cmd- and shift-click), the bulk menu, which
  * command runs with which ids and the plans of each drop are vitest's
  * (sidebar/shell/ShellSidebarList.test.tsx, lib/sidebarSelection.test.ts, shell/drag/groupDrop.test.ts).
- * SHOTS=<dir> for the PR's screenshots (WebKit, dark and light).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -191,39 +190,3 @@ test("an archived row over the Archived header is no target", async ({ page }) =
   await page.mouse.up();
   expect((await invocations()).filter((i) => i.name === "thread.archive")).toEqual([]);
 });
-
-/** SHOTS=<dir>: the selection, the bulk menu, the ghost with its count over a pane, a header lit as a drop target; dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`bulk select screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const at = (name: string) => `${shots ?? ""}/${name}${scheme === "light" ? "-light" : ""}.png`;
-    await page.emulateMedia({ colorScheme: scheme });
-    await seed(pane("p-1", [thread("s-1")]));
-    await openShell(page);
-    // The open thread's row (s-1's) beside the selection, so both looks show.
-    await row(page, "s-4").click();
-    const order = await selectThree(page);
-    await page.mouse.move(700, 20);
-    await settled(page);
-    await page.screenshot({ path: at("bulk-selection") });
-    await row(page, order[1] ?? "").click({ button: "right" });
-    await expect(page.getByTestId("bulk-menu")).toBeVisible();
-    await settled(page);
-    await page.screenshot({ path: at("bulk-menu") });
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("bulk-menu")).toHaveCount(0);
-    const p = await box(page, '[data-testid="shell-pane"][data-pane-id="p-1"]');
-    await lift(page, order[1] ?? "", { x: p.x + p.width / 2, y: p.y + p.height / 2 });
-    await expect(page.getByTestId("shell-drag-count")).toHaveText("3");
-    await settled(page);
-    await page.screenshot({ path: at("bulk-drag-ghost") });
-    const archived = await box(page, '[data-drop-section="archived"]');
-    await page.mouse.move(archived.x + archived.width / 2, archived.y + archived.height / 2, { steps: 8 });
-    await expect(page.locator('[data-drop-section="archived"]')).toHaveAttribute("data-drop-target", "true");
-    await settled(page);
-    await page.screenshot({ path: at("bulk-header-target") });
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-  });
-}

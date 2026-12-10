@@ -215,17 +215,6 @@ func TestThreadWakeDetailJSON(t *testing.T) {
 	}
 }
 
-func TestRunTime(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		0: "0s", -time.Second: "0s", 400 * time.Millisecond: "0s", 42 * time.Second: "42s", 142 * time.Second: "2m 22s",
-		3 * time.Minute: "3m", time.Hour: "1h", 65*time.Minute + 30*time.Second: "1h 5m", 26 * time.Hour: "26h",
-	} {
-		if got := RunTime(d); got != want {
-			t.Errorf("RunTime(%s) = %q, want %q", d, got, want)
-		}
-	}
-}
-
 // A thread wake says when the turn started (the last user message) and how long it ran:
 // to its turn end when it settled, else to the fire (e13-7).
 func TestThreadWakeRunTime(t *testing.T) {

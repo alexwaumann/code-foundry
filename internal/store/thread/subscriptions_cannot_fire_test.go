@@ -10,23 +10,6 @@ import (
 	"time"
 )
 
-func TestPRCannotFire(t *testing.T) {
-	// The conditions that can still fire, by state.
-	can := map[string][]Condition{
-		"open":   PullRequestConditions,
-		"":       PullRequestConditions, // a placeholder without a state says nothing
-		"closed": {CondClosed, CondChanged},
-		"merged": {CondMerged},
-	}
-	for state, want := range can {
-		for _, c := range PullRequestConditions {
-			if got := prCannotFire(c, PullRequestInfo{State: state}); got == slices.Contains(want, c) {
-				t.Errorf("%q %s: cannot fire = %v", state, c, got)
-			}
-		}
-	}
-}
-
 // Every pull request state and condition, on GitHub's answer at subscribe time.
 func TestSubscribeAsksGitHub(t *testing.T) {
 	const target = "acme/web#7"

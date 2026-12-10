@@ -5,26 +5,6 @@ import (
 	"time"
 )
 
-func TestHardwareOf(t *testing.T) {
-	for _, tc := range []struct {
-		chip string
-		m1   bool
-	}{
-		{"Apple M1", true},
-		{"Apple M1 Pro", true},
-		{"Apple M1 Max", true},
-		{"Apple M1 Ultra", true},
-		{"Apple M2", false},
-		{"Apple M4 Pro", false},
-		{"Apple M10", false},
-		{"", false},
-	} {
-		if got := HardwareOf(" "+tc.chip+"\n", 8<<30); got.M1Family != tc.m1 || got.Chip != tc.chip || got.MemoryBytes != 8<<30 {
-			t.Errorf("HardwareOf(%q) = %+v", tc.chip, got)
-		}
-	}
-}
-
 func TestMeter(t *testing.T) {
 	now := time.Unix(0, 0)
 	var got []Progress

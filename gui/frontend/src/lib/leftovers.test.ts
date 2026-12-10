@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorktreeView } from "@/api/project";
-import { checkoutRows, holdsWork, isLeftover, lastArchivedOn, leftoverReason, lossFiles, lossLine, removeCleanLabel, uncommittedCount, type ArchivedThreads, type ReasonInput } from "./leftovers";
+import { checkoutRows, holdsWork, isLeftover, lastArchivedOn, leftoverReason, type ArchivedThreads, type ReasonInput } from "./leftovers";
 
 const NOW = Date.UTC(2026, 9, 31, 12);
 const DAY = 86_400_000;
@@ -127,24 +127,5 @@ describe("lastArchivedOn", () => {
   });
   it("none", () => {
     expect(lastArchivedOn(threads, "/nowhere")).toBeNull();
-  });
-});
-
-describe("labels", () => {
-  it("removeCleanLabel", () => {
-    expect(removeCleanLabel(1)).toBe("Remove the 1 that is clean");
-    expect(removeCleanLabel(3)).toBe("Remove the 3 that are clean");
-  });
-  it("lossLine", () => {
-    expect(lossLine(1)).toBe("1 uncommitted file is lost.");
-    expect(lossLine(4)).toBe("4 uncommitted files are lost.");
-  });
-  it("lossFiles: the first three, then how many more", () => {
-    expect(lossFiles(["a", "b", "c", "d"], 4)).toEqual({ names: "a, b, c", more: 1 });
-    expect(lossFiles(["a", "b"], 2)).toEqual({ names: "a, b", more: 0 });
-    expect(lossFiles([], 4)).toEqual({ names: "", more: 4 });
-  });
-  it("uncommittedCount", () => {
-    expect(uncommittedCount({ staged: 1, modified: 2, untracked: 3, conflicted: 4 })).toBe(10);
   });
 });

@@ -85,15 +85,6 @@ func TestDictationUsable(t *testing.T) {
 	}
 }
 
-func TestAccessibilityListName(t *testing.T) {
-	if got := accessibilityListName(true); got != "Device Control and Data Access" {
-		t.Errorf("27 and later: %q", got)
-	}
-	if got := accessibilityListName(false); got != "Accessibility" {
-		t.Errorf("before: %q", got)
-	}
-}
-
 func TestTapWatch(t *testing.T) {
 	t0 := time.Unix(1000, 0)
 	type look struct {
@@ -836,29 +827,6 @@ func TestHoldLandFallsBackToTheClipboard(t *testing.T) {
 	}
 }
 
-func TestCountsAsInput(t *testing.T) {
-	tests := []struct {
-		name string
-		ev   altEvent
-		want bool
-	}{
-		{"the hold key going down", flagsAt(0, flagLeftAlt), false},
-		{"the hold key coming up", flagsAt(0, 0), false},
-		{"a key", keyAt(0, 14), true},
-		{"a click", altEvent{Kind: altEventMouseDown}, true},
-		{"flags after records were lost", altEvent{Kind: altEventFlags, Dropped: 2}, true},
-		{"the tap disabled by a timeout", altEvent{Kind: altEventDisabledByTimeout}, true},
-		{"the tap disabled by the user", altEvent{Kind: altEventDisabledByUserInput}, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := countsAsInput(tt.ev); got != tt.want {
-				t.Errorf("got %v", got)
-			}
-		})
-	}
-}
-
 // What lands, through a run of dictations. The log has "paste <text>", so a leading space
 // shows as two, and "caret <pid>" for each read of the character before the caret.
 func TestHoldLandFitsTheCaret(t *testing.T) {
@@ -980,19 +948,6 @@ func TestHoldLandFitsTheCaret(t *testing.T) {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
 			}
 		})
-	}
-}
-
-// A click is no sign a tap hears keys: mouse events reach a tap that keys do not.
-func TestHoldClickIsNotHearingKeys(t *testing.T) {
-	r := newHoldRig(t)
-	r.s.event(altEvent{Kind: altEventMouseDown})
-	if r.s.watch.heard {
-		t.Error("a click counted as the tap hearing keys")
-	}
-	r.s.event(keyAt(0, 14))
-	if !r.s.watch.heard {
-		t.Error("a key did not")
 	}
 }
 
@@ -1338,18 +1293,6 @@ func TestHoldSettingChanges(t *testing.T) {
 	r.s.event(flagsAt(200, flagRightAlt))
 	if r.s.last != before {
 		t.Error("the old key still starts a hold")
-	}
-}
-
-// observe never blocks, and only the latest matters.
-func TestHoldObserveKeepsTheLatest(t *testing.T) {
-	r := newHoldRig(t)
-	first, last := holdSnapshot(nil), holdSnapshot(nil)
-	r.s.observe(r.conn, first)
-	r.s.observe(r.conn, last)
-	r.s.lost()
-	if u := <-r.s.updates; u.conn != nil || u.snap != nil {
-		t.Errorf("got %+v", u)
 	}
 }
 

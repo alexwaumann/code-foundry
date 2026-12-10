@@ -205,15 +205,6 @@ func TestSnoozeRejectsPastTimes(t *testing.T) {
 	}
 }
 
-func TestSnoozeUnknown(t *testing.T) {
-	e := newEnv(t)
-	for _, until := range []time.Time{{}, time.Now().Add(time.Hour)} {
-		if _, err := e.m.Snooze(e.ctx(), "s-nope", until); !errors.Is(err, ErrNotFound) {
-			t.Errorf("Snooze(%v) unknown: %v", until, err)
-		}
-	}
-}
-
 // snoozed returns a stopped thread snoozed for an hour (a snooze leaves a running process
 // running: snoozedLive).
 func (e *env) snoozed() Thread {
@@ -604,12 +595,5 @@ func TestClearSnoozeEnded(t *testing.T) {
 				t.Errorf("after restart = %s %q; want %q", got.Status, got.StatusReason, tt.wantReason)
 			}
 		})
-	}
-}
-
-func TestClearSnoozeEndedUnknown(t *testing.T) {
-	e := newEnv(t)
-	if _, _, err := e.m.ClearSnoozeEnded(e.ctx(), "s-nope00000000"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 }

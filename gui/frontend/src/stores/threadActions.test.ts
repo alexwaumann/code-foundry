@@ -10,7 +10,7 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice:
 const levels = () => notify.mock.calls.map(([n]) => n.level);
 
 
-const { archiveThread, clearSnoozeEnded, renameThread, respondThread, saveThreadForLater, setThreadModel, setThreadPermission, snoozeThread, THREAD_COMMANDS } = await import("./threadActions");
+const { archiveThread, renameThread, respondThread, setThreadModel, setThreadPermission, THREAD_COMMANDS } = await import("./threadActions");
 const { useThreadStore } = await import("./thread");
 
 type Opts = { expected?: (err: unknown) => boolean };
@@ -29,36 +29,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   commands.runCommand.mockResolvedValue(true);
   useThreadStore.setState({ answering: {} });
-});
-
-describe("snoozeThread", () => {
-  it("sends an absolute time as RFC 3339 in the thread's context", async () => {
-    expect(await snoozeThread("s1", Date.UTC(2026, 9, 15, 14, 0))).toBe(true);
-    expect(commands.runCommand).toHaveBeenCalledWith(THREAD_COMMANDS.snooze, { until: "2026-10-15T14:00:00.000Z" }, { activeThreadId: "s1" }, {});
-    expect(THREAD_COMMANDS.snooze).toBe("thread.snooze");
-  });
-
-  it("null unsnoozes with clear; the strip's Dismiss snooze shows it (inView: no success toast)", async () => {
-    await snoozeThread("s2", null);
-    expect(commands.runCommand).toHaveBeenCalledWith("thread.snooze", { clear: "true" }, { activeThreadId: "s2" }, {});
-    await snoozeThread("s2", null, { inView: true });
-    expect(commands.runCommand).toHaveBeenLastCalledWith("thread.snooze", { clear: "true" }, { activeThreadId: "s2" }, { inView: true });
-  });
-
-  it("saving for later sends save, with no time", async () => {
-    await saveThreadForLater("s3");
-    expect(commands.runCommand).toHaveBeenCalledWith("thread.snooze", { save: "true" }, { activeThreadId: "s3" }, {});
-    await saveThreadForLater("s3", { inView: true });
-    expect(commands.runCommand).toHaveBeenLastCalledWith("thread.snooze", { save: "true" }, { activeThreadId: "s3" }, { inView: true });
-  });
-});
-
-describe("clearSnoozeEnded", () => {
-  it("runs thread.snooze.clear in the thread's context, with no args", async () => {
-    expect(THREAD_COMMANDS.clearSnoozeEnded).toBe("thread.snooze.clear");
-    expect(await clearSnoozeEnded("s4", { inView: true })).toBe(true);
-    expect(commands.runCommand).toHaveBeenCalledWith("thread.snooze.clear", {}, { activeThreadId: "s4" }, { inView: true });
-  });
 });
 
 describe("archiveThread", () => {

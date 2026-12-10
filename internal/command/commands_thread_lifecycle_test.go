@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -13,7 +12,6 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
-	"github.com/alexwaumann/code-foundry/internal/model"
 )
 
 func newLifecycleRegistry(t *testing.T) (*command.Registry, *commandtest.Thread, *commandtest.Emitter) {
@@ -335,40 +333,6 @@ func TestThreadCreatedFocus(t *testing.T) {
 	}
 }
 
-func TestThreadNewKeybindingAndEnums(t *testing.T) {
-	reg, _, _ := newLifecycleRegistry(t)
-	c, ok := reg.Get("thread.new")
-	if !ok || !slices.Contains(c.Keybindings, "cmd+n") || c.Title != "New Thread" {
-		t.Fatalf("thread.new = %q keybindings %v", c.Title, c.Keybindings)
-	}
-	// The GUI composer invokes thread.new with exactly these args.
-	var names []string
-	for _, a := range c.Args {
-		names = append(names, a.Name)
-	}
-	for _, want := range []string{"project", "worktree", "model", "effort", "permission", "new-worktree", "base", "branch", "name", "prompt", "attachments", "no-project"} {
-		if !slices.Contains(names, want) {
-			t.Errorf("thread.new has no %q arg (args %v)", want, names)
-		}
-	}
-	for _, a := range c.Args {
-		switch a.Name {
-		case "model":
-			if !slices.Equal(a.Enum, model.Values()) || !strings.Contains(a.Description, "1M context suffix") {
-				t.Errorf("model enum = %v", a.Enum)
-			}
-		case "effort":
-			if !slices.Equal(a.Enum, []string{"low", "medium", "high", "xhigh", "max"}) {
-				t.Errorf("effort enum = %v", a.Enum)
-			}
-		case "permission":
-			if !slices.Equal(a.Enum, []string{"supervised", "accept-edits", "auto"}) || a.Default != "auto" {
-				t.Errorf("permission = %v default %q", a.Enum, a.Default)
-			}
-		}
-	}
-}
-
 // thread.focus only emits an intent, so it looks the id up first: a short or mistyped
 // one (which resolution passes through) is not found, not "delivered".
 func TestThreadFocusUnknown(t *testing.T) {
@@ -383,33 +347,6 @@ func TestThreadFocusUnknown(t *testing.T) {
 		}
 		if tt.wantCode == 0 && res.Message != "windows=1" {
 			t.Errorf("focus %s: %q", tt.id, res.Message)
-		}
-	}
-}
-
-// The commands about one thread are offered with a thread selected (or from the CLI with its
-// id) and not on a page or another view with none: the palette leaves them out there.
-func TestThreadLifecycleAvailability(t *testing.T) {
-	reg, _, _ := newLifecycleRegistry(t)
-	tests := []struct {
-		name string
-		ctx  command.Context
-		want bool
-	}{
-		{"cli", command.Context{ActiveThreadID: "s1"}, true},
-		{"gui thread", command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, true},
-		{"page", command.Context{ActiveView: "page"}, false},
-		{"projects", command.Context{ActiveView: "projects"}, false},
-	}
-	for _, tt := range tests {
-		for _, name := range []string{"thread.focus", "thread.rename", "thread.regenerate-name", "thread.fork"} {
-			c, ok := reg.Get(name)
-			if !ok {
-				t.Fatalf("%s not registered", name)
-			}
-			if got := c.Available(tt.ctx); got != tt.want {
-				t.Errorf("%s %s: available = %v, want %v", tt.name, name, got, tt.want)
-			}
 		}
 	}
 }

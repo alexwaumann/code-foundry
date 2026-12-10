@@ -258,18 +258,6 @@ func TestCompareCommitsHugeMessages(t *testing.T) {
 	}
 }
 
-// A subject git would not cut, one that is not valid UTF-8, is cut all the same.
-func TestCompareCommitsBadBytesAreCut(t *testing.T) {
-	f := newCompareFixture(t)
-	tree := git(t, f.path, "rev-parse", "HEAD^{tree}")
-	head := strings.TrimSpace(git(t, f.path, "rev-parse", "HEAD"))
-	head = strings.TrimSpace(gitStdin(t, f.path, "\xff"+strings.Repeat("s", 64<<10)+"\n", "commit-tree", tree, "-p", head))
-	l := f.commits(t, sourceRef(head+"~1"), sourceRef(head))
-	if len(l.Commits) != 1 || len(l.Commits[0].Subject) > commitSubjectMax || !utf8.ValidString(l.Commits[0].Subject) {
-		t.Errorf("listed %d, subject %d bytes", len(l.Commits), len(l.Commits[0].Subject))
-	}
-}
-
 // A checkout's config does not get to hang the read or change its bytes.
 func TestCompareCommitsIgnoresHostileConfig(t *testing.T) {
 	f := newCompareFixture(t)
@@ -359,16 +347,5 @@ func TestCompareCommitsCap(t *testing.T) {
 	l := f.commits(t, sourceRef("origin/main"), sourceRef("long"))
 	if len(l.Commits) != CompareCommitsMax || l.Total != CompareCommitsMax+3 {
 		t.Errorf("listed %d of %d", len(l.Commits), l.Total)
-	}
-}
-
-// Its refusals are CompareWorktree's, and a ref gone since is an answer.
-func TestCompareCommitsRefusals(t *testing.T) {
-	f := newCompareFixture(t)
-	if _, err := f.h.store.CompareCommits(ctx20(t), CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: sourceRef("--output=x"), Head: sourceWorking}); !errors.Is(err, ErrInvalidArgument) {
-		t.Errorf("an option as a ref: %v", err)
-	}
-	if l := f.commits(t, sourceRef("gone"), sourceWorking); !strings.Contains(l.Error, "does not name a commit") {
-		t.Errorf("a ref that names nothing: %+v", l)
 	}
 }

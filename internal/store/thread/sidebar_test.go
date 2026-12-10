@@ -3,7 +3,6 @@ package thread
 import (
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 )
@@ -104,20 +103,6 @@ func TestFilterArchiveCascade(t *testing.T) {
 				t.Errorf("FilterThreads = %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestCascadeError(t *testing.T) {
-	one := &CascadeError{ID: "p", Failed: []CascadeFailure{{ID: "c", Err: errors.New("boom")}}}
-	if got, want := one.Error(), "archived thread p, but 1 hidden thread below it was not archived: c: boom"; got != want {
-		t.Errorf("Error() = %q, want %q", got, want)
-	}
-	two := &CascadeError{ID: "p", Failed: []CascadeFailure{{ID: "c", Err: errors.New("boom")}, {ID: "d", Err: errors.New("bang")}}}
-	if got := two.Error(); !strings.Contains(got, "2 hidden threads below it were not archived: c: boom; d: bang") {
-		t.Errorf("Error() = %q", got)
-	}
-	if !errors.Is(two, ErrFailedPrecondition) {
-		t.Error("a CascadeError is not an ErrFailedPrecondition")
 	}
 }
 

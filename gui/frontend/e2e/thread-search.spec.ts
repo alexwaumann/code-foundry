@@ -7,17 +7,12 @@ import { openApp, resetMock, mockPost, row } from "./fixtures";
 // row on screen. Rows, grouping, ranges, selection rules (moving, wrapping), preview
 // matching and the hand-off calls are vitest (lib/threadSearch, api/threadSearch,
 // components/search). Over the mock's idle
-// s-r1 "Fix stale PR badge", whose messages say "fingerprint". SHOTS=<dir> saves screenshots.
+// s-r1 "Fix stale PR badge", whose messages say "fingerprint".
 
 test.beforeEach(async () => {
   await resetMock();
   await mockPost("thread?state=idle");
 });
-
-async function shot(page: Page, name: string): Promise<void> {
-  const dir = process.env.SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
-}
 
 const dialog = (page: Page) => page.getByTestId("search-dialog");
 const input = (page: Page) => page.getByTestId("search-input");
@@ -41,7 +36,6 @@ test("cmd+shift+f opens the dialog anywhere; arrows move through hits; Enter ope
   await page.keyboard.press("Meta+Shift+F");
   await expect(dialog(page)).toBeVisible();
   await expect(input(page)).toBeFocused();
-  await shot(page, "search-empty");
   // It opens in Agent search (docs/notes/search-6-agent-gui.md): Tab to Find.
   await page.keyboard.press("Tab");
   await expect(dialog(page)).toHaveAttribute("data-mode", "find");
@@ -54,7 +48,6 @@ test("cmd+shift+f opens the dialog anywhere; arrows move through hits; Enter ope
   const first = await selected(page).getAttribute("data-item");
   await expect(page.getByTestId("search-preview-caption")).toContainText("of “fingerprint”");
   await expect.poll(async () => (await painted(page, ["cf-search-current"]))["cf-search-current"]).toEqual([expect.stringMatching(/^fingerprint$/i)]);
-  await shot(page, "search-results");
 
   // Another hit than the first, so landing on it is not landing at the thread's first match.
   await page.keyboard.press("ArrowDown");
@@ -83,7 +76,6 @@ test("cmd+shift+f opens the dialog anywhere; arrows move through hits; Enter ope
     .toEqual({ item: second, onScreen: true });
   // The dialog's paint is gone.
   expect(await painted(page, ["cf-search", "cf-search-current"])).toEqual({ "cf-search": [], "cf-search-current": [] });
-  await shot(page, "search-landed");
 });
 
 /** Whether the selected row lies inside the list's visible box. */
@@ -113,7 +105,6 @@ test("a long list keeps the selected row on screen, past the fold and when it wr
   await expect(selected(page)).toHaveAttribute("data-kind", "hit");
   await expect.poll(() => selectedOnScreen(page)).toBe(true);
   expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-  await shot(page, "search-long-bottom");
 
   // Down from the last row wraps to the first, at the top.
   await page.keyboard.press("ArrowDown");

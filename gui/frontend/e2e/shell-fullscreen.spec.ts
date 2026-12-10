@@ -7,7 +7,7 @@ import { appPath, CF, invocations, mockUrl, openStreams, resetMock, threadsOpenA
  * keymap, one pane over the whole grid with the others unmounted, the composer's expand, send,
  * drag and its reset when full screen ends. The state rules (keys inert, a tab switch keeping it,
  * which tabs float a composer, the draft) are vitest's (shell/fullscreen.test.ts,
- * components/shell/FloatingComposer.test.tsx). Set SHOTS=<dir> for the PR's screenshots.
+ * components/shell/FloatingComposer.test.tsx).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -225,21 +225,3 @@ test("the chip drags the composer, collapsed or expanded, without toggling; a cl
   await page.getByTestId("floating-composer-pill").click();
   expect(await spot(page)).toEqual(start);
 });
-
-/** SHOTS=<dir>: full screen on a diff with the composer as a pill and expanded, dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell full screen screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const suffix = scheme === "light" ? "-light" : "";
-    await page.emulateMedia({ colorScheme: scheme });
-    await fullscreenDiff(page);
-    await expect(page.getByTestId("floating-composer-pill")).toBeVisible();
-    await page.mouse.move(700, 120);
-    await page.screenshot({ path: `${shots ?? ""}/shell-fullscreen-pill${suffix}.png` });
-    await page.getByTestId("floating-composer-pill").click();
-    await page.keyboard.type("The added line in .pr1853.diff should not be there. Drop it, keep the rest of the hunk, and rerun the diff tests.");
-    await page.mouse.move(700, 120);
-    await page.screenshot({ path: `${shots ?? ""}/shell-fullscreen-composer${suffix}.png` });
-  });
-}

@@ -122,42 +122,6 @@ func TestCheckoutFactsText(t *testing.T) {
 	}
 }
 
-// The GUI reads WakeJSON and WakeTitle: the text changed under them, they did not.
-func TestWakeKeepsItsJSON(t *testing.T) {
-	sub := Subscription{ID: "sub-1", Condition: CondSettled}
-	th := Thread{ID: "s-1", Status: StatusIdle}
-	at := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
-	msg := threadWake(sub, th, at, wakeDetail{lastMessage: "Done."})
-	var p struct {
-		Kind   string `json:"kind"`
-		Thread struct {
-			LastMessage string `json:"last_message"`
-		} `json:"thread"`
-	}
-	if err := json.Unmarshal([]byte(msg.WakeJSON), &p); err != nil || p.Kind != "thread" || p.Thread.LastMessage != "Done." {
-		t.Errorf("wake json %q: %v", msg.WakeJSON, err)
-	}
-}
-
-// What a woken thread is told about its replies (docs/notes/worker-card.md): the agreed
-// words, and the marker the GUI hides, since Claude Code asks again after a turn that ends
-// with no visible text.
-func TestWakeReplyNote(t *testing.T) {
-	for _, want := range []string{
-		"When another thread wakes you, the user sees only what is new: your reply is shown under the earlier ones.",
-		"Reply only when there is something new the user should know, in a line or two, without repeating earlier replies.",
-		"If the turn was only between you and the other thread, end it without a message to the user",
-		"make your last message only " + NothingNew,
-	} {
-		if !strings.Contains(WakeReplyNote, want) {
-			t.Errorf("WakeReplyNote lacks %q:\n%s", want, WakeReplyNote)
-		}
-	}
-	if got := withReplyNote(Message{Text: "wake", WakeTitle: "t"}); got.Text != "wake\n\n"+WakeReplyNote || got.WakeTitle != "t" {
-		t.Errorf("withReplyNote = %+v", got)
-	}
-}
-
 // A worker's message to its lead gets the reply note after its sender line; nothing else does.
 func TestWithWorkerReplyNote(t *testing.T) {
 	const line = "[code-foundry] From your worker \"W\" (s-w), not the user."

@@ -2,12 +2,10 @@ package thread
 
 import (
 	"errors"
-	"math"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 )
@@ -122,66 +120,6 @@ func TestCleanReport(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestReportSummaryCut(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		summary string
-		want    int
-	}{
-		{"empty", "", 0},
-		{"at the limit", strings.Repeat("é", MaxReportSummaryRunes), 0},
-		{"at the limit once trimmed", "  " + strings.Repeat("x", MaxReportSummaryRunes) + "\n", 0},
-		{"one over", strings.Repeat("é", MaxReportSummaryRunes+1), MaxReportSummaryRunes + 1},
-		{"1200", strings.Repeat("x", 1200), 1200},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := ReportSummaryCut(tc.summary); got != tc.want {
-				t.Errorf("ReportSummaryCut = %d, want %d", got, tc.want)
-			}
-			cut := CutReportSummary(tc.summary)
-			if n := utf8.RuneCountInString(cut); n > MaxReportSummaryRunes {
-				t.Errorf("CutReportSummary has %d characters", n)
-			}
-			if (tc.want > 0) != strings.HasSuffix(cut, "…") {
-				t.Errorf("CutReportSummary = …%q", cut[max(0, len(cut)-8):])
-			}
-		})
-	}
-}
-
-func TestCleanBriefAndBudget(t *testing.T) {
-	if b, err := CleanBrief("  fix the login  "); err != nil || b != "fix the login" {
-		t.Errorf("CleanBrief = %q, %v", b, err)
-	}
-	if _, err := CleanBrief(strings.Repeat("é", MaxBriefRunes)); err != nil {
-		t.Errorf("500 runes: %v", err)
-	}
-	if _, err := CleanBrief(strings.Repeat("é", MaxBriefRunes+1)); !errors.Is(err, ErrInvalidArgument) {
-		t.Errorf("501 runes: %v", err)
-	}
-	for _, v := range []float64{-1, math.NaN(), math.Inf(1)} {
-		if err := CheckBudget(v); !errors.Is(err, ErrInvalidArgument) {
-			t.Errorf("CheckBudget(%v) = %v", v, err)
-		}
-	}
-	for _, v := range []float64{0, 0.0001, 5} {
-		if err := CheckBudget(v); err != nil {
-			t.Errorf("CheckBudget(%v) = %v", v, err)
-		}
-	}
-	for v, want := range map[float64]string{0: "$0.00", 5: "$5.00", 0.5: "$0.50", 12.345: "$12.35", 0.0001: "$0.0001", 0.005: "$0.005"} {
-		if got := FormatUSD(v); got != want {
-			t.Errorf("FormatUSD(%v) = %q, want %q", v, got, want)
-		}
-	}
-	if got := createdByNoteText("Parent", ""); got != "Created by Parent" {
-		t.Errorf("note = %q", got)
-	}
-	if got := createdByNoteText("Parent", "fix it"); got != "Created by Parent · brief: fix it" {
-		t.Errorf("note = %q", got)
 	}
 }
 

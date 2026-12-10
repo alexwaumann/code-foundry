@@ -6,8 +6,7 @@ import { appPath, CF, invocations, mockUrl, openStreams, resetMock, threadsOpenA
  * fullscreen.md), what only a browser shows: the window shrinking folds panes to rails in order and
  * growing unfolds them, the stored layout untouched; a folded pane holds no stream; a click on a
  * rail's icon unfolds it; a tab dropped on a rail. Which panes fold for a size, the selected mark,
- * the dots and the tooltips are vitest's (components/shell/PaneGrid.rails.test.tsx). Set SHOTS=<dir>
- * for the PR's screenshots (WebKit, dark and light).
+ * the dots and the tooltips are vitest's (components/shell/PaneGrid.rails.test.tsx).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -165,21 +164,3 @@ test("a tab dropped on a rail joins that pane, and the highlight is where the op
   const box = await landed.boundingBox();
   expect([box?.x, box?.y, box?.width, box?.height].map((v) => Math.round(v ?? -1))).toEqual([preview.x, preview.y, preview.width, preview.height].map(Math.round));
 });
-
-/** SHOTS=<dir>: a small window with two rails (the selected icons marked, an attention dot), dark and light. */
-for (const scheme of ["dark", "light"] as const) {
-  test(`shell rails screenshots (${scheme})`, async ({ page }, info) => {
-    const shots = process.env.SHOTS;
-    test.skip(!shots || info.project.name !== "webkit", "SHOTS=<dir> with WebKit only");
-    const suffix = scheme === "light" ? "-light" : "";
-    await page.emulateMedia({ colorScheme: scheme });
-    // s-2 waits on a permission in the mock: its icon in the right rail has the attention dot.
-    await seed({ ...ROW, kids: [ROW.kids[0] as Node, ROW.kids[1] as Node, pane("p-r", [diff("s-1"), file("s-1", "README.md"), thread("s-2")], "t-file-README.md")] }, "p-m");
-    await openShell(page, 1100, 720);
-    await gridWidth(page, 640);
-    await expect.poll(() => rails(page)).toEqual(["p-l", "p-r"]);
-    await expect(page.getByTestId("thread-pane")).toBeVisible();
-    await page.mouse.move(700, 700);
-    await page.screenshot({ path: `${shots ?? ""}/shell-rails${suffix}.png` });
-  });
-}

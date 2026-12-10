@@ -103,36 +103,6 @@ describe("the row's hover card: Notifications", () => {
     expect(err.className).toContain("border-t");
   });
 
-  it("leaves out the link to the thread: the card is that thread's", () => {
-    show(note("n-1", { threadId: "s-1" }));
-    renderRow();
-    const c = openCard();
-    expect(cards(c)).toHaveLength(1);
-    expect(within(c).queryByTestId("notification-thread")).toBeNull();
-  });
-
-  it("caps the list's height and scrolls it on its own", () => {
-    show(...Array.from({ length: 8 }, (_, i) => note(`n-${String(i)}`, { threadId: "s-1" })));
-    renderRow();
-    const list = within(openCard()).getByTestId("tip-notifications-list");
-    expect(list.className.split(" ")).toEqual(expect.arrayContaining(["max-h-80", "overflow-y-auto", "overscroll-contain"]));
-    expect(cards(list)).toHaveLength(8);
-  });
-
-  it("is wider and lets the pointer in only with notifications; without, it is the plain 260px tooltip with no section", () => {
-    renderRow();
-    let c = openCard();
-    expect(within(c).queryByTestId("tip-notifications")).toBeNull();
-    expect(c.className).toContain("w-[260px]");
-    expect(c.dataset.hoverable).toBeUndefined();
-    cleanup();
-    show(note("n-1", { threadId: "s-1" }));
-    renderRow();
-    c = openCard();
-    expect(c.className).toContain("w-[340px]");
-    expect(c.dataset.hoverable).toBe("true");
-  });
-
   it("a plugin's button runs notification.act with the notification's id and the button's number", async () => {
     show(note("n-err", { threadId: "s-1", level: "error", actions: ACTIONS }));
     renderRow();

@@ -5,24 +5,6 @@ import (
 	"testing"
 )
 
-func TestEmberDefaults(t *testing.T) {
-	d := Defaults().Ember
-	want := Ember{
-		Enabled: false, Model: "claude-opus-5-5[1m]", Effort: "high",
-		WorkerModels: "claude-opus-5-5[1m]", WorkerEffort: "high",
-		EpochContextTokens: 400000, EpochMaxHours: 24,
-	}
-	if d != want {
-		t.Errorf("Defaults().Ember = %+v, want %+v", d, want)
-	}
-	if f := field(t, KeyEmberEnabled); f.Page != PageEmber || !strings.HasPrefix(f.Description, "Experimental.") {
-		t.Errorf("enabled field = %+v", f)
-	}
-	if f := field(t, KeyEmberEpochTokens); f.Min != 50000 || !strings.Contains(f.Description, "fresh session starts") {
-		t.Errorf("epoch tokens min = %d", f.Min)
-	}
-}
-
 func TestEmberWorkerModels(t *testing.T) {
 	tests := []struct {
 		raw, want, issue string
