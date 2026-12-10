@@ -1022,7 +1022,7 @@ export const commands: AreaCommands = (w) => {
         const before = w.thread(a.id ?? "");
         const ws = before.workspaceId ? `${w.workspaces.get(before.workspaceId)?.name ?? before.workspaceId} (${before.workspaceId})` : "";
         const s = msg(w, B.addProject(w, a.id ?? "", a.project ?? ""));
-        return out(result(`added ${a.project ?? ""} to thread ${threadLabel(s)} (${String(s.projectIds.length)} projects)${setChangeNote(ws, s)}`, json(s)));
+        return out(result(`added ${a.project ?? ""} to thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`})${setChangeNote(ws, s)}`, json(s)));
       },
     }),
     verb("thread.project.remove", {
@@ -1033,7 +1033,7 @@ export const commands: AreaCommands = (w) => {
         const before = w.thread(a.id ?? "");
         const ws = before.workspaceId ? `${w.workspaces.get(before.workspaceId)?.name ?? before.workspaceId} (${before.workspaceId})` : "";
         const s = msg(w, B.removeProject(w, a.id ?? "", a.project ?? ""));
-        return out(result(`removed ${a.project ?? ""} from thread ${threadLabel(s)} (${String(s.projectIds.length)} projects); its checkout stays on disk${setChangeNote(ws, s)}`, json(s)));
+        return out(result(`removed ${a.project ?? ""} from thread ${threadLabel(s)} (${s.projectIds.length === 1 ? "1 project" : `${String(s.projectIds.length)} projects`}); its checkout stays on disk${setChangeNote(ws, s)}`, json(s)));
       },
     }),
     verb("thread.workspace", {
@@ -1080,8 +1080,10 @@ export const commands: AreaCommands = (w) => {
       },
     }),
     verb("thread.checkouts", {
-      run: (_c, a) => {
-        const m = create(ThreadCheckoutsResponseSchema, B.checkouts(w, a.id ?? "", a.cwd ?? ""));
+      run: (c, a) => {
+        // No id and no cwd: the active thread (the palette's, or a thread's own CLI).
+        const id = (a.id ?? "").trim() || (a.cwd ? "" : (c?.activeThreadId ?? ""));
+        const m = create(ThreadCheckoutsResponseSchema, B.checkouts(w, id, a.cwd ?? ""));
         return out(result(formatCheckouts(m), toJsonString(ThreadCheckoutsResponseSchema, m)));
       },
     }),
