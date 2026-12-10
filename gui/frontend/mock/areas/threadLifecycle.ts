@@ -310,7 +310,6 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
   const placementArgs = new Set(["project", "worktree", "workspace", "projects", "like", "no-project", "new-worktree", "new-branch", "base", "branch", "created-by"]);
   const args: Args = Object.fromEntries(Object.entries(ask.rest).filter(([k]) => !placementArgs.has(k)));
   if (by) args["created-by"] = by;
-  let dropped = false;
   const projectOfPath = (path: string) => [...w.projects.values()].find((p) => p.worktrees.some((x) => x.path === path) || p.path === path)?.id ?? "";
   if (ask.noProject) {
     args["no-project"] = "true";
@@ -366,17 +365,16 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
     if (ask.worktree) args.worktree = ask.worktree;
     if (ask.newWorktree) {
       const ids = ask.projects.length > 0 ? ask.projects : project ? [project] : [];
-      const git = ids.some((id) => {
-        const p = w.projects.get(id) ?? [...w.projects.values()].find((x) => x.name === id);
-        return p?.git !== false;
-      });
-      if (ask.workspace && ids.length === 0) dropped = false;
-      else if (!git && ids.length > 0) dropped = true;
-      if (!dropped) {
-        args["new-worktree"] = "true";
-        if (ask.newWorktree.branch) args.branch = ask.newWorktree.branch;
-        if (ask.newWorktree.base) args.base = ask.newWorktree.base;
+      const listed = ids.map((id) => w.projects.get(id) ?? [...w.projects.values()].find((x) => x.name === id));
+      const git = listed.some((p) => p?.git !== false);
+      // planWorktrees: new worktrees asked for in projects without git are refused (only a copied thread's worktree mode is dropped).
+      if (!git && ids.length > 0) {
+        const plain = listed.find((p) => p?.id === project) ?? listed[0];
+        throw B.precondition(`${plain?.name ?? ""} is not a git repository; threads run in its current checkout`);
       }
+      args["new-worktree"] = "true";
+      if (ask.newWorktree.branch) args.branch = ask.newWorktree.branch;
+      if (ask.newWorktree.base) args.base = ask.newWorktree.base;
     }
   }
   checkNotify(w, ask.notify, ask.notifyGroup, by);
@@ -399,7 +397,7 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
   w.publishThread(s);
   // The creator's wake (setup_run.go): a subscription to the new thread, kept with its other wakes.
   if (ask.notify) notifyCreator(w, by, s.id, ask.notifyGroup, ask.notifyRepeat);
-  const facts = ask.backgroundSetup ? noFacts() : placedFacts(w, s, before, dropped);
+  const facts = ask.backgroundSetup ? noFacts() : placedFacts(w, s, before, false);
   const hints = !ask.backgroundSetup || s.worktreePath !== "" ? w.hintsFor(s) : [];
   return { s, reused: false, hints, facts, warnings: [] };
 }

@@ -3289,7 +3289,7 @@ export class World {
     s.onReady = [];
     // A steer Claude had not read yet never will be (closeUnfinished: Unsent).
     this.logs.dropQueued(id);
-    s.lastActivityAt = new Date();
+    // The runner's process end keeps the last activity it read (runner.go): an exit is none.
     this.publishThread(s);
   }
 
@@ -3859,6 +3859,26 @@ export class World {
     s.savedAt = null;
     this.clearWake(s);
     this.publishThread(s);
+    this.cleanLeftCheckouts(s);
+  }
+
+  /**
+   * The daemon's archive cleaner (internal/daemon/cleanup_archived.go, project.ArchivedVerdict),
+   * after s was archived or removed: each worktree-mode checkout of s the app made, on a branch,
+   * clean, with no operation in progress and nothing else holding it (cleanupHold), is removed.
+   * Never its branch, which stays a local branch.
+   */
+  cleanLeftCheckouts(s: MockThread): void {
+    for (const c of this.checkoutsOf(s)) {
+      if (!c.worktreeMode || c.missing || !c.path) continue;
+      const project = this.projects.get(c.projectId);
+      const w = project?.worktrees.find((x) => x.path === c.path);
+      if (!project || !w || w.isMain || !managed(w) || w.status.operation || w.detached || !w.branch || w.status.error) continue;
+      const st = w.status;
+      if (st.dirty || st.staged + st.modified + st.untracked + (st.conflicted ?? 0) > 0 || this.cleanupHold(w.path)) continue;
+      this.dropWorktree(w.path);
+      project.branches = [...new Set([...(project.branches ?? []), w.branch])];
+    }
   }
 
   /** The daemon's clearSnoozeEnded: a woken thread's "snooze ended" becomes idle "at prompt"; whether it did. */
@@ -4748,7 +4768,7 @@ export class World {
       steps = placed.steps;
     } else {
       path ||= project.worktrees.find((w) => w.isMain)?.path ?? project.path;
-      if (!project.worktrees.some((w) => w.path === path)) throw new CommandError("invalid", `worktree ${path} is not in ${project.name}`);
+      if (!project.worktrees.some((w) => w.path === path)) throw new CommandError("unavailable", `failed precondition: ${path} is not a worktree of project ${project.id}`);
       await settle(150);
       if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
     }
@@ -5123,7 +5143,9 @@ export class World {
   // ---- Project API -----------------------------------------------------------------
 
   worktreeMsg(projectId: string, w: MockWorktree): WorktreeInit {
-    return { projectId, path: w.path, branch: w.branch, head: w.head, detached: w.detached ?? false, isMain: w.isMain, mergedClean: mergedClean(w), managed: managed(w), landed: landed(w), cleanupReason: cleanupJudge(w).reason, status: { ...w.status, refreshedAt: timestampFromDate(new Date()) } };
+    return { projectId, path: w.path, branch: w.branch, head: w.head, detached: w.detached ?? false, isMain: w.isMain, mergedClean: mergedClean(w), managed: managed(w), landed: landed(w), cleanupReason: cleanupJudge(w).reason,
+      // A folder without git is never read by git status: its status stays empty, without a refresh time.
+      status: this.projects.get(projectId)?.git === false ? {} : { ...w.status, refreshedAt: timestampFromDate(new Date()) } };
   }
 
   projectMsg(r: MockProject): ProjectInit {
@@ -5214,7 +5236,8 @@ export class World {
     let id = `repo-${name.toLowerCase()}`;
     for (let n = 2; this.projects.has(id); n++) id = `repo-${name.toLowerCase()}-${String(n)}`;
     const project: MockProject = folder.git
-      ? { id, path: folder.path, name, defaultBranch: "main", githubSlug: "", remotes: [], worktrees: [{ path: folder.path, branch: "main", head: "deadbeef", isMain: true, status: clean() }] }
+      ? // No remote: no upstream and no base ref (the daemon's BaseRef wants origin's default branch).
+        { id, path: folder.path, name, defaultBranch: "main", githubSlug: "", remotes: [], worktrees: [{ path: folder.path, branch: "main", head: "deadbeef", isMain: true, status: clean({ upstream: "", baseRef: "" }) }] }
       : {
           id,
           path: folder.path,

@@ -79,7 +79,7 @@ class UncommittedError extends CommandError {
 }
 
 /** Store.CreateWorktree. */
-function createWorktree(world: World, o: { projectId: string; branch: string; base: string }): { project: MockProject; w: MockWorktree } {
+function createWorktree(world: World, o: { projectId: string; branch: string; base: string; fromOrigin?: string }): { project: MockProject; w: MockWorktree } {
   const project = projectOf(world, o.projectId);
   requireGit(project);
   if (o.branch === "") throw new CommandError("invalid", "invalid argument: branch is required");
@@ -89,6 +89,14 @@ function createWorktree(world: World, o: { projectId: string; branch: string; ba
   const on = project.worktrees.find((w) => w.branch === o.branch && !w.detached);
   if (on) {
     throw new CommandError("unavailable", `failed precondition: git worktree add ${path} ${o.branch} (in ${project.path}): exit 128: Preparing worktree (checking out '${o.branch}')\nfatal: '${o.branch}' is already used by worktree at '${on.path}'`);
+  }
+  // A new branch starts at the base's start point, which a ref must name (git worktree add -b fails otherwise).
+  const refs = world.listRefs(project.id).refs;
+  if (!(project.branches ?? []).includes(o.branch) && !(o.base === "" && refs.includes(`origin/${o.branch}`))) {
+    const at = world.startPoint(project, o.base, world.baseFromOrigin(o.fromOrigin));
+    const ref = at.start.startsWith("origin/") ? at.start.slice("origin/".length) : at.start;
+    const known = project.worktrees.some((w) => w.branch === ref || (at.start.length >= 4 && w.head.startsWith(at.start.toLowerCase()))) || (project.branches ?? []).includes(at.start) || refs.includes(at.start);
+    if (!known) throw new CommandError("unavailable", `failed precondition: git worktree add --no-track -b ${o.branch} ${path} ${at.start} (in ${project.path}): exit 128: fatal: invalid reference: ${at.start}`);
   }
   // Its status compares with origin's default branch; a repository without origin has none.
   const w = world.addWorktree(project, o.branch, project.remotes.includes("origin") ? `origin/${project.defaultBranch}` : "");
@@ -375,7 +383,7 @@ function projectCommands(world: World): CommandEntry[] {
       when: git,
       whyUnavailable: (ctx) => whyNotGit(world, ctx),
       run: (_ctx, a) => {
-        const { project, w } = createWorktree(world, { projectId: a.project ?? "", branch: a.branch ?? "", base: a.base ?? "" });
+        const { project, w } = createWorktree(world, { projectId: a.project ?? "", branch: a.branch ?? "", base: a.base ?? "", fromOrigin: a["base-from-origin"] });
         return Promise.resolve({ message: `created worktree ${w.path} on ${w.branch}`, resultJson: worktreeJson(world, project.id, w) });
       },
     }),
