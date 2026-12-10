@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { observeElementOffset, useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { ArrowDown } from "lucide-react";
 import { buildRows, buildTurns, decodeTimelineKey, foldingTurn, rowTurns, type TimelineRow } from "@/lib/threadTimeline";
-import { deferTurnFolds, foldDeferredTurns, getThreadItems, setTurnFolded, structOf, useDeferredTurns, useSetupShown, useTimelineKeys, useTurnFolds, watchTurnEnds } from "@/stores/thread";
+import { deferTurnFolds, foldDeferredTurns, getThreadItems, setTurnFolded, structOf, useDeferredTurns, useSetupShown, useThreadLoaded, useTimelineKeys, useTurnFolds, watchTurnEnds } from "@/stores/thread";
 import { setupRowPhase } from "@/lib/threadSetup";
 import { registerTimeline } from "@/stores/cite";
 import { useThreadsStore } from "@/stores/threads";
@@ -87,8 +87,16 @@ function estimate(r: { type: string; later?: string; lines?: readonly unknown[];
   }
 }
 
-/** The timeline's rows from the items' structure (lib/threadTimeline); text deltas do not rebuild it. */
+const NO_ROWS: TimelineRow[] = [];
+
+/**
+ * The timeline's rows from the items' structure (lib/threadTimeline); text deltas do not rebuild it.
+ * None before the thread's log arrives (its Watch's snapshot): the rows the thread's summary
+ * alone gives (its setup's, a live header) would show without the messages above them, which
+ * then arrive and push them down under the reader's pointer.
+ */
 function useRows(threadId: string, working: boolean, strips: boolean): TimelineRow[] {
+  const loaded = useThreadLoaded(threadId);
   const keys = useTimelineKeys(threadId);
   const folds = useTurnFolds(threadId);
   const deferred = useDeferredTurns(threadId);
@@ -99,7 +107,8 @@ function useRows(threadId: string, working: boolean, strips: boolean): TimelineR
   const turns = useMemo(() => buildTurns(keys.map(decodeTimelineKey)), [keys]);
   const rows = useMemo(() => buildRows(turns, { fold: (k) => folds[k], deferred: (e) => deferred[e] === true, working, strips, setup }), [turns, folds, deferred, working, strips, setup]);
   // The turns this thread's workers started read as one card per run (docs/notes/worker-card.md).
-  return useMemo(() => workerRuns(rows, { self: threadId, creator, workers, fold: (k) => folds[k] }), [rows, threadId, creator, workers, folds]);
+  const all = useMemo(() => workerRuns(rows, { self: threadId, creator, workers, fold: (k) => folds[k] }), [rows, threadId, creator, workers, folds]);
+  return loaded ? all : NO_ROWS;
 }
 
 /**
