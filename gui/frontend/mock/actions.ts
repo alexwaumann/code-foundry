@@ -16,6 +16,7 @@
  *   a-install00000  Install deps  configure  pnpm install      terminal, on worktree create, exits 0 after ~1.2 s
  *   a-debug0000000  Debug daemon  debug      make dev          terminal, runs until stopped
  * pnpm dev listens on 5173 once Vite says so, and a run's end clears its ports, as the daemon's probe does (docs/notes/action-run-ports.md).
+ * echo, true, false, exit N and sleep N (joined by ;, && or ||) print and end as sh runs them.
  * Any other command prints two lines and exits after ~1.2 s with the code in "exit N"
  * (else 0); one containing "sleep infinity" or the word "dev" runs until stopped.
  * Store refusals read like internal/store/action's: the sentinel first ("failed
@@ -252,10 +253,47 @@ const SCRIPTS: { match: (cmd: string) => boolean; script: (cwd: string) => Scrip
   },
 ];
 
+/**
+ * A command line of commands whose effect is known (echo, true, false, exit N, sleep N; plain
+ * words and quotes, joined by ;, && and ||): what sh prints and how it ends. Anything else is
+ * undefined (the mock cannot know it).
+ */
+function simpleScript(command: string): Script | undefined {
+  if (/[$`\\*?<>|(){}~[\]#!]/.test(command.replace(/\|\||&&/g, ""))) return undefined;
+  const parts = command.trim().split(/\s*(;|&&|\|\|)\s*/);
+  const steps: Script["steps"] = [];
+  let at = 0;
+  let code = 0;
+  for (let i = 0; i < parts.length; i += 2) {
+    const op = i === 0 ? ";" : parts[i - 1];
+    const words = (parts[i] ?? "").match(/(?:'[^']*'|"[^"]*"|[^\s'"]+)+/g)?.map((w) => w.replace(/'([^']*)'|"([^"]*)"/g, "$1$2")) ?? [];
+    if (words.length === 0) {
+      if (i === parts.length - 1 && i > 0 && op === ";") break;
+      return undefined;
+    }
+    if ((op === "&&" && code !== 0) || (op === "||" && code === 0)) continue;
+    const [name, ...rest] = words;
+    if (name === "echo") {
+      if (rest[0]?.startsWith("-")) return undefined;
+      steps.push({ at, text: `${rest.join(" ")}\n` });
+      code = 0;
+    } else if (name === "true" || name === ":") code = 0;
+    else if (name === "false") code = 1;
+    else if (name === "exit" && rest.length <= 1 && /^\d*$/.test(rest[0] ?? "")) return { steps, exit: { at, code: rest[0] ? Number(rest[0]) % 256 : code } };
+    else if (name === "sleep" && rest.length === 1 && /^\d+(\.\d+)?$/.test(rest[0] ?? "")) {
+      at += Number(rest[0]) * 1000;
+      code = 0;
+    } else return undefined;
+  }
+  return { steps, exit: { at, code } };
+}
+
 /** The script a command plays (see the header). */
 export function scriptFor(command: string, cwd: string): Script {
   const known = SCRIPTS.find((s) => s.match(command));
   if (known) return known.script(cwd);
+  const simple = simpleScript(command);
+  if (simple) return simple;
   if (/sleep infinity|\bdev\b/.test(command)) return { steps: lines(150, 0, [`${D}[mock] running until stopped${X}`]), exit: null };
   const code = Number(/exit (\d+)/.exec(command)?.[1] ?? "0");
   return { steps: lines(150, 400, ["[mock] this command has no script", `[mock] exiting with code ${String(code)}`]), exit: { at: 1200, code } };
