@@ -309,6 +309,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
@@ -384,12 +385,34 @@ const mockFiles = new MockFiles((path) => {
     }
     return undefined;
   }
-  return { projectId: d.projectId ?? "", baseRef: d.baseRef, files: (d.files ?? []).map((f) => ({ path: f.path ?? "", status: f.status ?? "", oldPath: f.oldPath, binary: f.binary, uncommitted: f.uncommitted })) };
+  return { projectId: d.projectId ?? "", baseRef: d.baseRef, files: (d.files ?? []).map((f) => ({ path: f.path ?? "", status: f.status ?? "", oldPath: f.oldPath, binary: f.binary, uncommitted: f.uncommitted, added: f.added, deleted: f.deleted })) };
 });
 world.files = mockFiles;
 // A preview's scope is the deepest registered checkout holding the file; folders are the mock tree's too.
 mockFiles.checkouts = () => [...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]);
 mockFiles.folderAt = (abs) => folderExists(abs);
+// A file written on the mock's disk changes its worktree as git status and diff see it: the
+// detail's row for it, and the status counts by what the row was before (the store's refresh).
+mockFiles.onWorktreeChange = (path, rel, before, after) => {
+  const project = [...world.projects.values()].find((r) => r.git !== false && r.worktrees.some((w) => w.path === path));
+  const w = project?.worktrees.find((x) => x.path === path);
+  if (!project || !w) return;
+  const computedAt = timestampFromDate(new Date());
+  const d = world.gh.details.get(path) ?? { projectId: project.id, path, baseRef: "", mergeBase: "", head: w.head, files: [], filesTruncated: false, error: "" };
+  const files = (d.files ?? []).filter((f) => f.path !== rel).map((f) => ({ path: f.path ?? "", oldPath: f.oldPath ?? "", status: f.status ?? "", added: f.added ?? 0, deleted: f.deleted ?? 0, binary: f.binary ?? false, uncommitted: f.uncommitted ?? false }));
+  if (after) files.push({ oldPath: "", added: 0, deleted: 0, binary: false, uncommitted: false, ...after });
+  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  world.gh.details.set(path, { projectId: d.projectId, path, baseRef: d.baseRef, mergeBase: d.mergeBase, head: d.head, filesTruncated: d.filesTruncated, error: d.error, files, computedAt });
+  const kind = (f: typeof before) => (!f?.uncommitted ? "" : f.status === "?" ? "untracked" : "modified");
+  const moved = (k: string) => Number(kind(after) === k) - Number(kind(before) === k);
+  const modified = Math.max(0, w.status.modified + moved("modified"));
+  const untracked = Math.max(0, w.status.untracked + moved("untracked"));
+  if (modified !== w.status.modified || untracked !== w.status.untracked) {
+    w.status = { ...w.status, modified, untracked, dirty: modified + untracked + w.status.staged + (w.status.conflicted ?? 0) > 0 };
+    world.projectEvents.publish({ event: { case: "worktreeUpdated", value: world.worktreeMsg(project.id, w) } });
+  }
+  world.projectEvents.publish({ event: { case: "worktreeDetailUpdated", value: { projectId: project.id, path, computedAt } } });
+};
 setFileAt((abs) => mockFiles.kindAt(abs) === "file");
 world.readFile = (baseDir, path) => mockFiles.readFile(baseDir, path, 1n);
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
