@@ -4,6 +4,8 @@
  * worktree.reveal and view.open.url, as internal/api/gitops.go, internal/store/gitops and
  * internal/command/commands_gitops.go. Ops run on the mock's op engine (mock/gitops.ts).
  */
+import { statSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { toJsonString } from "@bufbuild/protobuf";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
@@ -225,15 +227,134 @@ export function openEditorOp(world: World, path: string, file: string, line: num
       () => ({ summary: `open -b ${app.bundleId} ${p}: exit 1: LSOpenURLsWithRole() failed with error -10810`, output: `$ open -b ${app.bundleId} ${p}\n` }),
     );
   }
-  const what = base(f || t.path);
-  const argv = f ? (line > 0 ? `cursor -g ${f}:${String(line)}` : `cursor ${f}`) : `cursor ${t.path}`;
+  const template = editorTemplate(world);
+  let what = base(t.path);
+  let argv: string[];
+  if (f) {
+    argv = editorArgs(template, f, line);
+    what = base(f);
+  } else argv = withPath(template, t.path);
+  const cmd = [displayName(argv[0] ?? ""), ...argv.slice(1).map(quoteArg)].join(" ");
+  const name = argv.length >= 3 && base(argv[0] ?? "") === "open" && argv[1] === "-a" ? base(argv[2] ?? "").replace(/\.app$/, "") : base(argv[0] ?? "");
+  // The process does not start when its program is not there: the op fails with exec's error.
+  const missing = execError(argv[0] ?? "");
+  if (missing) world.gitops.failNext.add(GitOpKind.OPEN_EDITOR);
   return world.gitops.submit(
     GitOpKind.OPEN_EDITOR,
     `Open ${what} in editor`,
     t,
-    () => ({ summary: `opened ${what} in cursor`, output: `$ ${argv}\n` }),
-    () => ({ summary: `${argv}: exit 1`, output: `$ ${argv}\n` }),
+    () => ({ summary: `opened ${what} in ${name}`, output: `$ ${cmd}\n` }),
+    () => (missing ? { summary: `${displayName(argv[0] ?? "")}: ${missing}`, output: `$ ${cmd}\n${missing}\n` } : { summary: `${cmd}: exit 1`, output: `$ ${cmd}\n` }),
   );
+}
+
+/** quoteArg (gitops Cmd.String): single-quoted when empty or holding a shell metacharacter. */
+function quoteArg(a: string): string {
+  return a !== "" && !/[ \t\n'"\\$`!*?[\]{}()<>|&;#~]/.test(a) ? a : `'${a.replaceAll("'", "'\\''")}'`;
+}
+
+/** displayName (gitops Cmd.String): a program's base name unless its path has a space. */
+function displayName(name: string): string {
+  const i = name.lastIndexOf("/");
+  return i >= 0 && !name.includes(" ") ? name.slice(i + 1) : quoteArg(name);
+}
+
+/** Why exec cannot start the program ("" when it can): the editor CLIs below, /usr/bin/open, else the host's files and PATH. */
+function execError(name: string): string {
+  const runnable = (p: string) => {
+    try {
+      const st = statSync(p);
+      return st.isFile() && (st.mode & 0o111) !== 0;
+    } catch {
+      return false;
+    }
+  };
+  if (name.includes("/")) return name === "/usr/bin/open" || Object.values(EDITOR_BINS).includes(name) || runnable(name) ? "" : `fork/exec ${name}: no such file or directory`;
+  if (EDITOR_BINS[name] || (process.env.PATH ?? "").split(delimiter).some((d) => runnable(join(d || ".", name)))) return "";
+  return `exec: ${goQuote(name)}: executable file not found in $PATH`;
+}
+
+/** The editor CLIs on the mock daemon's PATH (fixture data): Cursor's. */
+const EDITOR_BINS: Readonly<Record<string, string>> = { cursor: "/usr/local/bin/cursor" };
+/** detectOrder. */
+const DETECT_ORDER = ["cursor", "code", "zed", "subl", "windsurf"];
+/** editorLines: how an editor's CLI takes a line (goto: -g file:line). */
+const EDITOR_LINES: Readonly<Record<string, "goto" | "colon">> = { code: "goto", "code-insiders": "goto", cursor: "goto", windsurf: "goto", zed: "colon", subl: "colon" };
+
+/** splitWords: words as a POSIX shell splits them, without expansion. */
+function splitWords(s: string): string[] {
+  const words: string[] = [];
+  let cur = "";
+  let inWord = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === " " || c === "\t" || c === "\n") {
+      if (inWord) words.push(cur);
+      cur = "";
+      inWord = false;
+    } else if (c === "'") {
+      const j = s.indexOf("'", i + 1);
+      if (j < 0) throw new CommandError("invalid", "invalid argument: editor command: unterminated single quote");
+      cur += s.slice(i + 1, j);
+      i = j;
+      inWord = true;
+    } else if (c === '"') {
+      i++;
+      for (; i < s.length && s[i] !== '"'; i++) {
+        if (s[i] === "\\" && i + 1 < s.length && (s[i + 1] === '"' || s[i + 1] === "\\")) i++;
+        cur += s[i] ?? "";
+      }
+      if (i >= s.length) throw new CommandError("invalid", "invalid argument: editor command: unterminated double quote");
+      inWord = true;
+    } else if (c === "\\") {
+      if (i + 1 < s.length) cur += s[++i] ?? "";
+      inWord = true;
+    } else {
+      cur += c ?? "";
+      inWord = true;
+    }
+  }
+  if (inWord) words.push(cur);
+  return words;
+}
+
+/** withPath: {path} replaced in argv, or the path appended. */
+function withPath(argv: readonly string[], path: string): string[] {
+  const found = argv.some((a) => a.includes("{path}"));
+  const out = argv.map((a) => a.replaceAll("{path}", path));
+  return found ? out : [...out, path];
+}
+
+/** editorArgs: the file, at the line where the editor's CLI takes one. */
+function editorArgs(template: readonly string[], file: string, line: number): string[] {
+  const syntax = template.length > 0 && line > 0 ? EDITOR_LINES[base(template[0] ?? "")] : undefined;
+  if (!syntax) return withPath(template, file);
+  const target = `${file}:${String(line)}`;
+  const argv = withPath(template, target);
+  const i = argv.indexOf(target);
+  if (syntax === "goto" && i > 0) argv.splice(i, 0, "-g");
+  return argv;
+}
+
+/**
+ * resolveEditor's template, its path left for withPath: the editor command setting (a bare
+ * name looked up on PATH), else the first editor CLI on PATH, else the first installed
+ * editor app (open -a). The daemon's $VISUAL and $EDITOR are unset in the mock.
+ */
+function editorTemplate(world: World): string[] {
+  const configured = world.settings.value("gitops.editor_command");
+  if (configured.trim() !== "") {
+    const argv = splitWords(configured);
+    const bin = argv[0] ?? "";
+    if (!bin.includes("/") && EDITOR_BINS[bin]) argv[0] = EDITOR_BINS[bin];
+    return argv;
+  }
+  for (const name of DETECT_ORDER) {
+    const p = EDITOR_BINS[name];
+    if (p) return [p];
+  }
+  const app = EDITOR_APPS[0];
+  return app ? ["/usr/bin/open", "-a", app.path] : [];
 }
 
 function revealOp(world: World, path: string, file: string): Promise<GitOp> {

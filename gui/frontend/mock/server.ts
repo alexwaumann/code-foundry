@@ -128,7 +128,7 @@
  *                                                 does until the shell reads ^C)
  *   POST /__mock/terminal/new?delay=700&fail=reason   (terminal.new takes that long; its next run
  *                                                 fails with that reason; reset: at once, no failure)
- *   POST /__mock/terminal/facts?id=t-new-1[&liveCwd=/tmp][&foreground=make dev][&lastCommand=…]
+ *   POST /__mock/terminal/facts?id=t-0123456789ab[&liveCwd=/tmp][&foreground=make dev][&lastCommand=…]
  *                                                (what the process table says of a terminal: its
  *                                                 directory, its foreground job, its last command)
  *   POST /__mock/daemon/restart                   (every shell goes without a removed event and the
@@ -142,6 +142,8 @@
  *   POST /__mock/thread-new?delay=700            (how long thread.new takes to make a worktree)
  *   POST /__mock/thread-setup?state=failed       (where the next background thread.new stops: mock/setup.ts)
  *   POST /__mock/worktree/dirty?path=…&modified=2   (the worktree has modified files; 0: clean)
+ *   POST /__mock/worktree/commit?path=…           (`git add -A && git commit` there, made outside the app: what the disk
+ *        holds becomes HEAD's, a new head, ahead and base_ahead +1; 409 when there is nothing to commit)
  *   POST /__mock/leftovers?project=repo-cf[&clean=1]   ("Worktrees without threads": cf/perf-spike with 3 commits
  *                                                 not in origin/main, cf/old-copy with 4 uncommitted files (merged
  *                                                 otherwise), each with an archived thread, and exp/shaders made outside
@@ -201,6 +203,9 @@
  *   POST /__mock/compare/commits?count=800[&subject=N]   (that many more commits on every comparison's list, older than the rest;
  *        subject: N more characters on the newest commit's subject; reset: none)
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, or touch=1: only its time; reset restores the fixtures)
+ *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
+ *                                                 A plugin's folder is read by plugin.restart and plugin.reload: write its plugin.json
+ *                                                 (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
  *   POST /__mock/fs/link?path=…&real=…            (ReadFile says a link leads from the path to real)
  *   POST /__mock/fs/log?path=…&bytes=N            (a generated log, default ~/src/code-foundry/logs/big.log of 3 MiB: ReadFile's tail)
  *   GET  /media/<grant>/<name>                    (StreamFile's URL: the media file, Range requests answered; mock/media.ts)
@@ -319,7 +324,8 @@ import { FilesystemService } from "../src/gen/codefoundry/v1/filesystem_pb";
 import { PageService } from "../src/gen/codefoundry/v1/page_pb";
 import { CheckRollupState, GhService } from "../src/gen/codefoundry/v1/gh_pb";
 import { HealthService } from "../src/gen/codefoundry/v1/health_pb";
-import { ProjectService } from "../src/gen/codefoundry/v1/project_pb";
+import { randomBytes } from "node:crypto";
+import { FileOp, ProjectService } from "../src/gen/codefoundry/v1/project_pb";
 import { RemovedThreadSchema, ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { TerminalService, TerminalState, type AttachEventSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { ThreadService } from "../src/gen/codefoundry/v1/thread_pb";
@@ -353,11 +359,12 @@ import { withHeartbeats } from "./heartbeat";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
 import { areaService } from "./areas";
-import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setMockFiles, setWrittenUnder } from "./filesystem";
-import { listedAt, resetText, searchText, setMockText, setTextDelay } from "./textSearch";
+import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setGone, setMockFiles, setWrittenUnder, treeChildren } from "./filesystem";
+import { TreeWindows } from "./treeWindow";
+import { listedAt, listedChildren, resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
-import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting } from "./includeIgnored";
+import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting } from "./includeIgnored";
 import { createProject, listPublishOwners } from "./create";
 import { ghEvent } from "./github";
 import { retiredUsage } from "./usage";
@@ -391,10 +398,15 @@ const mockFiles = new MockFiles((path) => {
 });
 world.files = mockFiles;
 // A preview's scope is the deepest registered checkout holding the file; folders are the mock tree's too.
+mockFiles.notGit = (projectId, path) => {
+  const p = world.projects.get(projectId);
+  return p?.git === false && (p.path === path || p.worktrees.some((w) => w.path === path)) ? p.name : undefined;
+};
 mockFiles.checkouts = () => [...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]);
 mockFiles.folderAt = (abs) => folderExists(abs);
 // A file written on the mock's disk changes its worktree as git status and diff see it: the
 // detail's row for it, and the status counts by what the row was before (the store's refresh).
+// What a write changes is published when its tree window closes (mock/treeWindow.ts).
 mockFiles.onWorktreeChange = (path, rel, before, after) => {
   const project = [...world.projects.values()].find((r) => r.git !== false && r.worktrees.some((w) => w.path === path));
   const w = project?.worktrees.find((x) => x.path === path);
@@ -409,15 +421,55 @@ mockFiles.onWorktreeChange = (path, rel, before, after) => {
   const moved = (k: string) => Number(kind(after) === k) - Number(kind(before) === k);
   const modified = Math.max(0, w.status.modified + moved("modified"));
   const untracked = Math.max(0, w.status.untracked + moved("untracked"));
+  const tw = treeWindows.at(path);
   if (modified !== w.status.modified || untracked !== w.status.untracked) {
     w.status = { ...w.status, modified, untracked, dirty: modified + untracked + w.status.staged + (w.status.conflicted ?? 0) > 0 };
-    world.projectEvents.publish({ event: { case: "worktreeUpdated", value: world.worktreeMsg(project.id, w) } });
+    tw.status = true;
   }
-  world.projectEvents.publish({ event: { case: "worktreeDetailUpdated", value: { projectId: project.id, path, computedAt } } });
+  tw.detail = true;
+};
+mockFiles.onFileTouched = (worktree, rel, existed) => {
+  treeWindows.touch(worktree, rel, existed);
+};
+/** The worktrees with a live thread (daemon liveWorktrees): in a project, not archived, saved or snoozed. */
+function liveWorktree(path: string): boolean {
+  const now = Date.now();
+  return [...world.threads.values()].some((t) => t.projectId !== "" && t.worktreePath === path && t.archivedAt === null && t.savedAt === null && !(t.snoozedUntil !== null && t.snoozedUntil.getTime() > now));
+}
+/** A tree window closes: the paths that changed (live worktrees only), then the status, then the detail while watched. */
+const treeWindows = new TreeWindows((path, tw) => {
+  const project = [...world.projects.values()].find((r) => r.git !== false && r.worktrees.some((x) => x.path === path));
+  const w = project?.worktrees.find((x) => x.path === path);
+  if (!project || !w) return;
+  if (tw.files.size > 0 && liveWorktree(path)) {
+    const files: { path: string; op: FileOp }[] = [];
+    for (const [rel, existed] of tw.files) {
+      if (ignoredPath(project.id, rel)) continue; // git check-ignore
+      const exists = mockFiles.kindAt(`${path}/${rel}`) === "file";
+      if (exists) files.push({ path: rel, op: existed ? FileOp.MODIFIED : FileOp.CREATED });
+      else if (existed) files.push({ path: rel, op: FileOp.REMOVED });
+    }
+    files.sort((a, b) => byteOrder(a.path, b.path));
+    if (files.length > 0) {
+      world.projectEvents.publish({ event: { case: "worktreeFilesChanged", value: { projectId: project.id, path, files: files.slice(0, 500), truncated: files.length > 500 } } });
+    }
+  }
+  if (tw.status) world.projectEvents.publish({ event: { case: "worktreeUpdated", value: world.worktreeMsg(project.id, w) } });
+  if (tw.detail) world.gh.detailChanged(project.id, path, world.gh.details.get(path)?.computedAt ?? timestampFromDate(new Date()));
+});
+/** strings.Compare: by UTF-8 bytes. */
+const byteOrder = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+setGone((abs) => mockFiles.removed(abs));
+world.onWorktreeRemoved = (path) => {
+  treeWindows.drop(path);
+  mockFiles.removeTree(path);
+  world.gh.forgetDetail(path);
 };
 setFileAt((abs) => mockFiles.kindAt(abs) === "file");
 setWrittenUnder((checkout) => mockFiles.writtenUnder(checkout));
 mockFiles.listedAt = (abs) => listedAt(world.projects, abs, splitIncludeSetting(world.settings.value("files.include_ignored")));
+mockFiles.listedChildren = (abs) => listedChildren(world.projects, abs, splitIncludeSetting(world.settings.value("files.include_ignored")));
+mockFiles.treeChildren = (abs) => treeChildren(abs);
 world.readFile = (baseDir, path) => mockFiles.readFile(baseDir, path, 1n);
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
 world.pages.world = {
@@ -667,14 +719,10 @@ function routes(base: ConnectRouter): void {
       // Held (POST /__mock/attachments/hold): the upload waits until it is let go.
       const held = stageHold;
       if (held) await new Promise<void>((r) => held.push(r));
-      // StageAttachmentFile stats the path (after the absolute check): nothing there, or a folder, is refused.
-      const kind = req.path.startsWith("/") ? mockFiles.kindAt(req.path) : "file";
-      if (!kind) throw new ConnectError(`attachment ${JSON.stringify(req.path)} does not exist`, Code.NotFound);
-      if (kind === "dir") throw new ConnectError(`invalid argument: attachment ${JSON.stringify(req.path)} is a directory`, Code.InvalidArgument);
-      return guard(() => ({ path: req.path ? world.stageAttachmentPath(req.path, req.pages) : world.stageAttachment(req.name, req.mimeType, req.data, req.pages) }));
+      return guard(() => ({ path: req.path ? world.stageAttachmentPath(req.path, req.mimeType, req.pages) : world.stageAttachment(req.name, req.mimeType, req.data, req.pages) }));
     },
-    // The scripted thread's image (mock/thread.ts); a file staged as bytes reads back as them,
-    // with the type sniffed when it was staged; one staged by path (no bytes kept) as that same PNG.
+    // The scripted thread's image (mock/thread.ts); a staged file reads back as its bytes,
+    // with the type sniffed when it was staged.
     readAttachment: async (req) => {
       // Held (POST /__mock/attachments/read-hold): the read waits until it is let go.
       const held = readHold;
@@ -1305,6 +1353,32 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       json(res, ok ? 200 : 404, { ok });
       break;
     }
+    case "POST /__mock/worktree/commit": {
+      // path=…: `git add -A && git commit` there, made outside the app (the daemon sees it through fs events).
+      const path = q.get("path") ?? "";
+      const project = [...world.projects.values()].find((r) => r.git !== false && r.worktrees.some((x) => x.path === path));
+      const w = project?.worktrees.find((x) => x.path === path);
+      if (!project || !w) {
+        json(res, 404, { error: `no git worktree at ${path}` });
+        break;
+      }
+      const st = w.status;
+      if (!mockFiles.commit(path) && !st.dirty) {
+        json(res, 409, { error: "nothing to commit, working tree clean" });
+        break;
+      }
+      const head = randomBytes(20).toString("hex");
+      w.head = head;
+      w.baseMerged = false;
+      w.status = { ...st, staged: 0, modified: 0, untracked: 0, conflicted: 0, dirty: false, ahead: st.upstream ? st.ahead + 1 : st.ahead, ...(st.baseRef ? { baseAhead: (st.baseAhead ?? 0) + 1 } : {}) };
+      const d = world.gh.details.get(path);
+      if (d) world.gh.details.set(path, { ...d, head, computedAt: timestampFromDate(new Date()) });
+      const tw = treeWindows.at(path);
+      tw.status = true;
+      tw.detail = true;
+      json(res, 200, { head });
+      break;
+    }
     case "POST /__mock/leftovers":
       try {
         json(res, 200, { paths: world.addLeftovers(q.get("project") ?? "repo-cf", q.get("clean") === "1") });
@@ -1761,6 +1835,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       resetText();
       resetIgnored();
       mockFiles.reset();
+      treeWindows.drop();
       resetPageStorage();
       resetWaits();
       resetFetches();
@@ -1841,6 +1916,10 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     case "POST /__mock/fs/write":
       mockFiles.write(q.get("path") ?? "", q.get("text") ?? "", q.get("touch") === "1");
+      json(res, 200, { ok: true });
+      break;
+    case "POST /__mock/fs/remove":
+      mockFiles.removeTree(q.get("path") ?? "");
       json(res, 200, { ok: true });
       break;
     case "POST /__mock/fs/link":

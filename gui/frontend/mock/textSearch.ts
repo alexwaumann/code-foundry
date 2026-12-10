@@ -22,6 +22,7 @@ import { smartCaseSensitive } from "../src/lib/textQuery";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { SearchTextResponseSchema, TextFileMatchSchema, TextLineMatchSchema } from "../src/gen/codefoundry/v1/filesystem_pb";
 import { RUST_WORD, RustRegexError, rustRegex } from "./rustRegex";
+import { ignoredAt, ignoredFiles } from "./includeIgnored";
 import { completionCalls, resolveSources, sourceEntries, sourcesIncludeCapped, type CompletionProject, type SearchSource } from "./filesystem";
 
 type ResponseInit = MessageInitShape<typeof SearchTextResponseSchema>;
@@ -146,9 +147,20 @@ function lineRanges(re: RegExp, line: string): { start: number; end: number }[] 
   const out: { start: number; end: number }[] = [];
   re.lastIndex = 0;
   let lastEnd = -1;
+  // Code points before a UTF-16 offset, counted onward from the last one (matches come in order),
+  // so a pattern matching everywhere stays linear in the line.
+  let unit = 0;
+  let cp = 0;
+  const cpsTo = (to: number) => {
+    for (; unit < to; unit++) {
+      const c = line.charCodeAt(unit);
+      if (c < 0xdc00 || c > 0xdfff) cp++;
+    }
+    return cp;
+  };
   for (let m = re.exec(line); m; m = re.exec(line)) {
-    const start = Array.from(line.slice(0, m.index)).length;
-    const end = start + Array.from(m[0]).length;
+    const start = cpsTo(m.index);
+    const end = cpsTo(m.index + m[0].length);
     if (!(m[0] === "" && start === lastEnd)) out.push({ start, end });
     lastEnd = end;
     if (m[0] === "") re.lastIndex += (line.codePointAt(re.lastIndex) ?? 0) > 0xffff ? 2 : 1;
@@ -169,9 +181,32 @@ export function listedAt(projects: ReadonlyMap<string, CompletionProject>, abs: 
       const e = sourceEntries({ project, checkout }, settingIncludes).find((x) => x.path === rel);
       if (e?.isDir) return "dir";
       if (e) return { text: textByProject.get(project.id)?.get(rel) ?? DEFAULT_TEXT[rel] ?? `// ${rel}\n` };
+      // Ignored files are on disk whether or not search includes them.
+      const ignored = project.git === false ? null : ignoredAt(project.id, rel);
+      if (ignored === "dir") return "dir";
+      if (ignored === "file") return { text: textByProject.get(project.id)?.get(rel) ?? DEFAULT_TEXT[rel] ?? `// ${rel}\n` };
     }
   }
   return null;
+}
+
+/** The names the listing and the ignored files put directly in the folder at abs of a checkout (a folder's entries). */
+export function listedChildren(projects: ReadonlyMap<string, CompletionProject>, abs: string, settingIncludes: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const project of projects.values()) {
+    for (const checkout of [project.path, ...(project.worktrees ?? []).map((w) => w.path)]) {
+      if (abs !== checkout && !abs.startsWith(`${checkout}/`)) continue;
+      const rel = abs === checkout ? "" : abs.slice(checkout.length + 1);
+      const paths = sourceEntries({ project, checkout }, settingIncludes).map((e) => e.path);
+      if (project.git !== false) paths.push(...ignoredFiles(project.id));
+      for (const p of paths) {
+        if (rel !== "" && !p.startsWith(`${rel}/`)) continue;
+        out.add((rel === "" ? p : p.slice(rel.length + 1)).split("/")[0] ?? "");
+      }
+    }
+  }
+  out.delete("");
+  return [...out];
 }
 
 /**

@@ -171,6 +171,11 @@ export class GhWorld {
   /** The tracked slugs and github.dashboards_enabled as last announced. */
   private trackedSeen = "";
   private dashboardsSeen = true;
+  /** project.DetailWatch: when each worktree's detail was last read (path → ms); a status refresh recomputes only these. */
+  private detailRequested = new Map<string, number>();
+  /** Worktrees whose detail was computed (the store's cache), and those changed since while nobody watched. */
+  private detailComputed = new Set<string>();
+  private detailStale = new Set<string>();
 
   constructor(
     private readonly publishGh: (e: GhEventInit) => void,
@@ -219,6 +224,9 @@ export class GhWorld {
     this.seen = new Map();
     this.closedFrom = new Map();
     this.polledBranches = new Map();
+    this.detailRequested = new Map();
+    this.detailComputed = new Set();
+    this.detailStale = new Set();
     const now = new Date(this.t0);
     const cf = "alexwaumann/code-foundry";
     const gp = "alexwaumann/ghostty-playground";
@@ -683,7 +691,40 @@ export class GhWorld {
     if (!project || !wt) throw new PrDetailError("not_found", `not found: no worktree ${goQuote(clean)} in project ${projectId}`);
     if (project.git === false) throw new PrDetailError("failed_precondition", `failed precondition: ${project.name} is not a git repository`);
     // No fixture detail: the worktree as it is, its HEAD and nothing changed.
-    return this.details.get(clean) ?? { projectId, path: clean, baseRef: wt.isMain ? "" : (project.defaultBranch ?? ""), ...(wt.head ? { head: wt.head } : {}), files: [], computedAt: timestampFromDate(new Date()) };
+    const d = this.details.get(clean) ?? { projectId, path: clean, baseRef: wt.isMain ? "" : (project.defaultBranch ?? ""), ...(wt.head ? { head: wt.head } : {}), files: [], computedAt: timestampFromDate(new Date()) };
+    // Unwatched, the detail job runs: a first computation, or one that differs from the cache, is published.
+    if (!this.detailWatched(clean) && (!this.detailComputed.has(clean) || this.detailStale.has(clean))) {
+      const computedAt = d.computedAt;
+      setTimeout(() => {
+        this.publishProjectEvent({ event: { case: "worktreeDetailUpdated", value: { projectId, path: clean, computedAt } } });
+      }, 0);
+    }
+    this.detailRequested.set(clean, Date.now());
+    this.detailComputed.add(clean);
+    this.detailStale.delete(clean);
+    return d;
+  }
+
+  /** project.Git.detailWatched: the detail was read within DetailWatch (10 minutes). */
+  detailWatched(path: string): boolean {
+    const at = this.detailRequested.get(path);
+    return at !== undefined && Date.now() - at <= 10 * MIN;
+  }
+
+  /**
+   * A status refresh changed the worktree's detail (detailAfterStatus): published while
+   * watched; otherwise nothing is recomputed, and the next read finds it changed.
+   */
+  detailChanged(projectId: string, path: string, computedAt: DetailInit["computedAt"]): void {
+    if (this.detailWatched(path)) this.publishProjectEvent({ event: { case: "worktreeDetailUpdated", value: { projectId, path, computedAt } } });
+    else if (this.detailComputed.has(path)) this.detailStale.add(path);
+  }
+
+  /** A removed worktree's detail is forgotten (forgetDetails). */
+  forgetDetail(path: string): void {
+    this.detailRequested.delete(path);
+    this.detailComputed.delete(path);
+    this.detailStale.delete(path);
   }
 
   // ---- controls (POST /__mock/gh/...) -------------------------------------------------

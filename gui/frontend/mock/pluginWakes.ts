@@ -183,6 +183,11 @@ export class HelloTicker {
     for (const every of new Set(this.subs.values())) this.startLoop(every, parseGoDuration(every) ?? 0);
   }
 
+  /** How many subscriptions the host replays to a starting hello. */
+  get size(): number {
+    return this.subs.size;
+  }
+
   /** The every values with a subscription, sorted. */
   armed(): string[] {
     return [...new Set(this.subs.values())].sort();

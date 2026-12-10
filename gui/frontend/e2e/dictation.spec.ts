@@ -85,7 +85,7 @@ test.describe("composer", () => {
     await pill.click();
     await expect(card.getByTestId("dictation-mic")).toBeVisible();
     await expect(card.getByTestId("dictation-marker")).toHaveCount(0);
-    expect((await dictation()).calls.at(-1)).toMatch(/^stop dict-\d+ false$/);
+    expect((await dictation()).calls.at(-1)).toMatch(/^stop dict-[0-9a-f]{16} false$/);
   });
 
   test("a spoken line break starts a paragraph, and the caret goes on from it", async ({ page }) => {

@@ -81,6 +81,26 @@ function ignoredOf(projectId: string): readonly MockIgnored[] {
   return ignoredByProject.get(projectId) ?? IGNORED;
 }
 
+/** Whether git ignores rel in the project's checkouts: one of its ignored files, or under an ignored folder. */
+export function ignoredPath(projectId: string, rel: string): boolean {
+  return ignoredOf(projectId).some((e) => rel === e.path || (e.files !== undefined && rel.startsWith(`${e.path}/`)));
+}
+
+/** Every ignored file of the project's checkouts, collapsed folders' files included: what is on disk beside the listing. */
+export function ignoredFiles(projectId: string): string[] {
+  return ignoredOf(projectId).flatMap((e) => e.files ?? [e.path]);
+}
+
+/** What is at rel among the project's ignored entries: a file, a folder (one collapsed, or one holding a file), or nothing. */
+export function ignoredAt(projectId: string, rel: string): "file" | "dir" | null {
+  for (const e of ignoredOf(projectId)) {
+    if (rel === e.path) return e.files ? "dir" : "file";
+    if (e.files?.includes(rel)) return "file";
+    if ((e.files ?? [e.path]).some((f) => f.startsWith(`${rel}/`))) return "dir";
+  }
+  return null;
+}
+
 const invalid = (msg: string) =>
   new ConnectError(`invalid argument: ${msg}`, Code.InvalidArgument);
 

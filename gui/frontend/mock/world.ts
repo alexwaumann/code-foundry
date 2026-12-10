@@ -5,6 +5,8 @@
 import { create, toJson, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { randomBytes } from "node:crypto";
+import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { daemonCommand, declaredCommand } from "./gen";
 import { asksPage, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, pageConfirm, pageQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, untrusted, type CallContext, type IdKind } from "./invoke";
@@ -60,7 +62,7 @@ import { MockActions } from "./actions";
 import { shellLine, type ShellStep } from "./shellLine";
 import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
 import { layoutCommands } from "./layoutVerbs";
-import { DEFAULT_SHELL, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
+import { DEFAULT_SHELL, folderOnDisk, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
 import { MockMemory } from "./memory";
 import { APP_SOURCE, MockNotifications } from "./notifications";
 import { MockThemes } from "./userThemes";
@@ -349,12 +351,6 @@ interface SavedShell {
   labels: Record<string, string>;
   cwd: string;
   foreground: string;
-}
-
-/** A tab of the layout by id. */
-function findLayoutTab(st: ReturnType<MockLayout["state"]>, id: string) {
-  for (const sp of st.spaces) for (const p of layoutPanes(sp.root)) for (const t of p.tabs ?? []) if (t.id === id) return t;
-  return undefined;
 }
 
 /** What the layout glue remembers of a thread between its changes. */
@@ -826,23 +822,6 @@ const SEEDS: Readonly<Record<string, SeedHistory | undefined>> = {
 /** thread.AttachmentTypes: the accepted types and the extension each is stored with. */
 const ATTACHMENT_TYPES: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "application/pdf": ".pdf" };
 
-/**
- * http.DetectContentType for what an attachment can be: the five accepted signatures, else
- * text or binary as its sniffer tells them apart (it names more types than these two; the
- * mock does not).
- */
-function sniffAttachment(d: Uint8Array): string {
-  const starts = (sig: number[], at = 0) => sig.every((b, i) => d[at + i] === b);
-  const ascii = (t: string) => Array.from(new TextEncoder().encode(t));
-  if (starts(ascii("%PDF-"))) return "application/pdf";
-  if (starts([0x89, ...ascii("PNG\r\n"), 0x1a, 0x0a])) return "image/png";
-  if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
-  if (starts(ascii("GIF87a")) || starts(ascii("GIF89a"))) return "image/gif";
-  if (starts(ascii("RIFF")) && starts(ascii("WEBPVP"), 8)) return "image/webp";
-  const binary = d.subarray(0, 512).some((b) => b <= 0x08 || b === 0x0b || (b >= 0x0e && b <= 0x1a) || (b >= 0x1c && b <= 0x1f));
-  return binary ? "application/octet-stream" : "text/plain; charset=utf-8";
-}
-
 export class World {
   /** When this daemon instance started, and its pid (a restart is a new instance: restartDaemon). */
   startedAt = Date.now();
@@ -879,7 +858,7 @@ export class World {
     // The pages it owned have no owner now: the page source says so, as the daemon's (api/page_events.go).
     if (v.event?.case === "removedId") this.pages.publish({ removedThread: v.event.value });
     // A surface whose thread was archived or removed closes (internal/store/plugin surface_close.go).
-    this.plugins.threadsChanged();
+    this.plugins.threadsChanged(v.event?.case ?? "");
     // Its open WatchThread streams end with NotFound, as the daemon's (api/thread.go).
     if (v.event?.case === "removedId") this.logs.removed(v.event.value);
   });
@@ -1159,6 +1138,15 @@ export class World {
       if (this.threads.has(id)) this.forgetThread(id);
     },
     threadListEvents: () => this.events.published(EventSource.THREAD_LIST),
+    // A plugin's folder as the mock disk has it: POST /__mock/fs/write of its plugin.json, /__mock/fs/remove of the folder or the file.
+    pluginSource: (dir) => {
+      const f = this.files;
+      if (!f) return "seed";
+      if (f.removed(dir)) return "gone";
+      const text = f.textOf(`${dir}/plugin.json`);
+      if (text !== null) return { text };
+      return f.removed(`${dir}/plugin.json`) ? "nomanifest" : "seed";
+    },
     helloShell: () => {
       // owned.shell: the running Clock terminal, else a new one.
       const t =
@@ -1451,14 +1439,17 @@ export class World {
   invocations: Invocation[] = [];
   /** The mock's disk (mock/files.ts), which server.ts sets: the files area reads and writes it. */
   files: MockFiles | null = null;
+  /** A worktree's folder is gone (git worktree remove): its files, tree window and detail with it (server.ts). */
+  onWorktreeRemoved: (path: string) => void = () => {};
   /** FilesystemService.ReadFile over the mock's disk (mock/server.ts sets it): what the item verbs read of a file, as the daemon's do. */
   readFile: ((baseDir: string, path: string) => DiskRead) | null = null;
   writes: { id: string; data: string }[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private seconds = 0;
   private nextId = 1;
+  /** The id the next createThread takes: the daemon picks it before placing the worktree, whose fallback branch (cf/<id>) and pending name use it. */
+  private upcomingId = "";
   /** The next workspace's number: never reused, so a removal frees no id. */
-  private nextWorkspace = 1;
 
   constructor() {
     // Like the daemon: the theme slots list the user's themes first (store/usertheme).
@@ -1475,7 +1466,6 @@ export class World {
     this.removedThreads.clear();
     this.retired = retiredFixture();
     this.workspaces.clear();
-    this.nextWorkspace = 1;
     this.invocations = [];
     this.attachments.clear();
     this.attachmentBytes.clear();
@@ -1500,6 +1490,7 @@ export class World {
     this.backdrops.reset();
     this.writes = [];
     this.nextId = 1;
+    this.upcomingId = "";
     for (const r of initialProjects()) this.projects.set(r.id, r);
     this.gh.reset();
     this.plugins.reset();
@@ -1642,7 +1633,7 @@ export class World {
   addLeftovers(projectRef: string, withClean: boolean): string[] {
     const project = this.projectRef(projectRef);
     requireGit(project);
-    const root = `${WORKTREE_ROOT}/${project.githubSlug || `_local/${project.path.split("/").pop() ?? ""}`}`;
+    const root = `${WORKTREE_ROOT}/${this.worktreeDirKey(project)}`;
     const base = `origin/${project.defaultBranch || "main"}`;
     const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
     const add = (w: MockWorktree) => {
@@ -1801,7 +1792,23 @@ export class World {
 
   /** Where the daemon makes `project`'s worktree for `branch` (DefaultWorktreePath). */
   worktreePathFor(project: MockProject, branch: string): string {
-    return `${HOME}/.code-foundry/worktrees/${project.githubSlug || `_local/${project.path.split("/").pop() ?? ""}`}/${branch.replace(/\//g, "-")}`;
+    return `${HOME}/.code-foundry/worktrees/${this.worktreeDirKey(project)}/${branch.replace(/\//g, "-")}`;
+  }
+
+  /**
+   * worktreeDirKey: the project's folder under the worktree root, its GitHub slug or
+   * _local/<its folder's name>, ending in "-<the first 8 characters of its id>" when a git
+   * project registered before it has the same one (case-insensitively, as APFS compares).
+   */
+  private worktreeDirKey(project: MockProject): string {
+    const keyOf = (p: MockProject) => p.githubSlug || `_local/${p.path.split("/").pop() ?? ""}`;
+    const key = keyOf(project);
+    const at = (p: MockProject) => (p.registeredAt ?? SEEDED_AT).getTime();
+    for (const o of this.projects.values()) {
+      if (o.id === project.id || o.git === false || keyOf(o).toLowerCase() !== key.toLowerCase()) continue;
+      if (at(o) < at(project) || (at(o) === at(project) && o.id < project.id)) return `${key}-${project.id.slice(0, 8)}`;
+    }
+    return key;
   }
 
   /** A new worktree on `branch` in `project` (published), where the daemon would put it. */
@@ -1962,7 +1969,7 @@ export class World {
     }
     if (given.length === 0 && !root) throw new CommandError("invalid", "invalid argument: a workspace needs at least one project or a root folder");
     const w: MockWorkspace = {
-      id: `w-${String(this.nextWorkspace++).padStart(12, "0")}`,
+      id: `w-${randomBytes(6).toString("hex")}`,
       name: n,
       members: [...given].sort(),
       rootPath: root,
@@ -2028,7 +2035,6 @@ export class World {
     this.terms.clear();
     this.threads.clear();
     this.workspaces.clear();
-    this.nextWorkspace = 1;
     for (const id of [...this.projects.keys()]) {
       this.actions.removeProject(id);
       this.projectEvents.publish({ event: { case: "projectRemovedId", value: id } });
@@ -3128,6 +3134,7 @@ export class World {
       // reconcile: WorktreeRemoved, then the project as it is now.
       this.projectEvents.publish({ event: { case: "worktreeRemoved", value: { projectId: project.id, path } } });
       this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
+      this.onWorktreeRemoved(path);
     }
     this.closeShells((l) => l[LABEL_WORKTREE] === path);
     this.actions.stopBackground((r) => r.worktreePath === path);
@@ -3955,12 +3962,18 @@ export class World {
     return new EmitResult(this.clients.windows(), receivers);
   }
 
+  /** thread.newID: s- and six random bytes in hex, fixed until createThread takes it. */
+  private upcomingThreadId(): string {
+    return (this.upcomingId ||= `s-${randomBytes(6).toString("hex")}`);
+  }
+
   /**
    * A new thread in STARTING. Unnamed for ~1s, then named `pendingName` (the daemon
    * names it in the background), connected after ~2s.
    */
   createThread(projectId: string, path: string, model: string, effort: string, extra: Partial<MockThread> = {}): MockThread {
-    const id = `s-new-${String(this.nextId++)}`;
+    const id = this.upcomingThreadId();
+    this.upcomingId = "";
     const now = new Date();
     // Spawn's commit: with a first prompt the thread is on that turn already; without one the
     // fresh process has no status until its handshake (StatusUnknown).
@@ -4629,7 +4642,7 @@ export class World {
 
   /** Store.Create: a terminal 80x24 unless a size is given. The store's refusals are TerminalService.Create's (mock/areas/shell.ts). */
   create(argv: string[], cwd: string, labels: Record<string, string>, kind: Kind, size: { cols?: number; rows?: number } = {}): MockTerm {
-    const id = `t-new-${String(this.nextId++)}`;
+    const id = `t-${randomBytes(6).toString("hex")}`;
     const t = this.addTerm({ id, argv, cwd, title: "", kind, labels, cols: size.cols || 80, rows: size.rows || 24 });
     this.publishTerm(t);
     return t;
@@ -4928,8 +4941,7 @@ export class World {
       }
       const t = this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
       // replace_terminal with the old shell's foreground command as the tab's "Run again" line.
-      const tab = findLayoutTab(this.layout.state(), x.tab);
-      if (tab) this.layout.apply({ op: "set_tab_params", tab: x.tab, params: { ...tab.params, terminal: t.id, ...(s.foreground ? { ran: s.foreground } : {}) } });
+      this.layout.apply({ op: "replace_terminal", old: x.old, new: t.id, ...(s.foreground ? { ran: s.foreground } : {}) });
     }
     for (const th of quick) {
       const s = this.pendingQuick.get(th);
@@ -4943,6 +4955,7 @@ export class World {
         continue;
       }
       this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
+      if (s.foreground) this.layout.apply({ op: "set_quick", thread: th, open: true, ran: s.foreground });
     }
   }
 
@@ -4953,18 +4966,21 @@ export class World {
    * gone (a free shell's folder is the home directory).
    */
   private restoreSpec(thread: string, s: SavedShell, quick: boolean): { cwd: string; labels: Record<string, string> } | null {
+    // restoreCwd: the saved folder while it is a folder still, else the fallback.
+    const cwdOr = (fallback: string) => (s.cwd !== "" && folderOnDisk(this, s.cwd) ? s.cwd : fallback);
     if (thread) {
       const th = this.threads.get(thread);
-      if (!th?.worktreePath) return null;
+      if (!th?.worktreePath || !folderOnDisk(this, th.worktreePath)) return null;
       const labels = shellLabels(th.id, th.projectId, th.worktreePath);
-      return { cwd: s.cwd || th.worktreePath, labels: quick ? { ...labels, slot: "quick" } : labels };
+      return { cwd: cwdOr(th.worktreePath), labels: quick ? { ...labels, slot: "quick" } : labels };
     }
     if (quick || s.labels[LABEL_KIND] !== KIND_SHELL) return null;
     const { replaces: _replaces, ...labels } = s.labels;
     let fallback = labels[LABEL_WORKTREE] ?? "";
-    if (fallback && ![...this.projects.values()].some((p) => p.worktrees.some((w) => w.path === fallback))) return null;
+    // The reaper's rule: its worktree is gone from disk.
+    if (fallback && !folderOnDisk(this, fallback)) return null;
     fallback ||= HOME;
-    return { cwd: s.cwd || fallback, labels };
+    return { cwd: cwdOr(fallback), labels };
   }
 
   remove(id: string): void {
@@ -5069,7 +5085,7 @@ export class World {
         const failRef = base || (project.remotes.length > 0 ? `origin/${project.defaultBranch}` : project.defaultBranch);
         throw new CommandError("unavailable", project.remotes.length > 0 ? `create worktree: git fetch origin ${failRef.replace(/^origin\//, "")}: exit status 128` : `create worktree: git worktree add: invalid reference: ${failRef}`);
       }
-      branch = newBranchName(this, args.branch ?? "", slug, `s-new-${String(this.nextId)}`, [project]);
+      branch = newBranchName(this, args.branch ?? "", slug, this.upcomingThreadId(), [project]);
       const placed = this.placeThreadWorktrees([{ project, base }], branch, this.baseFromOrigin(args["base-from-origin"]), t0);
       const p = placed.members[0];
       path = p?.path ?? "";
@@ -5087,7 +5103,7 @@ export class World {
       autoNamed: !args.name,
       // Named in the background a moment after it starts (1–2 ticks), like the daemon.
       nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${String(this.nextId)}`,
+      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       baseRef,
       createdWorktree: created,
@@ -5149,7 +5165,7 @@ export class World {
       name: args.name ?? "",
       autoNamed: !args.name,
       nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${String(this.nextId)}`,
+      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       firstMessage: firstMessageOf(args),
       ...lineage,
@@ -5202,7 +5218,7 @@ export class World {
     await settle(created ? this.worktreeDelayMs : 150);
     if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
     const slug = promptSlug(prompt);
-    const branch = created ? newBranchName(this, args.branch ?? "", slug, `s-new-${String(this.nextId)}`, ids.map((id) => this.projectRef(id))) : "";
+    const branch = created ? newBranchName(this, args.branch ?? "", slug, this.upcomingThreadId(), ids.map((id) => this.projectRef(id))) : "";
     let cwd = ws && primary === "workspace" ? this.workspaceDirOf(ws) : "";
     let baseRef = "";
     let steps: RanStep[] = [];
@@ -5219,7 +5235,7 @@ export class World {
       name: args.name ?? "",
       autoNamed: !args.name,
       nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${String(this.nextId)}`,
+      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       baseRef,
       createdWorktree: created,
@@ -5335,7 +5351,7 @@ export class World {
       name: args.name ?? "",
       autoNamed: !args.name,
       nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${String(this.nextId)}`,
+      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       baseRef: src.baseRef,
       createdWorktree: worktreeMode,
@@ -5357,9 +5373,6 @@ export class World {
    * ThreadService.StageAttachment: keeps the bytes' size, the page hint and a PDF's bytes,
    * returns a fake path; a PDF's carries the count like the daemon's (the hint, else "~1").
    */
-  /** stageAttachmentPath is staging: its empty bytes stand for a file's. */
-  private stagingByPath = false;
-
   stageAttachment(name: string, declaredType: string, data: Uint8Array, pages = 0): string {
     const size = data.length;
     // The daemon's texts (internal/store/thread/attachments.go).
@@ -5367,9 +5380,9 @@ export class World {
     if (!(declared in ATTACHMENT_TYPES)) {
       throw new CommandError("invalid", `invalid argument: attachment type ${goQuote(declaredType)} (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
     }
-    if (size === 0 && !this.stagingByPath) throw new CommandError("invalid", "invalid argument: attachment is empty");
-    // contentAttachmentType: the stored type is the content's (a path's empty stand-in keeps the declared one).
-    const sniffed = this.stagingByPath ? declared : sniffAttachment(data);
+    if (size === 0) throw new CommandError("invalid", "invalid argument: attachment is empty");
+    // contentAttachmentType: the stored type is the content's.
+    const sniffed = detectContentType(data);
     if (!(sniffed in ATTACHMENT_TYPES)) throw new CommandError("invalid", `invalid argument: attachment declared ${declared} but its content is ${sniffed}`);
     const mimeType = sniffed;
     const max = mimeType === "application/pdf" ? 20 : 10;
@@ -5377,31 +5390,35 @@ export class World {
     const ext = ATTACHMENT_TYPES[mimeType] ?? "";
     // settlePDFPages: the hint when given, else ceil(size / 100 KiB), marked as an estimate.
     const count = mimeType === "application/pdf" ? `-${pages > 0 ? String(pages) : `~${String(Math.max(1, Math.ceil(size / (100 << 10))))}`}p` : "";
-    const path = `${HOME}/.code-foundry/attachments/att-${String(this.attachments.size + 1)}${count}${ext}`;
+    // The daemon's name: 16 random bytes in hex.
+    const path = `${HOME}/.code-foundry/attachments/${randomBytes(16).toString("hex")}${count}${ext}`;
     this.attachments.set(path, { name, mimeType, size, pages });
     if (size > 0) this.attachmentBytes.set(path, data.slice());
     return path;
   }
 
   /**
-   * ThreadService.StageAttachment with a path: the mock has no files, so the type comes
-   * from the extension (the daemon sniffs the content) and the bytes are empty. Errors
-   * like the daemon: relative is invalid, anything but the five types is invalid with
-   * the daemon's unsupported-type message.
+   * ThreadService.StageAttachment with a path (StageAttachmentFile): absolute, a declared type
+   * checked when given, then the file on the mock's disk read and its content sniffed, as the
+   * daemon does; the type and the stored extension are the content's.
    */
-  stageAttachmentPath(path: string, pages = 0): string {
+  stageAttachmentPath(path: string, declaredType: string, pages = 0): string {
     if (!path.startsWith("/")) throw new CommandError("invalid", `invalid argument: attachment path ${goQuote(path)} is not absolute`);
-    const ext = (/\.[a-z0-9]+$/i.exec(path)?.[0] ?? "").toLowerCase();
-    const types: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".pdf": "application/pdf" };
-    const mimeType = types[ext];
-    if (!mimeType) throw new CommandError("invalid", `invalid argument: attachment type "text/plain; charset=utf-8" (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
-    // The mock has no file to read: the bytes are empty, which a path's file is not.
-    this.stagingByPath = true;
-    try {
-      return this.stageAttachment(path.slice(path.lastIndexOf("/") + 1), mimeType, new Uint8Array(), pages);
-    } finally {
-      this.stagingByPath = false;
+    const declared = declaredType === "" ? "" : (declaredType.split(";")[0]?.trim().toLowerCase() ?? "");
+    if (declaredType !== "" && !(declared in ATTACHMENT_TYPES)) {
+      throw new CommandError("invalid", `invalid argument: attachment type ${goQuote(declaredType)} (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
     }
+    const kind = this.files?.kindAt(path);
+    if (!kind) throw new ConnectError(`attachment ${goQuote(path)} does not exist`, Code.NotFound);
+    if (kind === "dir") throw new CommandError("invalid", `invalid argument: attachment ${goQuote(path)} is a directory`);
+    const data = this.files?.bytesAt(path) ?? new Uint8Array();
+    if (data.length === 0) throw new CommandError("invalid", "invalid argument: attachment is empty");
+    const sniffed = detectContentType(data);
+    if (!(sniffed in ATTACHMENT_TYPES)) {
+      if (declared === "") throw new CommandError("invalid", `invalid argument: attachment type ${goQuote(sniffed)} (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
+      throw new CommandError("invalid", `invalid argument: attachment declared ${declared} but its content is ${sniffed}`);
+    }
+    return this.stageAttachment(path.slice(path.lastIndexOf("/") + 1), sniffed, data, pages);
   }
 
   /**

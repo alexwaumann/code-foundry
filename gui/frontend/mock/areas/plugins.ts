@@ -395,7 +395,12 @@ export const commands: AreaCommands = (world) => {
         return out(`restarted ${a.name ?? ""} (${pluginStateWord(p.state)})`, RestartPluginResponseSchema, { plugin: p });
       },
     }),
-    verb("plugin.reload", { run: () => "rescanned the plugins directory" }),
+    verb("plugin.reload", {
+      run: () => {
+        plugins.reload();
+        return "rescanned the plugins directory";
+      },
+    }),
     verb("plugin.logs", {
       run: (_ctx, a) => {
         const res = plugins.logs(a.name ?? "", int(a, "lines"));
@@ -588,7 +593,7 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
         ...(req.watch !== undefined ? { watch: req.watch } : {}),
         ...(req.build ? { build: req.build } : {}),
       }),
-    reload: () => ({}),
+    reload: () => (plugins.reload(), {}),
     logs: (req) => plugins.logs(req.name, req.lines),
     followLogs: (req, ctx) => plugins.followLogs(req.name, req.lines, ctx.signal),
     listSecrets: (req) => ({ secrets: plugins.listSecrets(req.name) }),

@@ -7,10 +7,15 @@
  */
 import { createHash } from "node:crypto";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { HOME } from "./filesystem";
 import { goQuote } from "./invoke";
 import { CommandError } from "./world";
 import type { MockSettings } from "./settings";
 import { MOCK_ATTACHMENT_PNG } from "./thread";
+
+/** The store's folder (backdrop Options.Dir). */
+const BACKDROPS_DIR = `${HOME}/.code-foundry/backdrops`;
 
 const TYPES: Record<string, string> = { ".png": ".png", ".jpg": ".jpg", ".jpeg": ".jpg", ".webp": ".webp", ".gif": ".gif" };
 
@@ -60,6 +65,9 @@ export class MockBackdrops {
 
   remove(name: string): void {
     checkName(name);
+    // os.Remove of a path of PATH_MAX (1024) bytes or more: ENAMETOOLONG, an internal error.
+    const path = `${BACKDROPS_DIR}/${name}`;
+    if (Buffer.byteLength(path) >= 1024) throw new ConnectError(`backdrop: remove ${name}: remove ${path}: file name too long`, Code.Internal);
     if (!this.images.some((b) => b.name === name)) throw new CommandError("notfound", `not found: backdrop ${goQuote(name)}`);
     this.images = this.images.filter((b) => b.name !== name);
     if (this.settings.value("appearance.backdrop_file") !== name) return;

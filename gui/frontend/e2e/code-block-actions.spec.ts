@@ -85,7 +85,7 @@ test("Run: the header is there while the block streams (no Run yet), then Run ty
   await expect(host(page)).toHaveAttribute("data-attach-phase", "live");
   await expect.poll(() => keyboardIn(page, "shell-terminal-host")).toBe(true);
   const id = (await host(page).getAttribute("data-terminal-id")) ?? "";
-  expect(id).toMatch(/^t-new-/);
+  expect(id).toMatch(/^t-[0-9a-f]{12}$/);
   await expect.poll(async () => (await writes()).filter((w) => w.id === id)).toEqual([{ id, data: `${BASH_CMD}\r` }]);
   expect((await writes()).filter((w) => w.id === quick)).toHaveLength(1);
   // Renderer-agnostic (WebGL has no DOM text): the tab's host is window.__cfTerminal.

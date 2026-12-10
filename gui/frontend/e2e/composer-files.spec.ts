@@ -68,7 +68,7 @@ function listFit(page: Page) {
     });
 }
 
-/** 20 files f01…f20 (with their directory src/, 21 rows for @src): more rows than the card shows. */
+/** 20 files f01…f20 (with their directory src/ and the five fixture files on disk under src/, 26 rows for @src): more rows than the card shows. */
 const MANY = Array.from({ length: 20 }, (_, i) => `src/f${String(i + 1).padStart(2, "0")}.ts`);
 
 test("type @thr: file rows; Enter inserts the base name and a space without sending; send gets @cf-file://", async ({ page }) => {
@@ -78,7 +78,8 @@ test("type @thr: file rows; Enter inserts the base name and a space without send
   await expect(card(page)).toBeVisible();
   // One project: no heading; a directory ends with "/".
   await expect(card(page).getByTestId("completion-group")).toHaveCount(0);
-  await expect(rows(page)).toHaveCount(4);
+  // The listed files and the fixture files on the checkout's disk, as the daemon's search lists them.
+  await expect(rows(page)).toHaveCount(9);
   await expect(labels(page).getByText("thread/", { exact: true })).toHaveCount(1);
   const threadGo = rows(page).filter({ has: page.getByTestId("completion-label").getByText("thread.go", { exact: true }) });
   await expect(threadGo).toContainText("internal/api/thread.go");
@@ -116,7 +117,7 @@ test("Escape leaves the text; no matches says so; a click inserts a directory; T
   await openApp(page);
   await composeProject(page);
   await page.keyboard.type("@thr");
-  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page)).toHaveCount(9);
   await page.keyboard.press("Escape");
   await expect(card(page)).toHaveCount(0);
   await expect(value(page)).toHaveAttribute("data-value", "@thr");
@@ -204,7 +205,7 @@ test("the file card hangs under the worktree row, moves nothing and fits the win
   await composeProject(page);
   const before = await composerBoxes(page);
   await page.keyboard.type("@src");
-  await expect(rows(page)).toHaveCount(21);
+  await expect(rows(page)).toHaveCount(26);
   const after = await composerBoxes(page);
   expect(after).toEqual(before);
   const pop = await boxOf(page, "completion-card");
@@ -225,9 +226,9 @@ test("the file card hangs under the worktree row, moves nothing and fits the win
 
   // Arrowing to the last row scrolls the list only: the composer stays put.
   await page.keyboard.press("ArrowUp");
-  await expect(rows(page).nth(20)).toHaveAttribute("aria-selected", "true");
+  await expect(rows(page).nth(25)).toHaveAttribute("aria-selected", "true");
   expect(await composerBoxes(page)).toEqual(before);
-  const last = await rows(page).nth(20).boundingBox();
+  const last = await rows(page).nth(25).boundingBox();
   const list = await card(page).getByRole("listbox").boundingBox();
   expect(last && list && last.y + last.height <= list.y + list.height + 0.5).toBe(true);
 
@@ -246,7 +247,7 @@ test("a short window shows fewer rows; a taller one all eight; a very short one 
   await composeProject(page);
   const before = await composerBoxes(page);
   await page.keyboard.type("@src");
-  await expect(rows(page)).toHaveCount(21);
+  await expect(rows(page)).toHaveCount(26);
   expect(await composerBoxes(page)).toEqual(before);
   const pop = await boxOf(page, "completion-card");
   expect(pop.y + pop.height).toBeLessThanOrEqual(620 - 16 + 1);

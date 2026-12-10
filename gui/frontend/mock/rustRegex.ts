@@ -10,7 +10,9 @@
  * What it accepts it translates: flags (i, m, s, U, x; u and R change nothing here) apply to
  * each atom as a modifier group, captures become plain groups (nothing reads them), \d \s \w
  * and \b are Unicode-aware as Rust's are, and a repetition of a repetition (a**) is grouped.
- * Not modelled: the nesting and capture limits and the compiled-size limit.
+ * The nest limit (250) is regex-syntax's NestLimiter. The compiled-size limit (100 MiB) is an
+ * estimate: each atom's compiled size as measured against ripgrep, times its repetitions,
+ * so a pattern near the limit may be judged otherwise. Not modelled: the capture limit.
  */
 
 /** A pattern ripgrep refuses: regex-syntax's description of why. */
@@ -69,12 +71,41 @@ interface Piece {
   js: string;
   /** Empty (nothing parsed, or a flag group): a repetition of it is missing its expression. */
   empty?: boolean;
+  /** Its AST's depth as the NestLimiter counts it (groups, repetitions, concatenations, alternations, bracketed classes); 0 for a base case. */
+  depth?: number;
+  /** Its estimated compiled size in bytes (SIZE). */
+  size?: number;
+  /** A greedy uncounted repetition: its operator and its operand's source (a repetition of it collapses). */
+  rep?: { op: string; inner: string };
 }
 
 /** A class item: a literal (a range end) or a set. */
 interface ClassItem {
   js: string;
   literal?: number;
+  depth?: number;
+  size?: number;
+}
+
+/** regex-syntax's default nest limit, as ripgrep keeps it. */
+const NEST_LIMIT = 250;
+/** ripgrep's --regex-size-limit default. */
+const SIZE_LIMIT = 100 * 1024 * 1024;
+/** An atom's compiled size in bytes, measured against ripgrep (how many of one fit under SIZE_LIMIT). */
+const SIZE = { literal: 31, folded: 70, dot: 999, word: 49908, digit: 5123, space: 716, letter: 42833, number: 9748, property: 2350, ascii: 71, foldedAscii: 303, negatedAscii: 1070 };
+const PERL_SIZE: Record<string, number> = { d: SIZE.digit, D: SIZE.digit, s: SIZE.space, S: SIZE.space, w: SIZE.word, W: SIZE.word };
+
+/** A literal's size: its UTF-8 bytes, a cased letter under i folded. */
+function literalSize(cp: number, f: Flags): number {
+  const c = String.fromCodePoint(cp);
+  return (f.i && /\p{Cased}/u.test(c) ? SIZE.folded : SIZE.literal) * Buffer.byteLength(c);
+}
+
+/** A Unicode class's size by its property (as the JS name it became). */
+function propertySize(js: string): number {
+  if (/\{(L|Letter|Alphabetic)\}/.test(js)) return SIZE.letter;
+  if (/\{(N|Number)\}/.test(js)) return SIZE.number;
+  return SIZE.property;
 }
 
 // Unicode-aware \w, as Rust's: alphabetic, marks, decimal digits, connector punctuation, joiners.
@@ -232,15 +263,24 @@ class Parser {
   parse(base: Flags): string {
     const out = this.group(base, false);
     if (!this.eof()) fail(E.groupUnopened);
+    // After the parse: the nest limit, then ripgrep's line-break check, then compiling under the size limit.
+    if ((out.depth ?? 0) > NEST_LIMIT) fail(`exceed the maximum number of nested parentheses/brackets (${String(NEST_LIMIT)})`);
     if (this.newline) fail(NEWLINE);
-    return out;
+    if ((out.size ?? 0) > SIZE_LIMIT) fail(`compiled regex exceeds size limit of ${String(SIZE_LIMIT)}`);
+    return out.js;
   }
 
   /** A group's contents: alternatives of concatenations, to its ')' (inner) or the end. */
-  private group(start: Flags, inner: boolean): string {
+  private group(start: Flags, inner: boolean): Piece {
     const f = { ...start };
-    const alts: string[] = [];
+    const alts: Piece[] = [];
     let concat: Piece[] = [];
+    // A concatenation of more than one item is a node of its own, one item is that item.
+    const joined = (items: Piece[]): Piece => {
+      const real = items.filter((p) => !p.empty);
+      const depth = Math.max(0, ...real.map((p) => p.depth ?? 0)) + (real.length > 1 ? 1 : 0);
+      return { js: items.map((p) => p.js).join(""), depth, size: real.reduce((n, p) => n + (p.size ?? 0), 0) };
+    };
     for (;;) {
       this.bumpSpace(f);
       if (this.eof()) {
@@ -254,7 +294,7 @@ class Parser {
         break;
       }
       if (c === "|") {
-        alts.push(concat.map((p) => p.js).join(""));
+        alts.push(joined(concat));
         concat = [];
         this.i++;
         continue;
@@ -273,7 +313,15 @@ class Parser {
           this.i++;
         }
         if (f.U) lazy = !lazy;
-        concat.push({ js: `(?:${last?.js ?? ""})${c}${lazy ? "?" : ""}` });
+        const depth = (last?.depth ?? 0) + 1;
+        // A greedy repetition of a greedy repetition matches what one does ((x*)* is x*, (x+)+ is x+, (x?)? is x?, else x*):
+        // one operator, so JavaScript's backtracking does not go exponential where ripgrep's automaton does not.
+        if (!lazy && last?.rep) {
+          const op = c === last.rep.op && c !== "*" ? c : "*";
+          concat.push({ js: `(?:${last.rep.inner})${op}`, depth, size: last.size ?? 0, rep: { op, inner: last.rep.inner } });
+          continue;
+        }
+        concat.push({ js: `(?:${last?.js ?? ""})${c}${lazy ? "?" : ""}`, depth, size: last?.size ?? 0, ...(lazy ? {} : { rep: { op: c, inner: last?.js ?? "" } }) });
         continue;
       }
       if (c === "{") {
@@ -281,13 +329,18 @@ class Parser {
         continue;
       }
       if (c === "[") {
-        concat.push({ js: this.ci(f, this.classOpen(f)) });
+        const cls = this.classOpen(f);
+        concat.push({ ...cls, js: this.ci(f, cls.js) });
         continue;
       }
       concat.push(this.primitive(f));
     }
-    alts.push(concat.map((p) => p.js).join(""));
-    return alts.join("|");
+    alts.push(joined(concat));
+    const depth = Math.max(0, ...alts.map((p) => p.depth ?? 0)) + (alts.length > 1 ? 1 : 0);
+    // Alternatives that are each one character class (or literal) compile as one class: about the largest's size.
+    const single = alts.every((p) => (p.depth ?? 0) === 0);
+    const size = single ? Math.max(0, ...alts.map((p) => p.size ?? 0)) : alts.reduce((n, p) => n + (p.size ?? 0), 0);
+    return { js: alts.map((p) => p.js).join("|"), depth, size };
   }
 
   /** An atom under the case flag: a modifier group when it differs from none. */
@@ -301,7 +354,8 @@ class Parser {
     if (["?=", "?!", "?<=", "?<!"].some((p) => Array.from(p).every((c, k) => this.s[this.i + k] === c))) fail(E.lookAround);
     if (this.bumpIf("?P<") || this.bumpIf("?<")) {
       this.captureName();
-      return { js: `(?:${this.group(f, true)})` };
+      const g = this.group(f, true);
+      return { js: `(?:${g.js})`, depth: (g.depth ?? 0) + 1, size: g.size ?? 0 };
     }
     if (this.bumpIf("?")) {
       if (this.eof()) fail(E.groupUnclosed);
@@ -316,9 +370,11 @@ class Parser {
         Object.assign(f, next);
         return { js: "", empty: true };
       }
-      return { js: `(?:${this.group(next, true)})` };
+      const g = this.group(next, true);
+      return { js: `(?:${g.js})`, depth: (g.depth ?? 0) + 1, size: g.size ?? 0 };
     }
-    return { js: `(?:${this.group(f, true)})` };
+    const g = this.group(f, true);
+    return { js: `(?:${g.js})`, depth: (g.depth ?? 0) + 1, size: g.size ?? 0 };
   }
 
   private captureName(): void {
@@ -397,7 +453,9 @@ class Parser {
     if (max !== null && min > max) fail(E.repCountInvalid);
     if (f.U) lazy = !lazy;
     const q = max === null ? `{${String(min)},}` : max === min ? `{${String(min)}}` : `{${String(min)},${String(max)}}`;
-    return { js: `(?:${last?.js ?? ""})${q}${lazy ? "?" : ""}` };
+    // The compiler makes a copy of the expression for each counted repetition (at least one).
+    const copies = Math.max(1, max ?? min);
+    return { js: `(?:${last?.js ?? ""})${q}${lazy ? "?" : ""}`, depth: (last?.depth ?? 0) + 1, size: (last?.size ?? 0) * copies };
   }
 
   /** parse_decimal: digits with any white space around them (x mode or not), as a u32. */
@@ -423,10 +481,10 @@ class Parser {
     const c = this.char();
     if (c === "\\") return this.escape(f, false);
     this.i++;
-    if (c === ".") return { js: f.s ? "[^]" : "[^\\n]" };
+    if (c === ".") return { js: f.s ? "[^]" : "[^\\n]", size: SIZE.dot };
     if (c === "^") return { js: f.m ? "(?:(?<=\\n)|^)" : "^" };
     if (c === "$") return { js: f.m ? "(?:(?=\\n)|$)" : "$" };
-    return { js: this.ci(f, lit(c.codePointAt(0) ?? 0)) };
+    return { js: this.ci(f, lit(c.codePointAt(0) ?? 0)), size: literalSize(c.codePointAt(0) ?? 0, f) };
   }
 
   /**
@@ -440,27 +498,27 @@ class Parser {
     if (c === "x" || c === "u" || c === "U") {
       const cp = this.hex(f, c);
       if (cp === 10 && !inClass) this.newline = true;
-      return inClass ? { js: lit(cp), literal: cp } : { js: this.ci(f, lit(cp)) };
+      return inClass ? { js: lit(cp), literal: cp } : { js: this.ci(f, lit(cp)), size: literalSize(cp, f) };
     }
     if (c === "p" || c === "P") {
       const js = this.unicodeClass(f, c === "P");
-      return inClass ? { js } : { js: this.ci(f, js) };
+      return inClass ? { js, size: propertySize(js) } : { js: this.ci(f, js), size: propertySize(js) };
     }
     if (PERL[c] !== undefined) {
       this.i++;
       const js = PERL[c] ?? "";
-      return inClass ? { js } : { js: this.ci(f, js) };
+      return inClass ? { js, size: PERL_SIZE[c] } : { js: this.ci(f, js), size: PERL_SIZE[c] };
     }
     this.i++;
     if (isEscapeable(c)) {
       const cp = c.codePointAt(0) ?? 0;
-      return inClass ? { js: lit(cp), literal: cp } : { js: this.ci(f, lit(cp)) };
+      return inClass ? { js: lit(cp), literal: cp } : { js: this.ci(f, lit(cp)), size: literalSize(cp, f) };
     }
     const special: Record<string, number> = { a: 7, f: 12, t: 9, n: 10, r: 13, v: 11 };
     if (special[c] !== undefined) {
       const cp = special[c] ?? 0;
       if (cp === 10 && !inClass) this.newline = true;
-      return inClass ? { js: lit(cp), literal: cp } : { js: lit(cp) };
+      return inClass ? { js: lit(cp), literal: cp } : { js: lit(cp), size: SIZE.literal };
     }
     const nw = `(?!${RUST_WORD})`;
     const w = `(?=${RUST_WORD})`;
@@ -568,7 +626,7 @@ class Parser {
   }
 
   /** parse_set_class: '[' … ']', nested sets and && -- ~~ included. */
-  private classOpen(f: Flags): string {
+  private classOpen(f: Flags): Piece {
     // parse_set_class_open
     if (!this.bumpAndSpace(f)) fail(E.classUnclosed);
     let negated = false;
@@ -585,9 +643,12 @@ class Parser {
       union.push(lit(0x5d));
       if (!this.bumpAndSpace(f)) fail(E.classUnclosed);
     }
-    // The class's operands so far, joined by its operators.
-    const operands: { op: string; items: string[] }[] = [];
+    // The class's operands so far, joined by its operators; each one's nesting (its deepest nested class) and size.
+    const operands: { op: string; items: string[]; depth: number }[] = [];
     let items = union;
+    let depth = 0;
+    let unicodeSize = 0;
+    let asciiItems = union.length;
     for (;;) {
       this.bumpSpace(f);
       if (this.eof()) fail(E.classUnclosed);
@@ -596,25 +657,38 @@ class Parser {
         const ascii = this.asciiClass();
         if (ascii !== undefined) {
           items.push(ascii);
+          asciiItems++;
           continue;
         }
-        items.push(this.classOpen(f));
+        const nested = this.classOpen(f);
+        items.push(nested.js);
+        depth = Math.max(depth, nested.depth ?? 0);
+        unicodeSize += nested.size ?? 0;
         continue;
       }
       if (c === "]") {
         this.i++;
-        operands.push({ op: "", items });
+        operands.push({ op: "", items, depth });
         break;
       }
       const op = c === "&" && this.peek() === "&" ? "&&" : c === "-" && this.peek() === "-" ? "--" : c === "~" && this.peek() === "~" ? "~~" : "";
       if (op) {
         this.i += 2;
-        operands.push({ op, items });
+        operands.push({ op, items, depth });
         items = [];
+        depth = 0;
         continue;
       }
-      items.push(this.classRange(f));
+      const item = this.classRange(f);
+      items.push(item.js);
+      if (item.size) unicodeSize += item.size;
+      else asciiItems++;
     }
+    // NestLimiter: the bracketed class, a union of more than one item, and each operator count.
+    const setDepth = (o: { items: string[]; depth: number }) => o.depth + (o.items.length > 1 ? 1 : 0);
+    let nest = setDepth(operands[0] ?? { items: [], depth: 0 });
+    for (let k = 1; k < operands.length; k++) nest = Math.max(nest, setDepth(operands[k] ?? { items: [], depth: 0 })) + 1;
+    const size = negated && unicodeSize === 0 ? SIZE.negatedAscii : unicodeSize + asciiItems * (f.i ? SIZE.foldedAscii : SIZE.ascii);
     // An operand is a union; operators apply left to right.
     // A class of nothing but a line break is that literal.
     if (!negated && operands.length === 1 && (operands[0]?.items ?? []).every((x) => x === lit(10))) this.newline = true;
@@ -625,7 +699,7 @@ class Parser {
       const rhs = set(operands[k]?.items ?? []);
       js = op === "&&" ? `[${js}&&${rhs}]` : op === "--" ? `[${js}--${rhs}]` : `[[${js}--${rhs}][${rhs}--${js}]]`;
     }
-    return negated ? `[^${js.slice(1, -1) || ""}]`.replace(/^\[\^\]$/, "[^]") : js;
+    return { js: negated ? `[^${js.slice(1, -1) || ""}]`.replace(/^\[\^\]$/, "[^]") : js, depth: nest + 1, size };
   }
 
   /** maybe_parse_ascii_class: [:name:] or [:^name:]; undefined (nothing consumed) when it is not one. */
@@ -656,17 +730,17 @@ class Parser {
   }
 
   /** parse_set_class_range: an item, or a range of two literals. */
-  private classRange(f: Flags): string {
+  private classRange(f: Flags): ClassItem {
     const a = this.classItem(f);
     this.bumpSpace(f);
     if (this.eof()) fail(E.classUnclosed);
     const next = this.peekSpace(f);
-    if (this.char() !== "-" || next === "]" || next === "-") return a.js;
+    if (this.char() !== "-" || next === "]" || next === "-") return { js: a.js, ...(a.size ? { size: a.size } : {}) };
     if (!this.bumpAndSpace(f)) fail(E.classUnclosed);
     const b = this.classItem(f);
     if (a.literal === undefined || b.literal === undefined) fail(E.classRangeLiteral);
     if ((a.literal ?? 0) > (b.literal ?? 0)) fail(E.classRangeInvalid);
-    return `${a.js}-${b.js}`;
+    return { js: `${a.js}-${b.js}` };
   }
 
   private classItem(f: Flags): ClassItem {
