@@ -43,6 +43,8 @@ const keyAliases: Record<string, string> = {
   "←": "arrowleft",
   "→": "arrowright",
   plus: "=",
+  // The + key is shift+= on a US layout, and chords name physical keys (internal/command/chord.go).
+  "+": "=",
   minus: "-",
   comma: ",",
   period: ".",
@@ -98,6 +100,9 @@ const codeKeys: Record<string, string> = {
   Slash: "/",
   Backquote: "`",
   Space: "space",
+  // The numpad's + and -: cmd with them zooms, as cmd+= and cmd+- do.
+  NumpadAdd: "=",
+  NumpadSubtract: "-",
 };
 
 /** Physical key name for an event. Uses `code` for letters/digits/punctuation so
