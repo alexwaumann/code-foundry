@@ -11,9 +11,7 @@
  * Hits rank by tier (every term a whole word, then at a word's start, then inside one), then
  * the newer; a fork's copy of an item is one hit, under the oldest thread whose copy matches.
  * API-error texts are not indexed; a thread tag reads as its stored label (storedLabel).
- *
- * Known simplification: lower case is JavaScript's toLowerCase, not Go's per-rune
- * unicode.ToLower (`İ` differs).
+ * Lower case is Go's per-rune unicode.ToLower (goLower), white space Go's unicode.IsSpace.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -33,21 +31,38 @@ const DEFAULT_PER_THREAD = 5;
 const SNIPPET = 160;
 const BEFORE = 48;
 
-/** The daemon's splitTerms: white space separates, "a phrase" is one term, control characters dropped. */
+/** Go's unicode.IsSpace: the White_Space property (U+0085 in, U+FEFF out, unlike JavaScript's \s). */
+const SPACE = /\p{White_Space}/u;
+const SPACES = /\p{White_Space}+/u;
+
+/**
+ * Go's unicode.ToLower over each code point: the simple mapping, one code point for one, so
+ * positions hold (JavaScript's toLowerCase is the full mapping: `İ` becomes two code points
+ * and a final `Σ` becomes `ς`).
+ */
+export function goLower(s: string): string[] {
+  return Array.from(s, (c) => {
+    if (c === "\u0130") return "i";
+    const l = c.toLowerCase();
+    return l.length === c.length || Array.from(l).length === 1 ? l : c;
+  });
+}
+
+/** The daemon's splitTerms: white space separates, "a phrase" is one term, control characters dropped; distinct terms (parseSearch). */
 function splitTerms(q: string): string[] {
   const out: string[] = [];
   let b = "";
   let quoted = false;
   const flush = () => {
-    const t = b.split(/\s+/).filter(Boolean).join(" ");
-    if (t) out.push(t);
+    const t = b.split(SPACES).filter(Boolean).join(" ");
+    if (t && !out.includes(t)) out.push(t);
     b = "";
   };
   for (const ch of q) {
     if (ch === '"') {
       flush();
       quoted = !quoted;
-    } else if (/\s/u.test(ch)) {
+    } else if (SPACE.test(ch)) {
       if (quoted) b += " ";
       else flush();
     } else if (!/\p{Cc}/u.test(ch)) b += ch;
@@ -58,10 +73,10 @@ function splitTerms(q: string): string[] {
 
 /** Every term's matches in text (code points, sorted, overlaps merged), or null when a term is missing. */
 function matchAll(text: string, terms: readonly string[], sensitive: boolean): Range[] | null {
-  const hay = Array.from(sensitive ? text : text.toLowerCase());
+  const hay = sensitive ? Array.from(text) : goLower(text);
   const all: Range[] = [];
   for (const term of terms) {
-    const needle = Array.from(sensitive ? term : term.toLowerCase());
+    const needle = sensitive ? Array.from(term) : goLower(term);
     let found = false;
     for (let i = 0; i + needle.length <= hay.length; i++) {
       if (needle.every((c, k) => hay[i + k] === c)) {
@@ -84,16 +99,16 @@ function matchAll(text: string, terms: readonly string[], sensitive: boolean): R
 
 /** One line: white space runs as one space. */
 function oneLine(s: string): string {
-  return s.replace(/\s+/g, " ").trim();
+  return s.split(SPACES).filter(Boolean).join(" ");
 }
 
 /** The daemon's searchQuery.tier: how well the worst term matches (0 a whole word, 1 a word's start, 2 inside one). */
 function tier(text: string, terms: readonly string[], sensitive: boolean): number {
-  const word = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}_]/u.test(c);
-  const hay = Array.from(sensitive ? text : text.toLowerCase());
+  const word = (c: string | undefined) => c !== undefined && /[\p{L}\p{Nd}_]/u.test(c);
+  const hay = sensitive ? Array.from(text) : goLower(text);
   let worst = 0;
   for (const term of terms) {
-    const needle = Array.from(sensitive ? term : term.toLowerCase());
+    const needle = sensitive ? Array.from(term) : goLower(term);
     let best = 2;
     for (let i = 0; i + needle.length <= hay.length && best !== 0; i++) {
       if (!needle.every((c, k) => hay[i + k] === c)) continue;

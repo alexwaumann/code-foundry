@@ -103,7 +103,7 @@ function renderUsage(heading: string, rep: ReturnType<typeof summarize>): string
     if (m.unpriced && m.model !== "TOTAL") [c, share] = ["—", "—"];
     return [m.model, groupInt(m.requests), formatTokens(m.tokens), c, share];
   };
-  sb += `\n${goTable([["MODEL", "REQUESTS", "TOKENS", "COST", "SHARE"], ...rep.models.map(row), row(t)], 4)}\n`;
+  sb += `\n${goTable([["MODEL", "REQUESTS", "TOKENS", "COST", "SHARE"], ...rep.models.map(row), row(t)])}\n`;
   sb += `\nInput ${groupInt(t.input)} · Output ${groupInt(t.output)} · Cache read ${groupInt(t.cache_read)} · Cache write 5m ${groupInt(t.cache_write_5m)} · Cache write 1h ${groupInt(t.cache_write_1h)}\n`;
   sb += `Cache savings ${formatUSD(t.cache_savings_usd)}\n`;
   return sb;
@@ -140,7 +140,7 @@ function renderRuns(runs: ReturnType<typeof usageRuns>): string {
     formatTokens(r.tokens),
     formatUSD(r.cost_usd) + (r.unpriced ? " + unpriced" : ""),
   ]);
-  return `\n${String(runs.length)} agent ${runs.length === 1 ? "run" : "runs"} (${String(open)} open), included above:\n\n${goTable([["STATUS", "RUN", "TYPE", "MODEL", "REQUESTS", "TOKENS", "COST"], ...rows], 4)}\n`;
+  return `\n${String(runs.length)} agent ${runs.length === 1 ? "run" : "runs"} (${String(open)} open), included above:\n\n${goTable([["STATUS", "RUN", "TYPE", "MODEL", "REQUESTS", "TOKENS", "COST"], ...rows])}\n`;
 }
 
 export function usageCommands(world: World): CommandEntry[] {

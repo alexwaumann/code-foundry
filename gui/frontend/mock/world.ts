@@ -820,8 +820,11 @@ export class World {
     this.gh.projectsChanged();
   });
   readonly workspaceEvents = new Hub<WorkspaceEventInit>((v) => this.events.publish({ source: EventSource.WORKSPACE, event: { event: { case: "workspace", value: v } } }));
+  /** Whom a thread list event concerns inside the mock (a wake subscription's target: areas/conversation/subscriptions.ts). */
+  readonly threadWatchers = new Set<(v: ThreadListEventInit) => void>();
   readonly threadListEvents = new Hub<ThreadListEventInit>((v) => {
     this.events.publish({ source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: v } } });
+    for (const f of this.threadWatchers) f(v);
     // The pages it owned have no owner now: the page source says so, as the daemon's (api/page_events.go).
     if (v.event?.case === "removedId") this.pages.publish({ removedThread: v.event.value });
     // A surface whose thread was archived or removed closes (internal/store/plugin surface_close.go).

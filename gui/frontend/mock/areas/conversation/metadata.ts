@@ -4,8 +4,8 @@
  * internal/command/commands_thread_metadata.go, commands_thread_passup.go).
  *
  * An ask is kept here (the daemon keeps it on the row, unpersisted): a creator's wait answers
- * with it (conversation/wait.ts setAskSource), and pass-up can pass it up. Like the mock's
- * subscriptions, the ask's wake is not written into the creator's log.
+ * with it (conversation/wait.ts setAskSource), and pass-up can pass it up. The ask's wake goes
+ * into the creator's conversation (mock/wakeText.ts deliverAsk), within its wake limit.
  */
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { ThreadReportStatus, ThreadSchema, ThreadState, ThreadStatus, type AskThreadRequest, type ReportThreadRequest, type SetThreadBudgetRequest } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
@@ -13,9 +13,15 @@ import { MessageOrigin, PassUpQuestionResponseSchema, ThreadRequestState, type P
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import type { World } from "../../world";
-import { goTable, questionsOf, threadLabel, type ItemInit, type ThreadInit } from "./format";
+import { goTable, plural, questionsOf, threadLabel, type ItemInit, type ThreadInit } from "./format";
 import { plainResult, result } from "./rpc";
 import { setAskSource } from "./wait";
+import { create } from "@bufbuild/protobuf";
+import { RemovedThreadSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { resolveId } from "../../invoke";
+import { list } from "../lifecycleBackend";
+import { removedReport, subtreeName } from "../lifecycleWords";
+import { deliverAsk, WAKE_LIMIT } from "../../wakeText";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 const hasThreadOrCLI = (ctx: { activeThreadId?: string; activeView?: string } | undefined) => Boolean(ctx?.activeThreadId) || !ctx?.activeView;
@@ -126,6 +132,9 @@ export function ask(world: World, req: Pick<AskThreadRequest, "id" | "question" 
   const now = Date.now();
   const last = st.asked.get(s.id);
   if (last && last.question === question && now - last.at < ASK_REPEAT_MS) return { creator: proto(world, c.id), repeated: true };
+  if (!deliverAsk(world, { id: s.id, name: s.name }, c.id, question, assuming, new Date(now))) {
+    throw new CommandError("unavailable", `failed precondition: thread ${c.id} reached its wake limit (${String(WAKE_LIMIT)} an hour): nothing was sent; go on with your assumption`);
+  }
   st.asked.set(s.id, { question, assuming, at: now });
   world.logs.calls.push(`ask ${s.id} ${question}`);
   return { creator: proto(world, c.id), repeated: false };
@@ -218,39 +227,48 @@ const ASK_RULE = "The answer arrives as a message: at your next tool call, or as
 
 const LIST_STATUS: Partial<Record<ThreadStatus, string>> = { [ThreadStatus.BUSY]: "busy", [ThreadStatus.IDLE]: "idle", [ThreadStatus.NEEDS_ATTENTION]: "attention", [ThreadStatus.ERROR]: "error" };
 
-/** thread.reports' rows (commands_thread_reports.go threadReport), over the world's threads as ThreadService.List filters them. */
+/** thread.reports' rows (commands_thread_reports.go threadReport, removedReport) over ThreadService.List with the command's filter. */
 function threadReports(world: World, a: Record<string, string>): Record<string, unknown>[] {
-  const archived = a.archived === "true" || a.all === "true";
   let by = (a["created-by"] ?? "").trim();
-  if (by && by !== "user") {
-    const ids = [...world.threads.keys()];
-    const hit = ids.includes(by) ? [by] : ids.filter((id) => id.endsWith(by));
-    if (hit.length !== 1) throw new CommandError(hit.length === 0 ? "notfound" : "invalid", hit.length === 0 ? `no thread ${JSON.stringify(by)}` : `${JSON.stringify(by)} is ambiguous: ${String(hit.length)} thread ids end in it (${hit.join(", ")}); give more characters`);
-    by = hit[0] ?? by;
+  if (by && by !== "user") by = resolveId("thread", by, [...world.threads.keys()]);
+  // all here only adds the archived and removed threads: ThreadFilter.all would also drop created-by and labels.
+  const listed = list(world, {
+    includeArchived: a.archived === "true" || a.all === "true",
+    includeRemoved: a.all === "true",
+    createdBy: by,
+    labels: (a.label ?? "").split(",").map((l) => l.trim()).filter(Boolean),
+    descendantsOf: a["descendants-of"] ?? "",
+  });
+  const rows: Record<string, unknown>[] = listed.threads.map(({ s: t, depth }) => {
+    const m = world.threadMsg(t);
+    const r = t.report;
+    let data: unknown;
+    try {
+      data = r?.data ? JSON.parse(r.data) : undefined;
+    } catch {
+      data = r?.data;
+    }
+    return {
+      id: t.id,
+      name: t.name,
+      status: LIST_STATUS[m.status ?? ThreadStatus.UNSPECIFIED] ?? (m.state === ThreadState.DISCONNECTED ? "not started" : "starting"),
+      reportStatus: r ? reportName(r.status) || "none" : "none",
+      ...(r?.summary ? { reportSummary: r.summary } : {}),
+      ...(data !== undefined ? { reportData: data } : {}),
+      ...(r ? { reportAt: r.at.toISOString() } : {}),
+      ...(m.reportStale ? { stale: true } : {}),
+      createdBy: t.createdBy,
+      labels: [...t.labels],
+      ...(m.costUsd ? { costUsd: m.costUsd } : {}),
+      ...(depth !== undefined ? { depth } : {}),
+    };
+  });
+  for (const r of listed.removed) {
+    const row = removedReport(create(RemovedThreadSchema, r));
+    if (!row.costUsd) delete row.costUsd;
+    if (!row.reportSummary) delete row.reportSummary;
+    rows.push(row);
   }
-  const labels = (a.label ?? "").split(",").map((l) => l.trim()).filter(Boolean);
-  const rows = [...world.threads.values()]
-    .filter((t) => !t.owner && (archived || !t.archivedAt))
-    .filter((t) => (by === "" ? true : by === "user" ? !t.createdBy : t.createdBy === by))
-    .filter((t) => labels.every((l) => t.labels.includes(l)))
-    .sort((x, y) => y.lastActivityAt.getTime() - x.lastActivityAt.getTime())
-    .map((t) => {
-      const m = world.threadMsg(t);
-      const status = LIST_STATUS[t.status] ?? (t.state === ThreadState.DISCONNECTED ? "not started" : "starting");
-      const r = t.report;
-      return {
-        id: t.id,
-        name: t.name,
-        status,
-        reportStatus: r ? reportName(r.status) || "none" : "none",
-        ...(r?.summary ? { reportSummary: r.summary } : {}),
-        ...(r?.data ? { reportData: JSON.parse(r.data) as unknown } : {}),
-        ...(r ? { reportAt: r.at.toISOString() } : {}),
-        createdBy: t.createdBy,
-        labels: [...t.labels],
-        ...(m.costUsd ? { costUsd: m.costUsd } : {}),
-      };
-    });
   const status = a.status ?? "";
   const limit = Number(a.limit || "0");
   const out: Record<string, unknown>[] = [];
@@ -262,26 +280,45 @@ function threadReports(world: World, a: Record<string, string>): Record<string, 
   return out;
 }
 
-/** formatThreadReports (without descendants-of). */
-function formatThreadReports(reports: Record<string, unknown>[], archived: boolean, all: boolean, full: boolean): string {
+const STALE_NOTE = "(report predates its last message)";
+
+/** formatThreadReports: aligned rows, the data under each with full, a subtree with costs and a total line. */
+function formatThreadReports(reports: Record<string, unknown>[], f: { archived: boolean; all: boolean; tree: boolean }, full: boolean): string {
   if (reports.length === 0) {
-    if (!archived) return "no threads (archived threads are left out; --archived includes them)";
-    if (!all) return "no threads (removed threads are left out; --all includes them)";
+    if (!f.archived) return "no threads (archived threads are left out; --archived includes them)";
+    if (!f.all) return "no threads (removed threads are left out; --all includes them)";
     return "no threads";
   }
+  let cost = 0;
   const rows = reports.map((r) => {
-    const st = r.reportStatus === "none" ? "-" : String(r.reportStatus);
-    let summary = (typeof r.reportSummary === "string" ? r.reportSummary : "").split(/\s+/).filter(Boolean).join(" ");
+    let st = r.reportStatus === "none" ? "-" : String(r.reportStatus);
+    const name = (typeof r.name === "string" ? r.name : "") || "(unnamed)";
+    let summary = (typeof r.reportSummary === "string" ? r.reportSummary : "").split(/\p{White_Space}+/u).filter(Boolean).join(" ");
+    if (r.removed) {
+      if (st === "-") summary = "no report";
+      else summary = summary === "" ? `last report ${st}` : `last report ${st}: ${summary}`;
+      st = "removed";
+    }
     if (r.reportData !== undefined && !full) summary = `${summary} (data)`.trim();
-    return [String(r.id), st, String(r.name) || "(unnamed)", summary];
+    if (r.stale) {
+      st += "*";
+      summary = `${summary} ${STALE_NOTE}`.trim();
+    }
+    const usd = typeof r.costUsd === "number" ? r.costUsd : 0;
+    if (f.tree) {
+      cost += usd;
+      return [String(r.id), st, subtreeName(name, typeof r.depth === "number" ? r.depth : 0), formatUSD(usd), summary];
+    }
+    return [String(r.id), st, name, summary];
   });
-  const lines = goTable(rows, 4).split("\n");
+  const lines = goTable(rows).split("\n");
   const out: string[] = [];
   lines.forEach((line, i) => {
     out.push(line);
     const data = reports[i]?.reportData;
     if (full && data !== undefined) out.push(`    ${JSON.stringify(data, null, 2).split("\n").join("\n    ")}`);
   });
+  if (f.tree) out.push(`total: ${plural(reports.length, "thread")}, ${formatUSD(cost)}`);
   return out.join("\n");
 }
 
@@ -327,8 +364,8 @@ export function metadataCommands(world: World): CommandEntry[] {
         const limit = Number(a.limit || "0");
         if (limit < 0) throw new CommandError("invalid", `limit must be 0 (no limit) or more, not ${String(limit)}`);
         const out = threadReports(world, a);
-        const archived = a.archived === "true" || a.all === "true";
-        return plainResult(formatThreadReports(out, archived, a.all === "true", a.full === "true"), out);
+        const f = { archived: a.archived === "true" || a.all === "true", all: a.all === "true", tree: (a["descendants-of"] ?? "") !== "" };
+        return plainResult(formatThreadReports(out, f, a.full === "true"), out);
       },
     }),
     verb("thread.pass-up", {

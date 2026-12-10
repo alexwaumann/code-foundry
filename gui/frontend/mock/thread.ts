@@ -192,6 +192,8 @@ export interface SendOpts {
   origin?: MessageOrigin;
   /** A /compact: sent by the thread itself, left out of prompt history. */
   compact?: boolean;
+  /** A wake's header and JSON (origin WAKE: mock/wakeText.ts). */
+  wake?: { title: string; json: string };
 }
 
 /** Thread.SettingUp's refusal, or the unfinished setup's (setup.go setupRefusal); "" for neither. */
@@ -1874,6 +1876,7 @@ export class MockThreadLogs {
     const l = this.log(id);
     const value: Extract<NonNullable<ItemInit["payload"]>, { case: "userMessage" }>["value"] = { text: text.trim(), attachments, composerText: composerText.trim(), origin };
     if (by) value.sentByThreadId = by;
+    if (opts.wake && origin === MessageOrigin.WAKE) [value.wakeTitle, value.wakeJson] = [opts.wake.title, opts.wake.json];
     if (fromThread) {
       value.senderRelation = this.relation(id, by);
       value.reply = reply === "wanted" ? ReplyMark.WANTED : ReplyMark.NONE;
