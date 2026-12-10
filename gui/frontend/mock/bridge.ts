@@ -20,10 +20,22 @@ export interface MockWait {
 
 const waits: MockWait[] = [];
 
+let held = false;
+
+/** POST /__mock/waits/hold: thread.wait over Invoke is held (holdWait) instead of waiting for its thread. */
+export function holdWaits(on: boolean): void {
+  held = on;
+}
+
+export function waitsHeld(): boolean {
+  return held;
+}
+
 /**
- * CommandService.Invoke("thread.wait"): held until the caller aborts the call, as the
- * daemon's wait ends when its request is cancelled (docs/notes/bridge-fix-frames.md), so
- * e2e sees a page's cf:cancel reach the daemon. GET /__mock/waits lists them.
+ * CommandService.Invoke("thread.wait") while waits are held: held until the caller aborts
+ * the call, as the daemon's wait ends when its request is cancelled
+ * (docs/notes/bridge-fix-frames.md), so e2e sees a page's cf:cancel reach the daemon.
+ * GET /__mock/waits lists them.
  */
 export function holdWait(args: Record<string, string>, signal: AbortSignal): Promise<never> {
   const w: MockWait = { args, aborted: false };
@@ -42,4 +54,5 @@ export function mockWaits(): readonly MockWait[] {
 
 export function resetWaits(): void {
   waits.length = 0;
+  held = false;
 }

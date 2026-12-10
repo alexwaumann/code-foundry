@@ -1,8 +1,8 @@
 /**
  * A thread's MCP servers in the mock daemon (docs/notes/mcp-panel.md): the sketch's six
  * servers (docs/sketches/mcp-panel), covering every status, seeded on the scripted thread
- * (mock/thread.ts load) and the live default-world threads (seed). ThreadService.McpStatus / McpReconnect
- * and the thread.mcp, thread.mcp-reconnect and view.panel.mcp commands.
+ * (mock/thread.ts load) and the live default-world threads (seed). The RPCs and commands over
+ * them are mock/areas/conversation/mcp.ts's.
  *
  * Reconnect answers after MCP_RECONNECT_MS: a failed server connects (with tools), a
  * needs-login one stays so and the result carries Claude's refusal, a connected one is
@@ -10,11 +10,8 @@
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { McpCheckTrigger, McpServerStatus, type McpServerSchema, type ThreadMcpStatusSchema } from "../src/gen/codefoundry/v1/thread_pb";
-import type { PlaceTab } from "./panelItemVerbs";
 import { CommandError } from "./errors";
-import type { InvokeOut } from "./gitops";
 
 export type McpStatusInit = MessageInitShape<typeof ThreadMcpStatusSchema>;
 type ServerInit = MessageInitShape<typeof McpServerSchema>;
@@ -149,91 +146,4 @@ export async function reconnectMcp(threads: McpThreads, id: string, server: stri
   const status: McpStatusInit = { checkedAt: timestampFromDate(new Date()), trigger: McpCheckTrigger.RECONNECT, server, servers: next };
   threads.setMcp(id, status);
   return { status, error };
-}
-
-type Command = {
-  cmd: { name: string; title: string; category: string; description: string; keybindings: string[]; noPalette?: boolean; args: { name: string; type: ArgType; required: boolean; description: string }[] };
-  when: (ctx: UiContext | undefined) => boolean;
-  run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
-};
-
-/**
- * thread.mcp, thread.mcp-reconnect and view.open.mcp with its old name view.panel.mcp, like the
- * daemon's (any active thread). view.open.mcp opens the thread's MCP tab through `place`, as the
- * other item verbs do (panelItemVerbs.ts), and sends no intent.
- */
-export function mcpCommands(threads: McpThreads, place?: PlaceTab): Command[] {
-  const when = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId);
-  const id = { name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" };
-  const sid = (ctx: UiContext | undefined, a: Record<string, string>) => a.id || ctx?.activeThreadId || "";
-  return [
-    {
-      cmd: {
-        name: "thread.mcp", noPalette: true,
-        title: "Show Thread MCP Servers",
-        category: "Thread",
-        description: "Print a thread's MCP servers as Claude last reported them.",
-        keybindings: [],
-        args: [id, { name: "refresh", type: ArgType.BOOL, required: false, description: "Ask Claude now" }, { name: "full", type: ArgType.BOOL, required: false, description: "List each server's tools" }],
-      },
-      when,
-      run: (ctx, a) => {
-        const t = sid(ctx, a);
-        const refresh = a.refresh === "true";
-        threads.calls.push(`mcp ${t}${refresh ? " refresh" : ""}`);
-        const st = refresh ? refreshMcp(threads, t) : threads.mcpOf(t);
-        const n = st?.servers?.length ?? 0;
-        const on = st?.servers?.filter((s) => s.status === McpServerStatus.CONNECTED).length ?? 0;
-        return Promise.resolve({ message: st ? `MCP servers: ${String(on)} of ${String(n)} connected` : "no MCP status", resultJson: JSON.stringify({ status: st ? { servers: n } : null }) });
-      },
-    },
-    {
-      cmd: {
-        name: "thread.mcp-reconnect", noPalette: true,
-        title: "Reconnect Thread MCP Server",
-        category: "Thread",
-        description: "Reconnect one of a connected thread's MCP servers, then check them again.",
-        keybindings: [],
-        args: [id, { name: "server", type: ArgType.STRING, required: true, description: "The server's name" }],
-      },
-      when,
-      run: async (ctx, a) => {
-        const t = sid(ctx, a);
-        const server = a.server ?? "";
-        threads.calls.push(`mcp-reconnect ${t} ${server}`);
-        const { status, error } = await reconnectMcp(threads, t, server);
-        const s = status.servers?.find((x) => x.name === server);
-        const word = s?.status === McpServerStatus.CONNECTED ? "connected" : s?.status === McpServerStatus.NEEDS_AUTH ? "needs login" : "unknown";
-        return { message: error ? `reconnect ${server} failed: ${error} (${word})` : `reconnected ${server}: ${word}`, resultJson: JSON.stringify(error ? { error } : {}) };
-      },
-    },
-    ...[
-      { name: "view.open.mcp", noPalette: false, description: "Open the MCP surface beside a thread (from a thread: its own; in the app: the selected one): its MCP servers with status, errors and tools, and Reconnect." },
-      { name: "view.panel.mcp", noPalette: true, description: "The old name of view.open.mcp, kept for one stable release." },
-    ].map(
-      (v): Command => ({
-        cmd: {
-          name: v.name,
-          noPalette: v.noPalette,
-          title: "Show MCP Servers",
-          category: "View",
-          description: v.description,
-          keybindings: [],
-          args: [
-            { name: "thread", type: ArgType.STRING, required: false, description: "Thread the tab belongs to (default: the thread this runs in; in the app: the selected thread)" },
-            { name: "focus", type: ArgType.BOOL, required: false, description: "Also take the user's focus to the tab; only when the user asked to be taken there" },
-          ],
-        },
-        when,
-        run: (ctx, args) => {
-          const t = args.thread || ctx?.activeThreadId || "";
-          if (!t) throw new CommandError("invalid", "invalid argument: --thread: needs a thread whose tab to open");
-          // Like the daemon's wantsFocus: the user's call (the app) takes the focus, a thread's only with --focus.
-          const focus = args.focus === undefined ? Boolean(ctx?.activeView) : args.focus === "true";
-          place?.({ op: "open_surface", tab: { id: "", kind: "mcp", thread: t, params: {} }, focus }, !focus);
-          return ctx?.activeView ? "" : `opened the MCP tab for thread ${t}`;
-        },
-      }),
-    ),
-  ];
 }

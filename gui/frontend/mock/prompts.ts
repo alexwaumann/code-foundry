@@ -88,7 +88,8 @@ export function listPrompts(world: World, req: ListPromptsRequest): ListPromptsR
   for (const id of threads) {
     for (const it of world.logs.snapshotValue(id).items) {
       const p = it.payload;
-      if (p?.case !== "userMessage" || it.parentToolUseId || (p.value.origin ?? MessageOrigin.USER) !== MessageOrigin.USER) continue;
+      // Another thread's message, a created thread's first prompt and /compact carry sentBy (prompts.go add).
+      if (p?.case !== "userMessage" || it.parentToolUseId || (p.value.origin ?? MessageOrigin.USER) !== MessageOrigin.USER || p.value.sentByThreadId) continue;
       const shown = promptText(p.value.text ?? "", p.value.composerText ?? "", name);
       if (shown.text) candidates.push({ threadId: id, itemId: it.id ?? "", ...shown, sentAt: it.createdAt ? timestampDate(it.createdAt as Parameters<typeof timestampDate>[0]) : new Date(0) });
     }
@@ -102,12 +103,24 @@ export function listPrompts(world: World, req: ListPromptsRequest): ListPromptsR
   const limit = Math.min(req.limit > 0 ? req.limit : DEFAULT_LIMIT, MAX_LIMIT);
   const query = req.query.trim().toLowerCase();
   const last = new Map<string, string>();
+  const seen = new Map<string, number>();
+  const created = (id: string) => world.threads.get(id)?.createdAt.getTime() ?? 0;
   const prompts: MessageInitShape<typeof SentPromptSchema>[] = [];
   for (const c of candidates) {
+    const tail = prompts[prompts.length - 1];
+    if (prompts.length >= limit && tail?.sentAt && c.sentAt.getTime() < timestampDate(tail.sentAt as Parameters<typeof timestampDate>[0]).getTime()) break;
     if (last.get(c.threadId) === c.text) continue; // the same run: its newest is listed
     last.set(c.threadId, c.text);
+    const at = seen.get(c.itemId);
+    if (at !== undefined) {
+      // A fork's copy: listed once, under the oldest thread that has it.
+      const kept = prompts[at];
+      if (kept && created(c.threadId) < created(kept.threadId ?? "")) Object.assign(kept, { threadId: c.threadId, threadName: name(c.threadId) ?? "" });
+      continue;
+    }
     if (query && !c.text.toLowerCase().includes(query)) continue;
-    if (prompts.length >= limit) break;
+    if (prompts.length >= limit) continue; // sent at the same time as the last one listed
+    seen.set(c.itemId, prompts.length);
     prompts.push({ threadId: c.threadId, threadName: name(c.threadId) ?? "", itemId: c.itemId, text: c.text, composerText: c.composerText, sentAt: timestampFromDate(c.sentAt) });
   }
   return { prompts };
@@ -122,12 +135,12 @@ function scopeThreads(world: World, req: ListPromptsRequest): Set<string> {
   const all = [...world.threads.keys()];
   switch (req.scope) {
     case PromptScope.THREAD: {
-      if (!req.threadId) throw new CommandError("invalid", "a thread id is required");
+      if (!req.threadId) throw new CommandError("invalid", "invalid argument: a thread id is required");
       const t = world.thread(req.threadId);
       return new Set(t.owner ? [] : [t.id]);
     }
     case PromptScope.PROJECT: {
-      if (req.threadId && req.projectIds.length > 0) throw new CommandError("invalid", "a thread id and project ids are exclusive");
+      if (req.threadId && req.projectIds.length > 0) throw new CommandError("invalid", "invalid argument: a thread id and project ids are exclusive");
       let set: string[];
       let anchor = "";
       if (req.threadId) {
@@ -137,7 +150,7 @@ function scopeThreads(world: World, req: ListPromptsRequest): Set<string> {
       } else {
         set = req.projectIds.map((ref) => {
           const p = world.projects.get(ref) ?? [...world.projects.values()].find((x) => x.name === ref);
-          if (!p) throw new CommandError("invalid", `no project "${ref}"`);
+          if (!p) throw new CommandError("invalid", `invalid argument: no project "${ref}"`);
           return p.id;
         });
       }
@@ -147,6 +160,6 @@ function scopeThreads(world: World, req: ListPromptsRequest): Set<string> {
     case PromptScope.ALL:
       return new Set(all.filter(listed));
     default:
-      throw new CommandError("invalid", "a scope is required: thread, project or all");
+      throw new CommandError("invalid", "invalid argument: a scope is required: thread, project or all");
   }
 }

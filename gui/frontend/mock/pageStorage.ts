@@ -8,25 +8,40 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 
 const MAX = 256 << 10;
+/** pagestorage.KeyMax: a key's length in bytes. */
+const KEY_MAX = 1024;
 const byThread = new Map<string, Record<string, string>>();
 
 export function pageStorageOf(threadId: string): Record<string, string> {
   return { ...byThread.get(threadId) };
 }
 
+/** The daemon's refusal of a storage write (storageError over pagestorage.ErrInvalid). */
+const invalid = (what: string) => new ConnectError(`invalid argument: invalid page storage: ${what}`, Code.InvalidArgument);
+
+/**
+ * pagestorage.Check: an empty key, a key over 1024 bytes, or a value (when set) that is not
+ * JSON. The daemon checks these before it looks for the thread.
+ */
+export function checkPageStorage(key: string, value: string | undefined): void {
+  if (key === "") throw invalid("page storage needs a key");
+  if (Buffer.byteLength(key, "utf8") > KEY_MAX) throw invalid(`page storage keys are at most ${String(KEY_MAX)} bytes`);
+  if (value === undefined) return;
+  try {
+    JSON.parse(value);
+  } catch {
+    throw invalid(`page storage value for ${JSON.stringify(key)} is not JSON`);
+  }
+}
+
 export function setPageStorage(threadId: string, key: string, value: string | undefined): Record<string, string> {
-  if (key === "") throw new ConnectError("page storage needs a key", Code.InvalidArgument);
+  checkPageStorage(key, value);
   let vals = pageStorageOf(threadId);
   if (value === undefined) vals = Object.fromEntries(Object.entries(vals).filter(([k]) => k !== key));
   else {
-    try {
-      JSON.parse(value);
-    } catch {
-      throw new ConnectError(`page storage value for "${key}" is not JSON`, Code.InvalidArgument);
-    }
     vals[key] = value;
     if (JSON.stringify(Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, JSON.parse(v) as unknown]))).length > MAX) {
-      throw new ConnectError("page storage is full (256 KiB per thread); remove something first", Code.InvalidArgument);
+      throw invalid("page storage is full (256 KiB per thread); remove something first");
     }
   }
   byThread.set(threadId, vals);

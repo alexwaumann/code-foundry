@@ -8,11 +8,12 @@
  * conversation order; groups by their newest hit. Ranges in code points. Snippets are cut
  * by the daemon's rule (snippetOf).
  *
- * Known simplifications (the daemon's rules in internal/store/thread/search*.go):
- * - no hit tiers: a whole-word match does not rank above one inside a word;
- * - lower case is JavaScript's toLowerCase, not Go's per-rune unicode.ToLower (`İ` differs);
- * - API-error texts are indexed like any of Claude's texts;
- * - a fork's copied items are not deduped against its parent's.
+ * Hits rank by tier (every term a whole word, then at a word's start, then inside one), then
+ * the newer; a fork's copy of an item is one hit, under the oldest thread whose copy matches.
+ * API-error texts are not indexed; a thread tag reads as its stored label (storedLabel).
+ *
+ * Known simplification: lower case is JavaScript's toLowerCase, not Go's per-rune
+ * unicode.ToLower (`İ` differs).
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -86,15 +87,40 @@ function oneLine(s: string): string {
   return s.replace(/\s+/g, " ").trim();
 }
 
+/** The daemon's searchQuery.tier: how well the worst term matches (0 a whole word, 1 a word's start, 2 inside one). */
+function tier(text: string, terms: readonly string[], sensitive: boolean): number {
+  const word = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}_]/u.test(c);
+  const hay = Array.from(sensitive ? text : text.toLowerCase());
+  let worst = 0;
+  for (const term of terms) {
+    const needle = Array.from(sensitive ? term : term.toLowerCase());
+    let best = 2;
+    for (let i = 0; i + needle.length <= hay.length && best !== 0; i++) {
+      if (!needle.every((c, k) => hay[i + k] === c)) continue;
+      const startOK = i === 0 || !word(hay[i - 1]) || !word(needle[0]);
+      const endOK = i + needle.length === hay.length || !word(hay[i + needle.length]) || !word(needle[needle.length - 1]);
+      if (startOK && endOK) best = 0;
+      else if (startOK) best = Math.min(best, 1);
+    }
+    worst = Math.max(worst, best);
+  }
+  return worst;
+}
+
+/** storedLabel: no name lookup, so a thread tag reads as the label it was sent with. */
+const storedLabel = (): string | undefined => undefined;
+
 /** The item's indexed text and speaker, or null for a kind the index leaves out. */
-function indexed(it: ItemInit, name: (id: string) => string | undefined): { text: string; speaker: SearchSpeaker } | null {
+function indexed(it: ItemInit): { text: string; speaker: SearchSpeaker } | null {
   if (it.parentToolUseId) return null;
   const p = it.payload;
   switch (p?.case) {
     case "userMessage":
       if ((p.value.origin ?? MessageOrigin.USER) === MessageOrigin.WAKE) return null;
-      return { text: oneLine(promptText(p.value.text ?? "", p.value.composerText ?? "", name).text), speaker: SearchSpeaker.USER };
+      return { text: oneLine(promptText(p.value.text ?? "", p.value.composerText ?? "", storedLabel).text), speaker: SearchSpeaker.USER };
     case "assistantText":
+      // Claude Code's API-error text is drawn as an error, not a reply (assistantSearchText).
+      if (p.value.apiError) return null;
       return { text: oneLine(p.value.text ?? ""), speaker: SearchSpeaker.ASSISTANT };
     case "question": {
       if (p.value.state === ThreadRequestState.PENDING) return null;
@@ -150,12 +176,11 @@ function ms(it: ItemInit): number {
 /** ThreadService.Search over the world. */
 export function searchThreads(world: World, req: SearchThreadsRequest): SearchResponseInit {
   const terms = splitTerms(req.query);
-  if (terms.length === 0) throw new CommandError("invalid", "the query has no term");
+  if (terms.length === 0) throw new CommandError("invalid", "invalid argument: a query is required");
   const sensitive = /\p{Lu}/u.test(req.query);
   const namesOnly = terms.every((t) => Array.from(t).length < 3);
   const limit = Math.min(req.limit > 0 ? req.limit : DEFAULT_LIMIT, MAX_LIMIT);
   const perThread = Math.min(req.perThread > 0 ? req.perThread : DEFAULT_PER_THREAD, limit);
-  const name = (id: string) => world.threads.get(id)?.name;
   const scope = [...world.threads.values()].filter((t) => !t.owner && world.inSidebar(t));
 
   const threads = scope
@@ -167,41 +192,47 @@ export function searchThreads(world: World, req: SearchThreadsRequest): SearchRe
     .slice(0, limit)
     .map(({ t, ranges }) => ({ threadId: t.id, name: t.name, ranges, archived: t.archivedAt !== null, lastActivityAt: timestampFromDate(t.lastActivityAt) }));
 
-  let totalHits = 0;
-  const groups: { threadId: string; threadName: string; archived: boolean; totalHits: number; newest: number; hits: NonNullable<SearchResponseInit["groups"]>[number]["hits"] }[] = [];
+  type Found = { t: (typeof scope)[number]; it: ItemInit; text: string; speaker: SearchSpeaker; ranges: Range[]; tier: number };
+  // A fork's copies keep their ids: one hit per id, under the oldest thread whose copy matches.
+  const older = (a: Found["t"], b: Found["t"]) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const byItem = new Map<string, Found>();
   if (!namesOnly) {
     for (const t of scope) {
-      const found: { it: ItemInit; text: string; speaker: SearchSpeaker; ranges: Range[] }[] = [];
       for (const it of world.logs.snapshotValue(t.id).items) {
-        const doc = indexed(it, name);
+        const doc = indexed(it);
         if (!doc) continue;
         const ranges = matchAll(doc.text, terms, sensitive);
-        if (ranges) found.push({ it, ...doc, ranges });
+        if (!ranges) continue;
+        const f: Found = { t, it, ...doc, ranges, tier: tier(doc.text, terms, sensitive) };
+        const key = it.id ?? "";
+        const held = byItem.get(key);
+        if (!held || older(t, held.t) < 0) byItem.set(key, f);
       }
-      if (found.length === 0) continue;
-      totalHits += found.length;
-      const best = [...found].sort((a, b) => ms(b.it) - ms(a.it)).slice(0, perThread);
-      best.sort((a, b) => Number(a.it.ordinal ?? 0) - Number(b.it.ordinal ?? 0));
-      groups.push({
-        threadId: t.id,
-        threadName: t.name,
-        archived: t.archivedAt !== null,
-        totalHits: found.length,
-        newest: Math.max(...found.map((f) => ms(f.it))),
-        hits: best.map((f) => ({ threadId: t.id, itemId: f.it.id ?? "", ordinal: BigInt(f.it.ordinal ?? 0), speaker: f.speaker, createdAt: f.it.createdAt, ...snippetOf(f.text, f.ranges) })),
-      });
     }
   }
-  groups.sort((a, b) => b.newest - a.newest);
-  // At most `limit` hits in all.
+  // betterHit: the better tier, then the newer.
+  const better = (a: Found, b: Found) => a.tier - b.tier || ms(b.it) - ms(a.it) || ((a.it.id ?? "") < (b.it.id ?? "") ? -1 : 1);
+  const byThread = new Map<string, Found[]>();
+  for (const f of byItem.values()) byThread.set(f.t.id, [...(byThread.get(f.t.id) ?? []), f]);
+  const totalHits = byItem.size;
+  const ranked = [...byThread.values()].map((hs) => hs.sort(better)).sort((a, b) => (a[0] && b[0] ? better(a[0], b[0]) : 0));
+  // At most `limit` hits in all, the best per thread, shown in conversation order.
   let left = limit;
-  const shown = groups.flatMap(({ newest: _newest, ...g }) => {
-    if (left <= 0) return [];
-    const hits = (g.hits ?? []).slice(0, left);
-    left -= hits.length;
-    return [{ ...g, hits }];
+  const shown = ranked.flatMap((found) => {
+    const t = found[0]?.t;
+    if (left <= 0 || !t) return [];
+    const best = found.slice(0, Math.min(perThread, left));
+    left -= best.length;
+    best.sort((a, b) => Number(a.it.ordinal ?? 0) - Number(b.it.ordinal ?? 0));
+    return [{
+      threadId: t.id,
+      threadName: t.name,
+      archived: t.archivedAt !== null,
+      totalHits: found.length,
+      hits: best.map((f) => ({ threadId: t.id, itemId: f.it.id ?? "", ordinal: BigInt(f.it.ordinal ?? 0), speaker: f.speaker, createdAt: f.it.createdAt, ...snippetOf(f.text, f.ranges) })),
+    }];
   });
-  return { threads, groups: shown, caseSensitive: sensitive, namesOnly, totalHits, totalThreads: groups.length, truncated: false };
+  return { threads, groups: shown, caseSensitive: sensitive, namesOnly, totalHits, totalThreads: byThread.size, truncated: false };
 }
 
 /** Whether an item is of a ListItems role (the daemon's roleMatches). */
@@ -224,25 +255,50 @@ function roleMatches(role: ThreadItemRole, it: ItemInit): boolean {
   }
 }
 
-/** ListItems: the snapshot, or with a query a page (the daemon's pageItems: since an id or ordinal, the last N, a role). */
+/**
+ * thread_read.go sinceOrdinal: the ordinal of the item with that id, else the number itself
+ * ("5" or "#5", a whole number); null for "". Anything else is NotFound.
+ */
+export function sinceOrdinal(items: readonly ItemInit[], since: string): number | null {
+  if (since === "") return null;
+  const byId = items.find((it) => it.id === since);
+  if (byId) return Number(byId.ordinal ?? 0);
+  const n = since.replace(/^#/, "");
+  if (/^[+-]?\d+$/.test(n) && Number(n) >= 0) return Number(n);
+  throw new CommandError("notfound", `the thread has no item ${since} (give an item id or an ordinal)`);
+}
+
+/**
+ * ListItems: the snapshot, or with a query a page (the daemon's pageItems): the items of
+ * the role after `since` (an item id or ordinal), the first `last` of them by ordinal, else
+ * the last `last`; the page keeps the log's order and is cut by ordinal range. nextSince is
+ * the highest-ordinal item before the first still streaming, else since.
+ */
 export function listItems(world: World, req: ListThreadItemsRequest) {
   const snap = world.logs.snapshotValue(req.threadId);
   const q = req.query;
   if (!q) return { snapshot: snap };
   const items = snap.items;
-  let since: number | null = null;
-  if (q.since) {
-    const byId = items.find((it) => it.id === q.since);
-    const n = byId ? Number(byId.ordinal ?? 0) : Number(q.since.replace(/^#/, ""));
-    if (!Number.isFinite(n) || n < 0) throw new CommandError("notfound", `the thread has no item ${q.since} (give an item id or an ordinal)`);
-    since = n;
-  }
-  let sel = items.filter((it) => (since === null || Number(it.ordinal ?? 0) > since) && roleMatches(q.role, it));
+  const since = sinceOrdinal(items, q.since);
+  const ord = (it: ItemInit) => Number(it.ordinal ?? 0);
+  const sel = items.filter((it) => (since === null || ord(it) > since) && roleMatches(q.role, it));
+  let page = sel;
   let more = false;
   if (q.last > 0 && sel.length > q.last) {
-    const byOrd = [...sel].sort((a, b) => Number(a.ordinal ?? 0) - Number(b.ordinal ?? 0));
-    sel = since === null ? byOrd.slice(-q.last) : byOrd.slice(0, q.last);
-    more = since !== null;
+    const byOrd = [...sel].sort((a, b) => ord(a) - ord(b));
+    let keep = byOrd.slice(-q.last);
+    if (since !== null) {
+      keep = byOrd.slice(0, q.last);
+      more = true;
+    }
+    const lo = ord(keep[0] ?? {});
+    const hi = ord(keep.at(-1) ?? {});
+    page = sel.filter((it) => ord(it) >= lo && ord(it) <= hi);
   }
-  return { page: { threadId: req.threadId, items: sel, nextSince: sel.at(-1)?.id ?? q.since, more } };
+  let nextSince = q.since;
+  for (const it of [...page].sort((a, b) => ord(a) - ord(b))) {
+    if (it.streaming) break;
+    nextSince = it.id ?? "";
+  }
+  return { page: { threadId: req.threadId, items: page, nextSince, more } };
 }

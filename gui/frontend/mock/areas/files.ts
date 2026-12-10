@@ -144,10 +144,8 @@ function nextCheckLine(path: string, warnings: number): string {
 /** ThreadService.ShowHtml as the server and the areas serve it (the conversation's). */
 async function showHtml(world: World, req: { threadId: string; path: string; title: string; again: boolean; panel: boolean }): Promise<Partial<ShowThreadHtmlResponse>> {
   const impl = areaService(ThreadService, world, {}).showHtml;
-  if (impl) return (await impl(req as Parameters<typeof impl>[0], {} as HandlerContext)) as Partial<ShowThreadHtmlResponse>;
-  const item = world.logs.showHtml(req.threadId, req.path, req.title);
-  world.pages.shown(req.path, req.threadId);
-  return { item: item as ShowThreadHtmlResponse["item"] };
+  if (!impl) throw new CommandError("unavailable", "ShowHtml is not served");
+  return (await impl(req as Parameters<typeof impl>[0], {} as HandlerContext)) as Partial<ShowThreadHtmlResponse>;
 }
 
 function inlineCommand(world: World): CommandEntry {

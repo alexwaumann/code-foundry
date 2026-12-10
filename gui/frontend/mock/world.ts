@@ -23,7 +23,6 @@ import { prDetailCall } from "./prDetail";
 import { prTaskCommand, type PrThreadDeps } from "./prTask";
 import { prThreadCommands } from "./prThreads";
 import { GhWorld, ghEvent } from "./github";
-import { bridgeCommands } from "./bridgeCommands";
 import type { MockFiles } from "./files";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
@@ -45,11 +44,10 @@ import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noPro
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
 export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as const;
-import { agentCounts, agentsCommands, finishedRuns, listRuns, type AgentRunInit } from "./agents";
+import { agentCounts, finishedRuns, listRuns, type AgentRunInit } from "./agents";
 import { backgroundRun, waitingReason } from "./liveCount";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupMessage, setupRowState, setupScript, type SetupHold, type SetupMessage } from "./setup";
 import { shellCommands } from "./shells";
-import { mcpCommands } from "./mcp";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
 import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
@@ -64,7 +62,7 @@ import { MockDictation } from "./dictation";
 import { MockSearches } from "./agentSearch";
 import { LEAD as WORKER_LEAD, WORKERS, leadWorks, passedUp, scriptLead, scriptRound, scriptRunningStep, scriptStep, workerPlans, type WorkerCardState } from "./workerCard";
 import { A as PEER_A, B as PEER_B, C as PEER_C, W as PEER_W, scriptReceiver, scriptSender, stepReceiver, stepSender, type PeerLinesState } from "./peerLines";
-import { CRASH_STDERR, MockThreadLogs, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
+import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
 import { intoUsersDiff, panelItemCommands, type PlaceTab } from "./panelItemVerbs";
 import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
@@ -824,6 +822,8 @@ export class World {
     if (v.event?.case === "removedId") this.pages.publish({ removedThread: v.event.value });
     // A surface whose thread was archived or removed closes (internal/store/plugin surface_close.go).
     this.plugins.threadsChanged();
+    // Its open WatchThread streams end with NotFound, as the daemon's (api/thread.go).
+    if (v.event?.case === "removedId") this.logs.removed(v.event.value);
   });
   readonly intents = new Hub<UiIntentInit>((v) => this.events.publish({ source: EventSource.UI, event: { event: { case: "ui", value: v } } }));
   readonly gitopsEvents = new Hub<GitOpsEventInit>((v) => this.events.publish({ source: EventSource.GITOPS, event: { event: { case: "gitops", value: v } } }));
@@ -906,6 +906,31 @@ export class World {
         const s = this.threads.get(id);
         if (s) this.publishThread(s);
       },
+      facts: (id) => {
+        const s = this.threads.get(id);
+        if (!s) return undefined;
+        const phase = s.setup?.phase;
+        const unfinished = phase !== undefined && phase !== ThreadSetupPhase.DONE;
+        return {
+          name: s.name,
+          createdBy: s.createdBy,
+          archived: s.archivedAt !== null,
+          snoozed: s.snoozedUntil !== null || s.savedAt !== null,
+          settingUp: phase === ThreadSetupPhase.RUNNING,
+          setupBackground: s.setup?.background === true,
+          setupUnfinished: unfinished,
+          setupError: s.setup?.error ?? "",
+          effort: s.effort,
+        };
+      },
+      createdByChain: (id, by) => this.createdByChain(id, by),
+      backToList: (id, rv) => {
+        const s = this.threads.get(id);
+        if (!s) return;
+        if (s.archivedAt !== null && (rv.user || this.createdByChain(id, rv.by))) this.archiveThread(id, false);
+        if (rv.user && (s.snoozedUntil !== null || s.savedAt !== null)) this.snoozeThread(id, null);
+      },
+      stagedSize: (path) => (path === MOCK_ATTACHMENT ? MOCK_ATTACHMENT_PNG.length : this.attachments.get(path)?.size),
     },
     (ev) => this.events.publish({ source: EventSource.THREAD, event: { event: { case: "thread", value: ev } } }),
   );
@@ -2918,6 +2943,8 @@ export class World {
         s.state === ThreadState.CONNECTED
           ? this.logs.backgroundShellsOf(s.id).map((c) => ({ taskId: c.taskId, description: c.description, command: c.command, startedAt: timestampFromDate(c.startedAt), ports: c.ports }))
           : [],
+      ...(s.report ? { reportStatus: s.report.status, reportSummary: s.report.summary, reportData: s.report.data, reportAt: timestampFromDate(s.report.at) } : {}),
+      ...(s.budgetUsd ? { budgetUsd: s.budgetUsd } : {}),
       ...(s.retry ? { retry: { attempt: s.retry.attempt, maxRetries: s.retry.maxRetries, retryAt: timestampFromDate(s.retry.retryAt), errorStatus: s.retry.errorStatus, error: s.retry.error } } : {}),
       // thread_metadata.go, thread_restart.go, thread_reseed.go: the report, budget and session facts.
       ...(s.report ? { reportStatus: s.report.status, reportSummary: s.report.summary, reportData: s.report.data, reportAt: timestampFromDate(s.report.at) } : {}),
@@ -2955,6 +2982,11 @@ export class World {
       return new CommandError("notfound", `thread ${label} was removed at ${when}`, false, { removed: r });
     }
     return new CommandError("notfound", `thread not found: ${id}`);
+  }
+
+  /** A thread's fields changed outside World (an area's verb): published as the daemon's commit does. */
+  threadChanged(id: string): void {
+    this.publishThread(this.thread(id));
   }
 
   publishThread(s: MockThread): void {
@@ -3129,6 +3161,20 @@ export class World {
     const s = this.thread(id);
     s.naming = on;
     this.publishThread(s);
+  }
+
+  /**
+   * holds.go createdByLocked: thread `by` created `id`, or created the thread that did, and so
+   * on up the creator chain (at most MaxLineageDepth+1 levels).
+   */
+  createdByChain(id: string, by: string): boolean {
+    if (!by) return false;
+    let cur = this.threads.get(id);
+    for (let i = 0; cur && i <= 9; i++) {
+      if (cur.createdBy === by) return true;
+      cur = this.threads.get(cur.createdBy);
+    }
+    return false;
   }
 
   /** The daemon's refusal of a message or fork to a thread whose transcript is gone. */
@@ -3344,7 +3390,7 @@ export class World {
    * daemon's tabs.open: a diff that frames nothing lands in the user's own tab, the file picked
    * there when its sides list it (intoUsersDiff; a changed file of the checkout counts as listed).
    */
-  private readonly placeItemTab: PlaceTab = (op, keepFocus) => {
+  readonly placeItemTab: PlaceTab = (op, keepFocus) => {
     const thread = (op.tab as { thread?: string } | undefined)?.thread ?? "";
     const listed = (root: string, file: string) => (this.gh.details.get(root)?.files ?? []).some((f) => f.path === file);
     this.layout.apply(intoUsersDiff(this.layout.state(), op, thread, listed), "", { keep_focus: keepFocus });
@@ -3751,9 +3797,6 @@ export class World {
     s.onReady.push(ready);
     if (s.state === ThreadState.STARTING) return;
     s.state = ThreadState.STARTING;
-    s.archivedAt = null;
-    s.snoozedUntil = null;
-    s.savedAt = null;
     // A message starts a turn: the saved status is replaced at once, like the daemon.
     this.setStatus(s, ThreadStatus.BUSY, "working");
     s.settleIn = 2;
@@ -4636,11 +4679,18 @@ export class World {
    * ThreadService.StageAttachment: keeps the bytes' size, the page hint and a PDF's bytes,
    * returns a fake path; a PDF's carries the count like the daemon's (the hint, else "~1").
    */
+  /** stageAttachmentPath is staging: its empty bytes stand for a file's. */
+  private stagingByPath = false;
+
   stageAttachment(name: string, mimeType: string, data: Uint8Array, pages = 0): string {
     const size = data.length;
-    if (!["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"].includes(mimeType)) throw new CommandError("invalid", `unsupported attachment type ${mimeType}`);
+    // The daemon's texts (internal/store/thread/attachments.go).
+    if (!["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"].includes(mimeType.split(";")[0]?.trim() ?? "")) {
+      throw new CommandError("invalid", `invalid argument: attachment type ${goQuote(mimeType)} (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
+    }
+    if (size === 0 && !this.stagingByPath) throw new CommandError("invalid", "invalid argument: attachment is empty");
     const max = mimeType === "application/pdf" ? 20 : 10;
-    if (size > max * 1024 * 1024) throw new CommandError("invalid", `attachment larger than ${String(max)} MiB`);
+    if (size > max * 1024 * 1024) throw new CommandError("invalid", `invalid argument: attachment is ${String(size)} bytes; the limit for ${mimeType === "application/pdf" ? "a PDF" : "an image"} is ${String(max)} MiB`);
     const ext = (/\.[a-z0-9]+$/i.exec(name)?.[0] ?? "").toLowerCase();
     const count = mimeType === "application/pdf" ? `-${pages > 0 ? String(pages) : "~1"}p` : "";
     const path = `${HOME}/.code-foundry/attachments/att-${String(this.attachments.size + 1)}${count}${ext}`;
@@ -4656,12 +4706,18 @@ export class World {
    * the daemon's unsupported-type message.
    */
   stageAttachmentPath(path: string, pages = 0): string {
-    if (!path.startsWith("/")) throw new CommandError("invalid", `attachment path "${path}" is not absolute`);
+    if (!path.startsWith("/")) throw new CommandError("invalid", `invalid argument: attachment path ${goQuote(path)} is not absolute`);
     const ext = (/\.[a-z0-9]+$/i.exec(path)?.[0] ?? "").toLowerCase();
     const types: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".pdf": "application/pdf" };
     const mimeType = types[ext];
-    if (!mimeType) throw new CommandError("invalid", `attachment type "text/plain; charset=utf-8" (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
-    return this.stageAttachment(path.slice(path.lastIndexOf("/") + 1), mimeType, new Uint8Array(), pages);
+    if (!mimeType) throw new CommandError("invalid", `invalid argument: attachment type "text/plain; charset=utf-8" (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
+    // The mock has no file to read: the bytes are empty, which a path's file is not.
+    this.stagingByPath = true;
+    try {
+      return this.stageAttachment(path.slice(path.lastIndexOf("/") + 1), mimeType, new Uint8Array(), pages);
+    } finally {
+      this.stagingByPath = false;
+    }
   }
 
   /**
@@ -4970,12 +5026,8 @@ export class World {
 
   /** The registry: definitions plus a `when` predicate over the caller's context. */
   private registry(): CommandEntry[] {
-    const activeThread = (ctx: UiContext | undefined) => (ctx?.activeThreadId ? this.threads.get(ctx.activeThreadId) : undefined);
     const always = () => true;
     return [
-      ...bridgeCommands(),
-      ...this.logs.commands(),
-      ...mcpCommands(this.logs, this.placeItemTab),
       ...panelItemCommands((id) => {
         const t = this.threads.get(id);
         if (!t) return undefined;
@@ -4988,7 +5040,6 @@ export class World {
         if (!this.files) throw new ConnectError("no comparisons here", Code.Unimplemented);
         return this.files.compare(project, root, base, head, paths);
       }),
-      ...agentsCommands(this.logs, (i) => this.emitTo(i)),
       ...shellCommands(this.logs),
       ...this.actions.commands(),
       ...this.skills.commands(),
@@ -5008,54 +5059,6 @@ export class World {
         when: (ctx) => Boolean(ctx?.activeThreadId) && !ctx?.activeProjectId && !ctx?.activeWorkspaceId,
         run: (ctx, args) => {
           return this.emitTo({ intent: { case: "showView", value: { name: "thread.move", params: { id: args.id || (ctx?.activeThreadId ?? "") } } } }).cliResult(ctx);
-        },
-      },
-      {
-        cmd: {
-          name: "thread.unsubscribe", noPalette: true,
-          title: "Unsubscribe Thread from Wakes",
-          category: "Thread",
-          description: "Remove a wake subscription by id, or every subscription of a thread (default: the thread this runs in) to a target.",
-          keybindings: [],
-          args: [{ name: "subscription", type: ArgType.STRING, required: false, description: "Subscription id (sub-…)" }],
-        },
-        when: always,
-        // By id only: Ember's timers (mock/ember.ts, the Board's ×) and a thread's wakes (mock/wakes.ts, the waiting strip's ×).
-        run: (_ctx, args) => {
-          const id = args.subscription ?? "";
-          if (!id) throw new CommandError("invalid", "give a subscription id");
-          if (!this.ember.removeTimer(id) && !this.logs.removeWake(id)) throw new CommandError("notfound", `subscription ${id} not found`);
-          this.logs.calls.push(`unsubscribe ${id}`);
-          return `removed ${id}`;
-        },
-      },
-      {
-        cmd: {
-          name: "thread.stop-waiting",
-          title: "Stop Waiting",
-          category: "Thread",
-          description: "Remove everything that would wake a thread and stop its background shells. Child threads keep working and subagents run to their end.",
-          keybindings: [],
-          args: [
-            { name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" },
-            { name: "shown-digest", type: ArgType.STRING, required: false, description: "Set by the confirmation" },
-          ],
-          // Like the daemon: only shells ask, named.
-          confirmIf: (ctx, args) => this.logs.shellNames(args.id || (ctx?.activeThreadId ?? "")).length > 0,
-          confirm: (ctx, args) => {
-            const names = this.logs.shellNames(args.id || (ctx?.activeThreadId ?? ""));
-            return `This stops ${String(names.length)} background shell${names.length === 1 ? "" : "s"}: ${names.join(", ")}. Its other wakes go too; child threads keep working.`;
-          },
-          confirmLabel: "Stop waiting",
-        },
-        when: (ctx) => activeThread(ctx) !== undefined,
-        run: (ctx, args) => {
-          const id = args.id || (ctx?.activeThreadId ?? "");
-          // Like the daemon: what wakes Ember runs its board.
-          if (id === EMBER_THREAD) throw new CommandError("unavailable", `thread ${id} is the resident ember thread: its wakes and timers run its board`);
-          const { wakes, shells } = this.logs.stopWaiting(id);
-          this.logs.calls.push(`stop waiting ${id}`);
-          return `thread ${id}: removed ${String(wakes)} wakes, stopping ${String(shells)} shells`;
         },
       },
       ...this.prThreadEntries(),

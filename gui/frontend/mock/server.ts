@@ -11,7 +11,8 @@
  * Non-RPC control endpoints for tests live under /__mock/:
  *
  *   GET  /__mock/invocations | writes | threads | streams
- *   GET  /__mock/waits                            (every thread.wait invoked, held until its caller aborts it: mock/bridge.ts)
+ *   GET  /__mock/waits                            (every thread.wait held, until its caller aborts it: mock/bridge.ts)
+ *   POST /__mock/waits/hold?on=true|false         (thread.wait over Invoke is held instead of waiting for the thread)
  *   GET  /__mock/fetches                          (every proxied page fetch: mock/proxyFetch.ts)
  *   POST /__mock/page?path=…[&owner=s-1|&owner=][&how=shown|written][&at=<ms it first did>][&consent=allowed|refused|not-asked][&unavailable=<reason>]
  *        (a page file's owner, the user's answer, or why it is no page: mock/pages.ts; answers its PageAccess)
@@ -312,7 +313,7 @@ import { HealthService } from "../src/gen/codefoundry/v1/health_pb";
 import { ProjectService } from "../src/gen/codefoundry/v1/project_pb";
 import { RemovedThreadSchema, ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { TerminalService, TerminalState, type AttachEventSchema } from "../src/gen/codefoundry/v1/terminal_pb";
-import { ThreadDecision, ThreadService } from "../src/gen/codefoundry/v1/thread_pb";
+import { ThreadService } from "../src/gen/codefoundry/v1/thread_pb";
 import { ActionRunMode, ActionRunState, ActionService } from "../src/gen/codefoundry/v1/action_pb";
 import { GitOpsService } from "../src/gen/codefoundry/v1/gitops_pb";
 import { WorkspaceService } from "../src/gen/codefoundry/v1/workspace_pb";
@@ -334,7 +335,7 @@ import { MockFiles } from "./files";
 import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
-import { holdWait, mockWaits, resetWaits } from "./bridge";
+import { holdWait, holdWaits, mockWaits, resetWaits, waitsHeld } from "./bridge";
 import { serveTunnel } from "./tunnel";
 import { allowedHost, allowedOrigin, CORS_ALLOW_HEADERS, CORS_EXPOSE_HEADERS } from "./origin";
 import { withHeartbeats } from "./heartbeat";
@@ -349,12 +350,11 @@ import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, set
 import { createProject, listPublishOwners } from "./create";
 import { ghEvent } from "./github";
 import { retiredUsage } from "./usage";
-import { ageMcp, keepMcpServers, reconnectMcp, refreshMcp } from "./mcp";
-import { pageStorageOf, resetPageStorage, setPageStorage } from "./pageStorage";
+import { ageMcp, keepMcpServers } from "./mcp";
+import { checkPageStorage, pageStorageOf, resetPageStorage, setPageStorage } from "./pageStorage";
 import { listPrompts } from "./prompts";
 import { listItems, searchThreads } from "./search";
 import { mockFetches, mockProxyFetch, resetFetches } from "./proxyFetch";
-import { refuseSlashCommand } from "./slashCommands";
 import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, THREAD_STATES, type ThreadState as ScriptedThreadState } from "./thread";
 import { CommandError, ConfirmNeeded, snoozeUntil, World, type EventInit } from "./world";
 import { WORKER_CARD_STATES, type WorkerCardState } from "./workerCard";
@@ -535,7 +535,7 @@ function routes(base: ConnectRouter): void {
       // A page no thread owns runs nothing unless the user allowed it, as the daemon's Invoke: before any command.
       world.pages.checkInvoke(req.context?.pagePath ?? "");
       // Held until the caller aborts it (mock/bridge.ts holdWait).
-      if (req.name === "thread.wait") return holdWait(req.args, ctx.signal);
+      if (req.name === "thread.wait" && waitsHeld()) return holdWait(req.args, ctx.signal);
       try {
         const out = await world.invoke(req.name, req.context, req.args, req.confirmed, true, ctx.signal);
         return typeof out === "string" ? { message: out, resultJson: "" } : out;
@@ -621,6 +621,7 @@ function routes(base: ConnectRouter): void {
       }
     },
     stageAttachment: async (req) => {
+      if (req.path && req.data.length > 0) throw new ConnectError("set either data or path, not both", Code.InvalidArgument);
       // Held (POST /__mock/attachments/hold): the upload waits until it is let go.
       const held = stageHold;
       if (held) await new Promise<void>((r) => held.push(r));
@@ -635,50 +636,24 @@ function routes(base: ConnectRouter): void {
       const pdf = world.attachmentBytes.get(req.path);
       if (pdf) return { data: pdf, mimeType: "application/pdf" };
       if (req.path === MOCK_ATTACHMENT || world.attachments.has(req.path)) return { data: new Uint8Array(MOCK_ATTACHMENT_PNG), mimeType: "image/png" };
-      throw new ConnectError(`attachment ${req.path} not found`, Code.NotFound);
+      throw new ConnectError(`thread not found: attachment ${JSON.stringify(req.path)}`, Code.NotFound);
     },
     checkPlacement: (req) => world.checkPlacement(req.projectIds, req.branch, req.checkoutMode),
-    // The conversation (mock/thread.ts). The GUI goes through the thread.* commands for
-    // Send / Interrupt / Respond / SetModel / SetPermissionMode / SetEffort; these serve the RPCs themselves.
+    // The conversation's own RPCs (Send, Respond, Wait, ...) are mock/areas/threadConversation.ts's.
     // A page with a query (thread read, the Find dialog's preview; mock/search.ts).
     listItems: (req) => guard(() => listItems(world, req)),
     // ThreadService.Search: thread names and messages (mock/search.ts).
     search: (req) => guard(() => searchThreads(world, req)),
     // ThreadService.ListPrompts: the user's sent prompts (mock/prompts.ts).
     listPrompts: (req) => guard(() => listPrompts(world, req)),
-    listSubscriptions: (req) => guard(() => ({ subscriptions: world.logs.listWakes(req.subscriberThreadId) })),
     watchThread: (req, ctx) => tracked("ThreadService/WatchThread", guard(() => world.logs.watch(req.threadId, ctx.signal))),
-    send: (req) => guard(() => (refuseSlashCommand(req.text, (name) => world.logs.offersSlashCommand(req.threadId, name)), { item: world.logs.send(req.threadId, req.text, req.attachments, req.composerText) })),
     slashCommands: (req) => guard(() => ({ commands: world.logs.slashCommandsOf(req.threadId) })),
-    // code-foundry view.inline's RPC (docs/notes/inline-html.md).
-    showHtml: (req) =>
-      guard(() => {
-        const item = world.logs.showHtml(req.threadId, req.path, req.title);
-        // The thread owns the page now: a new owner is announced, as the daemon's Record does.
-        world.pages.shown(req.path, req.threadId);
-        return { item };
-      }),
     // What a thread's pages keep with cf.storage (mock/pageStorage.ts).
     pageStorage: (req) => guard(() => (world.thread(req.threadId), { values: pageStorageOf(req.threadId) })),
-    setPageStorage: (req) => guard(() => (world.thread(req.threadId), { values: setPageStorage(req.threadId, req.key, req.value) })),
+    // The key and value are checked before the thread, as the daemon's.
+    setPageStorage: (req) => guard(() => (checkPageStorage(req.key, req.value), world.thread(req.threadId), { values: setPageStorage(req.threadId, req.key, req.value) })),
     // A page's cf.fetch, against a fake upstream (mock/proxyFetch.ts).
     proxyFetch: (req, ctx) => (guard(() => world.thread(req.threadId)), mockProxyFetch(req, ctx.signal)),
-    interrupt: (req) => guard(() => (world.logs.finish(req.threadId, { interrupted: true }), {})),
-    respond: (req) =>
-      guard(() => {
-        const decision = req.decision === ThreadDecision.DENY ? "deny" : req.decision === ThreadDecision.ALLOW_FOR_SESSION ? "allow-session" : "allow";
-        return { item: world.logs.respond(req.threadId, req.requestId, decision, req.answers, req.message) };
-      }),
-    setEffort: (req) => guard(() => (world.logs.setEffort(req.threadId, req.effort), { thread: world.threadMsg(world.thread(req.threadId)) })),
-    // MCP (mock/mcp.ts): the GUI reads McpStatus once for a thread never checked; refresh and reconnect go through thread.mcp / thread.mcp-reconnect.
-    mcpStatus: (req) => guard(() => ({ status: req.refresh ? refreshMcp(world.logs, req.threadId) : world.logs.mcpOf(req.threadId) })),
-    mcpReconnect: async (req) => {
-      try {
-        return await reconnectMcp(world.logs, req.threadId, req.serverName);
-      } catch (err) {
-        throw rpcError(err);
-      }
-    },
   }));
 
   // Actions (mock/actions.ts). The GUI may also go through the action.* commands.
@@ -1663,6 +1638,10 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     case "GET /__mock/waits":
       json(res, 200, mockWaits());
+      break;
+    case "POST /__mock/waits/hold":
+      holdWaits(q.get("on") !== "false");
+      json(res, 200, { held: waitsHeld() });
       break;
     case "GET /__mock/fetches":
       json(res, 200, mockFetches());
