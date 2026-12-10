@@ -23,7 +23,7 @@ import { prDetailCall } from "./prDetail";
 import { prTaskCommand, type PrThreadDeps } from "./prTask";
 import { prThreadCommands } from "./prThreads";
 import { sendMessage, sendNext } from "./areas/conversation/messages";
-import { firePlugin, pullRequestChanged, runFinished, subscribe } from "./areas/conversation/subscriptions";
+import { firePlugin, pluginWakesGone, pullRequestChanged, runFinished, subscribe } from "./areas/conversation/subscriptions";
 import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionCondition } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { GhWorld, ghEvent } from "./github";
@@ -1108,16 +1108,7 @@ export class World {
       withdrawAll: (source) => this.notifications.withdrawAll(source),
     },
     fireWake: (plugin, display, source, match, title, payload) => firePlugin(this, plugin, display, source, match, title, payload),
-    endWakes: (plugin, display, why) => {
-      let n = 0;
-      for (const t of this.threads.values()) {
-        const ev = t.snoozeEvent;
-        if (ev?.kind !== "plugin" || !ev.target.startsWith(`${plugin}/`)) continue;
-        this.endEventSnooze(t.id, `${display || plugin}: ${ev.title || ev.target.slice(plugin.length + 1)} can no longer fire (${why})`);
-        n++;
-      }
-      return n;
-    },
+    endWakes: (plugin, display, why) => pluginWakesGone(this, plugin, display, null, why),
   });
   /** The Skills marketplace (mock/skills.ts); the EventService skill source. */
   readonly skills = new MockSkills({

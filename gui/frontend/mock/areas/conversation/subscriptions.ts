@@ -33,11 +33,12 @@ import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf"
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import { goQuote } from "../../invoke";
+import { oneLine } from "../../thread";
 import type { WakeInit } from "../../wakes";
 import type { World } from "../../world";
 import { byGo, goTable, plural, threadLabel, waitStatus } from "./format";
 import { formatGoDuration, newSubscriptionId, parseGoDuration, sentText } from "./messages";
-import { checkPullRequest, lookupPullRequest, matchPullRequest, pluginWarning, prAlreadyMet, prCannotFire, prChanges, prInfo, prStatusWords, prTargetName, prTerminal, threadWarning } from "./prWakes";
+import { checkPullRequest, checksMeet, lookupPullRequest, matchPullRequest, pluginWarning, prAlreadyMet, prCannotFire, prChanges, prInfo, prStatusWords, prTargetName, prTerminal, threadWarning } from "./prWakes";
 import { plainResult, result } from "./rpc";
 import { meets } from "./wait";
 import {
@@ -190,6 +191,24 @@ interface Rec {
   keep: number;
   /** Notes for one wake only (a forward onto an existing subscription), after the stored note: each on the first wake whose target handled through. */
   extra: { text: string; through: number }[];
+  /** A pull request subscription's last wake, which the wake limit dropped: tried again every minute until one gets through, and the subscription goes with it. */
+  final?: (at: Date) => ReturnType<typeof prWake>;
+}
+
+/** timerRetry: how long a dropped last wake waits before it is tried again. */
+const TIMER_RETRY_MS = 60_000;
+
+/** retryFinalWakesLocked for one subscription: its dropped last wake, tried again until it gets through. */
+function retryFinal(world: World, id: string, final: NonNullable<Rec["final"]>): void {
+  const r = live(world).recs.get(id);
+  if (r) r.final = final;
+  setTimeout(() => {
+    const now = live(world).recs.get(id);
+    const row = rowOf(world, id);
+    if (now?.final !== final || !row) return;
+    if (deliverWake(world, row.subscriberThreadId ?? "", final(new Date()))) removeRows(world, [id]);
+    else retryFinal(world, id, final);
+  }, TIMER_RETRY_MS);
 }
 
 /** addExtraLocked: note on r's first wake about a target that handled through (0: the next wake), unless the stored note says it. */
@@ -508,7 +527,7 @@ export function runFinished(world: World, id: string): void {
  * fire gets a last wake saying so and goes too.
  */
 export function pullRequestChanged(world: World, e: PrChangedInit): void {
-  if (!states.has(world) || !e.pullRequest) return;
+  if (!e.pullRequest) return;
   const p: WakePR = { ...prInfo(e.pullRequest), slug: (e.repoSlug ?? "").toLowerCase(), number: e.number ?? 0 };
   if (!p.url) p.url = e.url ?? "";
   if (!p.headRef) p.headRef = e.headRef ?? "";
@@ -519,20 +538,111 @@ export function pullRequestChanged(world: World, e: PrChangedInit): void {
     .sort((a, b) => (tsMs(a.createdAt) ?? 0) - (tsMs(b.createdAt) ?? 0) || byGo(a.id ?? "", b.id ?? ""));
   const gone: string[] = [];
   for (const s of hit) {
+    const rec = live(world).recs.get(s.id ?? "");
+    if (rec) rec.final = undefined; // this event says what is true now: a reopening calls it off
     const matched = matchPullRequest(s.condition, p, changes);
     const met = prTerminal(s.condition) && prAlreadyMet(s.condition, p);
     const cannot = prCannotFire(s.condition, p);
     const now = new Date();
-    let msg;
-    if (matched.length > 0 || met) msg = prWake(s, p, now, matched);
-    else if (cannot) msg = prEndedWake(s, p, changes, now);
+    let build: (at: Date) => ReturnType<typeof prWake>;
+    if (matched.length > 0 || met) build = (at) => prWake(s, p, at, matched);
+    else if (cannot) build = (at) => prEndedWake(s, p, changes, at);
     else continue;
     const last = met || cannot;
-    if (!deliverWake(world, s.subscriberThreadId ?? "", msg)) continue; // a last wake the limit dropped: the daemon retries it later
+    if (!deliverWake(world, s.subscriberThreadId ?? "", build(now))) {
+      if (last) retryFinal(world, s.id ?? "", build); // a last wake the limit dropped is tried again
+      continue;
+    }
     if (last || !s.repeat) gone.push(s.id ?? "");
     else countFire(world, s, now);
   }
   removeRows(world, gone);
+  // A snooze's subscription ends its thread's snooze instead of waking it (snooze_event.go).
+  for (const t of [...world.threads.values()]) {
+    const ev = t.snoozeEvent;
+    if (ev?.kind !== "pull_request" || ev.target !== target || !t.savedAt) continue;
+    const c = CONDITIONS[ev.condition];
+    const matched = matchPullRequest(c, p, changes);
+    if (matched.length > 0 || (prTerminal(c) && prAlreadyMet(c, p)) || prCannotFire(c, p)) world.endEventSnooze(t.id, upperFirst(prEndedBy(c, p, matched.length)));
+  }
+}
+
+/** canNoLonger: what a snooze's pull request condition can no longer do. */
+function canNoLonger(c: ThreadSubscriptionCondition | undefined): string {
+  const words: Partial<Record<ThreadSubscriptionCondition, string>> = {
+    [C.CHECKS_DONE]: "finish its checks",
+    [C.CHECKS_PASSED]: "pass its checks",
+    [C.CHECKS_FAILED]: "fail its checks",
+    [C.REVIEW]: "be reviewed",
+    [C.COMMENT]: "get a comment",
+    [C.REVIEW_REQUESTED]: "get a review request",
+    [C.HEAD_PUSHED]: "get a push",
+    [C.MERGED]: "be merged",
+  };
+  return words[c ?? C.UNSPECIFIED] ?? `be ${rawConditionName(c)}`;
+}
+
+/** prEndedBy (snooze_event.go): what ended a snooze on condition c of p (matched: how many changes met it). */
+function prEndedBy(c: ThreadSubscriptionCondition | undefined, p: WakePR, matched: number): string {
+  const n = `#${String(p.number)}`;
+  if (matched === 0 && prCannotFire(c, p)) return `${n} was ${p.state === "merged" ? "merged" : "closed"}, so it can no longer ${canNoLonger(c)}`;
+  const ch = p.checks;
+  switch (c) {
+    case C.CHECKS_DONE:
+    case C.CHECKS_PASSED:
+    case C.CHECKS_FAILED:
+      if (checksMeet(C.CHECKS_FAILED, ch)) return `Checks failed on ${n} (${String(ch.failed)} of ${String(ch.total)})`;
+      return `Checks passed on ${n} (${String(ch.passed)} of ${String(ch.total)})`;
+    case C.REVIEW: {
+      const r = p.latestReviews.at(-1);
+      return r ? `${n} was reviewed (${r.state.replaceAll("_", " ").toLowerCase()} by ${r.author})` : `${n} was reviewed`;
+    }
+    case C.COMMENT:
+      return `${n} got a new comment`;
+    case C.REVIEW_REQUESTED:
+      return `A review was requested on ${n}`;
+    case C.HEAD_PUSHED:
+      return `New commits were pushed to ${n}`;
+    case C.MERGED:
+      return `${n} was merged`;
+    case C.CLOSED:
+      return `${n} was closed`;
+  }
+  return `${n} changed`;
+}
+
+/** upperFirst: a sentence's first letter capitalised. */
+function upperFirst(s: string): string {
+  const [first = ""] = s;
+  return first.toUpperCase() + s.slice(first.length);
+}
+
+/**
+ * PluginWakesGone: plugin's subscriptions to sources (every source for null) end, each
+ * subscriber getting one last "source gone (reason)" wake; a snooze waiting on one ends,
+ * saying the event can no longer happen. How many went.
+ */
+export function pluginWakesGone(world: World, plugin: string, display: string, sources: readonly string[] | null, reason: string): number {
+  const ofPlugin = (target: string) => {
+    const i = target.indexOf("/");
+    const [p, src] = i < 0 ? [target, ""] : [target.slice(0, i), target.slice(i + 1)];
+    return p === plugin && (sources === null || sources.includes(src));
+  };
+  const hit = states.has(world)
+    ? allSubscriptions(world)
+        .filter((s) => s.target === ThreadSubscriptionTarget.PLUGIN && ofPlugin(s.targetId ?? "") && live(world).recs.has(s.id ?? ""))
+        .sort((a, b) => (tsMs(a.createdAt) ?? 0) - (tsMs(b.createdAt) ?? 0) || byGo(a.id ?? "", b.id ?? ""))
+    : [];
+  for (const s of hit) deliverWake(world, s.subscriberThreadId ?? "", pluginWake(s, display, `source gone (${reason})`, null, new Date()));
+  removeRows(world, hit.map((s) => s.id ?? ""));
+  let n = hit.length;
+  for (const t of [...world.threads.values()]) {
+    const ev = t.snoozeEvent;
+    if (ev?.kind !== "plugin" || !t.savedAt || !ofPlugin(ev.target)) continue;
+    world.endEventSnooze(t.id, `${display || plugin}: ${ev.title || ev.target.slice(plugin.length + 1)} can no longer fire (${reason})`);
+    n++;
+  }
+  return n;
 }
 
 /**
@@ -551,6 +661,13 @@ export function firePlugin(world: World, plugin: string, display: string, source
     if (!deliverWake(world, s.subscriberThreadId ?? "", pluginWake(s, display, title, payload, new Date()))) continue;
     n++;
     fired(world, s);
+  }
+  // A snooze's subscription ends its thread's snooze instead, and counts.
+  for (const t of [...world.threads.values()]) {
+    const ev = t.snoozeEvent;
+    if (ev?.kind !== "plugin" || ev.target !== target || !t.savedAt || !Object.entries(ev.args).every(([k, v]) => match[k] === v)) continue;
+    world.endEventSnooze(t.id, upperFirst(`${display || plugin}: ${oneLine(title, 120)}`));
+    n++;
   }
   return n;
 }
@@ -958,8 +1075,10 @@ export function subscribe(
     const ended = wakeRunOf(world, targetId);
     if (ended?.finished) fired = deliverWake(world, subscriber, runWake(row, ended.run, new Date()));
   } else if (prNow && prAlreadyMet(cond, prNow)) {
-    // A terminal one the limit dropped is retried by the daemon; the mock keeps it.
-    fired = deliverWake(world, subscriber, prWake(row, prNow, new Date()));
+    const p = prNow;
+    fired = deliverWake(world, subscriber, prWake(row, p, new Date()));
+    // A terminal one the limit dropped is tried again until it gets through.
+    if (!fired && prTerminal(cond)) r.final = (at) => prWake(row, p, at);
   }
   if (fired) {
     row.firedCount = 1n;
@@ -979,6 +1098,7 @@ export function subscribe(
   world.logs.setWakes(subscriber, [...wakes, row]);
   st.recs.set(row.id ?? "", r);
   if (kind === ThreadSubscriptionTarget.TIMER) scheduleTimer(world, row);
+  if (r.final) retryFinal(world, row.id ?? "", r.final);
   if (kind === ThreadSubscriptionTarget.PLUGIN) world.plugins.wakeChanged(row.id ?? "", targetId, args, true);
   const warnings: string[] = [];
   if (kind === ThreadSubscriptionTarget.THREAD && !fired && !beforeSend && afterOrdinal === 0) {
