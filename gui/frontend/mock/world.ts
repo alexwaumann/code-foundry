@@ -4062,11 +4062,19 @@ export class World {
     const plain = text.replace(/\x1b\[20[01]~/g, "").replace(/\x1b(\[[0-9;?]*[ -/]*[@-~]|O.)/g, "");
     let out = "";
     for (const ch of plain) {
-      if (ch === "\r") {
+      if (ch === "\r" || ch === "\n") {
+        // The tty maps CR to NL (ICRNL), so either ends the line.
         const cmd = t.line.trim();
         t.line = "";
         out += "\r\n";
         const cd = /^cd(?:\s+(\S+))?$/.exec(cmd);
+        const exit = /^exit(?:\s+(\d+))?$/.exec(cmd);
+        if (exit) {
+          // The shell ends with that status (the low byte, as a process's exit status is).
+          this.output(t, out);
+          this.kill(id, Number(exit[1] ?? "0") & 255);
+          return;
+        }
         if (cd) {
           // A `cd` moves the shell (an absolute path or home), as the process table would show.
           t.liveCwd = cd[1]?.startsWith("/") ? cd[1] : HOME;
@@ -5137,7 +5145,7 @@ export class World {
           ["terminal.find.previous", "Find Previous in Terminal", "Go to the previous match of the terminal's find bar (opens the bar when it is closed).", "cmd+shift+g"],
         ] as const
       ).map(([name, title, description, chord]) => ({
-        cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
+        cmd: { name, title, category: "View", description, keybindings: [chord], args: [], whyUnavailable: () => "no terminal has the keyboard" },
         when: (ctx: UiContext | undefined) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
         run: (ctx: UiContext | undefined) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
       })),
