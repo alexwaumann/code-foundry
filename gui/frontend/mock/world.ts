@@ -54,6 +54,7 @@ import { backgroundRun, waitingReason } from "./liveCount";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupMessage, setupRowState, setupScript, type RanStep, type SetupHold, type SetupMessage } from "./setup";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
+import { shellLine, type ShellStep } from "./shellLine";
 import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
 import { layoutCommands } from "./layoutVerbs";
 import { DEFAULT_SHELL, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
@@ -817,6 +818,26 @@ const SEEDS: Readonly<Record<string, SeedHistory | undefined>> = {
   },
 };
 
+/** thread.AttachmentTypes: the accepted types and the extension each is stored with. */
+const ATTACHMENT_TYPES: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "application/pdf": ".pdf" };
+
+/**
+ * http.DetectContentType for what an attachment can be: the five accepted signatures, else
+ * text or binary as its sniffer tells them apart (it names more types than these two; the
+ * mock does not).
+ */
+function sniffAttachment(d: Uint8Array): string {
+  const starts = (sig: number[], at = 0) => sig.every((b, i) => d[at + i] === b);
+  const ascii = (t: string) => Array.from(new TextEncoder().encode(t));
+  if (starts(ascii("%PDF-"))) return "application/pdf";
+  if (starts([0x89, ...ascii("PNG\r\n"), 0x1a, 0x0a])) return "image/png";
+  if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (starts(ascii("GIF87a")) || starts(ascii("GIF89a"))) return "image/gif";
+  if (starts(ascii("RIFF")) && starts(ascii("WEBPVP"), 8)) return "image/webp";
+  const binary = d.subarray(0, 512).some((b) => b <= 0x08 || b === 0x0b || (b >= 0x0e && b <= 0x1a) || (b >= 0x1c && b <= 0x1f));
+  return binary ? "application/octet-stream" : "text/plain; charset=utf-8";
+}
+
 export class World {
   /** When this daemon instance started, and its pid (a restart is a new instance: restartDaemon). */
   startedAt = Date.now();
@@ -1370,7 +1391,7 @@ export class World {
   });
   /** ThreadService.StageAttachment uploads, by returned path. */
   attachments = new Map<string, { name: string; mimeType: string; size: number; pages: number }>();
-  /** The bytes of staged PDFs, which ReadAttachment serves back (staged images read as the scripted PNG). */
+  /** The bytes of files staged as bytes, which ReadAttachment serves back (one staged by path reads as the scripted PNG). */
   attachmentBytes = new Map<string, Uint8Array>();
   /** The setup state the next thread.new with background-setup stops in; "": it finishes at once (POST /__mock/thread-setup). */
   nextSetup = "";
@@ -4468,11 +4489,32 @@ export class World {
           out += prompt(t.liveCwd);
           this.publishTerm(t);
         } else {
-          if (cmd) {
-            t.lastCommand = cmd;
-            this.publishTerm(t);
+          // mock/shellLine.ts: builtins print, sleep is a foreground job until it ends (then the
+          // last command, as the process table reads it), an unknown command runs nothing.
+          const ran = shellLine(cmd);
+          const play = (step: ShellStep) => {
+            if (step.text) this.output(t, step.text);
+            if (step.foreground !== undefined) {
+              if (t.foreground) t.lastCommand = t.foreground;
+              t.foreground = step.foreground;
+              this.publishTerm(t);
+            }
+          };
+          for (const step of ran.steps.filter((x) => x.at === 0)) {
+            if (step.text) out += step.text;
+            if (step.foreground !== undefined) play({ at: 0, foreground: step.foreground });
           }
-          out += cmd ? `zsh: command not found: ${cmd.split(" ")[0] ?? ""}\r\n${prompt(t.liveCwd)}` : prompt(t.liveCwd);
+          if (ran.end === 0) out += prompt(t.liveCwd);
+          else {
+            const live = () => t.state === TerminalState.RUNNING;
+            for (const step of ran.steps.filter((x) => x.at > 0))
+              setTimeout(() => {
+                if (live()) play(step);
+              }, step.at);
+            setTimeout(() => {
+              if (live()) this.output(t, prompt(t.liveCwd));
+            }, ran.end);
+          }
         }
       } else if (ch === "\x7f") {
         if (t.line.length > 0) {
@@ -5133,21 +5175,26 @@ export class World {
   /** stageAttachmentPath is staging: its empty bytes stand for a file's. */
   private stagingByPath = false;
 
-  stageAttachment(name: string, mimeType: string, data: Uint8Array, pages = 0): string {
+  stageAttachment(name: string, declaredType: string, data: Uint8Array, pages = 0): string {
     const size = data.length;
     // The daemon's texts (internal/store/thread/attachments.go).
-    if (!["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"].includes(mimeType.split(";")[0]?.trim() ?? "")) {
-      throw new CommandError("invalid", `invalid argument: attachment type ${goQuote(mimeType)} (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
+    const declared = declaredType.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (!(declared in ATTACHMENT_TYPES)) {
+      throw new CommandError("invalid", `invalid argument: attachment type ${goQuote(declaredType)} (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
     }
     if (size === 0 && !this.stagingByPath) throw new CommandError("invalid", "invalid argument: attachment is empty");
+    // contentAttachmentType: the stored type is the content's (a path's empty stand-in keeps the declared one).
+    const sniffed = this.stagingByPath ? declared : sniffAttachment(data);
+    if (!(sniffed in ATTACHMENT_TYPES)) throw new CommandError("invalid", `invalid argument: attachment declared ${declared} but its content is ${sniffed}`);
+    const mimeType = sniffed;
     const max = mimeType === "application/pdf" ? 20 : 10;
     if (size > max * 1024 * 1024) throw new CommandError("invalid", `invalid argument: attachment is ${String(size)} bytes; the limit for ${mimeType === "application/pdf" ? "a PDF" : "an image"} is ${String(max)} MiB`);
-    const ext = (/\.[a-z0-9]+$/i.exec(name)?.[0] ?? "").toLowerCase();
+    const ext = ATTACHMENT_TYPES[mimeType] ?? "";
     // settlePDFPages: the hint when given, else ceil(size / 100 KiB), marked as an estimate.
     const count = mimeType === "application/pdf" ? `-${pages > 0 ? String(pages) : `~${String(Math.max(1, Math.ceil(size / (100 << 10))))}`}p` : "";
     const path = `${HOME}/.code-foundry/attachments/att-${String(this.attachments.size + 1)}${count}${ext}`;
     this.attachments.set(path, { name, mimeType, size, pages });
-    if (mimeType === "application/pdf") this.attachmentBytes.set(path, data.slice());
+    if (size > 0) this.attachmentBytes.set(path, data.slice());
     return path;
   }
 

@@ -541,9 +541,17 @@ export class MockSkills {
   private inst(nameArg: string, kind: string): Inst {
     const [name = ""] = nameArg.split("@");
     const found = [...this.installed.values()].filter((i) => i.name === name && (!kind || i.kind === kind));
-    if (found.length === 0) throw new CommandError("invalid", `no installed plugin or skill named "${nameArg}"`);
+    if (found.length === 0) throw new CommandError("invalid", `no installed ${kind || "plugin or skill"} named "${nameArg}"`);
     if (found.length > 1) throw new CommandError("invalid", `"${name}" is both a plugin and a skill; choose one with --kind plugin or --kind skill`);
     return found[0] as Inst;
+  }
+
+  /** Store.Setup: a skill Code Foundry recorded with a setup script (a local one has no record, so none). */
+  private setupPlan(name: string): { i: Inst; script: string } {
+    const i = this.inst(name, "skill");
+    const e = i.registry ? this.entries.find((x) => x.kind === "skill" && x.name === i.name) : undefined;
+    if (!e?.setupScript) throw new CommandError("invalid", `skill ${i.name} has no setup script`);
+    return { i, script: e.setupScript.slice(e.path.length + 1) };
   }
 
   private local(i: Inst, op: string): void {
@@ -712,23 +720,25 @@ export class MockSkills {
         run: async (_c, a) => {
           this.record("skill.remove", a, ["name"]);
           const i = this.installed.get(instKey("skill", a.name ?? ""));
-          if (!i) throw new CommandError("invalid", `no skill named "${a.name ?? ""}" in ${SKILLS_DIR}`);
-          if (i.registry) throw new CommandError("invalid", `skill ${i.name} was installed by Code Foundry; uninstall it instead`);
+          if (!i) throw new CommandError("invalid", `no installed skill named "${a.name ?? ""}"`);
+          if (i.registry) throw new CommandError("invalid", `skill ${i.name} was installed from ${i.registry}: uninstall it instead`);
           await this.step("skill.remove", 1);
           this.installed.delete(instKey("skill", i.name));
           this.bump();
-          return { message: `removed local skill ${i.name}`, resultJson: this.change("remove", i) };
+          // Store.Remove's Change has no dir: the directory is gone.
+          return { message: `removed local skill ${i.name}`, resultJson: this.change("remove", i, { dir: undefined }) };
         },
       }),
       verb("skill.setup", {
+        // Store.Setup's plan, which a page's question shows before anything else is checked.
+        pageDetail: (_ctx, a) => {
+          const { i, script } = this.setupPlan(a.name ?? "");
+          return `It runs ${JSON.stringify(`/bin/sh ${script}`)} in ${JSON.stringify(this.dirOf(i))}`;
+        },
         run: async (ctx, a) => {
           this.record("skill.setup", a, ["name"]);
           if (!ctx?.activeThreadId && !ctx?.activeWorktreePath && !ctx?.activeProjectId) throw new CommandError("invalid", "select a thread or project first");
-          const i = this.inst(a.name ?? "", "skill");
-          this.local(i, "set up");
-          const e = this.entries.find((x) => x.kind === "skill" && x.name === i.name);
-          if (!e?.setupScript) throw new CommandError("invalid", `skill ${i.name} has no setup script`);
-          const script = e.setupScript.slice(e.path.length + 1);
+          const { i, script } = this.setupPlan(a.name ?? "");
           await this.step("skill.setup", 1);
           const t = this.deps.startSetup(ctx, i.name, this.dirOf(i), script);
           if (!t) throw new CommandError("invalid", "select a thread or project first");

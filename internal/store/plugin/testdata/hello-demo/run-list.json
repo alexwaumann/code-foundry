@@ -125,7 +125,7 @@
     {
       "key": "runs-intro",
       "text": {
-        "content": "The runs beside the chosen run's detail where there is room (a 280 px list, 12 px, at least 320 px of detail); in the side panel, the list, then the run alone under a back button."
+        "content": "The runs beside the chosen run's detail where there is room (a 280 px list, 12 px, at least 320 px of detail); in a narrow pane, the list, then the run alone under a back button."
       }
     },
     {

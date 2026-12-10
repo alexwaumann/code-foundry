@@ -248,6 +248,13 @@ function completionCheckout(projects: ReadonlyMap<string, CompletionProject>, pr
   return project;
 }
 
+/** The files written on the mock's disk under a checkout since the reset, relative to it (mock/files.ts, set by server.ts). */
+let writtenUnder: (checkout: string) => string[] = () => [];
+
+export function setWrittenUnder(fn: (checkout: string) => string[]): void {
+  writtenUnder = fn;
+}
+
 /** Whether a file (not a folder) is at abs on the mock's disk (mock/files.ts, set by server.ts). */
 let fileAt: (abs: string) => boolean = () => false;
 
@@ -335,8 +342,10 @@ export function resolveSources(projects: ReadonlyMap<string, CompletionProject>,
  * ignored files its effective patterns include (settingIncludes, then its own), marked.
  */
 export function sourceEntries(src: ResolvedSource, settingIncludes: readonly string[]): { path: string; isDir: boolean; ignored: boolean }[] {
+  const listed = filesByProject.get(src.project.id) ?? DEFAULT_FILES;
+  const have = new Set(listed);
   return withIncluded(
-    filesByProject.get(src.project.id) ?? DEFAULT_FILES,
+    [...listed, ...writtenUnder(src.checkout).filter((f) => !have.has(f))],
     src.project.git === false ? [] : includedIgnored(src.project.id, mergeIncludes(settingIncludes, src.project.includeIgnored ?? [])),
   );
 }

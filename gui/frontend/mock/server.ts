@@ -309,6 +309,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
@@ -350,8 +351,8 @@ import { withHeartbeats } from "./heartbeat";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
 import { areaService } from "./areas";
-import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setMockFiles } from "./filesystem";
-import { resetText, searchText, setMockText, setTextDelay } from "./textSearch";
+import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setMockFiles, setWrittenUnder } from "./filesystem";
+import { listedAt, resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
 import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting } from "./includeIgnored";
@@ -384,13 +385,37 @@ const mockFiles = new MockFiles((path) => {
     }
     return undefined;
   }
-  return { projectId: d.projectId ?? "", baseRef: d.baseRef, files: (d.files ?? []).map((f) => ({ path: f.path ?? "", status: f.status ?? "", oldPath: f.oldPath, binary: f.binary, uncommitted: f.uncommitted })) };
+  return { projectId: d.projectId ?? "", baseRef: d.baseRef, files: (d.files ?? []).map((f) => ({ path: f.path ?? "", status: f.status ?? "", oldPath: f.oldPath, binary: f.binary, uncommitted: f.uncommitted, added: f.added, deleted: f.deleted })) };
 });
 world.files = mockFiles;
 // A preview's scope is the deepest registered checkout holding the file; folders are the mock tree's too.
 mockFiles.checkouts = () => [...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]);
 mockFiles.folderAt = (abs) => folderExists(abs);
+// A file written on the mock's disk changes its worktree as git status and diff see it: the
+// detail's row for it, and the status counts by what the row was before (the store's refresh).
+mockFiles.onWorktreeChange = (path, rel, before, after) => {
+  const project = [...world.projects.values()].find((r) => r.git !== false && r.worktrees.some((w) => w.path === path));
+  const w = project?.worktrees.find((x) => x.path === path);
+  if (!project || !w) return;
+  const computedAt = timestampFromDate(new Date());
+  const d = world.gh.details.get(path) ?? { projectId: project.id, path, baseRef: "", mergeBase: "", head: w.head, files: [], filesTruncated: false, error: "" };
+  const files = (d.files ?? []).filter((f) => f.path !== rel).map((f) => ({ path: f.path ?? "", oldPath: f.oldPath ?? "", status: f.status ?? "", added: f.added ?? 0, deleted: f.deleted ?? 0, binary: f.binary ?? false, uncommitted: f.uncommitted ?? false }));
+  if (after) files.push({ oldPath: "", added: 0, deleted: 0, binary: false, uncommitted: false, ...after });
+  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  world.gh.details.set(path, { projectId: d.projectId, path, baseRef: d.baseRef, mergeBase: d.mergeBase, head: d.head, filesTruncated: d.filesTruncated, error: d.error, files, computedAt });
+  const kind = (f: typeof before) => (!f?.uncommitted ? "" : f.status === "?" ? "untracked" : "modified");
+  const moved = (k: string) => Number(kind(after) === k) - Number(kind(before) === k);
+  const modified = Math.max(0, w.status.modified + moved("modified"));
+  const untracked = Math.max(0, w.status.untracked + moved("untracked"));
+  if (modified !== w.status.modified || untracked !== w.status.untracked) {
+    w.status = { ...w.status, modified, untracked, dirty: modified + untracked + w.status.staged + (w.status.conflicted ?? 0) > 0 };
+    world.projectEvents.publish({ event: { case: "worktreeUpdated", value: world.worktreeMsg(project.id, w) } });
+  }
+  world.projectEvents.publish({ event: { case: "worktreeDetailUpdated", value: { projectId: project.id, path, computedAt } } });
+};
 setFileAt((abs) => mockFiles.kindAt(abs) === "file");
+setWrittenUnder((checkout) => mockFiles.writtenUnder(checkout));
+mockFiles.listedAt = (abs) => listedAt(world.projects, abs, splitIncludeSetting(world.settings.value("files.include_ignored")));
 world.readFile = (baseDir, path) => mockFiles.readFile(baseDir, path, 1n);
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
 world.pages.world = {
@@ -640,16 +665,20 @@ function routes(base: ConnectRouter): void {
       // Held (POST /__mock/attachments/hold): the upload waits until it is let go.
       const held = stageHold;
       if (held) await new Promise<void>((r) => held.push(r));
+      // StageAttachmentFile stats the path (after the absolute check): nothing there, or a folder, is refused.
+      const kind = req.path.startsWith("/") ? mockFiles.kindAt(req.path) : "file";
+      if (!kind) throw new ConnectError(`attachment ${JSON.stringify(req.path)} does not exist`, Code.NotFound);
+      if (kind === "dir") throw new ConnectError(`invalid argument: attachment ${JSON.stringify(req.path)} is a directory`, Code.InvalidArgument);
       return guard(() => ({ path: req.path ? world.stageAttachmentPath(req.path, req.pages) : world.stageAttachment(req.name, req.mimeType, req.data, req.pages) }));
     },
-    // The scripted thread's image (mock/thread.ts); a staged PDF reads back as its bytes, a
-    // staged image as that same PNG.
+    // The scripted thread's image (mock/thread.ts); a file staged as bytes reads back as them,
+    // with the type sniffed when it was staged; one staged by path (no bytes kept) as that same PNG.
     readAttachment: async (req) => {
       // Held (POST /__mock/attachments/read-hold): the read waits until it is let go.
       const held = readHold;
       if (held) await new Promise<void>((r) => held.push(r));
-      const pdf = world.attachmentBytes.get(req.path);
-      if (pdf) return { data: pdf, mimeType: "application/pdf" };
+      const bytes = world.attachmentBytes.get(req.path);
+      if (bytes) return { data: bytes, mimeType: world.attachments.get(req.path)?.mimeType ?? "image/png" };
       if (req.path === MOCK_ATTACHMENT || world.attachments.has(req.path)) return { data: new Uint8Array(MOCK_ATTACHMENT_PNG), mimeType: "image/png" };
       throw new ConnectError(`thread not found: attachment ${JSON.stringify(req.path)}`, Code.NotFound);
     },

@@ -575,7 +575,7 @@ function installConsent(world: World, ref: string): string {
 export const pluginService: AreaService<typeof PluginService> = (world) => {
   const plugins = world.plugins;
   return {
-    list: (req) => ({ plugins: plugins.list(req.context), ...plugins.dirs() }),
+    list: (req) => ({ plugins: plugins.list(req.context ?? "none"), ...plugins.dirs() }),
     enable: (req) => plugins.enable(req.name, req.consent, req.consent ? req.consentDigest : ""),
     disable: (req) => ({ plugin: plugins.disable(req.name) }),
     restart: (req) => ({ plugin: plugins.restart(req.name) }),

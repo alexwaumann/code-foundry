@@ -157,6 +157,24 @@ function lineRanges(re: RegExp, line: string): { start: number; end: number }[] 
 }
 
 /**
+ * What a checkout's file listing (sourceEntries) says is at abs, for the mock disk's reads
+ * (mock/files.ts): a listed file's contents as text search reads them, "dir" for a folder it
+ * implies, null for nothing listed.
+ */
+export function listedAt(projects: ReadonlyMap<string, CompletionProject>, abs: string, settingIncludes: readonly string[]): { text: string } | "dir" | null {
+  for (const project of projects.values()) {
+    for (const checkout of [project.path, ...(project.worktrees ?? []).map((w) => w.path)]) {
+      if (!abs.startsWith(`${checkout}/`)) continue;
+      const rel = abs.slice(checkout.length + 1);
+      const e = sourceEntries({ project, checkout }, settingIncludes).find((x) => x.path === rel);
+      if (e?.isDir) return "dir";
+      if (e) return { text: textByProject.get(project.id)?.get(rel) ?? DEFAULT_TEXT[rel] ?? `// ${rel}\n` };
+    }
+  }
+  return null;
+}
+
+/**
  * SearchText's messages: one per source with files, then the summary. readDisk reads the mock
  * disk (mock/files.ts) by absolute path.
  */

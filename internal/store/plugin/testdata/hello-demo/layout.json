@@ -244,7 +244,7 @@
           {
             "key": "layout-intro",
             "text": {
-              "content": "Columns sit side by side where they fit (240 px a column) and stack in order where they do not, as in the side panel."
+              "content": "Columns sit side by side where they fit (240 px a column) and stack in order where they do not, as in a narrow pane."
             }
           },
           {

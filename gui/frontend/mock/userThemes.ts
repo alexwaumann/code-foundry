@@ -565,7 +565,7 @@ export class MockThemes {
           if (a.apply === "true") {
             this.deps.setSlot(t.scheme, t.id);
             applied = `appearance.theme_${t.scheme}`;
-            after.push(`applied: ${t.scheme} theme = ${t.name} (${t.id})`);
+            after.push(`applied: ${t.scheme} theme = ${t.name} (${t.id})${this.deps.slotNote?.(t.scheme) ?? ""}`);
           }
           if (by) this.fromThread(by, t, a.apply === "true", before, was, previousVersion);
           const contrast = await this.contrastOf(c, t);
@@ -601,6 +601,8 @@ export class MockThemes {
       verb("theme.restore", {
         enums: { theme: { values: userIds, miss: (v) => userThemeMiss(v) } },
         run: async (c, a) => {
+          // usertheme.Restore: a version that is no version file's name is none of the theme's.
+          if (!/^[0-9a-f]{32}$/.test(a.version ?? "")) throw new CommandError("notfound", `no such theme: no version ${goQuote(a.version ?? "")} of ${goQuote(a.theme ?? "")}`);
           const kept = (this.history.get(a.theme ?? "") ?? []).find((h) => versionOf(h) === a.version);
           if (!kept) throw new CommandError("notfound", `the version of "${a.theme ?? ""}" from before is no longer kept (only the last 10 are)`);
           const { replaced } = this.save({ ...kept });

@@ -480,6 +480,79 @@ function olderOf(path: string, now: string): string {
   return now.replace(", changed", "").replace(`an added line in ${path}\n`, "");
 }
 
+/** A file's lines as git counts them: the last one counts without its newline. */
+function linesOf(s: string): string[] {
+  return s === "" ? [] : s.split(/(?<=\n)/);
+}
+
+/** git's binary test: a NUL in the first 8000 bytes. */
+const binaryData = (d: Uint8Array) => d.subarray(0, 8000).includes(0);
+
+/** `git diff --numstat` of two texts: the lines added and deleted by a shortest edit. */
+function numstat(a: string, b: string): { added: number; deleted: number } {
+  const x = linesOf(a);
+  const y = linesOf(b);
+  let s = 0;
+  while (s < x.length && s < y.length && x[s] === y[s]) s++;
+  let e = 0;
+  while (e < x.length - s && e < y.length - s && x[x.length - 1 - e] === y[y.length - 1 - e]) e++;
+  const m = x.slice(s, x.length - e);
+  const n = y.slice(s, y.length - e);
+  if (m.length * n.length > 4_000_000) return { added: n.length, deleted: m.length };
+  let prev = new Uint32Array(n.length + 1);
+  for (const xi of m) {
+    const cur = new Uint32Array(n.length + 1);
+    for (let j = 0; j < n.length; j++) cur[j + 1] = xi === n[j] ? (prev[j] ?? 0) + 1 : Math.max(prev[j + 1] ?? 0, cur[j] ?? 0);
+    prev = cur;
+  }
+  const common = prev[n.length] ?? 0;
+  return { added: n.length - common, deleted: m.length - common };
+}
+
+/** What git holds of a file written since the reset (null: nothing there), from the fixtures before its first write. */
+interface Committed {
+  worktree: string;
+  rel: string;
+  /** HEAD's version. */
+  head: Uint8Array | null;
+  /** The merge base's version. */
+  base: Uint8Array | null;
+  /** The fixture's row for it, if it listed one. */
+  was?: ChangedFile;
+}
+
+const sameData = (a: Uint8Array | null, b: Uint8Array | null) => (a === null || b === null ? a === b : Buffer.from(a).equals(Buffer.from(b)));
+
+/**
+ * The detail's row for a written file as git derives it (project/detail.go mergeFiles): HEAD
+ * against the working tree (uncommitted, the fixture's letter for a staged add, a rename or a
+ * type change), else the merge base against HEAD (the branch's), counted merge base to
+ * working tree; an untracked file only when the branch did not touch the path.
+ */
+function deriveRow(c: Committed, now: Uint8Array | null): ChangedFile | undefined {
+  const keep = (l: string) => (c.was && c.was.status === l ? { ...(c.was.oldPath ? { oldPath: c.was.oldPath } : {}) } : undefined);
+  let row: ChangedFile | undefined;
+  if (!sameData(c.head, now)) {
+    if (c.head === null) row = c.was?.uncommitted && c.was.status === "A" ? { path: c.rel, status: "A", uncommitted: true } : undefined;
+    else if (now === null) row = { path: c.rel, status: "D", uncommitted: true };
+    else {
+      const l = c.was?.uncommitted && ["R", "T"].includes(c.was.status) ? c.was.status : "M";
+      row = { path: c.rel, status: l, uncommitted: true, ...keep(l) };
+    }
+  }
+  if (!row && !sameData(c.base, c.head)) {
+    const l = c.base === null ? "A" : c.head === null ? "D" : c.was && !c.was.uncommitted ? c.was.status : "M";
+    row = { path: c.rel, status: l, uncommitted: false, ...keep(l) };
+  }
+  if (!row && c.head === null && now !== null) row = { path: c.rel, status: "?", uncommitted: true };
+  if (!row) return undefined;
+  const from = row.status === "?" ? null : c.base;
+  const binary = (from !== null && binaryData(from)) || (now !== null && binaryData(now)) || Boolean(c.was?.binary);
+  if (binary) return { ...row, added: 0, deleted: 0, binary: true };
+  const dec = new TextDecoder();
+  return { ...row, ...numstat(from ? dec.decode(from) : "", now ? dec.decode(now) : ""), binary: false };
+}
+
 /** comparePath: a worktree-relative path, cleaned, not climbing out and not in .git (the store's checks). */
 function comparePath(p: string): string {
   if (Buffer.byteLength(p, "utf8") > 1024) throw invalidArg(`path is ${String(Buffer.byteLength(p, "utf8"))} bytes, at most 1024`);
@@ -533,6 +606,9 @@ export class MockFiles {
   longCommitSubject = 0;
 
   reset(): void {
+    this.committed.clear();
+    this.rows.clear();
+    this.written.clear();
     this.mediaGrants.clear();
     this.grants.clear();
     this.extraCompareFiles = 0;
@@ -541,6 +617,69 @@ export class MockFiles {
     this.longCommitSubject = 0;
     this.links.clear();
     this.disk = new SystemDisk(fixtures());
+  }
+
+  /** Every file written since the reset in a git worktree, by its path on disk: what HEAD and the merge base hold of it. */
+  private committed = new Map<string, Committed>();
+
+  /**
+   * A write changed a worktree's file as git sees it: its detail row before (the fixture's or
+   * the last write's) and after (undefined: no change). server.ts lays it over the worktree's
+   * detail and status.
+   */
+  onWorktreeChange: (worktree: string, rel: string, before: ChangedFile | undefined, after: ChangedFile | undefined) => void = () => {};
+
+  /** The deepest registered git checkout holding abs, and the path in it. */
+  private worktreeOf(abs: string): { worktree: string; rel: string } | undefined {
+    let best = "";
+    for (const p of this.checkouts()) if (p.length > best.length && abs.startsWith(`${p}/`) && this.detailOf(p)) best = p;
+    return best ? { worktree: best, rel: abs.slice(best.length + 1) } : undefined;
+  }
+
+  /** Before a write: what git holds of the file, recorded once from what the fixtures say is there. */
+  private beforeWrite(real: string): Committed | undefined {
+    const known = this.committed.get(real);
+    if (known) return known;
+    const at = this.worktreeOf(real);
+    if (!at) return undefined;
+    const was = this.detailOf(at.worktree)?.files?.find((f) => f.path === at.rel);
+    const e = this.onDisk(real);
+    const now = e && !e.dir ? e.data : null;
+    const older = now && !was?.binary ? enc.encode(olderOf(at.rel, new TextDecoder().decode(now))) : now;
+    let head = now;
+    let base = now;
+    if (was?.uncommitted) {
+      if (was.status === "?" || was.status === "A") head = base = null;
+      else if (was.status === "D") head = base = enc.encode(generated(at.rel));
+      else head = base = older;
+    } else if (was) {
+      base = was.status === "A" ? null : was.status === "D" ? enc.encode(generated(at.rel)) : older;
+    }
+    const c: Committed = { ...at, head, base, ...(was ? { was } : {}) };
+    this.committed.set(real, c);
+    return c;
+  }
+
+  /** After a write: the file's row as git derives it now, handed on when it changed. */
+  private afterWrite(real: string, c: Committed | undefined): void {
+    if (!c) return;
+    const before = this.rows.has(real) ? this.rows.get(real) : c.was;
+    const e = this.disk.get(real);
+    const after = deriveRow(c, e && !e.dir ? e.data : null);
+    this.rows.set(real, after);
+    if (JSON.stringify(before ?? null) !== JSON.stringify(after ?? null)) this.onWorktreeChange(c.worktree, c.rel, before, after);
+  }
+
+  /** The last derived row of each written file. */
+  private rows = new Map<string, ChangedFile | undefined>();
+
+  /** Every file written since the reset, by its path on disk. */
+  private written = new Set<string>();
+
+  /** The files written under dir since the reset and still there, relative to it, as a walk of it finds them. */
+  writtenUnder(dir: string): string[] {
+    const root = systemReal(dir);
+    return [...this.written].filter((p) => p.startsWith(`${root}/`) && this.disk.get(p)?.dir !== true && this.disk.has(p)).map((p) => p.slice(root.length + 1));
   }
 
   /** Where a path's link leads, for ReadFile's real_path; POST /__mock/fs/link. */
@@ -568,7 +707,10 @@ export class MockFiles {
       this.disk.set(path, { ...was, modifiedAt });
       return;
     }
+    const c = this.beforeWrite(systemReal(path));
+    this.written.add(systemReal(path));
     this.disk.set(path, { ...text(s, was?.mime ?? "text/plain; charset=utf-8"), modifiedAt });
+    this.afterWrite(systemReal(path), c);
   }
 
   /** The worktree that has `abs` among its changed files, and that file. */
@@ -582,12 +724,19 @@ export class MockFiles {
     return undefined;
   }
 
-  /** The file on disk now, fixtures first, then a changed file's generated contents. */
+  /** What a checkout's search listing (mock/textSearch.ts listedAt) has at abs: its text, a folder, or nothing. */
+  listedAt: (abs: string) => { text: string } | "dir" | null = () => null;
+
+  /** The file on disk now, fixtures first, then a changed file's generated contents, then a file the search listing names. */
   private onDisk(abs: string): Entry | undefined {
     const e = this.disk.get(abs);
     if (e) return e;
     const c = this.changed(abs);
-    if (!c || c.file.status === "D") return undefined;
+    if (!c) {
+      const listed = this.listedAt(systemReal(abs));
+      return listed && listed !== "dir" ? text(listed.text) : undefined;
+    }
+    if (c.file.status === "D") return undefined;
     if (c.file.binary) return { data: PNG, mime: "image/png", binary: true };
     return text(generated(c.file.path));
   }
@@ -617,7 +766,13 @@ export class MockFiles {
 
   /** A folder is at abs: a fixture folder, one holding a fixture, a folder of the mock's tree or a registered checkout. */
   isFolder(abs: string): boolean {
-    return this.hasFolder(abs) || this.folderAt(abs) || this.checkouts().includes(abs);
+    return this.hasFolder(abs) || this.folderAt(abs) || this.checkouts().includes(abs) || this.holdsChanged(abs) || this.listedAt(systemReal(abs)) === "dir";
+  }
+
+  /** A folder of a worktree holding one of its changed files (onDisk reads those). */
+  private holdsChanged(abs: string): boolean {
+    const at = this.worktreeOf(abs);
+    return Boolean(at && this.detailOf(at.worktree)?.files?.some((f) => f.status !== "D" && f.path.startsWith(`${at.rel}/`)));
   }
 
   private mint(dir: string, file = ""): string {
@@ -855,7 +1010,10 @@ export class MockFiles {
     if (t.noDir) throw invalidArg(`the directory of ${req.path} does not exist`);
     const real = this.realOf(t.abs);
     const was = this.disk.get(real);
+    const committed = this.beforeWrite(real);
+    this.written.add(systemReal(real));
     this.disk.set(real, { data: Uint8Array.from(req.contents), mime: was?.mime ?? e?.mime ?? "text/plain; charset=utf-8", ...(e?.binary ? { binary: true } : {}), modifiedAt: Math.max(Date.now(), (e?.modifiedAt ?? 0) + 1) });
+    this.afterWrite(real, committed);
     const now = this.disk.get(real);
     return { resolvedPath: t.abs, modifiedAt: BigInt(now?.modifiedAt ?? 0), size: BigInt(now?.data.length ?? 0) };
   }
@@ -978,6 +1136,15 @@ export class MockFiles {
     const nowText = disk && !disk.binary ? new TextDecoder().decode(disk.data) : "";
     const side = (present: boolean, contents: string, binary = false) => ({ present, contents: binary ? PNG : enc.encode(contents), binary });
     const absent = { present: false };
+    const written = this.committed.get(systemReal(`${cleanAbs(worktree)}/${file}`));
+    if (written) {
+      // A file written since the reset: its sides are what git holds of it and what is on disk.
+      const now = disk && !disk.dir ? disk.data : null;
+      const sideOf = (d: Uint8Array | null) => (d ? { present: true, contents: d, binary: binaryData(d) || Boolean(disk?.binary && d === now) } : absent);
+      const [from, to] = branch ? [written.base, written.head] : [written.base, now];
+      if (sameData(from, to)) return { old: sideOf(to), new: sideOf(to), status: "" };
+      return { old: sideOf(from), new: sideOf(to), status: from === null ? "A" : to === null ? "D" : "M" };
+    }
     if (!change) {
       // Unchanged (or unknown): both sides the file as it is.
       return disk ? { old: side(true, nowText, disk.binary), new: side(true, nowText, disk.binary), status: "" } : { old: absent, new: absent, status: "" };

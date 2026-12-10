@@ -34,7 +34,8 @@ test("keystrokes are written to the attached terminal in order", async ({ page }
   const id = await openQuick(page);
   await page.keyboard.type("echo hi");
   await page.keyboard.press("Enter");
-  await expectTerminalText(page, "command not found: echo");
+  // zsh's echo prints its words on a line of their own.
+  await expectTerminalText(page, /^hi\s*$/m);
   const sent = (await writes()).filter((w) => w.id === id).map((w) => w.data).join("");
   expect(sent).toBe("echo hi\r");
 });
