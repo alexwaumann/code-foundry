@@ -12,20 +12,24 @@
  * CLI only: the app shows the change.
  *
  * thread.open, thread.close, thread.info, thread.space.move and composer.* stay in
- * mock/layoutVerbs.ts with the thread verbs; view.open.file and view.open.diff in
- * mock/panelItemVerbs.ts with the files.
+ * mock/layoutVerbs.ts with the thread verbs. The item verbs (view.open.file, diff, pr, page,
+ * gallery; commands_view_items.go, commands_view_diff*.go, commands_view_panel_*.go) check
+ * their item over the mock's disk (mock/files.ts) as the daemon checks it over its own.
  */
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { UiContextSchema, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { ThreadSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { UiIntent_Notify_Level } from "../../src/gen/codefoundry/v1/ui_pb";
-import { plainLine } from "../../src/lib/plainText";
+import { CompareWorktreeResponseSchema, DiffSourceKind, DiffSourceSchema, type CompareWorktreeResponse, type DiffSource } from "../../src/gen/codefoundry/v1/project_pb";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { SETTING_PAGES } from "../gen";
 import type { InvokeOut } from "../gitops";
-import { callerIsUser, callerThread, callerUntrusted, fromWindow, goQuote } from "../invoke";
+import { blankArg, callerIsUser, callerThread, callerUntrusted, fromWindow, givenArg, goQuote } from "../invoke";
+import { cleanAbs } from "../fsRules";
+import { PAGES_ROOT } from "../pages";
+import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
 import { conformPreview, goG, identify, layoutRpcError, panes, parseMode, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
 import { Layout, lastOpen, type Edge } from "../layoutcore/model";
 import type { World } from "../world";
@@ -990,7 +994,7 @@ function panelJson(r: PanelResult): string {
 }
 
 /** showTab: an item's tab beside its thread, after the item's check. */
-function showTab(world: World, ctx: Ctx, a: Args, id: string, kind: string, check: (id: string) => Record<string, string>): InvokeOut {
+export function showTab(world: World, ctx: Ctx, a: Args, id: string, kind: string, check: (id: string) => Record<string, string>): InvokeOut {
   world.thread(id);
   const params = check(id);
   const focus = wantsFocus(ctx, a);
@@ -1042,6 +1046,32 @@ function runeCount(s: string): number {
   return Array.from(s).length;
 }
 
+/**
+ * plainNote: model text as one plain paragraph, its white space collapsed, with no control,
+ * format or bidi characters and no towers of combining marks (at most 3 per character).
+ */
+export function plainNote(s: string): string {
+  let out = "";
+  let space = false;
+  let marks = 0;
+  for (const r of s) {
+    if (/\s/u.test(r) && r !== "\uFEFF") {
+      space = out.length > 0;
+      continue;
+    }
+    if (/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\uFFFD]/u.test(r)) continue;
+    if (/\p{M}/u.test(r)) {
+      if (++marks > 3) continue;
+    } else marks = 0;
+    if (space) {
+      out += " ";
+      space = false;
+    }
+    out += r;
+  }
+  return out;
+}
+
 /** parseGalleryImages. */
 function parseGalleryImages(raw: string): { path: string; caption: string }[] {
   let v: unknown;
@@ -1064,7 +1094,7 @@ function parseGalleryImages(raw: string): { path: string; caption: string }[] {
     if (!e.path) invalid(`image ${String(i + 1)} has no path: ${GALLERY_SHAPE}`);
     const bytes = Buffer.byteLength(e.path, "utf8");
     if (bytes > MAX_GALLERY_PATH) invalid(`image ${String(i + 1)}'s path has ${String(bytes)} bytes, at most ${String(MAX_GALLERY_PATH)}`);
-    e.caption = plainLine(e.caption);
+    e.caption = plainNote(e.caption);
     const n = runeCount(e.caption);
     if (n > MAX_GALLERY_CAPTION) invalid(`image ${String(i + 1)}'s caption has ${String(n)} characters, at most ${String(MAX_GALLERY_CAPTION)}: a line under a tile`);
   });
@@ -1087,7 +1117,7 @@ function connectMessage(err: unknown): string {
 
 /** galleryCheck: the title, the images and what each can show, read through FilesystemService. */
 function galleryCheck(world: World, thread: string, a: Args): { params: Record<string, string>; warnings: string[] } {
-  const title = plainLine(a.title ?? "");
+  const title = plainNote(a.title ?? "");
   if (!title) invalid("needs a title: the tab's name");
   const n = runeCount(title);
   if (n > MAX_GALLERY_TITLE) invalid(`${String(n)} characters, at most ${String(MAX_GALLERY_TITLE)}: it names a tab`);
@@ -1118,27 +1148,28 @@ function galleryCheck(world: World, thread: string, a: Args): { params: Record<s
   return { params: { title, images: JSON.stringify(images), project: t.projectId, base }, warnings: galleryWarnings(failed) };
 }
 
-/** pageCheck: an .html file the thread's checkout can read, under home. */
-function pageCheck(world: World, thread: string, a: Args): Record<string, string> {
+/** pageCheck: an .html file the thread's checkout can read (readCheck), under home or in the pages root. */
+function pageCheck(world: World, ctx: Ctx, thread: string, a: Args): Record<string, string> {
   const path = a.path ?? "";
   // filepath.Ext: from the last dot of the last element.
   const name = path.slice(path.lastIndexOf("/") + 1);
   const ext = name.includes(".") ? name.slice(name.lastIndexOf(".")).toLowerCase() : "";
   if (ext !== ".html" && ext !== ".htm") invalid(`${path} is not an .html or .htm file (view.open.file shows any file)`);
-  const t = world.thread(thread);
-  const f = readDisk(world, t.worktreePath, path);
-  const resolved = f.resolvedPath ?? path;
-  if (f.notFound) notFound(`no file at ${resolved}`);
-  if (f.isDir) invalid(`${resolved} is a directory, not a file`);
-  if (f.outsideHome) {
+  const { params, outsideHome } = readCheck(world, ctx, thread, a);
+  if (outsideHome && !inPagesRoot(world, params.path ?? "")) {
     invalid(`${path} is outside your home directory, and a page with the thread's bridge must be under it: move it to your pages directory ($CODE_FOUNDRY_PAGES) or elsewhere under home, or show it without the bridge with view.open.file`);
   }
-  const params: Record<string, string> = { path: resolved, project: t.projectId, base: t.worktreePath, page: "1" };
-  const title = plainLine(a.title ?? "");
-  const n = runeCount(title);
-  if (n > MAX_TITLE) invalid(`${String(n)} characters, at most ${String(MAX_TITLE)}`);
+  params.page = "1";
+  const title = diffText(a, "title", MAX_TITLE);
   if (title) params.title = title;
   return params;
+}
+
+/** inPagesRoot: the file (links followed) is in the threads' pages directories' folder. */
+function inPagesRoot(world: World, p: string): boolean {
+  if (!p || !world.files) return false;
+  const real = world.files.realOf(p);
+  return real.startsWith(`${PAGES_ROOT}/`);
 }
 
 /** prCheck: the pull request a thread's tab shows: --repo-slug's, else one the thread links, else its project's. */
@@ -1155,6 +1186,272 @@ function prCheck(world: World, thread: string, a: Args, slugGiven: boolean): Rec
 }
 
 const NEEDS_THREAD = "needs a thread whose tab to open (--thread, or run it inside a thread)";
+
+/** maxEditNote: the longest --note, in characters. */
+const MAX_EDIT_NOTE = 500;
+
+/** fileLine: --line, 0 for none. */
+function fileLine(ctx: Ctx, a: Args): number {
+  const line = Number(a.line ?? "0");
+  if (line < 0 || (givenArg(ctx, "line") && line === 0)) invalid(`want a line number from 1, got ${String(line)}`);
+  return line;
+}
+
+/** readCheck: the file exists where the File tab would read it; its params, and whether it is outside home. */
+export function readCheck(world: World, ctx: Ctx, thread: string, a: Args): { params: Record<string, string>; outsideHome: boolean } {
+  const line = fileLine(ctx, a);
+  const t = world.thread(thread);
+  const f = readDisk(world, t.worktreePath, a.path ?? "");
+  const path = f.resolvedPath ?? "";
+  if (f.notFound) notFound(`no file at ${path}`);
+  if (f.isDir) invalid(`${path} is a directory, not a file`);
+  const params: Record<string, string> = { path, project: t.projectId, base: t.worktreePath };
+  if (line > 0) params.line = String(line);
+  return { params, outsideHome: Boolean(f.outsideHome) };
+}
+
+/** A fresh request id: 12 random hex digits (newAskID). */
+function newAskId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** editCheck: view.open.file --edit's check, the tab could edit and save the file, or make it. */
+function editCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: string): Record<string, string> {
+  const line = fileLine(ctx, a);
+  const note = plainNote(a.note ?? "");
+  const n = runeCount(note);
+  if (n > MAX_EDIT_NOTE) invalid(`${String(n)} characters, at most ${String(MAX_EDIT_NOTE)}: say what to put where, in a line or two`);
+  const t = world.thread(thread);
+  const base = t.worktreePath;
+  if (!world.files) throw new ConnectError("this daemon edits no files", Code.Unimplemented);
+  let path: string;
+  try {
+    path = world.files.editable(base, a.path ?? "");
+  } catch (err) {
+    if (err instanceof ConnectError && err.code === Code.InvalidArgument) invalid(err.rawMessage.replace(/^invalid argument: /, ""));
+    throw err;
+  }
+  // A link in a temp folder that leads into home is shown read-only.
+  if (readDisk(world, base, a.path ?? "").outsideHome) invalid(`${path} is reached through a temp folder, so the tab cannot edit it: pass the path it leads to`);
+  const params: Record<string, string> = { path, project: t.projectId, base };
+  if (line > 0) params.line = String(line);
+  params.edit = "1";
+  params.asker = asker;
+  params.askId = newAskId();
+  if (note) params.note = note;
+  if (a.focus === "true") params.focus = "1";
+  return params;
+}
+
+/** editNext: what the model does after --edit. */
+const EDIT_NEXT = "; the user is asked to edit it: end your turn, a message says when it is saved; then continue without reading its values";
+
+/** The thread that asked: the CLI's caller when it runs in another thread (runPanelFile, runPanelDiff). */
+function askerOf(ctx: Ctx, id: string): string {
+  const caller = callerThread(ctx);
+  return !ctx?.activeView && caller ? caller : id;
+}
+
+// --- view.open.diff (commands_view_diff.go, commands_view_diff_pick.go) ---
+
+const DIFF_HIDES = ["compare", "files"];
+const DIFF_NAMED = new Map<string, DiffSourceKind>([
+  ["working", DiffSourceKind.WORKING_TREE],
+  ["staged", DiffSourceKind.STAGED],
+  ["merge-base", DiffSourceKind.MERGE_BASE],
+]);
+
+/** diffSource: a --base or --head value as a source, and as the tab's param ("" for def). */
+function diffSource(v: string, def: DiffSourceKind): { src: DiffSource; param: string } {
+  const k = DIFF_NAMED.get(v);
+  if (v === "") return { src: create(DiffSourceSchema, { kind: def }), param: "" };
+  if (k === undefined) return { src: create(DiffSourceSchema, { kind: DiffSourceKind.REF, ref: v }), param: `ref:${v}` };
+  return { src: create(DiffSourceSchema, { kind: k }), param: k === def ? "" : v };
+}
+
+/** inCheckout: path relative to root ("" for root itself), undefined when it is not in it. */
+function inCheckout(root: string, path: string): string | undefined {
+  if (!root.startsWith("/") || !path.startsWith("/")) return undefined;
+  const r = cleanAbs(root);
+  const p = cleanAbs(path);
+  if (p === r) return "";
+  return p.startsWith(r === "/" ? "/" : `${r}/`) ? p.slice(r === "/" ? 1 : r.length + 1) : undefined;
+}
+
+/** resolveDiffPaths: the call's paths in one of the thread's checkouts, the deepest holding each. */
+function resolveDiffPaths(world: World, thread: string, a: Args): { project: string; root: string; rels: string[] } {
+  const t = world.thread(thread);
+  const c = { project: t.projectId, root: t.worktreePath, rels: [] as string[] };
+  if (!a.path) return c;
+  const all = [{ projectId: t.projectId, path: t.worktreePath }, ...Object.entries(t.checkoutPaths).map(([projectId, path]) => ({ projectId, path }))];
+  let whole = false;
+  for (const [i, p] of a.path.split("\n").entries()) {
+    let found: { projectId: string; path: string; rel: string } | undefined;
+    for (const k of all) {
+      const rel = inCheckout(k.path, p);
+      if (rel !== undefined && k.path.length > (found?.path.length ?? 0)) found = { ...k, rel };
+    }
+    if (!found) invalid(`${p} is not a file in thread ${thread}'s worktree ${t.worktreePath}`);
+    if (i > 0 && found.path !== c.root) invalid(`${p} is in ${found.path} and the paths before it in ${c.root}: one tab shows one checkout, so run this once for each`);
+    c.project = found.projectId;
+    c.root = found.path;
+    if (found.rel === "") whole = true;
+    else c.rels.push(found.rel);
+  }
+  if (whole) c.rels = [];
+  return c;
+}
+
+/** diffText: a --title or --note as the tab may show it, within limit characters. */
+function diffText(a: Args, name: string, limit: number): string {
+  const s = plainNote(a[name] ?? "");
+  const n = runeCount(s);
+  if (n > limit) invalid(`${String(n)} characters, at most ${String(limit)}`);
+  return s;
+}
+
+/** The comparison's sides' labels. */
+const labels = (m: CompareWorktreeResponse) => [m.base?.label ?? "", m.head?.label ?? ""] as const;
+
+/** noDiff: the refusal for a comparison with nothing to show. */
+function noDiff(thread: string, rels: string[], m: CompareWorktreeResponse, branch: boolean): never {
+  const [b, h] = labels(m);
+  if (rels.length === 0) throw new ConnectError(`nothing differs between ${b} and ${h} in thread ${thread}'s checkout`, Code.FailedPrecondition);
+  if (rels.length > 1) throw new ConnectError(`none of ${rels.join(", ")} has changes in thread ${thread}'s worktree (${b} against ${h})`, Code.FailedPrecondition);
+  const what = branch ? "the last commit" : m.head?.kind === DiffSourceKind.WORKING_TREE ? "the file on disk" : h;
+  throw new ConnectError(`${rels[0] ?? ""} has no changes in thread ${thread}'s worktree (${b} against ${what})`, Code.FailedPrecondition);
+}
+
+/** ProjectService.CompareWorktree as the item verbs ask it. */
+function compareWorktree(world: World, project: string, root: string, base: DiffSource, head: DiffSource, paths: string[]): CompareWorktreeResponse {
+  if (!world.files) throw new ConnectError("no comparisons here", Code.Unimplemented);
+  return create(CompareWorktreeResponseSchema, world.files.compare(project, root, base, head, paths));
+}
+
+/** diffCheck: the thread runs in a project worktree, its paths are in one checkout, and the sides differ there. */
+function diffCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: string): { params: Record<string, string>; warnings: string[] } {
+  const t = world.thread(thread);
+  if (!t.projectId || !t.worktreePath) precondition(`thread ${thread} runs in no project worktree`);
+  if (givenArg(ctx, "scope") && (a.base || a.head)) invalid("says the same as --base and --head: give one or the other");
+  const base = diffSource(a.base ?? "", DiffSourceKind.MERGE_BASE);
+  let head = diffSource(a.head ?? "", DiffSourceKind.WORKING_TREE);
+  if (a.scope === "branch") head = diffSource("HEAD", DiffSourceKind.WORKING_TREE);
+  const c = resolveDiffPaths(world, thread, a);
+  const title = diffText(a, "title", MAX_TITLE);
+  if (title === "" && (givenArg(ctx, "title") || blankArg(ctx, "title"))) invalid("--title has no plain text left: name the tab, or leave the flag out");
+  const note = diffText(a, "note", MAX_EDIT_NOTE);
+  const hides = a.hide ? a.hide.split("\n") : [];
+  for (const h of hides) if (!DIFF_HIDES.includes(h)) invalid(`want ${DIFF_HIDES.join(" or ")}, got ${goQuote(h)}`);
+  const hide = hides.join(",");
+  const m = compareWorktree(world, c.project, c.root, base.src, head.src, c.rels);
+  const branch = a.scope === "branch";
+  const what = c.rels.length === 0 ? "this checkout" : c.rels.join(", ");
+  if (m.error) throw new ConnectError(`cannot compare: ${m.error}`, Code.FailedPrecondition);
+  if (branch && !m.baseRef) throw new ConnectError(`cannot diff ${what} (branch): the worktree has no base branch to compare with`, Code.FailedPrecondition);
+  if (branch && !m.mergeBase) throw new ConnectError(`cannot diff ${what} (branch): HEAD has no merge base with ${m.baseRef}`, Code.FailedPrecondition);
+  if (m.files.length === 0) noDiff(thread, c.rels, m, branch);
+  const [b, h] = labels(m);
+  const listed: string[] = [];
+  const warnings: string[] = [];
+  for (const rel of c.rels) {
+    if (m.unmatchedPaths.includes(rel)) warnings.push(`${rel} has no changes here (${b} against ${h}), so it is not listed`);
+    else listed.push(rel);
+  }
+  const params: Record<string, string> = { project: c.project, worktree: c.root };
+  if (c.root === t.worktreePath) params.own = "1";
+  for (const [k, v] of Object.entries({ base: base.param, head: head.param, title, note, hide })) if (v) params[k] = v;
+  // One file stays in the whole list; anything else narrows the list.
+  const one = c.rels.length === 1 ? m.files.find((f) => f.path === c.rels[0]) : undefined;
+  if (one) {
+    params.path = one.path;
+    if (one.oldPath) params.oldPath = one.oldPath;
+  } else if (c.rels.length > 0) params.paths = listed.join("\n");
+  // Anything but choosing a file is the thread's, in a tab of its own: the checkout's is the user's.
+  if (givenArg(ctx, "base") || givenArg(ctx, "head") || givenArg(ctx, "scope") || title || note || hide || params.paths) params.thread = asker;
+  return { params, warnings };
+}
+
+/** The params of a Diff tab while it shows one commit of its Commits list (diffCommitParams). */
+const DIFF_COMMIT_PARAMS = ["commit", "backBase", "backHead", "backPath", "backOldPath"];
+
+/** sideParam: a tab's side param as the window reads it, "" for the side's default. */
+function sideParam(v: string, def: string): string {
+  if (v === def) return "";
+  if (v === "working" || v === "staged" || v === "merge-base") return v;
+  return v.startsWith("ref:") && v.length > 4 ? v : "";
+}
+
+/** paramSource: a side param as a source; "" is def. */
+function paramSource(v: string, def: string): DiffSource {
+  const k = DIFF_NAMED.get(v || def);
+  return k === undefined ? create(DiffSourceSchema, { kind: DiffSourceKind.REF, ref: (v || def).replace(/^ref:/, "") }) : create(DiffSourceSchema, { kind: k });
+}
+
+function setOrDrop(params: Record<string, string>, k: string, v: string): void {
+  if (v) params[k] = v;
+  else Reflect.deleteProperty(params, k);
+}
+
+/** openLinked: the open tab of want's identity in its thread's space. */
+function openLinked(st: State, want: Tab): Tab | undefined {
+  let key: string;
+  try {
+    key = identify(want).key;
+  } catch {
+    return undefined;
+  }
+  const sp = findSpace(st, st.threads?.[want.thread ?? ""]?.space ?? st.default_space);
+  return sp ? panes(sp.root).flatMap((p) => p.tabs ?? []).find((x) => x.key === key) : undefined;
+}
+
+/**
+ * intoUsersDiff: a call that frames nothing while the checkout's own Diff tab is open gets that
+ * tab as the user has it, with the call's file picked in the sides it compares, or a tab of
+ * the asker's own when those sides do not list it.
+ */
+function intoUsersDiff(world: World, thread: string, asker: string, asked: Record<string, string>): Record<string, string> {
+  if (asked.thread) return asked;
+  const open = openLinked(world.layout.state(), itemTab("diff", thread, asked));
+  if (!open) return asked;
+  const mine: Record<string, string> = { ...open.params };
+  setOrDrop(mine, "own", asked.own ?? "");
+  let file = asked.path ?? "";
+  let oldPath = asked.oldPath ?? "";
+  if (!file) return mine;
+  let [base, head] = mine.commit ? [mine.backBase ?? "", mine.backHead ?? ""] : [mine.base ?? "", mine.head ?? ""];
+  base = sideParam(base, "merge-base");
+  head = sideParam(head, "working");
+  if (base !== sideParam(asked.base ?? "", "merge-base") || head !== sideParam(asked.head ?? "", "working")) {
+    let row: { path: string; oldPath: string } | undefined;
+    try {
+      const m = compareWorktree(world, mine.project ?? "", mine.worktree ?? "", paramSource(base, "merge-base"), paramSource(head, "working"), [file]);
+      row = m.error ? undefined : m.files.find((f) => f.path === file);
+    } catch {
+      row = undefined;
+    }
+    if (!row) return { ...asked, thread: asker };
+    file = row.path;
+    oldPath = row.oldPath;
+  }
+  for (const k of DIFF_COMMIT_PARAMS) Reflect.deleteProperty(mine, k);
+  setOrDrop(mine, "base", base);
+  setOrDrop(mine, "head", head);
+  mine.path = file;
+  if (oldPath === file) oldPath = "";
+  setOrDrop(mine, "oldPath", oldPath);
+  return mine;
+}
+
+/** pageWarnings over the file as Files reads it: none when it cannot be read. */
+function pageWarningsAt(world: World, base: string, path: string): string[] {
+  try {
+    const r = world.files?.readFile(base, path, 256n << 10n);
+    if (!r || r.notFound || r.isDir) return [];
+    return pageWarnings(new TextDecoder().decode(r.contents ?? new Uint8Array()));
+  } catch {
+    return [];
+  }
+}
 
 function itemCommands(world: World): CommandEntry[] {
   const hasThread = (ctx: Ctx) => Boolean(ctx?.activeThreadId);
@@ -1182,10 +1479,50 @@ function itemCommands(world: World): CommandEntry[] {
       run: (ctx, a) => {
         const id = a.thread ?? "";
         if (!id) invalid(NEEDS_THREAD);
-        const res = showTab(world, ctx, a, id, "file", (t) => pageCheck(world, t, a));
+        let base = "";
+        const res = showTab(world, ctx, a, id, "file", (t) => {
+          base = world.thread(t).worktreePath;
+          return pageCheck(world, ctx, t, a);
+        });
         // PageShown: the thread showed the page, so it owns it now.
         world.pages.shown(a.path ?? "", id);
+        // The tab's frame fills it, so a page without the bridge is not cut short there.
+        const warnings = pageWarningsAt(world, base, a.path ?? "").filter((w) => w !== WARN_NO_RESIZE);
+        const message = res.message ? `${res.message}\n${nextCheckLine(a.path ?? "", warnings.length)}` : "";
+        return Promise.resolve({ ...res, message, ...(warnings.length > 0 ? { warnings } : {}) });
+      },
+    });
+  const file = (name: string) =>
+    verb(name, {
+      when: hasThread,
+      run: (ctx, a) => {
+        const id = a.thread ?? "";
+        if (!id) invalid(NEEDS_THREAD);
+        const asker = askerOf(ctx, id);
+        const edit = a.edit === "true";
+        const res = showTab(world, ctx, a, id, "file", (t) => {
+          if (edit) return editCheck(world, ctx, t, a, asker);
+          if (givenArg(ctx, "note")) invalid("only with --edit: it tells the user what to put in the file");
+          return readCheck(world, ctx, t, a).params;
+        });
+        if (edit && windowsOf(world) > 0 && res.message) res.message += EDIT_NEXT;
         return Promise.resolve(res);
+      },
+    });
+  const diff = (name: string) =>
+    verb(name, {
+      when: (c) => (Boolean(c?.activeThreadId) && Boolean(c?.activeProjectId) && Boolean(c?.activeWorktreePath)) || (!c?.activeView && Boolean(c?.activeThreadId)),
+      run: (ctx, a) => {
+        const id = a.thread ?? "";
+        if (!id) invalid(NEEDS_THREAD);
+        const asker = askerOf(ctx, id);
+        let warnings: string[] = [];
+        const res = showTab(world, ctx, a, id, "diff", (t) => {
+          const d = diffCheck(world, ctx, t, a, asker);
+          warnings = d.warnings;
+          return intoUsersDiff(world, id, asker, d.params);
+        });
+        return Promise.resolve({ ...res, ...(warnings.length > 0 ? { warnings } : {}) });
       },
     });
   const gallery = (name: string) =>
@@ -1203,7 +1540,7 @@ function itemCommands(world: World): CommandEntry[] {
         return Promise.resolve({ ...res, ...(warnings.length > 0 ? { warnings } : {}) });
       },
     });
-  return [pr("view.open.pr"), pr("view.panel.pr"), page("view.open.page"), page("view.panel.page"), gallery("view.open.gallery"), gallery("view.panel.gallery")];
+  return [file("view.open.file"), file("view.panel.file"), diff("view.open.diff"), diff("view.panel.diff"), pr("view.open.pr"), pr("view.panel.pr"), page("view.open.page"), page("view.panel.page"), gallery("view.open.gallery"), gallery("view.panel.gallery")];
 }
 
 /** settingsPageIDs: the schema's pages, with the window's own pages put after the one before them. */

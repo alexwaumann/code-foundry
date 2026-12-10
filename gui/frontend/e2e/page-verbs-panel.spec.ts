@@ -34,7 +34,7 @@ test("view.panel.page opens the page in a tab beside the thread with its bridge,
 
   const opened = await inS1("view.panel.page", { path: PAGE, title: "Welcome" });
   expect(opened.ok).toBe(true);
-  expect(opened.message).toMatch(/^opened tab t-\w+ in pane p-\w+ for thread s-1 \(in a new pane right of the thread\); windows=1$/);
+  expect(opened.message).toMatch(/^opened tab t-\w+ in pane p-\w+ for thread s-1 \(in a new pane right of the thread\); windows=1\nstatic checks: [^;]+; next: code-foundry page\.check \S+ to see what it does when it runs$/);
 
   await expect(tabs(page)).toHaveText(["Welcome"]);
   await expect(panel(page).locator('[data-testid="shell-tab"][data-kind="file"]')).toHaveAttribute("data-active", "true");
