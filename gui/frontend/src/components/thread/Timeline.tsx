@@ -578,9 +578,13 @@ export function TimelineList<R extends ListRow>({
   // are short (folded turns, wake notes) opened with a gap above them that filled in after.
   // Only when the rows' height changed: a pinned list may sit a little above the bottom
   // (PIN_SLACK), and a render that moved nothing must leave it there.
+  // The height this render gave the rows, not the virtualizer's total now: the rows it mounted
+  // were measured in this commit (their refs), so the total already counts them while the DOM
+  // does not until the next render, and a scroll to the bottom now would stop at the old one;
+  // the next render, at the new height, would then see nothing change and paint the list short of its bottom.
+  const height = v.getTotalSize();
   const settledHeight = useRef(-1);
   useLayoutEffect(() => {
-    const height = v.getTotalSize();
     if (height !== settledHeight.current) {
       settledHeight.current = height;
       if (!applyPlace() && pinned.current && held.current === null) toBottom();
@@ -737,7 +741,7 @@ export function TimelineList<R extends ListRow>({
             noteScroll();
           }}
         >
-          <div ref={innerRef} className="col" role="log" aria-label="Conversation" style={{ position: "relative", height: v.getTotalSize() }} {...activityHandlers}>
+          <div ref={innerRef} className="col" role="log" aria-label="Conversation" style={{ position: "relative", height }} {...activityHandlers}>
             {stick && <StickTrack v={v} stick={stick} inset={inset} />}
             {v.getVirtualItems().map((vi) => {
               const row = rows[vi.index];
