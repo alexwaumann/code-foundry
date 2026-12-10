@@ -169,6 +169,16 @@ export function goTab(tb: Tab): unknown {
   return goStruct(tb, GO_TAB);
 }
 
+/**
+ * layoutstore.Unchanged: the same current and default space, spaces and threads, compared as
+ * encoding/json writes them (reflect.DeepEqual in the daemon): a thread's info card set to
+ * hidden (a *bool) is a change from never toggled, which canon's pruning would not see.
+ */
+function unchanged(prev: State, next: State): boolean {
+  const enc = (st: State) => JSON.stringify([st.current_space, st.default_space, goSpaces(st.spaces), goThreads(st.threads ?? {})]);
+  return enc(prev) === enc(next);
+}
+
 /** A state from its JSON (a case or a seed): keys filled, empty roots null. */
 export function decodeState(raw: unknown): State {
   const st = structuredClone(raw) as State;
@@ -769,7 +779,7 @@ export class MockLayout {
 
   /** Publishes next as a commit; false when it changes nothing (layoutstore.Unchanged). */
   private commit(next: State, clientId: string): boolean {
-    if (canon(next) === canon(this.st)) return false;
+    if (unchanged(this.st, next)) return false;
     const prev = this.st;
     this.st = next;
     this.revision++;
