@@ -18,8 +18,11 @@ import {
   type EmberTaskThreadSchema,
   type EmberTimerSchema,
 } from "../src/gen/codefoundry/v1/ember_pb";
-import { ThreadReportStatus, ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { ThreadReportStatus, ThreadState, ThreadStatus, type ThreadSetupSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { HOME } from "./filesystem";
+import { withHeartbeat } from "./heartbeat";
 import { Hub } from "./hub";
+import { goQuote } from "./invoke";
 
 export type EmberBoardInit = MessageInitShape<typeof EmberBoardSchema>;
 type EmberStatusInit = MessageInitShape<typeof EmberStatusSchema>;
@@ -27,6 +30,7 @@ type EmberTaskInit = MessageInitShape<typeof EmberTaskSchema>;
 type EmberTaskThreadInit = MessageInitShape<typeof EmberTaskThreadSchema>;
 type EmberTaskDescendantInit = MessageInitShape<typeof EmberTaskDescendantSchema>;
 type EmberTimerInit = MessageInitShape<typeof EmberTimerSchema>;
+type ThreadSetupInit = MessageInitShape<typeof ThreadSetupSchema>;
 
 /** One of Ember's timers: a timer wake subscription of its thread. */
 interface MockTimer {
@@ -40,6 +44,9 @@ interface MockTimer {
 
 export const EMBER_THREAD = "s-resident-ember";
 
+/** Ember's directory (ember.Store.Dir): residents/ember under the app's home. */
+export const EMBER_DIR = `${HOME}/.code-foundry/residents/ember`;
+
 /** A worker thread as the world has it, for the board (World.emberThread). */
 export interface EmberThreadView {
   name: string;
@@ -49,6 +56,10 @@ export interface EmberThreadView {
   createdAt: Date;
   lastActivityAt: Date;
   archived: boolean;
+  /** Saved for later (Thread.saved_at set). */
+  saved?: boolean;
+  /** Its worktree setup (Thread.setup); undefined for none. */
+  setup?: ThreadSetupInit;
 }
 
 /** A seeded worker thread: what World.addEmberWorkers creates, and the board's fallback while it does not exist. */
@@ -61,7 +72,7 @@ export interface EmberWorkerFixture extends EmberThreadView {
   report: { status: ThreadReportStatus; summary: string; at: Date } | null;
 }
 
-interface MockTask {
+export interface MockTask {
   id: string;
   title: string;
   detail: string;
@@ -207,6 +218,7 @@ export class MockEmber {
     this.consolidating = false;
     this.lastConsolidatedAt = ago(185);
     this.lastConsolidationError = "";
+    this.notes = [];
     this.changed();
   }
 
@@ -230,9 +242,9 @@ export class MockEmber {
     return false;
   }
 
-  /** WatchBoard: the board now, then again on every change. */
+  /** WatchBoard: the board now, then again on every change, and a heartbeat after 5 s without one. */
   watch(signal: AbortSignal): AsyncGenerator<EmberBoardInit> {
-    return this.hub.subscribe(signal, [this.board()]);
+    return withHeartbeat(this.hub.subscribe(signal, [this.board()]), () => ({ heartbeat: {} }), signal);
   }
 
   status(): EmberStatusInit {
@@ -271,6 +283,11 @@ export class MockEmber {
       .map((t) => ({ id: t.id, nextAt: timestampFromDate(t.nextAt), every: t.every, note: t.note, createdAt: timestampFromDate(t.createdAt) }));
   }
 
+  /** Ember's timers, soonest first (BOARD.md's Scheduled). */
+  timerList(): { id: string; nextAt: Date; every: string; note: string }[] {
+    return [...this.timers].sort((a, b) => a.nextAt.getTime() - b.nextAt.getTime()).map((t) => ({ id: t.id, nextAt: t.nextAt, every: t.every, note: t.note }));
+  }
+
   /** thread.unsubscribe <id> for one of Ember's timers: false when it is not one. */
   removeTimer(id: string): boolean {
     const before = this.timers.length;
@@ -294,16 +311,21 @@ export class MockEmber {
       createdAt: timestampFromDate(t.createdAt),
       updatedAt: timestampFromDate(t.updatedAt),
       ...(t.doneAt ? { doneAt: timestampFromDate(t.doneAt) } : {}),
-      ...(t.threadId ? { thread: this.threadMsg(t.threadId, [EmberTaskState.TODO, EmberTaskState.DOING, EmberTaskState.BLOCKED].includes(t.state)) } : {}),
+      ...(t.threadId ? { thread: this.threadMsg(t) } : {}),
     };
   }
 
-  /** A task's worker thread; with its team (the threads below it, not archived) for an open task, as the daemon derives it. */
-  private threadMsg(id: string, team = false): EmberTaskThreadInit {
-    const fixture = this.workers.get(id);
-    const live = this.deps.thread(id) ?? fixture;
+  /**
+   * A task's worker thread as the daemon derives it (store.go derivedTasksLocked): removed when
+   * no thread has its id; its team (the threads below it, not archived) for an open task; its
+   * report left out while the task is doing and the report, a final one, predates the task's
+   * last change (staleReport).
+   */
+  private threadMsg(t: MockTask): EmberTaskThreadInit {
+    const id = t.threadId;
+    const live = this.deps.thread(id) ?? this.workers.get(id);
     if (!live) return { id, name: "", removed: true };
-    const report = this.reportOf(id);
+    const report = this.taskReport(t);
     return {
       id,
       name: live.name,
@@ -314,8 +336,19 @@ export class MockEmber {
       createdAt: timestampFromDate(live.createdAt),
       lastActivityAt: timestampFromDate(live.lastActivityAt),
       archived: live.archived,
-      ...(team ? this.team(id) : {}),
+      saved: live.saved ?? false,
+      ...(live.setup ? { setup: live.setup } : {}),
+      ...(open(t.state) ? this.team(id) : {}),
     };
+  }
+
+  /** A task's worker report as the board shows it: none while doing when a final report predates the task's last change. */
+  private taskReport(t: MockTask): EmberWorkerFixture["report"] {
+    const r = this.reportOf(t.threadId);
+    if (!r) return null;
+    const final = [ThreadReportStatus.DONE, ThreadReportStatus.FINISHED, ThreadReportStatus.FAILED, ThreadReportStatus.BLOCKED].includes(r.status);
+    if (t.state === EmberTaskState.DOING && final && r.at < t.updatedAt) return null;
+    return r;
   }
 
   /** The team below thread root: depth first, siblings oldest first, archived ones left out. */
@@ -352,6 +385,149 @@ export class MockEmber {
     return this.workers.get(id)?.report ?? null;
   }
 
+  /** Every task's id (the emberTask id lister). */
+  taskIds(): string[] {
+    return this.tasks.map((t) => t.id);
+  }
+
+  /** The tasks in board order with their workers as the board derives them. */
+  derived(): BoardTask[] {
+    return this.sorted().map((t) => {
+      if (!t.threadId) return { ...t, thread: null };
+      const msg = this.threadMsg(t);
+      const live = msg.removed ? undefined : (this.deps.thread(t.threadId) ?? this.workers.get(t.threadId));
+      const idle = !live || live.archived;
+      return {
+        ...t,
+        thread: {
+          id: t.threadId,
+          name: live?.name ?? "",
+          state: live?.state ?? ThreadState.UNSPECIFIED,
+          status: live?.status ?? ThreadStatus.UNSPECIFIED,
+          statusReason: live?.statusReason ?? "",
+          report: live ? this.taskReport(t) : null,
+          lastActivityAt: live?.lastActivityAt ?? null,
+          archived: live?.archived ?? false,
+          saved: live?.saved ?? false,
+          removed: !live,
+          working: !idle && (teamWorking(live) || (msg.descendantsWorking ?? 0) > 0),
+          waitsOnUser: !idle && (teamAsks(live) || (msg.descendantsWaiting ?? 0) > 0),
+        },
+      };
+    });
+  }
+
+  /** The task id now, with its worker; undefined when the board has none. */
+  task(id: string): BoardTask | undefined {
+    return this.derived().find((t) => t.id === id);
+  }
+
+  private sorted(): MockTask[] {
+    return [...this.tasks].sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  /** CheckTask: whether AddTask would take n, but for its thread and id. */
+  checkTask(n: NewTask): void {
+    cleanNewTask(n);
+    if (n.parentId) this.parent(n.parentId);
+  }
+
+  /** AddTask: a task at the end of the board. */
+  addTask(n: NewTask): string {
+    const c = cleanNewTask(n);
+    this.checkThread(c.threadId);
+    const id = c.id || newTaskId();
+    const now = new Date();
+    if (this.tasks.some((t) => t.id === id)) throw new EmberError("invalid", `task ${id} exists`);
+    const parentId = c.parentId ? this.parent(c.parentId).id : "";
+    const position = this.tasks.reduce((p, x) => Math.max(p, x.position + 1), 0);
+    this.tasks.push({ id, title: c.title, detail: c.detail, state: c.state, parentId, threadId: c.threadId, outcome: "", branch: "", position, createdAt: now, updatedAt: now, doneAt: c.state === EmberTaskState.DONE ? now : null });
+    this.rollup(parentId, now);
+    this.changed();
+    return id;
+  }
+
+  /** UpdateTask: each given field replaces the task's. */
+  updateTask(id: string, u: TaskUpdate): string {
+    if (u.threadId !== undefined) this.checkThread(u.threadId);
+    const t = this.tasks.find((x) => x.id === id);
+    if (!t) throw new EmberError("notfound", `no task ${id}`);
+    const next = { ...t };
+    if (u.title !== undefined) next.title = cleanTitle(u.title);
+    if (u.detail !== undefined) next.detail = cleanText("detail", u.detail, MAX_DETAIL);
+    if (u.outcome !== undefined) next.outcome = cleanText("outcome", u.outcome, MAX_OUTCOME);
+    if (u.branch !== undefined) next.branch = cleanBranch(u.branch);
+    if (u.threadId !== undefined) next.threadId = u.threadId;
+    const now = new Date();
+    if (u.state !== undefined) {
+      if (u.state === EmberTaskState.DONE && t.state !== EmberTaskState.DONE) next.doneAt = now;
+      else if (u.state !== EmberTaskState.DONE) next.doneAt = null;
+      next.state = u.state;
+    }
+    next.updatedAt = now;
+    Object.assign(t, next);
+    this.rollup(t.parentId, now);
+    this.changed();
+    return t.id;
+  }
+
+  /** Remember: "- <date>: <fact>" under MEMORY.md's Notes; returns the line. */
+  remember(fact: string): string {
+    const f = fact.split(/\s+/).filter(Boolean).join(" ").replace(/^(?:- )?\d{4}-\d{2}-\d{2}\s*[:·]\s*/, "");
+    if (f === "") throw new EmberError("invalid", "an empty fact");
+    const n = new TextEncoder().encode(f).length;
+    if (n > MAX_FACT) throw new EmberError("invalid", `the fact has ${String(n)} bytes (at most ${String(MAX_FACT)})`);
+    const d = new Date();
+    const p = (x: number) => String(x).padStart(2, "0");
+    const line = `- ${String(d.getFullYear())}-${p(d.getMonth() + 1)}-${p(d.getDate())}: ${f}`;
+    this.notes.push(line);
+    return line;
+  }
+
+  /** The Notes lines remembered since the reset (MEMORY.md's, as far as the mock keeps it). */
+  notes: string[] = [];
+
+  /**
+   * Reseed: a new epoch now. Ember must be on, not consolidating, with a thread; the mock's
+   * consolidation always succeeds and the new session starts with no context.
+   */
+  reseed(): void {
+    if (!this.deps.enabled()) throw new EmberError("precondition", "Ember is off (code-foundry ember enable turns it on)");
+    if (this.consolidating) throw new EmberError("precondition", "a new epoch is being prepared already");
+    if (!this.deps.residentId()) throw new EmberError("precondition", "Ember has no thread yet");
+    const now = new Date();
+    this.epoch++;
+    this.epochStartedAt = now;
+    this.lastConsolidatedAt = now;
+    this.lastConsolidationError = "";
+    this.contextTokens = 0;
+    this.changed();
+  }
+
+  /** parentLocked: task id as a new subtask's parent, top-level. */
+  private parent(id: string): MockTask {
+    const p = this.tasks.find((t) => t.id === id);
+    if (!p) throw new EmberError("notfound", `no task ${id}`);
+    if (p.parentId) throw new EmberError("invalid", `task ${p.id} is part of ${p.parentId}; a subtask's parent must be a top-level task`);
+    return p;
+  }
+
+  /** checkThread: a worker id that names no thread is refused ("" is none). */
+  private checkThread(id: string): void {
+    if (id && !this.deps.thread(id)) throw new EmberError("invalid", `no thread ${id}`);
+  }
+
+  /** rollupLocked: an open parent's state follows its subtasks' (Rolled). */
+  private rollup(id: string, now: Date): void {
+    if (!id) return;
+    const p = this.tasks.find((t) => t.id === id);
+    if (!p) return;
+    const st = rolled(p.state, this.tasks.filter((c) => c.parentId === id).map((c) => c.state));
+    if (st === null || st === p.state) return;
+    p.state = st;
+    p.updatedAt = now;
+  }
+
   /** GET /__mock/ember: the board as JSON (dates as RFC 3339, enums by name). */
   json(): Record<string, unknown> {
     const s = this.status();
@@ -363,7 +539,7 @@ export class MockEmber {
       },
       timers: [...this.timers].sort((a, b) => a.nextAt.getTime() - b.nextAt.getTime()).map((t) => ({ id: t.id, nextAt: t.nextAt.toISOString(), every: t.every, note: t.note })),
       tasks: [...this.tasks].sort((a, b) => a.position - b.position).map((t) => {
-        const th = t.threadId ? this.threadMsg(t.threadId) : undefined;
+        const th = t.threadId ? this.threadMsg(t) : undefined;
         return {
           id: t.id, title: t.title, detail: t.detail, state: EmberTaskState[t.state].toLowerCase(), parentId: t.parentId, threadId: t.threadId, outcome: t.outcome, branch: t.branch, position: t.position,
           createdAt: t.createdAt.toISOString(), updatedAt: t.updatedAt.toISOString(), doneAt: t.doneAt?.toISOString() ?? null,
@@ -375,4 +551,132 @@ export class MockEmber {
       }),
     };
   }
+}
+
+/** A task's worker as the ember.* commands read it (ember.TaskThread). */
+export interface BoardThread {
+  id: string;
+  name: string;
+  state: ThreadState;
+  status: ThreadStatus;
+  statusReason: string;
+  report: EmberWorkerFixture["report"];
+  lastActivityAt: Date | null;
+  archived: boolean;
+  saved: boolean;
+  removed: boolean;
+  /** TaskThread.Working: it or its team works. */
+  working: boolean;
+  /** TaskThread.WaitsOnUser: it or its team waits on the user. */
+  waitsOnUser: boolean;
+}
+
+/** A task with its worker, as a snapshot's task. */
+export type BoardTask = MockTask & { thread: BoardThread | null };
+
+/** NewTask. */
+export interface NewTask {
+  id?: string;
+  title: string;
+  detail?: string;
+  parentId?: string;
+  threadId?: string;
+  state?: EmberTaskState;
+}
+
+/** TaskUpdate: each defined field replaces the task's. */
+export interface TaskUpdate {
+  title?: string;
+  detail?: string;
+  threadId?: string;
+  outcome?: string;
+  branch?: string;
+  state?: EmberTaskState;
+}
+
+/** An Ember store error: its message is the daemon's, with the sentinel's words in front. */
+export class EmberError extends Error {
+  constructor(
+    readonly kind: "invalid" | "notfound" | "precondition",
+    readonly words: string,
+  ) {
+    super(`${kind === "invalid" ? "invalid argument" : kind === "notfound" ? "not found" : "failed precondition"}: ${words}`);
+  }
+}
+
+const MAX_TITLE = 200;
+const MAX_DETAIL = 4000;
+const MAX_OUTCOME = 2000;
+const MAX_BRANCH = 250;
+const MAX_FACT = 1000;
+
+const bytes = (s: string) => new TextEncoder().encode(s).length;
+
+/** Whether a task in state s still needs something. */
+export function open(s: EmberTaskState): boolean {
+  return s === EmberTaskState.TODO || s === EmberTaskState.DOING || s === EmberTaskState.BLOCKED;
+}
+
+function cleanTitle(v: string): string {
+  const s = v.trim();
+  if (s === "") throw new EmberError("invalid", "a task needs a title");
+  if (/[\r\n]/.test(s)) throw new EmberError("invalid", "a task title is one line");
+  if (bytes(s) > MAX_TITLE) throw new EmberError("invalid", `the title has ${String(bytes(s))} bytes (at most ${String(MAX_TITLE)})`);
+  return s;
+}
+
+function cleanText(what: string, v: string, n: number): string {
+  const s = v.trim();
+  if (s.includes("\0")) throw new EmberError("invalid", `the ${what} is not valid text`);
+  if (bytes(s) > n) throw new EmberError("invalid", `the ${what} has ${String(bytes(s))} bytes (at most ${String(n)})`);
+  return s;
+}
+
+function cleanBranch(v: string): string {
+  const s = v.trim().replace(/^origin\//, "");
+  if (/\s/.test(s) || s.includes("\0")) throw new EmberError("invalid", `${goQuote(s)} is not a branch name`);
+  if (bytes(s) > MAX_BRANCH) throw new EmberError("invalid", `the branch has ${String(bytes(s))} bytes (at most ${String(MAX_BRANCH)})`);
+  return s;
+}
+
+function cleanNewTask(n: NewTask): Required<NewTask> {
+  return {
+    id: n.id ?? "",
+    title: cleanTitle(n.title),
+    detail: cleanText("detail", n.detail ?? "", MAX_DETAIL),
+    parentId: n.parentId ?? "",
+    threadId: n.threadId ?? "",
+    state: n.state || EmberTaskState.TODO,
+  };
+}
+
+/** NewTaskID: "t-" and 8 random hex digits. */
+export function newTaskId(): string {
+  const b = new Uint8Array(4);
+  crypto.getRandomValues(b);
+  return `t-${Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Rolled: an open parent's state from its subtasks'; null leaves it as it is. */
+function rolled(parent: EmberTaskState, subs: EmberTaskState[]): EmberTaskState | null {
+  if (!open(parent) || subs.length === 0) return null;
+  let openN = 0;
+  let blocked = 0;
+  let active = 0;
+  let done = 0;
+  for (const c of subs) {
+    if (c === EmberTaskState.TODO) openN++;
+    else if (c === EmberTaskState.DOING) {
+      openN++;
+      active++;
+    } else if (c === EmberTaskState.BLOCKED) {
+      openN++;
+      active++;
+      blocked++;
+    } else if (c === EmberTaskState.DONE) done++;
+  }
+  if (openN === 0) return null;
+  if (blocked === openN) return EmberTaskState.BLOCKED;
+  if (active > 0 || done > 0) return EmberTaskState.DOING;
+  return EmberTaskState.TODO;
 }

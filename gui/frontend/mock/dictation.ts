@@ -21,9 +21,12 @@ import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf"
 import { Code, ConnectError } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { DictationEndReason, DictationSnapshotSchema, DictationState, type DictationSessionEventSchema } from "../src/gen/codefoundry/v1/dictation_pb";
+import { DictationEndReason, DictationSnapshotSchema, DictationState, StartDictationResponseSchema, type DictationSessionEventSchema } from "../src/gen/codefoundry/v1/dictation_pb";
+import { pageAsks } from "./areas/settingsCommands";
+import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
-import type { InvokeOut } from "./gitops";
+import { goJSON } from "./goJson";
+import { withHeartbeat } from "./heartbeat";
 import { Hub } from "./hub";
 
 type SnapshotInit = MessageInitShape<typeof DictationSnapshotSchema>;
@@ -49,20 +52,62 @@ const MICS: Record<MockMic, Pick<SnapshotInit, "inputs" | "microphonePick">> = {
   missing: { inputs: { devices: [MAC, PODS], defaultUid: "mac", microphoneName: SHURE.name }, microphonePick: { state: "missing" } },
 };
 
-export interface DictationCommandEntry {
-  cmd: {
-    name: string;
-    title: string;
-    category: string;
-    description: string;
-    keybindings: string[];
-    noPalette?: boolean;
-    args: [];
-    confirm?: (ctx: UiContext | undefined) => string;
-    confirmLabel?: string;
-  };
-  when: (ctx: UiContext | undefined) => boolean;
-  run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
+/** megabytes: whole megabytes, as the daemon prints sizes. */
+function megabytes(n: number | bigint): string {
+  return `${String(Math.floor(Number(n) / 1_000_000))} MB`;
+}
+
+/** The daemon's DictationSummary: a snapshot in one line, plus a line per source after a download that failed from several. */
+export function dictationSummary(s: SnapshotInit): string {
+  const m = s.model;
+  let out: string;
+  switch (s.state) {
+    case DictationState.DISABLED:
+      out = "off";
+      if (!m?.downloaded) out += "; the model is not downloaded (dictation.download)";
+      break;
+    case DictationState.NO_MODEL:
+      out = "on, but the model is not downloaded (dictation.download)";
+      break;
+    case DictationState.DOWNLOADING: {
+      const d = m?.download;
+      out = `downloading the model: ${megabytes(d?.receivedBytes ?? 0)} of ${megabytes(d?.totalBytes ?? 0)}`;
+      const bps = Number(d?.bytesPerSecond ?? 0);
+      if (bps > 0) out += ` at ${megabytes(bps)}/s`;
+      break;
+    }
+    case DictationState.LOADING:
+      out = "loading the model";
+      break;
+    case DictationState.READY:
+      out = "ready";
+      break;
+    case DictationState.UNLOADED:
+      out = "unloaded; it loads again when you next dictate";
+      break;
+    case DictationState.LISTENING:
+      out = `listening (session ${s.session?.id ?? ""}, for ${s.session?.clientId ?? ""})`;
+      break;
+    case DictationState.ERROR:
+      return `failed: ${s.error ?? ""}`;
+    default:
+      out = "unknown";
+  }
+  const e = s.error ?? "";
+  if (e.includes("\n")) out += `\n${e}`;
+  else if (e !== "") out += `; ${e}`;
+  if (s.micDenied) out += "; macOS denied the microphone";
+  const a = s.accessibility;
+  if (s.enabled && a) {
+    if (!a.granted) out += "; the hold key is not allowed (dictation.allow)";
+    else if (a.tapSilent) out += "; the hold key is allowed but not heard: restart the app (app.restart)";
+  }
+  return out;
+}
+
+/** EmitResult.Message: "windows=N", or that no window is open. */
+function emitMessage(windows: number): string {
+  return windows === 0 ? "no app window is open: nothing was shown" : `windows=${String(windows)}`;
 }
 
 interface MockSession {
@@ -72,6 +117,8 @@ interface MockSession {
   hub: Hub<SessionEventInit>;
   timers: ReturnType<typeof setTimeout>[];
   ended: DictationEndReason | null;
+  /** Set between Stop with flush and the session's end (DictationSession.stopping). */
+  stopping: boolean;
 }
 
 export class MockDictation {
@@ -98,7 +145,10 @@ export class MockDictation {
     private readonly deps: {
       enabled: () => boolean;
       setEnabled: (on: boolean) => void;
-      emit: (view: string) => number;
+      /** A setting's value now (the snapshot carries the dictation.* preferences and the alert volume). */
+      setting: (key: string) => string;
+      /** A ShowView intent to the windows; the number that got it. */
+      emit: (view: string, params?: Record<string, string>) => number;
     },
   ) {}
 
@@ -121,7 +171,7 @@ export class MockDictation {
     this.publish();
   }
 
-  /** dictation.enabled changed (World's settings callback): off ends a session, like the daemon. */
+  /** A setting changed (World's settings callback): off ends a session, like the daemon; the preferences are republished. */
   settingsChanged(): void {
     if (!this.deps.enabled() && this.session) this.endSession(DictationEndReason.DISABLED);
     if (!this.deps.enabled()) this.error = "";
@@ -151,12 +201,20 @@ export class MockDictation {
         download: d ? { receivedBytes: BigInt(Math.floor(d.received)), totalBytes: BigInt(d.total), bytesPerSecond: BigInt(d.bps) } : undefined,
       },
       hardware: { chip: this.hardware.chip, memoryBytes: BigInt(this.hardware.memoryBytes), m1Family: this.hardware.m1Family },
-      session: this.session && !this.loading ? { id: this.session.id, clientId: this.session.clientId, startedAt: timestampFromDate(this.session.startedAt) } : undefined,
+      session: this.session && !this.loading ? { id: this.session.id, clientId: this.session.clientId, startedAt: timestampFromDate(this.session.startedAt), stopping: this.session.stopping } : undefined,
       error: this.error,
       micDenied: this.micDenied,
       accessibility: this.access ? { ...this.access, listName: "Device Control and Data Access", executable: "/Users/you/.code-foundry/app/Code Foundry" } : undefined,
       composerTarget: this.composerTarget,
       fieldTarget: this.fieldTarget,
+      // The daemon's Prefs: the dictation.* settings the host follows, and the volume its sounds play at.
+      anywhere: this.deps.setting("dictation.anywhere") === "true",
+      holdKey: this.deps.setting("dictation.hold_key"),
+      sounds: this.deps.setting("dictation.sounds") === "true",
+      soundVolume: Number(this.deps.setting("notifications.sound_volume")) || 0,
+      otherAudio: this.deps.setting("dictation.other_audio"),
+      microphone: this.deps.setting("dictation.microphone"),
+      avoidBluetooth: this.deps.setting("dictation.avoid_bluetooth") === "true",
       ...(this.mic ? MICS[this.mic] : {}),
     };
   }
@@ -165,14 +223,15 @@ export class MockDictation {
     this.hub.publish(this.snapshot());
   }
 
+  /** Watch: the snapshot, again after every change, and a heartbeat after 5 s without one. */
   watch(signal: AbortSignal): AsyncGenerator<SnapshotInit> {
-    return this.hub.subscribe(signal, [this.snapshot()]);
+    return withHeartbeat(this.hub.subscribe(signal, [this.snapshot()]), () => ({ heartbeat: {} }), signal);
   }
 
   // ---- downloads ----
 
   startDownload(): SnapshotInit {
-    if (this.downloaded) throw new CommandError("unavailable", "the model is already downloaded");
+    if (this.downloaded) throw new CommandError("unavailable", "the dictation model is already downloaded");
     this.calls.push("download");
     if (this.download) return this.snapshot();
     const d: { received: number; total: number; bps: number; timer: ReturnType<typeof setInterval> | null } = { received: 0, total: MODEL_SIZE, bps: 0, timer: null };
@@ -218,15 +277,17 @@ export class MockDictation {
   // ---- sessions ----
 
   async start(clientId: string, signal?: AbortSignal): Promise<string> {
+    // The API's check, before the store's.
+    if (!clientId) throw new ConnectError("client_id is required", Code.InvalidArgument);
     this.calls.push(`start ${clientId}`);
     if (!this.deps.enabled()) throw new CommandError("unavailable", "dictation is off (settings: dictation.enabled)");
-    if (!this.downloaded) throw new CommandError("unavailable", "the dictation model is not downloaded");
-    if (this.error) throw new CommandError("unavailable", `dictation failed: ${this.error}`);
+    if (!this.downloaded || this.download) throw new CommandError("unavailable", "the dictation model is not downloaded");
+    if (this.error) throw new CommandError("unavailable", `the dictation engine failed: ${this.error}`);
     if (this.session && !this.session.ended) {
-      if (this.session.clientId === clientId) return this.session.id;
+      if (this.session.clientId === clientId && !this.session.stopping) return this.session.id;
       throw new ConnectError("another composer is dictating; stop it first", Code.Aborted);
     }
-    const s: MockSession = { id: `dict-${String(this.nextId++)}`, clientId, startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null };
+    const s: MockSession = { id: `dict-${String(this.nextId++)}`, clientId, startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false };
     this.session = s;
     if (this.unloaded) {
       this.loading = true;
@@ -281,7 +342,12 @@ export class MockDictation {
   stop(sessionId: string, flush: boolean): void {
     this.calls.push(`stop ${sessionId} ${String(flush)}`);
     const s = this.session;
-    if (s?.id !== sessionId) return;
+    if (s?.id !== sessionId || s.stopping) return;
+    // Like the store: a stop with flush shows the session as stopping until its end.
+    if (flush) {
+      s.stopping = true;
+      this.publish();
+    }
     if (flush && this.script.flush) s.hub.publish({ event: { case: "phrase", value: { text: this.script.flush } } });
     this.endSession(flush ? DictationEndReason.STOPPED : DictationEndReason.DISCARDED);
   }
@@ -302,7 +368,7 @@ export class MockDictation {
   /** Session: a heartbeat first (opening the stream), then the session's events until ended. */
   async *sessionEvents(sessionId: string, signal: AbortSignal): AsyncGenerator<SessionEventInit> {
     const s = this.session?.id === sessionId ? this.session : this.ended.get(sessionId);
-    if (!s) throw new CommandError("notfound", `no dictation session ${sessionId}`);
+    if (!s) throw new ConnectError("no such dictation session", Code.NotFound);
     yield { event: { case: "heartbeat", value: {} } };
     if (s.ended !== null) {
       yield { event: { case: "ended", value: { reason: s.ended } } };
@@ -353,7 +419,7 @@ export class MockDictation {
       // After the setting: turning it off clears the error.
       if (state === "download-failed") this.error = DOWNLOAD_FAILED;
       if (state === "listening") {
-        const s: MockSession = { id: `dict-${String(this.nextId++)}`, clientId: "cli", startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null };
+        const s: MockSession = { id: `dict-${String(this.nextId++)}`, clientId: "cli", startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false };
         this.session = s;
       }
     }
@@ -394,82 +460,88 @@ export class MockDictation {
 
   // ---- commands (internal/command/commands_dictation.go) ----
 
-  commands(): DictationCommandEntry[] {
+  commands(): CommandEntry[] {
+    const off = "dictation is off (Settings → Dictation)";
     const usable = () => this.deps.enabled() && this.downloaded;
+    const snapshotJson = () => toJsonString(DictationSnapshotSchema, create(DictationSnapshotSchema, this.snapshot()));
+    // EmitTo(...).CLIResult: the message only for the CLI (no view); the GUI shows the change.
+    const emitted = (ctx: UiContext | undefined, view: string, params?: Record<string, string>) => {
+      const windows = this.deps.emit(view, params);
+      const json = goJSON({ windows, receivers: windows });
+      return Promise.resolve({ message: ctx?.activeView ? "" : emitMessage(windows), resultJson: json });
+    };
     return [
-      {
-        cmd: {
-          name: "dictation.toggle",
-          title: "Dictate",
-          category: "Dictation",
-          description: "Start or stop dictating into the focused composer. Speech is transcribed on this Mac; each phrase lands at the caret.",
-          keybindings: [],
-          args: [],
-        },
+      verb("dictation.toggle", {
         when: usable,
-        run: () => `delivered=${String(this.deps.emit("dictation.toggle"))}`,
-      },
-      {
-        cmd: {
-          name: "dictation.allow",
-          title: "Allow the Dictation Hold Key",
-          category: "Dictation",
-          description: "Ask macOS to let Code Foundry hear the hold key and paste, and open the list in System Settings where that is turned on.",
-          keybindings: [],
-          args: [],
-        },
+        whyUnavailable: () => (this.deps.enabled() ? "the dictation model is not downloaded (dictation.download)" : off),
+        run: (c) => emitted(c, "dictation.toggle"),
+      }),
+      verb("dictation.hold", {
+        run: (c, a) => emitted(c, "dictation.hold", { phase: a.phase ?? "press" }),
+      }),
+      verb("dictation.allow", {
         when: () => this.deps.enabled() && this.access !== null && !this.access.granted,
-        run: () => {
+        whyUnavailable: () => (!this.deps.enabled() ? off : this.access === null ? "the app is not open" : "macOS already allows it"),
+        run: (c) => {
           this.calls.push("allow");
-          return "";
+          return emitted(c, "dictation.allow");
         },
-      },
-      {
-        cmd: {
-          name: "dictation.download",
-          title: "Download Dictation Model",
-          category: "Dictation",
-          description: "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.",
-          keybindings: [],
-          args: [],
+      }),
+      verb("dictation.start", {
+        run: async (_c, a) => {
+          const id = await this.start(a.client ?? "cli");
+          return { message: `listening (session ${id})`, resultJson: toJsonString(StartDictationResponseSchema, create(StartDictationResponseSchema, { sessionId: id })) };
         },
+      }),
+      verb("dictation.stop", {
+        run: (_c, a) => {
+          const id = a.session || (this.session && !this.loading ? this.session.id : "");
+          if (!id) return Promise.resolve({ message: "nobody is dictating", resultJson: "" });
+          this.stop(id, a.flush !== "false");
+          return Promise.resolve({ message: `stopped ${id}`, resultJson: "" });
+        },
+      }),
+      verb("dictation.download", {
         when: () => !this.downloaded && !this.download,
-        run: () => {
-          this.startDownload();
-          return `downloading ${MODEL_NAME} (874 MB); dictation turns on when it finishes (dictation.status shows progress)`;
+        whyUnavailable: () => (this.downloaded ? "the model is already downloaded" : "the model is downloading"),
+        run: (c) => {
+          pageAsks(c, "dictation.download", "Download Dictation Model", "Download", "Download the dictation model (about 0.9 GB) and turn dictation on?");
+          const s = this.startDownload();
+          return Promise.resolve({
+            message: `downloading ${s.model?.name ?? MODEL_NAME} (${megabytes(s.model?.sizeBytes ?? 0)}); dictation turns on when it finishes (dictation.status shows progress)`,
+            resultJson: toJsonString(DictationSnapshotSchema, create(DictationSnapshotSchema, s)),
+          });
         },
-      },
-      {
-        cmd: { name: "dictation.download.cancel", title: "Cancel Dictation Model Download", category: "Dictation", description: "Stop downloading the dictation model, keeping what arrived so the next download resumes.", keybindings: [], args: [] },
+      }),
+      verb("dictation.download.cancel", {
         when: () => this.download !== null,
+        whyUnavailable: () => "the model is not downloading",
         run: () => {
           this.cancelDownload();
-          return "download canceled";
+          return Promise.resolve({ message: "download canceled", resultJson: snapshotJson() });
         },
-      },
-      {
-        cmd: {
-          name: "dictation.remove",
-          title: "Remove Dictation Model",
-          category: "Dictation",
-          description: "Delete the dictation model from this Mac, stopping dictation until it is downloaded again.",
-          keybindings: [],
-          args: [],
-          confirm: () => "Remove the dictation model? Dictation stops until you download it again (about 0.9 GB).",
-          confirmLabel: "Remove",
-        },
+      }),
+      verb("dictation.remove", {
         when: () => this.downloaded || this.download !== null,
+        whyUnavailable: () => "the model is not downloaded",
         run: () => {
           this.removeModel();
-          return "dictation model removed";
+          return Promise.resolve({ message: "dictation model removed", resultJson: snapshotJson() });
         },
-      },
-      {
-        cmd: { name: "dictation.status", noPalette: true, title: "Dictation Status", category: "Dictation", description: "Show dictation's state.", keybindings: [], args: [] },
-        when: () => true,
+      }),
+      verb("dictation.status", {
         // The snapshot as JSON, like the daemon (the welcome page reads the model's download).
-        run: () => Promise.resolve({ message: `dictation: ${DictationState[this.state()].toLowerCase()}`, resultJson: toJsonString(DictationSnapshotSchema, create(DictationSnapshotSchema, this.snapshot())) }),
-      },
+        run: () => {
+          const s = this.snapshot();
+          let msg = `dictation: ${dictationSummary(s)}`;
+          const hw = this.hardware;
+          if (hw.chip) {
+            msg += `\nthis Mac: ${hw.chip}, ${String(Math.floor(hw.memoryBytes / 2 ** 30))} GB`;
+            if (hw.m1Family) msg += " (an M1: each phrase takes a few seconds)";
+          }
+          return Promise.resolve({ message: msg, resultJson: snapshotJson() });
+        },
+      }),
     ];
   }
 }

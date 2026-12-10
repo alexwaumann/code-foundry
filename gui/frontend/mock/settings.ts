@@ -1,15 +1,20 @@
 /**
- * Mock settings store. The schema is the daemon's own (mock/gen.ts: its groups, static
- * fields and pages as generated from internal/store/settings) plus one keybinding field per
- * bindable command registered now, as the daemon adds them; validation mirrors Field.parse closely enough for the UI's error paths. "Hand edits" to
- * the file are simulated with POST /__mock/settings/external?<key>=<value>[&loadError=…].
+ * Mock settings store, as internal/store/settings: the schema is the daemon's own
+ * (mock/gen.ts: its groups, static fields and pages) plus one keybinding field per bindable
+ * command registered now, and every value is resolved as the daemon's resolveThemes does
+ * (mock/settingsRules.ts: Field.parse, the named checks, the theme slots' fallback, the
+ * keybinding overrides with their collisions and yields), so a value the app cannot use
+ * shows its default and is listed in Issues. "Hand edits" to the file are simulated with
+ * POST /__mock/settings/external?<key>=<value>[&loadError=…].
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { SettingType, type SettingFieldSchema, type SettingsSnapshotSchema } from "../src/gen/codefoundry/v1/settings_pb";
-import { noKeybinding, SETTING_GROUPS, SETTING_PAGES, STATIC_SETTING_FIELDS } from "./gen";
+import { SettingType, type SettingField, type SettingFieldSchema, type SettingsSnapshotSchema } from "../src/gen/codefoundry/v1/settings_pb";
+import { CommandError } from "./errors";
+import { declaredCommand, noKeybinding, SETTING_GROUPS, SETTING_PAGES, STATIC_SETTING_FIELDS } from "./gen";
 import { MODELS } from "./models";
-import { checkIncludeSetting } from "./includeIgnored";
 import { FIXTURE_REGISTRY } from "./pluginRegistry";
+import { goQuote } from "./invoke";
+import { KEYBINDING_NONE, parseField, themeSlotFallback, themeSlotScheme, tryNormalizeChord, type SetTheme, type ThemeSet } from "./settingsRules";
 
 type FieldInit = MessageInitShape<typeof SettingFieldSchema> & { key: string; type: SettingType; defaultValue: string; group: string; page: string; section: string };
 /** A SettingPage init, kept plain so pages() can spread it. */
@@ -31,12 +36,18 @@ export const PATH = "/Users/dev/.code-foundry/settings.toml";
 export const groups = [...SETTING_GROUPS];
 
 /** The daemon's fields less the keybinding ones (fieldsFor before the user's themes). */
-const staticFields: FieldInit[] = STATIC_SETTING_FIELDS.map((f) => ({ ...f }));
+const staticFields: readonly SettingField[] = STATIC_SETTING_FIELDS;
 
 /** settings.Pages; pages() fills the keybindings page's sections. */
 const staticPages: PageInit[] = SETTING_PAGES.map((p) => ({ id: p.id, title: p.title, description: p.description, sections: p.sections.map((x) => ({ id: x.id, title: x.title, description: x.description })) }));
 
-const S = SettingType;
+const KEYBINDING_PREFIX = "keybindings.";
+
+/** The catalog's themes, as the daemon's theme slots list them before the user's (internal/theme). */
+const CURATED_THEMES: SetTheme[] = staticFields.flatMap((f) => {
+  const scheme = themeSlotScheme(f.key);
+  return scheme ? f.enumValues.map((id, i) => ({ id, name: f.enumLabels[i] ?? id, scheme, user: false, from: "" })) : [];
+});
 
 export const MODEL_VALUES: string[] = MODELS.map((m) => m.value);
 
@@ -50,46 +61,49 @@ function categorySection(category: string): string {
   return category.trim().toLowerCase().replaceAll(" ", "-");
 }
 
-/** checkModelList: a comma-separated list of model registry values, at least one, each once. */
-export function checkModelList(v: string): void {
-  const ids = v.split(",").map((p) => p.trim()).filter(Boolean);
-  if (ids.length === 0) throw new Error("want at least one model id");
-  ids.forEach((id, i) => {
-    if (!MODEL_VALUES.includes(id)) throw new Error(`unknown model ${JSON.stringify(id)}; want ids from ${MODEL_VALUES.map((m) => JSON.stringify(m)).join(", ")}`);
-    if (ids.slice(0, i).includes(id)) throw new Error(`model ${JSON.stringify(id)} is listed twice`);
+/** strings.Compare. */
+function cmp(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+export interface Issue {
+  key: string;
+  message: string;
+}
+
+/** dedupeIssues: the first of each equal issue, in order. */
+function dedupe(issues: Issue[]): Issue[] {
+  const seen = new Set<string>();
+  return issues.filter((i) => {
+    const k = `${i.key}\u0000${i.message}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
   });
 }
 
-/** Field.check beyond the type's parse, by key. */
-const checks: Record<string, (v: string) => void> = { "ember.worker_models": checkModelList, "files.include_ignored": checkIncludeSetting };
-
-const reserved = new Set([
-  "cmd+k", "cmd+b", "cmd+1", "cmd+2", "cmd+3", "cmd+4", "cmd+5", "cmd+6", "cmd+7", "cmd+8", "cmd+9",
-  "cmd+ctrl+1", "cmd+ctrl+2", "cmd+ctrl+3", "cmd+ctrl+4", "cmd+ctrl+5", "cmd+ctrl+6", "cmd+ctrl+7", "cmd+ctrl+8", "cmd+ctrl+9",
-  "cmd+=", "cmd+shift+=", "cmd+-", "cmd+0", "cmd+c", "cmd+v", "cmd+x", "cmd+a", "cmd+z", "cmd+shift+z", "cmd+shift+c", "cmd+q",
-  "cmd+h", "cmd+alt+h", "cmd+m", "cmd+ctrl+f",
-]);
-
-const order = ["cmd", "ctrl", "alt", "shift"];
-function normalize(chord: string): string | null {
-  const parts = chord.trim().toLowerCase().split("+");
-  const key = parts.pop();
-  if (!key) return null;
-  const alias: Record<string, string> = { meta: "cmd", command: "cmd", control: "ctrl", opt: "alt", option: "alt" };
-  const mods = [...new Set(parts.map((p) => alias[p] ?? p))];
-  if (mods.some((m) => !order.includes(m))) return null;
-  mods.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  return [...mods, key].join("+");
-}
-
-function without(r: Record<string, string>, key: string): Record<string, string> {
-  return Object.fromEntries(Object.entries(r).filter(([k]) => k !== key));
-}
-
+/** settings.ValidationError: a rejected Update, one issue per rejected key. */
 export class SettingsValidation extends Error {
-  constructor(readonly issues: { key: string; message: string }[]) {
+  constructor(readonly issues: Issue[]) {
     super(`invalid settings: ${issues.map((i) => `${i.key}: ${i.message}`).join("; ")}`);
   }
+}
+
+/** A keybinding field's command: what resolveKeybindings reads (settings.CommandInfo). */
+interface BindInfo {
+  name: string;
+  keybindings: string[];
+  noKeybinding: boolean;
+  yield: boolean;
+}
+
+/** resolved: every field's effective value, the accepted (canonical) raw values, and the issues. */
+interface Resolved {
+  values: Record<string, string>;
+  accepted: Record<string, string>;
+  issues: Issue[];
+  /** settings.Keybindings: the accepted overrides, and "none" for a default that yielded. */
+  keybindings: Record<string, string>;
 }
 
 /**
@@ -105,47 +119,69 @@ export class MockSettings {
   raw: Record<string, string> = initialRaw();
   revision = 1;
   loadError = "";
-  /** The user's themes of a scheme (world.ts wires mock/userThemes.ts): the theme slots list them first. */
-  userThemes?: (scheme: "dark" | "light") => { id: string; name: string }[];
+  /** The user's themes and those that went away (world.ts wires mock/userThemes.ts): the theme slots list them first. */
+  userThemes?: () => { themes: Omit<SetTheme, "user">[]; gone: Map<string, string> };
   /** Whether the backdrops folder has an image (world.ts wires mock/backdrops.ts); unset: only "" is missing. */
   backdropExists?: (name: string) => boolean;
-  private readonly startup: Record<string, string>;
+  /** Restart fields' values at the daemon's start (Open). */
+  private startup: Record<string, string> = {};
+  /** The last snapshot published, for refresh's sameState; undefined until one is. */
+  private published: SettingsSnapshotInit | undefined;
 
   constructor(
     private readonly commands: () => MockCommandInfo[],
     private readonly publish: (snap: SettingsSnapshotInit) => void,
   ) {
-    this.startup = Object.fromEntries(staticFields.map((f) => [f.key, f.defaultValue]));
+    this.reset();
   }
 
   reset(): void {
     this.raw = initialRaw();
     this.loadError = "";
     this.revision = 1;
+    const values = this.resolveStatic(this.raw).values;
+    this.startup = Object.fromEntries(staticFields.filter((f) => f.restartRequired).map((f) => [f.key, values[f.key] ?? ""]));
+    this.published = undefined;
+  }
+
+  /** theme.Set: the curated themes and the user's. */
+  themeSet(): ThemeSet {
+    const user = this.userThemes?.() ?? { themes: [], gone: new Map<string, string>() };
+    return {
+      themes: [...user.themes.map((t) => ({ ...t, user: true })), ...CURATED_THEMES],
+      gone: user.gone,
+    };
+  }
+
+  /** settings.CommandInfo of every command registered now. */
+  private bindInfo(): BindInfo[] {
+    return this.commands().map((c) => ({ name: c.name, keybindings: c.keybindings, noKeybinding: noKeybinding(c.name), yield: declaredCommand(c.name)?.keybindingsYield ?? false }));
   }
 
   /** Bindable commands sorted like the palette: by category, then title. */
   private bindable(): MockCommandInfo[] {
     return this.commands()
       .filter((c) => !noKeybinding(c.name))
-      .sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title));
+      .sort((a, b) => cmp(a.category, b.category) || cmp(a.title, b.title));
+  }
+
+  /** fieldsFor: the static fields with the theme slots' choices, the user's themes first. */
+  private staticFieldsFor(set: ThemeSet): SettingField[] {
+    return staticFields.map((f) => {
+      const scheme = themeSlotScheme(f.key);
+      if (!scheme) return f;
+      const ofScheme = set.themes.filter((t) => t.scheme === scheme);
+      return { ...f, enumValues: ofScheme.map((t) => t.id), enumLabels: ofScheme.map((t) => t.name) };
+    });
   }
 
   fields(): FieldInit[] {
     const kb = this.bindable().map<FieldInit>((c) => ({
-      key: `keybindings.${c.name}`, group: "keybindings", page: "keybindings", section: categorySection(c.category), type: S.KEYBINDING,
+      key: `${KEYBINDING_PREFIX}${c.name}`, group: "keybindings", page: "keybindings", section: categorySection(c.category), type: SettingType.KEYBINDING,
       title: c.title.startsWith(`${c.category}: `) ? c.title.slice(c.category.length + 2) : c.title,
-      description: c.description, defaultValue: normalize(c.keybindings[0] ?? "") ?? "", placeholder: c.name,
+      description: c.description, defaultValue: c.keybindings[0] ? (tryNormalizeChord(c.keybindings[0]) ?? "") : "", placeholder: c.name,
     }));
-    return [...staticFields.map((f) => this.withUserThemes(f)), ...kb];
-  }
-
-  /** A theme slot's field with the user's themes first, as the daemon's withThemes. */
-  private withUserThemes(f: FieldInit): FieldInit {
-    const scheme = f.key === "appearance.theme_dark" ? "dark" : f.key === "appearance.theme_light" ? "light" : null;
-    const user = scheme && this.userThemes ? this.userThemes(scheme) : [];
-    if (user.length === 0) return f;
-    return { ...f, enumValues: [...user.map((t) => t.id), ...(f.enumValues ?? [])], enumLabels: [...user.map((t) => t.name), ...(f.enumLabels ?? [])] };
+    return [...this.staticFieldsFor(this.themeSet()).map((f): FieldInit => ({ ...f })), ...kb];
   }
 
   /** staticPages with one keybindings section per category that has a bindable command. */
@@ -154,128 +190,254 @@ export class MockSettings {
     return staticPages.map((p) => (p.id === "keybindings" ? { ...p, sections: cats.map((c) => ({ id: categorySection(c), title: c })) } : p));
   }
 
+  /** resolveThemes over the static fields only: their values, accepted values and issues. */
+  private resolveStatic(raw: Record<string, string>): Omit<Resolved, "keybindings"> {
+    const set = this.themeSet();
+    const values: Record<string, string> = {};
+    const accepted: Record<string, string> = {};
+    const issues: Issue[] = [];
+    for (const f of this.staticFieldsFor(set)) {
+      let v = f.defaultValue;
+      const rv = raw[f.key];
+      if (rv !== undefined && rv !== "") {
+        try {
+          v = parseField(f, rv, set);
+          accepted[f.key] = v;
+        } catch (err) {
+          let msg = (err as Error).message;
+          const fb = themeSlotFallback(set, f.key, rv);
+          if (fb) {
+            v = fb.value;
+            msg += `; ${fb.why}`;
+          }
+          issues.push({ key: f.key, message: msg });
+        }
+      }
+      values[f.key] = v;
+    }
+    return { values, accepted, issues };
+  }
+
+  /** resolveThemes: every field resolved, keybindings included; issues sorted by key, then message. */
+  private resolve(raw: Record<string, string>): Resolved {
+    const r = this.resolveStatic(raw);
+    const kb = resolveKeybindings(raw, this.bindInfo());
+    for (const [name, c] of Object.entries(kb.over)) r.accepted[`${KEYBINDING_PREFIX}${name}`] = c;
+    const keybindings: Record<string, string> = { ...kb.over };
+    for (const name of kb.yielded) keybindings[name] = KEYBINDING_NONE;
+    Object.assign(r.values, kb.values);
+    r.issues.push(...kb.issues);
+    for (const k of Object.keys(raw)) {
+      if (!(k in r.values) && !k.startsWith(KEYBINDING_PREFIX)) r.issues.push({ key: k, message: "unknown setting" });
+    }
+    r.issues.sort((a, b) => cmp(a.key, b.key) || cmp(a.message, b.message));
+    return { ...r, keybindings };
+  }
+
   /** One static field's effective value, without the keybinding fields (which need the commands). */
   value(key: string): string {
-    return this.raw[key] ?? staticFields.find((f) => f.key === key)?.defaultValue ?? "";
+    return this.resolveStatic(this.raw).values[key] ?? "";
   }
 
   /** Effective values (defaults included). */
   values(): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const f of this.fields()) {
-      const v = this.raw[f.key] ?? f.defaultValue;
-      // A theme slot naming a theme that is gone shows the default, as the daemon does.
-      out[f.key] = f.key.startsWith("appearance.theme_") && !(f.enumValues ?? []).includes(v) ? f.defaultValue : v;
-    }
-    return out;
+    return this.resolve(this.raw).values;
   }
 
-  /** Effective chords by command (overrides applied); [] when unbound. */
+  /** Effective chords by command (Registry.SetOverrides of settings.Keybindings); [] when unbound. */
   keybindings(): Record<string, string[]> {
+    const kb = this.resolve(this.raw).keybindings;
     const out: Record<string, string[]> = {};
     for (const c of this.commands()) {
-      const o = this.raw[`keybindings.${c.name}`];
-      out[c.name] = o === undefined ? c.keybindings : o === "none" ? [] : [o];
+      const o = kb[c.name];
+      out[c.name] = o === undefined ? c.keybindings : o === KEYBINDING_NONE ? [] : [o];
     }
     return out;
   }
 
   snapshot(): SettingsSnapshotInit {
-    const values = this.values();
-    const restartPending = staticFields.filter((f) => f.restartRequired && values[f.key] !== this.startup[f.key]).map((f) => f.key);
-    return { values, path: PATH, revision: BigInt(this.revision), loadError: this.loadError, issues: [], restartPending };
+    const r = this.resolve(this.raw);
+    const restartPending = staticFields.filter((f) => f.restartRequired && r.values[f.key] !== this.startup[f.key]).map((f) => f.key);
+    return { values: r.values, path: PATH, revision: BigInt(this.revision), loadError: this.loadError, issues: r.issues, restartPending };
   }
 
-  private parse(f: FieldInit, v: string): string {
-    switch (f.type) {
-      case S.INT: {
-        if (!/^-?\d+$/.test(v.trim())) throw new Error(`want an integer, got "${v}"`);
-        const n = Number(v);
-        if (n < Number(f.min) || n > Number(f.max)) throw new Error(`want ${String(f.min)} to ${String(f.max)}, got ${String(n)}`);
-        return String(n);
-      }
-      case S.BOOL:
-        if (v !== "true" && v !== "false") throw new Error(`want true or false, got "${v}"`);
-        return v;
-      case S.ENUM:
-        if (!(f.enumValues ?? []).includes(v)) throw new Error(`want one of ${(f.enumValues ?? []).map((e) => JSON.stringify(e)).join(", ")}, got "${v}"`);
-        return v;
-      case S.PATH:
-        if (!v.startsWith("/") && !v.startsWith("~")) throw new Error(`want an absolute path, got "${v}"`);
-        return v;
-      case S.KEYBINDING: {
-        if (v.toLowerCase() === "none") return "none";
-        const c = normalize(v);
-        if (!c) throw new Error(`unknown key in "${v}"`);
-        if (reserved.has(c)) throw new Error(`${c} is reserved by the app`);
-        return c;
-      }
-      default:
-        return v;
-    }
-  }
-
+  /**
+   * Store.Update: a partial change ("" resets a key) validated as a whole. Unknown keys and
+   * invalid values in partial are refused (SettingsValidation); those already in the file
+   * stay in it. While the file does not parse nothing is written.
+   */
   update(partial: Record<string, string>): SettingsSnapshotInit {
-    if (this.loadError) throw new Error(`settings file has a syntax error: ${this.loadError}`);
-    const fields = new Map(this.fields().map((f) => [f.key, f]));
-    let next = { ...this.raw };
-    const issues: { key: string; message: string }[] = [];
+    if (this.loadError) throw new CommandError("unavailable", `settings file has a syntax error: ${this.loadError}; fix ${PATH} by hand first`);
+    const known = new Set(this.fields().map((f) => f.key));
+    const bad: Issue[] = [];
+    const next = { ...this.raw };
     for (const [k, v] of Object.entries(partial)) {
-      const f = fields.get(k);
-      if (!f) {
-        issues.push({ key: k, message: "unknown setting" });
+      if (!known.has(k)) {
+        bad.push({ key: k, message: "unknown setting" });
         continue;
       }
-      if (v === "") {
-        next = without(next, k);
-        continue;
-      }
-      try {
-        next[k] = this.parse(f, v);
-        checks[k]?.(next[k]);
-      } catch (err) {
-        issues.push({ key: k, message: (err as Error).message });
-      }
+      if (v === "") Reflect.deleteProperty(next, k);
+      else next[k] = v;
     }
-    // Collisions between effective chords.
-    const owners = new Map<string, string>();
-    for (const c of this.commands()) {
-      const o = next[`keybindings.${c.name}`];
-      for (const chord of o === undefined ? c.keybindings.map((k) => normalize(k) ?? k) : o === "none" ? [] : [o]) {
-        const prev = owners.get(chord);
-        if (prev && `keybindings.${c.name}` in partial) issues.push({ key: `keybindings.${c.name}`, message: `${chord} is already bound to ${prev}` });
-        else if (prev && `keybindings.${prev}` in partial) issues.push({ key: `keybindings.${prev}`, message: `${chord} is already bound to ${c.name}` });
-        else owners.set(chord, c.name);
-      }
+    const before = this.snapshot();
+    const r = this.resolve(next);
+    for (const is of r.issues) if (is.key in partial) bad.push(is);
+    bad.push(...this.crossIssues(partial, r.values));
+    if (bad.length > 0) {
+      bad.sort((a, b) => cmp(a.key, b.key));
+      throw new SettingsValidation(dedupe(bad));
     }
-    // Like the daemon's cross check (internal/store/settings, checkBackdropChoice).
-    const choiceKey = ["appearance.backdrop", "appearance.backdrop_file"].find((k) => k in partial);
-    const file = next["appearance.backdrop_file"] ?? "";
-    if (choiceKey && next["appearance.backdrop"] === "custom") {
-      if (file === "") issues.push({ key: choiceKey, message: "custom needs an image: add one under Settings › Appearance › Backdrop first" });
-      else if (this.backdropExists && !this.backdropExists(file)) issues.push({ key: choiceKey, message: `custom needs an image, and "${file}" is not in the backdrops folder` });
+    // fileValues: the accepted values, and the raw text of every key with an issue.
+    const keep = { ...r.accepted };
+    for (const is of r.issues) {
+      const v = next[is.key];
+      if (v !== undefined && v !== "") keep[is.key] = v;
     }
-    if (issues.length > 0) throw new SettingsValidation(issues);
-    this.raw = next;
-    return this.changed();
+    this.raw = keep;
+    return this.changed(before);
   }
 
-  /** A hand edit of the file: merge values ("" deletes a key), or set a parse error. */
+  /** crossIssues: checkBackdropChoice, reported on the first of its keys partial sets. */
+  private crossIssues(partial: Record<string, string>, values: Record<string, string>): Issue[] {
+    const key = ["appearance.backdrop", "appearance.backdrop_file"].find((k) => k in partial);
+    if (!key || values["appearance.backdrop"] !== "custom") return [];
+    const file = values["appearance.backdrop_file"] ?? "";
+    if (file === "") return [{ key, message: "custom needs an image: add one under Settings › Appearance › Backdrop first" }];
+    if (this.backdropExists && !this.backdropExists(file)) return [{ key, message: `custom needs an image, and "${file}" is not in the backdrops folder` }];
+    return [];
+  }
+
+  /** A hand edit of the file: merge values ("" deletes a key), or set a parse error (the values before stay). */
   external(values: Record<string, string>, loadError: string | null): SettingsSnapshotInit {
+    const before = this.snapshot();
     if (loadError !== null) this.loadError = loadError;
     else {
       this.loadError = "";
+      const next = { ...this.raw };
       for (const [k, v] of Object.entries(values)) {
-        this.raw = v === "" ? without(this.raw, k) : { ...this.raw, [k]: v };
+        if (v === "") Reflect.deleteProperty(next, k);
+        else next[k] = v;
       }
+      this.raw = next;
     }
-    return this.changed();
+    return this.changed(before);
   }
 
-  private changed(): SettingsSnapshotInit {
+  /**
+   * What the resolution reads changed outside the file (the user's themes): re-resolve and
+   * publish when that changes anything observable (Store.SetThemes).
+   */
+  refresh(): void {
+    if (this.published) this.changed(this.published);
+  }
+
+  /** publishLocked: publish the next snapshot unless it is the same state as before (sameState), which keeps the revision. */
+  private changed(before: SettingsSnapshotInit): SettingsSnapshotInit {
+    const cur = this.snapshot();
+    if (sameState(before, cur)) return before;
     this.revision++;
-    const snap = this.snapshot();
+    const snap = { ...cur, revision: BigInt(this.revision) };
+    this.published = snap;
     this.publish(snap);
     return snap;
   }
+}
+
+/** sameState: the same values, load error, issues and restart set (the revision aside). */
+function sameState(a: SettingsSnapshotInit, b: SettingsSnapshotInit): boolean {
+  const av = a.values ?? {};
+  const bv = b.values ?? {};
+  const ak = Object.keys(av);
+  if (ak.length !== Object.keys(bv).length || ak.some((k) => av[k] !== bv[k])) return false;
+  if ((a.loadError ?? "") !== (b.loadError ?? "")) return false;
+  const ai = (a.issues ?? []).map((i) => `${i.key ?? ""}\u0000${i.message ?? ""}`).join("\n");
+  const bi = (b.issues ?? []).map((i) => `${i.key ?? ""}\u0000${i.message ?? ""}`).join("\n");
+  return ai === bi && (a.restartPending ?? []).join("\n") === (b.restartPending ?? []).join("\n");
+}
+
+/** effectiveChords: c's canonical chords after its override, if any. */
+function effectiveChords(c: BindInfo, over: Record<string, string>): string[] {
+  const o = over[c.name];
+  if (o !== undefined) return o === KEYBINDING_NONE ? [] : [o];
+  return c.keybindings.map((k) => tryNormalizeChord(k)).filter((k): k is string => k !== undefined);
+}
+
+/** overriddenChords: each chord an accepted override binds, to its command. */
+function overriddenChords(over: Record<string, string>): Map<string, string> {
+  const taken = new Map<string, string>();
+  for (const [name, c] of Object.entries(over)) if (c !== KEYBINDING_NONE) taken.set(c, name);
+  return taken;
+}
+
+/** yieldTo: c's effective chords, less those an override binds elsewhere when c's defaults yield. */
+function yieldTo(c: BindInfo, over: Record<string, string>, taken: Map<string, string>): string[] {
+  const chords = effectiveChords(c, over);
+  if (c.name in over || !c.yield) return chords;
+  return chords.filter((ch) => !taken.get(ch));
+}
+
+/**
+ * resolveKeybindings: each override parses (or is "none"), names a registered bindable
+ * command and collides with no other command's effective chord; a rejected one is an
+ * issue and the command keeps its default. Colliding overrides are dropped until none
+ * collide. A yielding default gives way to an override that takes its chord.
+ */
+function resolveKeybindings(raw: Record<string, string>, cmds: BindInfo[]): { over: Record<string, string>; yielded: string[]; values: Record<string, string>; issues: Issue[] } {
+  const known = new Map(cmds.map((c) => [c.name, c]));
+  const over: Record<string, string> = {};
+  const issues: Issue[] = [];
+  const field = { key: "", type: SettingType.KEYBINDING } as SettingField;
+  for (const [k, v] of Object.entries(raw)) {
+    if (!k.startsWith(KEYBINDING_PREFIX) || v === "") continue;
+    const name = k.slice(KEYBINDING_PREFIX.length);
+    const ci = known.get(name);
+    if (!ci) {
+      issues.push({ key: k, message: `unknown command ${goQuote(name)}` });
+      continue;
+    }
+    if (ci.noKeybinding) {
+      issues.push({ key: k, message: `${name} cannot have a keybinding` });
+      continue;
+    }
+    try {
+      over[name] = parseField(field, v, { themes: [], gone: new Map() });
+    } catch (err) {
+      issues.push({ key: k, message: (err as Error).message });
+    }
+  }
+  for (;;) {
+    const owners = new Map<string, string[]>();
+    const taken = overriddenChords(over);
+    for (const c of cmds) {
+      for (const chord of yieldTo(c, over, taken)) owners.set(chord, [...(owners.get(chord) ?? []), c.name]);
+    }
+    const drop: string[] = [];
+    for (const [chord, names] of owners) {
+      if (names.length < 2) continue;
+      for (const n of names) {
+        if (!(n in over)) continue;
+        issues.push({ key: `${KEYBINDING_PREFIX}${n}`, message: `${chord} is already bound to ${names.filter((o) => o !== n).join(", ")}` });
+        drop.push(n);
+      }
+    }
+    if (drop.length === 0) break;
+    for (const n of drop) Reflect.deleteProperty(over, n);
+  }
+  const values: Record<string, string> = {};
+  const yielded: string[] = [];
+  const taken = overriddenChords(over);
+  for (const c of cmds) {
+    if (c.noKeybinding) continue;
+    let v = c.keybindings[0] ? (tryNormalizeChord(c.keybindings[0]) ?? "") : "";
+    if (!(c.name in over) && c.yield) {
+      const left = yieldTo(c, over, taken);
+      if (left.length === 0 && v !== "") {
+        v = KEYBINDING_NONE;
+        yielded.push(c.name);
+      } else if (left.length > 0) v = left[0] ?? v;
+    }
+    values[`${KEYBINDING_PREFIX}${c.name}`] = v;
+  }
+  for (const [name, c] of Object.entries(over)) values[`${KEYBINDING_PREFIX}${name}`] = c;
+  return { over, yielded, values, issues: dedupe(issues) };
 }

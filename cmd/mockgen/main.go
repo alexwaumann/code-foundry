@@ -31,6 +31,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
+	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 )
 
@@ -94,11 +95,57 @@ func run(ctx context.Context, out string) error {
 	if err != nil {
 		return err
 	}
+	checks, err := settings.FieldChecks()
+	if err != nil {
+		return err
+	}
+	rules := SettingsRules{Chords: command.Syntax(), FieldChecks: checks, SnoozePullRequestEvents: settings.SnoozePullRequestEvents}
 	return errors.Join(
 		write(filepath.Join(out, "commands.json"), cmds.Msg),
 		write(filepath.Join(out, "settings-schema.json"), schema.Msg),
 		writeJSON(filepath.Join(out, "commands-declared.json"), decl),
+		writeJSON(filepath.Join(out, "settings-rules.json"), rules),
+		writeJSON(filepath.Join(out, "models.json"), models()),
 	)
+}
+
+// SettingsRules is how the settings store validates a value beyond the schema: the chord
+// syntax keybindings are parsed with, and which named check each field runs (the mock
+// ports each check by name).
+type SettingsRules struct {
+	Chords                  command.ChordSyntax `json:"chords"`
+	FieldChecks             map[string]string   `json:"fieldChecks"`
+	SnoozePullRequestEvents []string            `json:"snoozePullRequestEvents"`
+}
+
+// Models is internal/model's registry: the models in display order, the retired ones with
+// their replacements, and the defaults.
+type Models struct {
+	Models              []Model           `json:"models"`
+	Retired             map[string]string `json:"retired"`
+	Default             string            `json:"default"`
+	UtilityDefault      string            `json:"utilityDefault"`
+	EmberDefault        string            `json:"emberDefault"`
+	EmberWorkersDefault string            `json:"emberWorkersDefault"`
+}
+
+// Model is one entry of the registry.
+type Model struct {
+	Value         string `json:"value"`
+	Label         string `json:"label"`
+	ContextWindow int64  `json:"contextWindow"`
+}
+
+func models() Models {
+	out := Models{
+		Retired: model.Retired(), Default: model.Default, UtilityDefault: model.UtilityDefault,
+		EmberDefault: model.EmberDefault, EmberWorkersDefault: model.EmberWorkersDefault,
+	}
+	labels := model.Labels()
+	for i, v := range model.Values() {
+		out.Models = append(out.Models, Model{Value: v, Label: labels[i], ContextWindow: model.ContextWindow(v)})
+	}
+	return out
 }
 
 // Declared is what the registry declares about its commands that CommandService.List does

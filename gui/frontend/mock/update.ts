@@ -13,10 +13,13 @@
  * Initial state: v0.1.0, up to date, latest release v0.1.0. POST
  * /__mock/update/latest?version=v0.2.0 publishes a newer release for the next check.
  */
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { UpdateState, type UpdateEventSchema, type UpdateStatusSchema } from "../src/gen/codefoundry/v1/update_pb";
+import { UpdateState, UpdateStatusSchema, type UpdateEventSchema } from "../src/gen/codefoundry/v1/update_pb";
+import { asDaemonDeclares, verb, type CommandEntry } from "./command";
+import { daemonCommand } from "./gen";
+import { CommandError } from "./errors";
+import { goJSON } from "./goJson";
 
 export type UpdateEventInit = MessageInitShape<typeof UpdateEventSchema>;
 type UpdateStatusInit = MessageInitShape<typeof UpdateStatusSchema>;
@@ -36,23 +39,6 @@ interface MockStatus {
   notesUrl: string;
   progress: string;
   failureReason: string;
-}
-
-/** Entry shape of World.registry(). */
-export interface UpdateCommandEntry {
-  cmd: {
-    name: string;
-    title: string;
-    category: string;
-    description: string;
-    keybindings: string[];
-    noPalette?: boolean;
-    args: [];
-    /** Destructive: Invoke needs confirmed=true (see World.invoke). */
-    confirm?: (ctx: UiContext | undefined) => string;
-  };
-  when: (ctx: UiContext | undefined) => boolean;
-  run: (ctx: UiContext | undefined, args: Record<string, string>) => string;
 }
 
 const REPO = "alexwaumann/code-foundry";
@@ -88,6 +74,8 @@ export interface RestartCost {
   midTurn: number;
   agents: number;
   shells: number;
+  /** Threads about to report background work that just ended (and running none). */
+  waking: number;
 }
 
 /** The daemon's RestartCost.String: "1 thread working or waiting on you and 2 background agents". */
@@ -97,6 +85,7 @@ function costText(c: RestartCost): string {
   if (c.agents > 0 && c.shells > 0) parts.push(`${plural(c.agents, "background agent")} and ${plural(c.shells, "shell")}`);
   else if (c.agents > 0) parts.push(plural(c.agents, "background agent"));
   else if (c.shells > 0) parts.push(plural(c.shells, "background shell"));
+  if (c.waking > 0) parts.push(`${plural(c.waking, "thread")} about to report finished background work`);
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""}`;
 }
 
@@ -192,7 +181,7 @@ export class MockUpdater {
   }
 
   check(mode: AutoMode = "all"): MockStatus {
-    if (!this.status.enabled) throw new Error(`updates are disabled: ${this.status.disabledReason}`);
+    if (!this.status.enabled) throw new CommandError("unavailable", `updates are disabled: ${this.status.disabledReason}`);
     const s = this.status;
     s.lastCheckedAt = new Date();
     s.latestVersion = this.latest;
@@ -235,9 +224,14 @@ export class MockUpdater {
 
   /** UpdateService.Download: checks for the latest release, then stages it in the background (app.update). */
   download(): string {
+    if (!this.status.enabled) throw new CommandError("unavailable", `updates are disabled: ${this.status.disabledReason}`);
     this.check("none");
     const s = this.status;
-    if (s.state !== UpdateState.AVAILABLE && s.state !== UpdateState.FAILED) throw new Error("no update available");
+    if ((s.state !== UpdateState.AVAILABLE && s.state !== UpdateState.FAILED) || s.targetVersion === "") {
+      if (s.state === UpdateState.DOWNLOADING) throw new CommandError("unavailable", `no update available: already downloading ${s.targetVersion}`);
+      if (s.state === UpdateState.DOWNLOADED) throw new CommandError("unavailable", `no update available: ${s.targetVersion} is already downloaded; restart Code Foundry to install it`);
+      throw new CommandError("unavailable", "no update available");
+    }
     return this.startDownload(false);
   }
 
@@ -282,13 +276,40 @@ export class MockUpdater {
 
   /** UpdateService.Install: the synchronous swap app.restart runs before restarting. */
   install(): string {
-    if (this.status.state !== UpdateState.DOWNLOADED) throw new Error("no downloaded update to install");
+    if (!this.status.enabled) throw new CommandError("unavailable", `updates are disabled: ${this.status.disabledReason}`);
+    if (this.status.state !== UpdateState.DOWNLOADED) throw new CommandError("unavailable", "no update available: nothing downloaded to install");
     this.set(UpdateState.INSTALLED);
     return this.status.targetVersion;
   }
 
   private downloadedTarget(): string {
     return this.status.state === UpdateState.DOWNLOADED ? this.status.targetVersion : "";
+  }
+
+  /** UpdateService.RequestRestart: RestartRequested to every GUI listening; how many heard it. */
+  requestRestart(): number {
+    return this.publish({ event: { case: "restartRequested", value: {} } });
+  }
+
+  /**
+   * Store.SetChannel (update.channel): a new channel forgets the latest release and checks
+   * again in the background.
+   */
+  setChannel(channel: string): void {
+    if (this.status.channel === channel) return;
+    this.status = { ...this.status, channel, latestVersion: "" };
+    this.replacing = false;
+    this.emit();
+    if (!this.status.enabled) return;
+    this.timers.push(
+      setTimeout(() => {
+        try {
+          this.check();
+        } catch {
+          // A failed check is in the status.
+        }
+      }, 0),
+    );
   }
 
   relaunch(): number {
@@ -318,12 +339,24 @@ export class MockUpdater {
     return `restarting the daemon${cutOff(n)}; the next client starts the installed version`;
   }
 
-  /** app.restart: installs a download first (a failed install restarts nothing), then restarts. */
-  restartApp(): string {
-    const installed = this.downloadedTarget() ? this.install() : "";
+  /** app.restart: installs a download first (a failed install restarts nothing), announces the restart, then restarts. */
+  restartApp(): { message: string; json: string } {
+    const target = this.downloadedTarget();
+    if (target) {
+      try {
+        this.install();
+      } catch (err) {
+        throw new CommandError(err instanceof CommandError ? err.kind : "unavailable", `install ${target}: ${(err as Error).message}`);
+      }
+    }
+    const n = this.restartCost();
+    const notified = this.requestRestart();
     this.restarts++;
-    const msg = this.restart().replace("restarting the daemon", "restarting Code Foundry").replace("the next client starts the installed version", "the app relaunches once the daemon has stopped");
-    return installed ? `installed ${installed}; ${msg}` : msg;
+    this.restart();
+    let msg = `restarting Code Foundry${cutOff(n)}; the app relaunches once the daemon has stopped`;
+    if (notified === 0) msg = `restarting the daemon${cutOff(n)}; no app window is connected (open it with \`code-foundry gui\`)`;
+    if (target) msg = `installed ${target}; ${msg}`;
+    return { message: msg, json: goJSON({ threads_interrupted: n.threads, gui_notified: notified, ...(target ? { installed: target } : {}) }) };
   }
 
   private installable(): boolean {
@@ -331,73 +364,110 @@ export class MockUpdater {
     return (s === UpdateState.AVAILABLE || s === UpdateState.FAILED) && this.status.targetVersion !== "";
   }
 
-  commands(): UpdateCommandEntry[] {
-    const always = () => true;
+  /** UpdateSummary: one line on the status ("up to date", "v0.2.0 available", …). */
+  summary(): string {
+    const s = this.status;
+    if (!s.enabled) return `updates disabled (${s.disabledReason})`;
+    const t = s.targetVersion;
+    switch (s.state) {
+      case UpdateState.AVAILABLE:
+        return `${t} available`;
+      case UpdateState.DOWNLOADING:
+        return `downloading ${t}`;
+      case UpdateState.DOWNLOADED:
+        return `${t} downloaded; restart Code Foundry to install it`;
+      case UpdateState.INSTALLED:
+        return `${t} installed; restart Code Foundry to apply`;
+      case UpdateState.RESTART_REQUIRED:
+        return `${t} installed and the app relaunched; restart Code Foundry to apply`;
+      case UpdateState.FAILED:
+        return `updating to ${t} failed: ${s.failureReason}`;
+    }
+    if (s.lastCheckError) return `last check failed: ${s.lastCheckError}`;
+    if (!s.lastCheckedAt) return "not checked yet";
+    const note = this.olderStable();
+    return note ? `up to date; ${note}` : "up to date";
+  }
+
+  /** olderStable: on the stable channel, a latest stable release older than this build. */
+  private olderStable(): string {
+    const s = this.status;
+    if (s.channel !== "stable" || !newer(s.currentVersion, s.latestVersion)) return "";
+    return `stable ${s.latestVersion} is older than this build; the next stable release will move you`;
+  }
+
+  /** channelSuffix: " (tip channel)" for an enabled updater. */
+  private channelSuffix(): string {
+    return !this.status.enabled || !this.status.channel ? "" : ` (${this.status.channel} channel)`;
+  }
+
+  private statusJson(): string {
+    return toJsonString(UpdateStatusSchema, create(UpdateStatusSchema, this.msg()));
+  }
+
+  commands(): CommandEntry[] {
+    const restartLabel = () => (this.downloadedTarget() ? "Install and restart" : "");
     return [
-      {
-        cmd: { name: "app.version", noPalette: true, title: "Version", category: "App", description: "Show the running version", keybindings: [], args: [] },
-        when: always,
-        run: () => `Code Foundry ${this.status.currentVersion}`,
-      },
-      {
-        cmd: { name: "app.update.check", title: "Check for Updates", category: "App", description: "Ask GitHub for the latest release now", keybindings: [], args: [] },
-        when: always,
+      verb("app.version", {
+        run: () => {
+          const s = this.status;
+          const summary = this.summary();
+          return Promise.resolve({
+            message: `Code Foundry ${s.currentVersion}; ${summary}${this.channelSuffix()}`,
+            resultJson: goJSON({ version: s.currentVersion, ...(s.releaseRepo ? { release_repo: s.releaseRepo } : {}), ...(s.channel ? { channel: s.channel } : {}), update: summary, ...(s.latestVersion ? { latest: s.latestVersion } : {}), ...(s.targetVersion ? { target: s.targetVersion } : {}) }),
+          });
+        },
+      }),
+      verb("app.update.check", {
         run: () => {
           const s = this.check();
-          return s.state === UpdateState.AVAILABLE ? `${s.targetVersion} available` : `Code Foundry ${s.currentVersion} is up to date`;
+          let msg = this.summary();
+          if (s.state === UpdateState.IDLE) {
+            msg = `Code Foundry ${s.currentVersion} is up to date`;
+            const note = this.olderStable();
+            if (note) msg += `; ${note}`;
+          }
+          return Promise.resolve({ message: msg + this.channelSuffix(), resultJson: this.statusJson() });
         },
-      },
+      }),
       {
-        cmd: {
-          name: "app.update",
-          title: this.installable() ? `Download ${this.status.targetVersion}` : "Download Update",
-          category: "App",
-          description: "Download the available update in the background. Nothing changes on disk until `app.restart` installs it and restarts; until then the app and daemon keep running the current version.",
-          keybindings: [],
-          args: [],
-        },
-        when: () => this.installable(),
-        run: () => this.download(),
+        ...verb("app.update", { when: () => this.installable(), run: () => Promise.resolve({ message: this.download(), resultJson: this.statusJson() }) }),
+        // DynamicTitle: "Download vX" while one is installable.
+        cmd: asDaemonDeclares({ name: "app.update", title: this.installable() ? `Download ${this.status.targetVersion}` : (daemonCommand("app.update")?.title ?? ""), category: "", description: "", keybindings: [], args: [] }),
       },
-      {
-        cmd: { name: "app.relaunch", title: "Relaunch App", category: "App", description: "Quit and reopen the app window", keybindings: [], args: [] },
-        when: always,
+      verb("app.relaunch", {
         run: () => (this.relaunch() === 0 ? "no app window is connected; open it with `code-foundry gui`" : "relaunching the app"),
-      },
+      }),
       {
-        // The update dialog's (Install and) restart now (confirmed: the dialog is the
-        // confirmation). The real daemon installs a download, stops threads, asks the
-        // window host to relaunch once it has exited, and exits; the mock comes back as the
-        // installed version, like daemon.restart.
-        cmd: {
+        ...verb("app.restart", { run: () => Promise.resolve(this.restartApp()).then((r) => ({ message: r.message, resultJson: r.json })) }),
+        cmd: asDaemonDeclares({
           name: "app.restart",
-          title: this.downloadedTarget() ? `Install ${this.downloadedTarget()} and Restart` : "Restart Code Foundry",
-          category: "App",
-          description:
-            "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. Threads keep their history and a message starts each again; a turn or background work running is cut off.",
+          title: this.downloadedTarget() ? `Install ${this.downloadedTarget()} and Restart` : (daemonCommand("app.restart")?.title ?? ""),
+          category: "",
+          description: "",
           keybindings: [],
           args: [],
-          confirm: () => {
-            const t = this.downloadedTarget();
-            return restartConfirm(t ? `Install ${t} and restart Code Foundry` : "Restart Code Foundry", this.restartCost());
-          },
-        },
-        when: always,
-        run: () => this.restartApp(),
+          confirm: () => restartConfirm(this.downloadedTarget() ? `Install ${this.downloadedTarget()} and restart Code Foundry` : "Restart Code Foundry", this.restartCost()),
+          confirmLabel: restartLabel,
+        }),
       },
-      {
-        cmd: {
-          name: "daemon.restart",
-          title: "Restart Daemon",
-          category: "Daemon",
-          description: "Restart the daemon, so it runs the installed version. Threads keep their history and a message starts each again; one that is working is cut off.",
-          keybindings: [],
-          args: [],
-          confirm: () => restartConfirm("Restart the daemon", this.restartCost()),
+      verb("daemon.restart", {
+        confirm: () => restartConfirm("Restart the daemon", this.restartCost()),
+        run: () => {
+          const n = this.restartCost();
+          return Promise.resolve({ message: this.restart(), resultJson: goJSON({ threads_interrupted: n.threads }) });
         },
-        when: always,
-        run: () => this.restart(),
-      },
+      }),
     ];
   }
+}
+
+/** update.Newer: whether a is a newer version than b. */
+function newer(a: string, b: string): boolean {
+  const parse = (v: string) => /^v?(\d+)\.(\d+)\.(\d+)/.exec(v)?.slice(1).map(Number);
+  const x = parse(a);
+  const y = parse(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  return false;
 }

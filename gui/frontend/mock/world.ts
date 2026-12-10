@@ -7,7 +7,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { daemonCommand, declaredCommand } from "./gen";
-import { asksPage, checkRequired, confirmDigest, expandPath, goQuote, missingContextArg, pageConfirm, pageQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, untrusted, type CallContext, type IdKind } from "./invoke";
+import { asksPage, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, pageConfirm, pageQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, untrusted, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { asDaemonDeclares, listOrder, type CmdDef, type CommandEntry } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
@@ -30,6 +30,7 @@ import { Hub } from "./hub";
 import { contextWindow, MockSettings, MODEL_VALUES } from "./settings";
 import { MockBackdrops } from "./backdrops";
 import { themesFor } from "../src/themes";
+import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
 import { pageUsage, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
@@ -931,6 +932,8 @@ export class World {
       this.plugins.registry.settingsChanged();
       this.emberSettingsChanged();
       this.dictation.settingsChanged();
+      // update.channel: the updater follows it (internal/daemon applyUpdateChannel).
+      this.update.setChannel(this.settings.value("update.channel"));
     },
   );
   /** Agent search and the search history (mock/agentSearch.ts; SearchService). */
@@ -949,7 +952,8 @@ export class World {
     setEnabled: (on) => {
       this.settings.update({ "dictation.enabled": on ? "true" : "false" });
     },
-    emit: (name) => this.emit({ intent: { case: "showView", value: { name } } }),
+    setting: (key) => this.settings.value(key),
+    emit: (name, params) => this.emit({ intent: { case: "showView", value: { name, params } } }),
   });
   /**
    * Ember's status and task board (mock/ember.ts; EmberService). Enabled is ember.enabled;
@@ -961,7 +965,7 @@ export class World {
     residentId: () => (this.threads.has(EMBER_THREAD) ? EMBER_THREAD : ""),
     thread: (id) => {
       const s = this.threads.get(id);
-      return s && { name: s.name, state: s.state, status: s.status, statusReason: s.statusReason, createdAt: s.createdAt, lastActivityAt: s.lastActivityAt, archived: s.archivedAt !== null };
+      return s && { name: s.name, state: s.state, status: s.status, statusReason: s.statusReason, createdAt: s.createdAt, lastActivityAt: s.lastActivityAt, archived: s.archivedAt !== null, saved: s.savedAt !== null, setup: s.setup ?? undefined };
     },
     children: (id) =>
       [...this.threads.values()]
@@ -1021,15 +1025,13 @@ export class World {
   readonly memory = new MockMemory({
     publish: (v) => this.events.publish({ source: EventSource.MEMORY, event: { event: { case: "memory", value: v } } }),
     emit: (i) => this.emit(i),
+    thread: (id) => this.threads.get(id),
   });
   /** The bell's notifications (mock/notifications.ts); the EventService notification source. */
   readonly notifications = new MockNotifications({
     publish: (v) => this.events.publish({ source: EventSource.NOTIFICATION, event: { event: { case: "notification", value: v } } }),
     hasThread: (id) => this.threads.has(id),
-    send: (id, text) => {
-      this.logs.send(id, text, []);
-    },
-    invoke: (name, args, ctx) => this.invoke(name, ctx, args, true),
+    invoke: (name, args, ctx, confirmed) => this.invoke(name, ctx, args, confirmed, true),
     onScreen: (id) => {
       // As the daemon's command.ThreadOnScreen: unknown (no window loaded the layout) is not on screen.
       if (!this.layout.legacyImported) return false;
@@ -1093,10 +1095,14 @@ export class World {
   }
   /** The user's themes (mock/userThemes.ts); the EventService theme source. */
   readonly themes: MockThemes = new MockThemes({
-    publish: (v) => this.events.publish({ source: EventSource.THEME, event: { event: { case: "theme", value: v } } }),
+    publish: (v) => {
+      // Like the user theme store: the settings see the new themes (SetThemes) before the theme event.
+      this.settings.refresh();
+      this.events.publish({ source: EventSource.THEME, event: { event: { case: "theme", value: v } } });
+    },
     slot: (scheme) => this.settings.values()[`appearance.theme_${scheme}`] ?? "",
     setSlot: (scheme, id) => this.settings.update({ [`appearance.theme_${scheme}`]: id }),
-    setScheme: (scheme) => this.settings.update({ "appearance.theme": scheme }),
+    slotNote: (scheme) => themeSchemeNote(this.settings.value("appearance.theme"), themeShowing(this.settings.value("appearance.theme")), scheme),
     card: (threadId, card) => {
       this.logs.showTheme(threadId, card);
     },
@@ -1112,14 +1118,16 @@ export class World {
 
   /** The daemon's command.RestartCostOf over the threads (ActiveThread: archiveInterrupts). */
   private restartCost(): RestartCost {
-    const c: RestartCost = { threads: 0, midTurn: 0, agents: 0, shells: 0 };
+    const c: RestartCost = { threads: 0, midTurn: 0, agents: 0, shells: 0, waking: 0 };
     for (const s of this.threads.values()) {
       if (this.interrupts(s).why === "") continue;
       c.threads++;
+      const agents = s.state === ThreadState.CONNECTED ? agentCounts(this.logs.agentRunsOf(s.id)).backgroundAgentsRunning : 0;
+      const shells = s.state === ThreadState.CONNECTED ? this.logs.shellsOf(s.id) : 0;
+      c.agents += agents;
+      c.shells += shells;
       if (midTurn(s) !== "") c.midTurn++;
-      if (s.state !== ThreadState.CONNECTED) continue;
-      c.agents += agentCounts(this.logs.agentRunsOf(s.id)).backgroundAgentsRunning;
-      c.shells += this.logs.shellsOf(s.id);
+      else if (agents + shells === 0 && this.threadMsg(s).backgroundWakePending) c.waking++;
     }
     return c;
   }
@@ -1159,7 +1167,7 @@ export class World {
 
   constructor() {
     // Like the daemon: the theme slots list the user's themes first (store/usertheme).
-    this.settings.userThemes = (scheme) => this.themes.choices(scheme);
+    this.settings.userThemes = () => this.themes.themeSet();
     this.reset();
   }
 
@@ -4195,7 +4203,7 @@ export class World {
    * home directory. Refuses any arg that places it, a project or worktree from the caller's
    * context included.
    */
-  private async newHomeThread(ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> {
+  async newHomeThread(ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> {
     for (const name of ["project", "worktree", "workspace", "projects", "new-worktree", "base"]) {
       if (args[name]) throw new CommandError("invalid", `no-project starts a thread without a project; it does not take ${name}`);
     }
@@ -5932,53 +5940,6 @@ export class World {
         when: always,
         run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "composer.history" } } }))}`,
       },
-      {
-        cmd: { name: "settings.reveal", title: "Open Settings File in Finder", category: "Settings", description: "Show the settings file in Finder", keybindings: [], args: [] },
-        when: always,
-        run: () => "revealed settings.toml",
-      },
-      {
-        cmd: { name: "settings.path", noPalette: true, title: "Settings File Path", category: "Settings", description: "Print the settings file's path", keybindings: [], args: [] },
-        when: always,
-        run: () => this.settings.snapshot().path ?? "",
-      },
-      {
-        cmd: {
-          name: "settings.set",
-          noPalette: true,
-          title: "Change Setting",
-          category: "Settings",
-          description: "Set one setting. The value is validated against the setting's type and written to the settings file.",
-          keybindings: [],
-          args: [
-            { name: "key", type: ArgType.STRING, required: true, positional: true, description: 'Setting key, e.g. "appearance.font_size"' },
-            { name: "value", type: ArgType.STRING, required: true, positional: true, description: "New value" },
-          ],
-        },
-        when: always,
-        run: (_ctx, args) => {
-          const key = args.key ?? "";
-          const snap = this.settings.update({ [key]: args.value ?? "" });
-          return `${key} = ${JSON.stringify(snap.values?.[key] ?? "")}`;
-        },
-      },
-      {
-        cmd: {
-          name: "notifications.test",
-          title: "Notifications: Play Alert Sound",
-          category: "Settings",
-          description: "Play the alert sound at the current volume.",
-          keybindings: [],
-          args: [{ name: "volume", type: ArgType.INT, required: false, description: "Volume in percent of the Mac's output volume, 0–100 (default: the notifications.sound_volume setting)" }],
-        },
-        when: always,
-        // Like the daemon: the explicit volume, else the setting. The browser has no host to play it.
-        run: (_ctx, args) => {
-          const volume = Number(args.volume ?? this.settings.values()["notifications.sound_volume"] ?? 50);
-          const n = this.emit({ intent: { case: "playAlertSound", value: { volume } } });
-          return `alert sound at ${String(volume)}%: delivered=${String(n)}`;
-        },
-      },
       // Like internal/command/commands_theme.go.
       {
         cmd: { name: "theme.list", noPalette: true, title: "List Themes", category: "Settings", description: "Print every color theme by scheme, marking the dark and light themes in use.", keybindings: [], args: [] },
@@ -5996,21 +5957,6 @@ export class World {
             .join("\n\n");
         },
       },
-      ...(["dark", "light"] as const).map((scheme) => ({
-        cmd: {
-          name: `theme.set-${scheme}`,
-          title: `Set ${scheme === "dark" ? "Dark" : "Light"} Theme`,
-          category: "Settings",
-          description: `Choose the theme used when the scheme is ${scheme}.`,
-          keybindings: [],
-          args: [{ name: "theme", type: ArgType.ENUM, required: true, description: `A ${scheme} theme id`, enumValues: [...this.themes.choices(scheme).map((t) => t.id), ...themesFor(scheme).map((t) => t.id)] }],
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          this.settings.update({ [`appearance.theme_${scheme}`]: args.theme ?? "" });
-          return `${scheme} theme = ${args.theme ?? ""}`;
-        },
-      })),
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
       {
         cmd: {
@@ -6025,33 +5971,6 @@ export class World {
         run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
           const name = args.slot ? `themes.${args.slot}` : "themes";
           return `delivered=${String(this.emit({ intent: { case: "showView", value: { name } } }))}`;
-        },
-      },
-      // Like internal/command/commands_theme_ask.go: a no-project thread that makes the theme described.
-      {
-        cmd: {
-          name: "theme.ask",
-          title: "Ask the Model for a Theme…",
-          category: "Settings",
-          description: "Start a thread that makes the color theme you describe: the model saves and applies it, and the thread shows it as a card with Undo and Edit.",
-          keybindings: [],
-          args: [
-            { name: "description", type: ArgType.STRING, required: false, positional: true, description: "The theme, in your words" },
-            { name: "pair", type: ArgType.ENUM, required: false, description: "One of your themes: ask for its pair of the other scheme", enumValues: [...this.themes.choices("dark"), ...this.themes.choices("light")].map((t) => t.id) },
-          ],
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          // The first message is the user's words; the daemon puts the context (where they
-          // asked, the slots, what to do) in the thread's system prompt, which the mock has not.
-          let ask = (args.description ?? "").trim();
-          if (args.pair) {
-            const t = this.themes.userTheme(args.pair);
-            if (!t) throw new CommandError("invalid", `argument "pair": ${JSON.stringify(args.pair)} is not one of your themes`);
-            ask = `Make a ${t.scheme === "dark" ? "light" : "dark"} pair for my theme ${t.name}.\n\n${ask}`.trim();
-          }
-          if (!ask) throw new CommandError("invalid", 'argument "description": describe the theme (or give --pair)');
-          return this.newHomeThread(undefined, { prompt: ask, permission: "auto" });
         },
       },
       // Like internal/command/commands_theme_edit.go: the Themes page editing one of the user's themes.
@@ -6215,9 +6134,10 @@ export class World {
       throw new CommandError("unavailable", `${name}: not available in this context${why ? `: ${why}` : ""}`);
     }
     checkRequired(name, cmd.args, decl, args);
-    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: ctx?.activeThreadId ?? "" };
-    const values = args.values;
     const isUntrusted = fromRpc && untrusted(ctx);
+    const caller = ctx?.activeThreadId ?? "";
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, untrusted: isUntrusted, fromUser: !fromRpc || fromUser(ctx, caller) };
+    const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     if (decl?.confirm) {
       // Command.Confirm: the daemon's template, with what it computes when asked from the entry.

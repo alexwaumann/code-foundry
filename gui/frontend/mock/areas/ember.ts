@@ -1,0 +1,576 @@
+/**
+ * Ember's commands (internal/command/commands_ember.go, commands_ember_task.go,
+ * commands_ember_start.go) over the mock's board (mock/ember.ts): status, board, remember,
+ * reseed, enable, disable and the ember.task.* verbs, with the daemon's messages, codes and
+ * JSON views. ember.task.start starts its worker through thread.new, as the daemon's does.
+ */
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { EmberTaskState } from "../../src/gen/codefoundry/v1/ember_pb";
+import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { type CommandEntry, verb } from "../command";
+import { type BoardTask, type BoardThread, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate } from "../ember";
+import { CommandError } from "../errors";
+import { goJSON } from "../goJson";
+import { confirmedIn, goQuote } from "../invoke";
+import { table } from "../tabwriter";
+import type { World } from "../world";
+import type { AreaCommands } from "./area";
+import { pageAsks } from "./settingsCommands";
+
+const STATE_NAMES: Record<number, string> = {
+  [EmberTaskState.TODO]: "todo",
+  [EmberTaskState.DOING]: "doing",
+  [EmberTaskState.BLOCKED]: "blocked",
+  [EmberTaskState.DONE]: "done",
+  [EmberTaskState.CANCELLED]: "cancelled",
+};
+const stateName = (s: EmberTaskState) => STATE_NAMES[s] ?? "unspecified";
+const stateOf = (name: string) => Number(Object.keys(STATE_NAMES).find((k) => STATE_NAMES[Number(k)] === name) ?? 0) as EmberTaskState;
+
+const REPORT_NAMES: Record<number, string> = {
+  [ThreadReportStatus.DONE]: "done",
+  [ThreadReportStatus.BLOCKED]: "blocked",
+  [ThreadReportStatus.FAILED]: "failed",
+  [ThreadReportStatus.PROGRESS]: "progress",
+  [ThreadReportStatus.FINISHED]: "finished",
+};
+const reportName = (s: ThreadReportStatus | undefined) => (s === undefined ? "none" : (REPORT_NAMES[s] ?? "none"));
+
+const STATUS_NAMES: Record<number, string> = {
+  [ThreadStatus.BUSY]: "busy",
+  [ThreadStatus.IDLE]: "idle",
+  [ThreadStatus.NEEDS_ATTENTION]: "needs attention",
+  [ThreadStatus.ERROR]: "error",
+};
+
+const p2 = (n: number) => String(n).padStart(2, "0");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** encoding/json's time.Time: RFC 3339 in local time, the fraction without trailing zeros. */
+function goTime(d: Date): string {
+  const off = -d.getTimezoneOffset();
+  const zone = off === 0 ? "Z" : `${off > 0 ? "+" : "-"}${p2(Math.floor(Math.abs(off) / 60))}:${p2(Math.abs(off) % 60)}`;
+  const ms = d.getMilliseconds();
+  const frac = ms ? `.${String(ms).padStart(3, "0").replace(/0+$/, "")}` : "";
+  return `${String(d.getFullYear())}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${frac}${zone}`;
+}
+
+/** "Jan 2 15:04" in local time. */
+const short = (d: Date) => `${MONTHS[d.getMonth()] ?? ""} ${String(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+
+/** The local zone's abbreviation at d ("CST"), as Go's MST layout prints it. */
+function zoneAbbr(d: Date): string {
+  return new Intl.DateTimeFormat("en-US", { timeZoneName: "short" }).formatToParts(d).find((p) => p.type === "timeZoneName")?.value ?? "";
+}
+
+/** ember.Age: one unit. */
+function age(ms: number): string {
+  if (ms < 60_000) return "now";
+  if (ms < 3_600_000) return `${String(Math.floor(ms / 60_000))}m`;
+  if (ms < 48 * 3_600_000) return `${String(Math.floor(ms / 3_600_000))}h`;
+  return `${String(Math.floor(ms / 86_400_000))}d`;
+}
+
+/** truncate: at most n bytes, ending with mark when cut. */
+function truncate(s: string, n: number, mark: string): string {
+  const enc = new TextEncoder();
+  if (enc.encode(s).length <= n) return s;
+  const budget = Math.max(0, n - enc.encode(mark).length);
+  let out = "";
+  let used = 0;
+  for (const ch of s) {
+    const b = enc.encode(ch).length;
+    if (used + b > budget) break;
+    out += ch;
+    used += b;
+  }
+  return out + mark;
+}
+
+const oneLine = (s: string, n: number) => truncate(s.split(/\s+/).filter(Boolean).join(" "), n, "…");
+
+/** compactTokens: "45.2K", "1.2M". */
+function compactTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1000) return `${(n / 1e3).toFixed(1)}K`;
+  return String(n);
+}
+
+/** ember.ThreadState: a worker's state in a word or two. */
+function threadState(t: BoardThread): string {
+  if (t.removed) return "removed";
+  if (t.archived) return "archived";
+  if (t.saved) return "saved for later";
+  let s = STATUS_NAMES[t.status] ?? "unknown";
+  if (t.status === ThreadStatus.UNSPECIFIED) s = t.state === ThreadState.DISCONNECTED ? "stopped" : "starting";
+  if (t.statusReason) s += ` (${oneLine(t.statusReason, 80)})`;
+  return s;
+}
+
+/** ember.ThreadProgress. */
+function threadProgress(t: BoardThread, now: Date): string {
+  if (t.removed) return `worker ${t.id} removed`;
+  let out = `worker ${t.id} ${threadState(t)}`;
+  if (t.report) {
+    out += `, report ${reportName(t.report.status)}`;
+    if (t.report.summary) out += `: ${oneLine(t.report.summary, 200)}`;
+  }
+  if (t.lastActivityAt) out += `, ${age(now.getTime() - t.lastActivityAt.getTime())}`;
+  return out;
+}
+
+/** ember.Unclosed: "report" or "pieces" when t waits on Ember alone, else "". */
+function unclosed(t: BoardTask, all: BoardTask[]): "" | "report" | "pieces" {
+  if (!open(t.state)) return "";
+  const pieces = all.filter((c) => c.parentId === t.id);
+  if (pieces.length > 0) return pieces.some((c) => open(c.state)) ? "" : "pieces";
+  const w = t.thread;
+  if (t.state !== EmberTaskState.DOING || !w || w.removed || !w.report) return "";
+  if (![ThreadReportStatus.DONE, ThreadReportStatus.FINISHED, ThreadReportStatus.FAILED, ThreadReportStatus.BLOCKED].includes(w.report.status)) return "";
+  return w.working || w.waitsOnUser ? "" : "report";
+}
+
+/** ember.UnclosedWords. */
+function unclosedWords(t: BoardTask, all: BoardTask[]): string {
+  const k = unclosed(t, all);
+  if (k === "report") return `unclosed: worker reported ${reportName(t.thread?.report?.status)}, waiting for Ember to check`;
+  if (k === "pieces") return "unclosed: all its pieces are closed, waiting for Ember to close it";
+  return "";
+}
+
+/** EmberTaskView: a task in the ember.task.* commands' JSON. */
+function taskView(t: BoardTask, all: BoardTask[], now: Date): Record<string, unknown> {
+  const v: Record<string, unknown> = { id: t.id, title: t.title };
+  if (t.detail) v.detail = t.detail;
+  v.state = stateName(t.state);
+  if (t.parentId) v.parentId = t.parentId;
+  if (t.threadId) v.threadId = t.threadId;
+  if (t.outcome) v.outcome = t.outcome;
+  if (t.branch) v.branch = t.branch;
+  v.position = t.position;
+  v.createdAt = goTime(t.createdAt);
+  v.updatedAt = goTime(t.updatedAt);
+  if (t.doneAt) v.doneAt = goTime(t.doneAt);
+  const u = unclosedWords(t, all);
+  if (u) v.unclosed = u;
+  const w = t.thread;
+  if (w) {
+    const tv: Record<string, unknown> = { id: w.id };
+    if (w.name) tv.name = w.name;
+    tv.state = threadState(w);
+    if (w.report) {
+      tv.reportStatus = reportName(w.report.status);
+      if (w.report.summary) tv.reportSummary = w.report.summary;
+      tv.reportAt = goTime(w.report.at);
+    }
+    tv.ageSeconds = w.lastActivityAt ? Math.floor((now.getTime() - w.lastActivityAt.getTime()) / 1000) : 0;
+    if (w.archived) tv.archived = true;
+    if (w.removed) tv.removed = true;
+    v.thread = tv;
+  }
+  return v;
+}
+
+/** emberTaskLine: one task in a sentence. */
+function taskLine(t: BoardTask, all: BoardTask[], now: Date): string {
+  let line = `${t.id} [${stateName(t.state)}] ${t.title}`;
+  const u = unclosedWords(t, all);
+  if (u) line += ` · ${u}`;
+  if (t.thread) line += ` · ${threadProgress(t.thread, now)}`;
+  if (t.branch) line += ` · branch ${t.branch}`;
+  if (t.outcome) line += ` — ${t.outcome}`;
+  return line;
+}
+
+/** formatEmberTasks: a table, one task a row. */
+function formatTasks(ts: BoardTask[], all: BoardTask[], now: Date): string {
+  return table(
+    ts.map((t) => {
+      let worker = t.thread ? threadProgress(t.thread, now) : "-";
+      const u = unclosedWords(t, all);
+      if (u) worker = `${u} · ${worker}`;
+      if (t.branch) worker += ` · branch ${t.branch}`;
+      return [t.id, stateName(t.state), t.parentId ? `  ↳ ${t.title}` : t.title, worker];
+    }),
+  );
+}
+
+/** formatEmberTask: ember.task.show's text. */
+function formatTask(t: BoardTask, all: BoardTask[], now: Date): string {
+  let b = `${t.id} [${stateName(t.state)}] ${t.title}\n`;
+  if (t.parentId) {
+    let parent = t.parentId;
+    for (const p of all) if (p.id === t.parentId) parent += ` ${p.title}`;
+    b += `part of: ${parent}\n`;
+  }
+  for (const c of all) if (c.parentId === t.id) b += `subtask: ${c.id} [${stateName(c.state)}] ${c.title}\n`;
+  b += `created ${short(t.createdAt)}, updated ${short(t.updatedAt)}`;
+  if (t.doneAt) b += `, done ${short(t.doneAt)}`;
+  b += "\n";
+  const u = unclosedWords(t, all);
+  if (u) b += `${u}\n`;
+  if (t.thread) {
+    b += `worker: ${threadProgress(t.thread, now)}\n`;
+    if (t.thread.name) b += `worker name: ${t.thread.name}\n`;
+  }
+  if (t.outcome) b += `outcome: ${t.outcome}\n`;
+  if (t.branch) b += `branch: ${t.branch}\n`;
+  if (t.detail) b += `\n${t.detail}\n`;
+  return b.trimEnd();
+}
+
+/** ember.RenderBoard: BOARD.md. */
+function renderBoard(tasks: BoardTask[], timers: { id: string; nextAt: Date; every: string; note: string }[], now: Date): string {
+  const sameDay = (a: Date) => a.getFullYear() === now.getFullYear() && a.getMonth() === now.getMonth() && a.getDate() === now.getDate();
+  const clock = (d: Date) => `${sameDay(d) ? `${p2(d.getHours())}:${p2(d.getMinutes())}` : short(d)} ${zoneAbbr(d)}`;
+  const abbr = zoneAbbr(now);
+  const name = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = name && name !== abbr ? `${name} (${abbr})` : abbr;
+  let b = "# Task board\n\n";
+  b += `As of ${String(now.getFullYear())}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())} ${abbr}. \`code-foundry ember board\` prints it live; \`ember task show <id>\` one task.\n`;
+  b += `Time zone: ${zone}, local times. Every time in this seed is local; give the user local times, never UTC.\n`;
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const closedToday = (t: BoardTask) =>
+    (t.state === EmberTaskState.DONE && t.doneAt !== null && t.doneAt >= midnight) || (t.state === EmberTaskState.CANCELLED && t.updatedAt >= midnight);
+  const doneToday = (t: BoardTask) => {
+    if (closedToday(t)) return true;
+    if (open(t.state) || !t.parentId) return false;
+    const p = tasks.find((x) => x.id === t.parentId);
+    return p !== undefined && closedToday(p);
+  };
+  const line = (t: BoardTask) => {
+    let l = `${t.id} ${t.title}`;
+    const u = unclosedWords(t, tasks);
+    if (u) l += ` · ${u}`;
+    if (t.thread) l += ` · ${threadProgress(t.thread, now)}`;
+    else if (t.threadId) l += ` · worker ${t.threadId}`;
+    if (t.branch) l += ` · branch ${t.branch}`;
+    if (t.outcome) l += ` — ${oneLine(t.outcome, 300)}`;
+    return l;
+  };
+  const sections: [string, (t: BoardTask) => boolean][] = [
+    ["In progress", (t) => t.state === EmberTaskState.DOING],
+    ["Up next", (t) => t.state === EmberTaskState.TODO],
+    ["Blocked", (t) => t.state === EmberTaskState.BLOCKED],
+    ["Done today", doneToday],
+  ];
+  let shown = 0;
+  sections.forEach(([title, inSec], i) => {
+    if (i === sections.length - 1 && timers.length > 0) {
+      b += "\n## Scheduled\n\nYour timers; `code-foundry thread unsubscribe <id>` cancels one.\n\n";
+      for (const t of timers) b += `- ${[clock(t.nextAt), t.every ? `every ${t.every}` : "once", ...(t.note ? [t.note] : []), t.id].join(" · ")}\n`;
+    }
+    const list = tasks.filter(inSec);
+    if (list.length === 0) return;
+    b += `\n## ${title}\n\n`;
+    const inSection = (id: string) => id !== "" && list.some((t) => t.id === id);
+    for (const t of list) {
+      if (inSection(t.parentId)) continue;
+      b += `- ${line(t)}\n`;
+      shown++;
+      for (const c of list) {
+        if (c.parentId === t.id) {
+          b += `  - ${line(c)}\n`;
+          shown++;
+        }
+      }
+    }
+  });
+  if (tasks.length === 0) b += "\nNo tasks yet.\n";
+  let done = 0;
+  let cancelled = 0;
+  for (const t of tasks) {
+    if (open(t.state) || doneToday(t)) continue;
+    if (t.state === EmberTaskState.DONE) done++;
+    else if (t.state === EmberTaskState.CANCELLED) cancelled++;
+  }
+  if (done + cancelled > 0) b += `\nEarlier: ${String(done)} done, ${String(cancelled)} cancelled (\`code-foundry ember task list --all\`).\n`;
+  else if (shown === 0 && tasks.length > 0) b += "\nNothing open.\n";
+  return b;
+}
+
+/** emberErr: a bad argument is InvalidArgument, a missing task NotFound, a refusal FailedPrecondition. */
+function emberErr(err: unknown): never {
+  if (!(err instanceof EmberError)) throw err;
+  if (err.kind === "invalid") throw new CommandError("invalid", err.message);
+  throw new ConnectError(err.message, err.kind === "notfound" ? Code.NotFound : Code.FailedPrecondition);
+}
+
+function call<T>(f: () => T): T {
+  try {
+    return f();
+  } catch (err) {
+    emberErr(err);
+  }
+}
+
+interface StatusView {
+  enabled: boolean;
+  threadId?: string;
+  dir: string;
+  epoch?: number;
+  epochStartedAt?: string;
+  epochAgeSeconds?: number;
+  contextTokens: number;
+  epochContextTokens: number;
+  consolidating?: boolean;
+  lastConsolidatedAt?: string;
+  lastConsolidationError?: string;
+  counts: { todo: number; doing: number; blocked: number; done: number; cancelled: number };
+  openTasks: number;
+}
+
+export const commands: AreaCommands = (world) => {
+  world.ids.listers.emberTask ??= () => world.ember.taskIds();
+  const ember = world.ember;
+  /** EmberStatusView: ember.status's JSON, in the daemon's field order. */
+  const statusView = (): StatusView => {
+    const s = ember.status();
+    const c = { todo: 0, doing: 0, blocked: 0, done: 0, cancelled: 0, ...s.counts };
+    const ageS = Math.floor((Date.now() - ember.epochStartedAt.getTime()) / 1000);
+    return {
+      enabled: s.enabled ?? false,
+      ...(s.threadId ? { threadId: s.threadId } : {}),
+      dir: EMBER_DIR,
+      ...(ember.epoch ? { epoch: ember.epoch } : {}),
+      epochStartedAt: goTime(ember.epochStartedAt),
+      ...(ageS ? { epochAgeSeconds: ageS } : {}),
+      contextTokens: ember.contextTokens,
+      epochContextTokens: Number(s.epochContextTokens ?? 0),
+      ...(ember.consolidating ? { consolidating: true } : {}),
+      ...(ember.lastConsolidatedAt ? { lastConsolidatedAt: goTime(ember.lastConsolidatedAt) } : {}),
+      ...(ember.lastConsolidationError ? { lastConsolidationError: ember.lastConsolidationError } : {}),
+      counts: { todo: c.todo, doing: c.doing, blocked: c.blocked, done: c.done, cancelled: c.cancelled },
+      openTasks: c.todo + c.doing + c.blocked,
+    };
+  };
+  const formatStatus = (v: StatusView) => {
+    const c = v.counts;
+    let b = `Ember: ${v.enabled ? "on" : "off"} (${v.dir})\n`;
+    if (!v.threadId) b += "thread: none yet (code-foundry ember enable)\n";
+    else {
+      let epoch = `epoch ${String(v.epoch ?? 0)}`;
+      if (v.epochStartedAt) epoch += ` since ${short(ember.epochStartedAt)} (${age((v.epochAgeSeconds ?? 0) * 1000)})`;
+      b += `thread: ${v.threadId}, ${epoch}, context ${compactTokens(v.contextTokens)} of ${compactTokens(v.epochContextTokens)} tokens\n`;
+    }
+    b += `tasks: ${String(c.doing)} doing, ${String(c.todo)} todo, ${String(c.blocked)} blocked, ${String(c.done)} done, ${String(c.cancelled)} cancelled\n`;
+    if (ember.consolidating) b += "a new epoch is being prepared (consolidating its memory)\n";
+    else if (ember.lastConsolidatedAt && ember.lastConsolidationError) b += `last consolidation ${short(ember.lastConsolidatedAt)} failed: ${ember.lastConsolidationError}\n`;
+    else if (ember.lastConsolidatedAt) b += `last consolidation ${short(ember.lastConsolidatedAt)}\n`;
+    return b.trimEnd();
+  };
+  const setEnabled = (on: boolean) => {
+    world.settings.update({ "ember.enabled": String(on) });
+    const v = statusView();
+    const tid = v.threadId ?? "";
+    if (!on) return { message: `Ember is off; its thread stays (${tid})`, resultJson: goJSON(v) };
+    if (!tid) return { message: "Ember is on; its thread is being made (code-foundry ember status)", resultJson: goJSON(v) };
+    return { message: `Ember is on: thread ${tid} in ${EMBER_DIR}`, resultJson: goJSON(v) };
+  };
+  const one = (id: string, verbWord: string) => {
+    const all = ember.derived();
+    const now = new Date();
+    const t = all.find((x) => x.id === id);
+    if (!t) throw new Error(`ember: no task ${id}`);
+    let msg = `${verbWord} ${taskLine(t, all, now)}`;
+    const p = t.parentId ? all.find((x) => x.id === t.parentId) : undefined;
+    if (p && !open(t.state) && unclosed(p, all) === "pieces") {
+      msg += `\nevery piece of ${p.id} ${goQuote(p.title)} is closed now: check them together, then close it (code-foundry ember task done ${p.id} "<outcome>")`;
+    }
+    return { message: msg, resultJson: goJSON(taskView(t, all, now)) };
+  };
+  const update = (id: string, verbWord: string, u: TaskUpdate) => one(call(() => ember.updateTask(id, u)), verbWord);
+  const has = (a: Record<string, string>, name: string) => a[name] !== undefined;
+  const opt = (a: Record<string, string>, name: string) => (has(a, name) ? a[name] : undefined);
+
+  return [
+    verb("ember.status", {
+      run: () => {
+        const v = statusView();
+        return Promise.resolve({ message: formatStatus(v), resultJson: goJSON(v) });
+      },
+    }),
+    verb("ember.board", {
+      run: () => {
+        const all = ember.derived();
+        const now = new Date();
+        return Promise.resolve({ message: renderBoard(all, ember.timerList(), now).trimEnd(), resultJson: goJSON(all.map((t) => taskView(t, all, now))) });
+      },
+    }),
+    verb("ember.remember", {
+      run: (_c, a) => {
+        const line = call(() => ember.remember(a.fact ?? ""));
+        return Promise.resolve({ message: `remembered: ${line}`, resultJson: goJSON({ line }) });
+      },
+    }),
+    verb("ember.reseed", {
+      run: () => {
+        call(() => {
+          ember.reseed();
+        });
+        const msg = `Ember is in epoch ${String(ember.epoch)}; its next message starts a fresh session`;
+        return Promise.resolve({ message: ember.lastConsolidationError ? `${msg} (its memory was kept as it was: ${ember.lastConsolidationError})` : msg, resultJson: goJSON(statusView()) });
+      },
+    }),
+    verb("ember.enable", {
+      run: (c) => {
+        pageAsks(c, "ember.enable", "Ember: Turn On", "Turn on", "Turn on Ember? It starts a thread of its own, which uses tokens.");
+        return Promise.resolve(setEnabled(true));
+      },
+    }),
+    verb("ember.disable", { run: () => Promise.resolve(setEnabled(false)) }),
+    verb("ember.task.add", {
+      run: (_c, a) => {
+        const id = call(() => ember.addTask({ title: a.title ?? "", detail: a.detail ?? "", parentId: a.parent ?? "", threadId: a.thread ?? "", state: has(a, "state") ? stateOf(a.state ?? "") : undefined }));
+        return Promise.resolve(one(id, "added"));
+      },
+    }),
+    verb("ember.task.update", {
+      run: (_c, a) => {
+        const u: TaskUpdate = { title: opt(a, "title"), detail: opt(a, "detail"), threadId: opt(a, "thread"), outcome: opt(a, "outcome") };
+        if (has(a, "state")) u.state = stateOf(a.state ?? "");
+        if (Object.values(u).every((v) => v === undefined)) throw new CommandError("invalid", "nothing to change: give title, detail, state, thread or outcome");
+        return Promise.resolve(update(a.id ?? "", "updated", u));
+      },
+    }),
+    verb("ember.task.done", {
+      run: (_c, a) => {
+        const u: TaskUpdate = { state: EmberTaskState.DONE, outcome: opt(a, "outcome") };
+        if (has(a, "branch")) {
+          const branch = (a.branch ?? "").trim().replace(/^origin\//, "");
+          checkTaskBranch(world, a.id ?? "", branch);
+          u.branch = branch;
+        }
+        return Promise.resolve(update(a.id ?? "", "done:", u));
+      },
+    }),
+    taskStart(world),
+    verb("ember.task.cancel", {
+      run: (_c, a) => Promise.resolve(update(a.id ?? "", "canceled:", { state: EmberTaskState.CANCELLED, outcome: opt(a, "why") })),
+    }),
+    verb("ember.task.list", {
+      run: (_c, a) => {
+        const allFlag = a.all === "true";
+        const all = ember.derived();
+        const list = all.filter((t) => allFlag || open(t.state));
+        if (list.length === 0) return Promise.resolve({ message: allFlag ? "no tasks" : "no open tasks (--all includes done and cancelled ones)", resultJson: "[]" });
+        const now = new Date();
+        return Promise.resolve({ message: formatTasks(list, all, now), resultJson: goJSON(list.map((t) => taskView(t, all, now))) });
+      },
+    }),
+    verb("ember.task.show", {
+      run: (_c, a) => {
+        const all = ember.derived();
+        const t = all.find((x) => x.id === a.id);
+        if (!t) throw new ConnectError(`not found: no task ${a.id ?? ""}`, Code.NotFound);
+        const now = new Date();
+        return Promise.resolve({ message: formatTask(t, all, now), resultJson: goJSON(taskView(t, all, now)) });
+      },
+    }),
+  ];
+};
+
+/** checkTaskBranch: origin/<branch> exists in the worktree of task id's worker. */
+function checkTaskBranch(world: World, id: string, branch: string): void {
+  if (branch === "") throw new CommandError("invalid", "an empty branch");
+  const t = world.ember.task(id);
+  if (!t) throw new ConnectError(`not found: no task ${id}`, Code.NotFound);
+  if (!t.threadId) throw new CommandError("invalid", `task ${t.id} has no worker thread whose worktree to check`);
+  const w = world.threads.get(t.threadId);
+  if (!w) throw new ConnectError(`thread not found: ${t.threadId}`, Code.NotFound);
+  const wt = w.worktreePath;
+  if (!wt) throw new CommandError("invalid", `the worker ${t.threadId} of task ${t.id} has no worktree`);
+  // The fixture's git: origin has the default branch of a project with a remote, and every branch a worktree tracks.
+  const project = [...world.projects.values()].find((p) => p.worktrees.some((x) => x.path === wt));
+  const found = !!project && project.remotes.length > 0 && (branch === project.defaultBranch || project.worktrees.some((x) => x.status.upstream === `origin/${branch}`));
+  if (!found) throw new ConnectError(`origin/${branch} does not exist in ${wt}: the worker has not pushed it (git -C ${wt} fetch, then check again)`, Code.FailedPrecondition);
+}
+
+/**
+ * ember.task.start: the worker through thread.new (its defaults, checks and message its own),
+ * then the task, doing and linked to it. Nothing is written when the worker does not start.
+ */
+function taskStart(world: World): CommandEntry {
+  const ember = world.ember;
+  return verb("ember.task.start", {
+    run: async (c: UiContext | undefined, a) => {
+      const creator = (a["created-by"] ?? "").trim() || ember.status().threadId || "";
+      if (!creator) throw new CommandError("invalid", "Ember has no thread yet (code-foundry ember enable), and none was given");
+      if (has(a, "budget")) {
+        const raw = a.budget ?? "";
+        const v = Number(raw.trim().replace(/^\$/, ""));
+        if (raw.trim() === "" || !Number.isFinite(v) || v < 0) throw new CommandError("invalid", `${goQuote(raw)} is not an amount in USD (5, 5.00, 0.25; 0 for none)`);
+      }
+      const newWorktree = a["new-worktree"] !== "false";
+      if ((a.base ?? "") !== "" && !newWorktree) throw new CommandError("invalid", "only applies with new-worktree");
+      const p = startPiece(world, a);
+      const labels = ["ember", p.id];
+      for (const l of (a.labels ?? "").split(",").map((x) => x.trim()).filter(Boolean)) if (!labels.includes(l)) labels.push(l);
+      const raw: Record<string, string> = {
+        project: a.project ?? "",
+        name: p.title,
+        prompt: a.prompt ?? "",
+        "created-by": creator,
+        labels: labels.join(","),
+        notify: "true",
+        "notify-repeat": "true",
+        "request-id": p.id,
+      };
+      for (const name of ["brief", "budget", "base"]) if (a[name]) raw[name] = a[name] ?? "";
+      if (newWorktree) raw["new-worktree"] = "true";
+      let out: { message: string; resultJson: string };
+      try {
+        const r = world.invoke("thread.new", c, raw, confirmedIn(c));
+        out = typeof r === "string" ? { message: r, resultJson: "" } : await r;
+      } catch (err) {
+        const prefix = p.existing ? `the worker did not start; task ${p.id} stays ${p.state}: ` : "the worker did not start, so no task was added: ";
+        if (err instanceof CommandError) throw new CommandError(err.kind, prefix + err.message, err.failed);
+        throw err;
+      }
+      const w = (out.resultJson ? JSON.parse(out.resultJson) : {}) as { id?: string; worktreePath?: string; baseRef?: string };
+      const tid = w.id ?? "";
+      if (!tid) throw new CommandError("unavailable", `thread.new answered no thread for task ${p.id}`, true);
+      let id: string;
+      try {
+        id = p.existing
+          ? ember.updateTask(p.id, { state: EmberTaskState.DOING, threadId: tid, outcome: "" })
+          : ember.addTask({ id: p.id, title: p.title, detail: a.detail ?? "", parentId: a.parent ?? "", threadId: tid, state: EmberTaskState.DOING });
+      } catch (err) {
+        const e = err instanceof EmberError ? err.message : String(err);
+        throw new CommandError("unavailable", `thread ${tid} started, but task ${p.id} is not written: ${e}`);
+      }
+      const all = ember.derived();
+      const t = all.find((x) => x.id === id);
+      const worktreePath = w.worktreePath ?? "";
+      const view: Record<string, unknown> = { task: t ? taskView(t, all, new Date()) : {}, threadId: tid, worktreePath };
+      if (w.baseRef) view.baseRef = w.baseRef;
+      return { message: `started task ${id} with thread ${tid} in ${worktreePath}`, resultJson: goJSON(view) };
+    },
+  });
+}
+
+const has = (a: Record<string, string>, name: string) => a[name] !== undefined;
+
+/** startPiece: ember.task.start's task, checked before the worker starts. */
+function startPiece(world: World, a: Record<string, string>): { id: string; title: string; existing: boolean; state: string } {
+  const id = a.task ?? "";
+  if (!id) {
+    const title = a.title ?? "";
+    if (title.trim() === "") throw new CommandError("invalid", "give the new task's title, or --task <id> to start a task on the board");
+    call(() => {
+      world.ember.checkTask({ title, detail: a.detail ?? "", parentId: a.parent ?? "", state: EmberTaskState.DOING });
+    });
+    return { id: newTaskId(), title: title.trim(), existing: false, state: "" };
+  }
+  for (const name of ["title", "detail", "parent"]) {
+    if (has(a, name)) throw new CommandError("invalid", `--task starts the task as it is on the board; change its ${name} with ember task update first`);
+  }
+  const t = world.ember.task(id);
+  if (!t) throw new ConnectError(`not found: no task ${id}`, Code.NotFound);
+  if (t.state !== EmberTaskState.TODO && t.state !== EmberTaskState.BLOCKED) {
+    throw new CommandError("invalid", `task ${t.id} is ${stateName(t.state)}; only a todo or blocked task starts a worker`);
+  }
+  if (world.ember.taskIds().some((cid) => world.ember.task(cid)?.parentId === t.id)) throw new CommandError("invalid", `task ${t.id} has subtasks: start each of them`);
+  return { id: t.id, title: t.title, existing: true, state: stateName(t.state) };
+}

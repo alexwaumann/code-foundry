@@ -11,11 +11,14 @@
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { MemoryEventSchema, MemorySnapshotSchema } from "../src/gen/codefoundry/v1/memory_pb";
 import { UiIntent_Notify_Level } from "../src/gen/codefoundry/v1/ui_pb";
 import { CommandError } from "./errors";
-import type { SkillCommand } from "./skills";
+import { type CommandEntry, verb } from "./command";
+import { goJSON } from "./goJson";
+import { callerThread, goQuote } from "./invoke";
 import type { UiIntentInit } from "./world";
 
 export type MemoryEventInit = MessageInitShape<typeof MemoryEventSchema>;
@@ -51,16 +54,120 @@ function longEntry(): Entry {
   return { file: "always-write-very-detailed-commit-messages-that.md", text, created: null, threadId: "", threadName: "" };
 }
 
-function slug(text: string, taken: (f: string) => boolean): string {
-  const base = text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "entry";
-  let file = `${base}.md`;
-  for (let n = 2; taken(file); n++) file = `${base}-${String(n)}.md`;
-  return file;
+const MAX_SLUG = 48;
+
+/** The daemon's latinTable: the common Latin letters with diacritics as a slug keeps them. */
+const LATIN = new Map<string, string>(
+  "àáâãäåāăą:a çćĉċč:c ďđð:d èéêëēĕėęě:e ĝğġģ:g ĥħ:h ìíîïĩīĭįı:i ĵ:j ķ:k ĺļľŀł:l ñńņňŉ:n òóôõöøōŏő:o ŕŗř:r śŝşšș:s ţťŧț:t ùúûüũūŭůűų:u ŵ:w ýÿŷ:y źżž:z ß:ss æ:ae œ:oe þ:th"
+    .split(" ")
+    .flatMap((g) => {
+      const [letters = "", ascii = ""] = g.split(":");
+      return Array.from(letters, (r) => [r, ascii] as [string, string]);
+    }),
+);
+
+/** The daemon's slug: ASCII letters and digits, every other run a dash, at most 48 bytes (cut at a dash past half way). */
+function slug(text: string): string {
+  let b = "";
+  let dash = false;
+  for (const r of text.toLowerCase()) {
+    const ascii = LATIN.get(r);
+    if ((r >= "a" && r <= "z") || (r >= "0" && r <= "9")) {
+      b += r;
+      dash = false;
+    } else if (ascii !== undefined) {
+      b += ascii;
+      dash = false;
+    } else if (b.length > 0 && !dash) {
+      b += "-";
+      dash = true;
+    }
+  }
+  let s = b.replace(/-+$/, "");
+  if (s.length > MAX_SLUG) {
+    s = s.slice(0, MAX_SLUG);
+    const i = s.lastIndexOf("-");
+    if (i > MAX_SLUG / 2) s = s.slice(0, i);
+    s = s.replace(/-+$/, "");
+  }
+  return s || "entry";
 }
 
-/** The daemon's Normalize, enough for the mock: trimmed, single spaces, no "- " or full stop. */
-function normalize(text: string): string {
-  return text.trim().replace(/\s+/g, " ").replace(/^- /, "").replace(/(?<!\.)\.$/, "");
+/** The daemon's fileName: the first of "<slug>.md", "<slug>-2.md", ... not taken (any case), never memory.md. */
+function fileName(text: string, taken: (lower: string) => boolean): string {
+  const base = slug(text);
+  for (let n = 1; ; n++) {
+    const name = n > 1 ? `${base}-${String(n)}.md` : `${base}.md`;
+    const k = name.toLowerCase();
+    if (!taken(k) && k !== "memory.md") return name;
+  }
+}
+
+/** A store refusal, as memory.ErrInvalidArgument, ErrNotFound and ErrFull carry it. */
+class MemoryStoreError extends Error {
+  constructor(
+    readonly kind: "invalid" | "notfound" | "full",
+    readonly words: string,
+  ) {
+    super(words);
+  }
+}
+
+/** The daemon's Normalize: white space runs one space, no leading bullet, no sentence's full stop (an ellipsis stays). */
+export function normalize(text: string): string {
+  let t = text.split(/\s+/).filter(Boolean).join(" ");
+  if (t === "-" || t === "*" || t === "+") return "";
+  for (const bullet of ["- ", "* ", "+ "]) {
+    if (t.startsWith(bullet)) {
+      t = t.slice(bullet.length);
+      break;
+    }
+  }
+  if (!t.endsWith("..") && t.endsWith(".")) t = t.slice(0, -1);
+  return t.trim();
+}
+
+const runes = (s: string) => Array.from(s).length;
+
+/** The daemon's Clean: one line, not empty, a letter or digit, at most 500 characters. */
+function clean(text: string): string {
+  if (/[\n\r]/.test(text.trim())) throw new MemoryStoreError("invalid", "an entry is one line; add each preference on its own");
+  if (text.trim() === "") throw new MemoryStoreError("invalid", "an empty entry");
+  const t = normalize(text);
+  if (!/[\p{L}\p{Nd}]/u.test(t)) throw new MemoryStoreError("invalid", "an entry needs at least one letter or digit");
+  const n = runes(t);
+  if (n > MAX_ENTRY_CHARS) throw new MemoryStoreError("invalid", `an entry is at most ${String(MAX_ENTRY_CHARS)} characters and this one has ${String(n)}; say it shorter or split it in two`);
+  return t;
+}
+
+/** The daemon's Render length: one "- <text>\n" line per entry, in bytes. */
+function renderBytes(texts: string[]): number {
+  return texts.reduce((n, t) => n + new TextEncoder().encode(`- ${t}\n`).length, 0);
+}
+
+const fold = (s: string) => s.toLowerCase();
+const entryId = (file: string) => file.replace(/\.md$/i, "");
+
+/** Go's %q of the memory's texts. */
+const q = goQuote;
+
+/** An entry as the memory.* commands' JSON shows it (MemoryEntryView). */
+interface EntryView {
+  index: number;
+  id: string;
+  text: string;
+  created: string;
+  thread_id: string;
+  thread_name: string;
+  injected: boolean;
+  left_out: string;
+}
+
+/** Who a memory change comes from (memoryCallerInfo): the thread recorded on an added entry, and its label for the toast. */
+interface Caller {
+  threadId: string;
+  threadName: string;
+  label: string;
 }
 
 export class MockMemory {
@@ -68,7 +175,14 @@ export class MockMemory {
   private version = 1;
   readonly calls: string[] = [];
 
-  constructor(private readonly deps: { publish: (ev: MemoryEventInit) => void; emit: (i: UiIntentInit) => void }) {}
+  constructor(
+    private readonly deps: {
+      publish: (ev: MemoryEventInit) => void;
+      emit: (i: UiIntentInit) => void;
+      /** ThreadService.Get for memoryCaller: the thread's name and the thread that started it; undefined when the store has none. */
+      thread: (id: string) => { name: string; createdBy: string } | undefined;
+    },
+  ) {}
 
   reset(): void {
     this.entries = seed();
@@ -76,33 +190,51 @@ export class MockMemory {
     this.changed();
   }
 
-  snapshot(): SnapshotInit {
-    // The daemon's markInjected: a too-long entry is left out on its own; of the rest, the
-    // first within the entry and byte caps.
+  /** The entries with their numbers and whether threads get them (the daemon's markInjected), and the bytes given. */
+  private annotated(): { views: EntryView[]; injected: number; bytes: number } {
+    // A too-long entry is left out on its own; of the rest, the first within the entry and byte caps.
     let bytes = 0;
     let injected = 0;
     let full = "";
-    const entries = this.entries.map((e, i) => {
-      const line = `- ${e.text}\n`;
+    const views = this.entries.map((e, i): EntryView => {
+      const line = renderBytes([e.text]);
       let leftOut = "";
-      if (Array.from(e.text).length > MAX_ENTRY_CHARS) leftOut = "too_long"; // characters, as the daemon counts them
+      if (runes(e.text) > MAX_ENTRY_CHARS) leftOut = "too_long";
       else if (full) leftOut = full;
       else if (injected === MAX_ENTRIES) leftOut = full = "entries";
-      else if (bytes + line.length > MAX_BYTES) leftOut = full = "bytes";
+      else if (bytes + line > MAX_BYTES) leftOut = full = "bytes";
       else {
         injected++;
-        bytes += line.length;
+        bytes += line;
       }
       return {
         index: i + 1,
-        id: e.file.replace(/\.md$/, ""),
+        id: entryId(e.file),
         text: e.text,
-        file: e.file,
-        ...(e.created ? { created: timestampFromDate(e.created) } : {}),
-        threadId: e.threadId,
-        threadName: e.threadName,
+        created: e.created ? e.created.toISOString() : "",
+        thread_id: e.threadId,
+        thread_name: e.threadName,
         injected: leftOut === "",
-        leftOut,
+        left_out: leftOut,
+      };
+    });
+    return { views, injected, bytes };
+  }
+
+  snapshot(): SnapshotInit {
+    const { views, injected, bytes } = this.annotated();
+    const entries = views.map((v, i) => {
+      const e = this.entries[i];
+      return {
+        index: v.index,
+        id: v.id,
+        text: v.text,
+        file: e?.file ?? "",
+        ...(e?.created ? { created: timestampFromDate(e.created) } : {}),
+        threadId: v.thread_id,
+        threadName: v.thread_name,
+        injected: v.injected,
+        leftOut: v.left_out,
       };
     });
     return { entries, injected, injectedBytes: bytes, maxEntries: MAX_ENTRIES, maxBytes: MAX_BYTES, maxEntryChars: MAX_ENTRY_CHARS, dir: DIR, error: "", version: BigInt(this.version) };
@@ -121,41 +253,76 @@ export class MockMemory {
     this.deps.publish(this.event());
   }
 
-  /** Adds an entry; a thread's add (threadId set) shows the daemon's toast. Returns false for a duplicate. */
-  add(raw: string, threadId = "", threadName = ""): boolean {
-    const text = normalize(raw);
-    if (!text) throw new CommandError("invalid", "a preference needs some text");
-    if (text.length > MAX_ENTRY_CHARS) throw new CommandError("invalid", `an entry is at most ${String(MAX_ENTRY_CHARS)} characters and this one has ${String(text.length)}; say it shorter or split it in two`);
-    if (this.entries.some((e) => e.text.toLowerCase() === text.toLowerCase())) return false;
-    if (this.entries.length >= MAX_ENTRIES) throw new CommandError("invalid", "memory is full");
-    const last = this.entries.at(-1)?.created?.getTime() ?? 0;
-    this.entries.push({ file: slug(text, (f) => this.entries.some((e) => e.file === f)), text, created: new Date(Math.max(Date.now(), last + 1)), threadId, threadName });
+  private view(file: string): EntryView {
+    const at = this.entries.findIndex((e) => e.file === file);
+    const v = this.annotated().views[at];
+    if (!v) throw new Error(`memory: no entry ${file}`);
+    return v;
+  }
+
+  /** The store's Add: cleaned text as the last entry, recording by; a duplicate (any case) changes nothing; a cap is ErrFull. */
+  private add(raw: string, by: Caller): { file: string; added: boolean } {
+    const text = clean(raw);
+    const dup = this.entries.find((e) => fold(e.text) === fold(text));
+    if (dup) return { file: dup.file, added: false };
+    if (this.entries.length >= MAX_ENTRIES) throw new MemoryStoreError("full", `memory is full: it holds at most ${String(MAX_ENTRIES)} entries and has ${String(this.entries.length)}; remove one first`);
+    const n = renderBytes([...this.entries.map((e) => e.text), text]);
+    if (n > MAX_BYTES) throw new MemoryStoreError("full", `memory is full: it holds at most ${String(MAX_BYTES)} bytes (4 KiB) and would have ${String(n)} with this entry; shorten it or remove one first`);
+    const last = Math.max(0, ...this.entries.map((e) => e.created?.getTime() ?? 0));
+    const file = fileName(text, (k) => this.entries.some((e) => e.file.toLowerCase() === k));
+    this.entries.push({ file, text, created: new Date(Math.max(Date.now(), last + 1)), threadId: by.threadId, threadName: by.threadName });
     this.changed();
-    if (threadId) this.notify(`Remembered: ${text}`, threadName || threadId);
-    return true;
+    return { file, added: true };
   }
 
-  private notify(title: string, by: string): void {
-    this.deps.emit({
-      intent: { case: "notify", value: { level: UiIntent_Notify_Level.SUCCESS, title: title.slice(0, 120), body: `By thread "${by}".`, link: "settings:memory", linkLabel: "Show in Settings" } },
-    });
-  }
-
-  /** memory remove's lookup: digits in range are an index, else the text, else the one entry containing it. */
+  /** The store's find: digits in range are an index, else the text (normalised, any case), else an id, else the one entry containing ref. */
   private find(ref: string): number {
-    const r = ref.trim();
-    if (/^\d+$/.test(r)) {
-      const n = Number(r);
-      if (n >= 1 && n <= this.entries.length) return n - 1;
+    const texts = this.entries.map((e) => e.text);
+    const digits = /^[0-9]*$/.test(ref);
+    if (digits && ref !== "") {
+      const n = Number(ref);
+      if (n >= 1 && n <= texts.length) return n - 1;
     }
-    const want = normalize(r).toLowerCase();
-    const exact = this.entries.findIndex((e) => e.text.toLowerCase() === want);
-    if (exact >= 0) return exact;
-    const hits = this.entries.flatMap((e, i) => (e.text.toLowerCase().includes(want) ? [i] : []));
+    const exact = fold(normalize(ref));
+    const t = texts.findIndex((x) => fold(x) === exact);
+    if (t >= 0) return t;
+    const id = this.findId(ref);
+    if (id >= 0) return id;
+    const needle = fold(ref);
+    const hits = texts.flatMap((x, i) => (fold(x).includes(needle) ? [i] : []));
     if (hits.length === 1 && hits[0] !== undefined) return hits[0];
-    if (hits.length > 1) throw new CommandError("invalid", `${String(hits.length)} preferences contain "${r}"; give its number from memory show`);
-    if (/^\d+$/.test(r)) throw new CommandError("invalid", `there is no preference ${r}; memory show numbers them 1 to ${String(this.entries.length)}`);
-    throw new CommandError("notfound", `no preference matches "${r}"`);
+    if (hits.length === 0 && digits && texts.length === 0) throw new MemoryStoreError("invalid", `there is no entry ${ref}: the memory is empty`);
+    if (hits.length === 0 && digits) throw new MemoryStoreError("invalid", `there is no entry ${ref}: the entries are 1 to ${String(texts.length)}`);
+    if (hits.length === 0) throw new MemoryStoreError("notfound", `no entry contains ${q(ref)}`);
+    const list = hits.map((i) => `\n  ${String(i + 1)}. ${texts[i] ?? ""}`).join("");
+    throw new MemoryStoreError("invalid", `${q(ref)} is in ${String(hits.length)} entries; give the number of one:${list}`);
+  }
+
+  private findId(id: string): number {
+    return this.entries.findIndex((e) => fold(entryId(e.file)) === fold(id));
+  }
+
+  /** memoryCaller: the CLI's thread (no view), none for the user; a thread another thread started is refused. */
+  private caller(ctx: UiContext | undefined): Caller {
+    const by = callerThread(ctx);
+    if (ctx?.activeView || by === "") return { threadId: "", threadName: "", label: "" };
+    const t = this.deps.thread(by);
+    if (!t) return { threadId: by, threadName: "", label: by };
+    if (t.createdBy) {
+      throw new ConnectError(
+        `memory is written from the user's own threads only: thread ${by} was started by thread ${t.createdBy}; put the preference in your reply to it instead`,
+        Code.PermissionDenied,
+      );
+    }
+    return { threadId: by, threadName: t.name, label: t.name || by };
+  }
+
+  /** memoryNotify: a thread's change shows in every window; the user's own shows nothing. */
+  private notify(c: Caller, title: string): void {
+    if (!c.threadId) return;
+    this.deps.emit({
+      intent: { case: "notify", value: { level: UiIntent_Notify_Level.SUCCESS, title: truncateRunes(title, 120), body: `By thread ${q(c.label)}.`, link: "settings:memory", linkLabel: "Show in Settings" } },
+    });
   }
 
   /**
@@ -177,75 +344,98 @@ export class MockMemory {
     return { entries: this.entries.length };
   }
 
-  commands(): SkillCommand[] {
-    const always = () => true;
-    const cmd = (name: string, title: string, description: string, args: SkillCommand["cmd"]["args"], confirm?: SkillCommand["cmd"]["confirm"]): SkillCommand["cmd"] => ({
-      name,
-      title,
-      category: "Settings",
-      description,
-      keybindings: [],
-      args,
-      ...(confirm ? { confirm } : {}),
-    });
+  commands(): CommandEntry[] {
     const record = (name: string, a: Record<string, string>) => {
       this.calls.push(`${name} ${JSON.stringify(a)}`);
     };
     return [
-      {
-        cmd: { ...cmd("memory.show", "Memory: Show Preferences", "List the user's standing preferences, numbered.", []), noPalette: true },
-        when: always,
-        run: (_c: UiContext | undefined, a) => {
+      verb("memory.show", {
+        run: (_c, a) => {
           record("memory.show", a);
-          return this.entries.length === 0 ? 'No preferences remembered. Add one with: code-foundry memory add "<preference>"' : this.entries.map((e, i) => `${String(i + 1)}. ${e.text}`).join("\n");
+          const { views } = this.annotated();
+          return Promise.resolve({ message: formatMemory(views), resultJson: goJSON({ entries: views }) });
         },
-      },
-      {
-        cmd: { ...cmd("memory.add", "Memory: Remember a Preference", "Remember a standing preference for every thread in every project.", [
-          { name: "text", type: ArgType.STRING, required: true, description: "The preference, one line (several words need no quotes)" },
-        ]), noPalette: true },
-        when: always,
-        run: (_c, a) => {
+      }),
+      verb("memory.add", {
+        run: (c, a) => {
           record("memory.add", a);
-          const text = normalize(a.text ?? "");
-          if (!this.add(text)) return `Already remembered: "${text}" (nothing changed).`;
-          return `Remembered: "${text}". New threads will follow it; threads already open get it on their next message after a restart.`;
+          const by = this.caller(c);
+          const { file, added } = storeCall(() => this.add(a.text ?? "", by));
+          const entry = this.view(file);
+          if (!added) return Promise.resolve({ message: `Already remembered: ${q(entry.text)} (nothing changed).`, resultJson: goJSON({ entry, added: false }) });
+          this.notify(by, `Remembered: ${entry.text}`);
+          return Promise.resolve({ message: `Remembered: ${q(entry.text)}. ${APPLIES}`, resultJson: goJSON({ entry, added: true }) });
         },
-      },
-      {
-        cmd: { ...cmd("memory.remove", "Memory: Forget a Preference", "Forget one remembered preference: by its number in `memory show`, its text, its id, or text found in it alone.", [
-          { name: "entry", type: ArgType.STRING, required: false, description: "The entry's number in memory show, its text, its id, or text that only that entry contains" },
-          { name: "id", type: ArgType.STRING, required: false, description: "The entry's id (memory show --json): its file name without .md. Instead of entry" },
-        ]), noPalette: true },
-        when: always,
-        run: (_c, a) => {
+      }),
+      verb("memory.remove", {
+        run: (c, a) => {
           record("memory.remove", a);
-          const id = a.id ?? "";
-          let at: number;
-          if (id) {
-            at = this.entries.findIndex((e) => e.file.replace(/\.md$/, "").toLowerCase() === id.toLowerCase());
-            if (at < 0) throw new CommandError("notfound", `there is no entry ${id} now; it was removed or its file renamed`);
-          } else at = this.find(a.entry ?? "");
-          const [gone] = this.entries.splice(at, 1);
+          const ref = (a.entry ?? "").trim();
+          const id = (a.id ?? "").trim();
+          if (ref !== "" && id !== "") throw new CommandError("invalid", "give the entry or --id, not both");
+          if (ref === "" && id === "") throw new CommandError("invalid", "give an entry's number, its text, or --id");
+          const by = this.caller(c);
+          const at = storeCall(() => {
+            if (!id) return this.find(ref);
+            const i = this.findId(id);
+            if (i < 0) throw new MemoryStoreError("notfound", `there is no entry ${id} now; it was removed or its file renamed`);
+            return i;
+          });
+          const removed = this.annotated().views[at];
+          this.entries.splice(at, 1);
           this.changed();
-          return `Forgot: "${gone?.text ?? ""}".`;
+          const text = removed?.text ?? "";
+          this.notify(by, `Forgot: ${text}`);
+          return Promise.resolve({ message: `Forgot: ${q(text)}.`, resultJson: goJSON({ removed }) });
         },
-      },
-      {
-        cmd: {
-          ...cmd("memory.clear", "Memory: Forget All Preferences", "Forget every remembered preference. New threads get none.", [], () => "Forget every remembered preference? New threads get none."),
-          confirmLabel: "Forget all",
-        },
-        when: always,
-        run: (_c, a) => {
+      }),
+      verb("memory.clear", {
+        run: (c, a) => {
           record("memory.clear", a);
+          this.caller(c);
           const n = this.entries.length;
-          if (n === 0) return "No preferences to forget.";
+          if (n === 0) return Promise.resolve({ message: "No preferences to forget.", resultJson: goJSON({ removed: 0 }) });
           this.entries = [];
           this.changed();
-          return `Forgot ${String(n)} preference${n === 1 ? "" : "s"}.`;
+          return Promise.resolve({ message: `Forgot ${String(n)} preference${n === 1 ? "" : "s"}.`, resultJson: goJSON({ removed: n }) });
         },
-      },
+      }),
     ];
   }
+}
+
+/** memoryApplies: what follows an added entry. */
+const APPLIES = "New threads will follow it; threads already open get it on their next message after a restart.";
+
+/** memoryErr: a bad entry or reference is an argument error, no match NotFound, a full memory the command's own failure. */
+function storeCall<T>(f: () => T): T {
+  try {
+    return f();
+  } catch (err) {
+    if (!(err instanceof MemoryStoreError)) throw err;
+    if (err.kind === "invalid") throw new CommandError("invalid", err.words);
+    if (err.kind === "notfound") throw new ConnectError(`not found: ${err.words}`, Code.NotFound);
+    throw new CommandError("unavailable", err.words, true);
+  }
+}
+
+/** leftOutWords: why threads do not get an entry. */
+function leftOutWords(reason: string): string {
+  if (reason === "too_long") return `longer than ${String(MAX_ENTRY_CHARS)} characters; remove it and say it shorter`;
+  if (reason === "entries") return `past the ${String(MAX_ENTRIES)}-entry limit`;
+  if (reason === "bytes") return "past the 4 KiB limit";
+  return reason;
+}
+
+/** formatMemory: memory.show's text, an entry threads do not get marked with why. */
+function formatMemory(views: EntryView[]): string {
+  if (views.length === 0) return 'No preferences remembered. Add one with: code-foundry memory add "<preference>"';
+  return views.map((v) => `${String(v.index)}. ${v.text}${v.left_out ? ` [not given to threads: ${leftOutWords(v.left_out)}]` : ""}`).join("\n");
+}
+
+/** truncateRunes: at most max characters, the cut marked with an ellipsis. */
+function truncateRunes(s: string, max: number): string {
+  const r = Array.from(s);
+  if (r.length <= max) return s;
+  return `${r.slice(0, max - 1).join("").trim()}…`;
 }

@@ -6,6 +6,7 @@
  * in the mock's HTML preview paints as it would against the daemon.
  */
 import { readFileSync } from "node:fs";
+import { goQuote } from "./invoke";
 
 export interface MockFrame {
   id: string;
@@ -28,6 +29,17 @@ const slotNames = Object.keys(defaults.dark.vars).sort();
  * rule a GUI change could break.
  */
 export function mockThemeProblem(f: MockFrame): string | null {
+  // Frame.Check's order: the id, the scheme, the count, each name and value, then the set.
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(f.id)) return `theme id ${goQuote(f.id)}: want lowercase letters, digits and dashes`;
+  if (f.scheme !== "dark" && f.scheme !== "light") return `unknown scheme ${goQuote(f.scheme)}`;
+  const names = Object.keys(f.vars).sort();
+  if (names.length === 0) return "no vars";
+  if (names.length > 512) return `${String(names.length)} vars; at most 512`;
+  for (const n of names) {
+    if (!/^--(cf|terminal|syn|sh)-[a-z0-9-]{1,64}$/.test(n)) return `var ${goQuote(n)}: want --cf-*, --terminal-*, --syn-* or --sh-*`;
+    const v = f.vars[n] ?? "";
+    if (!/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(v)) return `var ${n}: ${goQuote(v)} is not #rrggbb or #rrggbbaa`;
+  }
   const missing = slotNames.filter((n) => !(n in f.vars));
   const unknown = Object.keys(f.vars)
     .filter((n) => !slotNames.includes(n))

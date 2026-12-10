@@ -7,6 +7,7 @@
  */
 import { createHash } from "node:crypto";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { goQuote } from "./invoke";
 import { CommandError } from "./world";
 import type { MockSettings } from "./settings";
 import { MOCK_ATTACHMENT_PNG } from "./thread";
@@ -19,6 +20,11 @@ interface MockBackdrop {
   width: number;
   height: number;
   added: Date;
+}
+
+/** The store's checkName: a file directly in the folder, not hidden. */
+function checkName(name: string): void {
+  if (name === "" || /[/\\]/.test(name) || name.startsWith(".")) throw new CommandError("invalid", `invalid argument: ${goQuote(name)} is not a file name in the backdrops folder`);
 }
 
 export class MockBackdrops {
@@ -53,7 +59,8 @@ export class MockBackdrops {
   }
 
   remove(name: string): void {
-    if (!this.images.some((b) => b.name === name)) throw new CommandError("notfound", `not found: backdrop "${name}"`);
+    checkName(name);
+    if (!this.images.some((b) => b.name === name)) throw new CommandError("notfound", `not found: backdrop ${goQuote(name)}`);
     this.images = this.images.filter((b) => b.name !== name);
     if (this.settings.value("appearance.backdrop_file") !== name) return;
     const partial: Record<string, string> = { "appearance.backdrop_file": "" };
@@ -62,8 +69,8 @@ export class MockBackdrops {
   }
 
   read(name: string): { data: Uint8Array; mimeType: string } {
-    if (name.includes("/") || name.startsWith(".")) throw new CommandError("invalid", `invalid argument: "${name}" is not a file name in the backdrops folder`);
-    if (!this.images.some((b) => b.name === name)) throw new CommandError("notfound", `not found: backdrop "${name}"`);
+    checkName(name);
+    if (!this.images.some((b) => b.name === name)) throw new CommandError("notfound", `not found: backdrop ${goQuote(name)}`);
     return { data: new Uint8Array(MOCK_ATTACHMENT_PNG), mimeType: "image/png" };
   }
 }

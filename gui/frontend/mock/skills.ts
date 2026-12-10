@@ -18,7 +18,7 @@
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import {
   InstalledSkillState,
   SkillEntryState,
@@ -32,8 +32,11 @@ import {
   type SkillEntrySchema,
   type SkillEventSchema,
 } from "../src/gen/codefoundry/v1/skill_pb";
+import { type CommandEntry, verb } from "./command";
 import { CommandError } from "./errors";
+import { goJSON } from "./goJson";
 import type { InvokeOut } from "./gitops";
+import { table } from "./tabwriter";
 
 type EntryInit = MessageInitShape<typeof SkillEntrySchema>;
 type InstalledInit = MessageInitShape<typeof InstalledSkillSchema>;
@@ -225,6 +228,117 @@ export function searchEntries(entries: readonly Entry[], q: { text: string; tier
   return { hits: hits.slice(start, start + limit), total: hits.length };
 }
 
+/** time.Time's JSON (RFC 3339 with the fraction it has): UTC for a marketplace date, local for a read. */
+function goTime(t: Date, utc = false): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  const frac = t.getMilliseconds() ? `.${String(t.getMilliseconds()).padStart(3, "0").replace(/0+$/, "")}` : "";
+  if (utc) return `${t.toISOString().slice(0, 19)}${frac}Z`;
+  const off = -t.getTimezoneOffset();
+  const zone = off === 0 ? "Z" : `${off > 0 ? "+" : "-"}${p(Math.floor(Math.abs(off) / 60))}:${p(Math.abs(off) % 60)}`;
+  return `${String(t.getFullYear())}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}${frac}${zone}`;
+}
+
+/** skill.Installed.ID: a plugin's name@marketplace, a skill's name. */
+const installedId = (i: { kind: Kind; name: string; registry: string }) => (i.kind === "plugin" && i.registry ? `${i.name}@${i.registry}` : i.name);
+
+/** SkillEntryView: a marketplace entry with what is installed of it. */
+interface EntryView {
+  kind: Kind;
+  tier?: Tier;
+  name: string;
+  description?: string;
+  by?: string;
+  version?: string;
+  installed?: string;
+  update?: string;
+  skills?: string[];
+  [key: string]: unknown;
+}
+
+/** SkillBrowseView: skill.browse's JSON. */
+interface BrowseView {
+  total: number;
+  entries: EntryView[];
+  registries: RegistryView[];
+  error?: string;
+  refreshError?: string;
+}
+
+/** SkillRegistryView: a marketplace. */
+interface RegistryView {
+  name: string;
+  repo?: string;
+  source?: string;
+  dir: string;
+  owner?: string;
+  plugins: number;
+  skills: number;
+  shallow?: boolean;
+  readAt?: string;
+  error?: string;
+  issues?: string[];
+}
+
+const NO_MARKETPLACE = `Claude Code has no plugin marketplace; add your organization's with: claude plugin marketplace add <owner>/<repo> (for example the ${SKILL_MARKETPLACE} repository)`;
+
+const plural = (n: number, word: string) => (n === 1 ? `1 ${word}` : `${String(n)} ${word}s`);
+
+function truncateRunes(s: string, max: number): string {
+  const r = Array.from(s);
+  return r.length <= max ? s : `${r.slice(0, max - 1).join("").trim()}…`;
+}
+
+/** formatSkillBrowse: the hits as a table, the paging line, a failed refresh, the marketplaces. */
+function formatSkillBrowse(v: BrowseView): string {
+  if (v.registries.length === 0) return v.error ? `${NO_MARKETPLACE}\nerror: ${v.error}` : NO_MARKETPLACE;
+  let out: string;
+  if (v.entries.length === 0) out = "nothing matches\n";
+  else {
+    const rows = [["NAME", "KIND", "TIER", "VERSION", "INSTALLED", "BY", "DESCRIPTION"]];
+    for (const e of v.entries) {
+      const inst = (e.installed || "-") + (e.update ? " (update)" : "");
+      const kind = e.kind + (e.skills?.length ? ` (${plural(e.skills.length, "skill")})` : "");
+      rows.push([e.name, kind, e.tier || "-", e.version || "-", inst, e.by || "-", truncateRunes(e.description ?? "", 60)]);
+    }
+    out = `${table(rows)
+      .split("\n")
+      .map((l) => l.trimEnd())
+      .join("\n")}\n`;
+    if (v.total > v.entries.length) out += `${String(v.entries.length)} of ${String(v.total)} shown (--limit or --offset shows more)\n`;
+  }
+  if (v.refreshError) out += `refresh failed: ${v.refreshError}\n`;
+  out += formatRegistries(v.registries, v.error ?? "");
+  return out.replace(/\n+$/, "");
+}
+
+/** formatRegistries: one line per marketplace with its errors and issues. */
+function formatRegistries(registries: RegistryView[], error: string): string {
+  if (registries.length === 0) return NO_MARKETPLACE;
+  let out = "";
+  for (const r of registries) {
+    out += `marketplace ${r.name}`;
+    if (r.repo) out += ` (${r.repo})`;
+    out += `: ${String(r.plugins)} plugin(s), ${String(r.skills)} skill(s)`;
+    if (r.readAt) {
+      const t = new Date(r.readAt);
+      const p = (n: number) => String(n).padStart(2, "0");
+      out += `, read ${String(t.getFullYear())}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`;
+    }
+    out += "\n";
+    if (r.error) out += `  error: ${r.error}\n`;
+    for (const is of r.issues ?? []) out += `  issue: ${is}\n`;
+  }
+  if (error) out += `error: ${error}\n`;
+  return out.replace(/\n+$/, "");
+}
+
+/** formatSkillUpdates: skill.update --check's table. */
+function formatSkillUpdates(l: { kind: Kind; name: string; registry?: string; version?: string; update: string }[]): string {
+  if (l.length === 0) return "every plugin and skill is up to date";
+  const rows = [["NAME", "KIND", "INSTALLED", "AVAILABLE", "MARKETPLACE"], ...l.map((v) => [v.name, v.kind, v.version || "-", v.update, v.registry ?? ""])];
+  return `${table(rows)}\ninstall with: code-foundry skill update [<name>]`;
+}
+
 export interface SkillDeps {
   publish: (ev: SkillEventInit) => void;
   /**
@@ -233,22 +347,6 @@ export interface SkillDeps {
    * no thread or project. The World reports its exit with setupExited.
    */
   startSetup: (ctx: UiContext | undefined, name: string, dir: string, script: string) => { id: string; cwd: string; labels: Record<string, string> } | null;
-}
-
-interface ArgDef {
-  name: string;
-  type: ArgType;
-  required: boolean;
-  description: string;
-  enumValues?: string[];
-  defaultValue?: string;
-}
-
-/** A command as World's registry takes it. */
-export interface SkillCommand {
-  cmd: { name: string; title: string; category: string; description: string; keybindings: string[]; noPalette?: boolean; args: ArgDef[]; confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string; confirmLabel?: string };
-  when: (ctx: UiContext | undefined) => boolean;
-  run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
 }
 
 export class MockSkills {
@@ -457,7 +555,7 @@ export class MockSkills {
     for (let n = 0; n < steps; n++) {
       await new Promise((r) => setTimeout(r, STEP_MS));
       const fail = this.failures.get(cmd);
-      if (fail) throw new CommandError("unavailable", fail);
+      if (fail) throw new CommandError("unavailable", fail, true);
     }
   }
 
@@ -480,44 +578,63 @@ export class MockSkills {
     return `\nit has a setup script (${e.setupScript.slice(e.path.length + 1)}); run it in a terminal with: code-foundry skill setup ${i.name}`;
   }
 
-  commands(): SkillCommand[] {
-    const always = () => true;
-    const nameArg: ArgDef = { name: "name", type: ArgType.STRING, required: true, description: "The plugin or skill's name (code-foundry skill browse); <name>@<marketplace> names a plugin" };
-    const kindArg: ArgDef = { name: "kind", type: ArgType.ENUM, required: false, description: "plugin or skill, when a plugin and a skill share the name", enumValues: ["plugin", "skill"] };
-    const cmd = (name: string, title: string, description: string, args: ArgDef[], confirm?: SkillCommand["cmd"]["confirm"], noPalette = true): SkillCommand["cmd"] => ({
-      name,
-      title,
-      category: "Skill",
-      description,
-      keybindings: [],
-      args,
-      ...(confirm ? { confirm } : {}),
-      ...(noPalette ? { noPalette } : {}),
+  /** SkillRegistryView of each marketplace, and the list's error (browseView). */
+  private registryViews(): { registries: RegistryView[]; error: string } {
+    const registries = (this.registries().registries ?? []).map((r) => ({
+      name: r.name ?? "",
+      ...(r.repo ? { repo: r.repo } : {}),
+      ...(r.source ? { source: r.source } : {}),
+      dir: r.dir ?? "",
+      ...(r.owner ? { owner: r.owner } : {}),
+      plugins: r.plugins ?? 0,
+      skills: r.skills ?? 0,
+      ...(r.shallow ? { shallow: true } : {}),
+      readAt: goTime(this.readAt),
+      ...(r.error ? { error: r.error } : {}),
+      ...(r.issues?.length ? { issues: r.issues } : {}),
+    }));
+    return { registries, error: this.listError };
+  }
+
+  /** browseView: one page of hits with what is installed of each, the marketplaces, errors. */
+  private browseView(hits: Entry[], total: number, refreshError: string): BrowseView {
+    const entries = hits.map((e): EntryView => {
+      const i = this.instOf(e);
+      const update = i ? this.offer(i) : "";
+      return {
+        kind: e.kind,
+        tier: e.tier,
+        name: e.name,
+        ...(e.description ? { description: e.description } : {}),
+        ...(e.by ? { by: e.by } : {}),
+        ...(e.version ? { version: e.version } : {}),
+        ...(e.declaredVersion ? { declaredVersion: e.declaredVersion } : {}),
+        lastUpdated: goTime(e.lastUpdated, true),
+        registry: SKILL_MARKETPLACE,
+        ...(e.path ? { path: e.path } : {}),
+        ...(e.keywords.length ? { keywords: e.keywords } : {}),
+        ...(e.skills.length ? { skills: e.skills } : {}),
+        ...(e.setupScript ? { setupScript: e.setupScript } : {}),
+        ...(i ? { installed: i.enabled ? "enabled" : "disabled", ...(i.version ? { installedVersion: i.version } : {}) } : {}),
+        ...(update ? { update } : {}),
+      };
     });
+    const { registries, error } = this.registryViews();
+    return { total, entries, registries, ...(error ? { error } : {}), ...(refreshError ? { refreshError } : {}) };
+  }
+
+  commands(): CommandEntry[] {
     return [
-      {
-        cmd: cmd("skill.browse", "Browse Skills", "Search the plugins and skills of the marketplaces Claude Code has.", [
-          { name: "query", type: ArgType.STRING, required: false, description: "Words that must all match (case-insensitive)" },
-          { name: "tier", type: ArgType.ENUM, required: false, description: "Only this tier", enumValues: ["enterprise", "community"] },
-          { name: "kind", type: ArgType.ENUM, required: false, description: "Only plugins or only skills", enumValues: ["plugin", "skill"] },
-          { name: "limit", type: ArgType.INT, required: false, description: "At most this many (up to 500)", defaultValue: "50" },
-          { name: "offset", type: ArgType.INT, required: false, description: "Skip this many matches: the next page", defaultValue: "0" },
-          { name: "refresh", type: ArgType.BOOL, required: false, description: "Update the marketplaces first" },
-        ]),
-        when: always,
+      verb("skill.browse", {
         run: (_c, a) => {
           this.record("skill.browse", a, ["query", "tier", "kind", "limit", "offset", "refresh"]);
-          if (a.refresh === "true") this.refreshNow();
-          if (this.noRegistries) return `Claude Code has no plugin marketplace; add your organization's with: claude plugin marketplace add <owner>/<repo> (for example the ${SKILL_MARKETPLACE} repository)`;
+          const refreshError = a.refresh === "true" ? this.refreshNow() : "";
           const { hits, total } = searchEntries(this.catalogue(), { text: a.query ?? "", tier: (a.tier ?? "") as Tier | "", kind: (a.kind ?? "") as Kind | "", limit: Number(a.limit ?? 50), offset: Number(a.offset ?? 0) });
-          const lines = hits.map((e) => `${e.name}  ${e.kind}  ${e.tier}  ${e.version}`);
-          if (total > hits.length) lines.push(`${String(hits.length)} of ${String(total)} shown (--limit or --offset shows more)`);
-          return Promise.resolve({ message: lines.join("\n") || "nothing matches", resultJson: JSON.stringify({ total, entries: hits.map((e) => ({ kind: e.kind, name: e.name })) }) });
+          const v = this.browseView(hits, total, refreshError);
+          return Promise.resolve({ message: formatSkillBrowse(v), resultJson: goJSON(v) });
         },
-      },
-      {
-        cmd: cmd("skill.install", "Install Skill", "Install a marketplace plugin or copy a skill into ~/.claude/skills/<name>.", [nameArg, kindArg]),
-        when: always,
+      }),
+      verb("skill.install", {
         run: async (_c, a) => {
           this.record("skill.install", a, ["name", "kind"]);
           const e = this.entry(a.name ?? "", a.kind ?? "");
@@ -531,31 +648,20 @@ export class MockSkills {
           this.bump();
           return { message: `installed ${this.what(i)} ${i.version} from ${SKILL_MARKETPLACE}${i.kind === "skill" ? ` (${this.dirOf(i)})` : ""}${this.setupLine(i)}`, resultJson: this.change("install", i, { needsSetup: !i.setupDone }) };
         },
-      },
-      {
-        cmd: cmd("skill.enable", "Enable Skill", "Enable an installed marketplace plugin, or move a disabled skill back into ~/.claude/skills.", [nameArg, kindArg]),
-        when: always,
-        run: async (_c, a) => this.toggle("skill.enable", a, true),
-      },
-      {
-        cmd: cmd("skill.disable", "Disable Skill", `Disable an installed marketplace plugin, or move a skill out of ~/.claude/skills. ${RESTART_WARNING}`, [nameArg, kindArg], (_c, a) => `Disable ${a.name ?? ""}? ${RESTART_WARNING}`),
-        when: always,
-        run: async (_c, a) => this.toggle("skill.disable", a, false),
-      },
-      {
-        cmd: cmd("skill.update", "Update Skills", "Update a plugin or a skill, or every one with an update; --check only lists them.", [
-          { ...nameArg, required: false, description: "The plugin or skill (default: every one with an update)" },
-          kindArg,
-          { name: "check", type: ArgType.BOOL, required: false, description: "Only list the updates" },
-        ], undefined, false),
-        when: always,
+      }),
+      verb("skill.enable", { run: async (_c, a) => this.toggle("skill.enable", a, true) }),
+      verb("skill.disable", { run: async (_c, a) => this.toggle("skill.disable", a, false) }),
+      verb("skill.update", {
         run: async (_c, a) => {
           this.record("skill.update", a, ["name", "kind", "check"]);
-          const targets = a.name ? [this.inst(a.name, a.kind ?? "")] : [...this.installed.values()].filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind));
           if (a.check === "true") {
-            const offered = targets.filter((i) => this.offer(i) !== "");
-            return { message: offered.map((i) => `${i.name}  ${i.kind}  ${i.version}  ${this.offer(i)}`).join("\n") || "every plugin and skill is up to date", resultJson: "[]" };
+            const sorted = [...this.installed.values()].sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()) || x.kind.localeCompare(y.kind));
+            const views = sorted
+              .filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind) && (!a.name || i.name === a.name || installedId(i) === a.name))
+              .map((i) => ({ kind: i.kind, name: i.name, ...(i.registry ? { registry: i.registry } : {}), ...(i.version ? { version: i.version } : {}), update: this.offer(i), enabled: i.enabled }));
+            return { message: formatSkillUpdates(views), resultJson: goJSON(views) };
           }
+          const targets = a.name ? [this.inst(a.name, a.kind ?? "")] : [...this.installed.values()].filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind));
           const changes: string[] = [];
           const lines: string[] = [];
           for (const i of targets) {
@@ -585,10 +691,8 @@ export class MockSkills {
           if (changes.length > 0) this.bump();
           return { message: lines.join("\n") || "every plugin and skill is up to date", resultJson: `[${changes.join(",")}]` };
         },
-      },
-      {
-        cmd: cmd("skill.uninstall", "Uninstall Skill", `Uninstall a marketplace plugin or delete a skill Code Foundry installed. ${RESTART_WARNING}`, [nameArg, kindArg], (_c, a) => `Uninstall ${a.name ?? ""}? ${RESTART_WARNING}`),
-        when: always,
+      }),
+      verb("skill.uninstall", {
         run: async (_c, a) => {
           this.record("skill.uninstall", a, ["name", "kind"]);
           const i = this.inst(a.name ?? "", a.kind ?? "");
@@ -598,16 +702,13 @@ export class MockSkills {
           this.bump();
           return { message: `uninstalled ${this.what(i)}`, resultJson: this.change("uninstall", i) };
         },
-      },
-      {
-        cmd: cmd(
-          "skill.remove",
-          "Remove Local Skill",
-          `Delete a local skill: a directory in ~/.claude/skills Code Foundry did not install. ${RESTART_WARNING}`,
-          [{ name: "name", type: ArgType.STRING, required: true, description: "The local skill's directory name" }],
-          (_c, a) => `Remove the local skill ${a.name ?? ""}? This deletes ${SKILLS_DIR}/${a.name ?? ""}. ${RESTART_WARNING}`,
-        ),
-        when: always,
+      }),
+      verb("skill.remove", {
+        // DynamicConfirm: the local skill's directory, when there is one; else the template.
+        confirm: (_c, a) => {
+          const i = this.installed.get(instKey("skill", a.name ?? ""));
+          return i && !i.registry ? `Remove the local skill ${i.name}? This deletes ${this.dirOf(i)}. ${RESTART_WARNING}` : "";
+        },
         run: async (_c, a) => {
           this.record("skill.remove", a, ["name"]);
           const i = this.installed.get(instKey("skill", a.name ?? ""));
@@ -618,12 +719,8 @@ export class MockSkills {
           this.bump();
           return { message: `removed local skill ${i.name}`, resultJson: this.change("remove", i) };
         },
-      },
-      {
-        cmd: cmd("skill.setup", "Run Skill Setup", "Run a skill's setup script in a terminal tab of the active thread or worktree.", [
-          { name: "name", type: ArgType.STRING, required: true, description: "The skill's name" },
-        ]),
-        when: always,
+      }),
+      verb("skill.setup", {
         run: async (ctx, a) => {
           this.record("skill.setup", a, ["name"]);
           if (!ctx?.activeThreadId && !ctx?.activeWorktreePath && !ctx?.activeProjectId) throw new CommandError("invalid", "select a thread or project first");
@@ -637,23 +734,20 @@ export class MockSkills {
           if (!t) throw new CommandError("invalid", "select a thread or project first");
           return { message: `running ${i.name}'s setup (${script}) in terminal ${t.id}`, resultJson: JSON.stringify(t) };
         },
-      },
-      {
-        cmd: cmd("skill.refresh", "Refresh Skill Marketplaces", "Update every marketplace Claude Code has and read them again. It also runs every hour.", [], undefined, false),
-        when: always,
+      }),
+      verb("skill.refresh", {
         run: async (_c, a) => {
           this.record("skill.refresh", a, []);
-          if (this.noRegistries) {
-            this.bump();
-            return { message: `Claude Code has no plugin marketplace; add your organization's with: claude plugin marketplace add <owner>/<repo> (for example the ${SKILL_MARKETPLACE} repository)`, resultJson: "[]" };
-          }
-          await new Promise((r) => setTimeout(r, STEP_MS * 3));
+          if (!this.noRegistries) await new Promise((r) => setTimeout(r, STEP_MS * 3));
           const err = this.refreshNow();
-          const n = this.registries().registries?.[0];
-          const line = `marketplace ${SKILL_MARKETPLACE} (${SKILL_MARKETPLACE_REPO}): ${String(n?.plugins ?? 0)} plugin(s), ${String(n?.skills ?? 0)} skill(s)`;
-          return { message: err ? `${line}\n  error: ${err}` : line, resultJson: JSON.stringify([{ name: SKILL_MARKETPLACE, repo: SKILL_MARKETPLACE_REPO, error: err }]) };
+          const { registries, error } = this.registryViews();
+          // A refresh that failed with no marketplace to show is the command's own failure.
+          if (err && registries.length === 0) throw new CommandError("unavailable", err, true);
+          let msg = formatRegistries(registries, error);
+          if (err) msg += `\nerror: ${err}`;
+          return { message: msg, resultJson: goJSON(registries) };
         },
-      },
+      }),
     ];
   }
 
