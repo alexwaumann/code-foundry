@@ -189,7 +189,7 @@ type PlainSetup = Exclude<SetupInit, { $typeName: string }>;
 type PlainStep = Exclude<StepInit, { $typeName: string }>;
 
 /** A step Create plans (setup_run.go setupSteps): pending until the run reaches it. */
-export type PlannedStep = Pick<PlainStep, "kind" | "projectId" | "projectName" | "ref">;
+export type PlannedStep = Pick<PlainStep, "kind" | "projectId" | "projectName" | "ref" | "branch">;
 
 /** Thread.setup as Create commits it (beginSetup): running, every planned step pending, the start step last. */
 export function setupPlanned(startedAt: Date, plan: readonly PlannedStep[], background: boolean): SetupInit {
@@ -236,6 +236,26 @@ export function setupFailed(setup: SetupInit, why: string, ended = true): SetupI
   const first = steps.some((st) => st.status === FAILED) ? undefined : steps.find((st) => st.status === PENDING);
   if (first) Object.assign(first, { error: why, status: FAILED, startedAt: now, endedAt: now });
   return ended ? { ...plain, steps, phase: ThreadSetupPhase.FAILED, endedAt: now, error: why } : { ...plain, steps };
+}
+
+/** SetupStep.reset: pending again, with what the plan said and nothing of the run. */
+function resetStep(st: PlainStep): PlainStep {
+  return { kind: st.kind, projectId: st.projectId, projectName: st.projectName, ref: st.ref, branch: st.branch, status: PENDING };
+}
+
+/** Setup.cancelled: the steps under way (or failed) go back to pending; it ends with no error. */
+export function setupCancelled(setup: SetupInit): SetupInit {
+  const plain = setup as PlainSetup;
+  const steps = ((plain.steps ?? []) as PlainStep[]).map((st) => (st.status === RUNNING || st.status === FAILED ? resetStep(st) : { ...st }));
+  return { ...plain, steps, phase: ThreadSetupPhase.CANCELLED, endedAt: timestampFromDate(new Date()), error: "" };
+}
+
+/** Setup.retried: running again from now, in the background; after a failure it goes on at the failed step, after a cancel from the start. */
+export function setupRetried(setup: SetupInit): SetupInit {
+  const plain = setup as PlainSetup;
+  const fromStart = plain.phase === ThreadSetupPhase.CANCELLED;
+  const steps = ((plain.steps ?? []) as PlainStep[]).map((st) => (fromStart || st.status === FAILED || st.status === RUNNING ? resetStep(st) : { ...st }));
+  return { ...plain, steps, phase: ThreadSetupPhase.RUNNING, startedAt: timestampFromDate(new Date()), endedAt: undefined, error: "", background: true };
 }
 
 /** The script of a state; POST /__mock/thread/setup's refusal otherwise. */

@@ -1119,8 +1119,7 @@ export const commands: AreaCommands = (w) => {
           if (d && !d.startsWith("/") && !d.startsWith("~")) throw B.argError(`path "${d}" must be absolute`);
         }
         B.cleanSeed(a["system-prompt"] ?? "", [], a.prefix ?? "");
-        const { s, stopped } = B.reseed(w, a.id ?? "", a.prefix ?? "");
-        const t = msg(w, s);
+        const { stopped, t } = B.reseed(w, a.id ?? "", a.prefix ?? "");
         let m = `reseeded thread ${threadLabel(t)} (epoch ${String(t.epoch)}); `;
         if (stopped) m += "stopped Claude; the next message starts the new session";
         else if (t.reseedPending) m += "Claude stops when its turn ends; the next message starts the new session";
@@ -1149,7 +1148,7 @@ function checkMove(w: World, s: MockThread): void {
 /** claimMove's refusals (move.go), once the target resolved. */
 function refuseMove(s: MockThread): void {
   if (s.state === ThreadState.CLOSING) throw B.precondition(`thread ${s.id} is stopping; try again in a moment`);
-  if (s.state === ThreadState.STARTING) throw B.precondition(`thread ${s.id} is starting; try again in a moment`);
+  if (B.reserved(s)) throw B.precondition(`thread ${s.id} is starting; try again in a moment`);
 }
 
 /** World.moveThread's refusals with the store's prefix. */
@@ -1333,8 +1332,8 @@ export const threadService: AreaService<typeof ThreadService> = (w) => ({
     }),
   discardSetup: (req) =>
     guard(() => {
-      const d = JSON.parse(B.discardSetup(w, req.id).json) as { draftJson: string; error: string; first: { text: string; composerText: string; attachments: string[] } | null; queued: { text: string; composerText: string; attachments: string[] }[]; keptWorktrees: string[] };
-      return { draftJson: d.draftJson, error: d.error, ...(d.first ? { first: d.first } : {}), queued: d.queued, keptWorktrees: d.keptWorktrees };
+      const d = JSON.parse(B.discardSetup(w, req.id).json) as { draftJson?: string; error?: string; first?: { text: string; composerText?: string; attachments?: string[] }; queued?: { text: string; composerText?: string; attachments?: string[] }[]; keptWorktrees?: string[] };
+      return { draftJson: d.draftJson ?? "", error: d.error ?? "", ...(d.first ? { first: d.first } : {}), queued: d.queued ?? [], keptWorktrees: d.keptWorktrees ?? [] };
     }),
   addProject: (req) => guard(() => ({ thread: w.threadMsg(B.addProject(w, req.id, req.project)) })),
   removeProject: (req) => guard(() => ({ thread: w.threadMsg(B.removeProject(w, req.id, req.project)) })),
@@ -1351,7 +1350,7 @@ export const threadService: AreaService<typeof ThreadService> = (w) => ({
     guard(() => {
       B.cleanSeed(req.systemPromptAppend, req.addDirs, req.prefix);
       const r = B.reseed(w, req.id, req.prefix);
-      return { thread: w.threadMsg(r.s), stopped: r.stopped };
+      return { thread: r.t, stopped: r.stopped };
     }),
   restart: (req) =>
     guard(() => {

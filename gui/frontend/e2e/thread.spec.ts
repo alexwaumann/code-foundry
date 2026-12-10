@@ -603,6 +603,8 @@ test("only the visible thread holds a Watch; a page holds none", async ({ page }
 
 test("a fork shows its parent's conversation, ended by a Forked from note", async ({ page }) => {
   await openThread(page, "idle");
+  // Claude answers a fork's handshake in milliseconds, as the daemon's does: a slow one, to see it starting.
+  await mockPost("thread-new?start=1500");
   const parentHeaders = await headers(page).count();
   await page.keyboard.press("Meta+k");
   await page.keyboard.type("Fork Thread");

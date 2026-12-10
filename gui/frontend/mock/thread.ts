@@ -146,6 +146,8 @@ export interface ThreadWorld {
   contextTokensOf(id: string): number;
   /** Claude is starting for the thread (STARTING). */
   isStarting(id: string): boolean;
+  /** Resolves once the thread's start is over (connected, stopped, or set up meanwhile). */
+  untilStarted(id: string): Promise<void>;
   /** A compaction ended: the context is `tokens`. */
   recordCompaction(id: string, tokens: number): void;
   /** The thread's subagent runs changed: its thread's running counts follow (mock/agents.ts). */
@@ -1131,6 +1133,18 @@ export class MockThreadLogs {
     this.world.worktreeOf(id);
     const f = this.world.facts(id);
     if (f?.settingUp) throw new CommandError("unavailable", setupRefusal(id, f, "given an effort change"));
+    if (this.world.isStarting(id)) {
+      // A starting process is live: the change waits (EffortPending) and maybeRestart applies it
+      // once the handshake is done.
+      const l = this.log(id);
+      l.runningEffort ||= f?.effort ?? "";
+      const pending = effort !== l.runningEffort;
+      this.world.setEffort(id, effort, pending);
+      if (pending) void this.world.untilStarted(id).then(() => {
+        if (this.world.isConnected(id) && this.world.facts(id)?.effort === effort) this.setEffort(id, effort);
+      });
+      return "restart";
+    }
     if (!this.world.isConnected(id)) {
       this.world.setEffort(id, effort, false);
       return "next-message";
