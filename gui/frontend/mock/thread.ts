@@ -288,7 +288,7 @@ const MAX_MESSAGE_MEDIA = 24 << 20;
 /** denyMessage (project.go): Claude Code's own rejection, with the user's reason when there is one. */
 function denyMessage(reason: string): string {
   const reject = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
-  const why = reason.trim();
+  const why = trimSpace(reason);
   return why ? `${reject} To tell you how to proceed, the user said:\n${why}` : `${reject} STOP what you are doing and wait for the user to tell you how to proceed.`;
 }
 
@@ -301,10 +301,10 @@ export function reportCoversTurn(report: { status: ThreadReportStatus; at: Date 
 }
 
 export function oneLine(s: string, max: number): string {
-  const t = s.split(/\s+/).filter(Boolean).join(" ");
+  const t = fields(s).join(" ");
   const r = Array.from(t);
   if (r.length <= max) return t;
-  return `${r.slice(0, max - 1).join("").trim()}…`;
+  return `${trimSpace(r.slice(0, max - 1).join(""))}…`;
 }
 
 interface Log {
@@ -389,6 +389,7 @@ func TestFingerprintStableWithoutChanges(t *testing.T) {
 	}
 }
 `;
+import { fields, trimSpace } from "./goStrings";
 const MULTI = {
   questions: [
     {
@@ -1042,8 +1043,8 @@ export class MockThreadLogs {
     );
     this.world.recordResult(id, model);
     if (!opts.interrupted) {
-      const said = l.items.slice(lastEnd + 1).findLast((x) => !x.parentToolUseId && x.payload?.case === "assistantText" && (x.payload.value.text ?? "").trim() !== "");
-      this.world.turnReport(id, started, said?.payload?.case === "assistantText" ? (said.payload.value.text ?? "").trim() : "");
+      const said = l.items.slice(lastEnd + 1).findLast((x) => !x.parentToolUseId && x.payload?.case === "assistantText" && trimSpace(x.payload.value.text ?? "") !== "");
+      this.world.turnReport(id, started, said?.payload?.case === "assistantText" ? trimSpace(said.payload.value.text ?? "") : "");
     }
     this.endTurnStatus(id, opts.interrupted ? null : "");
     if (l.pendingEffort) {
@@ -1290,7 +1291,7 @@ export class MockThreadLogs {
     const deny = decision === "deny";
     if (isQuestion && !deny) {
       const qs = (JSON.parse(r.inputJson ?? "{}") as { questions?: { question: string }[] }).questions ?? [];
-      const missing = qs.find((q) => !(answers[q.question] ?? "").trim());
+      const missing = qs.find((q) => !trimSpace(answers[q.question] ?? ""));
       if (missing) throw new CommandError("invalid", `invalid argument: no answer for question ${goQuote(missing.question)}`);
     }
     if (r.passedUp) return this.answerPassUp(id, p, req, decision, answers, message);
@@ -2053,7 +2054,7 @@ export class MockThreadLogs {
     const at = fileAt(abs);
     if (at === undefined) throw new CommandError("notfound", `no file at ${abs}`);
     if (at === "dir") throw new CommandError("invalid", `invalid argument: ${abs} is a directory, not a file: show a page in it by its own path`);
-    const t = title.trim();
+    const t = trimSpace(title);
     const l = this.log(id);
     const absOf = (it: ItemInit): string => {
       const v = it.payload?.case === "html" ? it.payload.value : undefined;
@@ -2117,7 +2118,7 @@ export class MockThreadLogs {
    */
   send(id: string, text: string, attachments: string[], composerText = "", opts: SendOpts = {}): ItemInit {
     const origin = opts.origin ?? MessageOrigin.USER;
-    const by = (opts.by ?? "").trim();
+    const by = trimSpace(opts.by ?? "");
     let reply = opts.reply ?? "";
     // replies.go checkReply.
     if (reply !== "" && reply !== "wanted" && reply !== "none") throw new CommandError("invalid", `invalid argument: reply ${goQuote(reply)} (want wanted or none)`);
@@ -2153,10 +2154,10 @@ export class MockThreadLogs {
       if (!/\.pdf$/i.test(p) || pages <= 10) inline += size;
     }
     if (inline > MAX_MESSAGE_MEDIA) throw new CommandError("invalid", `invalid argument: the attachments sent with one message total ${String(inline)} bytes; the limit is ${String(MAX_MESSAGE_MEDIA >> 20)} MiB`);
-    if (text.trim() === "" && attachments.length === 0) throw new CommandError("invalid", "invalid argument: the message is empty");
+    if (trimSpace(text) === "" && attachments.length === 0) throw new CommandError("invalid", "invalid argument: the message is empty");
     if (text.includes("\0")) throw new CommandError("invalid", "invalid argument: message contains a NUL byte");
     const l = this.log(id);
-    const value: Extract<NonNullable<ItemInit["payload"]>, { case: "userMessage" }>["value"] = { text: text.trim(), attachments, composerText: composerText.trim(), origin };
+    const value: Extract<NonNullable<ItemInit["payload"]>, { case: "userMessage" }>["value"] = { text: trimSpace(text), attachments, composerText: trimSpace(composerText), origin };
     if (by) value.sentByThreadId = by;
     if (opts.wake && origin === MessageOrigin.WAKE) [value.wakeTitle, value.wakeJson] = [opts.wake.title, opts.wake.json];
     if (fromThread) {
@@ -2169,7 +2170,7 @@ export class MockThreadLogs {
     }
     const seed = opts.compact ? "" : this.world.takeSeedPrefix(id);
     if (seed) value.seedPrefix = seed;
-    if (origin === MessageOrigin.USER && !l.items.some((x) => x.payload?.case === "userMessage")) this.world.nameFromFirstMessage(id, composerText.trim(), text.trim());
+    if (origin === MessageOrigin.USER && !l.items.some((x) => x.payload?.case === "userMessage")) this.world.nameFromFirstMessage(id, trimSpace(composerText), trimSpace(text));
     const held = this.world.heldBySetup(id, { text, attachments, composerText });
     // A timer's wake starting (or joining) a turn: its end needs attention (waiting_reminder.go).
     const timer = origin === MessageOrigin.WAKE && isTimerWake(opts.wake?.json ?? "");

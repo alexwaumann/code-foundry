@@ -20,6 +20,7 @@ import { ThreadSubscriptionCondition as C } from "../../../src/gen/codefoundry/v
 import { CommandError } from "../../errors";
 import type { WakeChecks, WakePR, WakePRChange } from "../../wakeText";
 import type { World } from "../../world";
+import { trimSpace } from "../../goStrings";
 
 type PrInit = MessageInitShape<typeof PullRequestSchema>;
 type ChangeInit = MessageInitShape<typeof PullRequestChangeSchema>;
@@ -194,7 +195,7 @@ export function prStatusWords(p: WakePR): string {
 }
 
 /** prTargetName: "owner/name#12 Title". */
-export const prTargetName = (p: WakePR) => `${p.slug}#${String(p.number)} ${p.title}`.trim();
+export const prTargetName = (p: WakePR) => trimSpace(`${p.slug}#${String(p.number)} ${p.title}`);
 
 /** threadWarning: a stopped thread reaches a condition only after someone sends it a message. */
 export function threadWarning(cond: string, id: string, disconnected: boolean): string {

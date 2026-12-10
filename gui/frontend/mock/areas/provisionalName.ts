@@ -1,3 +1,4 @@
+import { trimSpace } from "../goStrings";
 /**
  * A new thread's provisional name, cut from its first message at once (the daemon's
  * internal/store/thread/provisional.go): the first line with a letter or digit, its
@@ -15,8 +16,6 @@ const LINE_MARKER = /^(?:#{1,6}|[0-9]+[.)]) /;
 
 /** unicode.IsSpace's runes (strings.Fields): JS's \s also takes U+FEFF, which Go keeps. */
 const SPACES = /\p{White_Space}+/u;
-/** strings.TrimSpace: JS's trim also takes U+FEFF. */
-export const trimSpace = (s: string) => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
 
 const isLetterOrNumber = (s: string) => /[\p{L}\p{N}]/u.test(s);
 

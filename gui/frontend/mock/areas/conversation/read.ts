@@ -17,6 +17,7 @@ import { listItems, searchThreads } from "../../search";
 import type { World } from "../../world";
 import { formatThreadItems, goTable, plural, type ItemInit } from "./format";
 import { orRemoved, plainResult, result } from "./rpc";
+import { fields, trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
@@ -25,12 +26,12 @@ const SCOPES: Record<string, PromptScope> = { thread: PromptScope.THREAD, projec
 const INCLUDES: [string, SearchInclude][] = [["children", SearchInclude.CHILDREN], ["subagents", SearchInclude.SUBAGENTS], ["owned", SearchInclude.OWNED]];
 const SPEAKERS: Partial<Record<SearchSpeaker, string>> = { [SearchSpeaker.USER]: "you", [SearchSpeaker.ASSISTANT]: "claude", [SearchSpeaker.QUESTION]: "question" };
 
-const splitList = (v: string | undefined) => (v ?? "").split(",").map((p) => p.trim()).filter(Boolean);
-const oneLineText = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
+const splitList = (v: string | undefined) => (v ?? "").split(",").map((p) => trimSpace(p)).filter(Boolean);
+const oneLineText = (s: string) => fields(s).join(" ");
 
 function truncateRunes(s: string, max: number): string {
   const r = Array.from(s);
-  return r.length <= max ? s : `${r.slice(0, max - 1).join("").trim()}…`;
+  return r.length <= max ? s : `${trimSpace(r.slice(0, max - 1).join(""))}…`;
 }
 
 function intArg(a: Record<string, string>, name: string, def: number): number {
@@ -52,7 +53,7 @@ function age(t: unknown, now = Date.now()): string {
 }
 
 const firstLine = (s: string | undefined) => {
-  const line = (s ?? "").trim().split("\n")[0] ?? "";
+  const line = trimSpace(s ?? "").split("\n")[0] ?? "";
   const r = Array.from(line);
   return r.length > 100 ? `${r.slice(0, 100).join("")}…` : line;
 };
@@ -91,7 +92,7 @@ export function readCommands(world: World): CommandEntry[] {
       run: (_ctx, a) => {
         const limit = intArg(a, "limit", 50);
         if (limit < 1 || limit > 500) throw new CommandError("invalid", `limit must be 1 to 500, not ${String(limit)}`);
-        const id = (a.thread ?? "").trim();
+        const id = trimSpace(a.thread ?? "");
         const projects = splitList(a.project);
         let scope = a.scope ?? "";
         if (scope === "" && projects.length > 0) scope = "project";
@@ -119,7 +120,7 @@ export function readCommands(world: World): CommandEntry[] {
         if (limit < 1 || limit > 500) throw new CommandError("invalid", `limit must be 1 to 500, not ${String(limit)}`);
         if (per < 1) throw new CommandError("invalid", `per-thread must be 1 or more, not ${String(per)}`);
         const query = a.query ?? "";
-        if (query.replaceAll('"', "").trim() === "") throw new CommandError("invalid", "query must have a word");
+        if (trimSpace(query.replaceAll('"', "")) === "") throw new CommandError("invalid", "query must have a word");
         const include: SearchInclude[] = [];
         const names = a.all === "true" ? INCLUDES.map(([n]) => n) : splitList(a.include);
         for (const n of names) {

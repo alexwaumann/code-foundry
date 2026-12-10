@@ -17,6 +17,7 @@ import { formatGoDuration, waitLimitOf } from "./messages";
 import { askedLines, passUpHint, passUpPermissionHint, pendingLines, quotedLines, waitLine, waitStatus, type ItemInit, askingThread, type ThreadInit } from "./format";
 import { removedWaitResult } from "../lifecycleWords";
 import { result } from "./rpc";
+import { trimSpace } from "../../goStrings";
 
 type WaitResponseInit = MessageInitShape<typeof WaitThreadResponseSchema>;
 
@@ -85,7 +86,7 @@ function lastSaid(t: ThreadInit, items: readonly ItemInit[]): string {
     if (it.parentToolUseId) continue;
     const p = it.payload;
     if (p?.case === "userMessage" && !p.value.queued && p.value.delivery !== MessageDelivery.UNSENT) text = "";
-    else if (p?.case === "assistantText" && (p.value.text ?? "").trim()) text = (p.value.text ?? "").trim();
+    else if (p?.case === "assistantText" && trimSpace(p.value.text ?? "")) text = trimSpace(p.value.text ?? "");
   }
   const r = Array.from(text);
   const max = 16 << 10;

@@ -22,6 +22,7 @@ import { resolveId } from "../../invoke";
 import { list } from "../lifecycleBackend";
 import { removedReport, subtreeName } from "../lifecycleWords";
 import { deliverAsk, WAKE_LIMIT } from "../../wakeText";
+import { trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 const hasThreadOrCLI = (ctx: { activeThreadId?: string; activeView?: string } | undefined) => Boolean(ctx?.activeThreadId) || !ctx?.activeView;
@@ -81,9 +82,9 @@ function cutSummary(s: string): string {
 /** Manager.Report. */
 export function report(world: World, req: Pick<ReportThreadRequest, "id" | "status" | "summary" | "data">): { thread: ThreadInit; summaryCutFrom: number } {
   if (!reportName(req.status)) throw new CommandError("invalid", `invalid argument: report status ${String(req.status)}: give done, blocked, failed or progress`);
-  const summary = req.summary.trim();
+  const summary = trimSpace(req.summary);
   if (summary.includes("\u0000")) throw new CommandError("invalid", "invalid argument: report summary contains a NUL byte");
-  let data = req.data.trim();
+  let data = trimSpace(req.data);
   if (data) {
     let obj: unknown;
     try {
@@ -113,7 +114,7 @@ export function setBudget(world: World, req: Pick<SetThreadBudgetRequest, "id" |
 }
 
 function cleanAsk(what: string, s: string): string {
-  const t = s.trim();
+  const t = trimSpace(s);
   if (t === "") throw new CommandError("invalid", `invalid argument: the ${what} is empty`);
   if (t.includes("\u0000")) throw new CommandError("invalid", `invalid argument: the ${what} contains a NUL byte`);
   if (runes(t) > MAX_ASK) throw new CommandError("invalid", `invalid argument: the ${what} is ${String(runes(t))} characters; at most ${String(MAX_ASK)}`);
@@ -152,9 +153,9 @@ function askAnswered(world: World, worker: string, at: number): boolean {
 
 /** Manager.PassUp. */
 export function passUp(world: World, req: Pick<PassUpQuestionRequest, "leadThreadId" | "workerId" | "requestId">) {
-  const lead = req.leadThreadId.trim();
-  const worker = req.workerId.trim();
-  const requestId = req.requestId.trim();
+  const lead = trimSpace(req.leadThreadId);
+  const worker = trimSpace(req.workerId);
+  const requestId = trimSpace(req.requestId);
   if (!lead) throw new CommandError("invalid", "invalid argument: only a lead passes up a question: run it from the thread that created the worker");
   if (!worker) throw new CommandError("invalid", "invalid argument: name the worker whose question to pass up");
   const w = world.thread(worker);
@@ -217,7 +218,7 @@ export function passUp(world: World, req: Pick<PassUpQuestionRequest, "leadThrea
 }
 
 function parseUSD(s: string): number {
-  const t = s.trim().replace(/^\$/, "");
+  const t = trimSpace(s).replace(/^\$/, "");
   const v = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t) ? Number(t) : NaN;
   if (!Number.isFinite(v) || v < 0) throw new CommandError("invalid", `${JSON.stringify(s)} is not an amount in USD (5, 5.00, 0.25; 0 for none)`);
   return v;
@@ -229,14 +230,14 @@ const LIST_STATUS: Partial<Record<ThreadStatus, string>> = { [ThreadStatus.BUSY]
 
 /** thread.reports' rows (commands_thread_reports.go threadReport, removedReport) over ThreadService.List with the command's filter. */
 function threadReports(world: World, a: Record<string, string>): Record<string, unknown>[] {
-  let by = (a["created-by"] ?? "").trim();
+  let by = trimSpace(a["created-by"] ?? "");
   if (by && by !== "user") by = resolveId("thread", by, [...world.threads.keys()]);
   // all here only adds the archived and removed threads: ThreadFilter.all would also drop created-by and labels.
   const listed = list(world, {
     includeArchived: a.archived === "true" || a.all === "true",
     includeRemoved: a.all === "true",
     createdBy: by,
-    labels: (a.label ?? "").split(",").map((l) => l.trim()).filter(Boolean),
+    labels: (a.label ?? "").split(",").map((l) => trimSpace(l)).filter(Boolean),
     descendantsOf: a["descendants-of"] ?? "",
   });
   const rows: Record<string, unknown>[] = listed.threads.map(({ s: t, depth }) => {
@@ -299,10 +300,10 @@ function formatThreadReports(reports: Record<string, unknown>[], f: { archived: 
       else summary = summary === "" ? `last report ${st}` : `last report ${st}: ${summary}`;
       st = "removed";
     }
-    if (r.reportData !== undefined && !full) summary = `${summary} (data)`.trim();
+    if (r.reportData !== undefined && !full) summary = trimSpace(`${summary} (data)`);
     if (r.stale) {
       st += "*";
-      summary = `${summary} ${STALE_NOTE}`.trim();
+      summary = trimSpace(`${summary} ${STALE_NOTE}`);
     }
     const usd = typeof r.costUsd === "number" ? r.costUsd : 0;
     if (f.tree) {

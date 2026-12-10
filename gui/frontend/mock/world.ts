@@ -42,8 +42,9 @@ import { MockBackdrops } from "./backdrops";
 import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
 import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
-import { provisionalName, trimSpace } from "./areas/provisionalName";
-import { newBranchName } from "./areas/lifecycleBackend";
+import { provisionalName } from "./areas/provisionalName";
+import { trimSpace } from "./goStrings";
+import { newBranchName, validRef } from "./areas/lifecycleBackend";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
 import { CommandError } from "./errors";
@@ -372,7 +373,7 @@ export function snoozeUntil(args: Record<string, string>, now = Date.now()): Dat
   if (clear && until) throw new CommandError("invalid", "invalid until: give until or clear, not both");
   if (clear) return null;
   if (!until) throw new CommandError("invalid", "invalid until: give until (1h, tomorrow, …) or clear");
-  const d = /^(\d+)([smh])$/.exec(until.trim());
+  const d = /^(\d+)([smh])$/.exec(trimSpace(until));
   const ms = d ? now + Number(d[1]) * { s: 1_000, m: 60_000, h: 3_600_000 }[d[2] as "s" | "m" | "h"] : Date.parse(until);
   if (!Number.isFinite(ms)) throw new CommandError("invalid", `invalid snooze time: ${until}`);
   if (ms <= now) throw new CommandError("invalid", `invalid snooze time: ${new Date(ms).toISOString()} is in the past`);
@@ -1766,7 +1767,7 @@ export class World {
       const message = `failed precondition: ${first?.name ?? ""} is not a git repository; threads run in its current checkout`;
       return { members: list.map((p) => ({ ...base(p), outcome: PlacementOutcome.REFUSED, message })) };
     }
-    const b = branch.trim();
+    const b = trimSpace(branch);
     return {
       branch: b,
       branchNamedAtCreate: b === "",
@@ -1901,7 +1902,7 @@ export class World {
 
   /** validateRef (newworktree.go): a base ref git could take for an option, or too long, or with spaces. */
   checkBaseRef(base: string): void {
-    if (base.startsWith("-") || base.length > 250 || /[\s\p{Cc}]/u.test(base)) throw new CommandError("invalid", `invalid argument: base ref ${JSON.stringify(base)}`);
+    if (!validRef(base)) throw new CommandError("invalid", `invalid argument: base ref ${goQuote(base)}`);
   }
 
   /** projects.base_from_origin, or thread new's --base-from-origin over it. */
@@ -2973,7 +2974,7 @@ export class World {
       const p = this.projectRef(ids[0] ?? "");
       throw new CommandError("unavailable", `${p.name} is not a git repository; threads run in its current checkout`);
     }
-    if (newWorktree) this.checkBaseRef((args.base ?? "").trim());
+    if (newWorktree) this.checkBaseRef(trimSpace(args.base ?? ""));
     // moveNaming: the namer (the mock's MOVED_NAME) names it from its conversation; without one the name stays and the branch falls back.
     const conv = this.logs.snapshotValue(s.id).items.some((it) => it.payload?.case === "userMessage");
     const branch = newWorktree ? newBranchName(this, args.branch ?? "", conv ? promptSlug(MOVED_NAME) : "", s.id, ids.map((id) => this.projectRef(id))) : "";
@@ -2988,7 +2989,7 @@ export class World {
     let baseRef = "";
     if (newWorktree) {
       // Placed as thread.new places one (move.go), projects.base_from_origin applying.
-      const placed = this.placeThreadWorktrees(ids.map((id) => ({ project: this.projectRef(id), base: (args.base ?? "").trim() })), branch, this.baseFromOrigin(undefined), new Date());
+      const placed = this.placeThreadWorktrees(ids.map((id) => ({ project: this.projectRef(id), base: trimSpace(args.base ?? "") })), branch, this.baseFromOrigin(undefined), new Date());
       for (const m of placed.members) {
         paths[m.projectId] = m.path;
         if (m.made) made.push(m.projectId);
@@ -3633,7 +3634,7 @@ export class World {
    * own (keepManualLocked); a new one is appended and copied up the creator chain.
    */
   linkPullRequestByHand(id: string, ref: string): { linked: boolean; link: MockThread["linkedPullRequests"][number] } {
-    const t = ref.trim();
+    const t = trimSpace(ref);
     const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
     const name = "([A-Za-z0-9._-]{1,100})";
     const m = new RegExp(`^${owner}/${name}#([0-9]{1,9})$`).exec(t) ?? new RegExp(`^(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/pull/([0-9]{1,9})(?:[/?#].*)?$`).exec(t);
@@ -5078,7 +5079,7 @@ export class World {
     const t0 = new Date();
     let steps: RanStep[] = [];
     if (created) {
-      const base = (args.base ?? "").trim();
+      const base = trimSpace(args.base ?? "");
       this.checkBaseRef(base);
       if (!scripted) await settle(this.worktreeDelayMs);
       if (prompt.includes("FAIL")) {
@@ -5137,7 +5138,7 @@ export class World {
    * Empty without it.
    */
   private createdByArgs(args: Record<string, string>): Partial<Pick<MockThread, "createdBy" | "createdByName">> {
-    const by = (args["created-by"] ?? "").trim();
+    const by = trimSpace(args["created-by"] ?? "");
     if (!by) return {};
     const creator = this.threads.get(by);
     if (!creator) throw new CommandError("invalid", `created-by: no thread ${by}`);
@@ -5199,13 +5200,13 @@ export class World {
     const ws = args.workspace ? this.workspaceRef(args.workspace) : undefined;
     // project:base (placement.go): a project's own base over --base; each base checked as validateRef does.
     const bases: Record<string, string> = {};
-    const base = (args.base ?? "").trim();
+    const base = trimSpace(args.base ?? "");
     if (created) this.checkBaseRef(base);
-    const refs = (args.projects ?? "").split(",").map((r) => r.trim()).filter(Boolean).map((r) => {
+    const refs = (args.projects ?? "").split(",").map((r) => trimSpace(r)).filter(Boolean).map((r) => {
       const at = r.indexOf(":");
-      const own = at < 0 ? "" : r.slice(at + 1).trim();
+      const own = at < 0 ? "" : trimSpace(r.slice(at + 1));
       if (own) this.checkBaseRef(own);
-      const id = this.projectRef(at < 0 ? r : r.slice(0, at).trim()).id;
+      const id = this.projectRef(at < 0 ? r : trimSpace(r.slice(0, at))).id;
       if (own) bases[id] = own;
       return id;
     });
@@ -5305,7 +5306,7 @@ export class World {
   /** thread.workspace: the reference set or cleared (""); a thread in its workspace's folder keeps it. */
   setThreadWorkspace(s: MockThread, ref: string): string {
     const label = s.name ? `${s.name} (${s.id})` : s.id;
-    const id = ref.trim() ? this.workspaceRef(ref.trim()).id : "";
+    const id = trimSpace(ref) ? this.workspaceRef(trimSpace(ref)).id : "";
     if (id === s.workspaceId) return `thread ${label} ${id ? `references workspace ${id}` : "references no workspace"}`;
     if (!s.projectId && s.workspaceId) throw new CommandError("unavailable", `thread ${label} runs in its workspace's folder; its workspace cannot change`);
     s.workspaceId = id;

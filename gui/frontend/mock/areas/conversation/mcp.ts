@@ -14,6 +14,7 @@ import type { World } from "../../world";
 import { showTab } from "../layout";
 import { goTable } from "./format";
 import { result } from "./rpc";
+import { trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
@@ -28,7 +29,7 @@ const word = (s: McpServerStatus | undefined) => WORDS[s ?? McpServerStatus.UNSP
 const dash = (s: string | undefined) => s || "-";
 
 function firstLine(s: string | undefined): string {
-  const line = (s ?? "").trim().split("\n")[0] ?? "";
+  const line = trimSpace(s ?? "").split("\n")[0] ?? "";
   const r = Array.from(line);
   return r.length > 100 ? `${r.slice(0, 100).join("")}…` : line;
 }
@@ -84,7 +85,7 @@ export function mcpStatus(world: World, id: string, refresh: boolean): McpStatus
 
 /** Manager.McpReconnect's refusals, then mock/mcp.ts's reconnect. */
 export function mcpReconnect(world: World, id: string, server: string): ReturnType<typeof reconnectMcp> {
-  if (!server.trim()) throw new CommandError("invalid", "invalid argument: a server name is required");
+  if (!trimSpace(server)) throw new CommandError("invalid", "invalid argument: a server name is required");
   world.thread(id);
   world.refuseTranscriptMissing(id);
   return reconnectMcp(world.logs, id, server);

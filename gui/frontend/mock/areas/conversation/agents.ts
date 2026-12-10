@@ -11,6 +11,7 @@ import { verb, type CommandEntry } from "../../command";
 import type { World } from "../../world";
 import { goTable } from "./format";
 import { result } from "./rpc";
+import { trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
@@ -19,7 +20,7 @@ const STATUS: Partial<Record<ThreadAgentStatus, string>> = { [ThreadAgentStatus.
 const dash = (s: string | undefined) => s || "-";
 
 function firstLine(s: string | undefined): string {
-  const line = (s ?? "").trim().split("\n")[0] ?? "";
+  const line = trimSpace(s ?? "").split("\n")[0] ?? "";
   const r = Array.from(line);
   return r.length > 100 ? `${r.slice(0, 100).join("")}…` : line;
 }
@@ -83,7 +84,7 @@ export function formatAgents(runs: readonly AgentRunInit[], shells: number, now 
     let what: string;
     if (r.status === ThreadAgentStatus.RUNNING) {
       what = firstLine(r.activity);
-      if (r.lastTool) what = `${what} (${r.lastTool})`.trim();
+      if (r.lastTool) what = trimSpace(`${what} (${r.lastTool})`);
     } else if (r.status === ThreadAgentStatus.FAILED) what = `error: ${firstLine(r.error)}`;
     else what = firstLine(r.summary);
     if (what) lines.push(`${label(r)}: ${what}`);

@@ -76,6 +76,7 @@ import {
 } from "../../wakeText";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ActionRunState } from "../../../src/gen/codefoundry/v1/action_pb";
+import { fields, trimSpace } from "../../goStrings";
 
 type ShellInit = MessageInitShape<typeof BackgroundShellSchema>;
 type PrChangedInit = MessageInitShape<typeof GhEvent_PullRequestChangedSchema>;
@@ -979,7 +980,7 @@ function targetFacts(world: World, kind: ThreadSubscriptionTarget, id: string): 
 
 /** ParsePullRequestTarget: "owner/name#123" or a GitHub pull request URL, as the store keeps it ("owner/name#123", the slug lower case). */
 function prTarget(raw: string): string {
-  const t = raw.trim();
+  const t = trimSpace(raw);
   const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
   const name = "([A-Za-z0-9._-]{1,100})";
   const m = new RegExp(`^${owner}/${name}#([0-9]{1,9})$`).exec(t) ?? new RegExp(`^(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/pull/([0-9]{1,9})(?:[/?#].*)?$`).exec(t);
@@ -1045,7 +1046,7 @@ export function subscribe(
 ): Result {
   const st = live(world);
   // subscribeTarget: the target's kind and id and the condition with its default.
-  const [thread, run, pr, plugin] = [req.targetThreadId.trim(), req.targetRunId.trim(), req.targetPullRequest.trim(), req.targetPlugin.trim()];
+  const [thread, run, pr, plugin] = [trimSpace(req.targetThreadId), trimSpace(req.targetRunId), trimSpace(req.targetPullRequest), trimSpace(req.targetPlugin)];
   const atMs = req.targetAt ? Number(req.targetAt.seconds) * 1000 + Math.floor(req.targetAt.nanos / 1e6) : 0;
   const everyMs = req.targetEvery ? Number(req.targetEvery.seconds) * 1000 + Math.trunc(req.targetEvery.nanos / 1e6) : 0;
   const timer = req.targetAt !== undefined || everyMs !== 0;
@@ -1091,7 +1092,7 @@ export function subscribe(
       throw new CommandError("invalid", `invalid argument: condition ${goQuote(condName)} (want settled, idle, attention, error or disconnected)`);
     }
   }
-  const subscriber = req.subscriberThreadId.trim();
+  const subscriber = trimSpace(req.subscriberThreadId);
   if (subscriber === "") throw new CommandError("invalid", "invalid argument: a subscriber thread is required");
   const note = req.note.split(SPACES).filter(Boolean).join(" ");
   if (Array.from(note).length > 200) throw new CommandError("invalid", `invalid argument: a note is at most 200 characters, not ${String(Array.from(note).length)}`);
@@ -1238,8 +1239,8 @@ export function subscribe(
 /** checkGroup (subscriptions_group.go): a wake group's name is a label; "" for none. */
 function checkGroup(g: string): string {
   if (g === "") return "";
-  const c = g.trim().toLowerCase();
-  if (!c || Array.from(c).length > 40 || !/^[a-z0-9\-_./]+$/.test(c)) throw new CommandError("invalid", `invalid argument: group ${goQuote(g.trim())}: letters, digits, -, _, . and / only`);
+  const c = trimSpace(g).toLowerCase();
+  if (!c || Array.from(c).length > 40 || !/^[a-z0-9\-_./]+$/.test(c)) throw new CommandError("invalid", `invalid argument: group ${goQuote(trimSpace(g))}: letters, digits, -, _, . and / only`);
   return c;
 }
 
@@ -1373,7 +1374,7 @@ function replyWaitFired(world: World, row: WakeInit): void {
 
 /** ThreadService.Unsubscribe (Manager.Unsubscribe): by id (a held wake's too), or every subscription of a subscriber to a target. */
 export function unsubscribe(world: World, req: Pick<UnsubscribeThreadRequest, "subscriptionId" | "subscriberThreadId" | "targetThreadId" | "targetRunId" | "targetPullRequest" | "targetPlugin" | "targetTimer">): WakeInit[] {
-  const id = req.subscriptionId.trim();
+  const id = trimSpace(req.subscriptionId);
   if (id !== "") {
     const row = allSubscriptions(world).find((s) => s.id === id);
     if (row) {
@@ -1387,7 +1388,7 @@ export function unsubscribe(world: World, req: Pick<UnsubscribeThreadRequest, "s
     if (world.ember.removeTimer(id)) return [{ id, target: ThreadSubscriptionTarget.TIMER, condition: C.FIRED }];
     throw new CommandError("notfound", `thread not found: subscription ${id}`);
   }
-  const given = [req.targetThreadId, req.targetRunId, req.targetPullRequest, req.targetPlugin].filter((t) => t.trim() !== "");
+  const given = [req.targetThreadId, req.targetRunId, req.targetPullRequest, req.targetPlugin].filter((t) => trimSpace(t) !== "");
   let kind: ThreadSubscriptionTarget;
   let target = "";
   if (req.targetTimer && given.length > 0) throw new CommandError("invalid", "invalid argument: give one target: timers or another");
@@ -1395,20 +1396,20 @@ export function unsubscribe(world: World, req: Pick<UnsubscribeThreadRequest, "s
   else {
     // subscribeTarget's refusal of any kind is this one word to an unsubscribe.
     const noTarget = () => new CommandError("invalid", "invalid argument: give a subscription id, or a subscriber and a target");
-    const plugin = req.targetPlugin.trim().split("/");
+    const plugin = trimSpace(req.targetPlugin).split("/");
     if (given.length !== 1) throw noTarget();
-    else if (req.targetThreadId.trim()) [kind, target] = [ThreadSubscriptionTarget.THREAD, req.targetThreadId.trim()];
-    else if (req.targetRunId.trim()) [kind, target] = [ThreadSubscriptionTarget.ACTION_RUN, req.targetRunId.trim()];
-    else if (req.targetPullRequest.trim()) {
+    else if (trimSpace(req.targetThreadId)) [kind, target] = [ThreadSubscriptionTarget.THREAD, trimSpace(req.targetThreadId)];
+    else if (trimSpace(req.targetRunId)) [kind, target] = [ThreadSubscriptionTarget.ACTION_RUN, trimSpace(req.targetRunId)];
+    else if (trimSpace(req.targetPullRequest)) {
       try {
-        [kind, target] = [ThreadSubscriptionTarget.PULL_REQUEST, prTarget(req.targetPullRequest.trim())];
+        [kind, target] = [ThreadSubscriptionTarget.PULL_REQUEST, prTarget(trimSpace(req.targetPullRequest))];
       } catch {
         throw noTarget();
       }
     } else if (plugin.length !== 2 || !plugin[0] || !plugin[1]) throw noTarget();
-    else [kind, target] = [ThreadSubscriptionTarget.PLUGIN, req.targetPlugin.trim()];
+    else [kind, target] = [ThreadSubscriptionTarget.PLUGIN, trimSpace(req.targetPlugin)];
   }
-  const subscriber = req.subscriberThreadId.trim();
+  const subscriber = trimSpace(req.subscriberThreadId);
   if (subscriber === "") throw new CommandError("invalid", "invalid argument: a subscriber thread is required with a target");
   const wakes = world.logs.listWakes(subscriber);
   const out = wakes.filter((s) => s.target === kind && (s.targetId === target || (kind === ThreadSubscriptionTarget.TIMER && target === "")));
@@ -1428,7 +1429,7 @@ export function unsubscribe(world: World, req: Pick<UnsubscribeThreadRequest, "s
  * thread's, with the held wakes whose subscription is gone; each target described as it is now.
  */
 export function listSubscriptions(world: World, subscriber: string): WakeInit[] {
-  const id = subscriber.trim();
+  const id = trimSpace(subscriber);
   if (id !== "" && !world.threads.has(id)) throw new CommandError("notfound", `thread not found: ${id}`);
   const rows = [...(id === "" ? allSubscriptions(world) : world.logs.listWakes(id)), ...(states.has(world) ? heldOnly(world, id) : [])];
   const now = Date.now();
@@ -1529,13 +1530,13 @@ function checkUntil(a: Record<string, string>): void {
 function parseWakeArgs(raw: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const l of raw.split("\n")) {
-    const line = l.trim();
+    const line = trimSpace(l);
     if (!line) continue;
     const i = line.indexOf("=");
-    const k = (i < 0 ? line : line.slice(0, i)).trim();
+    const k = trimSpace(i < 0 ? line : line.slice(0, i));
     if (i < 0 || k === "") throw new CommandError("invalid", `${goQuote(line)} is not name=value`);
     if (k in out) throw new CommandError("invalid", `${k} given twice`);
-    out[k] = line.slice(i + 1).trim();
+    out[k] = trimSpace(line.slice(i + 1));
   }
   return out;
 }
@@ -1545,7 +1546,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
     verb("thread.subscribe", {
       when: (ctx) => Boolean(ctx?.activeThreadId),
       run: (_ctx, a) => {
-        const targets = ["thread", "run", "pr", "plugin", "at", "every"].filter((k) => (a[k] ?? "").trim() !== "").length;
+        const targets = ["thread", "run", "pr", "plugin", "at", "every"].filter((k) => trimSpace(a[k] ?? "") !== "").length;
         if (targets !== 1) {
           throw new CommandError(
             "invalid",
@@ -1555,7 +1556,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         let targetAt: { seconds: bigint; nanos: number } | undefined;
         let targetEvery: { seconds: bigint; nanos: number } | undefined;
         if (a.at) {
-          const raw = a.at.trim();
+          const raw = trimSpace(a.at);
           let at = /^\d{4}-\d\d-\d\dT/.test(raw) ? new Date(raw) : undefined;
           if (!at || Number.isNaN(at.getTime())) {
             const ms = parseGoDuration(raw);
@@ -1565,12 +1566,12 @@ export function subscriptionCommands(world: World): CommandEntry[] {
           targetAt = { seconds: BigInt(Math.floor(at.getTime() / 1000)), nanos: 0 };
         }
         if (a.every) {
-          const ms = parseGoDuration(a.every.trim());
+          const ms = parseGoDuration(trimSpace(a.every));
           if (ms === undefined || ms < 60_000) throw new CommandError("invalid", `${goQuote(a.every)} is not a duration of at least 1m (30m, 2h)`);
           targetEvery = { seconds: BigInt(Math.floor(ms / 1000)), nanos: 0 };
         }
         const args = parseWakeArgs(a.arg ?? "");
-        const note = (a.note ?? "").split(/\s+/).filter(Boolean).join(" ");
+        const note = fields(a.note ?? "").join(" ");
         if (Array.from(note).length > 200) throw new CommandError("invalid", "is at most 200 characters");
         checkUntil(a);
         if (!a.plugin && Object.keys(args).length > 0) throw new CommandError("invalid", "args are for a plugin's wake source (--plugin)");
@@ -1604,7 +1605,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         // splitList: comma separated.
         const ids = (a.subscription ?? "")
           .split(",")
-          .map((s) => s.trim())
+          .map((s) => trimSpace(s))
           .filter(Boolean);
         const target = Boolean(a.thread || a.run || a.pr || a.plugin || a.timers === "true");
         if (ids.length > 1) {
@@ -1625,7 +1626,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         }
         const req = { subscriptionId: ids[0] ?? "", subscriberThreadId: "", targetThreadId: "", targetRunId: "", targetPullRequest: "", targetPlugin: "", targetTimer: false };
         if (req.subscriptionId === "") {
-          const count = ["thread", "run", "pr", "plugin"].filter((k) => (a[k] ?? "").trim() !== "").length + (a.timers === "true" ? 1 : 0);
+          const count = ["thread", "run", "pr", "plugin"].filter((k) => trimSpace(a[k] ?? "") !== "").length + (a.timers === "true" ? 1 : 0);
           if (count !== 1) throw new CommandError("invalid", "give a subscription id, or a target (thread, run, pr, plugin or timers)");
           if (!a.id) throw new CommandError("invalid", "give the subscribed thread's id with a target");
           Object.assign(req, { subscriberThreadId: a.id, targetThreadId: a.thread ?? "", targetRunId: a.run ?? "", targetPullRequest: a.pr ?? "", targetPlugin: a.plugin ?? "", targetTimer: a.timers === "true" });

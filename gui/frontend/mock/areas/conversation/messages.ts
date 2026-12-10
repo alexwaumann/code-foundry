@@ -28,6 +28,7 @@ import { removedWaitResult } from "../lifecycleWords";
 import { result } from "./rpc";
 import { answerAsks, answersAsk, awaitReply, renotify } from "./subscriptions";
 import { waitThread } from "./wait";
+import { trimSpace } from "../../goStrings";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
@@ -89,7 +90,7 @@ export function sentText(to: string, toName: string, rel: ThreadRelation, wanted
 export function sendMessage(world: World, req: Pick<SendThreadMessageRequest, "threadId" | "text" | "attachments" | "composerText" | "byThreadId" | "noNotify" | "reply">): ItemInit {
   const id = req.threadId;
   const reply = req.reply === ReplyMark.WANTED ? "wanted" : req.reply === ReplyMark.NONE ? "none" : "";
-  const by = req.byThreadId.trim();
+  const by = trimSpace(req.byThreadId);
   const answers = by !== "" && by !== id && answersAsk(world, id, by);
   const item = world.logs.send(id, req.text, req.attachments, req.composerText, { by: req.byThreadId, reply });
   const u = item.payload?.case === "userMessage" ? item.payload.value : undefined;
@@ -152,7 +153,7 @@ function permissionWord(mode: PermissionMode): string {
 
 /** messageItemID: ref's item id, or the item whose ordinal #N (or N) names. */
 function messageItemId(world: World, threadId: string, ref: string): string {
-  const r = ref.trim();
+  const r = trimSpace(ref);
   const m = /^#?([+-]?\d+)$/.exec(r);
   const n = m ? Number(m[1]) : NaN;
   if (!Number.isSafeInteger(n) || n <= 0) return r;
@@ -188,7 +189,7 @@ export function messageCommands(world: World): CommandEntry[] {
           if (reply === "none") throw new CommandError("invalid", "--wait waits for its answer, so it goes with --reply wanted (or none given), not none");
           reply = "wanted";
         }
-        const atts = (a.attachments ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+        const atts = (a.attachments ?? "").split(",").map((s) => trimSpace(s)).filter(Boolean);
         logs.calls.push(`send ${id} ${a.text ?? ""}${atts.length > 0 ? ` [${atts.join(",")}]` : ""}`);
         // A removed thread: removedWaitResult, exit 1 (not a usage error).
         const gone = world.threads.has(id) ? undefined : world.threadNotFound(id).detail?.removed;
@@ -261,7 +262,7 @@ export function messageCommands(world: World): CommandEntry[] {
         const id = a.id ?? "";
         const decision = (a.decision || "allow") as "allow" | "allow-session" | "deny";
         const req = a.request ?? "";
-        const message = (a.message ?? "").trim();
+        const message = trimSpace(a.message ?? "");
         logs.calls.push(`respond ${id} ${decision}${req ? ` ${req}` : ""}${a.answer ? ` answer=${a.answer}` : ""}${message ? ` message=${message}` : ""}`);
         world.thread(id);
         const items = logs.itemsOf(id);
@@ -332,7 +333,7 @@ function onTurn(world: World, id: string): boolean {
 
 /** waitLimit: the for arg as milliseconds; refuses what is not a duration, or out of range. */
 export function waitLimitOf(raw: string): number {
-  const ms = parseGoDuration(raw.trim());
+  const ms = parseGoDuration(trimSpace(raw));
   if (ms === undefined) throw new CommandError("invalid", `${goQuote(raw)} is not a duration (30s, 10m, 2h)`);
   if (ms <= 0 || ms > 24 * 3600_000) throw new CommandError("invalid", `${formatGoDuration(ms)} is out of range: give more than 0 and at most 24h`);
   return ms;

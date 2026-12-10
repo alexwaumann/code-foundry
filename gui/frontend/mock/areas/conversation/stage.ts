@@ -7,6 +7,7 @@ import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import type { World } from "../../world";
 import { plainResult } from "./rpc";
+import { trimSpace } from "../../goStrings";
 
 export function stageCommands(world: World): CommandEntry[] {
   return [
@@ -14,7 +15,7 @@ export function stageCommands(world: World): CommandEntry[] {
       run: (ctx, a) => {
         const text = a.text ?? "";
         const id = a.thread ?? "";
-        if (!text.trim()) throw new CommandError("invalid", "is empty");
+        if (!trimSpace(text)) throw new CommandError("invalid", "is empty");
         if (!id) throw new CommandError("invalid", "needs a thread (--thread, or run it inside a thread)");
         world.thread(id);
         const out = { windows: world.clients.windows(), receivers: 0, thread: id, staged: false };
