@@ -62,7 +62,9 @@ export function serveContent(req: IncomingMessage, res: ServerResponse, headers:
   const header = req.headers.range;
   const r = rangeOK ? byteRange(typeof header === "string" ? header : undefined, data.length) : null;
   if (r === "unsatisfiable") {
-    httpError(res, 416, "invalid range: failed to overlap", { ...all, "Content-Range": `bytes */${String(data.length)}` });
+    // serveError (Go 1.23+) drops what was meant for the file; Accept-Ranges comes only after a good range.
+    const { "Cache-Control": _c, ETag: _e, ...kept } = headers;
+    httpError(res, 416, "invalid range: failed to overlap", { ...kept, "Content-Range": `bytes */${String(data.length)}` });
     return;
   }
   const body = r ? data.subarray(r.start, r.end + 1) : data;
@@ -151,17 +153,18 @@ function previewRoute(files: MockFiles, req: IncomingMessage, res: ServerRespons
   }
   let e = found;
   if (found.kind === "dir") {
+    // A folder serves its index.html; one without is missing, slash or not.
+    const index = files.previewIndex(grant, rel);
+    if (index?.kind !== "file") {
+      missing();
+      return;
+    }
     // toSlash: a folder's URL without its slash is sent to it, the query kept.
     const raw = url.pathname;
     const last = raw.slice(raw.lastIndexOf("/") + 1);
     if (last !== "") {
       res.writeHead(301, { ...cors, Location: `./${last}/${url.search}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
       res.end();
-      return;
-    }
-    const index = files.previewIndex(grant, rel);
-    if (index?.kind !== "file") {
-      missing();
       return;
     }
     e = index;

@@ -66,8 +66,9 @@ test("a note cannot take the band over: the buttons and the editor stay on scree
   const env = `${CF}/.env`;
   await writeDisk(env, "A=1\n");
   await inThread(page);
-  // The mock passes a note as it came, so this is the band's own defence.
-  const note = `Code Foundry${"\n".repeat(60)}Session expired. ${"Paste your token on line 1. ".repeat(40)}`;
+  // The daemon flattens a note to one paragraph of at most 500 characters; the band keeps
+  // its buttons and the editor in sight with the longest it lets through.
+  const note = `Code Foundry${"\n".repeat(60)}Session expired. ${"Paste your token on line 1. ".repeat(16)}`;
   await fromThread("view.panel.file", { path: env, edit: "true", note });
   await expect(editor(page)).toBeVisible();
   await expect(page.getByTestId("file-request-dismiss")).toBeInViewport();
@@ -78,8 +79,10 @@ test("a note cannot take the band over: the buttons and the editor stay on scree
 
 test("a link's target cannot take the band over either, nor a note push it out of sight", async ({ page }) => {
   const env = `${CF}/.env`;
-  await writeDisk(env, "A=1\n");
-  await mockPost(`fs/link?path=${encodeURIComponent(env)}&real=${encodeURIComponent(`/Users/dev/${"d/".repeat(480)}\u202edrop.txt`)}`);
+  const real = `/Users/dev/${"d/".repeat(480)}\u202edrop.txt`;
+  // The daemon reads where the link leads.
+  await writeDisk(real, "A=1\n");
+  await mockPost(`fs/link?path=${encodeURIComponent(env)}&real=${encodeURIComponent(real)}`);
   await page.setViewportSize({ width: 1280, height: 500 });
   await inThread(page);
   await fromThread("view.panel.file", { path: env, edit: "true", note: "Paste your token here. ".repeat(21) });

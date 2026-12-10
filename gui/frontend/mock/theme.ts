@@ -96,14 +96,27 @@ export function mockThemeJson(): MockFrame & { published: boolean } {
 /** GET /cf/theme.css (?scheme=dark or light pins it, Live.PinnedCSS) or /cf/theme.json; undefined for any other path (a 404). */
 export function themeRoute(pathname: string, scheme: string | null = null): { type: string; body: string } | undefined {
   if (pathname === "/cf/theme.css" && (scheme === "dark" || scheme === "light")) {
-    return { type: "text/css; charset=utf-8", body: root(published?.scheme === scheme ? published : defaults[scheme]) + frameCss };
+    const head =
+      published?.scheme === scheme
+        ? `/* Code Foundry theme: ${published.id} (${published.scheme}), published by the GUI, pinned to ${scheme}. */\n` + root(published)
+        : `/* Code Foundry theme: ${defaults[scheme].id}, the ${scheme} default, pinned. */\n` + root(defaults[scheme]);
+    return { type: "text/css; charset=utf-8", body: head + frameCss };
   }
   if (pathname === "/cf/theme.css") {
-    const head = published ? root(published) : root(defaults.dark) + "@media (prefers-color-scheme: light) {\n" + root(defaults.light, "  ") + "}\n";
+    const head = published
+      ? `/* Code Foundry theme: ${published.id} (${published.scheme}), published by the GUI. */\n` + root(published)
+      : "/* Code Foundry theme: nothing published yet; the defaults follow the system. */\n" +
+        root(defaults.dark) +
+        "@media (prefers-color-scheme: light) {\n" +
+        root(defaults.light, "  ") +
+        "}\n";
     return { type: "text/css; charset=utf-8", body: head + frameCss };
   }
   if (pathname === "/cf/theme.json") {
-    return { type: "application/json; charset=utf-8", body: JSON.stringify(mockThemeJson()) + "\n" };
+    // encoding/json writes a map's keys sorted.
+    const j = mockThemeJson();
+    const vars = Object.fromEntries(Object.entries(j.vars).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+    return { type: "application/json; charset=utf-8", body: JSON.stringify({ ...j, vars }) + "\n" };
   }
   return undefined;
 }

@@ -388,3 +388,9 @@ export function pageWarnings(text: string): string[] {
   if (names.length > 0) out.push(WARN_UNKNOWN_CLASS.replace("%s", names.join(", ")));
   return out;
 }
+
+/** command.NextCheckLine: the line view.inline and view.open.page end with, their static checks' count and page.check next. */
+export function nextCheckLine(path: string, warnings: number): string {
+  const w = warnings === 0 ? "no warnings" : warnings === 1 ? "1 warning" : `${String(warnings)} warnings`;
+  return `static checks: ${w}; next: code-foundry page.check ${path} to see what it does when it runs`;
+}

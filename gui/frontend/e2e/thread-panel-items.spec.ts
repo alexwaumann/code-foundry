@@ -25,8 +25,7 @@ test.beforeEach(async () => {
   await threadsOpenAsTabs();
 });
 
-// What each item verb opens: internal/command commands_view_open_test.go (and the mock's
-// panelItemVerbs.test.ts); the daemon placing them without moving the focus (a tab of a thread with
+// What each item verb opens: internal/command commands_view_open_test.go; the daemon placing them without moving the focus (a tab of a thread with
 // no tab in the space goes to the focused pane, behind its active tab): internal/layout
 // property_test.go (KeepFocus). Left here: the layout's commits reaching the window from the CLI
 // while another thread is shown, and the tabs there for s-1, under the new names and the old.
@@ -35,11 +34,11 @@ test("a thread's model opens a file, a diff and a pull request in its own panel;
   await openRowThread(page, "s-2");
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-2");
 
-  expect(await inS1("view.open.file", { path: `${CF}/README.md`, line: "3" })).toBe("opened a file tab for thread s-1");
-  expect(await inS1("view.panel.diff", { path: `${CF}/README.md` })).toBe("opened a diff tab for thread s-1");
-  expect(await inS1("view.open.pr", { number: "145" })).toMatch(
-    /^thread s-1's tab is not open, so tab t-\w+ opened in pane p-\w+, the focused pane of its space, behind the tab shown there; windows=1$/,
-  );
+  // The daemon's PanelResult message, the same for each kind.
+  const behind = /^thread s-1's tab is not open, so tab t-\w+ opened in pane p-\w+, the focused pane of its space, behind the tab shown there; windows=1$/;
+  expect(await inS1("view.open.file", { path: `${CF}/README.md`, line: "3" })).toMatch(behind);
+  expect(await inS1("view.panel.diff", { path: `${CF}/README.md` })).toMatch(behind);
+  expect(await inS1("view.open.pr", { number: "145" })).toMatch(behind);
 
   // The user's view did not move: s-1 has no tab in the space, so its three tabs wait in the
   // focused pane behind s-2's, each placed after the active tab. A Diff tab is named by its

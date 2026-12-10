@@ -23,10 +23,11 @@ import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { splitIncludeSetting, suggestIncludeIgnored } from "../includeIgnored";
 import { blankArg, byteSize, confirmedIn, givenArg, goQuote, untrusted } from "../invoke";
-import { pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
+import { nextCheckLine, pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import { areaService } from "./index";
+import { readCheck, showTab } from "./layout";
 
 /** The mock's disk (mock/files.ts), which mock/server.ts hands the world. */
 function disk(world: World): MockFiles {
@@ -135,12 +136,6 @@ function pageCommands(world: World): CommandEntry[] {
 /** pageReadMax: how much of a page pageWarnings reads. */
 const PAGE_READ_MAX = 256n << 10n;
 
-/** NextCheckLine: the static checks' count and page.check as the next step. */
-function nextCheckLine(path: string, warnings: number): string {
-  const w = warnings === 0 ? "no warnings" : warnings === 1 ? "1 warning" : `${String(warnings)} warnings`;
-  return `static checks: ${w}; next: code-foundry page.check ${path} to see what it does when it runs`;
-}
-
 /** ThreadService.ShowHtml as the server and the areas serve it (the conversation's). */
 async function showHtml(world: World, req: { threadId: string; path: string; title: string; again: boolean; panel: boolean }): Promise<Partial<ShowThreadHtmlResponse>> {
   const impl = areaService(ThreadService, world, {}).showHtml;
@@ -183,17 +178,23 @@ function inlineCommand(world: World): CommandEntry {
       }
       if (panel) {
         // view.open.file's tab beside the thread (showItem with fileCheck).
-        const focus = a.focus === undefined ? Boolean(ctx?.activeView) : a.focus === "true";
-        const params = { path, project: t.projectId, base: t.worktreePath };
-        const placed = world.layout.apply({ op: "open_surface", tab: { id: "", kind: "file", thread: id, params, title: path.split("/").pop() ?? "" }, focus }, "", { keep_focus: !focus }).result;
-        const windows = world.clients.windows();
-        out.panel = { windows, thread: id, tab: placed.tab ?? "", pane: placed.pane ?? "", space: placed.space ?? "", rule: placed.rule ?? "", ...(placed.existing ? { existing: true } : {}) };
-        msg = out.reused ? `opened ${out.path} in tab ${placed.tab ?? ""} beside thread ${name}; it was shown inline before, so no card was added` : `${msg} and in tab ${placed.tab ?? ""} beside it`;
-        if (windows === 0) msg += "; no app window is open";
+        let placed: ReturnType<typeof showTab>;
+        try {
+          placed = showTab(world, ctx, a, id, "file", (t) => readCheck(world, ctx, t, a).params);
+        } catch (err) {
+          if (err instanceof ConnectError) throw new ConnectError(`shown inline, but not in a tab: ${err.rawMessage}`, err.code);
+          throw err;
+        }
+        const p = JSON.parse(placed.resultJson) as { windows: number; tab?: string };
+        out.panel = p;
+        msg = out.reused ? `opened ${out.path} in tab ${p.tab ?? ""} beside thread ${name}; it was shown inline before, so no card was added` : `${msg} and in tab ${p.tab ?? ""} beside it`;
+        if (p.windows === 0) msg += "; no app window is open";
       }
       if (warnings.length > 0) out.warnings = warnings;
+      // InlineResult's field order.
+      const json = { thread: out.thread, item: out.item, path: out.path, ...(out.panel ? { panel: out.panel } : {}), ...(out.reused ? { reused: true } : {}), ...(out.warnings ? { warnings: out.warnings } : {}) };
       msg += `\n${nextCheckLine(path, warnings.length)}`;
-      return { message: msg, resultJson: JSON.stringify(out), warnings };
+      return { message: msg, resultJson: JSON.stringify(json), warnings };
     },
   });
 }

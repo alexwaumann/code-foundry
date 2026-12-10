@@ -11,6 +11,7 @@ import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import { reconnectMcp, refreshMcp, type McpStatusInit } from "../../mcp";
 import type { World } from "../../world";
+import { showTab } from "../layout";
 import { goTable } from "./format";
 import { result } from "./rpc";
 
@@ -96,11 +97,8 @@ export function mcpCommands(world: World): CommandEntry[] {
       run: (ctx, a) => {
         const t = a.thread ?? "";
         if (!t) throw new CommandError("invalid", "needs a thread whose tab to open (--thread, or run it inside a thread)");
-        world.thread(t);
-        // wantsFocus: --focus when given, else the user's call (the app) takes the focus.
-        const focus = a.focus === undefined ? Boolean(ctx?.activeView) : a.focus === "true";
-        world.placeItemTab({ op: "open_surface", tab: { id: "", kind: "mcp", thread: t, params: {} }, focus, ...(a.pane ? { pane: a.pane } : {}) }, !focus);
-        return ctx?.activeView ? "" : `opened the MCP tab for thread ${t}`;
+        // showTab: the thread, then its MCP tab, with the item verbs' PanelResult.
+        return Promise.resolve(showTab(world, ctx, a, t, "mcp", () => ({})));
       },
     });
   return [

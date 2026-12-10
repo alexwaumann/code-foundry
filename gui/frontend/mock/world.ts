@@ -69,7 +69,6 @@ import { LEAD as WORKER_LEAD, WORKERS, leadWorks, passedUp, scriptLead, scriptRo
 import { A as PEER_A, B as PEER_B, C as PEER_C, W as PEER_W, scriptReceiver, scriptSender, stepReceiver, stepSender, type PeerLinesState } from "./peerLines";
 import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
-import { intoUsersDiff, panelItemCommands, type PlaceTab } from "./panelItemVerbs";
 import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
 import { MockPages } from "./pages";
 import { createHints, type SetThread } from "./projectSets";
@@ -3394,17 +3393,6 @@ export class World {
   }
 
   /**
-   * Opens an item verb's tab (view.open.*, panelItemVerbs.ts and mcp.ts) in the layout, as the
-   * daemon's tabs.open: a diff that frames nothing lands in the user's own tab, the file picked
-   * there when its sides list it (intoUsersDiff; a changed file of the checkout counts as listed).
-   */
-  readonly placeItemTab: PlaceTab = (op, keepFocus) => {
-    const thread = (op.tab as { thread?: string } | undefined)?.thread ?? "";
-    const listed = (root: string, file: string) => (this.gh.details.get(root)?.files ?? []).some((f) => f.path === file);
-    this.layout.apply(intoUsersDiff(this.layout.state(), op, thread, listed), "", { keep_focus: keepFocus });
-  };
-
-  /**
    * An intent as a command emits it, to WatchIntents watchers and EventService watchers with
    * UI. Returns the receivers as the daemon's bus counts them: each WatchIntents stream, and
    * the events hub's one subscription while any events stream wants UI intents.
@@ -5073,18 +5061,6 @@ export class World {
   private registry(): CommandEntry[] {
     const always = () => true;
     return [
-      ...panelItemCommands((id) => {
-        const t = this.threads.get(id);
-        if (!t) return undefined;
-        return {
-          projectId: t.projectId,
-          worktreePath: t.worktreePath,
-          checkouts: Object.entries(t.checkoutPaths).filter(([, path]) => path).map(([projectId, path]) => ({ projectId, path })),
-        };
-      }, this.placeItemTab, (project, root, base, head, paths) => {
-        if (!this.files) throw new ConnectError("no comparisons here", Code.Unimplemented);
-        return this.files.compare(project, root, base, head, paths);
-      }),
       ...shellCommands(this.logs),
       ...this.actions.commands(),
       ...this.skills.commands(),
