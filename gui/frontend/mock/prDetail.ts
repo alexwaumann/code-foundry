@@ -166,6 +166,7 @@ interface MergeOut {
 /** Why a merge keeps pr's head branch even when asked (the daemon's keepBranch, plus forks), or "". */
 function keepBranch(pr: { headRef?: string; baseRef?: string; isCrossRepository?: boolean }, defaultBranch: string): string {
   if (pr.isCrossRepository) return "it is in a fork";
+  if (defaultBranch === "") return "the repository's default branch is unknown";
   if (pr.headRef === defaultBranch) return "it is the repository's default branch";
   if (pr.headRef === pr.baseRef) return "it is the base branch";
   return "";
@@ -950,7 +951,7 @@ export class PrDetailWorld {
     const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: ${why}`);
     if (pr.state !== PullRequestState.OPEN) throw refuse(`pull request #${String(number)} is ${pr.state === PullRequestState.MERGED ? "merged" : "closed"}, not open`);
     if (pr.draft) throw refuse(`pull request #${String(number)} is a draft`);
-    if (!(d.mergeMethodsAllowed ?? []).includes(method)) throw refuse(`pull request #${String(number)} cannot be merged with ${methodWords[PullRequestMergeMethod[method].toLowerCase()] ?? "it"}: the repository does not allow it`);
+    if ((d.mergeMethodsAllowed ?? []).length > 0 && !(d.mergeMethodsAllowed ?? []).includes(method)) throw refuse(`pull request #${String(number)} cannot be merged with ${methodWords[PullRequestMergeMethod[method].toLowerCase()] ?? "it"}: the repository does not allow it`);
     const head = pr.headSha ?? "";
     if (expectedHeadSha && expectedHeadSha.toLowerCase() !== head.toLowerCase()) {
       throw refuse(`pull request #${String(number)} changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`);
@@ -980,7 +981,7 @@ export class PrDetailWorld {
     let branchDeleted = false;
     const branch = pr.headRef ?? "";
     if (deleteBranch && branch) {
-      const why = keepBranch(pr, d.defaultBranch ?? "main");
+      const why = keepBranch(pr, d.defaultBranch ?? "");
       if (pr.isCrossRepository) message += `; kept ${branch}: ${why}`;
       else if (why) message += `; kept origin/${branch}: ${why}`;
       else {
@@ -1171,7 +1172,7 @@ export class PrDetailWorld {
     if (enabled) {
       if (pr.draft) throw refuse("is a draft; mark it ready for review first");
       if (!d.autoMergeAllowed) throw refuse("cannot use auto-merge: the repository does not allow it (its settings' Allow auto-merge)");
-      if (!(d.mergeMethodsAllowed ?? []).includes(method)) throw refuse(`cannot be merged with ${words(method)}: the repository does not allow it`);
+      if ((d.mergeMethodsAllowed ?? []).length > 0 && !(d.mergeMethodsAllowed ?? []).includes(method)) throw refuse(`cannot be merged with ${words(method)}: the repository does not allow it`);
       const head = pr.headSha ?? "";
       if (expectedHeadSha && expectedHeadSha.toLowerCase() !== head.toLowerCase()) {
         throw refuse(`changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`);

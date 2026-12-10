@@ -1249,11 +1249,43 @@ export class World {
     }
     return c;
   }
+  /**
+   * The GitHub notifications' reconcile (internal/daemon/github_notifications.go), its
+   * withdrawing half: each card of source "github" whose condition the dashboard shows gone
+   * goes (all of them with github.dashboards_enabled off; none while no viewer is known): its
+   * pull request merged or closed; a review request now in the reviewed or authored list, or
+   * a draft; a review-again now requested or the viewer's own; a changes-requested or
+   * conflict card now someone else's. The rules the mock's rows cannot say (review commits,
+   * mergeability, a list missing it) keep the card; the cards are the seeded ones.
+   */
+  private withdrawGitHubCards(): void {
+    const off = this.settings.value("github.dashboards_enabled") === "false";
+    const d = this.gh.dashboard;
+    if (!off && (!d.authenticated || !d.fetchedAt)) return;
+    type Row = (typeof d.authored)[number];
+    const by = (list: readonly Row[]) => new Map(list.map((p) => [`${(p.repoSlug ?? "").toLowerCase()}#${String(p.number ?? 0)}`, p]));
+    const [req, rev, auth, merged] = [by(d.reviewRequested), by(d.reviewed), by(d.authored), by(d.recentlyMerged)];
+    const closed = (k: string) => merged.has(k) || [req, rev, auth].some((m) => { const st = m.get(k)?.state; return st !== undefined && st !== PullRequestState.UNSPECIFIED && st !== PullRequestState.OPEN; });
+    for (const key of this.notifications.keys("github")) {
+      const m = /^pr\/(.+#\d+)\/(review-requested|review-again|changes-requested|conflict)$/.exec(key);
+      let gone = off || !m;
+      if (m) {
+        const [, k = "", kind] = m;
+        if (closed(k)) gone = true;
+        else if (kind === "review-requested") gone = req.has(k) ? req.get(k)?.draft === true : rev.has(k) || auth.has(k);
+        else if (kind === "review-again") gone = req.has(k) || auth.has(k);
+        else gone = !auth.has(k) && (req.has(k) || rev.has(k));
+      }
+      if (gone) this.notifications.withdrawActive("github", key);
+    }
+  }
+
   /** Phase 3a GitHub dashboards/activity and worktree details (mock/github.ts). */
   readonly gh = new GhWorld(
     (e) => {
       this.events.publish(ghEvent(e));
       if (e.event?.case === "dashboardUpdated" || e.event?.case === "branchPullRequestsUpdated") this.scheduleBranchLinks();
+      if (e.event?.case === "dashboardUpdated") this.withdrawGitHubCards();
       // startWakePullRequests: every PullRequestChanged goes to the thread store's subscriptions.
       if (e.event?.case === "pullRequestChanged") pullRequestChanged(this, e.event.value);
     },
