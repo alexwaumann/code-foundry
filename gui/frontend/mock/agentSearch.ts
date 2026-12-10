@@ -761,7 +761,9 @@ export class MockSearches {
     if (!promoted && e.status === SearchStatus.RUNNING) throw new CommandError("unavailable", `failed precondition: search ${id} is still running`);
     this.calls.push(`promote ${id}`);
     if (promoted) return e.promotedThreadId;
-    e.promotedThreadId = this.deps.promote(e.query, promoteMessage(e, (id) => this.deps.thread(id)?.name ?? ""));
+    // Get's liveHits: each hit's thread name as it is now; a hit whose thread is gone is left out.
+    const live = e.hits.filter((h) => this.deps.thread(h.threadId) !== undefined);
+    e.promotedThreadId = this.deps.promote(e.query, promoteMessage({ ...e, hits: live }, (id) => this.deps.thread(id)?.name ?? ""));
     e.unseen = false;
     this.changed(e);
     return e.promotedThreadId;
