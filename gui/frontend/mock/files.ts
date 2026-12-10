@@ -743,13 +743,15 @@ export class MockFiles {
     });
     const detail = this.compareDetail(projectId, worktree);
     const baseRef = detail.baseRef ?? "";
-    const resolved = (s: CompareSide) => {
-      if (s?.kind === DiffSourceKind.REF) return { kind: s.kind, label: s.ref, sha: "ddc0461310bb" };
-      if (s?.kind === DiffSourceKind.STAGED) return { kind: s.kind, label: "Staged" };
-      if (s?.kind === DiffSourceKind.WORKING_TREE) return { kind: s.kind, label: "Working tree" };
+    // An unset side is the daemon's default for it: the merge base, and the working tree for the head.
+    const resolved = (s: CompareSide, def: DiffSourceKind) => {
+      const kind = s === undefined || s.kind === DiffSourceKind.UNSPECIFIED ? def : s.kind;
+      if (kind === DiffSourceKind.REF) return { kind, label: s?.ref ?? "", sha: "ddc0461310bb" };
+      if (kind === DiffSourceKind.STAGED) return { kind, label: "Staged" };
+      if (kind === DiffSourceKind.WORKING_TREE) return { kind, label: "Working tree" };
       return { kind: DiffSourceKind.MERGE_BASE, label: baseRef || "HEAD", sha: "c6d3bc2477aa" };
     };
-    const meta = { base: resolved(base), head: resolved(head), baseRef, mergeBase: baseRef ? "c6d3bc2477aa" : "" };
+    const meta = { base: resolved(base, DiffSourceKind.MERGE_BASE), head: resolved(head, DiffSourceKind.WORKING_TREE), baseRef, mergeBase: baseRef ? "c6d3bc2477aa" : "" };
     const missing = [base, head].find((s) => s?.kind === DiffSourceKind.REF && s.ref.startsWith("gone/"));
     if (missing) return { ...meta, error: `${missing.ref} does not name a commit in this checkout` };
     // A commit from the Commits list (a full sha) shows every changed file, for something to look at.
