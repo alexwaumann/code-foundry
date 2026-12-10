@@ -37,18 +37,18 @@ test("cmd+shift+f opens Agent search; Tab switches to Find and back with the que
 });
 
 test("a chord bound to dictation.toggle dictates into the open dialog's field, with the composer's pill in the header", async ({ page }) => {
-  await mockPost("settings/external?keybindings.dictation.toggle=cmd%2Bshift%2Bm");
+  await mockPost("settings/external?keybindings.dictation.toggle=cmd%2Bshift%2By");
   await mockPost("dictation?state=ready");
   await mockPost(`dictation/script?phrases=${encodeURIComponent("where did we decide|the badge fix?")}&gap=400`);
   await openApp(page);
   await page.keyboard.press("Meta+Shift+F");
   await expect(input(page)).toBeFocused();
-  await page.keyboard.press("Meta+Shift+M");
+  await page.keyboard.press("Meta+Shift+Y");
   await expect(page.getByTestId("search-header").getByTestId("dictation-pill")).toBeVisible();
   await expect(input(page)).toHaveValue("where did we decide the badge fix?");
   // Not the composer's.
   await expect(page.getByTestId("dictation-pill")).toHaveCount(1);
-  await page.keyboard.press("Meta+Shift+M");
+  await page.keyboard.press("Meta+Shift+Y");
   await expect(page.getByTestId("search-header").getByTestId("dictation-mic")).toBeVisible();
   await expect(input(page)).toBeFocused();
 });
