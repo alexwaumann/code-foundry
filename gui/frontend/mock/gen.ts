@@ -105,3 +105,18 @@ export const SETTING_PAGES: readonly SettingPage[] = schema.pages;
 export function noKeybinding(name: string): boolean {
   return declared.commands[name]?.noKeybinding ?? false;
 }
+
+/** One group of daemon.capabilities' index (command.CapabilityRow). */
+export interface CapabilityRow {
+  name: string;
+  count?: number;
+  description: string;
+  error?: string;
+}
+
+/**
+ * daemon.capabilities as a daemon of this build with no backends answers it (cmd/mockgen
+ * Capabilities): the index's groups, and each group's --group text and JSON. A group whose
+ * backend mockgen has not (settings) is left out of texts and details.
+ */
+export const CAPABILITIES = read("capabilities.json") as unknown as { groups: CapabilityRow[]; details: Record<string, unknown>; texts: Record<string, string> };

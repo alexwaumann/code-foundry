@@ -22,7 +22,7 @@
  * precondition: this project already has…"), which Connect's rawMessage keeps.
  */
 import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { timestampDate, timestampFromDate, TimestampSchema } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   ActionIcon,
@@ -32,12 +32,14 @@ import {
   ActionRunState,
   ActionRunTrigger,
   ActionSchema,
+  LastActionRunResponseSchema,
   ListActionsResponseSchema,
   type ActionEventSchema,
   type ActionRunRecordSchema,
-  type LastActionRunResponseSchema,
 } from "../src/gen/codefoundry/v1/action_pb";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { verb, type CommandEntry } from "./command";
+import { callSignal, expandPath, goQuote } from "./invoke";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 
@@ -57,8 +59,12 @@ export interface ActionHost {
   thread(id: string): { projectId: string; worktreePath: string; checkouts: Record<string, string> } | undefined;
   /** Starts a kind=action terminal and returns its id. */
   startTerminal(argv: string[], cwd: string, labels: Record<string, string>): string;
-  /** action.run's terminal run gets its tab (internal/command openTerminalTab): linked to `thread` ("" for a worktree's run). */
-  openTerminalTab(terminalId: string, thread: string): void;
+  /** action.run's terminal run gets its tab (internal/command openTerminalTab): linked to `thread` ("" for a worktree's run); the message's phrase. */
+  openTerminalTab(ctx: UiContext | undefined, terminalId: string, thread: string): string;
+  /** Store.Kill of the run's terminal: SIGHUP, then SIGKILL after the grace for one that ignores it. */
+  hangup(terminalId: string): Promise<void>;
+  /** shellOwner (mock/terminalCommands.ts): who owns what a command starts for ctx. */
+  shellOwner(ctx: UiContext | undefined, cwd: string, here: string, missing: string): { thread: string; project: string; worktree: string; cwd: string };
   /** Output to a running terminal (no-op when it is gone or exited). */
   write(terminalId: string, text: string): void;
   /** The terminal's process exits with code (world.kill); the world reports it back with terminalExited. */
@@ -293,27 +299,12 @@ function cleanCommand(raw: string): string {
   return cmd;
 }
 
+/** Create's icon: one the daemon does not know reads as none (actionIconFromProto), which is play. */
 function checkIcon(icon: ActionIcon): ActionIcon {
-  if (icon === ActionIcon.UNSPECIFIED) return ActionIcon.PLAY;
-  if (!ICONS.some((x) => x.icon === icon)) throw new CommandError("invalid", `invalid argument: icon ${String(icon)}; want one of ${ICONS.map((x) => x.name).join(", ")}`);
-  return icon;
+  return ICONS.some((x) => x.icon === icon) ? icon : ActionIcon.PLAY;
 }
 
 const noProject = "actions belong to a project: pass --project, select a thread or a worktree, or run inside a registered project";
-
-type Command = {
-  cmd: {
-    name: string;
-    title: string;
-    category: string;
-    description: string;
-    keybindings: string[];
-    noPalette?: boolean;
-    args: { name: string; type: ArgType; required: boolean; description: string; enumValues?: string[]; defaultValue?: string }[];
-  };
-  when: (ctx: UiContext | undefined) => boolean;
-  run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
-};
 
 /** InvokeOut with the command's exit code (InvokeCommandResponse.exit_code). */
 type InvokeWithCode = InvokeOut & { exitCode?: number };
@@ -323,6 +314,28 @@ function table(rows: string[][]): string {
   const widths = rows[0]?.map((_, i) => Math.max(...rows.map((r) => (r[i] ?? "").length))) ?? [];
   return rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c : c.padEnd((widths[i] ?? 0) + 2))).join("")).join("\n");
 }
+
+/** oneLine: a command's first line, with an ellipsis when there are more. */
+function oneLine(s: string): string {
+  const i = s.indexOf("\n");
+  if (i < 0) return s;
+  return s.slice(i + 1).trim() ? `${s.slice(0, i)} …` : s.slice(0, i);
+}
+
+/** mcpAgo: how long ago, as the CLI words it. */
+function ago(ms: number): string {
+  if (ms < 5000) return "just now";
+  if (ms < 60_000) return `${String(Math.floor(ms / 1000))}s ago`;
+  if (ms < 3_600_000) return `${String(Math.floor(ms / 60_000))} min ago`;
+  return `${String(Math.floor(ms / 3_600_000))} h ago`;
+}
+
+/** actionPickReasons: why LastRun chose its action. */
+const PICK_REASONS: Partial<Record<ActionPickSource, string>> = {
+  [ActionPickSource.THREAD]: "ran last in this thread",
+  [ActionPickSource.PROJECT]: "ran last in this project",
+  [ActionPickSource.FIRST]: "the project's first action; none has run yet",
+};
 
 function recordMsg(r: MockRecord): RecordInit {
   return { runId: r.runId, actionId: r.actionId, projectId: r.projectId, threadId: r.threadId, mode: r.mode, trigger: r.trigger, startedAt: timestampFromDate(r.startedAt) };
@@ -467,10 +480,10 @@ export class MockActions {
   }
 
   create(req: { projectId: string; name: string; command: string; icon: ActionIcon; inTerminal: boolean; onWorktreeCreate: boolean }): ActionInit {
-    if (!this.host.projects().some((r) => r.id === req.projectId)) throw new CommandError("notfound", `not found: project "${req.projectId}" is not registered`);
     const name = cleanName(req.name);
     const command = cleanCommand(req.command);
     const icon = checkIcon(req.icon);
+    if (!this.host.projects().some((r) => r.id === req.projectId)) throw new CommandError("notfound", `not found: project "${req.projectId}" is not registered`);
     this.checkUnique(req.projectId, name);
     const now = new Date();
     const id = `a-${(this.nextAction++).toString(16).padStart(12, "0")}`;
@@ -484,16 +497,20 @@ export class MockActions {
     const a = this.action(req.id);
     const name = req.name === undefined ? a.name : cleanName(req.name);
     const command = req.command === undefined ? a.command : cleanCommand(req.command);
-    if (req.icon === ActionIcon.UNSPECIFIED) throw new CommandError("invalid", "icon: unspecified");
-    const icon = req.icon === undefined ? a.icon : checkIcon(req.icon);
+    if (req.icon !== undefined && !ICONS.some((x) => x.icon === req.icon)) throw new CommandError("invalid", "icon: unspecified");
+    const icon = req.icon ?? a.icon;
     this.checkUnique(a.projectId, name, a.id);
-    Object.assign(a, { name, command, icon, inTerminal: req.inTerminal ?? a.inTerminal, onWorktreeCreate: req.onWorktreeCreate ?? a.onWorktreeCreate, updatedAt: new Date() });
+    const now = new Date();
+    Object.assign(a, { name, command, icon, inTerminal: req.inTerminal ?? a.inTerminal, onWorktreeCreate: req.onWorktreeCreate ?? a.onWorktreeCreate, updatedAt: now });
     const moved = new Set<MockAction>([a]);
     if (req.position !== undefined) {
       const list = this.sorted(a.projectId).filter((x) => x !== a);
       list.splice(Math.max(0, Math.min(req.position, list.length)), 0, a);
       for (const [i, x] of list.entries()) {
-        if (x.position !== i) moved.add(x);
+        if (x.position !== i) {
+          moved.add(x);
+          x.updatedAt = now;
+        }
         x.position = i;
       }
     }
@@ -570,10 +587,7 @@ export class MockActions {
       return this.runMsg(this.start(a, owner, mode, trigger, script ?? scriptFor(a.command, owner.worktree)), true);
     }
     const owner = this.owner("", req.worktreePath ?? "", req.projectId ?? "");
-    let a = this.actions.get(ref);
-    if (a && a.projectId !== owner.projectId) throw new CommandError("unavailable", `action ${a.name} (${a.id}) belongs to another project`);
-    a ??= this.sorted(req.projectId || owner.projectId).find((x) => x.name.toLowerCase() === ref.toLowerCase());
-    if (!a) throw new CommandError("notfound", `no action "${ref}" in this project`);
+    const a = this.resolve(owner.projectId, ref);
     const mode = req.mode === ActionRunMode.TERMINAL || req.mode === ActionRunMode.BACKGROUND ? req.mode : a.inTerminal ? ActionRunMode.TERMINAL : ActionRunMode.BACKGROUND;
     return this.runMsg(this.start(a, owner, mode, trigger, script ?? scriptFor(a.command, owner.worktree)), true);
   }
@@ -586,20 +600,47 @@ export class MockActions {
     const ids = Object.keys(members).sort();
     if (ids.length === 0) throw new CommandError("unavailable", `failed precondition: thread ${threadId} has no project; actions belong to a project`);
     if (projectId && !ids.includes(projectId)) throw new CommandError("invalid", `invalid argument: project ${projectId} is not one of thread ${threadId}'s projects (${ids.join(", ")})`);
-    const named = (pid: string) => this.sorted(pid).filter((x) => x.name.toLowerCase() === ref.toLowerCase());
-    let a = this.actions.get(ref);
-    if (a && !ids.includes(a.projectId)) throw new CommandError("unavailable", `failed precondition: action ${a.name} (${a.id}) belongs to project ${a.projectId}, which is not one of thread ${threadId}'s projects`);
-    if (!a && projectId) a = named(projectId)[0];
-    if (!a && !projectId) {
-      a = s.projectId ? named(s.projectId)[0] : undefined;
-      if (!a) {
-        const found = ids.filter((pid) => pid !== s.projectId).flatMap(named);
-        if (found.length > 1) throw new CommandError("invalid", `invalid argument: action "${ref}" is in several of thread ${threadId}'s projects; pass its id`);
-        a = found[0];
-      }
+    const a = projectId ? this.resolve(projectId, ref) : this.resolveForThread(s.projectId, ids, threadId, ref);
+    const path = members[a.projectId] ?? "";
+    if (!path) throw new CommandError("unavailable", `failed precondition: thread ${threadId} has no checkout of project ${a.projectId} yet (it is made at the thread's next start)`);
+    return { a, owner: { threadId, projectId: a.projectId, worktree: path } };
+  }
+
+  /** Snapshot.Resolve: an action by id (in projectId when given), else by name in projectId. */
+  private resolve(projectId: string, raw: string): MockAction {
+    const ref = raw.trim();
+    if (!ref) throw new CommandError("invalid", "an action id or name is required");
+    const byId = this.actions.get(ref);
+    if (byId) {
+      if (projectId && byId.projectId !== projectId) throw new CommandError("unavailable", `action ${byId.name} (${byId.id}) belongs to another project`);
+      return byId;
     }
-    if (!a) throw new CommandError("notfound", `no action "${ref}" in thread ${threadId}'s projects`);
-    return { a, owner: { threadId, projectId: a.projectId, worktree: members[a.projectId] ?? s.worktreePath } };
+    if (!projectId) throw new CommandError("invalid", `action ${ref}: name a project to find it by name`);
+    const a = this.sorted(projectId).find((x) => x.name.toLowerCase() === ref.toLowerCase());
+    if (!a) throw new CommandError("notfound", `no action "${ref}" in this project`);
+    return a;
+  }
+
+  /** resolveForThread: an id of any member's action, else a name in the cwd's project first, then in exactly one other member. */
+  private resolveForThread(cwdProject: string, members: string[], threadId: string, raw: string): MockAction {
+    const ref = raw.trim();
+    const name = (id: string) => this.host.projects().find((r) => r.id === id)?.name || id;
+    const byId = this.actions.get(ref);
+    if (byId) {
+      if (!members.includes(byId.projectId)) throw new CommandError("unavailable", `action ${byId.name} (${byId.id}) belongs to project ${name(byId.projectId)}, which is not one of thread ${threadId}'s projects`);
+      return byId;
+    }
+    if (cwdProject) {
+      try {
+        return this.resolve(cwdProject, ref);
+      } catch (err) {
+        if (ref === "") throw err;
+      }
+    } else if (ref === "") return this.resolve("", ref);
+    const found = members.filter((pid) => pid !== cwdProject).flatMap((pid) => this.sorted(pid).filter((x) => x.name.toLowerCase() === ref.toLowerCase()));
+    if (found.length === 0) throw new CommandError("notfound", `no action "${ref}" in thread ${threadId}'s projects`);
+    if (found.length > 1) throw new CommandError("invalid", `action "${ref}" is in several of thread ${threadId}'s projects: ${found.map((x) => `${x.id} (${name(x.projectId)})`).join(", ")}; pass its id`);
+    return found[0] as MockAction;
   }
 
   private owner(threadId: string, worktree: string, projectId: string): { threadId: string; projectId: string; worktree: string } {
@@ -768,12 +809,34 @@ export class MockActions {
     return this.runMsg(r, true);
   }
 
-  /** action.stop: a background run takes SIGTERM (143); a terminal run its SIGHUP (129). A finished run stays as it is. */
+  /**
+   * StopRun: a background run takes SIGTERM (143) and ends a moment later; a terminal run's
+   * terminal is killed as Store.Kill does (SIGHUP, SIGKILL after the grace). It answers the run
+   * as it was, usually still running; one whose terminal is gone finishes with -1 at once. A
+   * finished run stays as it is.
+   */
   stopRun(id: string): RunInit {
     const r = this.runs.find((x) => x.id === id);
-    if (!r) throw new CommandError("notfound", `no run ${id}`);
-    if (r.state === ActionRunState.RUNNING) this.exitProcess(r, r.mode === ActionRunMode.BACKGROUND ? 143 : 129);
-    return this.runMsg(r, true);
+    if (!r) throw new CommandError("notfound", `not found: run "${id}"`);
+    const out = this.runMsg(r, false);
+    if (r.state !== ActionRunState.RUNNING) return out;
+    if (r.mode === ActionRunMode.BACKGROUND) {
+      r.timers.push(
+        setTimeout(() => {
+          this.finish(r, 143);
+        }, 0),
+      );
+      return out;
+    }
+    if (!r.terminalId) return out;
+    try {
+      void this.host.hangup(r.terminalId);
+    } catch (err) {
+      if (!(err instanceof CommandError && err.kind === "notfound")) throw err;
+      this.finish(r, -1);
+      return this.runMsg(r, true);
+    }
+    return out;
   }
 
   /** A running run (by run id or terminal id) listens on ports now; [] closes them. */
@@ -814,36 +877,39 @@ export class MockActions {
 
   // ---- Commands -----------------------------------------------------------------
 
-  /** The project the action commands work on (see commands_action.go actionProject). */
+  /**
+   * actionProject: --project (an id, a name, or a path inside it; the GUI's active project),
+   * else the project of the owner terminal.new would pick (thread, worktree, the CLI's
+   * working directory).
+   */
   private projectFor(ctx: UiContext | undefined, args: Record<string, string>): string {
-    const projects = this.host.projects();
-    const inside = (path: string) => {
-      let best: { id: string; len: number } | null = null;
-      for (const r of projects) for (const w of r.worktrees) if ((path === w || path.startsWith(`${w}/`)) && w.length > (best?.len ?? 0)) best = { id: r.id, len: w.length };
-      return best?.id;
-    };
     const ref = (args.project ?? "").trim();
-    if (ref) {
-      if (projects.some((r) => r.id === ref)) return ref;
-      const named = projects.filter((r) => r.name === ref);
-      if (named.length > 1) throw new CommandError("invalid", `${String(named.length)} projects are named ${ref}; pass an id (code-foundry project list)`);
-      const id = named[0]?.id ?? (ref.startsWith("/") ? inside(ref) : undefined);
-      if (!id) throw new CommandError("invalid", `no project "${ref}" (code-foundry project list)`);
-      return id;
-    }
-    if (ctx?.activeThreadId) {
-      const s = this.host.thread(ctx.activeThreadId);
-      if (!s) throw new CommandError("notfound", `thread ${ctx.activeThreadId} not found`);
-      if (!s.projectId) throw new CommandError("invalid", `thread ${ctx.activeThreadId} has no project; ${noProject}`);
-      return s.projectId;
-    }
-    if (ctx?.activeProjectId && projects.some((r) => r.id === ctx.activeProjectId)) return ctx.activeProjectId;
-    const id = (ctx?.activeWorktreePath && inside(ctx.activeWorktreePath)) || (args.here && inside(args.here));
-    if (!id) throw new CommandError("invalid", noProject);
-    return id;
+    if (ref) return this.projectRef(ref);
+    const o = this.host.shellOwner(ctx, "", args.here ?? "", noProject);
+    if (!o.project) throw new CommandError("invalid", `thread ${o.thread} has no project; ${noProject}`);
+    return o.project;
   }
 
-  /** An action by id anywhere, else by name in projectFor's project. */
+  /** resolveProjectRef: a registered project by id, else by name (when unique), else the deepest worktree containing an absolute path. */
+  private projectRef(ref: string): string {
+    const projects = this.host.projects();
+    if (projects.some((r) => r.id === ref)) return ref;
+    const named = projects.filter((r) => r.name === ref);
+    if (named.length === 1) return named[0]?.id ?? ref;
+    if (named.length > 1) throw new CommandError("invalid", `${String(named.length)} projects are named ${ref}; pass an id (code-foundry project list)`);
+    let path: string;
+    try {
+      path = expandPath(ref);
+    } catch {
+      throw new CommandError("invalid", `no project "${ref}" (code-foundry project list)`);
+    }
+    let best: { id: string; len: number } | null = null;
+    for (const r of projects) for (const w of r.worktrees) if ((path === w || path.startsWith(`${w}/`)) && w.length > (best?.len ?? 0)) best = { id: r.id, len: w.length };
+    if (!best) throw new CommandError("invalid", `${ref} is not inside a registered project (code-foundry project list)`);
+    return best.id;
+  }
+
+  /** findAction: an action by id anywhere, else by name in projectFor's project. */
   private find(ctx: UiContext | undefined, args: Record<string, string>): MockAction {
     const ref = (args.action ?? "").trim();
     const byId = this.actions.get(ref);
@@ -854,8 +920,9 @@ export class MockActions {
     return a;
   }
 
-  private async waitMessage(id: string): Promise<InvokeWithCode> {
-    const run = await this.waitRun(id);
+  /** waitRun: a background run's output, then a line with the exit code, which is also the result's. */
+  private async waitMessage(id: string, signal?: AbortSignal): Promise<InvokeWithCode> {
+    const run = await this.waitRun(id, signal);
     const code = run.exitCode ?? 0;
     let msg = "";
     if (run.mode === ActionRunMode.BACKGROUND) {
@@ -872,173 +939,168 @@ export class MockActions {
     return { message: msg, resultJson: toJsonString(ActionRunSchema, create(ActionRunSchema, run)), exitCode: code < 0 || code > 255 ? 1 : code };
   }
 
-  /** action.list, action.add, action.edit, action.remove, action.run, action.wait, action.runs (internal/command/commands_action.go). */
-  commands(): Command[] {
+  /** formatPick: the action a thread's card offers and why; "" without one. */
+  private pickLine(p: PickInit, thread: string, now: number): string {
+    if (!p.action) return "";
+    const who = thread ? `thread ${thread}` : "the project";
+    let line = `to run again for ${who}: ${p.action.name ?? ""} (${p.action.id ?? ""}), ${PICK_REASONS[p.source ?? ActionPickSource.UNSPECIFIED] ?? ""}`;
+    const at = p.last?.startedAt;
+    if (at) line += `, ${ago(now - timestampDate(create(TimestampSchema, at)).getTime())}`;
+    return line;
+  }
+
+  /** The action.* commands (internal/command/commands_action.go). */
+  commands(): CommandEntry[] {
+    // canUseActions, canStartShell.
     const canUse = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId || ctx?.activeProjectId || ctx?.activeWorktreePath || !ctx?.activeView);
     const canRun = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId || ctx?.activeWorktreePath || !ctx?.activeView);
-    const projectArg = { name: "project", type: ArgType.STRING, required: false, description: "Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's)" };
-    const hereArg = {
-      name: "here",
-      type: ArgType.PATH,
-      required: false,
-      description: "Where the CLI runs: without a thread, worktree or --project, its project is used (CLI default: the working directory)",
-    };
-    const refArg = { name: "action", type: ArgType.STRING, required: true, description: "Action name (ignoring case) or id" };
-    const iconArg = { name: "icon", type: ArgType.ENUM, required: false, description: "Icon", enumValues: ICONS.map((x) => x.name) };
-    const bool = (name: string, description: string, defaultValue?: string) => ({ name, type: ArgType.BOOL, required: false, description, ...(defaultValue ? { defaultValue } : {}) });
-    const has = (args: Record<string, string>, name: string) => args[name] !== undefined && args[name] !== "";
+    const whyNoProject = () => noProject;
     const icon = (name: string | undefined) => ICONS.find((x) => x.name === (name || "play"))?.icon ?? ActionIcon.UNSPECIFIED;
     const actionJson = (a: ActionInit) => toJsonString(ActionSchema, create(ActionSchema, a));
-    const cmd = (name: string, title: string, description: string, args: Command["cmd"]["args"], noPalette = true) => ({ name, title, category: "Action", description, keybindings: [], args, ...(noPalette ? { noPalette } : {}) });
+    const runJson = (r: RunInit) => toJsonString(ActionRunSchema, create(ActionRunSchema, r));
+    const listJson = (res: ReturnType<MockActions["list"]>) => toJsonString(ListActionsResponseSchema, create(ListActionsResponseSchema, res));
+    const noActions = "no actions in this project (add one: code-foundry action add <name> --command '<command line>')";
     return [
-      {
-        cmd: cmd("action.list", "List Actions", "List a project's actions: the commands `action run` starts, in order, with their ids.", [projectArg, hereArg]),
+      verb("action.list", {
         when: canUse,
+        whyUnavailable: whyNoProject,
         run: (ctx, args) => {
-          const res = this.list(this.projectFor(ctx, args));
-          const acts = res.actions;
-          const message =
-            acts.length === 0
-              ? "no actions in this project (add one: code-foundry action add <name> --command '<command line>')"
+          const projectId = this.projectFor(ctx, args);
+          const res = this.list(projectId);
+          const thread = ctx?.activeThreadId ?? "";
+          const now = Date.now();
+          const lastOf = new Map<string, MockRecord>();
+          for (const r of this.records) if (r.projectId === projectId && this.actions.has(r.actionId) && !lastOf.has(r.actionId)) lastOf.set(r.actionId, r);
+          // lastRunCell: "never", else when and where.
+          const lastCell = (id: string) => {
+            const r = lastOf.get(id);
+            if (!r) return "never";
+            const where = thread && r.threadId === thread ? "here" : r.threadId ? `thread ${r.threadId}` : "worktree";
+            return `${ago(now - r.startedAt.getTime())}, ${where}`;
+          };
+          let message =
+            res.actions.length === 0
+              ? noActions
               : table([
-                  ["NAME", "ID", "ICON", "RUNS IN", "ON NEW WORKTREE", "COMMAND"],
-                  ...acts.map((a) => [a.name ?? "", a.id ?? "", iconName(a.icon ?? ActionIcon.PLAY), a.inTerminal ? "terminal" : "background", a.onWorktreeCreate ? "yes" : "no", `${(a.command ?? "").split("\n")[0] ?? ""}${(a.command ?? "").includes("\n") ? " …" : ""}`]),
+                  ["NAME", "ID", "ICON", "RUNS IN", "ON NEW WORKTREE", "LAST RUN", "COMMAND"],
+                  ...res.actions.map((a) => [
+                    a.name ?? "",
+                    a.id ?? "",
+                    iconName(a.icon ?? ActionIcon.PLAY),
+                    a.inTerminal ? "terminal" : "background",
+                    a.onWorktreeCreate ? "yes" : "no",
+                    lastCell(a.id ?? ""),
+                    oneLine(a.command ?? ""),
+                  ]),
                 ]);
-          return Promise.resolve({ message, resultJson: toJsonString(ListActionsResponseSchema, create(ListActionsResponseSchema, res)) });
+          const pick = this.pickLine(this.lastRun(projectId, thread), thread, now);
+          if (pick) message += `\n${pick}`;
+          return Promise.resolve({ message, resultJson: listJson(res) });
         },
-      },
-      {
-        cmd: cmd("action.add", "Add Action", "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree. It opens as a terminal tab, or with --in-terminal=false runs in the background with its output captured.", [
-          { name: "name", type: ArgType.STRING, required: true, description: "Name, unique in the project (ignoring case)" },
-          { name: "command", type: ArgType.STRING, required: true, description: "Command line (may span lines)" },
-          { ...iconArg, defaultValue: "play" },
-          bool("in-terminal", "Run in a terminal tab (--in-terminal=false: in the background)", "true"),
-          bool("on-worktree-create", "Also run (in the background) when a new thread creates its worktree", "false"),
-          projectArg,
-          hereArg,
-        ], false),
+      }),
+      verb("action.add", {
         when: canUse,
+        whyUnavailable: whyNoProject,
         run: (ctx, args) => {
           const a = this.create({
             projectId: this.projectFor(ctx, args),
             name: args.name ?? "",
             command: args.command ?? "",
             icon: icon(args.icon),
-            inTerminal: args["in-terminal"] !== "false",
+            inTerminal: args["in-terminal"] === "true",
             onWorktreeCreate: args["on-worktree-create"] === "true",
           });
           return Promise.resolve({ message: `added action ${a.name ?? ""} (${a.id ?? ""})`, resultJson: actionJson(a) });
         },
-      },
-      {
-        cmd: cmd("action.edit", "Edit Action", "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position.", [
-          refArg,
-          { name: "name", type: ArgType.STRING, required: false, description: "New name" },
-          { name: "command", type: ArgType.STRING, required: false, description: "New command line" },
-          iconArg,
-          bool("in-terminal", "Run in a terminal (--in-terminal=false: in the background)"),
-          bool("on-worktree-create", "Run when a new thread creates its worktree"),
-          { name: "position", type: ArgType.INT, required: false, description: "Move to this 0-based place in the project's list" },
-          projectArg,
-          hereArg,
-        ]),
+      }),
+      verb("action.edit", {
         when: canUse,
+        whyUnavailable: whyNoProject,
         run: (ctx, args) => {
           const a = this.find(ctx, args);
-          const fields = ["name", "command", "icon", "in-terminal", "on-worktree-create", "position"];
-          if (!fields.some((f) => has(args, f))) {
+          const has = (name: string) => args[name] !== undefined;
+          if (!["name", "command", "icon", "in-terminal", "on-worktree-create", "position"].some(has)) {
             throw new CommandError("invalid", "nothing to change: pass --name, --command, --icon, --in-terminal, --on-worktree-create or --position");
           }
-          if (has(args, "position") && !/^-?\d+$/.test(args.position ?? "")) throw new CommandError("invalid", "position must be a number");
           const out = this.update({
             id: a.id,
-            name: has(args, "name") ? args.name : undefined,
-            command: has(args, "command") ? args.command : undefined,
-            icon: has(args, "icon") ? icon(args.icon) : undefined,
-            inTerminal: has(args, "in-terminal") ? args["in-terminal"] === "true" : undefined,
-            onWorktreeCreate: has(args, "on-worktree-create") ? args["on-worktree-create"] === "true" : undefined,
-            position: has(args, "position") ? Number(args.position) : undefined,
+            name: args.name,
+            command: args.command,
+            icon: has("icon") ? icon(args.icon) : undefined,
+            inTerminal: has("in-terminal") ? args["in-terminal"] === "true" : undefined,
+            onWorktreeCreate: has("on-worktree-create") ? args["on-worktree-create"] === "true" : undefined,
+            position: has("position") ? Number(args.position) : undefined,
           });
           return Promise.resolve({ message: `updated action ${out.name ?? ""}`, resultJson: actionJson(out) });
         },
-      },
-      {
-        cmd: cmd("action.remove", "Remove Action", "Remove an action from its project. Runs in progress keep going.", [refArg, projectArg, hereArg]),
+      }),
+      verb("action.remove", {
         when: canUse,
+        whyUnavailable: whyNoProject,
         run: (ctx, args) => {
           const a = this.find(ctx, args);
           this.delete(a.id);
-          return `removed action ${a.name}`;
+          return Promise.resolve({ message: `removed action ${a.name}`, resultJson: "" });
         },
-      },
-      {
-        cmd: cmd(
-          "action.run",
-          "Run Action",
-          "Run an action for the active thread, else the active worktree, else the registered worktree containing the working directory. --background captures its output instead, --terminal opens it as a terminal. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code.",
-          [
-            refArg,
-            bool("background", "Run in the background with captured output, whatever the action says"),
-            bool("terminal", "Run in a terminal (a tab in the window), whatever the action says"),
-            bool("wait", "Wait for the run to finish; print its output (background) and exit with its code"),
-            { name: "here", type: ArgType.PATH, required: false, description: "Where the CLI runs: without a thread or worktree, the registered worktree containing it owns the run (CLI default: the working directory)" },
-          ],
-        ),
+      }),
+      verb("action.run", {
         when: canRun,
+        whyUnavailable: () => "an action runs for a thread or a worktree: select one, or from the CLI run inside a registered project",
+        // actionCommandLines: the command line of every action the name or id can mean.
+        pageDetail: (_ctx, args) => {
+          const ref = args.action ?? "";
+          const lines = [...new Set([...this.actions.values()].filter((x) => x.id === ref || x.name.toLowerCase() === ref.toLowerCase()).map((x) => `Its command line: ${goQuote(x.command)}`))];
+          if (lines.length === 0) throw new CommandError("unavailable", `no action ${goQuote(ref)}`, true);
+          return lines.join("\n");
+        },
         run: async (ctx, args) => {
           const bg = args.background === "true";
           const term = args.terminal === "true";
           if (bg && term) throw new CommandError("invalid", "--background and --terminal exclude each other");
           const mode = bg ? ActionRunMode.BACKGROUND : term ? ActionRunMode.TERMINAL : ActionRunMode.UNSPECIFIED;
-          let worktreePath = "";
-          if (!ctx?.activeThreadId) {
-            const path = ctx?.activeWorktreePath || args.here || "";
-            const projects = this.host.projects();
-            const exact = projects.some((r) => r.worktrees.includes(path));
-            let best = "";
-            if (!exact) for (const r of projects) for (const w of r.worktrees) if (path.startsWith(`${w}/`) && w.length > best.length) best = w;
-            worktreePath = exact ? path : best;
-            if (!worktreePath) throw new CommandError("invalid", "action.run needs a thread, a worktree, or to run inside a registered project");
+          const o = this.host.shellOwner(ctx, "", args.here ?? "", "action.run needs a thread, a worktree, or to run inside a registered project");
+          // A thread's run: any project of the thread's, which the store finds the action among.
+          const run = this.run({ action: args.action ?? "", threadId: o.thread, worktreePath: o.worktree, projectId: o.thread ? "" : o.project, mode });
+          let tab = "";
+          // The run is seen in its terminal's tab, linked to the run's thread (a worktree's: unlinked, in the focused pane).
+          if (run.mode === ActionRunMode.TERMINAL && run.terminalId) tab = this.host.openTerminalTab(ctx, run.terminalId, o.thread);
+          if (args.wait === "true") {
+            const signal = callSignal(ctx);
+            try {
+              return await this.waitMessage(run.id ?? "", signal);
+            } catch (err) {
+              // The caller went away: the background run it started for itself stops too (stopAbandoned).
+              if (signal?.aborted && run.mode === ActionRunMode.BACKGROUND) this.stopRun(run.id ?? "");
+              throw err;
+            }
           }
-          const run = this.run({ action: args.action ?? "", threadId: ctx?.activeThreadId ?? "", worktreePath, mode });
-          if (args.wait === "true") return this.waitMessage(run.id ?? "");
-          const json = toJsonString(ActionRunSchema, create(ActionRunSchema, run));
-          if (run.mode === ActionRunMode.TERMINAL && run.terminalId) this.host.openTerminalTab(run.terminalId, run.threadId ?? "");
-          if (run.mode === ActionRunMode.TERMINAL) return { message: `started ${run.actionName ?? ""} in terminal ${run.terminalId ?? ""} (run ${run.id ?? ""})`, resultJson: json };
-          return { message: `started ${run.actionName ?? ""} in the background (run ${run.id ?? ""}); \`code-foundry action wait ${run.id ?? ""}\` prints its output`, resultJson: json };
+          if (run.mode === ActionRunMode.TERMINAL) return { message: `started ${run.actionName ?? ""} in terminal ${run.terminalId ?? ""} (run ${run.id ?? ""})${tab}`, resultJson: runJson(run) };
+          return { message: `started ${run.actionName ?? ""} in the background (run ${run.id ?? ""}); \`code-foundry action wait ${run.id ?? ""}\` prints its output`, resultJson: runJson(run) };
         },
-      },
-      {
-        cmd: cmd("action.wait", "Wait for Action Run", "Wait for an action run to finish, print its output (a background run's last 64 KiB), and exit with its exit code.", [
-          { name: "run", type: ArgType.STRING, required: true, description: "Run id (r-...)" },
-        ]),
-        when: () => true,
-        run: (_ctx, args) => this.waitMessage(args.run ?? ""),
-      },
-      {
-        cmd: cmd("action.stop", "Stop Action Run", "Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's terminal is killed. A finished run is left as it is.", [
-          { name: "run", type: ArgType.STRING, required: true, description: "Run id (r-...)" },
-        ]),
-        when: () => true,
+      }),
+      verb("action.wait", {
+        run: (ctx, args) => this.waitMessage(args.run ?? "", callSignal(ctx)),
+      }),
+      verb("action.stop", {
         run: (_ctx, args) => {
-          const finished = this.runs.find((x) => x.id === args.run)?.state === ActionRunState.EXITED;
           const run = this.stopRun(args.run ?? "");
-          const message = finished
-            ? `${run.actionName ?? ""} had finished already, with code ${String(run.exitCode ?? 0)} (run ${run.id ?? ""})`
-            : `stopping ${run.actionName ?? ""} (run ${run.id ?? ""})`;
-          return Promise.resolve({ message, resultJson: toJsonString(ActionRunSchema, create(ActionRunSchema, run)) });
+          const message =
+            run.state === ActionRunState.EXITED
+              ? `${run.actionName ?? ""} had finished already, with code ${String(run.exitCode ?? 0)} (run ${run.id ?? ""})`
+              : `stopping ${run.actionName ?? ""} (run ${run.id ?? ""})`;
+          return Promise.resolve({ message, resultJson: runJson(run) });
         },
-      },
-      {
-        cmd: cmd("action.runs", "List Action Runs", "List a project's recent action runs (the daemon remembers the last 50 per project until it restarts), newest first.", [projectArg, hereArg]),
+      }),
+      verb("action.runs", {
         when: canUse,
+        whyUnavailable: whyNoProject,
         run: (ctx, args) => {
           const res = this.list(this.projectFor(ctx, args));
           const message =
             res.runs.length === 0
               ? "no action runs in this project since the daemon started"
               : table([
-                  ["RUN", "ACTION", "STATE", "WHERE", "OWNER", "STARTED"],
+                  ["RUN", "ACTION", "STATE", "WHERE", "OWNER", "STARTED", "PORTS"],
                   ...this.runs
                     .filter((r) => res.runs.some((x) => x.id === r.id))
                     .map((r) => [
@@ -1048,11 +1110,23 @@ export class MockActions {
                       r.mode === ActionRunMode.TERMINAL ? `terminal ${r.terminalId}` : "background",
                       r.threadId ? `thread ${r.threadId}` : r.worktreePath,
                       r.startedAt.toTimeString().slice(0, 8),
+                      r.ports.map((p) => `localhost:${String(p)}`).join(", "),
                     ]),
                 ]);
-          return Promise.resolve({ message, resultJson: toJsonString(ListActionsResponseSchema, create(ListActionsResponseSchema, res)) });
+          return Promise.resolve({ message, resultJson: listJson(res) });
         },
-      },
+      }),
+      verb("action.last", {
+        when: canUse,
+        whyUnavailable: whyNoProject,
+        run: (ctx, args) => {
+          const thread = args.thread ?? "";
+          const projectId = this.projectFor({ ...(ctx ?? {}), activeThreadId: thread } as UiContext, args);
+          const pick = this.lastRun(projectId, thread);
+          const message = this.pickLine(pick, thread, Date.now()) || noActions;
+          return Promise.resolve({ message, resultJson: toJsonString(LastActionRunResponseSchema, create(LastActionRunResponseSchema, pick)) });
+        },
+      }),
     ];
   }
 }

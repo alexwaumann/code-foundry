@@ -32,6 +32,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/model"
+	"github.com/alexwaumann/code-foundry/internal/skills"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 )
 
@@ -52,7 +53,11 @@ func (noWindows) Windows() int          { return 0 }
 
 func run(ctx context.Context, out string) error {
 	reg := command.NewRegistry()
-	if err := all.Register(reg, all.Deps{Emitter: noWindows{}}); err != nil {
+	shipped, err := shippedSkills()
+	if err != nil {
+		return err
+	}
+	if err := all.Register(reg, all.Deps{Emitter: noWindows{}, ShippedSkills: func() []command.ShippedSkill { return shipped }}); err != nil {
 		return err
 	}
 	cmds, err := api.NewCommand(reg).List(ctx, connect.NewRequest(&v1.ListCommandsRequest{IncludeUnavailable: true}))
@@ -100,12 +105,17 @@ func run(ctx context.Context, out string) error {
 		return err
 	}
 	rules := SettingsRules{Chords: command.Syntax(), FieldChecks: checks, SnoozePullRequestEvents: settings.SnoozePullRequestEvents}
+	caps, err := capabilities(ctx, reg)
+	if err != nil {
+		return err
+	}
 	return errors.Join(
 		write(filepath.Join(out, "commands.json"), cmds.Msg),
 		write(filepath.Join(out, "settings-schema.json"), schema.Msg),
 		writeJSON(filepath.Join(out, "commands-declared.json"), decl),
 		writeJSON(filepath.Join(out, "settings-rules.json"), rules),
 		writeJSON(filepath.Join(out, "models.json"), models()),
+		writeJSON(filepath.Join(out, "capabilities.json"), caps),
 	)
 }
 
@@ -146,6 +156,64 @@ func models() Models {
 		out.Models = append(out.Models, Model{Value: v, Label: labels[i], ContextWindow: model.ContextWindow(v)})
 	}
 	return out
+}
+
+// mockHome is the mock's fake home (gui/frontend/mock/filesystem.ts HOME): the shipped
+// skills' paths are under its config home, as a daemon there would list them.
+const mockHome = "/Users/dev"
+
+// shippedSkills is the skills every thread gets, at the paths a daemon in mockHome gives them.
+func shippedSkills() ([]command.ShippedSkill, error) {
+	list, err := skills.Shipped(filepath.Join(mockHome, ".code-foundry", "claude", skills.SkillsDir))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]command.ShippedSkill, len(list))
+	for i, s := range list {
+		out[i] = command.ShippedSkill{Name: s.Name, Purpose: s.Purpose, Path: s.Path}
+	}
+	return out, nil
+}
+
+// Capabilities is what daemon.capabilities says that holds for every daemon of this build:
+// each group's line in the index, and the JSON of the groups it writes by hand (rendering,
+// the panel's prose, the shipped skills). The mock composes the groups that follow state
+// (its commands, plugins, settings, memory, presence) around them.
+type Capabilities struct {
+	// Groups are the index's lines, in order: each group's name and description.
+	Groups []command.CapabilityRow `json:"groups"`
+	// Details are each group's --group JSON, as a daemon with no backends answers it (a group
+	// that needs one it has not is left out).
+	Details map[string]json.RawMessage `json:"details"`
+	// Texts are each group's --group text, likewise.
+	Texts map[string]string `json:"texts"`
+}
+
+// capabilities runs daemon.capabilities, its index and each --group, on reg.
+func capabilities(ctx context.Context, reg *command.Registry) (Capabilities, error) {
+	out := Capabilities{Details: map[string]json.RawMessage{}, Texts: map[string]string{}}
+	for _, g := range command.CapabilityGroups() {
+		res, err := reg.Invoke(ctx, command.Context{}, "daemon.capabilities", map[string]string{"group": g})
+		if err != nil {
+			continue // a group read from a backend mockgen has not (settings): the mock's own
+		}
+		js, err := res.EncodeJSON()
+		if err != nil {
+			return out, err
+		}
+		out.Details[g] = json.RawMessage(js)
+		out.Texts[g] = res.Message
+	}
+	res, err := reg.Invoke(ctx, command.Context{}, "daemon.capabilities", nil)
+	if err != nil {
+		return out, fmt.Errorf("daemon.capabilities: %w", err)
+	}
+	idx, ok := res.JSON.(command.CapabilitiesIndex)
+	if !ok {
+		return out, fmt.Errorf("daemon.capabilities: JSON is %T", res.JSON)
+	}
+	out.Groups = idx.Groups
+	return out, nil
 }
 
 // Declared is what the registry declares about its commands that CommandService.List does

@@ -17,6 +17,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { AgentRunStatus, type AgentRunSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadAgentStatus, ToolCallStatus, type ThreadAgentRunSchema, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
+import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { launchShell, type ShellCall } from "./shells";
@@ -355,7 +356,7 @@ function shellsNote(n: number): string {
 }
 
 /** thread.agents, thread.agent.open and thread.agent.up, like the daemon's. */
-export function agentsCommands(threads: AgentThreads, emit: (i: UiIntentInit) => number): Command[] {
+export function agentsCommands(threads: AgentThreads, emit: (i: UiIntentInit) => EmitResult): Command[] {
   const when = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId);
   return [
     {
@@ -404,8 +405,7 @@ export function agentsCommands(threads: AgentThreads, emit: (i: UiIntentInit) =>
         if (match.length !== 1) throw new CommandError(match.length === 0 ? "notfound" : "invalid", match.length === 0 ? `thread ${id} has no agent run "${ref}"` : `agent run "${ref}" is ambiguous`);
         const run = match[0];
         if ((run?.spawnDepth ?? 1) > 1) throw new CommandError("invalid", `agent run ${run?.id ?? ""} was spawned by another agent: only a thread's own runs open`);
-        emit({ intent: { case: "showAgentRun", value: { threadId: id, runId: run?.id ?? "" } } });
-        return Promise.resolve({ message: "", resultJson: JSON.stringify({ delivered: 1 }) });
+        return emit({ intent: { case: "showAgentRun", value: { threadId: id, runId: run?.id ?? "" } } }).cliResult(ctx);
       },
     },
     {
@@ -419,7 +419,7 @@ export function agentsCommands(threads: AgentThreads, emit: (i: UiIntentInit) =>
       },
       // Like the daemon's: while the GUI shows a subagent (active view thread.agent), or from the CLI.
       when: (ctx) => ctx?.activeView === "thread.agent" || !ctx?.activeView,
-      run: () => `delivered=${String(emit({ intent: { case: "showView", value: { name: "agent.up" } } }))}`,
+      run: (ctx) => emit({ intent: { case: "showView", value: { name: "agent.up" } } }).cliResult(ctx),
     },
   ];
 }

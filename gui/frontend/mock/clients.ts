@@ -1,0 +1,113 @@
+/**
+ * The GUI clients holding an EventService.Watch stream, with whether each one's window is
+ * visible and focused: internal/api/events_clients.go's Clients and internal/presence. It
+ * counts the app windows an intent can show something in (EmitResult.windows) and decides
+ * whether the user is looking at the app (attended: visible and focused). CLI and
+ * unspecified clients are not counted.
+ */
+
+/** presence.Client. */
+export interface ClientState {
+  visible: boolean;
+  focused: boolean;
+}
+
+/** presence.Kind. */
+export type PresenceKind = "none" | "background" | "foreground";
+
+/** presence.State. */
+export interface Presence {
+  kind: PresenceKind;
+  attended: boolean;
+}
+
+/** presence.Of. */
+function presenceOf(all: ClientState[]): Presence {
+  if (all.length === 0) return { kind: "none", attended: false };
+  const s: Presence = { kind: "background", attended: false };
+  for (const c of all) {
+    if (!c.visible) continue;
+    s.kind = "foreground";
+    if (c.focused) s.attended = true;
+  }
+  return s;
+}
+
+export class MockClients {
+  private readonly byId = new Map<string, { state: ClientState }>();
+  private readonly anon = new Set<{ state: ClientState }>();
+  private current: Presence = { kind: "none", attended: false };
+  private readonly subs = new Set<(from: Presence, to: Presence) => void>();
+
+  /** `onChange`, when given, is subscribed from the start (the daemon's presence subscribers). */
+  constructor(onChange?: (from: Presence, to: Presence) => void) {
+    if (onChange) this.subs.add(onChange);
+  }
+
+  /** Windows: the GUI streams joined now, one per open window. */
+  windows(): number {
+    return this.byId.size + this.anon.size;
+  }
+
+  presence(): Presence {
+    return { ...this.current };
+  }
+
+  /** Visible: the client with this id holds a stream and reports its window visible. */
+  visible(id: string): boolean {
+    return id !== "" && (this.byId.get(id)?.state.visible ?? false);
+  }
+
+  /** Subscribe: fn runs after each change of the presence, in order. */
+  subscribe(fn: (from: Presence, to: Presence) => void): () => void {
+    this.subs.add(fn);
+    return () => {
+      this.subs.delete(fn);
+    };
+  }
+
+  /** Join: a GUI stream; a second one with the same id replaces the first. Returns its leave. */
+  join(id: string, state: ClientState): () => void {
+    const g = { state: { ...state } };
+    this.change(() => {
+      if (id === "") this.anon.add(g);
+      else this.byId.set(id, g);
+    });
+    return () => {
+      this.change(() => {
+        if (id === "") this.anon.delete(g);
+        else if (this.byId.get(id) === g) this.byId.delete(id);
+      });
+    };
+  }
+
+  /** SetState: false when no open stream has that id. */
+  setState(id: string, state: ClientState): boolean {
+    let ok = false;
+    this.change(() => {
+      const g = id === "" ? undefined : this.byId.get(id);
+      if (g) {
+        g.state = { ...state };
+        ok = true;
+      }
+    });
+    return ok;
+  }
+
+  /** Drops every client, as a daemon restart does (their streams end). */
+  reset(): void {
+    this.change(() => {
+      this.byId.clear();
+      this.anon.clear();
+    });
+  }
+
+  private change(fn: () => void): void {
+    fn();
+    const to = presenceOf([...this.byId.values(), ...this.anon].map((g) => g.state));
+    const from = this.current;
+    this.current = to;
+    if (from.kind === to.kind && from.attended === to.attended) return;
+    for (const s of [...this.subs]) s(from, to);
+  }
+}

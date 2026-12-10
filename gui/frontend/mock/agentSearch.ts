@@ -38,7 +38,6 @@ import { SearchSpeaker } from "../src/gen/codefoundry/v1/thread_search_pb";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
-import { withHeartbeat } from "./heartbeat";
 import { Hub } from "./hub";
 import { goQuote } from "./invoke";
 
@@ -614,10 +613,9 @@ export class MockSearches {
     });
   }
 
-  /** Watch: the snapshot, then the run's events and a heartbeat after 5 s of silence; the end after its status (NOT_FOUND once forgotten). */
+  /** Watch: the snapshot, then the run's events; the end after its status (NOT_FOUND once forgotten). The heartbeat is the router's (mock/heartbeat.ts). */
   watch(id: string, signal: AbortSignal): AsyncGenerator<WatchEventInit> {
-    const e = this.get(id);
-    return withHeartbeat(this.watchEntry(e, signal), () => ({ event: { case: "heartbeat", value: {} } }), signal);
+    return this.watchEntry(this.get(id), signal);
   }
 
   private async *watchEntry(e: Entry, signal: AbortSignal): AsyncGenerator<WatchEventInit> {
@@ -638,9 +636,9 @@ export class MockSearches {
     }
   }
 
-  /** WatchRecent: the history now, after every change, and a heartbeat after 5 s of silence. */
-  watchRecent(signal: AbortSignal): AsyncGenerator<{ entries?: EntryInit[]; heartbeat?: object }> {
-    return withHeartbeat<{ entries?: EntryInit[]; heartbeat?: object }>(this.recentLists(signal), () => ({ heartbeat: {} }), signal);
+  /** WatchRecent: the history now and after every change. The heartbeat is the router's (mock/heartbeat.ts). */
+  watchRecent(signal: AbortSignal): AsyncGenerator<{ entries: EntryInit[] }> {
+    return this.recentLists(signal);
   }
 
   private async *recentLists(signal: AbortSignal): AsyncGenerator<{ entries: EntryInit[] }> {

@@ -301,7 +301,6 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
-import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
@@ -330,12 +329,16 @@ import { OP_KIND_OF } from "./gitops";
 import { setThreadFacts } from "./areas/lifecycleBackend";
 import { groups as settingsGroups, SettingsValidation } from "./settings";
 import { type UpdateEventInit } from "./update";
-import { MockFiles, WELCOME_PAGE } from "./files";
-import { notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
+import { MockFiles } from "./files";
+import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
 import { holdWait, mockWaits, resetWaits } from "./bridge";
 import { serveTunnel } from "./tunnel";
+import { allowedHost, allowedOrigin, CORS_ALLOW_HEADERS, CORS_EXPOSE_HEADERS } from "./origin";
+import { withHeartbeats } from "./heartbeat";
+import { watchEvents } from "./eventStream";
+import type { SourcedEvent } from "./eventHub";
 import { areaService } from "./areas";
 import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setMockFiles } from "./filesystem";
 import { resetText, searchText, setMockText, setTextDelay } from "./textSearch";
@@ -427,18 +430,21 @@ function guard<T>(fn: () => T): T {
   }
 }
 
+/**
+ * TerminalService.Attach: a snapshot, then live events. An exited terminal's stream gets
+ * its exit after the snapshot and stays open, as a running one's does after it exits (a
+ * later resize still arrives); it ends when the terminal is removed.
+ */
 async function* attach(id: string, signal: AbortSignal): AsyncGenerator<AttachEventInit> {
   const t = guard(() => world.term(id));
-  if (t.state !== TerminalState.RUNNING) {
-    yield world.snapshot(t);
-    yield { event: { case: "exited", value: { exitCode: t.exitCode } } };
-    return;
-  }
   // Subscribe before taking the snapshot so no output falls between them.
   const live = t.attach.subscribe(signal);
   const first = live.next();
+  // Exited before the subscription: a later exit comes through it.
+  const exited = t.state === TerminalState.RUNNING ? null : t.exitCode;
   try {
     yield world.snapshot(t);
+    if (exited !== null) yield { event: { case: "exited", value: { exitCode: exited } } };
     for (let r = await first; !r.done; r = await live.next()) {
       if (r.value === "end") return;
       yield r.value;
@@ -448,26 +454,15 @@ async function* attach(id: string, signal: AbortSignal): AsyncGenerator<AttachEv
   }
 }
 
-function routes(router: ConnectRouter): void {
-  router.service(HealthService, areaService(HealthService, world, {
-    ping: () => ({ pid: process.pid, version: "mock", uptime: durationFromMs(Date.now() - world.startedAt) }),
-    version: () => ({ version: "mock", commit: "", goVersion: "", welcomePage: WELCOME_PAGE }),
-  }));
+function routes(base: ConnectRouter): void {
+  // Every long-lived stream the daemon gives a StreamHeartbeat (mock/heartbeat.ts).
+  const router = withHeartbeats(base, () => world.events.own({ event: { case: "heartbeat", value: {} } }));
+  // HealthService is mock/areas/shell.ts's.
+  router.service(HealthService, areaService(HealthService, world, {}));
 
+  // The rest of TerminalService is mock/areas/shell.ts's.
   router.service(TerminalService, areaService(TerminalService, world, {
-    list: () => ({ terminals: [...world.terms.values()].map((t) => world.terminalMsg(t)) }),
-    get: (req) => guard(() => ({ terminal: world.terminalMsg(world.term(req.id)) })),
-    create: (req) =>
-      guard(() => {
-        const t = world.create(req.argv.length ? req.argv : ["/bin/zsh"], req.cwd || "/tmp", req.labels, "shell");
-        return { terminal: world.terminalMsg(t) };
-      }),
     attach: (req, ctx) => tracked("TerminalService/Attach", attach(req.id, ctx.signal)),
-    write: (req) => guard(() => (world.write(req.id, req.data), {})),
-    resize: (req) => guard(() => (world.resize(req.id, req.cols, req.rows), {})),
-    kill: (req) => guard(() => (world.kill(req.id), {})),
-    remove: (req) => guard(() => (world.remove(req.id), {})),
-    close: (req) => guard(() => (world.close(req.id), {})),
   }));
 
   router.service(ProjectService, areaService(ProjectService, world, {
@@ -540,7 +535,7 @@ function routes(router: ConnectRouter): void {
       // Held until the caller aborts it (mock/bridge.ts holdWait).
       if (req.name === "thread.wait") return holdWait(req.args, ctx.signal);
       try {
-        const out = await world.invoke(req.name, req.context, req.args, req.confirmed, true);
+        const out = await world.invoke(req.name, req.context, req.args, req.confirmed, true, ctx.signal);
         return typeof out === "string" ? { message: out, resultJson: "" } : out;
       } catch (err) {
         throw rpcError(err, req.name);
@@ -823,17 +818,12 @@ function routes(router: ConnectRouter): void {
   }));
 
   router.service(EventService, areaService(EventService, world, {
-    // The real daemon paces GitHub polling by it; the mock has nothing to pace.
-    setClientState: () => ({}),
     // Snapshots first in the order events.proto promises (project, workspace, terminal,
-    // thread, gh, gitops, theme, settings, update, action, plugin, skill, memory, search, layout, notification), then everything published, filtered by `sources`.
+    // thread, gh, gitops, theme, settings, update, action, plugin, skill, memory, search,
+    // layout, notification, page), then everything published, filtered by `sources`
+    // (mock/eventStream.ts). setClientState is mock/areas/shell.ts's.
     watch: (req, ctx) => {
-      const want = new Set(
-        req.sources.length > 0
-          ? req.sources
-          : [EventSource.PROJECT, EventSource.WORKSPACE, EventSource.TERMINAL, EventSource.THREAD_LIST, EventSource.THREAD, EventSource.GH, EventSource.GITOPS, EventSource.THEME, EventSource.SETTINGS, EventSource.UPDATE, EventSource.UI, EventSource.ACTION, EventSource.PLUGIN, EventSource.SKILL, EventSource.MEMORY, EventSource.SEARCH, EventSource.LAYOUT, EventSource.NOTIFICATION],
-      );
-      const initial: { source: EventSource; event: EventInit }[] = [
+      const initial = (): SourcedEvent[] => [
         { source: EventSource.PROJECT, event: { event: { case: "project", value: { event: { case: "snapshot", value: { projects: [...world.projects.values()].map((r) => world.projectMsg(r)) } } } } } },
         { source: EventSource.WORKSPACE, event: { event: { case: "workspace", value: world.workspaceSnapshot() } } },
         ...[...world.terms.values()].map((t) => ({ source: EventSource.TERMINAL, event: { event: { case: "terminal" as const, value: { event: { case: "updated" as const, value: world.terminalMsg(t) } } } } })),
@@ -854,13 +844,7 @@ function routes(router: ConnectRouter): void {
         { source: EventSource.NOTIFICATION, event: { event: { case: "notification", value: world.notifications.event() } } },
         { source: EventSource.PAGE, event: { event: { case: "page", value: { all: true } } } },
       ];
-      const ui = want.has(EventSource.UI);
-      return tracked("EventService/Watch", filterEvents(world.events.subscribe(ctx.signal, initial), want), () => {
-        if (ui) world.uiEventWatchers++;
-        return () => {
-          if (ui) world.uiEventWatchers--;
-        };
-      });
+      return tracked("EventService/Watch", watchEvents(world, req, initial, ctx.signal));
     },
   }));
 }
@@ -918,10 +902,6 @@ function updateControl(res: ServerResponse, action: string, q: URLSearchParams):
 function updateSummary(): Record<string, unknown> {
   const s = world.update.status;
   return { state: UpdateState[s.state], current: s.currentVersion, target: s.targetVersion, progress: s.progress, relaunches: world.update.relaunches, restarts: world.update.restarts };
-}
-
-async function* filterEvents(src: AsyncGenerator<{ source: EventSource; event: EventInit }>, want: Set<EventSource>): AsyncGenerator<EventInit> {
-  for await (const { source, event } of src) if (want.has(source)) yield event;
 }
 
 /** Long-lived streams currently open, by RPC, for GET /__mock/streams (stream count tests). */
@@ -1786,6 +1766,11 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
 }
 
 const server = createServer((req, res) => {
+  // loopbackHost: a Host that is not a loopback name with this port is refused before anything else.
+  if (!allowedHost(req.headers.host, port)) {
+    httpError(res, 421, "misdirected request");
+    return;
+  }
   const url = new URL(req.url ?? "/", "http://mock");
   // The pages listener's routes are not the API's (the daemon's loopbackHandler): 404, no CORS.
   if (url.pathname.startsWith("/preview/") || url.pathname.startsWith("/cf/")) {
@@ -1805,13 +1790,15 @@ const server = createServer((req, res) => {
     serveContent(req, res, headers, e.data, e.modifiedAt);
     return;
   }
+  const api = !url.pathname.startsWith("/__mock/");
   const origin = req.headers.origin;
-  if (origin) {
+  if (!api && origin) {
+    // The mock's controls (no daemon route) answer any origin.
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Expose-Headers", exposeHeaders);
   }
-  if (req.method === "OPTIONS") {
+  if (!api && req.method === "OPTIONS") {
     res.writeHead(204, {
       "Access-Control-Allow-Methods": connectCors.allowedMethods.join(", "),
       "Access-Control-Allow-Headers": allowHeaders,
@@ -1819,6 +1806,21 @@ const server = createServer((req, res) => {
     });
     res.end();
     return;
+  }
+  // The API's CORS (internal/daemon/auth.go cors): only the webview's and the dev origins
+  // (never the pages listener's) are reflected; a preflight from any other falls through to
+  // the bearer check.
+  if (api && allowedOrigin(origin, mockFiles.pagesPort)) {
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Origin", origin ?? "");
+    if (req.method === "OPTIONS" && req.headers["access-control-request-method"]) {
+      res.appendHeader("Vary", "Access-Control-Request-Method");
+      res.appendHeader("Vary", "Access-Control-Request-Headers");
+      res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": CORS_ALLOW_HEADERS, "Access-Control-Max-Age": "7200" });
+      res.end();
+      return;
+    }
+    res.setHeader("Access-Control-Expose-Headers", CORS_EXPOSE_HEADERS);
   }
   if (url.pathname.startsWith("/__mock/")) {
     control(req, res, url.pathname, url.searchParams);
@@ -1831,8 +1833,7 @@ const server = createServer((req, res) => {
     return;
   }
   if (req.headers.authorization !== `Bearer ${token}`) {
-    res.writeHead(401, { "WWW-Authenticate": "Bearer", "Content-Type": "application/json" });
-    res.end(JSON.stringify({ code: "unauthenticated", message: "missing or bad bearer token" }));
+    httpError(res, 401, "unauthorized", { "WWW-Authenticate": 'Bearer realm="code-foundry"' });
     return;
   }
   rpc(req, res);
@@ -1842,7 +1843,7 @@ const server = createServer((req, res) => {
 server.requestTimeout = 0;
 server.keepAliveTimeout = 60_000;
 
-const dropTunnels = serveTunnel(server, port);
+const dropTunnels = serveTunnel(server, port, () => mockFiles.pagesPort);
 
 // Pages on a listener of their own (mock/pagesListener.ts): MOCK_PAGES_PORT, else any free port.
 const pages = await startPagesListener(mockFiles, Number(process.env.MOCK_PAGES_PORT ?? 0));

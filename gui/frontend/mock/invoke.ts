@@ -50,7 +50,14 @@ export type CallContext = UiContext & {
   /** Args.Given and Args.Blank: the args the caller passed, and passed empty. */
   given?: ReadonlySet<string>;
   blank?: ReadonlySet<string>;
+  /** The call's ctx.Done: the caller went away (CommandService.Invoke's request ended). */
+  signal?: AbortSignal;
 };
+
+/** The abort signal of a call's request, when it came over CommandService.Invoke. */
+export function callSignal(ctx: UiContext | undefined): AbortSignal | undefined {
+  return (ctx as Partial<CallContext> | undefined)?.signal;
+}
 
 /** Args.Given of the call `ctx` came with: the caller passed `name` (not a context's or a default). */
 export function givenArg(ctx: UiContext | undefined, name: string): boolean {
@@ -400,10 +407,10 @@ export function pageCall(command: string, specs: ArgDef[], declared: DeclaredCom
   return out;
 }
 
-/** pageAskMax: a question longer than this is refused, not cut. */
+/** pageAskMax: a question longer than this is refused, not cut (pageAskFits). */
 const PAGE_ASK_MAX = 800;
 
-function pageAskFits(command: string, msg: string): void {
+export function pageAskFits(command: string, msg: string): void {
   // utf8.RuneCountInString: code points.
   const n = Array.from(msg).length;
   if (n > PAGE_ASK_MAX) throw new CommandError("unavailable", `${command}: this call is too long to show the user (${String(n)} characters, at most ${String(PAGE_ASK_MAX)})`, true);

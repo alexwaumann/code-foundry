@@ -20,7 +20,6 @@ import {
 } from "../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus, type ThreadSetupSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { HOME } from "./filesystem";
-import { withHeartbeat } from "./heartbeat";
 import { Hub } from "./hub";
 import { goQuote } from "./invoke";
 
@@ -242,9 +241,9 @@ export class MockEmber {
     return false;
   }
 
-  /** WatchBoard: the board now, then again on every change, and a heartbeat after 5 s without one. */
+  /** WatchBoard: the board now, then again on every change. The heartbeat is the router's (mock/heartbeat.ts). */
   watch(signal: AbortSignal): AsyncGenerator<EmberBoardInit> {
-    return withHeartbeat(this.hub.subscribe(signal, [this.board()]), () => ({ heartbeat: {} }), signal);
+    return this.hub.subscribe(signal, [this.board()]);
   }
 
   status(): EmberStatusInit {

@@ -122,6 +122,8 @@ export interface ThreadWorld {
   setPermission(id: string, permission: string): void;
   setEffort(id: string, effort: string, pending: boolean): void;
   statusOf(id: string): ThreadStatus;
+  /** Presence is attended: a GUI window is visible and focused, so an open thread view counts as seen (mock/clients.ts). */
+  attended(): boolean;
   /** The thread's status reason ("snooze ended", "finished"). */
   reasonOf(id: string): string;
   /** Throws the daemon's refusal when Claude Code deleted the thread's transcript (World.refuseTranscriptMissing). */
@@ -479,11 +481,24 @@ export class MockThreadLogs {
    * status stays, like the daemon's (a failed start ends with a turn end too), and so does a
    * woken snooze (the daemon's clearedWhenSeen): only Clear, a send, a snooze or archiving end it.
    */
+  /**
+   * Presence became attended (attended.go AttendedChanged): every thread with an open
+   * Watch is seen, as if its view had just opened.
+   */
+  attendedRose(): void {
+    for (const [id, l] of this.logs) if (l.watchers > 0) this.seen(id);
+  }
+
+  /** A viewer counts as the user seeing the thread only while presence is attended. */
+  private attendedBy(l: { watchers: number }): boolean {
+    return l.watchers > 0 && this.world.attended();
+  }
+
   private seen(id: string): void {
     const l = this.log(id);
     const last = l.items[l.items.length - 1];
     // A thread reading waiting stays so: the overlay outlives a look, like the daemon's (mock/wakes.ts).
-    if (l.watchers > 0 && l.pending.length === 0 && last?.payload?.case === "turnEnd" && this.world.statusOf(id) !== ThreadStatus.ERROR && this.world.reasonOf(id) !== "snooze ended" && !this.wakes.has(id)) this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
+    if (this.attendedBy(l) && l.pending.length === 0 && last?.payload?.case === "turnEnd" && this.world.statusOf(id) !== ThreadStatus.ERROR && this.world.reasonOf(id) !== "snooze ended" && !this.wakes.has(id)) this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
   }
 
   private item(id: string, payload: ItemInit["payload"], over: Partial<ItemInit> & { at?: Date; until?: Date } = {}): ItemInit {
@@ -614,7 +629,7 @@ export class MockThreadLogs {
       }),
     );
     this.world.recordResult(id, model);
-    this.world.setStatus(id, l.watchers > 0 ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, l.watchers > 0 ? "at prompt" : "finished");
+    this.world.setStatus(id, this.attendedBy(l) ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, this.attendedBy(l) ? "at prompt" : "finished");
     if (l.pendingEffort) {
       const effort = l.pendingEffort;
       l.pendingEffort = "";
@@ -1706,7 +1721,7 @@ export class MockThreadLogs {
       this.append(id, this.item(id, { case: "commandOutput", value: { text: "<local-command-stdout>Compacted </local-command-stdout>" } }));
       this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", durationMs: BigInt(COMPACT_MS), numTurns: 0 } }));
       this.world.recordCompaction(id, post);
-      this.world.setStatus(id, l.watchers > 0 ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, l.watchers > 0 ? "at prompt" : "finished");
+      this.world.setStatus(id, this.attendedBy(l) ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, this.attendedBy(l) ? "at prompt" : "finished");
     })();
   }
 
@@ -1725,7 +1740,7 @@ export class MockThreadLogs {
         this.append(id, this.item(id, { case: "assistantText", value: { text, apiError: true } }));
         this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", isError: true, terminalReason: "api_error", durationMs: BigInt(120), numTurns: 1 } }));
         const l = this.log(id);
-        this.world.setStatus(id, l.watchers > 0 ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, l.watchers > 0 ? "at prompt" : "finished");
+        this.world.setStatus(id, this.attendedBy(l) ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, this.attendedBy(l) ? "at prompt" : "finished");
         return;
       }
       this.append(id, this.item(id, { case: "thinking", value: { text: "" } }));
@@ -1737,7 +1752,7 @@ export class MockThreadLogs {
         this.failTurn = "";
         this.append(id, this.item(id, { case: "turnEnd", value: { subtype, isError: true, durationMs: BigInt(500), numTurns: 1 } }));
         const l = this.log(id);
-        this.world.setStatus(id, l.watchers > 0 ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, l.watchers > 0 ? "at prompt" : "finished");
+        this.world.setStatus(id, this.attendedBy(l) ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, this.attendedBy(l) ? "at prompt" : "finished");
         return;
       }
       this.append(id, this.item(id, { case: "assistantText", value: { text: "" } }, { streaming: true }));

@@ -41,7 +41,7 @@ test("view.panel.page opens the page in a tab beside the thread with its bridge,
   await expect(inner(page).locator("body")).toHaveAttribute("data-ready", "1");
   await expect(inner(page).locator("#thread")).not.toHaveText("no thread");
   await inner(page).locator("#notify").click();
-  await expect(inner(page).locator("#notify-out")).toHaveText("ok");
+  await expect(inner(page).locator("#notify-out")).toHaveText(/^\{"windows":1,"receivers":\d+\}$/);
   const notify = (await invocations()).find((i) => i.name === "ui.notify");
   expect(notify?.context).toMatchObject({ activeThreadId: "s-1", activeView: "" });
   // No card in the conversation, and the verb did not show one inline.

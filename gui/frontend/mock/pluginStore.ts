@@ -38,6 +38,7 @@ import {
   type SurfaceRef,
 } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { ArgDef, CommandEntry } from "./command";
+import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
 import { folderInfo, HOME } from "./filesystem";
 import type { DeclaredArg, DeclaredCommand } from "./gen";
@@ -173,7 +174,7 @@ export interface PluginDeps {
   /** This Code Foundry's version (the mock updater's), for plugins needing a newer one. */
   hostVersion: () => string;
   /** UiIntent ShowView, to the windows: how many got it. */
-  showView: (name: string) => number;
+  showView: (name: string) => EmitResult;
   /**
    * Opens a tab in the layout by the placement rules, or in `pane` (the daemon's plugin.TabOpener):
    * a thread surface's show command opens its tab linked to the thread, and any surface's given
@@ -1786,7 +1787,7 @@ export class MockPlugins {
         if (scope === "project" && ctx?.activeProjectId) qs.set("project", ctx.activeProjectId);
         else if (scope === "worktree" && ctx?.activeWorktreePath) qs.set("worktree", ctx.activeWorktreePath);
         if ([...qs.keys()].length > 0) name += `?${qs.toString()}`;
-        return `delivered=${String(this.deps.showView(name))}`;
+        return this.deps.showView(name).cliResult(ctx);
       },
     };
   }

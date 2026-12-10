@@ -25,7 +25,7 @@ import { viewCommands } from "../github";
 import { splitIncludeSetting, suggestIncludeIgnored } from "../includeIgnored";
 import { blankArg, byteSize, confirmedIn, givenArg, goQuote, untrusted } from "../invoke";
 import { pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
-import type { UiIntentInit, World } from "../world";
+import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import { areaService } from "./index";
 
@@ -35,15 +35,8 @@ function disk(world: World): MockFiles {
   return world.files;
 }
 
-/** EmitTo(...).CLIResult: the windows and streams an intent reached; for the CLI, in words. */
-function emitResult(world: World, ctx: UiContext | undefined, intent: UiIntentInit) {
-  const windows = world.intents.publish(intent);
-  const json = JSON.stringify({ windows, receivers: windows + world.uiEventWatchers });
-  if (ctx?.activeView) return { message: "", resultJson: json };
-  return { message: windows === 0 ? "no app window is open: nothing was shown" : `windows=${String(windows)}`, resultJson: json };
-}
-
-const showView = (world: World, ctx: UiContext | undefined, name: string) => Promise.resolve(emitResult(world, ctx, { intent: { case: "showView", value: { name } } }));
+/** EmitTo(ShowView name).CLIResult (mock/emit.ts). */
+const showView = (world: World, ctx: UiContext | undefined, name: string) => world.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx);
 
 /** canFindFiles: a thread view with a project or workspace; the CLI always. */
 const canFindFiles = (c: UiContext | undefined) => !c?.activeView || (c.activeView === "thread" && Boolean(c.activeThreadId) && Boolean(c.activeProjectId || c.activeWorkspaceId));
@@ -196,7 +189,7 @@ function inlineCommand(world: World): CommandEntry {
         const focus = a.focus === undefined ? Boolean(ctx?.activeView) : a.focus === "true";
         const params = { path, project: t.projectId, base: t.worktreePath };
         const placed = world.layout.apply({ op: "open_surface", tab: { id: "", kind: "file", thread: id, params, title: path.split("/").pop() ?? "" }, focus }, "", { keep_focus: !focus }).result;
-        const windows = world.intents.size;
+        const windows = world.clients.windows();
         out.panel = { windows, thread: id, tab: placed.tab ?? "", pane: placed.pane ?? "", space: placed.space ?? "", rule: placed.rule ?? "", ...(placed.existing ? { existing: true } : {}) };
         msg = out.reused ? `opened ${out.path} in tab ${placed.tab ?? ""} beside thread ${name}; it was shown inline before, so no card was added` : `${msg} and in tab ${placed.tab ?? ""} beside it`;
         if (windows === 0) msg += "; no app window is open";

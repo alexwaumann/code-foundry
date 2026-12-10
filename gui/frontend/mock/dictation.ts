@@ -24,9 +24,8 @@ import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { DictationEndReason, DictationSnapshotSchema, DictationState, StartDictationResponseSchema, type DictationSessionEventSchema } from "../src/gen/codefoundry/v1/dictation_pb";
 import { pageAsks } from "./areas/settingsCommands";
 import { verb, type CommandEntry } from "./command";
+import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
-import { goJSON } from "./goJson";
-import { withHeartbeat } from "./heartbeat";
 import { Hub } from "./hub";
 
 type SnapshotInit = MessageInitShape<typeof DictationSnapshotSchema>;
@@ -105,11 +104,6 @@ export function dictationSummary(s: SnapshotInit): string {
   return out;
 }
 
-/** EmitResult.Message: "windows=N", or that no window is open. */
-function emitMessage(windows: number): string {
-  return windows === 0 ? "no app window is open: nothing was shown" : `windows=${String(windows)}`;
-}
-
 interface MockSession {
   id: string;
   clientId: string;
@@ -148,7 +142,7 @@ export class MockDictation {
       /** A setting's value now (the snapshot carries the dictation.* preferences and the alert volume). */
       setting: (key: string) => string;
       /** A ShowView intent to the windows; the number that got it. */
-      emit: (view: string, params?: Record<string, string>) => number;
+      emit: (view: string, params?: Record<string, string>) => EmitResult;
     },
   ) {}
 
@@ -223,9 +217,9 @@ export class MockDictation {
     this.hub.publish(this.snapshot());
   }
 
-  /** Watch: the snapshot, again after every change, and a heartbeat after 5 s without one. */
+  /** Watch: the snapshot and again after every change. The heartbeat is the router's (mock/heartbeat.ts). */
   watch(signal: AbortSignal): AsyncGenerator<SnapshotInit> {
-    return withHeartbeat(this.hub.subscribe(signal, [this.snapshot()]), () => ({ heartbeat: {} }), signal);
+    return this.hub.subscribe(signal, [this.snapshot()]);
   }
 
   // ---- downloads ----
@@ -365,15 +359,15 @@ export class MockDictation {
     this.publish();
   }
 
-  /** Session: a heartbeat first (opening the stream), then the session's events until ended. */
+  /** Session: an ended session's end alone; a live one's heartbeat first (opening the stream), then its events until ended. */
   async *sessionEvents(sessionId: string, signal: AbortSignal): AsyncGenerator<SessionEventInit> {
     const s = this.session?.id === sessionId ? this.session : this.ended.get(sessionId);
     if (!s) throw new ConnectError("no such dictation session", Code.NotFound);
-    yield { event: { case: "heartbeat", value: {} } };
     if (s.ended !== null) {
       yield { event: { case: "ended", value: { reason: s.ended } } };
       return;
     }
+    yield { event: { case: "heartbeat", value: {} } };
     for await (const ev of s.hub.subscribe(signal)) {
       yield ev;
       if (ev.event?.case === "ended") return;
@@ -465,11 +459,7 @@ export class MockDictation {
     const usable = () => this.deps.enabled() && this.downloaded;
     const snapshotJson = () => toJsonString(DictationSnapshotSchema, create(DictationSnapshotSchema, this.snapshot()));
     // EmitTo(...).CLIResult: the message only for the CLI (no view); the GUI shows the change.
-    const emitted = (ctx: UiContext | undefined, view: string, params?: Record<string, string>) => {
-      const windows = this.deps.emit(view, params);
-      const json = goJSON({ windows, receivers: windows });
-      return Promise.resolve({ message: ctx?.activeView ? "" : emitMessage(windows), resultJson: json });
-    };
+    const emitted = (ctx: UiContext | undefined, view: string, params?: Record<string, string>) => this.deps.emit(view, params).cliResult(ctx);
     return [
       verb("dictation.toggle", {
         when: usable,
