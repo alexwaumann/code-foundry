@@ -5540,6 +5540,8 @@ export class World {
     listers: {
       thread: () => [...this.threads.keys()],
       terminal: () => [...this.terms.keys()],
+      // RegisterAction's runIDs: every run the action store remembers.
+      run: () => this.actions.list("").runs.map((r) => r.id ?? ""),
       // RegisterLayout's: every tab, pane, split and draft in the layout now.
       ...layoutIdListers(() => this.layout.state()),
     },
