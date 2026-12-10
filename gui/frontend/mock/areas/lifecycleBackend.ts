@@ -357,13 +357,14 @@ export async function regenerateName(w: World, id: string): Promise<MockThread> 
   const s = w.thread(id);
   if (s.resident) throw precondition(`thread ${s.id} is the resident ${s.resident} thread; it cannot be renamed`);
   if (s.naming) throw precondition("the thread's name is already being regenerated");
-  const hasMessage = s.firstMessage !== null || w.logs.snapshotValue(s.id).items.some((it) => it.payload?.case === "userMessage");
+  // threadNamingContext: a user message of the thread's own (not a subagent's, not a wake) with text.
+  const hasMessage = s.firstMessage !== null || w.logs.snapshotValue(s.id).items.some((it) => it.payload?.case === "userMessage" && !it.parentToolUseId && !it.payload.value.wakeTitle && (it.payload.value.text ?? "").trim() !== "");
   if (!hasMessage) throw precondition("nothing to name yet (the thread has no message)");
   const gen = w.generation;
   s.naming = true;
   w.publishThread(s);
   await new Promise((r) => setTimeout(r, REGENERATE_MS));
-  if (gen !== w.generation || !w.threads.has(s.id)) throw precondition(`thread ${s.id} was removed while it was named`);
+  if (gen !== w.generation || !w.threads.has(s.id)) throw notFound(`thread ${s.id} was removed while it was being named`);
   s.name = REGENERATED;
   s.autoNamed = true;
   s.nameProvisional = false;

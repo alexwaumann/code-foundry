@@ -4185,7 +4185,8 @@ export class World {
         this.stopThread(s.id, "reseed", 0);
         continue;
       }
-      if (s.nameIn > 0 && --s.nameIn === 0 && (!s.name || s.nameProvisional)) {
+      // threads.auto_name off: the namer refuses (settingsNamer's errAutoNameOff) and the name stays as it is.
+      if (s.nameIn > 0 && --s.nameIn === 0 && (!s.name || s.nameProvisional) && this.settings.value("threads.auto_name") !== "false") {
         // applyNamerTitle: the title replaces a provisional name.
         s.name = s.pendingName;
         s.autoNamed = true;
@@ -5108,7 +5109,8 @@ export class World {
     const max = mimeType === "application/pdf" ? 20 : 10;
     if (size > max * 1024 * 1024) throw new CommandError("invalid", `invalid argument: attachment is ${String(size)} bytes; the limit for ${mimeType === "application/pdf" ? "a PDF" : "an image"} is ${String(max)} MiB`);
     const ext = (/\.[a-z0-9]+$/i.exec(name)?.[0] ?? "").toLowerCase();
-    const count = mimeType === "application/pdf" ? `-${pages > 0 ? String(pages) : "~1"}p` : "";
+    // settlePDFPages: the hint when given, else ceil(size / 100 KiB), marked as an estimate.
+    const count = mimeType === "application/pdf" ? `-${pages > 0 ? String(pages) : `~${String(Math.max(1, Math.ceil(size / (100 << 10))))}`}p` : "";
     const path = `${HOME}/.code-foundry/attachments/att-${String(this.attachments.size + 1)}${count}${ext}`;
     this.attachments.set(path, { name, mimeType, size, pages });
     if (mimeType === "application/pdf") this.attachmentBytes.set(path, data.slice());
