@@ -8,7 +8,7 @@
  * entries (IGNORED) unless a test sets its own with setMockIgnored.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { goQuote } from "./invoke";
 
 /** files.include_ignored's default (settings.DefaultIncludeIgnored). */
 export const DEFAULT_INCLUDE_IGNORED =
@@ -404,78 +404,8 @@ export function setIncludeIgnoredIn(
   patterns: readonly string[],
 ): string[] {
   if (!world.projectList().some((p) => p.id === id))
-    throw new ConnectError(`not found: project "${id}"`, Code.NotFound);
+    throw new ConnectError(`not found: no project ${goQuote(id)}`, Code.NotFound);
   const clean = cleanIncludePatterns(patterns);
   world.setProjectIncludes(id, clean);
   return clean;
-}
-
-interface CommandEntry {
-  cmd: {
-    name: string;
-    title: string;
-    category: string;
-    description: string;
-    keybindings: string[];
-    args: {
-      name: string;
-      type: ArgType;
-      required: boolean;
-      description: string;
-    }[];
-  };
-  when: (ctx: UiContext | undefined) => boolean;
-  run: (ctx: UiContext | undefined, args: Record<string, string>) => string;
-}
-
-/** project.files.include (internal/command/commands_project_include.go). */
-export function includeCommands(world: IncludeWorld): CommandEntry[] {
-  return [
-    {
-      cmd: {
-        name: "project.files.include",
-        title: "Include Ignored Files in Search",
-        category: "Project",
-        description:
-          "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; none clears it. A name never reaches inside an ignored folder that does not match itself.",
-        keybindings: [],
-        args: [
-          {
-            name: "project",
-            type: ArgType.STRING,
-            required: true,
-            description:
-              "Project id, name, or a path inside it (default: the active project)",
-          },
-          {
-            name: "patterns",
-            type: ArgType.STRING,
-            required: true,
-            description: "Comma-separated patterns, or none",
-          },
-        ],
-      },
-      when: (ctx) => (ctx?.activeProjectId ?? "") !== "",
-      run: (ctx, args) => {
-        const ref = args.project ?? ctx?.activeProjectId ?? "";
-        const p = world
-          .projectList()
-          .find((x) => x.id === ref || x.name === ref);
-        if (!p)
-          throw new ConnectError(`not found: project "${ref}"`, Code.NotFound);
-        const raw = args.patterns ?? "";
-        const list =
-          raw.trim().toLowerCase() === "none"
-            ? []
-            : raw
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean);
-        const set = setIncludeIgnoredIn(world, p.id, list);
-        return set.length > 0
-          ? `project ${p.name} includes ignored files matching ${set.join(", ")}`
-          : `project ${p.name} includes no ignored files of its own`;
-      },
-    },
-  ];
 }

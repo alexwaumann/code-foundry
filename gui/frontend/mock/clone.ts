@@ -8,10 +8,14 @@
  *   clone (world.addClone) and ends with it. A repository named "fail" fails after three
  *   lines with gh's last lines as the message; a destination that exists
  *   (octo-org/already-here, or anything cloned before) is AlreadyExists.
+ * - Before cloning, like the clone store: a malformed owner/repo is InvalidArgument, a
+ *   clone of a destination already being cloned is refused (busy), and so is one whose
+ *   owner folder is a registered git project (nested).
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { RepositoryVisibility, type CloneProjectEventSchema, type GitHubRepositorySchema } from "../src/gen/codefoundry/v1/project_pb";
+import { validSlug } from "./create";
 import { HOME } from "./filesystem";
 import type { World } from "./world";
 
@@ -106,10 +110,39 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 
 const progress = (line: string, transient = false): CloneEventInit => ({ event: { case: "progress", value: { line, transient } } });
 
-export async function* cloneRepo(world: World, owner: string, name: string, signal: AbortSignal): AsyncGenerator<CloneEventInit> {
+/** Destinations being cloned now (the store's busy set). */
+const running = new Set<string>();
+
+export async function* cloneRepo(world: World, rawOwner: string, rawName: string, signal: AbortSignal): AsyncGenerator<CloneEventInit> {
+  const owner = rawOwner.trim();
+  const name = rawName.trim();
+  if (!validSlug(`${owner}/${name}`)) throw new ConnectError(`invalid argument: "${owner}/${name}" is not a GitHub owner/repo`, Code.InvalidArgument);
   const f = find(owner, name);
   const dest = destination(f?.owner ?? owner, f?.name ?? name);
-  if (existing.has(dest.toLowerCase())) throw new ConnectError(`${dest} already exists`, Code.AlreadyExists);
+  const key = dest.toLowerCase();
+  if (running.has(key)) throw new ConnectError(`clone already running: ${dest} is being cloned`, Code.FailedPrecondition);
+  if (existing.has(key)) throw new ConnectError(`${dest} already exists`, Code.AlreadyExists);
+  const parent = dest.slice(0, dest.lastIndexOf("/"));
+  if ([...world.projects.values()].some((p) => p.git !== false && p.path.toLowerCase() === parent.toLowerCase())) {
+    throw new ConnectError(`inside another repository: ${parent} is a git repository (a project named ${owner}?); cloning ${owner}/${name} there would put it inside that one`, Code.FailedPrecondition);
+  }
+  running.add(key);
+  try {
+    yield* cloneInto(world, owner, name, f, dest, signal);
+  } finally {
+    running.delete(key);
+  }
+}
+
+/** The whole clone, for the project.clone command (no stream): the registered project's message. */
+export async function cloneNow(world: World, owner: string, name: string): Promise<ReturnType<World["projectMsg"]>> {
+  for await (const ev of cloneRepo(world, owner, name, new AbortController().signal)) {
+    if (ev.event?.case === "project") return ev.event.value;
+  }
+  throw new ConnectError(`clone of ${owner}/${name} ended without a project`, Code.Internal);
+}
+
+async function* cloneInto(world: World, owner: string, name: string, f: Fixture | undefined, dest: string, signal: AbortSignal): AsyncGenerator<CloneEventInit> {
   const lines = [
     progress(`Cloning into '${dest}'...`),
     progress("remote: Enumerating objects: 128, done."),

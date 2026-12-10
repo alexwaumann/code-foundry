@@ -18,7 +18,7 @@ import { PullRequestState, ReviewDecision } from "../src/gen/codefoundry/v1/gh_p
 import { TerminalState, type AttachEventSchema, type TerminalEventSchema, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { UiIntent_Notify_Level, UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
 import type { WorkspaceEventSchema, WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
-import { EDITOR_APPS, MockGitOps, type GitOpsEventInit, type InvokeOut, type ThreadLinkOut } from "./gitops";
+import { MockGitOps, type GitOpsEventInit, type InvokeOut, type ThreadLinkOut } from "./gitops";
 import { prDetailCall } from "./prDetail";
 import { prTaskCommand } from "./prTask";
 import { GhWorld, ghEvent, viewCommands } from "./github";
@@ -26,9 +26,6 @@ import { bridgeCommands } from "./bridgeCommands";
 import { fileExportCommands, type ExportDisk } from "./fileExport";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
-import { projectCommands } from "./create";
-import { renameCommands } from "./projectRename";
-import { includeCommands } from "./includeIgnored";
 import { Hub } from "./hub";
 import { contextWindow, MockSettings, MODEL_VALUES } from "./settings";
 import { MockBackdrops } from "./backdrops";
@@ -38,6 +35,7 @@ import { pageUsage, retiredUsage, sampleUsage, usageFields, type MockUsage } fro
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
 import { CommandError } from "./errors";
+import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, resolveProject, resolveWorkspace } from "./areas/projectRules";
 import { snoozePresets } from "../src/lib/snooze";
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
@@ -85,7 +83,7 @@ type WorkspaceEventInit = MessageInitShape<typeof WorkspaceEventSchema>;
  * where new threads start. What its managed dir holds (the instructions file's name and
  * the skills) is set by the test controls, as a thread writing them would.
  */
-interface MockWorkspace {
+export interface MockWorkspace {
   id: string;
   name: string;
   /** Project ids, sorted. */
@@ -99,6 +97,8 @@ interface MockWorkspace {
   /** Skill folder names in .claude/skills, sorted. */
   skills: string[];
   createdAt: Date;
+  /** Workspace.root_missing: the root folder is gone (POST /__mock/workspace/root-missing); workspace.set-root clears it. */
+  rootMissing?: boolean;
 }
 
 /** One checkout of a thread (ThreadService.Checkouts): the path it records and what is checked out there now. */
@@ -445,7 +445,7 @@ interface MockTerm {
   lastCommand: string;
 }
 
-interface MockWorktree {
+export interface MockWorktree {
   path: string;
   branch: string;
   head: string;
@@ -479,7 +479,7 @@ interface MockWorktree {
   baseMerged?: boolean;
 }
 
-interface MockProject {
+export interface MockProject {
   id: string;
   path: string;
   name: string;
@@ -489,6 +489,8 @@ interface MockProject {
   remotes: string[];
   /** Local branches with no worktree (ListRefs lists them too). */
   branches?: string[];
+  /** origin's branches deleted (project.branch.delete --remote): ListRefs leaves them out. */
+  goneRemote?: string[];
   /**
    * false: a project without git (a plain folder). One synthetic main worktree with no
    * branch, head or status; no worktrees, refs, workspaces or git commands until
@@ -498,11 +500,27 @@ interface MockProject {
   /** The project's own include patterns (ProjectService.SetIncludeIgnored; mock/includeIgnored.ts). */
   includeIgnored?: string[];
   worktrees: MockWorktree[];
+  /** Project.registered_at: when it was added (the seeded ones a month before the mock started). */
+  registeredAt?: Date;
+  /** Project.error: the last reconcile's failure ("" when it worked). */
+  error?: string;
+}
+
+/** How long ago each seeded branch's newest commit was, in minutes (ListRefs orders branches by it); a branch not listed is newer than all. */
+const BRANCH_AGE_MIN: Readonly<Record<string, number>> = { "feat/sidebar": 90, main: 180, "fix/resize": 1_440, "experiment/shaders": 14_400, "release/v0.3": 43_200 };
+
+/** When the seeded projects were registered. */
+const SEEDED_AT = new Date(Date.now() - 30 * 86_400_000);
+
+/** Project.origin_path: origin's URL path without its host (the mock's origins are https URLs). */
+function originPath(r: MockProject): string {
+  if (!r.remotes.includes("origin")) return "";
+  return `/${r.githubSlug || `git/${r.name}`}.git`;
 }
 
 /** A project without git refuses what needs git, like the daemon (FailedPrecondition). */
-function requireGit(project: MockProject, what = "this"): void {
-  if (project.git === false) throw new CommandError("unavailable", `${project.name} is not a git repository; ${what} needs git`);
+function requireGit(project: MockProject): void {
+  if (project.git === false) throw notGitRepository(project.name);
 }
 
 export interface Invocation {
@@ -649,7 +667,7 @@ function removedReason(w: MockWorktree): string {
 }
 
 /** removedReason's kind (CleanupKind: 1 merged, 2 squash-merged). */
-function removedKind(w: MockWorktree): number {
+export function removedKind(w: MockWorktree): number {
   return (w.status.baseAhead ?? 0) > 0 && w.baseMerged ? 2 : 1;
 }
 
@@ -657,7 +675,7 @@ function removedKind(w: MockWorktree): number {
  * The daemon's project.CleanupVerdict removable: not main, made by the app, on a branch, nothing uncommitted, every
  * commit in baseRef. The mock tells "made by the app" by path and does not model the 10-minute grace or rebased copies.
  */
-function mergedClean(w: MockWorktree): boolean {
+export function mergedClean(w: MockWorktree): boolean {
   const st = w.status;
   return !w.isMain && managed(w) && !w.detached && w.branch !== "" && !st.dirty && !st.error && !st.operation && st.staged + st.modified + st.untracked === 0 && Boolean(st.baseRef) && ((st.baseAhead ?? 0) === 0 || w.baseMerged === true);
 }
@@ -900,7 +918,7 @@ export class World {
     },
     (ev) => this.events.publish({ source: EventSource.THREAD, event: { event: { case: "thread", value: ev } } }),
   );
-  /** git.*, pr.*, worktree.open.editor, worktree.reveal, view.open.url (mock/gitops.ts). */
+  /** The git operations store (mock/gitops.ts); its commands are mock/areas/projectGitOps.ts. */
   readonly gitops = new MockGitOps((e) => this.gitopsEvents.publish(e));
   readonly settings = new MockSettings(
     () => this.declaredRegistry().map((e) => e.cmd),
@@ -1265,23 +1283,28 @@ export class World {
       instructions: w.instructions ? `${this.workspaceDirOf(w)}/${w.instructions}` : "",
       skills: [...w.skills].sort(),
       createdAt: timestampFromDate(w.createdAt),
+      rootMissing: w.rootMissing ?? false,
     };
   }
 
-  private publishWorkspace(w: MockWorkspace): void {
+  publishWorkspace(w: MockWorkspace): void {
     this.workspaceEvents.publish({ event: { case: "updated", value: this.workspaceMsg(w) } });
   }
 
   workspaceSnapshot(): WorkspaceEventInit {
-    const list = [...this.workspaces.values()].sort((a, b) => a.name.localeCompare(b.name));
+    const list = this.workspaceList();
     return { event: { case: "snapshot", value: { workspaces: list.map((w) => this.workspaceMsg(w)) } } };
   }
 
-  /** A project by id or (unique) name, like the daemon's project refs. */
-  private projectRef(ref: string): MockProject {
-    const r = this.projects.get(ref) ?? [...this.projects.values()].find((x) => x.name === ref);
-    if (!r) throw new CommandError("notfound", `project ${ref} not found`);
-    return r;
+  /** The workspaces in the store's order: by name in any case, then id. */
+  workspaceList(): MockWorkspace[] {
+    const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    return [...this.workspaces.values()].sort((a, b) => cmp(a.name.toLowerCase(), b.name.toLowerCase()) || cmp(a.id, b.id));
+  }
+
+  /** workspace.ResolveProject: by id, by name when unique, or by a path inside it. */
+  projectRef(ref: string): MockProject {
+    return resolveProject(this.projects.values(), ref);
   }
 
   /**
@@ -1294,7 +1317,7 @@ export class World {
    */
   addLeftovers(projectRef: string, withClean: boolean): string[] {
     const project = this.projectRef(projectRef);
-    requireGit(project, "leftover worktrees");
+    requireGit(project);
     const root = `${WORKTREE_ROOT}/${project.githubSlug || `_local/${project.name}`}`;
     const base = `origin/${project.defaultBranch || "main"}`;
     const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
@@ -1334,7 +1357,7 @@ export class World {
   }
 
   /** Why the daemon's cleanupHold keeps a worktree: a thread on it, a running terminal, a workspace; "" for nothing. */
-  private cleanupHold(path: string): string {
+  cleanupHold(path: string): string {
     const thread = this.threadsIn([path])[0];
     if (thread) return thread.name ? `thread ${thread.name} is on it` : "a thread is on it";
     for (const t of this.terms.values()) {
@@ -1351,9 +1374,10 @@ export class World {
   /** ProjectService.CleanupWorktrees: what project.worktree.cleanup removes (dry: only says so) and what it keeps, with why. */
   cleanupWorktrees(projectRef: string, path: string, dry: boolean): { removed: MockWorktree[]; skipped: { w: MockWorktree; reason: string }[] } {
     const project = this.projectRef(projectRef);
-    requireGit(project, "a cleanup");
+    // project.Cleanup: its not-git refusal names no project.
+    if (project.git === false) throw new CommandError("unavailable", "failed precondition: not a git repository");
     const candidates = path ? project.worktrees.filter((w) => w.path === path) : project.worktrees.filter((w) => !w.isMain);
-    if (path && candidates.length === 0) throw new CommandError("notfound", `worktree ${path} in project ${project.name}`);
+    if (path && candidates.length === 0) throw noWorktree(path, project.name);
     const out: { removed: MockWorktree[]; skipped: { w: MockWorktree; reason: string }[] } = { removed: [], skipped: [] };
     for (const w of candidates) {
       const reason = !mergedClean(w) ? verdictReason(w) : this.cleanupHold(w.path);
@@ -1375,7 +1399,7 @@ export class World {
     const project = this.projectRef(projectRef);
     const res = this.cleanupWorktrees(projectRef, path, dry);
     const kept = res.skipped[0];
-    if (path && !dry && res.removed.length === 0 && kept) throw new ConnectError(`${kept.w.branch} was not removed: ${kept.reason}`, Code.FailedPrecondition);
+    if (path && !dry && res.removed.length === 0 && kept) throw new ConnectError(`${kept.w.branch || (kept.w.path.split("/").pop() ?? "")} was not removed: ${kept.reason}`, Code.FailedPrecondition);
     return { projectId: project.id, removed: res.removed.map((w) => ({ worktree: this.worktreeMsg(project.id, w), reason: removedReason(w), kind: removedKind(w) })) };
   }
 
@@ -1432,13 +1456,13 @@ export class World {
   }
 
   /** Where the daemon makes `project`'s worktree for `branch` (DefaultWorktreePath). */
-  private worktreePathFor(project: MockProject, branch: string): string {
+  worktreePathFor(project: MockProject, branch: string): string {
     return `${HOME}/.code-foundry/worktrees/${project.githubSlug || `_local/${project.name}`}/${branch.replace(/\//g, "-")}`;
   }
 
   /** A new worktree on `branch` in `project` (published), where the daemon would put it. */
-  private addWorktree(project: MockProject, branch: string, baseRef: string): MockWorktree {
-    requireGit(project, "a new worktree");
+  addWorktree(project: MockProject, branch: string, baseRef: string): MockWorktree {
+    requireGit(project);
     const w: MockWorktree = {
       path: this.worktreePathFor(project, branch),
       branch,
@@ -1452,73 +1476,78 @@ export class World {
   }
 
   /**
-   * workspace.new like the daemon: names unique whatever their case ("workspace" is the
-   * primary keyword), members by id or name, sorted; the default primary is `primary`, else
-   * "workspace" for a rooted one (or one without projects), else the first project given.
-   * Nothing on disk changes. Test control: POST /__mock/workspace (with instructions and
-   * skills, as a thread would have written them).
+   * WorkspaceService.Create as the workspace store's (store.go Create): the name cleaned
+   * and free, the root checked, members resolved (a project listed twice is refused), at
+   * least one of them or a root; the default primary is `primary`, else "workspace" for a
+   * rooted one (or one without projects), else the first project given. Nothing on disk
+   * changes. Test control: POST /__mock/workspace (`fixture`: its root is not checked
+   * against the mock's disk, and instructions and skills are as a thread would have
+   * written them).
    */
-  addWorkspace(name: string, refs: readonly string[], o: { root?: string; primary?: string; instructions?: string; skills?: readonly string[] } = {}): MockWorkspace {
-    const n = name.trim();
-    if (!n) throw new CommandError("invalid", "argument \"name\": a workspace needs a name");
-    if (n.toLowerCase() === "workspace") throw new CommandError("invalid", "\"workspace\" is reserved: it names a workspace's own folder as a primary");
-    this.nameFree(n, "");
-    const root = (o.root ?? "").trim();
-    const given = refs.map((r) => this.projectRef(r.split(":")[0]?.trim() ?? "").id);
-    if (given.length === 0 && !root) throw new CommandError("invalid", "a workspace needs at least one project or a root folder");
+  addWorkspace(name: string, refs: readonly string[], o: { root?: string; primary?: string; instructions?: string; skills?: readonly string[]; fixture?: boolean } = {}): MockWorkspace {
+    const n = cleanName(name);
+    const root = o.fixture ? (o.root ?? "").trim() : cleanRoot(o.root ?? "", this.projects.values());
+    const given: string[] = [];
+    for (const ref of refs) {
+      const r = this.projectRef(ref);
+      if (given.includes(r.id)) throw new CommandError("invalid", `invalid argument: project ${r.name} is listed twice`);
+      given.push(r.id);
+    }
+    if (given.length === 0 && !root) throw new CommandError("invalid", "invalid argument: a workspace needs at least one project or a root folder");
     const w: MockWorkspace = {
       id: `w-${String(this.nextWorkspace++).padStart(12, "0")}`,
       name: n,
-      members: [...new Set(given)].sort(),
+      members: [...given].sort(),
       rootPath: root,
       defaultPrimary: "workspace",
       instructions: o.instructions ?? "",
       skills: [...(o.skills ?? [])].sort(),
       createdAt: new Date(),
     };
-    if (o.primary) w.defaultPrimary = this.primaryOf(w, o.primary);
+    if ((o.primary ?? "").trim()) w.defaultPrimary = this.primaryOf(w, o.primary ?? "");
     else if (!root && given[0]) w.defaultPrimary = given[0];
+    nameFree([...this.workspaces.values()], n, "");
     this.workspaces.set(w.id, w);
     this.publishWorkspace(w);
     return w;
   }
 
-  /** The daemon's nameFree: no other workspace has the name, whatever its case. */
-  private nameFree(name: string, except: string): void {
-    const other = [...this.workspaces.values()].find((w) => w.id !== except && w.name.toLowerCase() === name.toLowerCase());
-    if (other) throw new CommandError("unavailable", `a workspace named "${other.name}" exists`);
-  }
-
-  /** A default primary ref: "workspace", or a member by id or name. */
+  /** The store's primaryOf: the keyword (no project answers to it), or a member. */
   private primaryOf(w: MockWorkspace, ref: string): string {
-    if (ref.trim().toLowerCase() === "workspace") return "workspace";
-    const id = this.projectRef(ref.trim()).id;
-    if (!w.members.includes(id)) throw new CommandError("unavailable", `${ref} is not in workspace ${w.name}`);
-    return id;
+    return isKeyword(this.projects.values(), ref) ? "workspace" : memberRef(w, this.projects, ref);
   }
 
-  private workspaceRef(ref: string): MockWorkspace {
-    const w = this.workspaces.get(ref) ?? [...this.workspaces.values()].find((x) => x.name.toLowerCase() === ref.trim().toLowerCase());
-    if (!w) throw new CommandError("notfound", `workspace ${ref} not found`);
-    return w;
+  /** ResolveWorkspace: by id, else by name in any case. */
+  workspaceRef(ref: string): MockWorkspace {
+    return resolveWorkspace(this.workspaces.values(), ref);
   }
 
-  /** workspace.rename. */
+  /** workspace.rename (WorkspaceService.Rename). */
   renameWorkspace(ref: string, name: string): MockWorkspace {
+    const n = cleanName(name);
     const w = this.workspaceRef(ref);
-    const n = name.trim();
-    if (!n) throw new CommandError("invalid", "argument \"name\": a workspace needs a name");
-    if (n.toLowerCase() === "workspace") throw new CommandError("invalid", "\"workspace\" is reserved: it names a workspace's own folder as a primary");
-    this.nameFree(n, w.id);
+    nameFree([...this.workspaces.values()], n, w.id);
     w.name = n;
     this.publishWorkspace(w);
     return w;
   }
 
-  /** workspace.set-primary. */
+  /** workspace.set-primary (WorkspaceService.SetDefaultPrimary). */
   setWorkspacePrimary(ref: string, primary: string): MockWorkspace {
     const w = this.workspaceRef(ref);
     w.defaultPrimary = this.primaryOf(w, primary);
+    this.publishWorkspace(w);
+    return w;
+  }
+
+  /** workspace.set-root (WorkspaceService.SetRoot): a rooted workspace's folder moved; its links are made again. */
+  setWorkspaceRoot(ref: string, root: string): MockWorkspace {
+    if (!root.trim()) throw new CommandError("invalid", "invalid argument: a root folder is required");
+    const clean = cleanRoot(root, this.projects.values());
+    const w = this.workspaceRef(ref);
+    if (!w.rootPath) throw new CommandError("unavailable", `failed precondition: workspace ${w.name} has no root (its folder is ${this.managedDirOf(w)}); a root is set when it is created`);
+    w.rootPath = clean;
+    w.rootMissing = false;
     this.publishWorkspace(w);
     return w;
   }
@@ -2564,11 +2593,11 @@ export class World {
     if (projectId) s.checkoutPaths = { ...s.checkoutPaths, [projectId]: path };
   }
 
-  /** workspace.add-project: nothing on disk changes. */
+  /** workspace.add-project (WorkspaceService.AddProject): nothing on disk changes. */
   addWorkspaceProject(workspace: string, projectRef: string): MockWorkspace {
-    const ws = this.workspaceRef(workspace);
     const project = this.projectRef(projectRef);
-    if (ws.members.includes(project.id)) throw new CommandError("unavailable", `${project.name} is already in workspace ${ws.name}`);
+    const ws = this.workspaceRef(workspace);
+    if (ws.members.includes(project.id)) throw new CommandError("unavailable", `failed precondition: ${project.name} is already in workspace ${ws.name}`);
     ws.members = [...ws.members, project.id].sort();
     this.publishWorkspace(ws);
     return ws;
@@ -2580,7 +2609,7 @@ export class World {
     return [...this.threads.values()].filter((s) => s.archivedAt === null && paths.some((p) => s.worktreePath === p || s.worktreePath.startsWith(`${p}/`)));
   }
 
-  private dropWorktree(path: string): void {
+  dropWorktree(path: string): void {
     for (const project of this.projects.values()) {
       if (!project.worktrees.some((w) => w.path === path)) continue;
       project.worktrees = project.worktrees.filter((w) => w.path !== path);
@@ -2590,21 +2619,27 @@ export class World {
     this.actions.stopBackground((r) => r.worktreePath === path);
   }
 
-  /** workspace.remove-project: nothing on disk changes; a default primary that was the project becomes "workspace". */
+  /** workspace.remove-project (WorkspaceService.RemoveProject): nothing on disk changes; a default primary that was the project moves (DropMember). */
   removeWorkspaceProject(workspace: string, projectRef: string): MockWorkspace {
     const ws = this.workspaceRef(workspace);
-    // Like the daemon's memberRef: a member's id first (an unregistered one too), else a project ref.
-    const id = ws.members.includes(projectRef) ? projectRef : this.projectRef(projectRef).id;
-    if (!ws.members.includes(id)) throw new CommandError("unavailable", `${projectRef} is not in workspace ${ws.name}`);
-    ws.members = ws.members.filter((m) => m !== id);
-    if (ws.defaultPrimary === id) ws.defaultPrimary = "workspace";
+    dropMember(ws, memberRef(ws, this.projects, projectRef));
     this.publishWorkspace(ws);
     return ws;
   }
 
-  /** workspace.remove: the workspace (a synthetic one's managed dir with it); threads keep their projects. */
+  /**
+   * workspace.remove (WorkspaceService.Remove): the workspace (a synthetic one's managed
+   * dir with it); threads keep their projects. A synthetic one a thread that is not
+   * archived runs in is refused (the daemon's workspaceInUse).
+   */
   removeWorkspace(workspace: string): void {
     const ws = this.workspaceRef(workspace);
+    if (!ws.rootPath) {
+      const dir = this.managedDirOf(ws);
+      const names = [...this.threads.values()].filter((t) => t.archivedAt === null && t.worktreePath !== "" && (t.worktreePath === dir || t.worktreePath.startsWith(`${dir}/`))).map((t) => (t.name ? `${t.name} (${t.id})` : t.id));
+      if (names.length === 1) throw new CommandError("unavailable", `failed precondition: workspace ${ws.name}: thread ${names[0] ?? ""} runs in its folder; archive it or move it with thread run-in`);
+      if (names.length > 1) throw new CommandError("unavailable", `failed precondition: workspace ${ws.name}: threads ${names.join(", ")} run in its folder; archive them or move them with thread run-in`);
+    }
     this.workspaces.delete(ws.id);
     this.workspaceEvents.publish({ event: { case: "removedId", value: ws.id } });
   }
@@ -4093,7 +4128,7 @@ export class World {
     let path = args.worktree ?? caller?.worktreePath ?? "";
     let baseRef = "";
     const created = args["new-worktree"] === "true";
-    if (created) requireGit(project, "a new worktree");
+    if (created) requireGit(project);
     const scripted = this.scriptedSetup(args);
     if (created) {
       baseRef = args.base || (project.remotes.length > 0 ? `origin/${project.defaultBranch}` : project.defaultBranch);
@@ -4395,20 +4430,24 @@ export class World {
   }
 
   /**
-   * ProjectService.ListRefs: local branches, then remote-tracking refs; the branch names
-   * (local and origin's merged; the mock has no commit dates, so the default branch first,
-   * then by name); the default branch, and the default ref naming it ("origin/<default>"
-   * only when there is no local one).
+   * ProjectService.ListRefs (parse.go parseRefs): local branches, then every remote's
+   * remote-tracking refs, each by name; the branch names (local and origin's merged) by
+   * newest commit, then name (BRANCH_AGE_MIN: the mock's commit dates); the default
+   * branch, and the default ref naming it ("origin/<default>" only when there is no local
+   * one).
    */
   listRefs(projectId: string): { refs: string[]; defaultRef: string; branches: string[]; defaultBranch: string } {
     const project = this.projects.get(projectId);
-    if (!project) throw new CommandError("notfound", `project ${projectId} not found`);
-    requireGit(project, "listing refs");
+    if (!project) throw noProject(projectId);
+    requireGit(project);
     const local = [...new Set([...project.worktrees.map((w) => w.branch), ...(project.branches ?? [])].filter(Boolean))].sort();
-    const remote = !project.remotes.includes("origin") ? [] : project.githubSlug ? ["origin/main", "origin/release/v0.3", "origin/feat/sidebar"].sort() : [`origin/${project.defaultBranch}`];
+    const remoteOf = (r: string) => (r !== "origin" ? [`${r}/${project.defaultBranch}`] : project.githubSlug ? ["origin/main", "origin/release/v0.3", "origin/feat/sidebar"] : [`origin/${project.defaultBranch}`]);
+    const remote = project.remotes.flatMap(remoteOf).filter((r) => !(project.goneRemote ?? []).includes(r)).sort();
     const def = project.defaultBranch;
-    const names = [...new Set([...local, ...remote.map((r) => r.slice("origin/".length))])].sort();
-    const branches = names.includes(def) ? [def, ...names.filter((n) => n !== def)] : names;
+    const age = (n: string) => BRANCH_AGE_MIN[n] ?? 0;
+    const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    const names = [...new Set([...local, ...remote.filter((r) => r.startsWith("origin/")).map((r) => r.slice("origin/".length))])];
+    const branches = names.sort((a, b) => age(a) - age(b) || cmp(a, b));
     const defaultRef = !local.includes(def) && remote.includes(`origin/${def}`) ? `origin/${def}` : def;
     return { refs: [...local, ...remote], defaultRef, branches, defaultBranch: def };
   }
@@ -4445,78 +4484,62 @@ export class World {
   }
 
   projectMsg(r: MockProject): ProjectInit {
+    const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    // The store's order: the main worktree first, then by path.
+    const worktrees = [...r.worktrees].sort((a, b) => Number(b.isMain) - Number(a.isMain) || cmp(a.path, b.path));
     return {
       id: r.id,
       path: r.path,
       name: r.name,
       defaultBranch: r.defaultBranch,
       githubSlug: r.githubSlug,
+      originPath: originPath(r),
+      error: r.error ?? "",
       remotes: r.remotes,
       git: r.git !== false,
       includeIgnored: r.includeIgnored ?? [],
-      worktrees: r.worktrees.map((w) => this.worktreeMsg(r.id, w)),
+      registeredAt: timestampFromDate(r.registeredAt ?? SEEDED_AT),
+      worktrees: worktrees.map((w) => this.worktreeMsg(r.id, w)),
     };
   }
 
-  /** A typed path as the daemon's handlers take it: "~" expanded, absolute, cleaned, under home. */
-  private homePath(raw: string): string {
-    if (raw === "") throw new CommandError("invalid", "invalid argument: path is required");
-    if (raw.startsWith("~") && raw !== "~" && !raw.startsWith("~/")) throw new CommandError("invalid", `~user paths are not supported: "${raw}"`);
-    const expanded = raw.replace(/^~(?=\/|$)/, HOME);
-    if (!expanded.startsWith("/")) throw new CommandError("invalid", `want an absolute path, got "${raw}"`);
-    const segs: string[] = [];
-    for (const seg of expanded.split("/")) {
-      if (seg === "" || seg === ".") continue;
-      if (seg === "..") segs.pop();
-      else segs.push(seg);
-    }
-    const path = `/${segs.join("/")}`;
-    if (path !== HOME && !path.startsWith(`${HOME}/`)) throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
-    return path;
-  }
-
-  /** ProjectService.InspectFolder: is the folder (inside) a repository, else its child repositories. */
-  inspectFolder(raw: string): { path: string; isRepo: boolean; childRepos: { path: string; name: string }[] } {
-    const path = this.homePath(raw);
-    const info = folderInfo(path);
-    if (!info) throw new CommandError("invalid", `invalid argument: ${path}: no such file or directory`);
-    return info;
+  /** Every project in the store's snapshot order: by name, then path. */
+  projectsInOrder(): MockProject[] {
+    const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    return [...this.projects.values()].sort((a, b) => cmp(a.name, b.name) || cmp(a.path, b.path));
   }
 
   /**
-   * project.add-workspace: every child repository becomes a project (registered ones are
-   * reused), then a rooted workspace named after the folder ("<name> 2" when taken) with
-   * "workspace" as its default primary. Test control: a child named "broken" fails.
+   * A typed path as ProjectService.Register and InspectFolder take it: command.ExpandPath
+   * ("~" expanded, absolute, cleaned), then the store's resolveDir (it must exist; a file
+   * is its folder) and its home check.
    */
-  addFolderWorkspace(raw: string): MockWorkspace {
-    const info = this.inspectFolder(raw);
-    const hint = `add it as a project (code-foundry project add ${info.path})`;
-    if (info.isRepo) throw new CommandError("unavailable", `${info.path} is a git repository: ${hint}`);
-    if (info.childRepos.length === 0) throw new CommandError("unavailable", `no git repositories directly inside ${info.path}: ${hint}`);
-    const ids: string[] = [];
-    for (const c of info.childRepos) {
-      if (c.name === "broken") throw new CommandError("invalid", `could not add 1 of ${String(info.childRepos.length)} repositories in ${info.path} (broken: permission denied); no workspace was made`);
-      const id = this.registerFolder(c.path).id;
-      if (!ids.includes(id)) ids.push(id);
+  private folderPath(raw: string): string {
+    if (raw === "") throw new CommandError("invalid", "invalid argument: path is required");
+    let path: string;
+    try {
+      path = expandPath(raw);
+    } catch (err) {
+      throw new CommandError("invalid", (err as Error).message);
     }
-    const base = info.path.split("/").pop() || "Workspace";
-    const taken = (n: string) => n.toLowerCase() === "workspace" || [...this.workspaces.values()].some((w) => w.name.toLowerCase() === n.toLowerCase());
-    let name = base;
-    for (let i = 2; taken(name); i++) name = `${base} ${String(i)}`;
-    const w: MockWorkspace = {
-      id: `w-${String(this.nextWorkspace++).padStart(12, "0")}`,
-      name,
-      members: [...ids].sort(),
-      rootPath: info.path,
-      defaultPrimary: "workspace",
-      // The mock's folders hold no files: a real root's CLAUDE.md and skills show once linked.
-      instructions: "",
-      skills: [],
-      createdAt: new Date(),
-    };
-    this.workspaces.set(w.id, w);
-    this.workspaceEvents.publish({ event: { case: "updated", value: this.workspaceMsg(w) } });
-    return w;
+    // The mock's disk is under home: a path outside it exists for all the mock knows.
+    if (path !== HOME && !path.startsWith(`${HOME}/`)) throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
+    if (projectFolder(path) || cloneExists(path) || this.exportDisk?.hasFolder(path)) return path;
+    if ((this.exportDisk?.textOf(path) ?? null) !== null) return path.slice(0, path.lastIndexOf("/"));
+    throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
+  }
+
+  /**
+   * ProjectService.InspectFolder: is the folder (inside) a repository, else its child
+   * repositories, which only a folder that may be a workspace's root lists (the store's
+   * mayBeRoot: not home, not in a registered project's folder or worktree).
+   */
+  inspectFolder(raw: string): { path: string; isRepo: boolean; childRepos: { path: string; name: string }[] } {
+    const path = this.folderPath(raw);
+    const info = folderInfo(path) ?? { path, isRepo: false, childRepos: [] };
+    const inProject = [...this.projects.values()].some((r) => [r.path, ...r.worktrees.map((w) => w.path)].some((p) => p === path || path.startsWith(`${p}/`)));
+    if (path === HOME || inProject) return { ...info, childRepos: [] };
+    return info;
   }
 
   /**
@@ -4526,13 +4549,12 @@ export class World {
    * a project without git, and an already registered project is returned unchanged.
    */
   registerFolder(raw: string): MockProject {
-    const path = this.homePath(raw);
+    const path = this.folderPath(raw);
     const registered = (p: string) =>
       [...this.projects.values()].find((r) => r.path === p || p.startsWith(`${r.path}/`) || r.worktrees.some((w) => w.path === p || p.startsWith(`${w.path}/`)));
     const known = registered(path);
     if (known) return known;
-    const folder = projectFolder(path) ?? (cloneExists(path) ? { path, git: true } : undefined);
-    if (!folder) throw new CommandError("invalid", `invalid argument: ${path}: no such file or directory`);
+    const folder = projectFolder(path) ?? (cloneExists(path) ? { path, git: true } : { path, git: false });
     const again = registered(folder.path);
     if (again) return again;
     const name = folder.path.split("/").pop() || folder.path;
@@ -4548,8 +4570,10 @@ export class World {
           githubSlug: "",
           remotes: [],
           git: false,
-          worktrees: [{ path: folder.path, branch: "", head: "", isMain: true, status: clean() }],
+          // No git: no status at all, like the store's synthetic checkout.
+          worktrees: [{ path: folder.path, branch: "", head: "", isMain: true, status: { upstream: "", ahead: 0, behind: 0, staged: 0, modified: 0, untracked: 0, dirty: false } }],
         };
+    project.registeredAt = new Date();
     this.projects.set(id, project);
     this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
     return project;
@@ -4568,6 +4592,7 @@ export class World {
       remotes: ["origin"],
       worktrees: [{ path, branch: "main", head: "c1013ed0", isMain: true, status: clean() }],
     };
+    project.registeredAt = new Date();
     this.projects.set(id, project);
     this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
     return project;
@@ -4579,8 +4604,8 @@ export class World {
    */
   initGit(id: string): MockProject {
     const project = this.projects.get(id);
-    if (!project) throw new CommandError("notfound", `project ${id} not found`);
-    if (project.git !== false) throw new CommandError("unavailable", `${project.name} is already a git repository`);
+    if (!project) throw noProject(id);
+    if (project.git !== false) throw new CommandError("unavailable", `failed precondition: ${project.name} is already a git repository`);
     project.git = true;
     project.defaultBranch = "main";
     project.worktrees = project.worktrees.map((w) => (w.isMain ? { ...w, branch: "main", head: "1a1t1a10", status: clean({ upstream: "", baseRef: "", untracked: 3, dirty: true }) } : w));
@@ -4605,6 +4630,12 @@ export class World {
     this.actions.removeProject(id);
     this.projects.delete(id);
     this.projectEvents.publish({ event: { case: "projectRemovedId", value: id } });
+    // The daemon's startWorkspaceProjects: an unregistered project leaves every workspace.
+    for (const w of this.workspaceList()) {
+      if (!w.members.includes(id)) continue;
+      dropMember(w, id);
+      this.publishWorkspace(w);
+    }
   }
 
   /** ProjectService.Create: a git project on main with its empty first commit, no remote. */
@@ -4620,6 +4651,7 @@ export class World {
       remotes: [],
       worktrees: [{ path, branch: "main", head: "1n1t1a10", isMain: true, status: clean({ upstream: "", baseRef: "" }) }],
     };
+    project.registeredAt = new Date();
     this.projects.set(id, project);
     this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
     return { id, name, path };
@@ -5232,26 +5264,6 @@ export class World {
       },
       {
         cmd: {
-          name: "workspace.new",
-          title: "New Workspace",
-          category: "Workspace",
-          description: "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them. Nothing else is created.",
-          keybindings: [],
-          args: [
-            { name: "name", type: ArgType.STRING, required: true, description: "Workspace name" },
-            { name: "projects", type: ArgType.STRING, required: false, description: "Comma-separated projects (id, name, or absolute path)" },
-            { name: "root", type: ArgType.PATH, required: false, description: "A folder the workspace comes from" },
-            { name: "primary", type: ArgType.STRING, required: false, description: "Where new threads start: a project, or workspace" },
-          ],
-        },
-        when: always,
-        run: (_ctx, args) => {
-          const ws = this.addWorkspace(args.name ?? "", (args.projects ?? "").split(",").map((r) => r.trim()).filter(Boolean), { root: args.root ?? "", primary: args.primary ?? "" });
-          return Promise.resolve({ message: `created workspace ${ws.name} (${ws.id})`, resultJson: JSON.stringify({ id: ws.id, name: ws.name, members: ws.members, defaultPrimary: ws.defaultPrimary }) });
-        },
-      },
-      {
-        cmd: {
           name: "thread.workspace", noPalette: true,
           title: "Set Thread Workspace",
           category: "Thread",
@@ -5298,136 +5310,6 @@ export class World {
           // --compose, as thread.new's.
           if (args.compose) this.layout.apply({ op: "open_thread", thread: (JSON.parse(out.resultJson) as { id: string }).id, compose: args.compose, focus: true });
           return out;
-        },
-      },
-      {
-        cmd: {
-          name: "workspace.rename",
-          title: "Rename Workspace",
-          category: "Workspace",
-          description: "Rename a workspace (names are unique, whatever their case).",
-          keybindings: [],
-          args: [
-            { name: "name", type: ArgType.STRING, required: true, description: "New name" },
-            { name: "workspace", type: ArgType.STRING, required: false, description: "Workspace id or name (default: the active workspace)" },
-          ],
-        },
-        when: always,
-        run: (ctx, args) => `renamed workspace ${this.renameWorkspace(args.workspace || ctx?.activeWorkspaceId || "", args.name ?? "").name}`,
-      },
-      {
-        cmd: {
-          name: "workspace.set-primary", noPalette: true,
-          title: "Set Workspace Default Primary",
-          category: "Workspace",
-          description: "Set where new threads in a workspace start: one of its projects, or workspace (its folder).",
-          keybindings: [],
-          args: [
-            { name: "primary", type: ArgType.STRING, required: true, description: "A project of the workspace (id or name), or workspace" },
-            { name: "workspace", type: ArgType.STRING, required: false, description: "Workspace id or name (default: the active workspace)" },
-          ],
-        },
-        when: always,
-        run: (ctx, args) => {
-          const ws = this.setWorkspacePrimary(args.workspace || ctx?.activeWorkspaceId || "", args.primary ?? "");
-          return `workspace ${ws.name} starts in ${ws.defaultPrimary}`;
-        },
-      },
-      {
-        cmd: {
-          name: "workspace.add-project", noPalette: true,
-          title: "Add Project to Workspace",
-          category: "Workspace",
-          description: "Add a project to a workspace. Nothing on disk changes.",
-          keybindings: [],
-          args: [
-            { name: "project", type: ArgType.STRING, required: true, description: "Project id, name, or absolute path" },
-            { name: "workspace", type: ArgType.STRING, required: false, description: "Workspace id or name (default: the active workspace)" },
-          ],
-        },
-        when: always,
-        run: (ctx, args) => {
-          const ws = this.addWorkspaceProject(args.workspace || ctx?.activeWorkspaceId || "", args.project ?? "");
-          return `added ${args.project ?? ""} to workspace ${ws.name} (${String(ws.members.length)} projects)`;
-        },
-      },
-      {
-        cmd: {
-          name: "workspace.remove-project", noPalette: true,
-          title: "Remove Project from Workspace",
-          category: "Workspace",
-          description: "Drop a project from a workspace. Nothing on disk changes; threads keep their projects.",
-          keybindings: [],
-          args: [
-            { name: "project", type: ArgType.STRING, required: true, description: "Project id or name" },
-            { name: "workspace", type: ArgType.STRING, required: false, description: "Workspace id or name (default: the active workspace)" },
-          ],
-          // Like the daemon's DynamicConfirm: the project and the workspace by name.
-          confirm: (ctx, args) => {
-            const project = this.projects.get(args.project ?? "")?.name ?? args.project ?? "";
-            const ref = args.workspace || ctx?.activeWorkspaceId || "";
-            const ws = [...this.workspaces.values()].find((w) => w.id === ref || w.name.toLowerCase() === ref.toLowerCase());
-            const tail = "? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.";
-            return ws ? `Remove ${project} from workspace ${ws.name}${tail}` : `Remove ${project} from the workspace${tail}`;
-          },
-          confirmLabel: "Remove",
-        },
-        when: always,
-        run: (ctx, args) => {
-          const ws = this.removeWorkspaceProject(args.workspace || ctx?.activeWorkspaceId || "", args.project ?? "");
-          return `removed ${args.project ?? ""} from workspace ${ws.name} (${String(ws.members.length)} left)`;
-        },
-      },
-      {
-        cmd: {
-          name: "workspace.remove", noPalette: true,
-          title: "Remove Workspace",
-          category: "Workspace",
-          description: "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links. Projects, worktrees and threads stay.",
-          keybindings: [],
-          args: [{ name: "workspace", type: ArgType.STRING, required: true, description: "Workspace id or name" }],
-          // Like the daemon's DynamicConfirm: what goes depends on the kind.
-          confirm: (_ctx, args) => {
-            const ws = [...this.workspaces.values()].find((w) => w.id === args.workspace || w.name.toLowerCase() === (args.workspace ?? "").toLowerCase());
-            if (ws?.rootPath) return `Remove workspace ${ws.name}? Its root folder ${ws.rootPath} and everything in it stay; only the workspace and its links go.`;
-            return `Remove workspace ${ws?.name ?? args.workspace ?? ""}? Its instructions and skills are deleted too.`;
-          },
-        },
-        when: always,
-        run: (_ctx, args) => {
-          this.removeWorkspace(args.workspace ?? "");
-          return `removed workspace ${args.workspace ?? ""}`;
-        },
-      },
-      {
-        cmd: {
-          name: "workspace.reveal",
-          title: "Open Workspace in Finder",
-          category: "Workspace",
-          description: "Show a workspace's folder in Finder: its root when it has one, else its own folder.",
-          keybindings: [],
-          args: [{ name: "workspace", type: ArgType.STRING, required: false, description: "Workspace id or name (default: the active workspace)" }],
-        },
-        when: (ctx) => Boolean(ctx?.activeWorkspaceId || !ctx?.activeView || ctx.activeView === "projects"),
-        run: (ctx, args) => `revealed ${this.workspaceDirOf(this.workspaceRef(args.workspace || ctx?.activeWorkspaceId || ""))}`,
-      },
-      {
-        cmd: {
-          name: "workspace.open.editor", noPalette: true,
-          title: "Open Workspace in Editor",
-          category: "Workspace",
-          description: "Open a workspace's folder (its root when it has one, else its own folder) in an installed editor app.",
-          keybindings: [],
-          args: [
-            { name: "workspace", type: ArgType.STRING, required: false, description: "Workspace id or name (default: the active workspace)" },
-            { name: "app", type: ArgType.STRING, required: true, description: "The editor app's bundle id (`worktree editors` lists them)" },
-          ],
-        },
-        when: (ctx) => Boolean(ctx?.activeWorkspaceId || !ctx?.activeView || ctx.activeView === "projects"),
-        run: (ctx, args) => {
-          const app = EDITOR_APPS.find((a) => a.bundleId === args.app);
-          if (!app) throw new CommandError("invalid", `no installed editor has bundle id "${args.app ?? ""}"`);
-          return `opened ${this.workspaceDirOf(this.workspaceRef(args.workspace || ctx?.activeWorkspaceId || ""))} in ${app.name}`;
         },
       },
       {
@@ -5772,212 +5654,6 @@ export class World {
         },
       },
       {
-        cmd: {
-          name: "project.add",
-          title: "Add Project",
-          category: "Project",
-          description: "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. Opens the Add Project dialog in the app.",
-          keybindings: [],
-          args: [{ name: "path", type: ArgType.PATH, required: false, description: "Project folder to add without the dialog (a git repository or any folder under home)" }],
-        },
-        when: always,
-        // The GUI presents it (the dialog); this is the CLI's answer, like the daemon. From a
-        // thread (a page's bridge) the daemon opens the dialog in the windows instead
-        // (docs/notes/page-verbs.md); the mock takes every thread as shown.
-        run: (ctx, args) => {
-          if (!args.path && ctx?.activeThreadId && this.emit({ intent: { case: "showView", value: { name: "project.add" } } }) > 0) return "";
-          if (!args.path) return "Add a project from the CLI with `code-foundry project add <folder>` or `code-foundry project clone <owner/repo>`; in the app, project.add opens the Add Project dialog.";
-          const project = this.registerFolder(args.path);
-          return Promise.resolve({ message: `registered ${project.name} (${project.id})`, resultJson: JSON.stringify(this.projectMsg(project)) });
-        },
-      },
-      {
-        cmd: {
-          name: "project.add-workspace",
-          title: "Add Folder as Workspace",
-          category: "Project",
-          description: "Add a folder of git repositories: every repository directly inside it becomes a project, and a workspace named after the folder holds them, with the folder as its root.",
-          keybindings: [],
-          args: [{ name: "folder", type: ArgType.PATH, required: true, description: "A folder under home whose immediate subfolders are git repositories" }],
-        },
-        when: always,
-        run: (_ctx, args) => {
-          const w = this.addFolderWorkspace(args.folder ?? "");
-          const json = { id: w.id, name: w.name, rootPath: w.rootPath, members: [...w.members].sort(), defaultPrimary: w.defaultPrimary };
-          return Promise.resolve({ message: `created workspace ${w.name} (${w.id})`, resultJson: JSON.stringify(json) });
-        },
-      },
-      {
-        cmd: {
-          name: "project.clone",
-          title: "Clone from GitHub",
-          category: "Project",
-          description: "Clone a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and add it as a project.",
-          keybindings: [],
-          args: [{ name: "repo", type: ArgType.STRING, required: true, description: "owner/repo or https://github.com/owner/repo" }],
-        },
-        when: always,
-        run: () => {
-          throw new CommandError("unavailable", "the mock clones through ProjectService.Clone (the Add Project dialog)");
-        },
-      },
-      {
-        cmd: {
-          name: "project.unregister", title: "Remove Project", category: "Project", description: "Stop tracking a project", keybindings: [],
-          args: [{ name: "project", type: ArgType.STRING, required: false, description: "Project id (default: the active project)" }],
-          confirm: (ctx, args) => `Remove project ${args.project || (ctx?.activeProjectId ?? "")} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.`,
-        },
-        when: (ctx) => Boolean(ctx?.activeProjectId && this.projects.has(ctx.activeProjectId)),
-        run: (ctx, args) => {
-          const id = args.project || (ctx?.activeProjectId ?? "");
-          if (!this.projects.has(id)) throw new CommandError("notfound", `project ${id} not found`);
-          this.removeProject(id);
-          return `unregistered ${id}`;
-        },
-      },
-      {
-        cmd: {
-          name: "project.git.init",
-          title: "Initialize Git",
-          category: "Project",
-          description: "Make a project without git a git repository: git init on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
-          keybindings: [],
-          args: [{ name: "project", type: ArgType.STRING, required: false, description: "Project id (default: the active project)" }],
-        },
-        // Like the daemon: a project is active and it is not a git repository.
-        when: (ctx) => this.projects.get(ctx?.activeProjectId ?? "")?.git === false,
-        run: (ctx, args) => {
-          const project = this.initGit(args.project || ctx?.activeProjectId || "");
-          return `initialized git in ${project.name} on ${project.defaultBranch}`;
-        },
-      },
-      {
-        cmd: {
-          name: "project.refresh", title: "Refresh Git Status", category: "Project", description: "Reconcile git status now", keybindings: [],
-          args: [{ name: "project", type: ArgType.STRING, required: false, description: "Project id (default: all)" }],
-        },
-        when: always,
-        run: (_ctx, args) => {
-          for (const r of this.projects.values()) if (!args.project || args.project === r.id) this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(r) } });
-          return args.project ? `refreshed ${args.project}` : "Git status refreshed";
-        },
-      },
-      {
-        // As internal/command/commands_project.go: project (context), branch (prompted), base, fetch.
-        cmd: {
-          name: "project.worktree.new",
-          title: "New Worktree",
-          category: "Project",
-          description: "Create a worktree for a branch, creating the branch from base when it does not exist.",
-          keybindings: [],
-          args: [
-            { name: "project", type: ArgType.STRING, required: false, description: "Project id (default: the active project)" },
-            { name: "branch", type: ArgType.STRING, required: true, description: "Branch to check out" },
-            { name: "base", type: ArgType.STRING, required: false, description: "Ref to branch from (default: the default branch)" },
-            { name: "fetch", type: ArgType.BOOL, required: false, description: "Fetch the remote base branch first", defaultValue: "true" },
-          ],
-        },
-        when: (ctx) => this.projects.get(ctx?.activeProjectId ?? "")?.git !== false && Boolean(ctx?.activeProjectId && this.projects.has(ctx.activeProjectId)),
-        run: (ctx, args) => {
-          const project = this.projects.get(args.project || ctx?.activeProjectId || "");
-          if (!project) throw new CommandError("unavailable", "no active project");
-          requireGit(project, "a new worktree");
-          const branch = args.branch ?? "";
-          const w: MockWorktree = { path: `${HOME}/.code-foundry/worktrees/${project.githubSlug || `_local/${project.name}`}/${branch.replace(/\//g, "-")}`, branch, head: "c0ffee00", isMain: false, status: clean({ upstream: "", baseRef: "" }) };
-          // Like git worktree add: an existing path is refused.
-          if (project.worktrees.some((x) => x.path === w.path)) throw new CommandError("unavailable", `create worktree: '${w.path}' already exists`);
-          project.worktrees.push(w);
-          this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(project.id, w) } });
-          return `created worktree ${w.path} on ${branch}`;
-        },
-      },
-      {
-        cmd: {
-          name: "worktree.create",
-          title: "Create Worktree",
-          category: "Worktree",
-          description: "New worktree for a branch in the active project",
-          keybindings: [],
-          args: [
-            { name: "branch", type: ArgType.STRING, required: true, description: "Branch name" },
-            { name: "base_ref", type: ArgType.STRING, required: false, description: "Base ref" },
-          ],
-        },
-        when: (ctx) => this.projects.get(ctx?.activeProjectId ?? "")?.git !== false && Boolean(ctx?.activeProjectId && this.projects.has(ctx.activeProjectId)),
-        run: (ctx, args) => {
-          const project = this.projects.get(ctx?.activeProjectId ?? "");
-          if (!project) throw new CommandError("unavailable", "no active project");
-          requireGit(project, "a new worktree");
-          const branch = args.branch ?? "";
-          const w: MockWorktree = { path: `${HOME}/.code-foundry/worktrees/${project.githubSlug || `_local/${project.name}`}/${branch.replace(/\//g, "-")}`, branch, head: "c0ffee00", isMain: false, status: clean({ upstream: "", baseRef: "" }) };
-          project.worktrees.push(w);
-          this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(project.id, w) } });
-          this.intents.publish({ intent: { case: "focusProject", value: { projectId: project.id, worktreePath: w.path } } });
-          return `Created worktree ${branch}`;
-        },
-      },
-      {
-        cmd: {
-          name: "project.worktree.remove", title: "Remove Worktree", category: "Worktree", description: "Remove the active worktree", keybindings: [],
-          args: [{ name: "force", type: ArgType.BOOL, required: false, description: "Remove even with uncommitted changes" }],
-          confirm: (ctx) => `Remove worktree ${ctx?.activeWorktreePath ?? ""}? This deletes files on disk.`,
-        },
-        when: (ctx) => {
-          const w = this.worktreeOf(ctx);
-          return w !== null && !w.wt.isMain;
-        },
-        run: (ctx, args) => {
-          const w = this.worktreeOf(ctx);
-          if (!w) throw new CommandError("unavailable", "no active worktree");
-          // Like the daemon: git refusing for uncommitted work becomes a second-stage
-          // confirmation carrying force. (Holds are not modelled here.)
-          const st = w.wt.status;
-          if ((st.dirty || st.staged + st.modified + st.untracked > 0) && args.force !== "true") {
-            const n = st.staged + st.modified + st.untracked + (st.conflicted ?? 0);
-            throw new ConfirmNeeded(
-              "project.worktree.remove",
-              "Delete uncommitted work?",
-              `The worktree of ${w.wt.branch || w.wt.path} at ${w.wt.path} has uncommitted work: ${String(n)} ${n === 1 ? "file" : "files"}.\n\nRemoving the worktree deletes that work for good. Delete it?`,
-              "",
-              { force: "true" },
-            );
-          }
-          this.dropWorktree(w.wt.path);
-          return `Removed worktree ${w.wt.branch}`;
-        },
-      },
-      {
-        // As internal/command/commands_project_cleanup.go (the fetch is not modelled).
-        cmd: {
-          name: "project.worktree.cleanup",
-          title: "Clean Up Merged Worktrees",
-          category: "Project",
-          description: "Fetch, then remove the project's worktrees (or one) whose work is already in origin/<default>. Reports only what it removed. Branches are kept.",
-          keybindings: [],
-          args: [
-            { name: "project", type: ArgType.STRING, required: true, description: "Project id, name, or a path inside it" },
-            { name: "path", type: ArgType.PATH, required: false, description: "One worktree (default: every merged one)" },
-          ],
-          confirm: (ctx, args) => {
-            const ref = args.project || ctx?.activeProjectId || "";
-            const rm = this.cleanupWorktrees(ref, args.path ?? "", true).removed;
-            const base = rm[0]?.status.baseRef ?? "origin/main";
-            const r0 = rm[0];
-            if (!r0) return `Fetch ${ref} and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept.`;
-            if (args.path || rm.length === 1) return `Remove the merged worktree ${r0.branch}? Its work is already in ${base}. The branch is kept.`;
-            const label = (w: MockWorktree) => (removedKind(w) === 2 ? "squash-merged" : "merged");
-            return `Remove ${String(rm.length)} merged worktrees? Their work is already in ${base}. Branches are kept.` + rm.map((w) => `\n- ${w.branch} (${label(w)})`).join("");
-          },
-        },
-        when: (ctx) => Boolean(ctx?.activeProjectId && this.projects.get(ctx.activeProjectId)?.git !== false),
-        run: (ctx, args) => {
-          const res = this.cleanupWorktreesMsg(args.project || ctx?.activeProjectId || "", args.path ?? "", false);
-          const names = res.removed.map((r) => r.worktree.branch);
-          const message = names.length === 0 ? "No merged worktrees to remove" : `Removed ${String(names.length)} ${names.length === 1 ? "worktree" : "worktrees"}: ${names.join(", ")}`;
-          return Promise.resolve({ message, resultJson: JSON.stringify({ projectId: res.projectId, removed: res.removed.map((r) => ({ worktree: { branch: r.worktree.branch, path: r.worktree.path }, reason: r.reason, kind: r.kind === 2 ? "CLEANUP_KIND_SQUASH_MERGED" : "CLEANUP_KIND_MERGED" })) }) });
-        },
-      },
-      {
         cmd: { name: "ui.palette.open", noPalette: true, title: "Open Command Palette", category: "View", description: "Open the command palette in every connected window", keybindings: [], args: [{ name: "query", type: ArgType.STRING, required: false, description: "Text to pre-fill" }] },
         when: always,
         run: (_ctx, args) => `delivered=${String(this.emit({ intent: { case: "openPalette", value: { query: args.query ?? "" } } }))}`,
@@ -6009,13 +5685,6 @@ export class World {
         when: always,
         run: () => `mock daemon pid ${String(process.pid)}, up ${String(Math.round((Date.now() - this.startedAt) / 1000))}s`,
       },
-      ...this.gitops.entries((path) => {
-        for (const project of this.projects.values()) {
-          const wt = project.worktrees.find((w) => w.path === path);
-          if (wt) return { projectId: project.id, path: wt.path, branch: wt.branch, githubSlug: project.githubSlug, hasRemote: project.remotes.length > 0 };
-        }
-        return null;
-      }, (id, url) => this.linkCallerPR(id, url)),
       ...this.gh.prDetails.commands(),
       ...this.prThreadCommands(),
       prTaskCommand({
@@ -6024,7 +5693,7 @@ export class World {
         addClone: (owner, name, path) => this.addClone(owner, name, path),
         addWorktree: (project, branch, head) => {
           const p = this.projects.get(project.id);
-          if (!p) throw new CommandError("notfound", `project ${project.id} not found`);
+          if (!p) throw noProject(project.id);
           const w: MockWorktree = { path: `${HOME}/.code-foundry/worktrees/${p.githubSlug}/${branch.replace(/\//g, "-")}`, branch, head, isMain: false, status: clean({ upstream: `origin/${branch}`, baseRef: "" }) };
           p.worktrees.push(w);
           this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(p.id, w) } });
@@ -6042,9 +5711,6 @@ export class World {
         failNext: this.gh.prDetails.failNext,
         delayMs: () => this.gh.prDetails.threadDelayMs,
       }),
-      ...projectCommands(this),
-      ...renameCommands(this),
-      ...includeCommands(this),
       ...layoutCommands({
         layout: this.layout,
         hasThread: (id) => this.threads.has(id),

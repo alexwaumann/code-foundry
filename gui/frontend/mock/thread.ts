@@ -454,6 +454,11 @@ export class MockThreadLogs {
     return { event: { case: "pendingSnapshot", value: { threads } } };
   }
 
+  /** Whether a window shows the thread now: a WatchThread stream is open on it (the daemon's PresenceDeps.Viewed). */
+  viewed(id: string): boolean {
+    return (this.logs.get(id)?.watchers ?? 0) > 0;
+  }
+
   /** ThreadService.WatchThread: the snapshot, then this thread's events; counts as a viewer while open. */
   async *watch(id: string, signal: AbortSignal): AsyncGenerator<ThreadEventInit> {
     this.world.worktreeOf(id);
