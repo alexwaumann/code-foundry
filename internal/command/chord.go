@@ -33,7 +33,7 @@ var ReservedChords = []string{
 	"cmd+k", "cmd+b",
 	"cmd+1", "cmd+2", "cmd+3", "cmd+4", "cmd+5", "cmd+6", "cmd+7", "cmd+8", "cmd+9",
 	"cmd+ctrl+1", "cmd+ctrl+2", "cmd+ctrl+3", "cmd+ctrl+4", "cmd+ctrl+5", "cmd+ctrl+6", "cmd+ctrl+7", "cmd+ctrl+8", "cmd+ctrl+9",
-	"cmd+=", "cmd+-", "cmd+0",
+	"cmd+=", "cmd+shift+=", "cmd+-", "cmd+0",
 	// editingChords
 	"cmd+c", "cmd+v", "cmd+x", "cmd+a", "cmd+z", "cmd+shift+z",
 	// the Pull request surface's copy link

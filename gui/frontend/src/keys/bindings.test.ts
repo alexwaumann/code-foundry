@@ -958,6 +958,14 @@ describe("handleKeyDown precedence", () => {
       press(inDialog("mb"), { key: "0", code: "Digit0", metaKey: true });
     });
 
+    it.each(kinds)("cmd++ (shift+=) zooms in over a %s dialog too", (kind) => {
+      open(kind);
+      const before = useUiStore.getState().zoom;
+      expect(press(inDialog("mb"), { key: "+", code: "Equal", metaKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+      expect(useUiStore.getState().zoom).toBeGreaterThan(before);
+      press(inDialog("mb"), { key: "0", code: "Digit0", metaKey: true });
+    });
+
     it("with the palette open, cmd+b and ctrl+cmd+1 do nothing behind it; cmd+k closes it", () => {
       useUiStore.setState({ palette: { open: true, query: "", commandName: null, page: "commands", returnTo: "content" } });
       dialog = document.createElement("div");

@@ -133,6 +133,8 @@ export const viewActions: readonly ViewAction[] = [
     },
   })),
   { chord: "cmd+=", title: "Zoom in", run: () => { zoom(1); } },
+  // cmd++ as typed on the main row: the + key is shift+= (chords match physical keys). The numpad's + is cmd+= already (chord.ts).
+  { chord: "cmd+shift+=", title: "Zoom in", run: () => { zoom(1); } },
   { chord: "cmd+-", title: "Zoom out", run: () => { zoom(-1); } },
   { chord: "cmd+0", title: "Reset zoom", run: () => { zoom(null); } },
 ];
@@ -364,7 +366,7 @@ function fieldYields(chord: string): CommandView | undefined {
 }
 
 /** The view actions that run over any modal dialog: the window's zoom, which changes nothing behind it. */
-const modalZoom: ReadonlySet<string> = new Set(["cmd+=", "cmd+-", "cmd+0"].map((c) => normalizeChord(c) ?? c));
+const modalZoom: ReadonlySet<string> = new Set(["cmd+=", "cmd+shift+=", "cmd+-", "cmd+0"].map((c) => normalizeChord(c) ?? c));
 
 /** The view actions that run while the command palette is open: cmd+k closes it, zoom. The rest act on the window behind it. */
 const paletteViewChords: ReadonlySet<string> = new Set([...modalZoom, normalizeChord("cmd+k") ?? "cmd+k"]);
