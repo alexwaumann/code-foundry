@@ -27,7 +27,7 @@ test("sidebar new-thread button: the project picker, then typing in the composer
   await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("thread.new");
   expect((await invocations()).at(-1)?.args).toMatchObject({ project: "repo-gp", prompt: "Port the renderer" });
   const created = page.locator('[data-row-kind="thread"][aria-selected="true"]');
-  await expect(created).toHaveAttribute("data-row-key", /^s:s-new-/);
+  await expect(created).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
   await expect(page.getByTestId("thread-pane")).toBeVisible();
 });
 
@@ -52,5 +52,5 @@ test("thread pane header: the title's menu renames in the sidebar; fork is palet
   // The fork's tab opening after it (thread.open) may come last.
   const fork = async () => (await invocations()).find((i) => i.name === "thread.fork");
   await expect.poll(async () => (await fork())?.context?.activeThreadId).toBe("s-1");
-  await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveAttribute("data-row-key", /^s:s-new-/);
+  await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
 });

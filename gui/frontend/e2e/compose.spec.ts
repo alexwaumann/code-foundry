@@ -68,7 +68,7 @@ test("cmd+n: project picker, cmd+1, type, Enter starts a thread in a new worktre
   const created = page.locator('[data-row-kind="thread"][aria-selected="true"]');
   await expect(created).toBeVisible();
   const key = (await created.getAttribute("data-row-key")) ?? "";
-  expect(key).toMatch(/^s:s-new-\d+$/);
+  expect(key).toMatch(/^s:s-[0-9a-f]{12}$/);
   await expect(page.getByTestId("composer")).toHaveCount(0);
   await expect(page.getByTestId("thread-pane")).toBeVisible();
   // While Claude starts the timeline looks like any working thread.

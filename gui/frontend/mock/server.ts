@@ -128,7 +128,7 @@
  *                                                 does until the shell reads ^C)
  *   POST /__mock/terminal/new?delay=700&fail=reason   (terminal.new takes that long; its next run
  *                                                 fails with that reason; reset: at once, no failure)
- *   POST /__mock/terminal/facts?id=t-new-1[&liveCwd=/tmp][&foreground=make dev][&lastCommand=…]
+ *   POST /__mock/terminal/facts?id=t-0123456789ab[&liveCwd=/tmp][&foreground=make dev][&lastCommand=…]
  *                                                (what the process table says of a terminal: its
  *                                                 directory, its foreground job, its last command)
  *   POST /__mock/daemon/restart                   (every shell goes without a removed event and the

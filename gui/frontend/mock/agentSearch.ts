@@ -17,6 +17,7 @@
  *   POST /__mock/search/seed                       (a history: an agent search 1h old, a Find 1 day old, one 3h old)
  *   GET  /__mock/search                            ({ entries, calls })
  */
+import { randomBytes } from "node:crypto";
 import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
@@ -362,7 +363,6 @@ export class MockSearches {
   private entries = new Map<string, Entry>();
   /** A change to the history (true: Hub's queue reads undefined as empty, so a Hub<void> never delivers). */
   private readonly recent = new Hub<true>();
-  private seq = 0;
   private lastActivity = "";
   private stepMs = 350;
   private fail = false;
@@ -385,7 +385,6 @@ export class MockSearches {
   }
 
   private newEntry(mode: SearchMode, query: string, createdAt = new Date()): Entry {
-    this.seq++;
     let end: () => void = () => undefined;
     const ended = new Promise<void>((resolve) => {
       end = resolve;
@@ -394,7 +393,7 @@ export class MockSearches {
     return {
       ended,
       end,
-      id: `q-${this.seq.toString(16).padStart(12, "0")}`,
+      id: `q-${randomBytes(6).toString("hex")}`,
       mode,
       query,
       createdAt,

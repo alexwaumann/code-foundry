@@ -1438,8 +1438,9 @@ export class World {
   private timer: ReturnType<typeof setInterval> | null = null;
   private seconds = 0;
   private nextId = 1;
+  /** The id the next createThread takes: the daemon picks it before placing the worktree, whose fallback branch (cf/<id>) and pending name use it. */
+  private upcomingId = "";
   /** The next workspace's number: never reused, so a removal frees no id. */
-  private nextWorkspace = 1;
 
   constructor() {
     // Like the daemon: the theme slots list the user's themes first (store/usertheme).
@@ -1456,7 +1457,6 @@ export class World {
     this.removedThreads.clear();
     this.retired = retiredFixture();
     this.workspaces.clear();
-    this.nextWorkspace = 1;
     this.invocations = [];
     this.attachments.clear();
     this.attachmentBytes.clear();
@@ -1481,6 +1481,7 @@ export class World {
     this.backdrops.reset();
     this.writes = [];
     this.nextId = 1;
+    this.upcomingId = "";
     for (const r of initialProjects()) this.projects.set(r.id, r);
     this.gh.reset();
     this.plugins.reset();
@@ -1943,7 +1944,7 @@ export class World {
     }
     if (given.length === 0 && !root) throw new CommandError("invalid", "invalid argument: a workspace needs at least one project or a root folder");
     const w: MockWorkspace = {
-      id: `w-${String(this.nextWorkspace++).padStart(12, "0")}`,
+      id: `w-${randomBytes(6).toString("hex")}`,
       name: n,
       members: [...given].sort(),
       rootPath: root,
@@ -2009,7 +2010,6 @@ export class World {
     this.terms.clear();
     this.threads.clear();
     this.workspaces.clear();
-    this.nextWorkspace = 1;
     for (const id of [...this.projects.keys()]) {
       this.actions.removeProject(id);
       this.projectEvents.publish({ event: { case: "projectRemovedId", value: id } });
@@ -3937,12 +3937,18 @@ export class World {
     return new EmitResult(this.clients.windows(), receivers);
   }
 
+  /** thread.newID: s- and six random bytes in hex, fixed until createThread takes it. */
+  private upcomingThreadId(): string {
+    return (this.upcomingId ||= `s-${randomBytes(6).toString("hex")}`);
+  }
+
   /**
    * A new thread in STARTING. Unnamed for ~1s, then named `pendingName` (the daemon
    * names it in the background), connected after ~2s.
    */
   createThread(projectId: string, path: string, model: string, effort: string, extra: Partial<MockThread> = {}): MockThread {
-    const id = `s-new-${String(this.nextId++)}`;
+    const id = this.upcomingThreadId();
+    this.upcomingId = "";
     const now = new Date();
     // Spawn's commit: with a first prompt the thread is on that turn already; without one the
     // fresh process has no status until its handshake (StatusUnknown).
@@ -4611,7 +4617,7 @@ export class World {
 
   /** Store.Create: a terminal 80x24 unless a size is given. The store's refusals are TerminalService.Create's (mock/areas/shell.ts). */
   create(argv: string[], cwd: string, labels: Record<string, string>, kind: Kind, size: { cols?: number; rows?: number } = {}): MockTerm {
-    const id = `t-new-${String(this.nextId++)}`;
+    const id = `t-${randomBytes(6).toString("hex")}`;
     const t = this.addTerm({ id, argv, cwd, title: "", kind, labels, cols: size.cols || 80, rows: size.rows || 24 });
     this.publishTerm(t);
     return t;
@@ -5054,7 +5060,7 @@ export class World {
         const failRef = base || (project.remotes.length > 0 ? `origin/${project.defaultBranch}` : project.defaultBranch);
         throw new CommandError("unavailable", project.remotes.length > 0 ? `create worktree: git fetch origin ${failRef.replace(/^origin\//, "")}: exit status 128` : `create worktree: git worktree add: invalid reference: ${failRef}`);
       }
-      branch = newBranchName(this, args.branch ?? "", slug, `s-new-${String(this.nextId)}`, [project]);
+      branch = newBranchName(this, args.branch ?? "", slug, this.upcomingThreadId(), [project]);
       const placed = this.placeThreadWorktrees([{ project, base }], branch, this.baseFromOrigin(args["base-from-origin"]), t0);
       const p = placed.members[0];
       path = p?.path ?? "";
@@ -5072,7 +5078,7 @@ export class World {
       autoNamed: !args.name,
       // Named in the background a moment after it starts (1–2 ticks), like the daemon.
       nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${String(this.nextId)}`,
+      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       baseRef,
       createdWorktree: created,
@@ -5134,7 +5140,7 @@ export class World {
       name: args.name ?? "",
       autoNamed: !args.name,
       nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${String(this.nextId)}`,
+      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       firstMessage: firstMessageOf(args),
       ...lineage,
@@ -5187,7 +5193,7 @@ export class World {
     await settle(created ? this.worktreeDelayMs : 150);
     if (prompt.includes("FAIL")) throw new CommandError("unavailable", "start claude: exec: \"claude\": executable file not found in $PATH");
     const slug = promptSlug(prompt);
-    const branch = created ? newBranchName(this, args.branch ?? "", slug, `s-new-${String(this.nextId)}`, ids.map((id) => this.projectRef(id))) : "";
+    const branch = created ? newBranchName(this, args.branch ?? "", slug, this.upcomingThreadId(), ids.map((id) => this.projectRef(id))) : "";
     let cwd = ws && primary === "workspace" ? this.workspaceDirOf(ws) : "";
     let baseRef = "";
     let steps: RanStep[] = [];
@@ -5204,7 +5210,7 @@ export class World {
       name: args.name ?? "",
       autoNamed: !args.name,
       nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${String(this.nextId)}`,
+      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       baseRef,
       createdWorktree: created,
@@ -5320,7 +5326,7 @@ export class World {
       name: args.name ?? "",
       autoNamed: !args.name,
       nameIn: args.name ? 0 : 2,
-      pendingName: promptTitle(prompt) || `thread-${String(this.nextId)}`,
+      pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
       permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
       baseRef: src.baseRef,
       createdWorktree: worktreeMode,

@@ -418,7 +418,7 @@ test("Explain this PR selects the new thread (the daemon's FocusThread), and the
 
   await page.getByTestId("pr-menu-explain").click();
   // The daemon's FocusThread opens the new thread's tab in the focused pane and selects its row.
-  await expect(selectedThread(page)).toHaveAttribute("data-row-key", /^s:s-new-\d+$/);
+  await expect(selectedThread(page)).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
   const id = String(await selectedThread(page).getAttribute("data-row-key")).slice(2);
   await expect(page.locator(`[data-testid="thread-pane"][data-thread-id="${id}"]`)).toBeVisible();
 
@@ -440,7 +440,7 @@ test("Ask from a thread's panel selects the new thread; back on that thread its 
   await expect(input).toBeFocused();
   await input.pressSequentially("Why does attach race the first output?");
   await page.keyboard.press("Enter");
-  await expect(selectedThread(page)).toHaveAttribute("data-row-key", /^s:s-new-\d+$/);
+  await expect(selectedThread(page)).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
   expect((await threadInvocations("pr.ask")).map((i) => i.worktree)).toEqual([CF]);
 
   // Back on s-1 and its pull request's tab: #145, without the composer.

@@ -17,6 +17,7 @@
  *   POST /__mock/dictation/end?reason=silence|stopped|disabled|error   (the open session ends)
  *   GET  /__mock/dictation                         ({ state, enabled, session, calls })
  */
+import { randomBytes } from "node:crypto";
 import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -156,7 +157,6 @@ export class MockDictation {
   private hardware = M4;
   private session: MockSession | null = null;
   private readonly ended = new Map<string, MockSession>();
-  private nextId = 1;
   private script = { phrases: DEFAULT_PHRASES, gapMs: 1000, flush: "", loadMs: 800, silence: false };
   private readonly hub = new Hub<SnapshotInit>();
   /** "start <client>", "stop <session> <flush>", "download", "cancel", "remove", "denied <bool>", "composer <bool>", "allow". */
@@ -317,7 +317,7 @@ export class MockDictation {
       if (this.session.clientId === clientId && !this.session.stopping) return this.session.id;
       throw new ConnectError("another composer is dictating; stop it first", Code.Aborted);
     }
-    const s: MockSession = { id: `dict-${String(this.nextId++)}`, clientId, startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false };
+    const s: MockSession = { id: `dict-${randomBytes(8).toString("hex")}`, clientId, startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false };
     this.session = s;
     if (this.unloaded) {
       this.loading = true;
@@ -468,7 +468,7 @@ export class MockDictation {
       // After the setting: turning it off clears the error.
       if (state === "download-failed") this.error = DOWNLOAD_FAILED;
       if (state === "listening") {
-        const s: MockSession = { id: `dict-${String(this.nextId++)}`, clientId: "cli", startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false };
+        const s: MockSession = { id: `dict-${randomBytes(8).toString("hex")}`, clientId: "cli", startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false };
         this.session = s;
       }
     }

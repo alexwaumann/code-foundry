@@ -31,7 +31,7 @@
  *   POST /__mock/notifications/act-fail?message=…   (the next notification.act fails with it; empty: none)
  *   GET  /__mock/notifications                  ({ notifications, calls }: every one with its state)
  */
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { type UiContext } from "../src/gen/codefoundry/v1/command_pb";
@@ -217,7 +217,6 @@ export class MockNotifications {
   private notes: Note[] = [];
   /** Snapshot.Version: one per change in this daemon's lifetime, 0 before the first. */
   private version = 0;
-  private nextId = 1;
   private actFail = "";
   readonly calls: string[] = [];
 
@@ -491,7 +490,7 @@ export class MockNotifications {
       return { note: n, outcome: due ? "posted" : "scheduled" };
     };
     if (!old) {
-      const n: Note = { id: `n-${String(this.nextId++).padStart(12, "0")}`, ...input, state: "active", createdAt: now, updatedAt: now, arrivedAt: null, snoozedUntil: null, seen };
+      const n: Note = { id: `n-${randomBytes(6).toString("hex")}`, ...input, state: "active", createdAt: now, updatedAt: now, arrivedAt: null, snoozedUntil: null, seen };
       this.notes.push(n);
       return arrive(n);
     }
@@ -542,7 +541,7 @@ export class MockNotifications {
     const input = this.normalize(p);
     if (this.notes.some((n) => n.source === input.source && n.key === input.key)) return;
     const now = new Date();
-    this.notes.push({ id: `n-${String(this.nextId++).padStart(12, "0")}`, ...input, state: "dismissed", createdAt: now, updatedAt: now, arrivedAt: now, snoozedUntil: null, seen: true });
+    this.notes.push({ id: `n-${randomBytes(6).toString("hex")}`, ...input, state: "dismissed", createdAt: now, updatedAt: now, arrivedAt: now, snoozedUntil: null, seen: true });
   }
 
   /** A post (postResult's notification). */

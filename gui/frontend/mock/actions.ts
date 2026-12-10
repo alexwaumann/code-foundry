@@ -23,6 +23,7 @@
  * Store refusals read like internal/store/action's: the sentinel first ("failed
  * precondition: this project already has…"), which Connect's rawMessage keeps.
  */
+import { randomBytes } from "node:crypto";
 import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate, TimestampSchema } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -391,8 +392,6 @@ export class MockActions {
   private runs: MockRun[] = [];
   /** Every run's record, newest first: a restart keeps them, like the daemon's database; reset() does not. */
   private records: MockRecord[] = [];
-  private nextAction = 1;
-  private nextRun = 1;
   /** Bumped by reset and restart, so a worktree-create chain from before stops. */
   private generation = 0;
 
@@ -405,8 +404,6 @@ export class MockActions {
     this.dropRuns();
     this.records = [];
     this.actions.clear();
-    this.nextAction = 1;
-    this.nextRun = 1;
     const at = new Date(Date.now() - 3 * 24 * 3_600_000);
     const seed = (id: string, name: string, icon: ActionIcon, command: string, onWorktreeCreate = false) => {
       const position = this.actions.size;
@@ -530,7 +527,7 @@ export class MockActions {
     if (!this.host.projects().some((r) => r.id === req.projectId)) throw new CommandError("notfound", `not found: project "${req.projectId}" is not registered`);
     this.checkUnique(req.projectId, name);
     const now = new Date();
-    const id = `a-${(this.nextAction++).toString(16).padStart(12, "0")}`;
+    const id = `a-${randomBytes(6).toString("hex")}`;
     const a: MockAction = { id, projectId: req.projectId, name, command, icon, inTerminal: req.inTerminal, onWorktreeCreate: req.onWorktreeCreate, position: this.sorted(req.projectId).length, createdAt: now, updatedAt: now };
     this.actions.set(id, a);
     this.host.publish({ event: { case: "updated", value: this.actionMsg(a) } });
@@ -706,7 +703,7 @@ export class MockActions {
 
   private start(a: MockAction, owner: { threadId: string; projectId: string; worktree: string }, mode: ActionRunMode, trigger: ActionRunTrigger, script: Script): MockRun {
     const r: MockRun = {
-      id: `r-${(this.nextRun++).toString(16).padStart(12, "0")}`,
+      id: `r-${randomBytes(6).toString("hex")}`,
       actionId: a.id,
       actionName: a.name,
       command: a.command,
