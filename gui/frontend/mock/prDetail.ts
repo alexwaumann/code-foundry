@@ -783,6 +783,28 @@ export class PrDetailWorld {
   }
 
   /**
+   * fetchFullJob before a write decides (pr_merge.go, pr_draft.go freshFor): a fresh look at
+   * GitHub, which the fixture stands for. A stale copy's pending change lands now, and is
+   * announced (fetchFull: a change, or a read waiting on it); the copy is fetched now.
+   */
+  private fetchFresh(slug: string, number: number): DetailInit {
+    const k = key(slug, number);
+    const d = this.detailOf(slug, number);
+    const stale = this.stale.get(k);
+    this.stale.delete(k);
+    if (stale?.timer) clearTimeout(stale.timer);
+    stale?.apply?.(d);
+    d.fetchedAt = timestampFromDate(new Date());
+    if (stale && (stale.apply !== null || stale.timer !== null)) this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    return d;
+  }
+
+  /** invalidateFull: after GitHub refused a write in the pull request's state, clients re-read. */
+  private invalidate(slug: string, number: number): void {
+    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+  }
+
+  /**
    * The next read answers from the copy with refreshing set, and the refresh lands ms after
    * that read (never, with a negative ms: the panel keeps saying so), adding body to the
    * description as a change GitHub had. Used for stale-first reads: e2e/pr-stale-first.spec.ts.
@@ -945,24 +967,43 @@ export class PrDetailWorld {
       if (deleteBranch && !done.deleteAsked) return { ...done.res, message: `${done.res.message}; branch not deleted: the first merge did not ask` };
       return done.res;
     }
-    const d = this.detailOf(slug, number);
+    const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: ${why}`);
+    const refusal = (x: DetailInit): string => {
+      const p = x.pullRequest;
+      if (p?.state !== PullRequestState.OPEN) return `is ${stateWord(p?.state)}, not open`;
+      if (p.draft) return "is a draft";
+      if ((x.mergeMethodsAllowed ?? []).length > 0 && !(x.mergeMethodsAllowed ?? []).includes(method)) return `cannot be merged with ${methodWords[PullRequestMergeMethod[method].toLowerCase()] ?? "it"}: the repository does not allow it`;
+      return "";
+    };
+    const headDiffers = (x: DetailInit) => expectedHeadSha !== "" && expectedHeadSha.toLowerCase() !== (x.pullRequest?.headSha ?? "").toLowerCase();
+    let d = this.detailOf(slug, number);
+    if (!d.pullRequest) throw prNotFound(number);
+    // The cached copy may be behind: only a fresh look may refuse (pr_merge.go).
+    if (refusal(d) !== "" || headDiffers(d) || (deleteBranch && !d.defaultBranch)) d = this.fetchFresh(slug, number);
     const pr = d.pullRequest;
     if (!pr) throw prNotFound(number);
-    const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: ${why}`);
-    if (pr.state !== PullRequestState.OPEN) throw refuse(`pull request #${String(number)} is ${pr.state === PullRequestState.MERGED ? "merged" : "closed"}, not open`);
-    if (pr.draft) throw refuse(`pull request #${String(number)} is a draft`);
-    if ((d.mergeMethodsAllowed ?? []).length > 0 && !(d.mergeMethodsAllowed ?? []).includes(method)) throw refuse(`pull request #${String(number)} cannot be merged with ${methodWords[PullRequestMergeMethod[method].toLowerCase()] ?? "it"}: the repository does not allow it`);
+    const why = refusal(d);
+    if (why) throw refuse(`pull request #${String(number)} ${why}`);
     const head = pr.headSha ?? "";
-    if (expectedHeadSha && expectedHeadSha.toLowerCase() !== head.toLowerCase()) {
+    if (headDiffers(d)) {
+      // The client shows other commits than GitHub has: it must re-read first (invalidateFull).
+      this.invalidate(slug, number);
       throw refuse(`pull request #${String(number)} changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`);
     }
+    // GitHub's answer to the mutation: a refusal in the pull request's state lets clients re-read (invalidateFull).
     if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
-    if (this.failNext.delete("pr.merge")) {
-      throw refuse(`pull request #${String(number)} changed on GitHub since it was loaded (${pr.headRef ?? ""} has new commits); refresh and review it before merging`);
+    const githubRefusal = (): string => {
+      if (this.failNext.delete("pr.merge")) return `pull request #${String(number)} changed on GitHub since it was loaded (${pr.headRef ?? ""} has new commits); refresh and review it before merging`;
+      if (pr.mergeable === Mergeable.CONFLICTING) return "Pull Request is not mergeable";
+      if (pr.mergeStateStatus === MergeStateStatus.BLOCKED) return "At least 1 approving review is required by reviewers with write access.";
+      if (pr.mergeStateStatus === MergeStateStatus.BEHIND) return "Head branch is out of date. Review and try the merge again.";
+      return "";
+    };
+    const refused = githubRefusal();
+    if (refused) {
+      this.invalidate(slug, number);
+      throw refuse(refused);
     }
-    if (pr.mergeable === Mergeable.CONFLICTING) throw refuse("Pull Request is not mergeable");
-    if (pr.mergeStateStatus === MergeStateStatus.BLOCKED) throw refuse("At least 1 approving review is required by reviewers with write access.");
-    if (pr.mergeStateStatus === MergeStateStatus.BEHIND) throw refuse("Head branch is out of date. Review and try the merge again.");
     const now = timestampFromDate(new Date());
     const sha = `e2e${String(number).padStart(4, "0")}${"0".repeat(33)}`;
     pr.state = PullRequestState.MERGED;
@@ -1157,29 +1198,38 @@ export class PrDetailWorld {
     fullKeyOf(slug, number);
     if (enabled && method === PullRequestMergeMethod.UNSPECIFIED) throw new PrDetailError("invalid_argument", "method is required to enable auto-merge: merge, squash, or rebase");
     if (enabled && expectedHeadSha && !isCommitSha(expectedHeadSha)) throw new PrDetailError("invalid_argument", `invalid argument: expected head ${goQuote(expectedHeadSha)} is not a full commit SHA`);
-    const d = this.detailOf(slug, number);
-    const pr = d.pullRequest;
-    if (!pr) throw prNotFound(number);
     const n = String(number);
     const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: pull request #${n} ${why}`);
     const words = (m: PullRequestMergeMethod | undefined) => methodWords[PullRequestMergeMethod[m ?? PullRequestMergeMethod.MERGE].toLowerCase()] ?? "a merge commit";
-    if (pr.state !== PullRequestState.OPEN) throw refuse(`is ${stateWord(pr.state)}, not open`);
-    if (!enabled && !d.autoMergeEnabled) throw refuse("does not have auto-merge on");
-    if (enabled && d.autoMergeEnabled) {
-      if (d.autoMergeMethod === method) throw refuse(`already has auto-merge on with ${words(method)}`);
-      throw refuse(`already has auto-merge on with ${words(d.autoMergeMethod)}; turn it off first to merge with ${words(method)}`);
-    }
-    if (enabled) {
-      if (pr.draft) throw refuse("is a draft; mark it ready for review first");
-      if (!d.autoMergeAllowed) throw refuse("cannot use auto-merge: the repository does not allow it (its settings' Allow auto-merge)");
-      if ((d.mergeMethodsAllowed ?? []).length > 0 && !(d.mergeMethodsAllowed ?? []).includes(method)) throw refuse(`cannot be merged with ${words(method)}: the repository does not allow it`);
+    // autoMergeRefusal (pr_draft.go).
+    const refusal = (x: DetailInit): string => {
+      const p = x.pullRequest;
+      if (p?.state !== PullRequestState.OPEN) return `is ${stateWord(p?.state)}, not open`;
+      if (!enabled) return x.autoMergeEnabled ? "" : "does not have auto-merge on";
+      if (x.autoMergeEnabled) return x.autoMergeMethod === method ? `already has auto-merge on with ${words(method)}` : `already has auto-merge on with ${words(x.autoMergeMethod)}; turn it off first to merge with ${words(method)}`;
+      if (p.draft) return "is a draft; mark it ready for review first";
+      if (!x.autoMergeAllowed) return "cannot use auto-merge: the repository does not allow it (its settings' Allow auto-merge)";
+      if ((x.mergeMethodsAllowed ?? []).length > 0 && !(x.mergeMethodsAllowed ?? []).includes(method)) return `cannot be merged with ${words(method)}: the repository does not allow it`;
+      return "";
+    };
+    const headDiffers = (x: DetailInit) => enabled && expectedHeadSha !== "" && expectedHeadSha.toLowerCase() !== (x.pullRequest?.headSha ?? "").toLowerCase();
+    let d = this.detailOf(slug, number);
+    if (!d.pullRequest) throw prNotFound(number);
+    // freshFor: the cached copy unless it would refuse or the client saw another head; then a fresh look decides.
+    if (refusal(d) !== "" || headDiffers(d)) d = this.fetchFresh(slug, number);
+    const pr = d.pullRequest;
+    if (!pr) throw prNotFound(number);
+    const why = refusal(d);
+    if (why) throw refuse(why);
+    if (headDiffers(d)) {
       const head = pr.headSha ?? "";
-      if (expectedHeadSha && expectedHeadSha.toLowerCase() !== head.toLowerCase()) {
-        throw refuse(`changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`);
-      }
+      this.invalidate(slug, number);
+      throw refuse(`changed since it was shown (head ${head.slice(0, 7)}, shown ${expectedHeadSha.slice(0, 7)}); refresh and try again`);
     }
+    // GitHub's answer to the mutation (stateWrite): a refusal in the pull request's state lets clients re-read.
     if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
     if (enabled && pr.mergeStateStatus === MergeStateStatus.CLEAN) {
+      this.invalidate(slug, number);
       throw refuse(`can be merged now, so GitHub will not wait to auto-merge it (Pull request Pull request is in clean status); merge it instead`);
     }
     d.autoMergeEnabled = enabled;
