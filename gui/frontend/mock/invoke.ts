@@ -38,11 +38,41 @@ const CONTEXT_PHRASE: Record<ContextField, string> = {
  * context-bound args laid over (command.Context after parseArgs and resolveIDs), and the
  * thread the caller itself is in (Context.CallerThreadID), which `when` must not read.
  */
-export type CallContext = UiContext & { callerThreadId: string };
+export type CallContext = UiContext & {
+  callerThreadId: string;
+  /** ConfirmedIn: the call is a confirmed re-invoke (a Run's own question is answered). */
+  confirmed?: boolean;
+  /** Context.Untrusted as the call came in (a page, or a caller that said nothing); false for the mock's own calls. */
+  untrusted?: boolean;
+  /** Context.FromUser as the call came in; true for the mock's own calls. */
+  fromUser?: boolean;
+};
 
 /** Context.CallerThreadID of a context a command was run with; "" outside Invoke. */
 export function callerThread(ctx: UiContext | undefined): string {
   return (ctx as Partial<CallContext> | undefined)?.callerThreadId ?? "";
+}
+
+/** ConfirmedIn of a Run's context. */
+export function confirmedIn(ctx: UiContext | undefined): boolean {
+  return (ctx as Partial<CallContext> | undefined)?.confirmed ?? false;
+}
+
+/** Context.Untrusted of a Run's context. */
+export function callerUntrusted(ctx: UiContext | undefined): boolean {
+  return (ctx as Partial<CallContext> | undefined)?.untrusted ?? false;
+}
+
+/** Context.FromUser of a Run's context: the app's window, or a CLI not run from a thread. */
+export function callerIsUser(ctx: UiContext | undefined): boolean {
+  return (ctx as Partial<CallContext> | undefined)?.fromUser ?? true;
+}
+
+/** Context.FromUser of a caller's context: the app with a view, or a CLI with a view or outside a thread. */
+export function fromUser(ctx: UiContext | undefined, caller: string): boolean {
+  const origin = ctx?.origin ?? CallOrigin.UNSPECIFIED;
+  if (origin === CallOrigin.UNSPECIFIED) return !!ctx?.activeView;
+  return origin === CallOrigin.CLI && (!!ctx?.activeView || caller === "");
 }
 
 /** Context.Untrusted: a page, or a caller that named neither an origin nor a view (internal/api callerContext). */

@@ -7,7 +7,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { daemonCommand, declaredCommand } from "./gen";
-import { asksPage, checkRequired, confirmDigest, expandPath, goQuote, missingContextArg, pageConfirm, pageQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, untrusted, type CallContext, type IdKind } from "./invoke";
+import { asksPage, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, pageConfirm, pageQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, untrusted, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { asDaemonDeclares, listOrder, type CmdDef, type CommandEntry } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
@@ -1008,10 +1008,7 @@ export class World {
   readonly notifications = new MockNotifications({
     publish: (v) => this.events.publish({ source: EventSource.NOTIFICATION, event: { event: { case: "notification", value: v } } }),
     hasThread: (id) => this.threads.has(id),
-    send: (id, text) => {
-      this.logs.send(id, text, []);
-    },
-    invoke: (name, args, ctx) => this.invoke(name, ctx, args, true),
+    invoke: (name, args, ctx, confirmed) => this.invoke(name, ctx, args, confirmed, true),
     onScreen: (id) => {
       // As the daemon's command.ThreadOnScreen: unknown (no window loaded the layout) is not on screen.
       if (!this.layout.legacyImported) return false;
@@ -1075,7 +1072,11 @@ export class World {
   }
   /** The user's themes (mock/userThemes.ts); the EventService theme source. */
   readonly themes: MockThemes = new MockThemes({
-    publish: (v) => this.events.publish({ source: EventSource.THEME, event: { event: { case: "theme", value: v } } }),
+    publish: (v) => {
+      // Like the user theme store: the settings see the new themes (SetThemes) before the theme event.
+      this.settings.refresh();
+      this.events.publish({ source: EventSource.THEME, event: { event: { case: "theme", value: v } } });
+    },
     slot: (scheme) => this.settings.values()[`appearance.theme_${scheme}`] ?? "",
     setSlot: (scheme, id) => this.settings.update({ [`appearance.theme_${scheme}`]: id }),
     setScheme: (scheme) => this.settings.update({ "appearance.theme": scheme }),
@@ -1141,7 +1142,7 @@ export class World {
 
   constructor() {
     // Like the daemon: the theme slots list the user's themes first (store/usertheme).
-    this.settings.userThemes = (scheme) => this.themes.choices(scheme);
+    this.settings.userThemes = () => this.themes.themeSet();
     this.reset();
   }
 
@@ -6266,53 +6267,6 @@ export class World {
         when: always,
         run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "composer.history" } } }))}`,
       },
-      {
-        cmd: { name: "settings.reveal", title: "Open Settings File in Finder", category: "Settings", description: "Show the settings file in Finder", keybindings: [], args: [] },
-        when: always,
-        run: () => "revealed settings.toml",
-      },
-      {
-        cmd: { name: "settings.path", noPalette: true, title: "Settings File Path", category: "Settings", description: "Print the settings file's path", keybindings: [], args: [] },
-        when: always,
-        run: () => this.settings.snapshot().path ?? "",
-      },
-      {
-        cmd: {
-          name: "settings.set",
-          noPalette: true,
-          title: "Change Setting",
-          category: "Settings",
-          description: "Set one setting. The value is validated against the setting's type and written to the settings file.",
-          keybindings: [],
-          args: [
-            { name: "key", type: ArgType.STRING, required: true, positional: true, description: 'Setting key, e.g. "appearance.font_size"' },
-            { name: "value", type: ArgType.STRING, required: true, positional: true, description: "New value" },
-          ],
-        },
-        when: always,
-        run: (_ctx, args) => {
-          const key = args.key ?? "";
-          const snap = this.settings.update({ [key]: args.value ?? "" });
-          return `${key} = ${JSON.stringify(snap.values?.[key] ?? "")}`;
-        },
-      },
-      {
-        cmd: {
-          name: "notifications.test",
-          title: "Notifications: Play Alert Sound",
-          category: "Settings",
-          description: "Play the alert sound at the current volume.",
-          keybindings: [],
-          args: [{ name: "volume", type: ArgType.INT, required: false, description: "Volume in percent of the Mac's output volume, 0–100 (default: the notifications.sound_volume setting)" }],
-        },
-        when: always,
-        // Like the daemon: the explicit volume, else the setting. The browser has no host to play it.
-        run: (_ctx, args) => {
-          const volume = Number(args.volume ?? this.settings.values()["notifications.sound_volume"] ?? 50);
-          const n = this.emit({ intent: { case: "playAlertSound", value: { volume } } });
-          return `alert sound at ${String(volume)}%: delivered=${String(n)}`;
-        },
-      },
       // Like internal/command/commands_theme.go.
       {
         cmd: { name: "theme.list", noPalette: true, title: "List Themes", category: "Settings", description: "Print every color theme by scheme, marking the dark and light themes in use.", keybindings: [], args: [] },
@@ -6549,9 +6503,10 @@ export class World {
       throw new CommandError("unavailable", `${name}: not available in this context${why ? `: ${why}` : ""}`);
     }
     checkRequired(name, cmd.args, decl, args);
-    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: ctx?.activeThreadId ?? "" };
-    const values = args.values;
     const isUntrusted = fromRpc && untrusted(ctx);
+    const caller = ctx?.activeThreadId ?? "";
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, untrusted: isUntrusted, fromUser: !fromRpc || fromUser(ctx, caller) };
+    const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     if (decl?.confirm) {
       // Command.Confirm: the daemon's template, with what it computes when asked from the entry.

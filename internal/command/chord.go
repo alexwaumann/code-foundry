@@ -121,3 +121,22 @@ func ValidateBinding(s string) (string, error) {
 	}
 	return c, nil
 }
+
+// ChordSyntax is NormalizeChord's tables, for cmd/mockgen: the mock daemon parses and
+// validates chords with exactly these.
+type ChordSyntax struct {
+	Modifiers     map[string]string `json:"modifiers"`
+	ModifierOrder []string          `json:"modifierOrder"`
+	KeyAliases    map[string]string `json:"keyAliases"`
+	KeyPattern    string            `json:"keyPattern"`
+	FunctionKey   string            `json:"functionKey"`
+	Reserved      []string          `json:"reserved"`
+}
+
+// Syntax returns NormalizeChord's and ValidateBinding's tables.
+func Syntax() ChordSyntax {
+	return ChordSyntax{
+		Modifiers: chordModifiers, ModifierOrder: chordModifierOrder, KeyAliases: chordKeyAliases,
+		KeyPattern: chordKeyPattern.String(), FunctionKey: functionKey.String(), Reserved: ReservedChords,
+	}
+}

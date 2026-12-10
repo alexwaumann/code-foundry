@@ -1,0 +1,34 @@
+{
+  "models": [
+    {
+      "value": "claude-opus-5-5[1m]",
+      "label": "Opus 5.5",
+      "contextWindow": 1000000
+    },
+    {
+      "value": "claude-sonnet-5-5[1m]",
+      "label": "Sonnet 5.5",
+      "contextWindow": 1000000
+    },
+    {
+      "value": "claude-haiku-5-5[1m]",
+      "label": "Haiku 5.5",
+      "contextWindow": 1000000
+    },
+    {
+      "value": "claude-4.5-haiku[1m]",
+      "label": "Haiku 4.5",
+      "contextWindow": 200000
+    }
+  ],
+  "retired": {
+    "claude-opus-4-7[1m]": "claude-opus-5-5[1m]",
+    "claude-opus-4-8[1m]": "claude-opus-5-5[1m]",
+    "claude-sonnet-4-6[1m]": "claude-sonnet-5-5[1m]",
+    "claude-sonnet-5[1m]": "claude-sonnet-5-5[1m]"
+  },
+  "default": "claude-sonnet-5-5[1m]",
+  "utilityDefault": "claude-sonnet-5-5[1m]",
+  "emberDefault": "claude-opus-5-5[1m]",
+  "emberWorkersDefault": "claude-opus-5-5[1m]"
+}

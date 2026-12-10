@@ -173,6 +173,8 @@ export class MockThemes {
   private reportWaiters = new Set<() => void>();
   /** The versions each save replaced, newest first, at most 10 per theme (the daemon's .history). */
   private history = new Map<string, MockUserTheme[]>();
+  /** The user themes deleted, each with its from (theme.Set's gone): a slot naming one falls back to it. */
+  private gone = new Map<string, string>();
 
   constructor(
     private readonly deps: {
@@ -195,7 +197,13 @@ export class MockThemes {
     this.reports.clear();
     this.reportWaiters.clear();
     this.history.clear();
+    this.gone.clear();
     this.changed();
+  }
+
+  /** theme.Set's user part: every user theme (by name) and the ones that went away. */
+  themeSet(): { themes: { id: string; name: string; scheme: string; from: string }[]; gone: Map<string, string> } {
+    return { themes: this.sorted().map((t) => ({ id: t.id, name: t.name, scheme: t.scheme, from: t.from })), gone: new Map(this.gone) };
   }
 
   /** The user's themes of a scheme, by name, as the settings' theme selects list them. */
@@ -546,6 +554,7 @@ export class MockThemes {
             lines.push(`now ${t.scheme} theme = ${next.name} (${next.id})`);
           }
           this.user = this.user.filter((u) => u.id !== id);
+          this.gone.set(id, t.from);
           this.history.delete(id);
           this.changed();
           return Promise.resolve({ message: lines.join("\n"), resultJson: JSON.stringify({ id: t.id, name: t.name, scheme: t.scheme, ...(Object.keys(slots).length ? { slots } : {}) }) });
