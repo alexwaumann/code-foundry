@@ -114,6 +114,11 @@ export function untrusted(ctx: UiContext | undefined): boolean {
   return origin === CallOrigin.UNSPECIFIED && !ctx?.activeView;
 }
 
+/** Context.FromWindow: a window's own controls asked (the app's origin with a view). */
+export function fromWindow(ctx: UiContext | undefined): boolean {
+  return (ctx?.origin ?? CallOrigin.UNSPECIFIED) === CallOrigin.UNSPECIFIED && Boolean(ctx?.activeView);
+}
+
 /** command.Args: the values after parsing, defaults and context, and which the caller gave. */
 export interface ParsedArgs {
   /** Every arg with a value, as the daemon would hand it to Run, as a string ("true", "12", a cleaned path). */
@@ -344,7 +349,8 @@ export function resolveIds(command: string, specs: ArgDef[], declared: DeclaredC
     if (byRef) {
       // Only a value the caller gave: a context's is an id already.
       if (v === "" || !args.given.has(s.name)) continue;
-      full = named(() => byRef(v));
+      // The resolver's own error, as the daemon returns it (no command name before it).
+      full = byRef(v);
     } else {
       if (!needsResolve(kind, v)) continue;
       const ids = sources.list(kind);

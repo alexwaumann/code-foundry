@@ -43,7 +43,8 @@ describe("ops as the daemon reads them", () => {
       const msg = fromBinary(LayoutOpSchema, toBinary(LayoutOpSchema, toLayoutOpMessage(op)));
       const back = opFromProto(msg);
       expect(Object.fromEntries(Object.entries(back).filter(([, v]) => v !== "" && v !== undefined && v !== false && v !== 0))).toEqual(
-        Object.fromEntries(Object.entries(op).map(([k, v]) => [k, k === "tab" && typeof v === "object" ? { id: "", ...v } : v])),
+        // The daemon reads an open from a window as the user's (internal/api layout_ops_thread.go).
+        { ...Object.fromEntries(Object.entries(op).map(([k, v]) => [k, k === "tab" && typeof v === "object" ? { id: "", ...v } : v])), ...(op.op === "open_surface" ? { user: true } : {}) },
       );
     }
   });

@@ -69,7 +69,8 @@
  *        as a restarted daemon's; the window's line under the grid says changes are not saved)
  *   POST /__mock/layout/service?off=1|0       (off: a daemon from before the shell: LayoutService is the mux's 404 and
  *        the event stream sends no layout, for streams opened after it)
- *   POST /__mock/layout/import?imported=0|1&fail=N&error=…&delay=ms   (the first-load import's mark; the
+ *   POST /__mock/layout/import?imported=0|1&fail=N&error=…&delay=ms   (the first-load import's mark, set
+ *        after a reset (the world is a daemon in use); imported=0 is a database that never ran it; the
  *        next N ImportLegacy calls fail; each answers after `delay`; GET /__mock/layout lists the calls as `imports`)
  *   POST /__mock/emit   (the body's {"intent": <UiIntent as Connect JSON>} to every window, as a
  *     command emits it; answers {"delivered": <watchers>})
@@ -375,6 +376,7 @@ world.files = mockFiles;
 mockFiles.checkouts = () => [...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]);
 mockFiles.folderAt = (abs) => folderExists(abs);
 setFileAt((abs) => mockFiles.kindAt(abs) === "file");
+world.readFile = (baseDir, path) => mockFiles.readFile(baseDir, path, 1n);
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
 world.pages.world = {
   resolve: (path) => mockFiles.realOf(path),
@@ -788,13 +790,30 @@ function routes(base: ConnectRouter): void {
     report: (req) => guard(() => world.searches.report(req.searchId, req.threadId, req.item, req.quote, req.why)),
   }));
 
-  // The window shell's layout (mock/layout.ts): Go's mechanical ops, simplified thread ops.
+  // The window shell's layout (mock/layout.ts, a port of internal/layout).
   router.service(LayoutService, areaService(LayoutService, world, {
     get: () => ({ layout: world.layout.get() }),
     apply: (req) => {
       try {
-        const { rev, result } = world.layout.apply(opFromProto(req.op), req.clientId);
-        return { rev: BigInt(rev), spaceId: result.space ?? "", paneId: result.pane ?? "", tabId: result.tab ?? "", existing: result.existing ?? false, closed: (result.closed ?? []).map(tabMsg), rule: result.rule ?? "", draftId: result.draft ?? "" };
+        const { rev, result: r } = world.layout.apply(opFromProto(req.op), req.clientId);
+        // internal/api applyResponse.
+        return {
+          rev: BigInt(rev),
+          spaceId: r.space ?? "",
+          paneId: r.pane ?? "",
+          tabId: r.tab ?? "",
+          existing: r.existing ?? false,
+          closed: (r.closed ?? []).map(tabMsg),
+          rule: r.rule ?? "",
+          kept: (r.kept ?? []).map(tabMsg),
+          ended: (r.ended ?? []).map(tabMsg),
+          backTabIds: r.back ?? [],
+          placedTabIds: r.placed ?? [],
+          freshTabIds: r.fresh ?? [],
+          freshQuickThreadId: r.fresh_quick ?? "",
+          swappedPaneIds: r.swapped ?? [],
+          draftId: r.draft ?? "",
+        };
       } catch (err) {
         throw layoutRpcError(err);
       }
@@ -810,7 +829,15 @@ function routes(base: ConnectRouter): void {
     importLegacy: async (req) => {
       if (world.layout.importDelayMs > 0) await new Promise((r) => setTimeout(r, world.layout.importDelayMs));
       try {
-        return world.layout.importLegacy(req.panelJson, req.bottomJson, req.clientId);
+        const { layout, imported, result: r } = world.layout.importLegacy(req.panelJson, req.bottomJson, req.clientId);
+        return {
+          layout,
+          imported,
+          threads: r.threads.map((t) => ({ threadId: t.thread, tabIds: t.tabs, quickTerminalId: t.quick })),
+          removedTabIds: r.removed.map((t) => t.id),
+          foldedTabIds: r.folded.map((t) => t.id),
+          dropped: r.dropped,
+        };
       } catch (err) {
         throw layoutRpcError(err);
       }

@@ -41,6 +41,8 @@ async function openWithClassicStores(page: Page): Promise<void> {
 
 test.beforeEach(async () => {
   await resetMock();
+  // A database that has not run the first-load import (a reset world's has).
+  await mockPost("layout/import?imported=0");
 });
 
 test("first load: the stored panels go to the daemon once, the window draws one empty space; a reload imports nothing", async ({ page }) => {

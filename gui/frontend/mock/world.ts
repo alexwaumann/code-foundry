@@ -16,13 +16,13 @@ import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/g
 import { PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus, type RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { PullRequestState, ReviewDecision } from "../src/gen/codefoundry/v1/gh_pb";
 import { TerminalState, type AttachEventSchema, type TerminalEventSchema, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
-import { UiIntent_Notify_Level, UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
+import { UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
 import type { WorkspaceEventSchema, WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import { MockGitOps, type GitOpsEventInit, type InvokeOut, type ThreadLinkOut } from "./gitops";
 import { prDetailCall } from "./prDetail";
 import { prTaskCommand, type PrThreadDeps } from "./prTask";
 import { prThreadCommands } from "./prThreads";
-import { GhWorld, ghEvent, viewCommands } from "./github";
+import { GhWorld, ghEvent } from "./github";
 import { bridgeCommands } from "./bridgeCommands";
 import type { MockFiles } from "./files";
 import { cloneExists } from "./clone";
@@ -52,9 +52,8 @@ import { shellCommands } from "./shells";
 import { mcpCommands } from "./mcp";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
-import { MockLayout, panes as layoutPanes, type ThreadsOpenAs } from "./layout";
+import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
 import { layoutCommands } from "./layoutVerbs";
-import { terminalShellCommands } from "./terminalVerbs";
 import { DEFAULT_SHELL, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
 import { MockMemory } from "./memory";
 import { APP_SOURCE, MockNotifications } from "./notifications";
@@ -68,6 +67,7 @@ import { A as PEER_A, B as PEER_B, C as PEER_C, W as PEER_W, scriptReceiver, scr
 import { CRASH_STDERR, MockThreadLogs, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
 import { intoUsersDiff, panelItemCommands, type PlaceTab } from "./panelItemVerbs";
+import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
 import { MockPages } from "./pages";
 import { createHints, type SetThread } from "./projectSets";
 
@@ -1077,12 +1077,29 @@ export class World {
       this.endClosedTerminals(op, result);
       this.restoreShown(false);
     },
+    smartSwap: () => this.settings.value("layout.smart_swap") !== "false",
     smartPlacement: () => this.settings.value("layout.smart_placement") !== "false",
     threadsOpenAs: () => this.threadsOpenAs(),
     creators: () => {
       const out: Record<string, string> = {};
       for (const t of this.threads.values()) if (t.createdBy && this.threads.has(t.createdBy)) out[t.id] = t.createdBy;
       return out;
+    },
+    // internal/daemon legacyImport: the threads (not being removed), the registered projects, every installed plugin's surfaces, the terminals.
+    legacyInput: (): Omit<LegacyInput, "panel" | "bottom" | "windowTabs"> => ({
+      threads: [...this.threads.values()].map((t) => ({ id: t.id, archived: t.archivedAt !== null })),
+      projects: new Set(this.projects.keys()),
+      surfaces: new Set(this.plugins.list().flatMap((p) => (p.surfaces ?? []).map((sf) => `plugin.${p.name ?? ""}.${sf.id ?? ""}`))),
+      terminals: [...this.terms.values()].map((t) => ({ id: t.id, labels: { ...t.labels }, startedAt: t.startedAt.getTime(), exited: t.state === TerminalState.EXITED })),
+    }),
+    // termlabel.QuickShell: each shell the import made a thread's quick terminal.
+    quickShells: (quick) => {
+      for (const [thread, id] of Object.entries(quick).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+        const t = this.terms.get(id);
+        if (!t) continue;
+        t.labels = { ...t.labels, ...shellLabels(thread, t.labels.project ?? "", t.labels.worktree ?? ""), slot: "quick" };
+        this.termEvents.publish({ event: { case: "updated", value: this.terminalMsg(t) } });
+      }
     },
   });
   /** The setting layout.threads_open_as as the daemon reads it (unknown: tabs). */
@@ -1197,6 +1214,8 @@ export class World {
   invocations: Invocation[] = [];
   /** The mock's disk (mock/files.ts), which server.ts sets: the files area reads and writes it. */
   files: MockFiles | null = null;
+  /** FilesystemService.ReadFile over the mock's disk (mock/server.ts sets it): what the item verbs read of a file, as the daemon's do. */
+  readFile: ((baseDir: string, path: string) => DiskRead) | null = null;
   writes: { id: string; data: string }[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private seconds = 0;
@@ -1247,6 +1266,11 @@ export class World {
     this.notifications.reset();
     this.themes.reset();
     this.layout.reset();
+    // The world's threads and terminals are a daemon's in use, whose database ran the first-load
+    // import long ago: a reset does not import them again (the import would make a thread's
+    // unshown shell its quick terminal, as internal/layout legacy.go does). The import's own
+    // specs ask for it with POST /__mock/layout/import?imported=0.
+    this.layout.legacyImported = true;
     // The setting is back to its default (Panes, a new home's), which the empty layout already
     // conforms to: the next switch away from it is seen as one.
     this.threadsOpenAsSeen = this.threadsOpenAs();
@@ -4949,9 +4973,6 @@ export class World {
     const activeThread = (ctx: UiContext | undefined) => (ctx?.activeThreadId ? this.threads.get(ctx.activeThreadId) : undefined);
     const always = () => true;
     return [
-      ...viewCommands((kind, pane, params, focus) => {
-        this.layout.apply({ op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind, ...(params ? { params } : {}) }, focus }, "", { keep_focus: !focus });
-      }),
       ...bridgeCommands(),
       ...this.logs.commands(),
       ...mcpCommands(this.logs, this.placeItemTab),
@@ -4961,12 +4982,9 @@ export class World {
         return {
           projectId: t.projectId,
           worktreePath: t.worktreePath,
-          githubSlug: this.projects.get(t.projectId)?.githubSlug ?? "",
           checkouts: Object.entries(t.checkoutPaths).filter(([, path]) => path).map(([projectId, path]) => ({ projectId, path })),
         };
-      }, this.placeItemTab, (path, thread) => {
-        this.pages.shown(path, thread);
-      }, (project, root, base, head, paths) => {
+      }, this.placeItemTab, (project, root, base, head, paths) => {
         if (!this.files) throw new ConnectError("no comparisons here", Code.Unimplemented);
         return this.files.compare(project, root, base, head, paths);
       }),
@@ -5040,32 +5058,6 @@ export class World {
           return `thread ${id}: removed ${String(wakes)} wakes, stopping ${String(shells)} shells`;
         },
       },
-      {
-        cmd: { name: "ui.palette.open", noPalette: true, title: "Open Command Palette", category: "View", description: "Open the command palette in every connected window", keybindings: [], args: [{ name: "query", type: ArgType.STRING, required: false, description: "Text to pre-fill" }] },
-        when: always,
-        run: (_ctx, args) => this.emitTo({ intent: { case: "openPalette", value: { query: args.query ?? "" } } }).result(),
-      },
-      {
-        cmd: {
-          name: "ui.notify",
-          noPalette: true,
-          title: "Show Notification",
-          category: "View",
-          description: "Show a notification in every connected window.",
-          keybindings: [],
-          args: [
-            { name: "title", type: ArgType.STRING, required: true, description: "Notification title" },
-            { name: "body", type: ArgType.STRING, required: false, description: "Notification body" },
-            { name: "level", type: ArgType.ENUM, required: false, description: "Severity", enumValues: ["success", "info", "warning", "error"], defaultValue: "info" },
-          ],
-        },
-        when: always,
-        run: (_ctx, args) => {
-          const levels: Record<string, UiIntent_Notify_Level> = { success: UiIntent_Notify_Level.SUCCESS, info: UiIntent_Notify_Level.INFO, warning: UiIntent_Notify_Level.WARNING, error: UiIntent_Notify_Level.ERROR };
-          const level = levels[args.level ?? "info"] ?? UiIntent_Notify_Level.INFO;
-          return this.emitTo({ intent: { case: "notify", value: { level, title: args.title ?? "", body: args.body ?? "" } } }).result();
-        },
-      },
       ...this.prThreadEntries(),
       ...layoutCommands({
         layout: this.layout,
@@ -5097,99 +5089,6 @@ export class World {
         },
         threadInfoDefault: () => this.settings.value("layout.thread_info") !== "false",
       }),
-      ...terminalShellCommands({ layout: this.layout }),
-      {
-        // internal/command view.settings: --page (unchecked here), --setting at its row on its page.
-        cmd: {
-          name: "view.settings",
-          title: "Settings",
-          category: "View",
-          description: "Show the settings page in every app window; --page opens it on one page, --setting at one setting's row.",
-          keybindings: ["cmd+,"],
-          args: [
-            { name: "page", type: ArgType.STRING, required: false, description: "The page to open it on" },
-            { name: "setting", type: ArgType.STRING, required: false, description: "A setting's key: open its page with its row in view and focused" },
-          ],
-        },
-        when: always,
-        run: (ctx, a) => {
-          if (a.setting) {
-            const field = this.settings.fields().find((f) => f.key === a.setting);
-            if (!field) throw new ConnectError(`view.settings: invalid argument: no setting "${a.setting}"`, Code.InvalidArgument);
-            return this.emitTo({ intent: { case: "showView", value: { name: `settings.${field.page}`, params: { setting: a.setting } } } }).cliResult(ctx);
-          }
-          return this.emitTo({ intent: { case: "showView", value: { name: a.page ? `settings.${a.page}` : "settings" } } }).cliResult(ctx);
-        },
-      },
-      {
-        cmd: { name: "view.usage", title: "Usage", category: "View", description: "Show the Usage page: token usage and its cost per day and per model over every thread.", keybindings: [], args: [] },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "usage" } } }).cliResult(ctx),
-      },
-      {
-        cmd: { name: "view.help", title: "Keyboard Shortcuts and Help", category: "View", description: "Show keybindings and how the app works", keybindings: ["cmd+/"], args: [] },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "help" } } }).cliResult(ctx),
-      },
-      {
-        cmd: { name: "view.thread-info", title: "Toggle Thread Info", category: "View", description: "Show or hide the thread info card beside a thread's conversation: its checkout, branch and pull requests, git state, shells, related threads and agents, MCP servers, context and usage.", keybindings: ["cmd+shift+i"], args: [] },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "thread-info" } } }).cliResult(ctx),
-      },
-      {
-        // internal/command pane.fullscreen: window state, a ShowView the shell window presents.
-        cmd: { name: "pane.fullscreen", title: "Toggle Full Screen Pane", category: "View", description: "Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. Window state: the stored layout does not change. Default: the focused pane, toggled.", keybindings: ["cmd+shift+enter"], args: [] },
-        when: always,
-        run: (ctx, args) => {
-          const mode = args.off === "true" ? "off" : args.on === "true" ? "on" : "toggle";
-          const params: Record<string, string> = args.pane ? { mode, pane: args.pane } : { mode };
-          return this.emitTo({ intent: { case: "showView", value: { name: "pane.fullscreen", params } } }).cliResult(ctx);
-        },
-      },
-      {
-        // internal/command search.open: from anywhere.
-        cmd: { name: "search.open", title: "Search Threads", category: "View", description: "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.", keybindings: ["cmd+shift+f"], args: [{ name: "id", type: ArgType.STRING, required: false, description: "An agent search to open on (q-…; search.recent lists them)" }] },
-        when: always,
-        run: (ctx, a) => this.emitTo({ intent: { case: "showView", value: { name: "search.open", params: a.id ? { id: a.id } : {} } } }).cliResult(ctx),
-      },
-      {
-        // internal/command thread.goto: from anywhere, no chord.
-        cmd: {
-          name: "thread.goto",
-          title: "Go to Thread",
-          category: "View",
-          description: "Jump to a thread by name, project or linked pull request number: every thread that is not archived, the current space's first, snoozed ones last.",
-          keybindings: [],
-          args: [],
-        },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "thread.goto" } } }).cliResult(ctx),
-      },
-      {
-        // internal/command pr.goto: from anywhere, no chord.
-        cmd: {
-          name: "pr.goto",
-          title: "Go to Pull Request",
-          category: "View",
-          description: "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first.",
-          keybindings: [],
-          args: [],
-        },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "pr.goto" } } }).cliResult(ctx),
-      },
-      // internal/command canFindInThread: a thread view; the CLI always.
-      ...(
-        [
-          ["thread.find", "Find in Thread", "Find text in the thread's conversation: your messages, Claude's text and answered questions (case-sensitive once the query has a capital letter).", "cmd+f"],
-          ["thread.find.next", "Find Next", "Go to the next match of the thread's find bar (opens the bar when it is closed).", "cmd+g"],
-          ["thread.find.previous", "Find Previous", "Go to the previous match of the thread's find bar (opens the bar when it is closed).", "cmd+shift+g"],
-        ] as const
-      ).map(([name, title, description, chord]) => ({
-        cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
-        when: (ctx: UiContext | undefined) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId)),
-        run: (ctx: UiContext | undefined) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
-      })),
       // internal/command canFindInTerminal: a terminal with the keyboard; the CLI always.
       ...(
         [
@@ -5202,43 +5101,6 @@ export class World {
         when: (ctx: UiContext | undefined) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
         run: (ctx: UiContext | undefined) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
       })),
-      {
-        cmd: { name: "view.back", title: "Back", category: "View", description: "Go back to what was focused before: a tab, a pane, a space.", keybindings: ["cmd+["], args: [] },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "back" } } }).cliResult(ctx),
-      },
-      {
-        cmd: { name: "view.forward", title: "Forward", category: "View", description: "Go forward again to what was focused before going back.", keybindings: ["cmd+]"], args: [] },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "forward" } } }).cliResult(ctx),
-      },
-      {
-        cmd: { name: "thread.previous", title: "Previous Thread", category: "View", description: "Select the thread above the current one in the sidebar.", keybindings: [], args: [] },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "thread.previous" } } }).cliResult(ctx),
-      },
-      {
-        cmd: { name: "thread.needs.next", title: "Next Thread Needing You", category: "View", description: "Open the Needs you popup of the next thread waiting on you: a question, a permission or a plan to approve.", keybindings: ["cmd+shift+n"], args: [] },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "needs.next" } } }).cliResult(ctx),
-      },
-      {
-        cmd: {
-          name: "thread.finished.next",
-          title: "Next Finished Thread",
-          category: "View",
-          description: "Open the thread that finished most recently and you have not seen, in any space: its space is shown and its tab focused.",
-          keybindings: ["cmd+shift+b"],
-          args: [],
-        },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "finished.next" } } }).cliResult(ctx),
-      },
-      {
-        cmd: { name: "thread.next", title: "Next Thread", category: "View", description: "Select the thread below the current one in the sidebar.", keybindings: [], args: [] },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "thread.next" } } }).cliResult(ctx),
-      },
       {
         cmd: {
           name: "composer.history",
@@ -5370,10 +5232,12 @@ export class World {
     listers: {
       thread: () => [...this.threads.keys()],
       terminal: () => [...this.terms.keys()],
+      // RegisterLayout's: every tab, pane, split and draft in the layout now.
+      ...layoutIdListers(() => this.layout.state()),
     },
     // Registry.idFallbacks: a suffix naming no live thread resolves against those removed in the last day.
     fallbacks: { thread: () => [...this.removedThreads.keys()] },
-    refs: { project: (ref) => this.projectIdOfRef(ref) },
+    refs: { project: (ref) => this.projectIdOfRef(ref), space: (ref) => resolveSpaceRef(this.layout.state(), ref) },
   };
 
   /**
