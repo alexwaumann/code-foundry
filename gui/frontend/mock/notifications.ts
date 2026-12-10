@@ -19,10 +19,11 @@
  *   POST /__mock/notifications/seed[?quiet=1&seen=0|1]   (the sketch's five, one time-sensitive and
  *        two naming s-4, and one snoozed; quiet: as a snapshot, no arrivals, so nothing toasts;
  *        seen: whether they are seen, by default as quiet says)
- *   POST /__mock/notifications/plugin-health?name=hello&display=Hello&state=failed|off|running[&reason=…]
- *        (the daemon's source "plugins", internal/daemon/plugin_health.go: failed posts the error
- *        card with Restart and Open plugins, off the warning one the daemon posts when it turned
- *        the plugin off, running withdraws it)
+ *   POST /__mock/notifications/plugin-health?name=hello&state=failed|crashed|off|running[&reason=…]
+ *        (a shortcut that sets the plugin's state, mock/pluginStore.ts setState; the plugin store
+ *        posts and withdraws the cards of source "plugins" as internal/daemon/plugin_health.go:
+ *        failed: the error card with Restart and Open plugins, off: the warning one the daemon
+ *        posts when it turned the plugin off, running: withdrawn)
  *   POST /__mock/notifications/github[?quiet=1&seen=0|1]   (the daemon's four GitHub cards: review again,
  *        review requested, changes requested naming s-4, a merge conflict; Open PR runs
  *        view.open.pr --repo-slug --number --focus, the pull request's tab of no thread)
@@ -226,6 +227,8 @@ export class MockNotifications {
       invoke?: (name: string, args: Record<string, string>, ctx: UiContext, confirmed: boolean) => string | Promise<InvokeOut>;
       /** Whether a thread's own tab is open in the space the window shows (thread.look skips it); false when unknown. */
       onScreen?: (threadId: string) => boolean;
+      /** The plugin-health control's shortcut: sets a plugin's state, whose card the plugin store posts. */
+      pluginState?: (name: string, state: string, reason: string) => void;
     },
   ) {
     setInterval(() => {
@@ -549,6 +552,27 @@ export class MockNotifications {
     return this.closeAs(n, "withdrawn");
   }
 
+  /** The keys of a source's notifications not withdrawn (the daemon's Keys): a reconcile retires the ones it no longer wants. */
+  keys(source: string): string[] {
+    return this.notes.filter((n) => n.source === source && n.state !== "withdrawn" && n.state !== "resolved").map((n) => n.key);
+  }
+
+  /** Withdraws a source's card under key, whatever its state (a host source's reconcile), with no error when there is none. */
+  retire(source: string, key: string): void {
+    const n = this.notes.find((x) => x.source === source && x.key === key && x.state !== "withdrawn" && x.state !== "resolved");
+    if (!n) return;
+    n.state = "withdrawn";
+    this.changed([], []);
+  }
+
+  /** Withdraws every active notification of a source (a plugin disabled or removed); how many. */
+  withdrawAll(source: string): number {
+    const active = this.notes.filter((x) => x.source === source && x.state === "active");
+    for (const n of active) n.state = "withdrawn";
+    if (active.length > 0) this.changed([], []);
+    return active.length;
+  }
+
   /** Store.Get: any notification by id, closed ones too. */
   private find(id: string): Note {
     const n = this.notes.find((x) => x.id === id);
@@ -621,24 +645,9 @@ export class MockNotifications {
       case "seed":
         this.seed(q.get("quiet") === "1", seenParam(q));
         return { notifications: this.active().length };
-      case "plugin-health": {
-        const name = q.get("name") ?? "hello";
-        const display = q.get("display") ?? name;
-        const state = q.get("state") ?? "failed";
-        const open: Action = { label: "Open plugins", kind: "command", arg: "view.settings", args: { page: "plugins" }, resolves: false };
-        if (state === "running") {
-          // The daemon withdraws its card, if it posted one.
-          if (this.notes.some((n) => n.source === PLUGINS_SOURCE && n.key === name)) this.withdraw(name, PLUGINS_SOURCE);
-          return {};
-        }
-        if (state === "off") {
-          const body = q.get("reason") ?? "Its permissions changed: enable it again to review them";
-          return { id: this.post({ source: PLUGINS_SOURCE, key: name, level: "warning", title: `${display} was turned off`, body, actions: [open] }).id };
-        }
-        const body = q.get("reason") ?? "Crashed 5 times in 10m, last: exit status 2";
-        const restart: Action = { label: "Restart", kind: "command", arg: "plugin.restart", args: { name }, resolves: false };
-        return { id: this.post({ source: PLUGINS_SOURCE, key: name, level: "error", title: `${display} stopped`, body, actions: [restart, open] }).id };
-      }
+      case "plugin-health":
+        this.deps.pluginState?.(q.get("name") ?? "hello", q.get("state") ?? "failed", q.get("reason") ?? "");
+        return {};
       case "github":
         this.seedGitHub(q.get("quiet") === "1", seenParam(q));
         return { notifications: this.active().length };

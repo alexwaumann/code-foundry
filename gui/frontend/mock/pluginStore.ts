@@ -1,0 +1,1826 @@
+/**
+ * The plugin store in the mock daemon (internal/store/plugin Manager, as PluginService
+ * serves it): the installed plugins and their manifests, enable/disable/restart with the
+ * states they pass through, consent and its digest, logs, secrets, the session
+ * environment, plugin health cards, install/update/uninstall, plugin.dev links, and the
+ * surfaces: their scopes, instances (opened, closed and reopened as their context comes
+ * and goes), GetSurface and acts checked against the view version they name.
+ *
+ *   hello         running, dev (plugins/examples/hello/plugin.json, the real manifest);
+ *                 surfaces demo (any thread), pinned (a thread the demo's Pin button
+ *                 pinned) and checks (a thread's pull request whose checks GitHub Actions runs)
+ *   crasher       crashed (restarts 3, last error)
+ *   acme-data     disabled, never consented: enabling asks (the consent text); once
+ *                 enabled its global "access" surface shows
+ *   test-watcher  running, installed from the fixture registry (0.0.9, 0.1.0 offered); a
+ *                 global surface "runs" (a pane's "+" menu lists it under Plugins)
+ *   six more      running, no commands or surfaces: a longer Settings → Plugins list
+ *
+ * The hello demo's own behaviour is mock/plugins.ts; the registry is mock/pluginRegistry.ts.
+ */
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { ArgType, CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import {
+  PluginDevBuildState,
+  PluginInstallPhase,
+  PluginState,
+  SurfacePhase,
+  type GetSurfaceRequest,
+  type GetSurfaceResponseSchema,
+  type InstallPluginResponseSchema,
+  type PluginEnvironmentSchema,
+  type PluginLogLineSchema,
+  type PluginSchema,
+  type PluginUpdateSchema,
+  type SurfaceActRequest,
+  type SurfaceRef,
+} from "../src/gen/codefoundry/v1/plugin_pb";
+import type { ArgDef, CommandEntry } from "./command";
+import { CommandError } from "./errors";
+import { folderInfo, HOME } from "./filesystem";
+import type { DeclaredArg, DeclaredCommand } from "./gen";
+import type { InvokeOut } from "./gitops";
+import { Hub } from "./hub";
+import { confirmDigest as confirmDigestOf, type CallContext } from "./invoke";
+import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
+import { consentText, describeLine, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, needsConsent, perms, wakeSubscribeLine, type Manifest, type ManifestSurface, type Perms } from "./pluginManifests";
+import { DemoInstance, fuzzControl, HELLO_TERMINAL, HELLO_THREAD, simpleView, type DemoAct, type SurfaceUpdateInit } from "./plugins";
+import { actionName, actValues, findElement, MAX_ACT_VALUES, rowOpValue, searchQuery, sortDir, surfaceElements, withChange } from "./pluginSurface";
+import { threadsWords } from "./pluginFormat";
+import type { RowOp } from "./pluginRows";
+
+export type { PluginEventInit } from "./pluginRegistry";
+export { HELLO_TERMINAL, HELLO_THREAD };
+
+type PluginInit = MessageInitShape<typeof PluginSchema>;
+type EnvironmentInit = MessageInitShape<typeof PluginEnvironmentSchema>;
+type LogLineInit = MessageInitShape<typeof PluginLogLineSchema>;
+type SurfaceInit = MessageInitShape<typeof GetSurfaceResponseSchema>;
+type InstallInit = MessageInitShape<typeof InstallPluginResponseSchema>;
+type UpdateInit = MessageInitShape<typeof PluginUpdateSchema>;
+
+/** InstallPluginResponse's fields other than the plugin and its consent. */
+interface InstallFields {
+  kind: string;
+  source: string;
+  version: string;
+  previousVersion: string;
+  changed: boolean;
+  warnings: string[];
+  removedThreadIds?: string[];
+}
+
+/** The daemon's home for the plugin directories (PluginService.List). */
+export const MOCK_HOME = `${HOME}/.code-foundry`;
+
+/** The store's sentinel errors as connect errors: the message carries the sentinel's words, as pluginError's does. */
+function notFound(msg: string): ConnectError {
+  return new ConnectError(`not found: ${msg}`, Code.NotFound);
+}
+function invalid(msg: string): ConnectError {
+  return new ConnectError(`invalid argument: ${msg}`, Code.InvalidArgument);
+}
+function precondition(msg: string): ConnectError {
+  return new ConnectError(`failed precondition: ${msg}`, Code.FailedPrecondition);
+}
+
+/** registry.ValidName: lowercase letters, digits and single hyphens, a letter first. */
+export const VALID_NAME = /^[a-z](?:-?[a-z0-9])*$/;
+/** registry.ValidVersion: X.Y.Z. */
+const VALID_VERSION = /^\d+\.\d+\.\d+$/;
+/** secretKeyPattern. */
+const SECRET_KEY = /^[A-Za-z0-9._-]{1,128}$/;
+
+/** Go's %q of a string. */
+function q(s: string): string {
+  return JSON.stringify(s);
+}
+
+/** "a, b and c". */
+function andList(w: string[]): string {
+  if (w.length <= 1) return w.join("");
+  return `${w.slice(0, -1).join(", ")} and ${w[w.length - 1] ?? ""}`;
+}
+
+/** time.Duration's String for whole seconds ("4s", "1m4s"). */
+function goSeconds(ms: number): string {
+  const s = Math.max(Math.round(ms / 1000), 0);
+  return s < 60 ? `${String(s)}s` : `${String(Math.floor(s / 60))}m${String(s % 60)}s`;
+}
+
+interface LogLine {
+  seq: bigint;
+  time: Date;
+  source: string;
+  level: string;
+  text: string;
+}
+
+/** InstallRecord: where plugin install got a package. */
+interface InstallRecord {
+  kind: string;
+  source: string;
+  version: string;
+  sha256: string;
+  installedAt: Date;
+}
+
+/** The plugin's row: consent and where the consent belongs; it outlives an uninstall until a purge. */
+interface Row {
+  granted: Perms | null;
+  consentedAt: Date | null;
+  origin: string;
+}
+
+interface MockPlugin {
+  name: string;
+  manifest: Manifest;
+  state: PluginState;
+  enabled: boolean;
+  dev: boolean;
+  devPath: string;
+  devWatch: boolean;
+  devBuild: string;
+  disabledReason: string;
+  lastError: string;
+  restarts: number;
+  pid: number;
+  startedAt: Date | null;
+  nextRestartAt: Date | null;
+  /** The protocol the plugin's handshake said (0 before its first start). */
+  protocol: number;
+  install: InstallRecord | null;
+}
+
+/** A thread as the surfaces' scopes and when clauses read it (factEnv). */
+export interface ThreadFacts {
+  id: string;
+  archived: boolean;
+  projectId: string;
+  worktreePath: string;
+  workspaceId: string;
+  pr?: { slug: string; number: number; url: string };
+}
+
+export interface PluginDeps {
+  publish: (ev: PluginEventInit) => void;
+  /** thread.send (the demo's Send hello to its own thread, Ask the main thread through host/invoke). */
+  sendToThread: (id: string, text: string) => void;
+  /** The plugins.registries setting (mock/pluginRegistry.ts). */
+  registries: () => string;
+  /** This Code Foundry's version (the mock updater's), for plugins needing a newer one. */
+  hostVersion: () => string;
+  /** UiIntent ShowView, to the windows: how many got it. */
+  showView: (name: string) => number;
+  /**
+   * Opens a tab in the layout by the placement rules, or in `pane` (the daemon's plugin.TabOpener):
+   * a thread surface's show command opens its tab linked to the thread, and any surface's given
+   * --pane (a pane's "+" menu) opens there; without it, the command sends its ShowView.
+   */
+  openTab: (tab: { kind: string; thread: string; title: string }, focus: boolean, pane?: string) => { space?: string; pane?: string; tab?: string; existing?: boolean };
+  thread: (id: string) => ThreadFacts | undefined;
+  projectExists: (id: string) => boolean;
+  /** The ids of the threads an owner has, archived ones too. */
+  ownedThreads: (owner: string) => string[];
+  archiveThread: (id: string) => void;
+  removeThread: (id: string) => void;
+  /** The ids of the terminals labelled for a plugin. */
+  pluginTerminals: (name: string) => string[];
+  closeTerminal: (id: string) => void;
+  /** The bell, for plugin health cards (source "plugins") and a plugin's own notifications (source = its name). */
+  notes: {
+    post: (p: { source: string; key: string; level: "warning" | "error"; title: string; body: string; actions: { label: string; kind: "command"; arg: string; args: Record<string, string>; resolves: boolean }[] }) => void;
+    keys: (source: string) => string[];
+    retire: (source: string, key: string) => void;
+    withdrawAll: (source: string) => number;
+  };
+  /** Ends the event snoozes waiting on the plugin's wake sources; how many. */
+  endWakes: (plugin: string, display: string, why: string) => number;
+}
+
+/** devBuildCommand: the dev watch's build, "make build" unless set. */
+function devBuildCommand(b: string): string {
+  return b || "make build";
+}
+
+function filler(name: string, display: string, version: string, description: string, wakes: Manifest["wakes"] = []): Manifest {
+  return manifest({ name, displayName: display, version, description, wakes });
+}
+
+function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
+  const started = new Date(Date.now() - 12 * 60_000);
+  const installedAt = new Date(Date.now() - 6 * 86_400_000);
+  const base = (m: Manifest, over: Partial<MockPlugin>): MockPlugin => ({
+    name: m.name,
+    manifest: m,
+    state: PluginState.RUNNING,
+    enabled: true,
+    dev: false,
+    devPath: "",
+    devWatch: false,
+    devBuild: "",
+    disabledReason: "",
+    lastError: "",
+    restarts: 0,
+    pid: 0,
+    startedAt: started,
+    nextRestartAt: null,
+    protocol: 1,
+    install: null,
+    ...over,
+  });
+  const reg = (source: string, version: string): InstallRecord => ({ kind: "registry", source, version, sha256: "0".repeat(64), installedAt });
+  const acme = manifest({
+    name: "acme-data",
+    displayName: "Acme Data",
+    version: "1.2.0",
+    description: "Signs you in to Acme's data warehouse and gives new threads a read-only token.",
+    permissions: perms({ commands: ["thread.send"], sessionEnv: true, secrets: true }),
+    surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global" }],
+  });
+  const crasher = manifest({ name: "crasher", displayName: "Crasher", version: "0.0.1", description: "Exits at start: a plugin the daemon keeps restarting." });
+  const watcher = manifest({
+    name: "test-watcher",
+    displayName: "Test Watcher",
+    version: "0.0.9",
+    description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, flags the thread while tests fail, and sends failures to Claude.",
+    permissions: perms({ commands: ["thread.send"], events: ["project", "threads"], threadStatus: true }),
+    surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global" }],
+    wakes: [{ name: "tests-finished", title: "Tests finished" }],
+  });
+  const hello = helloManifest();
+  const fillers: [Manifest, string][] = [
+    [filler("linear-sync", "Linear Sync", "1.2.0", "Mirrors a thread's linked issues and posts when a pull request merges."), FIXTURE_REGISTRY],
+    [filler("sentry-feed", "Sentry Feed", "0.4.2", "Shows new issues for the thread's project in a tab beside it."), ACME_REGISTRY],
+    [filler("disk-watch", "Disk Watch", "0.2.1", "Warns before a worktree fills the disk.", [{ name: "low", title: "Disk low" }]), ACME_REGISTRY],
+    [filler("pager-bridge", "Pager Bridge", "2.0.3", "Opens a thread when an incident pages you and links it back."), ACME_REGISTRY],
+    [filler("flag-audit", "Flag Audit", "0.7.0", "Lists feature flags a branch touches and who owns them."), ACME_REGISTRY],
+    [filler("doc-preview", "Doc Preview", "1.0.4", "Renders the docs a branch changes and keeps them beside the diff.", [{ name: "deploy", title: "Preview deployed" }]), ACME_REGISTRY],
+  ];
+  const plugins = [
+    base(acme, { state: PluginState.DISABLED, enabled: false, startedAt: null, protocol: 0, install: reg(ACME_REGISTRY, "1.2.0") }),
+    base(crasher, { state: PluginState.CRASHED, lastError: "exited with status 1: crasher: cannot read config", restarts: 3, startedAt: null }),
+    base(hello, { dev: true, devPath: HELLO_DEV_PATH, pid: 48213, install: { kind: "path", source: HELLO_DEV_PATH, version: hello.version, sha256: "", installedAt } }),
+    base(watcher, { pid: 48344, install: reg(FIXTURE_REGISTRY, "0.0.9") }),
+    ...fillers.map(([m, source], i) => base(m, { pid: 48400 + i, install: reg(source, m.version) })),
+  ];
+  const rows = new Map<string, Row>();
+  for (const p of plugins) {
+    if (!p.enabled) continue;
+    const origin = p.dev ? `path:${p.devPath}` : `registry:${p.install?.source ?? ""}`;
+    rows.set(p.name, { granted: { ...p.manifest.permissions }, consentedAt: new Date(started.getTime() - 86_400_000), origin });
+  }
+  return { plugins, rows };
+}
+
+/** Secrets the plugins keep in the Keychain, names only (PluginService.ListSecrets). */
+function seedSecrets(): Map<string, { key: string; updatedAt: Date }[]> {
+  const ago = (ms: number) => new Date(Date.now() - ms);
+  return new Map([
+    ["hello", [{ key: "word", updatedAt: ago(2 * 3_600_000) }]],
+    [
+      "acme-data",
+      [
+        { key: "token", updatedAt: ago(3 * 86_400_000) },
+        { key: "refresh-token", updatedAt: ago(3 * 86_400_000) },
+      ],
+    ],
+  ]);
+}
+
+/** A log as the plugin's has it at the mock's start. */
+function seedLog(p: MockPlugin): LogLine[] {
+  const t = (ago: number) => new Date(Date.now() - ago * 1000);
+  const line = (i: number, ago: number, source: string, level: string, text: string): LogLine => ({ seq: BigInt(i), time: t(ago), source, level, text });
+  if (p.state === PluginState.CRASHED)
+    return [
+      line(1, 40, "host", "", `starting ${p.name} ${p.manifest.version} (pid 4210)`),
+      line(2, 40, "stderr", "", "crasher: cannot read config"),
+      line(3, 39, "host", "", p.lastError),
+      line(4, 39, "host", "", "restarting in 4s"),
+    ];
+  if (!p.enabled) return [];
+  return [
+    line(1, 720, "host", "", `starting ${p.name} ${p.manifest.version} (pid ${String(p.pid)})`),
+    line(2, 720, "host", "", "running"),
+    line(3, 719, "log", "info", `${p.name} is up dev=${String(p.dev)}`),
+    line(4, 30, "log", "warn", "the demo backend is slow today"),
+  ];
+}
+
+/** An availability: ok, or why not (unknown: a fact it reads is not known yet). */
+interface Availability {
+  ok: boolean;
+  unknown?: boolean;
+  reason: string;
+}
+
+/** One open (or closed) surface instance: the demo or a simple view, and what it was opened for. */
+interface Instance {
+  key: string;
+  plugin: string;
+  surface: string;
+  ref: SurfaceRef;
+  demo: DemoInstance;
+  watchers: number;
+  /** Closed: its context went away (closed: <why>), its plugin stopped, or no one watched it for the grace. */
+  closed: boolean;
+  grace: ReturnType<typeof setTimeout> | null;
+}
+
+/** surface.go SurfaceGrace: an instance no one watches closes after this. */
+const SURFACE_GRACE_MS = 10 * 60_000;
+/** How soon a surface whose context went away closes (surface_close.go). */
+const CLOSE_DELAY_MS = 250;
+/** How long a plugin takes to answer its handshake: STARTING to RUNNING. */
+const START_MS = 300;
+/** How long stopping takes: STOPPING to its final state. */
+const STOP_MS = 100;
+
+const DEFAULT_SURFACE_WAIT_MS = 10_000;
+const GET_SURFACE_SETTLE_MS = 200;
+const MAX_SURFACE_SETTLE_MS = 30_000;
+
+/** ShotSurface's and plugin.surface's viewport bounds (internal/shot). */
+export const SHOT = { minWidth: 280, maxWidth: 1600, minHeight: 200, maxHeight: 4000, width: 420, height: 900 };
+
+export class MockPlugins {
+  private plugins = new Map<string, MockPlugin>();
+  private rows = new Map<string, Row>();
+  private secrets = seedSecrets();
+  private logBufs = new Map<string, LogLine[]>();
+  private dataDirs = new Set<string>();
+  /** New log lines, for FollowLogs. */
+  private readonly logHub = new Hub<{ name: string; line: LogLine }>();
+  private instances = new Map<string, Instance>();
+  /** Threads the demo's Pin button pinned (hello's context fact `pinned`). */
+  private pinned = new Set<string>();
+  private epoch = 0;
+  private installing = new Set<string>();
+  private timers = new Set<ReturnType<typeof setTimeout>>();
+  private recheckTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Acts the GUI sent: "<instance> <key> [viewer=<the acting panel's thread>] <json values>". */
+  acts: string[] = [];
+  /** The folders plugin.new made (a second one there is refused: it exists and is not empty). */
+  readonly scaffolded = new Set<string>();
+  /** The registries and Browse (mock/pluginRegistry.ts). */
+  readonly registry: MockRegistry = new MockRegistry({
+    registries: () => this.deps.registries(),
+    hostVersion: () => this.deps.hostVersion(),
+    installed: (name) => {
+      const p = this.plugins.get(name);
+      return p ? { version: p.manifest.version, dev: p.dev, install: p.install ?? undefined } : null;
+    },
+    plugin: (name) => {
+      const p = this.plugins.get(name);
+      return p ? this.msg(p) : undefined;
+    },
+    publish: (ev) => {
+      this.deps.publish(ev);
+    },
+    republish: () => {
+      for (const p of this.plugins.values()) this.changed(p);
+    },
+  });
+  /** The home the plugin directories are under (PluginService.List's plugins_dir and data_dir). */
+  home = MOCK_HOME;
+
+  constructor(private readonly deps: PluginDeps) {
+    this.reset();
+  }
+
+  reset(): void {
+    for (const i of this.instances.values()) {
+      i.demo.close();
+      if (i.grace) clearTimeout(i.grace);
+    }
+    for (const t of this.timers) clearTimeout(t);
+    this.timers.clear();
+    if (this.recheckTimer) clearTimeout(this.recheckTimer);
+    this.recheckTimer = null;
+    this.instances.clear();
+    this.pinned.clear();
+    this.installing.clear();
+    this.acts = [];
+    this.scaffolded.clear();
+    fuzzControl.viewDelayMs = 0;
+    fuzzControl.actDelayMs = 0;
+    fuzzControl.failNext.clear();
+    const seed = seedPlugins();
+    this.plugins = new Map(seed.plugins.map((p) => [p.name, p]));
+    this.rows = seed.rows;
+    this.registry.reset();
+    this.home = MOCK_HOME;
+    this.secrets = seedSecrets();
+    this.logBufs = new Map(seed.plugins.map((p) => [p.name, seedLog(p)]));
+    this.dataDirs = new Set(["hello"]);
+  }
+
+  private later(ms: number, fn: () => void): void {
+    const t = setTimeout(() => {
+      this.timers.delete(t);
+      fn();
+    }, ms);
+    this.timers.add(t);
+  }
+
+  /** PluginService.List's directories. */
+  dirs(): { pluginsDir: string; dataDir: string } {
+    return { pluginsDir: `${this.home}/plugins`, dataDir: `${this.home}/plugin-data` };
+  }
+
+  private link(name: string): string {
+    return `${this.dirs().pluginsDir}/${name}`;
+  }
+
+  private logPath(name: string): string {
+    return `${this.home}/logs/plugins/${name}.log`;
+  }
+
+  // -------------------------------------------------------------------------------------
+  // The plugins as PluginService has them
+
+  has(name: string): boolean {
+    return this.plugins.has(name);
+  }
+
+  /** The plugin, or NotFound `no plugin "x"` as the store's lookups say it. */
+  private plugin(name: string): MockPlugin {
+    const p = this.plugins.get(name);
+    if (!p) throw notFound(`no plugin ${q(name)}`);
+    return p;
+  }
+
+  private needs(p: MockPlugin): boolean {
+    return needsConsent(p.manifest, this.rows.get(p.name)?.granted ?? null);
+  }
+
+  msg(p: MockPlugin, ctx?: UiContext): PluginInit {
+    const m = p.manifest;
+    const row = this.rows.get(p.name);
+    const running = p.state === PluginState.RUNNING;
+    return {
+      name: p.name,
+      displayName: displayName(m),
+      version: m.version,
+      description: m.description,
+      state: p.state,
+      enabled: p.enabled,
+      disabledReason: p.disabledReason,
+      dev: p.dev,
+      devPath: p.devPath,
+      dir: p.dev ? p.devPath : this.link(p.name),
+      lastError: p.lastError,
+      issues: [],
+      permissions: { ...m.permissions },
+      ...(row?.granted ? { granted: { ...row.granted } } : {}),
+      ...(row?.consentedAt ? { consentedAt: timestampFromDate(row.consentedAt) } : {}),
+      needsConsent: this.needs(p),
+      consentText: consentText(m),
+      pid: running ? p.pid : 0,
+      ...(running && p.startedAt ? { startedAt: timestampFromDate(p.startedAt) } : {}),
+      ...(p.state === PluginState.CRASHED ? { nextRestartAt: timestampFromDate(this.nextRestart(p)) } : {}),
+      restarts: p.restarts,
+      protocol: p.protocol,
+      capabilities: [],
+      minHostVersion: m.minHostVersion ?? "",
+      commands: m.commands.map((c) => ({ name: `plugin.${p.name}.${c.name}`, title: c.title, description: c.description })),
+      surfaces: m.surfaces.map((s) => {
+        const a = ctx ? this.surfaceAvailable(p, s, ctx) : undefined;
+        return {
+          id: s.id,
+          title: s.title,
+          icon: s.icon,
+          scope: s.scope || "thread",
+          placements: s.placement?.length ? [...s.placement] : ["panel"],
+          when: s.when ?? "",
+          showCommand: `plugin.${p.name}.show.${s.id}`,
+          kind: `plugin.${p.name}.${s.id}`,
+          ...(a ? { available: a.ok, unavailableReason: a.ok ? "" : a.reason, unknown: a.unknown ?? false } : {}),
+        };
+      }),
+      logPath: this.logPath(p.name),
+      wakes: m.wakes.map((w) => ({
+        name: w.name,
+        title: w.title,
+        description: w.description ?? "",
+        scope: w.scope || "global",
+        args: (w.args ?? []).map((a) => ({
+          name: a.name,
+          type: a.type || "string",
+          description: a.description ?? "",
+          required: a.required ?? false,
+          enumValues: a.enum ?? [],
+          defaultValue: a.default ?? "",
+          context: a.context ?? "",
+        })),
+        subscribeLine: wakeSubscribeLine(p.name, w),
+      })),
+      ...(p.install ? { install: { kind: p.install.kind, source: p.install.source, version: p.install.version, sha256: p.install.sha256, installedAt: timestampFromDate(p.install.installedAt) } } : {}),
+      ...(p.dev
+        ? { devWatch: p.devWatch, devBuild: { command: devBuildCommand(p.devBuild), state: PluginDevBuildState.UNSPECIFIED, exitCode: 0 } }
+        : {}),
+      ...this.registry.offer(p.name),
+    };
+  }
+
+  /** The seeded crasher's next try: a few seconds from now, as the backoff keeps it. */
+  private nextRestart(p: MockPlugin): Date {
+    return p.nextRestartAt && p.nextRestartAt.getTime() > Date.now() ? p.nextRestartAt : new Date(Date.now() + 4000);
+  }
+
+  pluginMsg(name: string): PluginInit | undefined {
+    const p = this.plugins.get(name);
+    return p ? this.msg(p) : undefined;
+  }
+
+  snapshot(): PluginEventInit {
+    return { event: { case: "snapshot", value: { plugins: this.list() } } };
+  }
+
+  /** PluginService.List: sorted by name; with a context, each surface's availability there. */
+  list(ctx?: UiContext): PluginInit[] {
+    return [...this.plugins.values()].sort((a, b) => a.name.localeCompare(b.name)).map((p) => this.msg(p, ctx));
+  }
+
+  private changed(p: MockPlugin): void {
+    this.deps.publish({ event: { case: "updated", value: this.msg(p) } });
+    this.health();
+  }
+
+  private removed(name: string): void {
+    this.deps.publish({ event: { case: "removedName", value: name } });
+    this.health();
+  }
+
+  private bumpEpoch(): void {
+    this.epoch++;
+    this.deps.publish({ event: { case: "availabilityEpoch", value: BigInt(this.epoch) } });
+    this.scheduleRecheck();
+  }
+
+  /**
+   * The plugin health cards (internal/daemon/plugin_health.go): one per plugin under source
+   * "plugins". A running plugin's is withdrawn; one turned off with a reason warns; one the
+   * user disabled has none; a failed one is an error with Restart and Open plugins; a
+   * crashing, starting or stopping one keeps what it has. A removed plugin's goes.
+   */
+  private health(): void {
+    const keys = this.deps.notes.keys("plugins");
+    const open = { label: "Open plugins", kind: "command" as const, arg: "view.settings", args: { page: "plugins" }, resolves: false };
+    const sentence = (s: string) => {
+      const t = s.trim();
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    };
+    for (const p of this.plugins.values()) {
+      const display = displayName(p.manifest);
+      if (p.state === PluginState.RUNNING || (!p.enabled && !p.disabledReason)) {
+        if (keys.includes(p.name)) this.deps.notes.retire("plugins", p.name);
+      } else if (!p.enabled) {
+        this.deps.notes.post({ source: "plugins", key: p.name, level: "warning", title: `${display} was turned off`, body: sentence(p.disabledReason), actions: [open] });
+      } else if (p.state === PluginState.FAILED && p.lastError.trim()) {
+        const restart = { label: "Restart", kind: "command" as const, arg: "plugin.restart", args: { name: p.name }, resolves: false };
+        this.deps.notes.post({ source: "plugins", key: p.name, level: "error", title: `${display} stopped`, body: sentence(p.lastError), actions: [restart, open] });
+      }
+    }
+    for (const k of keys) if (!this.plugins.has(k)) this.deps.notes.retire("plugins", k);
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Logs, secrets, environment, wake sources
+
+  /** A line in the plugin's log (logBuffer.add). */
+  private log(name: string, text: string, source = "host", level = ""): void {
+    const buf = this.logBufs.get(name) ?? [];
+    const last = buf[buf.length - 1];
+    const line: LogLine = { seq: (last?.seq ?? 0n) + 1n, time: new Date(), source, level, text };
+    buf.push(line);
+    if (buf.length > 1000) buf.shift();
+    this.logBufs.set(name, buf);
+    this.logHub.publish({ name, line });
+  }
+
+  private lineMsg(l: LogLine): LogLineInit {
+    return { seq: l.seq, time: timestampFromDate(l.time), source: l.source, level: l.level, text: l.text };
+  }
+
+  /** PluginService.Logs: the last `lines` (all when 0 or less). */
+  logs(name: string, lines = 0): { lines: LogLineInit[]; path: string } {
+    this.plugin(name);
+    const buf = this.logBufs.get(name) ?? [];
+    return { lines: (lines > 0 ? buf.slice(-lines) : buf).map((l) => this.lineMsg(l)), path: this.logPath(name) };
+  }
+
+  /** PluginService.FollowLogs: the tail, then each new line. */
+  async *followLogs(name: string, lines: number, signal: AbortSignal): AsyncGenerator<LogLineInit> {
+    const tail = this.logs(name, lines).lines;
+    const live = this.logHub.subscribe(signal);
+    for (const l of tail) yield l;
+    for await (const ev of live) if (ev.name === name) yield this.lineMsg(ev.line);
+  }
+
+  /** A plugin's secrets, names and when set (PluginService.ListSecrets); also an uninstalled plugin's leftovers. */
+  listSecrets(name: string): { key: string; updatedAt: ReturnType<typeof timestampFromDate> }[] {
+    if (!VALID_NAME.test(name)) throw invalid(`${q(name)} is not a plugin name`);
+    return (this.secrets.get(name) ?? []).map((x) => ({ key: x.key, updatedAt: timestampFromDate(x.updatedAt) }));
+  }
+
+  /** Deletes one secret (PluginService.DeleteSecret, plugin.secrets.delete). */
+  deleteSecret(name: string, key: string): void {
+    if (!VALID_NAME.test(name)) throw invalid(`${q(name)} is not a plugin name`);
+    if (!SECRET_KEY.test(key)) throw invalid(`${q(key)} is not a secret key`);
+    const list = this.secrets.get(name) ?? [];
+    if (!list.some((x) => x.key === key)) throw notFound(`plugin ${name} has no secret ${q(key)}`);
+    this.secrets.set(
+      name,
+      list.filter((x) => x.key !== key),
+    );
+    if (this.plugins.has(name)) this.log(name, `secret deleted by the user: ${key}`);
+  }
+
+  private storeSecret(name: string, key: string): void {
+    const list = (this.secrets.get(name) ?? []).filter((x) => x.key !== key);
+    list.push({ key, updatedAt: new Date() });
+    list.sort((a, b) => a.key.localeCompare(b.key));
+    this.secrets.set(name, list);
+  }
+
+  /** PluginService.Environment: what running plugins add to new threads; `name` narrows it to one. */
+  environment(name = ""): EnvironmentInit[] {
+    if (name) this.plugin(name);
+    const hello = this.plugins.get("hello");
+    const out: EnvironmentInit[] = [];
+    if (hello?.enabled && hello.startedAt) out.push({ plugin: "hello", env: [{ key: "CF_HELLO" }], pathPrepend: [], addDirs: [], projects: [], noProject: true, issues: [], updatedAt: timestampFromDate(hello.startedAt) });
+    return name ? out.filter((e) => e.plugin === name) : out;
+  }
+
+  /**
+   * The wake sources of running plugins, as the daemon's thread.snooze.events lists them
+   * (docs/notes/snooze-until-event.md): target, title, the plugin's display name.
+   */
+  wakeSources(): { target: string; title: string; pluginName: string }[] {
+    return [...this.plugins.values()]
+      .filter((p) => p.state === PluginState.RUNNING)
+      .flatMap((p) => p.manifest.wakes.map((w) => ({ target: `${p.name}/${w.name}`, title: w.title, pluginName: displayName(p.manifest) })))
+      .sort((a, b) => a.target.localeCompare(b.target));
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Lifecycle
+
+  /** startActor: STARTING, then RUNNING once the plugin answers (the crasher crashes again). */
+  private start(p: MockPlugin): void {
+    p.state = PluginState.STARTING;
+    p.lastError = "";
+    p.nextRestartAt = null;
+    p.pid = 50_000 + Math.floor(Math.random() * 1000);
+    this.changed(p);
+    this.log(p.name, `starting ${p.name} ${p.manifest.version} (pid ${String(p.pid)})`);
+    this.later(START_MS, () => {
+      if (this.plugins.get(p.name) !== p || p.state !== PluginState.STARTING) return;
+      if (p.name === "crasher") {
+        const err = "exited with status 1: crasher: cannot read config";
+        this.log(p.name, "crasher: cannot read config", "stderr");
+        this.log(p.name, err);
+        this.log(p.name, "restarting in 4s");
+        Object.assign(p, { state: PluginState.CRASHED, lastError: err, pid: 0, nextRestartAt: new Date(Date.now() + 4000), restarts: p.restarts + 1 });
+        this.changed(p);
+        return;
+      }
+      p.state = PluginState.RUNNING;
+      p.startedAt = new Date();
+      p.protocol = p.manifest.protocol ?? 1;
+      this.log(p.name, "running");
+      this.changed(p);
+      this.pluginUp(p);
+    });
+  }
+
+  /** stopActor: STOPPING, then `final`. */
+  private stop(p: MockPlugin, final: PluginState, then?: () => void): void {
+    const was = p.state;
+    if (was === PluginState.RUNNING || was === PluginState.STARTING) {
+      p.state = PluginState.STOPPING;
+      this.changed(p);
+      this.pluginDown(p);
+      this.log(p.name, "stopped");
+    }
+    const finish = () => {
+      p.state = final;
+      p.pid = 0;
+      p.nextRestartAt = null;
+      this.changed(p);
+      this.pluginDown(p);
+      then?.();
+    };
+    if (p.state === PluginState.STOPPING) this.later(STOP_MS, finish);
+    else finish();
+  }
+
+  /** Enable (EnableShown with a digest): consent first when the manifest asks for more than was granted. */
+  enable(name: string, consent: boolean, shown = ""): { plugin: PluginInit; needsConsent?: boolean; consentText?: string } {
+    const p = this.plugins.get(name);
+    if (!p) throw notFound(`no plugin ${q(name)} in ${this.dirs().pluginsDir}`);
+    const needs = this.needs(p);
+    const text = consentText(p.manifest);
+    if (needs && !consent) return { plugin: this.msg(p), needsConsent: true, consentText: text };
+    if (needs && shown && confirmDigestOf(text) !== shown) throw precondition(`plugin ${name}: its permissions changed since you were asked; review them again`);
+    const row = this.rows.get(name) ?? { granted: null, consentedAt: null, origin: "" };
+    if (needs) {
+      row.granted = { ...p.manifest.permissions };
+      row.consentedAt = new Date();
+    }
+    if (!row.origin) row.origin = this.currentOrigin(p);
+    this.rows.set(name, row);
+    if (needs) this.log(name, `enabled with consent to: ${describeLine(p.manifest.permissions)}`);
+    const wasEnabled = p.enabled;
+    p.enabled = true;
+    p.disabledReason = "";
+    if (!wasEnabled || (p.state !== PluginState.RUNNING && p.state !== PluginState.STARTING && p.state !== PluginState.CRASHED)) this.start(p);
+    else this.changed(p);
+    return { plugin: this.msg(p) };
+  }
+
+  /** Disable: STOPPING then DISABLED, its commands gone, its threads, terminals, environment, notifications and wakes let go. */
+  disable(name: string): PluginInit {
+    const p = this.plugin(name);
+    p.enabled = false;
+    p.disabledReason = "";
+    this.stop(p, PluginState.DISABLED);
+    this.forget(p, "the plugin was disabled");
+    this.log(name, "disabled");
+    return this.msg(p);
+  }
+
+  /** Restart: refused for a disabled plugin; else STOPPING, STARTING, RUNNING. */
+  restart(name: string): PluginInit {
+    const p = this.plugin(name);
+    if (!p.enabled) throw precondition(`plugin ${name} is disabled: enable it first`);
+    this.log(name, "restart requested");
+    p.restarts = 0;
+    if (p.state === PluginState.RUNNING || p.state === PluginState.STARTING) {
+      p.state = PluginState.STOPPING;
+      this.changed(p);
+      this.pluginDown(p);
+      this.log(name, "stopped");
+    }
+    this.start(p);
+    return this.msg(p);
+  }
+
+  /** currentOrigin: where the package came from, which consent binds to. */
+  private currentOrigin(p: MockPlugin): string {
+    if (p.install) return `${p.install.kind}:${p.install.kind === "github" ? p.install.source.toLowerCase() : p.install.source}`;
+    if (p.dev) return `path:${p.devPath}`;
+    return `manual:${this.link(p.name)}`;
+  }
+
+  /**
+   * forget: what a disabled plugin had going is let go: its threads archived, its terminals
+   * closed, its session environment dropped, its notifications withdrawn, the snoozes
+   * waiting on its wake sources ended.
+   */
+  private forget(p: MockPlugin, why: string): void {
+    const threads = this.deps.ownedThreads(`plugin:${p.name}`);
+    for (const id of threads) this.deps.archiveThread(id);
+    if (threads.length > 0) this.log(p.name, `archived its threads: ${String(threads.length)}`);
+    this.release(p, why);
+  }
+
+  /** discard: as forget, but its threads are removed (an uninstall). Returns the removed ids. */
+  private discard(p: MockPlugin | undefined, name: string, why: string): string[] {
+    const threads = this.deps.ownedThreads(`plugin:${name}`);
+    for (const id of threads) this.deps.removeThread(id);
+    if (p && threads.length > 0) this.log(name, `removed its threads: ${threads.join(", ")}`);
+    if (p) this.release(p, why);
+    return threads;
+  }
+
+  private release(p: MockPlugin, why: string): void {
+    const terms = this.deps.pluginTerminals(p.name);
+    for (const id of terms) this.deps.closeTerminal(id);
+    if (terms.length > 0) this.log(p.name, `closed its terminals: ${String(terms.length)}`);
+    if (p.manifest.permissions.sessionEnv) this.log(p.name, "session environment dropped: new threads no longer get it");
+    const n = this.deps.notes.withdrawAll(p.name);
+    if (n > 0) this.log(p.name, `withdrew its notifications: ${String(n)}`);
+    const w = this.deps.endWakes(p.name, displayName(p.manifest), why);
+    if (w > 0) this.log(p.name, `ended ${String(w)} wake subscriptions (${why})`);
+  }
+
+  /** The plugin went down: its open instances show why. */
+  private pluginDown(p: MockPlugin): void {
+    for (const i of this.instances.values()) {
+      if (i.plugin !== p.name || i.closed) continue;
+      i.demo.phase = SurfacePhase.PLUGIN_DOWN;
+      i.demo.message = this.whyDown(p);
+      i.demo.hub.publish(i.demo.state(p.state));
+    }
+  }
+
+  /** The plugin answers again: its watched instances open afresh. */
+  private pluginUp(p: MockPlugin): void {
+    for (const i of this.instances.values()) {
+      if (i.plugin !== p.name || i.closed) continue;
+      this.openView(i);
+    }
+  }
+
+  /** whyDown: a surface's words for a plugin that is not running. */
+  private whyDown(p: MockPlugin | undefined, name = p?.name ?? ""): string {
+    if (!p) return `plugin ${name} is not installed`;
+    switch (p.state) {
+      case PluginState.STARTING:
+        return `plugin ${name} is starting; try again in a moment`;
+      case PluginState.CRASHED:
+        return `plugin ${name} crashed (${p.lastError}); next try in ${goSeconds(this.nextRestart(p).getTime() - Date.now())}`;
+      case PluginState.FAILED:
+        return `plugin ${name} failed (${p.lastError}); run \`code-foundry plugin restart ${name}\``;
+      case PluginState.DISABLED:
+        return `plugin ${name} is disabled`;
+    }
+    return `plugin ${name} is not running`;
+  }
+
+  /** commandDownLocked: a plugin command's refusal while its plugin is not running. */
+  private commandDown(p: MockPlugin | undefined, name: string): string {
+    const restart = `run \`code-foundry plugin restart ${name}\``;
+    if (!p) return `plugin ${name} is not installed`;
+    switch (p.state) {
+      case PluginState.STARTING:
+        return `plugin ${name} is starting; try again in a moment`;
+      case PluginState.CRASHED:
+        return `plugin ${name} is crashed (${p.lastError}); it retries in ${goSeconds(this.nextRestart(p).getTime() - Date.now())}, or ${restart}`;
+      case PluginState.FAILED:
+        return `plugin ${name} is failed (${p.lastError}); ${restart}`;
+      case PluginState.DISABLED:
+        return `plugin ${name} is disabled; run \`code-foundry plugin enable ${name}\``;
+    }
+    return `plugin ${name} is ${stateWord(p.state)}; ${restart}`;
+  }
+
+  /**
+   * The plugin-health control's shortcut (POST /__mock/notifications/plugin-health): the
+   * plugin comes back (running), goes down (crashed, failed: with `reason` as its last error)
+   * or is turned off by the daemon (off: disabled with `reason`), as the daemon's own
+   * transitions leave it, and its health card follows.
+   */
+  setState(name: string, state: string, reason = ""): void {
+    const p = this.plugin(name);
+    switch (state) {
+      case "running":
+        p.enabled = true;
+        p.disabledReason = "";
+        p.state = PluginState.RUNNING;
+        p.lastError = "";
+        p.nextRestartAt = null;
+        p.startedAt = new Date();
+        p.pid = 50_000 + Math.floor(Math.random() * 1000);
+        this.changed(p);
+        this.pluginUp(p);
+        return;
+      case "off":
+        p.enabled = false;
+        p.disabledReason = reason || "its permissions changed: enable it again to review them";
+        this.stop(p, PluginState.DISABLED);
+        this.forget(p, "the plugin was turned off");
+        this.changed(p);
+        return;
+      case "crashed":
+      case "failed":
+        p.restarts++;
+        p.pid = 0;
+        if (state === "crashed") Object.assign(p, { state: PluginState.CRASHED, lastError: reason || "was killed by a signal", nextRestartAt: new Date(Date.now() + 2000) });
+        else Object.assign(p, { state: PluginState.FAILED, lastError: reason || "crashed 5 times in 10m, last: exit status 2", nextRestartAt: null });
+        this.changed(p);
+        this.pluginDown(p);
+        return;
+      default:
+        throw invalid(`state is running, crashed, failed or off, not ${q(state)}`);
+    }
+  }
+
+  // -------------------------------------------------------------------------------------
+  // plugin dev, install, update, uninstall
+
+  /** checkOrigin: a package from another source than the one the name's consent, secrets and data belong to. */
+  private checkOrigin(name: string, origin: string, force: boolean): { from: string; what: string[]; threads: number } | null {
+    const row = this.rows.get(name);
+    if (!row?.origin || row.origin === origin) return null;
+    const what: string[] = [];
+    if (row.granted) what.push("the consent you gave it");
+    const n = (this.secrets.get(name) ?? []).length;
+    if (n > 0) what.push(`its ${String(n)} secret(s) in the Keychain`);
+    if (this.dataDirs.has(name)) what.push(`its data in ${this.dirs().dataDir}/${name}`);
+    const threads = this.deps.ownedThreads(`plugin:${name}`).length;
+    if (what.length === 0 && threads === 0) return null;
+    if (!force) {
+      const inherits = andList(threads > 0 ? [...what, threadsWords(threads)] : what);
+      throw precondition(
+        `plugin ${name} came from ${originWords(row.origin)}, and a package from ${originWords(origin)} would inherit ${inherits}; --force deletes them and starts it fresh (it asks for consent again), or run \`code-foundry plugin uninstall ${name} --purge\` first`,
+      );
+    }
+    return { from: row.origin, what, threads };
+  }
+
+  /** claimLocked with a takeover: what the old source left is deleted, and its threads removed. */
+  private claim(name: string, origin: string, force: boolean): { warning: string; removed: string[] } | null {
+    const t = this.checkOrigin(name, origin, force);
+    const row = this.rows.get(name) ?? { granted: null, consentedAt: null, origin: "" };
+    if (!t) {
+      row.origin = origin;
+      this.rows.set(name, row);
+      return null;
+    }
+    const removed = this.discard(this.plugins.get(name), name, "the plugin was replaced");
+    this.secrets.delete(name);
+    this.dataDirs.delete(name);
+    this.rows.set(name, { granted: null, consentedAt: null, origin });
+    const done: string[] = [];
+    if (t.what.length > 0) done.push(`deleted ${andList(t.what)}`);
+    if (removed.length > 0) done.push(`removed ${threadsWords(removed.length)}`);
+    return { warning: `replaced plugin ${name} from ${originWords(t.from)}: ${done.length > 0 ? done.join(" and ") : "nothing to delete"}`, removed };
+  }
+
+  /** A folder plugin dev and a folder install link: absolute, inside home, outside the plugins folder, with a plugin.json. */
+  private devManifest(dir: string): { real: string; m: Manifest } {
+    const real = dir.replace(/\/+$/, "") || "/";
+    // filepath.EvalSymlinks first: a folder the fake home does not have is no folder.
+    const inHome = real === HOME || real.startsWith(`${HOME}/`);
+    if (inHome && !devFolder(real) && !folderInfo(real)) throw invalid(`lstat ${real}: no such file or directory`);
+    if (!inHome) throw invalid(`${real} is outside your home directory`);
+    const plugins = this.dirs().pluginsDir;
+    if (real === plugins) throw invalid(`${real} is the plugins folder; point at a plugin's own folder outside it`);
+    if (real.startsWith(`${plugins}/`)) {
+      const pkg = real.slice(plugins.length + 1).split("/")[0] ?? "";
+      throw precondition(
+        `${real} is inside the plugins folder, so it already runs as the installed package ${pkg} (code-foundry plugin restart ${pkg} picks up a rebuild); to develop it as a dev plugin, move it out of ${plugins} first`,
+      );
+    }
+    const m = devFolder(real);
+    if (!m) throw invalid(`${real}: read plugin.json: stat ${real}/plugin.json: no such file or directory`);
+    return { real, m };
+  }
+
+  /** Puts a manifest in place under its name, as a dev link (from) or a package. */
+  private place(m: Manifest, dev: string, install: InstallRecord): MockPlugin {
+    const had = this.plugins.get(m.name);
+    const p: MockPlugin = had ?? {
+      name: m.name,
+      manifest: m,
+      state: PluginState.DISABLED,
+      enabled: false,
+      dev: false,
+      devPath: "",
+      devWatch: false,
+      devBuild: "",
+      disabledReason: "",
+      lastError: "",
+      restarts: 0,
+      pid: 0,
+      startedAt: null,
+      nextRestartAt: null,
+      protocol: 0,
+      install: null,
+    };
+    p.manifest = m;
+    p.dev = dev !== "";
+    p.devPath = dev;
+    if (!p.dev) {
+      p.devWatch = false;
+      p.devBuild = "";
+    }
+    p.install = install;
+    if (!had) {
+      this.plugins.set(m.name, p);
+      if (!this.logBufs.has(m.name)) this.logBufs.set(m.name, []);
+    }
+    return p;
+  }
+
+  /**
+   * apply after a package changed: an enabled plugin whose new manifest asks for more than
+   * was granted is turned off with a reason; an enabled one restarts; a disabled one stays.
+   */
+  private apply(p: MockPlugin): void {
+    if (!p.enabled) {
+      this.changed(p);
+      return;
+    }
+    if (this.needs(p)) {
+      p.enabled = false;
+      this.stop(p, PluginState.DISABLED);
+      this.forget(p, "the plugin was disabled: its permissions changed");
+      p.disabledReason = "its permissions changed: enable it again to review them";
+      this.log(p.name, "disabled: the manifest asks for permissions that were not granted");
+      this.changed(p);
+      return;
+    }
+    this.start(p);
+  }
+
+  /** PluginService.Dev: link the folder under its manifest's name and enable it (dry run: only what enabling would ask). */
+  dev(
+    dir: string,
+    o: { consent: boolean; dryRun: boolean; force: boolean; shown?: string; watch?: boolean; build?: string },
+  ): { plugin: PluginInit; needsConsent?: boolean; consentText?: string; removedThreadIds?: string[] } {
+    if (!dir.startsWith("/")) throw invalid(`${q(dir)} is not an absolute path`);
+    const { real, m } = this.devManifest(dir);
+    const name = m.name;
+    const cur = this.plugins.get(name);
+    if (cur && !cur.dev && !o.force) throw precondition(`a plugin named ${name} is installed at ${this.link(name)}; --force replaces it with a link to ${real}`);
+    const origin = `path:${real}`;
+    const took = this.checkOrigin(name, origin, o.force);
+    const row = this.rows.get(name);
+    const needs = took !== null || needsConsent(m, row?.granted ?? null);
+    let text = consentText(m);
+    if (took) {
+      const what = took.what.length > 0 ? `deletes ${andList(took.what)}` : "";
+      const threads = took.threads > 0 ? `removes ${threadsWords(took.threads)}` : "";
+      text += `\nIt replaces the plugin ${name} from ${originWords(took.from)}: it ${[what, threads].filter(Boolean).join(" and ")}.`;
+    }
+    if (o.dryRun || (needs && !o.consent)) {
+      const shown = cur ? this.msg(cur) : undefined;
+      return {
+        plugin: { ...(shown ?? {}), name, dir: real, dev: true, devPath: real, version: m.version, displayName: displayName(m), state: cur?.state ?? PluginState.DISABLED, enabled: cur?.enabled ?? false, needsConsent: needs },
+        needsConsent: needs,
+        consentText: text,
+      };
+    }
+    if (needs && o.shown && confirmDigestOf(text) !== o.shown) throw precondition(`plugin ${name}: its permissions changed since you were asked; review them again`);
+    const claimed = this.claim(name, origin, o.force);
+    const p = this.place(m, real, { kind: "path", source: real, version: m.version, sha256: "", installedAt: new Date() });
+    if (o.watch !== undefined) {
+      p.devWatch = o.watch;
+      this.log(name, o.watch ? `watching ${real} (build: ${devBuildCommand(o.build ?? p.devBuild)})` : "stopped watching");
+    }
+    if (o.build) p.devBuild = o.build;
+    else if (o.watch === undefined && o.build === undefined) p.devBuild = p.devBuild || "";
+    const res = this.enable(name, true, o.shown ? confirmDigestOf(consentText(m)) : "");
+    return { ...res, ...(claimed ? { removedThreadIds: claimed.removed } : {}) };
+  }
+
+  /** parseRef: what a plugin install ref names. */
+  private parseRef(raw: string): { kind: "path" | "github" | "registry"; target: string; version: string } {
+    const ref = raw.trim();
+    if (ref === "") throw invalid("what to install: a plugin name, owner/repo, or a folder");
+    if (ref.startsWith("/") || ref.startsWith("~")) return { kind: "path", target: ref.startsWith("~") ? HOME + ref.slice(1) : ref, version: "" };
+    if (ref.startsWith(".")) throw invalid(`${q(ref)} is a relative path: give an absolute one, or run \`code-foundry plugin dev ${ref}\`, which resolves it`);
+    if (ref.includes("/")) {
+      const [repo = "", tag = ""] = ref.split("@");
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || ref.split("@").length > 2) throw invalid(`${q(ref)} is not owner/repo[@vX.Y.Z]`);
+      if (tag && !VALID_VERSION.test(tag.replace(/^v/, ""))) throw invalid(`${q(ref)}: the tag must be vX.Y.Z`);
+      return { kind: "github", target: repo, version: tag ? `v${tag.replace(/^v/, "")}` : "" };
+    }
+    const at = ref.indexOf("@");
+    const name = at < 0 ? ref : ref.slice(0, at);
+    const version = at < 0 ? "" : ref.slice(at + 1).replace(/^v/, "");
+    if (!VALID_NAME.test(name)) throw invalid(`${q(name)} is not a plugin name`);
+    if (version && !VALID_VERSION.test(version)) throw invalid(`${q(version)} is not a version (X.Y.Z)`);
+    return { kind: "registry", target: name, version };
+  }
+
+  /** PluginService.Install: a registry name, a GitHub release, or a folder (linked like plugin dev). */
+  async install(req: { ref: string; force: boolean; enable: boolean; consent: boolean }): Promise<InstallInit> {
+    const ref = this.parseRef(req.ref);
+    if (ref.kind === "path") return this.installLink(ref.target, req);
+    const fail = (err: unknown, name = "", version = ""): never => {
+      this.registry.progress(req.ref, name, version, PluginInstallPhase.FAILED, err instanceof Error ? err.message.replace(/^\[\w+\] /, "") : String(err));
+      throw err;
+    };
+    this.registry.progress(req.ref, "", "", PluginInstallPhase.RESOLVING, `resolving ${req.ref}`);
+    let e: Entry;
+    let kind: "registry" | "github";
+    let source: string;
+    try {
+      if (ref.kind === "github") {
+        e = this.registry.release(ref.target, ref.version);
+        kind = "github";
+        source = ref.target;
+      } else {
+        const listed = this.registry.lookup(ref.target);
+        if (!ref.version || ref.version === listed.manifest.version) {
+          const need = this.registry.needsHost(listed);
+          if (need) throw precondition(`${listed.manifest.name} ${listed.manifest.version} needs Code Foundry ${need.minHostVersion ?? ""} or newer; this is ${this.registry.host()}`);
+          e = listed;
+        } else {
+          e = this.registry.release(listed.repo, `v${ref.version}`);
+        }
+        kind = "registry";
+        source = listed.registry;
+      }
+    } catch (err) {
+      return fail(err);
+    }
+    const { name, version } = e.manifest;
+    if (this.installing.has(name)) return fail(precondition(`plugin ${name} is being installed already`));
+    this.installing.add(name);
+    try {
+      const origin = `${kind}:${kind === "github" ? source.toLowerCase() : source}`;
+      this.checkOrigin(name, origin, req.force);
+      const cur = this.plugins.get(name);
+      if (cur?.dev && !req.force) throw precondition(`plugin ${name} is a dev link to ${cur.devPath}; --force replaces it with the ${version} package`);
+      const previous = cur && !cur.dev ? cur.manifest.version : "";
+      if (cur && !cur.dev && previous === version && !req.force) {
+        const res = this.finish(req, { kind, source, version, previousVersion: previous, changed: false, warnings: [] }, name);
+        this.registry.progress(req.ref, name, version, PluginInstallPhase.DONE, `${name} ${version} is installed already`);
+        return res;
+      }
+      await this.registry.download(req.ref, e, this.link(name));
+      const took = this.claim(name, origin, req.force);
+      const warnings = took ? [took.warning] : [];
+      const p = this.place({ ...e.manifest, permissions: { ...e.manifest.permissions } }, "", { kind, source, version, sha256: "0".repeat(64), installedAt: new Date() });
+      if (took) p.enabled = false;
+      this.apply(p);
+      this.log(name, previous ? `updated ${previous} → ${version} from ${source}` : `installed ${version} from ${source}`);
+      const res = this.finish(took ? { ...req, consent: false } : req, { kind, source, version, previousVersion: previous, changed: true, warnings, removedThreadIds: took?.removed ?? [] }, name);
+      this.registry.progress(req.ref, name, version, PluginInstallPhase.DONE, `installed ${name} ${version}`);
+      return res;
+    } catch (err) {
+      return fail(err, name, version);
+    } finally {
+      this.installing.delete(name);
+    }
+  }
+
+  /** installLink: a folder install, linked like plugin dev but not enabled unless asked. */
+  private installLink(dir: string, req: { ref: string; force: boolean; enable: boolean; consent: boolean }): InstallInit {
+    const { real, m } = this.devManifest(dir);
+    const name = m.name;
+    const cur = this.plugins.get(name);
+    if (cur && !cur.dev && !req.force) throw precondition(`plugin ${name} is installed at ${this.link(name)}; --force replaces it with a link to ${real}`);
+    const took = this.claim(name, `path:${real}`, req.force);
+    const previous = cur?.manifest.version ?? "";
+    const p = this.place(m, real, { kind: "path", source: real, version: m.version, sha256: "", installedAt: new Date() });
+    this.apply(p);
+    this.log(name, `linked ${real} as a dev plugin`);
+    this.registry.progress(req.ref, name, m.version, PluginInstallPhase.DONE, `linked ${real}`);
+    return this.finish(took ? { ...req, consent: false } : req, { kind: "path", source: real, version: m.version, previousVersion: previous, changed: true, warnings: took ? [took.warning] : [], removedThreadIds: took?.removed ?? [] }, name);
+  }
+
+  /** finishLocked: enable when asked (with the install's consent), then the response. */
+  private finish(req: { enable: boolean; consent: boolean }, res: InstallFields, name: string): InstallInit {
+    let consent = { needsConsent: false, consentText: "" };
+    if (req.enable) {
+      const er = this.enable(name, req.consent);
+      consent = { needsConsent: er.needsConsent ?? false, consentText: er.consentText ?? "" };
+    }
+    return { ...res, ...consent, plugin: this.pluginMsg(name) };
+  }
+
+  /** CheckUpdates: own-source offers, held ones, and newer versions from other sources. */
+  private offers(): UpdateInit[] {
+    const out: UpdateInit[] = [];
+    const sorted = [...this.plugins.values()].sort((a, b) => a.name.localeCompare(b.name));
+    for (const p of sorted) {
+      const o = this.registry.offer(p.name);
+      if (o.updateAvailable) out.push({ name: p.name, currentVersion: p.manifest.version, version: o.updateVersion ?? "", registry: o.updateRegistry ?? "" });
+    }
+    for (const p of sorted) {
+      const h = this.registry.offer(p.name).heldUpdate;
+      const e = this.registry.listed().find((x) => x.manifest.name === p.name);
+      if (h) out.push({ name: p.name, currentVersion: p.manifest.version, version: h.version ?? "", registry: e?.registry ?? "", needsHost: h.minHostVersion ?? "", hostVersion: h.hostVersion ?? "" });
+    }
+    for (const { entry } of this.registry.otherSources()) {
+      const p = this.plugins.get(entry.manifest.name);
+      if (!p) continue;
+      const o = this.registry.offer(p.name);
+      if (o.updateVersion && !newer(entry.manifest.version, o.updateVersion)) continue;
+      if (o.heldUpdate?.version && !newer(entry.manifest.version, o.heldUpdate.version)) continue;
+      out.push({ name: p.name, currentVersion: p.manifest.version, version: entry.manifest.version, registry: entry.registry, installedFrom: sourceLabel({ dev: p.dev, devPath: p.devPath, install: p.install ?? undefined }) });
+    }
+    return out;
+  }
+
+  /** PluginService.Update: install the offers (of one plugin, or all); check only lists them. */
+  async update(name: string, check: boolean): Promise<UpdateInit[]> {
+    if (name) {
+      const p = this.plugins.get(name);
+      if (!p) throw notFound(`no plugin ${q(name)}`);
+      if (p.dev) throw precondition(`${name} is a dev plugin (linked from ${p.devPath}): rebuild it there, or \`plugin install ${name} --force\` to replace the link`);
+    }
+    let offers = this.offers();
+    if (name) offers = offers.filter((u) => u.name === name);
+    if (check) return offers;
+    for (const u of offers) {
+      if (u.installedFrom || u.needsHost) continue;
+      const wasEnabled = this.plugins.get(u.name ?? "")?.enabled ?? false;
+      try {
+        const res = await this.install({ ref: u.name ?? "", force: false, enable: false, consent: false });
+        u.updated = res.changed ?? false;
+        u.version = res.version ?? u.version;
+        if (wasEnabled && !res.plugin?.enabled) u.disabledReason = res.plugin?.disabledReason ?? "";
+      } catch (err) {
+        u.error = err instanceof Error ? err.message.replace(/^\[\w+\] /, "") : String(err);
+      }
+    }
+    return offers;
+  }
+
+  /** How many threads a plugin has, archived ones too (plugin.uninstall's confirm). */
+  threadCount(name: string): number {
+    return this.deps.ownedThreads(`plugin:${name}`).length;
+  }
+
+  /** PluginService.Uninstall: stop it, remove its threads and package; purge deletes its secrets, data, logs and consent. */
+  uninstall(name: string, purge: boolean): { removed: string; purged: string[]; removedThreadIds: string[] } {
+    if (!VALID_NAME.test(name)) throw invalid(`${q(name)} is not a plugin name`);
+    const p = this.plugins.get(name);
+    const leftovers = this.rows.has(name) || this.dataDirs.has(name) || (this.secrets.get(name) ?? []).length > 0;
+    if (!p && !(purge && leftovers)) throw notFound(`no plugin ${q(name)} in ${this.dirs().pluginsDir}`);
+    const row = this.rows.get(name);
+    if (p) {
+      p.enabled = false;
+      p.disabledReason = "";
+      if (p.state === PluginState.RUNNING || p.state === PluginState.STARTING) this.pluginDown(p);
+    }
+    const removedThreadIds = this.discard(p, name, "the plugin was uninstalled");
+    let removed = "";
+    if (p) {
+      removed = this.link(name);
+      this.plugins.delete(name);
+      for (const [k, i] of this.instances) {
+        if (i.plugin !== name) continue;
+        i.demo.close();
+        if (i.grace) clearTimeout(i.grace);
+        this.instances.delete(k);
+      }
+      this.removed(name);
+    }
+    if (!purge) return { removed, purged: [], removedThreadIds };
+    const purged: string[] = [];
+    const n = (this.secrets.get(name) ?? []).length;
+    this.secrets.delete(name);
+    if (n > 0) purged.push(`${String(n)} secret(s) from the Keychain`);
+    if (this.dataDirs.delete(name)) purged.push(`its data in ${this.dirs().dataDir}/${name}`);
+    this.logBufs.delete(name);
+    purged.push("its logs");
+    if (row) {
+      this.rows.delete(name);
+      purged.push("its consent and settings");
+    }
+    return { removed, purged, removedThreadIds };
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Surfaces
+
+  /** factEnv's thread, project and worktree for a context. */
+  private env(ctx: UiContext | undefined): { thread?: ThreadFacts; projectId: string; worktree: string } {
+    const thread = ctx?.activeThreadId ? this.deps.thread(ctx.activeThreadId) : undefined;
+    const projectId = ctx?.activeProjectId || thread?.projectId || "";
+    const worktree = ctx?.activeWorktreePath || thread?.worktreePath || "";
+    return { thread, projectId: projectId && this.deps.projectExists(projectId) ? projectId : "", worktree };
+  }
+
+  /** scopeOf: the instance's scope id for a surface in a context, or why the context lacks it. */
+  private scopeOf(s: ManifestSurface, ctx: UiContext | undefined): { scope: string; why: string; threadId: string } {
+    const env = this.env(ctx);
+    switch (s.scope || "thread") {
+      case "global":
+        return { scope: "global", why: "", threadId: "" };
+      case "project":
+        return env.projectId ? { scope: `project:${env.projectId}`, why: "", threadId: "" } : { scope: "", why: "it shows a project: select one (or pass --context-project)", threadId: "" };
+      case "worktree":
+        return env.worktree ? { scope: `worktree:${env.worktree}`, why: "", threadId: "" } : { scope: "", why: "it shows a worktree: select one (or pass --context-worktree)", threadId: "" };
+      case "pr":
+        if (env.thread?.pr) return { scope: `pr:${env.thread.pr.slug}#${String(env.thread.pr.number)}`, why: "", threadId: env.thread.id };
+        if (!env.thread) return { scope: "", why: "it shows a thread's pull request: select a thread (or pass --context-thread)", threadId: "" };
+        return { scope: "", why: "the thread has no pull request", threadId: "" };
+      default:
+        if (env.thread?.archived) return { scope: "", why: "the thread is archived", threadId: "" };
+        if (env.thread) return { scope: `thread:${env.thread.id}`, why: "", threadId: env.thread.id };
+        return { scope: "", why: "it shows a thread: select one (or pass --context-thread)", threadId: "" };
+    }
+  }
+
+  /**
+   * evalPredicate for the when clauses the mock's manifests have: hello's `hello.pinned`
+   * (a thread the demo's Pin button pinned) and the checks surface's provider test (a pull
+   * request whose checks no GitHub Actions run). Any other clause does not hold.
+   */
+  private evalWhen(src: string, ctx: UiContext | undefined): Availability {
+    if (!src) return { ok: true, reason: "" };
+    const no = { ok: false, reason: `its condition does not hold here: ${src}` };
+    if (src === "hello.pinned") return this.pinned.has(ctx?.activeThreadId ?? "") ? { ok: true, reason: "" } : no;
+    return no;
+  }
+
+  /** surfaceAvailability: the scope's context, then the when clause. */
+  private availability(s: ManifestSurface, ctx: UiContext | undefined): Availability {
+    const { why } = this.scopeOf(s, ctx);
+    if (why) return { ok: false, reason: why };
+    return this.evalWhen(s.when ?? "", ctx);
+  }
+
+  private surfaceAvailable(p: MockPlugin, s: ManifestSurface, ctx: UiContext | undefined): Availability {
+    if (!p.enabled) return { ok: false, reason: `plugin ${p.name} is disabled` };
+    return this.availability(s, ctx);
+  }
+
+  /** resolve: the instance a ref names, made when `create` (its first view comes when the plugin answers). */
+  private resolve(ref: SurfaceRef, create: boolean): Instance {
+    if (ref.instance) {
+      const i = this.instances.get(ref.instance);
+      if (!i) throw notFound(`no surface instance ${q(ref.instance)} (open it by plugin, surface and context first)`);
+      return i;
+    }
+    const p = this.plugins.get(ref.plugin);
+    if (!p) throw notFound(`no plugin ${q(ref.plugin)}`);
+    const s = p.manifest.surfaces.find((x) => x.id === ref.surface);
+    if (!s) throw notFound(`plugin ${ref.plugin} has no surface ${q(ref.surface)}`);
+    if (!p.enabled) throw precondition(`plugin ${ref.plugin} is disabled`);
+    const { scope, why, threadId } = this.scopeOf(s, ref.context);
+    if (why) throw precondition(`${ref.plugin} ${ref.surface} is not available here: ${why}`);
+    const a = this.evalWhen(s.when ?? "", ref.context);
+    if (!a.ok) throw precondition(`${ref.plugin} ${ref.surface} is not available here: ${a.reason}`);
+    const key = `${ref.plugin}/${ref.surface}/${scope}`;
+    const had = this.instances.get(key);
+    if (had) {
+      had.ref = ref;
+      return had;
+    }
+    if (!create) throw notFound(`no surface instance ${q(key)} (watch it first)`);
+    const demo = new DemoInstance(
+      key,
+      threadId,
+      (id, on) => {
+        if (on) this.pinned.add(id);
+        else this.pinned.delete(id);
+        this.bumpEpoch();
+      },
+      (id, text) => {
+        this.deps.sendToThread(id, text);
+      },
+    );
+    const inst: Instance = { key, plugin: ref.plugin, surface: ref.surface, ref, demo, watchers: 0, closed: false, grace: null };
+    this.instances.set(key, inst);
+    if (p.state === PluginState.RUNNING) this.openView(inst);
+    else {
+      demo.phase = SurfacePhase.PLUGIN_DOWN;
+      demo.message = this.whyDown(p);
+    }
+    return inst;
+  }
+
+  /** surface/open: the plugin's first view comes a moment later. */
+  private openView(i: Instance): void {
+    const p = this.plugins.get(i.plugin);
+    const s = p?.manifest.surfaces.find((x) => x.id === i.surface);
+    if (!p || !s) return;
+    if (i.demo.phase !== SurfacePhase.OPENING) {
+      i.demo.phase = SurfacePhase.OPENING;
+      i.demo.message = "";
+      i.demo.hub.publish(i.demo.state(p.state));
+    }
+    this.later(150, () => {
+      if (this.instances.get(i.key) !== i || i.closed || p.state !== PluginState.RUNNING) return;
+      if (p.name === "hello" && s.id === "demo") i.demo.render();
+      else i.demo.show(simpleView({ name: p.name, version: p.manifest.version }, s, i.demo.threadId));
+    });
+  }
+
+  /** The open instances whose context went away close (closed: <why>); a closed one that holds again and is watched reopens. */
+  threadsChanged(): void {
+    this.scheduleRecheck();
+  }
+
+  private scheduleRecheck(): void {
+    if (this.recheckTimer || this.instances.size === 0) return;
+    this.recheckTimer = setTimeout(() => {
+      this.recheckTimer = null;
+      this.recheck();
+    }, CLOSE_DELAY_MS);
+  }
+
+  private recheck(): void {
+    for (const i of this.instances.values()) {
+      const p = this.plugins.get(i.plugin);
+      const s = p?.manifest.surfaces.find((x) => x.id === i.surface);
+      if (!p?.enabled || !s) continue;
+      const a = this.availability(s, i.ref.context);
+      if (!a.ok && !i.closed) {
+        i.closed = true;
+        i.demo.phase = SurfacePhase.FAILED;
+        i.demo.message = `closed: ${a.reason}`;
+        i.demo.hub.publish(i.demo.state(p.state));
+      } else if (a.ok && i.closed && i.watchers > 0) {
+        i.closed = false;
+        if (p.state === PluginState.RUNNING) this.openView(i);
+      }
+    }
+  }
+
+  /** PluginService.WatchSurface: the state, the view when there is one, then every update. */
+  async *watch(ref: SurfaceRef, signal: AbortSignal): AsyncGenerator<SurfaceUpdateInit> {
+    const inst = this.resolve(ref, true);
+    const p = this.plugin(inst.plugin);
+    if (inst.closed) {
+      // WatchSurface on a closed instance reopens it from OPENING.
+      const s = p.manifest.surfaces.find((x) => x.id === inst.surface);
+      if (s && this.availability(s, inst.ref.context).ok) {
+        inst.closed = false;
+        inst.demo.phase = SurfacePhase.OPENING;
+        inst.demo.message = "";
+        if (p.state === PluginState.RUNNING) this.openView(inst);
+      }
+    }
+    if (inst.grace) clearTimeout(inst.grace);
+    inst.grace = null;
+    inst.watchers++;
+    try {
+      const initial: SurfaceUpdateInit[] = [inst.demo.state(p.state)];
+      const v = inst.demo.viewUpdate();
+      if (v) initial.push(v);
+      for await (const u of inst.demo.hub.subscribe(signal, initial)) {
+        // The real daemon sends the live state after the first view.
+        yield u;
+        if (u.update?.case === "view" && inst.demo.phase === SurfacePhase.LIVE) yield inst.demo.state(p.state);
+      }
+    } finally {
+      inst.watchers--;
+      if (inst.watchers === 0 && this.instances.get(inst.key) === inst) {
+        inst.grace = setTimeout(() => {
+          inst.grace = null;
+          if (inst.watchers > 0) return;
+          inst.closed = true;
+          inst.demo.phase = SurfacePhase.FAILED;
+          inst.demo.message = "closed: no one watched it";
+        }, SURFACE_GRACE_MS);
+        inst.grace.unref();
+      }
+    }
+  }
+
+  /** PluginService.GetSurface: open it as a tab would, wait for a current view, settle, and list its elements. */
+  async getSurface(req: Pick<GetSurfaceRequest, "ref" | "waitMs" | "settleMs">, outerSignal?: AbortSignal): Promise<SurfaceInit> {
+    const ref = req.ref ?? ({ plugin: "", surface: "", instance: "" } as SurfaceRef);
+    const ac = new AbortController();
+    outerSignal?.addEventListener("abort", () => {
+      ac.abort();
+    });
+    const stream = this.watch(ref, ac.signal);
+    const out: SurfaceInit = {};
+    let view: { version: bigint } | undefined;
+    let pending: SurfaceInit["state"];
+    const isPending = (s: SurfaceInit["state"]) =>
+      s?.phase === SurfacePhase.OPENING || (s?.phase === SurfacePhase.PLUGIN_DOWN && (s.pluginState === PluginState.STARTING || s.pluginState === PluginState.STOPPING));
+    const next = (ms: number) =>
+      Promise.race([
+        stream.next(),
+        new Promise<"timeout">((r) => {
+          const t = setTimeout(() => {
+            r("timeout");
+          }, ms);
+          t.unref();
+        }),
+      ]);
+    const wait = req.waitMs > 0 ? req.waitMs : DEFAULT_SURFACE_WAIT_MS;
+    const deadline = Date.now() + wait;
+    let settleAt = Infinity;
+    let open = true;
+    try {
+      for (;;) {
+        const left = Math.min(deadline, settleAt) - Date.now();
+        if (left <= 0) break;
+        const r = await next(left);
+        if (r === "timeout") break;
+        if (r.done) {
+          open = false;
+          break;
+        }
+        const u = r.value.update;
+        if (u?.case === "state") {
+          pending = u.value;
+          out.state = u.value;
+          if (u.value.phase === SurfacePhase.FAILED) break;
+          if (isPending(u.value)) settleAt = Infinity;
+          else if (view) settleAt = Date.now() + GET_SURFACE_SETTLE_MS;
+        } else if (u?.case === "view") {
+          view = { version: u.value.version ?? 0n };
+          out.view = u.value;
+          if (!pending || !isPending(pending)) break;
+        }
+      }
+      const quiet = Math.min(Math.max(req.settleMs, 0), MAX_SURFACE_SETTLE_MS);
+      if (open && quiet > 0 && view && out.state?.phase !== SurfacePhase.FAILED) {
+        const limit = Date.now() + MAX_SURFACE_SETTLE_MS;
+        let still = Date.now() + quiet;
+        for (;;) {
+          const left = Math.min(still, limit) - Date.now();
+          if (left <= 0) break;
+          const r = await next(left);
+          if (r === "timeout" || r.done) break;
+          const u = r.value.update;
+          if (u?.case === "state") out.state = u.value;
+          else if (u?.case === "view") {
+            view = { version: u.value.version ?? 0n };
+            out.view = u.value;
+            still = Date.now() + quiet;
+          }
+        }
+      }
+    } finally {
+      ac.abort();
+      void stream.return(undefined);
+    }
+    if (view && out.view) {
+      const inst = this.instances.get(out.view.instance ?? "");
+      const idx = inst?.demo.indexes.get(Number(view.version));
+      if (idx) out.elements = surfaceElements(idx);
+    }
+    return out;
+  }
+
+  /** PluginService.Act: the element in the version acted on, checked as the daemon checks it, then the plugin's surface/act. */
+  act(req: SurfaceActRequest): bigint | Promise<bigint> {
+    let key = req.instance;
+    if (!key) key = this.resolve(req.ref ?? ({ plugin: "", surface: "", instance: "" } as SurfaceRef), false).key;
+    const inst = this.instances.get(key);
+    if (!inst) throw notFound(`no surface instance ${q(key)} (watch it first)`);
+    const p = this.plugins.get(inst.plugin);
+    if (p?.state !== PluginState.RUNNING) throw precondition(this.whyDown(p, inst.plugin));
+    if (inst.closed || !inst.demo.view) throw precondition(`${key} is not open (watch it first)`);
+    const ver = req.version || BigInt(inst.demo.version);
+    const idx = inst.demo.indexes.get(Number(ver));
+    if (!idx) throw new ConnectError("the view changed before this action reached it; try again", Code.FailedPrecondition);
+    const el = findElement(idx, req.key, req.action);
+    const act: DemoAct = { key: el.key, kind: el.kind, event: actionName(el) };
+    let value = req.value;
+    let raw = (req.values ?? {}) as Record<string, unknown>;
+    let op: RowOp | undefined;
+    switch (el.kind) {
+      case "click":
+      case "submit":
+      case "change":
+      case "search":
+        if (el.action?.data) act.data = el.action.data;
+        break;
+      case "tab":
+      case "select":
+        break;
+      case "check":
+      case "move":
+      case "add":
+      case "edit":
+        op = { kind: el.kind, key: el.key, node: el.node, value: rowOpValue(el, req.value) as boolean | string };
+        act.op = op;
+        break;
+      case "sort":
+        value = sortDir(el, req.value);
+        break;
+      default:
+        throw invalid(`${el.key} is a ${el.kind} action: the host runs it, not the plugin`);
+    }
+    if (el.node) act.node = el.node;
+    if (el.kind === "search") value = searchQuery(req.value);
+    if (el.kind === "tab" || el.kind === "select" || op || el.kind === "sort") raw = {};
+    if (el.kind === "tab" || el.kind === "select") value = el.key;
+    if (Object.keys(raw).length > 0 && JSON.stringify(raw).length > MAX_ACT_VALUES) throw invalid(`the action's values are over ${String(MAX_ACT_VALUES)} bytes`);
+    const checked = actValues(idx, el, raw);
+    let vals = checked.values;
+    if (req.value !== undefined && !op && el.kind !== "tab" && el.kind !== "select" && el.kind !== "sort") vals = withChange(idx, el, value ?? "", vals);
+    for (const [name, store] of Object.entries(checked.stores)) {
+      const s = vals[name];
+      if (typeof s !== "string" || s === "") {
+        vals = Object.fromEntries(Object.entries(vals).filter(([k]) => k !== name));
+        continue;
+      }
+      vals[name] = { key: store, stored: true };
+      this.storeSecret(inst.plugin, store);
+    }
+    const viewer = req.context?.activeThreadId || (!req.instance ? (req.ref?.context?.activeThreadId ?? "") : "");
+    this.acts.push(`${key} ${el.key}${viewer ? ` viewer=${viewer}` : ""} ${JSON.stringify(req.values ?? {})}${req.value !== undefined ? ` value=${req.value}` : ""}${op ? ` action=${op.kind}` : ""}`);
+    this.log(inst.plugin, `${el.kind} ${el.key} on ${key} (version ${String(ver)})`);
+    const run = () => {
+      inst.demo.act(act, vals, (text, level = "info", description = "") => inst.demo.hub.publish({ update: { case: "toast", value: { instance: inst.key, level, text, description } } }), viewer, value ?? "");
+      return ver;
+    };
+    if (fuzzControl.actDelayMs > 0) {
+      return new Promise((resolve, reject) =>
+        setTimeout(() => {
+          try {
+            resolve(run());
+          } catch (e) {
+            reject(e instanceof Error ? e : new Error(String(e)));
+          }
+        }, fuzzControl.actDelayMs),
+      );
+    }
+    return run();
+  }
+
+  /** PluginService.ShotSurface: the sizes checked, then no app to draw it (the mock has no window to capture). */
+  shot(req: { ref?: SurfaceRef; instance: string; width: number; height: number }): never {
+    if (!req.instance && !req.ref) throw new ConnectError("name the surface: an instance or a ref", Code.InvalidArgument);
+    const w = req.width || SHOT.width;
+    const h = req.height || SHOT.height;
+    if (w < SHOT.minWidth || w > SHOT.maxWidth) throw new ConnectError(`width ${String(w)} is out of bounds (${String(SHOT.minWidth)} to ${String(SHOT.maxWidth)})`, Code.InvalidArgument);
+    if (h < SHOT.minHeight || h > SHOT.maxHeight) throw new ConnectError(`height ${String(h)} is out of bounds (${String(SHOT.minHeight)} to ${String(SHOT.maxHeight)})`, Code.InvalidArgument);
+    throw new ConnectError("no screenshot: the app is not open", Code.FailedPrecondition);
+  }
+
+  /** Every open hello demo instance switches to `tab` (POST /__mock/plugin/demotab), as if the plugin did. */
+  demoTab(tab: string): void {
+    if (tab.startsWith("__viewdelay:")) {
+      fuzzControl.viewDelayMs = Number(tab.slice(12));
+      return;
+    }
+    if (tab.startsWith("__actdelay:")) {
+      fuzzControl.actDelayMs = Number(tab.slice(11));
+      return;
+    }
+    if (tab.startsWith("__failnext:")) {
+      fuzzControl.failNext.add(tab.slice(11));
+      return;
+    }
+    const demos = [...this.instances.values()].filter((i) => i.key.startsWith("hello/demo/")).map((i) => i.demo);
+    if (tab.startsWith("view:")) {
+      const spec = JSON.parse(tab.slice(5)) as NonNullable<DemoInstance["custom"]>;
+      for (const d of demos) {
+        d.custom = { ...spec, selected: {}, active: {} };
+        d.tab = "custom";
+        d.render();
+      }
+      return;
+    }
+    for (const d of demos) {
+      d.tab = tab;
+      d.render();
+    }
+  }
+
+  // -------------------------------------------------------------------------------------
+  // The plugins' own commands and show commands (registered while a plugin is enabled)
+
+  /** commandsFor: an enabled plugin's manifest commands, then a show command per surface. */
+  commands(): CommandEntry[] {
+    const out: CommandEntry[] = [];
+    for (const p of [...this.plugins.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!p.enabled) continue;
+      const cat = displayName(p.manifest);
+      for (const c of p.manifest.commands) {
+        const args: ArgDef[] = [];
+        const declArgs: Record<string, DeclaredArg> = {};
+        for (const a of c.args ?? []) {
+          const type = ARG_TYPES[a.type ?? ""] ?? ArgType.STRING;
+          const context = (["thread", "project", "worktree", "terminal"] as const).find((x) => x === a.context);
+          const id = type === ArgType.STRING && (a.context === "thread" || a.context === "terminal") ? a.context : undefined;
+          args.push({
+            name: a.name,
+            type,
+            required: (a.required ?? false) && !context,
+            description: a.description ?? "",
+            enumValues: a.enum ?? [],
+            defaultValue: a.default ?? "",
+            positional: a.positional ?? false,
+            ...(id ? { id: true } : {}),
+            ...(context ? { contextBound: true } : {}),
+          });
+          declArgs[a.name] = { ...(context ? { context } : {}), ...(a.required ? { required: true } : {}), ...(id ? { id } : {}) };
+        }
+        const when = c.when ?? "";
+        out.push({
+          cmd: {
+            name: `plugin.${p.name}.${c.name}`,
+            title: c.title,
+            category: cat,
+            description: c.description,
+            keybindings: [],
+            args,
+            ...(when ? { whyUnavailable: (ctx: UiContext | undefined) => this.evalWhen(when, ctx).reason } : {}),
+          },
+          declared: { page: "runs", ...(c.confirm ? { confirm: c.confirm } : {}), args: declArgs } satisfies DeclaredCommand,
+          when: (ctx) => this.evalWhen(when, ctx).ok,
+          run: (ctx, a) => this.runCommand(p.name, c.name, ctx, a),
+        });
+      }
+      for (const s of p.manifest.surfaces) out.push(this.showCommand(p, s));
+    }
+    return out;
+  }
+
+  /** runCommand: refused while the plugin is not running; else what the plugin answers. */
+  private runCommand(name: string, cmd: string, ctx: UiContext | undefined, a: Record<string, string>): string {
+    const p = this.plugins.get(name);
+    if (p?.state !== PluginState.RUNNING) throw new CommandError("unavailable", this.commandDown(p, name), true);
+    if (name !== "hello") return "";
+    const thread = a.thread || ctx?.activeThreadId || "";
+    switch (cmd) {
+      case "greet":
+        return `Hello, ${a.name || "world"}!`;
+      case "send":
+        if (!thread) throw new CommandError("unavailable", "no thread: run it from a thread, or pass --context-thread <id>", true);
+        this.deps.sendToThread(thread, a.text || "Hello from the hello plugin.");
+        return `sent: sent to thread ${thread}`;
+      case "remember":
+        this.storeSecret("hello", "word");
+        return "remembered (in the Keychain)";
+      case "recall":
+        return (this.secrets.get("hello") ?? []).some((x) => x.key === "word") ? "the word is hello" : "nothing remembered yet (code-foundry plugin hello remember <word>)";
+      case "forget":
+        this.secrets.set(
+          "hello",
+          (this.secrets.get("hello") ?? []).filter((x) => x.key !== "word"),
+        );
+        return "forgotten";
+      case "unpin":
+        this.pinned.delete(thread);
+        this.bumpEpoch();
+        return `unpinned from ${thread}`;
+      case "events":
+        return "0 thread list events";
+      default:
+        return "";
+    }
+  }
+
+  /** showCommands: Show <Title>, available where the surface is. */
+  private showCommand(p: MockPlugin, s: ManifestSurface): CommandEntry {
+    const scope = s.scope || "thread";
+    const threadScoped = scope === "thread" || scope === "pr";
+    const display = displayName(p.manifest);
+    const args: ArgDef[] = [];
+    const declArgs: Record<string, DeclaredArg> = { pane: { id: "pane" } };
+    if (threadScoped) {
+      args.push(
+        { name: "thread", type: ArgType.STRING, required: false, description: "Thread id; the tab opens beside it without taking the user's focus (or a unique suffix of 4+ characters)", id: true, contextBound: true },
+        { name: "focus", type: ArgType.BOOL, required: false, description: "Also take the user's focus to the tab; only when the user asked to be taken there" },
+      );
+      declArgs.thread = { context: "thread", id: "thread" };
+    } else if (scope === "project") {
+      args.push({ name: "project", type: ArgType.STRING, required: false, description: "Project id", contextBound: true });
+      declArgs.project = { context: "project" };
+    } else if (scope === "worktree") {
+      args.push({ name: "worktree", type: ArgType.PATH, required: false, description: "Worktree path", contextBound: true });
+      declArgs.worktree = { context: "worktree" };
+    }
+    args.push({ name: "pane", type: ArgType.STRING, required: false, description: "Open the tab in this pane (the pane's + menu); an open one is focused where it is (or a unique suffix of 4+ characters)", id: true });
+    const as = threadScoped ? "as a tab linked to the thread, beside it by the app's placement rules (an open one is found, not doubled)" : "as a tab";
+    return {
+      cmd: {
+        name: `plugin.${p.name}.show.${s.id}`,
+        title: `Show ${s.title}`,
+        category: display,
+        description: `Open ${display}'s ${s.title} surface ${as} (${scope} scope). Available where the surface is: \`code-foundry plugin surface ${p.name} ${s.id}\` prints its view.`,
+        keybindings: [],
+        args,
+        whyUnavailable: (ctx) => this.availability(s, ctx).reason,
+      },
+      declared: { page: "runs", args: declArgs },
+      when: (ctx) => this.availability(s, ctx).ok,
+      run: (ctx, a) => {
+        if (threadScoped || a.pane) {
+          const thread = threadScoped ? (ctx?.activeThreadId ?? "") : "";
+          const focus = a.focus !== undefined && a.focus !== "" ? a.focus === "true" : fromUser(ctx);
+          const r = this.deps.openTab({ kind: `plugin.${p.name}.${s.id}`, thread, title: s.title }, focus, a.pane || undefined);
+          const verb = r.existing ? "found" : "opened";
+          let msg = thread ? `${verb} ${s.title} for thread ${thread} as tab ${r.tab ?? ""} in pane ${r.pane ?? ""}` : `${verb} ${s.title} as tab ${r.tab ?? ""} in pane ${r.pane ?? ""}`;
+          if (!focus) msg += " (the user's focus did not move)";
+          const json = { thread_id: thread, space_id: r.space ?? "", pane_id: r.pane ?? "", tab_id: r.tab ?? "", ...(r.existing ? { existing: true } : {}), ...(focus ? { focused: true } : {}) };
+          return Promise.resolve({ message: msg, resultJson: JSON.stringify(json) } satisfies InvokeOut);
+        }
+        let name = `panel.plugin.${p.name}.${s.id}`;
+        const qs = new URLSearchParams();
+        if (scope === "project" && ctx?.activeProjectId) qs.set("project", ctx.activeProjectId);
+        else if (scope === "worktree" && ctx?.activeWorktreePath) qs.set("worktree", ctx.activeWorktreePath);
+        if ([...qs.keys()].length > 0) name += `?${qs.toString()}`;
+        return `delivered=${String(this.deps.showView(name))}`;
+      },
+    };
+  }
+}
+
+const ARG_TYPES: Record<string, ArgType> = { "": ArgType.STRING, string: ArgType.STRING, bool: ArgType.BOOL, int: ArgType.INT, enum: ArgType.ENUM, path: ArgType.PATH };
+
+/** Context.FromUser: the app's or a CLI's call from a view, or not from a thread. */
+function fromUser(ctx: UiContext | undefined): boolean {
+  const c = ctx as Partial<CallContext> | undefined;
+  if (c?.untrusted) return false;
+  const origin = ctx?.origin ?? CallOrigin.UNSPECIFIED;
+  if (origin !== CallOrigin.UNSPECIFIED && origin !== CallOrigin.CLI) return false;
+  return Boolean(ctx?.activeView) || !c?.callerThreadId;
+}
+
+function stateWord(s: PluginState): string {
+  return PluginState[s].toLowerCase();
+}
+
+/** originWords. */
+function originWords(origin: string): string {
+  const i = origin.indexOf(":");
+  const kind = origin.slice(0, i);
+  const src = origin.slice(i + 1);
+  switch (kind) {
+    case "registry":
+      return `the registry ${src}`;
+    case "github":
+      return `the releases of ${src}`;
+    case "path":
+      return `the folder ${src}`;
+    case "manual":
+      return `a package put in ${src} by hand`;
+  }
+  return origin;
+}

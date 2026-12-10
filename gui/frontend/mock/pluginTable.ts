@@ -1,12 +1,9 @@
 /**
- * Plugin tables in the mock daemon (docs/notes/plugin-table.md): a table's acting elements
- * as the daemon indexes them (internal/store/plugin/surface_table.go: a sortable column's
- * header is a sort, its rows click and carry buttons and menus), a sort's value checked as
- * the daemon checks it, and a sort applied to a view's table as the hello demo's Runs tab
- * does it (plugins/examples/hello/builds.go: by the column's cells, ties by the row's key,
- * both in the asked direction) or a custom view's (fuzzControl's `view:<json>`).
+ * Plugin tables in the mock daemon (docs/notes/plugin-table.md): a sort applied to a view's
+ * table as the hello demo's Runs tab does it (plugins/examples/hello/builds.go: by the
+ * column's cells, ties by the row's key, both in the asked direction) or a custom view's
+ * (fuzzControl's `view:<json>`).
  */
-import { Code, ConnectError } from "@connectrpc/connect";
 
 type Node = Record<string, unknown> & { key: string };
 type Dir = "asc" | "desc";
@@ -31,34 +28,6 @@ interface TableShape {
   rows?: Row[];
   groups?: { rows: Row[] }[];
   sort?: { column: string; dir: Dir };
-}
-
-/** A sortable column's header as an element: the column's key, the table, and the direction a click without one asks for. */
-export interface SortElement {
-  key: string;
-  node: string;
-  next: Dir;
-}
-
-/** The direction a click on `c`'s header asks for (pluginsdk/ui NextSort). */
-function nextSort(c: Column, sort: TableShape["sort"]): Dir {
-  if (sort?.column === c.key) return sort.dir === "desc" ? "asc" : "desc";
-  return c.sortFirst === "desc" ? "desc" : "asc";
-}
-
-/** A table node's acting parts: its sortable columns, and each row (for its action, buttons and menu). */
-export function tableParts(n: Node): { sorts: SortElement[]; rows: Row[] } {
-  const t = n.table as TableShape | undefined;
-  if (!t) return { sorts: [], rows: [] };
-  const sorts = t.columns.filter((c) => c.sortable).map((c) => ({ key: c.key, node: n.key, next: nextSort(c, t.sort) }));
-  return { sorts, rows: t.groups ? t.groups.flatMap((g) => g.rows) : (t.rows ?? []) };
-}
-
-/** A sort act's direction: the client's, or without one the header's next (the daemon's sortValue). */
-export function sortValue(value: string, next: Dir): Dir {
-  if (value === "") return next;
-  if (value === "asc" || value === "desc") return value;
-  throw new ConnectError(`a sort's value is asc or desc, not "${value}"`, Code.InvalidArgument);
 }
 
 /** A cell's sort key: a duration's ms, else its text ("—" and empty sort first). */

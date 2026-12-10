@@ -1,10 +1,9 @@
 /**
- * A list's interactive rows in the mock daemon (docs/notes/plugin-list-rows.md): the row
- * acts the daemon shapes from the view (internal/store/plugin/list_rows.go: check, move,
- * add, edit on a list node, the value checked as it checks it), the hello demo's Todo tab
- * state (plugins/examples/hello/todo.go) patched into its captured view, and the same
- * changes applied to a custom view's lists (fuzzControl's `view:<json>`), so a drag or a
- * tick there shows.
+ * A list's interactive rows in the mock daemon (docs/notes/plugin-list-rows.md): the hello
+ * demo's Todo tab state (plugins/examples/hello/todo.go) patched into its captured view,
+ * and a row act (check, move, add, edit, as mock/pluginSurface.ts finds and checks it)
+ * applied to a custom view's lists (fuzzControl's `view:<json>`), so a drag or a tick
+ * there shows.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 
@@ -33,13 +32,6 @@ export interface RowOp {
   value: boolean | string;
 }
 
-const OPS = ["check", "move", "add", "edit"] as const;
-const MAX_TEXT = 200;
-
-function bad(msg: string): ConnectError {
-  return new ConnectError(msg, Code.InvalidArgument);
-}
-
 /** Every list node of a view (not a master-detail's list), with its key. */
 function listsOf(view: Record<string, unknown>, childLists: (n: Node) => Node[][], viewLists: (v: Record<string, unknown>) => Node[][]): { key: string; list: ListShape }[] {
   const out: { key: string; list: ListShape }[] = [];
@@ -52,38 +44,6 @@ function listsOf(view: Record<string, unknown>, childLists: (n: Node) => Node[][
   };
   for (const l of viewLists(view)) walk(l);
   return out;
-}
-
-/**
- * The row act `action` on `key` in `view`, as the daemon finds and checks it; undefined
- * when `action` is no row act (the act is an element's). Throws InvalidArgument for a row
- * without that act or a bad value.
- */
-export function rowOpOf(view: Record<string, unknown>, key: string, action: string, value: string | undefined, childLists: (n: Node) => Node[][], viewLists: (v: Record<string, unknown>) => Node[][]): RowOp | undefined {
-  const kind = OPS.find((k) => k === action);
-  if (!kind || !key) return undefined;
-  for (const { key: node, list } of listsOf(view, childLists, viewLists)) {
-    const rows = list.rows ?? [];
-    const row = rows.find((r) => r.key === key);
-    const has = kind === "add" ? node === key && list.add !== undefined : row !== undefined && (kind === "check" ? list.checkable : kind === "move" ? list.reorderable : row.editable) === true;
-    if (!has) continue;
-    if (value === undefined) throw bad(`a ${kind} act needs a value`);
-    if (kind === "check") {
-      if (value !== "true" && value !== "false") throw bad(`a check's value is true or false, not "${value}"`);
-      return { kind, key, node, value: value === "true" };
-    }
-    if (kind === "move") {
-      if (value === key || (value !== "" && !rows.some((r) => r.key === value))) throw bad(`a move's value is "" (first) or the key of another row of list "${node}", not "${value}"`);
-      return { kind, key, node, value };
-    }
-    const t = value.trim();
-    if (t === "") throw bad("the text is empty");
-    if (/[\r\n]/.test(t)) throw bad("the text is one line");
-    // Characters as the daemon counts them (code points).
-    if (Array.from(t).length > MAX_TEXT) throw bad(`the text is over ${String(MAX_TEXT)} characters`);
-    return { kind, key, node, value: t };
-  }
-  return undefined;
 }
 
 /** Applies a row act to rows (in place of a plugin): a tick, a new place, a new title, a new row last. */

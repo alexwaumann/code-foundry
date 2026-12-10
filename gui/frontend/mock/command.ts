@@ -4,7 +4,7 @@
  * what the mock does with it.
  */
 import type { ArgType, UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { daemonCommand, enumFollowsState, titleFollowsState } from "./gen";
+import { daemonCommand, enumFollowsState, titleFollowsState, type DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
 
 export interface ArgDef {
@@ -124,6 +124,12 @@ export function listOrder(a: CmdDef, b: CmdDef): number {
 /** One registry entry: the command, when it is available, and what running it does. */
 export interface CommandEntry {
   cmd: CmdDef;
+  /**
+   * What the registry declares beyond the listing, for a command no generated file has: a
+   * plugin's, which the store registers while the plugin is enabled (its context-bound and
+   * id args, its confirm template, its page class). A daemon command's is mock/gen's.
+   */
+  declared?: DeclaredCommand;
   when: (ctx: UiContext | undefined) => boolean;
   run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
 }
