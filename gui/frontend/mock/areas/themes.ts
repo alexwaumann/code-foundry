@@ -3,7 +3,7 @@
  * (internal/command/commands_theme_reset.go, commands_theme_ask.go): theme.reset and
  * theme.ask. The user-theme files' commands are mock/userThemes.ts's.
  */
-import { themeById } from "../../src/themes";
+import { themeById, themesFor } from "../../src/themes";
 import { type CommandEntry, verb } from "../command";
 import { CommandError } from "../errors";
 import { goJSON } from "../goJson";
@@ -45,9 +45,65 @@ function setSlot(world: World, scheme: Scheme, id: string): { message: string; r
   return { message, resultJson: goJSON({ key, id: t?.id ?? "", name: t?.name ?? "", scheme: t?.scheme ?? "" }) };
 }
 
+/** themeList: the scheme, then each scheme's themes (the user's first, marked), then the files that did not load. */
+function themeList(world: World): { message: string; resultJson: string } {
+  const pref = world.settings.value("appearance.theme");
+  const shows = showing(world);
+  const slot: Record<Scheme, string> = { dark: world.settings.value(SLOT_KEY.dark), light: world.settings.value(SLOT_KEY.light) };
+  const snap = world.themes.snapshot();
+  const user = snap.user ?? [];
+  let sb = `scheme: ${pref} (appearance.theme)`;
+  if (pref === "system" && shows !== "") sb += `, currently ${shows}`;
+  sb += "\n";
+  const entries: Record<string, unknown>[] = [];
+  for (const scheme of ["dark", "light"] as const) {
+    sb += `\n${scheme} themes (${SLOT_KEY[scheme]}):\n`;
+    const ts = [
+      ...user.filter((t) => t.scheme === scheme).map((t) => ({ id: t.id ?? "", name: t.name ?? "", pair: t.pair ?? "", user: true, from: t.from ?? "", createdBy: t.createdBy ?? "" })),
+      ...themesFor(scheme).map((t) => ({ id: t.id, name: t.name, pair: t.pair ?? "", user: false, from: "", createdBy: "" })),
+    ];
+    const w = Math.max(0, ...ts.map((t) => t.id.length));
+    for (const t of ts) {
+      const sel = t.id === slot[scheme];
+      let line = `${sel ? "*" : " "} ${t.id.padEnd(w)}  ${t.name}`;
+      if (t.user) line += `  [yours${t.from ? `, from ${t.from}` : ""}${t.createdBy ? `, by thread ${t.createdBy}` : ""}]`;
+      sb += `${line}\n`;
+      entries.push({ id: t.id, name: t.name, scheme, ...(t.pair ? { pair: t.pair } : {}), user: t.user, ...(t.from ? { from: t.from } : {}), ...(t.createdBy ? { created_by: t.createdBy } : {}), selected: sel });
+    }
+  }
+  sb += "\nchange one of yours with theme edit <id> (the app's editor), or save a new version with theme save (theme show <id> prints the file to start from)\n";
+  const issues = (snap.issues ?? []).map((i) => ({ file: i.file ?? "", message: i.message ?? "" }));
+  if (issues.length > 0) {
+    sb += `not loaded (fix the file in ${snap.dir ?? ""}, or remove it with theme delete --file <name>):\n`;
+    for (const i of issues) sb += `  ${i.file}: ${i.message}\n`;
+  }
+  const json = { scheme: pref, ...(shows ? { showing: shows } : {}), dark: slot.dark, light: slot.light, themes: entries, dir: snap.dir ?? "", ...(issues.length ? { issues } : {}) };
+  return { message: sb.trimEnd(), resultJson: goJSON(json) };
+}
+
 export function commands(world: World): CommandEntry[] {
   const ids = (scheme: Scheme) => world.settings.themeSet().themes.filter((t) => t.scheme === scheme).map((t) => t.id);
+  const userIds = () => (world.themes.snapshot().user ?? []).map((t) => t.id ?? "");
   return [
+    verb("theme.list", { run: () => Promise.resolve(themeList(world)) }),
+    // commands_theme_edit.go: the Themes page editing one of the user's themes.
+    verb("theme.edit", {
+      enums: {
+        theme: {
+          values: userIds,
+          miss: (v) => {
+            const c = themeById.get(v);
+            return c ? `${c.name} (${goQuote(v)}) is a curated theme; copy it first (theme duplicate ${v}) and edit the copy` : `no theme ${goQuote(v)} among yours (theme list marks them)`;
+          },
+        },
+      },
+      run: (c, a) => {
+        const id = a.theme ?? "";
+        const res = world.emitTo({ intent: { case: "showView", value: { name: `themes.edit.${id}` } } });
+        if (!c?.activeView && res.windows > 0) return Promise.resolve({ message: `editing ${id} in the Themes page (windows=${String(res.windows)})`, resultJson: res.json() });
+        return res.cliResult(c);
+      },
+    }),
     ...(["dark", "light"] as const).map((scheme) =>
       verb(`theme.set-${scheme}`, {
         enums: { theme: { values: () => ids(scheme), miss: (v) => themeCheck(world.settings.themeSet(), v, scheme)?.message ?? "" } },
@@ -81,7 +137,7 @@ export function commands(world: World): CommandEntry[] {
       },
     }),
     verb("theme.ask", {
-      enums: { pair: { values: () => world.themes.themeSet().themes.map((t) => t.id), miss: (v) => pairMiss(world, v) } },
+      enums: { pair: { values: userIds, miss: (v) => pairMiss(world, v) } },
       run: async (_c, a) => {
         const ask = (a.description ?? "").trim();
         let pair: { name: string; scheme: string } | undefined;

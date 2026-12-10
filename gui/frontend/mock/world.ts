@@ -2,7 +2,6 @@
  * In-memory fake daemon state: projects, worktrees, threads (mock/thread.ts), shells with
  * scripted output, the command registry, and intent fan-out. Deterministic initial state; reset() restores it.
  */
-import { Credentials } from "./capability";
 import { create, toJson, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -37,7 +36,6 @@ import { EventHub } from "./eventHub";
 import { EmitResult } from "./emit";
 import { contextWindow, MockSettings } from "./settings";
 import { MockBackdrops } from "./backdrops";
-import { themesFor } from "../src/themes";
 import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
 import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
@@ -55,9 +53,9 @@ import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupMessage, setupRowState
 import { shellCommands } from "./shells";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
-import { holds, MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
+import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
 import { layoutCommands } from "./layoutVerbs";
-import { DEFAULT_SHELL, isDir, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
+import { DEFAULT_SHELL, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
 import { MockMemory } from "./memory";
 import { APP_SOURCE, MockNotifications } from "./notifications";
 import { MockThemes } from "./userThemes";
@@ -960,8 +958,6 @@ export class World {
       this.gh.settingsChanged();
     },
   );
-  /** The scoped tokens issued and not revoked (mock/capability.ts): agent search's runs hold them. */
-  readonly credentials = new Credentials();
   /** Agent search and the search history (mock/agentSearch.ts; SearchService). */
   readonly searches = new MockSearches({
     publishActivity: (v) => this.events.publish({ source: EventSource.SEARCH, event: { event: { case: "search", value: v } } }),
@@ -970,7 +966,6 @@ export class World {
       return t ? { name: t.name, archived: t.archivedAt !== null } : undefined;
     },
     items: (id) => (this.threads.has(id) ? this.logs.snapshotValue(id).items : []),
-    credential: (search, ttlMs) => this.credentials.issue({ search }, ttlMs),
     promote: (question, firstMessage) => this.createThread("", HOME, this.threadDefaults().model, this.threadDefaults().effort, { name: "", autoNamed: true, nameIn: 2, pendingName: question.slice(0, 40), firstMessage: { text: firstMessage, attachments: [], composerText: "" } }).id,
   });
   /** Dictation (mock/dictation.ts; DictationService): enabled is dictation.enabled, the rest scripted. */
@@ -1059,8 +1054,11 @@ export class World {
       this.kill(id);
       if (this.terms.get(id)?.state === TerminalState.EXITED) this.remove(id);
     },
+    invoke: (name, args, ctx) => this.invoke(name, ctx, args, false, true),
     notes: {
       post: (p) => void this.notifications.post(p),
+      pluginPost: (p) => this.notifications.pluginPost(p),
+      withdrawActive: (source, key) => this.notifications.withdrawActive(source, key),
       keys: (source) => this.notifications.keys(source),
       retire: (source, key) => {
         this.notifications.retire(source, key);
@@ -1180,6 +1178,7 @@ export class World {
   }
   /** The user's themes (mock/userThemes.ts); the EventService theme source. */
   readonly themes: MockThemes = new MockThemes({
+    windows: () => this.clients.windows(),
     publish: (v) => {
       // Like the user theme store: the settings see the new themes (SetThemes) before the theme event.
       this.settings.refresh();
@@ -3506,6 +3505,8 @@ export class World {
     });
     retire(this.retired, s.usage);
     this.threadListEvents.publish({ event: { case: "removedId", value: s.id } });
+    // The daemon's startNotificationThreads: a removed thread's notifications are withdrawn.
+    this.notifications.threadGone(s.id);
     if (s.usage.length > 0) this.threadListEvents.publish({ event: { case: "retiredUsage", value: { buckets: retiredUsage(this.retired) } } });
   }
 
@@ -4055,19 +4056,11 @@ export class World {
     const plain = text.replace(/\x1b\[20[01]~/g, "").replace(/\x1b(\[[0-9;?]*[ -/]*[@-~]|O.)/g, "");
     let out = "";
     for (const ch of plain) {
-      if (ch === "\r" || ch === "\n") {
-        // The tty maps CR to NL (ICRNL), so either ends the line.
+      if (ch === "\r") {
         const cmd = t.line.trim();
         t.line = "";
         out += "\r\n";
         const cd = /^cd(?:\s+(\S+))?$/.exec(cmd);
-        const exit = /^exit(?:\s+(\d+))?$/.exec(cmd);
-        if (exit) {
-          // The shell ends with that status (the low byte, as a process's exit status is).
-          this.output(t, out);
-          this.kill(id, Number(exit[1] ?? "0") & 255);
-          return;
-        }
         if (cd) {
           // A `cd` moves the shell (an absolute path or home), as the process table would show.
           t.liveCwd = cd[1]?.startsWith("/") ? cd[1] : HOME;
@@ -4212,15 +4205,10 @@ export class World {
    * holds come back fresh (the daemon's termsave and layout_restore.go): see restoreShown.
    */
   restartDaemon(): void {
-    // The glue's saved rows (wanted): what still waits for its fresh shell, and each running
-    // shell the layout holds, and each quick shell, with its folder and foreground command.
-    const st = this.layout.state();
-    const saved: { id: string; shell: SavedShell }[] = [...this.pendingShells].map(([id, shell]) => ({ id, shell }));
-    for (const [th, shell] of this.pendingQuick) saved.push({ id: `quick:${th}`, shell });
+    const saved: { id: string; shell: SavedShell }[] = [];
     for (const t of [...this.terms.values()]) {
       if (!isPanel(t.labels)) continue;
-      const shell = t.labels[LABEL_KIND] === KIND_SHELL;
-      if (shell && t.state === TerminalState.RUNNING && (t.labels.slot === "quick" || holds(st, t.id))) saved.push({ id: t.id, shell: { labels: { ...t.labels }, cwd: t.liveCwd || t.cwd, foreground: t.foreground } });
+      if (t.labels[LABEL_KIND] === KIND_SHELL) saved.push({ id: t.id, shell: { labels: { ...t.labels }, cwd: t.liveCwd || t.cwd, foreground: t.foreground } });
       this.terms.delete(t.id);
       t.attach.publish("end");
     }
@@ -4240,6 +4228,15 @@ export class World {
   private pendingShells = new Map<string, SavedShell>();
   private pendingQuick = new Map<string, SavedShell>();
 
+  /** Tabs of the layout showing terminal id. */
+  private terminalTabs(id: string): { space: string; pane: string; tab: string; active: boolean }[] {
+    const out: { space: string; pane: string; tab: string; active: boolean }[] = [];
+    for (const sp of this.layout.state().spaces)
+      for (const p of layoutPanes(sp.root))
+        for (const tab of p.tabs ?? []) if (tab.kind === "terminal" && tab.params?.terminal === id) out.push({ space: sp.id, pane: p.id, tab: tab.id, active: p.active === tab.id && p.collapsed !== true });
+    return out;
+  }
+
   /** loadSaved: which held terminals and open quick terminals wait for a fresh shell. */
   private loadSaved(saved: { id: string; shell: SavedShell }[]): void {
     this.pendingShells.clear();
@@ -4247,15 +4244,10 @@ export class World {
     const st = this.layout.state();
     for (const { id, shell } of saved) {
       const th = shell.labels[LABEL_THREAD] ?? "";
-      if (shell.labels.slot === "quick") {
-        if (th && st.threads?.[th]?.quick?.open === true && !this.hasQuick(th)) this.pendingQuick.set(th, shell);
-      } else if (shell.labels[LABEL_KIND] === KIND_SHELL && holds(st, id)) this.pendingShells.set(id, shell);
+      if (th && shell.labels.slot === "quick") {
+        if (st.threads?.[th]?.quick?.open === true) this.pendingQuick.set(th, shell);
+      } else if (this.terminalTabs(id).length > 0) this.pendingShells.set(id, shell);
     }
-  }
-
-  /** hasQuick: thread has a quick shell that has not exited. */
-  private hasQuick(thread: string): boolean {
-    return [...this.terms.values()].some((t) => t.state === TerminalState.RUNNING && t.labels[LABEL_THREAD] === thread && t.labels.slot === "quick");
   }
 
   /**
@@ -4267,55 +4259,47 @@ export class World {
   private restoreShown(atStart: boolean): void {
     if (this.pendingShells.size === 0 && this.pendingQuick.size === 0) return;
     const st = this.layout.state();
-    for (const id of [...this.pendingShells.keys()]) if (!holds(st, id)) this.pendingShells.delete(id);
+    for (const id of [...this.pendingShells.keys()]) if (this.terminalTabs(id).length === 0) this.pendingShells.delete(id);
     for (const th of [...this.pendingQuick.keys()]) if (st.threads?.[th]?.quick?.open !== true) this.pendingQuick.delete(th);
     const sp = st.spaces.find((x) => x.id === st.current_space);
     if (!sp) return;
-    const tabs: { tab: string; old: string }[] = [];
+    const tabs: { tab: string; old: string; thread: string }[] = [];
     const quick: string[] = [];
     for (const p of layoutPanes(sp.root)) {
       for (const tab of p.tabs ?? []) {
         const shown = p.collapsed !== true && tab.id === p.active;
         const old = tab.params?.terminal ?? "";
-        if (tab.kind === "terminal" && this.pendingShells.has(old) && (atStart || shown)) tabs.push({ tab: tab.id, old });
+        if (tab.kind === "terminal" && this.pendingShells.has(old) && (atStart || shown)) tabs.push({ tab: tab.id, old, thread: tab.thread ?? "" });
         if (tab.kind === "thread" && this.pendingQuick.has(tab.thread ?? "") && shown) quick.push(tab.thread ?? "");
       }
     }
-    for (const x of tabs) this.restoreTab(x.tab, x.old);
-    for (const th of quick) this.restoreQuick(th);
-  }
-
-  /**
-   * restoreTab: the fresh shell of tab, which showed terminal old before the restart; the tab
-   * follows it (replace_terminal) with the old shell's foreground command as its "Run again"
-   * line. With nowhere to start it, the tab closes.
-   */
-  private restoreTab(tabId: string, old: string): void {
-    const s = this.pendingShells.get(old);
-    this.pendingShells.delete(old);
-    const tab = findLayoutTab(this.layout.state(), tabId);
-    if (!s || tab?.params?.terminal !== old) return;
-    const spec = this.restoreSpec(tab.thread || (s.labels[LABEL_THREAD] ?? ""), s, false);
-    if (!spec) {
-      this.layout.apply({ op: "close_tab", tab: tabId });
-      return;
+    for (const x of tabs) {
+      const s = this.pendingShells.get(x.old);
+      this.pendingShells.delete(x.old);
+      if (!s) continue;
+      const spec = this.restoreSpec(x.thread || (s.labels[LABEL_THREAD] ?? ""), s, false);
+      if (!spec) {
+        this.layout.apply({ op: "close_tab", tab: x.tab });
+        continue;
+      }
+      const t = this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
+      // replace_terminal with the old shell's foreground command as the tab's "Run again" line.
+      const tab = findLayoutTab(this.layout.state(), x.tab);
+      if (tab) this.layout.apply({ op: "set_tab_params", tab: x.tab, params: { ...tab.params, terminal: t.id, ...(s.foreground ? { ran: s.foreground } : {}) } });
     }
-    const t = this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
-    this.layout.apply({ op: "replace_terminal", old, new: t.id, ...(s.foreground ? { ran: s.foreground } : {}) });
-  }
-
-  /** restoreQuick: thread's fresh quick shell, with the old one's foreground command as its "Run again" line; with nowhere to start it, it is drawn closed. */
-  private restoreQuick(thread: string): void {
-    const s = this.pendingQuick.get(thread);
-    this.pendingQuick.delete(thread);
-    if (!s || this.layout.state().threads?.[thread]?.quick?.open !== true || this.hasQuick(thread)) return;
-    const spec = this.restoreSpec(thread, s, true);
-    if (!spec) {
-      this.layout.apply({ op: "set_quick", thread, open: false });
-      return;
+    for (const th of quick) {
+      const s = this.pendingQuick.get(th);
+      this.pendingQuick.delete(th);
+      if (!s) continue;
+      const running = [...this.terms.values()].some((t) => t.state === TerminalState.RUNNING && t.labels[LABEL_THREAD] === th && t.labels.slot === "quick");
+      if (running) continue;
+      const spec = this.restoreSpec(th, s, true);
+      if (!spec) {
+        this.layout.apply({ op: "set_quick", thread: th, open: false });
+        continue;
+      }
+      this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
     }
-    this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
-    if (s.foreground) this.layout.apply({ op: "set_quick", thread, open: true, ran: s.foreground });
   }
 
   /**
@@ -4325,20 +4309,18 @@ export class World {
    * gone (a free shell's folder is the home directory).
    */
   private restoreSpec(thread: string, s: SavedShell, quick: boolean): { cwd: string; labels: Record<string, string> } | null {
-    // restoreCwd: the saved folder when it is a folder still, else the fallback.
-    const cwd = (fallback: string) => (s.cwd && isDir(this, s.cwd) ? s.cwd : fallback);
     if (thread) {
       const th = this.threads.get(thread);
-      if (!th?.worktreePath || !isDir(this, th.worktreePath)) return null;
+      if (!th?.worktreePath) return null;
       const labels = shellLabels(th.id, th.projectId, th.worktreePath);
-      return { cwd: cwd(th.worktreePath), labels: quick ? { ...labels, slot: "quick" } : labels };
+      return { cwd: s.cwd || th.worktreePath, labels: quick ? { ...labels, slot: "quick" } : labels };
     }
     if (quick || s.labels[LABEL_KIND] !== KIND_SHELL) return null;
     const { replaces: _replaces, ...labels } = s.labels;
-    const fallback = labels[LABEL_WORKTREE] ?? "";
-    // The reaper's rule: its worktree is gone.
-    if (fallback && !isDir(this, fallback)) return null;
-    return { cwd: cwd(fallback || HOME), labels };
+    let fallback = labels[LABEL_WORKTREE] ?? "";
+    if (fallback && ![...this.projects.values()].some((p) => p.worktrees.some((w) => w.path === fallback))) return null;
+    fallback ||= HOME;
+    return { cwd: s.cwd || fallback, labels };
   }
 
   remove(id: string): void {
@@ -4348,7 +4330,7 @@ export class World {
     t.attach.publish("end");
     this.termEvents.publish({ event: { case: "removedId", value: id } });
     this.actions.terminalRemoved(id);
-    this.dropTerminalTab(id, t.labels);
+    this.dropTerminalTab(id);
   }
 
   // ---- Terminals in the window shell's layout (the daemon's glue, internal/daemon/layout.go) ----
@@ -4358,26 +4340,22 @@ export class World {
    * new one. The mock's layout does not run the glue's ops, so the tab's params change.
    */
   followReset(old: string, fresh: string): void {
-    if (holds(this.layout.state(), old)) this.layout.apply({ op: "replace_terminal", old, new: fresh });
+    for (const sp of this.layout.state().spaces)
+      for (const p of layoutPanes(sp.root))
+        for (const tab of p.tabs ?? []) if (tab.kind === "terminal" && tab.params?.terminal === old) this.layout.apply({ op: "set_tab_params", tab: tab.id, params: { ...tab.params, terminal: fresh } });
   }
 
-  /**
-   * gone: what a terminal that no longer exists means to the layout. A quick terminal is drawn
-   * closed unless its thread has another (or a restart's fresh one is coming); a terminal a
-   * reset replaced has its tab follow the new one; any other the layout holds has its tab
-   * closed and is forgotten (drop_terminal).
-   */
-  private dropTerminalTab(id: string, labels: Record<string, string>): void {
-    const st = this.layout.state();
-    if (labels.slot === "quick") {
-      const thread = labels[LABEL_THREAD] ?? "";
-      if (this.pendingQuick.has(thread) || st.threads?.[thread]?.quick?.open !== true || this.hasQuick(thread)) return;
-      this.layout.apply({ op: "set_quick", thread, open: false });
-      return;
+  /** A terminal gone closes its tab (drop_terminal, simplified: an open tab only). */
+  private dropTerminalTab(id: string): void {
+    for (const sp of this.layout.state().spaces) {
+      for (const p of layoutPanes(sp.root)) {
+        const tab = (p.tabs ?? []).find((t) => t.kind === "terminal" && t.params?.terminal === id);
+        if (tab) {
+          this.layout.apply({ op: "close_tab", tab: tab.id });
+          return;
+        }
+      }
     }
-    if (this.pendingShells.has(id) || !holds(st, id)) return;
-    const by = [...this.terms.values()].find((t) => t.labels.replaces === id);
-    this.layout.apply(by ? { op: "replace_terminal", old: id, new: by.id } : { op: "drop_terminal", terminal: id });
   }
 
   /** A terminal tab closed by itself (close_tab, close_pane, close_other_tabs, remove_space) ends its shell; one closed with its thread keeps running. */
@@ -5126,7 +5104,7 @@ export class World {
           ["terminal.find.previous", "Find Previous in Terminal", "Go to the previous match of the terminal's find bar (opens the bar when it is closed).", "cmd+shift+g"],
         ] as const
       ).map(([name, title, description, chord]) => ({
-        cmd: { name, title, category: "View", description, keybindings: [chord], args: [], whyUnavailable: () => "no terminal has the keyboard" },
+        cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
         when: (ctx: UiContext | undefined) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
         run: (ctx: UiContext | undefined) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
       })),
@@ -5142,23 +5120,6 @@ export class World {
         when: always,
         run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx),
       },
-      // Like internal/command/commands_theme.go.
-      {
-        cmd: { name: "theme.list", noPalette: true, title: "List Themes", category: "Settings", description: "Print every color theme by scheme, marking the dark and light themes in use.", keybindings: [], args: [] },
-        when: always,
-        run: () => {
-          const v = this.settings.values();
-          return (["dark", "light"] as const)
-            .map(
-              (s) =>
-                `${s} themes:\n` +
-                [...this.themes.choices(s).map((t) => ({ ...t, yours: true })), ...themesFor(s).map((t) => ({ id: t.id, name: t.name, yours: false }))]
-                  .map((t) => `${t.id === v[`appearance.theme_${s}`] ? "*" : " "} ${t.id}  ${t.name}${t.yours ? "  [yours]" : ""}`)
-                  .join("\n"),
-            )
-            .join("\n\n");
-        },
-      },
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
       {
         cmd: {
@@ -5173,23 +5134,6 @@ export class World {
         run: (ctx: UiContext | undefined, args: Record<string, string>) => {
           const name = args.slot ? `themes.${args.slot}` : "themes";
           return this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx);
-        },
-      },
-      // Like internal/command/commands_theme_edit.go: the Themes page editing one of the user's themes.
-      {
-        cmd: {
-          name: "theme.edit",
-          title: "Edit Theme…",
-          category: "Settings",
-          description: "Open one of your themes in the Themes page's editor. A curated theme is copied first (theme duplicate <id>).",
-          keybindings: [],
-          args: [{ name: "theme", type: ArgType.ENUM, required: true, description: "One of your themes' ids (theme list marks them)", enumValues: [...this.themes.choices("dark"), ...this.themes.choices("light")].map((t) => t.id) }],
-        },
-        when: always,
-        run: (ctx: UiContext | undefined, args: Record<string, string>) => {
-          const id = args.theme ?? "";
-          if (!this.themes.isUser(id)) throw new CommandError("invalid", `argument "theme": ${JSON.stringify(id)} is not one of your themes`);
-          return this.emitTo({ intent: { case: "showView", value: { name: `themes.edit.${id}` } } }).cliResult(ctx);
         },
       },
       ...this.update.commands(),
@@ -5261,7 +5205,6 @@ export class World {
     listers: {
       thread: () => [...this.threads.keys()],
       terminal: () => [...this.terms.keys()],
-      run: () => this.actions.runIds(),
       // RegisterLayout's: every tab, pane, split and draft in the layout now.
       ...layoutIdListers(() => this.layout.state()),
     },
@@ -5345,6 +5288,8 @@ export class World {
     const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, untrusted: isUntrusted, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
+    // ConfirmError.Title is the command's own Title, not its DynamicTitle.
+    const title = daemonCommand(name)?.title ?? cmd.title;
     if (decl?.confirm) {
       // Command.Confirm: the daemon's template, with what it computes when asked from the entry.
       if (!confirmed && (computed.has("confirmIf") && cmd.confirmIf ? cmd.confirmIf(call, values) : true)) {
@@ -5354,25 +5299,21 @@ export class World {
         if (computed.has("confirmLabel") && typeof cmd.confirmLabel === "function") label = cmd.confirmLabel(call, values) || label;
         const bind: Record<string, string> = {};
         if (decl.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, message) : confirmDigest(message);
-        throw new ConfirmNeeded(name, cmd.title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind);
+        throw new ConfirmNeeded(name, title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind);
       }
     } else if (cmd.confirm && !confirmed && (cmd.confirmIf?.(call, values) ?? true)) {
       // No template: a plugin's command, or a question the daemon's own Run raises.
       const label = typeof cmd.confirmLabel === "function" ? cmd.confirmLabel(call, values) : cmd.confirmLabel;
       const message = cmd.confirm(call, values);
-      throw new ConfirmNeeded(name, cmd.title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, cmd.confirmTone ?? "");
+      throw new ConfirmNeeded(name, title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, cmd.confirmTone ?? "");
     }
     if (!confirmed && isUntrusted && asksPage(cmd.readOnly ?? false, cmd.args, decl, args)) {
-      throw new ConfirmNeeded(name, cmd.title, pageQuestion(name, cmd.args, decl, args, cmd.pageDetail?.(call, values) ?? ""), "Allow");
+      throw new ConfirmNeeded(name, title, pageQuestion(name, cmd.args, decl, args, cmd.pageDetail?.(call, values) ?? ""), "Allow");
     }
     // shortIDHint: a NotFound after an id too short to be a suffix says so.
     const hinted = (err: unknown): unknown => {
-      const notFound = (err instanceof CommandError && err.kind === "notfound") || (err instanceof ConnectError && err.code === Code.NotFound);
-      const hint = notFound ? shortIdHint(cmd.args, decl, args) : "";
-      if (!hint) return err;
-      // A new NotFound with the message and the hint (hinted.Error): the error's details stay behind.
-      if (err instanceof ConnectError) return new ConnectError(err.rawMessage + hint, Code.NotFound);
-      return new CommandError("notfound", (err as CommandError).message + hint);
+      const hint = err instanceof CommandError && err.kind === "notfound" ? shortIdHint(cmd.args, decl, args) : "";
+      return hint && err instanceof CommandError ? new CommandError("notfound", err.message + hint) : err;
     };
     try {
       const out = entry.run(call, values);

@@ -210,7 +210,9 @@
  *   GET  /__mock/update
  *   POST /__mock/update/latest?version=v0.2.0[&stepMs=250]   (what the next check finds; stepMs paces
  *                                                 its download, a long one holds it in Downloading)
- *   POST /__mock/update/fail?reason=…             (the next download fails)
+ *   POST /__mock/update/fail?reason=…[&always=1]  (the next download fails; always=1: every one until a call without a reason)
+ *   POST /__mock/update/checkfail?reason=…        (the next checks fail with reason; no reason clears it)
+ *        latest?channel=tip&version=… sets the tip channel's latest ("" follows stable)
  *        app.restart (Restart now) and daemon.restart come back as the installed version;
  *        GET /__mock/update counts app.restart runs (restarts)
  *   POST /__mock/gh/inbox-zero                (empties the review queue, leaving the reviews that wait on their authors)
@@ -337,8 +339,7 @@ import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
 import { holdWait, holdWaits, mockWaits, resetWaits, waitsHeld } from "./bridge";
-import { serveTunnel, TUNNEL_PREFIX, tunnelRequest } from "./tunnel";
-import { allowCommand, allowProcedure, DENIED, scopeOf, withScope } from "./capability";
+import { serveTunnel } from "./tunnel";
 import { allowedHost, allowedOrigin, CORS_ALLOW_HEADERS, CORS_EXPOSE_HEADERS } from "./origin";
 import { withHeartbeats } from "./heartbeat";
 import { watchEvents } from "./eventStream";
@@ -534,10 +535,6 @@ function routes(base: ConnectRouter): void {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
-      // A scoped token (agent search's run) invokes only what its scope allows.
-      const scope = scopeOf();
-      const denied = scope && allowCommand(scope, req.name, req.args);
-      if (denied) throw new ConnectError(denied, Code.PermissionDenied);
       // A page no thread owns runs nothing unless the user allowed it, as the daemon's Invoke: before any command.
       world.pages.checkInvoke(req.context?.pagePath ?? "");
       // Held until the caller aborts it (mock/bridge.ts holdWait).
@@ -748,9 +745,9 @@ function routes(base: ConnectRouter): void {
       return {};
     },
     micDenied: (req) => (world.dictation.setMicDenied(req.denied), {}),
-    // The host's report: the mock has no host; POST /__mock/dictation?access= stands in.
-    accessibility: () => ({}),
-    inputs: () => ({}),
+    // The host's reports (POST /__mock/dictation?access=&mic= stand in for a host).
+    accessibility: (req) => (world.dictation.reportAccessibility(req.accessibility ?? {}), {}),
+    inputs: (req) => (world.dictation.reportInputs(req.inputs ?? {}), {}),
     composerTarget: (req) => (world.dictation.setComposerTarget(req.available, req.field), {}),
   }));
 
@@ -834,8 +831,7 @@ function routes(base: ConnectRouter): void {
       const initial = (): SourcedEvent[] => [
         { source: EventSource.PROJECT, event: { event: { case: "project", value: { event: { case: "snapshot", value: { projects: [...world.projects.values()].map((r) => world.projectMsg(r)) } } } } } },
         { source: EventSource.WORKSPACE, event: { event: { case: "workspace", value: world.workspaceSnapshot() } } },
-        // The store's List order: started, then id.
-        ...world.terminalList().map((t) => ({ source: EventSource.TERMINAL, event: { event: { case: "terminal" as const, value: { event: { case: "updated" as const, value: t } } } } })),
+        ...[...world.terms.values()].map((t) => ({ source: EventSource.TERMINAL, event: { event: { case: "terminal" as const, value: { event: { case: "updated" as const, value: world.terminalMsg(t) } } } } })),
         { source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: world.threadListSnapshot() } } },
         { source: EventSource.THREAD, event: { event: { case: "thread", value: world.logs.pendingSnapshot() } } },
         ...world.gh.snapshotEvents().map(ghEvent),
@@ -895,11 +891,17 @@ function updateControl(res: ServerResponse, action: string, q: URLSearchParams):
   const u = world.update;
   switch (action) {
     case "latest":
-      u.latest = q.get("version") ?? "v0.2.0";
+      if (q.get("channel") === "tip") u.latestTip = q.get("version") ?? "";
+      else u.latest = q.get("version") ?? "v0.2.0";
       if (q.has("stepMs")) u.stepMs = Math.max(1, Number(q.get("stepMs")) || 250);
       break;
     case "fail":
-      u.failNext = q.get("reason") ?? "installer: exit status 1: error: checksum mismatch";
+      if (q.get("always") === "1") u.failAlways = q.get("reason") ?? "";
+      else u.failNext = q.get("reason") ?? "installer: exit status 1: error: checksum mismatch";
+      break;
+    case "checkfail":
+      // Source.Latest's error for the next checks; no reason clears it.
+      u.checkError = q.get("reason") ?? "";
       break;
     default:
       json(res, 404, { error: "unknown update action" });
@@ -942,35 +944,7 @@ async function* tracked<T>(name: string, src: AsyncIterable<T>, onOpen?: () => (
   }
 }
 
-// An unknown path is the mux's 404 (http.NotFound), not the adapter's empty one.
-const adapter = connectNodeAdapter({
-  routes,
-  fallback: (_req, res) => {
-    notFound(res as ServerResponse);
-  },
-});
-
-/**
- * A client that hung up ends its stream quietly, as the daemon's handler returns when Send
- * fails. The adapter takes ECONNRESET for a hang-up (Aborted, not logged) but not EPIPE,
- * which a write to a socket the client closed gets under load, and logs the stream as
- * failed: it is told the same as ECONNRESET.
- */
-function rpc(req: IncomingMessage, res: ServerResponse): void {
-  const hungUp = (err: unknown) => {
-    if (err instanceof Error && (err as NodeJS.ErrnoException).code === "EPIPE") (err as NodeJS.ErrnoException).code = "ECONNRESET";
-  };
-  res.prependListener("error", hungUp);
-  const write = res.write.bind(res) as (chunk: unknown, encoding: BufferEncoding, cb?: (err?: Error | null) => void) => boolean;
-  res.write = ((chunk: unknown, encoding: BufferEncoding | ((err?: Error | null) => void), cb?: (err?: Error | null) => void) => {
-    const done = typeof encoding === "function" ? encoding : cb;
-    return write(chunk, typeof encoding === "function" ? "binary" : encoding, (err) => {
-      hungUp(err);
-      done?.(err);
-    });
-  }) as typeof res.write;
-  adapter(req, res);
-}
+const rpc = connectNodeAdapter({ routes });
 
 const allowHeaders = [...connectCors.allowedHeaders, "Authorization"].join(", ");
 const exposeHeaders = connectCors.exposedHeaders.join(", ");
@@ -1831,11 +1805,6 @@ const server = createServer((req, res) => {
     serveContent(req, res, headers, e.data, e.modifiedAt);
     return;
   }
-  // The tunnel's prefix is the tunnel's, upgrade or not (the daemon's loopbackHandler): outside CORS and the bearer check.
-  if (url.pathname.startsWith(TUNNEL_PREFIX)) {
-    tunnelRequest(req, res, mockFiles.pagesPort);
-    return;
-  }
   const api = !url.pathname.startsWith("/__mock/");
   const origin = req.headers.origin;
   if (!api && origin) {
@@ -1878,25 +1847,11 @@ const server = createServer((req, res) => {
     res.end("404 page not found\n");
     return;
   }
-  // requireBearer: the daemon's token, or a live scoped one (mock/capability.ts) for its procedures only.
-  const auth = req.headers.authorization ?? "";
-  const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
-  if (bearer === token) {
-    rpc(req, res);
+  if (req.headers.authorization !== `Bearer ${token}`) {
+    httpError(res, 401, "unauthorized", { "WWW-Authenticate": 'Bearer realm="code-foundry"' });
     return;
   }
-  const scope = bearer === undefined ? undefined : world.credentials.lookup(bearer);
-  if (scope) {
-    if (!allowProcedure(url.pathname)) {
-      httpError(res, 403, `forbidden: ${DENIED}`);
-      return;
-    }
-    withScope(scope, () => {
-      rpc(req, res);
-    });
-    return;
-  }
-  httpError(res, 401, "unauthorized", { "WWW-Authenticate": 'Bearer realm="code-foundry"' });
+  rpc(req, res);
 });
 
 // Streams are long-lived: no request timeout (Node's default would cut them at 5 min).

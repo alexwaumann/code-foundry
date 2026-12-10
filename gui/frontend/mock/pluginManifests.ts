@@ -171,21 +171,35 @@ export function wakeSubscribeLine(plugin: string, w: ManifestWake): string {
   return line;
 }
 
+/** The examples' own plugin.json files, each named whole (scripts/frontend-inputs.txt lists them). */
+const EXAMPLE_MANIFESTS = {
+  hello: "../../../plugins/examples/hello/plugin.json",
+  minimal: "../../../plugins/examples/minimal/plugin.json",
+};
+
+/** An example's own plugin.json (plugins/examples/<name>). */
+function exampleManifest(name: keyof typeof EXAMPLE_MANIFESTS): Manifest {
+  const url = new URL(EXAMPLE_MANIFESTS[name], import.meta.url);
+  return manifest(JSON.parse(readFileSync(url, "utf8")) as Manifest);
+}
+
 /** The hello example's plugin.json. */
 export function helloManifest(): Manifest {
-  const url = new URL("../../../plugins/examples/hello/plugin.json", import.meta.url);
-  return manifest(JSON.parse(readFileSync(url, "utf8")) as Manifest);
+  return exampleManifest("hello");
 }
 
 /** Where the hello example lives (its dev link's folder). */
 export const HELLO_DEV_PATH = `${HOME}/src/code-foundry/plugins/examples/hello`;
+/** Where the minimal example lives: plugin.dev links it with its own plugin.json. */
+export const MINIMAL_DEV_PATH = `${HOME}/src/code-foundry/plugins/examples/minimal`;
 
 /**
- * The plugin folders plugin.dev and a folder install can link, by path: the hello example
- * and an echo plugin. Any other folder has no plugin.json.
+ * The plugin folders plugin.dev and a folder install can link, by path: the hello and
+ * minimal examples and an echo plugin. Any other folder has no plugin.json.
  */
 export function devFolder(path: string): Manifest | undefined {
   if (path === HELLO_DEV_PATH) return helloManifest();
+  if (path === MINIMAL_DEV_PATH) return exampleManifest("minimal");
   if (path === `${HOME}/src/echo-plugin`) {
     return manifest({
       name: "echo",

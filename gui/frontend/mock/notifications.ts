@@ -380,6 +380,7 @@ export class MockNotifications {
     for (const n of woke) {
       n.snoozedUntil = null;
       n.arrivedAt = new Date(now);
+      n.updatedAt = new Date(now);
       n.seen = false;
     }
     this.changed(woke.map((n) => n.id), []);
@@ -511,6 +512,21 @@ export class MockNotifications {
     return { note: old, outcome: "updated" };
   }
 
+  /** A plugin's Notify (host notify): the key, what the post did and the status it is in now. */
+  pluginPost(p: Omit<PostInput, "level"> & { level?: string }): { key: string; outcome: Outcome; status: string } {
+    // An unknown level is normalize's refusal, as the daemon's.
+    const r = this.postResult(p as PostInput);
+    return { key: r.note.key, outcome: r.outcome, status: status(r.note) };
+  }
+
+  /** A plugin's WithdrawNotification: whether there was an active one under key to withdraw. */
+  withdrawActive(source: string, key: string): boolean {
+    const n = this.activeByKey(key, source);
+    if (!n) return false;
+    this.closeAs(n, "withdrawn");
+    return true;
+  }
+
   /** A post (postResult's notification). */
   post(p: PostInput, opts: { quiet?: boolean; arrivedAt?: Date; seen?: boolean } = {}): Note {
     try {
@@ -526,8 +542,7 @@ export class MockNotifications {
    * the last is retired first, so the same words arrive anew after a dismissal.
    */
   replace(p: PostInput & { source: string; key: string }): Note {
-    const old = this.notes.find((n) => n.source === p.source && n.key === p.key);
-    if (old && old.state !== "active") old.state = "withdrawn";
+    if (!this.activeByKey(p.key, p.source)) this.retire(p.source, p.key);
     return this.post(p);
   }
 
@@ -562,25 +577,44 @@ export class MockNotifications {
     return this.closeAs(n, "withdrawn");
   }
 
-  /** The keys of a source's notifications not withdrawn (the daemon's Keys): a reconcile retires the ones it no longer wants. */
+  /** The keys of a source's notifications not withdrawn (active, dismissed or resolved; the daemon's Keys), sorted: what retire would change. */
   keys(source: string): string[] {
-    return this.notes.filter((n) => n.source === source && n.state !== "withdrawn" && n.state !== "resolved").map((n) => n.key);
+    return this.notes
+      .filter((n) => n.source === source && n.state !== "withdrawn")
+      .map((n) => n.key)
+      .sort();
   }
 
-  /** Withdraws a source's card under key, whatever its state (a host source's reconcile), with no error when there is none. */
-  retire(source: string, key: string): void {
-    const n = this.notes.find((x) => x.source === source && x.key === key && x.state !== "withdrawn" && x.state !== "resolved");
-    if (!n) return;
+  /** Retire: withdraws a source's card under key whatever its state (a host source's reconcile); whether it changed one. */
+  retire(source: string, key: string): boolean {
+    const n = this.notes.find((x) => x.source === source && x.key === key);
+    if (!n || n.state === "withdrawn") return false;
     n.state = "withdrawn";
+    n.updatedAt = new Date();
     this.changed([], []);
+    return true;
   }
 
-  /** Withdraws every active notification of a source (a plugin disabled or removed); how many. */
-  withdrawAll(source: string): number {
-    const active = this.notes.filter((x) => x.source === source && x.state === "active");
-    for (const n of active) n.state = "withdrawn";
+  /** Withdraws every active notification matching (a source's: a plugin disabled or removed; a thread's: it was removed); how many. */
+  private withdrawWhere(match: (n: Note) => boolean): number {
+    const now = new Date();
+    const active = this.notes.filter((x) => x.state === "active" && match(x));
+    for (const n of active) {
+      n.state = "withdrawn";
+      n.updatedAt = now;
+    }
     if (active.length > 0) this.changed([], []);
     return active.length;
+  }
+
+  /** WithdrawSource: every active notification of a source (a plugin disabled or removed); how many. */
+  withdrawAll(source: string): number {
+    return this.withdrawWhere((n) => n.source === source);
+  }
+
+  /** ThreadGone: every active notification naming a removed thread (an archived one keeps them); how many. */
+  threadGone(id: string): number {
+    return id === "" ? 0 : this.withdrawWhere((n) => n.threadId === id);
   }
 
   /** Store.Get: any notification by id, closed ones too. */
