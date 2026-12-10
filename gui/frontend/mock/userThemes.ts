@@ -17,13 +17,14 @@
  */
 import { createHash } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { ThemeEventSchema, ThemeSnapshotSchema, UserThemeSchema } from "../src/gen/codefoundry/v1/theme_pb";
 import { UiIntent_Notify_Level, type ThemeReport, type UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
 import { themeById, themes as curated, type ThemeBase, type ThemeFile, type ThemeScheme } from "../src/themes";
 import { parseThemeFile } from "../src/themes/slots";
 import { CommandError } from "./errors";
-import type { SkillCommand } from "./skills";
+import { type CommandEntry, verb } from "./command";
+import { goQuote } from "./invoke";
 
 export type ThemeEventInit = MessageInitShape<typeof ThemeEventSchema>;
 type SnapshotInit = MessageInitShape<typeof ThemeSnapshotSchema>;
@@ -182,8 +183,8 @@ export class MockThemes {
       /** The settings the slots are, read and written (mock/settings.ts). */
       slot: (scheme: ThemeScheme) => string;
       setSlot: (scheme: ThemeScheme, id: string) => void;
-      /** appearance.theme (theme.set-scheme). */
-      setScheme?: (scheme: string) => void;
+      /** themeSchemeNote for a scheme's slot as the settings are now (theme.delete's "now" line). */
+      slotNote?: (scheme: ThemeScheme) => string;
       /** ThreadService.ShowTheme: appends the card. */
       card?: (threadId: string, card: { theme: UserThemeInit; applied: boolean; previous: string; previousVersion: string; previousGone: boolean }) => void;
       /** Shows a toast in the window (UiIntent). */
@@ -398,42 +399,43 @@ export class MockThemes {
     return JSON.stringify({ id: t.id, name: t.name, scheme: t.scheme, from: t.from, created_by: t.createdBy, pinned: Object.keys(t.overrides ?? {}).length, path: `${DIR}/${t.id}.json`, replaced, ...(applied ? { applied } : {}) });
   }
 
-  commands(): SkillCommand[] {
-    const always = () => true;
+  commands(): CommandEntry[] {
     const thread = (c: UiContext | undefined) => (c?.activeView ? "" : (c?.activeThreadId ?? ""));
-    const cmd = (name: string, title: string, description: string, args: SkillCommand["cmd"]["args"], noPalette = true): SkillCommand["cmd"] => ({ name, title, category: "Settings", description, keybindings: [], args, ...(noPalette ? { noPalette } : {}) });
+    const userIds = () => this.sorted().map((t) => t.id);
+    // userThemeMiss: a curated theme says so; anything else is not one of the user's.
+    const userThemeMiss = (v: string) => {
+      const c = curated.find((t) => t.id === v);
+      return c ? `${c.name} (${goQuote(v)}) is a curated theme; copy it first (theme duplicate ${v})` : `no theme ${goQuote(v)} among yours (theme list marks them)`;
+    };
     const allIds = () => [...this.sorted().map((t) => t.id), ...curated.map((t) => t.id)];
     return [
-      {
-        cmd: cmd("theme.show", "Show Theme File", "Print a theme's file as JSON (a curated theme or one of yours): the format theme save reads.", [
-          { name: "theme", type: ArgType.ENUM, required: true, description: "A theme id (theme list prints them)", enumValues: allIds() },
-        ]),
-        when: always,
+      verb("theme.show", {
+        enums: { theme: { values: allIds, miss: (v) => `no theme ${goQuote(v)} (theme list prints the ids)` } },
         run: (_c, a) => {
           const { file, user } = this.find(a.theme ?? "");
           const json = user ? fileJson(file as MockUserTheme) : { id: file.id, name: file.name, scheme: file.scheme, ...(file.pair ? { pair: file.pair } : {}), source: file.source, base: file.base, ...(file.overrides ? { overrides: file.overrides } : {}) };
           return Promise.resolve({ message: JSON.stringify(json, null, 2), resultJson: JSON.stringify(json) });
         },
-      },
-      {
-        cmd: cmd("theme.save", "Save Theme File", "Validate a theme file and save it as one of your themes. --apply also makes it the dark or light theme, per its scheme.", [
-          { name: "file", type: ArgType.PATH, required: false, description: "The theme file (JSON) to read" },
-          { name: "data", type: ArgType.STRING, required: false, description: "The theme file itself, its JSON (@<path>: read from that file, -: stdin); instead of --file" },
-          { name: "apply", type: ArgType.BOOL, required: false, description: "Also set it as the dark or light theme, per its scheme" },
-          { name: "replace", type: ArgType.BOOL, required: false, description: "From a thread: replace a theme with this id that the thread did not make" },
-        ]),
-        when: always,
+      }),
+      verb("theme.save", {
         run: async (c, a) => {
-          if (!a.data) throw new CommandError("invalid", "the mock reads --data only");
-          const t = parse(a.data);
+          // themeInput: --file or --data, exactly one. The mock has no files to read, so a --file is one that is not there.
+          if (a.file && a.data) throw new CommandError("invalid", "give --file or --data, not both");
+          if (!a.file && !a.data) throw new CommandError("invalid", "give the theme file: --file <path>, or --data - to read it from stdin");
+          if (a.file) throw new CommandError("invalid", `stat ${a.file}: no such file or directory`);
+          const t = parse(a.data ?? "");
           const by = thread(c);
           const before = this.deps.slot(t.scheme);
           const was = this.user.find((u) => u.id === t.id);
           if (was && by && was.createdBy !== by && a.replace !== "true") {
-            throw new CommandError("invalid", `${was.name} (${was.id}) is a theme this thread did not make; save under another id, or pass --replace once the user asked to change that theme`);
+            const maker = was.createdBy ? `made by thread ${was.createdBy}` : "one the user made";
+            throw new CommandError(
+              "invalid",
+              `${was.name} (${was.id}) is a theme this thread did not make (${maker}): save under another id, or pass --replace once the user asked to change that theme (the version it replaces is kept for Undo)`,
+            );
           }
           if (was && was.scheme !== t.scheme && this.deps.slot(was.scheme) === was.id) {
-            throw new CommandError("invalid", `${was.id} is your ${was.scheme} theme; a ${t.scheme} theme needs another id`);
+            throw new CommandError("invalid", `${was.id} is your ${was.scheme} theme; a ${t.scheme} theme needs another id (or first put the ${was.scheme} slot on another theme: theme set-${was.scheme} <id>)`);
           }
           if (by) t.createdBy = was ? was.createdBy : by;
           const { replaced, previousVersion } = this.save(t);
@@ -448,13 +450,9 @@ export class MockThemes {
           const lines = [...this.lines(t, replaced, await this.contrastLines(c, t)), ...after];
           return { message: lines.join("\n"), resultJson: this.savedJson(t, replaced, applied) };
         },
-      },
-      {
-        cmd: cmd("theme.duplicate", "Duplicate Theme", "Copy a theme (curated or yours) into your themes under a new id (<id>-copy, then -2, ...), recording the theme it came from.", [
-          { name: "theme", type: ArgType.ENUM, required: true, description: "The theme to copy (theme list prints the ids)", enumValues: allIds() },
-          { name: "name", type: ArgType.STRING, required: false, description: 'The copy\'s name (default: "<name> copy")' },
-        ], false),
-        when: always,
+      }),
+      verb("theme.duplicate", {
+        enums: { theme: { values: allIds, miss: (v) => `no theme ${goQuote(v)} (theme list prints the ids)` } },
         run: async (c, a) => {
           const { file } = this.find(a.theme ?? "");
           const taken = (id: string) => this.user.some((u) => u.id === id) || curated.some((t) => t.id === id);
@@ -476,13 +474,9 @@ export class MockThemes {
           this.save(t);
           return { message: this.lines(t, false, await this.contrastLines(c, t)).join("\n"), resultJson: this.savedJson(t, false) };
         },
-      },
-      {
-        cmd: cmd("theme.restore", "Restore Theme Colors", "Put back an earlier version of one of your themes: each save keeps the version it replaces (the last 10).", [
-          { name: "theme", type: ArgType.ENUM, required: true, description: "One of your themes' ids", enumValues: this.sorted().map((t) => t.id) },
-          { name: "version", type: ArgType.STRING, required: true, description: "The version to put back (a theme card's previous_version)" },
-        ]),
-        when: always,
+      }),
+      verb("theme.restore", {
+        enums: { theme: { values: userIds, miss: (v) => userThemeMiss(v) } },
         run: async (c, a) => {
           const kept = (this.history.get(a.theme ?? "") ?? []).find((h) => versionOf(h) === a.version);
           if (!kept) throw new CommandError("notfound", `the version of "${a.theme ?? ""}" from before is no longer kept (only the last 10 are)`);
@@ -491,22 +485,9 @@ export class MockThemes {
           lines[0] = `restored ${kept.name} (${kept.id}) to an earlier version`;
           return { message: lines.join("\n"), resultJson: this.savedJson(kept, replaced) };
         },
-      },
-      {
-        cmd: cmd("theme.set-scheme", "Set Color Scheme", "Choose whether the app is dark, light, or follows the Mac (system): the appearance.theme setting.", [
-          { name: "scheme", type: ArgType.ENUM, required: true, description: "system (follow the Mac), dark or light", enumValues: ["system", "dark", "light"] },
-        ], false),
-        when: always,
-        run: (_c, a) => {
-          this.deps.setScheme?.(a.scheme ?? "system");
-          return Promise.resolve({ message: `scheme = ${a.scheme ?? ""} (appearance.theme)`, resultJson: JSON.stringify({ key: "appearance.theme", scheme: a.scheme }) });
-        },
-      },
-      {
-        cmd: cmd("theme.check", "Check Theme Contrast", "Print the app's contrast check of one of your themes: each pair of colors that falls short and each pin whose rule the base has moved.", [
-          { name: "theme", type: ArgType.ENUM, required: true, description: "One of your themes' ids (theme list marks them)", enumValues: this.sorted().map((t) => t.id) },
-        ]),
-        when: always,
+      }),
+      verb("theme.check", {
+        enums: { theme: { values: userIds } },
         run: async (_c, a) => {
           const t = this.user.find((u) => u.id === a.theme);
           if (!t) throw new CommandError("invalid", `argument "theme": "${a.theme ?? ""}" is not one of your themes`);
@@ -514,44 +495,40 @@ export class MockThemes {
           const message = [`${t.name} (${t.id}), a ${t.scheme} theme`, ...reportLines(t.id, r, true)].join("\n");
           return { message, resultJson: JSON.stringify({ id: t.id, version: versionOf(t), checked: !!r, ...(r ? { issues: r.issues, stale: r.stale } : { reason: "the app has not reported on this version yet" }) }) };
         },
-      },
-      {
-        cmd: {
-          ...cmd("theme.delete", "Delete Theme", "Delete one of your themes (its file in the themes directory). A slot that used it shows the theme it was copied from, else the default. --file removes a file that did not load.", [
-            { name: "theme", type: ArgType.STRING, required: false, description: "One of your themes' ids (theme list marks them)" },
-            { name: "file", type: ArgType.STRING, required: false, description: "A file in the themes directory that did not load, by its name" },
-          ], false),
-          confirm: (_c, a) => {
-            const issue = this.issueOf(a);
-            if (issue) return `Delete the file ${issue.file} from the themes directory? It did not load: ${issue.message}.`;
-            const t = this.user.find((u) => u.id === a.theme);
-            if (!t) return `Delete the theme ${a.theme ?? ""}? Its file in the themes directory is removed.`;
-            let msg = `Delete the theme ${t.name}? Its file in the themes directory is removed.`;
-            if (this.deps.slot(t.scheme) === t.id) msg += ` It is your ${t.scheme} theme; the ${t.scheme} theme becomes ${this.fallbackOf(t).name}.`;
-            return msg;
-          },
-          confirmLabel: "Delete",
+      }),
+      verb("theme.delete", {
+        // DynamicConfirm and ConfirmIf: only a theme or a file that did not load asks.
+        confirmIf: (_c, a) => this.issueOf(a) !== undefined || this.user.some((u) => u.id === a.theme),
+        confirm: (_c, a) => {
+          const issue = this.issueOf(a);
+          if (issue) return `Delete the file ${issue.file} from the themes directory? It did not load: ${issue.message}.`;
+          const t = this.user.find((u) => u.id === a.theme);
+          if (!t) return `Delete the theme ${a.theme ?? ""}? Its file in the themes directory is removed.`;
+          let msg = `Delete the theme ${t.name}? Its file in the themes directory is removed.`;
+          if (this.deps.slot(t.scheme) === t.id) msg += ` It is your ${t.scheme} theme; the ${t.scheme} theme becomes ${this.fallbackOf(t).name}.`;
+          return msg;
         },
-        when: always,
         run: (_c, a) => {
+          if (a.theme && a.file) throw new CommandError("invalid", "give a theme id or --file, not both");
+          if (!a.theme && !a.file) throw new CommandError("invalid", "give one of your themes' ids, or --file <name> for a file that did not load");
           const issue = this.issueOf(a);
           if (issue) {
             this.issues = this.issues.filter((i) => i.file !== issue.file);
             this.changed();
             return Promise.resolve({ message: `deleted the file ${issue.file} (it did not load: ${issue.message})`, resultJson: JSON.stringify(issue) });
           }
-          if (a.file) throw new CommandError("invalid", `no file "${a.file}" among those that did not load (theme list names them)`);
+          if (a.file) throw new CommandError("invalid", `no file ${goQuote(a.file)} among those that did not load (theme list names them)`);
           const id = a.theme ?? "";
-          if (curated.some((t) => t.id === id)) throw new CommandError("invalid", `"${id}" is a curated theme; only your own themes can be deleted`);
+          if (curated.some((t) => t.id === id)) throw new CommandError("invalid", `${goQuote(id)} is a curated theme; only your own themes can be deleted`);
           const t = this.user.find((u) => u.id === id);
-          if (!t) throw new CommandError("notfound", `no such theme "${id}" among your themes`);
+          if (!t) throw new CommandError("invalid", `no theme ${goQuote(id)} among yours (theme list marks them)`);
           const lines = [`deleted ${t.name} (${t.id})`];
           const slots: Record<string, string> = {};
           if (this.deps.slot(t.scheme) === t.id) {
             const next = this.fallbackOf(t);
             this.deps.setSlot(t.scheme, next.id);
             slots[`appearance.theme_${t.scheme}`] = next.id;
-            lines.push(`now ${t.scheme} theme = ${next.name} (${next.id})`);
+            lines.push(`now ${t.scheme} theme = ${next.name} (${next.id})${this.deps.slotNote?.(t.scheme) ?? ""}`);
           }
           this.user = this.user.filter((u) => u.id !== id);
           this.gone.set(id, t.from);
@@ -559,7 +536,7 @@ export class MockThemes {
           this.changed();
           return Promise.resolve({ message: lines.join("\n"), resultJson: JSON.stringify({ id: t.id, name: t.name, scheme: t.scheme, ...(Object.keys(slots).length ? { slots } : {}) }) });
         },
-      },
+      }),
     ];
   }
 

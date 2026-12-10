@@ -211,7 +211,7 @@ export interface ThemeSet {
 }
 
 /** theme.Set.Check: why id cannot fill the scheme's slot. */
-function themeCheck(set: ThemeSet, id: string, scheme: string): Error | undefined {
+export function themeCheck(set: ThemeSet, id: string, scheme: string): Error | undefined {
   const t = set.themes.find((x) => x.id === id);
   const ids = set.themes.filter((x) => x.scheme === scheme).map((x) => x.id);
   if (!t) {

@@ -33,6 +33,7 @@ import { Hub } from "./hub";
 import { contextWindow, MockSettings, MODEL_VALUES } from "./settings";
 import { MockBackdrops } from "./backdrops";
 import { themesFor } from "../src/themes";
+import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
 import { pageUsage, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
@@ -933,7 +934,8 @@ export class World {
     setEnabled: (on) => {
       this.settings.update({ "dictation.enabled": on ? "true" : "false" });
     },
-    emit: (name) => this.emit({ intent: { case: "showView", value: { name } } }),
+    setting: (key) => this.settings.value(key),
+    emit: (name, params) => this.emit({ intent: { case: "showView", value: { name, params } } }),
   });
   /**
    * Ember's status and task board (mock/ember.ts; EmberService). Enabled is ember.enabled;
@@ -945,7 +947,7 @@ export class World {
     residentId: () => (this.threads.has(EMBER_THREAD) ? EMBER_THREAD : ""),
     thread: (id) => {
       const s = this.threads.get(id);
-      return s && { name: s.name, state: s.state, status: s.status, statusReason: s.statusReason, createdAt: s.createdAt, lastActivityAt: s.lastActivityAt, archived: s.archivedAt !== null };
+      return s && { name: s.name, state: s.state, status: s.status, statusReason: s.statusReason, createdAt: s.createdAt, lastActivityAt: s.lastActivityAt, archived: s.archivedAt !== null, saved: s.savedAt !== null, setup: s.setup ?? undefined };
     },
     children: (id) =>
       [...this.threads.values()]
@@ -1082,7 +1084,7 @@ export class World {
     },
     slot: (scheme) => this.settings.values()[`appearance.theme_${scheme}`] ?? "",
     setSlot: (scheme, id) => this.settings.update({ [`appearance.theme_${scheme}`]: id }),
-    setScheme: (scheme) => this.settings.update({ "appearance.theme": scheme }),
+    slotNote: (scheme) => themeSchemeNote(this.settings.value("appearance.theme"), themeShowing(this.settings.value("appearance.theme")), scheme),
     card: (threadId, card) => {
       this.logs.showTheme(threadId, card);
     },
@@ -4166,7 +4168,7 @@ export class World {
    * home directory. Refuses any arg that places it, a project or worktree from the caller's
    * context included.
    */
-  private async newHomeThread(ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> {
+  async newHomeThread(ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> {
     for (const name of ["project", "worktree", "workspace", "projects", "new-worktree", "base"]) {
       if (args[name]) throw new CommandError("invalid", `no-project starts a thread without a project; it does not take ${name}`);
     }
@@ -6289,21 +6291,6 @@ export class World {
             .join("\n\n");
         },
       },
-      ...(["dark", "light"] as const).map((scheme) => ({
-        cmd: {
-          name: `theme.set-${scheme}`,
-          title: `Set ${scheme === "dark" ? "Dark" : "Light"} Theme`,
-          category: "Settings",
-          description: `Choose the theme used when the scheme is ${scheme}.`,
-          keybindings: [],
-          args: [{ name: "theme", type: ArgType.ENUM, required: true, description: `A ${scheme} theme id`, enumValues: [...this.themes.choices(scheme).map((t) => t.id), ...themesFor(scheme).map((t) => t.id)] }],
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          this.settings.update({ [`appearance.theme_${scheme}`]: args.theme ?? "" });
-          return `${scheme} theme = ${args.theme ?? ""}`;
-        },
-      })),
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
       {
         cmd: {
@@ -6318,33 +6305,6 @@ export class World {
         run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
           const name = args.slot ? `themes.${args.slot}` : "themes";
           return `delivered=${String(this.emit({ intent: { case: "showView", value: { name } } }))}`;
-        },
-      },
-      // Like internal/command/commands_theme_ask.go: a no-project thread that makes the theme described.
-      {
-        cmd: {
-          name: "theme.ask",
-          title: "Ask the Model for a Theme…",
-          category: "Settings",
-          description: "Start a thread that makes the color theme you describe: the model saves and applies it, and the thread shows it as a card with Undo and Edit.",
-          keybindings: [],
-          args: [
-            { name: "description", type: ArgType.STRING, required: false, positional: true, description: "The theme, in your words" },
-            { name: "pair", type: ArgType.ENUM, required: false, description: "One of your themes: ask for its pair of the other scheme", enumValues: [...this.themes.choices("dark"), ...this.themes.choices("light")].map((t) => t.id) },
-          ],
-        },
-        when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
-          // The first message is the user's words; the daemon puts the context (where they
-          // asked, the slots, what to do) in the thread's system prompt, which the mock has not.
-          let ask = (args.description ?? "").trim();
-          if (args.pair) {
-            const t = this.themes.userTheme(args.pair);
-            if (!t) throw new CommandError("invalid", `argument "pair": ${JSON.stringify(args.pair)} is not one of your themes`);
-            ask = `Make a ${t.scheme === "dark" ? "light" : "dark"} pair for my theme ${t.name}.\n\n${ask}`.trim();
-          }
-          if (!ask) throw new CommandError("invalid", 'argument "description": describe the theme (or give --pair)');
-          return this.newHomeThread(undefined, { prompt: ask, permission: "auto" });
         },
       },
       // Like internal/command/commands_theme_edit.go: the Themes page editing one of the user's themes.

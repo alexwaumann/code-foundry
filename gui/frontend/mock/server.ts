@@ -901,9 +901,7 @@ function routes(router: ConnectRouter): void {
     forget: (req) => (world.searches.forget(req.id), {}),
     clear: () => ({ removed: world.searches.clear() }),
     promote: (req) => guard(() => ({ threadId: world.searches.promote(req.id) })),
-    report: () => {
-      throw new ConnectError("the mock's agent search reports its own hits", Code.Unimplemented);
-    },
+    report: (req) => guard(() => world.searches.report(req.searchId, req.threadId, req.item, req.quote, req.why)),
   }));
 
   // The window shell's layout (mock/layout.ts): Go's mechanical ops, simplified thread ops.

@@ -145,7 +145,7 @@ export class MockSettings {
   }
 
   /** theme.Set: the curated themes and the user's. */
-  private themeSet(): ThemeSet {
+  themeSet(): ThemeSet {
     const user = this.userThemes?.() ?? { themes: [], gone: new Map<string, string>() };
     return {
       themes: [...user.themes.map((t) => ({ ...t, user: true })), ...CURATED_THEMES],
@@ -181,7 +181,7 @@ export class MockSettings {
       title: c.title.startsWith(`${c.category}: `) ? c.title.slice(c.category.length + 2) : c.title,
       description: c.description, defaultValue: c.keybindings[0] ? (tryNormalizeChord(c.keybindings[0]) ?? "") : "", placeholder: c.name,
     }));
-    return [...this.staticFieldsFor(this.themeSet()).map((f) => ({ ...f }) as FieldInit), ...kb];
+    return [...this.staticFieldsFor(this.themeSet()).map((f): FieldInit => ({ ...f })), ...kb];
   }
 
   /** staticPages with one keybindings section per category that has a bindable command. */
@@ -276,7 +276,7 @@ export class MockSettings {
         bad.push({ key: k, message: "unknown setting" });
         continue;
       }
-      if (v === "") delete next[k];
+      if (v === "") Reflect.deleteProperty(next, k);
       else next[k] = v;
     }
     const before = this.snapshot();
@@ -315,7 +315,7 @@ export class MockSettings {
       this.loadError = "";
       const next = { ...this.raw };
       for (const [k, v] of Object.entries(values)) {
-        if (v === "") delete next[k];
+        if (v === "") Reflect.deleteProperty(next, k);
         else next[k] = v;
       }
       this.raw = next;
@@ -421,7 +421,7 @@ function resolveKeybindings(raw: Record<string, string>, cmds: BindInfo[]): { ov
       }
     }
     if (drop.length === 0) break;
-    for (const n of drop) delete over[n];
+    for (const n of drop) Reflect.deleteProperty(over, n);
   }
   const values: Record<string, string> = {};
   const yielded: string[] = [];

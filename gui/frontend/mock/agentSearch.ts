@@ -19,11 +19,13 @@
  */
 import { create, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import {
   AgentSearchStepKind,
+  ClearSearchesResponseSchema,
   SearchMode,
   ListRecentSearchesResponseSchema,
+  PromoteSearchResponseSchema,
+  ReportSearchHitResponseSchema,
   SearchEntrySchema,
   SearchStatus,
   type AgentSearchHitSchema,
@@ -33,9 +35,12 @@ import {
 } from "../src/gen/codefoundry/v1/search_pb";
 import type { ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { SearchSpeaker } from "../src/gen/codefoundry/v1/thread_search_pb";
+import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
+import { withHeartbeat } from "./heartbeat";
 import { Hub } from "./hub";
+import { goQuote } from "./invoke";
 
 type EntryInit = MessageInitShape<typeof SearchEntrySchema>;
 export type ActivityInit = MessageInitShape<typeof SearchActivitySchema>;
@@ -43,8 +48,19 @@ type HitInit = MessageInitShape<typeof AgentSearchHitSchema>;
 type StepInit = MessageInitShape<typeof AgentSearchStepSchema>;
 type WatchEventInit = MessageInitShape<typeof SearchWatchEventSchema>;
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
+type ReportInit = MessageInitShape<typeof ReportSearchHitResponseSchema>;
 
 const MAX_ENTRIES = 50;
+/** search.MaxHits: how many hits a run may report. */
+const MAX_HITS = 8;
+/** search.MaxQuestionRunes: a question's (and a Find query's) cap. */
+const MAX_QUESTION_RUNES = 2000;
+/** search.MaxWhyRunes: a hit's why is clipped to it. */
+const MAX_WHY_RUNES = 300;
+/** thread.MinQuoteRunes, MaxQuoteRunes and MaxQuoteInputRunes (search_quote.go). */
+const MIN_QUOTE_RUNES = 12;
+const MAX_QUOTE_RUNES = 300;
+const MAX_QUOTE_INPUT_RUNES = 3000;
 const MODEL = "claude-sonnet-5-5[1m]";
 
 interface Hit {
@@ -57,6 +73,7 @@ interface Hit {
   quote: string;
   why: string;
   opened: boolean;
+  reportedAt: Date | null;
 }
 
 interface Step {
@@ -92,6 +109,9 @@ interface Entry {
   /** The run's pending steps (a stop clears them). */
   timers: ReturnType<typeof setTimeout>[];
   events: Hub<WatchEventInit | "gone">;
+  /** Resolves when the run is no longer running (it ended, or the entry went): the daemon's run.done. */
+  ended: Promise<void>;
+  end: () => void;
 }
 
 /** A message the scripted run reports when its thread is in the world and its text has the quote. */
@@ -177,9 +197,134 @@ function rendered(md: string): string {
   return md.replace(/\*\*|`|\[([^\]]*)\]\([^)]*\)/g, (_m, text: string | undefined) => text ?? "").replace(/\s+/g, " ");
 }
 
+const runes = (t: string) => Array.from(t).length;
+const fields = (t: string) => t.split(/\s+/).filter(Boolean).join(" ");
+
+/** search's clip: at most n characters, the cut marked with an ellipsis. */
+function clip(t: string, n: number): string {
+  const r = Array.from(t);
+  return r.length <= n ? t : `${r.slice(0, n - 1).join("")}…`;
+}
+
+/** cleanQuote: white space runs one space, and the quote marks and ellipses a model writes around an excerpt off its ends. */
+function cleanQuote(t: string): string {
+  const marks = "\"'“”‘’«»`";
+  let q = fields(t);
+  for (let prev = ""; prev !== q; ) {
+    prev = q;
+    q = q.trim();
+    if (q.endsWith("...")) q = q.slice(0, -3);
+    if (q.startsWith("...")) q = q.slice(3);
+    if (q.endsWith("…")) q = q.slice(0, -1);
+    if (q.startsWith("…")) q = q.slice(1);
+    const r = Array.from(q);
+    if (r.length >= 2 && marks.includes(r[0] ?? "") && marks.includes(r.at(-1) ?? "")) q = r.slice(1, -1).join("");
+  }
+  return q;
+}
+
+/** quoteHead: a message's start for a refusal. */
+function quoteHead(t: string): string {
+  const r = Array.from(t);
+  return r.length > 200 ? `${r.slice(0, 200).join("")}…` : t;
+}
+
+/** trimQuote: at most 300 characters, cut at the last space past the minimum. */
+function trimQuote(t: string): { quote: string; trimmed: boolean } {
+  const r = Array.from(t);
+  if (r.length <= MAX_QUOTE_RUNES) return { quote: t, trimmed: false };
+  let cut = MAX_QUOTE_RUNES;
+  for (let i = MAX_QUOTE_RUNES; i >= MIN_QUOTE_RUNES; i--) {
+    if (r[i] === " ") {
+      cut = i;
+      break;
+    }
+  }
+  return { quote: r.slice(0, cut).join("").trimEnd(), trimmed: true };
+}
+
+/** kindWords: an item that is not a message, named for a refusal. */
+function kindWords(it: ItemInit): string {
+  const c = it.payload?.case;
+  if (c === undefined) return "item";
+  if (c === "userMessage") return "wake (a note, not the user's words)";
+  if (c === "assistantText") return "API error";
+  return c.replace(/[A-Z]/g, (m) => ` ${m.toLowerCase()}`);
+}
+
+/** Go's time.Duration.String of whole seconds ("0s", "21s", "1m5s", "1h0m0s"). */
+function goSeconds(sec: number): string {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const x = sec % 60;
+  if (h > 0) return `${String(h)}h${String(m)}m${String(x)}s`;
+  if (m > 0) return `${String(m)}m${String(x)}s`;
+  return `${String(x)}s`;
+}
+
+/** command's age: "now", "12s", "5m", "3h" (under 48 hours), "4d". */
+function age(t: Date | null, now: Date): string {
+  if (!t || t.getTime() <= 0) return "-";
+  const d = now.getTime() - t.getTime();
+  if (d < 1000) return "now";
+  if (d < 60_000) return `${String(Math.floor(d / 1000))}s`;
+  if (d < 3_600_000) return `${String(Math.floor(d / 60_000))}m`;
+  if (d < 48 * 3_600_000) return `${String(Math.floor(d / 3_600_000))}h`;
+  return `${String(Math.floor(d / 86_400_000))}d`;
+}
+
+const plural = (n: number, word: string) => (n === 1 ? `1 ${word}` : `${String(n)} ${word}s`);
+const searchesWord = (n: number) => (n === 1 ? "1 search" : `${String(n)} searches`);
+const STATUS_WORDS: Partial<Record<SearchStatus, string>> = {
+  [SearchStatus.RUNNING]: "running",
+  [SearchStatus.DONE]: "done",
+  [SearchStatus.FAILED]: "failed",
+  [SearchStatus.STOPPED]: "stopped",
+};
+const tsDate = (t: EntryInit["createdAt"]) => (t ? new Date(Number(t.seconds ?? 0) * 1000 + Math.floor((t.nanos ?? 0) / 1e6)) : null);
+
+/** FormatSearchHit: `[n] <thread> #N (<id>): "<quote>" — <why>`. */
+function formatHit(h: HitInit): string {
+  return `[${String(h.n ?? 0)}] ${h.threadName || "(unnamed)"} #${String(h.ordinal ?? 0)} (${h.threadId ?? ""}): ${goQuote(h.quote ?? "")} — ${h.why ?? ""}`;
+}
+
+/** FormatSearchEntry: an agent search's summary line, hits and answer; a Find entry's one line. */
+export function formatSearchEntry(e: EntryInit, now = new Date()): string {
+  if (e.mode === SearchMode.FIND) return `${e.id ?? ""}  find  ${age(tsDate(e.createdAt), now)}  ${e.query ?? ""}`;
+  const hits = e.hits ?? [];
+  let b = `${e.id ?? ""}  ${STATUS_WORDS[e.status ?? SearchStatus.UNSPECIFIED] ?? ""}`;
+  const ms = Number(e.durationMs ?? 0);
+  if (ms > 0) b += ` in ${goSeconds(Math.round(ms / 1000))}`;
+  b += ` · ${searchesWord(e.searches ?? 0)}, read ${plural(e.threadsRead ?? 0, "thread")}`;
+  if ((e.costUsd ?? 0) > 0) b += ` · $${(e.costUsd ?? 0).toFixed(4)}`;
+  if (e.error) b += ` · ${e.error}`;
+  b += "\n";
+  for (const h of hits) b += `${formatHit(h)}\n`;
+  if (hits.length === 0 && e.status !== SearchStatus.RUNNING) b += "no verified hits\n";
+  if (e.answer) b += `\n${e.answer}\n`;
+  if (e.promotedThreadId) b += `\ncontinued as thread ${e.promotedThreadId}`;
+  else if (e.status !== SearchStatus.RUNNING && e.claudeSessionId) b += `\nContinue it as a thread: code-foundry search promote ${e.id ?? ""}`;
+  return b.replace(/\n+$/, "");
+}
+
+/** FormatSearchHistory: search.recent's lines. */
+function formatHistory(list: EntryInit[], now = new Date()): string {
+  if (list.length === 0) return "no searches";
+  const pad = (t: string) => t + " ".repeat(Math.max(0, 8 - runes(t)));
+  return list
+    .map((e) => {
+      const at = pad(age(tsDate(e.createdAt), now));
+      if (e.mode === SearchMode.FIND) return `${e.id ?? ""}  find    ${at}  ${e.query ?? ""}${(e.findHits ?? 0) > 0 ? ` (${plural(e.findHits ?? 0, "hit")})` : ""}`;
+      const status = `${STATUS_WORDS[e.status ?? SearchStatus.UNSPECIFIED] ?? ""}${e.unseen ? "*" : ""}`;
+      return `${e.id ?? ""}  agent   ${at}  ${e.query ?? ""} (${status}, ${plural(e.hits?.length ?? 0, "hit")})`;
+    })
+    .join("\n");
+}
+
 export class MockSearches {
   private entries = new Map<string, Entry>();
-  private readonly recent = new Hub<void>();
+  /** A change to the history (true: Hub's queue reads undefined as empty, so a Hub<void> never delivers). */
+  private readonly recent = new Hub<true>();
   private seq = 0;
   private lastActivity = "";
   private stepMs = 350;
@@ -204,7 +349,14 @@ export class MockSearches {
 
   private newEntry(mode: SearchMode, query: string, createdAt = new Date()): Entry {
     this.seq++;
+    let end: () => void = () => undefined;
+    const ended = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    if (mode !== SearchMode.AGENT) end();
     return {
+      ended,
+      end,
       id: `q-${this.seq.toString(16).padStart(12, "0")}`,
       mode,
       query,
@@ -241,6 +393,7 @@ export class MockSearches {
       quote: h.quote,
       why: h.why,
       opened: h.opened,
+      ...(h.reportedAt ? { reportedAt: timestampFromDate(h.reportedAt) } : {}),
     };
   }
 
@@ -287,7 +440,7 @@ export class MockSearches {
 
   private get(id: string): Entry {
     const e = this.entries.get(id);
-    if (!e) throw new CommandError("notfound", `no search ${id}`);
+    if (!e) throw new CommandError("notfound", `search not found: ${id}`);
     return e;
   }
 
@@ -307,6 +460,7 @@ export class MockSearches {
     this.cancel(e);
     this.entries.delete(e.id);
     e.events.publish("gone");
+    e.end();
   }
 
   private cancel(e: Entry): void {
@@ -316,7 +470,7 @@ export class MockSearches {
 
   /** The history changed: the list to WatchRecent, and the activity when it moved (the daemon's Activity). */
   private listChanged(): void {
-    this.recent.publish();
+    this.recent.publish(true);
     const a = this.activity();
     const key = JSON.stringify(a);
     if (key === this.lastActivity) return;
@@ -347,7 +501,9 @@ export class MockSearches {
 
   startAgent(question: string): EntryInit {
     const q = question.trim();
-    if (q === "") throw new CommandError("invalid", "a question is required");
+    if (q === "") throw new CommandError("invalid", "invalid argument: a question is required");
+    if (q.includes("\0")) throw new CommandError("invalid", "invalid argument: the question has a NUL byte");
+    if (runes(q) > MAX_QUESTION_RUNES) throw new CommandError("invalid", `invalid argument: the question is ${String(runes(q))} characters; at most ${String(MAX_QUESTION_RUNES)}`);
     this.calls.push(`start ${q}`);
     const e = this.newEntry(SearchMode.AGENT, q);
     this.add(e);
@@ -367,7 +523,7 @@ export class MockSearches {
         const x = itemText(it);
         if (!x || !rendered(x.text).includes(c.quote)) continue;
         found.push({
-          n: found.length + 1,
+          n: 0,
           threadId: c.threadId,
           itemId: it.id ?? "",
           ordinal: Number(it.ordinal ?? 0),
@@ -376,6 +532,7 @@ export class MockSearches {
           quote: c.quote,
           why: c.why,
           opened: false,
+          reportedAt: null,
         });
         break;
       }
@@ -414,18 +571,22 @@ export class MockSearches {
     }
     for (const h of found) {
       plan.push(() => {
+        // Numbered as it arrives: a hit search.report added comes before it.
+        if (e.hits.length >= MAX_HITS || e.hits.some((x) => x.itemId === h.itemId)) return;
+        h.n = e.hits.length + 1;
+        h.reportedAt = new Date();
         e.hits.push(h);
         this.changed(e, { case: "hit", value: this.hitMsg(h) });
       });
     }
     plan.push(() => {
       if (this.fail) return;
-      const refs = found.map((h) => `[${String(h.n)}]`);
+      const refs = found.filter((h) => h.n > 0).map((h) => `[${String(h.n)}]`);
       e.answer =
         found.length === 0
           ? "None of your threads talk about it."
           : long
-            ? longAnswer(found.length)
+            ? longAnswer(refs.length)
             : `The fingerprint now includes the head SHA, so a force-push refreshes the badge ${refs[0] ?? ""}.${refs[1] ? ` You reported the stale badge first ${refs[1]}.` : ""}${refs.length > 2 ? ` Related: ${refs.slice(2).join("")}.` : ""}`;
       this.changed(e, { case: "answer", value: { text: e.answer } });
     });
@@ -446,15 +607,20 @@ export class MockSearches {
     e.costUsd = status === SearchStatus.STOPPED && e.hits.length === 0 ? 0 : 0.02;
     // Unseen only when it ended on its own: the user who stopped it saw it.
     e.unseen = status !== SearchStatus.STOPPED;
+    e.end();
     this.changed(e, {
       case: "status",
       value: { status, error, finishedAt: timestampFromDate(e.finishedAt), costUsd: e.costUsd, durationMs: BigInt(e.durationMs), unseen: e.unseen },
     });
   }
 
-  /** Watch: the snapshot, then the run's events; the end after its status (NOT_FOUND once forgotten). */
-  async *watch(id: string, signal: AbortSignal): AsyncGenerator<WatchEventInit> {
+  /** Watch: the snapshot, then the run's events and a heartbeat after 5 s of silence; the end after its status (NOT_FOUND once forgotten). */
+  watch(id: string, signal: AbortSignal): AsyncGenerator<WatchEventInit> {
     const e = this.get(id);
+    return withHeartbeat(this.watchEntry(e, signal), () => ({ event: { case: "heartbeat", value: {} } }), signal);
+  }
+
+  private async *watchEntry(e: Entry, signal: AbortSignal): AsyncGenerator<WatchEventInit> {
     const snapshot: WatchEventInit = { version: BigInt(e.version), event: { case: "snapshot", value: this.entryMsg(e) } };
     if (e.status !== SearchStatus.RUNNING) {
       yield snapshot;
@@ -466,30 +632,41 @@ export class MockSearches {
     yield snapshot;
     for (let r = await first; !r.done; r = await sub.next()) {
       const ev = r.value;
-      if (ev === "gone") throw new CommandError("notfound", `no search ${id}`);
+      if (ev === "gone") throw new CommandError("notfound", "the search was forgotten");
       yield ev;
       if (ev.event?.case === "status") return;
     }
   }
 
-  async *watchRecent(signal: AbortSignal): AsyncGenerator<{ entries: EntryInit[] }> {
+  /** WatchRecent: the history now, after every change, and a heartbeat after 5 s of silence. */
+  watchRecent(signal: AbortSignal): AsyncGenerator<{ entries?: EntryInit[]; heartbeat?: object }> {
+    return withHeartbeat<{ entries?: EntryInit[]; heartbeat?: object }>(this.recentLists(signal), () => ({ heartbeat: {} }), signal);
+  }
+
+  private async *recentLists(signal: AbortSignal): AsyncGenerator<{ entries: EntryInit[] }> {
     const sub = this.recent.subscribe(signal);
     const first = sub.next();
     yield { entries: this.list() };
     for (let r = await first; !r.done; r = await sub.next()) yield { entries: this.list() };
   }
 
+  /** The store's Wait: search id once it is no longer running (search.agent's answer). */
+  async wait(id: string): Promise<EntryInit> {
+    await this.get(id).ended;
+    return this.getMsg(id);
+  }
+
   stop(id: string): EntryInit {
     const e = this.get(id);
     this.calls.push(`stop ${id}`);
-    if (e.status === SearchStatus.RUNNING) this.finish(e, SearchStatus.STOPPED, "stopped");
+    if (e.status === SearchStatus.RUNNING) this.finish(e, SearchStatus.STOPPED, "");
     return this.entryMsg(e);
   }
 
   openHit(id: string, n: number): EntryInit {
     const e = this.get(id);
     const h = e.hits.find((x) => x.n === n);
-    if (!h) throw new CommandError("notfound", `search ${id} has no hit ${String(n)}`);
+    if (!h) throw new CommandError("notfound", `search not found: search ${id} has no hit ${String(n)}`);
     this.calls.push(`open-hit ${id} ${String(n)}`);
     if (!h.opened) {
       h.opened = true;
@@ -510,7 +687,8 @@ export class MockSearches {
 
   recordFind(query: string, hits: number): EntryInit {
     const q = query.trim();
-    if (q === "") throw new CommandError("invalid", "a query is required");
+    if (q === "") throw new CommandError("invalid", "invalid argument: a query is required");
+    if (q.includes("\0") || runes(q) > MAX_QUESTION_RUNES) throw new CommandError("invalid", "invalid argument: the query is too long or has a NUL");
     this.calls.push(`find ${q} ${String(hits)}`);
     for (const o of [...this.entries.values()]) if (o.mode === SearchMode.FIND && o.query === q) this.drop(o);
     const e = this.newEntry(SearchMode.FIND, q);
@@ -523,6 +701,8 @@ export class MockSearches {
     const e = this.entries.get(id);
     this.calls.push(`forget ${id}`);
     if (!e) return;
+    // A running search is stopped first (its watchers see it end), then removed.
+    if (e.status === SearchStatus.RUNNING) this.finish(e, SearchStatus.STOPPED, "");
     this.drop(e);
     this.listChanged();
   }
@@ -530,22 +710,81 @@ export class MockSearches {
   clear(): number {
     const n = this.entries.size;
     this.calls.push("clear");
-    for (const e of [...this.entries.values()]) this.drop(e);
+    for (const e of [...this.entries.values()]) {
+      if (e.status === SearchStatus.RUNNING) this.finish(e, SearchStatus.STOPPED, "");
+      this.drop(e);
+    }
     this.listChanged();
     return n;
   }
 
   promote(id: string): string {
     const e = this.get(id);
-    if (e.mode !== SearchMode.AGENT) throw new CommandError("unavailable", "only an agent search can be continued as a thread");
-    if (e.status === SearchStatus.RUNNING) throw new CommandError("unavailable", "the search is still running");
+    const promoted = e.promotedThreadId !== "" && this.deps.thread(e.promotedThreadId) !== undefined;
+    if (!promoted && e.mode !== SearchMode.AGENT) throw new CommandError("unavailable", `failed precondition: search ${id} is a Find entry; only an agent search can be promoted`);
+    if (!promoted && e.status === SearchStatus.RUNNING) throw new CommandError("unavailable", `failed precondition: search ${id} is still running`);
     this.calls.push(`promote ${id}`);
-    if (e.promotedThreadId && this.deps.thread(e.promotedThreadId)) return e.promotedThreadId;
+    if (promoted) return e.promotedThreadId;
     const cites = e.hits.map((h) => `${String(h.n)}. “${h.quote}” in ${this.deps.thread(h.threadId)?.name ?? h.threadId} (#${String(h.ordinal)})`).join("\n");
     e.promotedThreadId = this.deps.promote(e.query, `${e.query}\n\n${cites}\n\nYour answer:\n\n${e.answer}`);
     e.unseen = false;
     this.changed(e);
     return e.promotedThreadId;
+  }
+
+  /**
+   * Report (search.report, the run's own verb): a hit whose quote occurs in that message, the
+   * store's and thread.VerifyQuote's refusals with their words.
+   */
+  report(searchId: string, threadId: string, item: string, quote: string, rawWhy: string): ReportInit {
+    let why = fields(rawWhy);
+    if (why === "") throw new CommandError("invalid", "invalid argument: --why is required: one short line on why the message answers the question");
+    why = clip(why, MAX_WHY_RUNES);
+    const e = this.entries.get(searchId);
+    if (!e || e.mode !== SearchMode.AGENT) throw new CommandError("notfound", `search not found: no agent search ${goQuote(searchId)}`);
+    if (e.status !== SearchStatus.RUNNING) throw new CommandError("unavailable", `failed precondition: search ${searchId} has ended`);
+    if (e.hits.length >= MAX_HITS) throw new CommandError("invalid", `invalid argument: ${String(MAX_HITS)} hits reported, the most a search keeps: write your answer now`);
+    const q = this.verifyQuote(threadId, item, quote);
+    const dup = e.hits.find((h) => h.itemId === q.itemId);
+    if (dup) throw new CommandError("invalid", `invalid argument: #${String(dup.ordinal)} of thread ${dup.threadId} is hit [${String(dup.n)}] already`);
+    const hit: Hit = { n: e.hits.length + 1, threadId, itemId: q.itemId, ordinal: q.ordinal, speaker: q.speaker, itemAt: q.itemAt, quote: q.quote, why, opened: false, reportedAt: new Date() };
+    e.hits.push(hit);
+    this.calls.push(`report ${searchId} ${threadId} ${item}`);
+    this.changed(e, { case: "hit", value: this.hitMsg(hit) });
+    return { hit: this.hitMsg(hit), left: MAX_HITS - e.hits.length, quoteTrimmed: q.trimmed };
+  }
+
+  /** thread.VerifyQuote over the world's items (refusals without their "invalid argument: " / "thread not found: "). */
+  private verifyQuote(threadId: string, ref: string, quote: string): { itemId: string; ordinal: number; speaker: SearchSpeaker; itemAt: Date | null; quote: string; trimmed: boolean } {
+    const refuse = (why: string): never => {
+      throw new CommandError("invalid", `invalid argument: ${why}`);
+    };
+    const q = cleanQuote(quote);
+    if (q === "") refuse("a quote is required: copy the words from the message that answer the question");
+    if (runes(q) > MAX_QUOTE_INPUT_RUNES) refuse(`the quote is ${String(runes(q))} characters, too long to check; quote at most ${String(MAX_QUOTE_RUNES)}, the part that answers`);
+    if (!this.deps.thread(threadId)) refuse(`no thread ${goQuote(threadId)}: use a thread id thread search printed`);
+    const r = ref.trim();
+    if (r === "") refuse("an item is required: the message's #N (or item id) as thread search or thread read printed it");
+    const digits = /^[+-]?[0-9]+$/.test(r.replace(/^#/, ""));
+    const it = this.deps.items(threadId).find((x) => (digits ? Number(x.ordinal ?? 0) === Number(r.replace(/^#/, "")) : x.id === r));
+    if (!it) return refuse(`thread ${threadId} has no message ${r}: use the #N thread search or thread read printed`);
+    const ordinal = Number(it.ordinal ?? 0);
+    if (it.parentToolUseId) {
+      refuse(`#${String(ordinal)} is a subagent's message ([subagent] in thread read), which search does not cover: quote the main thread's own message instead (no [subagent] tag), such as Claude's reply after the subagent finished`);
+    }
+    const x = itemText(it);
+    const text = x ? fields(x.text) : "";
+    if (!x || text === "") return refuse(`#${String(ordinal)} is a ${kindWords(it)}, not a message: quote a user message, Claude's reply or a question`);
+    const reads = x.speaker === SearchSpeaker.ASSISTANT ? fields(rendered(x.text)) : text;
+    if (!reads.includes(q) && !text.includes(q)) {
+      refuse(`the quote does not occur in #${String(ordinal)} of thread ${threadId}; copy it exactly from that message as it reads (white space may differ). The message begins: ${goQuote(quoteHead(reads))}`);
+    }
+    if (runes(q) < MIN_QUOTE_RUNES && q !== text) refuse(`the quote is too short to show what answers; quote at least ${String(MIN_QUOTE_RUNES)} characters (or the whole message)`);
+    if (!reads.includes(q)) {
+      refuse(`the quote's words are not what #${String(ordinal)} of thread ${threadId} shows (a link's target or markup is not shown); quote the words as they read rendered. The message reads: ${goQuote(quoteHead(reads))}`);
+    }
+    const { quote: stored, trimmed } = trimQuote(q);
+    return { itemId: it.id ?? "", ordinal, speaker: x.speaker, itemAt: it.createdAt ? new Date(Number(it.createdAt.seconds ?? 0) * 1000) : null, quote: stored, trimmed };
   }
 
   /** POST /__mock/search: the next runs' pace, failure, hit cap and long answer. */
@@ -566,7 +805,7 @@ export class MockSearches {
         for (const it of this.deps.thread(c.threadId) ? this.deps.items(c.threadId) : []) {
           const x = itemText(it);
           if (!x || !rendered(x.text).includes(c.quote)) continue;
-          e.hits.push({ n: e.hits.length + 1, threadId: c.threadId, itemId: it.id ?? "", ordinal: Number(it.ordinal ?? 0), speaker: x.speaker, itemAt: null, quote: c.quote, why: c.why, opened: false });
+          e.hits.push({ n: e.hits.length + 1, threadId: c.threadId, itemId: it.id ?? "", ordinal: Number(it.ordinal ?? 0), speaker: x.speaker, itemAt: null, quote: c.quote, why: c.why, opened: false, reportedAt: new Date(now - agoMs + 15_000) });
           break;
         }
       }
@@ -601,63 +840,66 @@ export class MockSearches {
     return { entries: this.list().map((e) => ({ id: e.id, query: e.query, status: e.status, hits: e.hits?.length ?? 0, unseen: e.unseen, findHits: e.findHits })), calls: [...this.calls] };
   }
 
-  /** search.* (internal/command commands_search.go), category Search; only search.clear in the palette. */
-  commands(): { cmd: { name: string; title: string; category: string; description: string; keybindings: string[]; noPalette?: boolean; args: { name: string; type: ArgType; required: boolean; description: string }[]; confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string; confirmLabel?: string }; when: (ctx: UiContext | undefined) => boolean; run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut> }[] {
-    const always = () => true;
-    const id = { name: "id", type: ArgType.STRING, required: true, description: "The search's id (q-…; search.recent lists them)" };
-    const out = (message: string, json: unknown): InvokeOut => ({ message, resultJson: JSON.stringify(json) });
-    const entryOut = (message: string, e: EntryInit): InvokeOut => ({ message, resultJson: toJsonString(SearchEntrySchema, create(SearchEntrySchema, e)) });
-    const cmd = (name: string, title: string, description: string, args: { name: string; type: ArgType; required: boolean; description: string }[], noPalette = true) => ({ name, title, category: "Search", description, keybindings: [], args, ...(noPalette ? { noPalette } : {}) });
+  /** search.* (internal/command commands_search.go): what each does; the declarations are the daemon's. */
+  commands(): CommandEntry[] {
+    const proto = <T extends Parameters<typeof create>[0]>(schema: T, msg: MessageInitShape<T>) => toJsonString(schema, create(schema, msg));
+    const entryOut = (e: EntryInit): InvokeOut => ({ message: formatSearchEntry(e), resultJson: proto(SearchEntrySchema, e) });
     return [
-      {
-        cmd: cmd("search.agent", "Agent Search", "Ask a question about your earlier threads in your own words.", [{ name: "question", type: ArgType.STRING, required: true, description: "The question" }]),
-        when: always,
-        run: (_c, a) => Promise.resolve(entryOut("started", this.startAgent(a.question ?? ""))),
-      },
-      { cmd: cmd("search.stop", "Stop Agent Search", "Stop a running agent search; it keeps the hits it reported.", [id]), when: always, run: (_c, a) => Promise.resolve(entryOut("stopped", this.stop(a.id ?? ""))) },
-      { cmd: cmd("search.recent", "Recent Searches", "List the search history, newest first.", []), when: always, run: () => Promise.resolve({ message: `${String(this.entries.size)} searches`, resultJson: toJsonString(ListRecentSearchesResponseSchema, create(ListRecentSearchesResponseSchema, { entries: this.list() })) }) },
-      { cmd: cmd("search.get", "Show Search", "Show one search of the history.", [id]), when: always, run: (_c, a) => Promise.resolve(entryOut("", this.getMsg(a.id ?? ""))) },
-      {
-        cmd: cmd("search.open-hit", "Mark Search Hit Opened", "Mark an agent search's hit opened.", [id, { name: "hit", type: ArgType.INT, required: true, description: "The hit's number ([n])" }]),
-        when: always,
-        run: (_c, a) => Promise.resolve(entryOut(`hit [${a.hit ?? ""}] of ${a.id ?? ""} opened`, this.openHit(a.id ?? "", Number(a.hit)))),
-      },
-      { cmd: cmd("search.seen", "Mark Search Seen", "Mark a finished agent search's result seen.", [id]), when: always, run: (_c, a) => Promise.resolve(entryOut(`${a.id ?? ""} seen`, this.markSeen(a.id ?? ""))) },
-      {
-        cmd: cmd("search.find", "Record Find Search", "Record a Find search in the history.", [
-          { name: "query", type: ArgType.STRING, required: true, description: "The query" },
-          { name: "hits", type: ArgType.INT, required: false, description: "How many results it found" },
-        ]),
-        when: always,
+      verb("search.agent", {
+        // Waits for the run's end, as the daemon's Run does (SearchDeps.Wait).
+        run: async (_c, a) => entryOut(await this.wait(this.startAgent(a.question ?? "").id ?? "")),
+      }),
+      verb("search.stop", { run: (_c, a) => Promise.resolve(entryOut(this.stop(a.id ?? ""))) }),
+      verb("search.recent", {
+        run: () => {
+          const entries = this.list();
+          return Promise.resolve({ message: formatHistory(entries), resultJson: proto(ListRecentSearchesResponseSchema, { entries }) });
+        },
+      }),
+      verb("search.get", { run: (_c, a) => Promise.resolve(entryOut(this.getMsg(a.id ?? ""))) }),
+      verb("search.open-hit", {
+        run: (_c, a) => {
+          const hit = Number(a.hit ?? 0);
+          const e = this.openHit(a.id ?? "", hit);
+          return Promise.resolve({ message: `hit [${String(hit)}] of ${a.id ?? ""} opened`, resultJson: proto(SearchEntrySchema, e) });
+        },
+      }),
+      verb("search.seen", { run: (_c, a) => Promise.resolve({ message: `${a.id ?? ""} seen`, resultJson: proto(SearchEntrySchema, this.markSeen(a.id ?? "")) }) }),
+      verb("search.find", {
         run: (_c, a) => {
           const e = this.recordFind(a.query ?? "", Number(a.hits ?? 0) || 0);
-          return Promise.resolve(entryOut(`recorded ${e.id ?? ""}`, e));
+          return Promise.resolve({ message: `recorded ${e.id ?? ""}`, resultJson: proto(SearchEntrySchema, e) });
         },
-      },
-      {
-        cmd: cmd("search.forget", "Forget Search", "Remove a search from the history.", [id]),
-        when: always,
+      }),
+      verb("search.forget", {
         run: (_c, a) => {
           this.forget(a.id ?? "");
           return `forgot ${a.id ?? ""}`;
         },
-      },
-      {
-        cmd: { ...cmd("search.clear", "Clear Search History", "Forget every search of the history.", [], false), confirm: () => "Clear the search history? Every agent search's transcript is deleted too.", confirmLabel: "Clear history" },
-        when: always,
+      }),
+      verb("search.clear", {
         run: () => {
           const n = this.clear();
-          return Promise.resolve(out(`forgot ${String(n)} searches`, { removed: n }));
+          return Promise.resolve({ message: `forgot ${searchesWord(n)}`, resultJson: proto(ClearSearchesResponseSchema, { removed: n }) });
         },
-      },
-      {
-        cmd: cmd("search.promote", "Continue Search as Thread", "Continue a finished agent search as a thread without a project.", [id]),
-        when: always,
+      }),
+      verb("search.promote", {
         run: (_c, a) => {
           const threadId = this.promote(a.id ?? "");
-          return Promise.resolve(out(`continued as thread ${threadId}`, { threadId }));
+          return Promise.resolve({ message: `continued as thread ${threadId}`, resultJson: proto(PromoteSearchResponseSchema, { threadId }) });
         },
-      },
+      }),
+      verb("search.report", {
+        run: (_c, a) => {
+          const res = this.report(a.search ?? "", a.thread ?? "", a.item ?? "", a.quote ?? "", a.why ?? "");
+          const h = res.hit ?? {};
+          const name = h.threadName ? `${goQuote(h.threadName)} (${h.threadId ?? ""})` : (h.threadId ?? "");
+          let message = `hit [${String(h.n ?? 0)}] accepted: #${String(h.ordinal ?? 0)} of ${name}`;
+          if (res.quoteTrimmed) message += `; the quote was too long, so it was trimmed at a word to its first ${String(runes(h.quote ?? ""))} characters: ${goQuote(h.quote ?? "")}`;
+          message += res.left === 0 ? "; that was the last one a search keeps: write your answer now" : `; ${String(res.left ?? 0)} more allowed`;
+          return Promise.resolve({ message, resultJson: proto(ReportSearchHitResponseSchema, res) });
+        },
+      }),
     ];
   }
 }

@@ -32,15 +32,15 @@
 import { createHash } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
+import { type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { NotificationLevel, NotificationStatus, type NotificationActionSchema, type NotificationEventSchema, type NotificationSnapshotSchema } from "../src/gen/codefoundry/v1/notification_pb";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { verb, type CommandEntry } from "./command";
 import { goJSON } from "./goJson";
+import { table } from "./tabwriter";
 import { confirmedIn, goQuote } from "./invoke";
 import { formatSnoozeTime, parseSnoozeUntil, rfc3339 } from "./snoozeTime";
-import type { SkillCommand } from "./skills";
 
 /** The daemon's own source for plugins that stopped (internal/daemon/plugin_health.go). */
 const PLUGINS_SOURCE = "plugins";
@@ -209,13 +209,6 @@ export interface PostInput {
 function seenParam(q: URLSearchParams): boolean | undefined {
   const v = q.get("seen");
   return v === null ? undefined : v === "1";
-}
-
-/** text/tabwriter with padding 2, as notification.list prints its table: every column but the last padded. */
-function table(rows: string[][]): string {
-  const widths: number[] = [];
-  for (const r of rows) r.slice(0, -1).forEach((c, i) => (widths[i] = Math.max(widths[i] ?? 0, Array.from(c).length)));
-  return rows.map((r) => r.map((c, i) => (i < r.length - 1 ? c + " ".repeat((widths[i] ?? 0) - Array.from(c).length + 2) : c)).join("")).join("\n");
 }
 
 export class MockNotifications {
@@ -416,7 +409,8 @@ export class MockNotifications {
     return { source, key, level, timeSensitive: p.timeSensitive ?? false, title, body, threadId, actions, showAt: p.showAt ? new Date(Math.floor(p.showAt.getTime())) : null };
   }
 
-  private normalizeAction(source: string, spec: Action): Action {
+  /** An action as a post gives it: resolves unset takes its kind's default. */
+  private normalizeAction(source: string, spec: Omit<Action, "resolves"> & { resolves?: boolean }): Action {
     const label = oneLine("label", spec.label, MAX.label);
     if (label === "") throw invalid("an action needs a label");
     const a: Action = { label, kind: spec.kind, arg: "", resolves: spec.kind !== "open" };
@@ -448,7 +442,7 @@ export class MockNotifications {
         break;
       case "open": {
         a.arg = spec.arg.trim();
-        let ok = false;
+        let ok: boolean;
         try {
           const u = new URL(a.arg);
           ok = (u.protocol === "http:" || u.protocol === "https:") && u.host !== "" && Buffer.byteLength(a.arg) <= MAX.url;
@@ -657,8 +651,6 @@ export class MockNotifications {
   }
 
   commands(): CommandEntry[] {
-    const always = () => true;
-    const cmd = (name: string, title: string, description: string, args: SkillCommand["cmd"]["args"], noPalette = true): SkillCommand["cmd"] => ({ name, title, category: "Notifications", description, keybindings: [], args, noPalette });
     const record = (name: string, a: Record<string, string>) => {
       this.calls.push(`${name} ${JSON.stringify(a)}`);
     };
@@ -697,19 +689,9 @@ export class MockNotifications {
           return out(message, { outcome: res.outcome, notification: this.view(n) });
         },
       }),
-      {
-        // thread.look (internal/command/commands_thread_look.go): one warning, time-sensitive request per thread,
-        // key look:<thread>, skipped while the thread is on screen in the window's space.
-        cmd: {
-          ...cmd("thread.look", "Ask the User to Look", "Ask the user to look at this thread while it waits, without changing its status.", [
-            { name: "title", type: ArgType.STRING, required: false, description: "What to look at" },
-            { name: "body", type: ArgType.STRING, required: false, description: "More detail" },
-            { name: "id", type: ArgType.STRING, required: true, description: "The thread asking (default: the thread this runs in)" },
-            { name: "withdraw", type: ArgType.BOOL, required: false, description: "Take the request back" },
-          ]),
-          category: "Thread",
-        },
-        when: always,
+      // thread.look (internal/command/commands_thread_look.go): one warning, time-sensitive request per thread,
+      // key look:<thread>, skipped while the thread is on screen in the window's space.
+      verb("thread.look", {
         run: (c: UiContext | undefined, a) => {
           record("thread.look", a);
           const thread = a.id || c?.activeThreadId || "";
@@ -725,7 +707,7 @@ export class MockNotifications {
           const n = this.post({ key, level: "warning", timeSensitive: true, title: a.title, body: a.body ?? "", threadId: thread });
           return `asked the user to look: the bell and this thread's row show it until they open the thread (${n.id})`;
         },
-      },
+      }),
       verb("notification.list", {
         run: (_c, a) => {
           record("notification.list", a);

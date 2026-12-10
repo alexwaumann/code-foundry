@@ -20,9 +20,9 @@ export function settingValue(f: Field, v: string): Record<string, unknown> {
     key: f.key,
     value: v,
     default: f.defaultValue,
-    title: f.title ?? "",
-    description: f.description ?? "",
-    type: (SettingType[f.type] ?? "unspecified").toLowerCase(),
+    title: f.title,
+    description: f.description,
+    type: SettingType[f.type].toLowerCase(),
     ...(f.userOnly ? { userOnly: true } : {}),
   };
 }
