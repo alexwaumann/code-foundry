@@ -9,7 +9,7 @@ import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry
 import { daemonCommand, declaredCommand } from "./gen";
 import { asksPage, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, pageConfirm, pageQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, untrusted, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
-import { asDaemonDeclares, listOrder, type CmdDef, type CommandEntry } from "./command";
+import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
@@ -51,7 +51,6 @@ export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as 
 import { agentCounts, finishedRuns, listRuns, type AgentRunInit } from "./agents";
 import { backgroundRun, waitingReason } from "./liveCount";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupMessage, setupRowState, setupScript, type RanStep, type SetupHold, type SetupMessage } from "./setup";
-import { shellCommands } from "./shells";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
 import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
@@ -69,6 +68,7 @@ import { A as PEER_A, B as PEER_B, C as PEER_C, W as PEER_W, scriptReceiver, scr
 import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
 import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
+import { MockShots } from "./shots";
 import { MockPages } from "./pages";
 import { fetchOp, gitOpResult } from "./areas/projectGitOps";
 import { branchLinksFor } from "./branchLinks";
@@ -856,6 +856,8 @@ export class World {
   readonly gitopsEvents = new Hub<GitOpsEventInit>((v) => this.events.publish({ source: EventSource.GITOPS, event: { event: { case: "gitops", value: v } } }));
   /** Who owns each page file and the user's answers (mock/pages.ts); server.ts gives it the files. */
   readonly pages = new MockPages();
+  /** The shot broker (internal/shot): UiService.WatchShots' capturer draws plugin surface shots and page checks. */
+  readonly shots = new MockShots();
   /** Threads' conversations (mock/thread.ts); the EventService thread source carries their pending requests. */
   readonly logs: MockThreadLogs = new MockThreadLogs(
     {
@@ -1077,6 +1079,17 @@ export class World {
     },
     removeThread: (id) => {
       if (this.threads.has(id)) this.forgetThread(id);
+    },
+    threadListEvents: () => this.events.published(EventSource.THREAD_LIST),
+    helloShell: () => {
+      // owned.shell: the running Clock terminal, else a new one.
+      const t =
+        [...this.terms.values()].find((x) => x.labels[LABEL_KIND] === "plugin" && x.labels.plugin === "hello" && x.labels.title === "Clock" && x.state === TerminalState.RUNNING) ??
+        this.create(["sh", "-c", "while true; do date; sleep 2; done"], `${HOME}/.code-foundry/plugin-data/hello`, { kind: "plugin", plugin: "hello", title: "Clock" }, "clock");
+      // The emulator's plain text: no escapes, lines ending at \n.
+      // oxlint-disable-next-line no-control-regex
+      const text = t.history.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(\x07|\x1b\\)/g, "").replace(/\r\n/g, "\n").replace(/\r/g, "");
+      return { id: t.id, text, rows: t.rows };
     },
     pluginTerminals: (name) => [...this.terms.values()].filter((t) => t.labels[LABEL_KIND] === "plugin" && t.labels.plugin === name).map((t) => t.id),
     closeTerminal: (id) => {
@@ -1361,7 +1374,7 @@ export class World {
     this.addThread({ id: "s-3", projectId: "repo-cf", worktreePath: `${CFW}/fix-resize`, name: "Fix resize race", model: "claude-opus-5-5[1m]", effort: "medium", state: ThreadState.DISCONNECTED, disconnectReason: "idle", createdAt: ago(300), lastActivityAt: ago(95), usage: pageUsage("s-3") });
     this.addThread({ id: "s-4", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Investigate flaky e2e", model: "claude-4.5-haiku[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "crashed", exitCode: 139, createdAt: ago(200), lastActivityAt: ago(17), usage: pageUsage("s-4") });
     this.addThread({ id: "s-5", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Write thread docs", model: "claude-opus-5-5[1m]", effort: "low", state: ThreadState.STARTING, settleIn: 8, createdAt: ago(0) });
-    this.addThread({ id: "s-6", projectId: "repo-dot", worktreePath: `${HOME}/dotfiles`, name: "Tidy zshrc", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.CLOSING, settleIn: 8, createdAt: ago(60) });
+    this.addThread({ id: "s-6", projectId: "repo-dot", worktreePath: `${HOME}/dotfiles`, name: "Tidy zshrc", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.CLOSING, settleIn: 8, createdAt: ago(61) });
     // Archived 90 min ago (the sidebar's Archived section, collapsed by default).
     this.addThread({ id: "s-7", projectId: "repo-cf", worktreePath: CF, name: "Spike a canvas sidebar", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "closed", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(95), createdAt: ago(600), lastActivityAt: ago(95), archivedAt: ago(90) });
     // Snoozed (the sidebar's Snoozed section, collapsed by default): s-8 wakes in 2.5 h (a
@@ -3024,6 +3037,9 @@ export class World {
     };
     // Create records every checkout that exists (the daemon's placement); the rest at a later start.
     s.checkoutPaths = { ...this.recordedPaths(s), ...o.checkoutPaths };
+    // A fixture that has run Claude was made by Create, which records its setup: ended with
+    // Claude started, at its creation. A resident thread has none; Create and fork pass their own.
+    if (o.setup === undefined && s.claudeSessionId !== "" && s.resident === "") s.setup = setupDone(s.createdAt, s.createdAt, [], false);
     this.threads.set(s.id, s);
     this.layoutSeen.set(s.id, { archived: s.archivedAt !== null, snoozed: s.snoozedUntil !== null || s.savedAt !== null, pinned: s.pinned, name: s.name });
     return s;
@@ -3581,6 +3597,13 @@ export class World {
       retry: null,
     });
     this.logs.load(id, state);
+    // A thread is made before its first message: a long script's turns go back further than ten minutes.
+    const at = this.logs.itemsOf(id)[0]?.createdAt;
+    const first = at ? new Date(Number(at.seconds ?? 0n) * 1000 + Math.floor((at.nanos ?? 0) / 1e6)) : null;
+    if (first !== null && first < s.createdAt) {
+      s.createdAt = first;
+      if (s.setup) s.setup = setupDone(first, first, [], false);
+    }
     // The agents panel sketch's thread (mock/agents.ts).
     if (state === "agents") s.name = "Agents panel";
     if (state === "crashed") {
@@ -5103,15 +5126,21 @@ export class World {
     } catch (err) {
       throw new CommandError("invalid", (err as Error).message);
     }
-    // Outside home the mock's disk has only a Mac's system folders (systemFolder); a path
-    // there that exists is outside home, any other does not exist.
-    if (path !== HOME && !path.startsWith(`${HOME}/`)) {
-      if (systemFolder(path) === undefined) throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
-      throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
+    // resolveDir: EvalSymlinks (a parent that is a file is "not a directory", nothing there
+    // "does not exist"), then a file is its folder; then the home check. Outside home the
+    // mock's disk has a Mac's system folders (systemFolder) and its own files (/etc/hosts).
+    const isFile = (p: string) => (this.files?.textOf(p) ?? null) !== null;
+    const inHome = path === HOME || path.startsWith(`${HOME}/`);
+    const isDir = (p: string) => systemFolder(p) !== undefined || (p === HOME || p.startsWith(`${HOME}/`) ? projectFolder(p) || cloneExists(p) || (this.files?.hasFolder(p) ?? false) : false);
+    if (!isDir(path) && !isFile(path)) {
+      for (let d = path.slice(0, path.lastIndexOf("/")); d !== ""; d = d.slice(0, d.lastIndexOf("/"))) {
+        if (isFile(d)) throw new CommandError("invalid", `invalid argument: ${path}: not a directory`);
+      }
+      throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
     }
-    if (projectFolder(path) || cloneExists(path) || this.files?.hasFolder(path)) return path;
-    if ((this.files?.textOf(path) ?? null) !== null) return path.slice(0, path.lastIndexOf("/"));
-    throw new CommandError("invalid", `invalid argument: ${path} does not exist`);
+    if (!inHome) throw new CommandError("invalid", `invalid argument: ${path} is outside your home directory`);
+    if (isDir(path)) return path;
+    return path.slice(0, path.lastIndexOf("/"));
   }
 
   /**
@@ -5346,29 +5375,18 @@ export class World {
 
   /** The registry: definitions plus a `when` predicate over the caller's context. */
   private registry(): CommandEntry[] {
-    const always = () => true;
     return [
-      ...shellCommands(this.logs),
       ...this.actions.commands(),
       ...this.skills.commands(),
       ...this.memory.commands(),
       ...this.notifications.commands(),
       ...this.themes.commands(),
-      {
-        cmd: {
-          name: "thread.move.open",
-          title: "Move Thread to a Project or Workspace…",
-          category: "Thread",
-          description: "Open the move picker for a thread without a project: pick a project or workspace, where it works there, then Move (thread.move).",
-          keybindings: [],
-          args: [{ name: "id", type: ArgType.STRING, required: false, description: "Thread id (default: the active thread)" }],
-        },
+      verb("thread.move.open", {
         // Like the daemon (canOpenMove): a thread without a project or workspace.
         when: (ctx) => Boolean(ctx?.activeThreadId) && !ctx?.activeProjectId && !ctx?.activeWorkspaceId,
-        run: (ctx, args) => {
-          return this.emitTo({ intent: { case: "showView", value: { name: "thread.move", params: { id: args.id || (ctx?.activeThreadId ?? "") } } } }).cliResult(ctx);
-        },
-      },
+        whyUnavailable: (ctx) => (ctx?.activeThreadId ? "the thread has a project already" : "no thread is active"),
+        run: (ctx, args) => this.emitTo({ intent: { case: "showView", value: { name: "thread.move", params: { id: args.id ?? "" } } } }).cliResult(ctx),
+      }),
       ...this.prThreadEntries(),
       ...layoutCommands({
         layout: this.layout,
@@ -5404,45 +5422,16 @@ export class World {
         threadInfoDefault: () => this.settings.value("layout.thread_info") !== "false",
       }),
       // internal/command canFindInTerminal: a terminal with the keyboard; the CLI always.
-      ...(
-        [
-          ["terminal.find", "Find in Terminal", "Find text in the terminal's scrollback, or only its screen under a full-screen program like vim (case-sensitive once the query has a capital letter).", "cmd+f"],
-          ["terminal.find.next", "Find Next in Terminal", "Go to the next match of the terminal's find bar (opens the bar when it is closed).", "cmd+g"],
-          ["terminal.find.previous", "Find Previous in Terminal", "Go to the previous match of the terminal's find bar (opens the bar when it is closed).", "cmd+shift+g"],
-        ] as const
-      ).map(([name, title, description, chord]) => ({
-        cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
-        when: (ctx: UiContext | undefined) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
-        run: (ctx: UiContext | undefined) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
-      })),
-      {
-        cmd: {
-          name: "composer.history",
-          title: "Previous Prompts",
-          category: "View",
-          description: "Show the prompts you sent, to put one back in the composer: above the focused composer, else in the command palette.",
-          keybindings: [],
-          args: [],
-        },
-        when: always,
-        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx),
-      },
+      ...(["terminal.find", "terminal.find.next", "terminal.find.previous"] as const).map((name) =>
+        verb(name, {
+          when: (ctx) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
+          whyUnavailable: () => "no terminal has the keyboard",
+          run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
+        }),
+      ),
+      verb("composer.history", { run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx) }),
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
-      {
-        cmd: {
-          name: "theme.pick",
-          title: "Choose Theme…",
-          category: "Settings",
-          description: "Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot.",
-          keybindings: [],
-          args: [{ name: "slot", type: ArgType.ENUM, required: false, description: "The slot to edit first (default: the one in use)", enumValues: ["dark", "light"] }],
-        },
-        when: always,
-        run: (ctx: UiContext | undefined, args: Record<string, string>) => {
-          const name = args.slot ? `themes.${args.slot}` : "themes";
-          return this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx);
-        },
-      },
+      verb("theme.pick", { run: (ctx, args) => this.emitTo({ intent: { case: "showView", value: { name: args.slot ? `themes.${args.slot}` : "themes" } } }).cliResult(ctx) }),
       ...this.update.commands(),
       ...this.dictation.commands(),
       ...this.searches.commands(),

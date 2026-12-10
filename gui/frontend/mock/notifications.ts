@@ -214,7 +214,8 @@ function seenParam(q: URLSearchParams): boolean | undefined {
 
 export class MockNotifications {
   private notes: Note[] = [];
-  private version = 1;
+  /** Snapshot.Version: one per change in this daemon's lifetime, 0 before the first. */
+  private version = 0;
   private nextId = 1;
   private actFail = "";
   readonly calls: string[] = [];
@@ -236,10 +237,12 @@ export class MockNotifications {
     }, 1000).unref();
   }
 
+  /** A fresh daemon's state (its version 0, as after a restart), published to the watchers. */
   reset(): void {
     this.notes = [];
     this.calls.length = 0;
     this.actFail = "";
+    this.version = -1;
     this.changed([], []);
   }
 

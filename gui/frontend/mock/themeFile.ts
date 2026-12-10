@@ -5,6 +5,7 @@
  * reads (mock/userThemes.ts parse); only the refusals are worded here.
  */
 import { isSlot, RETIRED_SLOTS, schemeProblem } from "../src/themes/slots";
+import { goReadValue } from "./goJson";
 import { goQuote } from "./invoke";
 
 type Kind = "string" | "strings" | "map" | Shape;
@@ -89,7 +90,7 @@ function decode(v: unknown, k: Kind, path: string, first: { err: string }): unkn
     for (const [key, x] of Object.entries(v as Record<string, unknown>)) {
       if (x === null) out[key] = "";
       else if (typeof x === "string") out[key] = x;
-      else fail(`${path}.${key}: want a string, got ${withArticle(jsonKind(x))}`);
+      else fail(`${path}: want a string, got ${withArticle(jsonKind(x))}`);
     }
     return out;
   }
@@ -119,20 +120,19 @@ export function readThemeFile(data: string): { problem: string; file: unknown } 
 
 function check(data: string, res: { file: unknown }): string {
   if (new TextEncoder().encode(data).length > MAX_FILE_BYTES) return `more than ${String(MAX_FILE_BYTES >> 10)} KiB`;
-  const text = data.replace(/^﻿/, "");
-  if (text.trim() === "") return "empty file";
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch (err) {
-    // The decoder's own words (the character and its byte) are Go's; the mock says only which.
-    const msg = err instanceof Error ? err.message : "";
-    if (/after JSON at position/.test(msg)) return "more than one JSON value";
-    return /end of (JSON )?input|Unterminated|Unexpected end/i.test(msg) ? "not JSON (it ends too soon)" : "not JSON";
+  // The decoder reads the first value (its syntax error, with Go's words and byte offset),
+  // decodes it (a type or unknown field), and only then looks for a second one.
+  const bytes = new TextEncoder().encode(data.replace(/^\ufeff/, ""));
+  const read = goReadValue(bytes);
+  if (!read.ok) {
+    if ("syntax" in read) return `not JSON (${read.syntax} at byte ${String(read.offset)})`;
+    return read.eof === "eof" ? "empty file" : "not JSON (it ends too soon)";
   }
+  const raw: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(0, read.end)));
   const first = { err: "" };
   const f = (decode(raw, FILE, "", first) ?? {}) as { [k: string]: unknown; base?: { [k: string]: unknown; terminal?: { [k: string]: unknown } }; overrides?: Record<string, string> };
   if (first.err) return first.err;
+  if (bytes.subarray(read.end).some((c) => c !== 0x20 && c !== 0x09 && c !== 0x0d && c !== 0x0a)) return "more than one JSON value";
   res.file = f;
   // normalise: trimmed, the colours lower case.
   const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");

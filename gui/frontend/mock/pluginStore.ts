@@ -34,6 +34,7 @@ import {
   type PluginLogLineSchema,
   type PluginSchema,
   type PluginUpdateSchema,
+  type ShotSurfaceResponseSchema,
   type SurfaceActRequest,
   type SurfaceRef,
 } from "../src/gen/codefoundry/v1/plugin_pb";
@@ -43,6 +44,7 @@ import { CommandError } from "./errors";
 import { folderInfo, HOME } from "./filesystem";
 import type { DeclaredArg, DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
+import { goJSON } from "./goJson";
 import { Hub } from "./hub";
 import { confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./invoke";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
@@ -53,6 +55,7 @@ import { threadsWords } from "./pluginFormat";
 import { describeWake, HelloTicker, resolveWake, type WakePlugin } from "./pluginWakes";
 import type { RowOp } from "./pluginRows";
 import type { MockNotificationAction } from "./notifications";
+import { surfaceShotError, type MockShots } from "./shots";
 
 export type { PluginEventInit } from "./pluginRegistry";
 export { HELLO_TERMINAL, HELLO_THREAD };
@@ -193,6 +196,10 @@ export interface PluginDeps {
   removeThread: (id: string) => void;
   /** The ids of the terminals labelled for a plugin. */
   pluginTerminals: (name: string) => string[];
+  /** How many thread-list events the daemon has published (hello's subscription counts them). */
+  threadListEvents: () => number;
+  /** hello's clock terminal (running, started when it is not) and its plain text with the scrollback. */
+  helloShell: () => { id: string; text: string; rows: number };
   closeTerminal: (id: string) => void;
   /** The bell, for plugin health cards (source "plugins") and a plugin's own notifications (source = its name). */
   notes: {
@@ -409,6 +416,8 @@ export class MockPlugins {
   }
 
   reset(): void {
+    // The seeded hello is running from here: its subscription starts with the snapshot.
+    this.helloEventsFrom = this.deps.threadListEvents();
     for (const i of this.instances.values()) {
       i.demo.close();
       if (i.grace) clearTimeout(i.grace);
@@ -740,6 +749,8 @@ export class MockPlugins {
 
   /** The word hello's remember stored (its Keychain value; the mock keeps only the key's row otherwise). */
   private helloWord = "";
+  /** The thread-list events published before hello last started: its subscription gets the snapshot and those after. */
+  private helloEventsFrom = 0;
 
   private storeSecret(name: string, key: string): void {
     const list = (this.secrets.get(name) ?? []).filter((x) => x.key !== key);
@@ -923,7 +934,10 @@ export class MockPlugins {
 
   /** The plugin answers again: its watched instances open afresh. */
   private pluginUp(p: MockPlugin): void {
-    if (p.name === "hello") this.tick.setRunning(true);
+    if (p.name === "hello") {
+      this.tick.setRunning(true);
+      this.helloEventsFrom = this.deps.threadListEvents();
+    }
     for (const i of this.instances.values()) {
       if (i.plugin !== p.name || i.closed) continue;
       this.openView(i);
@@ -1723,13 +1737,19 @@ export class MockPlugins {
   }
 
   /** PluginService.ShotSurface: the sizes checked, then no app to draw it (the mock has no window to capture). */
-  shot(req: { ref?: SurfaceRef; instance: string; width: number; height: number }): never {
-    if (!req.instance && !req.ref) throw new ConnectError("name the surface: an instance or a ref", Code.InvalidArgument);
+  shot(shots: MockShots, req: { ref?: SurfaceRef; instance: string; minVersion?: bigint; width: number; height: number }, signal?: AbortSignal): Promise<MessageInitShape<typeof ShotSurfaceResponseSchema>> {
+    if (!req.instance && (!req.ref?.plugin || !req.ref.surface)) throw new ConnectError("name the surface: an instance or a ref", Code.InvalidArgument);
     const w = req.width || SHOT.width;
     const h = req.height || SHOT.height;
     if (w < SHOT.minWidth || w > SHOT.maxWidth) throw new ConnectError(`width ${String(w)} is out of bounds (${String(SHOT.minWidth)} to ${String(SHOT.maxWidth)})`, Code.InvalidArgument);
     if (h < SHOT.minHeight || h > SHOT.maxHeight) throw new ConnectError(`height ${String(h)} is out of bounds (${String(SHOT.minHeight)} to ${String(SHOT.maxHeight)})`, Code.InvalidArgument);
-    throw new ConnectError("no screenshot: the app is not open", Code.FailedPrecondition);
+    // ShotSurface hands the shot to the app's host as asked; the host finds the surface.
+    return shots.shoot({ ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion ?? 0n, width: w, height: h }, signal).then(
+      (r) => ({ png: r.png, width: w, height: h, contentHeight: r.contentHeight }),
+      (err: unknown) => {
+        throw surfaceShotError(err);
+      },
+    );
   }
 
   /** Every open hello demo instance switches to `tab` (POST /__mock/plugin/demotab), as if the plugin did. */
@@ -1862,8 +1882,20 @@ export class MockPlugins {
             return { message: `Build #${String(n)} on ${thread}: ${where}${msg ? ` (${msg})` : ""}`, resultJson: "" };
           });
       }
-      case "events":
-        return Promise.resolve({ message: "0 thread list events", resultJson: JSON.stringify({ events: 0 }) });
+      case "events": {
+        // OnEvent counts the thread list's snapshot and each event after it since the process started.
+        const n = 1 + this.deps.threadListEvents() - this.helloEventsFrom;
+        return Promise.resolve({ message: `${String(n)} thread list events`, resultJson: JSON.stringify({ events: n }) });
+      }
+      case "read-shell": {
+        // readShell: the clock terminal's text with its scrollback, and how many lines its screen shows.
+        const sh = this.deps.helloShell();
+        const all = sh.text.replace(/\n+$/, "");
+        const lines = all === "" ? 0 : all.split("\n").length;
+        const screenLines = Math.min(lines, sh.rows - 1);
+        const msg = `Clock ${sh.id}: ${String(lines)} lines with the scrollback, ${String(screenLines)} on the screen${all ? `\n${all}` : ""}`;
+        return Promise.resolve({ message: msg, resultJson: goJSON({ lines, screenLines, terminalId: sh.id, text: all, truncated: false }) });
+      }
       case "fire-tick": {
         // hello's fireTick: for the given every, or for each armed one.
         const targets = a.every ? [a.every] : this.tick.armed();

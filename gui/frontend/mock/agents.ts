@@ -14,10 +14,8 @@
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { ArgType, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { AgentRunStatus, type AgentRunSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadAgentStatus, ToolCallStatus, type ThreadAgentRunSchema, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
-import type { InvokeOut } from "./gitops";
 import { launchShell, type ShellCall } from "./shells";
 
 export type AgentRunInit = MessageInitShape<typeof ThreadAgentRunSchema>;
@@ -335,13 +333,7 @@ export interface AgentThreads {
   agentsOf(id: string): AgentRunInit[];
   /** The thread's running background shells (mock/shells.ts). */
   shellsOf(id: string): number;
-  /** thread.shell.stop (mock/shells.ts shellCommands). */
+  /** thread.shell.stop (lifecycleBackend.ts stopShell). */
   stopShell(id: string, taskId: string): void;
   calls: string[];
 }
-
-export type Command = {
-  cmd: { name: string; title: string; category: string; description: string; keybindings: string[]; noPalette?: boolean; args: { name: string; type: ArgType; required: boolean; description: string }[] };
-  when: (ctx: UiContext | undefined) => boolean;
-  run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
-};

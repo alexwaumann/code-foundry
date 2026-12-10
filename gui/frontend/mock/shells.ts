@@ -15,8 +15,7 @@
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { ToolCallStatus, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
-import { ArgType } from "../src/gen/codefoundry/v1/command_pb";
-import type { AgentThreads, AgentsScript, Command } from "./agents";
+import type { AgentsScript } from "./agents";
 
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
 
@@ -97,30 +96,3 @@ export function shellSummary(c: ShellCall, failed: boolean): string {
   return failed ? `Background command "${c.description}" failed with exit code 2` : `Background command "${c.description}" completed (exit code 0)`;
 }
 
-/** thread.shell.stop, like the daemon's: the shell ends at once with its stop note. */
-export function shellCommands(threads: AgentThreads): Command[] {
-  return [
-    {
-      cmd: {
-        name: "thread.shell.stop",
-        noPalette: true,
-        title: "Stop Background Shell",
-        category: "Thread",
-        description: "Stop one of a thread's own background shells (a Bash call run in the background, a Monitor): its process group gets SIGTERM, then SIGKILL 3 seconds later.",
-        keybindings: [],
-        args: [
-          { name: "task", type: ArgType.STRING, required: true, description: "The shell's task id (thread get lists them)" },
-          { name: "id", type: ArgType.STRING, required: true, description: "Thread id" },
-        ],
-      },
-      when: (ctx) => Boolean(ctx?.activeThreadId),
-      run: (ctx, a) => {
-        const id = a.id || ctx?.activeThreadId || "";
-        const task = a.task ?? "";
-        threads.calls.push(`shell stop ${id} ${task}`);
-        threads.stopShell(id, task);
-        return `stopping background shell ${task} of thread ${id}`;
-      },
-    },
-  ];
-}

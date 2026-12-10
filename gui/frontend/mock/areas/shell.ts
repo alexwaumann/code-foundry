@@ -20,7 +20,6 @@ import type { TerminalService } from "../../src/gen/codefoundry/v1/terminal_pb";
 import type { UiService } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CommandError } from "../errors";
 import { HOME } from "../filesystem";
-import { MockShots } from "../shots";
 import { WELCOME_PAGE } from "../files";
 import { daemonCommands, MOCK_BUILD } from "../daemonCommands";
 import { terminalCommands } from "../terminalCommands";
@@ -44,14 +43,11 @@ export const eventService: AreaService<typeof EventService> = (world) => ({
   },
 });
 
-/** The shot broker: one per mock daemon (mock/shots.ts). */
-const shots = new MockShots();
-
-/** UiService's shot RPCs (internal/api/ui.go WatchShots, PublishShot); the rest is mock/server.ts's. */
-export const uiService: AreaService<typeof UiService> = () => ({
-  watchShots: (_req, ctx) => shots.watch(ctx.signal),
-  publishShot: () => {
-    shots.publish();
+/** UiService's shot RPCs (internal/api/ui.go WatchShots, PublishShot) over the world's broker (mock/shots.ts); the rest is mock/server.ts's. */
+export const uiService: AreaService<typeof UiService> = (world) => ({
+  watchShots: (_req, ctx) => world.shots.watch(ctx.signal),
+  publishShot: (req) => {
+    world.shots.publish(req);
     return {};
   },
 });
