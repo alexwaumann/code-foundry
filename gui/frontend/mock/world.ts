@@ -66,7 +66,7 @@ import { MockDictation } from "./dictation";
 import { MockSearches } from "./agentSearch";
 import { LEAD as WORKER_LEAD, WORKERS, leadWorks, passedUp, scriptLead, scriptRound, scriptRunningStep, scriptStep, workerPlans, type WorkerCardState } from "./workerCard";
 import { A as PEER_A, B as PEER_B, C as PEER_C, W as PEER_W, scriptReceiver, scriptSender, stepReceiver, stepSender, type PeerLinesState } from "./peerLines";
-import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
+import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, oneLine, type SeedHistory, type ThreadState as ScriptedThreadState } from "./thread";
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
 import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
 import { MockShots } from "./shots";
@@ -936,6 +936,14 @@ export class World {
       recordResult: (id, model) => {
         const s = this.thread(id);
         recordResult(s, model);
+        this.publishThread(s);
+      },
+      turnReport: (id, startedMs, text) => {
+        const s = this.thread(id);
+        if (!s.createdBy) return;
+        const r = s.report;
+        if (r && r.status !== ThreadReportStatus.UNSPECIFIED && r.status !== ThreadReportStatus.FINISHED && r.at.getTime() >= startedMs) return;
+        s.report = { status: ThreadReportStatus.FINISHED, summary: oneLine(text, 1000), data: "", at: new Date() };
         this.publishThread(s);
       },
       contextTokensOf: (id) => this.thread(id).contextTokens,
@@ -4636,6 +4644,8 @@ export class World {
    * holds come back fresh (the daemon's termsave and layout_restore.go): see restoreShown.
    */
   restartDaemon(): void {
+    // The daemon's streams end as it stops: a watch learns the cut from its next snapshot.
+    this.logs.endWatches();
     // Manager.Shutdown: nothing fires while it stops (a thread wake is recorded for the next
     // start) and the held wakes are recorded too (subscriptions_restart.go).
     stopWakes(this);
@@ -4663,6 +4673,7 @@ export class World {
     // A new instance: a new epoch and numbering (the GUI reloads its schema), pid and uptime.
     this.events.restart();
     this.termEvents.endAll();
+    this.logs.renumber();
     this.startedAt = Date.now();
     this.pid += 1;
     this.loadSaved(saved);

@@ -1596,7 +1596,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         else if (res.fired) msg += "; woke it at once: the target already met the condition";
         if (!res.existed && (!res.fired || s.repeat)) msg += `\n${lookHint(s.subscriberThreadId ?? "")}`;
         world.logs.calls.push(`subscribe ${a.id ?? ""} ${s.targetId ?? ""}`);
-        return result(msg, SubscribeThreadResponseSchema, res, { warnings: res.warnings });
+        return result(msg, SubscribeThreadResponseSchema, { ...res, subscription: bare(res.subscription) }, { warnings: res.warnings });
       },
     }),
     verb("thread.unsubscribe", {
@@ -1617,7 +1617,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
           for (const id of ids) {
             for (const s of unsubscribe(world, { subscriptionId: id, subscriberThreadId: "", targetThreadId: "", targetRunId: "", targetPullRequest: "", targetPlugin: "", targetTimer: false })) {
               lines.push(`removed ${subscriptionLine(s)}`);
-              removed.push(JSON.parse(toJson(s)));
+              removed.push(JSON.parse(toJson(bare(s))));
             }
             world.logs.calls.push(`unsubscribe ${id}`);
           }
@@ -1634,7 +1634,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         }
         const removed = unsubscribe(world, req);
         world.logs.calls.push(`unsubscribe ${req.subscriptionId || req.targetThreadId || req.targetRunId || req.targetPullRequest || req.targetPlugin || "timers"}`);
-        return result(removed.map((s) => `removed ${subscriptionLine(s)}`).join("\n"), UnsubscribeThreadResponseSchema, { removed });
+        return result(removed.map((s) => `removed ${subscriptionLine(s)}`).join("\n"), UnsubscribeThreadResponseSchema, { removed: removed.map(bare) });
       },
     }),
     verb("thread.subscriptions", {
@@ -1670,6 +1670,11 @@ export function subscriptionCommands(world: World): CommandEntry[] {
   ];
 }
 
+/** A subscription as the store returns it from Subscribe and Unsubscribe: only a listing names its subscriber and target (subscriptions.go). */
+function bare(s: WakeInit): WakeInit {
+  return { ...s, subscriberName: "", targetName: "", targetStatus: "" };
+}
+
 /** A subscription as protojson. */
 function toJson(s: WakeInit): string {
   return toJsonString(ThreadSubscriptionSchema, create(ThreadSubscriptionSchema, s));
@@ -1678,8 +1683,11 @@ function toJson(s: WakeInit): string {
 /** The ThreadService RPCs of subscriptions. */
 export function subscriptionRpcs(world: World) {
   return {
-    subscribe: (req: SubscribeThreadRequest) => subscribe(world, req),
-    unsubscribe: (req: UnsubscribeThreadRequest) => ({ removed: unsubscribe(world, req) }),
+    subscribe: (req: SubscribeThreadRequest) => {
+      const res = subscribe(world, req);
+      return { ...res, subscription: bare(res.subscription) };
+    },
+    unsubscribe: (req: UnsubscribeThreadRequest) => ({ removed: unsubscribe(world, req).map(bare) }),
     listSubscriptions: (req: { subscriberThreadId: string }) => ({ subscriptions: listSubscriptions(world, req.subscriberThreadId) }),
     stopWaiting: (req: { threadId: string }) => stopWaiting(world, req.threadId),
   };

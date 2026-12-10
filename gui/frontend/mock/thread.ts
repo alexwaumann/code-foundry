@@ -37,7 +37,7 @@ import { ANSWER, ANSWER_HEAD, ANSWER_STREAMING, EDIT_NEW, EDIT_OLD, EDIT_PATCH, 
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ThreadReportStatus, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { RemovedThreadSchema, ThreadReportStatus, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import {
   McpCheckTrigger,
   MessageDelivery,
@@ -138,6 +138,8 @@ export interface ThreadWorld {
   modelOf(id: string): string;
   /** A turn ended: the thread's context totals move to now (mock/context.ts). */
   recordResult(id: string, model: string): void;
+  /** A created thread's turn ended normally: its report becomes the daemon's own "finished" unless it reported in that turn (turnreport.go). */
+  turnReport(id: string, startedMs: number, text: string): void;
   /** The thread's context size after its last turn. */
   contextTokensOf(id: string): number;
   /** Claude is starting for the thread (STARTING). */
@@ -401,7 +403,7 @@ export class MockThreadLogs {
   /** Running background shells per thread, oldest first (mock/shells.ts); absent: none. */
   private shells = new Map<string, ShellCall[]>();
   /** Every thread event, for the Watch streams. */
-  private readonly hub = new Hub<{ threadId: string; event?: ThreadEventInit; removed?: boolean }>();
+  private readonly hub = new Hub<{ threadId: string; event?: ThreadEventInit; removed?: boolean; ended?: boolean }>();
   /** thread.* calls, for GET /__mock/thread/calls. */
   calls: string[] = [];
   /** Bumped by reset(): a scripted reply still sleeping from before stops. */
@@ -740,14 +742,15 @@ export class MockThreadLogs {
     try {
       const live = this.hub.subscribe(signal);
       yield this.snapshot(id);
-      for await (const { threadId, event, removed } of live) {
+      for await (const { threadId, event, removed, ended } of live) {
+        if (ended) return;
         if (threadId !== id) continue;
         if (removed) {
           // The store's RemovedError: the tombstone's name, id and time.
           try {
             this.world.worktreeOf(id);
           } catch (err) {
-            if (err instanceof CommandError) throw new ConnectError(err.message, Code.NotFound);
+            if (err instanceof CommandError) throw new ConnectError(err.message, Code.NotFound, undefined, err.detail?.removed ? [{ desc: RemovedThreadSchema, value: err.detail.removed }] : undefined);
           }
           throw new ConnectError(`thread not found: ${id}`, Code.NotFound);
         }
@@ -756,6 +759,16 @@ export class MockThreadLogs {
     } finally {
       l.watchers--;
     }
+  }
+
+  /** The daemon stops (World.restartDaemon): every open watch ends, before the stop cuts a turn, as the daemon's do when it exits. */
+  endWatches(): void {
+    this.hub.publish({ threadId: "", ended: true });
+  }
+
+  /** A new daemon instance: each thread's events are numbered from 1 again (seq is per instance). */
+  renumber(): void {
+    for (const l of this.logs.values()) l.seq = 0;
   }
 
   /** The thread was removed: its open watches end with NotFound, its log goes. */
@@ -922,6 +935,10 @@ export class MockThreadLogs {
       }),
     );
     this.world.recordResult(id, model);
+    if (!opts.interrupted) {
+      const said = l.items.slice(lastEnd + 1).findLast((x) => !x.parentToolUseId && x.payload?.case === "assistantText" && (x.payload.value.text ?? "").trim() !== "");
+      this.world.turnReport(id, started, said?.payload?.case === "assistantText" ? (said.payload.value.text ?? "").trim() : "");
+    }
     this.endTurnStatus(id, opts.interrupted ? null : "");
     if (l.pendingEffort) {
       const effort = l.pendingEffort;
@@ -1822,19 +1839,21 @@ export class MockThreadLogs {
     let idx = items.findIndex((x) => x.id === at);
     if (idx < 0 && at.startsWith("#")) idx = items.findIndex((x) => String(x.ordinal) === at.slice(1));
     const it = items.at(idx);
-    if (idx < 0 || !it) throw new CommandError("invalid", `the thread has no item ${at} (give a turn end's item id, or its #ordinal from thread items)`);
+    if (idx < 0 || !it) throw new CommandError("invalid", `invalid argument: the thread has no item ${at} (give a turn end's item id, or its #ordinal from thread items)`);
     const isEnd = (x: ItemInit) => x.payload?.case === "turnEnd" && !x.parentToolUseId;
     const ends = items.flatMap((x, i) => (isEnd(x) ? [i] : []));
     if (!isEnd(it)) {
       if (busy && idx > (ends.at(-1) ?? -1) && !it.parentToolUseId) {
-        throw new CommandError("unavailable", `#${String(it.ordinal)} is in the turn that is still running: fork from its turn end once it finishes`);
+        throw new CommandError("unavailable", `failed precondition: #${String(it.ordinal)} is in the turn that is still running: fork from its turn end once it finishes`);
       }
-      throw new CommandError("invalid", `#${String(it.ordinal)} (${it.payload?.case ?? "item"}) is not a turn end: --at takes the turn end of a finished turn (a "turn end" line of thread items)`);
+      // The daemon's item kind, its "_" as spaces (items.go: user_message, permission_request, …).
+      const kind = it.payload?.case === "permission" ? "permission request" : (it.payload?.case ?? "item").replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+      throw new CommandError("invalid", `invalid argument: #${String(it.ordinal)} (${kind}) is not a turn end: --at takes the turn end of a finished turn (a "turn end" line of thread items)`);
     }
     const n = ends.indexOf(idx) + 1;
     const compaction = items.findIndex((x, i) => i > idx && x.payload?.case === "compaction");
     if (compaction >= 0 && ends.some((e) => e > idx && e < compaction)) {
-      throw new CommandError("unavailable", `the conversation was compacted after turn ${String(n)} and Claude keeps only a summary of it, so a fork cannot start from it; fork from a later turn, or fork the whole thread`);
+      throw new CommandError("unavailable", `failed precondition: the conversation was compacted after turn ${String(n)} and Claude keeps only a summary of it, so a fork cannot start from it; fork from a later turn, or fork the whole thread`);
     }
     return { end: idx, n, total: ends.length };
   }
@@ -2187,7 +2206,11 @@ export class MockThreadLogs {
       if (asking) payload = { case: p.case, value: { ...p.value, state: ThreadRequestState.CANCELLED, message: why } };
       this.update(id, { ...x, streaming: false, updatedAt: now, payload } as ItemInit);
     }
-    if (own.length > 0) this.setPending(id, l.pending.filter((p) => p.fromThreadId));
+    // With its requests cancelled the turn reads busy again, so the stop that follows makes it error "interrupted" (disconnectedStatus).
+    if (own.length > 0) {
+      this.setPending(id, l.pending.filter((p) => p.fromThreadId));
+      this.world.setStatus(id, ThreadStatus.BUSY, "working");
+    }
     // closeOpenTurn: the turn opened by the first message after the last turn end.
     const lastEnd = l.items.findLastIndex((x) => x.payload?.case === "turnEnd" && !x.parentToolUseId);
     const opening = l.items.slice(lastEnd + 1).find((x) => x.payload?.case === "userMessage" && x.payload.value.delivery !== MessageDelivery.QUEUED);
