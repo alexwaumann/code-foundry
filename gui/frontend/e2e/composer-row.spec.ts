@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockPost, openApp, resetMock, row } from "./fixtures";
+import { MOCK_TOKEN } from "../playwright.config";
+import { mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
 import { openRowThread } from "./shell-threads";
 
 /**
@@ -12,6 +13,16 @@ import { openRowThread } from "./shell-threads";
  */
 
 const pill = (page: Page) => page.getByTestId("composer-pill");
+
+/** thread.unsubscribe of these subscription ids (comma separated), as the CLI runs it. */
+async function unsubscribe(ids: string): Promise<void> {
+  const res = await fetch(`${mockUrl}/codefoundry.v1.CommandService/Invoke`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${MOCK_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "thread.unsubscribe", args: { subscription: ids } }),
+  });
+  expect(res.ok).toBe(true);
+}
 const kinds = (page: Page) => page.getByTestId("waiting-row").evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.kind));
 
 async function openWaiting(page: Page): Promise<void> {
@@ -103,7 +114,8 @@ test("the pill coming and going moves neither the conversation nor the composer"
   expect(await layout(page)).toEqual(empty);
   // The pill sits at the row's top, 8px above the composer card; the row keeps its 36px.
   expect(await rowGap(page)).toEqual({ row: 36, gap: 8 });
-  for (const sub of ["sub-t1", "sub-t2", "sub-pr", "sub-timer"]) await mockPost(`thread/wake-fire?sub=${sub}`);
+  // Removed rather than fired: a fired wake writes a message into the conversation, as the daemon's does.
+  await unsubscribe("sub-t1,sub-t2,sub-pr,sub-timer");
   await expect(pill(page)).toHaveCount(0);
   expect(await layout(page)).toEqual(empty);
 });

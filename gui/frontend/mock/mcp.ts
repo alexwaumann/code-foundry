@@ -8,6 +8,7 @@
  * needs-login one stays so and the result carries Claude's refusal, a connected one is
  * checked again. Each answer is an `mcp` event on the thread's Watch, like the daemon's.
  */
+import { goQuote } from "./invoke";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { McpCheckTrigger, McpServerStatus, type McpServerSchema, type ThreadMcpStatusSchema } from "../src/gen/codefoundry/v1/thread_pb";
@@ -122,7 +123,7 @@ export async function reconnectMcp(threads: McpThreads, id: string, server: stri
   // The daemon starts Claude for a stopped thread; its last status outlives the process.
   const cur = threads.mcpOf(id) ?? mcpFixture();
   const servers = cur.servers ?? [];
-  if (!servers.some((s) => s.name === server)) throw new CommandError("notfound", `thread ${id} has no MCP server "${server}"`);
+  if (!servers.some((s) => s.name === server)) throw new CommandError("notfound", `thread not found: thread ${id} has no MCP server ${goQuote(server)}`);
   await sleep(MCP_RECONNECT_MS);
   let error = "";
   const next = servers.map((s): ServerInit => {

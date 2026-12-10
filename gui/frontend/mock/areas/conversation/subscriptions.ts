@@ -34,7 +34,9 @@ import { byGo, goTable, plural, threadLabel, waitStatus } from "./format";
 import { formatGoDuration, newSubscriptionId, parseGoDuration } from "./messages";
 import { plainResult, result } from "./rpc";
 import { meets } from "./wait";
-import { clockTime, deliverWake, dropThreadWakes, fireThreadWake, prWake, timerWake } from "../../wakeText";
+import { clockTime, deliverWake, dropThreadWakes, fireThreadWake, prWake, runWake, timerWake } from "../../wakeText";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { ActionRunState } from "../../../src/gen/codefoundry/v1/action_pb";
 
 type ShellInit = MessageInitShape<typeof BackgroundShellSchema>;
 
@@ -90,14 +92,6 @@ function formatEvery(ms: number): string {
   if (s.endsWith("m0s")) s = s.slice(0, -2);
   if (s.endsWith("h0m")) s = s.slice(0, -2);
   return s;
-}
-
-/** time.RFC3339 in local time: "2026-10-20T09:00:00-05:00". */
-function rfc3339Local(d: Date): string {
-  const p2 = (n: number) => String(n).padStart(2, "0");
-  const off = -d.getTimezoneOffset();
-  const zone = off === 0 ? "Z" : `${off > 0 ? "+" : "-"}${p2(Math.floor(Math.abs(off) / 60))}:${p2(Math.abs(off) % 60)}`;
-  return `${String(d.getFullYear())}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${zone}`;
 }
 
 /** A timer target's time or interval (parseTimerTarget). */
@@ -228,6 +222,21 @@ function scheduleTimer(world: World, row: WakeInit): void {
   tick();
 }
 
+/** The mock's action run as a wake has it; undefined when the run is not known. */
+function wakeRunOf(world: World, id: string) {
+  let r;
+  try {
+    r = world.actions.getRun(id);
+  } catch {
+    return undefined;
+  }
+  const at = (t: typeof r.startedAt) => (t ? timestampDate(t as Parameters<typeof timestampDate>[0]) : undefined);
+  return {
+    finished: r.state !== ActionRunState.RUNNING,
+    run: { id: r.id ?? id, actionId: r.actionId ?? "", actionName: r.actionName ?? "", projectId: r.projectId ?? "", exitCode: r.exitCode ?? 0, startedAt: at(r.startedAt), finishedAt: at(r.finishedAt), output: r.output ?? "" },
+  };
+}
+
 /**
  * POST /__mock/thread/wake-fire?sub=…: subscription sub fires now, as the daemon would when
  * its target met its condition: its wake goes to the subscriber, a one-shot goes. false
@@ -247,6 +256,11 @@ export function fireScripted(world: World, id: string): boolean {
     case ThreadSubscriptionTarget.TIMER:
       ok = deliverWake(world, subscriber, timerWake(row, new Date(timerNext(target, tsMs(row.createdAt) ?? 0, tsMs(row.lastFiredAt)) || now.getTime()), now));
       break;
+    case ThreadSubscriptionTarget.ACTION_RUN: {
+      const r = wakeRunOf(world, target);
+      if (r) ok = deliverWake(world, subscriber, runWake(row, r.run, now));
+      break;
+    }
     case ThreadSubscriptionTarget.PULL_REQUEST: {
       const i = target.lastIndexOf("#");
       const slug = target.slice(0, i);
@@ -390,12 +404,18 @@ function targetFacts(world: World, kind: ThreadSubscriptionTarget, id: string): 
   return { name: "", status: "" };
 }
 
-/** A pull request target as the store keeps it: "owner/name#123", from that or its URL. */
+/** ParsePullRequestTarget: "owner/name#123" or a GitHub pull request URL, as the store keeps it ("owner/name#123", the slug lower case). */
 function prTarget(raw: string): string {
-  const url = /^https?:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/.exec(raw);
-  if (url) return `${url[1] ?? ""}#${url[2] ?? ""}`;
-  if (/^[^/\s#]+\/[^/\s#]+#\d+$/.test(raw)) return raw;
-  throw new CommandError("invalid", `invalid argument: pull request ${goQuote(raw)} (want owner/name#123 or a pull request URL)`);
+  const t = raw.trim();
+  const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
+  const name = "([A-Za-z0-9._-]{1,100})";
+  const m = new RegExp(`^${owner}/${name}#([0-9]{1,9})$`).exec(t) ?? new RegExp(`^(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/pull/([0-9]{1,9})(?:[/?#].*)?$`).exec(t);
+  if (!m || m[2] === "." || m[2] === "..") {
+    throw new CommandError("invalid", `invalid argument: ${goQuote(t)} is not a GitHub pull request (want a https://github.com/owner/name/pull/123 URL or owner/name#123)`);
+  }
+  const n = Number(m[3] ?? "0");
+  if (n <= 0) throw new CommandError("invalid", `invalid argument: pull request number in ${goQuote(t)}`);
+  return `${`${m[1] ?? ""}/${m[2] ?? ""}`.toLowerCase()}#${String(n)}`;
 }
 
 /**
@@ -484,7 +504,7 @@ export function subscribe(
   let targetName = "";
   let targetStatus = "";
   if (kind === ThreadSubscriptionTarget.TIMER) {
-    if (req.targetAt !== undefined && atMs <= Date.now()) throw new CommandError("invalid", `invalid argument: timer time ${rfc3339Local(new Date(atMs))} is not in the future`);
+    if (req.targetAt !== undefined && atMs <= Date.now()) throw new CommandError("invalid", `invalid argument: timer time ${new Date(atMs).toISOString().replace(/\.\d+Z$/, "Z")} is not in the future`);
     repeat = everyMs > 0;
     [targetName, targetStatus] = describeTimer(targetId, Date.now(), Date.now(), undefined);
   }
@@ -532,6 +552,9 @@ export function subscribe(
   // Unarmed before a send (subRec.meets): it waits for the turn the send starts.
   const sat = kind === ThreadSubscriptionTarget.THREAD && !beforeSend && targetMeets(world, cond, targetId);
   if (sat) fired = fireThreadWake(world, row, targetId);
+  // A run that already finished fires at once (fireLocked with runWake).
+  const ended = kind === ThreadSubscriptionTarget.ACTION_RUN ? wakeRunOf(world, targetId) : undefined;
+  if (ended?.finished) fired = deliverWake(world, subscriber, runWake(row, ended.run, new Date()));
   if (fired) {
     row.firedCount = 1n;
     row.lastFiredAt = timestampFromDate(new Date());
@@ -765,8 +788,9 @@ export function subscriptionCommands(world: World): CommandEntry[] {
     }),
     verb("thread.unsubscribe", {
       run: (_ctx, a) => {
+        // splitList: comma separated.
         const ids = (a.subscription ?? "")
-          .split(/[,\s]+/)
+          .split(",")
           .map((s) => s.trim())
           .filter(Boolean);
         const target = Boolean(a.thread || a.run || a.pr || a.plugin || a.timers === "true");

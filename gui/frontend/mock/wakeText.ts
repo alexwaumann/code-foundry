@@ -212,6 +212,48 @@ export function timerWake(sub: WakeInit, due: Date, at: Date): WakeMessage {
   return wakeMessage(endSentence(title), p);
 }
 
+/** An action run as a wake has it (ActionRun). */
+export interface WakeRun {
+  id: string;
+  actionId: string;
+  actionName: string;
+  projectId: string;
+  exitCode: number;
+  startedAt?: Date;
+  finishedAt?: Date;
+  output: string;
+}
+
+/** outputTail: the last 4 KiB of the output, starting on a rune boundary. */
+function outputTail(s: string, max = 4 << 10): string {
+  const b = new TextEncoder().encode(s);
+  if (b.length <= max) return s;
+  let cut = b.length - max;
+  while (cut < b.length && ((b[cut] ?? 0) & 0xc0) === 0x80) cut++;
+  return new TextDecoder().decode(b.slice(cut));
+}
+
+/** runWake: `Action "Tests" run r-1 finished with exit 0.` */
+export function runWake(sub: WakeInit, run: WakeRun, at: Date): WakeMessage {
+  const p: Record<string, unknown> = { kind: "action_run", subscription_id: sub.id ?? "" };
+  if (sub.note) p.note = sub.note;
+  Object.assign(p, {
+    condition: "finished",
+    fired_at: wakeTime(at),
+    run: {
+      id: run.id,
+      action_id: run.actionId,
+      action_name: run.actionName,
+      project_id: run.projectId,
+      exit_code: run.exitCode,
+      started_at: wakeTime(run.startedAt),
+      finished_at: wakeTime(run.finishedAt),
+      output_tail: outputTail(run.output),
+    },
+  });
+  return wakeMessage(`Action ${goQuoteStr(run.actionName || run.actionId)} run ${run.id} finished with exit ${String(run.exitCode)}.`, p);
+}
+
 /** A pull request as a wake has it (wakePR); what the mock knows of it. */
 export interface WakePR {
   slug: string;
