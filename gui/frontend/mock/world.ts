@@ -40,7 +40,7 @@ import { MockBackdrops } from "./backdrops";
 import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
 import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
-import { provisionalName } from "./areas/provisionalName";
+import { provisionalName, trimSpace } from "./areas/provisionalName";
 import { newBranchName } from "./areas/lifecycleBackend";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
@@ -749,9 +749,9 @@ function initialProjects(): MockProject[] {
  * connected, with the composer's text for display. null without either.
  */
 function firstMessageOf(args: Record<string, string>): MockThread["firstMessage"] {
-  const text = (args.prompt ?? "").trim();
+  const text = trimSpace(args.prompt ?? "");
   const attachments = (args.attachments ?? "").split(",").filter(Boolean);
-  return text || attachments.length > 0 ? { text, attachments, composerText: args["composer-prompt"] ?? "" } : null;
+  return text || attachments.length > 0 ? { text, attachments, composerText: trimSpace(args["composer-prompt"] ?? "") } : null;
 }
 
 /** A `date` line like the clock terminal's. */
