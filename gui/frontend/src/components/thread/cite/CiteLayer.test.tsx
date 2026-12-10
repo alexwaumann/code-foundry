@@ -6,6 +6,7 @@ import type { Citation, CitationBody } from "@/lib/citation";
 import { putCitation, useComposeStore } from "@/stores/compose";
 import { openComment, requestEdit, requestFlash, useCiteStore, type OpenComment } from "@/stores/cite";
 import { threadDraftKey } from "@/stores/threadActions";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CiteLayer } from "./CiteLayer";
 import { revealQuote } from "./reveal";
 
@@ -252,6 +253,26 @@ describe("CiteLayer: the comment popover stays open", () => {
     });
     expect(outside.defaultPrevented).toBe(false);
     expect(screen.getByTestId("cite-popover")).toBeTruthy();
+    fireEvent.keyDown(field(), { key: "Escape" });
+    expect(screen.queryByTestId("cite-popover")).toBeNull();
+    expect(useCiteStore.getState().comments).toEqual({});
+  });
+
+  // A composer chip's tooltip, shut by the click that opened the popover, stays a dismiss
+  // layer on the document until its fade-out ends; it must not take the Escape typed in the field.
+  it("Escape in it cancels while a tooltip opened before it is still up", async () => {
+    render(
+      <>
+        <Tooltip open>
+          <TooltipTrigger>chip</TooltipTrigger>
+          <TooltipContent>the quote</TooltipContent>
+        </Tooltip>
+        <Body threadId="t1" />
+      </>,
+    );
+    await screen.findAllByText("the quote");
+    openNew("typed");
+    await screen.findByTestId("cite-popover");
     fireEvent.keyDown(field(), { key: "Escape" });
     expect(screen.queryByTestId("cite-popover")).toBeNull();
     expect(useCiteStore.getState().comments).toEqual({});

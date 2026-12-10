@@ -389,7 +389,10 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
   }, [open, paneRef, owner, threadId]);
 
   // Escape in the comment popover cancels it (Escape anywhere else is not its: the composer's
-  // stays the composer's). The capture phase, as a dismissable layer's would.
+  // stays the composer's). Captured on the window, ahead of every Radix dismiss layer on the
+  // document: the composer chip's tooltip, shut by the click that opened this popover, is
+  // such a layer until its fade-out ends, and would take Escape first and mark it handled,
+  // leaving the popover open (as ThreadInfoOverlay's Escape).
   const commentOpen = comment !== null;
   useEffect(() => {
     if (!commentOpen) return;
@@ -399,9 +402,9 @@ export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: Re
       e.preventDefault();
       cancelComment(draftKey);
     };
-    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", onKey, true);
     return () => {
-      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [commentOpen, draftKey]);
 
