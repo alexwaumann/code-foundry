@@ -142,6 +142,7 @@
  *                                                 the app; clean=1 adds cf/usage-polish, clean and merged: World.addLeftovers)
  *   POST /__mock/workspace?name=login&projects=repo-cf,repo-gp[&root=…&primary=…&instructions=CLAUDE.md&skills=a,b]
  *                                                 (a workspace: a saved project set; nothing on disk changes)
+ *   POST /__mock/workspace/root-missing?workspace=mono[&missing=false]   (its root folder is gone until workspace.set-root)
  *   POST /__mock/set-thread?projects=repo-sk,repo-wr[&project=…|workspace][&workspace=…][&branch=feat/x][&name=…]
  *                                                 (a thread over a project set; a branch: worktree mode, none: in place)
  *   thread.new --like and thread.new-like copy a thread's set, branch, workspace and mode; thread.new's
@@ -214,6 +215,8 @@
  *        merged list shows its first `shown` of `total`: "Showing 3 of 64")
  *   GET  /__mock/gh/calls                         (GhService/GetWorktreeDetail call counts;
  *        "ListReviewerCandidates query" counts the searches)
+ *   POST /__mock/gitops/fail?command=git.push   (that kind of git operation's next run finishes FAILED;
+ *        also git.fetch, git.pull, pr.create, pr.open, worktree.open.editor, worktree.reveal, view.open.url)
  *   POST /__mock/gh/pr-fail?command=pr.refresh             (that command's next run fails;
  *        also pr.ask, pr.explain, pr.fix.findings, pr.task (the fork refusal), pr.merge
  *        as a moved head, and pr.review as unconfirmed)
@@ -321,7 +324,7 @@ import { EmberService } from "../src/gen/codefoundry/v1/ember_pb";
 import { DictationService } from "../src/gen/codefoundry/v1/dictation_pb";
 import { SearchService } from "../src/gen/codefoundry/v1/search_pb";
 import { LayoutService } from "../src/gen/codefoundry/v1/layout_pb";
-import { EDITOR_APPS } from "./gitops";
+import { OP_KIND_OF } from "./gitops";
 import { groups as settingsGroups, SettingsValidation } from "./settings";
 import { type UpdateEventInit } from "./update";
 import { MockFiles, WELCOME_PAGE } from "./files";
@@ -338,7 +341,7 @@ import { resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
 import { type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting, suggestIncludeIgnored } from "./includeIgnored";
-import { createProject, deleteProject, listPublishOwners, publishProject, visibilityFlag } from "./create";
+import { createProject, listPublishOwners } from "./create";
 import { ghEvent } from "./github";
 import { prDetailCall } from "./prDetail";
 import { retiredUsage } from "./usage";
@@ -474,25 +477,11 @@ function routes(router: ConnectRouter): void {
   }));
 
   router.service(ProjectService, areaService(ProjectService, world, {
-    list: () => ({ projects: [...world.projects.values()].map((r) => world.projectMsg(r)) }),
-    get: (req) => {
-      const r = world.projects.get(req.id);
-      if (!r) throw new ConnectError(`project ${req.id} not found`, Code.NotFound);
-      return { project: world.projectMsg(r) };
-    },
+    // List, Get, Unregister, CreateWorktree, RemoveWorktree, DeleteBranch, Refresh, Delete
+    // and Publish: mock/areas/projects.ts.
     // The Add Project dialog's Local folder tab and an existing clone destination.
     register: (req) => guard(() => ({ project: world.projectMsg(world.registerFolder(req.path)) })),
     inspectFolder: (req) => guard(() => world.inspectFolder(req.path)),
-    unregister: () => {
-      throw new ConnectError("use the project.unregister command in the mock", Code.Unimplemented);
-    },
-    createWorktree: () => {
-      throw new ConnectError("use the project.worktree.new command in the mock", Code.Unimplemented);
-    },
-    removeWorktree: () => {
-      throw new ConnectError("use the project.worktree.remove command in the mock", Code.Unimplemented);
-    },
-    refresh: () => ({}),
     listRefs: (req) => guard(() => world.listRefs(req.projectId)),
     cleanupWorktrees: (req) => guard(() => world.cleanupWorktreesMsg(req.project, req.path, req.dryRun)),
     initGit: (req) => guard(() => ({ project: world.projectMsg(world.initGit(req.id)) })),
@@ -513,8 +502,8 @@ function routes(router: ConnectRouter): void {
     searchGitHub: (req) => searchGitHub(req.query),
     lookupGitHub: (req) => lookupGitHub(req.owner, req.name),
     clone: (req, ctx) => cloneRepo(world, req.owner, req.name, ctx.signal),
-    // The New tab and the publish dialog (mock/create.ts); the GUI goes through the
-    // project.create and project.github.publish commands, these serve the RPCs themselves.
+    // The New tab (mock/create.ts); the GUI goes through the project.create command, this
+    // serves the RPC itself.
     create: (req) => {
       const r = createProject(world, req.name);
       const project = world.projects.get(r.id);
@@ -522,17 +511,6 @@ function routes(router: ConnectRouter): void {
       return { project: world.projectMsg(project) };
     },
     listPublishOwners: () => listPublishOwners(),
-    delete: (req) => {
-      deleteProject(world, req.id);
-      return {};
-    },
-    publish: async (req) => {
-      const vis = visibilityFlag(req.visibility);
-      await publishProject(world, req.projectId, req.owner, req.name, vis);
-      const project = world.projects.get(req.projectId);
-      if (!project) throw new ConnectError("published project vanished", Code.Internal);
-      return { project: world.projectMsg(project) };
-    },
     getWorktreeDetail: (req) => {
       const detail = world.gh.getWorktreeDetail(req.projectId, req.path);
       if (!detail) throw new ConnectError(`worktree ${req.path} not found`, Code.NotFound);
@@ -542,7 +520,9 @@ function routes(router: ConnectRouter): void {
     getWorktreeCompareFile: (req) => mockFiles.compareFile(req.path, req.base, req.head, req.file, req.oldPath),
     listCompareCommits: (req) => mockFiles.compareCommits(req.path),
     getCompareCommit: (req) => mockFiles.compareCommitBody(req.path, req.sha),
-    watch: (_req, ctx) => tracked("ProjectService/Watch", world.projectEvents.subscribe(ctx.signal)),
+    // Like the daemon: the snapshot first, then what changes.
+    watch: (_req, ctx) =>
+      tracked("ProjectService/Watch", world.projectEvents.subscribe(ctx.signal, [{ event: { case: "snapshot", value: { projects: world.projectsInOrder().map((r) => world.projectMsg(r)) } } }])),
   }));
 
   router.service(FilesystemService, areaService(FilesystemService, world, {
@@ -789,13 +769,10 @@ function routes(router: ConnectRouter): void {
     },
   }));
 
-  // GitOpsService: the GUI runs git operations through the git.*/worktree.* commands
-  // (mock/gitops.ts); only the editor app list and the app icons are direct reads.
-  // WorkspaceService is all mock/areas/projects.ts.
+  // WorkspaceService and GitOpsService (but the app icons) are mock/areas/projects.ts.
   router.service(WorkspaceService, areaService(WorkspaceService, world, {}));
 
   router.service(GitOpsService, areaService(GitOpsService, world, {
-    listEditorApps: () => ({ apps: EDITOR_APPS }),
     // No real app artwork in the mock: every icon is absent, so views show their fallbacks.
     listAppIcons: () => ({ icons: [] }),
   }));
@@ -1384,8 +1361,20 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
           primary: q.get("primary") ?? "",
           instructions: q.get("instructions") ?? "",
           skills: (q.get("skills") ?? "").split(",").filter(Boolean),
+          fixture: true,
         });
         json(res, 200, w);
+      } catch (err) {
+        json(res, 400, { error: err instanceof Error ? err.message : String(err) });
+      }
+      break;
+    case "POST /__mock/workspace/root-missing":
+      // workspace=mono[&missing=false]: its root folder is gone (Workspace.root_missing) until workspace.set-root.
+      try {
+        const w = world.workspaceRef(q.get("workspace") ?? "");
+        w.rootMissing = q.get("missing") !== "false";
+        world.publishWorkspace(w);
+        json(res, 200, world.workspaceMsg(w));
       } catch (err) {
         json(res, 400, { error: err instanceof Error ? err.message : String(err) });
       }
@@ -1667,6 +1656,17 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       world.gh.prDiffs.long.add(Number(q.get("number") ?? "0"));
       json(res, 200, { long: [...world.gh.prDiffs.long] });
       break;
+    case "POST /__mock/gitops/fail": {
+      // command=git.push: that kind's next git operation finishes FAILED.
+      const kinds = q.getAll("command").map((c) => OP_KIND_OF[c]);
+      if (kinds.some((k) => k === undefined)) {
+        json(res, 400, { error: `want command=${Object.keys(OP_KIND_OF).join("|")}` });
+        break;
+      }
+      for (const k of kinds) if (k !== undefined) world.gitops.failNext.add(k);
+      json(res, 200, { fail: [...world.gitops.failNext] });
+      break;
+    }
     case "POST /__mock/gh/pr-fail":
       // command=pr.refresh makes that pull request command's next run fail.
       for (const name of q.getAll("command")) world.gh.prDetails.failNext.add(name);

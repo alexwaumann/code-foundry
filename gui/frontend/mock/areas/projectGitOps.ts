@@ -1,0 +1,359 @@
+/**
+ * Git operations (part of the projects area, mock/areas/projects.ts): GitOpsService and
+ * git.fetch, git.pull, git.push, pr.create, pr.open, worktree.open.editor, worktree.editors,
+ * worktree.reveal and view.open.url, as internal/api/gitops.go, internal/store/gitops and
+ * internal/command/commands_gitops.go. Ops run on the mock's op engine (mock/gitops.ts).
+ */
+import { Code, ConnectError } from "@connectrpc/connect";
+import { toJsonString } from "@bufbuild/protobuf";
+import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { GitOpKind, GitOpSchema, GitOpState, type GitOp, type GitOpsService } from "../../src/gen/codefoundry/v1/gitops_pb";
+import { verb, type CommandEntry } from "../command";
+import { CommandError } from "../errors";
+import { HOME, projectFolder } from "../filesystem";
+import { EDITOR_APPS, type InvokeOut, type OpTarget, type Outcome } from "../gitops";
+import { callerThread } from "../invoke";
+import type { MockProject, MockWorktree, World } from "../world";
+import type { AreaService } from "./area";
+import { within } from "./projectRules";
+
+const PR = "https://github.com/alexwaumann/code-foundry/pull/128";
+const base = (p: string) => p.replace(/\/+$/, "").split("/").pop() ?? p;
+
+/** The gitops store's lookup: the registered worktree that is path or holds it, the longest first. */
+export function worktreeAt(world: World, path: string): { project: MockProject; wt: MockWorktree } | undefined {
+  let best: { project: MockProject; wt: MockWorktree } | undefined;
+  for (const project of world.projects.values()) {
+    for (const wt of project.worktrees) {
+      if (wt.path === path) return { project, wt };
+      if (path.startsWith(`${wt.path}/`) && wt.path.length > (best?.wt.path.length ?? -1)) best = { project, wt };
+    }
+  }
+  return best;
+}
+
+/** gitops.Manager.ProjectFor: the project of the context's worktree path, else of its project id. */
+export function projectFor(world: World, ctx: UiContext | undefined): MockProject | undefined {
+  const path = ctx?.activeWorktreePath ?? "";
+  if (path) {
+    const hit = worktreeAt(world, path);
+    if (hit) return hit.project;
+  }
+  return world.projects.get(ctx?.activeProjectId ?? "");
+}
+
+/** The daemon's NotGit: the context's worktree (else project) is in a project without git. */
+export function notGit(world: World, ctx: UiContext | undefined): boolean {
+  return projectFor(world, ctx)?.git === false;
+}
+
+/** notGitReason, when notGit. */
+export function whyNotGit(world: World, ctx: UiContext | undefined): string {
+  return notGit(world, ctx) ? "project is not a git repository" : "";
+}
+
+/** gitops.IsLocalOnly: a project with worktrees and no remote. */
+function isLocalOnly(p: MockProject): boolean {
+  return p.worktrees.length > 0 && p.remotes.length === 0;
+}
+
+/** A path the mock's disk has as a folder: registered checkouts and what is inside them, workspace folders, the fake tree. */
+function isFolder(world: World, path: string): boolean {
+  if (path === HOME) return true;
+  for (const p of world.projects.values()) {
+    if ([p.path, ...p.worktrees.map((w) => w.path)].some((root) => within(root, path))) return true;
+  }
+  for (const w of world.workspaces.values()) {
+    if (within(world.managedDirOf(w), path) || (w.rootPath && within(w.rootPath, path))) return true;
+  }
+  return Boolean(projectFolder(path)) || (world.exportDisk?.hasFolder(path) ?? false);
+}
+
+/** The store's resolvePath: the path checked, with the worktree it is in (if any). */
+function resolvePath(world: World, raw: string): OpTarget & { project?: MockProject } {
+  if (raw === "") throw new CommandError("invalid", "invalid argument: worktree path is required");
+  if (!raw.startsWith("/")) throw new CommandError("invalid", `invalid argument: worktree path "${raw}" is not absolute`);
+  const path = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
+  if (!isFolder(world, path)) {
+    // EvalSymlinks fails on the first part that does not exist; a file is not a directory.
+    if ((world.exportDisk?.textOf(path) ?? null) !== null) throw new CommandError("invalid", `invalid argument: ${raw} is not a directory`);
+    const parts = path.split("/").filter(Boolean);
+    let missing = path;
+    for (let i = 1; i <= parts.length; i++) {
+      const p = `/${parts.slice(0, i).join("/")}`;
+      if (!isFolder(world, p) && (world.exportDisk?.textOf(p) ?? null) === null) {
+        missing = p;
+        break;
+      }
+    }
+    throw new CommandError("invalid", `invalid argument: worktree path: lstat ${missing}: no such file or directory`);
+  }
+  const hit = worktreeAt(world, path);
+  return { path, projectId: hit?.project.id ?? "", branch: hit?.wt.branch ?? "", project: hit?.project };
+}
+
+/** resolveRemote: resolvePath, and a local-only repository refused before anything runs. */
+function resolveRemote(world: World, raw: string): OpTarget & { project?: MockProject } {
+  const t = resolvePath(world, raw);
+  if (t.project && isLocalOnly(t.project)) throw new CommandError("unavailable", `${t.project.name}: repository has no remote`);
+  return t;
+}
+
+/** target.label: the branch, else the directory's name. */
+const label = (t: OpTarget) => t.branch || base(t.path);
+
+/** A failed git run, as the store's opError summary (a GitError) and output. */
+function gitFailure(args: string, t: OpTarget, stderr: string): Outcome {
+  return { summary: `git ${args} (in ${t.path}): exit 1: ${stderr}`, output: `$ git ${args}\n${stderr}\n` };
+}
+
+/** git.fetch / GitOpsService.Fetch. */
+export function fetchOp(world: World, path: string): Promise<GitOp> {
+  const t = resolveRemote(world, path);
+  return world.gitops.submit(
+    GitOpKind.FETCH,
+    `Fetch ${label(t)}`,
+    t,
+    () => ({ summary: "fetched 2 updated refs", output: "$ git fetch --prune\nFrom github.com:alexwaumann/code-foundry\n   3c3c465..8d9e0f1  main       -> origin/main\n * [new branch]      feat/x     -> origin/feat/x\n" }),
+    () => gitFailure("fetch --prune", t, "fatal: unable to access 'https://github.com/alexwaumann/code-foundry.git/': Could not resolve host: github.com"),
+  );
+}
+
+function pullOp(world: World, path: string, rebase: boolean): Promise<GitOp> {
+  const t = resolveRemote(world, path);
+  return world.gitops.submit(
+    GitOpKind.PULL,
+    `Pull ${rebase ? "--rebase " : ""}${label(t)}`,
+    t,
+    () => ({ summary: "fast-forwarded: 3 files changed, 12 insertions(+)", output: "$ git pull --ff-only\nUpdating 3c3c465..8d9e0f1\nFast-forward\n 3 files changed, 12 insertions(+)\n" }),
+    () => gitFailure("pull --ff-only", t, "fatal: Not possible to fast-forward, aborting."),
+  );
+}
+
+function pushOp(world: World, path: string, force: boolean): Promise<GitOp> {
+  const t = resolveRemote(world, path);
+  return world.gitops.submit(
+    GitOpKind.PUSH,
+    `${force ? "Force-push" : "Push"} ${label(t)}`,
+    t,
+    () => ({ summary: `pushed ${t.branch} to origin`, output: `$ git push\nTo github.com:alexwaumann/code-foundry.git\n   3c3c465..8d9e0f1  ${t.branch} -> ${t.branch}\n` }),
+    () => gitFailure("push", t, `! [rejected]        ${t.branch} -> ${t.branch} (fetch first)\nerror: failed to push some refs to 'github.com:alexwaumann/code-foundry.git'`),
+  );
+}
+
+function createPROp(world: World, path: string): Promise<GitOp> {
+  const t = resolveRemote(world, path);
+  return world.gitops.submit(
+    GitOpKind.PR_CREATE,
+    `Create PR for ${label(t)}`,
+    t,
+    () => ({
+      summary: "created pull request #128",
+      url: PR,
+      output: `$ git push -u origin ${t.branch}\n * [new branch]      ${t.branch} -> ${t.branch}\n$ gh pr create --head ${t.branch} --title 'Sidebar tree' --body ''\n${PR}\n`,
+    }),
+    () => ({ summary: "gh pr create: exit 1: GraphQL: No commits between main and the branch (createPullRequest)", output: `$ gh pr create --head ${t.branch}\nGraphQL: No commits between main and the branch (createPullRequest)\n` }),
+  );
+}
+
+function openPROp(world: World, path: string): Promise<GitOp> {
+  const t = resolveRemote(world, path);
+  return world.gitops.submit(
+    GitOpKind.PR_OPEN,
+    `Open PR for ${label(t)}`,
+    t,
+    () => ({ summary: "opened pull request #128", url: PR, output: `$ gh pr view ${t.branch} --json url,number --jq .url\n${PR}\n$ open ${PR}\n` }),
+    () => ({ summary: `no pull request found for branch "${t.branch}"`, output: `$ gh pr view ${t.branch} --json url,number --jq .url\nno pull requests found for branch "${t.branch}"\n` }),
+  );
+}
+
+/** resolveFile: a file made absolute against the worktree, inside home. */
+function resolveFile(t: OpTarget, file: string): string {
+  if (!file) return "";
+  const p = file.startsWith("/") ? file : `${t.path}/${file}`;
+  const clean = p.replace(/\/+$/, "");
+  if (!within(HOME, clean)) throw new CommandError("invalid", `invalid argument: ${file} is outside your home directory`);
+  return clean;
+}
+
+/** The installed editor app with the bundle id (the store's editorApp and the command's installedEditor). */
+export function editorApp(bundleId: string): (typeof EDITOR_APPS)[number] {
+  const app = EDITOR_APPS.find((a) => a.bundleId === bundleId);
+  if (!app) throw new CommandError("invalid", `invalid argument: no installed editor has bundle id "${bundleId}" (installed: ${EDITOR_APPS.map((a) => a.bundleId).join(", ") || "none"})`);
+  return app;
+}
+
+/** worktree.open.editor / GitOpsService.OpenEditor (and workspace.open.editor's op). */
+export function openEditorOp(world: World, path: string, file: string, line: number, appId: string): Promise<GitOp> {
+  const t = resolvePath(world, path);
+  const f = resolveFile(t, file);
+  if (appId) {
+    const app = editorApp(appId);
+    const p = f || t.path;
+    return world.gitops.submit(
+      GitOpKind.OPEN_EDITOR,
+      `Open ${base(p)} in ${app.name}`,
+      t,
+      () => ({ summary: `opened ${base(p)} in ${app.name}`, output: `$ open -b ${app.bundleId} ${p}\n` }),
+      () => ({ summary: `open -b ${app.bundleId} ${p}: exit 1: LSOpenURLsWithRole() failed with error -10810`, output: `$ open -b ${app.bundleId} ${p}\n` }),
+    );
+  }
+  const what = base(f || t.path);
+  const argv = f ? (line > 0 ? `cursor -g ${f}:${String(line)}` : `cursor ${f}`) : `cursor ${t.path}`;
+  return world.gitops.submit(
+    GitOpKind.OPEN_EDITOR,
+    `Open ${what} in editor`,
+    t,
+    () => ({ summary: `opened ${what} in cursor`, output: `$ ${argv}\n` }),
+    () => ({ summary: `${argv}: exit 1`, output: `$ ${argv}\n` }),
+  );
+}
+
+function revealOp(world: World, path: string, file: string): Promise<GitOp> {
+  const t = resolvePath(world, path);
+  const p = resolveFile(t, file) || t.path;
+  return world.gitops.submit(
+    GitOpKind.REVEAL,
+    `Open ${base(p)} in Finder`,
+    t,
+    () => ({ summary: `opened ${p} in Finder`, output: `$ open -R ${p}\n` }),
+    () => ({ summary: `open -R ${p}: exit 1: The file ${p} does not exist.`, output: `$ open -R ${p}\n` }),
+  );
+}
+
+/** OpenURL: only an absolute http(s) URL. */
+function openUrlOp(world: World, raw: string): Promise<GitOp> {
+  const s = raw.trim();
+  let u: URL | undefined;
+  try {
+    u = new URL(s);
+  } catch {
+    u = undefined;
+  }
+  if (!u || (u.protocol !== "http:" && u.protocol !== "https:") || !u.host) throw new CommandError("invalid", `invalid argument: "${raw}" is not an http(s) URL`);
+  return world.gitops.submit(
+    GitOpKind.OPEN_URL,
+    `Open ${s}`,
+    { path: "", projectId: "", branch: "" },
+    () => ({ summary: `opened ${s}`, url: s, output: `$ open ${s}\n` }),
+    () => ({ summary: `open ${s}: exit 1`, url: s, output: `$ open ${s}\n` }),
+  );
+}
+
+/** gitOpResult: a succeeded op is its summary (and URL) and the op as JSON; a failed one an Unknown error carrying the op. */
+export function gitOpResult(op: GitOp): InvokeOut {
+  if (op.state === GitOpState.SUCCEEDED) {
+    const message = op.url && !op.summary.includes(op.url) ? `${op.summary}: ${op.url}` : op.summary;
+    return { message, resultJson: toJsonString(GitOpSchema, op) };
+  }
+  let msg = `${op.title} failed: ${op.summary}`;
+  const out = tailLines(op.output, 20);
+  if (out) msg += `\n\n${out}`;
+  throw new ConnectError(msg, Code.Unknown, undefined, [{ desc: GitOpSchema, value: op }]);
+}
+
+function tailLines(s: string, n: number): string {
+  let ls = s.replace(/\n+$/, "").split("\n");
+  if (ls.length > n) ls = ["…", ...ls.slice(ls.length - n)];
+  return ls.join("\n").trim();
+}
+
+/** worktree.editors' table (formatEditorApps): tab-aligned columns two spaces apart. */
+function editorTable(apps: readonly { name: string; bundleId: string; path: string }[]): string {
+  if (apps.length === 0) return "no known editor app found in /Applications or ~/Applications";
+  const rows = [["NAME", "BUNDLE ID", "PATH"], ...apps.map((a) => [a.name, a.bundleId, a.path])];
+  const width = [0, 1].map((i) => Math.max(...rows.map((r) => (r[i] ?? "").length)) + 2);
+  return rows.map((r) => r.map((c, i) => (i < 2 ? c.padEnd(width[i] ?? 0) : c)).join("")).join("\n");
+}
+
+/** The CLI sent a directory no registered worktree holds: Run refuses it (outsideErr). */
+function outside(world: World, ctx: UiContext | undefined): boolean {
+  const path = ctx?.activeWorktreePath ?? "";
+  return path !== "" && !worktreeAt(world, path);
+}
+
+export function gitOpsCommands(world: World): CommandEntry[] {
+  const hasWorktree = (ctx: UiContext | undefined) => (ctx?.activeWorktreePath ?? "") !== "";
+  const localOnly = (ctx: UiContext | undefined) => {
+    const p = projectFor(world, ctx);
+    return p !== undefined && isLocalOnly(p);
+  };
+  const slug = (ctx: UiContext | undefined) => projectFor(world, ctx)?.githubSlug ?? "";
+  const hasRemote = (ctx: UiContext | undefined) => outside(world, ctx) || (hasWorktree(ctx) && !notGit(world, ctx) && !localOnly(ctx));
+  const hasGitHub = (ctx: UiContext | undefined) => outside(world, ctx) || (hasRemote(ctx) && slug(ctx) !== "");
+  const whyNoRemote = (ctx: UiContext | undefined) => {
+    if (!hasWorktree(ctx)) return "";
+    if (notGit(world, ctx)) return "project is not a git repository";
+    if (localOnly(ctx)) return "repository has no remote";
+    return "";
+  };
+  const whyNoGitHub = (ctx: UiContext | undefined) => whyNoRemote(ctx) || (hasWorktree(ctx) && slug(ctx) === "" ? "repository is not on GitHub" : "");
+  // guard: a git.* or pr.* command's worktree must be in a project.
+  const guarded =
+    (run: (ctx: UiContext | undefined, args: Record<string, string>) => Promise<InvokeOut>) =>
+    (ctx: UiContext | undefined, args: Record<string, string>): Promise<InvokeOut> => {
+      if (outside(world, ctx)) {
+        throw new CommandError("invalid", `${ctx?.activeWorktreePath ?? ""} is not inside a registered project: run it inside a project's worktree, or pass --worktree`);
+      }
+      return run(ctx, args);
+    };
+  return [
+    verb("git.fetch", { when: hasRemote, whyUnavailable: whyNoRemote, run: guarded(async (_ctx, a) => gitOpResult(await fetchOp(world, a.worktree ?? ""))) }),
+    verb("git.pull", { when: hasRemote, whyUnavailable: whyNoRemote, run: guarded(async (_ctx, a) => gitOpResult(await pullOp(world, a.worktree ?? "", a.rebase === "true"))) }),
+    verb("git.push", { when: hasRemote, whyUnavailable: whyNoRemote, run: guarded(async (_ctx, a) => gitOpResult(await pushOp(world, a.worktree ?? "", a["force-with-lease"] === "true"))) }),
+    verb("pr.create", {
+      when: hasGitHub,
+      whyUnavailable: whyNoGitHub,
+      // linkCallerPR: the pull request goes to the calling thread (Context.CallerThreadID), as thread.pr.link.
+      run: guarded(async (ctx, a) => {
+        const op = await createPROp(world, a.worktree ?? "");
+        const out = gitOpResult(op);
+        const thread = callerThread(ctx);
+        if (!thread || !op.url) return out;
+        const linked = world.linkCallerPR(thread, op.url);
+        const json = { ...(JSON.parse(out.resultJson) as Record<string, unknown>), threadLink: linked.link };
+        return { message: `${out.message}\n${linked.line}`, resultJson: JSON.stringify(json) };
+      }),
+    }),
+    verb("pr.open", { when: hasGitHub, whyUnavailable: whyNoGitHub, run: guarded(async (_ctx, a) => gitOpResult(await openPROp(world, a.worktree ?? ""))) }),
+    verb("worktree.open.editor", {
+      when: hasWorktree,
+      run: async (_ctx, a) => {
+        const line = Number(a.line ?? "0");
+        if (line < 0) throw new CommandError("invalid", `line ${String(line)} is negative`);
+        return gitOpResult(await openEditorOp(world, a.worktree ?? "", a.file ?? "", line, (a.app ?? "").trim()));
+      },
+    }),
+    verb("worktree.editors", {
+      run: () => Promise.resolve({ message: editorTable(EDITOR_APPS), resultJson: JSON.stringify({ apps: EDITOR_APPS }) }),
+    }),
+    verb("worktree.reveal", { when: hasWorktree, run: async (_ctx, a) => gitOpResult(await revealOp(world, a.worktree ?? "", a.file ?? "")) }),
+    verb("view.open.url", { run: async (_ctx, a) => gitOpResult(await openUrlOp(world, a.url ?? "")) }),
+  ];
+}
+
+/** A store error as the RPC answers it (gitopsError). */
+async function rpc<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof CommandError) throw new ConnectError(err.message, { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind]);
+    throw err;
+  }
+}
+
+export const gitOpsService: AreaService<typeof GitOpsService> = (world) => ({
+  fetch: (req) =>
+    rpc(async () => {
+      if (req.remote === "" && req.branch !== "") throw new CommandError("invalid", "invalid argument: a branch to fetch needs a remote");
+      return { op: await fetchOp(world, req.worktreePath) };
+    }),
+  pull: (req) => rpc(async () => ({ op: await pullOp(world, req.worktreePath, req.rebase) })),
+  push: (req) => rpc(async () => ({ op: await pushOp(world, req.worktreePath, req.forceWithLease) })),
+  createPullRequest: (req) => rpc(async () => ({ op: await createPROp(world, req.worktreePath) })),
+  openPullRequest: (req) => rpc(async () => ({ op: await openPROp(world, req.worktreePath) })),
+  openEditor: (req) => rpc(async () => ({ op: await openEditorOp(world, req.worktreePath, req.file, req.line, req.app.trim()) })),
+  reveal: (req) => rpc(async () => ({ op: await revealOp(world, req.worktreePath, req.file) })),
+  openUrl: (req) => rpc(async () => ({ op: await openUrlOp(world, req.url) })),
+  listEditorApps: () => ({ apps: EDITOR_APPS }),
+});

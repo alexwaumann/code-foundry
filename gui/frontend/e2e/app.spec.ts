@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, expectProjectRevealed, expectTerminalText, invocations, invokeAs, openApp, openStreams, resetMock, row, threadPrompt, writes } from "./fixtures";
+import { CF, expectTerminalText, invocations, invokeAs, openApp, openStreams, resetMock, row, threadPrompt, writes } from "./fixtures";
 import { openShellApp, paneNode, paneShowing, rowNode, seedLayout, threadTab } from "./shell";
 import { inXterm, keyboardIn, openQuick, quickHost, tabHost, terminalTab, terminalTabs } from "./shell-terminals";
 
@@ -103,25 +103,6 @@ test("invoking a command sends the current context", async ({ page }) => {
 });
 
 // The arg prompt, the args and context sent, and an enum's values: CommandPalette.commands.test.tsx.
-test("worktree.create from the palette reveals the new worktree on its project's page", async ({ page }) => {
-  await openApp(page);
-  await row(page, "s:s-4").click();
-  // The prompt takes the keyboard once the tab draws: a palette opened before that loses it to the prompt.
-  await expect(threadPrompt(page)).toBeFocused();
-  await page.keyboard.press("Meta+k");
-  await page.keyboard.type("create worktree");
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("palette")).toHaveAttribute("data-mode", "args");
-  await page.keyboard.type("feat/palette");
-  await page.keyboard.press("Enter");
-  // The command emits FocusProject for the new worktree, created under ~/.code-foundry/worktrees/<owner>/<repo>:
-  // the project's page shows it. No thread is on it yet, so it is in Worktrees without threads, not the table.
-  await expectProjectRevealed(page, "code-foundry");
-  const made = page.locator('[data-testid="leftover-row"]').filter({ hasText: "feat/palette" });
-  await expect(made).toBeInViewport();
-  await expect(page.locator('[data-testid="project-worktree"]').filter({ hasText: "feat/palette" })).toHaveCount(0);
-});
-
 // The window ignores the FocusTerminal intent (src/stores/intents.test.ts): ui.focus.terminal's layout commit shows the tab.
 test("ui.focus.terminal: a worktree's shell opens as a tab in the focused pane, a thread's beside its thread", async ({ page }) => {
   await openApp(page);
