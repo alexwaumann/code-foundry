@@ -150,3 +150,29 @@ func TestPluginConsentBind(t *testing.T) {
 		})
 	}
 }
+
+// TestPluginListNone: with no plugins, plugin.list names the daemon's plugins folder, the
+// home directory as "~", wherever CODE_FOUNDRY_HOME puts it.
+func TestPluginListNone(t *testing.T) {
+	t.Setenv("HOME", "/Users/me")
+	tests := []struct {
+		name, dir, want string
+	}{
+		{"the default home", "/Users/me/.code-foundry/plugins", "no plugins (put one in ~/.code-foundry/plugins/<name>, or: code-foundry plugin dev <folder>)"},
+		{"another home", "/Users/me/scratch/cf/plugins/", "no plugins (put one in ~/scratch/cf/plugins/<name>, or: code-foundry plugin dev <folder>)"},
+		{"outside the home directory", "/tmp/cf-home/plugins", "no plugins (put one in /tmp/cf-home/plugins/<name>, or: code-foundry plugin dev <folder>)"},
+		{"not said", "", "no plugins (put one in the plugins folder, or: code-foundry plugin dev <folder>)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := command.NewRegistry()
+			if err := command.RegisterPlugin(r, &commandtest.Plugin{PluginsDir: tt.dir}); err != nil {
+				t.Fatal(err)
+			}
+			res, err := r.Invoke(context.Background(), command.Context{}, "plugin.list", nil)
+			if err != nil || res.Message != tt.want {
+				t.Errorf("plugin.list = %q, %v\nwant %q", res.Message, err, tt.want)
+			}
+		})
+	}
+}

@@ -372,7 +372,7 @@ export const commands: AreaCommands = (world) => {
     verb("plugin.list", {
       run: (ctx) => {
         const list = plugins.list(uiContext(ctx));
-        return out(formatPlugins(list), ListPluginsResponseSchema, { plugins: list, ...plugins.dirs() });
+        return out(formatPlugins(list, plugins.dirs().pluginsDir), ListPluginsResponseSchema, { plugins: list, ...plugins.dirs() });
       },
     }),
     verb("plugin.enable", {

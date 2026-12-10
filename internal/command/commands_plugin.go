@@ -3,6 +3,8 @@ package command
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
@@ -73,7 +75,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatPlugins(res.Msg.GetPlugins()), JSON: res.Msg}, nil
+				return Result{Message: formatPlugins(res.Msg.GetPlugins(), res.Msg.GetPluginsDir()), JSON: res.Msg}, nil
 			},
 		},
 		Command{
@@ -320,9 +322,15 @@ func permissionSummary(p *v1.PluginPermissions) string {
 	return strings.Join(out, " ")
 }
 
-func formatPlugins(ps []*v1.Plugin) string {
+// formatPlugins is plugin.list's table; with none, where to put one: dir, the daemon's
+// plugins folder (paths.Plugins, under CODE_FOUNDRY_HOME), "~" for the home directory.
+func formatPlugins(ps []*v1.Plugin, dir string) string {
 	if len(ps) == 0 {
-		return "no plugins (put one in ~/.code-foundry/plugins/<name>, or: code-foundry plugin dev <folder>)"
+		where := "the plugins folder"
+		if dir != "" {
+			where = tildePath(filepath.Clean(dir)) + "/<name>"
+		}
+		return "no plugins (put one in " + where + ", or: code-foundry plugin dev <folder>)"
 	}
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
@@ -414,4 +422,19 @@ func formatPluginLog(res *v1.PluginLogsResponse) string {
 	}
 	sb.WriteString("log file: " + res.GetPath())
 	return sb.String()
+}
+
+// tildePath is p with the home directory as "~".
+func tildePath(p string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return p
+	}
+	if p == home {
+		return "~"
+	}
+	if rest, ok := strings.CutPrefix(p, strings.TrimSuffix(home, "/")+"/"); ok {
+		return "~/" + rest
+	}
+	return p
 }
