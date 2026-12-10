@@ -204,6 +204,7 @@
  *        subject: N more characters on the newest commit's subject; reset: none)
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, or touch=1: only its time; reset restores the fixtures)
  *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
+ *   POST /__mock/env?VISUAL=…&EDITOR=…            (the daemon's environment: each key set, or unset when empty; reset clears it: mock/daemonEnv.ts)
  *                                                 A plugin's folder is read by plugin.restart and plugin.reload: write its plugin.json
  *                                                 (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
  *   POST /__mock/fs/link?path=…&real=…            (ReadFile says a link leads from the path to real)
@@ -351,6 +352,7 @@ import { MockFiles } from "./files";
 import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
+import { resetDaemonEnv, setDaemonEnv } from "./daemonEnv";
 import { holdWait, holdWaits, mockWaits, resetWaits, waitsHeld } from "./bridge";
 import { serveTunnel, streamRefusal, tunnelUpgrade } from "./tunnel";
 import { checkedRpc } from "./requestBody";
@@ -1840,6 +1842,11 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       resetWaits();
       resetFetches();
       resetMockTheme();
+      resetDaemonEnv();
+      json(res, 200, { ok: true });
+      break;
+    case "POST /__mock/env":
+      setDaemonEnv(q);
       json(res, 200, { ok: true });
       break;
     case "POST /__mock/files": {
