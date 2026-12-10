@@ -12,10 +12,10 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { HOME, projectFolder } from "../filesystem";
 import { EDITOR_APPS, type InvokeOut, type OpTarget, type Outcome } from "../gitops";
-import { callerThread } from "../invoke";
+import { callerThread, goQuote } from "../invoke";
 import type { MockProject, MockWorktree, World } from "../world";
 import type { AreaService } from "./area";
-import { within } from "./projectRules";
+import { cleanPath, systemFolder, within } from "./projectRules";
 
 const PR = "https://github.com/alexwaumann/code-foundry/pull/128";
 const base = (p: string) => p.replace(/\/+$/, "").split("/").pop() ?? p;
@@ -107,15 +107,42 @@ function gitFailure(args: string, t: OpTarget, stderr: string): Outcome {
   return { summary: `git ${args} (in ${t.path}): exit 1: ${stderr}`, output: `$ git ${args}\n${stderr}\n` };
 }
 
-/** git.fetch / GitOpsService.Fetch. */
-export function fetchOp(world: World, path: string): Promise<GitOp> {
+/** The store's validRefPart: a conservative git check-ref-format. */
+function validRefPart(s: string): boolean {
+  if (s === "" || s === "@" || s.startsWith("-") || s.startsWith("/") || s.endsWith("/") || s.endsWith(".") || s.includes("..") || s.includes("@{") || s.includes("//")) return false;
+  for (const ch of s) {
+    const c = ch.codePointAt(0) ?? 0;
+    if (c <= 0x20 || c === 0x7f || "~^:?*[\\".includes(ch)) return false;
+  }
+  return s.split("/").every((part) => !part.startsWith(".") && !part.endsWith(".lock"));
+}
+
+/** fetchArgs: `git fetch --prune [-- <remote> [+refs/heads/<branch>:refs/remotes/<remote>/<branch>]]`, its refusals first. */
+function fetchArgs(remote: string, branch: string): string {
+  if (remote === "") {
+    if (branch !== "") throw new CommandError("invalid", "invalid argument: a branch to fetch needs a remote");
+    return "fetch --prune";
+  }
+  if (!validRefPart(remote) || remote.includes("/")) throw new CommandError("invalid", `invalid argument: invalid remote name ${goQuote(remote)}`);
+  if (branch === "") return `fetch --prune -- ${remote}`;
+  if (!validRefPart(branch)) throw new CommandError("invalid", `invalid argument: invalid branch name ${goQuote(branch)}`);
+  return `fetch --prune -- ${remote} +refs/heads/${branch}:refs/remotes/${remote}/${branch}`;
+}
+
+/** git.fetch / GitOpsService.Fetch: everything, or one remote, or one branch of it (titled "Fetch <remote>/<branch>"). */
+export function fetchOp(world: World, path: string, remote = "", branch = ""): Promise<GitOp> {
+  const args = fetchArgs(remote, branch);
   const t = resolveRemote(world, path);
+  const output =
+    branch !== ""
+      ? `$ git ${args}\nFrom github.com:${t.project?.githubSlug || "alexwaumann/code-foundry"}\n * branch            ${branch} -> FETCH_HEAD\n   3c3c465..8d9e0f1  ${branch} -> ${remote}/${branch}\n`
+      : `$ git ${args}\nFrom github.com:alexwaumann/code-foundry\n   3c3c465..8d9e0f1  main       -> origin/main\n * [new branch]      feat/x     -> origin/feat/x\n`;
   return world.gitops.submit(
     GitOpKind.FETCH,
-    `Fetch ${label(t)}`,
+    branch !== "" ? `Fetch ${remote}/${branch}` : `Fetch ${label(t)}`,
     t,
-    () => ({ summary: "fetched 2 updated refs", output: "$ git fetch --prune\nFrom github.com:alexwaumann/code-foundry\n   3c3c465..8d9e0f1  main       -> origin/main\n * [new branch]      feat/x     -> origin/feat/x\n" }),
-    () => gitFailure("fetch --prune", t, "fatal: unable to access 'https://github.com/alexwaumann/code-foundry.git/': Could not resolve host: github.com"),
+    () => ({ summary: "fetched 2 updated refs", output }),
+    () => gitFailure(args, t, "fatal: unable to access 'https://github.com/alexwaumann/code-foundry.git/': Could not resolve host: github.com"),
   );
 }
 
@@ -167,12 +194,12 @@ function openPROp(world: World, path: string): Promise<GitOp> {
   );
 }
 
-/** resolveFile: a file made absolute against the worktree, inside home. */
+/** resolveFile: a file made absolute against the worktree and cleaned, its real path inside home. */
 function resolveFile(t: OpTarget, file: string): string {
   if (!file) return "";
   const p = file.startsWith("/") ? file : `${t.path}/${file}`;
-  const clean = p.replace(/\/+$/, "");
-  if (!within(HOME, clean)) throw new CommandError("invalid", `invalid argument: ${file} is outside your home directory`);
+  const clean = cleanPath(p);
+  if (!within(HOME, systemFolder(clean) ?? clean)) throw new CommandError("invalid", `invalid argument: ${file} is outside your home directory`);
   return clean;
 }
 
@@ -345,8 +372,7 @@ async function rpc<T>(fn: () => Promise<T>): Promise<T> {
 export const gitOpsService: AreaService<typeof GitOpsService> = (world) => ({
   fetch: (req) =>
     rpc(async () => {
-      if (req.remote === "" && req.branch !== "") throw new CommandError("invalid", "invalid argument: a branch to fetch needs a remote");
-      return { op: await fetchOp(world, req.worktreePath) };
+      return { op: await fetchOp(world, req.worktreePath, req.remote, req.branch) };
     }),
   pull: (req) => rpc(async () => ({ op: await pullOp(world, req.worktreePath, req.rebase) })),
   push: (req) => rpc(async () => ({ op: await pushOp(world, req.worktreePath, req.forceWithLease) })),

@@ -413,6 +413,11 @@ export class GhWorld {
     this.dashboardsSeen = this.dashboardsEnabled();
   }
 
+  /** The store's CachedPullRequests (branch links read it): what the dashboards and watched branches list. */
+  cachedPullRequests(): PrInit[] {
+    return this.listed();
+  }
+
   /** Every pull request the dashboards and watched branches list (the viewer's scope). */
   private listed(): PrInit[] {
     const d = this.dashboard;

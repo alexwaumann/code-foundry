@@ -617,6 +617,11 @@ export function removedReport(r: RemovedThread): Record<string, unknown> {
   };
 }
 
+/** removedWaitResult: thread.send's (and pr.task's) answer for a removed thread, exit 1. */
+export function removedWaitResult(r: RemovedThread, what: string): InvokeResult {
+  return { ...result(withReportAndCost(what + removedLine(r), r), removedReport(r)), exitCode: 1 };
+}
+
 /** removedGetResult: thread.get's answer for a removed thread, exit 1. */
 export function removedGetResult(r: RemovedThread): InvokeResult {
   let line = removedLine(r);
