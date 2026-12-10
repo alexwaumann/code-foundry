@@ -27,7 +27,9 @@ function decode(desc: DescMessage, binary: boolean, data: Uint8Array): Refusal |
     try {
       fromBinary(desc, data);
       return undefined;
-    } catch {
+    } catch (err) {
+      // protowire's UTF-8 check of a string field has its own words, without the "proto: " prefix.
+      if (err instanceof Error && err.message.includes("not valid for encoding utf-8")) return { code: "invalid_argument", message: `unmarshal message: unmarshal into *codefoundryv1.${desc.name}: string field contains invalid UTF-8` };
       return unmarshal(desc, "cannot parse invalid wire-format data");
     }
   }

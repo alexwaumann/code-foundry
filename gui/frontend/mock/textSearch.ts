@@ -147,9 +147,20 @@ function lineRanges(re: RegExp, line: string): { start: number; end: number }[] 
   const out: { start: number; end: number }[] = [];
   re.lastIndex = 0;
   let lastEnd = -1;
+  // Code points before a UTF-16 offset, counted onward from the last one (matches come in order),
+  // so a pattern matching everywhere stays linear in the line.
+  let unit = 0;
+  let cp = 0;
+  const cpsTo = (to: number) => {
+    for (; unit < to; unit++) {
+      const c = line.charCodeAt(unit);
+      if (c < 0xdc00 || c > 0xdfff) cp++;
+    }
+    return cp;
+  };
   for (let m = re.exec(line); m; m = re.exec(line)) {
-    const start = Array.from(line.slice(0, m.index)).length;
-    const end = start + Array.from(m[0]).length;
+    const start = cpsTo(m.index);
+    const end = cpsTo(m.index + m[0].length);
     if (!(m[0] === "" && start === lastEnd)) out.push({ start, end });
     lastEnd = end;
     if (m[0] === "") re.lastIndex += (line.codePointAt(re.lastIndex) ?? 0) > 0xffff ? 2 : 1;

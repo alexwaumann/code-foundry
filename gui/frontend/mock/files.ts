@@ -814,6 +814,8 @@ export class MockFiles {
   pagesPort = 0;
   /** Every registered project's and worktree's path (server.ts): a preview's scope is the deepest holding the file. */
   checkouts: () => readonly string[] = () => [];
+  /** The name of the project without git whose checkout path is (for its refusal), else undefined. */
+  notGit: (projectId: string, path: string) => string | undefined = () => undefined;
   /** Whether a folder the mock's tree knows is at abs (mock/filesystem.ts), beside the fixtures' own. */
   folderAt: (abs: string) => boolean = () => false;
 
@@ -1122,6 +1124,9 @@ export class MockFiles {
     if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);
     // gitWorktree: the path as filepath.Clean leaves it, relative ones too.
     const clean = cleanPath(worktree);
+    // A project without git has its one checkout, which has nothing to compare (gitWorktree's requireGit).
+    const notGit = this.notGit(projectId, clean);
+    if (notGit) throw new ConnectError(`failed precondition: ${notGit} is not a git repository`, Code.FailedPrecondition);
     const detail = clean.startsWith("/") ? this.detailOf(clean) : undefined;
     if (!detail || detail.projectId !== projectId) throw new ConnectError(`not found: no worktree ${goQuote(clean)} in project ${projectId}`, Code.NotFound);
     return detail;

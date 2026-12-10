@@ -1633,7 +1633,7 @@ export class World {
   addLeftovers(projectRef: string, withClean: boolean): string[] {
     const project = this.projectRef(projectRef);
     requireGit(project);
-    const root = `${WORKTREE_ROOT}/${project.githubSlug || `_local/${project.path.split("/").pop() ?? ""}`}`;
+    const root = `${WORKTREE_ROOT}/${this.worktreeDirKey(project)}`;
     const base = `origin/${project.defaultBranch || "main"}`;
     const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
     const add = (w: MockWorktree) => {
@@ -1792,7 +1792,23 @@ export class World {
 
   /** Where the daemon makes `project`'s worktree for `branch` (DefaultWorktreePath). */
   worktreePathFor(project: MockProject, branch: string): string {
-    return `${HOME}/.code-foundry/worktrees/${project.githubSlug || `_local/${project.path.split("/").pop() ?? ""}`}/${branch.replace(/\//g, "-")}`;
+    return `${HOME}/.code-foundry/worktrees/${this.worktreeDirKey(project)}/${branch.replace(/\//g, "-")}`;
+  }
+
+  /**
+   * worktreeDirKey: the project's folder under the worktree root, its GitHub slug or
+   * _local/<its folder's name>, ending in "-<the first 8 characters of its id>" when a git
+   * project registered before it has the same one (case-insensitively, as APFS compares).
+   */
+  private worktreeDirKey(project: MockProject): string {
+    const keyOf = (p: MockProject) => p.githubSlug || `_local/${p.path.split("/").pop() ?? ""}`;
+    const key = keyOf(project);
+    const at = (p: MockProject) => (p.registeredAt ?? SEEDED_AT).getTime();
+    for (const o of this.projects.values()) {
+      if (o.id === project.id || o.git === false || keyOf(o).toLowerCase() !== key.toLowerCase()) continue;
+      if (at(o) < at(project) || (at(o) === at(project) && o.id < project.id)) return `${key}-${project.id.slice(0, 8)}`;
+    }
+    return key;
   }
 
   /** A new worktree on `branch` in `project` (published), where the daemon would put it. */

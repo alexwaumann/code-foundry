@@ -398,6 +398,10 @@ const mockFiles = new MockFiles((path) => {
 });
 world.files = mockFiles;
 // A preview's scope is the deepest registered checkout holding the file; folders are the mock tree's too.
+mockFiles.notGit = (projectId, path) => {
+  const p = world.projects.get(projectId);
+  return p?.git === false && (p.path === path || p.worktrees.some((w) => w.path === path)) ? p.name : undefined;
+};
 mockFiles.checkouts = () => [...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]);
 mockFiles.folderAt = (abs) => folderExists(abs);
 // A file written on the mock's disk changes its worktree as git status and diff see it: the
