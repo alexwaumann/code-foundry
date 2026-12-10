@@ -703,6 +703,12 @@ export class MockFiles {
   /** Where a path's link leads, for ReadFile's real_path; POST /__mock/fs/link. */
   readonly links = new Map<string, string>();
 
+  /** A file's bytes, a link followed; undefined for a folder or nothing. */
+  bytesAt(path: string): Uint8Array | undefined {
+    const e = this.onDisk(this.realOf(path));
+    return e && !e.dir ? e.data : undefined;
+  }
+
   /** A file's contents as text; null when nothing is there. */
   textOf(path: string): string | null {
     const e = this.onDisk(path);

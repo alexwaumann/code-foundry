@@ -710,14 +710,10 @@ function routes(base: ConnectRouter): void {
       // Held (POST /__mock/attachments/hold): the upload waits until it is let go.
       const held = stageHold;
       if (held) await new Promise<void>((r) => held.push(r));
-      // StageAttachmentFile stats the path (after the absolute check): nothing there, or a folder, is refused.
-      const kind = req.path.startsWith("/") ? mockFiles.kindAt(req.path) : "file";
-      if (!kind) throw new ConnectError(`attachment ${JSON.stringify(req.path)} does not exist`, Code.NotFound);
-      if (kind === "dir") throw new ConnectError(`invalid argument: attachment ${JSON.stringify(req.path)} is a directory`, Code.InvalidArgument);
-      return guard(() => ({ path: req.path ? world.stageAttachmentPath(req.path, req.pages) : world.stageAttachment(req.name, req.mimeType, req.data, req.pages) }));
+      return guard(() => ({ path: req.path ? world.stageAttachmentPath(req.path, req.mimeType, req.pages) : world.stageAttachment(req.name, req.mimeType, req.data, req.pages) }));
     },
-    // The scripted thread's image (mock/thread.ts); a file staged as bytes reads back as them,
-    // with the type sniffed when it was staged; one staged by path (no bytes kept) as that same PNG.
+    // The scripted thread's image (mock/thread.ts); a staged file reads back as its bytes,
+    // with the type sniffed when it was staged.
     readAttachment: async (req) => {
       // Held (POST /__mock/attachments/read-hold): the read waits until it is let go.
       const held = readHold;
