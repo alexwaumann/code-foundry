@@ -3,7 +3,6 @@
  * daemon's GET /media/<grant>/<name> (internal/preview/media.go) answers Range requests as
  * http.ServeContent does, for one range; the tail read's large log is generated here.
  */
-import type { IncomingMessage, ServerResponse } from "node:http";
 
 /** A byte range of a file, both ends inclusive. */
 export interface ByteRange {
@@ -32,32 +31,6 @@ export function byteRange(header: string | undefined, size: number): ByteRange |
   const end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
   if (start >= size || end < start) return "unsatisfiable";
   return { start, end };
-}
-
-/** Serves a media file's bytes with the daemon's headers: the whole file, the range asked, or 416. */
-export function serveMedia(req: IncomingMessage, res: ServerResponse, data: Uint8Array, mime: string): void {
-  const headers = {
-    "Content-Type": mime,
-    "Accept-Ranges": "bytes",
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": "sandbox",
-  };
-  const header = req.headers.range;
-  const r = byteRange(typeof header === "string" ? header : undefined, data.length);
-  if (r === "unsatisfiable") {
-    res.writeHead(416, { ...headers, "Content-Range": `bytes */${String(data.length)}` });
-    res.end();
-    return;
-  }
-  const body = r ? data.subarray(r.start, r.end + 1) : data;
-  res.writeHead(r ? 206 : 200, {
-    ...headers,
-    "Content-Length": String(body.length),
-    ...(r ? { "Content-Range": `bytes ${String(r.start)}-${String(r.end)}/${String(data.length)}` } : {}),
-  });
-  res.end(req.method === "HEAD" ? undefined : body);
 }
 
 /**
