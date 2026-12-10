@@ -48,7 +48,8 @@ export default defineConfig({
   webServer: [
     ...Array.from({ length: WORKERS }, (_, i) => ({
       command: "./node_modules/.bin/tsx mock/server.ts",
-      env: { MOCK_PORT: String(MOCK_PORT_BASE + i), MOCK_TOKEN },
+      // The app's origin is the one the mock lets call its API, as a dev daemon's CODE_FOUNDRY_DEV_ORIGINS.
+      env: { MOCK_PORT: String(MOCK_PORT_BASE + i), MOCK_TOKEN, MOCK_DEV_ORIGINS: String(VITE_PORT) },
       url: `http://127.0.0.1:${String(MOCK_PORT_BASE + i)}/__mock/invocations`,
       reuseExistingServer: false,
       stdout: "ignore" as const,

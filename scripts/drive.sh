@@ -65,7 +65,7 @@ case "$mode" in
   mock)
     daemon_port="$(free_port)"
     token="drive-$(openssl rand -hex 8)"
-    (cd "$fe" && MOCK_PORT="$daemon_port" MOCK_TOKEN="$token" exec ./node_modules/.bin/tsx mock/server.ts) >"$fe/.playwright/daemon.log" 2>&1 &
+    (cd "$fe" && MOCK_PORT="$daemon_port" MOCK_TOKEN="$token" MOCK_DEV_ORIGINS="$vite_port" exec ./node_modules/.bin/tsx mock/server.ts) >"$fe/.playwright/daemon.log" 2>&1 &
     pids+=($!)
     wait_for "http://127.0.0.1:$daemon_port/__mock/invocations" "the mock daemon"
     home=""

@@ -10,7 +10,6 @@ import type { NotificationService } from "../../src/gen/codefoundry/v1/notificat
 import type { UpdateService } from "../../src/gen/codefoundry/v1/update_pb";
 import { verb } from "../command";
 import { CommandError } from "../errors";
-import { goJSON } from "../goJson";
 import type { AreaCommands, AreaService } from "./area";
 import { settingsCommands } from "./settingsCommands";
 
@@ -30,11 +29,10 @@ export const commands: AreaCommands = (world) => {
           const v = Number.parseInt(world.settings.value("notifications.sound_volume"), 10);
           volume = Number.isNaN(v) ? 50 : Math.min(Math.max(v, 0), 100);
         }
-        const windows = world.emit({ intent: { case: "playAlertSound", value: { volume } } });
-        const json = goJSON({ windows, receivers: windows });
+        const res = world.emitTo({ intent: { case: "playAlertSound", value: { volume } } });
         // The sound plays in a window: none open, none played.
-        if (windows === 0) return Promise.resolve({ message: "no app window is open: no sound was played", resultJson: json });
-        return Promise.resolve({ message: `alert sound at ${String(volume)}%: windows=${String(windows)}`, resultJson: json });
+        if (res.windows === 0) return Promise.resolve({ message: "no app window is open: no sound was played", resultJson: res.json() });
+        return Promise.resolve({ message: `alert sound at ${String(volume)}%: ${res.message()}`, resultJson: res.json() });
       },
     }),
   ];

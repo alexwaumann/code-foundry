@@ -11,6 +11,7 @@ import { bridgeRoute } from "./bridge";
 import { frameTag, navigated } from "./frame";
 import type { MockFiles } from "./files";
 import { byteRange } from "./media";
+import { allowedHost } from "./origin";
 import { pagelibRoute } from "./pagelib";
 import { insertInHead, mockPaintTag, themeRoute } from "./theme";
 
@@ -97,15 +98,6 @@ function hostGrant(host: string): { grant: string; port: string } | undefined {
   if (!m) return undefined;
   const g = /^([0-9a-f]{32})\.localhost$/.exec((m[1] ?? "").toLowerCase());
   return g ? { grant: g[1] ?? "", port: m[2] ?? "" } : undefined;
-}
-
-/** allowedHost: a loopback name, on this port or none. */
-function allowedHost(host: string, port: number): boolean {
-  const m = /^(?:\[([^\]]*)\]|([^:]*))(?::(\d*))?$/.exec(host);
-  if (!m) return false;
-  const name = (m[1] ?? m[2] ?? "").toLowerCase();
-  if (!["127.0.0.1", "localhost", "::1"].includes(name)) return false;
-  return m[3] === undefined || m[3] === "" || m[3] === String(port);
 }
 
 /** The etag pagelib and the bridge send: the first 8 bytes of the file's sha256. */

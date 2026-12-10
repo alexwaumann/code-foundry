@@ -53,7 +53,7 @@ test("cf:run reads and mutates in the thread's context; the daemon's errors come
   await doc(page).locator("#list").click();
   await expect(doc(page).locator("#list-out")).toHaveText(/^\{"threads":\d+\}$/);
   await doc(page).locator("#notify").click();
-  await expect(doc(page).locator("#notify-out")).toHaveText("ok");
+  await expect(doc(page).locator("#notify-out")).toHaveText(/^\{"windows":1,"receivers":\d+\}$/);
   await expect(page.getByText("Hello from a page")).toBeVisible();
   const notify = (await invocations()).find((i) => i.name === "ui.notify");
   // The CLI's context inside the thread: the thread and nothing else.
@@ -413,7 +413,7 @@ test("the lightbox's copy of a page has its thread's bridge, under a nonce of it
   expect(boxNonce).toMatch(/^[0-9a-f]{32}$/);
   expect(boxNonce).not.toBe(cardNonce);
   await inner.locator("#notify").click();
-  await expect(inner.locator("#notify-out")).toHaveText("ok");
+  await expect(inner.locator("#notify-out")).toHaveText(/^\{"windows":1,"receivers":\d+\}$/);
 });
 
 // Keys in the frame never reach the app; the bridge forwards an Escape the page left alone

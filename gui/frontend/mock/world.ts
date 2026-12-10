@@ -28,6 +28,9 @@ import type { MockFiles } from "./files";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
+import { MockClients } from "./clients";
+import { EventHub } from "./eventHub";
+import { EmitResult } from "./emit";
 import { contextWindow, MockSettings } from "./settings";
 import { MockBackdrops } from "./backdrops";
 import { themesFor } from "../src/themes";
@@ -52,6 +55,7 @@ import { MockActions } from "./actions";
 import { MockLayout, panes as layoutPanes, type ThreadsOpenAs } from "./layout";
 import { layoutCommands } from "./layoutVerbs";
 import { terminalShellCommands } from "./terminalVerbs";
+import { DEFAULT_SHELL, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
 import { MockMemory } from "./memory";
 import { APP_SOURCE, MockNotifications } from "./notifications";
 import { MockThemes } from "./userThemes";
@@ -319,7 +323,6 @@ type Kind = "top" | "shell" | "action" | "clock";
 // The terminal label contract (internal/termlabel, proto Terminal.labels).
 const LABEL_KIND = "kind";
 const LABEL_THREAD = "thread";
-const LABEL_PROJECT = "project";
 const LABEL_WORKTREE = "worktree";
 const KIND_SHELL = "shell";
 const KIND_ACTION = "action";
@@ -328,11 +331,17 @@ const KIND_SETUP = "setup";
 /** termlabel.IsPanel: a shell, an action run or a skill's setup (the terminals tabs show; what close and thread removal take). */
 const isPanel = (labels: Record<string, string>) => labels[LABEL_KIND] === KIND_SHELL || labels[LABEL_KIND] === KIND_ACTION || labels[LABEL_KIND] === KIND_SETUP;
 
-/** Labels of a shell terminal.new starts: owned by a worktree, and by a thread when threadId is set. */
-function shellLabels(threadId: string, projectId: string, worktree: string): Record<string, string> {
-  const l: Record<string, string> = { [LABEL_KIND]: KIND_SHELL, [LABEL_PROJECT]: projectId, [LABEL_WORKTREE]: worktree };
-  if (threadId) l[LABEL_THREAD] = threadId;
-  return l;
+/** termsave.Shell: what a shell leaves for its fresh one after a restart. */
+interface SavedShell {
+  labels: Record<string, string>;
+  cwd: string;
+  foreground: string;
+}
+
+/** A tab of the layout by id. */
+function findLayoutTab(st: ReturnType<MockLayout["state"]>, id: string) {
+  for (const sp of st.spaces) for (const p of layoutPanes(sp.root)) for (const t of p.tabs ?? []) if (t.id === id) return t;
+  return undefined;
 }
 
 /** What the layout glue remembers of a thread between its changes. */
@@ -517,9 +526,6 @@ export interface Invocation {
   at: string;
 }
 
-/** --pane of terminal.new and terminal.new-free: the pane's "+" menu (internal/command terminalPaneArg). */
-const TERMINAL_PANE_ARG = { name: "pane", type: ArgType.STRING, required: false, description: "Open the terminal's tab in this pane (the pane's + menu) instead of placing it" };
-
 /** A destructive command invoked without confirmed=true (FailedPrecondition + detail). */
 export class ConfirmNeeded extends Error {
   constructor(
@@ -551,25 +557,11 @@ const SK = `${HOME}/src/sketches`;
 const WR = `${HOME}/Documents/writing`;
 const enc = new TextEncoder();
 
-/** How long a new shell takes to print its prompt before terminal.new --run types into it. */
-const RUN_PROMPT_MS = 150;
+/** The terminal store's largest size in either dimension (maxDimension). */
+const MAX_DIMENSION = 4096;
 /** thread.move: how long the move takes (placing, naming, set_cwd), and the title "the utility model" gives it. */
 const MOVE_MS = 600;
 const MOVED_NAME = "Fix the login redirect";
-
-/**
- * terminal.new --run's value as typed keys, like the daemon for a shell without bracketed
- * paste (commands_terminal.go runInput, runKeys; the mock's shells never turn mode 2004
- * on): line ends become Return, one Return ends it, trailing blank lines go, control
- * characters other than tab and newline are refused. "" when blank.
- */
-function runKeys(run: string): string {
-  const s = run.replace(/\r\n/g, "\n").replace(/[\n\t ]+$/, "");
-  if (s.trim() === "") return "";
-  // oxlint-disable-next-line no-control-regex
-  if (/[\x00-\x08\x0b-\x1f\x7f]/.test(s)) throw new CommandError("invalid", "run: the command has a control character");
-  return `${s.replace(/\n/g, "\r")}\r`;
-}
 
 /** thread.new's `permission` arg values. */
 const permissionModes: Record<string, PermissionMode> = {
@@ -803,7 +795,9 @@ const SEEDS: Readonly<Record<string, SeedHistory | undefined>> = {
 };
 
 export class World {
-  readonly startedAt = Date.now();
+  /** When this daemon instance started, and its pid (a restart is a new instance: restartDaemon). */
+  startedAt = Date.now();
+  pid = process.pid;
   terms = new Map<string, MockTerm>();
   projects = new Map<string, MockProject>();
   threads = new Map<string, MockThread>();
@@ -815,8 +809,8 @@ export class World {
   /** The retired usage ledger: removed threads' buckets (the daemon's RetiredUsage). */
   retired: MockUsage[] = retiredFixture();
   workspaces = new Map<string, MockWorkspace>();
-  /** EventService: every hub below tees into this one, so its order is publish order. */
-  readonly events = new Hub<{ source: EventSource; event: EventInit }>();
+  /** EventService: every hub below tees into this one, so its order is publish order (mock/eventHub.ts). */
+  readonly events = new EventHub();
   readonly termEvents = new Hub<TerminalEventInit>((v) => this.events.publish({ source: EventSource.TERMINAL, event: { event: { case: "terminal", value: v } } }));
   readonly projectEvents = new Hub<ProjectEventInit>((v) => {
     this.events.publish({ source: EventSource.PROJECT, event: { event: { case: "project", value: v } } });
@@ -887,6 +881,7 @@ export class World {
         this.publishThread(s);
       },
       statusOf: (id) => this.passUpOverlay.get(id)?.raw.status ?? this.thread(id).status,
+      attended: () => this.clients.presence().attended,
       reasonOf: (id) => this.passUpOverlay.get(id)?.raw.reason ?? this.thread(id).statusReason,
       refuseTranscriptMissing: (id) => {
         this.refuseTranscriptMissing(id);
@@ -950,7 +945,7 @@ export class World {
       this.settings.update({ "dictation.enabled": on ? "true" : "false" });
     },
     setting: (key) => this.settings.value(key),
-    emit: (name, params) => this.emit({ intent: { case: "showView", value: { name, params } } }),
+    emit: (name, params) => this.emitTo({ intent: { case: "showView", value: { name, params } } }),
   });
   /**
    * Ember's status and task board (mock/ember.ts; EmberService). Enabled is ember.enabled;
@@ -989,9 +984,9 @@ export class World {
       return { projectId: s.projectId, worktreePath: s.worktreePath, checkouts };
     },
     startTerminal: (argv, cwd, labels) => this.create(argv, cwd, labels, "action").id,
-    openTerminalTab: (id, thread) => {
-      this.openTerminalTab(id, thread);
-    },
+    openTerminalTab: (ctx, id, thread) => openTerminalTab(this, ctx, thread, id, ""),
+    hangup: (id) => this.hangup(id),
+    shellOwner: (ctx, cwd, here, missing) => shellOwner(this, ctx, cwd, here, missing),
     write: (id, text) => {
       const t = this.terms.get(id);
       if (t?.state === TerminalState.RUNNING) this.output(t, text);
@@ -1009,7 +1004,7 @@ export class World {
     },
     registries: () => this.settings.value("plugins.registries"),
     hostVersion: () => this.update.status.currentVersion,
-    showView: (name) => this.emit({ intent: { case: "showView", value: { name } } }),
+    showView: (name) => this.emitTo({ intent: { case: "showView", value: { name } } }),
     openTab: (tab, focus, pane) => this.layout.apply({ op: "open_surface", tab, focus, ...(pane ? { pane } : {}) }, "", { keep_focus: !focus }).result,
     thread: (id) => {
       const t = this.threads.get(id);
@@ -1080,6 +1075,7 @@ export class World {
     publish: (v) => this.events.publish({ source: EventSource.LAYOUT, event: { event: { case: "layout", value: v } } }),
     applied: (op, result) => {
       this.endClosedTerminals(op, result);
+      this.restoreShown(false);
     },
     smartPlacement: () => this.settings.value("layout.smart_placement") !== "false",
     threadsOpenAs: () => this.threadsOpenAs(),
@@ -1172,8 +1168,15 @@ export class World {
     (e) => this.projectEvents.publish(e),
     { setting: (key) => this.settings.value(key), projects: () => [...this.projects.values()] },
   );
-  /** EventService watchers that include UI intents (they count toward Emit's `delivered`). */
+  /** EventService watchers that include UI intents (the hub subscribes the intents while there is one). */
   uiEventWatchers = 0;
+  /**
+   * The GUI clients holding an EventService.Watch stream, and the presence they make
+   * (mock/clients.ts). When it becomes attended, every open thread view is seen.
+   */
+  readonly clients = new MockClients((from, to) => {
+    if (to.attended && !from.attended) this.logs.attendedRose();
+  });
   /** ThreadService.StageAttachment uploads, by returned path. */
   attachments = new Map<string, { name: string; mimeType: string; size: number; pages: number }>();
   /** The bytes of staged PDFs, which ReadAttachment serves back (staged images read as the scripted PNG). */
@@ -1226,6 +1229,8 @@ export class World {
     this.nextSetup = "";
     this.terminalNewDelayMs = 0;
     this.terminalNewFail = null;
+    this.pendingShells.clear();
+    this.pendingQuick.clear();
     this.moveFail = null;
     this.moveDelayMs = MOVE_MS;
     this.generation++;
@@ -3321,9 +3326,19 @@ export class World {
     this.layout.apply(intoUsersDiff(this.layout.state(), op, thread, listed), "", { keep_focus: keepFocus });
   };
 
-  /** An intent as a command emits it: delivered to WatchIntents watchers and EventService watchers with UI. */
+  /**
+   * An intent as a command emits it, to WatchIntents watchers and EventService watchers with
+   * UI. Returns the receivers as the daemon's bus counts them: each WatchIntents stream, and
+   * the events hub's one subscription while any events stream wants UI intents.
+   */
   emit(intent: UiIntentInit): number {
-    return this.intents.publish(intent) + this.uiEventWatchers;
+    return this.intents.publish(intent) + (this.uiEventWatchers > 0 ? 1 : 0);
+  }
+
+  /** command.EmitTo: sends the intent and reports the app windows and the receivers (mock/emit.ts). */
+  emitTo(intent: UiIntentInit): EmitResult {
+    const receivers = this.emit(intent);
+    return new EmitResult(this.clients.windows(), receivers);
   }
 
   /**
@@ -3783,13 +3798,13 @@ export class World {
     }
   }
 
-  private addTerm(o: { id: string; argv: string[]; cwd: string; title: string; kind: Kind; labels: Record<string, string>; startedAt?: Date }): MockTerm {
+  private addTerm(o: { id: string; argv: string[]; cwd: string; title: string; kind: Kind; labels: Record<string, string>; startedAt?: Date; cols?: number; rows?: number }): MockTerm {
     const t: MockTerm = {
       id: o.id,
       argv: o.argv,
       cwd: o.cwd,
-      cols: 120,
-      rows: 36,
+      cols: o.cols ?? 120,
+      rows: o.rows ?? 36,
       title: o.title,
       state: TerminalState.RUNNING,
       exitCode: 0,
@@ -3924,8 +3939,13 @@ export class World {
 
   term(id: string): MockTerm {
     const t = this.terms.get(id);
-    if (!t) throw new CommandError("notfound", `terminal ${id} not found`);
+    if (!t) throw new CommandError("notfound", `terminal not found: ${id}`);
     return t;
+  }
+
+  /** TerminalService.List: every terminal by start time, then id. */
+  terminalList(): TerminalInit[] {
+    return [...this.terms.values()].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((t) => this.terminalMsg(t));
   }
 
   snapshot(t: MockTerm): AttachEventInit {
@@ -3934,9 +3954,10 @@ export class World {
     return { event: { case: "snapshot", value: { data: enc.encode(data), cols: t.cols, rows: t.rows, altScreen: t.altScreen } } };
   }
 
-  create(argv: string[], cwd: string, labels: Record<string, string>, kind: Kind): MockTerm {
+  /** Store.Create: a terminal 80x24 unless a size is given. The store's refusals are TerminalService.Create's (mock/areas/shell.ts). */
+  create(argv: string[], cwd: string, labels: Record<string, string>, kind: Kind, size: { cols?: number; rows?: number } = {}): MockTerm {
     const id = `t-new-${String(this.nextId++)}`;
-    const t = this.addTerm({ id, argv, cwd, title: "", kind, labels });
+    const t = this.addTerm({ id, argv, cwd, title: "", kind, labels, cols: size.cols || 80, rows: size.rows || 24 });
     this.publishTerm(t);
     return t;
   }
@@ -3945,7 +3966,7 @@ export class World {
     const t = this.term(id);
     const text = new TextDecoder().decode(data);
     this.writes.push({ id, data: text });
-    if (t.state !== TerminalState.RUNNING) return;
+    if (t.state !== TerminalState.RUNNING) throw new CommandError("unavailable", "terminal has exited");
     if (t.kind === "action") {
       // No shell reads the keys; ^C interrupts the command (SIGINT: 130).
       if (text.includes("\x03")) this.kill(id, 130);
@@ -4001,8 +4022,8 @@ export class World {
   }
 
   resize(id: string, cols: number, rows: number): void {
+    if (cols === 0 || rows === 0 || cols > MAX_DIMENSION || rows > MAX_DIMENSION) throw new CommandError("invalid", `invalid terminal spec: size ${String(cols)}x${String(rows)}`);
     const t = this.term(id);
-    if (cols < 1 || rows < 1) throw new CommandError("invalid", "cols and rows must be positive");
     if (t.cols === cols && t.rows === rows) return;
     t.cols = cols;
     t.rows = rows;
@@ -4025,8 +4046,8 @@ export class World {
     t.state = TerminalState.EXITED;
     t.exitCode = code;
     t.exitedAt = new Date();
+    // Attach streams stay open after the exit (a later resize still arrives); they end when it is removed.
     t.attach.publish({ event: { case: "exited", value: { exitCode: code } } });
-    t.attach.publish("end");
     this.publishTerm(t);
     // An action run's terminal: its run finishes with this code (the terminal stays, EXITED).
     this.actions.terminalExited(id, code);
@@ -4036,18 +4057,44 @@ export class World {
     if (t.labels[LABEL_KIND] === KIND_SHELL && !keep) this.remove(id);
   }
 
-  /** terminal.close / TerminalService.Close: kill, then remove once exited. Only shells and action runs, like the daemon. */
-  close(id: string): void {
+  /**
+   * Store.Kill: SIGHUP, which ends the program (129), or, for one that ignores it (an action
+   * run's script that says so), SIGKILL (137) after the grace period. An exited terminal is
+   * left as it is. Resolves once it has exited.
+   */
+  hangup(id: string): Promise<void> {
     const t = this.term(id);
-    if (!isPanel(t.labels)) throw new CommandError("unavailable", `terminal ${id} is not a shell`);
-    this.kill(id);
-    if (this.terms.get(id)?.state === TerminalState.EXITED) this.remove(id);
+    if (t.state !== TerminalState.RUNNING) return Promise.resolve();
+    const grace = this.actions.hangupGraceMs(id);
+    if (grace === 0) {
+      this.kill(id);
+      return Promise.resolve();
+    }
+    const gen = this.generation;
+    return new Promise((done) => {
+      setTimeout(() => {
+        if (gen === this.generation && this.terms.get(id) === t) this.kill(id, 137);
+        done();
+      }, grace);
+    });
+  }
+
+  /**
+   * CloseShell (terminal.close, TerminalService.Close): a shell's or an action run's terminal
+   * killed as Store.Kill does, then removed once it has exited. Any other terminal is refused.
+   */
+  async close(id: string): Promise<void> {
+    const t = this.terms.get(id);
+    if (!t) throw new CommandError("notfound", `close terminal ${id}: terminal not found: ${id}`);
+    if (!isPanel(t.labels)) throw new CommandError("unavailable", `close terminal ${id}: not a shell terminal`);
+    await this.hangup(id);
+    if (this.terms.get(id) === t) this.remove(id);
   }
 
   /** Closes every running or exited shell or action terminal whose labels match (thread or worktree removal). */
   private closeShells(match: (labels: Record<string, string>) => boolean): void {
     for (const t of [...this.terms.values()]) {
-      if (isPanel(t.labels) && match(t.labels) && this.terms.has(t.id)) this.close(t.id);
+      if (isPanel(t.labels) && match(t.labels) && this.terms.has(t.id)) void this.close(t.id).catch(() => undefined);
     }
   }
 
@@ -4059,7 +4106,10 @@ export class World {
    */
   private startSkillSetup(ctx: UiContext | undefined, name: string, dir: string, script: string): { id: string; cwd: string; labels: Record<string, string> } | null {
     let labels: Record<string, string>;
-    if (ctx?.activeThreadId || ctx?.activeWorktreePath) labels = this.shellOwner(ctx, "").labels;
+    if (ctx?.activeThreadId || ctx?.activeWorktreePath) {
+      const o = shellOwner(this, ctx, "", "", "");
+      labels = shellLabels(o.thread, o.project, o.worktree);
+    }
     else {
       const p = ctx?.activeProjectId ? this.projects.get(ctx.activeProjectId) : undefined;
       if (!p) return null;
@@ -4080,47 +4130,128 @@ export class World {
   }
 
   /**
-   * Who owns a shell terminal.new starts, like the daemon (internal/command/commands_terminal.go):
-   * the active thread, else the active registered worktree, else the deepest registered worktree
-   * containing cwd. Refuses a cwd outside every project.
-   */
-  private shellOwner(ctx: UiContext | undefined, cwd: string): { labels: Record<string, string>; cwd: string } {
-    const s = ctx?.activeThreadId ? this.threads.get(ctx.activeThreadId) : undefined;
-    if (ctx?.activeThreadId) {
-      if (!s) throw new CommandError("notfound", `thread ${ctx.activeThreadId} not found`);
-      // Its worktree is still being made, or its setup failed before it was.
-      if (!cwd && !s.worktreePath) throw new CommandError("unavailable", `thread ${s.id} has no checkout yet`);
-      return { labels: shellLabels(s.id, s.projectId, s.worktreePath), cwd: cwd || s.worktreePath };
-    }
-    const exact = ctx?.activeProjectId ? this.projects.get(ctx.activeProjectId)?.worktrees.find((w) => w.path === ctx.activeWorktreePath) : undefined;
-    if (exact && ctx) return { labels: shellLabels("", ctx.activeProjectId, exact.path), cwd: cwd || exact.path };
-    const path = cwd || ctx?.activeWorktreePath || "";
-    let best: { projectId: string; path: string } | null = null;
-    for (const project of this.projects.values()) {
-      for (const w of project.worktrees) {
-        if ((path === w.path || path.startsWith(`${w.path}/`)) && w.path.length > (best?.path.length ?? 0)) best = { projectId: project.id, path: w.path };
-      }
-    }
-    if (!best) throw new CommandError("invalid", `${path} is not inside a registered project`);
-    return { labels: shellLabels("", best.projectId, best.path), cwd: cwd || best.path };
-  }
-
-  /**
    * A daemon restart as the GUI sees it: every shell is gone (the daemon prunes them) with
    * no `removed` events, and the event streams end, so the GUI reconnects and learns it
-   * from TerminalService.List. Threads and other terminals stay.
+   * from TerminalService.List. Threads and other terminals stay. The shells the layout
+   * holds come back fresh (the daemon's termsave and layout_restore.go): see restoreShown.
    */
   restartDaemon(): void {
+    const saved: { id: string; shell: SavedShell }[] = [];
     for (const t of [...this.terms.values()]) {
       if (!isPanel(t.labels)) continue;
+      if (t.labels[LABEL_KIND] === KIND_SHELL) saved.push({ id: t.id, shell: { labels: { ...t.labels }, cwd: t.liveCwd || t.cwd, foreground: t.foreground } });
       this.terms.delete(t.id);
       t.attach.publish("end");
     }
     this.actions.restart();
     this.searches.restarted();
     this.ember.endAll();
-    this.events.endAll();
+    // A new instance: a new epoch and numbering (the GUI reloads its schema), pid and uptime.
+    this.events.restart();
     this.termEvents.endAll();
+    this.startedAt = Date.now();
+    this.pid += 1;
+    this.loadSaved(saved);
+    this.restoreShown(true);
+  }
+
+  /** Shells a previous instance left that wait for a fresh one: a held tab's, by its old terminal id, and an open quick terminal's, by thread. */
+  private pendingShells = new Map<string, SavedShell>();
+  private pendingQuick = new Map<string, SavedShell>();
+
+  /** Tabs of the layout showing terminal id. */
+  private terminalTabs(id: string): { space: string; pane: string; tab: string; active: boolean }[] {
+    const out: { space: string; pane: string; tab: string; active: boolean }[] = [];
+    for (const sp of this.layout.state().spaces)
+      for (const p of layoutPanes(sp.root))
+        for (const tab of p.tabs ?? []) if (tab.kind === "terminal" && tab.params?.terminal === id) out.push({ space: sp.id, pane: p.id, tab: tab.id, active: p.active === tab.id && p.collapsed !== true });
+    return out;
+  }
+
+  /** loadSaved: which held terminals and open quick terminals wait for a fresh shell. */
+  private loadSaved(saved: { id: string; shell: SavedShell }[]): void {
+    this.pendingShells.clear();
+    this.pendingQuick.clear();
+    const st = this.layout.state();
+    for (const { id, shell } of saved) {
+      const th = shell.labels[LABEL_THREAD] ?? "";
+      if (th && shell.labels.slot === "quick") {
+        if (st.threads?.[th]?.quick?.open === true) this.pendingQuick.set(th, shell);
+      } else if (this.terminalTabs(id).length > 0) this.pendingShells.set(id, shell);
+    }
+  }
+
+  /**
+   * restoreShown: the waiting shells on screen start. At the restart every waiting tab of the
+   * current space does; after it, a tab when it is shown (the active tab of an expanded pane
+   * of the current space), and a quick terminal when its thread's tab is. What the layout no
+   * longer holds stops waiting.
+   */
+  private restoreShown(atStart: boolean): void {
+    if (this.pendingShells.size === 0 && this.pendingQuick.size === 0) return;
+    const st = this.layout.state();
+    for (const id of [...this.pendingShells.keys()]) if (this.terminalTabs(id).length === 0) this.pendingShells.delete(id);
+    for (const th of [...this.pendingQuick.keys()]) if (st.threads?.[th]?.quick?.open !== true) this.pendingQuick.delete(th);
+    const sp = st.spaces.find((x) => x.id === st.current_space);
+    if (!sp) return;
+    const tabs: { tab: string; old: string; thread: string }[] = [];
+    const quick: string[] = [];
+    for (const p of layoutPanes(sp.root)) {
+      for (const tab of p.tabs ?? []) {
+        const shown = p.collapsed !== true && tab.id === p.active;
+        const old = tab.params?.terminal ?? "";
+        if (tab.kind === "terminal" && this.pendingShells.has(old) && (atStart || shown)) tabs.push({ tab: tab.id, old, thread: tab.thread ?? "" });
+        if (tab.kind === "thread" && this.pendingQuick.has(tab.thread ?? "") && shown) quick.push(tab.thread ?? "");
+      }
+    }
+    for (const x of tabs) {
+      const s = this.pendingShells.get(x.old);
+      this.pendingShells.delete(x.old);
+      if (!s) continue;
+      const spec = this.restoreSpec(x.thread || (s.labels[LABEL_THREAD] ?? ""), s, false);
+      if (!spec) {
+        this.layout.apply({ op: "close_tab", tab: x.tab });
+        continue;
+      }
+      const t = this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
+      // replace_terminal with the old shell's foreground command as the tab's "Run again" line.
+      const tab = findLayoutTab(this.layout.state(), x.tab);
+      if (tab) this.layout.apply({ op: "set_tab_params", tab: x.tab, params: { ...tab.params, terminal: t.id, ...(s.foreground ? { ran: s.foreground } : {}) } });
+    }
+    for (const th of quick) {
+      const s = this.pendingQuick.get(th);
+      this.pendingQuick.delete(th);
+      if (!s) continue;
+      const running = [...this.terms.values()].some((t) => t.state === TerminalState.RUNNING && t.labels[LABEL_THREAD] === th && t.labels.slot === "quick");
+      if (running) continue;
+      const spec = this.restoreSpec(th, s, true);
+      if (!spec) {
+        this.layout.apply({ op: "set_quick", thread: th, open: false });
+        continue;
+      }
+      this.create([...DEFAULT_SHELL], spec.cwd, spec.labels, "shell");
+    }
+  }
+
+  /**
+   * restoreSpec: where a saved shell's fresh one starts and its labels. A thread's starts in its
+   * saved folder, labelled as the thread's shell now, and gets none when the thread is gone or
+   * has no checkout; a thread-less one keeps its labels and gets none when its worktree is
+   * gone (a free shell's folder is the home directory).
+   */
+  private restoreSpec(thread: string, s: SavedShell, quick: boolean): { cwd: string; labels: Record<string, string> } | null {
+    if (thread) {
+      const th = this.threads.get(thread);
+      if (!th?.worktreePath) return null;
+      const labels = shellLabels(th.id, th.projectId, th.worktreePath);
+      return { cwd: s.cwd || th.worktreePath, labels: quick ? { ...labels, slot: "quick" } : labels };
+    }
+    if (quick || s.labels[LABEL_KIND] !== KIND_SHELL) return null;
+    const { replaces: _replaces, ...labels } = s.labels;
+    let fallback = labels[LABEL_WORKTREE] ?? "";
+    if (fallback && ![...this.projects.values()].some((p) => p.worktrees.some((w) => w.path === fallback))) return null;
+    fallback ||= HOME;
+    return { cwd: s.cwd || fallback, labels };
   }
 
   remove(id: string): void {
@@ -4135,13 +4266,14 @@ export class World {
 
   // ---- Terminals in the window shell's layout (the daemon's glue, internal/daemon/layout.go) ----
 
-  /** A new shell's tab (internal/command openTerminalTab): linked to its thread and placed beside it, else in the focused pane, or in `pane` (the "+" menu's); the user's call takes the focus. */
-  openTerminalTab(id: string, thread: string, pane = ""): void {
-    try {
-      this.layout.apply({ op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind: "terminal", ...(thread ? { thread } : {}), params: { terminal: id } }, focus: true });
-    } catch {
-      // No layout to open it in: the shell still runs, as the daemon's does.
-    }
+  /**
+   * The daemon's glue for a reset (replace_terminal): a tab showing the old terminal shows the
+   * new one. The mock's layout does not run the glue's ops, so the tab's params change.
+   */
+  followReset(old: string, fresh: string): void {
+    for (const sp of this.layout.state().spaces)
+      for (const p of layoutPanes(sp.root))
+        for (const tab of p.tabs ?? []) if (tab.kind === "terminal" && tab.params?.terminal === old) this.layout.apply({ op: "set_tab_params", tab: tab.id, params: { ...tab.params, terminal: fresh } });
   }
 
   /** A terminal gone closes its tab (drop_terminal, simplified: an open tab only). */
@@ -4163,41 +4295,8 @@ export class World {
     for (const tab of result.closed ?? []) {
       const id = tab.kind === "terminal" ? (tab.params?.terminal ?? "") : "";
       const t = id ? this.terms.get(id) : undefined;
-      if (t && isPanel(t.labels)) this.close(id);
+      if (t && isPanel(t.labels)) void this.close(id).catch(() => undefined);
     }
-  }
-
-  /** The thread's running quick shell, else a new one in its checkout (terminal.quick). */
-  ensureQuick(threadId: string): MockTerm {
-    for (const t of this.terms.values()) if (t.state === TerminalState.RUNNING && t.labels[LABEL_THREAD] === threadId && t.labels.slot === "quick") return t;
-    const s = this.threads.get(threadId);
-    if (!s) throw new CommandError("notfound", `thread ${threadId} not found`);
-    return this.create(["/bin/zsh"], s.worktreePath || HOME, { ...shellLabels(s.id, s.projectId, s.worktreePath), slot: "quick" }, "shell");
-  }
-
-  /** terminal.reset: a fresh shell in the owner's directory under the same tab, then the old one closes. */
-  resetShell(id: string): MockTerm {
-    const old = this.term(id);
-    if (old.labels[LABEL_KIND] !== KIND_SHELL) throw new CommandError("unavailable", `terminal ${id} is not a shell`);
-    const thread = this.threads.get(old.labels[LABEL_THREAD] ?? "");
-    const cwd = thread ? thread.worktreePath || HOME : old.labels[LABEL_WORKTREE] || HOME;
-    const fresh = this.create(old.argv, cwd, { ...old.labels, replaces: id }, "shell");
-    for (const sp of this.layout.state().spaces)
-      for (const p of layoutPanes(sp.root))
-        for (const tab of p.tabs ?? []) if (tab.kind === "terminal" && tab.params?.terminal === id) this.layout.apply({ op: "set_tab_params", tab: tab.id, params: { ...tab.params, terminal: fresh.id } });
-    this.close(id);
-    return fresh;
-  }
-
-  /** terminal.rerun: types a command line into a shell at its prompt. */
-  rerun(id: string, command: string): string {
-    const t = this.term(id);
-    if (t.state !== TerminalState.RUNNING) throw new CommandError("unavailable", `terminal ${id} has exited`);
-    if (t.foreground) throw new CommandError("unavailable", `terminal ${id} is running ${t.foreground}; run it again once that has ended`);
-    const line = command || t.lastCommand;
-    if (!line.trim()) throw new CommandError("unavailable", `terminal ${id} has no last command`);
-    this.write(id, enc.encode(`${line}\r`));
-    return line;
   }
 
   /** POST /__mock/terminal/facts: what the process table would say (any of liveCwd, foreground, lastCommand). */
@@ -4847,7 +4946,6 @@ export class World {
 
   /** The registry: definitions plus a `when` predicate over the caller's context. */
   private registry(): CommandEntry[] {
-    const activeTerm = (ctx: UiContext | undefined) => (ctx?.activeTerminalId ? this.terms.get(ctx.activeTerminalId) : undefined);
     const activeThread = (ctx: UiContext | undefined) => (ctx?.activeThreadId ? this.threads.get(ctx.activeThreadId) : undefined);
     const always = () => true;
     return [
@@ -4872,88 +4970,13 @@ export class World {
         if (!this.files) throw new ConnectError("no comparisons here", Code.Unimplemented);
         return this.files.compare(project, root, base, head, paths);
       }),
-      ...agentsCommands(this.logs, (i) => this.emit(i)),
+      ...agentsCommands(this.logs, (i) => this.emitTo(i)),
       ...shellCommands(this.logs),
       ...this.actions.commands(),
       ...this.skills.commands(),
       ...this.memory.commands(),
       ...this.notifications.commands(),
       ...this.themes.commands(),
-      {
-        cmd: {
-          name: "terminal.new",
-          title: "New Terminal",
-          category: "Terminal",
-          description: "Start a shell that belongs to the active thread, else to the active worktree",
-          keybindings: ["cmd+t"],
-          args: [
-            { name: "cwd", type: ArgType.PATH, required: false, description: "Working directory" },
-            { name: "run", type: ArgType.STRING, required: false, description: "A command line typed into the new shell once it has printed its prompt, then Return" },
-            { name: "quick", type: ArgType.BOOL, required: false, description: "The thread's quick terminal: when it is running it is returned, and --run types into it when it is at its prompt" },
-            TERMINAL_PANE_ARG,
-          ],
-        },
-        // Like the daemon: a thread, or a worktree to own the shell (never the dashboard or a page).
-        when: (ctx) => Boolean(ctx?.activeThreadId || ctx?.activeWorktreePath),
-        // Like the daemon: no focus intent; the result's JSON is the new terminal (the GUI
-        // focuses its tab by its id).
-        run: async (ctx, args) => {
-          const owner = this.shellOwner(ctx, args.cwd ?? "");
-          const fail = this.terminalNewFail;
-          this.terminalNewFail = null;
-          if (this.terminalNewDelayMs > 0) await new Promise((r) => setTimeout(r, this.terminalNewDelayMs));
-          if (fail !== null) throw new CommandError("unavailable", fail);
-          const keys = runKeys(args.run ?? "");
-          const thread = ctx?.activeThreadId ?? "";
-          let busy = "";
-          if (args.quick === "true") {
-            if (!thread) throw new CommandError("invalid", "the quick terminal belongs to a thread: run it with a thread (--context-thread)");
-            const running = [...this.terms.values()].find((x) => x.state === TerminalState.RUNNING && x.labels[LABEL_THREAD] === thread && x.labels.slot === "quick");
-            // Like the daemon (TerminalDeps.AtPrompt): typed into only at its prompt (no foreground job, which /__mock/terminal/facts sets);
-            // busy, a new shell of the thread runs the command instead.
-            if (running && keys !== "" && running.foreground) busy = `thread ${thread}'s quick terminal ${running.id} is busy; `;
-            else if (running) {
-              if (keys !== "") this.write(running.id, enc.encode(keys));
-              const json = JSON.stringify({ id: running.id, cwd: running.cwd, labels: running.labels });
-              return { message: `thread ${thread}'s quick terminal is ${running.id}${keys ? "; ran the command in it" : ""}`, resultJson: json };
-            } else {
-              const q = this.ensureQuick(thread);
-              const json = JSON.stringify({ id: q.id, cwd: q.cwd, labels: q.labels });
-              if (keys === "") return { message: `created thread ${thread}'s quick terminal ${q.id}`, resultJson: json };
-              await new Promise((r) => setTimeout(r, RUN_PROMPT_MS));
-              this.write(q.id, enc.encode(keys));
-              return { message: `created thread ${thread}'s quick terminal ${q.id} and ran the command in it`, resultJson: json };
-            }
-          }
-          const t = this.create(["/bin/zsh"], owner.cwd, owner.labels, "shell");
-          this.openTerminalTab(t.id, owner.labels[LABEL_THREAD] ?? "", args.pane ?? "");
-          const resultJson = JSON.stringify({ id: t.id, cwd: t.cwd, labels: t.labels });
-          if (keys === "") return { message: `${busy}created terminal ${t.id}`, resultJson };
-          // Like the daemon: the shell is listed at once, and the command is typed once it
-          // has printed its prompt (RUN_PROMPT_MS here), before the command returns.
-          await new Promise((r) => setTimeout(r, RUN_PROMPT_MS));
-          this.write(t.id, enc.encode(keys));
-          return { message: `${busy}created terminal ${t.id} and ran the command in it`, resultJson };
-        },
-      },
-      {
-        cmd: {
-          name: "terminal.new-free",
-          title: "New Terminal in Home Folder",
-          category: "Terminal",
-          description: "Start a shell in the home folder, owned by nothing.",
-          // No key of its own: cmd+t opens one where no thread is in context, cmd+shift+t reopens a closed tab.
-          keybindings: [],
-          args: [TERMINAL_PANE_ARG],
-        },
-        when: always,
-        // Like the daemon: a free shell (kind shell, no owner labels), in the home directory.
-        run: (_ctx, args) => {
-          const t = this.create(["/bin/zsh"], HOME, { [LABEL_KIND]: KIND_SHELL }, "shell");
-          this.openTerminalTab(t.id, "", args.pane ?? "");
-          return Promise.resolve({ message: `created terminal ${t.id} in ${HOME}`, resultJson: JSON.stringify({ id: t.id, cwd: t.cwd, labels: t.labels }) });
-        },
-      },
       {
         cmd: {
           name: "thread.move.open",
@@ -4966,8 +4989,7 @@ export class World {
         // Like the daemon (canOpenMove): a thread without a project or workspace.
         when: (ctx) => Boolean(ctx?.activeThreadId) && !ctx?.activeProjectId && !ctx?.activeWorkspaceId,
         run: (ctx, args) => {
-          this.intents.publish({ intent: { case: "showView", value: { name: "thread.move", params: { id: args.id || (ctx?.activeThreadId ?? "") } } } });
-          return "";
+          return this.emitTo({ intent: { case: "showView", value: { name: "thread.move", params: { id: args.id || (ctx?.activeThreadId ?? "") } } } }).cliResult(ctx);
         },
       },
       {
@@ -5019,89 +5041,9 @@ export class World {
         },
       },
       {
-        cmd: {
-          name: "terminal.kill", title: "Kill Terminal", category: "Terminal", description: "Send SIGHUP to the active terminal", keybindings: ["cmd+alt+w"],
-          // --id defaults to the active terminal, like the daemon (context-bound; invoke puts it in the context).
-          args: [{ name: "id", type: ArgType.STRING, required: false, description: "Terminal id (default: the active terminal)" }],
-          confirm: (ctx, args) => `Kill terminal ${args.id || (ctx?.activeTerminalId ?? "")}? Its process is terminated.`,
-        },
-        when: (ctx) => activeTerm(ctx)?.state === TerminalState.RUNNING,
-        run: (ctx, args) => {
-          const t = args.id ? this.term(args.id) : activeTerm(ctx);
-          if (!t) throw new CommandError("unavailable", "no active terminal");
-          // An action run that ignores SIGHUP ends with SIGKILL after the grace period, like the daemon's.
-          const grace = this.actions.hangupGraceMs(t.id);
-          if (grace > 0) {
-            setTimeout(() => {
-              if (this.terms.has(t.id)) this.kill(t.id, 137);
-            }, grace);
-            return `Killed ${t.id}`;
-          }
-          this.kill(t.id);
-          return `Killed ${t.id}`;
-        },
-      },
-      {
-        // --id defaults to the active terminal, like the daemon (a context-bound arg, so not required in List).
-        cmd: { name: "terminal.close", title: "Close Terminal", category: "Terminal", description: "Terminate the terminal's process and remove it once it has exited", keybindings: [], args: [{ name: "id", type: ArgType.STRING, required: false, description: "Terminal id (default: the active terminal)" }] },
-        // Only shells and action runs, like the daemon.
-        when: (ctx) => {
-          const t = activeTerm(ctx);
-          return t !== undefined && isPanel(t.labels);
-        },
-        run: (ctx, args) => {
-          const id = args.id || activeTerm(ctx)?.id;
-          if (!id) throw new CommandError("unavailable", "no active terminal");
-          this.close(id);
-          return `closed terminal ${id}`;
-        },
-      },
-      {
-        cmd: { name: "terminal.remove", title: "Remove Exited Terminal", category: "Terminal", description: "Forget the active terminal", keybindings: [], args: [] },
-        when: (ctx) => activeTerm(ctx)?.state === TerminalState.EXITED,
-        run: (ctx) => {
-          const t = activeTerm(ctx);
-          if (!t) throw new CommandError("unavailable", "no active terminal");
-          this.remove(t.id);
-          return `Removed ${t.id}`;
-        },
-      },
-      {
-        // internal/command commands_ui.go: the terminal's tab takes the focus, opened (in --pane, else
-        // by the rules) when it has none; the classic window gets FocusTerminal. The quick slot is not ported.
-        cmd: {
-          name: "ui.focus.terminal",
-          title: "Focus Terminal",
-          category: "View",
-          description: "Show a terminal in every connected window: the shell window focuses its tab, opening it by the placement rules when it is closed (--pane: in that pane).",
-          noPalette: true,
-          keybindings: [],
-          args: [
-            { name: "id", type: ArgType.STRING, required: true, description: "Terminal id" },
-            { name: "pane", type: ArgType.STRING, required: false, description: "A terminal with no tab opens it in this pane" },
-          ],
-        },
-        when: always,
-        run: (_ctx, args) => {
-          const t = this.term(args.id ?? "");
-          this.openTerminalTab(t.id, t.labels[LABEL_THREAD] ?? "", args.pane ?? "");
-          this.intents.publish({ intent: { case: "focusTerminal", value: { terminalId: t.id } } });
-          return `terminal ${t.id} has the focus`;
-        },
-      },
-      {
-        cmd: { name: "terminal.focus", title: "Focus Terminal…", category: "Terminal", description: "Show a terminal by id", keybindings: [], args: [{ name: "terminal_id", type: ArgType.ENUM, required: true, description: "Terminal", enumValues: [...this.terms.keys()] }] },
-        when: () => this.terms.size > 0,
-        run: (_ctx, args) => {
-          const t = this.term(args.terminal_id ?? "");
-          this.intents.publish({ intent: { case: "focusTerminal", value: { terminalId: t.id } } });
-          return "";
-        },
-      },
-      {
         cmd: { name: "ui.palette.open", noPalette: true, title: "Open Command Palette", category: "View", description: "Open the command palette in every connected window", keybindings: [], args: [{ name: "query", type: ArgType.STRING, required: false, description: "Text to pre-fill" }] },
         when: always,
-        run: (_ctx, args) => `delivered=${String(this.emit({ intent: { case: "openPalette", value: { query: args.query ?? "" } } }))}`,
+        run: (_ctx, args) => this.emitTo({ intent: { case: "openPalette", value: { query: args.query ?? "" } } }).result(),
       },
       {
         cmd: {
@@ -5121,14 +5063,8 @@ export class World {
         run: (_ctx, args) => {
           const levels: Record<string, UiIntent_Notify_Level> = { success: UiIntent_Notify_Level.SUCCESS, info: UiIntent_Notify_Level.INFO, warning: UiIntent_Notify_Level.WARNING, error: UiIntent_Notify_Level.ERROR };
           const level = levels[args.level ?? "info"] ?? UiIntent_Notify_Level.INFO;
-          this.intents.publish({ intent: { case: "notify", value: { level, title: args.title ?? "", body: args.body ?? "" } } });
-          return "";
+          return this.emitTo({ intent: { case: "notify", value: { level, title: args.title ?? "", body: args.body ?? "" } } }).result();
         },
-      },
-      {
-        cmd: { name: "daemon.status", noPalette: true, title: "Daemon Status", category: "Daemon", description: "Show pid and uptime", keybindings: [], args: [] },
-        when: always,
-        run: () => `mock daemon pid ${String(process.pid)}, up ${String(Math.round((Date.now() - this.startedAt) / 1000))}s`,
       },
       ...this.prThreadEntries(),
       ...layoutCommands({
@@ -5161,12 +5097,7 @@ export class World {
         },
         threadInfoDefault: () => this.settings.value("layout.thread_info") !== "false",
       }),
-      ...terminalShellCommands({
-        layout: this.layout,
-        ensureQuick: (thread) => this.ensureQuick(thread).id,
-        reset: (id) => this.resetShell(id).id,
-        rerun: (id, command) => this.rerun(id, command),
-      }),
+      ...terminalShellCommands({ layout: this.layout }),
       {
         // internal/command view.settings: --page (unchecked here), --setting at its row on its page.
         cmd: {
@@ -5181,45 +5112,45 @@ export class World {
           ],
         },
         when: always,
-        run: (_c, a) => {
+        run: (ctx, a) => {
           if (a.setting) {
             const field = this.settings.fields().find((f) => f.key === a.setting);
             if (!field) throw new ConnectError(`view.settings: invalid argument: no setting "${a.setting}"`, Code.InvalidArgument);
-            return `delivered=${String(this.emit({ intent: { case: "showView", value: { name: `settings.${field.page}`, params: { setting: a.setting } } } }))}`;
+            return this.emitTo({ intent: { case: "showView", value: { name: `settings.${field.page}`, params: { setting: a.setting } } } }).cliResult(ctx);
           }
-          return `delivered=${String(this.emit({ intent: { case: "showView", value: { name: a.page ? `settings.${a.page}` : "settings" } } }))}`;
+          return this.emitTo({ intent: { case: "showView", value: { name: a.page ? `settings.${a.page}` : "settings" } } }).cliResult(ctx);
         },
       },
       {
         cmd: { name: "view.usage", title: "Usage", category: "View", description: "Show the Usage page: token usage and its cost per day and per model over every thread.", keybindings: [], args: [] },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "usage" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "usage" } } }).cliResult(ctx),
       },
       {
         cmd: { name: "view.help", title: "Keyboard Shortcuts and Help", category: "View", description: "Show keybindings and how the app works", keybindings: ["cmd+/"], args: [] },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "help" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "help" } } }).cliResult(ctx),
       },
       {
         cmd: { name: "view.thread-info", title: "Toggle Thread Info", category: "View", description: "Show or hide the thread info card beside a thread's conversation: its checkout, branch and pull requests, git state, shells, related threads and agents, MCP servers, context and usage.", keybindings: ["cmd+shift+i"], args: [] },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "thread-info" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "thread-info" } } }).cliResult(ctx),
       },
       {
         // internal/command pane.fullscreen: window state, a ShowView the shell window presents.
         cmd: { name: "pane.fullscreen", title: "Toggle Full Screen Pane", category: "View", description: "Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. Window state: the stored layout does not change. Default: the focused pane, toggled.", keybindings: ["cmd+shift+enter"], args: [] },
         when: always,
-        run: (_ctx, args) => {
+        run: (ctx, args) => {
           const mode = args.off === "true" ? "off" : args.on === "true" ? "on" : "toggle";
           const params: Record<string, string> = args.pane ? { mode, pane: args.pane } : { mode };
-          return `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "pane.fullscreen", params } } }))}`;
+          return this.emitTo({ intent: { case: "showView", value: { name: "pane.fullscreen", params } } }).cliResult(ctx);
         },
       },
       {
         // internal/command search.open: from anywhere.
         cmd: { name: "search.open", title: "Search Threads", category: "View", description: "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.", keybindings: ["cmd+shift+f"], args: [{ name: "id", type: ArgType.STRING, required: false, description: "An agent search to open on (q-…; search.recent lists them)" }] },
         when: always,
-        run: (_c, a) => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "search.open", params: a.id ? { id: a.id } : {} } } }))}`,
+        run: (ctx, a) => this.emitTo({ intent: { case: "showView", value: { name: "search.open", params: a.id ? { id: a.id } : {} } } }).cliResult(ctx),
       },
       {
         // internal/command thread.goto: from anywhere, no chord.
@@ -5232,7 +5163,7 @@ export class World {
           args: [],
         },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "thread.goto" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "thread.goto" } } }).cliResult(ctx),
       },
       {
         // internal/command pr.goto: from anywhere, no chord.
@@ -5245,7 +5176,7 @@ export class World {
           args: [],
         },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "pr.goto" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "pr.goto" } } }).cliResult(ctx),
       },
       // internal/command canFindInThread: a thread view; the CLI always.
       ...(
@@ -5257,7 +5188,7 @@ export class World {
       ).map(([name, title, description, chord]) => ({
         cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
         when: (ctx: UiContext | undefined) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId)),
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name } } }))}`,
+        run: (ctx: UiContext | undefined) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
       })),
       // internal/command canFindInTerminal: a terminal with the keyboard; the CLI always.
       ...(
@@ -5269,27 +5200,27 @@ export class World {
       ).map(([name, title, description, chord]) => ({
         cmd: { name, title, category: "View", description, keybindings: [chord], args: [] },
         when: (ctx: UiContext | undefined) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name } } }))}`,
+        run: (ctx: UiContext | undefined) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
       })),
       {
         cmd: { name: "view.back", title: "Back", category: "View", description: "Go back to what was focused before: a tab, a pane, a space.", keybindings: ["cmd+["], args: [] },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "back" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "back" } } }).cliResult(ctx),
       },
       {
         cmd: { name: "view.forward", title: "Forward", category: "View", description: "Go forward again to what was focused before going back.", keybindings: ["cmd+]"], args: [] },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "forward" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "forward" } } }).cliResult(ctx),
       },
       {
         cmd: { name: "thread.previous", title: "Previous Thread", category: "View", description: "Select the thread above the current one in the sidebar.", keybindings: [], args: [] },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "thread.previous" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "thread.previous" } } }).cliResult(ctx),
       },
       {
         cmd: { name: "thread.needs.next", title: "Next Thread Needing You", category: "View", description: "Open the Needs you popup of the next thread waiting on you: a question, a permission or a plan to approve.", keybindings: ["cmd+shift+n"], args: [] },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "needs.next" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "needs.next" } } }).cliResult(ctx),
       },
       {
         cmd: {
@@ -5301,12 +5232,12 @@ export class World {
           args: [],
         },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "finished.next" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "finished.next" } } }).cliResult(ctx),
       },
       {
         cmd: { name: "thread.next", title: "Next Thread", category: "View", description: "Select the thread below the current one in the sidebar.", keybindings: [], args: [] },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "thread.next" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "thread.next" } } }).cliResult(ctx),
       },
       {
         cmd: {
@@ -5318,7 +5249,7 @@ export class World {
           args: [],
         },
         when: always,
-        run: () => `delivered=${String(this.emit({ intent: { case: "showView", value: { name: "composer.history" } } }))}`,
+        run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx),
       },
       // Like internal/command/commands_theme.go.
       {
@@ -5348,9 +5279,9 @@ export class World {
           args: [{ name: "slot", type: ArgType.ENUM, required: false, description: "The slot to edit first (default: the one in use)", enumValues: ["dark", "light"] }],
         },
         when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
+        run: (ctx: UiContext | undefined, args: Record<string, string>) => {
           const name = args.slot ? `themes.${args.slot}` : "themes";
-          return `delivered=${String(this.emit({ intent: { case: "showView", value: { name } } }))}`;
+          return this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx);
         },
       },
       // Like internal/command/commands_theme_edit.go: the Themes page editing one of the user's themes.
@@ -5364,10 +5295,10 @@ export class World {
           args: [{ name: "theme", type: ArgType.ENUM, required: true, description: "One of your themes' ids (theme list marks them)", enumValues: [...this.themes.choices("dark"), ...this.themes.choices("light")].map((t) => t.id) }],
         },
         when: always,
-        run: (_ctx: UiContext | undefined, args: Record<string, string>) => {
+        run: (ctx: UiContext | undefined, args: Record<string, string>) => {
           const id = args.theme ?? "";
           if (!this.themes.isUser(id)) throw new CommandError("invalid", `argument "theme": ${JSON.stringify(id)} is not one of your themes`);
-          return `delivered=${String(this.emit({ intent: { case: "showView", value: { name: `themes.edit.${id}` } } }))}`;
+          return this.emitTo({ intent: { case: "showView", value: { name: `themes.edit.${id}` } } }).cliResult(ctx);
         },
       },
       ...this.update.commands(),
@@ -5479,7 +5410,7 @@ export class World {
    * over CommandService.Invoke: only such a caller can be an untrusted one (a page, or one
    * that named neither an origin nor a view); the mock's own calls are the app's.
    */
-  invoke(name: string, ctx: UiContext | undefined, raw: Record<string, string>, confirmed = false, fromRpc = false): string | Promise<InvokeOut> {
+  invoke(name: string, ctx: UiContext | undefined, raw: Record<string, string>, confirmed = false, fromRpc = false, signal?: AbortSignal): string | Promise<InvokeOut> {
     const entry = this.effectiveRegistry().find((e) => e.cmd.name === name);
     this.invocations.push({
       name,
@@ -5517,7 +5448,7 @@ export class World {
     checkRequired(name, cmd.args, decl, args);
     const isUntrusted = fromRpc && untrusted(ctx);
     const caller = ctx?.activeThreadId ?? "";
-    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, untrusted: isUntrusted, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank };
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, untrusted: isUntrusted, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     if (decl?.confirm) {

@@ -466,13 +466,10 @@ function projectCommands(world: World): CommandEntry[] {
           return Promise.resolve({ message: `registered ${p.name} (${p.id})`, resultJson: projectJson(world, p) });
         }
         // The dialog opens when a window is open and, from a thread's CLI, a window shows that thread.
-        const windows = world.intents.size + world.uiEventWatchers;
         const caller = callerThread(ctx);
         const fromThread = !ctx?.activeView && caller !== "";
-        if (windows === 0 || (fromThread && !world.logs.viewed(caller))) return ADD_PROJECT_HINT;
-        const receivers = world.emit({ intent: { case: "showView", value: { name: "project.add" } } });
-        const json = JSON.stringify({ windows, receivers });
-        return Promise.resolve({ message: ctx?.activeView ? "" : `windows=${String(windows)}`, resultJson: json });
+        if (world.clients.windows() === 0 || (fromThread && !world.logs.viewed(caller))) return ADD_PROJECT_HINT;
+        return world.emitTo({ intent: { case: "showView", value: { name: "project.add" } } }).cliResult(ctx);
       },
     }),
     verb("project.add-workspace", { run: (_ctx, a) => Promise.resolve(addFolderAsWorkspace(world, a.folder ?? "")) }),
