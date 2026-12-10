@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { ArgType, CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { ArgDef } from "./command";
-import { CommandError } from "./errors";
+import { CommandError, wrapError } from "./errors";
 import { ID_KINDS, MIN_ID_SUFFIX, type DeclaredArg, type DeclaredCommand } from "./gen";
 import { trimSpace } from "./goStrings";
 import { HOME } from "./filesystem";
@@ -329,9 +329,8 @@ export function resolveIds(command: string, specs: ArgDef[], declared: DeclaredC
     try {
       return fn();
     } catch (err) {
-      // Invoke wraps it with the name, but a NotFound is a connect error, whose own message is all the caller sees.
-      if (err instanceof CommandError && err.kind !== "notfound") throw new CommandError(err.kind, `${command}: ${err.message}`, err.failed);
-      throw err;
+      // Invoke wraps it with the name, a NotFound (a connect error) too.
+      throw wrapError(command, err);
     }
   };
   for (const s of specs) {

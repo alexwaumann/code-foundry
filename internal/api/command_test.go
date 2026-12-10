@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
@@ -293,5 +294,62 @@ func TestInvokeAsksAPageThroughTheAPI(t *testing.T) {
 				t.Errorf("detail = %v (%v)", m, derr)
 			}
 		})
+	}
+}
+
+// TestCommandErrorKeepsWords: a Connect error a command wrapped reaches the client with
+// the command's words around its own message, and its code and details unchanged.
+func TestCommandErrorKeepsWords(t *testing.T) {
+	install := connect.NewError(connect.CodeUnavailable, errors.New("installer: exit status 1"))
+	gone := connect.NewError(connect.CodeNotFound, errors.New("no project x"))
+	detailed := connect.NewError(connect.CodeFailedPrecondition, errors.New("thread is running"))
+	if d, err := connect.NewErrorDetail(&v1.CommandFailed{Command: "thread.archive"}); err == nil {
+		detailed.AddDetail(d)
+	}
+	tests := []struct {
+		name     string
+		err      error
+		code     connect.Code
+		msg      string
+		detailed bool
+	}{
+		{"bare", install, connect.CodeUnavailable, "installer: exit status 1", false},
+		{"app.restart's install", fmt.Errorf("install %s: %w", "v0.2.0", install), connect.CodeUnavailable, "install v0.2.0: installer: exit status 1", false},
+		{"ember.task.start's worker", fmt.Errorf("the worker did not start, so no task was added: %w", gone), connect.CodeNotFound,
+			"the worker did not start, so no task was added: no project x", false},
+		{"twice", fmt.Errorf("outer: %w", fmt.Errorf("inner: %w", gone)), connect.CodeNotFound, "outer: inner: no project x", false},
+		{"details kept", fmt.Errorf("archive thread t1: %w", detailed), connect.CodeFailedPrecondition, "archive thread t1: thread is running", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var ce *connect.Error
+			if !errors.As(commandError("x.y", tt.err), &ce) {
+				t.Fatal("not a connect error")
+			}
+			if ce.Code() != tt.code || ce.Message() != tt.msg {
+				t.Errorf("got %v %q, want %v %q", ce.Code(), ce.Message(), tt.code, tt.msg)
+			}
+			if got := len(ce.Details()) > 0; got != tt.detailed {
+				t.Errorf("details = %v, want %v", got, tt.detailed)
+			}
+		})
+	}
+}
+
+// TestAppRestartInstallFailure: app.restart's failed install reaches the client as
+// "install vX: " and the update store's reason, with the code Install answered.
+func TestAppRestartInstallFailure(t *testing.T) {
+	u := &commandtest.Update{
+		Status:     &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_DOWNLOADED, TargetVersion: "v0.2.0"},
+		InstallErr: updateError(errors.New("installer: exit status 1")),
+	}
+	r := command.NewRegistry()
+	if err := command.RegisterUpdate(r, command.UpdateDeps{Update: u, Thread: &commandtest.Thread{}, Restart: func() { t.Error("restarted after a failed install") }}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := r.Invoke(context.Background(), command.Context{}, "app.restart", nil, command.Confirmed(true))
+	var ce *connect.Error
+	if !errors.As(commandError("app.restart", err), &ce) || ce.Code() != connect.CodeUnavailable || ce.Message() != "install v0.2.0: installer: exit status 1" {
+		t.Fatalf("got %v", ce)
 	}
 }

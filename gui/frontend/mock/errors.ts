@@ -1,4 +1,5 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import { ConnectError } from "@connectrpc/connect";
 import type { RemovedThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 
 /**
@@ -21,4 +22,15 @@ export class CommandError extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * fmt.Errorf("<prefix>: %w", err) as a client gets it (internal/api commandError's
+ * withWords): the prefix and err's own words, with err's code and details. Anything else
+ * (a confirmation, a settings refusal) is err as it is.
+ */
+export function wrapError(prefix: string, err: unknown): Error {
+  if (err instanceof ConnectError) return new ConnectError(`${prefix}: ${err.rawMessage}`, err.code, err.metadata, err.details as ConstructorParameters<typeof ConnectError>[3]);
+  if (err instanceof CommandError) return new CommandError(err.kind, `${prefix}: ${err.message}`, err.failed, err.detail);
+  return err instanceof Error ? err : new Error(String(err));
 }

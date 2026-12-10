@@ -17,7 +17,7 @@ import { UpdateState, UpdateStatusSchema, type UpdateEventSchema } from "../src/
 import { asDaemonDeclares, verb, type CommandEntry } from "./command";
 import { daemonCommand } from "./gen";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { CommandError } from "./errors";
+import { CommandError, wrapError } from "./errors";
 import { goJSON } from "./goJson";
 
 export type UpdateEventInit = MessageInitShape<typeof UpdateEventSchema>;
@@ -455,9 +455,14 @@ export class MockUpdater {
   /** app.restart: installs a download first (a failed install restarts nothing), announces the restart, then restarts. */
   restartApp(): { message: string; json: string } {
     const target = this.downloadedTarget();
-    // A failed install restarts nothing; its error is Install's own (commandError answers the
-    // connect error inside "install <v>: …").
-    if (target) this.install();
+    // A failed install restarts nothing; its error is Install's, as "install <v>: …".
+    if (target) {
+      try {
+        this.install();
+      } catch (err) {
+        throw wrapError(`install ${target}`, err);
+      }
+    }
     const n = this.restartCost();
     const notified = this.requestRestart();
     this.restarts++;
