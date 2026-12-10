@@ -100,6 +100,11 @@ const VALID_VERSION = /^\d+\.\d+\.\d+$/;
 const SECRET_KEY = /^[A-Za-z0-9._-]{1,128}$/;
 
 /** Go's %q of a string. */
+/** granted: what consent stores, as pluginsdk.Permissions.Normalize leaves it (commands and events sorted, no repeats). */
+function granted(p: Perms): Perms {
+  return { ...p, commands: [...new Set(p.commands)].sort(), events: [...new Set(p.events)].sort() };
+}
+
 function q(s: string): string {
   return JSON.stringify(s);
 }
@@ -288,7 +293,7 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
   for (const p of plugins) {
     if (!p.enabled) continue;
     const origin = p.dev ? `path:${p.devPath}` : `registry:${p.install?.source ?? ""}`;
-    rows.set(p.name, { granted: { ...p.manifest.permissions }, consentedAt: new Date(started.getTime() - 86_400_000), origin });
+    rows.set(p.name, { granted: granted(p.manifest.permissions), consentedAt: new Date(started.getTime() - 86_400_000), origin });
   }
   return { plugins, rows };
 }
@@ -483,7 +488,7 @@ export class MockPlugins {
     return needsConsent(p.manifest, this.rows.get(p.name)?.granted ?? null);
   }
 
-  msg(p: MockPlugin, ctx?: UiContext): PluginInit {
+  msg(p: MockPlugin, ctx?: UiContext | "none"): PluginInit {
     const m = p.manifest;
     const row = this.rows.get(p.name);
     const running = p.state === PluginState.RUNNING;
@@ -510,11 +515,12 @@ export class MockPlugins {
       ...(p.state === PluginState.CRASHED ? { nextRestartAt: timestampFromDate(this.nextRestart(p)) } : {}),
       restarts: p.restarts,
       protocol: p.protocol,
-      capabilities: [],
+      // pluginsdk's initialize answer: ping, surfaces when it declares some; kept from the last start.
+      capabilities: p.protocol ? ["ping", ...(m.surfaces.length ? ["surfaces"] : [])] : [],
       minHostVersion: m.minHostVersion ?? "",
       commands: m.commands.map((c) => ({ name: `plugin.${p.name}.${c.name}`, title: c.title, description: c.description })),
       surfaces: m.surfaces.map((s) => {
-        const a = ctx ? this.surfaceAvailable(p, s, ctx) : undefined;
+        const a = ctx !== undefined ? this.surfaceAvailable(p, s, ctx === "none" ? undefined : ctx) : undefined;
         return {
           id: s.id,
           title: s.title,
@@ -567,7 +573,7 @@ export class MockPlugins {
   }
 
   /** PluginService.List: sorted by name; with a context, each surface's availability there. */
-  list(ctx?: UiContext): PluginInit[] {
+  list(ctx?: UiContext | "none"): PluginInit[] {
     return [...this.plugins.values()].sort((a, b) => a.name.localeCompare(b.name)).map((p) => this.msg(p, ctx));
   }
 
@@ -811,7 +817,7 @@ export class MockPlugins {
   }
 
   /** stopActor: STOPPING, then `final`. */
-  private stop(p: MockPlugin, final: PluginState, then?: () => void): void {
+  private stop(p: MockPlugin, final: PluginState, then?: () => void, wait = false): void {
     const was = p.state;
     if (was === PluginState.RUNNING || was === PluginState.STARTING) {
       p.state = PluginState.STOPPING;
@@ -827,7 +833,7 @@ export class MockPlugins {
       this.pluginDown(p);
       then?.();
     };
-    if (p.state === PluginState.STOPPING) this.later(STOP_MS, finish);
+    if (p.state === PluginState.STOPPING && !wait) this.later(STOP_MS, finish);
     else finish();
   }
 
@@ -841,7 +847,7 @@ export class MockPlugins {
     if (needs && shown && confirmDigestOf(text) !== shown) throw precondition(`plugin ${name}: its permissions changed since you were asked; review them again`);
     const row = this.rows.get(name) ?? { granted: null, consentedAt: null, origin: "" };
     if (needs) {
-      row.granted = { ...p.manifest.permissions };
+      row.granted = granted(p.manifest.permissions);
       row.consentedAt = new Date();
     }
     if (!row.origin) row.origin = this.currentOrigin(p);
@@ -860,7 +866,8 @@ export class MockPlugins {
     const p = this.plugin(name);
     p.enabled = false;
     p.disabledReason = "";
-    this.stop(p, PluginState.DISABLED);
+    // Manager.Disable waits for the process to stop, so its answer is already disabled.
+    this.stop(p, PluginState.DISABLED, undefined, true);
     this.forget(p, "the plugin was disabled");
     this.log(name, "disabled");
     return this.msg(p);
@@ -937,6 +944,9 @@ export class MockPlugins {
     if (p.name === "hello") {
       this.tick.setRunning(true);
       this.helloEventsFrom = this.deps.threadListEvents();
+      // What the host logs as hello pushes its environment and follows the thread list.
+      this.log(p.name, "session environment: env CF_HELLO; path 0; add-dirs 0; every project and threads without a project");
+      this.log(p.name, "subscribed sub-1 to threads");
     }
     for (const i of this.instances.values()) {
       if (i.plugin !== p.name || i.closed) continue;
