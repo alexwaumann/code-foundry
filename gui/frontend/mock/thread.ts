@@ -873,7 +873,7 @@ export class MockThreadLogs {
    * (the previous one + 0.04, or `total`), the turn's own cost (0.04, or `turnCost`: a
    * restart can make it differ from the totals' difference) and the model that replied.
    */
-  finish(id: string, opts: { rest?: string; interrupted?: boolean; total?: number; turnCost?: number; model?: string } = {}): void {
+  finish(id: string, opts: { rest?: string; interrupted?: boolean; total?: number; turnCost?: number; model?: string; terminalReason?: string } = {}): void {
     const l = this.log(id);
     const it = [...l.items].reverse().find((x) => x.streaming);
     if (it) {
@@ -917,7 +917,7 @@ export class MockThreadLogs {
       this.item(id, {
         case: "turnEnd",
         value: opts.interrupted
-          ? { subtype: "error_during_execution", isError: true, interrupted: true, terminalReason: own.length > 0 ? "aborted_tools" : "aborted_streaming", durationMs: BigInt(Date.now() - started), costUsd: cost, turnCostUsd, model }
+          ? { subtype: "error_during_execution", isError: true, interrupted: true, terminalReason: opts.terminalReason ?? (own.length > 0 ? "aborted_tools" : "aborted_streaming"), durationMs: BigInt(Date.now() - started), costUsd: cost, turnCostUsd, model }
           : { subtype: "success", durationMs: BigInt(Date.now() - started), numTurns: 3, costUsd: cost, turnCostUsd, model, stopReason: "end_turn" },
       }),
     );
@@ -2142,10 +2142,40 @@ export class MockThreadLogs {
    */
   restartCut(id: string, report?: { status: ThreadReportStatus; at: Date }): boolean {
     const l = this.log(id);
+    const reported = reportCoversTurn(report, l.items);
+    if (!this.cutOpen(id, "the daemon stopped")) return false;
+    if (!reported) l.resumeNote = "[code-foundry] Your previous turn was stopped because the Code Foundry app restarted, not rejected by anyone; your last tool call may have run partially, so check its effects before repeating it.";
+    return reported;
+  }
+
+  /**
+   * A close (archive) mid-turn (stream.go beginClose): the thread's own requests are cancelled
+   * "the thread was closed" and answered with an interrupt, so Claude ends that turn
+   * interrupted; a turn running without one is cut when the process ends (closeUnfinished
+   * "the thread's process ended", cutTurn). Whether a turn was cut off.
+   */
+  closeCut(id: string): boolean {
+    const l = this.log(id);
+    const own = l.pending.filter((p) => !p.fromThreadId);
+    if (own.length === 0) return this.cutOpen(id, "the thread's process ended");
+    for (const p of own) {
+      const req = l.items.find((x) => x.id === p.itemId);
+      if (req?.payload?.case === "permission" || req?.payload?.case === "question") {
+        this.update(id, { ...req, updatedAt: timestampFromDate(new Date()), payload: { case: req.payload.case, value: { ...req.payload.value, state: ThreadRequestState.CANCELLED, message: "the thread was closed" } } } as ItemInit);
+      }
+    }
+    this.setPending(id, l.pending.filter((p) => p.fromThreadId));
+    this.generation++;
+    this.finish(id, { interrupted: true, terminalReason: "aborted_tools" });
+    return true;
+  }
+
+  /** closeUnfinished and cutTurn for a process that ends mid-turn (busy, or asking the user); whether one was. */
+  private cutOpen(id: string, why: string): boolean {
+    const l = this.log(id);
     const own = l.pending.filter((p) => !p.fromThreadId);
     if (this.world.statusOf(id) !== ThreadStatus.BUSY && own.length === 0) return false;
-    const reported = reportCoversTurn(report, l.items);
-    const why = "the daemon stopped";
+    this.generation++;
     const now = timestampFromDate(new Date());
     for (const x of [...l.items]) {
       const p = x.payload;
@@ -2165,8 +2195,7 @@ export class MockThreadLogs {
       const started = opening.createdAt ? Number(opening.createdAt.seconds) * 1000 + Math.floor((opening.createdAt.nanos ?? 0) / 1e6) : Date.now();
       this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "process_ended", interrupted: true, durationMs: BigInt(Math.max(0, Date.now() - started)) } }, { id: `turn-synth-${opening.id ?? ""}` }));
     }
-    if (!reported) l.resumeNote = "[code-foundry] Your previous turn was stopped because the Code Foundry app restarted, not rejected by anyone; your last tool call may have run partially, so check its effects before repeating it.";
-    return reported;
+    return true;
   }
 
   /** The newest permission or question item of request `requestId` (thread_respond_resolved.go requestItem). */
@@ -2369,9 +2398,15 @@ export class MockThreadLogs {
       if (gen !== this.generation) return;
       const pre = this.world.contextTokensOf(id);
       const post = Math.round(pre / 12);
-      this.append(id, this.item(id, { case: "compaction", value: { trigger: "manual", preTokens: BigInt(pre), postTokens: BigInt(post), summary: "The conversation so far, in short." } }));
+      // compact_boundary makes the row; the summary Claude sends after it fills it in (project.go).
+      const row = this.append(id, this.item(id, { case: "compaction", value: { trigger: "manual", preTokens: BigInt(pre), postTokens: BigInt(post) } }));
+      this.update(id, { ...row, updatedAt: timestampFromDate(new Date()), payload: { case: "compaction", value: { trigger: "manual", preTokens: BigInt(pre), postTokens: BigInt(post), summary: "The conversation so far, in short." } } } as ItemInit);
+      // The replayed <local-command-stdout>, its text trimmed (localCommandOutput).
       this.append(id, this.item(id, { case: "commandOutput", value: { text: "Compacted" } }));
-      this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", durationMs: BigInt(COMPACT_MS), numTurns: 0 } }));
+      // The compaction is a request too: its result carries Claude's running total and its cost.
+      const prev = [...l.items].reverse().find((x) => x.payload?.case === "turnEnd");
+      const costUsd = (prev?.payload?.case === "turnEnd" ? (prev.payload.value.costUsd ?? 0) : 0) + 0.02;
+      this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", durationMs: BigInt(COMPACT_MS), numTurns: 0, costUsd, turnCostUsd: 0.02 } }));
       this.world.recordCompaction(id, post);
       this.world.setStatus(id, this.attendedBy(l) ? ThreadStatus.IDLE : ThreadStatus.NEEDS_ATTENTION, this.attendedBy(l) ? "at prompt" : "finished");
     })();

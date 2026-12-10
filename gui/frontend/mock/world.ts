@@ -3718,11 +3718,13 @@ export class World {
     // The agents panel sketch's thread (mock/agents.ts).
     if (state === "agents") s.name = "Agents panel";
     if (state === "crashed") {
-      // Before the handshake (the daemon's failStart): no turn ran; status error "did not start".
-      s.lastError = `Claude did not start: exit code 1: ${CRASH_STDERR}`;
+      // Claude exited before its handshake (maybeExited, !initialized): no turn ran, so no
+      // transcript; a non-zero exit is "crashed" with its last stderr line, status error "did not start".
+      s.lastError = CRASH_STDERR;
+      s.claudeSessionId = "";
       s.contextTokens = 0;
       s.lastResultAt = null;
-      this.stopThread(id, "spawn failed", 1, ThreadStatus.UNSPECIFIED);
+      this.stopThread(id, "crashed", 1, ThreadStatus.UNSPECIFIED);
       this.setStatus(s, ThreadStatus.ERROR, "did not start");
     }
     this.publishThread(s);
@@ -3866,7 +3868,11 @@ export class World {
 
   /** Removes one thread: closes Claude, removes its shells, stops its background runs, forgets it. */
   removeOne(s: MockThread): void {
-    if (s.state !== ThreadState.DISCONNECTED) this.stopThread(s.id, "closed", 0);
+    if (s.state !== ThreadState.DISCONNECTED) {
+      // Closed first, as an archive closes it: watchers see the cut turn before the thread goes.
+      this.logs.closeCut(s.id);
+      this.stopThread(s.id, "closed", 0);
+    }
     this.closeShells((l) => l[LABEL_THREAD] === s.id);
     this.actions.stopBackground((r) => r.threadId === s.id);
     this.threads.delete(s.id);
@@ -3937,7 +3943,12 @@ export class World {
 
   /** Archives one thread (no cascade): closes Claude, removes its shells, stops its background runs, unpins, unsnoozes, stamps it. */
   archiveOne(s: MockThread): void {
-    if (s.state !== ThreadState.DISCONNECTED) this.stopThread(s.id, "closed", 0);
+    if (s.state !== ThreadState.DISCONNECTED) {
+      // A turn the close cuts off reads idle "archived", not error "interrupted" (putaway.go).
+      const cut = this.logs.closeCut(s.id);
+      this.stopThread(s.id, "closed", 0);
+      if (cut) this.setStatus(s, ThreadStatus.IDLE, "archived");
+    }
     this.closeShells((l) => l[LABEL_THREAD] === s.id);
     this.actions.stopBackground((r) => r.threadId === s.id);
     s.pinned = false;
