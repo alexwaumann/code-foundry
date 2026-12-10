@@ -28,11 +28,13 @@ import { verb, type CommandEntry } from "../command";
 import { panes as layoutPanes } from "../layout";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
-import { blankArg, givenArg, callerThread, resolveId } from "../invoke";
+import { blankArg, givenArg, callerThread, goQuote, resolveId } from "../invoke";
+import { EFFORTS } from "../thread";
 import { retiredUsage } from "../usage";
-import type { MockThread, World } from "../world";
+import { TRANSCRIPT_MISSING_MESSAGE, type MockThread, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import * as B from "./lifecycleBackend";
+import { resolveProject } from "./projectRules";
 import { checkNotify, notifyCreator } from "./conversation/subscriptions";
 import {
   afterCount,
@@ -145,6 +147,10 @@ interface CreateAsk {
   notifyRepeat: boolean;
   requestId: string;
   backgroundSetup: boolean;
+  /** CreateThreadRequest.permission_mode as sent (the RPC only): checked like the store's. */
+  permissionMode?: number;
+  /** CreateThreadRequest.system_prompt_append (the RPC only): its size checked. */
+  systemPromptAppend?: string;
   /** The rest of thread.new's args, as World.newThread reads them. */
   rest: Args;
 }
@@ -292,14 +298,28 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
   const requestId = ask.requestId;
   if (requestId.length > 128) throw B.invalidArgument("a request id has at most 128 characters");
   if (B.hasControl(requestId)) throw B.invalidArgument("a request id has no control characters");
+  // Manager.Create's checks before any placement, in its order.
+  const model = ask.rest.model ?? "";
+  if (model && !/^[A-Za-z0-9][A-Za-z0-9._\-[\]]{0,79}$/.test(model)) throw B.invalidArgument(`model ${goQuote(model)}`);
+  const effort = ask.rest.effort ?? "";
+  if (effort && !EFFORTS.includes(effort)) throw B.invalidArgument(`effort ${goQuote(effort)} (want one of ${EFFORTS.join(", ")})`);
+  if (ask.permissionMode !== undefined && (ask.permissionMode < 0 || ask.permissionMode > 3)) throw B.invalidArgument(`permission mode ${String(ask.permissionMode)}`);
   const name = ask.rest.name ?? "";
   if (name.trim()) B.cleanName(name);
-  if (!ask.noProject && !ask.like && !ask.project && !ask.worktree && !ask.workspace && ask.projects.length === 0) throw B.invalidArgument("a project, a worktree path, a workspace or no project is required");
-  if (ask.worktree && !ask.worktree.startsWith("/")) throw B.invalidArgument(`worktree path "${ask.worktree}" must be absolute`);
   const brief = B.cleanBrief(ask.brief);
   const labels = B.cleanLabels(ask.labels);
+  if (ask.budgetUsd !== undefined && !(Number.isFinite(ask.budgetUsd) && ask.budgetUsd >= 0)) throw B.invalidArgument(`budget ${Number.isNaN(ask.budgetUsd) ? "NaN" : ask.budgetUsd === Infinity ? "+Inf" : ask.budgetUsd === -Infinity ? "-Inf" : String(ask.budgetUsd)}: give 0 (none) or a positive amount in USD`);
+  B.cleanSeed(ask.systemPromptAppend ?? "", [], "");
   const by = ask.createdBy.trim();
-  if (by && !w.threads.has(by)) throw B.invalidArgument(`created-by: no thread ${by}`);
+  if (by && !w.threads.has(by)) throw B.invalidArgument(`created by ${by}: no such thread`);
+  if (ask.notify) checkNotify(w, ask.notify, ask.notifyGroup, by);
+  if (ask.noProject && (ask.project || ask.worktree || ask.newWorktree || ask.workspace || ask.projects.length > 0 || ask.like || ask.newBranch || ask.checkoutMode))
+    throw B.invalidArgument("no_project excludes a project, projects, worktree, new worktree, like and workspace");
+  if (ask.newWorktree && ask.checkoutMode) throw B.invalidArgument("checkout mode excludes a new worktree or branch");
+  const placed = ask.noProject || ask.like.trim() || ask.project || ask.worktree || ask.workspace.trim() || ask.projects.some((x) => x.split(":")[0]?.trim());
+  if (!placed && ask.newBranch && !by) throw B.invalidArgument("new branch needs like (or a creating thread with a project) to branch from");
+  if (!placed && !by) throw B.invalidArgument(ask.newWorktree ? "a project is required for a new worktree" : "a project, a worktree path, a workspace or no project is required");
+  if (ask.worktree && !ask.worktree.startsWith("/")) throw B.invalidArgument(`worktree path "${ask.worktree}" must be absolute`);
   const st = B.areaState(w);
   const key = `${by}\0${requestId}`;
   if (requestId) {
@@ -313,8 +333,8 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
   const projectOfPath = (path: string) => [...w.projects.values()].find((p) => p.worktrees.some((x) => x.path === path) || p.path === path)?.id ?? "";
   if (ask.noProject) {
     args["no-project"] = "true";
-  } else if (ask.like) {
-    const src = w.threads.get(ask.like);
+  } else if (ask.like.trim()) {
+    const src = w.threads.get(ask.like.trim());
     if (!src) throw B.invalidArgument(`like: thread ${ask.like} not found`);
     const set = w.projectIdsOf(src);
     if (ask.checkoutMode || ask.newWorktree) {
@@ -332,12 +352,16 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
       if (ask.project) args.project = ask.project;
     }
   } else {
+    // projectByRef: ResolveProject's own refusal under the ref, else not registered.
     const projectId = (ref: string) => {
-      const p = w.projects.get(ref) ?? [...w.projects.values()].find((x) => x.name === ref);
-      if (!p) throw B.notFound(`project ${ref} is not registered`);
-      return p.id;
+      try {
+        return resolveProject(w.projects.values(), ref).id;
+      } catch (err) {
+        if (err instanceof CommandError && err.kind === "invalid") throw B.invalidArgument(`project ${goQuote(ref)}: ${err.message}`);
+        throw B.notFound(`project ${ref} is not registered`);
+      }
     };
-    if (ask.workspace) {
+    if (ask.workspace.trim()) {
       const ws = w.workspaces.get(ask.workspace) ?? [...w.workspaces.values()].find((x) => x.name.toLowerCase() === ask.workspace.toLowerCase());
       if (!ws) throw B.notFound(`workspace: not found: workspace "${ask.workspace}"`);
       args.workspace = ws.id;
@@ -377,7 +401,6 @@ async function createThread(w: World, ask: CreateAsk): Promise<Created> {
       if (ask.newWorktree.base) args.base = ask.newWorktree.base;
     }
   }
-  checkNotify(w, ask.notify, ask.notifyGroup, by);
   const before = checkoutFacts(w);
   const out = await w.newThread(undefined, args);
   const id = (JSON.parse(out.resultJson) as { id: string }).id;
@@ -1098,7 +1121,8 @@ export const commands: AreaCommands = (w) => {
           const d = line.trim();
           if (d && !d.startsWith("/") && !d.startsWith("~")) throw B.argError(`path "${d}" must be absolute`);
         }
-        const { s, stopped } = B.reseed(w, a.id ?? "");
+        B.cleanSeed(a["system-prompt"] ?? "", [], a.prefix ?? "");
+        const { s, stopped } = B.reseed(w, a.id ?? "", a.prefix ?? "");
         const t = msg(w, s);
         let m = `reseeded thread ${threadLabel(t)} (epoch ${String(t.epoch)}); `;
         if (stopped) m += "stopped Claude; the next message starts the new session";
@@ -1114,10 +1138,19 @@ export const commands: AreaCommands = (w) => {
 
 // ---- thread.move (commands_thread_move.go over the store's Move) ----------------------------------
 
-/** Move's refusals the store adds to World.moveThread's (move.go). */
-function refuseMove(s: MockThread): void {
+/** CheckMove (move.go), before Move resolves where to. */
+function checkMove(w: World, s: MockThread): void {
   const r = B.setupRefusal(s, "moved");
   if (r) throw r;
+  if (s.projectId || s.workspaceId || w.projectIdsOf(s).length > 0) throw B.precondition(`thread ${s.id} already has a project; only a thread without one can be moved`);
+  if (s.archivedAt !== null) throw B.precondition(`thread ${s.id} is archived; unarchive it first`);
+  if (s.resident) throw B.precondition(`thread ${s.id} is the resident ${s.resident} thread; it cannot be moved`);
+  if (s.transcriptMissing) throw B.precondition(`thread ${s.id} cannot be moved: ${TRANSCRIPT_MISSING_MESSAGE}`);
+  if (s.pendingMove) throw B.precondition(`thread ${s.id} is already moving`);
+}
+
+/** claimMove's refusals (move.go), once the target resolved. */
+function refuseMove(s: MockThread): void {
   if (s.state === ThreadState.CLOSING) throw B.precondition(`thread ${s.id} is stopping; try again in a moment`);
   if (s.state === ThreadState.STARTING) throw B.precondition(`thread ${s.id} is starting; try again in a moment`);
 }
@@ -1135,9 +1168,10 @@ async function storeMove(w: World, req: { id: string; project: string; workspace
   if (!req.project.trim() && !req.workspace.trim() && !req.worktree) throw B.invalidArgument("a project or a workspace to move the thread to is required");
   if (req.newWorktree && req.checkoutMode) throw B.invalidArgument("a new worktree and the project's folder exclude each other");
   const s = w.thread(req.id);
-  refuseMove(s);
+  checkMove(w, s);
   if (req.project && !req.workspace && !w.projects.has(req.project) && ![...w.projects.values()].some((p) => p.name === req.project)) throw B.notFound(`project ${req.project} is not registered`);
   if (req.workspace && !w.workspaces.has(req.workspace) && ![...w.workspaces.values()].some((x) => x.name.toLowerCase() === req.workspace.toLowerCase())) throw B.notFound(`workspace: not found: workspace "${req.workspace}"`);
+  refuseMove(s);
   const args: Args = {};
   if (req.project) args.project = req.project;
   if (req.workspace) args.workspace = req.workspace;
@@ -1228,13 +1262,16 @@ export const threadService: AreaService<typeof ThreadService> = (w) => ({
         createdBy: req.createdBy,
         brief: req.brief,
         labels: [...req.labels],
-        ...(req.budgetUsd ? { budgetUsd: req.budgetUsd } : {}),
-        notify: req.notify,
+        ...(req.budgetUsd !== 0 ? { budgetUsd: req.budgetUsd } : {}),
+        notify: req.notify || req.notifyGroup !== "",
         notifyGroup: req.notifyGroup,
         notifyRepeat: req.notifyRepeat,
         requestId: req.requestId,
         backgroundSetup: req.backgroundSetup,
+        permissionMode: req.permissionMode,
+        systemPromptAppend: req.systemPromptAppend,
         rest: {
+          ...(["", "supervised", "accept-edits", "auto"][req.permissionMode] ? { permission: ["", "supervised", "accept-edits", "auto"][req.permissionMode] } : {}),
           ...(req.model ? { model: req.model } : {}),
           ...(req.effort ? { effort: req.effort } : {}),
           ...(req.name ? { name: req.name } : {}),
@@ -1315,7 +1352,8 @@ export const threadService: AreaService<typeof ThreadService> = (w) => ({
     }),
   reseed: (req) =>
     guard(() => {
-      const r = B.reseed(w, req.id);
+      B.cleanSeed(req.systemPromptAppend, req.addDirs, req.prefix);
+      const r = B.reseed(w, req.id, req.prefix);
       return { thread: w.threadMsg(r.s), stopped: r.stopped };
     }),
   restart: (req) =>
