@@ -3289,7 +3289,7 @@ export class World {
     s.onReady = [];
     // A steer Claude had not read yet never will be (closeUnfinished: Unsent).
     this.logs.dropQueued(id);
-    s.lastActivityAt = new Date();
+    // The runner's process end keeps the last activity it read (runner.go): an exit is none.
     this.publishThread(s);
   }
 
@@ -3859,6 +3859,26 @@ export class World {
     s.savedAt = null;
     this.clearWake(s);
     this.publishThread(s);
+    this.cleanLeftCheckouts(s);
+  }
+
+  /**
+   * The daemon's archive cleaner (internal/daemon/cleanup_archived.go, project.ArchivedVerdict),
+   * after s was archived or removed: each worktree-mode checkout of s the app made, on a branch,
+   * clean, with no operation in progress and nothing else holding it (cleanupHold), is removed.
+   * Never its branch, which stays a local branch.
+   */
+  cleanLeftCheckouts(s: MockThread): void {
+    for (const c of this.checkoutsOf(s)) {
+      if (!c.worktreeMode || c.missing || !c.path) continue;
+      const project = this.projects.get(c.projectId);
+      const w = project?.worktrees.find((x) => x.path === c.path);
+      if (!project || !w || w.isMain || !managed(w) || w.status.operation || w.detached || !w.branch || w.status.error) continue;
+      const st = w.status;
+      if (st.dirty || st.staged + st.modified + st.untracked + (st.conflicted ?? 0) > 0 || this.cleanupHold(w.path)) continue;
+      this.dropWorktree(w.path);
+      project.branches = [...new Set([...(project.branches ?? []), w.branch])];
+    }
   }
 
   /** The daemon's clearSnoozeEnded: a woken thread's "snooze ended" becomes idle "at prompt"; whether it did. */

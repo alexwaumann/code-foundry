@@ -735,8 +735,14 @@ export function markUnread(w: World, id: string): MockThread {
 export function remove(w: World, id: string): void {
   const s = w.thread(id);
   refuseResident(s, "removed");
-  for (const c of w.archiveCascade(s.id)) if (w.threads.has(c.id)) w.removeOne(c);
+  for (const c of w.archiveCascade(s.id)) {
+    if (!w.threads.has(c.id)) continue;
+    w.removeOne(c);
+    w.cleanLeftCheckouts(c);
+  }
   w.removeOne(s);
+  // Options.Removed: its worktrees nobody else has go, as an archive's do.
+  w.cleanLeftCheckouts(s);
 }
 
 // ---- Placement -----------------------------------------------------------------------------
