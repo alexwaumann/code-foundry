@@ -1232,6 +1232,7 @@ export class World {
   readonly update = new MockUpdater(
     (v) => this.events.publish({ source: EventSource.UPDATE, event: { event: { case: "update", value: v } } }),
     () => this.restartCost(),
+    () => this.restartDaemon(),
   );
 
   /** The daemon's command.RestartCostOf over the threads (ActiveThread: archiveInterrupts). */
@@ -4504,10 +4505,13 @@ export class World {
   /**
    * A daemon restart as the GUI sees it: every shell is gone (the daemon prunes them) with
    * no `removed` events, and the event streams end, so the GUI reconnects and learns it
-   * from TerminalService.List. Threads and other terminals stay. The shells the layout
+   * from TerminalService.List. Threads stay, stopped; other terminals stay. The shells the layout
    * holds come back fresh (the daemon's termsave and layout_restore.go): see restoreShown.
    */
   restartDaemon(): void {
+    // runner.shutdown: every Claude process goes with the daemon; a turn running is
+    // interrupted, and the thread disconnects "daemon stopped".
+    for (const s of this.threads.values()) if (s.state !== ThreadState.DISCONNECTED) this.stopThread(s.id, "daemon stopped", 0);
     const saved: { id: string; shell: SavedShell }[] = [];
     for (const t of [...this.terms.values()]) {
       if (!isPanel(t.labels)) continue;
@@ -4517,6 +4521,8 @@ export class World {
     }
     this.actions.restart();
     this.searches.restarted();
+    // The updater starts again as a new daemon's does (from the install on disk).
+    this.update.comeBack();
     this.ember.endAll();
     // A new instance: a new epoch and numbering (the GUI reloads its schema), pid and uptime.
     this.events.restart();

@@ -131,6 +131,10 @@ export class MockUpdater {
     private readonly publish: (e: UpdateEventInit) => number,
     /** What a restart cuts off (the daemon's command.RestartCostOf). */
     private readonly restartCost: () => RestartCost,
+    /** The daemon's Restart: the whole daemon goes down and a new one starts (World.restartDaemon, which calls comeBack), once the reply is out. */
+    private readonly restartDaemon: () => void = () => {
+      this.comeBack();
+    },
   ) {
     this.reset();
   }
@@ -417,7 +421,7 @@ export class MockUpdater {
    * from the install on disk. It installs nothing; a running download is cut off (the new
    * daemon downloads again at its first check) and one staged is noticed at start (applyDisk).
    */
-  private comeBack(): void {
+  comeBack(): void {
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
     this.cancelReplace();
@@ -432,7 +436,7 @@ export class MockUpdater {
   /** daemon.restart. */
   restart(): string {
     const n = this.restartCost();
-    this.comeBack();
+    setTimeout(this.restartDaemon, 0);
     return `restarting the daemon${cutOff(n)}; the next client starts the installed version`;
   }
 
@@ -449,7 +453,8 @@ export class MockUpdater {
     const n = this.restartCost();
     const notified = this.requestRestart();
     this.restarts++;
-    this.comeBack();
+    // The daemon's Restart follows the reply.
+    setTimeout(this.restartDaemon, 0);
     let msg = `restarting Code Foundry${cutOff(n)}; the app relaunches once the daemon has stopped`;
     if (notified === 0) msg = `restarting the daemon${cutOff(n)}; no app window is connected (open it with \`code-foundry gui\`)`;
     if (target) msg = `installed ${target}; ${msg}`;
