@@ -406,6 +406,8 @@ export function fork(w: World, id: string, name: string, at: string): MockThread
     checkoutPaths: { ...s.checkoutPaths },
     // A fork has no setup: it resumes the parent's conversation where the parent runs.
     setup: null,
+    // Nor a status until Claude answers: no status_changed_at either.
+    statusUnset: true,
   });
   w.logs.fork(s.id, f.id, s.name || s.id, turn);
   return f;

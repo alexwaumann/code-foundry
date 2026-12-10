@@ -211,7 +211,7 @@ export function passUp(world: World, req: Pick<PassUpQuestionRequest, "leadThrea
   passed.add(target?.requestId ?? "");
   st.passed.set(worker, passed);
   const reason = `${kind === "permission" ? "permission" : "question"}: ${summary}`;
-  const item = world.logs.passUpTo(lead, payload, { requestId: reqId, question: kind !== "permission", toolName: kind === "permission" ? (target?.toolName ?? "") : "AskUserQuestion", summary, fromThreadId: worker }, reason);
+  const item = world.logs.passUpTo(lead, payload, { requestId: reqId, question: kind !== "permission", toolName: kind === "permission" ? (target?.toolName ?? "") : "AskUserQuestion", summary, fromThreadId: worker }, reason, target?.requestId ?? "", kind);
   world.logs.calls.push(`pass-up ${lead} ${worker} ${kind}`);
   return { worker: proto(world, worker), threadAsk: kind === "ask", question, item, permission: kind === "permission" };
 }

@@ -25,7 +25,7 @@ import { prThreadCommands } from "./prThreads";
 import { sendMessage, sendNext } from "./areas/conversation/messages";
 import { deliverRestartWakes, firePlugin, pluginWakesGone, pullRequestChanged, runFinished, stopWakes, subscribe } from "./areas/conversation/subscriptions";
 import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
-import { ThreadSubscriptionCondition } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
+import { ThreadSubscriptionCondition, ThreadSubscriptionTarget } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { GhWorld, ghEvent } from "./github";
 import { GITHUB_SOURCE, githubCardsFixture, planGitHubNotifications, type GhNotifyInput } from "./ghNotifications";
 import type { MockFiles } from "./files";
@@ -50,7 +50,10 @@ import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noPro
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
 export const SNOOZE_DEFAULTS = ["1h", "3h", "tomorrow", "next-week", "save"] as const;
 import { agentCounts, finishedRuns, listRuns, type AgentRunInit } from "./agents";
-import { backgroundRun, waitingReason } from "./liveCount";
+import { backgroundRun } from "./liveCount";
+import type { ShellCall } from "./shells";
+import { shownWaiting, waitingOf, type StatusVal, type WaitWorld } from "./waiting";
+import { deliverAnswer, passUpAnswerWake, wakeQueued } from "./wakeText";
 import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupMessage, setupRowState, setupScript, type RanStep, type SetupHold, type SetupMessage } from "./setup";
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
@@ -169,6 +172,8 @@ export interface MockThread {
   statusReason: string;
   /** When status or statusReason last changed. */
   statusChangedAt: Date;
+  /** A fork before its first status: the daemon sends no status_changed_at yet (Fork's record has none). */
+  statusUnset?: boolean;
   /**
    * Thread.busy_tool: the top-level tool Claude is running now ("Bash make check"); ""
    * unless busy and not compacting (setStatus drops it), and never sent for a stopped
@@ -938,9 +943,9 @@ export class World {
         s.effortPending = pending;
         this.publishThread(s);
       },
-      statusOf: (id) => this.passUpOverlay.get(id)?.raw.status ?? this.thread(id).status,
+      statusOf: (id) => this.passUpOverlay.get(id)?.raw.status ?? this.rawOf(this.thread(id)).status,
       attended: () => this.clients.presence().attended,
-      reasonOf: (id) => this.passUpOverlay.get(id)?.raw.reason ?? this.thread(id).statusReason,
+      reasonOf: (id) => this.passUpOverlay.get(id)?.raw.reason ?? this.rawOf(this.thread(id)).reason,
       refuseTranscriptMissing: (id) => {
         this.refuseTranscriptMissing(id);
       },
@@ -981,6 +986,19 @@ export class World {
       agentsChanged: (id) => {
         const s = this.threads.get(id);
         if (s) this.publishThread(s);
+      },
+      wakesChanged: (id) => {
+        this.rewait(id);
+      },
+      tellLead: (lead, worker, kind, r, decision, answers, message) => {
+        const l = this.thread(lead);
+        if (l.archivedAt) return;
+        const who = { id: worker, name: this.threads.get(worker)?.name ?? r.passedUp?.fromName ?? "" };
+        deliverAnswer(this, lead, passUpAnswerWake(this, lead, who, kind, r, decision, answers, message));
+      },
+      noteTurnMessage: (id, newTurn, timer) => {
+        if (newTurn ? timer : timer || this.reminder.has(id)) this.reminder.add(id);
+        else this.reminder.delete(id);
       },
       facts: (id) => {
         const s = this.threads.get(id);
@@ -1460,6 +1478,8 @@ export class World {
     this.attachmentBytes.clear();
     this.logs.reset();
     this.passUpOverlay.clear();
+    this.waitShown.clear();
+    this.reminder.clear();
     this.worktreeDelayMs = 700;
     this.nextSetup = "";
     this.terminalNewDelayMs = 0;
@@ -2252,6 +2272,15 @@ export class World {
    */
   addEmberWorkers(): void {
     const resident = this.addResident();
+    // A lead waits on its team by its subscriptions to them (the daemon's rule: World.applyWaiting).
+    const teams = new Map<string, string[]>();
+    for (const w of emberWorkers()) if (w.createdBy && !this.threads.has(w.id)) teams.set(w.createdBy, [...(teams.get(w.createdBy) ?? []), w.id]);
+    for (const [lead, team] of teams) {
+      this.logs.setWakes(lead, [
+        ...this.logs.listWakes(lead),
+        ...team.map((t) => ({ id: `sub-${t.slice(2)}`, subscriberThreadId: lead, target: ThreadSubscriptionTarget.THREAD, targetId: t, condition: ThreadSubscriptionCondition.SETTLED, createdAt: timestampFromDate(emberWorkers().find((x) => x.id === t)?.createdAt ?? new Date()) })),
+      ]);
+    }
     for (const w of emberWorkers()) {
       if (this.threads.has(w.id)) continue;
       const s = this.addThread({ id: w.id, projectId: "repo-cf", worktreePath: CF, name: w.name, model: w.model, effort: "high", state: w.state, status: w.status, statusReason: w.statusReason,
@@ -2428,13 +2457,19 @@ export class World {
     type Spec = Partial<MockThread> & Pick<MockThread, "id" | "name"> & { min: number };
     const specs: Spec[] = [
       { id: "s-lc-work", name: "Port the settings page", status: B, statusReason: "working", busyTool: "Edit SettingsPage.tsx", min: 7, worktreePath: `${CFW}/feat-sidebar` },
-      { id: L, name: LN, model: "claude-opus-5-5[1m]", effort: "high", status: I, statusReason: waitingReason({ children: 2, subagents: 1 }), min: 4, worktreePath: `${CFW}/fix-resize` },
+      { id: L, name: LN, model: "claude-opus-5-5[1m]", effort: "high", status: A, statusReason: "finished", min: 4, worktreePath: `${CFW}/fix-resize` },
       { id: "s-lc-row", name: "Inbox row layout", createdBy: L, createdByName: LN, brief: "Lay the inbox row out on three lines", status: B, statusReason: "working", min: 12 },
-      { id: N, name: NN, createdBy: L, createdByName: LN, brief: "Rewrite the row tests for the three-line row", status: I, statusReason: waitingReason({ children: 1 }), min: 3, worktreePath: `${CFW}/feat-sidebar` },
+      { id: N, name: NN, createdBy: L, createdByName: LN, brief: "Rewrite the row tests for the three-line row", status: A, statusReason: "finished", min: 3, worktreePath: `${CFW}/feat-sidebar` },
       { id: "s-lc-snap", name: "Row snapshot tests", createdBy: N, createdByName: NN, brief: "Snapshot every status kind", status: B, statusReason: "working", min: 9 },
       { id: "s-lc-done", name: "Inbox row tooltips", createdBy: L, createdByName: LN, brief: "Hover card for the row", status: A, statusReason: "finished", state: ThreadState.DISCONNECTED, min: 10 },
-      { id: "s-lc-shell", name: "Watch the e2e run", status: I, statusReason: waitingReason({ shells: 1 }), min: 2 },
+      { id: "s-lc-shell", name: "Watch the e2e run", status: I, statusReason: "at prompt", min: 2 },
     ];
+    // What they wait on, by the daemon's rule (World.applyWaiting): the lead's subscriptions to its
+    // three children, the nested lead's to its worker, and the shell's thread's running shell.
+    const waits: Record<string, string[]> = { [L]: ["s-lc-row", N, "s-lc-done"], [N]: ["s-lc-snap"] };
+    const shells: Record<string, ShellCall[]> = {
+      "s-lc-shell": [{ toolUseId: "toolu_lc_shell", taskId: "blc0e2e", command: "make gui-e2e", description: "Run the e2e suite", monitor: false, startedAt: ago(2), ports: [] }],
+    };
     const runs: Record<string, AgentRunInit[]> = {
       "s-lc-work": [backgroundRun("lc-a1", "Port the theme tab", "Reading ThemeTab.tsx", 6), backgroundRun("lc-a2", "Port the keybindings tab", "Editing KeysTab.tsx", 5)],
       [L]: [backgroundRun("lc-a3", "Survey the row tests", "Running rg -n statusDetail", 4)],
@@ -2446,7 +2481,16 @@ export class World {
       const s = this.addThread({ projectId: "repo-cf", worktreePath: CF, model: "claude-sonnet-5-5[1m]", effort: "medium", createdAt: ago(min + 20), lastActivityAt: ago(min), statusChangedAt: ago(min), held: true, ...o });
       const r = runs[s.id];
       if (r) this.logs.setAgents(s.id, r);
+      const sh = shells[s.id];
+      if (sh) this.logs.setShells(s.id, sh);
       this.publishThread(s);
+    }
+    for (const [who, targets] of Object.entries(waits)) {
+      if (this.logs.listWakes(who).length > 0) continue;
+      this.logs.setWakes(
+        who,
+        targets.map((t, i) => ({ id: `sub-lc-${who.slice(5)}-${String(i)}`, subscriberThreadId: who, target: ThreadSubscriptionTarget.THREAD, targetId: t, condition: ThreadSubscriptionCondition.SETTLED, createdAt: timestampFromDate(ago(20 - i)) })),
+      );
     }
     return out;
   }
@@ -3265,7 +3309,7 @@ export class World {
       // The daemon's process tracks it: a stopped thread has none.
       busyTool: s.state === ThreadState.CONNECTED ? s.busyTool : "",
       busyUnderPassUp: s.busyUnderPassUp ?? false,
-      statusChangedAt: timestampFromDate(s.statusChangedAt),
+      ...(s.statusUnset ? {} : { statusChangedAt: timestampFromDate(s.statusChangedAt) }),
       createdAt: timestampFromDate(s.createdAt),
       lastActivityAt: timestampFromDate(s.lastActivityAt),
       exitCode: s.exitCode,
@@ -3307,9 +3351,9 @@ export class World {
       ...agentCounts(this.logs.agentRunsOf(s.id)),
       agentRuns: listRuns(this.logs.agentRunsOf(s.id)),
       // Shells die with the thread's process (mock/shells.ts).
-      backgroundShellsRunning: s.state === ThreadState.CONNECTED ? this.logs.shellsOf(s.id) : 0,
+      backgroundShellsRunning: s.state === ThreadState.CONNECTED || s.state === ThreadState.CLOSING ? this.logs.shellsOf(s.id) : 0,
       backgroundShells:
-        s.state === ThreadState.CONNECTED
+        s.state === ThreadState.CONNECTED || s.state === ThreadState.CLOSING
           ? this.logs.backgroundShellsOf(s.id).map((c) => ({ taskId: c.taskId, description: c.description, command: c.command, startedAt: timestampFromDate(c.startedAt), ports: c.ports }))
           : [],
       ...(s.report ? { reportStatus: s.report.status, reportSummary: s.report.summary, reportData: s.report.data, reportAt: timestampFromDate(s.report.at) } : {}),
@@ -3359,9 +3403,86 @@ export class World {
   }
 
   publishThread(s: MockThread): void {
+    this.applyWaiting(s);
     this.threadListEvents.publish({ event: { case: "updated", value: this.threadMsg(s) } });
     if (this.ember.watches(s.id)) this.ember.changed();
     this.layoutGlue(s);
+    // rewaitLocked: its subscribers may wait on it now, or no more.
+    for (const r of this.logs.listWakes("")) if (r.target === ThreadSubscriptionTarget.THREAD && r.targetId === s.id) this.rewait(r.subscriberThreadId ?? "");
+  }
+
+  /** The waiting overlay's side of each thread shown waiting: its raw status and the waiting status last shown (waitState). */
+  private readonly waitShown = new Map<string, { raw: StatusVal; reason: string; at: Date }>();
+  /** Threads whose current or last turn a timer wake started or joined (waitState.reminder). */
+  private readonly reminder = new Set<string>();
+
+  /** rawStatus: the thread's own status, under the waiting overlay when it shows it (a waiting status with none behind it is a finished turn: unwaitLoaded). */
+  rawOf(s: MockThread): StatusVal {
+    if (!shownWaiting(s.status, s.statusReason)) return { status: s.status, reason: s.statusReason, at: s.statusChangedAt };
+    return this.waitShown.get(s.id)?.raw ?? { status: ThreadStatus.NEEDS_ATTENTION, reason: "finished", at: s.statusChangedAt };
+  }
+
+  /** What waitingLocked reads of the world. */
+  private readonly waitWorld: WaitWorld = {
+    thread: (id) => {
+      const t = this.threads.get(id);
+      if (!t) return undefined;
+      const pu = this.passUpOverlay.get(id);
+      return { raw: pu ? { ...pu.raw, at: t.statusChangedAt } : this.rawOf(t), state: t.state, archived: t.archivedAt !== null, createdBy: t.createdBy, reminder: this.reminder.has(id) };
+    },
+    ownWork: (id) => {
+      const t = this.threads.get(id);
+      if (t?.state !== ThreadState.CONNECTED) return { agents: 0, shells: 0, wake: false };
+      return { agents: agentCounts(this.logs.agentRunsOf(id)).backgroundAgentsRunning, shells: this.logs.shellsOf(id), wake: t.wakePending === true };
+    },
+    waitTargets: (id) => {
+      const conds = [ThreadSubscriptionCondition.SETTLED, ThreadSubscriptionCondition.IDLE, ThreadSubscriptionCondition.ATTENTION];
+      const out = new Set<string>();
+      for (const r of this.logs.listWakes(id)) if (r.target === ThreadSubscriptionTarget.THREAD && conds.includes(r.condition ?? ThreadSubscriptionCondition.UNSPECIFIED)) out.add(r.targetId ?? "");
+      return [...out].sort();
+    },
+    wakeQueued: (id) => wakeQueued(this, id),
+  };
+
+  /** shownLocked's waiting part: the status s shows now (its pass-up overlay is the logs' to show). */
+  private shownOf(s: MockThread): { status: ThreadStatus; reason: string } {
+    if (this.passUpOverlay.has(s.id)) return { status: s.status, reason: s.statusReason };
+    const reason = waitingOf(this.waitWorld, s.id);
+    if (reason !== undefined) return { status: ThreadStatus.IDLE, reason };
+    const raw = this.rawOf(s);
+    return { status: raw.status, reason: raw.reason };
+  }
+
+  /**
+   * applyWaitingLocked before a publish: the shown status is the overlay's verdict over the raw
+   * one. Its time is kept while the same waiting reason shows (a raw change it hides), and when
+   * nothing changed; else it is now.
+   */
+  private applyWaiting(s: MockThread): void {
+    if (this.passUpOverlay.has(s.id)) {
+      this.waitShown.delete(s.id);
+      return;
+    }
+    const raw = this.rawOf(s);
+    const show = this.shownOf(s);
+    const prev = this.waitShown.get(s.id);
+    const waiting = shownWaiting(show.status, show.reason);
+    let at: Date;
+    if (waiting && prev && prev.reason === show.reason) at = prev.at;
+    else if (show.status === s.status && show.reason === s.statusReason) at = s.statusChangedAt;
+    else at = new Date();
+    if (waiting) this.waitShown.set(s.id, { raw, reason: show.reason, at });
+    else this.waitShown.delete(s.id);
+    s.busyTool = busyToolFor(show.status, show.reason, s.busyTool);
+    [s.status, s.statusReason, s.statusChangedAt] = [show.status, show.reason, at];
+  }
+
+  /** rewaitLocked for one thread: published again when what it shows changes. */
+  rewait(id: string): void {
+    const s = this.threads.get(id);
+    if (!s) return;
+    const show = this.shownOf(s);
+    if (show.status !== s.status || show.reason !== s.statusReason) this.publishThread(s);
   }
 
   /** What the layout glue last saw of each thread (the daemon's glue remembers the same). */
@@ -3394,6 +3515,14 @@ export class World {
   stopThread(id: string, reason: string, code: number, status?: ThreadStatus): void {
     const s = this.thread(id);
     if (status !== undefined) this.setStatus(s, status);
+    // beginClose: a close (the user's, an archive, the idle stop, a reseed) is published
+    // CLOSING first; a process that ended by itself and the daemon's own stop are not.
+    if (s.state !== ThreadState.CLOSING && !["crashed", "exited", "daemon stopped"].includes(reason)) {
+      s.state = ThreadState.CLOSING;
+      this.publishThread(s);
+    }
+    // endRuns, endBgShells: its background runs and shells end with the process.
+    this.logs.orphanBackground(id, reason === "daemon stopped" ? "the daemon stopped" : "the thread's process ended");
     if (s.status === ThreadStatus.BUSY) this.setStatus(s, ThreadStatus.ERROR, "interrupted");
     s.state = ThreadState.DISCONNECTED;
     s.disconnectReason = reason;
@@ -3710,6 +3839,7 @@ export class World {
     s.status = status;
     s.statusReason = reason;
     s.statusChangedAt = new Date();
+    s.statusUnset = false;
   }
 
   /**
@@ -3985,6 +4115,10 @@ export class World {
     s.snoozedUntil = null;
     s.savedAt = null;
     this.clearWake(s);
+    // After the stop's settled requests withdraw theirs (requestSettled runs first in the daemon too).
+    queueMicrotask(() => {
+      this.logs.putAwayPassUps(s.id);
+    });
     this.publishThread(s);
     this.cleanLeftCheckouts(s);
   }
@@ -4295,9 +4429,13 @@ export class World {
             this.logs.replyFirst(s.id);
           }
           this.logs.handshake(s.id);
-          // A message waiting for the handshake keeps it busy (the reply follows below).
-          if (s.onReady.length === 0 && !first) this.setStatus(s, ThreadStatus.IDLE);
+          // The handshake's commit; its status follows Claude's idle state, a moment later in
+          // the daemon (a message waiting for the handshake keeps it busy: the reply follows below).
           this.publishThread(s);
+          if (s.onReady.length === 0 && !first && (s.status !== ThreadStatus.IDLE || s.statusReason !== "at prompt")) {
+            this.setStatus(s, ThreadStatus.IDLE);
+            this.publishThread(s);
+          }
           // A stopped thread started by a message: the reply follows now.
           const ready = s.onReady;
           s.onReady = [];

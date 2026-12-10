@@ -117,6 +117,8 @@
  *        and answers in the same turn, or as the next once the turn ended: /finish first for "too late"; reply=0: no answer, the turn
  *        goes on as /tool, /stream and /finish script it) |
  *        ?id=s-r1&do=drop (Claude never reads them: "not sent"; /thread/stop does it too)
+ *   POST /__mock/thread/ask?id=s-r1[&kind=question|permission]   (Claude asks in the thread's turn: the captured
+ *        AskUserQuestion or a Write permission, for any running thread; MockThreadLogs.askNow)
  *   POST /__mock/thread/retry?id=s-r1&in=20&attempt=3&max=10&status=429&error=rate_limit | ?id=…&clear=1
  *        (Claude Code is retrying an API error: Thread.retry; clear ends it)
  *   POST /__mock/terminal/exit?id=t-s1-shell&code=1[&keep=1]   (the process exits; keep=1: a
@@ -1481,6 +1483,15 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     case "POST /__mock/thread/delta":
       world.logs.delta(q.get("id") ?? "s-r1", q.get("text") ?? "");
       json(res, 200, { ok: true });
+      break;
+    case "POST /__mock/thread/ask":
+      // Claude asks in the thread's turn: a question or a permission prompt (MockThreadLogs.askNow).
+      try {
+        world.logs.askNow(q.get("id") ?? "s-r1", q.get("kind") === "permission" ? "permission" : "question");
+        json(res, 200, { ok: true });
+      } catch (e) {
+        json(res, 409, { error: String(e) });
+      }
       break;
     case "POST /__mock/thread/reply":
       // The "replies" state's open question is answered, or (unanswered=…) none came: mock/replies.ts.

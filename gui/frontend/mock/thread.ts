@@ -31,7 +31,6 @@
  * once when idle ("Set effort to …" after ~300 ms), else when the turn ends
  * (Thread.effort_pending meanwhile).
  */
-import { waitingReason } from "./liveCount";
 import { sampleWakes, scriptWaiting, type WakeInit } from "./wakes";
 import { ANSWER, ANSWER_HEAD, ANSWER_STREAMING, EDIT_NEW, EDIT_OLD, EDIT_PATCH, FAIL_OUTPUT, GO_BLOCK, GREP_OUTPUT, MOCK_ATTACHMENT, PUSH, QUESTIONS } from "./threadScript";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -65,7 +64,8 @@ import { SETUP_PROMPT, type SetupMessage } from "./setup";
 import { refuseSlashCommand, slashCommandsFixture, type SlashCommandInit } from "./slashCommands";
 import { scriptServers, shellSummary, type ShellCall } from "./shells";
 import { answerReply, scriptReplies } from "./replies";
-import { answerWake, PASSUP_PERMISSION, PASSUP_PERMISSION_SUMMARY, PASSUP_QUESTION, PASSUP_REQUEST, PASSUP_WORKER, permissionAnswerWake, workerAnswer } from "./passUp";
+import { PASSUP_PERMISSION, PASSUP_PERMISSION_SUMMARY, PASSUP_QUESTION, PASSUP_REQUEST, PASSUP_WORKER } from "./passUp";
+import { answersText, type PassUpKind, type PassUpRequest } from "./wakeText";
 
 export { MOCK_ATTACHMENT };
 
@@ -148,6 +148,12 @@ export interface ThreadWorld {
   recordCompaction(id: string, tokens: number): void;
   /** The thread's subagent runs changed: its thread's running counts follow (mock/agents.ts). */
   agentsChanged(id: string): void;
+  /** The thread's subscriptions changed: whether it waits follows (waiting.go: Subscribe, Unsubscribe rewait). */
+  wakesChanged(id: string): void;
+  /** noteTurnMessage (waiting_reminder.go): a message that starts a turn sets whether a timer's wake started it; one joining a turn only sets it. */
+  noteTurnMessage(id: string, newTurn: boolean, timer: boolean): void;
+  /** tellLeadLocked (passup.go): the wake telling lead what the user answered of a request worker passed up. */
+  tellLead(lead: string, worker: string, kind: PassUpKind, r: PassUpRequest, decision: "allow" | "allow-session" | "deny", answers: Record<string, string>, message: string): void;
   /** What the conversation's rules read of a thread; undefined for none. */
   facts(id: string): ThreadFacts | undefined;
   /** Whether thread `by` is above `id` in the creator chain (holds.go createdByLocked). */
@@ -332,6 +338,15 @@ const COMPACT_MS = 600;
  * item and the daemon's process_ended turn end; mock/world.ts stops the thread with status
  * error "did not start").
  */
+/** isTimerWake (waiting_reminder.go): a wake's JSON is a timer's. */
+function isTimerWake(json: string): boolean {
+  try {
+    return json !== "" && (JSON.parse(json) as { kind?: unknown }).kind === "timer";
+  } catch {
+    return false;
+  }
+}
+
 export type ThreadState = "permission" | "question" | "streaming" | "idle" | "multi" | "subagent" | "agents" | "waiting" | "servers" | "crashed" | "html" | "html-idle" | "html-scroll" | "long" | "short-turns" | "html-repeat" | "theme" | "bridge" | "pagelib" | "replies";
 export const THREAD_STATES: readonly ThreadState[] = ["permission", "question", "streaming", "idle", "multi", "subagent", "agents", "waiting", "servers", "crashed", "html", "html-idle", "html-scroll", "long", "short-turns", "html-repeat", "theme", "bridge", "pagelib", "replies"];
 
@@ -408,6 +423,8 @@ export class MockThreadLogs {
   calls: string[] = [];
   /** Bumped by reset(): a scripted reply still sleeping from before stops. */
   private generation = 0;
+  /** Open passed-up requests (passup.go m.passUps): the lead's request id → the worker's request and its kind ("" for an ask). */
+  private readonly passUps = new Map<string, { lead: string; worker: string; workerReq: string; kind: PassUpKind }>();
   /** Threads whose /compact is running. */
   private readonly compacting = new Set<string>();
   /** Threads whose Claude restarts (thread.restart, an effort change): a /compact waits. */
@@ -443,6 +460,7 @@ export class MockThreadLogs {
     this.failTurn = "";
     this.apiError = "";
     this.holdSteers = false;
+    this.passUps.clear();
     this.generation++;
   }
 
@@ -510,9 +528,11 @@ export class MockThreadLogs {
     const l = this.log(id);
     const shown = this.shownWakes(id);
     const json = JSON.stringify(shown, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v));
-    if (json === l.sentWakes) return;
-    l.sentWakes = json;
-    this.publish(id, { event: { case: "subscriptions", value: { threadId: id, subscriptions: shown } } });
+    if (json !== l.sentWakes) {
+      l.sentWakes = json;
+      this.publish(id, { event: { case: "subscriptions", value: { threadId: id, subscriptions: shown } } });
+    }
+    this.world.wakesChanged(id);
   }
 
   /** thread.unsubscribe by id, and POST /__mock/thread/wake-fire: false when no thread has it. */
@@ -547,6 +567,13 @@ export class MockThreadLogs {
     this.setWakes(id, []);
     for (const c of running) this.stopShell(id, c.taskId);
     return { wakes, shells: running.length };
+  }
+
+  /** A fixture's running background shells, oldest first, with no conversation behind them. */
+  setShells(id: string, shells: ShellCall[]): void {
+    if (shells.length > 0) this.shells.set(id, shells);
+    else this.shells.delete(id);
+    this.world.agentsChanged(id);
   }
 
   /** The thread's subagent runs in spawn order ([] for none). Throws for an unknown thread. */
@@ -827,6 +854,52 @@ export class MockThreadLogs {
     l.items[i] = it;
     l.seq++;
     this.publish(id, { event: { case: "updated", value: { threadId: id, seq: BigInt(l.seq), item: it } } });
+    this.requestSettled(id, it);
+  }
+
+  /** requestSettled (passup.go): a worker's request that left pending withdraws its pass-up, after the caller. */
+  private requestSettled(id: string, it: ItemInit): void {
+    const p = it.payload;
+    if (this.passUps.size === 0 || (p?.case !== "question" && p?.case !== "permission") || p.value.state === ThreadRequestState.PENDING) return;
+    const req = p.value.requestId ?? "";
+    const why = `withdrawn: the worker's ${p.case === "permission" ? "permission prompt" : "question"} was answered or withdrawn`;
+    queueMicrotask(() => {
+      this.withdrawPassUps((x) => x.worker === id && x.kind !== "ask" && x.workerReq === req, why);
+    });
+  }
+
+  /** withdrawPassUps (passup.go): the open pass-ups match picks go, their items on the lead cancelled with why. */
+  private withdrawPassUps(match: (p: { lead: string; worker: string; workerReq: string; kind: PassUpKind }) => boolean, why: string): void {
+    for (const [req, p] of [...this.passUps]) {
+      if (!match(p)) continue;
+      this.passUps.delete(req);
+      this.cancelPassUpItem(p.lead, req, why);
+    }
+  }
+
+  /** putAwayPassUpsLocked (passup.go): thread id archived withdraws the pass-ups it is the lead or the worker of. */
+  putAwayPassUps(id: string): void {
+    const first = [...this.passUps.values()].find((p) => p.lead === id || p.worker === id);
+    if (!first) return;
+    this.withdrawPassUps((p) => p.lead === id || p.worker === id, first.lead === id ? "withdrawn: this thread was archived or removed" : "withdrawn: the worker was archived or removed");
+  }
+
+  /** cancelPassUpItem (passup.go): lead's passed-up request requestId, still pending, is cancelled with why; the lead's status follows. */
+  private cancelPassUpItem(lead: string, requestId: string, why: string): void {
+    if (!this.logs.has(lead)) return;
+    const l = this.log(lead);
+    const it = l.items.find((x) => (x.payload?.case === "question" || x.payload?.case === "permission") && x.payload.value.requestId === requestId);
+    if ((it?.payload?.case === "question" || it?.payload?.case === "permission") && it.payload.value.state === ThreadRequestState.PENDING) {
+      this.update(lead, { ...it, updatedAt: timestampFromDate(new Date()), payload: { ...it.payload, value: { ...it.payload.value, state: ThreadRequestState.CANCELLED, message: why } } } as ItemInit);
+    }
+    if (l.pending.some((x) => x.requestId === requestId)) this.setPending(lead, l.pending.filter((x) => x.requestId !== requestId));
+    this.showPassUps(lead);
+  }
+
+  /** passUpOverlayLocked (passup.go): the lead shows its oldest open passed-up request, or its own status once none is open. */
+  private showPassUps(lead: string): void {
+    const p = this.log(lead).pending.find((x) => x.fromThreadId);
+    this.world.passUp(lead, p ? `${p.question ? "question" : "permission"}: ${p.summary ?? ""}` : null);
   }
 
   private setPending(id: string, pending: PendingInit[]): void {
@@ -836,6 +909,32 @@ export class MockThreadLogs {
     const value = { threadId: id, seq: BigInt(l.seq), pending };
     this.publish(id, { event: { case: "pending", value } });
     this.source({ event: { case: "pending", value } });
+  }
+
+  /**
+   * POST /__mock/thread/ask: Claude asks in the thread's turn (one starts when none runs) the
+   * captured AskUserQuestion (claudestream/testdata/ask.jsonl) or a Write permission
+   * (write-allow.jsonl), appended to its conversation; thread.respond answers it as any other.
+   */
+  askNow(id: string, kind: "question" | "permission"): void {
+    this.world.worktreeOf(id);
+    if (!this.world.isConnected(id)) throw new CommandError("unavailable", `thread ${id} is not running`);
+    if (this.world.statusOf(id) !== ThreadStatus.BUSY) this.world.setStatus(id, ThreadStatus.BUSY, "working");
+    const l = this.log(id);
+    const n = String(l.nextOrdinal);
+    const question = kind === "question";
+    const input = question
+      ? { questions: [{ question: "Which color do you prefer?", header: "Color", options: [{ label: "Red", description: "Choose red as your preferred color." }, { label: "Blue", description: "Choose blue as your preferred color." }], multiSelect: false }] }
+      : { file_path: `${this.world.worktreeOf(id)}/hello.txt`, content: "hi" };
+    const name = question ? "AskUserQuestion" : "Write";
+    const toolUseId = `toolu_ask_${id}_${n}`;
+    this.append(id, this.item(id, { case: "toolCall", value: { toolUseId, name, inputJson: JSON.stringify(input), status: ToolCallStatus.RUNNING } }, { id: toolUseId }));
+    const requestId = `req-ask-${id}-${n}`;
+    const value = { requestId, toolName: name, displayName: name, toolUseId, inputJson: JSON.stringify(input), description: question ? "" : "hello.txt", state: ThreadRequestState.PENDING };
+    const item = this.append(id, this.item(id, question ? { case: "question", value } : { case: "permission", value }));
+    const summary = question ? "Which color do you prefer?" : "Write hello.txt";
+    this.setPending(id, [...l.pending, { requestId, itemId: item.id, question, toolName: name, summary }]);
+    this.world.setStatus(id, ThreadStatus.NEEDS_ATTENTION, `${question ? "question" : "permission"}: ${summary}`);
   }
 
   /** The open question's answer (or, with unanswered, why none came): mock/replies.ts. */
@@ -1064,6 +1163,7 @@ export class MockThreadLogs {
     const item = l.items.find((x) => x.payload?.case === "question" && x.payload.value.requestId === PASSUP_REQUEST);
     if (!item) throw new Error(`thread ${id} has no passed-up question`);
     l.pending = [{ requestId: PASSUP_REQUEST, itemId: item.id ?? "", question: true, toolName: "AskUserQuestion", summary: `From ${w.name}: ${PASSUP_QUESTION}`, fromThreadId: w.id }];
+    this.passUps.set(PASSUP_REQUEST, { lead: id, worker: w.id, workerReq: "", kind: "ask" });
     this.world.passUp(id, `question: From ${w.name}: ${PASSUP_QUESTION}`);
     this.setPending(id, l.pending);
   }
@@ -1072,7 +1172,8 @@ export class MockThreadLogs {
    * A worker's request passed up to lead `id` (thread.pass-up, mock/areas/conversation/metadata.ts):
    * the item on the lead, its pending entry with from_thread_id, the lead's status the request.
    */
-  passUpTo(id: string, payload: ItemInit["payload"], pending: { requestId: string; question: boolean; toolName: string; summary: string; fromThreadId: string }, reason: string): ItemInit {
+  passUpTo(id: string, payload: ItemInit["payload"], pending: { requestId: string; question: boolean; toolName: string; summary: string; fromThreadId: string }, reason: string, workerReq: string, kind: PassUpKind): ItemInit {
+    this.passUps.set(pending.requestId, { lead: id, worker: pending.fromThreadId, workerReq, kind });
     const it = this.append(id, this.item(id, payload));
     this.world.passUp(id, reason);
     this.setPending(id, [...this.log(id).pending, { ...pending, itemId: it.id ?? "" }]);
@@ -1089,61 +1190,65 @@ export class MockThreadLogs {
     const item = l.items.find((x) => x.payload?.case === "permission" && x.payload.value.requestId === p.request);
     if (!item) throw new Error(`thread ${id} has no passed-up permission prompt`);
     l.pending = [{ requestId: p.request, itemId: item.id ?? "", question: false, toolName: "Bash", summary: PASSUP_PERMISSION_SUMMARY, fromThreadId: p.worker.id }];
+    this.passUps.set(p.request, { lead: id, worker: p.worker.id, workerReq: p.workerRequest, kind: "permission" });
+    // The worker's own prompt, still open: the user's answer goes to it.
+    const w = this.log(p.worker.id);
+    const r = l.items.find((x) => x.id === item.id)?.payload;
+    if (r?.case === "permission" && !w.pending.some((x) => x.requestId === p.workerRequest)) {
+      const toolUseId = `toolu_${p.workerRequest}`;
+      this.append(p.worker.id, this.item(p.worker.id, { case: "toolCall", value: { toolUseId, name: "Bash", inputJson: r.value.inputJson, status: ToolCallStatus.RUNNING } }, { id: toolUseId }));
+      const ask = this.append(p.worker.id, this.item(p.worker.id, { case: "permission", value: { ...r.value, requestId: p.workerRequest, toolUseId, passedUp: undefined } }));
+      this.setPending(p.worker.id, [...w.pending, { requestId: p.workerRequest, itemId: ask.id ?? "", question: false, toolName: "Bash", summary: `Bash ${p.command}` }]);
+    }
     this.world.passUp(id, `permission: ${PASSUP_PERMISSION_SUMMARY}`);
     this.setPending(id, l.pending);
   }
 
-  /** respond for a passed-up permission prompt: as the daemon (passup.go answerPassUp, passup_permission.go). */
-  private answerPassUpPermission(id: string, p: PendingInit, req: ItemInit, decision: "allow" | "allow-session" | "deny", message: string): ItemInit {
-    if (req.payload?.case !== "permission") throw new Error("not a permission prompt");
-    const deny = decision === "deny";
-    const word = deny ? "deny" : decision === "allow-session" ? "allow_session" : "allow";
-    const resolved = {
-      ...req,
-      updatedAt: timestampFromDate(new Date()),
-      payload: { case: "permission", value: { ...req.payload.value, state: deny ? ThreadRequestState.DENIED : ThreadRequestState.ALLOWED, decision: word, message: deny ? message : "" } },
-    } as ItemInit;
-    this.update(id, resolved);
-    this.setPending(id, this.log(id).pending.filter((x) => x.requestId !== p.requestId));
-    this.world.passUp(id, null);
-    this.calls.push(`pass-up answered ${p.fromThreadId ?? ""} ${word}`);
-    // The worker's prompt is answered: it works on (or reads the denial).
-    if (p.fromThreadId) this.world.setStatus(p.fromThreadId, ThreadStatus.BUSY, "working");
-    const wake = permissionAnswerWake(word, deny ? message : "");
-    const gen = this.generation;
-    void (async () => {
-      await sleep(150);
-      if (gen !== this.generation) return;
-      this.append(id, this.item(id, { case: "userMessage", value: { text: wake.text, attachments: [], origin: MessageOrigin.WAKE, wakeTitle: wake.title, wakeJson: wake.json } }));
-      this.append(id, this.item(id, { case: "assistantText", value: { text: "[nothing new]" } }));
-      this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", durationMs: 3000n, numTurns: 1, costUsd: 0.02, turnCostUsd: 0.02, model: "claude-sonnet-5-5", stopReason: "end_turn" } }));
-    })();
-    return resolved;
-  }
-
-  /** respond for a passed-up question: as the daemon (internal/store/thread/passup.go answerPassUp). */
-  private answerPassUp(id: string, p: PendingInit, req: ItemInit, deny: boolean, answers: Record<string, string>): ItemInit {
-    if (req.payload?.case !== "question") throw new Error("not a question");
+  /**
+   * respond for a request a worker passed up (passup.go answerPassUp): a question or a
+   * permission prompt is answered on the worker (a worker that no longer asks it withdraws the
+   * item: "no longer open"), an ask's answer goes to the worker as the lead's message; the
+   * lead's item resolves and the lead gets a wake saying what the user answered.
+   */
+  private answerPassUp(id: string, p: PendingInit, req: ItemInit, decision: "allow" | "allow-session" | "deny", answers: Record<string, string>, message: string): ItemInit {
+    if (req.payload?.case !== "permission" && req.payload?.case !== "question") throw new Error("not a request");
+    const requestId = p.requestId ?? "";
+    const pu = this.passUps.get(requestId);
+    if (!pu) throw new CommandError("notfound", `thread not found: no pending request ${requestId} on thread ${id}`);
+    this.passUps.delete(requestId);
     const r = req.payload.value;
+    const deny = decision === "deny";
+    if (pu.kind !== "ask") {
+      try {
+        this.respond(pu.worker, pu.workerReq, decision, answers, message);
+      } catch (e) {
+        if (!(e instanceof CommandError)) throw e;
+        this.cancelPassUpItem(id, requestId, "withdrawn: the worker no longer asks it");
+        throw new CommandError(e.kind, `thread ${pu.worker}'s request is no longer open: ${e.message}`, e.failed);
+      }
+    } else if (!deny) {
+      const text = `The user answered the question you asked (your lead passed it up to them):\n${answersText(r.inputJson ?? "", answers)}`;
+      try {
+        this.send(pu.worker, text, [], "", { by: id, reply: "none" });
+      } catch (e) {
+        this.passUps.set(requestId, pu);
+        throw e;
+      }
+    }
+    const word = deny ? "deny" : decision === "allow-session" && req.payload.case === "permission" ? "allow_session" : "allow";
     const resolved = {
       ...req,
       updatedAt: timestampFromDate(new Date()),
-      payload: { case: "question", value: { ...r, state: deny ? ThreadRequestState.DENIED : ThreadRequestState.ALLOWED, decision: deny ? "deny" : "allow", message: deny ? "skipped" : "", answers: deny ? {} : answers } },
+      payload:
+        req.payload.case === "permission"
+          ? { case: "permission", value: { ...r, state: deny ? ThreadRequestState.DENIED : ThreadRequestState.ALLOWED, decision: word, message: deny ? message : "" } }
+          : { case: "question", value: { ...r, state: deny ? ThreadRequestState.DENIED : ThreadRequestState.ALLOWED, decision: word, message: deny ? "skipped" : "", answers: deny ? {} : answers } },
     } as ItemInit;
     this.update(id, resolved);
-    this.setPending(id, this.log(id).pending.filter((x) => x.requestId !== p.requestId));
-    this.world.passUp(id, null);
-    this.calls.push(`pass-up answered ${p.fromThreadId ?? ""}${deny ? " skipped" : ` ${JSON.stringify(answers)}`}`);
-    if (!deny && p.fromThreadId && this.logs.has(p.fromThreadId)) this.append(p.fromThreadId, this.item(p.fromThreadId, workerAnswer(id, answers)));
-    const wake = answerWake(answers, deny);
-    const gen = this.generation;
-    void (async () => {
-      await sleep(150);
-      if (gen !== this.generation) return;
-      this.append(id, this.item(id, { case: "userMessage", value: { text: wake.text, attachments: [], origin: MessageOrigin.WAKE, wakeTitle: wake.title, wakeJson: wake.json } }));
-      this.append(id, this.item(id, { case: "assistantText", value: { text: "[nothing new]" } }));
-      this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", durationMs: 3000n, numTurns: 1, costUsd: 0.02, turnCostUsd: 0.02, model: "claude-sonnet-5-5", stopReason: "end_turn" } }));
-    })();
+    this.setPending(id, this.log(id).pending.filter((x) => x.requestId !== requestId));
+    this.showPassUps(id);
+    this.calls.push(`pass-up answered ${pu.worker} ${pu.kind === "permission" ? word : deny ? "skipped" : JSON.stringify(answers)}`);
+    this.world.tellLead(id, pu.worker, pu.kind, r, decision, answers, message);
     return resolved;
   }
 
@@ -1175,8 +1280,7 @@ export class MockThreadLogs {
       const missing = qs.find((q) => !(answers[q.question] ?? "").trim());
       if (missing) throw new CommandError("invalid", `invalid argument: no answer for question ${goQuote(missing.question)}`);
     }
-    if (isQuestion && r.passedUp) return this.answerPassUp(id, p, req, deny, answers);
-    if (r.passedUp) return this.answerPassUpPermission(id, p, req, decision, message);
+    if (r.passedUp) return this.answerPassUp(id, p, req, decision, answers, message);
     // A deny that stops the turn stops like Interrupt: the user's queued messages are held (cancel.go).
     if (deny && interrupt) this.dropQueued(id);
     const resolved = {
@@ -1329,7 +1433,8 @@ export class MockThreadLogs {
       this.agents.set(id, runs);
       this.wakes.set(id, sampleWakes(id));
       l.seq = l.items.length;
-      this.world.setStatus(id, ThreadStatus.IDLE, waitingReason({ children: 2, subagents: 1, shells: 1 }));
+      // Idle at its prompt; the daemon's rule shows it waiting on what is still running (World.applyWaiting).
+      this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
       this.world.agentsChanged(id);
       return;
     }
@@ -2053,6 +2158,8 @@ export class MockThreadLogs {
     if (seed) value.seedPrefix = seed;
     if (origin === MessageOrigin.USER && !l.items.some((x) => x.payload?.case === "userMessage")) this.world.nameFromFirstMessage(id, composerText.trim(), text.trim());
     const held = this.world.heldBySetup(id, { text, attachments, composerText });
+    // A timer's wake starting (or joining) a turn: its end needs attention (waiting_reminder.go).
+    const timer = origin === MessageOrigin.WAKE && isTimerWake(opts.wake?.json ?? "");
     let msg: ItemInit;
     if (held) msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true } }));
     else if (opts.first) msg = this.append(id, this.item(id, { case: "userMessage", value }));
@@ -2061,6 +2168,7 @@ export class MockThreadLogs {
       // with, queued until Claude has it; then Claude reads it, as a steer if a turn runs.
       msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true, delivery: MessageDelivery.QUEUED } }));
       // stream_status.go: a message waiting for the handshake is a turn already.
+      this.world.noteTurnMessage(id, this.world.statusOf(id) !== ThreadStatus.BUSY, timer);
       if (this.world.statusOf(id) !== ThreadStatus.BUSY) this.world.setStatus(id, ThreadStatus.BUSY, "working");
       const gen = this.generation;
       const itemId = msg.id ?? "";
@@ -2073,8 +2181,10 @@ export class MockThreadLogs {
       // Mid-turn (working, or asking within the turn): a steer Claude reads once it is not
       // waiting on an answer (runner.go queue; a permission holds it).
       msg = this.append(id, this.item(id, { case: "userMessage", value: { ...value, queued: true, delivery: MessageDelivery.QUEUED } }));
+      this.world.noteTurnMessage(id, false, timer);
       this.readSteer(id, msg.id ?? "");
     } else {
+      this.world.noteTurnMessage(id, true, timer);
       msg = this.append(id, this.item(id, { case: "userMessage", value }));
       if (this.world.isConnected(id)) this.reply(id);
       else {
