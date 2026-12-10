@@ -25,6 +25,7 @@ import { parseThemeFile } from "../src/themes/slots";
 import { CommandError } from "./errors";
 import { type CommandEntry, verb } from "./command";
 import { goQuote } from "./invoke";
+import { isThemeSlot } from "./theme";
 
 export type ThemeEventInit = MessageInitShape<typeof ThemeEventSchema>;
 type SnapshotInit = MessageInitShape<typeof ThemeSnapshotSchema>;
@@ -165,6 +166,38 @@ function protoOf(t: MockUserTheme, path: string): UserThemeInit {
   };
 }
 
+/** Report.Check (internal/theme/report.go): the first problem of a report, thrown as the daemon's InvalidArgument. */
+function reportProblem(r: ThemeReport): void {
+  const bad = (msg: string): never => {
+    throw new CommandError("invalid", `bad theme report: theme ${goQuote(r.id)}: ${msg}`);
+  };
+  // ValidID: at most 64 bytes of lowercase words joined by dashes.
+  if (r.id.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(r.id)) throw new CommandError("invalid", `bad theme report: ${goQuote(r.id)} is not a theme id`);
+  if (!/^[0-9a-f]{1,64}$/.test(r.version)) bad(`version ${goQuote(r.version)} is not a file version (lowercase hex)`);
+  if (r.issues.length > 1024) bad(`${String(r.issues.length)} issues (at most 1024)`);
+  if (r.stale.length > 256) bad(`${String(r.stale.length)} stale pins (at most 256)`);
+  const ratio = (v: number) => !Number.isNaN(v) && v >= 1 && v <= 21.01;
+  r.issues.forEach((is, i) => {
+    if (!isThemeSlot(is.slot) || !isThemeSlot(is.against)) bad(`issue ${String(i)}: ${goQuote(is.slot)} on ${goQuote(is.against)} is not a pair of slots`);
+    if (Buffer.byteLength(is.label, "utf8") > 256 || /\p{Cc}/u.test(is.label)) bad(`issue ${String(i)}: the label is longer than 256 bytes or has control characters`);
+    if (!ratio(is.ratio) || !ratio(is.required)) bad(`issue ${String(i)}: ${goFloat(is.ratio)} and ${goFloat(is.required)} are not both contrast ratios (1 to 21)`);
+  });
+  const hex = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/;
+  r.stale.forEach((p, i) => {
+    if (!isThemeSlot(p.slot)) bad(`stale pin ${String(i)}: ${goQuote(p.slot)} is not a slot`);
+    if (!hex.test(p.pinned) || !hex.test(p.basis) || !hex.test(p.derived)) bad(`stale pin ${String(i)} (${p.slot}): colors are lowercase #rrggbb or #rrggbbaa`);
+  });
+}
+
+/** fmt's %v of a float64 (strconv 'g' with the shortest digits, exponent from 1e21 or below 1e-4). */
+function goFloat(v: number): string {
+  if (Number.isNaN(v)) return "NaN";
+  if (!Number.isFinite(v)) return v > 0 ? "+Inf" : "-Inf";
+  const abs = Math.abs(v);
+  if (abs !== 0 && (abs < 1e-4 || abs >= 1e21)) return v.toExponential().replace(/e([+-])(\d)$/, "e$10$2");
+  return String(v);
+}
+
 export class MockThemes {
   private user: MockUserTheme[] = seed();
   private issues = [...SEED_ISSUES];
@@ -235,9 +268,7 @@ export class MockThemes {
 
   /** UiService.PublishThemeReport: keeps each report, waking a save that waits for it. */
   publishReports(reports: readonly ThemeReport[]): void {
-    for (const r of reports) {
-      if (!/^[0-9a-f]{1,64}$/.test(r.version)) throw new CommandError("invalid", `bad theme report: theme "${r.id}": version "${r.version}" is not a file version (lowercase hex)`);
-    }
+    for (const r of reports) reportProblem(r);
     for (const r of reports) {
       this.reports.set(r.id, {
         version: r.version,

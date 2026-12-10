@@ -49,6 +49,136 @@ function prune(v: unknown): unknown {
   return out;
 }
 
+// ---- encoding/json of internal/layout's types ----
+
+/**
+ * A field of a Go struct as encoding/json writes it: in declaration order, `omit` for
+ * omitempty (zero values left out), `of` the struct its value is (a pointer, a slice of them,
+ * or a map of them), `map` for a map (keys sorted), `nil` for a slice or map written as null
+ * when empty (no omitempty).
+ */
+interface GoField {
+  name: string;
+  omit?: boolean;
+  of?: () => GoField[];
+  map?: boolean;
+  nil?: boolean;
+}
+
+const gf = (name: string, x: Omit<GoField, "name"> = {}): GoField => ({ name, ...x });
+const gom = (name: string, x: Omit<GoField, "name" | "omit"> = {}): GoField => ({ name, omit: true, ...x });
+
+const GO_TAB: GoField[] = [gf("id"), gf("kind"), gom("thread"), gom("key"), gom("params", { map: true }), gom("title"), gom("name"), gom("preview"), gom("stays")];
+const GO_NODE: GoField[] = [gf("t"), gf("id"), gom("tabs", { of: () => GO_TAB }), gom("active"), gom("collapsed"), gom("dir"), gom("kids", { of: () => GO_NODE }), gom("sizes")];
+const GO_BESIDE: GoField[] = [gf("neighbours", { nil: true }), gf("edge"), gf("frac")];
+const GO_CLOSED: GoField[] = [gf("pane"), gom("whole"), gf("tabs", { of: () => GO_TAB, nil: true }), gom("index"), gom("active"), gom("beside", { of: () => GO_BESIDE })];
+const GO_DRAFT: GoField[] = [gf("id"), gom("label"), gom("params", { map: true })];
+const GO_SPACE: GoField[] = [gf("id"), gf("name"), gf("root", { of: () => GO_NODE }), gom("focus"), gom("mru"), gom("drafts", { of: () => GO_DRAFT }), gom("closed", { of: () => GO_CLOSED })];
+const GO_FRESH: GoField[] = [gom("name"), gom("ran")];
+const GO_REMEMBERED_TAB: GoField[] = [gf("tab", { of: () => GO_TAB }), gom("space"), gf("pane"), gf("index"), gom("active"), gom("adjacent"), gom("beside", { of: () => GO_BESIDE }), gom("fresh", { of: () => GO_FRESH }), gom("collapsed")];
+const GO_SNOOZED_TAB: GoField[] = [gf("space"), gf("pane"), gf("index"), gom("active"), gom("beside", { of: () => GO_BESIDE }), gom("composer")];
+const GO_THREAD_STATE: GoField[] = [
+  gf("space"),
+  gom("quick", { of: () => [gf("open"), gom("height"), gom("fresh"), gom("ran")] }),
+  gom("remembered", { of: () => [gom("pane"), gf("tabs", { of: () => GO_REMEMBERED_TAB, nil: true })] }),
+  gom("last", { map: true }),
+  // *bool: only nil is empty (goEmpty).
+  gom("info"),
+  gom("snoozed"),
+  gom("snoozed_tab", { of: () => GO_SNOOZED_TAB }),
+];
+export const GO_CONFORMED: GoField[] = [gf("thread_tabs"), gf("composers"), gf("panes"), gf("moved"), gf("spaces")];
+/** layout.Result's fields (op.go), which command results embed. */
+export const GO_RESULT: GoField[] = [
+  gom("space"),
+  gom("pane"),
+  gom("tab"),
+  gom("existing"),
+  gom("closed", { of: () => GO_TAB }),
+  gom("rule"),
+  gom("kept", { of: () => GO_TAB }),
+  gom("ended", { of: () => GO_TAB }),
+  gom("back"),
+  gom("placed"),
+  gom("fresh"),
+  gom("fresh_quick"),
+  gom("swapped"),
+  gom("draft"),
+  gom("collapsed"),
+  gom("next"),
+  gom("conformed", { of: () => GO_CONFORMED }),
+];
+
+/** encoding/json's "empty value" for omitempty: a pointer only when nil, a map when it has no key. */
+function goEmpty(v: unknown, fl: GoField): boolean {
+  if (v === undefined || v === null) return true;
+  // info is a *bool: false is set.
+  if (fl.name === "info") return false;
+  if (v === false || v === 0 || v === "") return true;
+  if (Array.isArray(v)) return v.length === 0;
+  if (fl.map && typeof v === "object") return Object.keys(v).length === 0;
+  return false;
+}
+
+function goValue(v: unknown, fl: GoField): unknown {
+  if (v === undefined || v === null) return fl.nil || fl.of || fl.map ? null : v;
+  if (fl.map && typeof v === "object" && !Array.isArray(v)) {
+    const keys = Object.keys(v).sort();
+    if (keys.length === 0 && fl.nil) return null;
+    const of = fl.of;
+    return Object.fromEntries(keys.map((k) => [k, of ? goStruct((v as Record<string, unknown>)[k], of()) : (v as Record<string, unknown>)[k]]));
+  }
+  if (Array.isArray(v)) {
+    if (v.length === 0 && fl.nil) return null;
+    const of = fl.of;
+    return of ? v.map((x) => goStruct(x, of())) : v;
+  }
+  if (fl.of && typeof v === "object") return goStruct(v, fl.of());
+  return v;
+}
+
+/** v as encoding/json writes a struct with these fields. */
+export function goStruct(v: unknown, fields: GoField[]): unknown {
+  if (v === undefined || v === null) return null;
+  const src = v as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const fl of fields) {
+    const x = src[fl.name];
+    if (fl.omit && goEmpty(x, fl)) continue;
+    out[fl.name] = goValue(x, fl);
+  }
+  return out;
+}
+
+/** encoding/json of a map[string]*ThreadState (keys sorted). */
+export function goThreads(threads: Record<string, ThreadState>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.keys(threads)
+      .sort()
+      .map((k) => [k, goStruct(threads[k], GO_THREAD_STATE)]),
+  );
+}
+
+/** encoding/json of []*Space (an empty one: null, as a nil slice). */
+export function goSpaces(spaces: Space[]): unknown {
+  return spaces.length === 0 ? null : spaces.map((sp) => goStruct(sp, GO_SPACE));
+}
+
+/** encoding/json of a *Tab. */
+export function goTab(tb: Tab): unknown {
+  return goStruct(tb, GO_TAB);
+}
+
+/**
+ * layoutstore.Unchanged: the same current and default space, spaces and threads, compared as
+ * encoding/json writes them (reflect.DeepEqual in the daemon): a thread's info card set to
+ * hidden (a *bool) is a change from never toggled, which canon's pruning would not see.
+ */
+function unchanged(prev: State, next: State): boolean {
+  const enc = (st: State) => JSON.stringify([st.current_space, st.default_space, goSpaces(st.spaces), goThreads(st.threads ?? {})]);
+  return enc(prev) === enc(next);
+}
+
 /** A state from its JSON (a case or a seed): keys filled, empty roots null. */
 export function decodeState(raw: unknown): State {
   const st = structuredClone(raw) as State;
@@ -96,8 +226,13 @@ function edgeName(e: LayoutEdge): Edge | undefined {
   return (Object.keys(EDGES) as Edge[]).find((k) => EDGES[k] === e);
 }
 
+/** A map's entries in key order, as protojson and encoding/json write a Go map. */
+function sortedMap(m: Record<string, string> | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(m ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
 export function tabMsg(t: Tab): TabInit {
-  return { id: t.id, kind: t.kind, threadId: t.thread ?? "", key: t.key ?? "", params: t.params ?? {}, title: t.title ?? "", name: t.name ?? "", preview: t.preview === true, stays: t.stays === true };
+  return { id: t.id, kind: t.kind, threadId: t.thread ?? "", key: t.key ?? "", params: sortedMap(t.params), title: t.title ?? "", name: t.name ?? "", preview: t.preview === true, stays: t.stays === true };
 }
 
 function nodeMsg(n: Node): NodeInit {
@@ -112,7 +247,7 @@ function spaceMsg(sp: Space): SpaceInit {
     root: sp.root ? nodeMsg(sp.root) : undefined,
     focusPaneId: sp.focus ?? "",
     mruTabIds: sp.mru ?? [],
-    drafts: (sp.drafts ?? []).map((d) => ({ id: d.id, label: d.label ?? "", params: d.params ?? {} })),
+    drafts: (sp.drafts ?? []).map((d) => ({ id: d.id, label: d.label ?? "", params: sortedMap(d.params) })),
   };
 }
 
@@ -644,7 +779,7 @@ export class MockLayout {
 
   /** Publishes next as a commit; false when it changes nothing (layoutstore.Unchanged). */
   private commit(next: State, clientId: string): boolean {
-    if (canon(next) === canon(this.st)) return false;
+    if (unchanged(this.st, next)) return false;
     const prev = this.st;
     this.st = next;
     this.revision++;
