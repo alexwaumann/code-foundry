@@ -90,55 +90,49 @@ test("cmd+n: project picker, cmd+1, type, Enter starts a thread in a new worktre
   await expect(created).toHaveAttribute("data-section", "idle", { timeout: 8000 });
 });
 
-test("pickers are keyboard operable; Tab goes prompt → pickers → send", async ({ page }) => {
+test("pickers are keyboard operable; Tab goes prompt → attach → model pill → Work in → send", async ({ page }) => {
   await freshCopyByDefault();
   await openApp(page);
   await composeProject(page);
   await page.keyboard.type("Refactor the sidebar");
 
   await page.keyboard.press("Tab");
-  await expect(page.getByTestId("composer-model")).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("composer-model-list")).toBeVisible();
-  // The daemon's model registry, from the settings schema.
-  await expect(page.getByTestId("composer-model-list").getByRole("option")).toHaveText(["Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]);
-  await page.keyboard.press("ArrowDown"); // Sonnet 5.5 -> Haiku 5.5
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("composer-model-list")).toHaveCount(0);
-  await expect(page.getByTestId("composer-model")).toHaveText("Haiku 5.5");
-  await expect(page.getByTestId("composer-model")).toBeFocused();
-
-  await page.keyboard.press("Tab");
-  await expect(page.getByTestId("composer-effort")).toBeFocused();
-  await page.keyboard.press("ArrowDown"); // opens
-  await page.keyboard.press("ArrowDown"); // medium -> high
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("composer-effort")).toHaveText("High");
-
-  await page.keyboard.press("Tab");
-  await expect(page.getByTestId("composer-permission")).toBeFocused();
-  await page.keyboard.press("Enter");
-  const perms = page.getByTestId("composer-permission-list").getByRole("option");
-  await expect(perms).toHaveText([/^Supervised/, /^Accept Edits/, /^Auto/]); // never full access
-  await page.keyboard.press("ArrowUp"); // auto -> accept-edits
-  await page.keyboard.press("ArrowUp"); // -> supervised
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("composer-permission")).toHaveText("Supervised");
-  // Escape closes a picker without changing it.
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("composer-permission-list")).toHaveCount(0);
-  await expect(page.getByTestId("composer-permission")).toHaveText("Supervised");
-  await expect(page.getByTestId("composer-permission")).toBeFocused();
-
-  // At once: reopened while it still fades out, the list takes the keyboard all the same.
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("composer-permission-list").locator("[cmdk-root]")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("composer-permission")).toBeFocused();
-  await page.keyboard.press("Tab");
   await expect(page.getByTestId("composer-attach")).toBeFocused();
+  await page.keyboard.press("Tab");
+  const pill = page.getByTestId("composer-controls");
+  await expect(pill).toBeFocused();
+  await page.keyboard.press("Enter");
+  const popover = page.getByTestId("composer-controls-popover");
+  await expect(popover).toBeVisible();
+  // The model track has the keyboard on its picked stop; the arrows move and pick.
+  await expect(popover.getByRole("radio", { name: "Sonnet 5.5" })).toBeFocused();
+  await page.keyboard.press("ArrowLeft"); // Sonnet 5.5 -> Haiku 5.5
+  await expect(popover.getByRole("radio", { name: "Haiku 5.5" })).toBeFocused();
+  // Tab goes to the next track, on its picked stop.
+  await page.keyboard.press("Tab");
+  await expect(popover.getByRole("radio", { name: "Medium" })).toBeFocused();
+  await page.keyboard.press("ArrowRight"); // medium -> high
+  await page.keyboard.press("Tab");
+  await expect(popover.getByRole("radio", { name: "Auto" })).toBeFocused();
+  await page.keyboard.press("ArrowLeft"); // auto -> accept edits
+  await page.keyboard.press("ArrowLeft"); // -> supervised
+  // Every pick keeps it open; Enter closes it and hands the keyboard to the prompt.
+  await expect(popover).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(popover).toHaveCount(0);
+  await expect(page.getByTestId("composer-input")).toBeFocused();
+  await expect(pill).toHaveAccessibleName("Model: Haiku 5.5, Reasoning: High, Permission mode: Supervised");
+
+  // Escape closes it without a change, and the prompt has the keyboard again.
+  await pill.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(popover).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popover).toHaveCount(0);
+  await expect(page.getByTestId("composer-input")).toBeFocused();
+  await expect(pill).toHaveAccessibleName("Model: Haiku 5.5, Reasoning: High, Permission mode: Supervised");
+
+  await pill.focus();
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("composer-worktree")).toBeFocused();
   await page.keyboard.press("Tab");

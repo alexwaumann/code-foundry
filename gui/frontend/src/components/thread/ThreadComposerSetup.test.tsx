@@ -102,19 +102,18 @@ describe("during a background setup", () => {
     });
   });
 
-  it("disables the pickers, and gives them back when it ends", () => {
+  it("disables the model pill, and gives it back when it ends", () => {
     composer();
-    const pickers = ["thread-model", "thread-effort", "thread-permission-mode"];
-    const disabled = () => pickers.map((id) => screen.getByTestId(id).hasAttribute("disabled"));
-    expect(disabled()).toEqual([true, true, true]);
+    const disabled = () => [screen.getByTestId("thread-controls").hasAttribute("disabled")];
+    expect(disabled()).toEqual([true]);
     act(() => {
       put({ setup: setup("done"), state: "connected" });
     });
-    expect(disabled()).toEqual([false, false, false]);
+    expect(disabled()).toEqual([false]);
     act(() => {
       put({ setup: setup("failed"), state: "disconnected" });
     });
-    expect(disabled()).toEqual([false, false, false]);
+    expect(disabled()).toEqual([false]);
   });
 
   it("shows no note", () => {

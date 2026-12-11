@@ -193,10 +193,10 @@ test("threads end to end against the real daemon", async ({ page }) => {
         project.name,
       );
       await expect(page.getByTestId("composer-input")).toBeFocused();
-      await page.getByTestId("composer-model").click();
+      await page.getByTestId("composer-controls").click();
       const models = page
-        .getByTestId("composer-model-list")
-        .getByRole("option");
+        .getByTestId("composer-controls-model")
+        .getByRole("radio");
       for (const m of ["Opus", "Sonnet", "Haiku"])
         await expect(models.filter({ hasText: m }).first()).toBeVisible();
       await page.keyboard.press("Escape");

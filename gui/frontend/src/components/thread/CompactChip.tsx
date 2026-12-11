@@ -7,8 +7,8 @@ import { compactThread, threadDraftKey } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 
 /**
- * The composer's Compact chip after the permission picker: a large context, Claude at its
- * prompt (lib/compact), and no message on its way. Its siblings open a list; this one acts, so
+ * The composer's Compact chip after the attach button: a large context, Claude at its
+ * prompt (lib/compact), and no message on its way. The model pill opens a popover; this one acts, so
  * it has no chevron. The second click of a double click sends nothing, and the press leaves
  * the caret in the prompt: the chip goes away under it.
  */

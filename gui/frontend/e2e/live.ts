@@ -185,8 +185,9 @@ export async function composeIn(page: Page, row: { project: string } | { workspa
 
 /** Picks MODEL and medium effort in the open composer. */
 export async function pickCheapModel(page: Page): Promise<void> {
-  await page.getByTestId("composer-model").click();
-  await page.getByTestId("composer-model-list").getByRole("option", { name: MODEL_OPTION }).click();
-  await page.getByTestId("composer-effort").click();
-  await page.getByTestId("composer-effort-list").getByRole("option", { name: /Medium/ }).click();
+  await page.getByTestId("composer-controls").click();
+  const popover = page.getByTestId("composer-controls-popover");
+  await popover.getByRole("radio", { name: MODEL_OPTION }).click();
+  await popover.getByRole("radio", { name: "Medium" }).click();
+  await page.keyboard.press("Escape");
 }

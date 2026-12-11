@@ -25,9 +25,11 @@ test("dark: a double click on the chip compacts once and the row and chip go", a
   const cardRow = page.getByTestId("ti-compact");
   await expect(chip).toHaveText("Compact · 412K");
   await expect(cardRow).toBeVisible();
-  const permission = await page.getByTestId("thread-permission-mode").boundingBox();
+  // Beside attach at the row's left end, centred on it; the model pill stays at the right.
+  const attach = await page.getByTestId("thread-attach").boundingBox();
+  const pill = await page.getByTestId("thread-controls").boundingBox();
   const box = await chip.boundingBox();
-  expect(box && permission && box.x >= permission.x + permission.width && box.y === permission.y && box.height === permission.height).toBe(true);
+  expect(box && attach && pill && box.x >= attach.x + attach.width && box.x + box.width <= pill.x && Math.abs(box.y + box.height / 2 - (attach.y + attach.height / 2)) <= 1).toBe(true);
 
   await chip.dblclick();
   await expect(page.getByTestId("thread-compaction")).toHaveCount(1);

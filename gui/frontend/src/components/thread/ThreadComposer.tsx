@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useServesFocusRequests } from "@/shell/paneContext";
-import { ArrowUp, Gauge, Loader2, Paperclip, ShieldCheck } from "lucide-react";
+import { ArrowUp, Loader2, Paperclip } from "lucide-react";
 import type { ThreadPendingView } from "@/api/thread";
 import { AttachmentPreview } from "@/components/compose/AttachmentPreview";
 import { CompletionCard } from "@/components/compose/CompletionCard";
@@ -10,8 +10,7 @@ import { PromptHistoryCard } from "@/components/compose/PromptHistoryCard";
 import { usePromptPicker } from "@/components/compose/usePromptHistory";
 import { ATTACHMENT_ACCEPT, Attachments, SEND_DISABLED } from "@/components/compose/Composer";
 import { cycleStops } from "@/components/compose/cycleStops";
-import { ClaudeMarkBrand } from "@/components/icons/ClaudeMark";
-import { ComposerPicker } from "@/components/compose/ComposerPicker";
+import { ModelControls } from "@/components/compose/ModelControls";
 import { PromptEditor, type EditorTrigger, type PromptEditorHandle } from "@/components/compose/PromptEditor";
 import { TagMultiProjectContext } from "@/components/compose/tagContext";
 import { attachLabel, useHostFiles } from "@/components/compose/useHostFiles";
@@ -20,7 +19,7 @@ import { useThreadCheckouts } from "@/components/thread/useThreadCheckouts";
 import { useCompletion, useFileSource, useSlashSource, type CompletionSource } from "@/components/compose/useCompletion";
 import { useMentionSource, useProjectSlugs, usePrSource } from "@/components/compose/useRefSources";
 import { Tip } from "@/components/ui/tooltip";
-import { choiceLabel, EFFORT_CHOICES, PERMISSION_CHOICES, type ComposePermission } from "@/lib/compose";
+import { choiceLabel, EFFORT_CHOICES } from "@/lib/compose";
 import { skillSources, skillSourcesKey, type TriggerChar } from "@/lib/completion";
 import { LISTENING_PLACEHOLDER } from "@/lib/dictation";
 import { heldByModal } from "@/lib/modalFocus";
@@ -36,7 +35,6 @@ import { cn } from "@/lib/utils";
 import { addAttachments, openPreview, updateDraft, useDraft } from "@/stores/compose";
 import { useKeepPreviewOnDraft } from "@/shell/preview";
 import { useThreadsStore } from "@/stores/threads";
-import { useModelChoices } from "@/stores/settings";
 import { loadBuiltinCommands } from "@/stores/builtinCommands";
 import { loadSkills } from "@/stores/skills";
 import { useSlashCommands } from "@/stores/thread";
@@ -71,7 +69,6 @@ let handledPromptSeq = 0;
 function hasFocusWithin(el: HTMLElement | null): boolean {
   return !!el && el.contains(document.activeElement);
 }
-const EFFORT_GROUPS = [{ options: EFFORT_CHOICES.map((c) => ({ value: c.value, label: c.label })) }];
 
 /**
  * The thread's projects for "/" and "@": its set, the primary first, each read from the
@@ -91,7 +88,7 @@ function useThreadSources(threadId: string) {
  * The follow-up composer floating over the bottom of the thread (variant A): the
  * new-thread composer's prompt editor with its "/" skills (the running process's slash
  * commands when it has reported them) and "@" files, image
- * and PDF attachments, the model / effort / permission pickers, attach, Interrupt while Claude
+ * and PDF attachments, attach, the model / reasoning / permission pill, Interrupt while Claude
  * works (the only Interrupt), and send. Pending permissions and questions dock into the
  * top of the card, oldest first (the card turns opaque); while the editor is empty its
  * digits and Enter answer the oldest when it is a question (a permission is answered with
@@ -136,8 +133,6 @@ export function ThreadComposer({
   const permission = useThreadsStore((s) => s.byId[threadId]?.permissionMode ?? "");
   const effortPending = useThreadsStore((s) => s.byId[threadId]?.effortPending ?? false);
   const promptKeys = useRef<PromptKeys | null>(null);
-  const modelChoices = useModelChoices();
-  const modelGroups = useMemo(() => [{ options: modelChoices }], [modelChoices]);
   const sources = useThreadSources(threadId);
   const editorRef = useRef<PromptEditorHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -408,69 +403,47 @@ export function ThreadComposer({
             />
           </TagMultiProjectContext.Provider>
         </div>
-        <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-0.5 px-2 pb-2">
-          <ComposerPicker
-            label="Model"
-            disabled={settingUp}
-            icon={ClaudeMarkBrand}
-            text={model ? choiceLabel(modelChoices, model) : "Default"}
-            value={model}
-            groups={modelGroups}
-            onChange={(v) => {
-              if (v !== model) void setThreadModel(threadId, v);
-            }}
-            contentClassName="w-44"
-            data-testid="thread-model"
-          />
-          {/* Claude has no live effort switch: the daemon restarts it with --resume, after the turn when one runs. */}
-          <ComposerPicker
-            label="Effort"
-            disabled={settingUp}
-            icon={Gauge}
-            text={effort ? choiceLabel(EFFORT_CHOICES, effort) : "Default"}
-            value={effort}
-            groups={EFFORT_GROUPS}
-            onChange={(v) => {
-              if (v !== effort) void setThreadEffort(threadId, v);
-            }}
-            contentClassName="w-44"
-            data-testid="thread-effort"
-          />
-          <ComposerPicker
-            label="Permissions"
-            disabled={settingUp}
-            icon={ShieldCheck}
-            text={permission ? choiceLabel(PERMISSION_CHOICES, permission) : "Default"}
-            value={permission}
-            groups={[{ options: PERMISSION_CHOICES.map((p) => ({ value: p.value, label: p.label, detail: p.hint })) }]}
-            onChange={(v) => {
-              if (v !== permission) void setThreadPermission(threadId, v as ComposePermission);
-            }}
-            contentClassName="w-60"
-            data-testid="thread-permission-mode"
-          />
+        <div className="col-start-1 flex min-w-0 items-center gap-0.5 px-2 pb-2">
+          {/* No tooltip while disabled: "Attach files" would not say why it cannot. */}
+          <Tip label={inputOff ? null : attachLabel(hostFiles.hosted)}>
+            <span className="flex shrink-0">
+              <button
+                type="button"
+                disabled={inputOff}
+                aria-label={attachLabel(hostFiles.hosted)}
+                data-compose-stop
+                data-testid="thread-attach"
+                className="flex size-7 items-center justify-center rounded-md text-cf-text-muted outline-none hover:bg-cf-control-hover hover:text-cf-text focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:pointer-events-none disabled:opacity-50"
+                onClick={() => {
+                  if (hostFiles.hosted) hostFiles.pick();
+                  else fileRef.current?.click();
+                }}
+              >
+                <Paperclip className="size-4" />
+              </button>
+            </span>
+          </Tip>
           <CompactChip threadId={threadId} />
-          <div className="ml-auto flex items-center gap-0.5">
+          <div className="ml-auto flex min-w-0 items-center gap-0.5">
             <DictationMic dictation={dictation} disabled={inputOff} stop />
-            {/* No tooltip while disabled: "Attach files" would not say why it cannot. */}
-            <Tip label={inputOff ? null : attachLabel(hostFiles.hosted)}>
-              <span className="flex">
-                <button
-                  type="button"
-                  disabled={inputOff}
-                  aria-label={attachLabel(hostFiles.hosted)}
-                  data-compose-stop
-                  data-testid="thread-attach"
-                  className="flex size-7 items-center justify-center rounded-md text-cf-text-muted outline-none hover:bg-cf-control-hover hover:text-cf-text focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:pointer-events-none disabled:opacity-50"
-                  onClick={() => {
-                    if (hostFiles.hosted) hostFiles.pick();
-                    else fileRef.current?.click();
-                  }}
-                >
-                  <Paperclip className="size-4" />
-                </button>
-              </span>
-            </Tip>
+            {/* Claude has no live effort switch: the daemon restarts it with --resume, after the turn when one runs. */}
+            <ModelControls
+              model={model}
+              effort={effort}
+              permission={permission}
+              onModel={(v) => {
+                if (v !== model) void setThreadModel(threadId, v);
+              }}
+              onEffort={(v) => {
+                if (v !== effort) void setThreadEffort(threadId, v);
+              }}
+              onPermission={(v) => {
+                if (v !== permission) void setThreadPermission(threadId, v);
+              }}
+              disabled={settingUp}
+              focusAfter={refocus}
+              data-testid="thread-controls"
+            />
           </div>
           <input
             ref={fileRef}

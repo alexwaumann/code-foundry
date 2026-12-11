@@ -16,6 +16,8 @@ const { useThreadStore } = await import("@/stores/thread");
 const { ThreadContext } = await import("./context");
 const { ThreadComposer } = await import("./ThreadComposer");
 const { useUiStore } = await import("@/stores/ui");
+const { useSettingsStore } = await import("@/stores/settings");
+const { choiceLabel, EFFORT_CHOICES, PERMISSION_CHOICES } = await import("@/lib/compose");
 
 /**
  * The thread's follow-up composer (ThreadComposer) over the mock's s-r1: its placeholder and
@@ -63,7 +65,7 @@ describe("the Compact chip", () => {
   const chip = () => screen.queryByTestId("thread-compact");
   const atPrompt = { state: "connected", status: "idle", statusReason: "at prompt", contextTokens: 412_000 } as const;
 
-  it("comes last in the left row, past the threshold, with no chevron", () => {
+  it("comes after attach in the left row, past the threshold, with no chevron", () => {
     put({ ...atPrompt, contextTokens: 400_000 });
     render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
     expect(chip()).toBeNull();
@@ -71,7 +73,8 @@ describe("the Compact chip", () => {
       put(atPrompt);
     });
     expect(chip()?.textContent).toBe("Compact · 412K");
-    expect(chip()?.previousElementSibling?.getAttribute("data-testid")).toBe("thread-permission-mode");
+    // After attach on the left; the model pill is on the right.
+    expect(chip()?.previousElementSibling?.querySelector('[data-testid="thread-attach"]')).not.toBeNull();
     expect(chip()?.querySelectorAll("svg")).toHaveLength(1);
   });
 
@@ -133,11 +136,60 @@ describe("the Compact chip", () => {
   });
 });
 
-describe("the effort picker", () => {
-  async function pick(label: string): Promise<void> {
-    fireEvent.click(screen.getByTestId("thread-effort"));
-    fireEvent.click(await screen.findByRole("option", { name: label }));
+describe("the model pill", () => {
+  beforeEach(() => {
+    useSettingsStore.setState({
+      modelChoices: [
+        { value: "claude-opus-5-5[1m]", label: "Opus 5.5" },
+        { value: "claude-sonnet-5-5[1m]", label: "Sonnet 5.5" },
+      ],
+    });
+  });
+  afterEach(() => {
+    useSettingsStore.setState({ modelChoices: null });
+  });
+  const face = (slot: string) => screen.getByTestId("thread-controls").querySelector(`[data-slot="face-${slot}"]`)?.textContent;
+
+  it("a thread with nothing set says Default; one with its values names them", () => {
+    const { rerender } = render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    expect([face("model"), face("effort"), face("permission")]).toEqual(["Default", undefined, "Default"]);
+    act(() => {
+      put({ model: "claude-opus-5-5[1m]", effort: "high", permissionMode: "accept-edits" });
+    });
+    rerender(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    expect([face("model"), face("effort"), face("permission")]).toEqual(["Opus 5.5", choiceLabel(EFFORT_CHOICES, "high"), choiceLabel(PERMISSION_CHOICES, "accept-edits")]);
+  });
+
+  it("a pick sends thread.set-model / thread.set-mode; the value it has already sends nothing; it stays open and Escape hands the prompt the keyboard", async () => {
+    put({ model: "claude-opus-5-5[1m]", effort: "high", permissionMode: "accept-edits" });
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    fireEvent.click(screen.getByTestId("thread-controls"));
+    const popover = await screen.findByTestId("thread-controls-popover");
+    const stop = (track: string, value: string) => popover.querySelector<HTMLElement>(`[data-testid="thread-controls-${track}"] [data-value="${value}"]`) as HTMLElement;
+    fireEvent.click(stop("model", "claude-opus-5-5[1m]"));
+    fireEvent.click(stop("model", "claude-sonnet-5-5[1m]"));
+    fireEvent.click(stop("permission", "accept-edits"));
+    fireEvent.click(stop("permission", "supervised"));
+    await waitFor(() => {
+      expect(invocationsOf("thread.set-model").map((i) => i.args)).toEqual([{ id: "s-r1", model: "claude-sonnet-5-5[1m]" }]);
+    });
+    expect(invocationsOf("thread.set-mode").map((i) => i.args)).toEqual([{ id: "s-r1", permission: "supervised" }]);
+    expect(screen.queryByTestId("thread-controls-popover")).not.toBeNull();
+    fireEvent.keyDown(stop("permission", "supervised"), { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByTestId("thread-controls-popover")).toBeNull();
+    });
+    expect(document.activeElement).toBe(editor());
+  });
+});
+
+describe("the reasoning track", () => {
+  async function pick(value: string): Promise<void> {
+    fireEvent.click(screen.getByTestId("thread-controls"));
+    const popover = await screen.findByTestId("thread-controls-popover");
+    fireEvent.click(popover.querySelector(`[data-testid="thread-controls-effort"] [data-value="${value}"]`) as HTMLElement);
   }
+  const effortFace = () => screen.getByTestId("thread-controls").querySelector('[data-slot="face-effort"]')?.textContent;
 
   it("while busy: thread.set-effort at once, the picker shows the new effort and says it waits for the turn; the turn's end clears it", async () => {
     // The daemon takes the effort and holds it for after the turn.
@@ -146,12 +198,12 @@ describe("the effort picker", () => {
       return { message: "", resultJson: "" };
     });
     const { rerender } = render(<ThreadComposer threadId="s-r1" pending={[]} busy />);
-    await pick("Extra High");
+    await pick("low");
     await waitFor(() => {
-      expect(invocationsOf("thread.set-effort").map((i) => i.args)).toEqual([{ id: "s-r1", effort: "xhigh" }]);
+      expect(invocationsOf("thread.set-effort").map((i) => i.args)).toEqual([{ id: "s-r1", effort: "low" }]);
     });
-    expect(screen.getByTestId("thread-effort").textContent).toContain("Extra High");
-    expect(screen.getByTestId("thread-effort-pending").textContent).toBe("Effort changes to Extra High after this turn");
+    expect(effortFace()).toBe(choiceLabel(EFFORT_CHOICES, "low"));
+    expect(screen.getByTestId("thread-effort-pending").textContent).toBe(`Effort changes to ${choiceLabel(EFFORT_CHOICES, "low")} after this turn`);
     // The turn ends; the daemon restarts Claude with it.
     act(() => {
       put({ effortPending: false });
@@ -166,11 +218,11 @@ describe("the effort picker", () => {
       return { message: "", resultJson: "" };
     });
     render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
-    await pick("Low");
+    await pick("low");
     await waitFor(() => {
       expect(invocationsOf("thread.set-effort").map((i) => i.args)).toEqual([{ id: "s-r1", effort: "low" }]);
     });
-    expect(screen.getByTestId("thread-effort").textContent).toContain("Low");
+    expect(effortFace()).toBe(choiceLabel(EFFORT_CHOICES, "low"));
     expect(screen.queryByTestId("thread-effort-pending")).toBeNull();
   });
 
@@ -367,26 +419,26 @@ describe("Tab between the composer's stops", () => {
     return !fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab", shiftKey: shift });
   }
 
-  it("Tab from the prompt visits the pickers, attach and send in order; Shift+Tab walks back", () => {
+  it("Tab from the prompt visits attach, the model pill and send in order; Shift+Tab walks back", () => {
     updateDraft(KEY, { text: "hello" });
     render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
     editor().focus();
     expect(ids()).toEqual(["composer-input"]);
     const seen: (string | null | undefined)[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       expect(tab()).toBe(true);
       seen.push(...ids());
     }
-    expect(seen).toEqual(["thread-model", "thread-effort", "thread-permission-mode", "thread-attach", "thread-send"]);
+    expect(seen).toEqual(["thread-attach", "thread-controls", "thread-send"]);
     // Past the last stop Tab is the browser's.
     expect(tab()).toBe(false);
-    for (let i = 0; i < 5; i++) expect(tab(true)).toBe(true);
+    for (let i = 0; i < 3; i++) expect(tab(true)).toBe(true);
     expect(ids()).toEqual(["composer-input"]);
   });
 
   it("skips a disabled Send, and Interrupt is a stop while Claude works", () => {
     render(<ThreadComposer threadId="s-r1" pending={[]} busy />);
-    screen.getByTestId("thread-attach").focus();
+    screen.getByTestId("thread-controls").focus();
     expect(tab()).toBe(true);
     expect(ids()).toEqual(["thread-interrupt"]);
     expect(screen.getByTestId("thread-send").hasAttribute("disabled")).toBe(true);
@@ -397,9 +449,10 @@ describe("Tab between the composer's stops", () => {
     put({ transcriptMissing: true });
     render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
     expect(editor().getAttribute("aria-disabled")).toBe("true");
-    screen.getByTestId("thread-model").focus();
+    // Attach is off too: Shift+Tab from the pill has nowhere to go.
+    screen.getByTestId("thread-controls").focus();
     expect(tab(true)).toBe(false);
-    expect(ids()).toEqual(["thread-model"]);
+    expect(ids()).toEqual(["thread-controls"]);
   });
 
   it("a Tab something before it took (an open completion card) moves nothing", () => {

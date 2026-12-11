@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_DRAFT_JSON_BYTES, parseSetupDraft } from "@/lib/setupDraft";
+import { choiceLabel, EFFORT_CHOICES, PERMISSION_CHOICES } from "@/lib/compose";
 import { getDraft, updateDraft } from "@/stores/compose";
 import { useUiStore } from "@/stores/ui";
 import { daemon, lastInvocation, refuse } from "@/test/daemonFakes";
@@ -35,9 +36,7 @@ describe("a project's composer (compose.spec.ts)", () => {
     await settle();
     expect(screen.getByTestId("composer-project-name").textContent).toBe("code-foundry");
     expect(screen.getByTestId("composer-input").getAttribute("aria-placeholder")).toBe("Ask anything. @ files and threads, / skills and commands");
-    expect(screen.getByTestId("composer-model").textContent).toBe("Sonnet 5.5");
-    expect(screen.getByTestId("composer-effort").textContent).toBe("Medium");
-    expect(screen.getByTestId("composer-permission").textContent).toBe("Auto");
+    expect(screen.getByTestId("composer-controls").getAttribute("aria-label")).toBe(`Model: Sonnet 5.5, Reasoning: ${choiceLabel(EFFORT_CHOICES, "medium")}, Permission mode: ${choiceLabel(PERMISSION_CHOICES, "auto")}`);
     expect(screen.getByTestId("composer-worktree").textContent).toBe("Fresh copy");
     expect(screen.getByTestId("composer-worktree").getAttribute("aria-label")).toBe("Work in: Fresh copy");
     expect(screen.getByTestId("composer-base").textContent).toBe("From default");
