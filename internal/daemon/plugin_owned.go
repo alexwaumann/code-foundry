@@ -48,7 +48,7 @@ func ownedErr(err error) error {
 }
 
 // pluginPermissionModes map thread/create's permissionMode to the thread store's ("" is
-// Claude's default, no flag).
+// none, which the store starts as auto).
 var pluginPermissionModes = map[string]thread.PermissionMode{
 	"":                                  thread.PermissionDefault,
 	pluginsdk.PermissionModeSupervised:  thread.PermissionSupervised,
@@ -77,8 +77,7 @@ func (p pluginThreads) Create(ctx context.Context, owner string, s plugin.Thread
 // pluginCreateOptions is the thread store's CreateOptions for a plugin thread: the
 // user's default model and effort when the spec has none (a retired model or effort level
 // the plugin still names is its replacement, model.Current and model.CurrentEffort),
-// Claude's default permission
-// mode when it names none, the project's worktree or (no project) the cwd.
+// no permission mode when it names none (the store starts it as auto), the project's worktree or (no project) the cwd.
 func pluginCreateOptions(owner string, s plugin.ThreadSpec, defaults settings.Threads) (thread.CreateOptions, error) {
 	mode, ok := pluginPermissionModes[s.PermissionMode]
 	if !ok {

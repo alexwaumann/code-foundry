@@ -192,6 +192,9 @@ func (f *Fake) Create(ctx context.Context, o thread.CreateOptions) (thread.Threa
 		ProjectID: o.ProjectID, WorktreePath: o.WorktreePath, Model: o.Model, Effort: o.Effort, Name: o.Name,
 		PermissionMode: o.PermissionMode,
 	}
+	if s.PermissionMode == thread.PermissionDefault { // no mode named: auto, as the Manager
+		s.PermissionMode = thread.PermissionAuto
+	}
 	if o.PermissionMode != thread.PermissionDefault {
 		call += fmt.Sprintf(" perm=%d", o.PermissionMode)
 	}

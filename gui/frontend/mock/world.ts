@@ -5469,7 +5469,7 @@ export class World {
         // Named in the background a moment after it starts (1–2 ticks), like the daemon; nothing to name it from without a message.
         nameIn: args.name || !first ? 0 : 2,
         pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
-        permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
+        permissionMode: permissionModes[permission] ?? PermissionMode.AUTO,
         firstMessage: scripted ? null : first,
         ...lineage,
       },
@@ -5572,7 +5572,7 @@ export class World {
       name: args.name ?? "",
       nameIn: args.name || !first ? 0 : 2,
       pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
-      permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
+      permissionMode: permissionModes[permission] ?? PermissionMode.AUTO,
       firstMessage: first,
       ...lineage,
     }, [], background);
@@ -5651,7 +5651,7 @@ export class World {
         name: args.name ?? "",
         nameIn: args.name || !first ? 0 : 2,
         pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
-        permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
+        permissionMode: permissionModes[permission] ?? PermissionMode.AUTO,
         projectIds: [...ids].sort(),
         workspaceId: ws?.id ?? "",
         // Unplaced: no member's checkout is recorded until the placement lands.
@@ -5828,7 +5828,7 @@ export class World {
       name: args.name ?? "",
       nameIn: args.name || !first ? 0 : 2,
       pendingName: promptTitle(prompt) || `thread-${this.upcomingThreadId()}`,
-      permissionMode: permissionModes[permission] ?? PermissionMode.UNSPECIFIED,
+      permissionMode: permissionModes[permission] ?? PermissionMode.AUTO,
       // A worktree-mode copy's branch, base and worktree come with its placement (landPlacement).
       baseRef: worktreeMode ? "" : src.baseRef,
       createdWorktree: false,

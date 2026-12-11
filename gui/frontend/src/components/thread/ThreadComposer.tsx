@@ -423,9 +423,9 @@ export function ThreadComposer({
               </button>
             </span>
           </Tip>
+          <DictationMic dictation={dictation} disabled={inputOff} stop />
           <CompactChip threadId={threadId} />
           <div className="ml-auto flex min-w-0 items-center gap-0.5">
-            <DictationMic dictation={dictation} disabled={inputOff} stop />
             {/* Claude has no live effort switch: the daemon restarts it with --resume, after the turn when one runs. */}
             <ModelControls
               model={model}

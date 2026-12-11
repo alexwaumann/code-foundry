@@ -729,6 +729,33 @@ func TestThreadsSurviveRestartAsDisconnected(t *testing.T) {
 	}
 }
 
+// Every thread has a mode: one created without one starts as auto, and a stored row
+// without one (an older thread) reads as auto and is started as auto.
+func TestAThreadWithoutAPermissionModeIsAuto(t *testing.T) {
+	e := newEnv(t)
+	s := e.connected(CreateOptions{InitialPrompt: "hi"})
+	argv := e.spec(s.ID).Argv
+	if s.PermissionMode != PermissionAuto || argOf(argv, "--permission-mode") != "auto" {
+		t.Errorf("created without a mode: %v, argv %q", s.PermissionMode, argv)
+	}
+	cid := argOf(argv, "--session-id")
+	e.writeTranscript(cid, userLine("hi"))
+	e.waitFor(s.ID, "discovered", func(s Thread) bool { return s.ClaudeSessionID == cid })
+	if _, err := e.m.opts.DB.ExecContext(e.ctx(), `UPDATE threads SET permission_mode = 0 WHERE id = ?`, s.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.restart()
+	if got, err := e.m.Get(e.ctx(), s.ID); err != nil || got.PermissionMode != PermissionAuto {
+		t.Fatalf("stored without a mode: %+v, %v", got.PermissionMode, err)
+	}
+	if _, err := e.m.reconnect(e.ctx(), s.ID); err != nil {
+		t.Fatal(err)
+	}
+	if argv := e.spec(s.ID).Argv; argOf(argv, "--permission-mode") != "auto" {
+		t.Errorf("reconnect argv = %q", argv)
+	}
+}
+
 func TestPermissionModeIsKeptForReconnectAndFork(t *testing.T) {
 	e := newEnv(t)
 	s := e.connected(CreateOptions{PermissionMode: PermissionAcceptEdits, InitialPrompt: "hi"})

@@ -71,6 +71,7 @@ func (m *Manager) EnsureResident(ctx context.Context, name string, o ResidentOpt
 	if !o.PermissionMode.valid() {
 		return Thread{}, false, fmt.Errorf("%w: permission mode %d", ErrInvalidArgument, o.PermissionMode)
 	}
+	o.PermissionMode = o.PermissionMode.orAuto()
 	display, err := cleanName(o.DisplayName, true)
 	if err != nil {
 		return Thread{}, false, err

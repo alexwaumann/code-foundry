@@ -33,7 +33,7 @@ import (
 // AddDirs already checked.
 type ThreadSpec struct {
 	Title, Cwd, ProjectID, Model, Effort, Prompt string
-	// PermissionMode is "" (Claude's default) or one of permissionModes.
+	// PermissionMode is "" (auto) or one of permissionModes.
 	PermissionMode string
 	Env, AddDirs   []string
 }

@@ -48,7 +48,7 @@ plugin's own session environment for this thread; `Model` and `Effort` default t
 user's settings (`Model` a model id, `Effort` a reasoning level `low` … `xhigh`: the
 values `code-foundry help thread.new` lists for `--model` and `--effort`; a retired model,
 or the retired level `max`, is taken as its replacement); `PermissionMode` is `supervised`,
-`accept-edits` or `auto` (`--permission`'s values; default Claude's own, which asks);
+`accept-edits` or `auto` (`--permission`'s values; default `auto`);
 `Prompt` is an optional first message.
 An `AddDirs` entry (here or in `SetEnvironment`) is a directory Claude Code may read and
 loads skills from: a skill is `<dir>/.claude/skills/<skill>/SKILL.md` (with `name` and

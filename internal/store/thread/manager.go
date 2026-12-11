@@ -746,6 +746,7 @@ func (m *Manager) Create(ctx context.Context, o CreateOptions) (Thread, error) {
 	if !o.PermissionMode.valid() {
 		return Thread{}, fmt.Errorf("%w: permission mode %d", ErrInvalidArgument, o.PermissionMode)
 	}
+	o.PermissionMode = o.PermissionMode.orAuto()
 	name, err := cleanName(o.Name, true)
 	if err != nil {
 		return Thread{}, err
