@@ -37,6 +37,7 @@ import { addAttachments, openPreview, updateDraft, useDraft } from "@/stores/com
 import { useKeepPreviewOnDraft } from "@/shell/preview";
 import { useThreadsStore } from "@/stores/threads";
 import { useModelChoices } from "@/stores/settings";
+import { loadBuiltinCommands } from "@/stores/builtinCommands";
 import { loadSkills } from "@/stores/skills";
 import { useSlashCommands } from "@/stores/thread";
 import { interruptThread, sendThreadDraft, setThreadEffort, setThreadModel, setThreadPermission, threadDraftKey } from "@/stores/threadActions";
@@ -142,8 +143,8 @@ export function ThreadComposer({
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [trigger, setTrigger] = useState<EditorTrigger | null>(null);
-  // "/": the running process's own list (what "/name" runs); the disk scan while there is
-  // none (not running yet, or a daemon that predates the list).
+  // "/": Claude's own list for the thread (what "/name" runs); while there is none (Claude
+  // never ran in it) the disk scan and Claude Code's own commands.
   const slashSource = useSlashSource(trigger, useSlashCommands(threadId), skillSourcesKey(sources.checkouts), sources.projectIds);
   const fileSource = useFileSource(trigger, sources.checkouts, sources.projectIds, sources.projectIds[0] ?? "");
   const mentionSource = useMentionSource(trigger, sources.noProject ? null : fileSource, threadId);
@@ -171,6 +172,9 @@ export function ThreadComposer({
   useEffect(() => {
     void loadSkills(sources.checkouts);
   }, [sources.checkouts]);
+  useEffect(() => {
+    void loadBuiltinCommands();
+  }, []);
 
   // The thread's cite layer inserts citations at the prompt's caret (docs/notes/citations.md),
   // the file finder an @ file (⌘⏎).

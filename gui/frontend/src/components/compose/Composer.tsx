@@ -71,6 +71,7 @@ import {
 import { requestConfirm } from "@/stores/confirm";
 import { useProjectsStore } from "@/stores/projects";
 import { useModelChoices, useSettingValue } from "@/stores/settings";
+import { loadBuiltinCommands } from "@/stores/builtinCommands";
 import { loadSkills } from "@/stores/skills";
 import { useThreadsStore } from "@/stores/threads";
 import { HOME, projectPage, useUiStore, workspacePage } from "@/stores/ui";
@@ -344,6 +345,10 @@ function ComposerCard({
   useEffect(() => {
     void loadSkills(latestSources.current);
   }, [sourcesKey]);
+  // Claude Code's own commands, offered with the skills: no thread, so no list of Claude's.
+  useEffect(() => {
+    void loadBuiltinCommands();
+  }, []);
   const primaryMain = useProjectsStore((s) => {
     const p = s.byId[primaryProject];
     return p ? mainCheckout(p) : "";

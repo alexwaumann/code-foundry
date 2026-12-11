@@ -39,3 +39,21 @@ func (f *Fake) SlashCommands(_ context.Context, id string) ([]thread.SlashComman
 	}
 	return f.itemsLocked(id).Commands, nil
 }
+
+// PutBuiltinSlashCommands sets what BuiltinSlashCommands returns.
+func (f *Fake) PutBuiltinSlashCommands(b thread.BuiltinCommands) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.builtins = b
+}
+
+// BuiltinSlashCommands records "BuiltinSlashCommands" and returns what
+// PutBuiltinSlashCommands left.
+func (f *Fake) BuiltinSlashCommands(context.Context) (thread.BuiltinCommands, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.record("BuiltinSlashCommands"); err != nil {
+		return thread.BuiltinCommands{}, err
+	}
+	return f.builtins, nil
+}

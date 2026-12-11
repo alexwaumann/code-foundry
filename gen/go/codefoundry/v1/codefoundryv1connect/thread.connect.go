@@ -173,6 +173,9 @@ const (
 	// ThreadServiceSlashCommandsProcedure is the fully-qualified name of the ThreadService's
 	// SlashCommands RPC.
 	ThreadServiceSlashCommandsProcedure = "/codefoundry.v1.ThreadService/SlashCommands"
+	// ThreadServiceBuiltinSlashCommandsProcedure is the fully-qualified name of the ThreadService's
+	// BuiltinSlashCommands RPC.
+	ThreadServiceBuiltinSlashCommandsProcedure = "/codefoundry.v1.ThreadService/BuiltinSlashCommands"
 	// ThreadServiceShowHtmlProcedure is the fully-qualified name of the ThreadService's ShowHtml RPC.
 	ThreadServiceShowHtmlProcedure = "/codefoundry.v1.ThreadService/ShowHtml"
 	// ThreadServiceShowThemeProcedure is the fully-qualified name of the ThreadService's ShowTheme RPC.
@@ -518,6 +521,14 @@ type ThreadServiceClient interface {
 	// daemon restarts); empty when it never answered a handshake. WatchThread carries every change (the
 	// `commands` event). See docs/notes/slash-commands-1-daemon.md.
 	SlashCommands(context.Context, *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error)
+	// BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
+	// skills, minus the ones the app replaces), for a composer whose thread has no list of
+	// its own: a thread Claude never ran in, and the new-thread composer. The daemon reads
+	// them from a short-lived Claude when it starts and again after a thread reports another
+	// Claude Code version; a call during the first read waits for it briefly. Empty when
+	// they could not be read. Skills and project commands are not in it
+	// (FilesystemService.ListSkills).
+	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
 	// ShowHtml shows an HTML page inline in a thread's conversation: an `html` item at the
 	// thread's current position (inside the running turn when one is live, else after the
 	// last item), which the GUI renders as a sandboxed frame (code-foundry view.inline;
@@ -911,6 +922,12 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("SlashCommands")),
 			connect.WithClientOptions(opts...),
 		),
+		builtinSlashCommands: connect.NewClient[v1.BuiltinSlashCommandsRequest, v1.BuiltinSlashCommandsResponse](
+			httpClient,
+			baseURL+ThreadServiceBuiltinSlashCommandsProcedure,
+			connect.WithSchema(threadServiceMethods.ByName("BuiltinSlashCommands")),
+			connect.WithClientOptions(opts...),
+		),
 		showHtml: connect.NewClient[v1.ShowThreadHtmlRequest, v1.ShowThreadHtmlResponse](
 			httpClient,
 			baseURL+ThreadServiceShowHtmlProcedure,
@@ -952,69 +969,70 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // threadServiceClient implements ThreadServiceClient.
 type threadServiceClient struct {
-	create            *connect.Client[v1.CreateThreadRequest, v1.CreateThreadResponse]
-	fork              *connect.Client[v1.ForkThreadRequest, v1.ForkThreadResponse]
-	list              *connect.Client[v1.ListThreadsRequest, v1.ListThreadsResponse]
-	get               *connect.Client[v1.GetThreadRequest, v1.GetThreadResponse]
-	wait              *connect.Client[v1.WaitThreadRequest, v1.WaitThreadResponse]
-	rename            *connect.Client[v1.RenameThreadRequest, v1.RenameThreadResponse]
-	regenerateName    *connect.Client[v1.RegenerateNameRequest, v1.RegenerateNameResponse]
-	remove            *connect.Client[v1.RemoveThreadRequest, v1.RemoveThreadResponse]
-	retrySetup        *connect.Client[v1.RetryThreadSetupRequest, v1.RetryThreadSetupResponse]
-	cancelSetup       *connect.Client[v1.CancelThreadSetupRequest, v1.CancelThreadSetupResponse]
-	discardSetup      *connect.Client[v1.DiscardThreadSetupRequest, v1.DiscardThreadSetupResponse]
-	runIn             *connect.Client[v1.RunInThreadRequest, v1.RunInThreadResponse]
-	addProject        *connect.Client[v1.AddThreadProjectRequest, v1.AddThreadProjectResponse]
-	move              *connect.Client[v1.MoveThreadRequest, v1.MoveThreadResponse]
-	removeProject     *connect.Client[v1.RemoveThreadProjectRequest, v1.RemoveThreadProjectResponse]
-	linkPullRequest   *connect.Client[v1.LinkThreadPullRequestRequest, v1.LinkThreadPullRequestResponse]
-	pullRequestOwner  *connect.Client[v1.PullRequestOwnerRequest, v1.PullRequestOwnerResponse]
-	checkouts         *connect.Client[v1.ThreadCheckoutsRequest, v1.ThreadCheckoutsResponse]
-	checkPlacement    *connect.Client[v1.CheckPlacementRequest, v1.CheckPlacementResponse]
-	pin               *connect.Client[v1.PinThreadRequest, v1.PinThreadResponse]
-	archive           *connect.Client[v1.ArchiveThreadRequest, v1.ArchiveThreadResponse]
-	setWorkspace      *connect.Client[v1.SetThreadWorkspaceRequest, v1.SetThreadWorkspaceResponse]
-	snooze            *connect.Client[v1.SnoozeThreadRequest, v1.SnoozeThreadResponse]
-	clearSnoozeEnded  *connect.Client[v1.ClearSnoozeEndedRequest, v1.ClearSnoozeEndedResponse]
-	snoozeEvents      *connect.Client[v1.SnoozeEventsRequest, v1.SnoozeEventsResponse]
-	markUnread        *connect.Client[v1.MarkUnreadRequest, v1.MarkUnreadResponse]
-	label             *connect.Client[v1.LabelThreadRequest, v1.LabelThreadResponse]
-	report            *connect.Client[v1.ReportThreadRequest, v1.ReportThreadResponse]
-	ask               *connect.Client[v1.AskThreadRequest, v1.AskThreadResponse]
-	passUp            *connect.Client[v1.PassUpQuestionRequest, v1.PassUpQuestionResponse]
-	setBudget         *connect.Client[v1.SetThreadBudgetRequest, v1.SetThreadBudgetResponse]
-	clearFlags        *connect.Client[v1.ClearThreadFlagsRequest, v1.ClearThreadFlagsResponse]
-	subscribe         *connect.Client[v1.SubscribeThreadRequest, v1.SubscribeThreadResponse]
-	unsubscribe       *connect.Client[v1.UnsubscribeThreadRequest, v1.UnsubscribeThreadResponse]
-	listSubscriptions *connect.Client[v1.ListThreadSubscriptionsRequest, v1.ListThreadSubscriptionsResponse]
-	stopWaiting       *connect.Client[v1.StopThreadWaitingRequest, v1.StopThreadWaitingResponse]
-	stageAttachment   *connect.Client[v1.StageAttachmentRequest, v1.StageAttachmentResponse]
-	readAttachment    *connect.Client[v1.ReadAttachmentRequest, v1.ReadAttachmentResponse]
-	listItems         *connect.Client[v1.ListThreadItemsRequest, v1.ListThreadItemsResponse]
-	listPrompts       *connect.Client[v1.ListPromptsRequest, v1.ListPromptsResponse]
-	search            *connect.Client[v1.SearchThreadsRequest, v1.SearchThreadsResponse]
-	watchThread       *connect.Client[v1.WatchThreadRequest, v1.ThreadEvent]
-	send              *connect.Client[v1.SendThreadMessageRequest, v1.SendThreadMessageResponse]
-	compact           *connect.Client[v1.CompactThreadRequest, v1.CompactThreadResponse]
-	respond           *connect.Client[v1.RespondThreadRequest, v1.RespondThreadResponse]
-	interrupt         *connect.Client[v1.InterruptThreadRequest, v1.InterruptThreadResponse]
-	cancelMessage     *connect.Client[v1.CancelThreadMessageRequest, v1.CancelThreadMessageResponse]
-	resendMessage     *connect.Client[v1.ResendThreadMessageRequest, v1.ResendThreadMessageResponse]
-	setModel          *connect.Client[v1.SetThreadModelRequest, v1.SetThreadModelResponse]
-	setPermissionMode *connect.Client[v1.SetThreadPermissionModeRequest, v1.SetThreadPermissionModeResponse]
-	setEffort         *connect.Client[v1.SetThreadEffortRequest, v1.SetThreadEffortResponse]
-	restart           *connect.Client[v1.RestartThreadRequest, v1.RestartThreadResponse]
-	reseed            *connect.Client[v1.ReseedThreadRequest, v1.ReseedThreadResponse]
-	stopShell         *connect.Client[v1.StopThreadShellRequest, v1.StopThreadShellResponse]
-	mcpStatus         *connect.Client[v1.McpStatusRequest, v1.McpStatusResponse]
-	mcpReconnect      *connect.Client[v1.McpReconnectRequest, v1.McpReconnectResponse]
-	slashCommands     *connect.Client[v1.SlashCommandsRequest, v1.SlashCommandsResponse]
-	showHtml          *connect.Client[v1.ShowThreadHtmlRequest, v1.ShowThreadHtmlResponse]
-	showTheme         *connect.Client[v1.ShowThreadThemeRequest, v1.ShowThreadThemeResponse]
-	addNote           *connect.Client[v1.AddThreadNoteRequest, v1.AddThreadNoteResponse]
-	pageStorage       *connect.Client[v1.PageStorageRequest, v1.PageStorageResponse]
-	setPageStorage    *connect.Client[v1.SetPageStorageRequest, v1.SetPageStorageResponse]
-	proxyFetch        *connect.Client[v1.ProxyFetchRequest, v1.ProxyFetchResponse]
+	create               *connect.Client[v1.CreateThreadRequest, v1.CreateThreadResponse]
+	fork                 *connect.Client[v1.ForkThreadRequest, v1.ForkThreadResponse]
+	list                 *connect.Client[v1.ListThreadsRequest, v1.ListThreadsResponse]
+	get                  *connect.Client[v1.GetThreadRequest, v1.GetThreadResponse]
+	wait                 *connect.Client[v1.WaitThreadRequest, v1.WaitThreadResponse]
+	rename               *connect.Client[v1.RenameThreadRequest, v1.RenameThreadResponse]
+	regenerateName       *connect.Client[v1.RegenerateNameRequest, v1.RegenerateNameResponse]
+	remove               *connect.Client[v1.RemoveThreadRequest, v1.RemoveThreadResponse]
+	retrySetup           *connect.Client[v1.RetryThreadSetupRequest, v1.RetryThreadSetupResponse]
+	cancelSetup          *connect.Client[v1.CancelThreadSetupRequest, v1.CancelThreadSetupResponse]
+	discardSetup         *connect.Client[v1.DiscardThreadSetupRequest, v1.DiscardThreadSetupResponse]
+	runIn                *connect.Client[v1.RunInThreadRequest, v1.RunInThreadResponse]
+	addProject           *connect.Client[v1.AddThreadProjectRequest, v1.AddThreadProjectResponse]
+	move                 *connect.Client[v1.MoveThreadRequest, v1.MoveThreadResponse]
+	removeProject        *connect.Client[v1.RemoveThreadProjectRequest, v1.RemoveThreadProjectResponse]
+	linkPullRequest      *connect.Client[v1.LinkThreadPullRequestRequest, v1.LinkThreadPullRequestResponse]
+	pullRequestOwner     *connect.Client[v1.PullRequestOwnerRequest, v1.PullRequestOwnerResponse]
+	checkouts            *connect.Client[v1.ThreadCheckoutsRequest, v1.ThreadCheckoutsResponse]
+	checkPlacement       *connect.Client[v1.CheckPlacementRequest, v1.CheckPlacementResponse]
+	pin                  *connect.Client[v1.PinThreadRequest, v1.PinThreadResponse]
+	archive              *connect.Client[v1.ArchiveThreadRequest, v1.ArchiveThreadResponse]
+	setWorkspace         *connect.Client[v1.SetThreadWorkspaceRequest, v1.SetThreadWorkspaceResponse]
+	snooze               *connect.Client[v1.SnoozeThreadRequest, v1.SnoozeThreadResponse]
+	clearSnoozeEnded     *connect.Client[v1.ClearSnoozeEndedRequest, v1.ClearSnoozeEndedResponse]
+	snoozeEvents         *connect.Client[v1.SnoozeEventsRequest, v1.SnoozeEventsResponse]
+	markUnread           *connect.Client[v1.MarkUnreadRequest, v1.MarkUnreadResponse]
+	label                *connect.Client[v1.LabelThreadRequest, v1.LabelThreadResponse]
+	report               *connect.Client[v1.ReportThreadRequest, v1.ReportThreadResponse]
+	ask                  *connect.Client[v1.AskThreadRequest, v1.AskThreadResponse]
+	passUp               *connect.Client[v1.PassUpQuestionRequest, v1.PassUpQuestionResponse]
+	setBudget            *connect.Client[v1.SetThreadBudgetRequest, v1.SetThreadBudgetResponse]
+	clearFlags           *connect.Client[v1.ClearThreadFlagsRequest, v1.ClearThreadFlagsResponse]
+	subscribe            *connect.Client[v1.SubscribeThreadRequest, v1.SubscribeThreadResponse]
+	unsubscribe          *connect.Client[v1.UnsubscribeThreadRequest, v1.UnsubscribeThreadResponse]
+	listSubscriptions    *connect.Client[v1.ListThreadSubscriptionsRequest, v1.ListThreadSubscriptionsResponse]
+	stopWaiting          *connect.Client[v1.StopThreadWaitingRequest, v1.StopThreadWaitingResponse]
+	stageAttachment      *connect.Client[v1.StageAttachmentRequest, v1.StageAttachmentResponse]
+	readAttachment       *connect.Client[v1.ReadAttachmentRequest, v1.ReadAttachmentResponse]
+	listItems            *connect.Client[v1.ListThreadItemsRequest, v1.ListThreadItemsResponse]
+	listPrompts          *connect.Client[v1.ListPromptsRequest, v1.ListPromptsResponse]
+	search               *connect.Client[v1.SearchThreadsRequest, v1.SearchThreadsResponse]
+	watchThread          *connect.Client[v1.WatchThreadRequest, v1.ThreadEvent]
+	send                 *connect.Client[v1.SendThreadMessageRequest, v1.SendThreadMessageResponse]
+	compact              *connect.Client[v1.CompactThreadRequest, v1.CompactThreadResponse]
+	respond              *connect.Client[v1.RespondThreadRequest, v1.RespondThreadResponse]
+	interrupt            *connect.Client[v1.InterruptThreadRequest, v1.InterruptThreadResponse]
+	cancelMessage        *connect.Client[v1.CancelThreadMessageRequest, v1.CancelThreadMessageResponse]
+	resendMessage        *connect.Client[v1.ResendThreadMessageRequest, v1.ResendThreadMessageResponse]
+	setModel             *connect.Client[v1.SetThreadModelRequest, v1.SetThreadModelResponse]
+	setPermissionMode    *connect.Client[v1.SetThreadPermissionModeRequest, v1.SetThreadPermissionModeResponse]
+	setEffort            *connect.Client[v1.SetThreadEffortRequest, v1.SetThreadEffortResponse]
+	restart              *connect.Client[v1.RestartThreadRequest, v1.RestartThreadResponse]
+	reseed               *connect.Client[v1.ReseedThreadRequest, v1.ReseedThreadResponse]
+	stopShell            *connect.Client[v1.StopThreadShellRequest, v1.StopThreadShellResponse]
+	mcpStatus            *connect.Client[v1.McpStatusRequest, v1.McpStatusResponse]
+	mcpReconnect         *connect.Client[v1.McpReconnectRequest, v1.McpReconnectResponse]
+	slashCommands        *connect.Client[v1.SlashCommandsRequest, v1.SlashCommandsResponse]
+	builtinSlashCommands *connect.Client[v1.BuiltinSlashCommandsRequest, v1.BuiltinSlashCommandsResponse]
+	showHtml             *connect.Client[v1.ShowThreadHtmlRequest, v1.ShowThreadHtmlResponse]
+	showTheme            *connect.Client[v1.ShowThreadThemeRequest, v1.ShowThreadThemeResponse]
+	addNote              *connect.Client[v1.AddThreadNoteRequest, v1.AddThreadNoteResponse]
+	pageStorage          *connect.Client[v1.PageStorageRequest, v1.PageStorageResponse]
+	setPageStorage       *connect.Client[v1.SetPageStorageRequest, v1.SetPageStorageResponse]
+	proxyFetch           *connect.Client[v1.ProxyFetchRequest, v1.ProxyFetchResponse]
 }
 
 // Create calls codefoundry.v1.ThreadService.Create.
@@ -1300,6 +1318,11 @@ func (c *threadServiceClient) McpReconnect(ctx context.Context, req *connect.Req
 // SlashCommands calls codefoundry.v1.ThreadService.SlashCommands.
 func (c *threadServiceClient) SlashCommands(ctx context.Context, req *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error) {
 	return c.slashCommands.CallUnary(ctx, req)
+}
+
+// BuiltinSlashCommands calls codefoundry.v1.ThreadService.BuiltinSlashCommands.
+func (c *threadServiceClient) BuiltinSlashCommands(ctx context.Context, req *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error) {
+	return c.builtinSlashCommands.CallUnary(ctx, req)
 }
 
 // ShowHtml calls codefoundry.v1.ThreadService.ShowHtml.
@@ -1660,6 +1683,14 @@ type ThreadServiceHandler interface {
 	// daemon restarts); empty when it never answered a handshake. WatchThread carries every change (the
 	// `commands` event). See docs/notes/slash-commands-1-daemon.md.
 	SlashCommands(context.Context, *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error)
+	// BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
+	// skills, minus the ones the app replaces), for a composer whose thread has no list of
+	// its own: a thread Claude never ran in, and the new-thread composer. The daemon reads
+	// them from a short-lived Claude when it starts and again after a thread reports another
+	// Claude Code version; a call during the first read waits for it briefly. Empty when
+	// they could not be read. Skills and project commands are not in it
+	// (FilesystemService.ListSkills).
+	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
 	// ShowHtml shows an HTML page inline in a thread's conversation: an `html` item at the
 	// thread's current position (inside the running turn when one is live, else after the
 	// last item), which the GUI renders as a sandboxed frame (code-foundry view.inline;
@@ -2049,6 +2080,12 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("SlashCommands")),
 		connect.WithHandlerOptions(opts...),
 	)
+	threadServiceBuiltinSlashCommandsHandler := connect.NewUnaryHandler(
+		ThreadServiceBuiltinSlashCommandsProcedure,
+		svc.BuiltinSlashCommands,
+		connect.WithSchema(threadServiceMethods.ByName("BuiltinSlashCommands")),
+		connect.WithHandlerOptions(opts...),
+	)
 	threadServiceShowHtmlHandler := connect.NewUnaryHandler(
 		ThreadServiceShowHtmlProcedure,
 		svc.ShowHtml,
@@ -2201,6 +2238,8 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceMcpReconnectHandler.ServeHTTP(w, r)
 		case ThreadServiceSlashCommandsProcedure:
 			threadServiceSlashCommandsHandler.ServeHTTP(w, r)
+		case ThreadServiceBuiltinSlashCommandsProcedure:
+			threadServiceBuiltinSlashCommandsHandler.ServeHTTP(w, r)
 		case ThreadServiceShowHtmlProcedure:
 			threadServiceShowHtmlHandler.ServeHTTP(w, r)
 		case ThreadServiceShowThemeProcedure:
@@ -2448,6 +2487,10 @@ func (UnimplementedThreadServiceHandler) McpReconnect(context.Context, *connect.
 
 func (UnimplementedThreadServiceHandler) SlashCommands(context.Context, *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.SlashCommands is not implemented"))
+}
+
+func (UnimplementedThreadServiceHandler) BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.BuiltinSlashCommands is not implemented"))
 }
 
 func (UnimplementedThreadServiceHandler) ShowHtml(context.Context, *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error) {

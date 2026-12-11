@@ -108,26 +108,27 @@ test("Escape leaves the text; no matches says so once, then closes; Tab and a cl
   await page.keyboard.type("l");
   await expect(card(page)).toHaveCount(0);
 
-  // A new trigger: everything, the user's skills under "User".
+  // A new trigger: everything, the user's skills under "User", then Claude Code's own
+  // commands (there is no thread, so no list of Claude's: the daemon's built-ins).
   await page.keyboard.type(" /");
-  await expect(rows(page)).toHaveCount(3);
-  await expect(rows(page)).toContainText(["/deploy", "/review", "/commit"]);
-  await expect(card(page).getByTestId("completion-group")).toHaveText(["User"]);
+  await expect(rows(page)).toHaveCount(12);
+  await expect(rows(page)).toContainText(["/deploy", "/review", "/commit", "/code-review", "/compact"]);
+  await expect(card(page).getByTestId("completion-group")).toHaveText(["User", "Claude Code"]);
   await page.keyboard.press("ArrowDown");
   await expect(rows(page).nth(1)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await expect(rows(page).nth(2)).toHaveAttribute("aria-selected", "true"); // wraps
+  await expect(rows(page).last()).toHaveAttribute("aria-selected", "true"); // wraps
 
   // No match: said for one keystroke, the next character closes, Backspace brings it back.
   await page.keyboard.type("z");
-  await expect(card(page).getByTestId("completion-empty")).toHaveText("No skills match");
+  await expect(card(page).getByTestId("completion-empty")).toHaveText("No commands match");
   await page.keyboard.type("q");
   await expect(card(page)).toHaveCount(0);
   await page.keyboard.press("Backspace");
-  await expect(card(page).getByTestId("completion-empty")).toHaveText("No skills match");
+  await expect(card(page).getByTestId("completion-empty")).toHaveText("No commands match");
   await page.keyboard.press("Backspace");
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(12);
   // Description words match too ("message" is in commit's).
   await page.keyboard.type("messa");
   await expect(rows(page)).toHaveText([/\/commit/]);
@@ -206,8 +207,8 @@ test("a second project: skills grouped by project", async ({ page }) => {
 
   await page.getByTestId("composer-input").click();
   await page.keyboard.type("/");
-  await expect(card(page).getByTestId("completion-group")).toHaveText(["code-foundry", "sketches", "User"]);
-  await expect(rows(page)).toHaveCount(5);
+  await expect(card(page).getByTestId("completion-group")).toHaveText(["code-foundry", "sketches", "User", "Claude Code"]);
+  await expect(rows(page)).toHaveCount(14);
   await page.keyboard.type("dep");
   await expect(card(page).getByTestId("completion-group")).toHaveText(["code-foundry", "sketches"]);
   await expect(rows(page)).toHaveCount(2);

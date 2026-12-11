@@ -309,6 +309,10 @@ Services (v1):
   initialize reply and `commands_changed` pushes, minus a daemon-side deny table, kept and
   persisted while the thread is stopped; the items snapshot and WatchThread carry them; Send refuses a message starting with
   a command the app replaces, such as `/clear`; `docs/notes/slash-commands-1-daemon.md`),
+  BuiltinSlashCommands (Claude Code's own commands, for a composer whose thread has no list
+  yet: read from a short-lived `claude --safe-mode --no-session-persistence` handshake the
+  first time a composer asks, held in memory, and read again when a thread's handshake reports
+  another Claude Code version; `internal/store/thread/builtincommands.go`),
   Compact (`/compact`), Restart (a running process again with `--resume`, to pick up what
   changed outside the conversation; `docs/notes/plugins-env-restart.md`), StopShell (one of
   the thread's background shells; `docs/notes/thread-servers.md`), ListPrompts (the user's
@@ -1076,7 +1080,8 @@ the new command goes without it, reported on its row.
   (`docs/notes/rendered-threads-2-gui.md`, `docs/notes/rendered-threads-3-interaction.md`).
   The follow-up composer's `/` card offers the running process's slash commands from the
   thread's log (Claude Code's own in a last "Claude Code" group, inserted as plain text),
-  and the ListSkills scan while there are none (`docs/notes/slash-commands-2-gui.md`).
+  and while there are none (as in the new-thread composer) the ListSkills scan followed by
+  Claude Code's own commands from BuiltinSlashCommands (`docs/notes/slash-commands-2-gui.md`).
   Every fenced code block and Bash command has Copy; a shell block in Claude's reply also
   has Run in terminal, a new terminal tab linked to the thread through `terminal.new
   --run` (the daemon types the line once the shell has printed its prompt;

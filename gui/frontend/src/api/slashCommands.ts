@@ -6,7 +6,9 @@
  * `commands`, then `commands` events), so the composer reads it from the thread store.
  * Empty: the thread is not running (or the daemon predates the list).
  */
-import type { SlashCommand } from "@/gen/codefoundry/v1/thread_pb";
+import { ThreadService, type SlashCommand } from "@/gen/codefoundry/v1/thread_pb";
+import { daemon, type DaemonConnection } from "./endpoint";
+import { orOutdatedDaemon } from "./errors";
 
 export interface SlashCommandView {
   /** What follows "/" ("compact", "anthropic-skills:pdf"); unique in a list. */
@@ -39,4 +41,20 @@ function sameCommand(a: SlashCommandView, b: SlashCommandView): boolean {
 /** `next`, or `prev` when it is the same list: an unchanged list keeps its identity (narrow selectors). */
 export function shareCommands(prev: readonly SlashCommandView[], next: readonly SlashCommandView[]): readonly SlashCommandView[] {
   return prev.length === next.length && prev.every((c, i) => sameCommand(c, next[i] as SlashCommandView)) ? prev : next;
+}
+
+/**
+ * Claude Code's own slash commands (ThreadService.BuiltinSlashCommands), for a composer
+ * whose thread has no list of its own: a thread Claude never ran in, and the new-thread
+ * composer. The daemon reads them from Claude the first time they are asked for; empty
+ * when it could not. A daemon older than the RPC fails with OutdatedDaemonError.
+ */
+export async function builtinSlashCommands(conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<SlashCommandView[]> {
+  const c = await conn.client(ThreadService);
+  try {
+    const res = await c.builtinSlashCommands({}, { signal });
+    return toSlashCommandViews(res.commands);
+  } catch (err) {
+    throw orOutdatedDaemon(err);
+  }
 }

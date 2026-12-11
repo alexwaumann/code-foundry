@@ -911,6 +911,9 @@ type Store interface {
 	// the deny table, kept current as Claude pushes changes and kept while it is not
 	// running (slashcommands.go). nil when Claude never answered a handshake.
 	SlashCommands(ctx context.Context, id string) ([]SlashCommand, error)
+	// BuiltinSlashCommands returns Claude Code's own slash commands, for a composer whose
+	// thread has no list yet (builtincommands.go). Empty when they were never read.
+	BuiltinSlashCommands(ctx context.Context) (BuiltinCommands, error)
 	// ShowHTML shows an HTML page inline in the conversation (html.go): an html item at
 	// the thread's current position, inside the running turn when one is live. path must
 	// be an absolute path to a regular .html or .htm file under home

@@ -26,7 +26,9 @@
 //
 // Slash commands: CF_FAKE_CLAUDE_COMMANDS names a capture like
 // claudestream/testdata/commands.jsonl; initialize answers with its initialize reply's
-// commands (InitCommands). Without it initialize lists none.
+// commands (InitCommands). Without it initialize lists none. CF_FAKE_CLAUDE_VERSION is
+// the reply's claude_code_version, and CF_FAKE_CLAUDE_REFUSE_FLAG=<flag> makes a process
+// started with that flag exit 1 at once, as Claude does for an option it refuses.
 //
 // Knobs for the effort restart's tests: CF_FAKE_CLAUDE_EXIT_DELAY (a duration) keeps
 // the process alive that long after stdin closes; CF_FAKE_CLAUDE_RESUME_EXIT (a code)
@@ -188,6 +190,10 @@ func Run(fixture string) int {
 			_ = os.Rename(tmp, filepath.Join(dir, pid+".json"))
 		}
 	}
+	if f := os.Getenv("CF_FAKE_CLAUDE_REFUSE_FLAG"); f != "" && slices.Contains(os.Args, f) {
+		fmt.Fprintln(os.Stderr, "fake claude: unknown option "+f)
+		return 1
+	}
 	resumeExit, resumeHang := os.Getenv("CF_FAKE_CLAUDE_RESUME_EXIT"), os.Getenv("CF_FAKE_CLAUDE_RESUME_HANG") != ""
 	resumeFails := (resumeExit != "" || resumeHang) && slices.Contains(os.Args, "--resume") && fakeOnce()
 	if resumeFails && resumeExit != "" {
@@ -317,7 +323,8 @@ func Run(fixture string) int {
 						time.Sleep(5 * time.Millisecond)
 					}
 				}
-				resp["response"] = map[string]any{"pid": os.Getpid(), "current_permission_mode": "default", "commands": commands}
+				resp["response"] = map[string]any{"pid": os.Getpid(), "current_permission_mode": "default", "commands": commands,
+					"claude_code_version": os.Getenv("CF_FAKE_CLAUDE_VERSION")}
 			case "set_cwd":
 				if gate := os.Getenv("CF_FAKE_CLAUDE_SET_CWD_GATE"); gate != "" {
 					for {
