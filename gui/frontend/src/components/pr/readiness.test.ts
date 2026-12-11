@@ -156,7 +156,7 @@ describe("readiness: headline, rows and footer", () => {
       headline: "Draft",
       rows: [
         "draft draft: Still a draft",
-        "checks failure: 2 checks failing · 2 running · 2 passed · 1 skipped",
+        "checks failure: 2 checks failing · 2 pending · 2 passed · 1 skipped",
         "review failure: Changes requested",
         "conversations pending: 2 unresolved conversations",
         "mergeable success: No conflicts with trunk",
@@ -267,7 +267,7 @@ describe("readiness: headline, rows and footer", () => {
       name: "a detail without a check list counts from the rollup",
       s: { d: { checks: [] }, pr: { mergeState: "blocked", checks: { state: "failure", total: 5, passed: 3, failed: 1, pending: 1, skipped: 0 } } },
       headline: "Not ready to merge",
-      rows: ["checks failure: 1 check failing · 1 running · 3 passed", "review success: Approved", "mergeable success: No conflicts with trunk"],
+      rows: ["checks failure: 1 check failing · 1 pending · 3 passed", "review success: Approved", "mergeable success: No conflicts with trunk"],
       footer: { review: true, main: "auto-merge" },
     },
     {
@@ -323,7 +323,7 @@ describe("readiness: headline, rows and footer", () => {
       name: "truncated checks: the rollup's counts, not the fetched page's passes",
       s: { pr: { mergeState: "blocked", checks: { state: "failure", total: 120, passed: 60, failed: 50, pending: 10, skipped: 0 } }, d: { checksTruncated: true, checks: [check("a"), check("b"), check("c")] } },
       headline: "Not ready to merge",
-      rows: ["checks failure: 120+ checks · 50 failing · 10 running · 60 passed", "review success: Approved", "mergeable success: No conflicts with trunk"],
+      rows: ["checks failure: 120+ checks · 50 failing · 10 pending · 60 passed", "review success: Approved", "mergeable success: No conflicts with trunk"],
       footer: { review: true, main: "auto-merge" },
     },
     {
@@ -580,9 +580,9 @@ describe("readinessCards", () => {
     expect(cards(s)).toEqual(want);
   });
 
-  it("a checks card lists the checks in its own state, never a run waiting for approval", () => {
-    const checks = [failed("a"), running("b"), check("c"), awaiting("d"), failed("e")];
-    expect(cardChecks({ tone: "failure" }, checks).map((c) => c.name)).toEqual(["a", "e"]);
-    expect(cardChecks({ tone: "pending" }, checks).map((c) => c.name)).toEqual(["b"]);
+  it("a folded checks card keeps failures and pending checks, leaving workflow approvals to their own card", () => {
+    const queued = check("queued", { status: "queued", conclusion: "", startedAtMs: null, completedAtMs: null });
+    const checks = [failed("lint"), check("approval", { conclusion: "action_required" }), running("test"), awaiting("external"), queued, check("build"), skipped("notes")];
+    expect(cardChecks(checks).map((c) => c.name)).toEqual(["lint", "test", "queued"]);
   });
 });

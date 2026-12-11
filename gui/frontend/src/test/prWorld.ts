@@ -206,10 +206,10 @@ function openDetail(t0: number, pr: PullRequestView): PullRequestDetailView {
     checks: [
       check(t0, "test (macos-15)", "CI", "completed", "failure", { url: run(11), startedAgo: 100 * MIN, completedAgo: 92 * MIN }),
       check(t0, "lint", "CI", "completed", "failure", { url: run(12), startedAgo: 100 * MIN, completedAgo: 98 * MIN }),
-      check(t0, "build", "CI", "completed", "success", { url: run(13), startedAgo: 100 * MIN, completedAgo: 95 * MIN }),
-      check(t0, "test (ubuntu-24.04)", "CI", "completed", "success", { url: run(14), startedAgo: 100 * MIN, completedAgo: 90 * MIN }),
       check(t0, "e2e (webkit)", "CI", "in_progress", "", { url: run(15), startedAgo: 10 * MIN }),
       check(t0, "e2e (chromium)", "CI", "queued", "", { url: run(16) }),
+      check(t0, "build", "CI", "completed", "success", { url: run(13), startedAgo: 100 * MIN, completedAgo: 95 * MIN }),
+      check(t0, "test (ubuntu-24.04)", "CI", "completed", "success", { url: run(14), startedAgo: 100 * MIN, completedAgo: 90 * MIN }),
       check(t0, "release-notes", "Release", "completed", "skipped", { startedAgo: 100 * MIN, completedAgo: 100 * MIN }),
     ],
     nodeId: "PR_kwMock145",

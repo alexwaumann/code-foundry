@@ -130,9 +130,11 @@ describe("Overview", () => {
     // The cards: every blocker, in order, then what passed.
     expect(screen.getAllByTestId("pr-ready-row").map((r) => r.dataset.row)).toEqual(["draft", "checks", "review", "conversations", "mergeable"]);
     expect(within(byTestId("pr-ready-passed")).getAllByTestId("pr-ready-row").map((r) => r.dataset.row)).toEqual(["mergeable"]);
-    expect(texts("pr-ready-title")[1]).toBe("2 checks failing · 2 running · 2 passed · 1 skipped");
-    // The checks card lists the failing ones.
-    expect(texts("pr-check")).toEqual([expect.stringContaining("test (macos-15)") as string, expect.stringContaining("lint") as string]);
+    expect(texts("pr-ready-title")[1]).toBe("2 checks failing · 2 pending · 2 passed · 1 skipped");
+    // The folded card keeps the running and queued checks below the failures.
+    const folded = ["test (macos-15)", "lint", "e2e (webkit)", "e2e (chromium)"].map((name) => expect.stringContaining(name) as string);
+    expect(texts("pr-check")).toEqual(folded);
+    expect(texts("pr-check-meta").slice(2)).toEqual([expect.stringMatching(/^10m/) as string, "queued"]);
     // The issue rows carry pr.task's kind for the thread buttons.
     expect(screen.getAllByTestId("pr-ready-row").map((r) => r.dataset.task ?? "")).toEqual(["", "checks", "review", "conversations", ""]);
 
@@ -149,19 +151,17 @@ describe("Overview", () => {
     // The checks card unfolds every check, failed first, with its tone.
     expect(byTestId("pr-ready-checks-toggle").textContent).toBe("All 7 checks");
     fireEvent.click(byTestId("pr-ready-checks-toggle"));
-    expect(byTestId("pr-ready-checks-toggle").textContent).toBe("Failing only");
+    expect(byTestId("pr-ready-checks-toggle").textContent).toBe("Show less");
     const checks = screen.getAllByTestId("pr-check");
     expect(checks).toHaveLength(7);
     expect(checks[0]?.textContent).toContain("test (macos-15)");
-    expect(checks.slice(0, 2).map((c) => c.dataset.tone)).toEqual(["failure", "failure"]);
-    expect(checks.find((c) => c.textContent.includes("e2e (chromium)"))?.dataset.tone).toBe("pending");
-    expect(checks.find((c) => c.textContent.includes("release-notes"))?.dataset.tone).toBe("skipped");
+    expect(checks.map((c) => c.dataset.tone)).toEqual(["failure", "failure", "pending", "pending", "success", "success", "skipped"]);
     // A check opens its log.
     fireEvent.click(checks[0] as HTMLElement);
     await settle();
     expect(urlsOpened().at(-1)).toBe("https://github.com/alexwaumann/code-foundry/actions/runs/1/job/11");
     fireEvent.click(byTestId("pr-ready-checks-toggle"));
-    expect(screen.getAllByTestId("pr-check")).toHaveLength(2);
+    expect(texts("pr-check")).toEqual(folded);
 
     // Comments: newest first; threads grouped with their location and badges.
     expect(byTestId("pr-comments").textContent).toContain("Comments(9)");
@@ -1015,6 +1015,14 @@ describe("the header's status and the Overview's cards", () => {
     expect(queryTestId("pr-check")).toBeNull();
   });
 
+  it("a truncated list still expands to explain the missing checks when all fetched rows are visible", async () => {
+    world.update(163, (d) => ({ ...d, checksTruncated: true, checks: d.checks.filter((c) => c.status !== "completed") }));
+    renderPrPanel();
+    await openPr(163);
+    fireEvent.click(byTestId("pr-ready-checks-toggle"));
+    expect(within(byTestId("pr-readiness")).getByTestId("pr-truncated").textContent).toContain("Not every check could be listed");
+  });
+
   it("#163: the running checks' card leads with the turning working circle and lists them, each with its dot, queued or ticking, and All N checks unfolds the rest", async () => {
     renderPrPanel();
     await openPr(163);
@@ -1417,6 +1425,22 @@ describe("a stale copy refreshing behind the panel", () => {
     });
     await settle(3);
   };
+
+  it("the first failure leaves the other running and queued checks visible", async () => {
+    world.update(163, (d) => ({ ...d, checks: d.checks.filter((c) => c.status !== "completed") }));
+    renderPrPanel();
+    await openPr(163);
+    const tones = () => screen.getAllByTestId("pr-check").map((c) => c.dataset.tone);
+    expect(tones()).toEqual(["pending", "pending", "pending"]);
+    world.update(163, (d) => ({
+      ...d,
+      checks: d.checks.map((c, i) => (i === 0 ? { ...c, status: "completed", conclusion: "failure", completedAtMs: Date.now() } : c)),
+    }));
+    await landed(163);
+    expect(tones()).toEqual(["failure", "pending", "pending"]);
+    expect(byTestId("pr-task-checks")).toBeTruthy();
+    expect(queryTestId("pr-ready-checks-toggle")).toBeNull();
+  });
 
   it("says nothing on a normal open, says Updating… only once it runs long, and goes when the fetch lands", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

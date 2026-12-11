@@ -157,12 +157,12 @@ describe("seeded from the dashboard's row", () => {
     await openPr(145);
     expect(state()).toBe("draft");
     expect(rows()[0]).toBe("draft");
-    expect(texts("pr-ready-title")[1]).toBe("2 checks failing · 2 running · 2 passed · 1 skipped");
+    expect(texts("pr-ready-title")[1]).toBe("2 checks failing · 2 pending · 2 passed · 1 skipped");
     expectNoActions();
     await land(145);
     expect(byTestId("pr-ready-for-review")).toBeTruthy();
-    // The names the rollup could not give: the failing ones, on the checks card.
-    expect(screen.getAllByTestId("pr-check").map((c) => c.dataset.tone)).toEqual(["failure", "failure"]);
+    // The detail fills in both sets of names from the rollup.
+    expect(screen.getAllByTestId("pr-check").map((c) => c.dataset.tone)).toEqual(["failure", "failure", "pending", "pending"]);
   });
 
   it("merged: settled, so the headline shows; Revert and the commit wait for the detail", async () => {
