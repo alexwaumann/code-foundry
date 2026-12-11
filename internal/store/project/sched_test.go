@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -211,21 +212,28 @@ func TestDebouncerCancel(t *testing.T) {
 	}
 }
 
+// On synctest's clock: the window and the waits are exact. On the real clock the timer's
+// goroutine could still be waiting to run 80ms later on a loaded machine ("fired 0 times",
+// a sweep on main, 2026-12-11).
 func TestDebouncerCoalesces(t *testing.T) {
-	var fired atomic.Int32
-	d := newDebouncer(30*time.Millisecond, func(jobKey) { fired.Add(1) })
-	k := jobKey{kind: jobStatus, path: "x"}
-	for range 50 {
+	synctest.Test(t, func(t *testing.T) {
+		var fired atomic.Int32
+		d := newDebouncer(30*time.Millisecond, func(jobKey) { fired.Add(1) })
+		k := jobKey{kind: jobStatus, path: "x"}
+		for range 50 {
+			d.trigger(k)
+		}
+		time.Sleep(80 * time.Millisecond)
+		synctest.Wait() // the timer's function has run
+		if n := fired.Load(); n != 1 {
+			t.Fatalf("fired %d times, want 1", n)
+		}
 		d.trigger(k)
-	}
-	time.Sleep(80 * time.Millisecond)
-	if n := fired.Load(); n != 1 {
-		t.Fatalf("fired %d times, want 1", n)
-	}
-	d.trigger(k)
-	d.close()
-	time.Sleep(60 * time.Millisecond)
-	if n := fired.Load(); n != 1 {
-		t.Fatalf("fired after close: %d", n)
-	}
+		d.close()
+		time.Sleep(60 * time.Millisecond)
+		synctest.Wait()
+		if n := fired.Load(); n != 1 {
+			t.Fatalf("fired after close: %d", n)
+		}
+	})
 }
