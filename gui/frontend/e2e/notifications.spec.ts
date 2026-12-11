@@ -57,7 +57,7 @@ test("the list opens under the bell inside the window, holds the keyboard, and E
   await expect(bell).toBeFocused();
 });
 
-test("an arrival toasts over the app; its button runs the action, and closing it leaves the notification", async ({ page }) => {
+test("an arrival toasts over the app; its button runs the action, and its × dismisses the notification", async ({ page }) => {
   await openApp(page);
   await post(`title=${enc("CF-213 assigned to you")}&body=${enc("Sidebar count is wrong after archive")}&source=acme-data&action=${enc("Start a thread|start|Look into CF-213")}&action=${enc("Open ticket|open|https://example.com/t")}`);
   const toast = page.locator("[data-sonner-toast]").filter({ has: page.locator("[data-title]", { hasText: "CF-213 assigned to you" }) });
@@ -70,9 +70,19 @@ test("an arrival toasts over the app; its button runs the action, and closing it
 
   await post(`title=${enc("Rotate the key")}&action=${enc("Open task|open|https://example.com/k")}`);
   const second = page.locator("[data-sonner-toast]").filter({ has: page.locator("[data-title]", { hasText: "Rotate the key" }) });
-  await second.locator("[data-close-button]").click();
+  await second.getByTestId("notification-dismiss").click();
   await expect(second).toBeHidden();
-  expect((await notifications()).notifications.find((n) => n.title === "Rotate the key")?.status).toBe("shown");
+  await expect.poll(async () => (await notifications()).notifications.find((n) => n.title === "Rotate the key")?.status).toBe("dismissed");
+});
+
+test("a toast's snooze menu opens over the Toaster's layer, where a preset can be pressed", async ({ page }) => {
+  await openApp(page);
+  await post(`title=${enc("Renew the cert")}`);
+  const third = page.locator("[data-sonner-toast]").filter({ has: page.locator("[data-title]", { hasText: "Renew the cert" }) });
+  await third.getByTestId("notification-snooze").click();
+  await page.getByTestId("notification-snooze-preset").first().click();
+  await expect(third).toBeHidden();
+  await expect.poll(async () => (await notifications()).notifications.find((n) => n.title === "Renew the cert")?.status).toBe("snoozed");
 });
 
 test("a card's thread link moves the window to the thread in its own space", async ({ page }) => {

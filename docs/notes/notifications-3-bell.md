@@ -63,9 +63,11 @@ toast, and the dock badge and bounce for time-sensitive notifications. No daemon
   (sonner draws an element given as the action as it is): the first in the strong style, the
   rest quiet, each running its onClick then closing the toast. Still the one toast function;
   the guard is unchanged.
-- **Toast life.** A normal arrival stays 8 s (twice the default: it has buttons to reach;
-  sonner pauses on hover), a time-sensitive one until closed. Both have the ×: closing a toast
-  never dismisses the notification. A toast whose notification left the bell (acted on,
+- **Toast life.** Every arrival stays 5 s (sonner pauses on hover), a time-sensitive one
+  too; left alone, the notification stays in the bell. The toast has the card's own Snooze and
+  Dismiss in place of a close button, without tooltips: its × dismisses the notification, as
+  the card's does, and nothing on the toast only closes it. The toast is held up while its
+  snooze menu is open. A toast whose notification left the bell (acted on,
   dismissed, withdrawn, snoozed) is taken down, so no button acts on one that is gone.
 - **The cap.** Within a burst (arrivals less than 2 s apart) the first two arrivals toast one
   by one and the rest count into one "N more notifications" toast (info, its count updated in

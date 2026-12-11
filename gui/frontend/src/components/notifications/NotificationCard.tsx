@@ -1,15 +1,13 @@
-import { useState } from "react";
-import { AlarmClock, InfoIcon, MessageSquare, OctagonXIcon, TriangleAlertIcon, XIcon, type LucideIcon } from "lucide-react";
+import { InfoIcon, MessageSquare, OctagonXIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
 import type { NotificationLevelView, NotificationView } from "@/api/notifications";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tip } from "@/components/ui/tooltip";
+import { NotificationCorner } from "./NotificationCorner";
 import { useNowSelect } from "@/lib/clock";
 import { formatAge } from "@/lib/duration";
 import { sourceLabel } from "@/lib/notifications";
-import { snoozePresets } from "@/lib/snooze";
 import { cn } from "@/lib/utils";
-import { actOnNotification, dismissNotification, goToNotificationThread, snoozeNotification } from "@/stores/notificationActions";
+import { actOnNotification, goToNotificationThread } from "@/stores/notificationActions";
 import { useNotification } from "@/stores/notifications";
 import { usePlugin } from "@/stores/plugins";
 import { useThreadsStore } from "@/stores/threads";
@@ -20,64 +18,6 @@ const LEVEL: Record<NotificationLevelView, { icon: LucideIcon; tone: string; wor
   warning: { icon: TriangleAlertIcon, tone: "text-cf-warning-text", word: "Warning" },
   error: { icon: OctagonXIcon, tone: "text-cf-error-text", word: "Error" },
 };
-
-const CORNER = "size-5 text-cf-text-muted hover:text-cf-text aria-expanded:text-cf-text";
-
-/**
- * The card's snooze presets (lib/snooze.ts snoozePresets, the thread snooze's own four, each
- * with its time), computed when the menu opens. A notification has no "Save for later" (it
- * needs a time to come back) and no date dialog: those are the thread's.
- */
-function SnoozeItems({ id }: { id: string }) {
-  const [now] = useState(() => Date.now());
-  return snoozePresets(now).map((p) => (
-    <DropdownMenuItem
-      key={p.id}
-      data-testid="notification-snooze-preset"
-      data-preset={p.id}
-      onSelect={() => {
-        void snoozeNotification(id, p.untilMs);
-      }}
-    >
-      {p.label}
-      <span className="ml-auto pl-6 text-caption tabular-nums">{p.hint}</span>
-    </DropdownMenuItem>
-  ));
-}
-
-/** The host's corner buttons: Snooze (its presets) and Dismiss. Never a plugin's. */
-function CornerButtons({ id, onMenuOpenChange }: { id: string; onMenuOpenChange?: (open: boolean) => void }) {
-  return (
-    <span className="ml-1 flex shrink-0 items-center gap-0.5">
-      <DropdownMenu modal={false} onOpenChange={onMenuOpenChange}>
-        <Tip label="Snooze">
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-xs" className={CORNER} aria-label="Snooze" data-testid="notification-snooze">
-              <AlarmClock className="size-3.5" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-        </Tip>
-        <DropdownMenuContent align="end" data-testid="notification-snooze-menu">
-          <SnoozeItems id={id} />
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Tip label="Dismiss">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className={CORNER}
-          aria-label="Dismiss"
-          data-testid="notification-dismiss"
-          onClick={() => {
-            void dismissNotification(id);
-          }}
-        >
-          <XIcon className="size-3.5" aria-hidden />
-        </Button>
-      </Tip>
-    </span>
-  );
-}
 
 /** "4m", "2h", "3d" since it arrived; "now" under a minute. */
 function Age({ at }: { at: number | null }) {
@@ -147,7 +87,7 @@ export function NotificationCard({ notification: n, className, hideThread = fals
           {sourceLabel(n.source, plugin?.displayName)}
         </span>
         <Age at={n.arrivedAtMs} />
-        <CornerButtons id={n.id} onMenuOpenChange={onMenuOpenChange} />
+        <NotificationCorner id={n.id} onMenuOpenChange={onMenuOpenChange} />
       </div>
       <div className="mt-0.5 text-body font-medium [overflow-wrap:anywhere]" data-testid="notification-title">
         {n.title}
