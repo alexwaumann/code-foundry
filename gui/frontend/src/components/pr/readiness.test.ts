@@ -447,6 +447,28 @@ describe("readiness rows in detail", () => {
     expect(rowOf(d, "review-request")).toMatchObject({ lines: [{ kind: "text", text: "kim asked for your review" }], task: "review-request", blocking: true });
   });
 
+  it("your review and the head moved since, no new request: a calm Changed since your review row with the review-request task", () => {
+    const mine = (o: Partial<PullRequestReviewerView> = {}) => reviewer(VIEWER, { state: "approved", submittedAtMs: NOW - 2 * HOUR, stale: true, ...o });
+    const d = (r: PullRequestReviewerView, author = "kim") => detail({ pr: { author }, d: { reviewers: [r] } });
+    const row = rowOf(d(mine()), "review-stale");
+    expect(row).toMatchObject({ title: "Changed since your review", tone: "info", icon: "eye", task: "review-request", blocking: false, lines: [{ kind: "text", text: "You approved 2h ago" }] });
+    expect(readinessCards(readiness(d(mine()), VIEWER, true, NOW).rows, "open").issues.map((r) => r.id)).toEqual(["review-stale"]);
+    // It never says "Waiting on your review": nothing was asked.
+    expect(readiness(d(mine()), VIEWER, true, NOW).headline.title).toBe("Ready to merge");
+    expect(rowOf(d(mine({ state: "changes_requested" })), "review-stale")?.lines.map(lineText)).toEqual(["You requested changes 2h ago"]);
+    expect(rowOf(d(mine({ state: "commented", submittedAtMs: null })), "review-stale")?.lines.map(lineText)).toEqual(["You commented"]);
+    expect(rowOf(d(mine({ state: "dismissed" })), "review-stale")?.lines.map(lineText)).toEqual(["Your review was dismissed 2h ago"]);
+    // Not stale, re-requested (the requested row says it), never reviewed, a pending draft review, or the viewer's own pull request: no row.
+    expect(rowOf(d(mine({ stale: false })), "review-stale")).toBeUndefined();
+    expect(rowOf(d(mine({ requested: true })), "review-stale")).toBeUndefined();
+    expect(rowOf(d(mine({ requested: true })), "review-request")).toBeDefined();
+    expect(rowOf(d(mine({ state: "" })), "review-stale")).toBeUndefined();
+    expect(rowOf(d(mine({ state: "pending" })), "review-stale")).toBeUndefined();
+    expect(rowOf(d(mine(), VIEWER), "review-stale")).toBeUndefined();
+    // A team's stale review is not the viewer's.
+    expect(rowOf(d(reviewer("acme/me", { state: "approved", stale: true })), "review-stale")).toBeUndefined();
+  });
+
   it("unresolved conversations: file:line each, outdated flagged, resolved left out", () => {
     const d = detail({ d: { reviewThreads: [thread("internal/a/actor.go", 142), thread("b/resize.go", 37, { isOutdated: true }), thread("c.go", 0), thread("d.go", 4, { isResolved: true })], reviewThreadsTruncated: true } });
     const r = rowOf(d, "conversations");

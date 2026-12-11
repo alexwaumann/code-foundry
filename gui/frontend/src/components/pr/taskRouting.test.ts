@@ -5,7 +5,7 @@ import { buttonLabel, isProjectRepo, linksPullRequest, menuHint, menuLabel, prTa
 const REF = { slug: "alexwaumann/code-foundry", number: 145 };
 
 function thread(id: string, o: { name?: string; links?: boolean; activity?: number; archived?: boolean; user?: boolean } = {}): TaskThread {
-  return { id, name: o.name ?? `Thread ${id}`, archived: o.archived ?? false, activity: o.activity ?? 0, links: o.links ?? false, user: o.user ?? true };
+  return { id, name: o.name ?? `Thread ${id}`, archived: o.archived ?? false, activity: o.activity ?? 0, links: o.links ?? false, user: o.user ?? true, role: "none", reviewHeadSha: "", reviewedAt: 0 };
 }
 
 const linked = (id: string, o: Parameters<typeof thread>[1] = {}) => thread(id, { links: true, ...o });

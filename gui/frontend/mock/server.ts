@@ -1463,8 +1463,17 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     case "POST /__mock/link-pr":
       // thread=s-1&slug=owner/name&number=12: a pr-link record; the thread is republished if the URL is new.
       // up=1 copies it up the creator chain (child copies with via, as the daemon).
+      // review=<sha> instead links it as the thread's review of that head, handed now (pr.task
+      // review-request's link): a recorded head rewound to an older commit puts the PR page's
+      // review row in "Changed since".
       try {
         const id = q.get("thread") ?? "";
+        const review = q.get("review");
+        if (review !== null) {
+          const r = world.linkPullRequestByHand(id, `${q.get("slug") ?? ""}#${q.get("number") ?? ""}`, { headSha: review });
+          json(res, 200, { added: r.linked, ...threadSummary(id) });
+          break;
+        }
         const added = world.linkPullRequest(id, q.get("slug") ?? "", Number(q.get("number") ?? ""), Number(q.get("ago") ?? "0"), q.get("up") === "1");
         json(res, 200, { added, ...threadSummary(id) });
       } catch (err) {

@@ -306,6 +306,15 @@ export class PrDetailWorld {
       d.viewerPermission = "write";
       this.details.set(key(CF, 139), d);
     }
+    // gp#14: a teammate's pull request the viewer requested changes on, pushed to since and
+    // not re-requested (the dashboard's Re-review · new commits): "Changed since your review".
+    const GP_SLUG = "alexwaumann/ghostty-playground";
+    const subpixel = h.findPr(GP_SLUG, 14);
+    if (subpixel) {
+      const d = this.fromSummary(subpixel);
+      d.reviewers = [{ login: h.viewer, state: PullRequestReviewState.CHANGES_REQUESTED, submittedAt: this.at(DAY), stale: true, avatarUrl: avatar(h.viewer) }];
+      this.details.set(key(GP_SLUG, 14), d);
+    }
     for (const d of this.states()) this.details.set(key(CF, d.pullRequest?.number ?? 0), d);
     for (const d of this.details.values()) d.defaultBranch = "main";
     for (const [k, d] of this.details) d.autoMergeAllowed = autoMergeAllowed(k.split("#")[0] ?? "");

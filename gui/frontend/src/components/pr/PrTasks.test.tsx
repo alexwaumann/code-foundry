@@ -9,7 +9,7 @@ vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
-const { seedPrWorld, SLUG } = await import("@/test/prWorld");
+const { seedPrWorld, SLUG, VIEWER } = await import("@/test/prWorld");
 const { openPr, pick, press, renderPrPanel, resetPrStores, settle, toastTexts } = await import("@/test/prPanelHarness");
 const { addThreads, seedWorld, thread } = await import("@/test/projectsWorld");
 const { useProjectsStore } = await import("@/stores/projects");
@@ -58,6 +58,18 @@ function link(id: string, numbers: number[], slug = SLUG): void {
       const t = s.byId[id];
       if (!t) throw new Error(`no ${id}`);
       return { byId: { ...s.byId, [id]: { ...t, linkedPullRequests: numbers.map((number) => ({ slug, number, url: `https://github.com/${slug}/pull/${String(number)}`, linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null })) } } };
+    });
+  });
+}
+
+/** Links thread id to #n as its review of head `sha` handed at `at` (what pr.task review-request leaves). */
+function linkReview(id: string, n: number, sha: string, at: number): void {
+  act(() => {
+    useThreadsStore.setState((s) => {
+      const t = s.byId[id];
+      if (!t) throw new Error(`no ${id}`);
+      const row = { slug: SLUG, number: n, url: `https://github.com/${SLUG}/pull/${String(n)}`, linkedAt: at, role: "review" as const, reviewHeadSha: sha, reviewedAt: at };
+      return { byId: { ...s.byId, [id]: { ...t, linkedPullRequests: [...t.linkedPullRequests.filter((l) => l.number !== n), row] } } };
     });
   });
 }
@@ -260,5 +272,135 @@ describe("running pr.task", () => {
     await expectToast("comes from a fork");
     expect(toastTexts().join(" ")).toContain("Hand Pull Request Task to Thread failed");
     expect(byTestId("pr-task-conflicts").getAttribute("aria-disabled")).toBeNull();
+  });
+});
+
+describe("the review rows' routing", () => {
+  const HEAD = "a1b2c3d".padEnd(40, "0");
+  const OLD = "9f8e7d6".padEnd(40, "0");
+  const lineOf = (id: string) => within(screen.getAllByTestId("pr-ready-row").find((r) => r.dataset.row === id) as HTMLElement).getByTestId("pr-ready-lines").textContent;
+  const reviewTargets = () => targets(openTargets("review-request"));
+  const escape = () => {
+    act(() => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    });
+  };
+
+  beforeEach(() => {
+    world.update(139, (d) => ({ ...d, pullRequest: { ...d.pullRequest, headSha: HEAD } }));
+  });
+
+  it("a: no review thread: Review in new thread, even from a thread that links it; the menu lists New thread, then the linking threads", async () => {
+    await fromThread("s-1");
+    link("s-1", [139]);
+    link("s-3", [139]);
+    renderPrPanel();
+    await openPr(139);
+    expect(buttons()).toEqual({ "review-request": "Review in new thread" });
+    expect(lineOf("review-request")).toBe("teammate-kim asked for your review");
+    const menu = openTargets("review-request");
+    expect(within(menu).getByText("Review it (read-only, nothing is submitted)")).toBeTruthy();
+    expect(targets(menu)).toEqual([
+      { text: "New thread", default: true },
+      { text: "Refactor sidebar tree", default: false },
+      { text: "Fix resize race", default: false },
+    ]);
+    await pick(within(menu).getAllByTestId("pr-task-target")[2] as HTMLElement);
+    // Then the default (last: a new thread's focus moves the selection off this tab).
+    fireEvent.click(byTestId("pr-task-review-request"));
+    await settle();
+    expect(tasks()).toEqual([
+      { "repo-slug": SLUG, number: "139", kind: "review-request", thread: "s-3" },
+      { "repo-slug": SLUG, number: "139", kind: "review-request" },
+    ]);
+  });
+
+  it("b: a review of an older head: Re-review in same thread sends there; the line names it and the head it reviewed; plain links are not listed", async () => {
+    await fromThread("s-1");
+    link("s-1", [139]);
+    linkReview("s-3", 139, OLD, Date.now() - 60_000);
+    renderPrPanel();
+    await openPr(139);
+    expect(buttons()).toEqual({ "review-request": "Re-review in same thread" });
+    expect(lineOf("review-request")).toBe("Changed since Fix resize race reviewed 9f8e7d6");
+    const menu = openTargets("review-request");
+    expect(within(menu).getByText("Review what changed (read-only, nothing is submitted)")).toBeTruthy();
+    expect(targets(menu)).toEqual([
+      { text: "Fix resize race", default: true },
+      { text: "New thread", default: false },
+    ]);
+    escape();
+    fireEvent.click(byTestId("pr-task-review-request"));
+    await settle();
+    await pick(within(openTargets("review-request")).getAllByTestId("pr-task-target")[1] as HTMLElement);
+    expect(tasks()).toEqual([
+      { "repo-slug": SLUG, number: "139", kind: "review-request", thread: "s-3" },
+      { "repo-slug": SLUG, number: "139", kind: "review-request" },
+    ]);
+  });
+
+  it("b: the recorded head unknown: reviewed an earlier version", async () => {
+    await fromThread("s-1");
+    linkReview("s-3", 139, "", Date.now());
+    renderPrPanel();
+    await openPr(139);
+    expect(lineOf("review-request")).toBe("Fix resize race reviewed an earlier version");
+  });
+
+  it("c: a review on this head: Open thread opens it and sends nothing; is reviewing with the running mark while it works; New thread still starts one", async () => {
+    await fromThread("s-1");
+    linkReview("s-3", 139, HEAD, Date.now());
+    renderPrPanel();
+    await openPr(139);
+    expect(buttons()).toEqual({ "review-request": "Open thread" });
+    expect(lineOf("review-request")).toBe("Fix resize race reviewed a1b2c3d");
+    expect(screen.queryByTestId("pr-review-thread-running")).toBeNull();
+    act(() => {
+      useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-3": { ...(s.byId["s-3"] as NonNullable<(typeof s.byId)[string]>), state: "connected", status: "busy" } } }));
+    });
+    expect(lineOf("review-request")).toBe("Fix resize race is reviewing a1b2c3d");
+    expect(screen.queryByTestId("pr-review-thread-running")).not.toBeNull();
+    expect(reviewTargets()).toEqual([
+      { text: "Open thread", default: true },
+      { text: "New thread", default: false },
+    ]);
+    escape();
+    fireEvent.click(byTestId("pr-task-review-request"));
+    await settle();
+    expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-3" });
+    expect(tasks()).toEqual([]);
+    await pick(within(openTargets("review-request")).getAllByTestId("pr-task-target")[1] as HTMLElement);
+    expect(tasks()).toEqual([{ "repo-slug": SLUG, number: "139", kind: "review-request" }]);
+  });
+
+  it("the thread's name in the line opens it", async () => {
+    await fromThread("s-1");
+    linkReview("s-3", 139, OLD, Date.now());
+    renderPrPanel();
+    await openPr(139);
+    fireEvent.click(byTestId("pr-review-thread-link"));
+    await settle();
+    expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-3" });
+  });
+
+  it("your review with the head moved since and no new request: Changed since your review, routed the same way", async () => {
+    world.update(139, (d) => ({ ...d, reviewers: [{ login: VIEWER, isTeam: false, isBot: false, avatarUrl: "", state: "approved", submittedAtMs: Date.now() - 2 * 3_600_000, requested: false, stale: true }] }));
+    await fromThread("s-1");
+    renderPrPanel();
+    await openPr(139);
+    expect(screen.getAllByTestId("pr-ready-row").find((r) => r.dataset.row === "review-stale")?.textContent).toContain("Changed since your review");
+    expect(lineOf("review-stale")).toBe("You approved 2h ago");
+    expect(buttons()).toEqual({ "review-request": "Review in new thread" });
+    fireEvent.click(byTestId("pr-task-review-request"));
+    await settle();
+    expect(tasks()).toEqual([{ "repo-slug": SLUG, number: "139", kind: "review-request" }]);
+    linkReview("s-3", 139, OLD, Date.now());
+    expect(buttons()).toEqual({ "review-request": "Re-review in same thread" });
+    expect(lineOf("review-stale")).toBe("Changed since Fix resize race reviewed 9f8e7d6");
+    // The thread working on something else: no running mark while the review is of an older head.
+    act(() => {
+      useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-3": { ...(s.byId["s-3"] as NonNullable<(typeof s.byId)[string]>), state: "connected", status: "busy" } } }));
+    });
+    expect(screen.queryByTestId("pr-review-thread-running")).toBeNull();
   });
 });
