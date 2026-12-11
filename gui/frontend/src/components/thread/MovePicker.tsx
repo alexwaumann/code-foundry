@@ -54,7 +54,7 @@ function WorkspaceItem({ id, onPick }: { id: string; onPick: (t: MoveTarget) => 
   );
 }
 
-/** A project's row: its badge (as in cmd+N's picker), its name, and "No git" on the right for a plain folder. */
+/** A project's row: its badge, its name, and "No git" on the right for a plain folder. */
 function ProjectItem({ id, onPick }: { id: string; onPick: (t: MoveTarget) => void }) {
   const name = useProjectsStore((s) => s.byId[id]?.name ?? id);
   const path = useProjectsStore((s) => s.byId[id]?.path ?? "");

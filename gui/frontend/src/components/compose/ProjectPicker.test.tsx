@@ -59,6 +59,7 @@ describe("ProjectPicker", () => {
     expect(document.querySelector("[cmdk-group-heading]")).toBeNull();
     expect(document.querySelector("[cmdk-separator]")).toBeNull();
     const rows = Array.from(screen.getByTestId("picker-rows").querySelectorAll("[cmdk-item]"));
+    expect(screen.getByTestId("picker-rows").querySelector("svg")).toBeNull();
     expect(rows.map(shortcutOf)).toEqual(["⌘1", "⌘2", "⌘3", "⌘4"]);
     expect(screen.getByTestId("picker-no-project").textContent).toBe("No project~⌘1");
   });
@@ -187,12 +188,11 @@ describe("ProjectPicker over the mock's projects (compose.spec.ts)", () => {
     useWorkspacesStore.setState({ byId: { "w-1": { id: "w-1", name: "login", branch: "", members: [{ projectId: "repo-cf", worktreePath: "" }, { projectId: "repo-gp", worktreePath: "" }], createdAtMs: null } }, order: ["w-1"], loaded: true });
   });
 
-  it("each project's initials and where it lives: its GitHub slug, a remote, Local only or No git; the hints", () => {
+  it("shows each project by name with its source, path and shortcut", () => {
     render(<ProjectPicker close={() => undefined} />);
     const projects = Array.from(document.querySelectorAll<HTMLElement>("[data-project]"));
     expect(projects).toHaveLength(5);
-    expect(projects[0]?.textContent).toContain("CF");
-    expect(projects[0]?.textContent).toContain("code-foundry");
+    expect(projects[0]?.textContent).toMatch(/^code-foundry/);
     expect(screen.getAllByTestId("project-source").map((s) => s.textContent)).toEqual([
       "alexwaumann/code-foundry · ~/src/code-foundry",
       "origin · ~/dotfiles",

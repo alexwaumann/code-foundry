@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New thread · Project icon sketches</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: var(--foreground, light-dark(#202327, #e6edf3));
+    --quiet: var(--muted-foreground, light-dark(#60646a, #9da6b2));
+    --line: var(--border, light-dark(#dedfe3, #383d44));
+    --wash: var(--secondary, light-dark(#f4f5f7, #20252c));
+    --focus: var(--ring, light-dark(#0969da, #4493f8));
+    --curve: var(--radius, 12px);
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; color: var(--ink); font: 14px/1.45 var(--font-sans, -apple-system, system-ui, sans-serif); -webkit-font-smoothing: antialiased }
+  main { max-width: 820px; margin: auto }
+  button, input, select, textarea { appearance: none; font: inherit; color: inherit; background: none; border: none; margin: 0; padding: 0 }
+  button, select { cursor: pointer }
+  button, .inline { display: inline-flex; align-items: center; justify-content: center; gap: 6px }
+  button { border-radius: 6px; white-space: nowrap }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+  svg { display: block; flex: none }
+  [hidden] { display: none !important }
+  h1, h2, p { margin: 0 }
+  h1, h2 { font-size: 22px; line-height: 28px; letter-spacing: -.025em; font-weight: 600 }
+  .subtle { color: var(--sub) }
+  .clip { min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
+  .grow { flex: 1; min-width: 0 }
+  .page-tools, .caption { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+  .page-tools { margin-bottom: 10px }
+  .views { display: inline-flex; align-items: center; padding: 2px; border: 1px solid var(--line); border-radius: 8px }
+  .views button { height: 25px; padding: 0 10px; font-size: 13px; line-height: 18px; color: var(--quiet); font-weight: 500 }
+  .views button[aria-pressed=true] { color: var(--ink); background: var(--wash); box-shadow: 0 1px 2px #0001 }
+  .views button:hover { color: var(--ink) }
+  .heading { font-size: 15px; font-weight: 600; letter-spacing: -.015em }
+  .tool { font-weight: 500; border: 1px solid var(--line); padding: 0 10px; height: 29px; font-size: 12px }
+  .tool[aria-pressed=true], .tool:hover { background: var(--wash) }
+  #theme { width: 29px; padding: 0 }
+  .caption { margin: 23px 0 10px }
+  .hint { font-size: 12px; color: var(--quiet) }
+  .key { font: 500 12px/1 var(--font-mono, ui-monospace, monospace); color: var(--quiet) }
+
+  /* The app's GitHub Dark and Light themes, independent of the surrounding sketch. */
+  .app, .examples {
+    --paper: #0d1117; --lift: #14181e; --well: #1b1f25; --text: #e6edf3;
+    --sub: #989ea5; --second: #bec5cb; --edge: #25292f; --strong: #34393f;
+    --hover: #252a31; --blue: #79c0ff; --focus: #4493f8; --err: #ffa198;
+    --forest: .38; --saturation: 1; --tint: 75%; --chroma: .08;
+    font: 13px/18px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    color: var(--text); background-color: var(--paper); color-scheme: dark;
+  }
+  [data-theme=light] :is(.app,.examples) {
+    --paper: #fff; --lift: #fff; --well: #f5f5f5; --text: #1f2328;
+    --sub: #5e6166; --second: #3d4146; --edge: #e9e9ea; --strong: #dbdcdd;
+    --hover: #edeeee; --blue: #0060cd; --focus: #0969da; --err: #cf222e;
+    --forest: .22; --saturation: .85; --tint: 40%; --chroma: .09;
+    color-scheme: light;
+  }
+  .app { border: 1px solid var(--edge); border-radius: var(--curve); padding: 16px }
+  .scene { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0,1fr); align-items: center; min-height: 356px }
+  .scenery { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none }
+  .scenery img {
+    width: 100%; height: 100%; object-fit: cover; object-position: center 40%; opacity: var(--forest);
+    filter: saturate(var(--saturation));
+    mask-image: radial-gradient(55% 49% at 50% 50%, black 0%, #0009 40%, transparent 100%);
+  }
+  .compose { width: min(100%, 576px); margin: auto; min-width: 0 }
+  .compose h1 { text-align: center; margin: 0 0 14px }
+  #place { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 0 24px }
+  .trigger { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; flex: none; min-height: 32px; max-width: 100%; padding: 0 8px 0 10px; background: var(--paper); border: 1px solid var(--strong); font-size: 14px; font-weight: 500 }
+  .trigger:has(.mark) { padding-left: 6px }
+  .trigger > svg:last-child { color: var(--sub) }
+  .app button:hover, .trigger[aria-expanded=true], .select-wrap:hover { background: var(--hover) }
+  .recent, .pick, .one-row { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap }
+  .recent { gap: 5px; min-width: 0; max-width: 100%; color: var(--sub) }
+  .pick { color: var(--text); min-height: 24px; padding: 0 5px; border-radius: 5px; gap: 5px }
+  .recent.plain { gap: 4px }
+  .recent.plain .lead { margin-right: 3px }
+  .recent.plain .pick { font-weight: 500; padding-inline: 6px }
+  .plain .pick:hover { text-decoration: underline; text-underline-offset: 3px }
+  .between { color: var(--sub) }
+  .one-row { gap: 10px; max-width: 100% }
+  .one-row .recent { gap: 4px; color: var(--second) }
+  .one-row .trigger { font-size: 13px; min-height: 28px; background: color-mix(in srgb, var(--paper) 80%, transparent) }
+  .one-row .pick { padding: 0 6px }
+  .one-row .rule { height: 15px; width: 1px; background: color-mix(in srgb, var(--sub) 50%, transparent) }
+  .return { height: 24px; color: var(--sub); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--sub) 55%, transparent); text-underline-offset: 3px; padding: 0 6px }
+  .return:hover { color: var(--text) }
+  .mark { flex: none; display: inline-grid; place-items: center; vertical-align: middle; overflow: hidden; color: var(--sub) }
+  .github { color: var(--blue) }
+  .original, .initials, .picture { width: var(--size); height: var(--size); border-radius: 4px; line-height: 1 }
+  .original { font-size: 11px; font-weight: 600; letter-spacing: .05em; background: oklch(.55 .13 var(--hue)); color: white }
+  .original.system { background: var(--well); color: var(--sub) }
+  .initials {
+    font-size: calc(var(--size) * .58); font-weight: 600; letter-spacing: -.04em; border-radius: 3px;
+    color: oklch(var(--tint) var(--chroma) var(--hue)); background: color-mix(in srgb, currentColor 14%, var(--paper));
+  }
+  .picture { object-fit: cover; border-radius: 3px }
+  .prompt { border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 1px 3px #0001; background: color-mix(in srgb, var(--paper) 85%, transparent); backdrop-filter: blur(24px) }
+  textarea { display: block; padding: 13px 15px 4px; width: 100%; height: 63px; font-size: 15px; line-height: 22px; resize: none; outline: none !important }
+  textarea::placeholder { color: var(--sub); opacity: 1 }
+  .bar, .face, .placer, .branch { display: flex; align-items: center }
+  .bar { color: var(--sub); padding: 0 7px 7px; gap: 2px }
+  .attach { width: 28px; height: 28px; display: grid; place-items: center }
+  .face { gap: 5px; margin-left: auto; padding: 0 6px }
+  .face .divide { width: 1px; height: 12px; background: var(--strong); margin: 0 3px }
+  .face > :last-child { opacity: .7 }
+  .send { width: 32px; height: 32px; background: var(--well); display: grid; place-items: center; border-radius: 50% }
+  .placer, .branch { gap: 5px; font-weight: 500; height: 24px; margin: 8px 0 0 4px }
+  .placer { width: fit-content; margin: 0 0 8px; color: var(--sub) }
+  .branch { gap: 14px; color: var(--second) }
+  .branch .inline { gap: 4px }
+  /* The switcher stays over the prompt, including when previewing in a short frame. */
+  #switcher { position: absolute; z-index: 3; left: var(--anchor, 50%); transform: translateX(-50%); width: min(320px, 100% - 22px); border: 1px solid var(--strong); border-radius: 10px; background: var(--lift); box-shadow: 0 12px 36px #0003, 0 2px 6px #0001; overflow: hidden }
+  .find { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 44px; border-bottom: 1px solid var(--edge); color: var(--sub) }
+  #query { min-width: 0; width: 100%; height: 40px; outline: none; font-size: 15px; color: var(--text) }
+  #query::placeholder { color: var(--sub) }
+  #matches { padding: 4px; max-height: 152px; overflow-y: auto; overscroll-behavior: contain }
+  .palette #switcher { position: relative; width: min(576px, 100%); left: auto; top: auto !important; margin: auto; transform: none }
+  .palette #matches { max-height: 224px }
+  .palette .compose, .scene:not(.palette) .palette-foot { display: none }
+  .palette-foot > div { padding: 10px 12px; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--edge); color: var(--sub) }
+  .palette-foot strong { font-size: 14px; color: var(--text); font-weight: 500; white-space: nowrap }
+  .palette-foot .hints { padding: 6px 12px; font-size: 12px }
+  .palette-foot kbd { padding: 0 4px; font: inherit; line-height: 15px; border: 1px solid var(--edge); background: var(--well); border-radius: 4px }
+  .shortcut { font-size: 12px; letter-spacing: .08em; font-weight: 400; color: var(--sub); margin-left: auto }
+  @media (max-width: 420px) {
+    .views button { font-size: 12px; padding: 0 7px }
+    #compare svg, .hints .back, .palette-foot .add-detail { display: none }
+    .palette-foot .hints { gap: 6px }
+  }
+  @media (max-width: 320px) {
+    .page-tools .grow { display: none }
+    .views { margin-right: auto }
+    .fact .actions { grid-column: 1/-1 !important }
+  }
+  #matches button { gap: 10px; justify-content: flex-start; text-align: left; height: 54px; border-radius: 4px; padding: 8px; width: 100%; font-size: 14px; font-weight: 500 }
+  .scene:not(.palette) #matches button { height: 48px; padding-block: 5px }
+  #matches .original { border-radius: 6px }
+  #matches .active { background: var(--hover) }
+  .result { display: flex; flex-direction: column; min-width: 0; gap: 1px }
+  .result small { color: var(--sub); font-weight: 400; font-size: 13px; line-height: 18px }
+  .tick { margin-left: auto; color: var(--sub) }
+  .empty { padding: 20px; text-align: center; color: var(--sub) }
+
+  /* Every row shows the actual recent links at their normal size. */
+  .examples { border-radius: var(--curve); border: 1px solid var(--edge); padding: 5px; display: grid; gap: 2px }
+  .example { display: grid; grid-template-columns: 24px 122px minmax(0,1fr) 18px; gap: 10px; padding: 12px; align-items: center; text-align: left; min-height: 55px; border: 1px solid transparent; width: 100%; border-radius: 7px }
+  .example:hover { background: var(--well) }
+  .example[aria-pressed=true] { background: color-mix(in srgb, var(--focus) 9%, var(--paper)); border-color: color-mix(in srgb, var(--focus) 40%, var(--paper)) }
+  .letter { color: var(--sub); font: 500 12px/1 var(--font-mono, ui-monospace, monospace); text-align: center }
+  .chosen { color: var(--blue); visibility: hidden }
+  [aria-pressed=true] :is(.letter,.chosen) { color: var(--blue); visibility: visible }
+  .label { font-size: 14px; font-weight: 550 }
+  .sample { display: flex; justify-content: center; pointer-events: none }
+
+  .selection { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-top: 9px; font-size: 13px; line-height: 19px; min-height: 19px }
+  .selection span:first-child { font-weight: 600 }
+  #explain { color: var(--quiet) }
+
+  /* The icon control lives on the existing project page. */
+  .details { padding: 0 20px 20px }
+  .crumb { display: flex; align-items: center; gap: 8px; margin: 0 -20px 14px; height: 42px; padding: 0 20px; border-bottom: 1px solid var(--edge); color: var(--sub) }
+  .select-wrap { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 4px; border-radius: 5px; font-size: 15px; color: var(--text); font-weight: 600 }
+  .select-wrap select { position: absolute; inset: 0; width: 100%; opacity: 0 }
+  .select-wrap:focus-within { outline: 2px solid var(--focus) }
+  .facts { border: 1px solid var(--edge); margin-top: 8px; border-radius: 10px }
+  .fact { display: grid; grid-template-columns: minmax(85px, 22%) minmax(0, 1fr) auto; gap: 12px; padding: 5px 12px; min-height: 40px; align-items: center; color: var(--second) }
+  .fact + .fact { border-top: 1px solid var(--edge) }
+  .fact > span:first-child { color: var(--sub) }
+  .fact .identity { display: flex; align-items: center; min-width: 0; gap: 8px }
+  .actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap }
+  .action { height: 28px; font-weight: 500; padding: 0 9px }
+  .outline { border: 1px solid var(--strong); background: var(--paper) }
+  .primary { background: var(--focus); color: var(--paper) }
+  .app .primary:hover { background: color-mix(in srgb, var(--focus) 90%, var(--text)) }
+  .primary:disabled { cursor: default; opacity: .6 }
+  .editor { border-top: 1px solid var(--edge); display: flex; align-items: center; padding: 12px; gap: 12px }
+  .editor .grow { display: grid; gap: 4px; grid-template-columns: minmax(0,1fr) }
+  #preview { width: 54px; height: 54px; object-fit: cover; border-radius: 9px; background: var(--well) }
+  .facts.drag { border-color: var(--focus); background: var(--well) }
+  #error { color: var(--err); padding: 6px 12px }
+  .note { margin: 8px 0 0; color: var(--quiet); font-size: 12px }
+  .note button { color: var(--ink); text-decoration: underline; text-underline-offset: 3px }
+  @media (max-width: 600px) {
+    .example { grid-template-columns: 16px minmax(0, 1fr) 16px; column-gap: 8px; row-gap: 5px; padding: 9px 7px }
+    .sample { grid-column: 1/-1; grid-row: 2; justify-content: center }
+    .details { padding: 0 12px 12px }
+    .crumb { margin: 0 -12px 12px; padding: 0 12px }
+    .fact { grid-template-columns: 82px minmax(0, 1fr); gap: 5px; padding: 7px 10px }
+    .fact [data-icon=copy] { display: none }
+    .fact .actions { grid-column: 2; justify-self: start; flex-wrap: wrap }
+    .editor { display: grid; grid-template-columns: 54px minmax(0, 1fr) }
+    .editor .actions { grid-column: 1/-1; justify-self: end }
+    .caption { gap: 6px 10px }
+    .caption .hint { flex-basis: 100% }
+    .scene { min-height: 350px; padding: 16px 10px }
+    .one-row { gap: 6px }
+    .one-row .recent { gap: 1px }
+    .one-row .pick { padding: 0 4px }
+    .face { gap: 4px; padding: 0 4px }
+    .page-tools { gap: 6px }
+    .page-tools .tool { padding: 0 7px }
+    .heading { font-size: 14px }
+    textarea { padding: 11px 12px 2px }
+    .recent { gap: 2px }
+    .recent.plain { gap: 2px }
+    .recent.plain .pick { padding-inline: 4px }
+    .pick { padding: 0 4px }
+  }
+  @media (max-width: 380px) {
+    .recent .pick[data-pick="2"], .recent .between:nth-last-child(2) { display: none }
+    .face .divide, .face .permission { display: none }
+    .compose h1 { font-size: 20px }
+    .recent.plain { gap: 1px }
+    .branch { margin-left: 0; gap: 4px }
+  }
+  @media (max-width: 296px) {
+    .one-row .pick[data-pick="1"], .recent.with-marks .pick[data-pick="1"], .face .effort, .bar .attach:nth-child(2) { display: none }
+    .label { font-size: 13px }
+    .compose h1 { font-size: 18px }
+    .scene { padding: 14px 6px }
+  }
+</style>
+</head>
+<body>
+<main data-theme="dark">
+  <div class="page-tools">
+    <div class="views" role="group" aria-label="Preview">
+      <button id="compose-view" aria-pressed="true">New thread</button>
+      <button id="palette-view" aria-pressed="false">⌘N picker</button>
+    </div>
+    <span class="grow"></span>
+    <button id="compare" class="tool" aria-pressed="false"></button>
+    <button id="theme" class="tool"></button>
+  </div>
+  <section class="scene app" aria-label="Interactive new thread sketch">
+    <div class="scenery"><img alt="" src="../../../gui/frontend/src/assets/backdrop/forest-16-9.webp"></div>
+    <div class="compose">
+      <h1>What should we work on?</h1>
+      <div id="place"></div>
+      <div class="placer" hidden><span data-icon="plus"></span>Add project<span data-icon="chevron-down"></span></div>
+      <div class="prompt">
+        <textarea rows="2" id="draft" placeholder="Ask anything. @ files and threads, / skills and commands" aria-label="Sample draft"></textarea>
+        <div class="bar" aria-hidden="true">
+          <span class="attach" data-icon="paperclip"></span><span class="attach" data-icon="mic"></span>
+          <span class="face"><span data-icon="claude"></span><strong style="font-weight:500">Opus</strong><span class="effort">High</span>
+            <span class="divide"></span><span data-icon="shield-check"></span><span class="permission">Auto</span><span data-icon="chevron-down"></span>
+          </span>
+          <span class="send" data-icon="arrow-up"></span>
+        </div>
+      </div>
+      <div class="branch" hidden></div>
+    </div>
+    <div id="switcher" role="dialog" aria-label="Switch project" hidden>
+      <label class="find"><span data-icon="search"></span><input id="query" type="search" placeholder="Switch to a project…" autocomplete="off" aria-label="Filter projects"></label>
+      <div id="matches"></div>
+      <div class="palette-foot" aria-hidden="true">
+        <div><span data-icon="folder-plus"></span><strong>Add a project…</strong><span class="clip add-detail">a folder on this Mac, or from GitHub</span></div>
+        <div class="hints"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>⏎</kbd> select</span><span class="back"><kbd>⌫</kbd> back</span><span class="grow"></span><span><kbd>esc</kbd> close</span></div>
+      </div>
+    </div>
+  </section>
+  <div class="selection" aria-live="polite"><span id="variant"></span><span id="explain"></span></div>
+
+  <div class="caption">
+    <span class="heading">Recent projects</span>
+    <span class="grow"></span>
+    <span class="hint">Select a row to preview it above.</span>
+  </div>
+  <div class="examples" role="group" aria-label="Choose a sketch"></div>
+
+  <div class="caption">
+    <span class="key">D</span><span class="heading">Changing a project’s icon</span>
+    <span class="grow"></span>
+    <button class="tool" id="sample"></button>
+  </div>
+  <section class="app details" aria-label="Project details sketch">
+    <div class="crumb">
+      Projects <span data-icon="chevron-right"></span>
+      <label class="select-wrap"><span id="project-name" class="inline"></span><span data-icon="chevron-down"></span>
+        <select aria-label="Project to customize" id="project"></select>
+      </label>
+    </div>
+    <h2>Details</h2>
+    <div class="facts">
+      <div class="fact"><span>Path</span><span class="clip" id="path"></span><span class="subtle" data-icon="copy" aria-hidden="true"></span></div>
+      <div class="fact">
+        <span>Project icon</span>
+        <div class="identity"><span id="icon" class="inline"></span><span id="file-name" class="clip"></span></div>
+        <div class="actions">
+          <button id="reset" class="action">Use initials</button>
+          <button id="choose" class="action outline"></button>
+        </div>
+      </div>
+      <div class="editor" hidden>
+        <img id="preview" alt="Square preview">
+        <div class="grow">
+          <strong id="pending-name" class="clip"></strong>
+          <span id="actual" class="inline" style="justify-content:flex-start"></span>
+        </div>
+        <div class="actions">
+          <button class="action" id="cancel">Cancel</button>
+          <button class="action primary" id="save">Use image</button>
+        </div>
+      </div>
+      <p id="error" role="alert" hidden></p>
+    </div>
+    <input type="file" accept="image/png,image/jpeg,image/webp" hidden id="file">
+  </section>
+  <p class="note">Choose an image or drop one on Details to preview it in D. Changes stay in this sketch.</p>
+</main>
+<script>
+  // Lucide paths from the app's icon set. The GitHub and Claude marks come from components/icons.
+  const paths = {
+    'paperclip': '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
+    'mic': '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+    'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+    'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+    'arrow-up': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+    'shield-check': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+    'house': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    'search': '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+    'folder-git-2': '<path d="M18 19a5 5 0 0 1-5-5v8"/><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"/><circle cx="13" cy="12" r="2"/><circle cx="20" cy="19" r="2"/>',
+    'folder': '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+    'folder-plus': '<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+    'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+    'moon': '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+    'check': '<path d="M20 6 9 17l-5-5"/>',
+    'git-branch': '<path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>',
+    'git-branch-plus': '<path d="M6 3v12"/><path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M15 6a9 9 0 0 0-9 9"/><path d="M18 15v6"/><path d="M21 18h-6"/>',
+    'plus': '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    'image': '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+    'copy': '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    'arrow-left-right': '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+    'github': '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" />',
+    'claude': '<path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" />',
+  };
+  function svg(name, size = 14) {
+    const style = name === 'claude' ? 'fill="#d97757"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+    return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" '+style+'>'+paths[name]+'</svg>';
+  }
+  const $ = selector => document.querySelector(selector);
+  for (const el of document.querySelectorAll('[data-icon]')) {
+    el.innerHTML = svg(el.dataset.icon, el.closest('.face, .placer') ? 12 : el.closest('.bar, .find') ? 16 : 14);
+  }
+  const demo = { name: 'core-art.png', src: '../../../gui/build/appicon.icon/Assets/core-art.png' };
+  const projects = [
+    { name: 'code-foundry', initials: 'CF', kind: 'github', source: 'alexwaumann/code-foundry', path: '~/src/code-foundry' },
+    { name: 'sketches', initials: 'SK', kind: 'folder-git-2', source: 'Local only', path: '~/src/sketches' },
+    { name: 'writing', initials: 'WR', kind: 'folder', source: 'No git', path: '~/Documents/writing' },
+    { name: 'ghostty-playground', initials: 'GP', kind: 'github', source: 'alexwaumann/ghostty-playground', path: '~/src/ghostty-playground' },
+    { name: 'dotfiles', initials: 'DO', kind: 'folder-git-2', source: 'origin', path: '~/dotfiles' }
+  ];
+  const variants = {
+    A: ['Names only', 'Pick a recent project by name, or open No project to search.'],
+    B: ['One line', 'The switcher and recent projects share a row.'],
+    C: ['Project type', '14 px symbols distinguish GitHub, other Git repos and plain folders.'],
+    D: ['Custom icons', '14 px beside a name, 16 px in the picker. Each project starts with initials.'],
+    current: ['Current', '18 px for recents, 20 px when selected and 24 px in the picker.']
+  };
+  let style = 'A';
+  let comparing = false;
+  let palette = false;
+  let selected = null;
+  let editing = 0;
+  const mode = () => comparing ? 'current' : style;
+  const down = svg('chevron-down');
+  const switcher = $('#switcher');
+  const query = $('#query');
+
+  // Match projectHue in the app. In D the same hue is used as a light tint.
+  function hue(name) {
+    let hash = 0;
+    for (const c of name) hash = (Math.imul(hash, 31) + c.codePointAt(0)) | 0;
+    return Math.abs(hash) % 360;
+  }
+  function kindIcon(kind, size) {
+    return '<span class="mark '+kind+'">'+svg(kind, size)+'</span>';
+  }
+  function mark(id, variant, where) {
+    if (variant === 'A' || variant === 'B') return '';
+    const project = projects[id];
+    const old = variant === 'current';
+    const size = old ? { row:24, trigger:20, recent:18 }[where] : { row:16, trigger:14, recent:14, details:16 }[where];
+    if (!old && (!project || variant === 'C')) return kindIcon(project?.kind ?? 'house', size);
+    const css = '--size:'+size+'px;--hue:'+hue(project?.name ?? '');
+    const image = where !== 'details' && id === editing && pending ? pending : project?.image;
+    if (variant === 'D' && image) {
+      return '<img class="mark picture" alt="" style="'+css+'" src="'+image.src+'">';
+    }
+    const face = project ? project.initials : svg('house');
+    const cls = old ? (project ? 'original' : 'original system') : 'initials';
+    return '<span class="mark '+cls+'" aria-hidden="true" style="'+css+'">'+face+'</span>';
+  }
+  function trigger(id, variant, tag) {
+    const attrs = tag === 'button' ? 'id="trigger" aria-expanded="false" aria-controls="switcher" aria-haspopup="dialog"' : '';
+    return '<'+tag+' class="trigger" '+attrs+'>'+mark(id,variant,'trigger')+
+      '<span class="clip">'+(projects[id]?.name ?? 'No project')+'</span>'+down+'</'+tag+'>';
+  }
+  function recent(variant, tag) {
+    const entries = projects.slice(0,3).map((p, id) =>
+      '<'+tag+' class="pick" data-pick="'+id+'">'+mark(id,variant,'recent')+p.name+'</'+tag+'>'
+    );
+    const separator = variant === 'A' ? '<span class="between" aria-hidden="true">·</span>' : '';
+    if (variant === 'B') return '<span class="one-row">'+trigger(null, variant, tag)+
+      '<span class="rule"></span><span class="recent">'+entries.join('')+'</span></span>';
+    return '<span class="recent '+(variant === 'A' ? 'plain' : 'with-marks')+'"><span class="lead">or pick</span>'+entries.join(separator)+'</span>';
+  }
+  function renderChoices() {
+    const list = $('.examples');
+    for (const key of ['A','B','C','D']) {
+      let row = list.querySelector('[data-style="'+key+'"]');
+      if (!row) {
+        row = document.createElement('button');
+        row.className = 'example';
+        row.dataset.style = key;
+        row.innerHTML = '<span class="letter">'+key+'</span><span class="label">'+variants[key][0]+'</span>'+
+          '<span class="sample" aria-hidden="true"></span><span class="chosen">'+svg('check',16)+'</span>';
+        row.onclick = () => { style = key; comparing = false; render(); };
+        list.append(row);
+      }
+      row.querySelector('.sample').innerHTML = recent(key, 'span');
+      row.setAttribute('aria-pressed', String(!comparing && key === style));
+    }
+  }
+  function render() {
+    closePicker();
+    const key = mode();
+    const p = projects[selected];
+    const home = !p;
+    $('#compare').innerHTML = svg('arrow-left-right') + (comparing ? 'Back to '+style : 'Show current');
+    $('#compare').setAttribute('aria-pressed', comparing);
+    $('#variant').textContent = (comparing ? '' : key+' · ')+variants[key][0];
+    $('#explain').textContent = !home && (key === 'A' || key === 'B')
+      ? 'The project name stands alone. Open it to switch projects.'
+      : variants[key][1];
+    $('#place').innerHTML = (key === 'B' && home ? '' : trigger(selected,key,'button')) +
+      (home ? recent(key,'button') : '<button id="leave" class="return">or work without a project</button>');
+    $('.placer').hidden = $('.branch').hidden = home;
+    if (p) {
+      $('.branch').innerHTML = p.kind === 'folder' ? '<span class="inline">'+svg('folder')+'Project folder '+down+'</span> No git' :
+        '<span class="inline">'+svg('git-branch-plus')+'Fresh copy '+down+'</span>'+
+        '<span class="inline">'+svg('git-branch')+(p.kind === 'github' ? 'origin/' : '')+'main '+down+'</span>';
+    }
+    renderChoices();
+    $('.scene').classList.toggle('palette', palette);
+    $('#compose-view').setAttribute('aria-pressed', !palette);
+    $('#palette-view').setAttribute('aria-pressed', palette);
+    query.placeholder = palette ? 'Search projects…' : 'Switch to a project…';
+    if (palette) {
+      switcher.hidden = false;
+      $('#explain').textContent = (comparing ? '24 px badges. ' : key === 'C' || key === 'D' ? '16 px icons. ' : '')+
+        'Search by name or path. Press Enter to select.';
+      matches();
+    }
+  }
+  function showPalette(open) {
+    palette = open;
+    query.value = '';
+    render();
+    if (open) query.focus({ preventScroll: true });
+  }
+  $('#compose-view').onclick = () => showPalette(false);
+  $('#palette-view').onclick = () => showPalette(true);
+  function pick(index) {
+    palette = false;
+    selected = index === -1 ? null : index;
+    render();
+    $('#draft').focus({ preventScroll: true });
+  }
+  $('#compare').onclick = () => { comparing = !comparing; render(); };
+  function theme(name) {
+    $('main').dataset.theme = name;
+    const light = name === 'light';
+    $('#theme').innerHTML = svg(light ? 'moon' : 'sun', 15);
+    $('#theme').title = 'Show '+(light ? 'dark' : 'light')+' theme';
+    $('#theme').setAttribute('aria-label', $('#theme').title);
+  }
+  $('#theme').onclick = () => theme($('main').dataset.theme === 'dark' ? 'light' : 'dark');
+
+  let current = 0;
+  function closePicker() {
+    switcher.hidden = true;
+    $('#trigger')?.setAttribute('aria-expanded','false');
+  }
+  function matches() {
+    const filter = query.value.trim().toLowerCase();
+    const order = [...projects.keys()];
+    if (palette) order.unshift(-1);
+    let n = 0;
+    const rows = order.map(i => {
+      const p = projects[i] ?? { name: 'No project', source: 'home', path: '~' };
+      if (!(p.name+' '+p.path+' '+p.source).toLowerCase().includes(filter)) return '';
+      const shortcut = '<span class="shortcut">⌘'+(++n)+'</span>';
+      const detail = i === -1 ? '~' : p.source+' · '+p.path;
+      const checked = i === selected ? '<span class="tick">'+svg('check')+'</span>' : '';
+      return '<button data-pick="'+i+'">'+mark(i, mode(), 'row')+
+        '<span class="result"><span class="clip">'+p.name+'</span><small class="clip">'+detail+'</small></span>'+
+        (palette ? shortcut : checked)+'</button>';
+    }).join('');
+    $('#matches').innerHTML = rows || '<p class="empty">No matching projects.</p>';
+    highlight(0);
+  }
+  function highlight(at) {
+    const buttons = [...$('#matches').querySelectorAll('button')];
+    if (!buttons.length) return;
+    current = (at + buttons.length) % buttons.length;
+    buttons.forEach((b,i) => b.classList.toggle('active', i === current));
+    const row = buttons[current];
+    const list = $('#matches');
+    const y = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (y < 0) list.scrollTop += y;
+    if (y + row.offsetHeight > list.clientHeight) list.scrollTop += y + row.offsetHeight - list.clientHeight;
+  }
+  $('#place').onclick = e => {
+    const target = e.target.closest('button');
+    if (!target) return;
+    if (target.id === 'leave') return pick(null);
+    if (target.hasAttribute('data-pick')) return pick(Number(target.dataset.pick));
+    if (!switcher.hidden) return closePicker();
+    const box = target.getBoundingClientRect();
+    const pane = $('.scene').getBoundingClientRect();
+    const edge = Math.min(pane.width / 2, 172);
+    const center = box.left + box.width / 2 - pane.left;
+    switcher.style.setProperty('--anchor', Math.max(edge, Math.min(center, pane.width - edge))+'px');
+    switcher.style.top = (box.bottom - pane.top + 7)+'px';
+    switcher.hidden = false;
+    target.setAttribute('aria-expanded','true');
+    query.value = '';
+    matches();
+    query.focus({ preventScroll: true });
+  };
+  window.addEventListener('resize', () => { if (!palette) closePicker(); });
+  query.oninput = matches;
+  $('#matches').onclick = e => {
+    const button = e.target.closest('button');
+    if (button) pick(Number(button.dataset.pick));
+  };
+  $('#matches').onpointermove = e => {
+    const button = e.target.closest('button');
+    if (button) highlight([...$('#matches').children].indexOf(button));
+  };
+  query.onkeydown = e => {
+    if (palette && e.metaKey && /^[1-9]$/.test(e.key)) $('#matches').querySelectorAll('button')[Number(e.key)-1]?.click();
+    else if (e.key === 'Enter') $('#matches button.active')?.click();
+    else if (e.key === 'ArrowDown') highlight(current + 1);
+    else if (e.key === 'ArrowUp') highlight(current - 1);
+    else return;
+    e.preventDefault();
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !switcher.hidden) {
+      e.preventDefault();
+      if (palette) showPalette(false);
+      else closePicker();
+      $('#trigger').focus({preventScroll:true});
+    }
+  });
+  const outside = e => {
+    if (!palette && !switcher.hidden && !switcher.contains(e.target) && !$('#trigger').contains(e.target)) closePicker();
+  };
+  document.addEventListener('pointerdown', outside);
+  document.addEventListener('focusin', outside);
+
+  // Changes are local to a project in the sketch. No files are written or sent.
+  const select = $('#project');
+  projects.forEach((p, i) => select.add(new Option(p.name, i)));
+  let pending;
+  let generation = 0;
+  function discard() {
+    generation++;
+    if (pending?.src.startsWith('blob:')) URL.revokeObjectURL(pending.src);
+    pending = null;
+    $('.editor').hidden = $('#error').hidden = true;
+    $('#preview').removeAttribute('src');
+    $('#actual').replaceChildren();
+  }
+  function refreshPreview() {
+    if (mode() === 'D') render();
+    else renderChoices();
+    details();
+  }
+  function details() {
+    const p = projects[editing];
+    $('#project-name').innerHTML = kindIcon(p.kind,16) + p.name;
+    $('#path').textContent = p.path;
+    $('#icon').innerHTML = mark(editing, 'D', 'details');
+    $('#file-name').textContent = p.image?.name ?? 'Initials';
+    $('#reset').hidden = !p.image;
+    $('#choose').textContent = p.image ? 'Replace…' : 'Choose image…';
+    $('#sample').innerHTML = svg('image') + 'Try sample image';
+    $('#sample').hidden = p.image === demo || !!pending;
+  }
+  function setImage(image) {
+    const old = projects[editing].image;
+    if (old?.src.startsWith('blob:')) URL.revokeObjectURL(old.src);
+    projects[editing].image = image;
+    pending = null;
+    discard();
+    palette = false;
+    style = 'D';
+    comparing = false;
+    selected = editing < 3 ? null : editing;
+    details();
+    render();
+  }
+  function previewImage(image) {
+    pending = image;
+    $('#preview').src = image.src;
+    $('#pending-name').textContent = image.name;
+    const tiny = new Image(14,14);
+    tiny.alt = '';
+    tiny.src = image.src;
+    tiny.className = 'picture';
+    tiny.style.setProperty('--size', '14px');
+    $('#actual').replaceChildren(tiny, projects[editing].name);
+    $('.editor').hidden = false;
+    refreshPreview();
+  }
+  function error(message) {
+    $('#error').hidden = false;
+    $('#error').textContent = message;
+  }
+  async function readFile(file) {
+    if (!file) return;
+    discard();
+    refreshPreview();
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
+      error('Choose a PNG, JPEG or WebP image.');
+      return;
+    }
+    const request = generation;
+    const src = URL.createObjectURL(file);
+    const image = new Image();
+    image.src = src;
+    try {
+      await image.decode();
+      if (generation === request) previewImage({ name: file.name, src });
+      else URL.revokeObjectURL(src);
+    } catch {
+      URL.revokeObjectURL(src);
+      if (generation === request) error('Couldn’t open this image. Try another file.');
+    }
+  }
+  select.onchange = () => { discard(); editing = Number(select.value); refreshPreview(); };
+  $('#sample').onclick = () => { discard(); previewImage(demo); };
+  $('#reset').onclick = () => { discard(); setImage(null); };
+  $('#choose').onclick = () => $('#file').click();
+  $('#file').onchange = e => { readFile(e.target.files[0]); e.target.value = ''; };
+  $('#cancel').onclick = () => { discard(); refreshPreview(); };
+  $('#save').onclick = () => { if (pending) setImage(pending); };
+  $('.details').ondragover = e => { e.preventDefault(); $('.facts').classList.add('drag'); };
+  $('.details').ondragleave = e => { if (!$('.details').contains(e.relatedTarget)) $('.facts').classList.remove('drag'); };
+  $('.details').ondrop = e => {
+    e.preventDefault();
+    $('.facts').classList.remove('drag');
+    readFile(e.dataTransfer.files[0]);
+  };
+  theme('dark');
+  render();
+  previewImage(demo);
+</script>
+<!--
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+</body>
+</html>

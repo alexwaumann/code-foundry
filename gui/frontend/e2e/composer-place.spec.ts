@@ -38,22 +38,28 @@ async function line(page: Page, paneId: string) {
   });
 }
 
-test("the line keeps to one line: three places in a wide pane, fewer in a narrow one, a cut name only when one alone is too wide", async ({ page }) => {
+test("recent names stay on one line, dropping whole entries before cutting the first name", async ({ page }) => {
   await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [home])], [0.4, 0.6]), "p-2");
   await openShellApp(page);
   expect(await line(page, "p-2")).toEqual({ count: 3, oneRow: true, inside: true, cut: false });
 
-  // The pane at its least (480): the last places go, the line stays one line.
+  // The three names now fit even at the pane's minimum width.
   await setPaneSize(page, "p-2", 480);
-  await expect.poll(async () => (await line(page, "p-2")).count).toBeLessThan(3);
-  expect(await line(page, "p-2")).toMatchObject({ oneRow: true, inside: true, cut: false });
+  expect(await line(page, "p-2")).toEqual({ count: 3, oneRow: true, inside: true, cut: false });
 
-  // Narrower than any pane gets (the line held to 150px): one place, cut to fit.
-  await page.evaluate(() => {
-    const el = document.querySelector<HTMLElement>('[data-testid="composer-recents"]');
-    if (el) el.style.width = "150px";
-  });
+  // Make the line just too short for the last name, including its separator.
+  const recents = paneOf(page, "p-2").getByTestId("composer-recents");
+  const full = await recents.locator(":scope > div").first().evaluate((el) => el.getBoundingClientRect().width);
+  const resize = (width: number) =>
+    recents.evaluate((el, px) => {
+      el.style.width = `${String(px)}px`;
+    }, width);
+  await resize(full - 1);
+  await expect.poll(async () => line(page, "p-2")).toEqual({ count: 2, oneRow: true, inside: true, cut: false });
+  await resize(120);
   await expect.poll(async () => line(page, "p-2")).toEqual({ count: 1, oneRow: true, inside: true, cut: true });
+  await resize(full);
+  await expect.poll(async () => line(page, "p-2")).toEqual({ count: 3, oneRow: true, inside: true, cut: false });
 });
 
 test("a place picked from the line, or the way back to No project: the keyboard lands in the prompt", async ({ page }) => {

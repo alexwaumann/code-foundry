@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { ProjectRow, ProjectRowGroups, WorkspaceRow } from "./ProjectRows";
 import { rankPickerRows, usePickerRows } from "./useProjectRows";
@@ -9,8 +9,8 @@ import { draftKey, type ComposeTarget } from "@/lib/compose";
 import { cn } from "@/lib/utils";
 
 /**
- * The new-thread composer's place, under its heading: a bordered box with the place's badge,
- * its name (the workspace's, the project's, "N projects", "No project", "Pick a project")
+ * The new-thread composer's place, under its heading: a bordered box with the place's
+ * name (the workspace's, the project's, "N projects", "No project", "Pick a project")
  * and a chevron, that opens the project picker: a single pick over the same rows as cmd+N's
  * picker, grouped (ProjectRowGroups: workspaces, then projects). A workspace row makes its
  * members the set and the thread's reference; a project row makes that project the whole set
@@ -29,7 +29,6 @@ import { cn } from "@/lib/utils";
 export function ProjectSwitcher({
   target,
   name,
-  mark,
   placeholder = false,
   set,
   disabled,
@@ -38,8 +37,6 @@ export function ProjectSwitcher({
 }: {
   target: ComposeTarget;
   name: string;
-  /** The place's badge before the name; none for an emptied set. */
-  mark?: ReactNode;
   /** The name is a prompt to pick ("Pick a project"), not a place: muted. */
   placeholder?: boolean;
   /** The draft's set: the row it names is checked. */
@@ -96,12 +93,8 @@ export function ProjectSwitcher({
           aria-haspopup="dialog"
           data-compose-stop
           data-testid="composer-project-trigger"
-          className={cn(
-            "inline-flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border border-cf-border-strong bg-cf-surface-raised pr-2 pl-1.5 text-label outline-none hover:bg-cf-control-hover focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:cursor-default disabled:opacity-50 data-[state=open]:bg-cf-control-hover",
-            !mark && "pl-2.5",
-          )}
+          className="inline-flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border border-cf-border-strong bg-cf-surface-raised pr-2 pl-2.5 text-label outline-none hover:bg-cf-control-hover focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:cursor-default disabled:opacity-50 data-[state=open]:bg-cf-control-hover"
         >
-          {mark}
           <span className={cn("min-w-0 truncate", placeholder && "text-cf-text-muted")} data-testid="composer-project-name">
             {name}
           </span>

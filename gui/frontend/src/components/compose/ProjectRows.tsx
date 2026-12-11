@@ -1,5 +1,5 @@
 import { useShallow } from "zustand/react/shallow";
-import { Check, House, Layers } from "lucide-react";
+import { Check } from "lucide-react";
 import { byName, NO_PROJECT_TERMS, projectSearchTerms } from "./useProjectRows";
 import { CommandGroup, CommandItem, CommandShortcut } from "@/components/ui/command";
 import { formatChord } from "@/keys/chord";
@@ -16,7 +16,7 @@ import { useWorkspacesStore } from "@/stores/workspaces";
  * above projects; no "No project" row, the line under the switcher has that). The pickers add their own chrome.
  */
 
-/** Two-letter badge with a hue hashed from the project name. */
+/** Move thread still uses a two-letter badge with a hue hashed from the project name. */
 export function ProjectBadge({ name, className }: { name: string; className?: string }) {
   const hue = projectHue(name);
   return (
@@ -26,24 +26,6 @@ export function ProjectBadge({ name, className }: { name: string; className?: st
       style={{ backgroundColor: `oklch(0.55 0.13 ${String(hue)})` }}
     >
       {projectInitials(name)}
-    </span>
-  );
-}
-
-/** The House badge that stands for "No project" where a project shows its two letters. */
-export function NoProjectBadge({ className }: { className?: string }) {
-  return (
-    <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center rounded-md bg-cf-surface-sunken text-cf-text-muted ${className ?? ""}`}>
-      <House className="size-3.5" />
-    </span>
-  );
-}
-
-/** The Layers badge that stands for a workspace where a project shows its two letters. */
-export function WorkspaceBadge({ className }: { className?: string }) {
-  return (
-    <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center rounded-md bg-cf-surface-sunken text-cf-text-muted ${className ?? ""}`}>
-      <Layers className="size-3.5" />
     </span>
   );
 }
@@ -81,7 +63,6 @@ export function ProjectRow({ id, index, current, onPick }: { id: string; index?:
       data-current={current || undefined}
       className="gap-3 py-2"
     >
-      <ProjectBadge name={name} />
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{name}</span>
         <span className="truncate text-caption" data-testid="project-source">
@@ -112,7 +93,6 @@ export function WorkspaceRow({ id, index, current, onPick }: { id: string; index
       data-current={current || undefined}
       className="gap-3 py-2"
     >
-      <WorkspaceBadge />
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{name}</span>
         <span className="truncate text-caption" data-testid="workspace-detail">
@@ -133,7 +113,6 @@ export function WorkspaceRow({ id, index, current, onPick }: { id: string; index
 export function NoProjectRow({ index, current, onPick }: { index?: number; current: boolean; onPick: () => void }) {
   return (
     <CommandItem value={HOME_KEY} keywords={[...NO_PROJECT_TERMS]} onSelect={onPick} data-testid="picker-no-project" data-current={current || undefined} className="gap-3 py-2">
-      <NoProjectBadge />
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{NO_PROJECT}</span>
         <span className="truncate text-caption">~</span>

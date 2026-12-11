@@ -1,6 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { NoProjectBadge, ProjectBadge, WorkspaceBadge } from "./ProjectRows";
 import { fitPlaces, placeKey, placeOf, recentPlaces, type RecentPlace } from "./recentPlaces";
 import { useProjectRows } from "./useProjectRows";
 import { useSwitchTarget } from "./useSwitchTarget";
@@ -9,28 +8,6 @@ import { cn } from "@/lib/utils";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkspacesStore } from "@/stores/workspaces";
-
-/** The badge a place shows before its name, at `className`'s size. */
-export function PlaceMark({ place, className }: { place: RecentPlace | "none"; className: string }) {
-  const projectName = useProjectsStore((s) => (place !== "none" && place.kind === "project" ? (s.byId[place.id]?.name ?? place.id) : ""));
-  if (place === "none") return <NoProjectBadge className={className} />;
-  if (place.kind === "workspace") return <WorkspaceBadge className={className} />;
-  return <ProjectBadge name={projectName} className={className} />;
-}
-
-type PlaceSet = { projectIds: readonly string[]; workspaceId: string; primary?: string };
-
-/**
- * The place a set's badge shows: its workspace, else its primary project (the first it
- * has without one); none for an empty set.
- */
-function setPlace(set: PlaceSet): RecentPlace | undefined {
-  if (set.workspaceId) return { kind: "workspace", id: set.workspaceId };
-  const first = set.primary && set.projectIds.includes(set.primary) ? set.primary : set.projectIds[0];
-  return first ? { kind: "project", id: first } : undefined;
-}
-
-const SMALL_MARK = "size-4.5 rounded-sm";
 
 /** A focus ring the composer's other controls share. */
 const RING = "outline-none focus-visible:ring-[3px] focus-visible:ring-cf-focus/50";
@@ -98,14 +75,17 @@ function RecentLine({ disabled, onPick }: { disabled: boolean; onPick: (p: Recen
   }, [places]);
   if (places.length === 0) return null;
   const shown = places.slice(0, Math.max(fit.count, 1));
-  const lineClass = "flex items-center gap-1.5 whitespace-nowrap text-caption";
-  return (
-    <div ref={outer} className="relative flex w-full min-w-0 justify-center" data-testid="composer-recents">
-      <div className={cn(lineClass, "min-w-0")}>
-        <span className="shrink-0">or pick</span>
-        {shown.map((p) => (
+  const lineClass = "flex items-center gap-1 whitespace-nowrap text-caption";
+  const nameClass = "flex h-6 items-center px-1.5 font-medium";
+  // Each separator belongs to the entry after it, including in the width probe.
+  const entries = (measuring: boolean) =>
+    (measuring ? places : shown).map((p, i) => (
+      <span key={placeKey(p)} className={cn("flex items-center gap-1", measuring || !fit.squeeze ? "shrink-0" : "min-w-0")}>
+        {i > 0 && <span aria-hidden>·</span>}
+        {measuring ? (
+          <PlaceName place={p} className={nameClass} />
+        ) : (
           <button
-            key={placeKey(p)}
             type="button"
             disabled={disabled}
             data-compose-stop
@@ -114,26 +94,24 @@ function RecentLine({ disabled, onPick }: { disabled: boolean; onPick: (p: Recen
             onClick={() => {
               onPick(p);
             }}
-            className={cn(
-              "flex h-6 cursor-pointer items-center gap-1.5 rounded-md pr-1.5 pl-0.5 text-cf-text hover:bg-cf-control-hover disabled:cursor-default disabled:opacity-50",
-              fit.squeeze ? "min-w-0" : "shrink-0",
-              RING,
-            )}
+            className={cn(nameClass, "min-w-0 cursor-pointer rounded-md text-cf-text underline-offset-3 hover:bg-cf-control-hover hover:underline disabled:cursor-default disabled:opacity-50", RING)}
           >
-            <PlaceMark place={p} className={SMALL_MARK} />
             <PlaceName place={p} className="min-w-0 truncate" />
           </button>
-        ))}
+        )}
+      </span>
+    ));
+  const lead = <span className="shrink-0 pr-0.5">or pick</span>;
+  return (
+    <div ref={outer} className="relative flex w-full min-w-0 justify-center" data-testid="composer-recents">
+      <div className={cn(lineClass, "min-w-0")}>
+        {lead}
+        {entries(false)}
       </div>
       {/* Every entry at its natural width, unseen: what fitPlaces measures. Not focusable, not read. */}
       <div ref={probe} aria-hidden className={cn(lineClass, "invisible absolute top-0 left-0 w-max")}>
-        <span className="shrink-0">or pick</span>
-        {places.map((p) => (
-          <span key={placeKey(p)} className="flex h-6 shrink-0 items-center gap-1.5 pr-1.5 pl-0.5">
-            <PlaceMark place={p} className={SMALL_MARK} />
-            <PlaceName place={p} />
-          </span>
-        ))}
+        {lead}
+        {entries(true)}
       </div>
     </div>
   );
@@ -144,10 +122,4 @@ function PlaceName({ place, className }: { place: RecentPlace; className?: strin
   const name = useProjectsStore((s) => (place.kind === "project" ? (s.byId[place.id]?.name ?? place.id) : ""));
   const wsName = useWorkspacesStore((s) => (place.kind === "workspace" ? (s.byId[place.id]?.name ?? place.id) : ""));
   return <span className={className}>{place.kind === "workspace" ? wsName : name}</span>;
-}
-
-/** The place box's badge (Composer): the house on No project, else the set's (setPlace); none for an empty set. */
-export function SetMark({ noProject, set }: { noProject: boolean; set: PlaceSet }) {
-  const p = noProject ? "none" : setPlace(set);
-  return p ? <PlaceMark place={p} className="size-5 rounded-sm" /> : null;
 }

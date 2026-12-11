@@ -350,7 +350,9 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     await settle();
     const recents = () => screen.getAllByTestId("composer-recent");
     expect(recents().map((b) => b.dataset.place)).toEqual([`ws:${SHOP}`, "repo-sk", "repo-dot"]);
-    expect(recents().map((b) => b.textContent)).toEqual(["shop", "SKsketches", "DOdotfiles"]);
+    expect(recents().map((b) => b.textContent)).toEqual(["shop", "sketches", "dotfiles"]);
+    const separators = screen.getByTestId("composer-recents").firstElementChild?.querySelectorAll('[aria-hidden="true"]');
+    expect(Array.from(separators ?? [], (el) => el.textContent)).toEqual(["·", "·"]);
     type(HOME_KEY, "Sketch it");
     act(() => {
       fireEvent.click(recents()[1] as HTMLElement);
