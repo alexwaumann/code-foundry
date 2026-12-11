@@ -170,7 +170,7 @@ export function seedSingle(): string {
     cacheExpiresAtMs: Date.now() + 41 * 60_000 - 30_000,
     contextRereadUsd: 2.21,
     usage: sampleUsage(),
-    linkedPullRequests: [63, 78].map((n) => ({ slug: SLUG, number: n, url: `https://github.com/${SLUG}/pull/${String(n)}`, linkedAt: ago(30) })),
+    linkedPullRequests: [63, 78].map((n) => ({ slug: SLUG, number: n, url: `https://github.com/${SLUG}/pull/${String(n)}`, linkedAt: ago(30), role: "none" as const, reviewHeadSha: "", reviewedAt: null })),
     backgroundShells: [shell("b-watch", "pnpm vitest --watch", { description: "unit tests" })],
     backgroundShellsRunning: 1,
     backgroundAgentsRunning: 1,
@@ -321,7 +321,7 @@ export function seedWs9(): string {
       contextTokens: 410_000,
       contextWindow: 1_000_000,
       usage: sampleUsage(),
-      linkedPullRequests: links.map(([slug, number]) => ({ slug, number, url: `https://github.com/${slug}/pull/${String(number)}`, linkedAt: ago(20) })),
+      linkedPullRequests: links.map(([slug, number]) => ({ slug, number, url: `https://github.com/${slug}/pull/${String(number)}`, linkedAt: ago(20), role: "none" as const, reviewHeadSha: "", reviewedAt: null })),
     }),
   );
   const detail = (n: string, files: { path: string; added: number; deleted: number }[]) => daemon.worktreeDetail.set(`repo-${n}\u0000${wsPath(n)}`, { files } as never);

@@ -43,3 +43,42 @@ func (f *Fake) LinkPullRequest(_ context.Context, id, ref string) (thread.Thread
 	bus.Publish[thread.Event](f.bus, thread.Updated{Thread: s})
 	return s, l, true, nil
 }
+
+// LinkReviewPullRequest records "LinkReviewPullRequest <id> <ref> <head>" and links the
+// pull request as a review like the store: linked by hand when new, then Role
+// LinkReview, ReviewHeadSHA head (an empty head keeps the recorded one) and ReviewedAt
+// Now, published. No propagation up the CreatedBy chain, no source change.
+func (f *Fake) LinkReviewPullRequest(_ context.Context, id, ref, head string) (thread.Thread, thread.LinkedPullRequest, bool, error) {
+	f.mu.Lock()
+	if err := f.record(fmt.Sprintf("LinkReviewPullRequest %s %s %s", id, strings.TrimSpace(ref), head)); err != nil {
+		f.mu.Unlock()
+		return thread.Thread{}, thread.LinkedPullRequest{}, false, err
+	}
+	slug, n, err := thread.ParsePullRequestLink(ref)
+	var s thread.Thread
+	if err == nil {
+		s, err = f.get(id)
+	}
+	if err != nil {
+		f.mu.Unlock()
+		return thread.Thread{}, thread.LinkedPullRequest{}, false, err
+	}
+	now := f.Now()
+	l := thread.LinkedPullRequest{Slug: slug, Number: n, URL: "https://github.com/" + slug + "/pull/" + strconv.Itoa(n), Source: thread.LinkManual, LinkedAt: now}
+	links := slices.Clone(s.LinkedPullRequests)
+	i := slices.IndexFunc(links, func(x thread.LinkedPullRequest) bool { return thread.SamePullRequestURL(x.URL, l.URL) })
+	linked := i < 0
+	if linked {
+		links, i = append(links, l), len(links)
+	}
+	links[i].Role, links[i].ReviewedAt = thread.LinkReview, now
+	if head != "" {
+		links[i].ReviewHeadSHA = head
+	}
+	s.LinkedPullRequests = links
+	f.byID[id] = s
+	f.rebuild()
+	f.mu.Unlock()
+	bus.Publish[thread.Event](f.bus, thread.Updated{Thread: s})
+	return s, links[i], linked, nil
+}

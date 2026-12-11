@@ -39,10 +39,15 @@ func (s *Thread) RemoveProject(_ context.Context, r *connect.Request[v1.RemoveTh
 
 // LinkPullRequest returns Current with a link to the pull request appended (slug and
 // number read from an "owner/name#N" or …/pull/N reference; anything else is
-// INVALID_ARGUMENT), or linked false when its URL is already there.
+// INVALID_ARGUMENT), or linked false when its URL is already there. With review the link
+// (new or existing) is marked a review of review_head_sha (an empty one keeps the
+// recorded head). LinkErr fails it after the call is recorded.
 func (s *Thread) LinkPullRequest(_ context.Context, r *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error) {
 	if err := s.do(r.Msg); err != nil {
 		return nil, err
+	}
+	if s.LinkErr != nil {
+		return nil, s.LinkErr
 	}
 	slug, n, err := thread.ParsePullRequestLink(r.Msg.GetPullRequest())
 	if err != nil {
@@ -50,11 +55,21 @@ func (s *Thread) LinkPullRequest(_ context.Context, r *connect.Request[v1.LinkTh
 	}
 	cur := s.current(r.Msg.GetId())
 	l := &v1.LinkedPullRequest{Slug: slug, Number: int32(n), Url: "https://github.com/" + slug + "/pull/" + strconv.Itoa(n)}
+	linked := true
 	for _, x := range cur.GetLinkedPullRequests() {
 		if strings.EqualFold(x.GetUrl(), l.GetUrl()) {
-			return connect.NewResponse(&v1.LinkThreadPullRequestResponse{Thread: cur, Link: x}), nil
+			l, linked = x, false
+			break
 		}
 	}
-	cur.LinkedPullRequests = append(cur.LinkedPullRequests, l)
-	return connect.NewResponse(&v1.LinkThreadPullRequestResponse{Thread: cur, Linked: true, Link: l}), nil
+	if linked {
+		cur.LinkedPullRequests = append(cur.LinkedPullRequests, l)
+	}
+	if r.Msg.GetReview() {
+		l.Role = v1.LinkedPullRequestRole_LINKED_PULL_REQUEST_ROLE_REVIEW
+		if h := r.Msg.GetReviewHeadSha(); h != "" {
+			l.ReviewHeadSha = h
+		}
+	}
+	return connect.NewResponse(&v1.LinkThreadPullRequestResponse{Thread: cur, Linked: linked, Link: l}), nil
 }

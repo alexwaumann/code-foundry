@@ -26,7 +26,8 @@ import (
 // A thread also has every link of the threads it created, transitively
 // (prlink_children.go): a link is copied up the CreatedBy chain as it arrives. And the
 // daemon links the pull requests whose head is a branch the thread works on
-// (prlink_branch.go), and a user or agent may link one by hand (prlink_manual.go).
+// (prlink_branch.go), a user or agent may link one by hand (prlink_manual.go), and a
+// thread handed a pull request to review has it linked as a review (prlink_review.go).
 
 // LinkSource is where a thread's link came from. Stored, not yet on the API.
 type LinkSource string
@@ -52,7 +53,23 @@ type LinkedPullRequest struct {
 	// "" for a branch link made before it was recorded (prlink_branch.go resolves those)
 	// and for other sources. Stored, not on the API.
 	Head string
+	// Role is LinkReview when pr.task review-request handed the thread this pull request
+	// to review (prlink_review.go); "" otherwise. Orthogonal to Source, and never on a
+	// child copy (asChildLinks).
+	Role LinkRole
+	// ReviewHeadSHA is, for LinkReview, the pull request's head commit at the latest
+	// hand-off ("" when it was not known); ReviewedAt that hand-off's time. Zero otherwise.
+	ReviewHeadSHA string
+	ReviewedAt    time.Time
 }
+
+// LinkRole is what a link is to its thread beyond where it came from (LinkSource).
+type LinkRole string
+
+const (
+	LinkPlain  LinkRole = ""       // a link and nothing more
+	LinkReview LinkRole = "review" // the thread was handed the pull request to review
+)
 
 var quotedPRLink = []byte(`"pr-link"`)
 

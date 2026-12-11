@@ -33,6 +33,14 @@ func TestPullRequestTask(t *testing.T) {
 	fork := func(f *prThreadFixture) {
 		f.gh.Detail.PullRequest.IsCrossRepository, f.gh.Detail.PullRequest.HeadSha = true, "c0ffee"
 	}
+	// reviewer is a thread with o/r#7 linked as a review of head.
+	reviewer := func(id, head string) *v1.Thread {
+		return &v1.Thread{Id: id, LinkedPullRequests: []*v1.LinkedPullRequest{{Slug: "O/R", Number: 7, Url: "https://github.com/O/R/pull/7",
+			Role: v1.LinkedPullRequestRole_LINKED_PULL_REQUEST_ROLE_REVIEW, ReviewHeadSha: head}}}
+	}
+	review := func(id, slug, head string) *v1.LinkThreadPullRequestRequest {
+		return &v1.LinkThreadPullRequestRequest{Id: id, PullRequest: slug + "#7", Review: true, ReviewHeadSha: head}
+	}
 	args := func(slug, kind string, more ...string) map[string]string {
 		m := map[string]string{"repo-slug": slug, "number": "7", "kind": kind}
 		for i := 0; i+1 < len(more); i += 2 {
@@ -179,11 +187,11 @@ func TestPullRequestTask(t *testing.T) {
 			},
 			wantReq:      []proto.Message{detail("a/b", false), list},
 			wantCloned:   []string{"a/b"},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/cf/projects/a/b"}},
+			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/cf/projects/a/b"}, review("s1", "a/b", "c0ffee")},
 			wantPrompt:   "Review PR `a/b#7`",
 			wantInPrompt: []string{"This checkout is not on the PR's branch; do not switch it.", "`git fetch origin pull/7/head`"},
 			wantMsg:      "Cloned a/b and started thread s1 for PR #7",
-			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "p-new", WorktreePath: "/cf/projects/a/b", Cloned: true},
+			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "p-new", WorktreePath: "/cf/projects/a/b", Cloned: true, ReviewHeadSHA: "c0ffee"},
 			wantFocus:    true},
 		{name: "fork: a push task without the head checked out is refused, as fix.findings",
 			args:     args("o/r", "review"),
@@ -207,21 +215,34 @@ func TestPullRequestTask(t *testing.T) {
 			args:         args("o/r", "review-request"),
 			setup:        fork,
 			wantReq:      []proto.Message{detail("o/r", false), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/src/r"}},
+			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/src/r"}, review("s1", "o/r", "c0ffee")},
 			wantPrompt:   "Review PR `o/r#7`",
 			wantInPrompt: []string{"This checkout is not on the PR's branch; do not switch it.", "`git fetch origin pull/7/head`"},
 			wantMsg:      "Started thread s1 for PR #7",
-			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/src/r"},
+			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/src/r", ReviewHeadSHA: "c0ffee"},
 			wantFocus:    true},
-		{name: "review-request: a same-repository head gets its worktree",
+		{name: "review-request: a same-repository head gets its worktree, and the thread the pull request as a review of the head",
 			args:         args("o/r", "review-request"),
+			setup:        func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadSha = "beef01" },
 			wantReq:      []proto.Message{detail("o/r", false), list, fetch("/src/r"), create("r1")},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"}},
+			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"}, review("s1", "o/r", "beef01")},
 			wantPrompt:   "Review PR `o/r#7`",
 			wantInPrompt: []string{"This checkout is on the PR's branch"},
 			wantMsg:      "Started thread s1 for PR #7",
-			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/wt/fix/it", CreatedWorktree: true},
+			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/wt/fix/it", CreatedWorktree: true, ReviewHeadSHA: "beef01"},
 			wantFocus:    true},
+		{name: "review-request: a failed review link does not fail the command; the message and JSON say why",
+			args: args("o/r", "review-request", "worktree", "/wt/topic"),
+			setup: func(f *prThreadFixture) {
+				f.gh.Detail.PullRequest.HeadSha = "beef01"
+				f.thread.LinkErr = connect.NewError(connect.CodeUnavailable, errors.New("database is locked"))
+			},
+			wantReq:    []proto.Message{detail("o/r", false), list},
+			wantThread: []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt/topic"}, review("s1", "o/r", "beef01")},
+			wantPrompt: "Review PR `o/r#7`",
+			wantMsg:    "Started thread s1 for PR #7\ncould not link o/r#7 to thread s1 as a review: database is locked",
+			wantJSON:   command.PRTaskResult{ThreadID: "s1", WorktreePath: "/wt/topic", ReviewLinkError: "database is locked"},
+			wantFocus:  true},
 		{name: "thread: sent into it as a follow-up, nothing listed, created or focused",
 			args: args("o/r", "checks", "thread", "s-lead0000001"),
 			uctx: command.Context{ActiveView: "thread", ActiveThreadID: "s-lead0000001"},
@@ -255,11 +276,116 @@ func TestPullRequestTask(t *testing.T) {
 				&v1.PullRequestOwnerRequest{Id: "s-other000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.SendThreadMessageRequest{ThreadId: "s-other000001", ByThreadId: "s-lead0000001", Reply: v1.ReplyMark_REPLY_MARK_NONE},
 				&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: "s-lead0000001"},
+				review("s-other000001", "o/r", ""),
 			},
 			wantPrompt:   "Follow-up task: review PR `o/r#7`",
 			wantInPrompt: []string{"Do not switch this thread's checkout to the PR's branch."},
 			wantMsg:      "Sent to s-other000001 (#3); you are subscribed (w-1): end your turn; it wakes you",
 			wantJSON:     command.PRTaskResult{ThreadID: "s-other000001", Sent: true, Ordinal: 3}},
+		{name: "thread: a re-review after a push is scoped to the change since the head it reviewed, and records the new head",
+			args: args("o/r", "review-request", "thread", "s-rev00000001"),
+			setup: func(f *prThreadFixture) {
+				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
+				f.thread.Others = []*v1.Thread{reviewer("s-rev00000001", "aaaaaaa1111111111")}
+			},
+			wantReq: []proto.Message{detail("o/r", false)},
+			wantThread: []proto.Message{
+				&v1.GetThreadRequest{Id: "s-rev00000001"},
+				&v1.PullRequestOwnerRequest{Id: "s-rev00000001", RepoSlugs: []string{"o/r"}, Number: 7},
+				&v1.SendThreadMessageRequest{ThreadId: "s-rev00000001"},
+				review("s-rev00000001", "o/r", "bbbbbbb2222222222"),
+			},
+			wantPrompt: "Follow-up task: re-review PR `o/r#7`",
+			wantInPrompt: []string{
+				"You reviewed this PR before, at `aaaaaaa`; its head is now `bbbbbbb`. Review only what changed since your last review: the range `aaaaaaa1111111111..bbbbbbb2222222222`.",
+				"`git merge-base --is-ancestor aaaaaaa1111111111 bbbbbbb2222222222`",
+				"`git range-diff origin/main aaaaaaa1111111111 bbbbbbb2222222222`",
+				"do not submit a review or post a comment on GitHub",
+			},
+			wantNotInPrompt: []string{"`gh pr diff 7 --repo o/r`, and read"},
+			wantMsg:         "Sent to s-rev00000001",
+			wantJSON:        command.PRTaskResult{ThreadID: "s-rev00000001", Sent: true, ReviewHeadSHA: "bbbbbbb2222222222", ReviewedSince: "aaaaaaa1111111111"}},
+		{name: "thread: a review again at the head it reviewed is a full review",
+			args: args("o/r", "review-request", "thread", "s-rev00000001"),
+			setup: func(f *prThreadFixture) {
+				f.gh.Detail.PullRequest.HeadSha = "AAAAAAA1111111111"
+				f.thread.Others = []*v1.Thread{reviewer("s-rev00000001", "aaaaaaa1111111111")}
+			},
+			wantReq: []proto.Message{detail("o/r", false)},
+			wantThread: []proto.Message{
+				&v1.GetThreadRequest{Id: "s-rev00000001"},
+				&v1.PullRequestOwnerRequest{Id: "s-rev00000001", RepoSlugs: []string{"o/r"}, Number: 7},
+				&v1.SendThreadMessageRequest{ThreadId: "s-rev00000001"},
+				review("s-rev00000001", "o/r", "AAAAAAA1111111111"),
+			},
+			wantPrompt:      "Follow-up task: review PR `o/r#7`",
+			wantNotInPrompt: []string{"re-review", ".."},
+			wantMsg:         "Sent to s-rev00000001",
+			wantJSON:        command.PRTaskResult{ThreadID: "s-rev00000001", Sent: true, ReviewHeadSHA: "AAAAAAA1111111111"}},
+		{name: "thread: a review link without a recorded head, or a plain link, gets a full review",
+			args: args("o/r", "review-request", "thread", "s-rev00000001"),
+			setup: func(f *prThreadFixture) {
+				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
+				r := reviewer("s-rev00000001", "")
+				r.LinkedPullRequests = append(r.LinkedPullRequests, &v1.LinkedPullRequest{Slug: "o/r", Number: 8, Url: "https://github.com/o/r/pull/8",
+					Role: v1.LinkedPullRequestRole_LINKED_PULL_REQUEST_ROLE_REVIEW, ReviewHeadSha: "ccc"})
+				f.thread.Others = []*v1.Thread{r}
+			},
+			wantReq: []proto.Message{detail("o/r", false)},
+			wantThread: []proto.Message{
+				&v1.GetThreadRequest{Id: "s-rev00000001"},
+				&v1.PullRequestOwnerRequest{Id: "s-rev00000001", RepoSlugs: []string{"o/r"}, Number: 7},
+				&v1.SendThreadMessageRequest{ThreadId: "s-rev00000001"},
+				review("s-rev00000001", "o/r", "bbbbbbb2222222222"),
+			},
+			wantPrompt:      "Follow-up task: review PR `o/r#7`",
+			wantNotInPrompt: []string{"re-review"},
+			wantMsg:         "Sent to s-rev00000001",
+			wantJSON:        command.PRTaskResult{ThreadID: "s-rev00000001", Sent: true, ReviewHeadSHA: "bbbbbbb2222222222"}},
+		{name: "thread: a failed send records no review",
+			args: args("o/r", "review-request", "thread", "s-rev00000001"),
+			setup: func(f *prThreadFixture) {
+				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
+				f.thread.Others = []*v1.Thread{reviewer("s-rev00000001", "aaaaaaa1111111111")}
+				f.thread.SendErrs = map[string]error{"s-rev00000001": connect.NewError(connect.CodeFailedPrecondition, errors.New("thread is starting"))}
+			},
+			wantReq: []proto.Message{detail("o/r", false)},
+			wantThread: []proto.Message{
+				&v1.GetThreadRequest{Id: "s-rev00000001"},
+				&v1.PullRequestOwnerRequest{Id: "s-rev00000001", RepoSlugs: []string{"o/r"}, Number: 7},
+				&v1.SendThreadMessageRequest{ThreadId: "s-rev00000001"},
+			},
+			wantPrompt: "Follow-up task: re-review PR `o/r#7`",
+			wantCode:   connect.CodeFailedPrecondition, wantErrMsg: "thread is starting"},
+		{name: "thread: forwarded, the owner's last reviewed head scopes the re-review and the owner is marked, not the sender",
+			args: args("o/r", "review-request", "thread", "s-lead0000001"),
+			uctx: command.Context{ActiveView: "thread"},
+			setup: func(f *prThreadFixture) {
+				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
+				lead := reviewer("s-lead0000001", "")
+				lead.LinkedPullRequests[0].Role, lead.LinkedPullRequests[0].ReviewHeadSha = v1.LinkedPullRequestRole_LINKED_PULL_REQUEST_ROLE_UNSPECIFIED, ""
+				f.thread.Others = []*v1.Thread{lead, reviewer("s-kid00000001", "aaaaaaa1111111111")}
+				f.thread.Owners, f.thread.SentOrdinal = map[string]string{"s-lead0000001": "s-kid00000001"}, 5
+			},
+			wantReq: []proto.Message{detail("o/r", false)},
+			wantThread: []proto.Message{
+				&v1.GetThreadRequest{Id: "s-lead0000001"},
+				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
+				&v1.GetThreadRequest{Id: "s-kid00000001"},
+				&v1.SubscribeThreadRequest{SubscriberThreadId: "s-lead0000001", TargetThreadId: "s-kid00000001", BeforeSend: true,
+					Condition: v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_SETTLED,
+					Note:      "pr.task forwarded from you: Review it (read-only) on o/r#7"},
+				&v1.SendThreadMessageRequest{ThreadId: "s-kid00000001"},
+				&v1.SubscribeThreadRequest{SubscriberThreadId: "s-lead0000001", TargetThreadId: "s-kid00000001", AfterOrdinal: 5,
+					Condition: v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_SETTLED,
+					Note:      "pr.task forwarded from you: Review it (read-only) on o/r#7"},
+				&v1.AddThreadNoteRequest{ThreadId: "s-lead0000001", Text: "Sent to s-kid00000001: Review it (read-only) (#7)"},
+				review("s-kid00000001", "o/r", "bbbbbbb2222222222"),
+			},
+			wantPrompt:   "Follow-up task: re-review PR `o/r#7`",
+			wantInPrompt: []string{"\nThe user sent this task from thread `s-lead0000001`", "the range `aaaaaaa1111111111..bbbbbbb2222222222`"},
+			wantMsg:      "Sent to s-kid00000001 for s-lead0000001 (#5); wait with: code-foundry thread wait s-kid00000001 --after 5",
+			wantJSON:     command.PRTaskResult{ThreadID: "s-kid00000001", ViaThreadID: "s-lead0000001", Sent: true, Ordinal: 5, ReviewHeadSHA: "bbbbbbb2222222222", ReviewedSince: "aaaaaaa1111111111"}},
 		{name: "thread: without an ordinal there is no wait hint",
 			args:       args("o/r", "checks", "thread", "s-lead0000001"),
 			wantReq:    []proto.Message{detail("o/r", true)},
@@ -313,6 +439,7 @@ func TestPullRequestTask(t *testing.T) {
 					Note:      "pr.task forwarded from you: Review it (read-only) on o/r#7"},
 				&v1.AddThreadNoteRequest{ThreadId: "s-lead0000001", Text: "Sent to s-kid00000001: Review it (read-only) (#7)"},
 				&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: "s-ember000001"},
+				review("s-kid00000001", "o/r", ""),
 			},
 			wantPrompt:   "Follow-up task: review PR `o/r#7`",
 			wantInPrompt: []string{"\nThis task was sent from thread `s-lead0000001`"},
@@ -489,7 +616,7 @@ func TestPullRequestTask(t *testing.T) {
 				f.project.Err = connect.NewError(connect.CodeUnavailable, errors.New("busy"))
 			},
 			wantReq:      []proto.Message{detail("o/r", false), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt/topic"}},
+			wantThread:   []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt/topic"}, review("s1", "o/r", "")},
 			wantPrompt:   "Review PR `o/r#7`",
 			wantInPrompt: []string{"This checkout is not on the PR's branch; do not switch it."},
 			wantMsg:      "Started thread s1 for PR #7",
@@ -499,7 +626,7 @@ func TestPullRequestTask(t *testing.T) {
 			args:         args("o/r", "review-request", "worktree", "/wt/fix-it"),
 			setup:        addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it"}),
 			wantReq:      []proto.Message{detail("o/r", false), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt/fix-it"}},
+			wantThread:   []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt/fix-it"}, review("s1", "o/r", "")},
 			wantPrompt:   "Review PR `o/r#7`",
 			wantInPrompt: []string{"This checkout is on the PR's branch"},
 			wantMsg:      "Started thread s1 for PR #7",

@@ -33,6 +33,10 @@ type PRTaskOptions struct {
 	// ForwardedNoWake: the sending thread cannot be woken by this one (its subscription
 	// was refused), so the line promises no wake.
 	ForwardedNoWake bool
+	// ReviewedSince is, for a review-request follow-up into a thread that reviewed the
+	// pull request at an earlier head, that head: the message is a re-review of the change
+	// from it to the head now (commands_prtask_review.go). "" for a full review.
+	ReviewedSince string
 }
 
 // forwardedLine is the line a forwarded task carries after its first: who sent it from
@@ -316,9 +320,14 @@ func BehindPRTaskPrompt(d *v1.PullRequestDetail, o PRTaskOptions) string {
 }
 
 // ReviewRequestPRTaskPrompt is pr.task review-request: a read-only review of someone's
-// pull request that ends with a suggested verdict and submits nothing.
+// pull request that ends with a suggested verdict and submits nothing. With
+// ReviewedSince (a follow-up into a thread that reviewed an earlier head) it is a
+// re-review of only what changed since (reReviewPRTaskPrompt).
 func ReviewRequestPRTaskPrompt(d *v1.PullRequestDetail, o PRTaskOptions) string {
 	pr := d.GetPullRequest()
+	if old, cur := o.ReviewedSince, pr.GetHeadSha(); o.FollowUp && commitSHA.MatchString(old) && commitSHA.MatchString(cur) && !strings.EqualFold(old, cur) {
+		return reReviewPRTaskPrompt(pr, o, old, cur)
+	}
 	slug, n := sanitizePRCode(pr.GetRepoSlug()), strconv.Itoa(int(pr.GetNumber()))
 	lines := prTaskHeader(pr, o, "Review", "reviewing it", false)
 	if a := sanitizePRCode(pr.GetAuthor()); a != "" {
@@ -336,6 +345,42 @@ func ReviewRequestPRTaskPrompt(d *v1.PullRequestDetail, o PRTaskOptions) string 
 	}
 	return strings.Join(append(lines,
 		"Answer with: a short summary of what the change does and how; your concerns, most serious first, each with file:line and why it matters; then a suggested verdict (approve, comment, or request changes) and the reason.",
-		"This review is read-only. Do not change code, commit, or push, and do not submit a review or post a comment on GitHub unless the user asks.",
+		reviewReadOnly,
 	), "\n")
+}
+
+// reviewReadOnly is the closing rule every review-request prompt ends with.
+const reviewReadOnly = "This review is read-only. Do not change code, commit, or push, and do not submit a review or post a comment on GitHub unless the user asks."
+
+// reReviewPRTaskPrompt is review-request's follow-up for a thread that reviewed the pull
+// request at old and whose head is now cur: review only old..cur, and when the branch was
+// rewritten (old is not an ancestor of cur) compare the two versions with git range-diff
+// against the base, or review in full. The agent checks the ancestry; the daemon does not.
+// old and cur are commitSHA ids.
+func reReviewPRTaskPrompt(pr *v1.PullRequest, o PRTaskOptions, old, cur string) string {
+	slug, n := sanitizePRCode(pr.GetRepoSlug()), strconv.Itoa(int(pr.GetNumber()))
+	base := sanitizePRCode(pr.GetBaseRef())
+	lines := prTaskHeader(pr, o, "Re-review", "reviewing it", false)
+	span := "`" + old + ".." + cur + "`"
+	lines = append(lines,
+		"You reviewed this PR before, at `"+shortSHA(old)+"`; its head is now `"+shortSHA(cur)+"`. Review only what changed since your last review: the range "+span+".",
+		"Do not switch this thread's checkout to the PR's branch. Fetch the head without checking it out (`git fetch origin pull/"+n+"/head`), then read the change with `git log "+old+".."+cur+"` and `git diff "+old+".."+cur+"`, and read the surrounding code wherever the change alone does not settle a question.",
+		"First check that the range means what it says: `git merge-base --is-ancestor "+old+" "+cur+"`. If it fails, the branch was force-pushed or rebased since your last review, and the range would mix in unrelated changes. Then compare the old and new versions of the branch with `git range-diff origin/"+base+" "+old+" "+cur+"` (fetch origin first; if `"+old+"` is no longer available, skip this), or, when that is unclear, review the whole PR again with `gh pr diff "+n+" --repo "+slug+"`.",
+		"Answer with: a short summary of what changed since your last review; whether your earlier concerns were addressed; any new concerns, most serious first, each with file:line and why it matters; then a suggested verdict (approve, comment, or request changes) for the PR as it is now, and the reason.",
+		reviewReadOnly,
+	)
+	return strings.Join(lines, "\n")
+}
+
+// commitSHA is a commit id as git and GitHub write one (SHA-1 or SHA-256, any case).
+// A re-review names commits in commands the agent runs, so anything else gets the full
+// review instead.
+var commitSHA = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
+
+// shortSHA is a commit's first 7 characters, the way git abbreviates one.
+func shortSHA(sha string) string {
+	if len(sha) > 7 {
+		return sha[:7]
+	}
+	return sha
 }

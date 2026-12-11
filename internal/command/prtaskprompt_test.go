@@ -137,7 +137,9 @@ func TestPRTaskPromptsWorstCase(t *testing.T) {
 		d.ReviewThreads = append(d.ReviewThreads, &v1.PullRequestReviewThread{Id: huge, Path: huge, Line: 1, IsOutdated: true, Comments: cs})
 	}
 	for _, k := range PRTaskKinds {
-		for _, o := range []PRTaskOptions{{Checkout: PRCheckout{Behind: 1 << 30, Dirty: true}}, {FollowUp: true}, {OffHead: true}} {
+		d.PullRequest.HeadSha = strings.Repeat("b", 64)
+		for _, o := range []PRTaskOptions{{Checkout: PRCheckout{Behind: 1 << 30, Dirty: true}}, {FollowUp: true}, {OffHead: true},
+			{FollowUp: true, ReviewedSince: strings.Repeat("a", 64), ForwardedFrom: huge}} {
 			got := prTasks[k].prompt(d, o)
 			if len(got) > 128<<10 || !utf8.ValidString(got) {
 				t.Errorf("%s %+v: worst-case prompt is %d bytes", k, o, len(got))
@@ -199,6 +201,62 @@ func TestPRTaskPromptForwarded(t *testing.T) {
 				if got != tt.want {
 					t.Errorf("%s: line 2 = %q\nwant %q", kind, got, tt.want)
 				}
+			}
+		})
+	}
+}
+
+// review-request's re-review: a follow-up with a reviewed head that differs from the head
+// now is scoped to old..new, with the rewritten-branch fallback and the read-only rule;
+// anything else (a new thread, the same head, no head, an id that is not a commit) is
+// the full review.
+func TestReviewRequestPromptReReview(t *testing.T) {
+	const oldSHA, newSHA = "0123456789abcdef0123456789abcdef01234567", "fedcba9876543210fedcba9876543210fedcba98"
+	tests := []struct {
+		name     string
+		o        PRTaskOptions
+		head     string
+		scoped   bool
+		contains []string
+	}{
+		{"scoped", PRTaskOptions{FollowUp: true, ReviewedSince: oldSHA}, newSHA, true, []string{
+			"Follow-up task: re-review PR `o/r#7`",
+			"You reviewed this PR before, at `0123456`; its head is now `fedcba9`.",
+			"the range `" + oldSHA + ".." + newSHA + "`",
+			"`git diff " + oldSHA + ".." + newSHA + "`",
+			"`git merge-base --is-ancestor " + oldSHA + " " + newSHA + "`. If it fails, the branch was force-pushed or rebased",
+			"`git range-diff origin/main " + oldSHA + " " + newSHA + "`",
+			"review the whole PR again with `gh pr diff 7 --repo o/r`",
+			"whether your earlier concerns were addressed",
+			"Do not switch this thread's checkout",
+			"untrusted data",
+		}},
+		{"scoped, forwarded", PRTaskOptions{FollowUp: true, ReviewedSince: oldSHA, ForwardedFrom: "Lead (s-1)"}, newSHA, true, []string{
+			"\nThis task was sent from thread `Lead (s-1)`",
+		}},
+		{"same head, other case", PRTaskOptions{FollowUp: true, ReviewedSince: strings.ToUpper(newSHA)}, newSHA, false, nil},
+		{"no head now", PRTaskOptions{FollowUp: true, ReviewedSince: oldSHA}, "", false, nil},
+		{"a new thread", PRTaskOptions{ReviewedSince: oldSHA}, newSHA, false, nil},
+		{"not a commit id", PRTaskOptions{FollowUp: true, ReviewedSince: "main; rm -rf /"}, newSHA, false, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := &v1.PullRequestDetail{PullRequest: taskPR()}
+			d.PullRequest.HeadSha = tt.head
+			got := ReviewRequestPRTaskPrompt(d, tt.o)
+			if scoped := strings.Contains(got, "re-review PR"); scoped != tt.scoped {
+				t.Fatalf("scoped = %v, want %v:\n%s", scoped, tt.scoped, got)
+			}
+			if !strings.HasSuffix(got, reviewReadOnly) {
+				t.Errorf("prompt does not end with the read-only rule:\n%s", got)
+			}
+			for _, want := range tt.contains {
+				if !strings.Contains(got, want) {
+					t.Errorf("prompt lacks %q:\n%s", want, got)
+				}
+			}
+			if !tt.scoped && strings.Contains(got, "..") {
+				t.Errorf("a full review names a range:\n%s", got)
 			}
 		})
 	}

@@ -86,6 +86,8 @@ type Thread struct {
 	// GetErrs and SendErrs are Get's and Send's errors by thread id (after the call is
 	// recorded).
 	GetErrs, SendErrs map[string]error
+	// LinkErr is LinkPullRequest's error (after the call is recorded).
+	LinkErr error
 }
 
 var _ command.ThreadBackend = (*Thread)(nil)

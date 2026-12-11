@@ -702,6 +702,11 @@ type Store interface {
 	// CreatedBy chain, never removed. It returns the link as the thread has it and
 	// whether it was new; one the thread has is a quiet success (prlink_manual.go).
 	LinkPullRequest(ctx context.Context, id, ref string) (Thread, LinkedPullRequest, bool, error)
+	// LinkReviewPullRequest links the pull request to the thread as a review of headSHA
+	// (Role LinkReview): linked by hand when the thread has no link to it, kept from the
+	// daemon's removal, and given the head and the time of this hand-off; the copies up
+	// the CreatedBy chain carry no role (prlink_review.go).
+	LinkReviewPullRequest(ctx context.Context, id, ref, headSHA string) (Thread, LinkedPullRequest, bool, error)
 	// PullRequestOwner is the thread whose own link the thread's link to the pull
 	// request (number, any of slugs) is: id itself when the link is its own, it has
 	// none, or the chain of child copies breaks; else the created thread the copies lead

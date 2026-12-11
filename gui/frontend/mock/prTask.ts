@@ -19,6 +19,10 @@
  * the creator chain with via. A project whose origin names the repository on a host that
  * is not github.com refuses a clone (unrecognisedClone).
  *
+ * review-request links the pull request to the thread the task reaches (new, --thread, or
+ * the forward's owner) as a review of its head (commands_prtask_review.go): a thread that
+ * reviewed an earlier head gets the re-review scoped to the change since.
+ *
  * Kept apart from world.ts's pr.ask/pr.explain/pr.fix.findings so a change to those does
  * not touch this. POST /__mock/gh/pr-fail?command=pr.task fails the next run with the
  * daemon's fork refusal; POST /__mock/gh/pr-delay?ms=… delays it too.
@@ -33,7 +37,7 @@ import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { PROJECTS, cloneExists } from "./clone";
 import { callerThread, given } from "./invoke";
-import { PR_TASK_PROMPTS, WORST_CHECKOUT, type PrCheckout, type PromptDetail } from "./prPrompts";
+import { COMMIT_SHA, PR_TASK_PROMPTS, WORST_CHECKOUT, type PrCheckout, type PromptDetail } from "./prPrompts";
 
 /** pr.task's kinds, as the daemon's PRTaskKinds. */
 export const PR_TASK_KINDS = ["checks", "review", "conversations", "conflicts", "behind", "review-request"] as const;
@@ -94,6 +98,8 @@ export interface PrTaskDeps {
   /** Creates the head branch's worktree in project, tracking origin/<head>. */
   addWorktree(project: TaskProject, branch: string, head: string): TaskWorktree;
   thread(id: string): { id: string; name: string; linkedPullRequests: readonly TaskLink[] } | undefined;
+  /** ThreadService.LinkPullRequest with review: links ref ("owner/name#N") to thread id as a review of headSha. */
+  linkReview(id: string, ref: string, headSha: string): void;
   /** A note in the thread's conversation (no turn). */
   addNote(id: string, text: string): void;
   /** Starts a thread with prompt as its first message (no focus). */
@@ -199,6 +205,15 @@ export interface TaskLink {
   slug: string;
   number: number;
   via?: string;
+  review?: { headSha: string };
+}
+
+/** reviewedSince: the head t last reviewed slug#n at, when known and not the head now (both commit ids); "" otherwise. */
+export function reviewedSince(t: { linkedPullRequests: readonly TaskLink[] }, slugs: readonly string[], n: number, head: string): string {
+  const want = new Set(slugs.filter(Boolean).map((x) => x.toLowerCase()));
+  if (!COMMIT_SHA.test(head)) return "";
+  const old = t.linkedPullRequests.find((l) => l.number === n && l.review && want.has(l.slug.toLowerCase()))?.review?.headSha ?? "";
+  return COMMIT_SHA.test(old) && old.toLowerCase() !== head.toLowerCase() ? old : "";
 }
 
 /**
@@ -229,6 +244,9 @@ export interface PrTaskResult {
   worktreePath?: string;
   createdWorktree?: boolean;
   cloned?: boolean;
+  reviewHeadSha?: string;
+  reviewLinkError?: string;
+  reviewedSince?: string;
 }
 
 const label = (t: { id: string; name: string }): string => (t.name ? `${t.name} (${t.id})` : t.id);
@@ -270,6 +288,22 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       // prTaskBy: from a thread's CLI, the message is that thread's.
       const by = ctx?.activeView ? "" : callerThread(ctx);
       const taskPrompt = PR_TASK_PROMPTS[kind] ?? (() => "");
+      // markReview: a review-request links the pull request to the thread it reached as a
+      // review of the head; a failed link is a line and a field, never a failure.
+      const markReview = (id: string, label: string, result: PrTaskResult, message: string, since: string): { message: string; resultJson: string } => {
+        if (kind !== "review-request") return { message, resultJson: JSON.stringify(result) };
+        const ref = `${canon}#${String(n)}`;
+        const out: PrTaskResult = { ...result, ...(since ? { reviewedSince: since } : {}) };
+        try {
+          d.linkReview(id, ref, pr.headSha);
+          if (pr.headSha) out.reviewHeadSha = pr.headSha;
+          return { message, resultJson: JSON.stringify(out) };
+        } catch (err) {
+          const why = err instanceof Error ? err.message : String(err);
+          out.reviewLinkError = why;
+          return { message: `${message}\ncould not link ${ref} to thread ${label} as a review: ${why}`, resultJson: JSON.stringify(out) };
+        }
+      };
 
       // --thread: a follow-up message, no focus; forwarded to the link's owner.
       if (threadId) {
@@ -284,7 +318,8 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         const ownerId = linkOwner(t.id, [slug, canon], n, (id) => d.thread(id)?.linkedPullRequests);
         const owner = ownerId === t.id ? undefined : d.thread(ownerId);
         const to = owner ?? t;
-        const forwarded = { followUp: true, forwardedFrom: label(t), forwardedByUser: Boolean(ctx?.activeView) };
+        const since = kind === "review-request" ? reviewedSince(to, [slug, canon], n, pr.headSha) : "";
+        const forwarded = { followUp: true, forwardedFrom: label(t), forwardedByUser: Boolean(ctx?.activeView), reviewedSince: since };
         // The prompt that promises the wake is the longer one: it bounds both.
         if (owner) checkPrPromptSize(n, taskPrompt(detail, forwarded));
         // forwardPRTask: the sender subscribed to the owner settling from the task, before the send.
@@ -297,7 +332,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         }
         let ordinal: number;
         try {
-          ordinal = d.send(to.id, taskPrompt(detail, owner ? { ...forwarded, forwardedNoWake: noWake !== "" } : { followUp: true }), by);
+          ordinal = d.send(to.id, taskPrompt(detail, owner ? { ...forwarded, forwardedNoWake: noWake !== "" } : { followUp: true, reviewedSince: since }), by);
         } catch (err) {
           if (made) d.dropWake(made);
           throw err;
@@ -310,7 +345,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         const result: PrTaskResult = { threadId: to.id, ...(owner ? { viaThreadId: t.id } : {}), sent: true, ...(ordinal > 0 ? { ordinal } : {}) };
         const next = ordinal > 0 ? ` (#${String(ordinal)}); ${d.sendNext(callerThread(ctx), to.id, ordinal)}` : "";
         const why = noWake ? `; ${label(t)} will not be woken: ${noWake}` : "";
-        return { message: `Sent to ${label(to)}${owner ? ` for ${label(t)}` : ""}${next}${why}`, resultJson: JSON.stringify(result) };
+        return markReview(to.id, label(to), result, `Sent to ${label(to)}${owner ? ` for ${label(t)}` : ""}${next}${why}`, since);
       }
 
       // A new thread on the head (checkedOutIn: a same-repository head by branch name, a
@@ -343,7 +378,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         if (args.focus !== "false" && !t.createdBy) d.focusThread(t.id);
         // As the daemon's PRTaskResult, empty and false fields are left out.
         const result: PrTaskResult = { threadId: t.id, sent: false, ...(owner ? { projectId: owner.id } : {}), worktreePath: args.worktree };
-        return { message: `Started thread ${label(t)} for PR #${String(n)}`, resultJson: JSON.stringify(result) };
+        return markReview(t.id, label(t), result, `Started thread ${label(t)} for PR #${String(n)}`, "");
       }
       // Clones match the argument or GitHub's current name (a renamed repository).
       const clonesOf = (s: string) => all.filter((p) => p.githubSlug !== "" && p.githubSlug.toLowerCase() === s.toLowerCase());
@@ -408,7 +443,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       if (args.focus !== "false" && !t.createdBy) d.focusThread(t.id);
       const result: PrTaskResult = { threadId: t.id, sent: false, projectId: target.projectId, worktreePath: target.path, ...(createdWorktree ? { createdWorktree } : {}), ...(cloned ? { cloned } : {}) };
       const started = `started thread ${label(t)} for PR #${String(n)}`;
-      return { message: cloned ? `Cloned ${match} and ${started}` : `S${started.slice(1)}`, resultJson: JSON.stringify(result) };
+      return markReview(t.id, label(t), result, cloned ? `Cloned ${match} and ${started}` : `S${started.slice(1)}`, "");
     },
   });
 }

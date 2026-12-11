@@ -273,6 +273,8 @@ export interface PrTaskOptions {
   forwardedFrom?: string;
   forwardedByUser?: boolean;
   forwardedNoWake?: boolean;
+  /** review-request's follow-up into a thread that reviewed an earlier head: that head (a re-review of the change since). */
+  reviewedSince?: string;
 }
 
 function forwardedLine(o: PrTaskOptions): string {
@@ -468,8 +470,31 @@ function behindPrompt(d: PromptDetail, o: PrTaskOptions): string {
   return lines.join("\n");
 }
 
+/** commitSHA: a commit id as git and GitHub write one; anything else gets the full review. */
+export const COMMIT_SHA = /^[0-9a-fA-F]{7,64}$/;
+
+const REVIEW_READ_ONLY = "This review is read-only. Do not change code, commit, or push, and do not submit a review or post a comment on GitHub unless the user asks.";
+
+/** reReviewPRTaskPrompt: review only old..cur, with the rewritten-branch fallback. */
+function reReviewPrompt(pr: PromptPr, o: PrTaskOptions, old: string, cur: string): string {
+  const slug = sanitizePRCode(pr.repoSlug);
+  const n = String(pr.number);
+  const base = sanitizePRCode(pr.baseRef);
+  const lines = taskHeader(pr, o, "Re-review", "reviewing it", false);
+  lines.push(
+    `You reviewed this PR before, at \`${old.slice(0, 7)}\`; its head is now \`${cur.slice(0, 7)}\`. Review only what changed since your last review: the range \`${old}..${cur}\`.`,
+    `Do not switch this thread's checkout to the PR's branch. Fetch the head without checking it out (\`git fetch origin pull/${n}/head\`), then read the change with \`git log ${old}..${cur}\` and \`git diff ${old}..${cur}\`, and read the surrounding code wherever the change alone does not settle a question.`,
+    `First check that the range means what it says: \`git merge-base --is-ancestor ${old} ${cur}\`. If it fails, the branch was force-pushed or rebased since your last review, and the range would mix in unrelated changes. Then compare the old and new versions of the branch with \`git range-diff origin/${base} ${old} ${cur}\` (fetch origin first; if \`${old}\` is no longer available, skip this), or, when that is unclear, review the whole PR again with \`gh pr diff ${n} --repo ${slug}\`.`,
+    "Answer with: a short summary of what changed since your last review; whether your earlier concerns were addressed; any new concerns, most serious first, each with file:line and why it matters; then a suggested verdict (approve, comment, or request changes) for the PR as it is now, and the reason.",
+    REVIEW_READ_ONLY,
+  );
+  return lines.join("\n");
+}
+
 function reviewRequestPrompt(d: PromptDetail, o: PrTaskOptions): string {
   const pr = prOf(d);
+  const old = o.reviewedSince ?? "";
+  if (o.followUp && COMMIT_SHA.test(old) && COMMIT_SHA.test(pr.headSha) && old.toLowerCase() !== pr.headSha.toLowerCase()) return reReviewPrompt(pr, o, old, pr.headSha);
   const slug = sanitizePRCode(pr.repoSlug);
   const n = String(pr.number);
   const lines = taskHeader(pr, o, "Review", "reviewing it", false);
@@ -482,7 +507,7 @@ function reviewRequestPrompt(d: PromptDetail, o: PrTaskOptions): string {
   else lines.push("This checkout is on the PR's branch: you may build it and run its tests, but change nothing.");
   lines.push(
     "Answer with: a short summary of what the change does and how; your concerns, most serious first, each with file:line and why it matters; then a suggested verdict (approve, comment, or request changes) and the reason.",
-    "This review is read-only. Do not change code, commit, or push, and do not submit a review or post a comment on GitHub unless the user asks.",
+    REVIEW_READ_ONLY,
   );
   return lines.join("\n");
 }

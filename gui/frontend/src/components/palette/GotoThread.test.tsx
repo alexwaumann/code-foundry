@@ -143,7 +143,7 @@ describe("Go to Thread", () => {
       useThreadsStore.setState((s) => {
         const t = s.byId["s-3"];
         if (t === undefined) return {};
-        return { byId: { ...s.byId, "s-3": { ...t, linkedPullRequests: [{ slug: "alexwaumann/code-foundry", number: 151, url: "", linkedAt: null }] } } };
+        return { byId: { ...s.byId, "s-3": { ...t, linkedPullRequests: [{ slug: "alexwaumann/code-foundry", number: 151, url: "", linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null }] } } };
       });
     });
     await openPage();

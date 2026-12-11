@@ -1,6 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   AgentRunStatus,
+  LinkedPullRequestRole,
   PermissionMode,
   ThreadKind,
   ThreadReportStatus,
@@ -434,7 +435,18 @@ export interface LinkedPullRequestView {
   url: string;
   /** When Claude first linked it, epoch ms; null if unknown. */
   linkedAt: number | null;
+  /**
+   * "review" when the thread was handed the pull request to review (pr.task
+   * review-request); a parent's copy of a child's link never is.
+   */
+  role: LinkedPullRequestRoleView;
+  /** For a review: the head commit at the latest hand-off ("" when not known); "" otherwise. */
+  reviewHeadSha: string;
+  /** For a review: when it was last handed off, epoch ms; null otherwise. */
+  reviewedAt: number | null;
 }
+
+export type LinkedPullRequestRoleView = "none" | "review";
 
 /**
  * Thread events. retiredUsage is the usage of removed threads summed per (model, tier,
@@ -592,6 +604,9 @@ export function toThreadView(s: Thread): ThreadView {
       number: l.number,
       url: l.url,
       linkedAt: ms(l.linkedAt),
+      role: l.role === LinkedPullRequestRole.REVIEW ? "review" : "none",
+      reviewHeadSha: l.reviewHeadSha,
+      reviewedAt: ms(l.reviewedAt),
     })),
     usage: s.usage.map(toUsageBucketView),
     costUsd: s.costUsd,

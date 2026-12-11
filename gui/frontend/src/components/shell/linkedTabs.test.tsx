@@ -84,7 +84,7 @@ beforeEach(async () => {
   useTabCut.setState({ cut: {} });
   useTerminalsStore.setState({ byId: {}, order: [], loaded: true });
   useProjectsStore.setState({ byId: { api: PROJECT("api"), web: PROJECT("web") } as never, order: ["api", "web"] });
-  setThreads(thread({ linkedPullRequests: [{ slug: "o/api", number: 12, url: "", linkedAt: null }] }), thread({ id: "s-2", name: "Write thread docs", status: "attention" }));
+  setThreads(thread({ linkedPullRequests: [{ slug: "o/api", number: 12, url: "", linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null }] }), thread({ id: "s-2", name: "Write thread docs", status: "attention" }));
   await seedLayout(LAYOUT);
 });
 
@@ -211,8 +211,8 @@ describe("a thread's surfaces (Open ▸ and the + submenu)", () => {
         projectIds: ["api", "web"],
         checkoutPaths: [{ projectId: "web", path: "/w/web" }],
         linkedPullRequests: [
-          { slug: "o/api", number: 12, url: "", linkedAt: null },
-          { slug: "o/web", number: 30, url: "", linkedAt: null },
+          { slug: "o/api", number: 12, url: "", linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null },
+          { slug: "o/web", number: 30, url: "", linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null },
         ],
       }),
     );
@@ -239,7 +239,7 @@ describe("a thread's surfaces (Open ▸ and the + submenu)", () => {
   });
 
   it("opens a pull request in the + menu's pane", async () => {
-    setThreads(thread({ linkedPullRequests: [{ slug: "o/api", number: 13, url: "", linkedAt: null }] }));
+    setThreads(thread({ linkedPullRequests: [{ slug: "o/api", number: 13, url: "", linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null }] }));
     fireEvent.click(within(items("s-1", "p-1")).getByText("PR #13"));
     await settle();
     expect(runs).toEqual([{ name: "view.open.pr", args: { number: "13", thread: "s-1", pane: "p-1" }, thread: "" }]);

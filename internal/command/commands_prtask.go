@@ -30,6 +30,10 @@ type prTask struct {
 	// head must already be checked out somewhere); otherwise it only reads
 	// (prThreadReview). Push tasks also refresh the detail first.
 	push bool
+	// review: the thread the task goes to gets the pull request linked as a review of
+	// its head (commands_prtask_review.go), and a thread that reviewed an earlier head
+	// gets a re-review scoped to what changed since (PRTaskOptions.ReviewedSince).
+	review bool
 }
 
 // prTasks are pr.task's kinds by name; PRTaskKinds lists them in help order.
@@ -39,7 +43,7 @@ var prTasks = map[string]prTask{
 	"conversations":  {prompt: ConversationsPRTaskPrompt, title: "Address the unresolved conversations", push: true},
 	"conflicts":      {prompt: ConflictsPRTaskPrompt, title: "Resolve the conflicts", push: true},
 	"behind":         {prompt: BehindPRTaskPrompt, title: "Bring the branch up to date", push: true},
-	"review-request": {prompt: ReviewRequestPRTaskPrompt, title: "Review it (read-only)"},
+	"review-request": {prompt: ReviewRequestPRTaskPrompt, title: "Review it (read-only)", review: true},
 }
 
 // PRTaskKinds are pr.task's kind values.
@@ -66,6 +70,13 @@ type PRTaskResult struct {
 	CreatedWorktree bool `json:"createdWorktree,omitempty"`
 	// Cloned: no project was a clone of the repository, so it was cloned first.
 	Cloned bool `json:"cloned,omitempty"`
+	// ReviewHeadSHA is, for review-request, the head commit the thread was linked as a
+	// review of; "" when the link failed (ReviewLinkError says why) or for another kind.
+	ReviewHeadSHA   string `json:"reviewHeadSha,omitempty"`
+	ReviewLinkError string `json:"reviewLinkError,omitempty"`
+	// ReviewedSince is, for a review-request sent into a thread that reviewed an earlier
+	// head, that head: the prompt was a re-review of ReviewedSince..ReviewHeadSHA.
+	ReviewedSince string `json:"reviewedSince,omitempty"`
 }
 
 // prTaskCommand is pr.task, registered with the other pull request thread commands.
@@ -148,10 +159,22 @@ func (d PullRequestThreadDeps) sendPRTask(ctx context.Context, uctx Context, id 
 	}
 	th := got.Msg.GetThread()
 	if owner := d.prTaskOwner(ctx, th, slugs, n); owner != nil {
-		if res, sent, err := d.forwardPRTask(ctx, uctx, th, owner, n, task, detail); sent || err != nil {
+		since := reviewedSince(task, owner, slugs, n, detail)
+		res, sent, err := d.forwardPRTask(ctx, uctx, th, owner, n, task, detail, since)
+		if err != nil {
 			return res, err
 		}
+		if sent {
+			return d.markReview(ctx, res, task, owner, detail, since), nil
+		}
 		// The owner was removed since: the task goes to th, which can delegate.
+	}
+	since := reviewedSince(task, th, slugs, n, detail)
+	if since != "" {
+		prompt = task.prompt(detail, PRTaskOptions{FollowUp: true, ReviewedSince: since})
+		if err := checkPRPromptSize(n, prompt); err != nil {
+			return Result{}, err
+		}
 	}
 	ordinal, removed, err := d.sendPRTaskTo(ctx, uctx, th, prompt)
 	if removed != nil {
@@ -160,7 +183,7 @@ func (d PullRequestThreadDeps) sendPRTask(ctx context.Context, uctx Context, id 
 	if err != nil {
 		return Result{}, err
 	}
-	return d.sentPRTask(ctx, uctx, th, nil, ordinal), nil
+	return d.markReview(ctx, d.sentPRTask(ctx, uctx, th, nil, ordinal), task, th, detail, since), nil
 }
 
 // prTaskSlugs are the names a thread's link to the pull request may have: the argument
@@ -316,10 +339,10 @@ func (d PullRequestThreadDeps) startPRTask(ctx context.Context, a Args, s string
 	if cloned {
 		msg = fmt.Sprintf("Cloned %s and started thread %s for PR #%d", match, threadLabel(th), n)
 	}
-	return Result{Message: msg, JSON: PRTaskResult{
+	return d.markReview(ctx, Result{Message: msg, JSON: PRTaskResult{
 		ThreadID: th.GetId(), ProjectID: th.GetProjectId(), WorktreePath: th.GetWorktreePath(),
 		CreatedWorktree: pick.Create, Cloned: cloned,
-	}}, nil
+	}}, task, th, detail, ""), nil
 }
 
 // unrecognisedClone refuses (FailedPrecondition) when a project's origin path names one

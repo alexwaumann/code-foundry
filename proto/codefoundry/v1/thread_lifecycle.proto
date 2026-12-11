@@ -709,6 +709,18 @@ message LinkedPullRequest {
   // The first pr-link record for url (when it was seen, if the record had no time); a
   // child thread's link keeps its time; a branch link has the pull request's creation.
   google.protobuf.Timestamp linked_at = 4;
+  // What the link is to the thread: REVIEW when the thread was handed the pull request
+  // to review (pr.task review-request); the copies up the CreatedBy chain carry none.
+  LinkedPullRequestRole role = 5;
+  // For REVIEW: the pull request's head commit at the latest hand-off ("" when it was
+  // not known) and that hand-off's time. Empty and unset otherwise.
+  string review_head_sha = 6;
+  google.protobuf.Timestamp reviewed_at = 7;
+}
+
+enum LinkedPullRequestRole {
+  LINKED_PULL_REQUEST_ROLE_UNSPECIFIED = 0; // a link and nothing more
+  LINKED_PULL_REQUEST_ROLE_REVIEW = 1;
 }
 
 message CreateThreadRequest {
@@ -1256,6 +1268,12 @@ message LinkThreadPullRequestRequest {
   // A GitHub pull request URL (https://github.com/owner/name/pull/123, anything after
   // the number ignored) or "owner/name#123".
   string pull_request = 2;
+  // Link it as a review (LINKED_PULL_REQUEST_ROLE_REVIEW) of review_head_sha, the pull
+  // request's head commit at the hand-off: the link is made when missing, then marked,
+  // given that head (empty keeps the recorded one) and the time, and the thread is
+  // republished on every such call. pr.task review-request sends it.
+  bool review = 3;
+  string review_head_sha = 4;
 }
 
 message LinkThreadPullRequestResponse {
