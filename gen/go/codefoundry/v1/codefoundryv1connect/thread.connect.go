@@ -275,7 +275,8 @@ type ThreadServiceClient interface {
 	// aside), first source wins, copied up the CreatedBy chain, never removed; linking one
 	// the thread has is a quiet success (linked false). Any state. INVALID_ARGUMENT for
 	// anything that is not a GitHub pull request. The thread is republished when the link
-	// is new. See docs/notes/pr-daemon-actions.md.
+	// is new. With review it is linked as a review of a head commit instead (always
+	// republished; internal/store/thread/prlink_review.go). See docs/notes/pr-daemon-actions.md.
 	LinkPullRequest(context.Context, *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error)
 	// PullRequestOwner names the thread whose own link a thread's link to a pull request
 	// comes from: the thread itself when its link is its own (Claude's record, its branch,
@@ -1437,7 +1438,8 @@ type ThreadServiceHandler interface {
 	// aside), first source wins, copied up the CreatedBy chain, never removed; linking one
 	// the thread has is a quiet success (linked false). Any state. INVALID_ARGUMENT for
 	// anything that is not a GitHub pull request. The thread is republished when the link
-	// is new. See docs/notes/pr-daemon-actions.md.
+	// is new. With review it is linked as a review of a head commit instead (always
+	// republished; internal/store/thread/prlink_review.go). See docs/notes/pr-daemon-actions.md.
 	LinkPullRequest(context.Context, *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error)
 	// PullRequestOwner names the thread whose own link a thread's link to a pull request
 	// comes from: the thread itself when its link is its own (Claude's record, its branch,

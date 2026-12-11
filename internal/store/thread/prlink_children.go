@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Child threads' links (docs/notes/linked-prs-children.md).
@@ -24,6 +25,7 @@ func asChildLinks(links []LinkedPullRequest, via string) []LinkedPullRequest {
 	out := make([]LinkedPullRequest, len(links))
 	for i, l := range links {
 		l.Source, l.ViaThreadID, l.Head = LinkChild, via, ""
+		l.Role, l.ReviewHeadSHA, l.ReviewedAt = LinkPlain, "", time.Time{} // a parent does not review it
 		out[i] = l
 	}
 	return out

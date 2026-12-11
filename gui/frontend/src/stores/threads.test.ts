@@ -102,7 +102,7 @@ describe("thread reducers", () => {
   });
 
   it("linked pull requests compare by content", () => {
-    const pr = (n: number) => ({ slug: "o/r", number: n, url: `https://github.com/o/r/pull/${String(n)}`, linkedAt: 1000 });
+    const pr = (n: number) => ({ slug: "o/r", number: n, url: `https://github.com/o/r/pull/${String(n)}`, linkedAt: 1000, role: "none" as const, reviewHeadSha: "", reviewedAt: null });
     const prev = replaceThreads(emptyThreads, [thread("a", { linkedPullRequests: [pr(5)] })]);
     expect(applyThreadListEvent(prev, { kind: "updated", thread: thread("a", { linkedPullRequests: [pr(5)] }) })).toBe(prev);
     const next = applyThreadListEvent(prev, { kind: "updated", thread: thread("a", { linkedPullRequests: [pr(5), pr(6)] }) });

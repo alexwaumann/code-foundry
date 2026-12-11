@@ -15,7 +15,7 @@ import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry } fro
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
-import { PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadSetupStepKind, ThreadSetupStepStatus, ThreadState, ThreadStatus, RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { LinkedPullRequestRole, type LinkedPullRequestSchema, PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadSetupStepKind, ThreadSetupStepStatus, ThreadState, ThreadStatus, RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { PullRequestState, ReviewDecision } from "../src/gen/codefoundry/v1/gh_pb";
 import { TerminalState, type AttachEventSchema, type TerminalEventSchema, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
@@ -159,6 +159,18 @@ const SNOOZE_PR_EVENTS: readonly { condition: string; label: string; waiting: (n
   { condition: "review_requested", label: "review request", waiting: (n) => `a review is requested on ${n}`, ended: (n) => `A review was requested on ${n}` },
 ];
 
+/** A link's review mark (the daemon's LinkReview): the pull request's head at the latest hand-off ("" when unknown) and its time. */
+export interface MockReview {
+  headSha: string;
+  at: Date;
+}
+
+/** A thread's link as LinkedPullRequest: a review link carries its role, head and time. */
+export function linkedPullRequestMsg(l: { slug: string; number: number; url: string; linkedAt: Date; review?: MockReview }): MessageInitShape<typeof LinkedPullRequestSchema> {
+  const base = { slug: l.slug, number: l.number, url: l.url, linkedAt: timestampFromDate(l.linkedAt) };
+  return l.review ? { ...base, role: LinkedPullRequestRole.REVIEW, reviewHeadSha: l.review.headSha, reviewedAt: timestampFromDate(l.review.at) } : base;
+}
+
 export interface MockThread {
   id: string;
   claudeSessionId: string;
@@ -269,7 +281,8 @@ export interface MockThread {
   /** Claude's pr-link records: one per URL, first-seen order (POST /__mock/link-pr). */
   /** via: the direct child a copy came through (the daemon's LinkChild); absent for the thread's own link. */
   /** branch: found on a branch the thread works on (the daemon's LinkBranch; mock/branchLinks.ts). */
-  linkedPullRequests: { slug: string; number: number; url: string; linkedAt: Date; via?: string; branch?: true }[];
+  /** review: handed to the thread to review (pr.task review-request), the head and time of the latest hand-off; never on a copy. */
+  linkedPullRequests: { slug: string; number: number; url: string; linkedAt: Date; via?: string; branch?: true; review?: MockReview }[];
   /** Token usage buckets (mock/usage.ts). */
   usage: MockUsage[];
   /** The thread's context totals (mock/context.ts). */
@@ -3436,7 +3449,7 @@ export class World {
         ? { autoSavedAfter: { seconds: BigInt(Math.floor(s.autoSaved.afterMs / 1000)), nanos: (s.autoSaved.afterMs % 1000) * 1_000_000 } }
         : {}),
       effortPending: s.effortPending,
-      linkedPullRequests: s.linkedPullRequests.map((l) => ({ slug: l.slug, number: l.number, url: l.url, linkedAt: timestampFromDate(l.linkedAt) })),
+      linkedPullRequests: s.linkedPullRequests.map(linkedPullRequestMsg),
       ...usageFields(s.usage),
       ...contextFields(s, this.cacheTTLSeconds()),
       contextWindow: contextWindow(s.model),
@@ -3704,7 +3717,8 @@ export class World {
       if (!p || seen.has(p.id)) break;
       seen.add(p.id);
       if (!p.linkedPullRequests.some((l) => l.url.toLowerCase() === link.url.toLowerCase())) {
-        p.linkedPullRequests = [...p.linkedPullRequests, { ...link, via: child.id }];
+        // A copy is a plain link: the creator does not review it.
+        p.linkedPullRequests = [...p.linkedPullRequests, { slug: link.slug, number: link.number, url: link.url, linkedAt: link.linkedAt, via: child.id }];
         this.publishThread(p);
       }
       child = p;
@@ -3717,8 +3731,11 @@ export class World {
    * slug GitHub's when the gh cache knows the pull request (a renamed repository, case). A
    * URL linked already (case aside) is kept, and a copy from a child becomes the thread's
    * own (keepManualLocked); a new one is appended and copied up the creator chain.
+   * With review (LinkThreadPullRequestRequest.review, prlink_review.go) the link, new or
+   * kept, is marked a review of headSha ("" keeps the recorded head) at now and the
+   * thread is published either way; the copies up the chain carry no review.
    */
-  linkPullRequestByHand(id: string, ref: string): { linked: boolean; link: MockThread["linkedPullRequests"][number] } {
+  linkPullRequestByHand(id: string, ref: string, review?: { headSha: string }): { linked: boolean; link: MockThread["linkedPullRequests"][number] } {
     const t = trimSpace(ref);
     const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
     const name = "([A-Za-z0-9._-]{1,100})";
@@ -3737,15 +3754,18 @@ export class World {
     const s = this.thread(id);
     const at = s.linkedPullRequests.findIndex((l) => l.url.toLowerCase() === url.toLowerCase());
     const had = s.linkedPullRequests[at];
+    const marked = (prev?: MockReview): MockReview | undefined => (review ? { headSha: review.headSha || (prev?.headSha ?? ""), at: new Date() } : prev);
     if (had) {
       // keepManualLocked: a branch link or a child's copy becomes the thread's own.
-      if (had.via === undefined && had.branch !== true) return { linked: false, link: had };
-      const own = { slug: had.slug, number: had.number, url: had.url, linkedAt: had.linkedAt };
+      if (had.via === undefined && had.branch !== true && !review) return { linked: false, link: had };
+      const r = marked(had.review);
+      const own = { slug: had.slug, number: had.number, url: had.url, linkedAt: had.linkedAt, ...(r ? { review: r } : {}) };
       s.linkedPullRequests = s.linkedPullRequests.map((l, i) => (i === at ? own : l));
       this.publishThread(s);
       return { linked: false, link: own };
     }
-    const link = { slug, number, url, linkedAt: new Date() };
+    const r = marked();
+    const link = { slug, number, url, linkedAt: new Date(), ...(r ? { review: r } : {}) };
     s.linkedPullRequests = [...s.linkedPullRequests, link];
     this.publishThread(s);
     this.copyLinkUp(s, link);
@@ -6224,6 +6244,9 @@ export class World {
         return w;
       },
       thread: (id) => this.threads.get(id),
+      linkReview: (id, ref, headSha) => {
+        this.linkPullRequestByHand(id, ref, { headSha });
+      },
       addNote: (id, text) => {
         this.logs.addNote(id, text);
       },

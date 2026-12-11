@@ -13,7 +13,7 @@
  * World's registry: they start threads.
  */
 import { create, toJson } from "@bufbuild/protobuf";
-import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   AddPullRequestCommentResponseSchema,
@@ -44,7 +44,7 @@ import type { InvokeOut } from "../gitops";
 import { callerThread } from "../invoke";
 import { methodNames, methodWords, reviewVerdicts } from "../prDetail";
 import { linkOwner } from "../prTask";
-import type { World } from "../world";
+import { linkedPullRequestMsg, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 
 type Args = Record<string, string>;
@@ -332,7 +332,7 @@ export const commands: AreaCommands = (world) => {
         const res = create(LinkThreadPullRequestResponseSchema, {
           thread: world.threadMsg(s),
           linked: r.linked,
-          link: { slug: r.link.slug, number: r.link.number, url: r.link.url, linkedAt: timestampFromDate(r.link.linkedAt) },
+          link: linkedPullRequestMsg(r.link),
         });
         return out(msg, toJson(LinkThreadPullRequestResponseSchema, res));
       },
@@ -382,8 +382,8 @@ export const threadService: AreaService<typeof ThreadService> = (world) => {
     // Manager.LinkPullRequest: the ref is parsed before the thread is looked up.
     linkPullRequest: (req) => {
       try {
-        const r = world.linkPullRequestByHand(req.id, req.pullRequest);
-        return { thread: world.threadMsg(world.thread(req.id)), linked: r.linked, link: { slug: r.link.slug, number: r.link.number, url: r.link.url, linkedAt: timestampFromDate(r.link.linkedAt) } };
+        const r = world.linkPullRequestByHand(req.id, req.pullRequest, req.review ? { headSha: req.reviewHeadSha } : undefined);
+        return { thread: world.threadMsg(world.thread(req.id)), linked: r.linked, link: linkedPullRequestMsg(r.link) };
       } catch (err) {
         if (err instanceof CommandError) throw err.kind === "notfound" ? notFound(req.id) : new ConnectError(err.message, Code.InvalidArgument);
         throw err;

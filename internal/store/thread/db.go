@@ -11,7 +11,7 @@ import (
 )
 
 // Persistence for the threads table (migrations 0003, 0006, 0008, 0009, 0011, 0014,
-// 0015, 0016, 0017, 0018, 0023, 0027, 0028, 0032, 0036, 0040, 0041, 0047, 0049 and 0058), thread_tidy (0066) and thread_pull_requests (0010, 0039, 0052); thread_usage and usage_retired
+// 0015, 0016, 0017, 0018, 0023, 0027, 0028, 0032, 0036, 0040, 0041, 0047, 0049 and 0058), thread_tidy (0066) and thread_pull_requests (0010, 0039, 0052) with thread_pull_request_reviews (0073); thread_usage and usage_retired
 // (0012) are in usage_db.go, which also deletes threads (retireThread). No process
 // survives a daemon restart. Status, its reason and StatusChangedAt are (0011): a disconnected
 // thread keeps the status it ended with.
@@ -261,9 +261,25 @@ func saveLinks(ctx context.Context, db *sql.DB, threadID string, links []LinkedP
 			threadID, l.Slug, l.Number, l.URL, millis(l.LinkedAt), string(cmp.Or(l.Source, LinkClaude)), l.ViaThreadID, l.Head); err != nil {
 			return fmt.Errorf("thread: save links of %s: %w", threadID, err)
 		}
+		if l.Role == LinkReview {
+			if err := saveReview(ctx, tx, threadID, l); err != nil {
+				return err
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("thread: save links of %s: %w", threadID, err)
+	}
+	return nil
+}
+
+// saveReview records thread threadID's link l as a review: its head commit and time
+// (thread_pull_request_reviews, migration 0073; prlink_review.go).
+func saveReview(ctx context.Context, db execer, threadID string, l LinkedPullRequest) error {
+	if _, err := db.ExecContext(ctx, `INSERT INTO thread_pull_request_reviews (thread_id, url, head_sha, reviewed_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (thread_id, url) DO UPDATE SET head_sha = excluded.head_sha, reviewed_at = excluded.reviewed_at`,
+		threadID, l.URL, l.ReviewHeadSHA, millis(l.ReviewedAt)); err != nil {
+		return fmt.Errorf("thread: save review of link %s of %s: %w", l.URL, threadID, err)
 	}
 	return nil
 }
@@ -305,6 +321,9 @@ func deleteLinks(ctx context.Context, db *sql.DB, threadID string, urls []string
 		if _, err := db.ExecContext(ctx, `DELETE FROM thread_pull_requests WHERE thread_id = ? AND url = ?`, threadID, u); err != nil {
 			return fmt.Errorf("thread: delete link %s of %s: %w", u, threadID, err)
 		}
+		if _, err := db.ExecContext(ctx, `DELETE FROM thread_pull_request_reviews WHERE thread_id = ? AND url = ?`, threadID, u); err != nil {
+			return fmt.Errorf("thread: delete review of link %s of %s: %w", u, threadID, err)
+		}
 	}
 	return nil
 }
@@ -314,8 +333,11 @@ func deleteLinks(ctx context.Context, db *sql.DB, threadID string, urls []string
 // compared that way may hold the same pull request twice in two cases, and the first
 // row is the link. The later row stays on disk, unread.
 func loadLinks(ctx context.Context, db *sql.DB) (map[string][]LinkedPullRequest, error) {
-	rows, err := db.QueryContext(ctx, `SELECT thread_id, slug, number, url, linked_at, source, via_thread_id, head
-		FROM thread_pull_requests ORDER BY thread_id, rowid`)
+	rows, err := db.QueryContext(ctx, `SELECT p.thread_id, p.slug, p.number, p.url, p.linked_at, p.source, p.via_thread_id, p.head,
+			r.thread_id IS NOT NULL, coalesce(r.head_sha, ''), coalesce(r.reviewed_at, 0)
+		FROM thread_pull_requests p
+		LEFT JOIN thread_pull_request_reviews r ON r.thread_id = p.thread_id AND r.url = p.url
+		ORDER BY p.thread_id, p.rowid`)
 	if err != nil {
 		return nil, fmt.Errorf("thread: load links: %w", err)
 	}
@@ -326,10 +348,17 @@ func loadLinks(ctx context.Context, db *sql.DB) (map[string][]LinkedPullRequest,
 		var l LinkedPullRequest
 		var at int64
 		var source string
-		if err := rows.Scan(&id, &l.Slug, &l.Number, &l.URL, &at, &source, &l.ViaThreadID, &l.Head); err != nil {
+		var review bool
+		var reviewedAt int64
+		if err := rows.Scan(&id, &l.Slug, &l.Number, &l.URL, &at, &source, &l.ViaThreadID, &l.Head, &review, &l.ReviewHeadSHA, &reviewedAt); err != nil {
 			return nil, fmt.Errorf("thread: load links: %w", err)
 		}
 		l.LinkedAt, l.Source = fromMillis(at), LinkSource(source)
+		if review && l.Source != LinkChild {
+			l.Role, l.ReviewedAt = LinkReview, fromMillis(reviewedAt)
+		} else {
+			l.ReviewHeadSHA = ""
+		}
 		if slices.ContainsFunc(out[id], func(x LinkedPullRequest) bool { return SamePullRequestURL(x.URL, l.URL) }) {
 			continue
 		}

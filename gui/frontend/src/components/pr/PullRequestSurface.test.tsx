@@ -1547,7 +1547,7 @@ describe("draft and links", () => {
       useThreadsStore.setState((s) => {
         const t = s.byId[thread];
         if (!t) throw new Error(`no ${thread}`);
-        return { byId: { ...s.byId, [thread]: { ...t, linkedPullRequests: links.map((l) => ({ ...l, url: `https://github.com/${l.slug}/pull/${String(l.number)}`, linkedAt: null })) } } };
+        return { byId: { ...s.byId, [thread]: { ...t, linkedPullRequests: links.map((l) => ({ ...l, url: `https://github.com/${l.slug}/pull/${String(l.number)}`, linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null })) } } };
       });
     });
   };

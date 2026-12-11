@@ -60,9 +60,10 @@ func (d PullRequestThreadDeps) prTaskOwner(ctx context.Context, th *v1.Thread, s
 // (SubscribeThreadRequest.after_ordinal). sent is false (and nothing is left behind)
 // when owner was removed since it was read: the caller sends to th instead. The note and
 // the arming are best effort: the task went out, so their failure is logged, not
-// returned.
-func (d PullRequestThreadDeps) forwardPRTask(ctx context.Context, uctx Context, th, owner *v1.Thread, n int, task prTask, detail *v1.PullRequestDetail) (Result, bool, error) {
-	opts := PRTaskOptions{FollowUp: true, ForwardedFrom: threadLabel(th), ForwardedByUser: uctx.ActiveView != ""}
+// returned. reviewedSince is the owner's last reviewed head for a scoped re-review
+// (commands_prtask_review.go), "" for none.
+func (d PullRequestThreadDeps) forwardPRTask(ctx context.Context, uctx Context, th, owner *v1.Thread, n int, task prTask, detail *v1.PullRequestDetail, reviewedSince string) (Result, bool, error) {
+	opts := PRTaskOptions{FollowUp: true, ForwardedFrom: threadLabel(th), ForwardedByUser: uctx.ActiveView != "", ReviewedSince: reviewedSince}
 	// The prompt that promises the wake is the longer one: it bounds both.
 	if err := checkPRPromptSize(n, task.prompt(detail, opts)); err != nil {
 		return Result{}, false, err

@@ -57,7 +57,7 @@ function link(id: string, numbers: number[], slug = SLUG): void {
     useThreadsStore.setState((s) => {
       const t = s.byId[id];
       if (!t) throw new Error(`no ${id}`);
-      return { byId: { ...s.byId, [id]: { ...t, linkedPullRequests: numbers.map((number) => ({ slug, number, url: `https://github.com/${slug}/pull/${String(number)}`, linkedAt: null })) } } };
+      return { byId: { ...s.byId, [id]: { ...t, linkedPullRequests: numbers.map((number) => ({ slug, number, url: `https://github.com/${slug}/pull/${String(number)}`, linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null })) } } };
     });
   });
 }

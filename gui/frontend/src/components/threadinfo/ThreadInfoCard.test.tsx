@@ -35,7 +35,7 @@ vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fake
  */
 
 const SLUG = "alexwaumann/code-foundry";
-const linkTo = (number: number) => ({ slug: SLUG, number, url: `https://github.com/${SLUG}/pull/${String(number)}`, linkedAt: 0 });
+const linkTo = (number: number) => ({ slug: SLUG, number, url: `https://github.com/${SLUG}/pull/${String(number)}`, linkedAt: 0, role: "none" as const, reviewHeadSha: "", reviewedAt: null });
 
 /** The project's worktree at `path` gone, as an archive's cleanup leaves it. */
 function removeWorktree(projectId: string, path: string): void {

@@ -7,7 +7,7 @@ import { decodeTaskThreads, encodeTaskThread, userThread, useTaskRouting } from 
 
 const REF = { slug: "alexwaumann/code-foundry", number: 145 };
 const PR = { repoSlug: "alexwaumann/code-foundry" };
-const LINK = { slug: REF.slug, number: REF.number, url: "", linkedAt: null };
+const LINK = { slug: REF.slug, number: REF.number, url: "", linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null };
 
 describe("userThread", () => {
   const byId = { parent: {}, ember: {} };
