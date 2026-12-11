@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { composeProject, invocations, mockUrl, openApp, resetMock } from "./fixtures";
+import { composeProject, invocations, invoked, mockUrl, openApp, resetMock } from "./fixtures";
 
 // The mock's skills (mock/filesystem.ts): every project has deploy ("Ship the current
 // branch to staging.") and review; the user has commit.
@@ -90,9 +90,9 @@ test("type /dep: the card offers /deploy, Enter inserts a tag and a space withou
   expect(await skillCalls()).toBe(loaded);
   await page.keyboard.press("Enter");
   await expect.poll(newThreads).toBe(1);
-  const last = (await invocations()).at(-1);
-  expect(last?.args.prompt).toBe("/deploy to staging");
-  expect(last?.args.prompt).toContain("/deploy ");
+  const last = await invoked("thread.new");
+  expect(last.args.prompt).toBe("/deploy to staging");
+  expect(last.args.prompt).toContain("/deploy ");
 });
 
 test("Escape leaves the text; no matches says so once, then closes; Tab and a click insert", async ({ page }) => {

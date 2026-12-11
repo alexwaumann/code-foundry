@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { invocations, openApp, resetMock } from "./fixtures";
+import { invocations, invoked, openApp, resetMock } from "./fixtures";
 import { openHeaderMenu, openRowThread } from "./shell-threads";
 
 test.beforeEach(async () => {
@@ -24,8 +24,7 @@ test("sidebar new-thread button: the project picker, then typing in the composer
   await page.keyboard.type("Port the renderer");
   await page.keyboard.press("Enter");
 
-  await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("thread.new");
-  expect((await invocations()).at(-1)?.args).toMatchObject({ project: "repo-gp", prompt: "Port the renderer" });
+  expect((await invoked("thread.new")).args).toMatchObject({ project: "repo-gp", prompt: "Port the renderer" });
   const created = page.locator('[data-row-kind="thread"][aria-selected="true"]');
   await expect(created).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
   await expect(page.getByTestId("thread-pane")).toBeVisible();

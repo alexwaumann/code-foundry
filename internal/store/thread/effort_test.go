@@ -426,7 +426,11 @@ func TestRenderedSetEffortGap(t *testing.T) {
 			re := newFixtureEnvAt(t, fixturePath("text-table"), vars, mutate...)
 			s := re.create(CreateOptions{Model: "haiku", Effort: "low", PermissionMode: PermissionSupervised})
 			re.waitFor(s.ID, "idle", func(s Thread) bool { return s.Status == StatusIdle })
-			re.writeTranscript(argOf(re.argvOf(), "--session-id"), userLine("earlier"))
+			cid := argOf(re.argvOf(), "--session-id")
+			re.writeTranscript(cid, userLine("earlier"))
+			// The conversation is saved once the runner's next tick finds the transcript:
+			// a daemon stop before that leaves nothing to resume.
+			re.waitFor(s.ID, "the transcript found", func(s Thread) bool { return s.ClaudeSessionID == cid })
 			if _, err := re.m.SetEffort(re.ctx(), s.ID, "high"); err != nil {
 				t.Fatal(err)
 			}
@@ -477,7 +481,10 @@ func TestRenderedSetEffortRespawnExecFails(t *testing.T) {
 		func(o *Options) { o.Claude = link })
 	s := re.create(CreateOptions{Model: "haiku", Effort: "low"})
 	re.waitFor(s.ID, "idle", func(s Thread) bool { return s.Status == StatusIdle })
-	re.writeTranscript(argOf(re.argvOf(), "--session-id"), userLine("earlier"))
+	cid := argOf(re.argvOf(), "--session-id")
+	re.writeTranscript(cid, userLine("earlier"))
+	// The start after the failure resumes only a conversation the runner saved (its tick).
+	re.waitFor(s.ID, "the transcript found", func(s Thread) bool { return s.ClaudeSessionID == cid })
 	if err := os.Remove(link); err != nil {
 		t.Fatal(err)
 	}

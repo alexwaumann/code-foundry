@@ -36,6 +36,22 @@ export async function invocations(): Promise<Invocation[]> {
   return (await res.json()) as Invocation[];
 }
 
+/**
+ * The latest invocation of a command, once there is one. Not the log's last entry: the app
+ * may already have run another command after it (thread.open follows thread.new at once).
+ */
+export async function invoked(name: string): Promise<Invocation> {
+  let found: Invocation | undefined;
+  await expect
+    .poll(async () => {
+      found = (await invocations()).filter((i) => i.name === name).at(-1);
+      return found?.name;
+    })
+    .toBe(name);
+  if (!found) throw new Error(`${name} was not invoked`);
+  return found;
+}
+
 /** The mock's registered projects (ProjectService.List). protojson omits git: false. */
 export async function listProjects(): Promise<{ id: string; path: string; name: string; git: boolean }[]> {
   const res = await fetch(`${mockUrl}/codefoundry.v1.ProjectService/List`, {

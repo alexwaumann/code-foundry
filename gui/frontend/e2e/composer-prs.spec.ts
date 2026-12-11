@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { composeProject, invocations, mockPost, openApp, resetMock, row } from "./fixtures";
+import { composeProject, invocations, invoked, mockPost, openApp, resetMock, row } from "./fixtures";
 
 // Pull request tags after "#" (docs/notes/composer-thread-pr-tags.md,
 // docs/notes/known-pull-requests.md): the card lists the pull requests the GUI knows in
@@ -47,9 +47,9 @@ test("#13: open pull requests first, then merged; #139 + Enter inserts the tag; 
   await page.keyboard.type("and say what is left");
   await page.keyboard.press("Enter");
   await expect.poll(newThreads).toBe(1);
-  const args = (await invocations()).at(-1)?.args;
-  expect(args?.prompt).toBe("review alexwaumann/code-foundry#139 and say what is left");
-  expect(args?.["composer-prompt"]).toBe(`review ${PR139} and say what is left`);
+  const { args } = await invoked("thread.new");
+  expect(args.prompt).toBe("review alexwaumann/code-foundry#139 and say what is left");
+  expect(args["composer-prompt"]).toBe(`review ${PR139} and say what is left`);
 });
 
 test("#13 + Enter sends as typed while #139 is listed", async ({ page }) => {
@@ -59,9 +59,9 @@ test("#13 + Enter sends as typed while #139 is listed", async ({ page }) => {
   await expect(labels(page)).toHaveText(["#139", "#133", "#138", "#137", "#136"]);
   await page.keyboard.press("Enter");
   await expect.poll(newThreads).toBe(1);
-  const args = (await invocations()).at(-1)?.args;
-  expect(args?.prompt).toBe("fixes #13");
-  expect(args?.["composer-prompt"] ?? "fixes #13").toBe("fixes #13");
+  const { args } = await invoked("thread.new");
+  expect(args.prompt).toBe("fixes #13");
+  expect(args["composer-prompt"] ?? "fixes #13").toBe("fixes #13");
 });
 
 test("arrow down + Enter inserts the highlighted pull request; Tab inserts the first", async ({ page }) => {

@@ -162,7 +162,7 @@ for (const scheme of schemes) {
       });
       await mockPost("thread/finish");
       const header = headers(page).last();
-      await expect(header).toHaveText(/^Worked for (\d+m )?\d+s$/);
+      await expect(header).toHaveText(/^Worked for (\d+s|\d+m( \d+s)?)$/);
       // The turn's own cost and the model that replied, from the daemon's turn_end, in its gutter.
       await expect(gutters(page).last()).toContainText(/^9 steps·\$0\.04·Opus 5\.5·/);
       // Folded the moment it ended, the latest turn too: its work rows are gone.
@@ -215,7 +215,7 @@ for (const scheme of schemes) {
       });
       await mockPost("thread/finish");
       const header = headers(page).last();
-      await expect(header).toHaveText(/^Worked for (\d+m )?\d+s$/);
+      await expect(header).toHaveText(/^Worked for (\d+s|\d+m( \d+s)?)$/);
       await expect(gutters(page).last()).toContainText(/^9 steps·\$0\.04·Opus 5\.5·/);
       await expect(header).not.toHaveAttribute("data-folded", "true");
       await expect(header.locator("button.fold")).toHaveAttribute("aria-expanded", "true");

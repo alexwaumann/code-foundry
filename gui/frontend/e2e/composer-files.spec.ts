@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { composeProject, freshCopyByDefault, invocations, mockPost, mockUrl, openApp, resetMock } from "./fixtures";
+import { composeProject, freshCopyByDefault, invocations, invoked, mockPost, mockUrl, openApp, resetMock } from "./fixtures";
 
 // `@` file completion against the mock's SearchFiles (mock/filesystem.ts): each test sets
 // the projects' files with POST /__mock/files; the mock logs "search <project> <query>" per
@@ -50,6 +50,8 @@ async function boxOf(page: Page, testId: string): Promise<Box> {
 
 /** The composer card and its worktree row (the completion card must move neither). */
 async function composerBoxes(page: Page): Promise<{ composer: Box; row: Box }> {
+  // The row is empty until the project's place is known, a moment after the composer opens.
+  await expect(page.getByTestId("composer-worktree-row").locator("> *").first()).toBeVisible();
   return { composer: await boxOf(page, "composer-card"), row: await boxOf(page, "composer-worktree-row") };
 }
 
@@ -108,7 +110,7 @@ test("type @thr: file rows; Enter inserts the base name and a space without send
   await page.keyboard.type("explain it");
   await page.keyboard.press("Enter");
   await expect.poll(newThreads).toBe(1);
-  const prompt = (await invocations()).at(-1)?.args.prompt;
+  const prompt = (await invoked("thread.new")).args.prompt;
   expect(prompt).toBe("@cf-file://repo-cf/internal/api/thread.go explain it");
   expect(prompt).toContain("@cf-file://repo-cf/internal/api/thread.go ");
 });
@@ -199,8 +201,10 @@ test("a second project: files grouped by project, the primary first; tooltips na
 // nor that row, and its height is capped to the window below it.
 test("the file card hangs under the worktree row, moves nothing and fits the window", async ({ page }) => {
   await setFiles("repo-cf", MANY);
-  // The window shell's top bar takes 60px of a classic window's height: 1060 is the old 1000.
-  await page.setViewportSize({ width: 1280, height: 1060 });
+  // Tall enough for the full card under a composer that also shows the collision banner
+  // (s-1 runs in code-foundry's folder): the composer is centred, so the place box and its
+  // line over the card take half their height from the room under it.
+  await page.setViewportSize({ width: 1280, height: 1140 });
   await openApp(page);
   await composeProject(page);
   const before = await composerBoxes(page);
@@ -219,8 +223,8 @@ test("the file card hangs under the worktree row, moves nothing and fits the win
   expect(pop.y + pop.height).toBeLessThanOrEqual(bottom - 16 + 1);
   const fit = await listFit(page);
   expect(fit.scrolls).toBe(true);
-  // A 1000px (here 1060px) window has room for the full card: ~8 rows (15.5rem). A shorter
-  // window caps it to whole rows: the next test.
+  // This window has room for the full card: ~8 rows (15.5rem). A shorter window caps it to
+  // whole rows: the next test.
   expect(fit.height).toBe(248);
   expect(fit.whole).toBeGreaterThanOrEqual(1);
 
@@ -239,8 +243,8 @@ test("the file card hangs under the worktree row, moves nothing and fits the win
 
 test("a short window shows fewer rows; a taller one all eight; a very short one drops the hints", async ({ page }) => {
   await setFiles("repo-cf", MANY);
-  // 620 under the window shell's top bar is the classic window's 560.
-  await page.setViewportSize({ width: 1280, height: 620 });
+  // Short, yet with room for three rows and the hints under the composer.
+  await page.setViewportSize({ width: 1280, height: 700 });
   // A fresh copy: no collision banner (s-1 runs in code-foundry's folder) taking the short window's room.
   await freshCopyByDefault();
   await openApp(page);
@@ -250,7 +254,7 @@ test("a short window shows fewer rows; a taller one all eight; a very short one 
   await expect(rows(page)).toHaveCount(26);
   expect(await composerBoxes(page)).toEqual(before);
   const pop = await boxOf(page, "completion-card");
-  expect(pop.y + pop.height).toBeLessThanOrEqual(620 - 16 + 1);
+  expect(pop.y + pop.height).toBeLessThanOrEqual(700 - 16 + 1);
   const short = await listFit(page);
   expect(short.height).toBeLessThan(248);
   expect((short.height - 8) % 28).toBe(0);
@@ -263,10 +267,10 @@ test("a short window shows fewer rows; a taller one all eight; a very short one 
   await page.setViewportSize({ width: 1280, height: 1060 });
   await expect.poll(async () => (await listFit(page)).height).toBe(248);
   await expect(card(page).getByTestId("completion-hints")).toBeVisible();
-  await page.setViewportSize({ width: 1280, height: 460 });
+  await page.setViewportSize({ width: 1280, height: 520 });
   await expect.poll(async () => (await listFit(page)).height).toBeLessThanOrEqual(short.height);
   const tiny = await boxOf(page, "completion-card");
   // Under two rows' room the hints give their space to the rows.
   await expect(card(page).getByTestId("completion-hints")).toBeHidden();
-  expect(tiny.y + tiny.height).toBeLessThanOrEqual(460 - 16 + 1);
+  expect(tiny.y + tiny.height).toBeLessThanOrEqual(520 - 16 + 1);
 });
