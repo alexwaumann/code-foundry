@@ -189,8 +189,8 @@ test("threads end to end against the real daemon", async ({ page }) => {
       // The top row is No project; the project rows follow the workspaces.
       await palette.locator(`[data-project="${project.id}"]`).click();
       await expect(palette).toHaveCount(0);
-      await expect(page.getByTestId("composer-heading")).toHaveText(
-        `What should we build in ${project.name}?`,
+      await expect(page.getByTestId("composer-project-name")).toHaveText(
+        project.name,
       );
       await expect(page.getByTestId("composer-input")).toBeFocused();
       await page.getByTestId("composer-model").click();

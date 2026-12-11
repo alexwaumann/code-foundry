@@ -25,7 +25,7 @@ test("No project: cmd+N, cmd+1 and a real send start a thread placed nowhere; cm
   await page.keyboard.press("Meta+1");
   await expect(palette).toHaveCount(0);
 
-  await expect(page.getByTestId("composer-heading")).toHaveText("What should we build with No project?");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("No project");
   await expect(page.getByTestId("composer-input")).toBeFocused();
   // "@" does not search home; nothing opens.
   await page.keyboard.type("@src");
@@ -48,5 +48,5 @@ test("No project: cmd+N, cmd+1 and a real send start a thread placed nowhere; cm
   await expect(page.getByTestId("picker-no-project")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
   await expect(palette).toHaveCount(0);
-  await expect(page.getByTestId("composer-heading")).toHaveText("What should we build with No project?");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("No project");
 });

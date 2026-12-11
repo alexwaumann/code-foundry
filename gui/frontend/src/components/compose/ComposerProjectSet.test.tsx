@@ -104,6 +104,8 @@ async function hoverTip(el: Element): Promise<string | null> {
 }
 
 const heading = () => screen.getByTestId("composer-heading").textContent;
+/** The place box's name: the workspace's, the project's, "N projects", "No project", "Pick a project". */
+const place = () => screen.getByTestId("composer-project-name").textContent;
 const chips = () => screen.queryAllByTestId("composer-member");
 
 /** Opens a pill's picker and returns its list. */
@@ -153,7 +155,7 @@ afterEach(() => {
 describe("the composer's project set", () => {
   it("Add project multi-selects: chips by id, Clear, the primary picker", async () => {
     await mount("repo-cf");
-    expect(heading()).toBe("What should we build in code-foundry?");
+    expect(place()).toBe("code-foundry");
     // A lone project: no chips, only Add project; no primary picker, no Clear.
     expect(chips()).toHaveLength(0);
     expect(screen.getByTestId("composer-add-project").textContent).toBe("Add project");
@@ -181,7 +183,7 @@ describe("the composer's project set", () => {
     await tick();
     expect(checked()).toHaveLength(2);
     await escape(addList());
-    expect(heading()).toBe("What should we build in 2 projects?");
+    expect(place()).toBe("2 projects");
     expect(screen.getByTestId("composer-members").querySelector(":scope > li")?.querySelector('[data-testid="composer-add-project"]')).not.toBeNull();
     expect(screen.getByTestId("composer-clear").textContent).toBe("Clear");
     expect(chips().map((c) => [c.dataset.project, c.textContent, c.hasAttribute("data-primary")])).toEqual([
@@ -211,7 +213,7 @@ describe("the composer's project set", () => {
     fireEvent.click(option(list, "ghostty-playground"));
     await tick();
     await escape(list);
-    expect(heading()).toBe("What should we build in 2 projects?");
+    expect(place()).toBe("2 projects");
   }
 
   it("Work in: an existing branch for a set, from every project's branches; thread.new gets it, no base", async () => {
@@ -278,7 +280,7 @@ describe("the composer's project set", () => {
     fireEvent.click(row());
     await settle();
     expect(screen.queryByTestId("composer-project-list")).toBeNull();
-    expect(heading()).toBe("What should we build in shop?");
+    expect(place()).toBe("shop");
     expect(document.activeElement?.closest('[data-testid="composer-prompt"]')).not.toBeNull();
     await openPicker("composer-project-trigger");
     expect(row().getAttribute("data-current")).toBe("true");
@@ -310,7 +312,7 @@ describe("the composer's project set", () => {
     await openPicker("composer-project-trigger");
     fireEvent.click(screen.getByTestId("composer-project-list").querySelector('[data-workspace="w-000000000001"]') as HTMLElement);
     await settle();
-    expect(heading()).toBe("What should we build in shop?");
+    expect(place()).toBe("shop");
     expect(chips()).toHaveLength(2);
     // × on the workspace: shop and its members go; no tooltip on a chip's ×.
     const remove = screen.getByTestId("composer-workspace-remove");
@@ -319,7 +321,7 @@ describe("the composer's project set", () => {
     fireEvent.click(remove);
     await settle();
     expect(screen.queryByTestId("composer-workspace")).toBeNull();
-    expect(heading()).toBe("Pick a project");
+    expect(place()).toBe("Pick a project");
     expect(chips()).toHaveLength(0);
     expect(document.activeElement?.closest('[data-testid="composer-prompt"]')).not.toBeNull();
 
@@ -334,7 +336,7 @@ describe("the composer's project set", () => {
     expect(screen.getAllByTestId("composer-member-remove")).toHaveLength(2);
     fireEvent.click(screen.getByTestId("composer-clear"));
     await settle();
-    expect(heading()).toBe("Pick a project");
+    expect(place()).toBe("Pick a project");
     expect(chips()).toHaveLength(0);
     expect(screen.queryByTestId("composer-clear")).toBeNull();
     expect(document.activeElement?.closest('[data-testid="composer-prompt"]')).not.toBeNull();
@@ -343,7 +345,7 @@ describe("the composer's project set", () => {
     fireEvent.click(option(back, "dotfiles"));
     await tick();
     await escape(screen.getByTestId("composer-add-project-list"));
-    expect(heading()).toBe("What should we build in dotfiles?");
+    expect(place()).toBe("dotfiles");
   });
 
   it("the collision banner before send, and no toast of the daemon's hints that repeat it after", async () => {
@@ -390,7 +392,7 @@ describe("the composer's project set", () => {
     });
     render(<ComposeHost />);
     await settle();
-    expect(heading()).toBe("What should we build in login?");
+    expect(place()).toBe("login");
     removeWorkspace("w-000000000001");
     expect(screen.getByTestId("composer").textContent).toBe("This workspace no longer exists.");
   });

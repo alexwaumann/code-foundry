@@ -92,5 +92,5 @@ test("the palette opened while the first draw waits keeps the keyboard when the 
   await expect(palette.locator("input")).toHaveValue("foundry");
   await page.keyboard.press("Meta+1");
   await expect(palette).toHaveCount(0);
-  await expect(page.getByTestId("composer-heading")).toHaveText("What should we build in code-foundry?");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("code-foundry");
 });

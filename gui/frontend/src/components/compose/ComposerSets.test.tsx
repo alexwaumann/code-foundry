@@ -12,7 +12,8 @@ import { useWorkspacesStore } from "@/stores/workspaces";
 import { composeIn, openPicker, optionTexts, pickOption, promptValue, seedComposer, send, settle } from "@/test/composerWorld";
 import { SelectedComposer } from "@/test/SelectedComposer";
 import { invocationsOf, lastInvocation } from "@/test/daemonFakes";
-import { addThreads, CF, GP, thread } from "@/test/projectsWorld";
+import { HOME_KEY } from "@/lib/compose";
+import { addThreads, addWorkspace, CF, GP, thread } from "@/test/projectsWorld";
 import { dropToasterTimers } from "@/test/toaster";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
@@ -32,6 +33,8 @@ function setWorkspaces(...ws: WorkspaceView[]): void {
 }
 
 const heading = () => screen.getByTestId("composer-heading").textContent;
+/** The place box's name: the workspace's, the project's, "N projects", "No project", "Pick a project". */
+const place = () => screen.getByTestId("composer-project-name").textContent;
 const chips = () => screen.queryAllByTestId("composer-member");
 
 /** Opens the heading's switcher and returns its list. */
@@ -98,16 +101,16 @@ describe("a picked workspace's set (composer-fixes.spec.ts 1, 1b, 4)", () => {
     render(<SelectedComposer />);
     await settle();
     await clickRow(await openSwitcher(), `[data-workspace="${SHOP}"]`);
-    expect(heading()).toBe("What should we build in shop?");
+    expect(place()).toBe("shop");
     expect(chips()).toHaveLength(2);
     expect(screen.getByTestId("composer-workspace").getAttribute("data-workspace")).toBe(SHOP);
     await removeChip("code-foundry");
     expect(screen.queryByTestId("composer-workspace")).toBeNull();
-    expect(heading()).toBe("What should we build in dotfiles?");
+    expect(place()).toBe("dotfiles");
 
     // The last project out (a lone project has no chip: Add project's list toggles it).
     await toggleProject("dotfiles");
-    expect(heading()).toBe("Pick a project");
+    expect(place()).toBe("Pick a project");
     expect(chips()).toHaveLength(0);
     expect(screen.getByTestId("composer-empty-note").textContent).toBe("Pick a project or a workspace to start the thread in.");
     expect(screen.queryByTestId("composer-worktree")).toBeNull();
@@ -119,7 +122,7 @@ describe("a picked workspace's set (composer-fixes.spec.ts 1, 1b, 4)", () => {
     expect(invocationsOf("thread.new")).toEqual([]);
 
     await toggleProject("ghostty-playground");
-    expect(heading()).toBe("What should we build in ghostty-playground?");
+    expect(place()).toBe("ghostty-playground");
     expect(screen.getByTestId("composer-send")).toHaveProperty("disabled", false);
     await send();
     const args = lastInvocation("thread.new")?.args;
@@ -135,10 +138,10 @@ describe("a picked workspace's set (composer-fixes.spec.ts 1, 1b, 4)", () => {
     const list = await openPicker("composer-add-project");
     await pickOption(list, "ghostty-playground");
     expect(screen.queryByTestId("composer-workspace")).toBeNull();
-    expect(heading()).toBe("What should we build in 3 projects?");
+    expect(place()).toBe("3 projects");
     await pickOption(list, "ghostty-playground");
     expect(screen.getByTestId("composer-workspace").getAttribute("data-workspace")).toBe(SHOP);
-    expect(heading()).toBe("What should we build in shop?");
+    expect(place()).toBe("shop");
     await pickOption(list, "ghostty-playground");
     type("repo-cf", "Ship it");
     await send();
@@ -153,14 +156,14 @@ describe("a picked workspace's set (composer-fixes.spec.ts 1, 1b, 4)", () => {
     render(<SelectedComposer />);
     await settle();
     await clickRow(await openSwitcher(), `[data-workspace="${SHOP}"]`);
-    expect(heading()).toBe("What should we build in shop?");
+    expect(place()).toBe("shop");
     act(() => {
       useUiStore.getState().select({ kind: "thread", id: "s-1" });
     });
     act(() => {
       storeComposeIn("repo-cf");
     });
-    expect(heading()).toBe("What should we build in code-foundry?");
+    expect(place()).toBe("code-foundry");
     expect(screen.queryByTestId("composer-workspace")).toBeNull();
 
     await clickRow(await openSwitcher(), `[data-workspace="${SHOP}"]`);
@@ -171,7 +174,7 @@ describe("a picked workspace's set (composer-fixes.spec.ts 1, 1b, 4)", () => {
     act(() => {
       storeComposeIn("repo-cf");
     });
-    expect(heading()).toBe("What should we build in shop?");
+    expect(place()).toBe("shop");
     expect(promptValue()).toBe("Keep this");
   });
 });
@@ -185,7 +188,7 @@ describe("a set without a git project (composer-fixes.spec.ts 3)", () => {
     });
     const { unmount } = render(<SelectedComposer />);
     await settle();
-    expect(heading()).toBe("What should we build in folders?");
+    expect(place()).toBe("folders");
     // One member: singular.
     expect(screen.getByTestId("composer-worktree").textContent).toBe("Project folder");
     expect(screen.getByTestId("composer-nogit-note").textContent).toBe("No git repository in this set: it runs in place");
@@ -204,7 +207,7 @@ describe("a set without a git project (composer-fixes.spec.ts 3)", () => {
     });
     render(<SelectedComposer />);
     await settle();
-    expect(heading()).toBe("What should we build in zero?");
+    expect(place()).toBe("zero");
     expect(screen.getByTestId("composer-nogit-note")).not.toBeNull();
     expect(screen.getByTestId("composer-worktree").textContent).toBe("Project folder");
     type("ws:w-zero", "Plan the next quarter");
@@ -237,7 +240,7 @@ describe("New thread on this branch (composer-fixes.spec.ts 2, 7, 8, 9, 14, 15)"
     await settle();
     expect(await screen.findByText("Src was removed, so this starts a new thread.")).not.toBeNull();
     expect(screen.getByTestId("composer").hasAttribute("data-like")).toBe(false);
-    expect(heading()).toBe("What should we build in 2 projects?");
+    expect(place()).toBe("2 projects");
     expect(promptValue()).toBe("Carry on");
     expect(chips()).toHaveLength(2);
     expect(screen.getByTestId("composer-primary").textContent).toBe("ghostty-playground");
@@ -255,7 +258,7 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     render(<SelectedComposer />);
     await settle();
     const trigger = screen.getByTestId("composer-project-trigger");
-    expect(trigger.getAttribute("aria-label")).toBe("Change projects");
+    expect(trigger.getAttribute("aria-label")).toBe("Change projects: code-foundry");
     expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
     type("repo-cf", "Port the login form");
     await pickOption(await openPicker("composer-model"), "Haiku 4.5");
@@ -273,7 +276,7 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
 
     await clickRow(list, '[data-project="repo-gp"]');
     expect(screen.queryByTestId("composer-project-list")).toBeNull();
-    expect(heading()).toBe("What should we build in ghostty-playground?");
+    expect(place()).toBe("ghostty-playground");
     expect(promptValue()).toBe("Port the login form");
     expect(screen.getByTestId("composer-model").textContent).toBe("Haiku 4.5");
     expect(chips()).toHaveLength(0);
@@ -281,11 +284,11 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
 
     // A set of two: nothing checked (the set is not one row); the heading's project row still replaces it all.
     await toggleProject("code-foundry");
-    expect(heading()).toBe("What should we build in 2 projects?");
+    expect(place()).toBe("2 projects");
     list = await openSwitcher();
     expect(list.querySelectorAll("[data-current]")).toHaveLength(0);
     await clickRow(list, '[data-project="repo-gp"]');
-    expect(heading()).toBe("What should we build in ghostty-playground?");
+    expect(place()).toBe("ghostty-playground");
     expect(chips()).toHaveLength(0);
     await send();
     const args = lastInvocation("thread.new")?.args ?? {};
@@ -295,21 +298,67 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     expect(getDraft("repo-cf").text).toBe("");
   });
 
-  it("No project moves the draft, and a project row moves it back", async () => {
+  it("or work without a project moves the draft; the switcher has no No project row, and a project row moves it back", async () => {
     render(<SelectedComposer />);
     await settle();
+    expect(heading()).toBe("What should we work on?");
     type("repo-cf", "Plan the week");
-    await clickRow(await openSwitcher(), '[data-testid="picker-no-project"]');
-    expect(screen.queryByTestId("composer-project-list")).toBeNull();
-    expect(heading()).toBe("What should we build with No project?");
+    expect((await openSwitcher()).querySelector('[data-testid="picker-no-project"]')).toBeNull();
+    act(() => {
+      fireEvent.keyDown(screen.getByLabelText("Filter projects"), { key: "Escape" });
+    });
+    await settle();
+
+    act(() => {
+      fireEvent.click(screen.getByTestId("composer-without-project"));
+    });
+    await settle();
+    expect(heading()).toBe("What should we work on?");
+    expect(place()).toBe("No project");
     expect(promptValue()).toBe("Plan the week");
+    expect(screen.queryByTestId("composer-without-project")).toBeNull();
+    expect(screen.getByTestId("composer-recents").textContent).toContain("or pick");
 
     const list = await openSwitcher();
-    expect(list.querySelector('[data-testid="picker-no-project"]')?.getAttribute("data-current")).toBe("true");
+    expect(list.querySelector('[data-testid="picker-no-project"]')).toBeNull();
+    expect(list.querySelectorAll("[data-current]")).toHaveLength(0);
     await clickRow(list, '[data-project="repo-gp"]');
-    expect(heading()).toBe("What should we build in ghostty-playground?");
+    expect(place()).toBe("ghostty-playground");
     expect(promptValue()).toBe("Plan the week");
     expect(getDraft("repo-cf").text).toBe("");
+  });
+
+  it("on No project, or pick offers the three places worked in last, most recent first, the registry after; one click moves the draft there", async () => {
+    addWorkspace("shop", ["repo-cf", "repo-gp"], { id: SHOP });
+    const ago = (min: number) => Date.now() - min * 60_000;
+    act(() => {
+      useThreadsStore.setState({ byId: {}, order: [] });
+    });
+    act(() => {
+      addThreads(
+        thread("t-old", { projectId: "repo-dot", lastActivityAtMs: ago(50) }),
+        thread("t-ws", { projectId: "repo-cf", workspaceId: SHOP, lastActivityAtMs: ago(5) }),
+        thread("t-sk", { projectId: "repo-sk", createdAtMs: ago(20), lastActivityAtMs: null }),
+        thread("t-home", { projectId: "", lastActivityAtMs: ago(1) }),
+        thread("t-gone", { projectId: "repo-gone", lastActivityAtMs: ago(1) }),
+      );
+    });
+    act(() => {
+      useUiStore.getState().select({ kind: "compose", projectId: "", noProject: true });
+    });
+    render(<SelectedComposer />);
+    await settle();
+    const recents = () => screen.getAllByTestId("composer-recent");
+    expect(recents().map((b) => b.dataset.place)).toEqual([`ws:${SHOP}`, "repo-sk", "repo-dot"]);
+    expect(recents().map((b) => b.textContent)).toEqual(["shop", "SKsketches", "DOdotfiles"]);
+    type(HOME_KEY, "Sketch it");
+    act(() => {
+      fireEvent.click(recents()[1] as HTMLElement);
+    });
+    await settle();
+    expect(place()).toBe("sketches");
+    expect(promptValue()).toBe("Sketch it");
+    expect(screen.getByTestId("composer-without-project")).not.toBeNull();
   });
 
   it("taking a project out asks first when the text has its tags; Cancel keeps both, Confirm drops its tags only", async () => {
@@ -341,7 +390,7 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
       answerConfirm(true);
     });
     await settle();
-    expect(heading()).toBe("What should we build in sketches?");
+    expect(place()).toBe("sketches");
     // sketches stays, so its tag stays; the user's skill always does.
     expect(promptValue()).toBe(`${SKT} ${USER}`);
   });
