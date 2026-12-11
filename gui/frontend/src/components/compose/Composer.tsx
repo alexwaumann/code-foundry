@@ -16,7 +16,7 @@ import { useComposerDictation } from "./useComposerDictation";
 import { PromptHistoryCard } from "./PromptHistoryCard";
 import { usePromptPicker } from "./usePromptHistory";
 import { MemberChips, type MemberChipModel } from "./MemberChips";
-import { PlaceLine, SetMark } from "./PlaceLine";
+import { PlaceLine } from "./PlaceLine";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { PromptEditor, type EditorTrigger, type PromptEditorHandle } from "./PromptEditor";
 import { TagMultiProjectContext } from "./tagContext";
@@ -908,16 +908,7 @@ export function Composer({
             {!likeThreadId && !welcome && (
               // The place: a box that opens the switcher, and one line under it (PlaceLine).
               <div className="mb-6 flex flex-col items-center gap-1.5" data-testid="composer-place">
-                <ProjectSwitcher
-                  target={target}
-                  name={name}
-                  mark={emptied ? undefined : <SetMark noProject={noProject} set={set} />}
-                  placeholder={emptied}
-                  set={set}
-                  disabled={busy}
-                  focusPrompt={focusPrompt}
-                  tabId={tabId}
-                />
+                <ProjectSwitcher target={target} name={name} placeholder={emptied} set={set} disabled={busy} focusPrompt={focusPrompt} tabId={tabId} />
                 <PlaceLine target={target} disabled={busy} focusPrompt={focusPrompt} tabId={tabId} />
               </div>
             )}

@@ -95,30 +95,19 @@ describe("the composer's heading and place", () => {
     mount();
     expect(text("composer-heading")).toBe(heading);
     expect(text("composer-project-name")).toBe(box);
+    if (box !== null) {
+      const trigger = screen.getByTestId("composer-project-trigger");
+      expect(trigger.firstElementChild).toBe(screen.getByTestId("composer-project-name"));
+      expect(trigger.getAttribute("aria-label")).toBe(`Change projects: ${box}`);
+    }
     expect(screen.queryByTestId("composer-without-project") !== null).toBe(line === "link");
     expect(screen.queryByTestId("composer-recents") !== null).toBe(line === "recents");
     if (line === "link") expect(text("composer-without-project")).toBe("or work without a project");
   });
 
-  it.each<[string, () => void, string | null]>([
-    ["a project: its initials", () => render(<Composer projectId="api" />), "AP"],
-    ["a workspace: the workspace mark", () => render(<Composer projectId="" workspaceId={shop.id} />), ""],
-    ["No project: the house", () => render(<Composer projectId="" noProject />), ""],
-  ])("the box's badge for %s", (_name, mount, initials) => {
-    mount();
-    const trigger = screen.getByTestId("composer-project-trigger");
-    // The badge is the first child, before the name, hidden from the accessible name.
-    const badge = trigger.firstElementChild;
-    expect(badge?.getAttribute("aria-hidden")).toBe("true");
-    expect(badge?.textContent).toBe(initials);
-    expect(trigger.getAttribute("aria-label")).toBe(`Change projects: ${text("composer-project-name") ?? ""}`);
-  });
-
-  it("an emptied set has no badge, its name muted", () => {
+  it("mutes the prompt to pick a project for an emptied set", () => {
     updateDraft(draftKey({ kind: "workspace", workspaceId: shop.id }), { projects: [], workspace: "" });
     render(<Composer projectId="" workspaceId={shop.id} />);
-    const trigger = screen.getByTestId("composer-project-trigger");
-    expect(trigger.firstElementChild?.getAttribute("data-testid")).toBe("composer-project-name");
     expect(screen.getByTestId("composer-project-name").className).toContain("text-cf-text-muted");
   });
 
