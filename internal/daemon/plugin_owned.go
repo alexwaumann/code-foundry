@@ -75,8 +75,9 @@ func (p pluginThreads) Create(ctx context.Context, owner string, s plugin.Thread
 }
 
 // pluginCreateOptions is the thread store's CreateOptions for a plugin thread: the
-// user's default model and effort when the spec has none (a retired model the plugin
-// still names is its replacement, model.Current), Claude's default permission
+// user's default model and effort when the spec has none (a retired model or effort level
+// the plugin still names is its replacement, model.Current and model.CurrentEffort),
+// Claude's default permission
 // mode when it names none, the project's worktree or (no project) the cwd.
 func pluginCreateOptions(owner string, s plugin.ThreadSpec, defaults settings.Threads) (thread.CreateOptions, error) {
 	mode, ok := pluginPermissionModes[s.PermissionMode]
@@ -84,7 +85,7 @@ func pluginCreateOptions(owner string, s plugin.ThreadSpec, defaults settings.Th
 		return thread.CreateOptions{}, fmt.Errorf("%w: permission mode %q", plugin.ErrInvalidArgument, s.PermissionMode)
 	}
 	o := thread.CreateOptions{
-		Owner: owner, Name: s.Title, Model: cmp.Or(model.Current(s.Model), defaults.DefaultModel), Effort: cmp.Or(s.Effort, defaults.DefaultEffort),
+		Owner: owner, Name: s.Title, Model: cmp.Or(model.Current(s.Model), defaults.DefaultModel), Effort: cmp.Or(model.CurrentEffort(s.Effort), defaults.DefaultEffort),
 		InitialPrompt: s.Prompt, Env: s.Env, AddDirs: s.AddDirs, PermissionMode: mode,
 	}
 	if s.ProjectID != "" {

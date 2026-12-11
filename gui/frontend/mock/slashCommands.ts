@@ -50,7 +50,7 @@ export function builtinSlashCommandsFixture(): SlashCommandInit[] {
 
 const REFUSALS: Readonly<Record<string, string>> = {
   model: "Change the model with the composer's model selector (or `thread.set-model`), not /model.",
-  effort: "Change the effort with the composer's effort selector (or `thread.set-effort`), not /effort.",
+  effort: "Change the reasoning level with the composer's reasoning picker (or `thread.set-effort`), not /effort.",
   fast: "Pick the model with the composer's model selector (or `thread.set-model`), not /fast.",
   mcp: "Manage MCP servers in the MCP panel (or `thread.mcp`), not /mcp.",
   rename: "Rename the thread with Rename Thread (or `thread.rename`), not /rename.",

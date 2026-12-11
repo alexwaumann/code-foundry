@@ -101,7 +101,7 @@ test("pickers are keyboard operable; Tab goes prompt → pickers → send", asyn
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("composer-model-list")).toBeVisible();
   // The daemon's model registry, from the settings schema.
-  await expect(page.getByTestId("composer-model-list").getByRole("option")).toHaveText(["Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Haiku 4.5"]);
+  await expect(page.getByTestId("composer-model-list").getByRole("option")).toHaveText(["Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]);
   await page.keyboard.press("ArrowDown"); // Sonnet 5.5 -> Haiku 5.5
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("composer-model-list")).toHaveCount(0);
@@ -119,7 +119,7 @@ test("pickers are keyboard operable; Tab goes prompt → pickers → send", asyn
   await expect(page.getByTestId("composer-permission")).toBeFocused();
   await page.keyboard.press("Enter");
   const perms = page.getByTestId("composer-permission-list").getByRole("option");
-  await expect(perms).toHaveText([/^Supervised/, /^Accept edits/, /^Auto/]); // never full access
+  await expect(perms).toHaveText([/^Supervised/, /^Accept Edits/, /^Auto/]); // never full access
   await page.keyboard.press("ArrowUp"); // auto -> accept-edits
   await page.keyboard.press("ArrowUp"); // -> supervised
   await page.keyboard.press("Enter");

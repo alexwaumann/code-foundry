@@ -28,7 +28,7 @@
  * thread.respond (and ThreadService.Respond) resolves a request like the daemon: once
  * nothing is pending, an allowed tool runs and Claude carries on, a denied one makes Claude
  * reply to the reason, answers are echoed; then the turn ends. thread.set-effort applies at
- * once when idle ("Set effort to …" after ~300 ms), else when the turn ends
+ * once when idle ("Set reasoning to …" after ~300 ms), else when the turn ends
  * (Thread.effort_pending meanwhile).
  */
 import { sampleWakes, scriptWaiting, type WakeInit } from "./wakes";
@@ -58,7 +58,7 @@ import type { WorkerCardScript } from "./workerCard";
 import { CommandError } from "./errors";
 import { goQuote } from "./invoke";
 import { HOME } from "./filesystem";
-import { claudeKnows } from "./models";
+import { claudeKnows, EFFORT_LEVELS } from "./models";
 import { toolLine } from "./busyTool";
 import { Hub } from "./hub";
 import { mcpFixture, type McpStatusInit } from "./mcp";
@@ -230,8 +230,8 @@ export function setupRefusal(id: string, f: ThreadFacts, doing: string): string 
   return "";
 }
 
-/** Claude's effort levels (internal/store/thread Efforts). */
-export const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+/** The effort levels a thread takes (internal/store/thread Efforts: model.EffortValues). */
+export const EFFORTS: readonly string[] = EFFORT_LEVELS.map((e) => e.value);
 
 /** holds.go archivedRefusal: a thread asked to do what would unarchive a thread it did not create. */
 export function archivedRefusal(id: string, what: string): string {
@@ -1087,7 +1087,7 @@ export class MockThreadLogs {
 
   /** The restart with the new effort is done: the timeline says so, the flag clears. */
   private applyEffort(id: string, effort: string): void {
-    this.append(id, this.item(id, { case: "commandOutput", value: { text: `Set effort to ${effort || "Claude's default"}` } }));
+    this.append(id, this.item(id, { case: "commandOutput", value: { text: `Set reasoning to ${EFFORT_LEVELS.find((e) => e.value === effort)?.label ?? (effort || "Claude's default")}` } }));
     this.log(id).runningEffort = effort;
     this.world.setEffort(id, effort, false);
   }
@@ -1125,7 +1125,7 @@ export class MockThreadLogs {
    * thread.set-effort / ThreadService.SetEffort (effort.go): an effort that is not one of
    * Claude's is refused, and so is a thread whose setup runs. A stopped thread only keeps it
    * for its next start. A running one restarts with it once idle (after a short "restart":
-   * "Set effort to …"), or when its turn ends; an effort the running Claude has already
+   * "Set reasoning to …"), or when its turn ends; an effort the running Claude has already
    * changes nothing (no pending flag, no restart).
    */
   setEffort(id: string, effort: string): "after-turn" | "restart" | "next-message" {

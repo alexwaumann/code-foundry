@@ -254,7 +254,7 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 	// pr.fix.findings and pr.task ignore.
 	worktree := ArgSpec{Name: "worktree", Type: Path, Description: "Worktree to start the thread in (default: picked from the registered clones of repo-slug and the pull request's branch)"}
 	model := ArgSpec{Name: "model", Type: Enum, Enum: ThreadModels, Description: threadModelHelp + " (default: settings threads.default_model, else Claude's default)"}
-	effort := ArgSpec{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "Effort level (default: settings threads.default_effort, else Claude's default)"}
+	effort := ArgSpec{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "Reasoning level (default: settings threads.default_effort, else Claude's default)"}
 
 	start := func(ctx context.Context, uctx Context, a Args, kind prThreadKind, prompt func(*v1.PullRequestDetail, PRCheckout) string) (Result, error) {
 		if err := checkPullRequestArgs(a); err != nil {

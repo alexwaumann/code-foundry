@@ -185,14 +185,14 @@ func TestIsFlagRefused(t *testing.T) {
 func TestClaudeNamerModel(t *testing.T) {
 	bin, dir := fakeClaude(t, `echo fix-login-bug`)
 	namer := ClaudeNamer(bin, t.TempDir(), slog.New(slog.DiscardHandler))
-	for _, ctx := range []context.Context{context.Background(), WithUtilityModel(context.Background(), "claude-4.5-haiku[1m]")} {
+	for _, ctx := range []context.Context{context.Background(), WithUtilityModel(context.Background(), "claude-haiku-5-5[1m]")} {
 		if _, err := namer(ctx, NamingRequest{Message: "-fix the login bug"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	want := [][]string{
 		append(namingArgs("claude-sonnet-5-5[1m]", false), "--", "<prompt>"),
-		append(namingArgs("claude-4.5-haiku[1m]", false), "--", "<prompt>"),
+		append(namingArgs("claude-haiku-5-5[1m]", false), "--", "<prompt>"),
 	}
 	if got := fakeCalls(t, dir); !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("calls =\n%q\nwant\n%q", got, want)

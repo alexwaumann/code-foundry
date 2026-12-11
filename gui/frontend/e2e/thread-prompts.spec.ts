@@ -141,7 +141,7 @@ test("Escape never interrupts a running turn (editor or timeline); the Interrupt
 });
 
 // An effort change while busy waits for the turn, when idle it applies at once: unit-tested in
-// src/components/thread/ThreadComposer.test.tsx (the "Set effort to" note is the daemon's).
+// src/components/thread/ThreadComposer.test.tsx (the "Set reasoning to" note is the daemon's).
 
 // Answering a request Claude withdrew (a plain notice, no error, the prompt stays gone):
 // unit-tested in src/components/thread/PendingPrompt.test.tsx; its timeline row stops waiting

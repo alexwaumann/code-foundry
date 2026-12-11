@@ -3,9 +3,9 @@ import { canonicalModelName, currentModel, enumOptionLabel, FALLBACK_MODEL_CHOIC
 
 const modelField = {
   key: MODEL_SETTING_KEY,
-  enumValues: ["claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]"],
-  enumLabels: ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Haiku 4.5"],
-  enumReplaced: { "claude-opus-4-8[1m]": "claude-opus-5-5[1m]", "claude-sonnet-5[1m]": "claude-sonnet-5-5[1m]" },
+  enumValues: ["claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"],
+  enumLabels: ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5"],
+  enumReplaced: { "claude-opus-4-8[1m]": "claude-opus-5-5[1m]", "claude-sonnet-5[1m]": "claude-sonnet-5-5[1m]", "claude-4.5-haiku[1m]": "claude-sonnet-5-5[1m]" },
 };
 
 describe("modelChoicesFromSchema", () => {
@@ -34,6 +34,7 @@ describe("modelChoicesFromSchema", () => {
 describe("modelReplacedFromSchema and currentModel", () => {
   it.each([
     ["a retired model is its replacement", [modelField], "claude-opus-4-8[1m]", "claude-opus-5-5[1m]"],
+    ["Haiku 4.5 is Sonnet 5.5", [modelField], "claude-4.5-haiku[1m]", "claude-sonnet-5-5[1m]"],
     ["a listed model is itself", [modelField], "claude-haiku-5-5[1m]", "claude-haiku-5-5[1m]"],
     ["any other name is itself", [modelField], "opus", "opus"],
     ["without the field nothing is replaced", [{ key: "appearance.theme", enumReplaced: { "claude-opus-4-8[1m]": "x" } }], "claude-opus-4-8[1m]", "claude-opus-4-8[1m]"],
@@ -47,7 +48,7 @@ describe("modelName", () => {
   const choices = modelChoicesFromSchema([modelField]) ?? [];
   it.each([
     ["claude-opus-5-5[1m]", "Opus 5.5"],
-    ["claude-4.5-haiku[1m]", "Haiku 4.5"],
+    ["claude-haiku-5-5[1m]", "Haiku 5.5"],
     // A thread started before the 1M registry keeps its value.
     ["opus", "opus"],
     ["claude-opus-4-8", "claude-opus-4-8"],

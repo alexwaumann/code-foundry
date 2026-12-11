@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { EFFORT_LEVELS, RETIRED_EFFORTS as DAEMON_RETIRED_EFFORTS } from "../../mock/models";
 import {
+  currentEffort,
+  EFFORT_CHOICES,
+  keptEffort,
+  PERMISSION_CHOICES,
+  RETIRED_EFFORTS,
   checkAttachments,
   checkoutBranch,
   inlineBytes,
@@ -403,5 +409,38 @@ describe("movedDraft", () => {
     const d = { ...draft };
     movedDraft(d, []);
     expect(d).toMatchObject({ projects: ["repo-cf", "repo-gp"], base: "origin/release", error: "the last send failed" });
+  });
+});
+
+describe("reasoning levels", () => {
+  it("are the daemon's (internal/model, as mockgen writes it), Extra High included and max not", () => {
+    expect(EFFORT_CHOICES).toEqual(EFFORT_LEVELS);
+    expect(EFFORT_CHOICES.map((c) => c.label)).toEqual(["Low", "Medium", "High", "Extra High"]);
+    expect(RETIRED_EFFORTS).toEqual(DAEMON_RETIRED_EFFORTS);
+  });
+
+  it.each([
+    ["max", "xhigh", "xhigh"],
+    ["xhigh", "xhigh", "xhigh"],
+    ["low", "low", "low"],
+    ["", "", null],
+    ["huge", "huge", null],
+  ])("%j reads as %j (kept as %j)", (effort, current, kept) => {
+    expect(currentEffort(effort)).toBe(current);
+    expect(keptEffort(effort)).toBe(kept);
+  });
+
+  it("keeps none picked as none", () => {
+    expect(keptEffort(null)).toBeNull();
+  });
+});
+
+describe("permission choices", () => {
+  it("name and describe each mode", () => {
+    expect(PERMISSION_CHOICES).toEqual([
+      { value: "supervised", label: "Supervised", hint: "Runs reads. Asks before edits and commands." },
+      { value: "accept-edits", label: "Accept Edits", hint: "Runs reads and edits. Asks before commands." },
+      { value: "auto", label: "Auto", hint: "Claude decides what runs and what asks." },
+    ]);
   });
 });

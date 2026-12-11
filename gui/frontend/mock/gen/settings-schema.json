@@ -91,20 +91,19 @@
       "enumValues": [
         "claude-opus-5-5[1m]",
         "claude-sonnet-5-5[1m]",
-        "claude-haiku-5-5[1m]",
-        "claude-4.5-haiku[1m]"
+        "claude-haiku-5-5[1m]"
       ],
       "defaultValue": "claude-sonnet-5-5[1m]",
       "enumLabels": [
         "Opus 5.5",
         "Sonnet 5.5",
-        "Haiku 5.5",
-        "Haiku 4.5"
+        "Haiku 5.5"
       ],
       "page": "general",
       "section": "threads",
       "row": "model",
       "enumReplaced": {
+        "claude-4.5-haiku[1m]": "claude-sonnet-5-5[1m]",
         "claude-opus-4-7[1m]": "claude-opus-5-5[1m]",
         "claude-opus-4-8[1m]": "claude-opus-5-5[1m]",
         "claude-sonnet-4-6[1m]": "claude-sonnet-5-5[1m]",
@@ -113,28 +112,29 @@
     },
     {
       "key": "threads.default_effort",
-      "title": "Effort",
-      "description": "The default effort for new threads.",
+      "title": "Reasoning",
+      "description": "The default reasoning level for new threads.",
       "group": "threads",
       "type": "SETTING_TYPE_ENUM",
       "enumValues": [
         "low",
         "medium",
         "high",
-        "xhigh",
-        "max"
+        "xhigh"
       ],
       "defaultValue": "medium",
       "enumLabels": [
         "Low",
         "Medium",
         "High",
-        "Extra high",
-        "Max"
+        "Extra High"
       ],
       "page": "general",
       "section": "threads",
-      "row": "model"
+      "row": "model",
+      "enumReplaced": {
+        "max": "xhigh"
+      }
     },
     {
       "key": "threads.default_worktree",
@@ -167,25 +167,24 @@
     {
       "key": "models.utility",
       "title": "Utility model",
-      "description": "The model for Code Foundry's own small jobs, like naming threads and branches. Always runs at low effort.",
+      "description": "The model for Code Foundry's own small jobs, like naming threads and branches. Always runs at low reasoning.",
       "group": "models",
       "type": "SETTING_TYPE_ENUM",
       "enumValues": [
         "claude-opus-5-5[1m]",
         "claude-sonnet-5-5[1m]",
-        "claude-haiku-5-5[1m]",
-        "claude-4.5-haiku[1m]"
+        "claude-haiku-5-5[1m]"
       ],
       "defaultValue": "claude-sonnet-5-5[1m]",
       "enumLabels": [
         "Opus 5.5",
         "Sonnet 5.5",
-        "Haiku 5.5",
-        "Haiku 4.5"
+        "Haiku 5.5"
       ],
       "page": "general",
       "section": "textgen",
       "enumReplaced": {
+        "claude-4.5-haiku[1m]": "claude-sonnet-5-5[1m]",
         "claude-opus-4-7[1m]": "claude-opus-5-5[1m]",
         "claude-opus-4-8[1m]": "claude-opus-5-5[1m]",
         "claude-sonnet-4-6[1m]": "claude-sonnet-5-5[1m]",
@@ -916,21 +915,20 @@
       "enumValues": [
         "claude-opus-5-5[1m]",
         "claude-sonnet-5-5[1m]",
-        "claude-haiku-5-5[1m]",
-        "claude-4.5-haiku[1m]"
+        "claude-haiku-5-5[1m]"
       ],
       "defaultValue": "claude-opus-5-5[1m]",
       "enumLabels": [
         "Opus 5.5",
         "Sonnet 5.5",
-        "Haiku 5.5",
-        "Haiku 4.5"
+        "Haiku 5.5"
       ],
       "page": "ember",
       "section": "models",
       "dependsOn": "ember.enabled",
       "row": "ember-model",
       "enumReplaced": {
+        "claude-4.5-haiku[1m]": "claude-sonnet-5-5[1m]",
         "claude-opus-4-7[1m]": "claude-opus-5-5[1m]",
         "claude-opus-4-8[1m]": "claude-opus-5-5[1m]",
         "claude-sonnet-4-6[1m]": "claude-sonnet-5-5[1m]",
@@ -939,8 +937,8 @@
     },
     {
       "key": "ember.effort",
-      "title": "Effort",
-      "description": "Ember's effort level.",
+      "title": "Reasoning",
+      "description": "Ember's reasoning level.",
       "group": "ember",
       "type": "SETTING_TYPE_ENUM",
       "enumValues": [
@@ -973,28 +971,29 @@
     },
     {
       "key": "ember.worker_effort",
-      "title": "Worker effort",
-      "description": "Effort for Ember's worker threads.",
+      "title": "Worker reasoning",
+      "description": "The reasoning level of Ember's worker threads.",
       "group": "ember",
       "type": "SETTING_TYPE_ENUM",
       "enumValues": [
         "low",
         "medium",
         "high",
-        "xhigh",
-        "max"
+        "xhigh"
       ],
       "defaultValue": "high",
       "enumLabels": [
         "Low",
         "Medium",
         "High",
-        "Extra high",
-        "Max"
+        "Extra High"
       ],
       "page": "ember",
       "section": "models",
-      "dependsOn": "ember.enabled"
+      "dependsOn": "ember.enabled",
+      "enumReplaced": {
+        "max": "xhigh"
+      }
     },
     {
       "key": "ember.epoch_context_tokens",
@@ -2411,16 +2410,6 @@
       "section": "thread"
     },
     {
-      "key": "keybindings.thread.set-effort",
-      "title": "Set Thread Effort",
-      "description": "Change a thread's effort level. A running Claude restarts with it (resuming the conversation) once idle; a stopped one gets it at its next start.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.set-effort",
-      "page": "keybindings",
-      "section": "thread"
-    },
-    {
       "key": "keybindings.thread.set-model",
       "title": "Set Thread Model",
       "description": "Switch a thread's model from its next request.",
@@ -2437,6 +2426,16 @@
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.set-mode",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
+      "key": "keybindings.thread.set-effort",
+      "title": "Set Thread Reasoning",
+      "description": "Change a thread's reasoning level. A running Claude restarts with it (resuming the conversation) once idle; a stopped one gets it at its next start.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.set-effort",
       "page": "keybindings",
       "section": "thread"
     },

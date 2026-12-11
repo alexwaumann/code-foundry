@@ -104,9 +104,9 @@ func TestPullRequestThreadCommands(t *testing.T) {
 		wantErrMsg   string
 	}{
 		{name: "explain in the main worktree with model and effort, not refreshed", cmd: "pr.explain",
-			args:       map[string]string{"repo-slug": "o/r", "number": "7", "model": "claude-4.5-haiku[1m]", "effort": "medium"},
+			args:       map[string]string{"repo-slug": "o/r", "number": "7", "model": "claude-haiku-5-5[1m]", "effort": "medium"},
 			wantReq:    []proto.Message{detail(false), list},
-			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/src/r", Model: "claude-4.5-haiku[1m]", Effort: "medium"},
+			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/src/r", Model: "claude-haiku-5-5[1m]", Effort: "medium"},
 			wantPrompt: "Explain this pull request.\n\nThe pull request is #7, titled `Fix it`",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "ask in the active worktree of the clone, not refreshed", cmd: "pr.ask",

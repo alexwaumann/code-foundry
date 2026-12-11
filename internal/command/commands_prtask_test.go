@@ -71,10 +71,10 @@ func TestPullRequestTask(t *testing.T) {
 		wantErrMsg      string
 	}{
 		{name: "checks: the head branch's worktree is reused, refreshed, with its state",
-			args:         args("o/r", "checks", "model", "claude-4.5-haiku[1m]", "effort", "low"),
+			args:         args("o/r", "checks", "model", "claude-haiku-5-5[1m]", "effort", "low"),
 			setup:        addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it", Status: &v1.GitStatus{Behind: 2}}),
 			wantReq:      []proto.Message{detail("o/r", true), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix-it", Model: "claude-4.5-haiku[1m]", Effort: "low"}},
+			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix-it", Model: "claude-haiku-5-5[1m]", Effort: "low"}},
 			wantPrompt:   "Fix the failing checks on PR `o/r#7`, titled `Fix it`",
 			wantInPrompt: []string{"\nThe checkout is 2 commits behind its upstream.\n"},
 			wantMsg:      "Started thread s1 for PR #7",
@@ -656,7 +656,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantFocus:    true},
 		{name: "worktree and thread together, refused before the read", args: args("o/r", "checks", "thread", "s-lead0000001", "worktree", "/wt/topic"),
 			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "worktree is for a new thread"},
-		{name: "model and thread together", args: args("o/r", "checks", "thread", "s-lead0000001", "model", "claude-4.5-haiku[1m]"),
+		{name: "model and thread together", args: args("o/r", "checks", "thread", "s-lead0000001", "model", "claude-haiku-5-5[1m]"),
 			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "model is for a new thread"},
 		{name: "effort and thread together", args: args("o/r", "checks", "thread", "s-lead0000001", "effort", "low"),
 			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "effort is for a new thread"},

@@ -41,7 +41,7 @@ func TestRestartIdle(t *testing.T) {
 		t.Errorf("restart argv %q", argv)
 	}
 	items := re.waitItems(s.ID, "the restart note", hasRestartNote)
-	if hasEffortNote("low")(items) {
+	if hasEffortNote("Low")(items) {
 		t.Errorf("an effort note without an effort change:\n%s", describeItems(items))
 	}
 	got = re.waitFor(s.ID, "restarted", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusIdle })

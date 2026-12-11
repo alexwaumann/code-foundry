@@ -2276,7 +2276,7 @@ export type SetThreadEffortRequest = Message<"codefoundry.v1.SetThreadEffortRequ
   threadId: string;
 
   /**
-   * low, medium, high, xhigh or max.
+   * low, medium, high or xhigh (max, which the app retired, is refused).
    *
    * @generated from field: string effort = 2;
    */

@@ -13,10 +13,10 @@ func TestLabel(t *testing.T) {
 		{"claude-opus-5-5[1m]", "Opus 5.5"},
 		{"claude-sonnet-5-5[1m]", "Sonnet 5.5"},
 		{"claude-haiku-5-5[1m]", "Haiku 5.5"},
-		{"claude-4.5-haiku[1m]", "Haiku 4.5"},
 		// Retired models, retired aliases and unsuffixed ids are not listed.
 		{"claude-opus-4-8[1m]", "claude-opus-4-8[1m]"},
 		{"claude-sonnet-5[1m]", "claude-sonnet-5[1m]"},
+		{"claude-4.5-haiku[1m]", "claude-4.5-haiku[1m]"},
 		{"opus", "opus"},
 		{"claude-opus-4-8", "claude-opus-4-8"},
 		{"", ""},
@@ -34,7 +34,7 @@ func TestLabel(t *testing.T) {
 }
 
 func TestRegistry(t *testing.T) {
-	want := []string{"claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]"}
+	want := []string{"claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"}
 	if got := Values(); !slices.Equal(got, want) {
 		t.Fatalf("Values() = %v, want %v", got, want)
 	}
@@ -66,8 +66,8 @@ func TestContextWindow(t *testing.T) {
 		{"claude-opus-5-5[1m]", 1_000_000},
 		{"claude-sonnet-5-5[1m]", 1_000_000},
 		{"claude-haiku-5-5[1m]", 1_000_000},
-		{"claude-4.5-haiku[1m]", 200_000},
-		// Not listed: unknown.
+		// Not listed (retired included): unknown.
+		{"claude-4.5-haiku[1m]", 0},
 		{"opus", 0},
 		{"", 0},
 	}
@@ -87,16 +87,16 @@ func TestCurrent(t *testing.T) {
 	tests := []struct {
 		value, want string
 	}{
-		// Retired: the family's listed model.
+		// Retired: the family's listed model, Haiku 4.5's being Sonnet 5.5.
 		{"claude-opus-4-8[1m]", "claude-opus-5-5[1m]"},
 		{"claude-opus-4-7[1m]", "claude-opus-5-5[1m]"},
 		{"claude-sonnet-5[1m]", "claude-sonnet-5-5[1m]"},
 		{"claude-sonnet-4-6[1m]", "claude-sonnet-5-5[1m]"},
+		{"claude-4.5-haiku[1m]", "claude-sonnet-5-5[1m]"},
 		// Listed: itself.
 		{"claude-opus-5-5[1m]", "claude-opus-5-5[1m]"},
 		{"claude-sonnet-5-5[1m]", "claude-sonnet-5-5[1m]"},
 		{"claude-haiku-5-5[1m]", "claude-haiku-5-5[1m]"},
-		{"claude-4.5-haiku[1m]", "claude-4.5-haiku[1m]"},
 		// Anything else is left as it is: unset, an alias, an id without the suffix.
 		{"", ""},
 		{"opus", "opus"},

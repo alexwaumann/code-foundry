@@ -3234,20 +3234,18 @@
           "enumValues": [
             "claude-opus-5-5[1m]",
             "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]",
-            "claude-4.5-haiku[1m]"
+            "claude-haiku-5-5[1m]"
           ]
         },
         {
           "name": "effort",
           "type": "ARG_TYPE_ENUM",
-          "description": "Effort level (default: settings threads.default_effort, else Claude's default)",
+          "description": "Reasoning level (default: settings threads.default_effort, else Claude's default)",
           "enumValues": [
             "low",
             "medium",
             "high",
-            "xhigh",
-            "max"
+            "xhigh"
           ]
         },
         {
@@ -3449,20 +3447,18 @@
           "enumValues": [
             "claude-opus-5-5[1m]",
             "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]",
-            "claude-4.5-haiku[1m]"
+            "claude-haiku-5-5[1m]"
           ]
         },
         {
           "name": "effort",
           "type": "ARG_TYPE_ENUM",
-          "description": "Effort level (default: settings threads.default_effort, else Claude's default)",
+          "description": "Reasoning level (default: settings threads.default_effort, else Claude's default)",
           "enumValues": [
             "low",
             "medium",
             "high",
-            "xhigh",
-            "max"
+            "xhigh"
           ]
         },
         {
@@ -3506,20 +3502,18 @@
           "enumValues": [
             "claude-opus-5-5[1m]",
             "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]",
-            "claude-4.5-haiku[1m]"
+            "claude-haiku-5-5[1m]"
           ]
         },
         {
           "name": "effort",
           "type": "ARG_TYPE_ENUM",
-          "description": "Effort level (default: settings threads.default_effort, else Claude's default)",
+          "description": "Reasoning level (default: settings threads.default_effort, else Claude's default)",
           "enumValues": [
             "low",
             "medium",
             "high",
-            "xhigh",
-            "max"
+            "xhigh"
           ]
         },
         {
@@ -3584,20 +3578,18 @@
           "enumValues": [
             "claude-opus-5-5[1m]",
             "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]",
-            "claude-4.5-haiku[1m]"
+            "claude-haiku-5-5[1m]"
           ]
         },
         {
           "name": "effort",
           "type": "ARG_TYPE_ENUM",
-          "description": "Effort level (default: settings threads.default_effort, else Claude's default)",
+          "description": "Reasoning level (default: settings threads.default_effort, else Claude's default)",
           "enumValues": [
             "low",
             "medium",
             "high",
-            "xhigh",
-            "max"
+            "xhigh"
           ]
         },
         {
@@ -4143,20 +4135,18 @@
           "enumValues": [
             "claude-opus-5-5[1m]",
             "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]",
-            "claude-4.5-haiku[1m]"
+            "claude-haiku-5-5[1m]"
           ]
         },
         {
           "name": "effort",
           "type": "ARG_TYPE_ENUM",
-          "description": "Effort level (default: settings threads.default_effort, else Claude's default)",
+          "description": "Reasoning level (default: settings threads.default_effort, else Claude's default)",
           "enumValues": [
             "low",
             "medium",
             "high",
-            "xhigh",
-            "max"
+            "xhigh"
           ]
         },
         {
@@ -5838,20 +5828,18 @@
           "enumValues": [
             "claude-opus-5-5[1m]",
             "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]",
-            "claude-4.5-haiku[1m]"
+            "claude-haiku-5-5[1m]"
           ]
         },
         {
           "name": "effort",
           "type": "ARG_TYPE_ENUM",
-          "description": "Effort level (default: settings threads.default_effort)",
+          "description": "Reasoning level (default: settings threads.default_effort)",
           "enumValues": [
             "low",
             "medium",
             "high",
-            "xhigh",
-            "max"
+            "xhigh"
           ]
         },
         {
@@ -6010,8 +5998,7 @@
           "enumValues": [
             "claude-opus-5-5[1m]",
             "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]",
-            "claude-4.5-haiku[1m]"
+            "claude-haiku-5-5[1m]"
           ]
         },
         {
@@ -6022,8 +6009,7 @@
             "low",
             "medium",
             "high",
-            "xhigh",
-            "max"
+            "xhigh"
           ]
         },
         {
@@ -6595,35 +6581,6 @@
       "noPalette": true
     },
     {
-      "name": "thread.set-effort",
-      "title": "Set Thread Effort",
-      "description": "Change a thread's effort level. A running Claude restarts with it (resuming the conversation) once idle; a stopped one gets it at its next start.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "effort",
-          "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "low, medium, high, xhigh, or max",
-          "enumValues": [
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max"
-          ],
-          "positional": true
-        }
-      ]
-    },
-    {
       "name": "thread.set-model",
       "title": "Set Thread Model",
       "description": "Switch a thread's model from its next request.",
@@ -6644,8 +6601,7 @@
           "enumValues": [
             "claude-opus-5-5[1m]",
             "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]",
-            "claude-4.5-haiku[1m]"
+            "claude-haiku-5-5[1m]"
           ],
           "positional": true
         }
@@ -6673,6 +6629,34 @@
             "supervised",
             "accept-edits",
             "auto"
+          ],
+          "positional": true
+        }
+      ]
+    },
+    {
+      "name": "thread.set-effort",
+      "title": "Set Thread Reasoning",
+      "description": "Change a thread's reasoning level. A running Claude restarts with it (resuming the conversation) once idle; a stopped one gets it at its next start.",
+      "category": "Thread",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "effort",
+          "type": "ARG_TYPE_ENUM",
+          "required": true,
+          "description": "low, medium, high, or xhigh",
+          "enumValues": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
           ],
           "positional": true
         }

@@ -320,9 +320,9 @@ export function messageCommands(world: World): CommandEntry[] {
         logs.setEffort(id, a.effort ?? "");
         const s = threadOf(world, id);
         const label = threadLabel(s);
-        let msg = `thread ${label} restarts with effort ${s.effort ?? ""}`;
-        if (s.effortPending && onTurn(world, id)) msg = `thread ${label} switches to effort ${s.effort ?? ""} after this turn`;
-        else if (notRunning(world, id)) msg = `thread ${label} uses effort ${s.effort ?? ""} from its next message`;
+        let msg = `thread ${label} restarts with reasoning ${s.effort ?? ""}`;
+        if (s.effortPending && onTurn(world, id)) msg = `thread ${label} switches to reasoning ${s.effort ?? ""} after this turn`;
+        else if (notRunning(world, id)) msg = `thread ${label} uses reasoning ${s.effort ?? ""} from its next message`;
         return result(msg, ThreadSchema, s);
       },
     }),

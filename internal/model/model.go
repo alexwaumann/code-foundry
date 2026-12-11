@@ -29,33 +29,33 @@ type Model struct {
 // account's default is, which may not be the 1M variant.
 //
 // An entry may be listed before managed settings offer it (Haiku 5.5), so it shows up
-// without an app update; until then picking it fails at thread start.
-// claude-4.5-haiku[1m] is the id a Bedrock setup accepts; claude-haiku-4-5 is
-// refused there. Edit this list to add models; to retire one, move it to retired with
-// its replacement.
+// without an app update; until then picking it fails at thread start. Edit this list to
+// add models; to retire one, move it to retired with its replacement.
 //
-// Context windows are Anthropic's published ones (the models overview, as of 2026-10):
-// 1M for every listed model but Haiku 4.5, whose window is 200K with or without the
-// suffix (it has no 1M variant).
+// Context windows are Anthropic's published ones (the models overview, as of 2026-10).
 var registry = []Model{
 	{"claude-opus-5-5[1m]", "Opus 5.5", oneM},
 	{"claude-sonnet-5-5[1m]", "Sonnet 5.5", oneM},
 	{"claude-haiku-5-5[1m]", "Haiku 5.5", oneM},
-	{"claude-4.5-haiku[1m]", "Haiku 4.5", 200_000},
 }
 
 const oneM = 1_000_000
 
-// retired are models the registry listed once, each with the listed model of its family
-// that takes its place. A value saved while one was listed (a setting, a thread's model,
-// a draft's pick) reads as its replacement (Current); thread.new's --model refuses one
-// like any other unknown model. Keep entries: a saved value may outlive many releases.
-// Never map to another retired model.
+// retired are models the registry listed once, each with the listed model that takes its
+// place: the newest of its family, except Haiku 4.5, which goes to Sonnet 5.5 and not
+// Haiku 5.5 because some users' setups cannot run Haiku 5.5 yet. A value saved while one
+// was listed (a setting, a thread's model, a draft's pick) reads as its replacement
+// (Current); thread.new's --model refuses one like any other unknown model. Keep
+// entries: a saved value may outlive many releases. Never map to another retired model.
+//
+// claude-4.5-haiku[1m] was the id a Bedrock setup accepts (claude-haiku-4-5 is refused
+// there); its window was 200K with or without the suffix.
 var retired = map[string]string{
 	"claude-opus-4-8[1m]":   "claude-opus-5-5[1m]",
 	"claude-opus-4-7[1m]":   "claude-opus-5-5[1m]",
 	"claude-sonnet-5[1m]":   "claude-sonnet-5-5[1m]",
 	"claude-sonnet-4-6[1m]": "claude-sonnet-5-5[1m]",
+	"claude-4.5-haiku[1m]":  "claude-sonnet-5-5[1m]",
 }
 
 // Default is the model for new threads when the settings do not pick one.

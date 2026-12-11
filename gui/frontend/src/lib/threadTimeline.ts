@@ -431,7 +431,7 @@ function foldsAway(n: WorkNode, reply: readonly string[] | null): boolean {
 }
 
 /**
- * Items the daemon adds between turns, outside any: its own command output ("Set effort to
+ * Items the daemon adds between turns, outside any: its own command output ("Set reasoning to
  * high") and a page a verb showed (view.inline). Alone (no user message before them) they
  * are no turn: a message after them starts one, and they have no header and never fold, so
  * a page shown while the thread is at its prompt arrives open (docs/notes/inline-html-2-fixes.md).
@@ -526,7 +526,7 @@ export function buildTurns(all: readonly TimelineItem[]): TimelineTurn[] {
       // body. Unless the turn's process ended (an error item is the turn's last: Claude
       // stopped or did not start), which no turn_end will follow: a new turn then. Nor
       // after the daemon's own notes with no user message before them ("Restarted
-      // Claude", "Set effort to high": a restart between turns) or a page a verb showed
+      // Claude", "Set reasoning to High": a restart between turns) or a page a verb showed
       // between turns (view.inline from a terminal or a child): no turn runs there.
       // A system note inside the turn (it ended nothing) does not count as its last item.
       const last = cur ? lastWork(cur.items) : undefined;

@@ -42,13 +42,17 @@ func TestFieldParse(t *testing.T) {
 		{key: KeyFetchInterval, in: "0", want: "0"},
 		{key: KeyDefaultModel, in: "claude-opus-5-5[1m]", want: "claude-opus-5-5[1m]"},
 		// A retired model is refused here; decode puts its replacement in first.
-		{key: KeyDefaultModel, in: "claude-opus-4-8[1m]", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "claude-opus-4-8[1m]"`},
+		{key: KeyDefaultModel, in: "claude-opus-4-8[1m]", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", got "claude-opus-4-8[1m]"`},
 		{key: KeyDefaultModel, in: "claude-opus-5-5[1m]", want: "claude-opus-5-5[1m]"},
-		{key: KeyDefaultModel, in: "gpt-5", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "gpt-5"`},
+		{key: KeyDefaultModel, in: "gpt-5", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", got "gpt-5"`},
 		// Retired aliases and unsuffixed ids are rejected.
-		{key: KeyDefaultModel, in: "opus", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "opus"`},
-		{key: KeyDefaultModel, in: "claude-opus-4-8", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", "claude-4.5-haiku[1m]", got "claude-opus-4-8"`},
-		{key: KeyUtilityModel, in: "claude-4.5-haiku[1m]", want: "claude-4.5-haiku[1m]"},
+		{key: KeyDefaultModel, in: "opus", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", got "opus"`},
+		{key: KeyDefaultModel, in: "claude-opus-4-8", err: `want one of "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]", got "claude-opus-4-8"`},
+		{key: KeyUtilityModel, in: "claude-haiku-5-5[1m]", want: "claude-haiku-5-5[1m]"},
+		{key: KeyDefaultEffort, in: "xhigh", want: "xhigh"},
+		// A retired effort level is refused here too; decode puts xhigh in for max first.
+		{key: KeyDefaultEffort, in: "max", err: `want one of "low", "medium", "high", "xhigh", got "max"`},
+		{key: KeyEmberWorkerEffort, in: "max", err: `want one of "low", "medium", "high", "xhigh", got "max"`},
 		{key: KeyUtilityModel, in: "claude-opus-5-5[1m]", want: "claude-opus-5-5[1m]"},
 		{key: KeyTheme, in: "Dark", err: `want one of "system", "dark", "light", got "Dark"`},
 		{key: KeyThemeDark, in: "dracula", want: "dracula"},

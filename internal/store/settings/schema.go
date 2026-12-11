@@ -81,8 +81,9 @@ type Field struct {
 	// sample value for each, "" for none.
 	EnumDescriptions, EnumExamples []string
 	// EnumReplaced maps values Enum no longer has to the one each reads as now (a model
-	// field's retired models, model.Retired). Display and restore only: decode puts the
-	// replacement in a settings file's value (replaceRetiredModels).
+	// field's retired models, model.Retired; an effort field's retired levels,
+	// model.RetiredEfforts). Display and restore only: decode puts the replacement in a
+	// settings file's value (replaceRetired).
 	EnumReplaced map[string]string
 	// Default is the string-encoded value used when the file does not set the key.
 	Default string
@@ -415,9 +416,9 @@ var staticFields = []Field{
 		bind: func(s *Settings) any { return &s.Threads.DefaultModel },
 	},
 	{
-		Key: KeyDefaultEffort, Group: GroupThreads, Page: PageGeneral, Section: "threads", Row: "model", Type: Enum, Title: "Effort",
-		Description: "The default effort for new threads.",
-		Enum:        command.ThreadEfforts, EnumLabels: effortLabels(command.ThreadEfforts), Default: "medium",
+		Key: KeyDefaultEffort, Group: GroupThreads, Page: PageGeneral, Section: "threads", Row: "model", Type: Enum, Title: "Reasoning",
+		Description: "The default reasoning level for new threads.",
+		Enum:        command.ThreadEfforts, EnumLabels: model.EffortLabels(command.ThreadEfforts), EnumReplaced: model.RetiredEfforts(), Default: "medium",
 		bind: func(s *Settings) any { return &s.Threads.DefaultEffort },
 	},
 	{
@@ -441,7 +442,7 @@ var staticFields = []Field{
 	// General › Text generation.
 	{
 		Key: KeyUtilityModel, Group: GroupModels, Page: PageGeneral, Section: "textgen", Type: Enum, Title: "Utility model",
-		Description: "The model for Code Foundry's own small jobs, like naming threads and branches. Always runs at low effort.",
+		Description: "The model for Code Foundry's own small jobs, like naming threads and branches. Always runs at low reasoning.",
 		Enum:        command.ThreadModels, EnumLabels: model.Labels(), EnumReplaced: model.Retired(), Default: model.UtilityDefault,
 		bind: func(s *Settings) any { return &s.Models.Utility },
 	},
@@ -799,9 +800,9 @@ var staticFields = []Field{
 		bind: func(s *Settings) any { return &s.Ember.Model },
 	},
 	{
-		Key: KeyEmberEffort, Group: GroupEmber, Page: PageEmber, Section: "models", Row: "ember-model", DependsOn: KeyEmberEnabled, Type: Enum, Title: "Effort",
-		Description: "Ember's effort level.",
-		Enum:        emberEfforts, EnumLabels: effortLabels(emberEfforts), Default: "high",
+		Key: KeyEmberEffort, Group: GroupEmber, Page: PageEmber, Section: "models", Row: "ember-model", DependsOn: KeyEmberEnabled, Type: Enum, Title: "Reasoning",
+		Description: "Ember's reasoning level.",
+		Enum:        emberEfforts, EnumLabels: model.EffortLabels(emberEfforts), Default: "high",
 		bind: func(s *Settings) any { return &s.Ember.Effort },
 	},
 	{
@@ -812,9 +813,9 @@ var staticFields = []Field{
 		bind:  func(s *Settings) any { return &s.Ember.WorkerModels },
 	},
 	{
-		Key: KeyEmberWorkerEffort, Group: GroupEmber, Page: PageEmber, Section: "models", DependsOn: KeyEmberEnabled, Type: Enum, Title: "Worker effort",
-		Description: "Effort for Ember's worker threads.",
-		Enum:        command.ThreadEfforts, EnumLabels: effortLabels(command.ThreadEfforts), Default: "high",
+		Key: KeyEmberWorkerEffort, Group: GroupEmber, Page: PageEmber, Section: "models", DependsOn: KeyEmberEnabled, Type: Enum, Title: "Worker reasoning",
+		Description: "The reasoning level of Ember's worker threads.",
+		Enum:        command.ThreadEfforts, EnumLabels: model.EffortLabels(command.ThreadEfforts), EnumReplaced: model.RetiredEfforts(), Default: "high",
 		bind: func(s *Settings) any { return &s.Ember.WorkerEffort },
 	},
 	{
@@ -862,21 +863,6 @@ var staticFields = []Field{
 		Enum:        []string{"debug", "info", "warn", "error"}, EnumLabels: []string{"Debug", "Info", "Warn", "Error"}, Default: "info",
 		bind: func(s *Settings) any { return &s.Advanced.LogLevel },
 	},
-}
-
-// effortLabels names effort levels for display ("xhigh" is "Extra high", like the
-// composer's picker).
-func effortLabels(efforts []string) []string {
-	out := make([]string, len(efforts))
-	for i, e := range efforts {
-		switch e {
-		case "xhigh":
-			out[i] = "Extra high"
-		default:
-			out[i] = strings.ToUpper(e[:1]) + e[1:]
-		}
-	}
-	return out
 }
 
 // themeField is a theme slot on Appearance › Theme: an Enum of the scheme's themes, the

@@ -4821,7 +4821,7 @@ func (x *SetThreadPermissionModeResponse) GetThread() *Thread {
 type SetThreadEffortRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// low, medium, high, xhigh or max.
+	// low, medium, high or xhigh (max, which the app retired, is refused).
 	Effort        string `protobuf:"bytes,2,opt,name=effort,proto3" json:"effort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

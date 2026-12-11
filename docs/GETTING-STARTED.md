@@ -37,9 +37,9 @@ never leaves your Mac), then press the microphone beside the paperclip, or hold
 <kbd>⌥</kbd>, speak and let go, once macOS allows it (the **Allow** button there). Turn on
 **Dictate anywhere** to do the same in any app: the text is pasted where you were typing.
 
-Under the prompt, **Model** picks the model, **Effort** how hard it thinks, and
+Under the prompt, **Model** picks the model, **Reasoning** how hard it thinks, and
 **Permissions** what it may do without asking: **Supervised** asks before edits and
-commands, **Accept edits** edits files and asks for the rest, **Auto** lets Claude's
+commands, **Accept Edits** edits files and asks for the rest, **Auto** lets Claude's
 classifier decide. You can change all three in a running thread too.
 
 ### Where changes go
@@ -159,6 +159,6 @@ installer's options.
 ## Settings
 
 Open Settings with <kbd>⌘,</kbd> or **Code Foundry › Settings…**. You can change the
-default model and effort for new threads, where new threads work, the theme and zoom,
+default model and reasoning for new threads, where new threads work, the theme and zoom,
 Dock alerts and sounds, and every keyboard shortcut. Each setting says what it does,
 and the search box at the top finds one by name.

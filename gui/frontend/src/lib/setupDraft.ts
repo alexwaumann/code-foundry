@@ -12,7 +12,7 @@
  * share them.
  */
 import type { Citation } from "./citation";
-import { PERMISSION_CHOICES, type ComposePermission, type ComposeTarget, type WorktreeChoice } from "./compose";
+import { keptEffort, PERMISSION_CHOICES, type ComposePermission, type ComposeTarget, type WorktreeChoice } from "./compose";
 import { currentModel } from "./models";
 import { WORKSPACE_PRIMARY } from "./projectSet";
 import { parsePrompt, serializePrompt, type PromptPiece } from "./prompt";
@@ -117,7 +117,7 @@ export type PlacePicks = Pick<DraftPicks, "worktree" | "base" | "projects" | "wo
 export function parsePicks(v: Record<string, unknown>): DraftPicks {
   return {
     model: stringOrNull(v.model),
-    effort: stringOrNull(v.effort),
+    effort: keptEffort(stringOrNull(v.effort)),
     permission: PERMISSION_CHOICES.find((p) => p.value === v.permission)?.value ?? null,
     worktree: worktreeOf(v.worktree),
     base: stringOrNull(v.base),

@@ -11,21 +11,39 @@ export interface Choice {
   label: string;
 }
 
+/** The reasoning levels offered (thread.new `effort`), lowest first: internal/model's efforts. */
 export const EFFORT_CHOICES: readonly Choice[] = [
   { value: "low", label: "Low" },
   { value: "medium", label: "Medium" },
   { value: "high", label: "High" },
-  { value: "xhigh", label: "Extra high" },
-  { value: "max", label: "Max" },
+  { value: "xhigh", label: "Extra High" },
 ];
+
+/**
+ * Levels offered once, each with the level that takes its place (internal/model
+ * retiredEfforts): a level saved while one was offered (a draft's pick, a discarded setup's)
+ * reads as its replacement.
+ */
+export const RETIRED_EFFORTS: Readonly<Record<string, string>> = { max: "xhigh" };
+
+/** An effort as the app uses it now: a retired level's replacement, else the level itself. */
+export function currentEffort(effort: string): string {
+  return RETIRED_EFFORTS[effort] ?? effort;
+}
+
+/** A picked effort (a retired one as its replacement), or null when it is not one of the levels offered. */
+export function keptEffort(effort: string | null): string | null {
+  const e = effort === null ? null : currentEffort(effort);
+  return e !== null && EFFORT_CHOICES.some((c) => c.value === e) ? e : null;
+}
 
 export type ComposePermission = Exclude<PermissionModeView, "">;
 
 /** thread.new `permission` values. Full access (bypassPermissions) is never offered. */
 export const PERMISSION_CHOICES: readonly (Choice & { value: ComposePermission; hint: string })[] = [
-  { value: "supervised", label: "Supervised", hint: "Edits and commands ask; reads run" },
-  { value: "accept-edits", label: "Accept edits", hint: "File edits run; the rest asks" },
-  { value: "auto", label: "Auto", hint: "Claude's classifier decides" },
+  { value: "supervised", label: "Supervised", hint: "Runs reads. Asks before edits and commands." },
+  { value: "accept-edits", label: "Accept Edits", hint: "Runs reads and edits. Asks before commands." },
+  { value: "auto", label: "Auto", hint: "Claude decides what runs and what asks." },
 ];
 
 export const DEFAULT_MODEL = "claude-sonnet-5-5[1m]";

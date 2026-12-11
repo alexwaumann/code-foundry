@@ -93,9 +93,9 @@ func TestDecodeMovedKeys(t *testing.T) {
 		in   string
 		want map[string]string
 	}{
-		{name: "threads.naming_model becomes models.utility", in: "[threads]\nauto_name = false\nnaming_model = \"claude-4.5-haiku[1m]\"\n",
-			want: map[string]string{"threads.auto_name": "false", KeyUtilityModel: "claude-4.5-haiku[1m]"}},
-		{name: "the new key wins over the old", in: "[threads]\nnaming_model = \"claude-4.5-haiku[1m]\"\n[models]\nutility = \"claude-haiku-5-5[1m]\"\n",
+		{name: "threads.naming_model becomes models.utility", in: "[threads]\nauto_name = false\nnaming_model = \"claude-haiku-5-5[1m]\"\n",
+			want: map[string]string{"threads.auto_name": "false", KeyUtilityModel: "claude-haiku-5-5[1m]"}},
+		{name: "the new key wins over the old", in: "[threads]\nnaming_model = \"claude-opus-5-5[1m]\"\n[models]\nutility = \"claude-haiku-5-5[1m]\"\n",
 			want: map[string]string{KeyUtilityModel: "claude-haiku-5-5[1m]"}},
 		{name: "an empty new key: the old value moves", in: "[threads]\nnaming_model = \"claude-haiku-5-5[1m]\"\n[models]\nutility = \"\"\n",
 			want: map[string]string{KeyUtilityModel: "claude-haiku-5-5[1m]"}},
@@ -171,7 +171,7 @@ func TestDecodeMovedScrollback(t *testing.T) {
 func TestRenderRoundTrip(t *testing.T) {
 	accepted := map[string]string{
 		KeyAutoName:                   "false",
-		KeyUtilityModel:               "claude-4.5-haiku[1m]",
+		KeyUtilityModel:               "claude-haiku-5-5[1m]",
 		KeyFontSize:                   "15",
 		KeyFontFamily:                 `Weird "Font" \ Name`,
 		KeybindingKey("thread.new"):   "cmd+shift+n",
@@ -180,7 +180,7 @@ func TestRenderRoundTrip(t *testing.T) {
 	out := render(accepted, nil)
 	text := string(out)
 	for _, want := range []string{
-		"[threads]\n", "auto_name = false\n", "[models]\n", "utility = \"claude-4.5-haiku[1m]\"\n", "font_size = 15\n", `font_family = "Weird \"Font\" \\ Name"` + "\n",
+		"[threads]\n", "auto_name = false\n", "[models]\n", "utility = \"claude-haiku-5-5[1m]\"\n", "font_size = 15\n", `font_family = "Weird \"Font\" \\ Name"` + "\n",
 		"# default_model = \"claude-sonnet-5-5[1m]\"\n", "# default_effort = \"medium\"\n", "# scrollback_lines = 30000\n", `"thread.new" = "cmd+shift+n"` + "\n",
 		"Applies after a daemon restart.",
 	} {

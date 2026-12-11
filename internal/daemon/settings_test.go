@@ -122,13 +122,13 @@ func TestSettingsNamer(t *testing.T) {
 		t.Fatalf("namer = %+v, %v", n, err)
 	}
 	// The utility model is read per call: no restart, no new namer.
-	if _, err := st.Update(context.Background(), map[string]string{settings.KeyUtilityModel: "claude-4.5-haiku[1m]"}); err != nil {
+	if _, err := st.Update(context.Background(), map[string]string{settings.KeyUtilityModel: "claude-haiku-5-5[1m]"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := namer(context.Background(), hi); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"claude-sonnet-5-5[1m]", "claude-4.5-haiku[1m]"}; !slices.Equal(models, want) {
+	if want := []string{"claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"}; !slices.Equal(models, want) {
 		t.Errorf("utility models = %q, want %q", models, want)
 	}
 	if _, err := st.Update(context.Background(), map[string]string{settings.KeyAutoName: "false"}); err != nil {
@@ -141,7 +141,7 @@ func TestSettingsNamer(t *testing.T) {
 	if n, err := namer(thread.WithExplicitNaming(context.Background()), thread.NamingRequest{Conversation: "User: hi"}); err != nil || n.Title != "a-name" || calls != 3 {
 		t.Fatalf("explicit namer with auto-naming off = %+v, %v, calls = %d", n, err, calls)
 	}
-	if got := models[len(models)-1]; got != "claude-4.5-haiku[1m]" {
+	if got := models[len(models)-1]; got != "claude-haiku-5-5[1m]" {
 		t.Errorf("explicit utility model = %q", got)
 	}
 }

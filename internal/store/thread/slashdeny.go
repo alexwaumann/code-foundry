@@ -41,7 +41,7 @@ type SlashDenial struct {
 var slashDenied = map[string]SlashDenial{
 	// Replaced by the app's own controls.
 	"model":  {SlashReplaced, "Change the model with the composer's model selector (or `thread.set-model`), not /model."},
-	"effort": {SlashReplaced, "Change the effort with the composer's effort selector (or `thread.set-effort`), not /effort."},
+	"effort": {SlashReplaced, "Change the reasoning level with the composer's reasoning picker (or `thread.set-effort`), not /effort."},
 	"fast":   {SlashReplaced, "Pick the model with the composer's model selector (or `thread.set-model`), not /fast."},
 	"mcp":    {SlashReplaced, "Manage MCP servers in the MCP panel (or `thread.mcp`), not /mcp."},
 	"rename": {SlashReplaced, "Rename the thread with Rename Thread (or `thread.rename`), not /rename."},

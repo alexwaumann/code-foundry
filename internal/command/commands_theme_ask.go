@@ -122,7 +122,7 @@ func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
 			{Name: "description", Type: String, Positional: true, Description: "The theme, in your words (\"warm dark, teal accent, quieter sidebar\")"},
 			{Name: "pair", Type: Enum, EnumFunc: userIDs, EnumMiss: userThemeMiss(set), Description: "One of your themes: ask for its pair of the other scheme (the description is optional then)"},
 			{Name: "model", Type: Enum, Enum: ThreadModels, Description: threadModelHelp + " (default: settings threads.default_model, else Claude's default)"},
-			{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "Effort level (default: settings threads.default_effort, else Claude's default)"},
+			{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "Reasoning level (default: settings threads.default_effort, else Claude's default)"},
 			{Name: "permission", Type: Enum, Enum: ThreadPermissions, Default: "auto", Description: "Permission mode, as thread new's"},
 			createdFocusArg,
 		},

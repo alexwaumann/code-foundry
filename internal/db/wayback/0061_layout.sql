@@ -32,7 +32,9 @@
 -- 0072 (threads on a retired model moved to its replacement) keeps the new models, which
 -- the older build passes to --model like any full model name, and is forgotten only;
 -- 0073 (which linked pull requests are reviews, and the head each reviewed) loses those
--- rows: the links stay, as plain links.
+-- rows: the links stay, as plain links; 0074 (threads on Haiku 4.5 moved to Sonnet 5.5,
+-- threads at effort max moved to xhigh) keeps the new values, which the older build
+-- offers too, and is forgotten only.
 BEGIN;
 DROP TABLE IF EXISTS layout_spaces;
 DROP TABLE IF EXISTS layout_threads;
@@ -49,5 +51,5 @@ DROP TABLE IF EXISTS gh_pr_diffs;
 DROP TABLE IF EXISTS project_snapshot_cache;
 DROP TABLE IF EXISTS terminal_restore;
 DROP TABLE IF EXISTS thread_pull_request_reviews;
-DELETE FROM schema_migrations WHERE version IN (61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73);
+DELETE FROM schema_migrations WHERE version IN (61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74);
 COMMIT;
