@@ -46,7 +46,7 @@ afterEach(() => {
 describe("Composer without a project", () => {
   it("names No project and hides the worktree, base, branch and member chips", () => {
     render(<Composer projectId="" noProject />);
-    expect(screen.getByTestId("composer-heading").textContent).toBe("What should we build with No project?");
+    expect(screen.getByTestId("composer-project-name").textContent).toBe("No project");
     expect(screen.queryByTestId("composer-worktree")).toBeNull();
     expect(screen.queryByTestId("composer-base")).toBeNull();
     expect(screen.queryByTestId("composer-members")).toBeNull();
@@ -56,7 +56,7 @@ describe("Composer without a project", () => {
 
   it("a project's composer still has them", () => {
     render(<Composer projectId="web" />);
-    expect(screen.getByTestId("composer-heading").textContent).toBe("What should we build in web?");
+    expect(screen.getByTestId("composer-project-name").textContent).toBe("web");
     // By default a project's thread works in the project folder itself: no base picker,
     // the checkout's branch instead.
     expect(screen.getByTestId("composer-worktree").textContent).toContain("Project folder");
@@ -76,6 +76,8 @@ describe("the first-run welcome (docs/notes/welcome-composer.md)", () => {
     });
   };
   const heading = () => screen.getByTestId("composer-heading").textContent;
+  /** The place box's name. */
+  const place = () => screen.getByTestId("composer-project-name").textContent;
   const homeText = () => useComposeStore.getState().drafts[HOME_DRAFT]?.text ?? "";
   const mountHome = async () => {
     render(<Composer projectId="" noProject />);
@@ -100,13 +102,13 @@ describe("the first-run welcome (docs/notes/welcome-composer.md)", () => {
 
   it.each<[string, () => void, string, string]>([
     ["zero projects and an empty draft: Welcome heading, prompt prefilled", noProjects, "Welcome to Code Foundry", welcomePrompt(PAGE)],
-    ["with a project: the normal heading, nothing prefilled", () => undefined, "What should we build with No project?", ""],
+    ["with a project: the normal heading, nothing prefilled", () => undefined, "What should we work on?", ""],
     [
       "projects not loaded yet: no welcome",
       () => {
         useProjectsStore.setState({ byId: {}, order: [], loaded: false });
       },
-      "What should we build with No project?",
+      "What should we work on?",
       "",
     ],
     [
@@ -144,10 +146,11 @@ describe("the first-run welcome (docs/notes/welcome-composer.md)", () => {
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-new-1" });
   });
 
-  it("keeps the project switcher out of the welcome heading", async () => {
+  it("keeps the place box and its line out of the welcome composer", async () => {
     noProjects();
     await mountHome();
     expect(screen.queryByTestId("composer-project-trigger")).toBeNull();
+    expect(screen.queryByTestId("composer-place")).toBeNull();
   });
 
   it("prefills once: a prompt the user cleared stays clear", async () => {
@@ -172,7 +175,8 @@ describe("the first-run welcome (docs/notes/welcome-composer.md)", () => {
       updateDraft(HOME_DRAFT, { text: edit(homeText()) });
     });
     addProject();
-    expect(heading()).toBe("What should we build with No project?");
+    expect(heading()).toBe("What should we work on?");
+    expect(place()).toBe("No project");
     expect(homeText()).toBe(want);
   });
 });

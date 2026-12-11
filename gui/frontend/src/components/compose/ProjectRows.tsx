@@ -1,7 +1,7 @@
 import { useShallow } from "zustand/react/shallow";
 import { Check, House, Layers } from "lucide-react";
 import { byName, NO_PROJECT_TERMS, projectSearchTerms } from "./useProjectRows";
-import { CommandGroup, CommandItem, CommandSeparator, CommandShortcut } from "@/components/ui/command";
+import { CommandGroup, CommandItem, CommandShortcut } from "@/components/ui/command";
 import { formatChord } from "@/keys/chord";
 import { draftKey, HOME_KEY, projectHue, projectInitials, projectSource } from "@/lib/compose";
 import { tildify } from "@/lib/path";
@@ -12,8 +12,8 @@ import { useWorkspacesStore } from "@/stores/workspaces";
 /**
  * The rows the project pickers list: one place for their markup. cmd+N's ProjectPicker
  * shows them as one flat ranked list ("No project", workspaces, projects, each with its
- * cmd+number); the composer heading's ProjectSwitcher groups them (ProjectRowGroups:
- * workspaces above projects, "No project" last). The pickers add their own chrome.
+ * cmd+number); the composer's ProjectSwitcher groups them (ProjectRowGroups: workspaces
+ * above projects; no "No project" row, the line under the switcher has that). The pickers add their own chrome.
  */
 
 /** Two-letter badge with a hue hashed from the project name. */
@@ -31,10 +31,19 @@ export function ProjectBadge({ name, className }: { name: string; className?: st
 }
 
 /** The House badge that stands for "No project" where a project shows its two letters. */
-function NoProjectBadge({ className }: { className?: string }) {
+export function NoProjectBadge({ className }: { className?: string }) {
   return (
     <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center rounded-md bg-cf-surface-sunken text-cf-text-muted ${className ?? ""}`}>
       <House className="size-3.5" />
+    </span>
+  );
+}
+
+/** The Layers badge that stands for a workspace where a project shows its two letters. */
+export function WorkspaceBadge({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center rounded-md bg-cf-surface-sunken text-cf-text-muted ${className ?? ""}`}>
+      <Layers className="size-3.5" />
     </span>
   );
 }
@@ -103,9 +112,7 @@ export function WorkspaceRow({ id, index, current, onPick }: { id: string; index
       data-current={current || undefined}
       className="gap-3 py-2"
     >
-      <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-md bg-cf-surface-sunken text-cf-text-muted">
-        <Layers className="size-3.5" />
-      </span>
+      <WorkspaceBadge />
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{name}</span>
         <span className="truncate text-caption" data-testid="workspace-detail">
@@ -139,8 +146,7 @@ export function NoProjectRow({ index, current, onPick }: { index?: number; curre
 
 /**
  * The composer ProjectSwitcher's grouped rows: the "Workspaces" group (when there are any)
- * above the projects, whose heading is "Projects" next to workspaces (none alone). With
- * `onPickNoProject`, a "No project" row after them all, below a separator.
+ * above the projects, whose heading is "Projects" next to workspaces (none alone).
  */
 export function ProjectRowGroups({
   workspaces,
@@ -148,7 +154,6 @@ export function ProjectRowGroups({
   checked = () => false,
   onPickProject,
   onPickWorkspace,
-  onPickNoProject,
 }: {
   workspaces: readonly string[];
   projects: readonly string[];
@@ -156,7 +161,6 @@ export function ProjectRowGroups({
   checked?: (value: string) => boolean;
   onPickProject: (id: string) => void;
   onPickWorkspace: (id: string) => void;
-  onPickNoProject?: () => void;
 }) {
   return (
     <>
@@ -173,14 +177,6 @@ export function ProjectRowGroups({
             <ProjectRow key={id} id={id} current={checked(id)} onPick={onPickProject} />
           ))}
         </CommandGroup>
-      )}
-      {onPickNoProject && (
-        <>
-          {workspaces.length + projects.length > 0 && <CommandSeparator />}
-          <CommandGroup>
-            <NoProjectRow current={checked(HOME_KEY)} onPick={onPickNoProject} />
-          </CommandGroup>
-        </>
       )}
     </>
   );

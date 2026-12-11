@@ -52,7 +52,7 @@ test("cmd+n: project picker, cmd+1, type, Enter starts a thread in a new worktre
   await page.keyboard.press("Meta+1"); // the top row of the list on screen
   await expect(palette).toHaveCount(0);
 
-  await expect(page.getByTestId("composer-heading")).toHaveText("What should we build in code-foundry?");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("code-foundry");
   await expect(page.getByTestId("composer-input")).toBeFocused();
   // A composer has no sidebar row: nothing in the thread list is selected.
   await expect(page.getByTestId("thread-list").locator('[aria-selected="true"]')).toHaveCount(0);
@@ -199,7 +199,7 @@ test("attachments: a pasted image lands as a thumbnail; into an empty prompt, wi
 test("the draft survives switching away; Esc on an empty draft shows the project", async ({ page }) => {
   await openApp(page);
   await composeProject(page, 3);
-  await expect(page.getByTestId("composer-heading")).toHaveText("What should we build in ghostty-playground?");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("ghostty-playground");
   await page.keyboard.type("Half-written idea");
   const draft = page.locator('[data-row-kind="draft"]');
   await expect(draft).toHaveCount(1);

@@ -9,6 +9,7 @@ const setDraftProject = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/stores/compose", async (orig) => ({ ...(await orig<typeof import("@/stores/compose")>()), retargetComposeTab, switchDraftTarget, setDraftProject }));
 
 const { ProjectSwitcher } = await import("./ProjectSwitcher");
+const { PlaceLine } = await import("./PlaceLine");
 
 /**
  * Which store call the heading's picker makes: in a shell compose tab, a pick of another target
@@ -21,13 +22,19 @@ function mount(target: ComposeTarget, tabId?: string) {
   render(<ProjectSwitcher target={target} name="code-foundry" set={{ projectIds: ["repo-cf"], workspaceId: "" }} disabled={false} focusPrompt={() => undefined} tabId={tabId} />);
 }
 
-/** Opens the picker and clicks a row: a project's by id, or "No project". */
+/** Opens the picker and clicks a project's row by id. */
 async function pick(row: string): Promise<void> {
   fireEvent.click(screen.getByTestId("composer-project-trigger"));
   const list = await screen.findByTestId("composer-project-list");
-  const el = list.querySelector<HTMLElement>(row === "No project" ? '[data-testid="picker-no-project"]' : `[data-project="${row}"]`);
+  const el = list.querySelector<HTMLElement>(`[data-project="${row}"]`);
   if (!el) throw new Error(`no row ${row}`);
   fireEvent.click(el);
+}
+
+/** Clicks "or work without a project" under the place box. */
+function withoutProject(target: ComposeTarget, tabId?: string): void {
+  render(<PlaceLine target={target} disabled={false} focusPrompt={() => undefined} tabId={tabId} />);
+  fireEvent.click(screen.getByTestId("composer-without-project"));
 }
 
 describe("ProjectSwitcher in a compose tab", () => {
@@ -37,12 +44,18 @@ describe("ProjectSwitcher in a compose tab", () => {
   });
   afterEach(cleanup);
 
-  it.each([
-    ["another project", "repo-gp", { kind: "project", projectId: "repo-gp" }],
-    ["No project", "No project", { kind: "home" }],
-  ])("%s moves the tab itself", async (_what, row, to) => {
-    mount(cf, "t-c");
-    await pick(row);
+  it.each<[string, (t: ComposeTarget, tabId: string) => Promise<void> | void, ComposeTarget]>([
+    [
+      "another project",
+      async (t, tabId) => {
+        mount(t, tabId);
+        await pick("repo-gp");
+      },
+      { kind: "project", projectId: "repo-gp" },
+    ],
+    ["or work without a project", withoutProject, { kind: "home" }],
+  ])("%s moves the tab itself", async (_what, run, to) => {
+    await run(cf, "t-c");
     await waitFor(() => {
       expect(retargetComposeTab).toHaveBeenCalledWith("t-c", cf, to);
     });
@@ -59,9 +72,8 @@ describe("ProjectSwitcher in a compose tab", () => {
     expect(retargetComposeTab).not.toHaveBeenCalled();
   });
 
-  it("outside the shell, No project moves the selection as before", async () => {
-    mount({ kind: "project", projectId: "repo-cf" });
-    await pick("No project");
+  it("outside the shell, or work without a project moves the selection", async () => {
+    withoutProject({ kind: "project", projectId: "repo-cf" });
     await waitFor(() => {
       expect(switchDraftTarget).toHaveBeenCalledWith({ kind: "project", projectId: "repo-cf" }, { kind: "home" });
     });
@@ -103,7 +115,14 @@ describe("ProjectSwitcher with a query", () => {
     fireEvent.change(screen.getByLabelText("Filter projects"), { target: { value: "" } });
     expect(screen.getByText("Workspaces")).toBeTruthy();
     expect(screen.getByText("Projects")).toBeTruthy();
-    expect(screen.getByTestId("picker-no-project")).toBeTruthy();
+    expect(screen.queryByTestId("picker-no-project")).toBeNull();
+  });
+
+  it("never lists No project, not even for its own words", async () => {
+    mount({ kind: "home" }, "t-c");
+    expect(await type("home")).toEqual([]);
+    expect(screen.queryByTestId("picker-no-project")).toBeNull();
+    expect(screen.getByText("No matching projects.")).toBeTruthy();
   });
 
   it("says so when nothing matches", async () => {

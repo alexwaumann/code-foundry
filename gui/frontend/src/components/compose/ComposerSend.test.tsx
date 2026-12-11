@@ -33,7 +33,7 @@ describe("a project's composer (compose.spec.ts)", () => {
     composeIn("repo-cf");
     render(<SelectedComposer />);
     await settle();
-    expect(screen.getByTestId("composer-heading").textContent).toBe("What should we build in code-foundry?");
+    expect(screen.getByTestId("composer-project-name").textContent).toBe("code-foundry");
     expect(screen.getByTestId("composer-input").getAttribute("aria-placeholder")).toBe("Ask anything. @ files and threads, / skills and commands");
     expect(screen.getByTestId("composer-model").textContent).toBe("Sonnet 5.5");
     expect(screen.getByTestId("composer-effort").textContent).toBe("Medium");
@@ -198,7 +198,7 @@ describe("a local-only repository (compose.spec.ts)", () => {
     composeIn("repo-sk");
     render(<SelectedComposer />);
     await settle();
-    expect(screen.getByTestId("composer-heading").textContent).toBe("What should we build in sketches?");
+    expect(screen.getByTestId("composer-project-name").textContent).toBe("sketches");
     expect(screen.getByTestId("composer-base").textContent).toBe("From default");
     const list = await openPicker("composer-base");
     expect(Array.from(list.querySelectorAll("[cmdk-group-heading]")).map((h) => h.textContent)).toEqual(["Branch from"]);

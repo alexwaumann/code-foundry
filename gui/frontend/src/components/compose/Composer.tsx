@@ -16,6 +16,7 @@ import { useComposerDictation } from "./useComposerDictation";
 import { PromptHistoryCard } from "./PromptHistoryCard";
 import { usePromptPicker } from "./usePromptHistory";
 import { MemberChips, type MemberChipModel } from "./MemberChips";
+import { PlaceLine, SetMark } from "./PlaceLine";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { PromptEditor, type EditorTrigger, type PromptEditorHandle } from "./PromptEditor";
 import { TagMultiProjectContext } from "./tagContext";
@@ -166,7 +167,7 @@ function useLikePlace(threadId: string): string {
   return setName({ projectIds: ids, workspaceId: wsName ? workspaceId : "" }, wsName, names);
 }
 
-/** The heading's switcher text while the draft has no set (every project of its workspace taken out). */
+/** The place box's text while the draft has no set (every project of its workspace taken out). */
 const PICK_A_PROJECT = "Pick a project";
 
 /**
@@ -852,7 +853,7 @@ export function Composer({
   }, [projectId, workspaceId, noProject, likeThreadId, draftId]);
   const key = keyOf(target);
   const { set, workspaceName } = useDraftSet(target, key);
-  // Set by ComposerCard once the prompt is mounted; the heading's picker focuses it at once.
+  // Set by ComposerCard once the prompt is mounted; the place box and its line focus it at once.
   const promptFocus = useRef<() => void>(() => {});
   const focusPrompt = useCallback(() => {
     promptFocus.current();
@@ -908,9 +909,9 @@ export function Composer({
         {name === null ? (
           <p className="m-auto text-body text-cf-text-muted">{loaded ? gone : "Loading…"}</p>
         ) : (
-          // The heading's name is the first composer Tab stop, then the chips, the prompt…
+          // The place box is the first composer Tab stop, then the line under it, the chips, the prompt…
           <div className="cf-thread-col m-auto" data-testid="composer-body" onKeyDown={cycleStops}>
-            <h1 className="mb-6 text-center text-title" data-testid="composer-heading" data-welcome={welcome || undefined}>
+            <h1 className={cn("text-center text-title", likeThreadId || welcome ? "mb-6" : "mb-3.5")} data-testid="composer-heading" data-welcome={welcome || undefined}>
               {likeThreadId ? (
                 // "New thread on this branch": the set is the thread's; nothing to switch.
                 // Worktree mode has the thread's branch; in place, the workspace's or the project's name.
@@ -926,15 +927,26 @@ export function Composer({
               ) : welcome ? (
                 // Nothing to pick yet: no switcher.
                 "Welcome to Code Foundry"
-              ) : emptied ? (
-                <ProjectSwitcher target={target} name={name} set={set} disabled={busy} focusPrompt={focusPrompt} tabId={tabId} />
               ) : (
-                <>
-                  {/* "build with No project" reads as "with no project"; "in" would not. */}
-                  What should we build {noProject ? "with" : "in"} <ProjectSwitcher target={target} name={name} set={set} disabled={busy} focusPrompt={focusPrompt} tabId={tabId} />?
-                </>
+                "What should we work on?"
               )}
             </h1>
+            {!likeThreadId && !welcome && (
+              // The place: a box that opens the switcher, and one line under it (PlaceLine).
+              <div className="mb-6 flex flex-col items-center gap-1.5" data-testid="composer-place">
+                <ProjectSwitcher
+                  target={target}
+                  name={name}
+                  mark={emptied ? undefined : <SetMark noProject={noProject} set={set} />}
+                  placeholder={emptied}
+                  set={set}
+                  disabled={busy}
+                  focusPrompt={focusPrompt}
+                  tabId={tabId}
+                />
+                <PlaceLine target={target} disabled={busy} focusPrompt={focusPrompt} tabId={tabId} />
+              </div>
+            )}
             <ComposerCard target={target} set={set} workspaceName={workspaceName} promptFocusRef={promptFocus} onTextChange={onTextChange} tabId={tabId} />
           </div>
         )}

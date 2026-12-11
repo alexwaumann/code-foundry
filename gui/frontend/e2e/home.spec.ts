@@ -11,9 +11,10 @@ test.beforeEach(async () => {
 
 const composer = (page: Page) => page.getByTestId("composer");
 
-async function expectHome(page: Page, heading = "What should we build with No project?"): Promise<void> {
+async function expectHome(page: Page): Promise<void> {
   await expect(composer(page)).toBeVisible();
-  await expect(page.getByTestId("composer-heading")).toHaveText(heading);
+  await expect(page.getByTestId("composer-heading")).toHaveText("What should we work on?");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("No project");
   await expect(page.getByTestId("palette")).toHaveCount(0);
   await expect(page.getByTestId("composer-project-list")).toHaveCount(0);
 }
@@ -32,7 +33,7 @@ test("with projects: the window opens on the No project composer, picker closed 
   await page.getByTestId("composer-input").click();
   await page.keyboard.press("Escape");
   await expectHome(page);
-  // The user closing the heading's picker stays on the composer too.
+  // The user closing the place box's picker stays on the composer too.
   await page.getByTestId("composer-project-trigger").click();
   await expect(page.getByTestId("composer-project-list")).toBeVisible();
   await page.keyboard.press("Escape");

@@ -19,7 +19,7 @@ test("sidebar new-thread button: the project picker, then typing in the composer
   await page.keyboard.type("ghostty");
   await page.keyboard.press("Enter");
   await expect(palette).toHaveCount(0);
-  await expect(page.getByTestId("composer-heading")).toHaveText("What should we build in ghostty-playground?");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("ghostty-playground");
   await expect(page.getByTestId("composer-input")).toBeFocused();
   await page.keyboard.type("Port the renderer");
   await page.keyboard.press("Enter");

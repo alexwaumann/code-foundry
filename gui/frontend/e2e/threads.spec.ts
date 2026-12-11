@@ -106,7 +106,7 @@ test("new thread: a checkout's New thread here on its project page opens the com
   await wt.click({ button: "right" });
   await page.getByTestId("checkout-menu-new-thread").click();
   await expect(page.getByTestId("palette")).toHaveCount(0);
-  await expect(page.getByTestId("composer-heading")).toHaveText("What should we build in code-foundry?");
+  await expect(page.getByTestId("composer-project-name")).toHaveText("code-foundry");
   await expect(page.getByTestId("composer-worktree")).toHaveText("fix/resize");
   // No base ref for an existing worktree.
   await expect(page.getByTestId("composer-base")).toHaveCount(0);
