@@ -78,8 +78,11 @@ type ghNotifyInput struct {
 	// never polled): nothing is posted or withdrawn.
 	Viewer    string
 	Dashboard gh.Dashboard
-	// Threads names the thread linked to each pull request (pickLinkedThreads).
+	// Threads names the thread linked to each pull request (pickLinkedThreads): the
+	// author cards' Send to thread.
 	Threads map[ghPR]string
+	// Reviews lists each pull request's review threads (reviewThreads): the review cards.
+	Reviews map[ghPR][]ghReviewThread
 	// Projects names the project tracking each repository (lower-case slug).
 	Projects map[string]string
 }
@@ -94,6 +97,9 @@ type ghPlan struct {
 	off   bool
 	idx   ghIndex
 	post  map[string]bool
+	// taken are the review cards' keys of pull requests whose push a review thread took:
+	// known to be gone unless posted (the dismissed exception).
+	taken map[string]bool
 }
 
 // Withdraw reports whether the source's active card with key must go: it is not among
@@ -109,7 +115,7 @@ func (p ghPlan) Withdraw(key string) bool {
 	if !ok {
 		return true // not a key this version posts
 	}
-	return p.idx.gone(pr, k)
+	return p.taken[key] || p.idx.gone(pr, k)
 }
 
 // ghIndex is the dashboard's lists by pull request, and which lists are whole.
@@ -210,7 +216,14 @@ func planGitHubNotifications(in ghNotifyInput) ghPlan {
 		return ghPlan{off: in.Dashboard.Disabled}
 	}
 	x := indexDashboard(in.Dashboard, in.Viewer)
-	plan := ghPlan{known: true, idx: x, post: map[string]bool{}}
+	plan := ghPlan{known: true, idx: x, post: map[string]bool{}, taken: map[string]bool{}}
+	for _, list := range [][]gh.PullRequest{in.Dashboard.ReviewRequested, in.Dashboard.Reviewed} {
+		for _, p := range list {
+			if pr := ghPROf(p); x.reviewTaken(pr, in) {
+				plan.taken[ghKey(pr, ghReviewRequested)], plan.taken[ghKey(pr, ghReviewAgain)] = true, true
+			}
+		}
+	}
 	add := func(p notification.Post) {
 		if !plan.post[p.Key] {
 			plan.post[p.Key] = true
@@ -218,7 +231,7 @@ func planGitHubNotifications(in ghNotifyInput) ghPlan {
 		}
 	}
 	for _, p := range in.Dashboard.ReviewRequested {
-		if prOpen(p, x) && !p.Partial && !p.Draft {
+		if prOpen(p, x) && !p.Partial && !p.Draft && reviewStateOf(p, in).TookBy == "" {
 			add(reviewRequestedPost(p, in))
 		}
 	}
@@ -226,7 +239,13 @@ func planGitHubNotifications(in ghNotifyInput) ghPlan {
 		if _, req := x.requested[ghPROf(p)]; req || !prOpen(p, x) || p.Partial || p.Draft || !p.ReviewCommits {
 			continue
 		}
-		if why, ok := reviewAgain(p, in.Viewer); ok {
+		why, ok := reviewAgain(p, in.Viewer)
+		if !ok {
+			continue
+		}
+		// A review thread that took the push covers it, except a dismissed review: the
+		// card then names the thread, with Open PR only.
+		if st := reviewStateOf(p, in); st.TookBy == "" || why == whyDismissed {
 			add(reviewAgainPost(p, why, in))
 		}
 	}
@@ -303,11 +322,9 @@ func changesRequestedBy(p gh.PullRequest, viewer string) []string {
 // Card text.
 
 const (
-	labelOpenPR    = "Open PR"
-	labelReview    = "Review in a thread"
-	labelSend      = "Send to thread"
-	labelFix       = "Fix in a thread"
-	readOnlyReview = "Do not submit a review or post comments on GitHub: tell me what you find and I will decide what to send."
+	labelOpenPR = "Open PR"
+	labelSend   = "Send to thread"
+	labelFix    = "Fix in a thread"
 )
 
 // ghRepoName is the pull request's repository ("owner/name") as GitHub spells it (its URL),
@@ -374,12 +391,10 @@ func reviewRequestedPost(p gh.PullRequest, in ghNotifyInput) notification.Post {
 	case len(p.ReviewRequests) > 0:
 		what = "requested from your team"
 	}
-	prompt := fmt.Sprintf("Review pull request %s, %q (%s). Read its description and diff and look for bugs, risks and questions for the author. %s",
-		ghPRRef(p), p.Title, p.URL, readOnlyReview)
+	thread, actions := reviewActions(p, reviewStateOf(p, in), false)
 	return notification.Post{
 		Source: githubSource, Key: ghKey(ghPROf(p), ghReviewRequested), Level: notification.LevelInfo, TimeSensitive: true,
-		Title: "Review requested", Body: cardBody(p, byAuthor(p)+what),
-		Actions: []notification.ActionSpec{openAction(p), startAction(labelReview, prompt, p, in)},
+		Title: "Review requested", Body: cardBody(p, byAuthor(p)+what), ThreadID: thread, Actions: actions,
 	}
 }
 
@@ -393,20 +408,20 @@ func requestsName(requests []string, viewer string) bool {
 }
 
 func reviewAgainPost(p gh.PullRequest, why ghWhy, in ghNotifyInput) notification.Post {
-	mine, _ := latestReviewBy(p, in.Viewer)
-	what, since := "changed since your review", fmt.Sprintf("It changed since my last review; the head is now %s.", shortSHA(p.HeadSHA))
-	if mine.CommitSHA != "" && why == whyNewCommits {
-		since = fmt.Sprintf("It changed since my last review (on %s); the head is now %s: look at what changed since then.", shortSHA(mine.CommitSHA), shortSHA(p.HeadSHA))
-	}
+	what := "changed since your review"
 	if why == whyDismissed {
-		what, since = "your review was dismissed", fmt.Sprintf("My review was dismissed; the head is %s.", shortSHA(p.HeadSHA))
+		what = "your review was dismissed"
 	}
-	// The head is in the prompt, so each push is new content: a dismissed card comes back.
-	prompt := fmt.Sprintf("Review pull request %s, %q (%s), again. %s %s", ghPRRef(p), p.Title, p.URL, since, readOnlyReview)
+	// The head is in the body ("now at abc1234"), so each push is new content: a
+	// dismissed card comes back with the next push.
+	if p.HeadSHA != "" {
+		what += ", now at " + shortSHA(p.HeadSHA)
+	}
+	st := reviewStateOf(p, in)
+	thread, actions := reviewActions(p, st, st.TookBy != "")
 	return notification.Post{
 		Source: githubSource, Key: ghKey(ghPROf(p), ghReviewAgain), Level: notification.LevelInfo, TimeSensitive: true,
-		Title: "Review again", Body: cardBody(p, byAuthor(p)+what),
-		Actions: []notification.ActionSpec{openAction(p), startAction(labelReview, prompt, p, in)},
+		Title: "Review again", Body: cardBody(p, byAuthor(p)+what), ThreadID: thread, Actions: actions,
 	}
 }
 

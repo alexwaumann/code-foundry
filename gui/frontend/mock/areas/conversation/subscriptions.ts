@@ -73,6 +73,7 @@ import {
   timerWake,
   type RestartNotice,
   type WakePR,
+  type WakePRChange,
 } from "../../wakeText";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ActionRunState } from "../../../src/gen/codefoundry/v1/action_pb";
@@ -680,6 +681,7 @@ export function pullRequestChanged(world: World, e: PrChangedInit): void {
       if (last) retryFinal(world, s.id ?? "", build); // a last wake the limit dropped is tried again
       continue;
     }
+    if (s.condition === C.HEAD_PUSHED) takeReviewPush(world, s.subscriberThreadId ?? "", p, matched);
     if (last || !s.repeat) gone.push(s.id ?? "");
     else countFire(world, s, now);
   }
@@ -692,6 +694,19 @@ export function pullRequestChanged(world: World, e: PrChangedInit): void {
     const matched = matchPullRequest(c, p, changes);
     if (matched.length > 0 || (prTerminal(c) && prAlreadyMet(c, p)) || prCannotFire(c, p)) world.endEventSnooze(t.id, upperFirst(prEndedBy(c, p, matched.length)));
   }
+}
+
+/**
+ * prlink_review_push.go: a delivered head_pushed wake records the pushed head on the
+ * subscriber's review link to the pull request, so the bell sees the push as taken.
+ */
+function takeReviewPush(world: World, id: string, p: WakePR, matched: readonly WakePRChange[]): void {
+  const head = matched.findLast((c) => c.kind === "head_pushed" && c.newHeadSha !== "")?.newHeadSha ?? p.headSha;
+  const t = world.threads.get(id);
+  const url = `https://github.com/${p.slug}/pull/${String(p.number)}`.toLowerCase();
+  const l = t?.linkedPullRequests.find((x) => x.review && x.url.toLowerCase() === url);
+  if (!l?.review || head === "" || l.review.headSha.toLowerCase() === head.toLowerCase()) return;
+  world.linkPullRequestByHand(id, `${l.slug}#${String(l.number)}`, { headSha: head });
 }
 
 /** canNoLonger: what a snooze's pull request condition can no longer do. */

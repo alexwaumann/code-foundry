@@ -338,9 +338,19 @@ func TestPickLinkedThreads(t *testing.T) {
 		{ID: "s-child", LinkedPullRequests: []thread.LinkedPullRequest{link("Acme/Web", 1, thread.LinkClaude, 0)}},
 		{ID: "s-newer", LinkedPullRequests: []thread.LinkedPullRequest{link("acme/web", 2, thread.LinkBranch, time.Minute)}},
 		{ID: "s-archived", ArchivedAt: at, LinkedPullRequests: []thread.LinkedPullRequest{link("acme/web", 3, thread.LinkManual, 0)}},
+		// A review link is never the send target, newest or not.
+		{ID: "s-review", LinkedPullRequests: []thread.LinkedPullRequest{func() thread.LinkedPullRequest {
+			l := link("acme/web", 2, thread.LinkManual, time.Hour)
+			l.Role = thread.LinkReview
+			return l
+		}(), func() thread.LinkedPullRequest {
+			l := link("acme/web", 4, thread.LinkManual, 0)
+			l.Role = thread.LinkReview
+			return l
+		}()}},
 	}}
 	got := pickLinkedThreads(s)
-	for pr, want := range map[ghPR]string{{"acme/web", 1}: "s-child", {"acme/web", 2}: "s-newer", {"acme/web", 3}: ""} {
+	for pr, want := range map[ghPR]string{{"acme/web", 1}: "s-child", {"acme/web", 2}: "s-newer", {"acme/web", 3}: "", {"acme/web", 4}: ""} {
 		if got[pr] != want {
 			t.Errorf("%v: %q, want %q", pr, got[pr], want)
 		}
@@ -382,12 +392,14 @@ func TestGitHubNotificationsLoop(t *testing.T) {
 	w.opts.Settle = time.Hour
 	changed := bus.Subscribe[notification.Event](w.opts.Bus, 16)
 	defer changed.Close()
-	w.gh.SetDashboard(dash([]gh.PullRequest{ghTestPR(1)}, nil, nil, nil))
+	// The conflict card's Fix in a thread names the tracking project, known once settled.
+	conflicting := []gh.PullRequest{ghTestPR(5, func(p *gh.PullRequest) { p.Mergeable = gh.MergeableConflicting })}
+	w.gh.SetDashboard(dash(nil, nil, conflicting, nil))
 	stop := startGitHubNotifications(context.Background(), w.opts)
 	defer stop()
 
 	// A dashboard event while the projects are not reconciled: nothing posted.
-	w.gh.SetDashboard(dash([]gh.PullRequest{ghTestPR(1)}, nil, nil, nil))
+	w.gh.SetDashboard(dash(nil, nil, conflicting, nil))
 	settled := &project.Snapshot{Projects: []project.Project{{ID: "r-1", Git: true, DefaultBranch: "main", GitHubSlug: "acme/web"}}}
 	projects.Store(settled)
 	if len(w.notes.Snapshot().Notifications) != 0 {
@@ -399,16 +411,15 @@ func TestGitHubNotificationsLoop(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("no evaluation after the projects settled")
 	}
-	n := w.want(key(1, ghReviewRequested), notification.StatusShown)
-	if n.Actions[1].ProjectID != "r-1" {
+	if n := w.want(key(5, ghConflict), notification.StatusShown); n.Actions[1].ProjectID != "r-1" {
 		t.Errorf("start action's project %q, want r-1", n.Actions[1].ProjectID)
 	}
 	// A merge seen by the next poll withdraws it.
-	w.gh.SetDashboard(dash(nil, nil, nil, []gh.PullRequest{ghTestPR(1, func(p *gh.PullRequest) { p.State = gh.PullRequestMerged })}))
+	w.gh.SetDashboard(dash(nil, nil, nil, []gh.PullRequest{ghTestPR(5, func(p *gh.PullRequest) { p.State = gh.PullRequestMerged })}))
 	select {
 	case <-changed.C():
 	case <-time.After(5 * time.Second):
 		t.Fatal("no evaluation after the dashboard changed")
 	}
-	w.want(key(1, ghReviewRequested), notification.StatusWithdrawn)
+	w.want(key(5, ghConflict), notification.StatusWithdrawn)
 }

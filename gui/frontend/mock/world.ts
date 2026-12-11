@@ -29,7 +29,7 @@ import { deliverRestartWakes, firePlugin, pluginWakesGone, pullRequestChanged, r
 import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionCondition, ThreadSubscriptionTarget } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { GhWorld, ghEvent } from "./github";
-import { GITHUB_SOURCE, githubCardsFixture, planGitHubNotifications, type GhNotifyInput } from "./ghNotifications";
+import { GITHUB_SOURCE, githubCardsFixture, planGitHubNotifications, type GhNotifyInput, type ReviewThread } from "./ghNotifications";
 import type { MockFiles } from "./files";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
@@ -1381,10 +1381,16 @@ export class World {
     // pickLinkedThreads: a thread not archived that links the pull request, its own link before
     // one copied from a child, then the newest link, then the id.
     const best = new Map<string, { id: string; child: boolean; at: number }>();
+    // reviewThreads: the threads not archived with a review link, the latest hand-off first.
+    const reviews = new Map<string, ReviewThread[]>();
     for (const th of this.threads.values()) {
       if (th.archivedAt) continue;
       for (const l of th.linkedPullRequests) {
         const k = `${l.slug.toLowerCase()}#${String(l.number)}`;
+        if (l.review) {
+          reviews.set(k, [...(reviews.get(k) ?? []), { id: th.id, headSha: l.review.headSha, at: l.review.at.getTime() }]);
+          continue; // a review link is never Send to thread's target
+        }
         const c = { id: th.id, child: l.via !== undefined, at: l.linkedAt.getTime() };
         const b = best.get(k);
         if (!b || (b.child !== c.child ? b.child : b.at !== c.at ? c.at > b.at : b.id > c.id)) best.set(k, c);
@@ -1405,6 +1411,7 @@ export class World {
       reviewed: d.reviewed,
       recentlyMerged: d.recentlyMerged,
       threads: new Map([...best].map(([k, v]) => [k, v.id])),
+      reviews: new Map([...reviews].map(([k, list]) => [k, list.sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))])),
       projects,
     };
   }
@@ -1440,6 +1447,8 @@ export class World {
   private githubCards(opts: { quiet: boolean; seen: boolean }): void {
     githubCardsFixture(this.gh);
     this.linkPullRequest("s-4", "alexwaumann/code-foundry", 145);
+    // s-2 reviewed gp#14 at 14a (pr.task review-request); 14b was pushed since: its review card names s-2.
+    this.linkPullRequestByHand("s-2", "alexwaumann/ghostty-playground#14", { headSha: "14a".padEnd(40, "0") });
     // #139's request left the list once since its card was dismissed (withdrawn), so it shows again.
     this.notifications.retire(GITHUB_SOURCE, "pr/alexwaumann/code-foundry#139/review-requested");
     clearTimeout(this.ghCardsTimer);
@@ -6250,6 +6259,7 @@ export class World {
       addNote: (id, text) => {
         this.logs.addNote(id, text);
       },
+      home: () => HOME,
       startThread: (projectId, path, model, effort, text) => this.createThread(projectId, path, model, effort, { firstMessage: { text, attachments: [], composerText: "" } }),
       // sendPRTaskTo: a task from another thread carries no reply wanted.
       send: (id, text, by) => Number(sendMessage(this, { threadId: id, text, attachments: [], composerText: "", byThreadId: by, noNotify: false, reply: by && by !== id ? ReplyMark.NONE : ReplyMark.UNSPECIFIED }).ordinal ?? 0n),

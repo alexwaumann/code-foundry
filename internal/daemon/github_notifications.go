@@ -82,7 +82,7 @@ func projectsSettled(s *project.Snapshot) bool {
 }
 
 // pickLinkedThreads names, per pull request, the thread a card about it is sent to: a
-// thread that is not archived and links it, its own link (Claude's, a branch's, by hand)
+// thread that is not archived and links it (not as a review: reviewThreads), its own link (Claude's, a branch's, by hand)
 // before one copied from a thread it created (that thread owns the work), then the
 // newest link, then the id.
 func pickLinkedThreads(s *thread.Snapshot) map[ghPR]string {
@@ -100,6 +100,9 @@ func pickLinkedThreads(s *thread.Snapshot) map[ghPR]string {
 			continue
 		}
 		for _, l := range th.LinkedPullRequests {
+			if l.Role == thread.LinkReview {
+				continue // a review thread reviews it; the author's fixes go elsewhere
+			}
 			k := ghPR{strings.ToLower(l.Slug), l.Number}
 			c := pick{th.ID, l.Source == thread.LinkChild, l.LinkedAt}
 			b, ok := best[k]
@@ -147,8 +150,9 @@ func trackingProjects(s *project.Snapshot) map[string]string {
 // its lists are the last known, but nothing about them is current.
 func githubNotifyInputOf(o githubNotifyOptions) ghNotifyInput {
 	g := o.GitHub()
+	threads := o.Threads()
 	in := ghNotifyInput{Off: o.DashboardsEnabled != nil && !o.DashboardsEnabled(), Dashboard: g.Dashboard,
-		Threads: pickLinkedThreads(o.Threads()), Projects: trackingProjects(o.Projects())}
+		Threads: pickLinkedThreads(threads), Reviews: reviewThreads(threads), Projects: trackingProjects(o.Projects())}
 	if v := g.Viewer; v.Authenticated && v.Viewer != nil {
 		in.Viewer = v.Viewer.Login
 	}

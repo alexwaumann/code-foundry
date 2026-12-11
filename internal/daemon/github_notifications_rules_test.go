@@ -218,9 +218,9 @@ func TestGitHubNotificationCards(t *testing.T) {
 		project, inPrompts string
 	}{
 		{key(77, ghReviewRequested), "Review requested", "Acme/web #77 Move settings to tabbed pages · by lee-m, requested from you",
-			notification.LevelInfo, true, "", []string{"Open PR", "Review in a thread"}, []notification.ActionKind{notification.KindCommand, notification.KindStart}, "r-web", "Do not submit a review"},
-		{key(78, ghReviewAgain), "Review again", "Acme/web #78 Move settings to tabbed pages · by lee-m, changed since your review",
-			notification.LevelInfo, true, "", []string{"Open PR", "Review in a thread"}, []notification.ActionKind{notification.KindCommand, notification.KindStart}, "r-web", "(on old0000); the head is now head1aa"},
+			notification.LevelInfo, true, "", []string{"Open PR", "Review in new thread"}, []notification.ActionKind{notification.KindCommand, notification.KindCommand}, "", ""},
+		{key(78, ghReviewAgain), "Review again", "Acme/web #78 Move settings to tabbed pages · by lee-m, changed since your review, now at head1aa",
+			notification.LevelInfo, true, "", []string{"Open PR", "Review in new thread"}, []notification.ActionKind{notification.KindCommand, notification.KindCommand}, "", ""},
 		{key(405, ghChangesRequested), "Changes requested on your PR", "Acme/web #405 Move settings to tabbed pages · dana-k and sam-r requested changes",
 			notification.LevelWarning, false, "", []string{"Open PR", "Fix in a thread"}, []notification.ActionKind{notification.KindCommand, notification.KindStart}, "r-web", "Check out its branch settings-tabs"},
 		{key(406, ghConflict), "Merge conflict on your PR", "Acme/web #406 Move settings to tabbed pages · conflicts with main",
@@ -245,8 +245,14 @@ func TestGitHubNotificationCards(t *testing.T) {
 		if a := p.Actions[0]; a.Command != "view.open.pr" || !maps.Equal(a.Args, want) || a.URL != "" || p.Actions[0].Resolves == nil || *p.Actions[0].Resolves {
 			t.Errorf("%s: open %+v", tt.key, p.Actions[0])
 		}
-		if a := p.Actions[1]; a.ProjectID != tt.project || !strings.Contains(a.Prompt, tt.inPrompts) {
+		if a := p.Actions[1]; a.Kind == notification.KindStart && (a.ProjectID != tt.project || !strings.Contains(a.Prompt, tt.inPrompts)) {
 			t.Errorf("%s: start %+v", tt.key, a)
+		}
+		// Review in new thread: the pull request page's task, without cloning a repository
+		// no project is a clone of; it never resolves the card.
+		want = map[string]string{"repo-slug": "Acme/web", "number": strconv.Itoa(pr.number), "kind": "review-request", "no-clone": "true"}
+		if a := p.Actions[1]; a.Kind == notification.KindCommand && (a.Command != "pr.task" || !maps.Equal(a.Args, want) || a.Resolves == nil || *a.Resolves) {
+			t.Errorf("%s: review %+v", tt.key, a)
 		}
 	}
 
@@ -255,14 +261,14 @@ func TestGitHubNotificationCards(t *testing.T) {
 	if p := postFor(t, unknown, key(83, ghReviewRequested)); !strings.HasSuffix(p.Body, "by lee-m, your review is requested") {
 		t.Errorf("unknown: %q", p.Body)
 	}
-	// A team request; no project tracks the repository: a thread without one.
+	// A team request.
 	team := ghIn(dash([]gh.PullRequest{ghTestPR(80, func(p *gh.PullRequest) { p.ReviewRequests = []string{"acme/reviewers"} })}, nil, nil, nil))
-	if p := postFor(t, team, key(80, ghReviewRequested)); !strings.HasSuffix(p.Body, "requested from your team") || p.Actions[1].ProjectID != "" {
+	if p := postFor(t, team, key(80, ghReviewRequested)); !strings.HasSuffix(p.Body, "requested from your team") {
 		t.Errorf("team: %+v", p)
 	}
 	// Dismissed on the head.
 	dis := ghIn(dash(nil, []gh.PullRequest{ghTestPR(81, withReviews(review(ghViewer, "DISMISSED", "head1aaaaaaa")))}, nil, nil))
-	if p := postFor(t, dis, key(81, ghReviewAgain)); !strings.HasSuffix(p.Body, "your review was dismissed") {
+	if p := postFor(t, dis, key(81, ghReviewAgain)); !strings.HasSuffix(p.Body, "your review was dismissed, now at head1aa") {
 		t.Errorf("dismissed: %+v", p)
 	}
 	// Four reviewers.

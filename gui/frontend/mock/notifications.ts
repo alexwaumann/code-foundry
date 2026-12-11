@@ -24,10 +24,13 @@
  *        posts and withdraws the cards of source "plugins" as internal/daemon/plugin_health.go:
  *        failed: the error card with Restart and Open plugins, off: the warning one the daemon
  *        posts when it turned the plugin off, running: withdrawn)
- *   POST /__mock/notifications/github[?quiet=1&seen=0|1]   (the daemon's four GitHub cards: review again,
- *        review requested, changes requested naming s-4, a merge conflict; Open PR runs
- *        view.open.pr --repo-slug --number --focus, the pull request's tab of no thread. The
- *        world turns its dashboard into one the rules post them for, mock/ghNotifications.ts)
+ *   POST /__mock/notifications/github[?quiet=1&seen=0|1]   (the daemon's four GitHub cards: review again
+ *        naming s-2, its review thread on an older head (Re-review in same thread: pr.task
+ *        review-request --thread s-2), review requested with no review thread (Review in new
+ *        thread: pr.task review-request --no-clone), changes requested naming s-4, a merge
+ *        conflict; Open PR runs view.open.pr --repo-slug --number --focus, the pull request's tab
+ *        of no thread. The world turns its dashboard into one the rules post them for and links
+ *        s-2 as gp#14's review, mock/ghNotifications.ts)
  *   POST /__mock/notifications/act-fail?message=…   (the next notification.act fails with it; empty: none)
  *   GET  /__mock/notifications                  ({ notifications, calls }: every one with its state)
  */

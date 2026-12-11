@@ -2,6 +2,7 @@ package thread
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"regexp"
 	"slices"
@@ -291,16 +292,18 @@ func (m *Manager) pullRequestChangedLocked(e PullRequestEvent) []snoozeEnd {
 			continue
 		}
 		var build func(Subscription, time.Time) Message
+		var after func(context.Context)
 		switch {
 		case len(matched) > 0 || met:
 			build = func(s Subscription, at time.Time) Message { return prWake(s, p, matched, at) }
+			after = m.reviewPushAfter(r.s, matched, p)
 		case cannot:
 			build = func(s Subscription, at time.Time) Message { return prEndedWake(s, p, e.Changes, at) }
 		default:
 			continue
 		}
 		last := met || cannot
-		switch fired := m.fireLocked(r, build); {
+		switch fired := m.fireAfterLocked(r, build, after); {
 		case fired && (last || !r.s.Repeat):
 			gone = append(gone, r.s.ID)
 		case fired:
