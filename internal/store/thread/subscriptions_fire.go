@@ -121,8 +121,11 @@ func (q *wakeQueue) spentLocked() bool {
 type delivery struct {
 	sub string // the subscription: the log, and taking a wake back (dropWakesLocked)
 	// of is that subscription as it fired: all that is left of a one-shot once it fired.
-	of      Subscription
-	msg     func(context.Context) Message
+	of  Subscription
+	msg func(context.Context) Message
+	// after runs once msg was sent (a delivered wake only): a head_pushed wake to a
+	// review thread records the head it took (prlink_review_push.go). Nil for none.
+	after   func(context.Context)
 	thread  func(context.Context) threadWakePart
 	restart *restartWakes
 	limit   bool
@@ -138,9 +141,14 @@ type delivery struct {
 // down) leaves r as it was. Callers hold m.mu and
 // m.subs.mu, and keep or remove r themselves (firedLocked).
 func (m *Manager) fireLocked(r *subRec, build func(Subscription, time.Time) Message) bool {
+	return m.fireAfterLocked(r, build, nil)
+}
+
+// fireAfterLocked is fireLocked with after run once the wake was sent (delivery.after).
+func (m *Manager) fireAfterLocked(r *subRec, build func(Subscription, time.Time) Message, after func(context.Context)) bool {
 	return m.fireLaterLocked(r, math.MaxInt64, func(s Subscription, at time.Time) delivery {
 		msg := build(s, at)
-		return delivery{msg: func(context.Context) Message { return msg }}
+		return delivery{msg: func(context.Context) Message { return msg }, after: after}
 	})
 }
 
@@ -358,6 +366,9 @@ func (m *Manager) drain(subscriber string) {
 			continue
 		}
 		m.log.Info("woke thread", "thread", subscriber, "subscription", d.sub, "wake", msg.WakeTitle)
+		if d.after != nil {
+			d.after(m.ctx)
+		}
 	}
 }
 

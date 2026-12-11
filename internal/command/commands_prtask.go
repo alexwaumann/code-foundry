@@ -98,7 +98,7 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 				Description: "Send the task into this thread (as thread.send: mid-turn while it works) instead of starting one. " +
 					"When its link to the pull request came from a thread it created, the task goes to that thread instead, " +
 					"and this one gets a note and one wake when that thread settles" + IDHelp},
-			worktree, model, effort, createdFocusArg,
+			worktree, model, effort, createdFocusArg, prTaskNoCloneArg,
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {
@@ -110,6 +110,9 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			}
 			id := a.String("thread")
 			if err := checkPRTaskArgs(a, id != ""); err != nil {
+				return Result{}, err
+			}
+			if err := checkPRTaskNoClone(a, task); err != nil {
 				return Result{}, err
 			}
 			s, n := strings.TrimSpace(a.String("repo-slug")), a.Int("number")
@@ -126,7 +129,7 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 }
 
 // prTaskNewThreadArgs are pr.task's args that only a new thread uses.
-var prTaskNewThreadArgs = []string{"worktree", "model", "effort", "focus"}
+var prTaskNewThreadArgs = []string{"worktree", "model", "effort", "focus", "no-clone"}
 
 // checkPRTaskArgs refuses, before anything is read, an arg that only a new thread uses
 // given together with thread: it would be ignored.
@@ -277,6 +280,9 @@ func (d PullRequestThreadDeps) startPRTask(ctx context.Context, a Args, s string
 		cloned   bool
 		clonedAt string
 	)
+	if explicit == "" && len(clonesOf(projects, match)) == 0 && a.Bool("no-clone") {
+		return d.startPRTaskNoProject(ctx, a, s, n, task, detail)
+	}
 	if explicit == "" && len(clonesOf(projects, match)) == 0 {
 		canon := detail.GetPullRequest().GetRepoSlug()
 		// A project whose origin names the repository but is not recognised as GitHub

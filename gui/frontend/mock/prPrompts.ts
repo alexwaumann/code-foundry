@@ -270,6 +270,8 @@ export interface PrTaskOptions {
   followUp?: boolean;
   checkout?: PrCheckout;
   offHead?: boolean;
+  /** A new review-request thread with no project, so no checkout (pr.task --no-clone). */
+  noCheckout?: boolean;
   forwardedFrom?: string;
   forwardedByUser?: boolean;
   forwardedNoWake?: boolean;
@@ -503,6 +505,7 @@ function reviewRequestPrompt(d: PromptDetail, o: PrTaskOptions): string {
   lines.push(`Read it with \`gh pr view ${n} --repo ${slug}\` and \`gh pr diff ${n} --repo ${slug}\`, and read the surrounding code wherever the diff alone does not settle a question.`);
   const fetch = `To read a file as the PR has it, fetch the head without checking it out (\`git fetch origin pull/${n}/head\`, then \`git show FETCH_HEAD:<path>\`).`;
   if (o.followUp) lines.push(`Do not switch this thread's checkout to the PR's branch. ${fetch}`);
+  else if (o.noCheckout) lines.push(`There is no checkout of the repository here; do not clone it. To read a file as the PR has it, use \`gh api -H 'Accept: application/vnd.github.raw' 'repos/${slug}/contents/<path>?ref=refs/pull/${n}/head'\`.`);
   else if (o.offHead) lines.push(`This checkout is not on the PR's branch; do not switch it. ${fetch}`);
   else lines.push("This checkout is on the PR's branch: you may build it and run its tests, but change nothing.");
   lines.push(

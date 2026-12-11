@@ -29,10 +29,20 @@ export interface GhNotifyInput {
   reviewRequested: readonly PrInit[];
   reviewed: readonly PrInit[];
   recentlyMerged: readonly PrInit[];
-  /** pickLinkedThreads: the thread a card about each pull request ("slug#n", lower case) is sent to. */
+  /** pickLinkedThreads: the thread a card about each pull request ("slug#n", lower case) is sent to (never a review link). */
   threads: ReadonlyMap<string, string>;
+  /** reviewThreads: each pull request's review threads (not archived), the latest hand-off first. */
+  reviews: ReadonlyMap<string, readonly ReviewThread[]>;
   /** trackingProjects: the project tracking each repository (lower-case slug). */
   projects: ReadonlyMap<string, string>;
+}
+
+/** A thread's review link to a pull request (github_notifications_review.go ghReviewThread). */
+export interface ReviewThread {
+  id: string;
+  /** The head it was handed or took; "" when not known. */
+  headSha: string;
+  at: number;
 }
 
 /** ghPlan: the posts, and which of the source's other active cards are known to be gone. */
@@ -124,7 +134,13 @@ function changesRequestedBy(p: PrInit, viewer: string): string[] {
   return (p.latestReviews ?? []).filter((r) => r.state === PullRequestReviewState.CHANGES_REQUESTED && r.commitSha === p.headSha && r.author !== "" && r.author.toLowerCase() !== viewer.toLowerCase()).map((r) => r.author);
 }
 
-const READ_ONLY_REVIEW = "Do not submit a review or post comments on GitHub: tell me what you find and I will decide what to send.";
+/** reviewStateOf: the latest review thread, and the latest one whose recorded head is the head now (took the push). */
+function reviewStateOf(p: PrInit, input: GhNotifyInput): { latest: string; tookBy: string } {
+  const list = input.reviews.get(prKey(p)) ?? [];
+  const head = (p.headSha ?? "").trim().toLowerCase();
+  const took = head === "" ? undefined : list.find((r) => r.headSha !== "" && r.headSha.trim().toLowerCase() === head);
+  return { latest: list[0]?.id ?? "", tookBy: took?.id ?? "" };
+}
 
 /** ghRepoName: the repository as its URL spells it, else the lower-case slug. */
 function repoName(p: PrInit): string {
@@ -154,23 +170,34 @@ function startAction(label: string, prompt: string, p: PrInit, input: GhNotifyIn
   return { label, kind: "start", arg: prompt, projectId: input.projects.get(p.repoSlug.toLowerCase()) ?? "", resolves: true };
 }
 
+/** reviewTaskAction: the pull request page's pr.task review-request, which never resolves the card. */
+function reviewTaskAction(label: string, p: PrInit, extra: Record<string, string>): MockNotificationAction {
+  return { label, kind: "command", arg: "pr.task", args: { "repo-slug": repoName(p), number: String(p.number), kind: "review-request", ...extra }, resolves: false };
+}
+
+/** reviewActions: a review card's thread and buttons (onlyOpen: the dismissed review a review thread covers). */
+function reviewActions(p: PrInit, st: { latest: string; tookBy: string }, onlyOpen: boolean): [string, MockNotificationAction[]] {
+  if (onlyOpen) return [st.tookBy, [openAction(p)]];
+  if (st.latest !== "") return [st.latest, [openAction(p), reviewTaskAction("Re-review in same thread", p, { thread: st.latest })]];
+  return ["", [openAction(p), reviewTaskAction("Review in new thread", p, { "no-clone": "true" })]];
+}
+
 function reviewRequestedPost(p: PrInit, input: GhNotifyInput): PostInput {
   const requests = p.reviewRequests ?? [];
   let what = "your review is requested";
   if (requests.some((r) => r.toLowerCase() === input.viewer.toLowerCase())) what = "requested from you";
   else if (requests.length > 0) what = "requested from your team";
-  const prompt = `Review pull request ${prRef(p)}, ${quote(p.title)} (${p.url}). Read its description and diff and look for bugs, risks and questions for the author. ${READ_ONLY_REVIEW}`;
-  return { source: GITHUB_SOURCE, key: ghKey(p, "review-requested"), level: "info", timeSensitive: true, title: "Review requested", body: cardBody(p, byAuthor(p) + what), actions: [openAction(p), startAction("Review in a thread", prompt, p, input)] };
+  const [thread, actions] = reviewActions(p, reviewStateOf(p, input), false);
+  return { source: GITHUB_SOURCE, key: ghKey(p, "review-requested"), level: "info", timeSensitive: true, title: "Review requested", body: cardBody(p, byAuthor(p) + what), threadId: thread, actions };
 }
 
 function reviewAgainPost(p: PrInit, why: "new-commits" | "dismissed", input: GhNotifyInput): PostInput {
-  const mine = latestReviewBy(p, input.viewer);
-  let what = "changed since your review";
-  let since = `It changed since my last review; the head is now ${shortSha(p.headSha)}.`;
-  if (mine?.commitSha && why === "new-commits") since = `It changed since my last review (on ${shortSha(mine.commitSha)}); the head is now ${shortSha(p.headSha)}: look at what changed since then.`;
-  if (why === "dismissed") [what, since] = ["your review was dismissed", `My review was dismissed; the head is ${shortSha(p.headSha)}.`];
-  const prompt = `Review pull request ${prRef(p)}, ${quote(p.title)} (${p.url}), again. ${since} ${READ_ONLY_REVIEW}`;
-  return { source: GITHUB_SOURCE, key: ghKey(p, "review-again"), level: "info", timeSensitive: true, title: "Review again", body: cardBody(p, byAuthor(p) + what), actions: [openAction(p), startAction("Review in a thread", prompt, p, input)] };
+  // The head is in the body, so each push is new content: a dismissed card comes back.
+  let what = why === "dismissed" ? "your review was dismissed" : "changed since your review";
+  if (p.headSha) what += `, now at ${shortSha(p.headSha)}`;
+  const st = reviewStateOf(p, input);
+  const [thread, actions] = reviewActions(p, st, st.tookBy !== "");
+  return { source: GITHUB_SOURCE, key: ghKey(p, "review-again"), level: "info", timeSensitive: true, title: "Review again", body: cardBody(p, byAuthor(p) + what), threadId: thread, actions };
 }
 
 /** reviewerNames: "a", "a and b", "a, b and 1 other", "a, b and N others". */
@@ -226,11 +253,17 @@ export function planGitHubNotifications(input: GhNotifyInput): GhPlan {
     posted.add(p.key ?? "");
     posts.push(p);
   };
-  for (const p of input.reviewRequested) if (prOpen(p, x) && p.partial !== true && p.draft !== true) add(reviewRequestedPost(p, input));
+  // A review thread took the push: the review cards are known to be gone (unless posted).
+  const taken = new Set<string>();
+  for (const p of [...input.reviewRequested, ...input.reviewed]) {
+    const listed = x.requested.get(prKey(p)) ?? x.reviewed.get(prKey(p));
+    if (listed && reviewStateOf(listed, input).tookBy !== "") for (const k of ["review-requested", "review-again"] as const) taken.add(ghKey(p, k));
+  }
+  for (const p of input.reviewRequested) if (prOpen(p, x) && p.partial !== true && p.draft !== true && reviewStateOf(p, input).tookBy === "") add(reviewRequestedPost(p, input));
   for (const p of input.reviewed) {
     if (x.requested.has(prKey(p)) || !prOpen(p, x) || p.partial === true || p.draft === true || p.reviewCommits !== true) continue;
     const why = reviewAgain(p, input.viewer);
-    if (why) add(reviewAgainPost(p, why, input));
+    if (why && (reviewStateOf(p, input).tookBy === "" || why === "dismissed")) add(reviewAgainPost(p, why, input));
   }
   for (const p of input.authored) {
     if (!prOpen(p, x) || p.partial === true) continue;
@@ -243,7 +276,7 @@ export function planGitHubNotifications(input: GhNotifyInput): GhPlan {
     withdraw: (key) => {
       if (posted.has(key)) return false;
       const k = parseGhKey(key);
-      return !k || x.gone(k.pr, k.kind);
+      return !k || taken.has(key) || x.gone(k.pr, k.kind);
     },
   };
 }

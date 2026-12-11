@@ -24,6 +24,9 @@ type PRTaskOptions struct {
 	// OffHead: a new review-request thread runs in a checkout that is not on the head
 	// (a fork's pull request with no worktree on it).
 	OffHead bool
+	// NoCheckout: a new review-request thread runs with no project, so with no checkout
+	// of the repository (pr.task --no-clone, the bell's Review in new thread).
+	NoCheckout bool
 	// ForwardedFrom is, for a follow-up forwarded to the thread that owns the link
 	// (docs/notes/pr-task-forward.md), the thread it was sent to: its name and id. ""
 	// when the task was sent to this thread itself. ForwardedByUser: the user sent it
@@ -338,6 +341,8 @@ func ReviewRequestPRTaskPrompt(d *v1.PullRequestDetail, o PRTaskOptions) string 
 	switch {
 	case o.FollowUp:
 		lines = append(lines, "Do not switch this thread's checkout to the PR's branch. "+fetch)
+	case o.NoCheckout:
+		lines = append(lines, "There is no checkout of the repository here; do not clone it. To read a file as the PR has it, use `gh api -H 'Accept: application/vnd.github.raw' 'repos/"+slug+"/contents/<path>?ref=refs/pull/"+n+"/head'`.")
 	case o.OffHead:
 		lines = append(lines, "This checkout is not on the PR's branch; do not switch it. "+fetch)
 	default:

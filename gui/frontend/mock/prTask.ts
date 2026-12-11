@@ -21,7 +21,9 @@
  *
  * review-request links the pull request to the thread the task reaches (new, --thread, or
  * the forward's owner) as a review of its head (commands_prtask_review.go): a thread that
- * reviewed an earlier head gets the re-review scoped to the change since.
+ * reviewed an earlier head gets the re-review scoped to the change since. With no-clone (the
+ * bell's Review in new thread, commands_prtask_noclone.go) a repository no project is a clone
+ * of gets a thread with no project, in the home directory, rather than a clone.
  *
  * Kept apart from world.ts's pr.ask/pr.explain/pr.fix.findings so a change to those does
  * not touch this. POST /__mock/gh/pr-fail?command=pr.task fails the next run with the
@@ -53,7 +55,7 @@ const TITLES: Readonly<Record<(typeof PR_TASK_KINDS)[number], string>> = {
 };
 
 /** pr.task's args that only a new thread uses (the daemon's prTaskNewThreadArgs). */
-const NEW_THREAD_ARGS = ["worktree", "model", "effort", "focus"] as const;
+const NEW_THREAD_ARGS = ["worktree", "model", "effort", "focus", "no-clone"] as const;
 
 /** The worktree shape pr.task reads (world.ts's MockWorktree). */
 export interface TaskWorktree {
@@ -102,6 +104,8 @@ export interface PrTaskDeps {
   linkReview(id: string, ref: string, headSha: string): void;
   /** A note in the thread's conversation (no turn). */
   addNote(id: string, text: string): void;
+  /** The home directory: where a thread with no project runs. */
+  home(): string;
   /** Starts a thread with prompt as its first message (no focus). */
   startThread(projectId: string, path: string, model: string, effort: string, prompt: string): { id: string; name: string; createdBy: string };
   /** thread.send's path, from thread by ("" for the user); the message item's ordinal. */
@@ -277,8 +281,10 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         const extra = NEW_THREAD_ARGS.find((a) => given(ctx, a, args));
         if (extra) throw new CommandError("invalid", `${extra} is for a new thread; with thread the task goes into that thread as it is`);
       }
-      if (d.failNext.delete("pr.task")) throw forkRefusal(n, slug);
       const push = kind !== "review-request";
+      // checkPRTaskNoClone: a push task needs a checkout.
+      if (args["no-clone"] === "true" && push) throw new CommandError("invalid", "no-clone is for review-request: the other tasks push, which needs a checkout");
+      if (d.failNext.delete("pr.task")) throw forkRefusal(n, slug);
       const detail = readPr(d, slug, n, push);
       const pr = detail.pullRequest;
       const head = pr.headRef;
@@ -386,6 +392,14 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       let cloned = false;
       let match = clonesOf(slug).length > 0 ? slug : canon;
       let clonedAt = "";
+      if (clones.length === 0 && args["no-clone"] === "true") {
+        // startPRTaskNoProject: no clone, no project; read through gh.
+        const prompt = taskPrompt(detail, { noCheckout: true });
+        checkPrPromptSize(n, prompt);
+        const t = d.startThread("", d.home(), args.model ?? defaults.model, args.effort ?? defaults.effort, prompt);
+        if (args.focus !== "false" && !t.createdBy) d.focusThread(t.id);
+        return markReview(t.id, label(t), { threadId: t.id, sent: false }, `Started thread ${label(t)} for PR #${String(n)} with no project (no project is a clone of ${slug})`, "");
+      }
       if (clones.length === 0) {
         // A project whose origin names the repository on another host is most likely a clone.
         unrecognisedClone(all, [slug, canon]);

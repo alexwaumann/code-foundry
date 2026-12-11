@@ -4,18 +4,21 @@ The daemon posts to the bell from the GitHub data the gh store already polls, an
 card as soon as its condition is known to be gone. Built on the notification store
 (`notifications-1-store.md`) and the PRs inbox's dashboard (`prs-inbox-1-daemon.md`,
 `prs-inbox-2-gui.md`). No new request to GitHub, no migration, no new command (Open PR runs
-`view.open.pr`).
+`view.open.pr`; the review buttons run the pull request page's `pr.task review-request`).
 
 ## What landed
 
 | File | Holds |
 | --- | --- |
-| `internal/daemon/github_notifications_rules.go` | the pure rules: dashboard + viewer + linked threads + projects → the cards to post, and `ghPlan.Withdraw(key)` for every other active card |
+| `internal/daemon/github_notifications_rules.go` | the pure rules: dashboard + viewer + linked threads + review threads + projects → the cards to post, and `ghPlan.Withdraw(key)` for every other active card |
+| `internal/daemon/github_notifications_review.go` | the review threads (`reviewThreads`), whether one took the push, and the review cards' buttons |
+| `internal/store/thread/prlink_review_push.go` | a delivered `head_pushed` wake records the pushed head on the subscriber's review link |
+| `internal/command/commands_prtask_noclone.go` | `pr.task --no-clone`: a review-request of a repository no project is a clone of starts a thread with no project |
 | `internal/daemon/github_notifications.go` | the glue: gathers the input from the stores, evaluates on events, reconciles the notification store |
 | `internal/daemon/plugin_notifications.go` | `github` in `hostSources`: no plugin may be named so, and the plugin sweep never takes its cards |
 | `internal/store/gh` | `Dashboard.ReviewedListed`: how many the reviewed search returned before the requested ones were dropped |
 | `gui/frontend/src/lib/notifications.ts` | `sourceLabel` shows "GitHub" for source `github` (a small registry of the app's own sources) |
-| `gui/frontend/mock/notifications.ts` | `POST /__mock/notifications/github`: the four cards as the daemon words them |
+| `gui/frontend/mock/notifications.ts` | `POST /__mock/notifications/github`: the four cards as the daemon words them (gp#14's review card names s-2, its review thread) |
 
 ## The four cards
 
@@ -35,6 +38,28 @@ not stale; an unknown head never makes a review stale. The rule lived only in th
 duplicated in Go, and the tables in `github_notifications_rules_test.go` pin the inbox's cases.
 A PR is in exactly one of the two at a time: the one not posted is withdrawn.
 
+### Review threads
+
+A **review thread** of a PR is a thread that is not archived (a snoozed one counts) with a link to
+the PR whose role is review (`pr.task review-request` made it, PR #1055). With several,
+the one with the latest hand-off (`ReviewedAt`) is "the" review thread. A review thread **took the
+push** when its recorded head (`ReviewHeadSHA`) is the PR's head now, case aside; an unknown head
+on either side is not taken. Both review cards follow them:
+
+| Review threads | Card | Buttons |
+| --- | --- | --- |
+| none | posted | Open PR, Review in new thread |
+| some, none took the push | posted, names the latest (the thread link) | Open PR, Re-review in same thread |
+| any took the push | not posted; an active one is withdrawn | |
+| any took the push, and the card is "Review again" because the viewer's review was dismissed | posted, names the latest that took it | Open PR |
+
+A review thread takes a push two ways: it is handed the review again (the card's button, the PR
+page, `pr.task`), which records the head; or it subscribed itself to the PR's pushes
+(`thread subscribe --pr … --until head_pushed`) and a wake about one was delivered: the wake
+records the new head on its review link (`prlink_review_push.go`; a wake the limit dropped
+records nothing). Nothing subscribes a review thread on its own, so there is no automatic
+re-review: a push to a reviewed PR brings the card back as Re-review in same thread.
+
 Changes requested needs the review on the head commit: a push moves the head past it, an approval
 or a dismissal replaces the reviewer's latest review. The viewer's own reviews never count.
 
@@ -48,6 +73,8 @@ A card that the evaluation does not post is withdrawn only when its condition is
   missing from a **whole** requested list;
 - review again: the PR is in the requested list (the other kind takes over), or the viewer
   reviewed the head (a known detail), or it is missing from a **whole** reviewed list;
+- either review card: a review thread took the push (the PR's head as the requested or reviewed
+  list has it; above), unless the card is posted as the dismissed exception;
 - changes requested / conflict: a known detail says so (`mergeable` MERGEABLE for the conflict),
   or the PR is missing from a **whole** authored list;
 - the source is off (below), or the key is not one this version posts.
@@ -81,11 +108,19 @@ Kept as they are (neither posted nor withdrawn):
 Content is what the store hashes (title, body, level, time-sensitive, thread, actions). A
 dismissed card comes back only when its content changes, so the content is chosen per kind:
 
-- **Review again** carries the head commit in its "Review in a thread" prompt: each push is new
-  content, so a dismissed card comes back with the next push (`TestGitHubNotificationsDismissal`).
+- **Review again** carries the head commit in its body ("changed since your review, now at
+  abc1234"): each push is new content, so a dismissed card comes back with the next push
+  (`TestGitHubNotificationsDismissal`, `TestGitHubNotificationsReviewDismissalAcrossPushes`).
+  Until the review buttons became `pr.task` command actions the head was in the start action's
+  prompt; a command action's args have no honest place for it, so it moved to the body, where
+  the user sees it too.
 - **Review requested** carries nothing that moves with pushes or comments: a dismissed card stays
   gone while the request stands. A new title or author, or the request changing from a team to
   the viewer by name, is new content and brings it back.
+- **A review card's thread** (the thread it names, and Re-review's `--thread`) is content: a review
+  thread appearing, a newer one taking over, or the named one archived is new content and brings
+  a dismissed card back, once. The card names the thread with the thread link only (icon and
+  current name); its name is never in the text, so renaming the thread does not.
 - **Changes requested** carries the head commit in its thread action: a new round of changes
   requested after a push comes back. Who requested is in the body.
 - **Merge conflict** carries the head commit, not the base: a push that does not fix it, or a
@@ -94,7 +129,9 @@ dismissed card comes back only when its content changes, so the content is chose
   new content and bring a dismissed card back.
 - Actions count as content (the store's rule, unchanged). So the upgrade that made Open PR a
   `command` action changed every card's content once: a card dismissed before that upgrade comes
-  back once, if its condition still holds, and stays dismissed after that.
+  back once, if its condition still holds, and stays dismissed after that. The same holds for the
+  upgrade that made the review buttons `pr.task` (2026-12-10): every review card dismissed before
+  it comes back once.
 
 ## Buttons
 
@@ -110,15 +147,27 @@ Up to two, "Open PR" first (the primary):
   further. A PR the gh store cannot read at press time fails the act with the "Open PR failed"
   toast. Until 2026-11-17 this was an `open` action with the PR's URL, because `view.open.pr`
   needed a thread (`view-open-pr-without-thread.md`).
-- **Review in a thread** (both review kinds): a `start` action, read-only review prompt ("do not
-  submit a review or post comments on GitHub"), in the project whose origin is the repository
-  (the first registered), else no project.
+- **Review in new thread** (both review kinds, no review thread): a `command` action,
+  `pr.task <owner/name> <n> review-request --no-clone`, the PR page's "Review" task: the thread
+  starts in the worktree on the PR's head branch (reused or created; a fork's reads off the
+  head in the main worktree), focused, and gets the PR linked as a review of its head. From the
+  bell a repository that no project is a clone of is never cloned: `--no-clone` starts the
+  thread with no project (it reads the PR through `gh`), still linked as a review. The PR page's
+  button keeps cloning. It never resolves the card: the card goes when the thread's link shows
+  the push taken. Until 2026-12-10 this was "Review in a thread", a `start` action with a
+  read-only prompt in the tracking project.
+- **Re-review in same thread** (both review kinds, a review thread that has not taken the push):
+  `pr.task <owner/name> <n> review-request --thread <id>`, the re-review of what changed since
+  the head it reviewed (scoped to `<old>..<new>`), sent into the named thread without moving the
+  window. Never resolves the card.
+- A failed press toasts "<label> failed" with the command's error, as Open PR does.
 - **Send to thread** (changes requested, conflict) when a thread links the PR: the card names the
   thread (row mark, thread link) and the action sends it a short instruction. The thread: not
-  archived, its own link (Claude's, a branch's, by hand) before a copy from a thread it created,
-  then the newest link. With none, **Fix in a thread**: a `start` action in the tracking project.
+  archived, not linked as a review (a review thread reviews the PR, it does not fix it), its own
+  link (Claude's, a branch's, by hand) before a copy from a thread it created, then the newest
+  link. With none, **Fix in a thread**: a `start` action in the tracking project.
 
-The buttons only open a link, start a thread or message one; the agent does the work.
+The buttons only open a tab, start a thread or message one; the agent does the work.
 
 ## When it evaluates
 
@@ -149,6 +198,12 @@ evaluations, not one per post.
 
 - `github_notifications_rules_test.go`: every post rule and every withdraw path (table), keys,
   card text and buttons, linked threads, content across pushes.
+- `github_notifications_review_test.go`: each review card × review threads (none, older head, this
+  head, another case, no recorded head, archived, snoozed, two, another PR's, a plain link, unknown
+  head), the author cards skipping review threads, dismissal across pushes with a review thread,
+  a taken push withdrawing and the next push bringing the re-review.
+  `prlink_review_push_test.go` (thread store): a delivered head_pushed wake records the head, a
+  dropped one does not. `commands_prtask_test.go`: `--no-clone`.
 - `github_notifications_test.go`: the glue over `ghtest` and the real store (`notificationtest`):
   post → update in place → withdraw for each kind; dismissal; a failed poll, cut lists,
   placeholders, unknown mergeable and signed out keep cards; merged withdraws; the start

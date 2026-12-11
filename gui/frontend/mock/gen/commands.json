@@ -3605,6 +3605,11 @@
           "type": "ARG_TYPE_BOOL",
           "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread focus shows one on request",
           "defaultValue": "true"
+        },
+        {
+          "name": "no-clone",
+          "type": "ARG_TYPE_BOOL",
+          "description": "review-request only: when no project is a clone of the repository, start the thread with no project instead of cloning it"
         }
       ],
       "noPalette": true

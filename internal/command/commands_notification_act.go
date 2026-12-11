@@ -47,7 +47,8 @@ var notificationActionCalls = map[notification.ActionKind]notificationActionCall
 // rather than a plugin's manifest command: the daemon's plugin health notifications
 // (Restart is plugin.restart, Open plugins is view.settings --page plugins), its GitHub
 // ones (Open PR is view.open.pr --repo-slug --number --focus, the pull request's tab of no
-// thread), its notices about the app (Open settings is view.settings --setting) and its
+// thread; Review in new thread and Re-review in same thread are pr.task review-request,
+// --no-clone or --thread), its notices about the app (Open settings is view.settings --setting) and its
 // auto-tidy ones (Open settings is view.settings --page general). No plugin can post as one
 // (the daemon refuses a plugin by that name), and notification.post posts as SourceCommand,
 // which may not carry command actions at all.
