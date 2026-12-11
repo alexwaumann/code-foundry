@@ -64,13 +64,24 @@ export interface TaskThread {
   links: boolean;
   /** One of the user's own threads (userThread): in the sidebar, or Ember's. */
   user: boolean;
+  /** Its link to this pull request's role: "review" when pr.task review-request handed it (reviewRouting). */
+  role: "none" | "review";
+  /** For a review: the head it was handed ("" when not known). */
+  reviewHeadSha: string;
+  /** For a review: when it was last handed, epoch ms; 0 when not known. */
+  reviewedAt: number;
 }
 
-/** Where a task goes: the selected thread, another thread that links the pull request, or a new thread. */
+/**
+ * Where a task goes: the selected thread, another thread that links the pull request, or a
+ * new thread; or, for a review already on the head (reviewRouting), opening its thread
+ * (no task is sent).
+ */
 export type TaskTarget =
   | { kind: "this"; threadId: string }
   | { kind: "new"; threadId: null; /** The repository is no project: the daemon clones it first ("Clones o/r first"). */ clones: string }
-  | { kind: "other"; threadId: string; name: string };
+  | { kind: "other"; threadId: string; name: string }
+  | { kind: "open"; threadId: string; name: string };
 
 export interface TaskRouting {
   default: TaskTarget;
@@ -83,7 +94,19 @@ export interface TaskRouting {
  * the panel names it or as GitHub does now (`repoSlug`, after a rename), case aside.
  */
 export function linksPullRequest(linked: readonly { slug: string; number: number }[], ref: PrRef, repoSlug: string): boolean {
-  return linked.some((l) => samePullRequest(l, ref) || (repoSlug !== "" && samePullRequest(l, { slug: repoSlug, number: ref.number })));
+  return linked.some((l) => isLinkTo(l, ref, repoSlug));
+}
+
+const isLinkTo = (l: { slug: string; number: number }, ref: PrRef, repoSlug: string): boolean => samePullRequest(l, ref) || (repoSlug !== "" && samePullRequest(l, { slug: repoSlug, number: ref.number }));
+
+/**
+ * linked's row for ref (linksPullRequest's match), a review row first, the most recently
+ * handed of them (a thread holding rows under an old and a new slug); undefined for none.
+ */
+export function linkTo<L extends { slug: string; number: number; role: string; reviewedAt: number | null }>(linked: readonly L[], ref: PrRef, repoSlug: string): L | undefined {
+  const rows = linked.filter((l) => isLinkTo(l, ref, repoSlug));
+  const reviews = rows.filter((l) => l.role === "review").sort((a, b) => (b.reviewedAt ?? 0) - (a.reviewedAt ?? 0));
+  return reviews[0] ?? rows[0];
 }
 
 /** A thread's name as the menu shows it: its id when it has none. */
@@ -123,6 +146,8 @@ export function buttonLabel(verb: string, t: TaskTarget): string {
       return `${verb} in new thread`;
     case "other":
       return `${verb} in ${t.name}`;
+    case "open":
+      return "Open thread";
   }
 }
 
@@ -135,6 +160,8 @@ export function menuLabel(t: TaskTarget): string {
       return "In a new thread";
     case "other":
       return `In ${t.name}`;
+    case "open":
+      return "Open thread";
   }
 }
 

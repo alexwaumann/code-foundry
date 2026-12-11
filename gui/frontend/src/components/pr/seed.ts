@@ -101,7 +101,7 @@ export interface SeedReadiness {
 }
 
 /** Rows that read the fields only a poll's full fetch fills in; a summary-only row has none of them. */
-const FULL_ROW_ONLY: ReadonlySet<RowId> = new Set<RowId>(["review", "review-request", "conflicts", "behind", "mergeable"]);
+const FULL_ROW_ONLY: ReadonlySet<RowId> = new Set<RowId>(["review", "review-request", "review-stale", "conflicts", "behind", "mergeable"]);
 
 /**
  * readiness() on a seedDetail, keeping what the row knows. "Blocked by branch protection" goes:

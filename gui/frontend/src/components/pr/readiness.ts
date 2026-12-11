@@ -37,7 +37,7 @@ export type ReadyIcon =
  */
 export type TaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
 
-export type RowId = "draft" | "checks" | "workflow-approval" | "review" | "review-request" | "conversations" | "conflicts" | "behind" | "blocked" | "mergeable" | "merged" | "closed";
+export type RowId = "draft" | "checks" | "workflow-approval" | "review" | "review-request" | "review-stale" | "conversations" | "conflicts" | "behind" | "blocked" | "mergeable" | "merged" | "closed";
 
 /** A line under a row's title. */
 export type SubLine =
@@ -264,9 +264,27 @@ function truncatedChecksRow(
 
 const names = (rs: readonly PullRequestReviewerView[]): string => rs.map((r) => r.login).join(", ");
 
+/** The viewer's own review as the stale row's line says it: "You approved 2d ago". */
+const YOUR_REVIEW: Partial<Record<PullRequestReviewerView["state"], string>> = {
+  approved: "You approved",
+  changes_requested: "You requested changes",
+  commented: "You commented",
+  dismissed: "Your review was dismissed",
+};
+
 /**
- * The reviews rows of an open pull request: the viewer's requested review, then what the
- * reviews say (changes requested, approved, required). The viewer is never in the
+ * The viewer's submitted review that commits landed after, with no new request for it (the
+ * bell's "Review again", reviewQueue's new_commits): never on their own pull request.
+ */
+function staleReview(d: PullRequestDetailView, viewer: string): PullRequestReviewerView | undefined {
+  if (sameLogin(d.pullRequest.author, viewer)) return undefined;
+  return d.reviewers.find((r) => !r.isTeam && sameLogin(r.login, viewer) && !r.requested && r.stale && r.state !== "" && r.state !== "pending");
+}
+
+/**
+ * The reviews rows of an open pull request: the viewer's requested review (or their review
+ * that the head moved past: "Changed since your review", calm, never blocking), then what
+ * the reviews say (changes requested, approved, required). The viewer is never in the
  * "waiting on" lists: their own row says it.
  */
 function reviewRows(d: PullRequestDetailView, viewer: string, now: number): ReadinessRow[] {
@@ -287,6 +305,21 @@ function reviewRows(d: PullRequestDetailView, viewer: string, now: number): Read
       task: "review-request",
       // Required reviews: the viewer's is the one missing.
       blocking: pr.review === "review_required",
+    });
+  }
+  const stale = mine ? undefined : staleReview(d, viewer);
+  if (stale) {
+    const when = stale.submittedAtMs === null ? "" : ` ${ago(stale.submittedAtMs, now)}`;
+    rows.push({
+      ...base,
+      id: "review-stale",
+      tone: "info",
+      icon: "eye",
+      title: "Changed since your review",
+      meta: "",
+      lines: [{ kind: "text", text: `${YOUR_REVIEW[stale.state] ?? "You reviewed"}${when}` }],
+      task: "review-request",
+      blocking: false,
     });
   }
   const changes = d.reviewers.filter((r) => r.state === "changes_requested");

@@ -297,7 +297,7 @@ export class GhWorld {
       // naming the viewer, one through a team), a review gone stale (needs review again)
       // and two that wait on their authors.
       reviewRequested: [
-        this.pr(cf, 139, "feat(thread): JSONL transcript discovery", { author: "teammate-kim", headRef: "jsonl", checks: rollup(CheckRollupState.SUCCESS, 30), reviewRequests: [VIEWER], ageMs: 3 * HOUR }),
+        this.pr(cf, 139, "feat(thread): JSONL transcript discovery", { author: "teammate-kim", headRef: "jsonl", headSha: sha("139"), checks: rollup(CheckRollupState.SUCCESS, 30), reviewRequests: [VIEWER], ageMs: 3 * HOUR }),
         this.pr("other-org/lib", 77, "chore: bump deps", { author: "renovate", checks: rollup(CheckRollupState.SUCCESS, 4), reviewRequests: ["other-org/maintainers"], ageMs: 6 * HOUR }),
       ],
       reviewed: [

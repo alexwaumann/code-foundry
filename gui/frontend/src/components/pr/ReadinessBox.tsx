@@ -39,10 +39,12 @@ import { CheckList } from "./PrChecks";
 import { cardChecks, readinessCards, statusTone, type Readiness, type ReadinessRow, type ReadyIcon, type ReadyTone, type StatusTone, type SubLine } from "./readiness";
 import { ReviewButton } from "./ReviewButton";
 import type { SeedReadiness } from "./seed";
+import { reviewMenu, taskMenu } from "./reviewRouting";
+import { ReviewThreadLine } from "./ReviewThreadLine";
 import { TaskButton } from "./TaskButton";
-import { taskVerb, type TaskRouting } from "./taskRouting";
+import { taskVerb } from "./taskRouting";
 import { useReadiness, useSeedReadiness } from "./useReadiness";
-import { useTaskRouting } from "./useTaskRouting";
+import { useTaskRouting, type RowRouting } from "./useTaskRouting";
 import { toneText } from "./tones";
 
 /**
@@ -303,15 +305,20 @@ const rowTitle = (row: ReadinessRow) => (
 /**
  * One requirement that is not passing: its icon, title, the lines under it, and its button
  * at the right (under the text below 480px): the row's thread task (TaskButton), Approve on
- * GitHub, or for checks All N checks. A checks card lists its failing or running checks.
+ * GitHub, or for checks All N checks. A checks card lists its failing or running checks. A
+ * review-request row routes by its review thread (reviewRouting), which then names the
+ * line under the title (ReviewThreadLine).
  */
-function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessRow; d: PullRequestDetailView; prRef: PrRef; tabKey: string; viewer: string; routing: TaskRouting }) {
+function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessRow; d: PullRequestDetailView; prRef: PrRef; tabKey: string; viewer: string; routing: RowRouting }) {
   const Icon = icons[row.icon];
   const verb = taskVerb(row.task, d, viewer);
   const checks = row.id === "checks" && d.checks.length > 0;
   const open = useChecksOpen(tabKey) && checks;
   const listed = useMemo(() => (checks ? cardChecks(row, d.checks) : []), [checks, row, d.checks]);
   const task = row.task !== null && verb !== null;
+  const review = row.task === "review-request" && verb !== null;
+  const menu = useMemo(() => (row.task === null || verb === null ? null : review ? reviewMenu(routing.review) : taskMenu(row.task, verb, routing.tasks)), [row.task, verb, review, routing]);
+  const reviewThread = review && routing.review.state !== "none";
   const approve = row.action?.kind === "approve-workflow" ? row.action.url : null;
   // A card with a button that takes room (a task, Approve) wraps it under the text when narrow; All N checks stays at the right.
   const wraps = task || approve !== null;
@@ -331,11 +338,9 @@ function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessR
             <CheckList d={d} checks={open ? undefined : listed} />
           </div>
         ) : (
-          row.lines.length > 0 && (
+          (row.lines.length > 0 || reviewThread) && (
             <div className="flex min-w-0 flex-col items-start gap-0.5 pt-0.5 text-caption text-cf-text-muted" data-testid="pr-ready-lines">
-              {row.lines.map((l, i) => (
-                <Line key={i} line={l} />
-              ))}
+              {reviewThread ? <ReviewThreadLine routing={routing.review} headSha={d.pullRequest.headSha} /> : row.lines.map((l, i) => <Line key={i} line={l} />)}
             </div>
           )
         )}
@@ -348,7 +353,7 @@ function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessR
               <ExternalLink aria-hidden />
             </Button>
           )}
-          {task && row.task && verb && <TaskButton kind={row.task} verb={verb} prRef={prRef} routing={routing} />}
+          {task && row.task && verb && menu && <TaskButton kind={row.task} verb={verb} prRef={prRef} menu={menu} />}
           {checks && <ChecksToggle tabKey={tabKey} open={open} label={`All ${String(d.checks.length)} checks`} back={row.tone === "failure" ? "Failing only" : "Running only"} />}
         </div>
       )}
