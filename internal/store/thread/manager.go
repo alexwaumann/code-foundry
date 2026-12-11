@@ -356,6 +356,9 @@ type Manager struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup // runners and naming calls
 
+	// builtins is Claude Code's own slash commands (builtincommands.go).
+	builtins builtinCatalogue
+
 	mu     sync.Mutex
 	recs   map[string]*record
 	closed bool

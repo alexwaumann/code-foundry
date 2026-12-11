@@ -345,6 +345,14 @@ service ThreadService {
   // daemon restarts); empty when it never answered a handshake. WatchThread carries every change (the
   // `commands` event). See docs/notes/slash-commands-1-daemon.md.
   rpc SlashCommands(SlashCommandsRequest) returns (SlashCommandsResponse) {}
+  // BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
+  // skills, minus the ones the app replaces), for a composer whose thread has no list of
+  // its own: a thread Claude never ran in, and the new-thread composer. The daemon reads
+  // them from a short-lived Claude when it starts and again after a thread reports another
+  // Claude Code version; a call during the first read waits for it briefly. Empty when
+  // they could not be read. Skills and project commands are not in it
+  // (FilesystemService.ListSkills).
+  rpc BuiltinSlashCommands(BuiltinSlashCommandsRequest) returns (BuiltinSlashCommandsResponse) {}
   // ShowHtml shows an HTML page inline in a thread's conversation: an `html` item at the
   // thread's current position (inside the running turn when one is live, else after the
   // last item), which the GUI renders as a sandboxed frame (code-foundry view.inline;
@@ -1376,6 +1384,15 @@ message SlashCommandsRequest {
 message SlashCommandsResponse {
   // Empty when Claude never answered the thread's handshake.
   repeated SlashCommand commands = 1;
+}
+
+message BuiltinSlashCommandsRequest {}
+
+message BuiltinSlashCommandsResponse {
+  // Every one has builtin set. Empty when they were not read.
+  repeated SlashCommand commands = 1;
+  // The Claude Code version they were read from ("2.1.339"); empty when unknown.
+  string claude_code_version = 2;
 }
 
 message ClearThreadFlagsRequest {

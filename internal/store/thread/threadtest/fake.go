@@ -21,6 +21,8 @@ import (
 // store on its bus.
 type Fake struct {
 	bus *bus.Bus
+	// builtins is what BuiltinSlashCommands answers (PutBuiltinSlashCommands).
+	builtins thread.BuiltinCommands
 	// Now is the clock used for CreatedAt.
 	Now func() time.Time
 	// Err, when set, is returned by every mutating method.

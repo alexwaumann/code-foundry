@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SkillView } from "@/api/filesystem";
 import type { SlashCommandView } from "@/api/slashCommands";
 import { skillSourcesKey } from "@/lib/completion";
+import { resetBuiltinCommands, useBuiltinCommandsStore } from "@/stores/builtinCommands";
 import { useSkillsStore } from "@/stores/skills";
 import { CompletionCard } from "./CompletionCard";
 import type { EditorTrigger, PromptEditorHandle } from "./PromptEditor";
@@ -73,6 +74,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   useSkillsStore.setState({ byKey: {} });
+  resetBuiltinCommands();
 });
 
 describe("the running thread's / card", () => {
@@ -102,5 +104,40 @@ describe("the running thread's / card", () => {
     expect(headings()).toEqual(["User", "Skills", "Claude Code"]);
     const skills = screen.getAllByRole("group").find((g) => within(g).queryByTestId("completion-group")?.textContent === "Skills");
     expect(skills?.textContent).toContain("/gamma");
+  });
+});
+
+describe("the / card before Claude reported a list", () => {
+  const BUILTINS = running().filter((c) => c.builtin);
+
+  it("offers the disk scan's skills, then Claude Code's own commands as Claude's list groups them", () => {
+    useBuiltinCommandsStore.setState({ commands: BUILTINS });
+    render(<Card commands={[]} />);
+    expect(screen.getByRole("listbox").getAttribute("aria-label")).toBe("Slash commands");
+    expect(headings()).toEqual(["User", "Claude Code"]);
+    expect(labels()).toEqual(["/deploy", "/review", "/commit", "/code-review", "/compact", "/context"]);
+    expect(within(item("/compact")).getByTestId("completion-hint").textContent).toBe("<optional custom summarization instructions>");
+  });
+
+  it("offers the commands alone where the scan found nothing, and the thread's own list once Claude reported one", () => {
+    useSkillsStore.setState({ byKey: {} });
+    useBuiltinCommandsStore.setState({ commands: BUILTINS });
+    const view = render(<Card commands={[]} />);
+    expect(headings()).toEqual(["Claude Code"]);
+    expect(labels()).toEqual(["/code-review", "/compact", "/context"]);
+    act(() => {
+      view.rerender(<Card commands={[skill("pdf", "PDF files."), builtin("context", "Show current context usage")]} />);
+    });
+    expect(labels()).toEqual(["/pdf", "/context"]);
+  });
+
+  it("leaves out a scanned skill named like one of Claude Code's commands: /name runs Claude's", () => {
+    useSkillsStore.setState({
+      byKey: { [KEY]: { status: "ready", skills: [...SCANNED, { name: "compact", description: "Mine.", scope: "user", projectId: "", path: "/Users/dev/.claude/skills/compact/SKILL.md" }] } },
+    });
+    useBuiltinCommandsStore.setState({ commands: BUILTINS });
+    render(<Card commands={[]} />);
+    expect(labels().filter((l) => l === "/compact")).toHaveLength(1);
+    expect(item("/compact").textContent).toContain("Free up context");
   });
 });

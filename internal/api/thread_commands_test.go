@@ -113,3 +113,26 @@ func TestSlashRefusalError(t *testing.T) {
 		t.Errorf("mapped to %v", err)
 	}
 }
+
+func TestThreadBuiltinSlashCommands(t *testing.T) {
+	fake, c := newThreadServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	got, err := c.BuiltinSlashCommands(ctx, connect.NewRequest(&v1.BuiltinSlashCommandsRequest{}))
+	if err != nil || len(got.Msg.GetCommands()) != 0 || got.Msg.GetClaudeCodeVersion() != "" {
+		t.Fatalf("not read: %v %v", got, err)
+	}
+	fake.PutBuiltinSlashCommands(thread.BuiltinCommands{Version: "2.1.339", Commands: []thread.SlashCommand{
+		{Name: "compact", Description: "Free up context", ArgumentHint: "<instructions>", Builtin: true},
+		{Name: "usage", Aliases: []string{"cost"}, Builtin: true},
+	}})
+	got, err = c.BuiltinSlashCommands(ctx, connect.NewRequest(&v1.BuiltinSlashCommandsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs := got.Msg.GetCommands()
+	if got.Msg.GetClaudeCodeVersion() != "2.1.339" || len(cs) != 2 || cs[0].GetName() != "compact" || !cs[0].GetBuiltin() ||
+		cs[0].GetArgumentHint() != "<instructions>" || cs[1].GetAliases()[0] != "cost" {
+		t.Fatalf("BuiltinSlashCommands %v", got.Msg)
+	}
+}

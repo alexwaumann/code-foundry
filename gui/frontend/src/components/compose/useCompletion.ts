@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { SkillSourceView } from "@/api/filesystem";
+import type { SkillSourceView, SkillView } from "@/api/filesystem";
 import type { SlashCommandView } from "@/api/slashCommands";
 import {
   commandItems,
@@ -15,10 +15,14 @@ import {
   type TriggerChar,
 } from "@/lib/completion";
 import { cancelFiles, requestFiles, useFilesEntry } from "@/stores/files";
+import { useBuiltinCommands } from "@/stores/builtinCommands";
 import { useSkills } from "@/stores/skills";
 import type { CompletionKey, EditorTrigger, PromptEditorHandle } from "./PromptEditor";
 
 export type { CompletionGroup, CompletionItem } from "@/lib/completion";
+
+const NO_SKILLS: readonly SkillView[] = [];
+const NO_MEMBERS: readonly string[] = [];
 
 /** A completion source: the rows for a trigger's query, and whether it has anything at all. */
 export interface CompletionSource {
@@ -52,17 +56,27 @@ export interface CompletionSource {
 }
 
 /**
- * Skills after "/" (stores/skills.ts, loaded by the composer for `sourcesKey`): grouped
- * by project in member order with headings when the draft has more than one project,
- * then the user's under "User".
+ * What "/" offers before Claude reported a list (the new-thread composer, a thread Claude
+ * never ran in): the skills of the disk scan (stores/skills.ts, loaded by the composer for
+ * `sourcesKey`), grouped by project in member order with headings when the draft has more
+ * than one project, then the user's under "User"; then Claude Code's own commands
+ * (stores/builtinCommands.ts, loaded by the composer) under "Claude Code", as plain text
+ * (lib/completion commandItems). A skill named like one of those is left out: "/name"
+ * runs Claude's.
  */
 export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string, members: readonly string[]): CompletionSource {
-  const skills = useSkills(sourcesKey);
+  const scanned = useSkills(sourcesKey);
+  const builtins = useBuiltinCommands();
   const query = trigger?.char === "/" ? trigger.query : null;
+  const skills = useMemo(() => {
+    if (builtins.length === 0) return scanned;
+    const own = new Set(builtins.map((c) => c.name));
+    return scanned.filter((s) => !own.has(s.name));
+  }, [scanned, builtins]);
   const groups = useMemo<CompletionGroup[]>(() => {
     if (query === null) return [];
     const multi = members.length > 1;
-    return groupSkills(skills, query, members).map((g) => ({
+    const fromScan = groupSkills(skills, query, members).map<CompletionGroup>((g) => ({
       key: g.projectId || "~",
       heading: g.projectId === "" ? { kind: "user" } : multi ? { kind: "project", projectId: g.projectId } : null,
       items: g.skills.map((s) => ({
@@ -72,8 +86,18 @@ export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string
         tag: { tagKind: "skill", name: s.name, projectId: g.projectId },
       })),
     }));
-  }, [skills, query, members]);
-  return { char: "/", label: "Skills", available: skills.length > 0, groups, query, searching: false, emptyText: "No skills match" };
+    return [...fromScan, ...commandItems(builtins, NO_SKILLS, query, NO_MEMBERS)];
+  }, [skills, builtins, query, members]);
+  const commands = builtins.length > 0;
+  return {
+    char: "/",
+    label: commands ? "Slash commands" : "Skills",
+    available: skills.length > 0 || commands,
+    groups,
+    query,
+    searching: false,
+    emptyText: commands ? "No commands match" : "No skills match",
+  };
 }
 
 /**
@@ -91,8 +115,9 @@ function useCommandSource(trigger: EditorTrigger | null, commands: readonly Slas
 }
 
 /**
- * A thread composer's "/": the running process's own list (what "/name" runs), the disk scan
- * while there is none (not running yet, or a daemon that predates the list).
+ * A thread composer's "/": Claude's own list for the thread (what "/name" runs), and
+ * while there is none (Claude never ran in it) the disk scan with Claude Code's own
+ * commands (useSkillSource).
  */
 export function useSlashSource(trigger: EditorTrigger | null, commands: readonly SlashCommandView[], sourcesKey: string, members: readonly string[]): CompletionSource {
   const skillSource = useSkillSource(trigger, sourcesKey, members);

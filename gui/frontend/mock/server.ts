@@ -381,6 +381,7 @@ import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, THREAD_STATES, ty
 import { CommandError, ConfirmNeeded, snoozeUntil, World, type EventInit } from "./world";
 import { WORKER_CARD_STATES, type WorkerCardState } from "./workerCard";
 import { PEER_LINES_STATES, type PeerLinesState } from "./peerLines";
+import { builtinSlashCommandsFixture } from "./slashCommands";
 
 type AttachEventInit = MessageInitShape<typeof AttachEventSchema>;
 
@@ -746,6 +747,8 @@ function routes(base: ConnectRouter): void {
     listPrompts: (req) => guard(() => listPrompts(world, req)),
     watchThread: (req, ctx) => tracked("ThreadService/WatchThread", guard(() => world.logs.watch(req.threadId, ctx.signal))),
     slashCommands: (req) => guard(() => ({ commands: world.logs.slashCommandsOf(req.threadId) })),
+    // Claude Code's own, for a composer whose thread has no list yet (mock/slashCommands.ts).
+    builtinSlashCommands: () => guard(() => ({ commands: builtinSlashCommandsFixture(), claudeCodeVersion: "2.1.339" })),
     // What a thread's pages keep with cf.storage (mock/pageStorage.ts).
     pageStorage: (req) => guard(() => (world.thread(req.threadId), { values: pageStorageOf(req.threadId) })),
     // The key and value are checked before the thread, as the daemon's.

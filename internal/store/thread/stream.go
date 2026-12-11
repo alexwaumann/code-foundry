@@ -416,6 +416,7 @@ func (r *runner) onInitialized(res initResult) {
 		return // closed while starting: the close finishes it
 	}
 	r.onSlashCommands(res.resp.Commands, false)
+	r.m.sawClaudeVersion(res.resp.ClaudeCodeVersion) // builtincommands.go
 	if st.restart != restartNone {
 		r.onRestarted()
 		return

@@ -43,6 +43,11 @@ export function slashCommandsFixture(): SlashCommandInit[] {
   ];
 }
 
+/** Claude Code's own (ThreadService.BuiltinSlashCommands): the fixture's built-ins, as the daemon reads them from a Claude started for it. */
+export function builtinSlashCommandsFixture(): SlashCommandInit[] {
+  return slashCommandsFixture().filter((c) => c.builtin === true);
+}
+
 const REFUSALS: Readonly<Record<string, string>> = {
   model: "Change the model with the composer's model selector (or `thread.set-model`), not /model.",
   effort: "Change the effort with the composer's effort selector (or `thread.set-effort`), not /effort.",
