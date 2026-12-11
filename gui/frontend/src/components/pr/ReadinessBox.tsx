@@ -305,7 +305,7 @@ const rowTitle = (row: ReadinessRow) => (
 /**
  * One requirement that is not passing: its icon, title, the lines under it, and its button
  * at the right (under the text below 480px): the row's thread task (TaskButton), Approve on
- * GitHub, or for checks All N checks. A checks card lists its failing or running checks. A
+ * GitHub, or for checks All N checks. A checks card lists its failing and pending checks. A
  * review-request row routes by its review thread (reviewRouting), which then names the
  * line under the title (ReviewThreadLine).
  */
@@ -313,8 +313,9 @@ function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessR
   const Icon = icons[row.icon];
   const verb = taskVerb(row.task, d, viewer);
   const checks = row.id === "checks" && d.checks.length > 0;
-  const open = useChecksOpen(tabKey) && checks;
-  const listed = useMemo(() => (checks ? cardChecks(row, d.checks) : []), [checks, row, d.checks]);
+  const listed = useMemo(() => (checks ? cardChecks(d.checks) : []), [checks, d.checks]);
+  const expandable = checks && (listed.length < d.checks.length || d.checksTruncated);
+  const open = useChecksOpen(tabKey) && expandable;
   const task = row.task !== null && verb !== null;
   const review = row.task === "review-request" && verb !== null;
   const menu = useMemo(() => (row.task === null || verb === null ? null : review ? reviewMenu(routing.review) : taskMenu(row.task, verb, routing.tasks)), [row.task, verb, review, routing]);
@@ -345,7 +346,7 @@ function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessR
           )
         )}
       </div>
-      {(task || approve !== null || checks) && (
+      {(task || approve !== null || expandable) && (
         <div className={cn("ml-auto flex shrink-0 flex-wrap items-center gap-1.5", checks ? "self-start" : "self-center", wraps && "@max-[480px]:ml-6 @max-[480px]:basis-[calc(100%-24px)]")}>
           {approve !== null && (
             <Button variant="outline" size="xs" data-testid="pr-approve-workflow" onClick={() => void openUrl(approve)}>
@@ -354,7 +355,7 @@ function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessR
             </Button>
           )}
           {task && row.task && verb && menu && <TaskButton kind={row.task} verb={verb} prRef={prRef} menu={menu} />}
-          {checks && <ChecksToggle tabKey={tabKey} open={open} label={`All ${String(d.checks.length)} checks`} back={row.tone === "failure" ? "Failing only" : "Running only"} />}
+          {expandable && <ChecksToggle tabKey={tabKey} open={open} label={`All ${String(d.checks.length)} checks`} back={row.tone === "failure" ? "Show less" : "Running only"} />}
         </div>
       )}
     </div>

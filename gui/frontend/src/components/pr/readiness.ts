@@ -57,7 +57,7 @@ export interface ReadinessRow {
   tone: ReadyTone;
   icon: ReadyIcon;
   title: string;
-  /** Muted text after the title ("· 2 running · 2 passed"); "" for none. */
+  /** Muted text after the title ("· 2 pending · 2 passed"); "" for none. */
   meta: string;
   lines: SubLine[];
   action: RowAction | null;
@@ -120,10 +120,12 @@ export function statusTone(t: ReadyTone): StatusTone {
   }
 }
 
-/** The checks a failing or running checks card lists while folded: those in its own state (runs awaiting approval have their own card). */
-export function cardChecks(row: Pick<ReadinessRow, "tone">, checks: readonly CheckView[]): CheckView[] {
-  const want = row.tone === "failure" ? "failure" : "pending";
-  return checks.filter((c) => checkTone(c) === want && !awaitingApproval(c));
+/** Keep the daemon's order (failures first, then pending). Runs awaiting approval have their own card. */
+export function cardChecks(checks: readonly CheckView[]): CheckView[] {
+  return checks.filter((c) => {
+    const tone = checkTone(c);
+    return (tone === "failure" || tone === "pending") && !awaitingApproval(c);
+  });
 }
 
 /**
@@ -224,7 +226,8 @@ function checksRow(d: PullRequestDetailView, checks: CheckView[], open: boolean)
     blocking: blocking && open,
     expandable: d.checks.length > 0,
   });
-  const running = n.running > 0 ? `${String(n.running)} running` : "";
+  // A failing card's pending count includes queued checks as well as those already running.
+  const running = n.running > 0 ? `${String(n.running)} ${n.failed > 0 || n.failing ? "pending" : "running"}` : "";
   const passed = n.passed > 0 ? `${String(n.passed)} passed` : "";
   const skipped = n.skipped > 0 ? `${String(n.skipped)} skipped` : "";
   if (d.checksTruncated) return truncatedChecksRow(d, checks, n, row, [running, passed, skipped]);
@@ -242,7 +245,7 @@ function checksRow(d: PullRequestDetailView, checks: CheckView[], open: boolean)
 }
 
 /**
- * The checks row when not every check was fetched: "120+ checks · 50 failing · 3 running".
+ * The checks row when not every check was fetched: "120+ checks · 50 failing · 3 pending".
  * "All N passed" only when the rollup (which sees every check) says success.
  */
 function truncatedChecksRow(
