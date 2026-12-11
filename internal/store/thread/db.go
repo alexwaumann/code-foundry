@@ -181,8 +181,9 @@ func loadThreads(ctx context.Context, db *sql.DB) ([]Thread, error) {
 			return nil, fmt.Errorf("thread: load: %w", err)
 		}
 		s.CreatedAt, s.LastActivityAt, s.State = fromMillis(created), fromMillis(active), State(state)
-		if s.PermissionMode = PermissionMode(perm); !s.PermissionMode.valid() {
-			s.PermissionMode = PermissionDefault
+		// A row without a mode (an older thread, or one a plugin started without one) is auto.
+		if s.PermissionMode = PermissionMode(perm).orAuto(); !s.PermissionMode.valid() {
+			s.PermissionMode = PermissionAuto
 		}
 		if s.Status = Status(status); !s.Status.valid() {
 			s.Status, s.StatusReason = StatusUnknown, ""

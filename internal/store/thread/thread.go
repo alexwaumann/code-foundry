@@ -67,7 +67,9 @@ type PermissionMode int
 
 // Permission modes.
 const (
-	// PermissionDefault passes no flag: Claude's own default (manual).
+	// PermissionDefault is no mode named. A thread never keeps it: one created without a
+	// mode, and a stored row without one, is PermissionAuto (orAuto), so every thread
+	// has a mode the composer can name.
 	PermissionDefault PermissionMode = iota
 	// PermissionSupervised: --permission-mode manual, edits and commands are confirmed;
 	// reads, searches and read-only commands run unconfirmed (Claude's own rules).
@@ -90,6 +92,14 @@ func (p PermissionMode) Flag() string {
 	default:
 		return ""
 	}
+}
+
+// orAuto is the mode itself, or PermissionAuto for none: threads start as auto.
+func (p PermissionMode) orAuto() PermissionMode {
+	if p == PermissionDefault {
+		return PermissionAuto
+	}
+	return p
 }
 
 func (p PermissionMode) valid() bool { return p >= PermissionDefault && p <= PermissionAuto }

@@ -319,7 +319,7 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 		!slices.Equal(spec.AddDirs, []string{skills}) || spec.Title != "Assistant" {
 		t.Errorf("created %s: %+v", owned.owners["s-p1"], spec)
 	}
-	// The permission mode passes through trimmed; none is Claude's default.
+	// The permission mode passes through trimmed; none stays empty (the daemon reads it as auto).
 	if spec.PermissionMode != "" {
 		t.Errorf("default permission mode = %q", spec.PermissionMode)
 	}

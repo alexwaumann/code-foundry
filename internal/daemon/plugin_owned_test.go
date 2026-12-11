@@ -63,7 +63,7 @@ func TestPluginTerminals(t *testing.T) {
 
 // A plugin thread's options: the user's defaults fill an empty model and effort, a
 // retired model reads as its replacement, the
-// permission mode maps to the thread store's (none is Claude's default), an unknown one
+// permission mode maps to the thread store's (none stays none: the store starts it as auto), an unknown one
 // is an invalid argument, and a project picks the worktree over the cwd.
 func TestPluginCreateOptions(t *testing.T) {
 	defaults := settings.Threads{DefaultModel: "claude-sonnet-5-5[1m]", DefaultEffort: "medium"}
