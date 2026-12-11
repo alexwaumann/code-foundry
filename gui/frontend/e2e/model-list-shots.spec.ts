@@ -5,7 +5,7 @@ import { composeProject, mockPost, openApp, resetMock } from "./fixtures";
  * The model registry and the reasoning levels where a user picks them: screenshots only. The
  * lists, their order, labels and the defaults are tested in Go (internal/model,
  * internal/store/settings) and vitest (src/lib/models.test.ts, src/lib/compose.test.ts).
- * SHOTS=<dir> saves the composer's open model list, Settings › General's open Model and
+ * SHOTS=<dir> saves the composer's open model pill, Settings › General's open Model and
  * Reasoning dropdowns and Settings › Ember's models section with its Worker reasoning
  * dropdown open, in both schemes (WebKit, 1280x800 at 2x).
  */
@@ -28,8 +28,8 @@ for (const scheme of ["dark", "light"] as const) {
     test("the composer's model list", async ({ page }) => {
       await openApp(page);
       await composeProject(page);
-      await page.getByTestId("composer-model").click();
-      await expect(page.getByTestId("composer-model-list")).toBeVisible();
+      await page.getByTestId("composer-controls").click();
+      await expect(page.getByTestId("composer-controls-popover")).toBeVisible();
       await shot(page, "composer-models");
     });
 

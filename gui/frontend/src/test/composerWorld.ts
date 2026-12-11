@@ -80,6 +80,23 @@ export async function openPicker(testId: string): Promise<HTMLElement> {
   return await screen.findByTestId(`${testId}-list`);
 }
 
+/**
+ * In the model pill `testId` (ModelControls): opens it, picks the stop labelled `label` on
+ * the track `track` ("model", "effort" or "permission"), and closes it with Enter.
+ */
+export async function pickStop(testId: string, track: "model" | "effort" | "permission", label: string): Promise<void> {
+  act(() => {
+    fireEvent.click(screen.getByTestId(testId));
+  });
+  const popover = await screen.findByTestId(`${testId}-popover`);
+  act(() => {
+    fireEvent.click(within(within(popover).getByTestId(`${testId}-${track}`)).getByRole("radio", { name: label }));
+  });
+  act(() => {
+    fireEvent.keyDown(popover, { key: "Enter" });
+  });
+}
+
 /** A picker list's option texts (Radix and cmdk render them as role option). */
 export function optionTexts(list: HTMLElement): string[] {
   return within(list)

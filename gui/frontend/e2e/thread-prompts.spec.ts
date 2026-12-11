@@ -51,9 +51,9 @@ test("keyboard: the editor keeps its digits, Tab walks the card, Shift+Tab reach
   await expect(page.getByTestId("composer-prompt")).toHaveAttribute("data-value", "1. run the tests");
   expect(await responds()).toEqual([]);
 
-  // WebKit skips buttons on Tab: the card's own cycle reaches the pickers, and Shift+Tab comes back.
+  // WebKit skips buttons on Tab: the card's own cycle reaches attach, and Shift+Tab comes back.
   await page.keyboard.press("Tab");
-  await expect(composer(page).getByTestId("thread-model")).toBeFocused();
+  await expect(composer(page).getByTestId("thread-attach")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect.poll(() => editorFocused(page)).toBe(true);
   for (let i = 0; i < "1. run the tests".length; i++) await page.keyboard.press("Backspace");

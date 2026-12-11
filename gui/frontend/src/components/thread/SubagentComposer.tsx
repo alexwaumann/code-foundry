@@ -1,7 +1,7 @@
-import { ArrowLeft, Gauge, type LucideIcon } from "lucide-react";
-import type { ComponentType, ReactNode, SVGProps } from "react";
+import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
 import type { AgentRunView } from "@/api/agents";
-import { ClaudeMarkBrand } from "@/components/icons/ClaudeMark";
+import { ModelFace } from "@/components/compose/ModelControls";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Tip } from "@/components/ui/tooltip";
@@ -22,11 +22,10 @@ function subagentComposerText(status: AgentRunView["status"], parent: string): s
   }
 }
 
-/** A composer picker's face with nothing behind it: no chevron, and not a control. */
-function Chip({ icon: Icon, children, testId }: { icon?: LucideIcon | ComponentType<SVGProps<SVGSVGElement>>; children: ReactNode; testId: string }) {
+/** A composer chip with nothing behind it: no chevron, and not a control. */
+function Chip({ children, testId }: { children: ReactNode; testId: string }) {
   return (
-    <span className="flex h-6 max-w-64 min-w-0 items-center gap-1 px-2 text-body-sm font-medium text-cf-text-muted has-[>svg]:px-1.5" data-testid={testId}>
-      {Icon && <Icon className="size-3 shrink-0" aria-hidden />}
+    <span className="flex h-6 max-w-64 min-w-0 items-center px-2 text-body-sm font-medium text-cf-text-muted" data-testid={testId}>
       <span className="truncate">{children}</span>
     </span>
   );
@@ -35,7 +34,7 @@ function Chip({ icon: Icon, children, testId }: { icon?: LucideIcon | ComponentT
 /**
  * Where a thread's composer sits, in its card and at its size, so nothing moves between a
  * thread and its subagent; but no editor. Why this run takes no message, what it ran as
- * (static chips), and the way back up in the send button's place. Nothing here is a
+ * (the agent type, and the model pill's face without the control), and the way back up in the send button's place. Nothing here is a
  * prompt: no draft, no drop target, no dictation or history target, no tags.
  */
 export function SubagentComposer({ status, parent, model, effort, agentType }: { status: AgentRunView["status"]; parent: string; model: string; effort: string; agentType: string }) {
@@ -46,18 +45,14 @@ export function SubagentComposer({ status, parent, model, effort, agentType }: {
       <p className="col-span-2 min-h-16 min-w-0 px-4 pt-3.5 pb-1 text-body break-words text-cf-text-muted" data-testid="subagent-composer-text">
         {subagentComposerText(status, parent)}
       </p>
-      <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-0.5 px-2 pb-2">
-        {model && (
-          <Chip icon={ClaudeMarkBrand} testId="subagent-model">
-            {model}
-          </Chip>
-        )}
-        {effort && (
-          <Chip icon={Gauge} testId="subagent-effort">
-            {choiceLabel(EFFORT_CHOICES, effort)}
-          </Chip>
-        )}
+      <div className="col-start-1 flex min-w-0 items-center gap-0.5 px-2 pb-2">
         {agentType && <Chip testId="subagent-type">{agentType}</Chip>}
+        {/* What it ran as, where a thread's composer has its model pill: the same face, not a control. */}
+        {(model || effort) && (
+          <span className="ml-auto flex h-6 min-w-0 items-center gap-1 px-1.5 text-body-sm font-medium text-cf-text-muted [&_svg]:size-3" data-testid="subagent-model">
+            <ModelFace model={model} effort={effort ? choiceLabel(EFFORT_CHOICES, effort) : ""} />
+          </span>
+        )}
       </div>
       <div className="col-start-2 flex items-end pr-2 pb-2">
         <Button type="button" variant="outline" size="sm" className="max-w-64" data-testid="subagent-composer-back" onClick={() => goUpFromSubagent()}>

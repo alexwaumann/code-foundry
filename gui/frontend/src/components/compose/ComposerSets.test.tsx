@@ -9,7 +9,7 @@ import { answerConfirm, useConfirmStore } from "@/stores/confirm";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
 import { useWorkspacesStore } from "@/stores/workspaces";
-import { composeIn, openPicker, optionTexts, pickOption, promptValue, seedComposer, send, settle } from "@/test/composerWorld";
+import { composeIn, openPicker, optionTexts, pickOption, pickStop, promptValue, seedComposer, send, settle } from "@/test/composerWorld";
 import { SelectedComposer } from "@/test/SelectedComposer";
 import { invocationsOf, lastInvocation } from "@/test/daemonFakes";
 import { HOME_KEY } from "@/lib/compose";
@@ -261,7 +261,7 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     expect(trigger.getAttribute("aria-label")).toBe("Change projects: code-foundry");
     expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
     type("repo-cf", "Port the login form");
-    await pickOption(await openPicker("composer-model"), "Haiku 5.5");
+    await pickStop("composer-controls", "model", "Haiku 5.5");
 
     let list = await openSwitcher();
     expect(screen.getByPlaceholderText("Switch to a workspace or project…")).not.toBeNull();
@@ -278,7 +278,7 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     expect(screen.queryByTestId("composer-project-list")).toBeNull();
     expect(place()).toBe("ghostty-playground");
     expect(promptValue()).toBe("Port the login form");
-    expect(screen.getByTestId("composer-model").textContent).toBe("Haiku 5.5");
+    expect(screen.getByTestId("composer-controls").getAttribute("aria-label")).toMatch(/^Model: Haiku 5\.5,/);
     expect(chips()).toHaveLength(0);
     expect(screen.getByTestId("composer-worktree").textContent).toBe("Fresh copy");
 

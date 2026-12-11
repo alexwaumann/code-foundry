@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { ArrowUp, FolderGit2, Gauge, GitBranch, GitCommitHorizontal, Loader2, Paperclip, ShieldCheck, TriangleAlert, X } from "lucide-react";
+import { ArrowUp, FolderGit2, GitBranch, GitCommitHorizontal, Loader2, Paperclip, TriangleAlert, X } from "lucide-react";
 import { AttachmentPreview } from "./AttachmentPreview";
 import { ImageTile, PdfTile } from "./attachmentFaces";
 import { attachLabel, useHostFiles } from "./useHostFiles";
 import { BranchIndicator } from "./BranchIndicator";
 import { CollisionBanner, CollisionTip } from "./CollisionBanner";
-import { ClaudeMarkBrand } from "@/components/icons/ClaudeMark";
 import { ComposerPicker } from "./ComposerPicker";
+import { ModelControls } from "./ModelControls";
 import { placementCheckouts, usePlacement, usePlacementPickers, usePrimaryPicker, useProjectNames } from "./placement";
 import { CompletionCard } from "./CompletionCard";
 import { cycleStops } from "./cycleStops";
@@ -32,17 +32,14 @@ import { Tip } from "@/components/ui/tooltip";
 import { DragBand } from "@/components/window/DragBand";
 import { hintLine, mainCheckout, threadCheckouts, type HintProject } from "@/lib/collisionHints";
 import {
-  choiceLabel,
   DEFAULT_EFFORT,
   DEFAULT_MODEL,
   draftKey as keyOf,
   EFFORT_CHOICES,
   previewLabel,
-  PERMISSION_CHOICES,
   pickDefault,
   PROJECT_FOLDER,
   PROJECT_FOLDERS,
-  type ComposePermission,
   type ComposeTarget,
   type WorktreeChoice,
 } from "@/lib/compose";
@@ -248,7 +245,8 @@ export const SEND_DISABLED = "disabled:bg-cf-surface-sunken disabled:text-cf-tex
 
 /**
  * The project chips (MemberChips) and the collision hints above the card. The card:
- * attachments, the prompt, the model/effort/permission pickers, attach and send; below it
+ * attachments, the prompt, attach on the left, the model/reasoning/permission pill
+ * (ModelControls) on the right before send; below it
  * the Work in picker (where the thread runs) with Branch from for a new branch, or the
  * chosen worktree's branch (read-only, not a Tab stop), on the left; the Run in picker for
  * a set (its primary: a project, or the workspace's folder) on the right, so it stays put
@@ -282,8 +280,6 @@ function ComposerCard({
 }) {
   const draftKey = keyOf(target);
   const defaults = useDefaults();
-  const modelChoices = useModelChoices();
-  const modelGroups = useMemo(() => [{ options: modelChoices }], [modelChoices]);
   const text = useDraft(draftKey, "text");
   const hasAttachments = useDraft(draftKey, "attachments").length > 0;
   const model = useDraft(draftKey, "model") ?? defaults.model;
@@ -589,67 +585,45 @@ function ComposerCard({
           </TagMultiProjectContext.Provider>
         </div>
         <PromptHistoryCard picker={picker.card} above />
-        <div className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-0.5 px-2 pb-2">
-          <ComposerPicker
-            label="Model"
-            icon={ClaudeMarkBrand}
-            text={choiceLabel(modelChoices, model)}
-            value={model}
-            groups={modelGroups}
-            onChange={(v) => {
-              updateDraft(draftKey, { model: v });
-            }}
-            disabled={busy}
-            contentClassName="w-44"
-            data-testid="composer-model"
-          />
-          <ComposerPicker
-            label="Effort"
-            icon={Gauge}
-            text={choiceLabel(EFFORT_CHOICES, effort)}
-            value={effort}
-            groups={[{ options: EFFORT_CHOICES }]}
-            onChange={(v) => {
-              updateDraft(draftKey, { effort: v });
-            }}
-            disabled={busy}
-            contentClassName="w-40"
-            data-testid="composer-effort"
-          />
-          <ComposerPicker
-            label="Permissions"
-            icon={ShieldCheck}
-            text={choiceLabel(PERMISSION_CHOICES, permission)}
-            value={permission}
-            groups={[{ options: PERMISSION_CHOICES.map((p) => ({ value: p.value, label: p.label, detail: p.hint })) }]}
-            onChange={(v) => {
-              updateDraft(draftKey, { permission: v as ComposePermission });
-            }}
-            disabled={busy}
-            contentClassName="w-60"
-            data-testid="composer-permission"
-          />
-          <div className="ml-auto flex items-center gap-0.5">
+        <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-0.5 px-2 pb-2">
+          {/* The span carries the tooltip while the button is disabled (no pointer events). */}
+          <Tip label={attachLabel(hostFiles.hosted)}>
+            <span className="flex shrink-0">
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={attachLabel(hostFiles.hosted)}
+                data-compose-stop
+                data-testid="composer-attach"
+                className="flex size-7 items-center justify-center rounded-md text-cf-text-muted outline-none hover:bg-cf-control-hover hover:text-cf-text focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:pointer-events-none disabled:opacity-50"
+                onClick={() => {
+                  if (hostFiles.hosted) hostFiles.pick();
+                  else fileRef.current?.click();
+                }}
+              >
+                <Paperclip className="size-4" />
+              </button>
+            </span>
+          </Tip>
+          <div className="ml-auto flex min-w-0 items-center gap-0.5">
             <DictationMic dictation={dictation} disabled={busy} stop />
-            {/* The span carries the tooltip while the button is disabled (no pointer events). */}
-            <Tip label={attachLabel(hostFiles.hosted)}>
-              <span className="flex">
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-label={attachLabel(hostFiles.hosted)}
-                  data-compose-stop
-                  data-testid="composer-attach"
-                  className="flex size-7 items-center justify-center rounded-md text-cf-text-muted outline-none hover:bg-cf-control-hover hover:text-cf-text focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:pointer-events-none disabled:opacity-50"
-                  onClick={() => {
-                    if (hostFiles.hosted) hostFiles.pick();
-                    else fileRef.current?.click();
-                  }}
-                >
-                  <Paperclip className="size-4" />
-                </button>
-              </span>
-            </Tip>
+            <ModelControls
+              model={model}
+              effort={effort}
+              permission={permission}
+              onModel={(v) => {
+                updateDraft(draftKey, { model: v });
+              }}
+              onEffort={(v) => {
+                updateDraft(draftKey, { effort: v });
+              }}
+              onPermission={(v) => {
+                updateDraft(draftKey, { permission: v });
+              }}
+              disabled={busy}
+              focusAfter={refocus}
+              data-testid="composer-controls"
+            />
           </div>
           <input
             ref={fileRef}

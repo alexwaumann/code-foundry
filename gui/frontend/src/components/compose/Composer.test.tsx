@@ -50,8 +50,7 @@ describe("Composer without a project", () => {
     expect(screen.queryByTestId("composer-worktree")).toBeNull();
     expect(screen.queryByTestId("composer-base")).toBeNull();
     expect(screen.queryByTestId("composer-members")).toBeNull();
-    expect(screen.getByTestId("composer-model")).not.toBeNull();
-    expect(screen.getByTestId("composer-permission").textContent).toContain("Auto");
+    expect(screen.getByTestId("composer-controls").getAttribute("aria-label")).toContain("Permission mode: Auto");
   });
 
   it("a project's composer still has them", () => {

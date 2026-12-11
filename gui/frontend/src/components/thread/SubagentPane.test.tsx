@@ -116,6 +116,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const tid = (id: string) => screen.getByTestId(id);
+/** A part of the subagent composer's model face (ModelFace). */
+const slot = (name: string) => tid("subagent-model").querySelector(`[data-slot="${name}"]`);
 
 function show(runId = "a1") {
   act(() => {
@@ -159,8 +161,10 @@ describe("SubagentPane", () => {
 
   it("the composer's chips are facts: the run's model, its effort, its type, no controls", () => {
     show();
-    expect(tid("subagent-model").textContent).toBe("Opus");
-    expect(tid("subagent-effort").textContent).toBe("High");
+    expect(slot("face-model")?.textContent).toBe("Opus");
+    expect(slot("face-effort")?.textContent).toBe("High");
+    // The model pill's face without its permission mode or chevron.
+    expect(slot("face-permission")).toBeNull();
     expect(tid("subagent-type").textContent).toBe("general-purpose");
     expect([...tid("subagent-composer").querySelectorAll("button, input, [contenteditable]")].map((b) => b.getAttribute("data-testid"))).toEqual(["subagent-composer-back"]);
   });
@@ -169,7 +173,7 @@ describe("SubagentPane", () => {
     setLog([run("a1", { model: "", effort: "", agentType: "" }), NESTED], ITEMS);
     show();
     expect(tid("subagent-model").textContent).toBe("Opus 4.8");
-    expect(screen.queryByTestId("subagent-effort")).toBeNull();
+    expect(slot("face-effort")).toBeNull();
     expect(screen.queryByTestId("subagent-type")).toBeNull();
   });
 
