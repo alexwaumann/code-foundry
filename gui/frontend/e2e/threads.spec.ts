@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { BACKGROUND, CF, emit, expectAttention, invocations, mockPost, openApp, openProjectPage, openStreams, resetMock, row } from "./fixtures";
+import { BACKGROUND, CF, emit, expectAttention, invocations, invoked, mockPost, openApp, openProjectPage, openStreams, resetMock, row } from "./fixtures";
 import { paletteRun } from "./shell";
 import { openRowThread } from "./shell-threads";
 
@@ -113,10 +113,9 @@ test("new thread: a checkout's New thread here on its project page opens the com
   await expect(page.getByTestId("composer-input")).toBeFocused();
   await page.keyboard.type("Fix the resize race");
   await page.keyboard.press("Enter");
-  await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("thread.new");
-  const last = (await invocations()).at(-1);
+  const last = await invoked("thread.new");
   // compose: the window shell's composer tab, which becomes the thread's tab.
-  expect(last?.args).toEqual({ ...BACKGROUND, project: "repo-cf", worktree: FIX_RESIZE, model: "claude-sonnet-5-5[1m]", effort: "medium", permission: "auto", prompt: "Fix the resize race", compose: expect.any(String) as unknown as string });
+  expect(last.args).toEqual({ ...BACKGROUND, project: "repo-cf", worktree: FIX_RESIZE, model: "claude-sonnet-5-5[1m]", effort: "medium", permission: "auto", prompt: "Fix the resize race", compose: expect.any(String) as unknown as string });
   // The thread is the newest row, in that worktree, selected and shown.
   const created = page.locator('[data-row-kind="thread"][aria-selected="true"]');
   await expect(created).toBeVisible();
@@ -133,12 +132,24 @@ test("new thread: a checkout's New thread here on its project page opens the com
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", (key ?? "").slice(2));
 });
 
+/** An opened thread that was at rest moves to the top of its section a moment after it is selected: waits for the move. */
+async function openedRowSettled(page: Page, key: string): Promise<void> {
+  const section = (await row(page, key).getAttribute("data-section")) ?? "";
+  const first = () =>
+    page
+      .getByTestId("thread-list")
+      .locator(`[data-row-kind="thread"][data-section="${section}"]`)
+      .evaluateAll((els) => els[0]?.getAttribute("data-row-key"));
+  await expect.poll(first).toBe(key);
+}
+
 test("rename inline: double-click commits via thread.rename, cmd+r from the prompt, Escape cancels", async ({ page }) => {
   await openApp(page);
   // Open it first: opening can move the row within its band, which would leave a
   // double click's second press on another row.
   await row(page, "s:s-3").click();
   await expect(row(page, "s:s-3")).toHaveAttribute("aria-selected", "true");
+  await openedRowSettled(page, "s:s-3");
   await row(page, "s:s-3").dblclick();
   const input = page.getByTestId("rename-input");
   await expect(input).toBeFocused();
@@ -150,6 +161,8 @@ test("rename inline: double-click commits via thread.rename, cmd+r from the prom
   expect(last?.context?.activeThreadId).toBe("s-3");
 
   await row(page, "s:s-1").click();
+  // s-1's prompt, not s-3's, which had the keyboard back after its rename and is on screen until the pane switches.
+  await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-1");
   await expect(page.getByTestId("thread-composer").getByTestId("composer-input")).toBeFocused();
   const before = (await invocations()).length;
   await page.keyboard.press("Meta+r");

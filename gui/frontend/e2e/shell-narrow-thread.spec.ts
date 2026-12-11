@@ -31,13 +31,13 @@ async function still(page: Page): Promise<void> {
   );
 }
 
-async function narrow(page: Page): Promise<void> {
+async function narrow(page: Page, height = 360): Promise<void> {
   await seed();
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto(`${appPath}&shell=1`);
   await expect(page.getByTestId("shell-grid")).toBeVisible();
   // A 1100x720 window at 200% zoom: 550x360 CSS px.
-  await page.setViewportSize({ width: 550, height: 360 });
+  await page.setViewportSize({ width: 550, height });
   // s-ny-badge asks for a permission: in a pane this short it is one line on the composer.
   await expect(page.getByTestId("thread-pane").getByRole("textbox", { name: "Prompt" })).toBeVisible();
   await still(page);
@@ -50,8 +50,10 @@ test.beforeEach(async () => {
   await mockPost("needs-you");
 });
 
-test("at 200% in a 1100x720 window the composer never covers the thread pane's header", async ({ page }) => {
-  await narrow(page);
+test("at 200% in a 1100x640 window the composer never covers the thread pane's header", async ({ page }) => {
+  // 40px shorter than the other tests' window: with one pill in its footer the composer
+  // is no longer taller than the conversation's box at 360.
+  await narrow(page, 320);
   const pane = page.getByTestId("thread-pane");
   // The dock is taller than the conversation's box: what this is about.
   const dock = await pane.locator(".dock").boundingBox();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { BACKGROUND, composeProject, expectTooltip, freshCopyByDefault, invocations, mockPost, mockUrl, openApp, resetMock, row, testPdf, threadsOpenAsTabs } from "./fixtures";
+import { BACKGROUND, composeProject, expectTooltip, freshCopyByDefault, invocations, invoked, mockPost, mockUrl, openApp, resetMock, row, testPdf, threadsOpenAsTabs } from "./fixtures";
 
 /** A 1x1 transparent PNG. */
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
@@ -307,12 +307,11 @@ test("image chips: inserted at the caret, one unit for arrows and Backspace, × 
   await page.keyboard.type("please");
   await expect(chips).toHaveCount(1);
   await page.keyboard.press("Enter");
-  await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("thread.new");
+  const { args } = await invoked("thread.new");
   // Each pasted image was staged as it was pasted (image.png too, before it was removed).
   const up = (await staged()).find((a) => a.name === "logo.png");
-  const args = (await invocations()).at(-1)?.args;
-  expect(args?.prompt).toBe(`Compare with the header and [Image: logo.png; ref=${up?.path ?? ""}] please`);
-  expect(args?.attachments).toBe(up?.path);
+  expect(args.prompt).toBe(`Compare with the header and [Image: logo.png; ref=${up?.path ?? ""}] please`);
+  expect(args.attachments).toBe(up?.path);
 });
 
 // A local-only repository's Branch from (local branches, the rule, the base sent): unit-tested in
@@ -417,7 +416,7 @@ test("attachment preview: from an inline chip by click or Space; Enter next to a
   // Enter with the caret right after the chip sends the thread.
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("thread.new");
+  await invoked("thread.new");
   await expect(preview).toHaveCount(0);
 });
 
@@ -508,7 +507,7 @@ test("PDFs: picked and pasted, a first-page tile and a chip with pages, previewe
   await page.keyboard.press("Escape");
   await expect(preview).toHaveCount(0);
   await page.getByTestId("composer-input").press("Enter");
-  await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("thread.new");
+  await invoked("thread.new");
   // With pdf.js's page counts, which the daemon takes when it has no pdfinfo.
   expect((await staged()).map((a) => [a.name, a.pages])).toEqual([
     ["spec.pdf", 2],

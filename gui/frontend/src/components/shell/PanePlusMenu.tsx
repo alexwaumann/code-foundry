@@ -13,6 +13,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { MENU_FOCUS_MOVED } from "@/components/ui/menuItemLeave";
 import { Tip } from "@/components/ui/tooltip";
 import { formatChord } from "@/keys/chord";
 import { terminalName } from "@/lib/terminalName";
@@ -172,12 +173,23 @@ export function PanePlusMenu({ paneId, threadPane = false }: { paneId: string; t
   const [open, setOpen] = useState(false);
   // A pick that moves the keyboard (a tab, a composer) keeps it there when the menu closes.
   const picked = useRef(false);
+  const content = useRef<HTMLDivElement>(null);
   const pick = (a: LinkedAction) => {
     picked.current = !("say" in a);
+    // And the closing menu does not take it back when the layout moves under the pointer (ui/menuItemLeave.ts).
+    if (picked.current) content.current?.setAttribute(MENU_FOCUS_MOVED, "");
     void runLinked(a);
   };
   return (
-    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      modal={false}
+      open={open}
+      onOpenChange={(o) => {
+        // Reopened while it fades: the keyboard is the menu's again.
+        if (o) content.current?.removeAttribute(MENU_FOCUS_MOVED);
+        setOpen(o);
+      }}
+    >
       <Tip label={name}>
         <DropdownMenuTrigger asChild>
           <button
@@ -195,6 +207,7 @@ export function PanePlusMenu({ paneId, threadPane = false }: { paneId: string; t
         </DropdownMenuTrigger>
       </Tip>
       <DropdownMenuContent
+        ref={content}
         align="start"
         className="min-w-52"
         data-testid="pane-plus-menu"
