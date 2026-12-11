@@ -245,7 +245,7 @@ export const SEND_DISABLED = "disabled:bg-cf-surface-sunken disabled:text-cf-tex
 
 /**
  * The project chips (MemberChips) and the collision hints above the card. The card:
- * attachments, the prompt, attach on the left, the model/reasoning/permission pill
+ * attachments, the prompt, attach and the mic on the left, the model/reasoning/permission pill
  * (ModelControls) on the right before send; below it
  * the Work in picker (where the thread runs) with Branch from for a new branch, or the
  * chosen worktree's branch (read-only, not a Tab stop), on the left; the Run in picker for
@@ -605,8 +605,8 @@ function ComposerCard({
               </button>
             </span>
           </Tip>
+          <DictationMic dictation={dictation} disabled={busy} stop />
           <div className="ml-auto flex min-w-0 items-center gap-0.5">
-            <DictationMic dictation={dictation} disabled={busy} stop />
             <ModelControls
               model={model}
               effort={effort}

@@ -150,7 +150,7 @@ describe("the mic's availability and the session's end (dictation.spec.ts)", () 
     });
   };
 
-  it("no mic while dictation is off or has no model; once ready, left of the model pill; turned off, none again", async () => {
+  it("no mic while dictation is off or has no model; once ready, right of attach; turned off, none again", async () => {
     setEnabled(false);
     render(<ThreadComposer threadId="s-3" pending={[]} busy={false} />);
     await act(async () => {
@@ -162,7 +162,7 @@ describe("the mic's availability and the session's end (dictation.spec.ts)", () 
     await publish(dictationSnap({ model: { downloaded: false } }));
     expect(screen.queryByTestId("dictation-mic")).toBeNull();
     await publish(dictationSnap());
-    // On the right, left of the model pill: after attach and before the pill in the row.
+    // On the left, right of attach: next after it in the row, before the pill.
     expect(mic().compareDocumentPosition(screen.getByTestId("thread-attach")) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(mic().compareDocumentPosition(screen.getByTestId("thread-controls")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     setEnabled(false);

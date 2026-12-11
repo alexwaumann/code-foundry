@@ -60,7 +60,7 @@ test.describe("composer", () => {
   // engine's failure, the microphone-denied line and a session held elsewhere: unit-tested in
   // src/components/thread/ThreadComposerDictation.test.tsx; the PR review dialog's mic in
   // src/components/pr/ReviewDialog.test.tsx.
-  // No mic while off or without a model, its place before attach, and none once turned off: unit-tested in
+  // No mic while off or without a model, its place after attach, and none once turned off: unit-tested in
   // src/components/thread/ThreadComposerDictation.test.tsx.
 
   test("listening: the pill, Listening…, phrases land at the caret with a space and a fading tint", async ({ page }) => {
