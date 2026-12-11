@@ -140,7 +140,7 @@ func (m *Manager) startBuiltinProbe() {
 	b.mu.Unlock()
 	go func() {
 		defer m.wg.Done()
-		got, err := m.probeBuiltins(m.ctx)
+		got, safe, err := m.probeBuiltins(m.ctx)
 		b.mu.Lock()
 		if err == nil {
 			b.cur = got
@@ -154,26 +154,32 @@ func (m *Manager) startBuiltinProbe() {
 			m.log.Warn("read claude's built-in slash commands", "err", err)
 			return
 		}
-		m.log.Info("read claude's built-in slash commands", "version", got.Version, "commands", len(got.Commands))
+		// safe_mode false: Claude refused --safe-mode (a warning above says why) and was
+		// asked without it.
+		m.log.Info("read claude's built-in slash commands", "version", got.Version, "commands", len(got.Commands), "safe_mode", safe)
 	}()
 }
 
 // probeBuiltins asks a Claude started for it, in safe mode first and without when that
-// fails.
-func (m *Manager) probeBuiltins(ctx context.Context) (BuiltinCommands, error) {
+// fails (logged: which of the two answered is how one tells whether a machine's policy
+// allows the flag). safe is the mode that answered.
+func (m *Manager) probeBuiltins(ctx context.Context) (got BuiltinCommands, safe bool, err error) {
 	dir := m.opts.Home // where a thread without a project runs; the built-ins are the same anywhere
 	var errs []error
 	for _, safe := range []bool{true, false} {
 		got, err := m.probeBuiltinsOnce(ctx, dir, safe)
 		if err == nil {
-			return got, nil
+			return got, safe, nil
 		}
 		errs = append(errs, err)
 		if ctx.Err() != nil {
 			break
 		}
+		if safe {
+			m.log.Warn("claude did not answer in safe mode; reading its built-in slash commands without it", "err", err)
+		}
 	}
-	return BuiltinCommands{}, errors.Join(errs...)
+	return BuiltinCommands{}, false, errors.Join(errs...)
 }
 
 func (m *Manager) probeBuiltinsOnce(ctx context.Context, dir string, safe bool) (BuiltinCommands, error) {
