@@ -20,7 +20,7 @@ func TestOpenTurn(t *testing.T) {
 	note := func(id string) Item { return Item{ID: id, Kind: KindNote} }
 	page := func(id string) Item { return Item{ID: id, Kind: KindHTML, HTML: &HTMLPage{Path: "p.html"}} }
 	card := func(id string) Item { return Item{ID: id, Kind: KindTheme, Theme: &ThemeCard{}} }
-	cmdOut := func(id string) Item { return Item{ID: id, Kind: KindCommandOutput, Text: "Set effort to high"} }
+	cmdOut := func(id string) Item { return Item{ID: id, Kind: KindCommandOutput, Text: "Set reasoning to High"} }
 	tests := []struct {
 		name  string
 		items []Item

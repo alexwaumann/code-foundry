@@ -436,7 +436,7 @@ func TestBackgroundEndHoldsTheEffortRestartForClaudesTurn(t *testing.T) {
 			if got.BackgroundWork() {
 				t.Errorf("background work after the turn: %+v", got)
 			}
-			items := e.waitItems(s.ID, "the effort note", hasEffortNote("high"))
+			items := e.waitItems(s.ID, "the effort note", hasEffortNote("High"))
 			var ends []Item
 			for _, it := range items {
 				if it.Kind == KindTurnEnd {

@@ -1584,7 +1584,7 @@ export class World {
     this.addThread({ id: "s-1", projectId: "repo-cf", worktreePath: CF, name: "Refactor sidebar tree", model: "claude-opus-5-5[1m]", effort: "high", status: ThreadStatus.BUSY, statusReason: "working: Refactor sidebar tree", busyTool: S1_BUSY_TOOL, createdAt: ago(42), usage: sampleUsage() });
     this.addThread({ id: "s-2", projectId: "repo-gp", worktreePath: GP, name: "Port renderer", model: "claude-sonnet-5-5[1m]", effort: "", status: ThreadStatus.NEEDS_ATTENTION, statusReason: `permission: Bash ${SEEDS["s-2"]?.reply ?? ""}`, statusChangedAt: ago(3), createdAt: ago(40) });
     this.addThread({ id: "s-3", projectId: "repo-cf", worktreePath: `${CFW}/fix-resize`, name: "Fix resize race", model: "claude-opus-5-5[1m]", effort: "medium", state: ThreadState.DISCONNECTED, disconnectReason: "idle", createdAt: ago(300), lastActivityAt: ago(95), usage: pageUsage("s-3") });
-    this.addThread({ id: "s-4", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Investigate flaky e2e", model: "claude-4.5-haiku[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "crashed", exitCode: 139, createdAt: ago(200), lastActivityAt: ago(17), usage: pageUsage("s-4") });
+    this.addThread({ id: "s-4", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Investigate flaky e2e", model: "claude-haiku-5-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "crashed", exitCode: 139, createdAt: ago(200), lastActivityAt: ago(17), usage: pageUsage("s-4") });
     this.addThread({ id: "s-5", projectId: "repo-cf", worktreePath: `${CFW}/feat-sidebar`, name: "Write thread docs", model: "claude-opus-5-5[1m]", effort: "low", state: ThreadState.STARTING, settleIn: 8, createdAt: ago(0) });
     this.addThread({ id: "s-6", projectId: "repo-dot", worktreePath: `${HOME}/dotfiles`, name: "Tidy zshrc", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.CLOSING, settleIn: 8, createdAt: ago(61) });
     // Archived 90 min ago (the sidebar's Archived section, collapsed by default).
@@ -2132,7 +2132,7 @@ export class World {
     const path = r.worktrees.find((w) => w.isMain)?.path ?? r.path;
     const out: MockThread[] = [];
     for (let i = 1; i <= count; i++) {
-      const s = this.addThread({ id: `s-t-${String(this.nextId++)}`, projectId: r.id, worktreePath: path, name: `${prefix} ${String(i)}`, model: "claude-4.5-haiku[1m]", effort: "", status, createdAt: new Date() });
+      const s = this.addThread({ id: `s-t-${String(this.nextId++)}`, projectId: r.id, worktreePath: path, name: `${prefix} ${String(i)}`, model: "claude-haiku-5-5[1m]", effort: "", status, createdAt: new Date() });
       this.publishThread(s);
       out.push(s);
     }
@@ -2164,7 +2164,7 @@ export class World {
     for (const { min, ...k } of kinds) {
       out.push(k.id);
       if (this.threads.has(k.id)) continue;
-      const s = this.addThread({ projectId: "repo-cf", worktreePath: CF, model: "claude-4.5-haiku[1m]", effort: "medium", createdAt: ago(min + 5), lastActivityAt: ago(min), statusChangedAt: ago(min), ...k });
+      const s = this.addThread({ projectId: "repo-cf", worktreePath: CF, model: "claude-haiku-5-5[1m]", effort: "medium", createdAt: ago(min + 5), lastActivityAt: ago(min), statusChangedAt: ago(min), ...k });
       this.publishThread(s);
     }
     return out;
@@ -2604,7 +2604,7 @@ export class World {
     const PN = "Fix login redirect";
     const C = "s-l-child";
     const CN = "Add retry to login redirect";
-    // Models and efforts vary, for the thread info card's lineage rows (their hover cards); Haiku 4.5 at medium otherwise.
+    // Models and efforts vary, for the thread info card's lineage rows (their hover cards); Haiku 5.5 at medium otherwise.
     type Spec = Partial<MockThread> & Pick<MockThread, "id" | "name"> & { min: number };
     const specs: Spec[] = [
       { id: P, name: PN, model: "claude-opus-5-5[1m]", effort: "high", status: ThreadStatus.BUSY, statusReason: "working", min: 41, worktreePath: `${CFW}/feat-sidebar` },
@@ -2622,7 +2622,7 @@ export class World {
     for (const { min, ...o } of specs) {
       out.push(o.id);
       if (this.threads.has(o.id)) continue;
-      const s = this.addThread({ projectId: "repo-cf", worktreePath: CF, model: "claude-4.5-haiku[1m]", effort: "medium", createdAt: ago(min), lastActivityAt: ago(min - 1), statusChangedAt: ago(min - 1), held: true, ...o });
+      const s = this.addThread({ projectId: "repo-cf", worktreePath: CF, model: "claude-haiku-5-5[1m]", effort: "medium", createdAt: ago(min), lastActivityAt: ago(min - 1), statusChangedAt: ago(min - 1), held: true, ...o });
       if (s.id === P) {
         // The creator was woken when its child settled (thread.new --notify): a wake message.
         const payload = {
@@ -2718,7 +2718,7 @@ export class World {
       const path = r.git === false ? r.path : (r.worktrees.find((w) => w.branch === branch)?.path ?? this.addWorktree(r, branch, r.remotes.length > 0 ? `origin/${r.defaultBranch}` : r.defaultBranch).path);
       if (id === primary) cwd = path;
     }
-    const s = this.addThread({ id: `s-ws-${String(this.nextId++)}`, projectId: primary === "workspace" ? "" : primary, worktreePath: cwd, projectIds: [...ws.members], branch, createdWorktree: true, name, model: "claude-4.5-haiku[1m]", effort: "", workspaceId: ws.id, status, createdAt: new Date() });
+    const s = this.addThread({ id: `s-ws-${String(this.nextId++)}`, projectId: primary === "workspace" ? "" : primary, worktreePath: cwd, projectIds: [...ws.members], branch, createdWorktree: true, name, model: "claude-haiku-5-5[1m]", effort: "", workspaceId: ws.id, status, createdAt: new Date() });
     this.publishThread(s);
     return s;
   }
@@ -2740,7 +2740,7 @@ export class World {
       if (id === primary) cwd = path;
     }
     const ws = workspace ? this.workspaceRef(workspace) : undefined;
-    const s = this.addThread({ id: id || `s-mp-${String(this.nextId++)}`, projectId: primary, worktreePath: cwd, projectIds: ids, branch, createdWorktree: true, name, model: "claude-4.5-haiku[1m]", effort: "", workspaceId: ws?.id ?? "", createdBy, createdAt: new Date() });
+    const s = this.addThread({ id: id || `s-mp-${String(this.nextId++)}`, projectId: primary, worktreePath: cwd, projectIds: ids, branch, createdWorktree: true, name, model: "claude-haiku-5-5[1m]", effort: "", workspaceId: ws?.id ?? "", createdBy, createdAt: new Date() });
     this.publishThread(s);
     return s;
   }
@@ -5744,7 +5744,7 @@ export class World {
       projectId: primary,
       worktreePath: path,
       name: o.name,
-      model: "claude-4.5-haiku[1m]",
+      model: "claude-haiku-5-5[1m]",
       effort: "",
       workspaceId: ws?.id ?? "",
       projectIds: set,

@@ -494,7 +494,7 @@ function Menu() {
           Sonnet 5.5<span className="ml-auto pl-4 text-caption-sm tracking-widest">⌘2</span>
         </div>
         <div className={cn(MENU_ITEM, "pl-8")}>
-          Haiku 4.5<span className="ml-auto pl-4 text-caption-sm tracking-widest">⌘3</span>
+          Haiku 5.5<span className="ml-auto pl-4 text-caption-sm tracking-widest">⌘3</span>
         </div>
         <div className="-mx-1 my-1 h-px bg-cf-border" />
         <div className={cn(MENU_ITEM, "text-cf-error-text")}>

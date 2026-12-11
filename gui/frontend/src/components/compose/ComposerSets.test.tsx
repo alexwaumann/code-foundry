@@ -258,7 +258,7 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     expect(trigger.getAttribute("aria-label")).toBe("Change projects");
     expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
     type("repo-cf", "Port the login form");
-    await pickOption(await openPicker("composer-model"), "Haiku 4.5");
+    await pickOption(await openPicker("composer-model"), "Haiku 5.5");
 
     let list = await openSwitcher();
     expect(screen.getByPlaceholderText("Switch to a workspace or project…")).not.toBeNull();
@@ -275,7 +275,7 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     expect(screen.queryByTestId("composer-project-list")).toBeNull();
     expect(heading()).toBe("What should we build in ghostty-playground?");
     expect(promptValue()).toBe("Port the login form");
-    expect(screen.getByTestId("composer-model").textContent).toBe("Haiku 4.5");
+    expect(screen.getByTestId("composer-model").textContent).toBe("Haiku 5.5");
     expect(chips()).toHaveLength(0);
     expect(screen.getByTestId("composer-worktree").textContent).toBe("Fresh copy");
 
@@ -289,7 +289,7 @@ describe("the heading's set picker (composer-switch.spec.ts)", () => {
     expect(chips()).toHaveLength(0);
     await send();
     const args = lastInvocation("thread.new")?.args ?? {};
-    expect(args).toMatchObject({ project: "repo-gp", "new-worktree": "true", model: "claude-4.5-haiku[1m]", prompt: "Port the login form" });
+    expect(args).toMatchObject({ project: "repo-gp", "new-worktree": "true", model: "claude-haiku-5-5[1m]", prompt: "Port the login form" });
     expect(args.projects).toBeUndefined();
     // The draft was code-foundry's composer's: it is clear now.
     expect(getDraft("repo-cf").text).toBe("");

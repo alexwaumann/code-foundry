@@ -34,7 +34,7 @@ func TestThreadSetEffortStopped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "thread idle (s2) uses effort high from its next message"; res.Message != want {
+	if want := "thread idle (s2) uses reasoning high from its next message"; res.Message != want {
 		t.Errorf("message %q, want %q", res.Message, want)
 	}
 }
@@ -165,10 +165,15 @@ func TestThreadCommands(t *testing.T) {
 		},
 		{
 			name: "set effort", cmd: "thread.set-effort", args: map[string]string{"id": "s1", "effort": "high"},
-			wantMsg: "thread fix (s1) restarts with effort high", wantCalls: []string{"SetEffort s1 high"},
+			wantMsg: "thread fix (s1) restarts with reasoning high", wantCalls: []string{"SetEffort s1 high"},
 		},
 		{
 			name: "bad effort", cmd: "thread.set-effort", args: map[string]string{"id": "s1", "effort": "huge"},
+			wantErr: command.ErrInvalidArgs,
+		},
+		{
+			// Retired: a saved max reads as xhigh, but the arg refuses it like any unknown level.
+			name: "retired effort", cmd: "thread.set-effort", args: map[string]string{"id": "s1", "effort": "max"},
 			wantErr: command.ErrInvalidArgs,
 		},
 	}

@@ -97,7 +97,7 @@ func TestRefusedSlashCommand(t *testing.T) {
 	}{
 		{"clear", "/clear", nil, "clear", "Start a new thread instead of clearing this one."},
 		{"model with an argument", "/model opus", nil, "model", "Change the model with the composer's model selector (or `thread.set-model`), not /model."},
-		{"effort", "/effort high", nil, "effort", "Change the effort with the composer's effort selector (or `thread.set-effort`), not /effort."},
+		{"effort", "/effort high", nil, "effort", "Change the reasoning level with the composer's reasoning picker (or `thread.set-effort`), not /effort."},
 		{"fast", "/fast on", nil, "fast", "Pick the model with the composer's model selector (or `thread.set-model`), not /fast."},
 		{"mcp", "/mcp reconnect github", nil, "mcp", "Manage MCP servers in the MCP panel (or `thread.mcp`), not /mcp."},
 		{"rename", "/rename my thread", nil, "rename", "Rename the thread with Rename Thread (or `thread.rename`), not /rename."},

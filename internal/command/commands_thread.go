@@ -410,13 +410,13 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		Command{
 			Name:  "thread.set-effort",
 			Page:  PageDrives,
-			Title: "Set Thread Effort",
-			Description: "Change a thread's effort level. A running Claude restarts with it (resuming the " +
+			Title: "Set Thread Reasoning",
+			Description: "Change a thread's reasoning level. A running Claude restarts with it (resuming the " +
 				"conversation) once idle; a stopped one gets it at its next start.",
 			Category: "Thread",
 			Args: []ArgSpec{
 				idArg,
-				{Name: "effort", Type: Enum, Enum: ThreadEfforts, Required: true, Positional: true, Description: "low, medium, high, xhigh, or max"},
+				{Name: "effort", Type: Enum, Enum: ThreadEfforts, Required: true, Positional: true, Description: "low, medium, high, or xhigh"},
 			},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
@@ -425,12 +425,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					return Result{}, err
 				}
 				s := res.Msg.GetThread()
-				msg := "thread " + threadLabel(s) + " restarts with effort " + s.GetEffort()
+				msg := "thread " + threadLabel(s) + " restarts with reasoning " + s.GetEffort()
 				switch {
 				case s.GetEffortPending() && onTurn(s):
-					msg = "thread " + threadLabel(s) + " switches to effort " + s.GetEffort() + " after this turn"
+					msg = "thread " + threadLabel(s) + " switches to reasoning " + s.GetEffort() + " after this turn"
 				case notRunning(s):
-					msg = "thread " + threadLabel(s) + " uses effort " + s.GetEffort() + " from its next message"
+					msg = "thread " + threadLabel(s) + " uses reasoning " + s.GetEffort() + " from its next message"
 				}
 				return Result{Message: msg, JSON: s}, nil
 			},

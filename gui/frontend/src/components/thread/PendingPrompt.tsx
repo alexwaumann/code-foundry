@@ -134,9 +134,10 @@ function PermissionPrompt({ r, keysRef, refocus }: PromptProps) {
   const rawDescription = str(input, "description") || r.description;
   const description = path && (rawDescription === relPath(path, cwd) || path.endsWith(`/${rawDescription}`)) ? "" : rawDescription;
   const hint = modeHint(permissionMode, r.toolName);
-  // Why Claude asks, when it says (and says more than the mode hint).
+  // Why Claude asks, when it says (and says more than the mode hint, whatever its case: the
+  // app names the mode "Accept Edits", Claude's reasons may say "Accept edits").
   const reason = r.decisionReason || (r.blockedPath ? `Outside the working directories: ${relPath(r.blockedPath, cwd)}` : "");
-  const why = reason === hint ? "" : reason;
+  const why = reason.toLowerCase() === hint.toLowerCase() ? "" : reason;
   const [denying, setDenying] = useState(false);
   const [denyReason, setDenyReason] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);

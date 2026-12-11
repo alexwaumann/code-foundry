@@ -31,9 +31,9 @@ export function suggestionCount(json: string): number {
   }
 }
 
-const MODE_LABELS: Record<string, string> = { acceptEdits: "Accept edits", default: "Supervised", auto: "Auto", bypassPermissions: "Full access", dontAsk: "Don't ask" };
+const MODE_LABELS: Record<string, string> = { acceptEdits: "Accept Edits", default: "Supervised", auto: "Auto", bypassPermissions: "Full access", dontAsk: "Don't ask" };
 
-/** The permission mode a "setMode" suggestion switches the thread to ("Accept edits"), or "". */
+/** The permission mode a "setMode" suggestion switches the thread to ("Accept Edits"), or "". */
 export function suggestedMode(json: string): string {
   if (!json) return "";
   try {
@@ -162,7 +162,7 @@ export function promptKey(shape: PromptShape, k: PromptKey): PromptKeyAction | n
 const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 
 /**
- * Why the thread's permission mode asked, for the prompt's hint line: "Accept edits asks
+ * Why the thread's permission mode asked, for the prompt's hint line: "Accept Edits asks
  * before commands". "" for Claude's default mode (unknown rules).
  */
 export function modeHint(permissionMode: string, toolName: string): string {
@@ -170,7 +170,7 @@ export function modeHint(permissionMode: string, toolName: string): string {
     case "supervised":
       return "Supervised asks before edits and commands";
     case "accept-edits":
-      return EDIT_TOOLS.has(toolName) ? "Accept edits asks for files outside the project" : "Accept edits asks before commands";
+      return EDIT_TOOLS.has(toolName) ? "Accept Edits asks for files outside the project" : "Accept Edits asks before commands";
     case "auto":
       return "Auto asks when Claude's classifier is unsure";
     default:

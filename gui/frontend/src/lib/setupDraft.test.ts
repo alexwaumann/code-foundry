@@ -148,6 +148,19 @@ describe("what a draft's picks keep when it is put back", () => {
     expect(keptBranches(picks, lists)).toEqual(want);
   });
 
+  it.each([
+    ["an offered level stays", "xhigh", "xhigh"],
+    ["the retired max is xhigh", "max", "xhigh"],
+    ["a level never offered is not set", "huge", null],
+    ["none picked stays none", undefined, null],
+  ])("a stored effort: %s", (_n, effort, want) => {
+    expect(parsePicks({ effort }).effort).toBe(want);
+  });
+
+  it("a discarded setup saved at max comes back at xhigh", () => {
+    expect(parseSetupDraft(encodeSetupDraft({ ...draft, effort: "max" }))?.effort).toBe("xhigh");
+  });
+
   it("reads a picks object defensively: what makes no sense is not set", () => {
     expect(parsePicks({ model: 5, effort: "high", permission: "bypassPermissions", worktree: { kind: "elsewhere" }, base: ["x"], projects: ["a", 3], workspace: null, primary: "a" })).toEqual({
       model: null,

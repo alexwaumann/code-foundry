@@ -36,7 +36,7 @@ func TestThreadModelsRetiredMigration(t *testing.T) {
 		{"claude-sonnet-5[1m]", "claude-sonnet-5-5[1m]"},
 		{"claude-sonnet-4-6[1m]", "claude-sonnet-5-5[1m]"},
 		{"claude-opus-5-5[1m]", "claude-opus-5-5[1m]"},
-		{"claude-4.5-haiku[1m]", "claude-4.5-haiku[1m]"},
+		{"claude-haiku-5-5[1m]", "claude-haiku-5-5[1m]"},
 		{"", ""},
 		{"opus", "opus"},
 		{"claude-opus-4-8", "claude-opus-4-8"},

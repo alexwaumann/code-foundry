@@ -45,8 +45,9 @@ shown by a `thread` node. `Cwd` defaults to the plugin's data dir (with `Project
 project's main worktree; a `cwd` must be under home); `Env` and `AddDirs` follow the
 session environment's rules, but a bad one refuses the call, and they replace the
 plugin's own session environment for this thread; `Model` and `Effort` default to the
-user's settings (`Model` a model id, `Effort` `low` … `max`: the values `code-foundry help
-thread.new` lists for `--model` and `--effort`); `PermissionMode` is `supervised`,
+user's settings (`Model` a model id, `Effort` a reasoning level `low` … `xhigh`: the
+values `code-foundry help thread.new` lists for `--model` and `--effort`; a retired model,
+or the retired level `max`, is taken as its replacement); `PermissionMode` is `supervised`,
 `accept-edits` or `auto` (`--permission`'s values; default Claude's own, which asks);
 `Prompt` is an optional first message.
 An `AddDirs` entry (here or in `SetEnvironment`) is a directory Claude Code may read and

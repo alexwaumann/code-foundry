@@ -1180,7 +1180,7 @@ message SetThreadPermissionModeResponse {
 
 message SetThreadEffortRequest {
   string thread_id = 1;
-  // low, medium, high, xhigh or max.
+  // low, medium, high or xhigh (max, which the app retired, is refused).
   string effort = 2;
 }
 

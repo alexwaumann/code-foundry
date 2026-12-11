@@ -10,6 +10,12 @@ export const MODELS: readonly { value: string; label: string; contextWindow: num
 /** The retired models, each with its replacement (the model fields' enumReplaced). */
 export const RETIRED_MODELS: Readonly<Record<string, string>> = registry.retired;
 
+/** The effort levels offered, lowest first, with their labels (model.EffortValues, EffortLabel). */
+export const EFFORT_LEVELS: readonly { value: string; label: string }[] = registry.efforts;
+
+/** The retired effort levels, each with its replacement (model.RetiredEfforts). */
+export const RETIRED_EFFORTS: Readonly<Record<string, string>> = registry.retiredEfforts;
+
 /** model.Default, UtilityDefault, EmberDefault and EmberWorkersDefault. */
 export const MODEL_DEFAULTS = { thread: registry.default, utility: registry.utilityDefault, ember: registry.emberDefault, emberWorkers: registry.emberWorkersDefault } as const;
 

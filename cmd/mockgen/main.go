@@ -131,14 +131,23 @@ type SettingsRules struct {
 }
 
 // Models is internal/model's registry: the models in display order, the retired ones with
-// their replacements, and the defaults.
+// their replacements, and the defaults; and the effort levels offered, the retired ones
+// with theirs.
 type Models struct {
 	Models              []Model           `json:"models"`
 	Retired             map[string]string `json:"retired"`
+	Efforts             []Effort          `json:"efforts"`
+	RetiredEfforts      map[string]string `json:"retiredEfforts"`
 	Default             string            `json:"default"`
 	UtilityDefault      string            `json:"utilityDefault"`
 	EmberDefault        string            `json:"emberDefault"`
 	EmberWorkersDefault string            `json:"emberWorkersDefault"`
+}
+
+// Effort is one offered effort level and its label.
+type Effort struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
 }
 
 // Model is one entry of the registry.
@@ -152,6 +161,10 @@ func models() Models {
 	out := Models{
 		Retired: model.Retired(), Default: model.Default, UtilityDefault: model.UtilityDefault,
 		EmberDefault: model.EmberDefault, EmberWorkersDefault: model.EmberWorkersDefault,
+		RetiredEfforts: model.RetiredEfforts(),
+	}
+	for _, v := range model.EffortValues() {
+		out.Efforts = append(out.Efforts, Effort{Value: v, Label: model.EffortLabel(v)})
 	}
 	labels := model.Labels()
 	for i, v := range model.Values() {

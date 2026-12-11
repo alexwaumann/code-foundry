@@ -10,12 +10,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/model"
 )
 
 // Claude CLI facts, verified against `claude --help` of Claude Code 2.1.294:
 //
 //	--model <model>      alias ("fable", "opus", "sonnet"; "haiku" also works) or full name
-//	--effort <level>     low, medium, high, xhigh, max
+//	--effort <level>     low, medium, high, xhigh, max (the app offers all but max)
 //	--session-id <uuid>  use this session id (the transcript is <uuid>.jsonl)
 //	-r, --resume <id>    resume a conversation by session id
 //	--fork-session       with --resume: continue under a new session id
@@ -54,8 +56,10 @@ import (
 //	                          session starts. The fork's transcript keeps the records'
 //	                          uuids, so a fork of a fork can be cut too (forkcut.go).
 
-// Efforts are the valid --effort levels.
-var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
+// Efforts are the --effort levels a thread takes: the ones the app offers
+// (internal/model). Claude also takes max, which the app retired: a thread saved with it
+// was moved to its replacement (migration 0074).
+var Efforts = model.EffortValues()
 
 // modelPattern guards --model values (aliases or full names like
 // "claude-opus-5-5[1m]") so nothing that looks like a flag reaches argv.

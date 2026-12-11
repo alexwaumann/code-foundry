@@ -12,13 +12,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/model"
 )
 
-// Models and effort levels offered for new threads. Models come from the registry
-// (internal/model): pinned ids with the 1M suffix ("claude-opus-5-5[1m]"). From
-// `claude --help` (Claude Code 2.1.294): --effort takes low, medium, high, xhigh, max.
+// Models and effort (reasoning) levels offered for new threads, both from internal/model.
+// Models are pinned ids with the 1M suffix ("claude-opus-5-5[1m]"). A retired model or
+// level (a saved one reads as its replacement) is refused here like any unknown value.
 // The ThreadService API also accepts full model names outside the registry.
 var (
 	ThreadModels  = model.Values()
-	ThreadEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+	ThreadEfforts = model.EffortValues()
 )
 
 // threadModelHelp describes the model arg; the enum values list the registry.
@@ -164,7 +164,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				{Name: "like", Type: String, ID: ThreadID, Description: "Thread to copy projects, branch, mode and checkouts from"},
 				{Name: "new-branch", Type: Bool, Description: "With like, or in a thread: a new branch, new worktrees"},
 				{Name: "model", Type: Enum, Enum: ThreadModels, Description: threadModelHelp + " (default: settings threads.default_model)"},
-				{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "Effort level (default: settings threads.default_effort)"},
+				{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "Reasoning level (default: settings threads.default_effort)"},
 				{Name: "permission", Type: Enum, Enum: ThreadPermissions, Default: "auto",
 					Description: supervisedHelp + ", accept-edits (edits allowed) or auto"},
 				{Name: "new-worktree", Type: Bool, Description: "New worktrees on a new branch (named from the prompt by projects.branch_naming, e.g. feat/add-filter, else cf/<thread id>); =false: each project's own checkout"},

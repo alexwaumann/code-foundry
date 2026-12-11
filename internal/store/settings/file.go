@@ -88,7 +88,7 @@ func decode(data []byte) (map[string]string, error) {
 		flatten(raw, group, tbl)
 	}
 	renameMovedKeys(raw)
-	replaceRetiredModels(raw)
+	replaceRetired(raw)
 	dropRetiredKeys(raw)
 	dropRetiredChords(raw)
 	return raw, nil
@@ -134,21 +134,29 @@ func renameMovedKeys(raw map[string]string) {
 }
 
 // modelKeys are the settings that hold one model registry value; modelListKeys hold a
-// comma-separated list of them.
+// comma-separated list of them. effortKeys hold one of the offered effort levels
+// (command.ThreadEfforts); ember.effort offers only levels none of which was retired.
 var (
 	modelKeys     = []string{KeyDefaultModel, KeyUtilityModel, KeyEmberModel}
 	modelListKeys = []string{KeyEmberWorkerModels}
+	effortKeys    = []string{KeyDefaultEffort, KeyEmberWorkerEffort}
 )
 
-// replaceRetiredModels puts each retired model raw's model settings name in place of its
-// replacement (model.Current), so a file from before a model was retired reads without an
-// issue and the next save writes the replacement. In a list, a replacement already listed
-// is not listed again (two retired Opus models become one Opus 5.5). A value without a
-// retired model is left exactly as it is.
-func replaceRetiredModels(raw map[string]string) {
+// replaceRetired puts in place of each retired model raw's model settings name its
+// replacement (model.Current), and of each retired effort level its replacement
+// (model.CurrentEffort: max reads as xhigh), so a file from before one was retired reads
+// without an issue and the next save writes the replacement. In a list, a replacement
+// already listed is not listed again (two retired Opus models become one Opus 5.5). A
+// value without a retired one is left exactly as it is.
+func replaceRetired(raw map[string]string) {
 	for _, k := range modelKeys {
 		if v, ok := raw[k]; ok {
 			raw[k] = model.Current(v)
+		}
+	}
+	for _, k := range effortKeys {
+		if v, ok := raw[k]; ok {
+			raw[k] = model.CurrentEffort(v)
 		}
 	}
 	for _, k := range modelListKeys {

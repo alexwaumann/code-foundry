@@ -146,12 +146,12 @@ describe("the effort picker", () => {
       return { message: "", resultJson: "" };
     });
     const { rerender } = render(<ThreadComposer threadId="s-r1" pending={[]} busy />);
-    await pick("Max");
+    await pick("Extra High");
     await waitFor(() => {
-      expect(invocationsOf("thread.set-effort").map((i) => i.args)).toEqual([{ id: "s-r1", effort: "max" }]);
+      expect(invocationsOf("thread.set-effort").map((i) => i.args)).toEqual([{ id: "s-r1", effort: "xhigh" }]);
     });
-    expect(screen.getByTestId("thread-effort").textContent).toContain("Max");
-    expect(screen.getByTestId("thread-effort-pending").textContent).toBe("Effort changes to Max after this turn");
+    expect(screen.getByTestId("thread-effort").textContent).toContain("Extra High");
+    expect(screen.getByTestId("thread-effort-pending").textContent).toBe("Effort changes to Extra High after this turn");
     // The turn ends; the daemon restarts Claude with it.
     act(() => {
       put({ effortPending: false });

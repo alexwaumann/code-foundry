@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
+	"github.com/alexwaumann/code-foundry/internal/model"
 )
 
 // Effort changes of a thread. Claude has no live effort switch (no
@@ -263,7 +264,7 @@ func (r *runner) onRestarted() {
 		st.restartTimer.Stop()
 		st.restartTimer = nil
 	}
-	label := st.effort
+	label := model.EffortLabel(st.effort)
 	if label == "" {
 		label = "Claude's default"
 	}
@@ -272,7 +273,7 @@ func (r *runner) onRestarted() {
 		st.proj.w.add(Item{ID: st.proj.nextID("restart"), Kind: KindCommandOutput, Text: RestartNote})
 	}
 	if st.effort != st.restartFrom {
-		st.proj.w.add(Item{ID: st.proj.nextID("effort"), Kind: KindCommandOutput, Text: "Set effort to " + label})
+		st.proj.w.add(Item{ID: st.proj.nextID("effort"), Kind: KindCommandOutput, Text: "Set reasoning to " + label})
 	}
 	if st.dirsApplied {
 		st.dirsApplied = false

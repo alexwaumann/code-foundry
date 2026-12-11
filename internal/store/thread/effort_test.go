@@ -43,9 +43,9 @@ func turnOver(s Thread) bool {
 	return s.Status == StatusIdle || s.Status == StatusNeedsAttention && s.StatusReason == "finished"
 }
 
-func hasEffortNote(effort string) func([]Item) bool {
+func hasEffortNote(label string) func([]Item) bool {
 	return func(items []Item) bool {
-		return slices.ContainsFunc(items, func(it Item) bool { return it.Kind == KindCommandOutput && it.Text == "Set effort to "+effort })
+		return slices.ContainsFunc(items, func(it Item) bool { return it.Kind == KindCommandOutput && it.Text == "Set reasoning to "+label })
 	}
 }
 
@@ -77,7 +77,7 @@ func TestRenderedSetEffortIdleRestarts(t *testing.T) {
 		t.Errorf("restart argv %q", argv)
 	}
 	items := re.waitItems(s.ID, "the effort note and the turn", func(items []Item) bool {
-		return hasEffortNote("high")(items) && hasTurnEnd(items)
+		return hasEffortNote("High")(items) && hasTurnEnd(items)
 	})
 	note := slices.IndexFunc(items, func(it Item) bool { return it.Kind == KindCommandOutput })
 	msg := slices.IndexFunc(items, func(it Item) bool { return it.Kind == KindUserMessage })
@@ -102,8 +102,8 @@ func TestRenderedSetEffortWaitsForTheTurn(t *testing.T) {
 	re := newFixtureEnv(t, "write-allow")
 	s := re.create(CreateOptions{Effort: "low", PermissionMode: PermissionSupervised, InitialPrompt: "write"})
 	re.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
-	got, err := re.m.SetEffort(re.ctx(), s.ID, "max")
-	if err != nil || !got.EffortPending || got.Effort != "max" {
+	got, err := re.m.SetEffort(re.ctx(), s.ID, "xhigh")
+	if err != nil || !got.EffortPending || got.Effort != "xhigh" {
 		t.Fatalf("set effort %+v %v", got, err)
 	}
 	time.Sleep(50 * time.Millisecond)
@@ -114,15 +114,15 @@ func TestRenderedSetEffortWaitsForTheTurn(t *testing.T) {
 	if got, _ = re.m.SetEffort(re.ctx(), s.ID, "low"); got.EffortPending {
 		t.Errorf("back to the running effort is still pending")
 	}
-	if got, _ = re.m.SetEffort(re.ctx(), s.ID, "max"); !got.EffortPending {
+	if got, _ = re.m.SetEffort(re.ctx(), s.ID, "xhigh"); !got.EffortPending {
 		t.Errorf("pending lost")
 	}
 	p := re.items(s.ID).Pending
 	if _, err := re.m.Respond(re.ctx(), s.ID, p[0].RequestID, Decision{Allow: true}); err != nil {
 		t.Fatal(err)
 	}
-	re.waitArgv("the restart after the turn", func(a []string) bool { return argOf(a, "--effort") == "max" })
-	re.waitItems(s.ID, "the effort note", hasEffortNote("max"))
+	re.waitArgv("the restart after the turn", func(a []string) bool { return argOf(a, "--effort") == "xhigh" })
+	re.waitItems(s.ID, "the effort note", hasEffortNote("Extra High"))
 	re.waitFor(s.ID, "applied", func(s Thread) bool { return !s.EffortPending && s.State == StateConnected })
 }
 
@@ -460,7 +460,7 @@ func heldItemThenStarted(t *testing.T, re *env, s Thread, failText string) {
 	if n := len(userItems(items)); n != 1 {
 		t.Errorf("%d user items:\n%s", n, describeItems(items))
 	}
-	if hasEffortNote("high")(items) {
+	if hasEffortNote("High")(items) {
 		t.Errorf("the effort note for a restart that failed")
 	}
 }
@@ -527,10 +527,10 @@ func TestRenderedSetEffortRespawnArgv(t *testing.T) {
 		t.Fatal(err)
 	}
 	re.waitFor(s.ID, "idle", turnOver)
-	if _, err := re.m.SetEffort(re.ctx(), s.ID, "max"); err != nil {
+	if _, err := re.m.SetEffort(re.ctx(), s.ID, "xhigh"); err != nil {
 		t.Fatal(err)
 	}
-	argv := re.waitArgv("the restart", func(a []string) bool { return argOf(a, "--effort") == "max" })
+	argv := re.waitArgv("the restart", func(a []string) bool { return argOf(a, "--effort") == "xhigh" })
 	re.waitFor(s.ID, "applied", func(s Thread) bool { return !s.EffortPending && s.State == StateConnected })
 
 	// Everything before the conversation flags and after the effort is the same.

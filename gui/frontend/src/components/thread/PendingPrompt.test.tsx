@@ -255,7 +255,7 @@ describe("the permission prompt", () => {
     expect(prompt().textContent).toContain("Allow Claude to run this command?");
     expect(prompt().textContent).toContain(PUSH);
     expect(prompt().textContent).toContain("Allow for session adds Bash(git push:*)");
-    expect(screen.getByTestId("thread-permission-hint").textContent).toBe("Accept edits asks before commands");
+    expect(screen.getByTestId("thread-permission-hint").textContent).toBe("Accept Edits asks before commands");
     expect(screen.queryByTestId("thread-permission-why")).toBeNull();
     expect([...prompt().querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(["1", "2", "3"]);
     expect(screen.getByTestId("thread-permission-allow")).toBeTruthy();
@@ -357,8 +357,8 @@ describe("parallel requests", () => {
     const [edit, push] = within(stack).getAllByTestId("thread-permission");
     if (!edit || !push) throw new Error("two prompts");
     expect(edit.textContent).toContain("Allow Claude to edit internal/store/pr/poller.go?");
-    expect(edit.textContent).toContain("Allow for session switches the thread to Accept edits.");
-    expect(within(edit).getByTestId("thread-permission-hint").textContent).toBe("Accept edits asks for files outside the project");
+    expect(edit.textContent).toContain("Allow for session switches the thread to Accept Edits.");
+    expect(within(edit).getByTestId("thread-permission-hint").textContent).toBe("Accept Edits asks for files outside the project");
     expect(push.textContent).toContain(PUSH);
 
     const diff = within(edit).getByTestId("thread-permission-diff");
@@ -578,7 +578,7 @@ describe("a passed-up permission prompt", () => {
     expect(prompt().textContent).toContain("Allow Claude to run this command?");
     expect(prompt().textContent).toContain(PUSH);
     expect(screen.getByTestId("thread-permission-passed-up").textContent).toBe("Push the badge fix asks. Passed up by the app: this thread did not answer it.");
-    expect(screen.queryByTestId("thread-permission-hint")?.textContent ?? "").not.toBe("Accept edits asks before commands");
+    expect(screen.queryByTestId("thread-permission-hint")?.textContent ?? "").not.toBe("Accept Edits asks before commands");
     expect(screen.getByTestId("thread-permission-allow")).toBeTruthy();
     expect(screen.getByTestId("thread-permission-allow-session")).toBeTruthy();
     expect(screen.getByTestId("thread-permission-deny")).toBeTruthy();

@@ -73,15 +73,15 @@ describe("permission prompts", () => {
 
   it("reads the session mode Claude suggests and counts suggestions", () => {
     const json = JSON.stringify([{ type: "setMode", mode: "acceptEdits", destination: "session" }]);
-    expect(suggestedMode(json)).toBe("Accept edits");
+    expect(suggestedMode(json)).toBe("Accept Edits");
     expect(suggestionCount(json)).toBe(1);
     expect(suggestionCount("")).toBe(0);
     expect(suggestedMode("[]")).toBe("");
   });
 
   it("hints why the mode asked", () => {
-    expect(modeHint("accept-edits", "Bash")).toBe("Accept edits asks before commands");
-    expect(modeHint("accept-edits", "Write")).toBe("Accept edits asks for files outside the project");
+    expect(modeHint("accept-edits", "Bash")).toBe("Accept Edits asks before commands");
+    expect(modeHint("accept-edits", "Write")).toBe("Accept Edits asks for files outside the project");
     expect(modeHint("supervised", "Read")).toBe("Supervised asks before edits and commands");
     expect(modeHint("", "Bash")).toBe("");
   });

@@ -517,7 +517,7 @@ type CreateOptions struct {
 	NoProject bool
 	// Model is a claude --model value (registry id like "claude-opus-5-5[1m]", or any full model name).
 	Model string
-	// Effort is a claude --effort level: low, medium, high, xhigh, max.
+	// Effort is a claude --effort level: low, medium, high, xhigh (Efforts).
 	Effort string
 	// ModelDefaulted and EffortDefaulted: Model and Effort were filled from the user's
 	// settings, not chosen (the CLI's thread.new without --model or --effort), so a

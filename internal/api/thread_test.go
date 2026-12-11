@@ -127,8 +127,8 @@ func TestThreadWatchSendRespond(t *testing.T) {
 	if _, err := c.SetPermissionMode(ctx, connect.NewRequest(&v1.SetThreadPermissionModeRequest{ThreadId: "s1", PermissionMode: v1.PermissionMode_PERMISSION_MODE_ACCEPT_EDITS})); err != nil {
 		t.Fatal(err)
 	}
-	es, err := c.SetEffort(ctx, connect.NewRequest(&v1.SetThreadEffortRequest{ThreadId: "s1", Effort: "max"}))
-	if err != nil || es.Msg.GetThread().GetEffort() != "max" {
+	es, err := c.SetEffort(ctx, connect.NewRequest(&v1.SetThreadEffortRequest{ThreadId: "s1", Effort: "xhigh"}))
+	if err != nil || es.Msg.GetThread().GetEffort() != "xhigh" {
 		t.Fatalf("set effort %v %v", es, err)
 	}
 	if _, err := c.SetEffort(ctx, connect.NewRequest(&v1.SetThreadEffortRequest{ThreadId: "s1", Effort: "huge"})); connect.CodeOf(err) != connect.CodeInvalidArgument {

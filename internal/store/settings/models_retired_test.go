@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-// A model setting that names a retired model reads as its replacement, with no issue, and
-// the next save writes the replacement. A value without a retired model is left as it is.
+// A model setting that names a retired model, or an effort setting a retired level, reads
+// as its replacement, with no issue, and the next save writes the replacement. A value
+// without a retired one is left as it is.
 // (models.utility also goes back to its default once: TestUtilityModelReset.)
 func TestRetiredModelSettings(t *testing.T) {
 	tests := []struct {
@@ -57,23 +58,60 @@ func TestRetiredModelSettings(t *testing.T) {
 		},
 		{
 			name: "a retired worker beside its replacement",
-			file: "[ember]\nworker_models = \"claude-opus-5-5[1m],claude-opus-4-8[1m],claude-4.5-haiku[1m]\"\n",
-			want: map[string]string{KeyEmberWorkerModels: "claude-opus-5-5[1m],claude-4.5-haiku[1m]"},
+			file: "[ember]\nworker_models = \"claude-opus-5-5[1m],claude-opus-4-8[1m],claude-haiku-5-5[1m]\"\n",
+			want: map[string]string{KeyEmberWorkerModels: "claude-opus-5-5[1m],claude-haiku-5-5[1m]"},
 		},
 		{
 			name: "a retired worker among others keeps their order",
-			file: "[ember]\nworker_models = \"claude-4.5-haiku[1m],claude-sonnet-4-6[1m]\"\n",
-			want: map[string]string{KeyEmberWorkerModels: "claude-4.5-haiku[1m],claude-sonnet-5-5[1m]"},
+			file: "[ember]\nworker_models = \"claude-haiku-5-5[1m],claude-sonnet-4-6[1m]\"\n",
+			want: map[string]string{KeyEmberWorkerModels: "claude-haiku-5-5[1m],claude-sonnet-5-5[1m]"},
+		},
+		// Haiku 4.5 is replaced by Sonnet 5.5 (not Haiku 5.5), in every model setting.
+		{
+			name:  "default model, Haiku 4.5",
+			file:  "[threads]\ndefault_model = \"claude-4.5-haiku[1m]\"\n",
+			want:  map[string]string{KeyDefaultModel: "claude-sonnet-5-5[1m]"},
+			saved: []string{"default_model = \"claude-sonnet-5-5[1m]\"\n"},
+			gone:  []string{"claude-4.5-haiku[1m]"},
+		},
+		{
+			name:  "Ember's model, Haiku 4.5",
+			file:  "[ember]\nmodel = \"claude-4.5-haiku[1m]\"\n",
+			want:  map[string]string{KeyEmberModel: "claude-sonnet-5-5[1m]"},
+			saved: []string{"model = \"claude-sonnet-5-5[1m]\"\n"},
+			gone:  []string{"claude-4.5-haiku[1m]"},
+		},
+		{
+			name:  "a Haiku 4.5 worker beside Sonnet 5.5 becomes one",
+			file:  "[ember]\nworker_models = \"claude-sonnet-5-5[1m],claude-4.5-haiku[1m],claude-opus-5-5[1m]\"\n",
+			want:  map[string]string{KeyEmberWorkerModels: "claude-sonnet-5-5[1m],claude-opus-5-5[1m]"},
+			saved: []string{"worker_models = \"claude-sonnet-5-5[1m],claude-opus-5-5[1m]\"\n"},
+		},
+		// The retired effort level max reads as xhigh, in every effort setting that offered it.
+		{
+			name:  "default effort, max",
+			file:  "[threads]\ndefault_effort = \"max\"\n",
+			want:  map[string]string{KeyDefaultEffort: "xhigh"},
+			saved: []string{"default_effort = \"xhigh\"\n"},
+			gone:  []string{"max"},
+		},
+		{
+			name:  "Ember's worker effort, max",
+			file:  "[ember]\nworker_effort = \"max\"\n",
+			want:  map[string]string{KeyEmberWorkerEffort: "xhigh"},
+			saved: []string{"worker_effort = \"xhigh\"\n"},
+			gone:  []string{"max"},
 		},
 		{
 			name: "explicit listed values are untouched",
-			file: "[threads]\ndefault_model = \"claude-4.5-haiku[1m]\"\n[ember]\nmodel = \"claude-sonnet-5-5[1m]\"\n" +
-				"worker_models = \"claude-haiku-5-5[1m], claude-4.5-haiku[1m]\"\n",
+			file: "[threads]\ndefault_model = \"claude-haiku-5-5[1m]\"\ndefault_effort = \"xhigh\"\n[ember]\nmodel = \"claude-sonnet-5-5[1m]\"\n" +
+				"worker_models = \"claude-haiku-5-5[1m], claude-opus-5-5[1m]\"\nworker_effort = \"low\"\n",
 			want: map[string]string{
-				KeyDefaultModel: "claude-4.5-haiku[1m]", KeyEmberModel: "claude-sonnet-5-5[1m]",
-				KeyEmberWorkerModels: "claude-haiku-5-5[1m], claude-4.5-haiku[1m]",
+				KeyDefaultModel: "claude-haiku-5-5[1m]", KeyEmberModel: "claude-sonnet-5-5[1m]",
+				KeyEmberWorkerModels: "claude-haiku-5-5[1m], claude-opus-5-5[1m]",
+				KeyDefaultEffort:     "xhigh", KeyEmberWorkerEffort: "low",
 			},
-			saved: []string{"default_model = \"claude-4.5-haiku[1m]\"\n", "worker_models = \"claude-haiku-5-5[1m], claude-4.5-haiku[1m]\"\n"},
+			saved: []string{"default_model = \"claude-haiku-5-5[1m]\"\n", "worker_models = \"claude-haiku-5-5[1m], claude-opus-5-5[1m]\"\n", "default_effort = \"xhigh\"\n"},
 		},
 	}
 	for _, tt := range tests {
@@ -137,10 +175,10 @@ func TestUtilityModelReset(t *testing.T) {
 		file   string
 		steps  []step
 	}{
-		{name: "a listed model goes back to the default; a later pick stays", file: "[models]\nutility = \"claude-4.5-haiku[1m]\"\n", steps: []step{
+		{name: "a listed model goes back to the default; a later pick stays", file: "[models]\nutility = \"claude-haiku-5-5[1m]\"\n", steps: []step{
 			{open: true, want: def},
-			{update: map[string]string{KeyUtilityModel: "claude-4.5-haiku[1m]"}, want: "claude-4.5-haiku[1m]", done: true},
-			{open: true, want: "claude-4.5-haiku[1m]", done: true},
+			{update: map[string]string{KeyUtilityModel: "claude-haiku-5-5[1m]"}, want: "claude-haiku-5-5[1m]", done: true},
+			{open: true, want: "claude-haiku-5-5[1m]", done: true},
 		}},
 		{name: "a retired model goes back to the default", file: "[models]\nutility = \"claude-sonnet-4-6[1m]\"\n", steps: []step{
 			{open: true, want: def},
@@ -157,14 +195,17 @@ func TestUtilityModelReset(t *testing.T) {
 		}},
 		{name: "no value: done at once, and a later one is the user's", file: "[appearance]\nfont_size = 15\n", steps: []step{
 			{open: true, want: def, done: true},
-			{file: "[models]\nutility = \"claude-4.5-haiku[1m]\"\n", want: "claude-4.5-haiku[1m]", done: true},
-			{open: true, want: "claude-4.5-haiku[1m]", done: true},
+			{file: "[models]\nutility = \"claude-haiku-5-5[1m]\"\n", want: "claude-haiku-5-5[1m]", done: true},
+			{open: true, want: "claude-haiku-5-5[1m]", done: true},
 		}},
 		{name: "already done: a listed value stays", marker: utilityModelReset + "\n", file: "[models]\nutility = \"claude-opus-5-5[1m]\"\n", steps: []step{
 			{open: true, want: "claude-opus-5-5[1m]", done: true},
 		}},
 		{name: "already done: a retired value reads as its replacement", marker: utilityModelReset + "\n", file: "[models]\nutility = \"claude-opus-4-8[1m]\"\n", steps: []step{
 			{open: true, want: "claude-opus-5-5[1m]", done: true},
+		}},
+		{name: "already done: Haiku 4.5 reads as Sonnet 5.5", marker: utilityModelReset + "\n", file: "[models]\nutility = \"claude-4.5-haiku[1m]\"\n", steps: []step{
+			{open: true, want: "claude-sonnet-5-5[1m]", done: true},
 		}},
 	}
 	for _, tt := range tests {
