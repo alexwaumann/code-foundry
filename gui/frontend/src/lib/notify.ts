@@ -63,6 +63,11 @@ export interface Notice extends NoticeContent {
    * its onClick, then closes the toast.
    */
   buttons?: NoticeButton[];
+  /**
+   * What sits at the title line's end in place of the close button (a bell notification's Snooze
+   * and Dismiss, stores/notificationToasts.ts). It takes the place of `cancel` too.
+   */
+  corner?: ReactNode;
 }
 
 /** A button's label, with its chord after it, quieter (as FileEditBar and the menus draw one). */
@@ -115,6 +120,8 @@ export function notify(n: Notice): NoticeId {
     action = buttonRow(n.buttons, rowId);
     cancel = undefined;
   }
+  // Sonner draws an element given as the cancel as it is; the card's grid puts it in the close button's cell.
+  const corner = n.corner ? createElement("div", { className: "col-start-5 row-start-1 -mr-1 flex items-center", "data-notice-corner": "" }, n.corner) : undefined;
   // Every option is passed, set or not: sonner merges an update into the toast it replaces,
   // so a result that replaces a progress toast must clear what it does not set.
   const show = n.level === "neutral" ? toast : toast[n.level];
@@ -122,13 +129,13 @@ export function notify(n: Notice): NoticeId {
     id,
     description: n.description,
     action,
-    cancel,
+    cancel: corner ?? cancel,
     icon: n.icon,
     position: n.position,
     onDismiss: n.onClose,
     onAutoClose: n.onClose,
     duration: n.sticky ? Infinity : n.duration,
-    closeButton: (n.sticky ?? false) || (n.closable ?? false),
+    closeButton: !corner && ((n.sticky ?? false) || (n.closable ?? false)),
   });
 }
 

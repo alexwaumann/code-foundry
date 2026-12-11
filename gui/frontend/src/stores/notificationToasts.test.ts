@@ -9,7 +9,9 @@ vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/
 
 const { applyNotificationEvent, resetNotifications, setBellOpen, useNotificationsStore } = await import("./notifications");
 const { ARRIVAL_TOAST_MS, arrivalToastId, MORE_TOAST_ID, raiseArrivalToasts, resetArrivalToasts } = await import("./notificationToasts");
+import { isValidElement } from "react";
 import type { Notice } from "@/lib/notify";
+import type { NotificationCornerProps } from "@/components/notifications/NotificationCorner";
 import type { NotificationEventView } from "@/api/notifications";
 
 /** The notification source's handler, as stores/events.ts runs it. */
@@ -19,6 +21,12 @@ function deliver(ev: NotificationEventView, at = 0): void {
 }
 
 const notices = () => notify.mock.calls.map((c) => c[0] as Notice);
+
+/** The props of a toast's corner (the NotificationCorner element it was given). */
+function cornerOf(t: Notice | undefined): NotificationCornerProps {
+  if (!isValidElement<NotificationCornerProps>(t?.corner)) throw new Error("no corner");
+  return t.corner.props;
+}
 
 beforeEach(() => {
   resetNotifications();
@@ -36,17 +44,46 @@ describe("arrival toasts", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("an arrival toasts with its level, title, body and buttons; a normal one times out, with the ×", () => {
+  it("an arrival toasts with its level, title, body and buttons, times out, and has the card's corner in place of a close button", () => {
     const n = note("a", { level: "warning", title: "Waiting to deploy", body: "Stage Promote", actions: [{ label: "Continue", kind: "command", resolves: true, url: "" }, { label: "Open build", kind: "open", resolves: false, url: "https://x" }] });
     deliver(noteEvent([n], ["a"]));
     const [t] = notices();
-    expect(t).toMatchObject({ id: arrivalToastId("a"), level: "warning", title: "Waiting to deploy", description: "Stage Promote", sticky: false, closable: true, duration: ARRIVAL_TOAST_MS });
+    expect(t).toMatchObject({ id: arrivalToastId("a"), level: "warning", title: "Waiting to deploy", description: "Stage Promote", duration: ARRIVAL_TOAST_MS });
+    expect(t?.sticky ?? false).toBe(false);
+    expect(t?.closable ?? false).toBe(false);
     expect(t?.buttons?.map((b) => b.label)).toEqual(["Continue", "Open build"]);
+    expect(cornerOf(t)).toMatchObject({ id: "a", inToast: true });
   });
 
-  it("a time-sensitive arrival stays until closed; no body is no description", () => {
+  it("a time-sensitive arrival times out like any other; no body is no description", () => {
     deliver(noteEvent([note("a", { timeSensitive: true })], ["a"]));
-    expect(notices()[0]).toMatchObject({ sticky: true, description: undefined, duration: undefined });
+    expect(notices()[0]).toMatchObject({ description: undefined, duration: ARRIVAL_TOAST_MS });
+    expect(notices()[0]?.sticky ?? false).toBe(false);
+  });
+
+  it("the corner's Dismiss or snooze preset takes the toast down at the press", () => {
+    deliver(noteEvent([note("a")], ["a"]));
+    cornerOf(notices()[0]).onAct?.();
+    expect(dismissNotice).toHaveBeenCalledWith(arrivalToastId("a"));
+  });
+
+  it("the snooze menu holds the toast up while open and gives it its time again once shut", () => {
+    deliver(noteEvent([note("a")], ["a"]));
+    const corner = cornerOf(notices()[0]);
+    corner.onMenuOpenChange?.(true);
+    expect(notices().at(-1)).toMatchObject({ id: arrivalToastId("a"), duration: Infinity });
+    corner.onMenuOpenChange?.(false);
+    expect(notices().at(-1)).toMatchObject({ id: arrivalToastId("a"), duration: ARRIVAL_TOAST_MS });
+  });
+
+  it("a menu shutting never raises a toast that is down: closed by its time, or by a preset", () => {
+    deliver(noteEvent([note("a"), note("b")], ["a", "b"]));
+    const [a, b] = notices();
+    a?.onClose?.();
+    cornerOf(a).onMenuOpenChange?.(false);
+    cornerOf(b).onAct?.();
+    cornerOf(b).onMenuOpenChange?.(false);
+    expect(notify).toHaveBeenCalledTimes(2);
   });
 
   it("a button runs notification.act with its number", async () => {

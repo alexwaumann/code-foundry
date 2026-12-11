@@ -103,6 +103,15 @@ describe("notify", () => {
     });
   });
 
+  it("a corner sits in the close button's place, with no close button", async () => {
+    act(() => {
+      notify({ level: "info", title: "Assigned", corner: <button type="button">Later</button>, closable: true });
+    });
+    const t = await shown("Assigned");
+    expect(t.querySelector("[data-notice-corner] button")?.textContent).toBe("Later");
+    expect(t.querySelector("[data-close-button]")).toBeNull();
+  });
+
   it("a closable toast has the close button and still times out", async () => {
     act(() => {
       notify({ level: "info", title: "Assigned", closable: true, duration: 50 });
