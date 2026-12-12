@@ -160,6 +160,41 @@ async function layout(width, groups) {
   }, groups);
 }
 
+// A cold Pages request can outlast the whole step. Force a late decode,
+// then check that the clock and overlays still belong to the shown image.
+async function delayedCapture() {
+  await page.evaluate(() => {
+    const decode = Image.prototype.decode;
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    Image.prototype.decode = async function () {
+      if (this.dataset.capture === "plugin-prompt") await gate;
+      return decode.call(this);
+    };
+    window.releaseCapture = () => {
+      Image.prototype.decode = decode;
+      release();
+    };
+  });
+  try {
+    await page.locator('button[data-flow="plugin"]').click();
+    await page.locator("#toggle").click();
+    await page.waitForSelector(".screen.loading");
+    assert(await page.evaluate(() =>
+      !!frame && elapsed === 0 && current === "plugin-prompt" &&
+      screenFrame.lastElementChild.dataset.capture === "lead" &&
+      getComputedStyle(guide).visibility === "hidden" &&
+      getComputedStyle(callout).visibility === "hidden" &&
+      getComputedStyle(targets.firstElementChild).pointerEvents === "none"
+    ), "the player advanced over a stale frame");
+    await page.evaluate(() => window.releaseCapture());
+    await page.waitForFunction(() => !loading && elapsed > 100 && !masks.hidden);
+    assert(await page.evaluate(() => screenFrame.lastElementChild.dataset.capture === "plugin-prompt"));
+  } finally {
+    await page.evaluate(() => window.releaseCapture());
+  }
+}
+
 async function playback() {
   await page.locator("#tour").evaluate(el => el.scrollIntoView({ behavior:"instant", block:"center" }));
   // No autoplay with Reduce Motion. Manual navigation shows settled text.
@@ -323,6 +358,8 @@ try {
     await playback();
     await page.emulateMedia({ reducedMotion: "reduce" });
   }
+  await load("candidate");
+  await delayedCapture();
   assert.deepEqual(errors, []);
   console.log("Playback verified. Review", review, "before copying any candidate assets.");
   if (issues.length) console.warn(issues.length, "alignment warnings. Resolve these before publishing.");

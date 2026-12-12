@@ -174,23 +174,26 @@ const smooth = t => clamp(t)**2 * (3 - 2*clamp(t));
 
 const asset = name => name === "summary" ? "answer" : name;
 
-// Decode the incoming capture and the next one ahead of use. Leave the
+// Decode the incoming capture and look two steps ahead. Leave the
 // outgoing image mounted and fully opaque until its replacement covers it.
 const buffer = new Map();
-function prepare(key) {
+function prepare(key, priority="high") {
   if (activity[key] && !strips[key]) {
     strips[key] = new Image();
     strips[key].src = capture(key+"-motion");
   }
   if (!buffer.has(key)) {
     const img = new Image();
+    img.fetchPriority = priority;
     img.src = capture(key);
     img.dataset.capture = key;
     const decoded = img.decode().then(() => img).catch(() => null);
-    buffer.set(key, decoded);
+    buffer.set(key, { img, decoded });
     if (buffer.size > 3) buffer.delete(buffer.keys().next().value);
   }
-  return buffer.get(key);
+  const entry = buffer.get(key);
+  if (priority === "high") entry.img.fetchPriority = priority;
+  return entry.decoded;
 }
 
 // All boxes are in the app's original 1280 × 800 coordinate space. No app
@@ -284,16 +287,36 @@ new ResizeObserver(positionNote).observe(screen);
 
 // Keep the frame fixed at its native proportions and the outgoing capture
 // visible until the new one has decoded.
-let request = 0;
-async function present(key, description, instant) {
+let request = 0, loading = false, failed = false;
+async function present(key, description, instant, initial) {
+  // Keep the last frame visible. Its successor owns neither the clock
+  // nor the overlays until it can actually be drawn.
+  loading = true;
+  failed = false;
+  screen.setAttribute("aria-busy","true");
+  screen.classList.remove("failed");
   const ticket = ++request;
+  const notice = setTimeout(() => {
+    if (ticket === request) screen.classList.add("loading");
+  }, 300);
   const img = await prepare(key);
+  clearTimeout(notice);
   if (ticket !== request) return;
+  loading = false;
+  screen.removeAttribute("aria-busy");
+  screen.classList.remove("loading");
   if (!img) {
     buffer.delete(key);
+    failed = true;
+    screen.classList.add("failed");
     pause();
-    caption.textContent = "Couldn’t load this step. Choose it again to retry.";
+    caption.textContent = "Couldn’t load this step. Press Play to retry.";
     return;
+  }
+  positionNote();
+  callout.style.opacity = 1;
+  if (!instant && !initial && motion) {
+    callout.animate([{opacity:0},{opacity:1}],{duration:270,delay:360,fill:"backwards"});
   }
   const old = screenFrame.lastElementChild;
   buffer.delete(key);
@@ -561,6 +584,7 @@ function movePointer() {
 }
 
 function activate(name) {
+  if (loading || failed) return;
   const running = !!frame;
   pause();
   if (tours[adjacent(1)][0][0] === name) setFlow(adjacent(1), clickAt(index));
@@ -631,20 +655,18 @@ function show(name, initial=false, instant=false) {
   const description = stage===name ? timeline[index][2] : notes[name][0];
   counters.hidden = masks.hidden = true;
   revealText = !initial && !instant;
-  positionNote();
-  callout.style.opacity = 1;
   callout.getAnimations().forEach(animation => animation.cancel());
-  if (!instant && !initial && motion) {
-    callout.animate([{opacity:0},{opacity:1}],{duration:270,delay:360,fill:"backwards"});
-  }
-  present(asset(name),description,instant).then(() => {
+  present(asset(name),description,instant,initial).then(() => {
     if (current===name && revealText) {
       revealCapture();
       updateActivity(name);
     }
   });
-  const next = timeline[poster ? 0 : index+1] || tours[adjacent(1)][0];
-  prepare(asset(next[0]));
+  const next = poster ? 0 : index+1;
+  for (let i=next; i<next+(poster ? 1 : 2); i++) {
+    const step = timeline[i] || tours[adjacent(1)][i-timeline.length];
+    prepare(asset(step[0]), "low");
+  }
   installTargets(name);
   Array.from(steps.children).forEach((el,i) => el.style.setProperty("--progress",!poster && i<index?1:0));
   seek.setAttribute("aria-valuetext",description);
@@ -666,12 +688,18 @@ function play() {
   if (frame) return;
   motion = true;
   if (poster) show(timeline[0][0]);
+  else if (failed) show(current);
   if (!elapsed) revealText = true;
   lastTick = performance.now();
   frame = requestAnimationFrame(tick);
   setToggle();
 }
 function tick(now) {
+  if (loading) {
+    lastTick = now;
+    frame = requestAnimationFrame(tick);
+    return;
+  }
   elapsed += Math.min(85, Math.max(0,now-lastTick))*rate;
   lastTick = now;
   if (elapsed >= timeline[index][1]) {

@@ -95,6 +95,14 @@ h1 em { font-family:"Times New Roman",Times,serif; font-weight:400; font-size:1.
 #frame, #frame img, #targets { position:absolute; inset:0; display:block; width:100%; height:100% }
 #frame img { pointer-events:none; user-select:none }
 #targets { pointer-events:none }
+.screen:is([aria-busy],.failed) :is(#guide,#callout) { visibility:hidden }
+.screen:is([aria-busy],.failed) #targets button { pointer-events:none; opacity:0 }
+.screen:is(.loading,.failed)::after {
+  content:"Loading…"; position:absolute; bottom:12px; left:50%; transform:translateX(-50%);
+  padding:6px 12px; border-radius:8px; background:#181719ee; color:#fffaf5; font-size:13px;
+  white-space:nowrap; pointer-events:none;
+}
+.screen.failed::after { content:"Couldn’t load this step. Press Play to retry." }
 #targets button { pointer-events:auto; position:absolute; border-radius:4px }
 #targets button:is(:hover,:focus-visible) { background:#ffb07a12; box-shadow:0 0 0 2px #ffb07ae6 }
 #guide {
