@@ -1,6 +1,7 @@
 package ember
 
 import (
+	"crypto/rand"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -34,14 +35,24 @@ func (s *Store) Remember(fact string) (string, error) {
 	if err := s.prepareHome(); err != nil {
 		return "", err
 	}
-	line := "- " + s.opts.Now().In(s.opts.Location).Format("2006-01-02") + ": " + fact
+	date := s.opts.Now().In(s.opts.Location).Format("2006-01-02")
+	line := "- " + date + ": " + fact
 	s.memMu.Lock()
 	defer s.memMu.Unlock()
 	doc, err := s.readMemoryLocked()
 	if err != nil {
 		return "", err
 	}
-	mem := AddNote(doc.raw, line)
+	if doc.corrections.matches(fact) {
+		// A deliberate re-teaching survives without lifting the exclusion
+		// on automatic summaries from the old conversation.
+		_, err := s.changeMemoryLocked(doc, "", &MemoryEntry{ID: "m-" + rand.Text(), Kind: "historical", Text: fact, Source: memoryFile + " · Notes", Date: date})
+		if err != nil {
+			return "", err
+		}
+		return line, nil
+	}
+	mem := doc.corrections.encode(AddNote(doc.raw, line))
 	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(mem)); err != nil {
 		return "", err
 	}

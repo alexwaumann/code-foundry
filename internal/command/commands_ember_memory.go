@@ -33,7 +33,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 	kind := ArgSpec{Name: "kind", Type: Enum, Enum: ember.MemoryKinds, Required: true, Description: "personal, project, working or historical"}
 	text := ArgSpec{Name: "text", Type: String, Required: true, Positional: true, Description: "One private fact (up to 4000 bytes)"}
 	project := ArgSpec{Name: "project", Type: String, Description: "Optional project name (up to 250 bytes)"}
-	source := ArgSpec{Name: "source", Type: String, Description: "Where this came from, e.g. a short quote (up to 1000 bytes)"}
+	source := ArgSpec{Name: "source", Type: String, Description: "Source up to 1000 bytes. Prefer Ember chat · <item id> for a delivered message."}
 	entry := func(a Args) ember.MemoryEntry {
 		return ember.MemoryEntry{ID: a.String("id"), Kind: a.String("kind"), Text: a.String("text"), Project: a.String("project")}
 	}
@@ -97,7 +97,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 		},
 		Command{
 			Name: "ember.memory.edit", Title: "Ember: Edit Private Memory", Category: emberCategory,
-			Description: "Replace one private fact, keeping its source and date. Omit project to clear it.",
+			Description: "Replace one private fact. Keep the date and source unless the source repeats the old fact. Omit project to clear it.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
 			Args: []ArgSpec{id, text, kind, project},
 			Run: write("Updated", func(_ Context, a Args) (ember.MemoryEntry, error) {
@@ -106,7 +106,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 		},
 		Command{
 			Name: "ember.memory.forget", Title: "Ember: Forget Private Memory", Category: emberCategory,
-			Description: "Remove one fact from Ember's memory. Conversation history stays.",
+			Description: "Remove one fact from Ember's memory. Screen its source and matching words from future summaries. History stays and paraphrases may recur.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
 			Args: []ArgSpec{id},
 			Run: write("Forgot", func(_ Context, a Args) (ember.MemoryEntry, error) {

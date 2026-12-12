@@ -13,7 +13,8 @@ import (
 	"time"
 )
 
-// MemoryEntry is one private fact. Its source and local calendar date survive edits.
+// MemoryEntry is one private fact. The date and source survive edits unless
+// the supplied attribution itself repeats the replaced fact.
 type MemoryEntry struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
@@ -70,8 +71,9 @@ type memoryRow struct {
 }
 
 type memoryDoc struct {
-	raw  string
-	rows []memoryRow
+	raw         string
+	rows        []memoryRow
+	corrections corrections
 }
 
 // parseMemory indexes the short bullets consolidation produces, including dated
@@ -79,7 +81,12 @@ type memoryDoc struct {
 // Untagged bullets get a content id so a stale edit cannot hit a new line at that
 // position after consolidation. Duplicate bullets are separately addressable.
 func parseMemory(raw string) (memoryDoc, error) {
-	doc := memoryDoc{raw: raw}
+	var doc memoryDoc
+	raw, err := doc.corrections.decode(raw)
+	if err != nil {
+		return memoryDoc{}, err
+	}
+	doc.raw = raw
 	seen := make(map[string]int)
 	section := ""
 	at := 0
@@ -229,6 +236,11 @@ func (s *Store) changeMemory(id string, next *MemoryEntry) (MemoryEntry, error) 
 	if err != nil {
 		return MemoryEntry{}, err
 	}
+	return s.changeMemoryLocked(doc, id, next)
+}
+
+func (s *Store) changeMemoryLocked(doc memoryDoc, id string, next *MemoryEntry) (MemoryEntry, error) {
+	var err error
 	var row memoryRow
 	if id != "" {
 		i := slices.IndexFunc(doc.rows, func(r memoryRow) bool { return r.ID == id })
@@ -249,6 +261,16 @@ func (s *Store) changeMemory(id string, next *MemoryEntry) (MemoryEntry, error) 
 		if err != nil {
 			return MemoryEntry{}, err
 		}
+	}
+	changed := id != "" && (next == nil || row.Text != out.Text)
+	var removed corrections
+	if changed {
+		removed.exclude(row.MemoryEntry)
+		if next != nil && !strings.HasPrefix(row.Source, "Ember chat · ") && removed.matches(row.Source) {
+			out.Source = "Edited in Ember"
+		}
+	}
+	if next != nil {
 		replacement = out.line()
 	}
 	body := doc.raw
@@ -277,7 +299,13 @@ func (s *Store) changeMemory(id string, next *MemoryEntry) (MemoryEntry, error) 
 	if err := os.MkdirAll(s.opts.Dir, 0o700); err != nil {
 		return MemoryEntry{}, fmt.Errorf("ember: make its home: %w", err)
 	}
-	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(body)); err != nil {
+	if changed {
+		doc.corrections.exclude(row.MemoryEntry)
+		if err := s.invalidateMemoryCaches(row.MemoryEntry, removed); err != nil {
+			return MemoryEntry{}, err
+		}
+	}
+	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(doc.corrections.encode(body))); err != nil {
 		return MemoryEntry{}, err
 	}
 	if id != "" {
@@ -294,8 +322,8 @@ func (s *Store) RefreshSeed(prefix string) string {
 		return prefix
 	}
 	s.memMu.Lock()
+	defer s.memMu.Unlock()
 	memory := s.readFile(memoryFile)
-	s.memMu.Unlock()
 	board := s.readFile(filepath.Join(seedDir, boardFile))
 	projects := s.readFile(filepath.Join(seedDir, projectFile))
 	recent := s.readFile(filepath.Join(seedDir, recentFile))

@@ -351,8 +351,10 @@ Services (v1):
   beside its seed, including changes during a session (`docs/notes/ember-autonomy.md`). Its
   chat is its resident thread. Private `ember.request.*` commands group delivered user
   messages and top-level tasks across epochs. WatchBoard includes summaries, with
-  the original message id and root task ids (`docs/notes/ember-requests.md`). The
-  `ember.memory.*` commands inspect and change its
+  the original message id and root task ids (`docs/notes/ember-requests.md`).
+  `ember.recall` reads the same history, visible replies, answers and task results
+  across epochs. Explicit edits and forgetting screen later automatic summaries
+  (`docs/notes/ember-recall.md`). The `ember.memory.*` commands inspect and change its
   private entries in `residents/ember/MEMORY.md`. They travel only in the resident's
   seed (`docs/notes/ember-private-memory.md`). A thread Ember or a thread below it creates without a
   model runs on `ember.worker_models` (round robin) at `ember.worker_effort`

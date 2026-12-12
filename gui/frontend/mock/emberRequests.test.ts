@@ -75,3 +75,42 @@ it("groups by explicit links and valid delivered user markers and republishes th
   });
   expect(await run("ember.request.messages", { query: "blue" })).toMatchObject([{ itemId: "later", requestId: orig }]);
 });
+
+it("recalls the folded conversation without grouping neighbors, and separates old results from current ones", async () => {
+  const { world, run, board } = fixture();
+  world.ember.reset(true);
+  await run("ember.enable");
+  const first = world.logs.send(EMBER_THREAD, "Plan a violet launch", []).id ?? "";
+  await run("ember.request.add", { id: first, title: "Violet rollout" });
+  world.logs.script(EMBER_THREAD, (s) => {
+    s.it({ case: "assistantText", value: { text: "Hidden draft" } }, { id: "draft" });
+    s.tool("Read", {}, { output: "Hidden data" });
+    s.it({ case: "assistantText", value: { text: "Because support is staffed" } }, { id: "reply" });
+    s.it({ case: "turnEnd", value: {} });
+    s.it({ case: "userMessage", value: { text: `Review request [${first}]\nHold until Friday` } }, { id: "decide" });
+    s.it({ case: "userMessage", value: { text: "Hidden wake", origin: MessageOrigin.WAKE } });
+    s.it({ case: "userMessage", value: { text: "Hidden steer", delivery: MessageDelivery.QUEUED } });
+    s.it({ case: "userMessage", value: { text: "Other violet launch" } }, { id: "other" });
+    s.it({ case: "assistantText", value: { text: "Hidden open turn" } });
+  }, true);
+  const task = await run("ember.task.add", { title: "Deploy", request: first }) as { id: string };
+  await run("ember.task.done", { id: task.id, outcome: "Initial release" });
+  await run("ember.task.update", { id: task.id, state: "doing" });
+  await run("ember.task.done", { id: task.id, outcome: "Revised release" });
+  await run("ember.reseed");
+  const before = board().requests;
+  expect(await run("ember.recall", { query: "hidden" })).toEqual({ entries: [], more: false });
+  expect(await run("ember.recall", { query: "violet Friday" })).toMatchObject({ entries: [{ kind: "decision", itemId: "decide", requestId: first }] });
+  expect(await run("ember.recall", { query: "release" })).toMatchObject({
+    entries: [{ kind: "task", text: "Revised release", taskId: task.id }, { kind: "version", text: "Initial release", version: 1, requestId: first }],
+  });
+  expect(await run("ember.recall", { query: "violet", limit: "1" })).toMatchObject({ more: true });
+  expect(await run("ember.recall", { around: "reply" })).toEqual({ entries: [
+    expect.objectContaining({ itemId: first }), { itemId: "reply", kind: "reply", text: "Because support is staffed", at: expect.any(String) as unknown },
+    expect.objectContaining({ itemId: "decide" }), { itemId: "other", kind: "user", text: "Other violet launch", at: expect.any(String) as unknown },
+  ], more: false });
+  expect(board().requests).toEqual(before);
+  await expect(run("ember.recall", { around: "draft" })).rejects.toMatchObject({ code: Code.NotFound });
+  await expect(run("ember.recall", { around: "reply", limit: "1" })).rejects.toThrow("alone");
+  await expect(run("ember.recall", {}, create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: "s-worker" }))).rejects.toMatchObject({ code: Code.PermissionDenied });
+});

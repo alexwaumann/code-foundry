@@ -60,7 +60,7 @@ func ClaudeRunner(claude, cwd string, log *slog.Logger) Runner {
 	return func(ctx context.Context, m, prompt string) (string, error) {
 		out, err := runClaude(ctx, claude, cwd, consolidationArgs(m, minimal.Load()), prompt)
 		if err != nil && !minimal.Load() && thread.IsFlagRefused(err) {
-			log.Warn("ember: claude refused a consolidation flag; using the minimal command from now on", "err", err)
+			log.Warn("ember: claude refused a consolidation flag; using the minimal command from now on")
 			minimal.Store(true)
 			out, err = runClaude(ctx, claude, cwd, consolidationArgs(m, true), prompt)
 		}
@@ -198,8 +198,8 @@ func ValidMemory(out string) (string, error) {
 	case out == "":
 		return "", errors.New("the consolidation answered nothing")
 	case !strings.HasPrefix(out, "# "):
-		return "", fmt.Errorf("the consolidation's answer does not start with a \"# \" heading: %q", truncate(out, 80, "…"))
-	case strings.Contains(out, entryMarker):
+		return "", errors.New("the consolidation's answer does not start with a \"# \" heading")
+	case strings.Contains(out, entryMarker), strings.Contains(out, correctionMarker):
 		return "", errors.New("the consolidation's answer contains private entry metadata")
 	case len(out) > maxMemory:
 		return "", fmt.Errorf("the consolidation's answer has %d bytes (at most %d)", len(out), maxMemory)
@@ -224,10 +224,6 @@ func (s *Store) consolidate(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf("ember: consolidation: read the messages: %w", err)
 	}
-	if len(msgs) == 0 && len(changes) == 0 {
-		s.log.Info("ember: nothing to consolidate", "since", since)
-		return nil
-	}
 	s.memMu.Lock()
 	doc, err := s.readMemoryLocked()
 	corrections := s.memoryCorrections
@@ -235,10 +231,20 @@ func (s *Store) consolidate(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	exclude := doc.automaticExclusions()
+	msgs = slices.DeleteFunc(msgs, exclude.omitMessage)
+	changes = slices.DeleteFunc(changes, func(t Task) bool { return exclude.matches(t.Title) || exclude.matches(t.Outcome) })
+	if len(msgs) == 0 && len(changes) == 0 {
+		s.log.Info("ember: nothing to consolidate", "since", since)
+		return nil
+	}
 	before, _, _ := doc.split()
-	input := ConsolidationInput(before, changes, msgs, since, s.opts.Location)
+	plain, err := exclude.filterSummary(before)
+	if err != nil {
+		return err
+	}
+	input := ConsolidationInput(plain, changes, msgs, since, s.opts.Location)
 	stamp := s.opts.Now().UTC().Format("20060102T150405Z")
-	s.keepConsolidation(stamp+"-input.md", input)
 	cctx, cancel := context.WithTimeout(ctx, s.opts.ConsolidateTimeout)
 	start := time.Now()
 	out, err := s.opts.Consolidate(cctx, model, input)
@@ -252,14 +258,13 @@ func (s *Store) consolidate(ctx context.Context, id string) error {
 		}
 	}
 	if err != nil {
-		s.keepConsolidation(stamp+"-output.md", "ERROR: "+err.Error()+"\n")
-		s.log.Warn("ember: consolidation failed; MEMORY.md kept", "err", err, "took", time.Since(start).Round(time.Millisecond))
-		return fmt.Errorf("consolidation: %w", err)
+		// Model diagnostics can contain the private input or an echoed fact.
+		// Neither belongs in the board, state.json or the daemon log.
+		s.log.Warn("ember: consolidation failed; MEMORY.md kept", "took", time.Since(start).Round(time.Millisecond))
+		return errors.New("consolidation call failed")
 	}
-	s.keepConsolidation(stamp+"-output.md", out)
 	mem, err := ValidMemory(out)
 	if err != nil {
-		s.log.Warn("ember: consolidation's answer refused; MEMORY.md kept", "err", err)
 		return err
 	}
 	s.memMu.Lock()
@@ -274,11 +279,18 @@ func (s *Store) consolidate(ctx context.Context, id string) error {
 		return err
 	}
 	current, saved, _ := latest.split()
+	mem, err = latest.automaticExclusions().filterSummary(mem)
+	if err != nil {
+		return err
+	}
+	// Cache only accepted, screened material, still under the correction lock.
+	s.keepConsolidation(stamp+"-input.md", input)
+	s.keepConsolidation(stamp+"-output.md", mem)
 	mem = keepNewNotes(mem, before, current)
 	if len(saved) != 0 {
 		mem = AddNote(mem, strings.Join(saved, "\n"))
 	}
-	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(mem)); err != nil {
+	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(latest.corrections.encode(mem))); err != nil {
 		return err
 	}
 	s.log.Info("ember: memory consolidated", "input_bytes", len(input), "memory_bytes", len(mem), "messages", len(msgs),

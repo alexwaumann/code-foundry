@@ -20,7 +20,9 @@ code-foundry ember memory forget <id>
 including the removed one for `forget`. An entry has an opaque id, kind (personal,
 project, working, historical), text, optional project, source and local date
 (YYYY-MM-DD when known). Edit replaces kind, text and project. Omitting project
-clears it. It retains the original source and date. The source on an add defaults
+clears it. It retains the date and original source unless that attribution repeats
+the replaced fact, in which case the source becomes "Edited in Ember".
+The source on an add defaults
 to who saved it. A supplied quote is an attribution from the caller. Text, project
 and source are single lines of at most 4000, 250 and 1000 bytes respectively.
 
@@ -54,8 +56,9 @@ Saved facts have their own 32 KiB allowance beside the 32 KiB summary. The seed
 includes kind, project, date and text. Source quotes and ids stay out of this
 block. A fresh session refreshes the prepared seed before its first message so
 a change made while it waited takes effect. A running session can query the live
-list. Already delivered context, chat history and prior consolidation transcripts
-remain, so a fact still present in conversation can be learned again.
+list. Edits and forgetting now screen automatic summaries and clear generated
+consolidation logs. Original chat and already delivered context remain. See
+[Ember recall](ember-recall.md) for matching limits and deliberate re-teaching.
 
 ## Verification
 

@@ -7,6 +7,7 @@
  * removed. Ember's timers (EmberBoard.timers) are none after a reset; thread.unsubscribe <id>
  * cancels one. Controls: POST /__mock/ember?enabled=, GET /__mock/ember (server.ts).
  */
+import { createHash } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
@@ -227,6 +228,11 @@ export interface EmberMemoryEntry {
   date: string;
 }
 
+function factWords(text: string): string[] {
+  const words = text.toLowerCase().split(/[\s\p{P}\x60~]+/u).filter(Boolean);
+  return words.length ? words : text.trim().split(/\s+/);
+}
+
 function memoryDate(d = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -276,6 +282,7 @@ export class MockEmber {
     this.lastConsolidatedAt = ago(185);
     this.lastConsolidationError = "";
     this.memory = empty ? [] : seedMemory();
+    this.corrections.clear();
     this.changed();
   }
 
@@ -651,11 +658,37 @@ export class MockEmber {
     const n = new TextEncoder().encode(f).length;
     if (n > MAX_FACT) throw new EmberError("invalid", `the fact has ${String(n)} bytes (at most ${String(MAX_FACT)})`);
     const date = memoryDate();
-    this.memory.push({ id: `md-${crypto.randomUUID()}`, kind: "historical", text: f, source: "MEMORY.md · Notes", date });
+    if (this.reTaught(f)) this.saveMemory({ kind: "historical", text: f }, "MEMORY.md · Notes");
+    else this.memory.push({ id: `md-${crypto.randomUUID()}`, kind: "historical", text: f, source: "MEMORY.md · Notes", date });
     return `- ${date}: ${f}`;
   }
 
   memory: EmberMemoryEntry[] = [];
+  // No model in the mock. Keep only the fingerprints needed to recognize
+  // a deliberate re-teaching through the legacy remember command.
+  private readonly salt = crypto.randomUUID();
+  private readonly corrections = new Map<number, Set<string>>();
+
+  private digest(words: string[]): string {
+    return createHash("sha256").update(this.salt + "\n" + words.join(" ")).digest("hex");
+  }
+
+  private exclude(text: string): void {
+    const words = factWords(text);
+    const hashes = this.corrections.get(words.length) ?? new Set<string>();
+    hashes.add(this.digest(words));
+    this.corrections.set(words.length, hashes);
+  }
+
+  private reTaught(text: string): boolean {
+    const words = factWords(text);
+    for (const [n, hashes] of this.corrections) {
+      for (let i = 0; i <= words.length - n; i++) {
+        if (hashes.has(this.digest(words.slice(i, i + n)))) return true;
+      }
+    }
+    return false;
+  }
 
   /** An edited legacy note becomes a saved entry, with its original provenance. */
   saveMemory(args: Record<string, string>, by: string): EmberMemoryEntry {
@@ -663,8 +696,10 @@ export class MockEmber {
     const clean = (key: string, value: string, limit: number) => cleanText(key, value, limit).replace(/\s+/g, " ");
     const text = clean("text", args.text ?? "", 4000);
     const project = clean("project", args.project ?? "", 250);
-    const source = old?.source ?? (clean("source", args.source ?? "", 1000) || by);
+    let source = old?.source ?? (clean("source", args.source ?? "", 1000) || by);
     if (!text) throw new EmberError("invalid", "a memory needs text");
+    if (old && old.text !== text && !source.startsWith("Ember chat · ") &&
+        (" " + factWords(source).join(" ") + " ").includes(" " + factWords(old.text).join(" ") + " ")) source = "Edited in Ember";
     const e = {
       id: old?.id.startsWith("m-") ? old.id : `m-${crypto.randomUUID()}`,
       kind: args.kind ?? "", text, ...(project ? { project } : {}), source, date: old?.date ?? memoryDate(),
@@ -672,6 +707,7 @@ export class MockEmber {
     const next = old ? this.memory.map((v) => (v === old ? e : v)) : [...this.memory, e];
     const prompt = next.filter((v) => v.id.startsWith("m-")).map((v) => `- [${[v.kind, v.project, v.date].filter(Boolean).join(" · ")}] ${v.text}\n`).join("");
     if (bytes(prompt) > 32 * 1024) throw new EmberError("precondition", "saved Ember memory is full (32 KiB)");
+    if (old && old.text !== text) this.exclude(old.text);
     this.memory = next;
     return e;
   }
@@ -684,6 +720,7 @@ export class MockEmber {
 
   forgetMemory(id: string): EmberMemoryEntry {
     const entry = this.entry(id);
+    this.exclude(entry.text);
     this.memory = this.memory.filter((v) => v !== entry);
     return entry;
   }

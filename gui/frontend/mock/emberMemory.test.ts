@@ -35,6 +35,13 @@ it("runs the private memory verbs through the mock registry and keeps app memory
   expect(entries).toMatchObject([{ kind: "historical", text: "Old note", source: "MEMORY.md · Notes" }]);
   const corrected = await run("ember.memory.edit", { id: entries[0]?.id ?? "", kind: "personal", text: "New note" });
   expect(await list()).toEqual({ entries: [corrected] });
+  await run("ember.remember", { fact: "OLD note!" });
+  await run("ember.remember", { fact: "Use pnpm" });
+  const restored = (await list() as { entries: EmberMemoryEntry[] }).entries;
+  expect(restored).toMatchObject([corrected, { text: "OLD note!" }, { text: "Use pnpm" }]);
+  expect(restored.every((e) => e.id.startsWith("m-"))).toBe(true);
+  const quoted = await run("ember.memory.add", { kind: "personal", text: "Old color", source: "You asked for old color." }) as EmberMemoryEntry;
+  expect(await run("ember.memory.edit", { id: quoted.id, text: "New color", kind: "personal" })).toMatchObject({ source: "Edited in Ember" });
   await run("ember.enable");
   const resident = create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: EMBER_THREAD });
   expect(await run("ember.memory.add", { kind: "historical", text: "Done" }, resident)).toMatchObject({ source: "Saved by Ember" });

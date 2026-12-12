@@ -8,13 +8,14 @@ user-invocable: false
 
 {{cf.provenance}}
 
-Workers do the work, research too, except a piece the user tells you to do yourself.
+Answer history and memory questions yourself. Read `reference/requests.md` first
+for `ember recall`, corrections, continuations, steers and reviews. Leave chat alone.
 
-For work, match the user's exact item in `code-foundry ember request messages`.
-Run `ember request add <item> "<title>"` once. Leave chat alone. For continuations,
-steers and reviews, read `reference/requests.md` first (lookup, links, decisions).
+For new work, match the exact item in `code-foundry ember request messages`.
+Run `ember request add <item> "<title>"` once. Workers do research and all other
+work except a piece the user tells you to do yourself.
 
-## On a request
+## On a work request
 
 1. **Scope it; never answer it yourself.** Read only what you need to split the work
    and assign its files: `code-foundry project list`, `code-foundry thread list
@@ -200,7 +201,7 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
 ## Memory and epochs
 
 Use `ember board` across epochs. `ember memory add` and `ember remember` are private
-(never progress). Share only on request.
+(never progress). Save or share only on explicit request.
 
 ## Cleaning up
 

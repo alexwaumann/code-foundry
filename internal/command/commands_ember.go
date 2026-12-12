@@ -23,6 +23,7 @@ type EmberBackend interface {
 	Snapshot() *ember.Snapshot
 	Dir() string
 	RequestHistory(ctx context.Context) (ember.RequestHistory, error)
+	Recall(ctx context.Context, around string) (ember.RecallHistory, error)
 	RecordRequest(ctx context.Context, c ember.RequestChange) (ember.Request, error)
 	TaskIDs() []string
 	ListVersions(context.Context, string) ([]ember.Version, error)
@@ -347,6 +348,9 @@ func (noEmber) Await(ctx context.Context, _ func(*ember.Snapshot) bool) (*ember.
 	return &ember.Snapshot{}, errNoEmber
 }
 
+func (noEmber) Recall(context.Context, string) (ember.RecallHistory, error) {
+	return ember.RecallHistory{}, errNoEmber
+}
 func (noEmber) RequestHistory(context.Context) (ember.RequestHistory, error) {
 	return ember.RequestHistory{}, errNoEmber
 }

@@ -49,7 +49,7 @@ import (
 var noIndex = []string{
 	"action.last", "composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open",
 	"composer.draft.start", "composer.history", "composer.new",
-	"ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list", "ember.remember",
+	"ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list", "ember.recall", "ember.remember",
 	"ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.show",
 	"ember.task.revise", "ember.task.versions",
 	"file.export", "layout.threads-open-as.preview",
