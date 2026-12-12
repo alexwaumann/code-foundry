@@ -3,6 +3,7 @@ package pack
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"strings"
@@ -37,6 +38,16 @@ func ReadFrontend(dir string, m pluginsdk.Manifest) (map[string]Asset, error) {
 		return nil, err
 	}
 	defer root.Close()
+	return readFrontend(m, root.Lstat, func(name string) (fs.File, error) { return root.Open(name) })
+}
+
+// ReadEmbeddedFrontend validates a read-only package embedded in the host.
+// For packages on disk use ReadFrontend, which also confines paths to the root.
+func ReadEmbeddedFrontend(root fs.FS, m pluginsdk.Manifest) (map[string]Asset, error) {
+	return readFrontend(m, func(name string) (fs.FileInfo, error) { return fs.Stat(root, name) }, root.Open)
+}
+
+func readFrontend(m pluginsdk.Manifest, stat func(string) (fs.FileInfo, error), open func(string) (fs.File, error)) (map[string]Asset, error) {
 	files := make(map[string]Asset)
 	left := MaxFrontendBytes
 	count := 0
@@ -49,20 +60,24 @@ func ReadFrontend(dir string, m pluginsdk.Manifest) (map[string]Asset, error) {
 		if name != "ui" && !pluginsdk.FrontendPath(name) {
 			return fmt.Errorf("unsupported asset path %q", name)
 		}
-		info, err := root.Lstat(name)
+		info, err := stat(name)
 		if err != nil {
 			return err
 		}
 		if !info.IsDir() && !info.Mode().IsRegular() {
 			return fmt.Errorf("%s: only regular files and directories are allowed", name)
 		}
-		f, err := root.Open(name)
+		f, err := open(name)
 		if err != nil {
 			return err
 		}
 		defer f.Close()
 		if info.IsDir() {
-			list, err := f.ReadDir(MaxFrontendFiles + 1)
+			dir, ok := f.(fs.ReadDirFile)
+			if !ok {
+				return fmt.Errorf("%s: directory cannot be listed", name)
+			}
+			list, err := dir.ReadDir(MaxFrontendFiles + 1)
 			if err != nil && err != io.EOF {
 				return err
 			}

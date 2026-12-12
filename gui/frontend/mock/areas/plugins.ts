@@ -482,6 +482,12 @@ export const commands: AreaCommands = (world) => {
     verb("plugin.removals", {
       run: () => Promise.resolve({ message: formatRemovals(), resultJson: JSON.stringify({ removals: REMOVALS }) }),
     }),
+    verb("plugin.copy", {
+      run: (_ctx, a) => {
+        // This catalog only contains locally installed and registry plugins.
+        throw new CommandError("notfound", `no installed bundled plugin ${JSON.stringify(a.name ?? "")}`);
+      },
+    }),
     verb("plugin.new", {
       run: (_ctx, a) => Promise.resolve(pluginNew(world, a.name ?? "", a.dir ?? "", a.owner ?? "", yes(a, "frontend"))),
     }),

@@ -307,6 +307,9 @@ func (m *Manager) CheckUpdates(ctx context.Context, refresh bool) ([]PluginUpdat
 	merged := m.inst.merged
 	m.inst.mu.Unlock()
 	for _, e := range merged.Entries {
+		if m.bundledSource(snap, e.Name) != nil {
+			continue
+		}
 		p, ok := snap.Plugin(e.Name)
 		if !ok || relate(&p, e) != RelationOtherSource || p.Manifest.Version == "" || !registry.Newer(e.Version, p.Manifest.Version) {
 			continue
@@ -375,6 +378,7 @@ func (m *Manager) Update(ctx context.Context, name string, check, refresh bool) 
 // BrowseEntry is a registry entry with what is installed of it.
 type BrowseEntry struct {
 	registry.Entry
+	Bundled bool // available offline without a platform download
 	// Installed is the plugin as installed, when it is.
 	Installed *Plugin
 	// Relation is the entry's relation to Installed: what Browse offers (Install, Update,
@@ -401,14 +405,20 @@ type BrowseResult struct {
 // decision offerFor makes), and each registry's state.
 // refresh reads every registry again instead of its cached index.
 func (m *Manager) Browse(ctx context.Context, refresh bool) (BrowseResult, error) {
-	if m.opts.Registry == nil {
+	var merged registry.Merged
+	if m.opts.Registry != nil {
+		merged = m.opts.Registry.Read(ctx, refresh)
+		m.setMerged(merged)
+	} else if len(m.bundles) == 0 {
 		return BrowseResult{}, fmt.Errorf("%w: this daemon has no plugin registry client", ErrFailedPrecondition)
 	}
-	merged := m.opts.Registry.Read(ctx, refresh)
-	m.setMerged(merged)
 	snap := m.Snapshot()
 	out := BrowseResult{Entries: make([]BrowseEntry, 0, len(merged.Entries)), Registries: merged.Registries}
+	m.browseBundles(snap, &out)
 	for _, e := range merged.Entries {
+		if m.bundledSource(snap, e.Name) != nil {
+			continue
+		}
 		be := BrowseEntry{Entry: e}
 		if p, ok := snap.Plugin(e.Name); ok {
 			be.Installed = &p

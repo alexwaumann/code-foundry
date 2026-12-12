@@ -3,11 +3,13 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 )
@@ -21,6 +23,26 @@ func (h *Plugin) installer() (plugin.Installer, error) {
 		return inst, nil
 	}
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this plugin store cannot install plugins"))
+}
+
+var _ command.PluginCopyBackend = (*Plugin)(nil)
+
+// CopyBundled serves plugin.copy through the daemon command registry.
+func (h *Plugin) CopyBundled(ctx context.Context, name, as, parent string) (command.Result, error) {
+	copier, ok := h.store.(interface {
+		CopyBundled(context.Context, string, string, string) (plugin.Plugin, error)
+	})
+	if !ok {
+		return command.Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("this plugin store cannot copy bundled plugins"))
+	}
+	p, err := copier.CopyBundled(ctx, name, as, parent)
+	if err != nil {
+		return command.Result{}, pluginError(err)
+	}
+	return command.Result{
+		Message: fmt.Sprintf("Created %s in %s. Review access with code-foundry plugin enable %s", p.Name, p.Dir, p.Name),
+		JSON:    pluginToProto(p),
+	}, nil
 }
 
 // Browse lists the registries' plugins with what is installed of each.
@@ -122,6 +144,8 @@ func indexEntryToProto(e plugin.BrowseEntry) *v1.PluginIndexEntry {
 		out.Artifacts = append(out.Artifacts, &v1.PluginIndexArtifact{Platform: p, Url: a.URL, Sha256: a.SHA256})
 	}
 	_, out.Available = e.Artifact(registry.Platform())
+	out.Bundled = e.Bundled
+	out.Available = out.Available || e.Bundled
 	if e.Installed != nil {
 		out.Installed = pluginToProto(*e.Installed)
 	}

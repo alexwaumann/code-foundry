@@ -38,7 +38,9 @@ The [UI 2 contract](notes/plugin-ui-contract.md),
 [page actions](notes/plugin-page-actions.md),
 [backend requests](notes/plugin-backend-requests.md) and
 [tab navigation](notes/plugin-navigation.md) document the work through step 4.
-The remaining distribution and evaluation steps retain both decision points above.
+[Bundled package lifecycle and editable copies](notes/plugin-bundles.md)
+start step 5. Settings controls and selecting the default for a view come next.
+Both decision points above still apply.
 
 ## Author experience
 

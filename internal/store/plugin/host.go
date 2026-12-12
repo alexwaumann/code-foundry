@@ -160,8 +160,10 @@ func managementVerb(name string) bool {
 	if !ok {
 		return false
 	}
-	verb, _, _ := strings.Cut(rest, ".")
-	return slices.Contains(pluginsdk.ReservedNames, verb)
+	// Two-segment names always belong to the host. Adding plugin.copy
+	// need not invalidate a package that already uses plugin.copy.show.*.
+	verb, _, nested := strings.Cut(rest, ".")
+	return !nested || slices.Contains(pluginsdk.ReservedNames, verb)
 }
 
 // hostInvoke runs a command for the plugin through the registry, as caller

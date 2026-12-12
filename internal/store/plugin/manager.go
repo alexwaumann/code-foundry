@@ -57,6 +57,9 @@ var _ CommandHost = (*command.Registry)(nil)
 
 // Options configures a Manager. DB, Dir, DataDir, LogDir and Commands are required.
 type Options struct {
+	// Bundled is the app's read-only filesystem with one plugin per
+	// bundled/<name>/ directory. Nil omits bundled packages.
+	Bundled   fs.FS
 	Resources ResourceReader
 	// Dir holds the packages (paths.Plugins), DataDir the plugins' own state
 	// (paths.PluginData), LogDir their logs (paths.PluginLogs).
@@ -205,6 +208,7 @@ type Manager struct {
 	// mu guards entries and closed; reads use snap.
 	mu      sync.Mutex
 	entries map[string]*entry
+	bundles map[string]*bundle // immutable for the daemon lifetime
 	closed  bool
 	snap    atomic.Pointer[Snapshot]
 
@@ -230,6 +234,7 @@ var _ Store = (*Manager)(nil)
 
 // entry is one known plugin. Fields are guarded by Manager.mu.
 type entry struct {
+	bundle   *bundle
 	name     string
 	link     string // <Dir>/<name>
 	dir      string // link resolved
@@ -273,6 +278,7 @@ func New(opts Options) (*Manager, error) {
 		}
 	}
 	m := &Manager{opts: opts, log: opts.Log, entries: map[string]*entry{}}
+	m.bundles = loadBundles(opts.Bundled, opts.Log)
 	m.avail.interval = availabilityInterval
 	m.devw.ticker = realTicker
 	m.surf = newSurfaceHub(m)
@@ -288,7 +294,9 @@ func (m *Manager) Start(ctx context.Context) error {
 	if err := m.loadEnvironments(ctx); err != nil {
 		m.log.Warn("plugin: saved session environments", "err", err)
 	}
-	m.loadInstalls(ctx)
+	if err := m.loadInstalls(ctx); err != nil {
+		return err
+	}
 	if err := m.Reload(ctx); err != nil {
 		return err
 	}
@@ -346,7 +354,11 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 	if e.loadErr != "" {
 		p.LastError = e.loadErr
 	}
-	m.installInfo(&p)
+	if e.bundle != nil {
+		p.Installed = e.bundle.record()
+	} else {
+		m.installInfo(&p)
+	}
 	return p
 }
 
@@ -375,8 +387,9 @@ func (m *Manager) entry(name string) (*entry, bool) {
 	return e, ok
 }
 
-// found is a package discovered on disk.
+// found is a package discovered on disk or in the app.
 type found struct {
+	bundle    *bundle
 	link, dir string
 	dev       bool
 	manifest  pluginsdk.Manifest
@@ -469,6 +482,7 @@ func (m *Manager) reloadLocked(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	m.includeBundles(pkgs, rows)
 	names := make([]string, 0, len(pkgs))
 	for n := range pkgs {
 		names = append(names, n)
@@ -515,7 +529,8 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 			logs: newLogBuffer(filepath.Join(m.opts.LogDir, name+".log"), m.opts.LogMaxBytes, m.opts.LogTail, m.opts.Now)}
 		m.entries[name] = e
 	}
-	changed := e.dir != f.dir || !reflect.DeepEqual(e.manifest, f.manifest) || (e.loadErr == "") != (f.err == nil)
+	changed := e.bundle != f.bundle || e.dir != f.dir || !reflect.DeepEqual(e.manifest, f.manifest) || (e.loadErr == "") != (f.err == nil)
+	e.bundle = f.bundle
 	e.link, e.dir, e.dev, e.manifest, e.warnings, e.row = f.link, f.dir, f.dev, f.manifest, f.warnings, r
 	e.loadErr = ""
 	if f.err != nil {
@@ -664,7 +679,7 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 	}
 	m.mu.Lock()
 	e.row = r
-	f := found{link: e.link, dir: e.dir, dev: e.dev, manifest: e.manifest, warnings: e.warnings}
+	f := found{link: e.link, dir: e.dir, dev: e.dev, manifest: e.manifest, warnings: e.warnings, bundle: e.bundle}
 	m.mu.Unlock()
 	if needs {
 		e.logs.add("host", "", "enabled with consent to: "+describe(mf.Permissions))
@@ -728,13 +743,14 @@ func (m *Manager) Restart(ctx context.Context, name string) (Plugin, error) {
 	if err != nil {
 		return Plugin{}, err
 	}
-	f, ok := pkgs[name]
-	if !ok {
-		return Plugin{}, fmt.Errorf("%w: plugin %s is no longer in %s", ErrNotFound, name, m.opts.Dir)
-	}
 	rows, err := loadRows(ctx, m.opts.DB)
 	if err != nil {
 		return Plugin{}, err
+	}
+	m.includeBundles(pkgs, rows)
+	f, ok := pkgs[name]
+	if !ok {
+		return Plugin{}, fmt.Errorf("%w: plugin %s is no longer in %s", ErrNotFound, name, m.opts.Dir)
 	}
 	r := rows[name]
 	if !r.Enabled {

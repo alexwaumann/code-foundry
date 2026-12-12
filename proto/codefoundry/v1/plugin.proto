@@ -771,7 +771,7 @@ message PluginEnvironmentResponse {
 
 // PluginInstall says where an installed package came from.
 message PluginInstall {
-  // registry, github (a release) or path (a linked folder).
+  // registry, github (a release), path (a linked folder) or bundled (in the app).
   string kind = 1;
   // The registry's URL, owner/repo, or the folder.
   string source = 2;
@@ -863,7 +863,7 @@ message PluginIndexEntry {
   // The permissions in words, as the consent dialog lists them.
   repeated string permission_lines = 8;
   repeated PluginIndexArtifact artifacts = 9;
-  // The URL of the registry listing it.
+  // The registry URL, or the app name for bundled packages.
   string registry = 10;
   // There is a build for this machine's platform.
   bool available = 11;
@@ -880,6 +880,8 @@ message PluginIndexEntry {
   // Set when this Code Foundry is older than min_host_version: neither Install nor
   // Update is offered, whatever relation says (update_available is false).
   PluginHostNeed needs_host = 17;
+  // Shipped in this app, with no platform-specific download.
+  bool bundled = 18;
 }
 
 message BrowsePluginsRequest {
@@ -915,7 +917,7 @@ message InstallPluginRequest {
 
 message InstallPluginResponse {
   Plugin plugin = 1;
-  // registry, github or path; source as PluginInstall.source.
+  // registry, github, path or bundled; source as PluginInstall.source.
   string kind = 2;
   string source = 3;
   string version = 4;

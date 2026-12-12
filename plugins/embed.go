@@ -1,4 +1,4 @@
-// Package plugins embeds the executable and frontend starters used by plugin new.
+// Package plugins embeds the plugin starters and the read-only bundled catalog.
 // The template sources also run directly as examples.
 package plugins
 
@@ -21,3 +21,9 @@ const MinimalRoot = "examples/minimal"
 //go:embed examples/pulse/plugin.json examples/pulse/tsconfig.json examples/pulse/ui examples/pulse/README.md
 //go:embed examples/checklist/plugin.json examples/checklist/tsconfig.json examples/checklist/ui examples/checklist/README.md
 var Frontend embed.FS
+
+// Bundled contains the sources that ship with the app. Each subdirectory
+// of bundled/ is an independent, frontend-only package.
+//
+//go:embed bundled
+var Bundled embed.FS

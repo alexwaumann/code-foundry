@@ -1049,6 +1049,15 @@
       "page": "state",
       "noKeybinding": true
     },
+    "plugin.copy": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
     "plugin.dev": {
       "confirm": "Link {path} as a dev plugin and enable it?",
       "confirmLabel": "Enable",

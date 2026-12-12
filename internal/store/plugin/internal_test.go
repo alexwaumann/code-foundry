@@ -112,6 +112,7 @@ func TestLogBufferAfterClose(t *testing.T) {
 func TestManagementVerb(t *testing.T) {
 	tests := map[string]bool{
 		"plugin.enable": true, "plugin.secrets.list": true, "plugin.dev": true,
+		"plugin.copy": true, "plugin.open": true, "plugin.copy.show.board": false,
 		"plugin.hello.greet": false, "thread.send": false, "pluginx.enable": false,
 	}
 	for name, want := range tests {

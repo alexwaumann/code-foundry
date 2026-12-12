@@ -196,10 +196,10 @@ func (s *installState) end(name string) {
 
 // loadInstalls reads plugin_installs and the registries' cached index (no network), so
 // the first snapshot already says where packages came from and which have updates.
-func (m *Manager) loadInstalls(ctx context.Context) {
+func (m *Manager) loadInstalls(ctx context.Context) error {
 	recs, err := loadInstallRows(ctx, m.opts.DB)
 	if err != nil {
-		m.log.Warn("plugin: install records", "err", err)
+		return err
 	}
 	m.inst.mu.Lock()
 	m.inst.records = recs
@@ -207,13 +207,14 @@ func (m *Manager) loadInstalls(ctx context.Context) {
 	if m.opts.Registry != nil {
 		m.setMerged(m.opts.Registry.Cached())
 	}
+	return nil
 }
 
 // installInfo fills p's Installed and Update. m.mu held.
 func (m *Manager) installInfo(p *Plugin) {
 	m.inst.mu.Lock()
 	defer m.inst.mu.Unlock()
-	if r, ok := m.inst.records[p.Name]; ok {
+	if r, ok := m.inst.records[p.Name]; ok && r.Kind != removedBundle {
 		p.Installed = &r
 	}
 	if o, ok := offerFor(*p, m.inst.merged, m.inst.releases); ok {
@@ -395,6 +396,11 @@ func (m *Manager) Install(ctx context.Context, req InstallRequest) (InstallResul
 	ref, err := parseRef(req.Ref)
 	if err != nil {
 		return InstallResult{}, err
+	}
+	if ref.kind == KindRegistry {
+		if b := m.bundledSource(m.Snapshot(), ref.target); b != nil {
+			return m.restoreBundle(ctx, req, ref, b)
+		}
 	}
 	if ref.kind == KindPath {
 		return m.installLink(ctx, ref.target, req)
@@ -650,6 +656,10 @@ func swapPackage(staged, target, trash string) error {
 func (m *Manager) installLink(ctx context.Context, dir string, req InstallRequest) (InstallResult, error) {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
+	return m.installLinkLocked(ctx, dir, req)
+}
+
+func (m *Manager) installLinkLocked(ctx context.Context, dir string, req InstallRequest) (InstallResult, error) {
 	if m.isClosed() {
 		return InstallResult{}, ErrClosed
 	}
@@ -773,7 +783,7 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 		return UninstallResult{}, err
 	}
 	r, hasRow := rows[name]
-	_, hasRec := m.inst.record(name)
+	rec, hasRec := m.inst.record(name)
 	dataDir := filepath.Join(m.opts.DataDir, name)
 	_, dataErr := os.Stat(dataDir)
 	secrets, err := listSecrets(ctx, m.opts.DB, name)
@@ -799,35 +809,47 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 		m.unregister(name)
 	}
 	res.RemovedThreads = m.discard(ctx, name, logs, "the plugin was uninstalled")
-	link := filepath.Join(m.opts.Dir, name)
-	if fi, err := os.Lstat(link); err == nil {
-		if fi.Mode()&fs.ModeSymlink != 0 {
-			if err := os.Remove(link); err != nil {
-				return UninstallResult{}, fmt.Errorf("plugin: uninstall: %w", err)
-			}
-		} else {
-			staging, err := m.stagingRoot()
-			if err != nil {
+	if (ok && e.bundle != nil) || (!ok && rec.Kind == removedBundle) {
+		if ok {
+			rec = *e.bundle.record()
+			rec.Kind = removedBundle
+			rec.InstalledAt = m.opts.Now()
+			if err := saveInstallRow(ctx, m.opts.DB, name, rec); err != nil {
 				return UninstallResult{}, err
 			}
-			trash, err := os.MkdirTemp(staging, name+"-removed-")
-			if err != nil {
-				return UninstallResult{}, fmt.Errorf("plugin: uninstall: %w", err)
-			}
-			err = os.Rename(link, filepath.Join(trash, "pkg"))
-			if err == nil {
-				err = os.RemoveAll(trash)
-			}
-			if err != nil {
-				return UninstallResult{}, fmt.Errorf("plugin: uninstall: %w", err)
-			}
+			m.inst.setRecord(name, &rec)
 		}
-		res.Removed = link
+	} else {
+		link := filepath.Join(m.opts.Dir, name)
+		if fi, err := os.Lstat(link); err == nil {
+			if fi.Mode()&fs.ModeSymlink != 0 {
+				if err := os.Remove(link); err != nil {
+					return UninstallResult{}, fmt.Errorf("plugin: uninstall: %w", err)
+				}
+			} else {
+				staging, err := m.stagingRoot()
+				if err != nil {
+					return UninstallResult{}, err
+				}
+				trash, err := os.MkdirTemp(staging, name+"-removed-")
+				if err != nil {
+					return UninstallResult{}, fmt.Errorf("plugin: uninstall: %w", err)
+				}
+				err = os.Rename(link, filepath.Join(trash, "pkg"))
+				if err == nil {
+					err = os.RemoveAll(trash)
+				}
+				if err != nil {
+					return UninstallResult{}, fmt.Errorf("plugin: uninstall: %w", err)
+				}
+			}
+			res.Removed = link
+		}
+		if err := deleteInstallRow(ctx, m.opts.DB, name); err != nil {
+			return UninstallResult{}, err
+		}
+		m.inst.setRecord(name, nil)
 	}
-	if err := deleteInstallRow(ctx, m.opts.DB, name); err != nil {
-		return UninstallResult{}, err
-	}
-	m.inst.setRecord(name, nil)
 	if err := m.reloadLocked(ctx); err != nil {
 		return UninstallResult{}, err
 	}
