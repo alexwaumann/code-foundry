@@ -12,6 +12,7 @@ import { retitleTab, useCurrentTarget, type Tab } from "@/shell/host";
 import { surfaceManifestOf, usePluginsStore } from "@/stores/plugins";
 import { chooserKeyOf, startSurfaceWatch, useChoice, useSurfaceEntry, watchKeyOf } from "@/stores/pluginSurfaces";
 import { useUiStore, type Selection } from "@/stores/ui";
+import { useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { useShowState } from "@/surfaces/plugin";
 import { ViewContext, type ViewCtx } from "./context";
@@ -100,7 +101,7 @@ function useTabSelection(linked: string): Selection {
 
 /**
  * One plugin surface tab (docs/notes/plugins-5-gui.md): holds the instance open while the
- * tab shows (one WatchSurface), names the tab after the view, and draws the body
+ * tab shows or is retained (one WatchSurface), names the tab after the view, and draws the body
  * (PluginSurfaceBody) for its linked thread or the window's selection, or says the surface is gone.
  */
 export function PluginSurface({ tab }: { tab: Tab }) {
@@ -263,6 +264,11 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, pl
   const pageDocument = view?.page && phase === "live" && !banner && !switching && !hostRendered
     ? { tabId, identity: JSON.stringify([tabId, instance, viewTab, view.page.key, view.page.preferencesId]), page: view.page, version }
     : undefined;
+
+  // Never start a fallback tree (including thread or terminal nodes)
+  // behind another tab when the retained document loses its binding.
+  const hidden = useShellPane()?.background;
+  if (hidden && !pageDocument) return null;
 
   // A failed provider must not strand a host tab. Keep its watch while
   // showing the original so recovery does not require changing settings.

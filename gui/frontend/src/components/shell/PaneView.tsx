@@ -10,6 +10,7 @@ import { focusPaneNow } from "@/shell/commands";
 import type { PaneRect } from "@/shell/geometry/types";
 import { usePaneDragged } from "@/shell/drag/state";
 import { ShellPaneContext, type ShellPane } from "@/shell/paneContext";
+import { useRetainedPages } from "@/shell/pageCache";
 import { focusPaneBody } from "@/shell/paneBox";
 import { shellSurfaceOf } from "@/shell/surfaces/registry";
 import { useLayoutStore, usePane, useTab, type TabEntry } from "@/stores/layout";
@@ -24,9 +25,24 @@ import { useHeadedTab } from "@/shell/threadsOpenAs";
 import { PaneRail } from "./PaneRail";
 import { FloatingComposer } from "./FloatingComposer";
 
-/** The active tab's body, under key={tab.id}: a tab that is not active mounts nothing (and holds no stream). */
+// Keep rendering inside the per-tab error boundary.
 function SurfaceBody({ tab }: { tab: TabEntry }) {
   return <>{shellSurfaceOf(tab.kind).render(tab)}</>;
+}
+
+function PaneTabBody({ tabId, pane, background }: { tabId: string; pane: ShellPane; background: boolean }) {
+  const tab = useTab(tabId);
+  const ctx = useMemo(() => background ? { ...pane, focused: false, background: true } : pane, [pane, background]);
+  if (!tab || tab.paneId !== pane.paneId) return null;
+  return (
+    <ShellPaneContext.Provider value={ctx}>
+      <div className={background ? "hidden" : "contents"} inert={background} hidden={background}>
+        <ErrorBoundary label={`${tab.kind} tab`} fallback={PaneError}>
+          <SurfaceBody tab={tab} />
+        </ErrorBoundary>
+      </div>
+    </ShellPaneContext.Provider>
+  );
 }
 
 /**
@@ -75,7 +91,7 @@ export function PaneView({ paneId, rect, focused }: { paneId: string; rect: Pane
 
 /**
  * An open pane: its tab strip (a thread pane's header row under Threads open as Panes or
- * Single: ThreadPaneHeader), then its active tab's body. A pointer press or the keyboard (Tab)
+ * Single: ThreadPaneHeader), then its active tab and any retained plugin documents. A pointer press or the keyboard (Tab)
  * entering it focuses it (pane.focus, shown at once); a focus request (a direction key, a closed
  * tab, a click on a rail's icon) moves the keyboard into its active tab. A key inside it may be
  * its active surface's own (surfaceKey). Full screen, a linked tab's thread composer floats over
@@ -83,6 +99,7 @@ export function PaneView({ paneId, rect, focused }: { paneId: string; rect: Pane
  */
 function OpenPane({ paneId, rect, focused }: { paneId: string; rect: PaneRect; focused: boolean }) {
   const pane = usePane(paneId);
+  const retained = useRetainedPages(paneId);
   const tab = useTab(pane?.active ?? "");
   const bodyRef = useRef<HTMLDivElement>(null);
   const request = useShellViewStore((s) => (s.focusRequest.paneId === paneId ? s.focusRequest.seq : 0));
@@ -138,13 +155,9 @@ function OpenPane({ paneId, rect, focused }: { paneId: string; rect: PaneRect; f
       {headed && tab ? <ThreadPaneHeader tabId={tab.id} focused={focused} fullscreen={full} /> : <PaneTabStrip paneId={paneId} focused={focused} fullscreen={full} />}
       {tab && <LinkedRow tab={tab} />}
       <div ref={bodyRef} id={shellBodyDomId(paneId)} role="tabpanel" className="relative flex min-h-0 min-w-0 flex-1 flex-col outline-none" data-testid="shell-pane-body">
-        {tab && (
-          <ShellPaneContext.Provider value={ctx}>
-            <ErrorBoundary key={tab.id} label={`${tab.kind} tab`} fallback={PaneError}>
-              <SurfaceBody tab={tab} />
-            </ErrorBoundary>
-          </ShellPaneContext.Provider>
-        )}
+        {tab && pane && [tab.id, ...retained.filter(id => id !== tab.id && pane.tabIds.includes(id))].map(id => (
+          <PaneTabBody key={id} tabId={id} pane={ctx} background={id !== tab.id} />
+        ))}
       </div>
       {floating && <FloatingComposer key={floating} threadId={floating} paneId={paneId} />}
     </section>

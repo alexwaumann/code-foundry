@@ -10,6 +10,8 @@ export interface ShellPane {
   paneId: string;
   /** The pane has the space's focus. */
   focused: boolean;
+  /** An inactive tab retained for a warm return. It never serves focus. */
+  background?: boolean;
   /**
    * The pane draws one header row for its thread in place of its strip (Threads open as Panes
    * or Single: components/shell/ThreadPaneHeader.tsx), so the thread draws no header of its own.

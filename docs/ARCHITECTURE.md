@@ -1043,9 +1043,9 @@ the new command goes without it, reported on its row.
   visible thread view (a thread's tab, the floating composer while it is expanded, the Needs-you
   popup, a plugin's thread node; one stream when several show the same thread) and one
   `TerminalService.Attach` per visible terminal view (a terminal tab, a thread's quick terminal,
-  a plugin's terminal node), each only while it is visible. Off screen holds nothing: a tab
-  that is not its pane's active tab (a pane mounts only its active tab's body), a pane folded
-  to a rail (it mounts no body), a pane behind full screen (not mounted), another space's
+  a plugin's terminal node), each only while it is visible. These streams stop for an
+  inactive tab, a pane folded to a rail (it mounts no body), a pane behind full screen
+  (not mounted), another space's
   panes, and a quick terminal whose thread's tab is not active. The rest follow
   what is open: `PluginService.WatchSurface` per open plugin surface, `EmberService.WatchBoard`
   while Ember is shown, the dictation streams below, `SearchService`'s `Watch` and `WatchRecent`
@@ -1135,8 +1135,9 @@ the new command goes without it, reported on its row.
   title; tabs shorten, then go icon-only, `geometry/tabFit.ts`, with a tooltip only for a cut
   name; the status dot on a thread's icon, in its sidebar status colour; "+" at the end, `PanePlusMenu.tsx`, a menu of
   surfaces; collapse and full screen at the right), the quiet row under the strip that names a linked
-  tab's thread and links back (`LinkedRow.tsx`), and the active tab's body only. A space with
-  no pane shows the composer (`EmptySpace.tsx`).
+  tab's thread and links back (`LinkedRow.tsx`), and the active tab's body. Only ready
+  [frontend plugin documents](notes/preview-webview-cache.md) can stay mounted behind it.
+  A space with no pane shows the composer (`EmptySpace.tsx`).
 * The layout slice (`stores/layout.ts`) is the daemon's layout and nothing else: a snapshot
   then deltas by rev (a gap reads it again with `Get`), flattened into spaces, trees, panes,
   tabs and thread records that keep their object identity across commits, so a pane
@@ -1517,8 +1518,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   document replaces the active tab's body in a dedicated macOS WebKit view.
   The app owns the surrounding controls and keeps the nodes for Standard and
   shots (`docs/notes/plugin-pages.md`). Each surface uses one
-  `WatchSurface` while visible; host-side `command`, `openUrl` and `copy`; form
-  drafts per instance and tab; the consent dialog is `plugin.enable`'s confirm; `shot.html`
+  `WatchSurface` while mounted, including a retained frontend document so revocation
+  or replacement still takes effect. The host handles `command`, `openUrl` and `copy`,
+  keeps form drafts per instance and tab and presents `plugin.enable` for consent.
+  `shot.html`
   (`src/shot`) draws one surface alone in the published theme and reports its height when
   ready, for `plugin surface --shot` (`docs/notes/plugin-surface-shot-page.md`); the Wails
   host loads it in a window it orders in off every display for each shot, snapshots the

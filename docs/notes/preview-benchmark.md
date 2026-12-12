@@ -201,6 +201,10 @@ Unicode text does not test composition. No human usability study was run.
 
 ## Decision
 
+**Follow-up.** The [retention experiment](preview-webview-cache.md) tests
+the proposal below, including pausing subscriptions immediately and after a
+short grace period. The numbers here describe the original uncached build.
+
 Keep the opt-in comparison available. The first experiment worth approving
 is to reuse a recently hidden plugin document under a strict memory limit.
 It would need to suspend input and subscriptions while hidden, revalidate

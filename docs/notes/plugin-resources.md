@@ -35,6 +35,12 @@ Dashboard watches also follow poll completions, including an empty first
 poll and changes to timestamps alone. [Dashboard hints](preview-dashboard.md)
 can warm details for a row while a live watch includes it.
 
+Switching tabs can [retain a frontend document](preview-webview-cache.md).
+Existing resource and event subscriptions can run for another 15 seconds.
+The shell then stops those streams and resubscribes on return with the same
+document IDs. Render each initial snapshot as a replacement. One-shot
+reads do not rerun automatically and events during the pause can be missed.
+
 Unsubscribing, closing a document or stopping a plugin releases its
 subscriptions. Removing the last listener cancels the producer and drops
 the shared value. The shell reconnects live streams. Design checks take

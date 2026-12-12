@@ -105,6 +105,7 @@ export function NativePage(props: ({
   name: string;
   testId: string;
   blocked: boolean;
+  backgrounded?: boolean | undefined;
   onEnter: () => void;
   onMessage: (message: PageMessage) => void;
   onLoad: () => void;
@@ -149,10 +150,10 @@ export function NativePage(props: ({
           current.current.onLoad();
           break;
         case "enter":
-          current.current.onEnter();
+          if (!current.current.backgrounded) current.current.onEnter();
           break;
         case "leave":
-          el.focus({ preventScroll: true });
+          if (!current.current.backgrounded) el.focus({ preventScroll: true });
           break;
         case "failed":
           current.current.onFailed();
@@ -160,7 +161,7 @@ export function NativePage(props: ({
         case "message":
           // Native focus is sampled for this delivery only, never cached for
           // the next request. Origin, nonce and command checks live in HtmlFrame.
-          present = delivery.present && !current.current.blocked;
+          present = delivery.present && !current.current.blocked && !current.current.backgrounded;
           try {
             current.current.onMessage({ origin: packet.origin, data: JSON.parse(packet.json) as unknown });
           } finally {
@@ -172,10 +173,8 @@ export function NativePage(props: ({
     window.addEventListener("cf-page-view", receive);
     window.addEventListener("pagehide", close);
     write({ type: "mount", ...(srcDoc === undefined ? { src, sandbox } : { srcDoc, ...(assets && { assets }) }), scheme: current.current.scheme, background: current.current.background });
-    const stop = watchLayout(el, write, () => current.current.blocked);
     return () => {
       clearTimeout(timer);
-      stop();
       window.removeEventListener("cf-page-view", receive);
       window.removeEventListener("pagehide", close);
       attach(null);
@@ -183,6 +182,18 @@ export function NativePage(props: ({
       close();
     };
   }, [attach, src, srcDoc, assets, sandbox]);
+  useLayoutEffect(() => {
+    const el = slot.current;
+    const write = send.current;
+    if (!el || !write) return;
+    if (props.backgrounded) {
+      // Hide synchronously with the tab commit, even if animation frames
+      // are throttled. AppKit drops focus and clears the last gesture.
+      write({ type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
+      return;
+    }
+    return watchLayout(el, write, () => current.current.blocked);
+  }, [attach, src, srcDoc, assets, sandbox, props.backgrounded]);
   useLayoutEffect(() => {
     send.current?.({ type: "theme", scheme, background });
   }, [scheme, background]);
@@ -193,7 +204,7 @@ export function NativePage(props: ({
       tabIndex={0}
       aria-label={props.name}
       data-testid={props.testId}
-      data-native-page={props.blocked ? "blocked" : "ready"}
+      data-native-page={props.backgrounded ? undefined : props.blocked ? "blocked" : "ready"}
       className="absolute inset-0"
       onFocus={() => send.current?.({ type: "focus" })}
     />

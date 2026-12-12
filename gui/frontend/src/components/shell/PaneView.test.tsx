@@ -4,7 +4,17 @@ import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout"
 
 // Each body as a marker naming what it was given: which one mounts is the question here.
 vi.mock("@/components/thread/ThreadPane", () => ({ ThreadPane: ({ threadId }: { threadId: string }) => <div data-testid="body" data-body={`thread:${threadId}`} /> }));
+const plugin = vi.hoisted(() => ({ ready: false }));
 vi.mock("@/components/prs/PullRequestsPage", () => ({ PullRequestsPage: () => <div data-testid="body" data-body="prs" /> }));
+vi.mock("@/components/plugin/DefaultView", async () => {
+  const { useCacheablePage } = await import("@/shell/pageCache");
+  const { useShellPane } = await import("@/shell/paneContext");
+  return { DefaultView: ({ tabId, children }: { tabId: string; children: React.ReactNode }) => {
+    useCacheablePage(tabId, plugin.ready);
+    const pane = useShellPane();
+    return plugin.ready ? <div data-testid="body" data-body="prs" data-focused={pane?.focused} /> : children;
+  } };
+});
 vi.mock("@/components/projects/ProjectsPage", () => ({
   ProjectsPageAt: ({ projectId, workspaceId }: { projectId: string; workspaceId: string }) => <div data-testid="body" data-body={`projects:${projectId}:${workspaceId}`} />,
 }));
@@ -47,6 +57,7 @@ async function showing(active: string, focus = "p-1"): Promise<void> {
 const bodies = () => screen.queryAllByTestId("body").map((b) => b.getAttribute("data-body"));
 
 beforeEach(() => {
+  plugin.ready = false;
   focused.length = 0;
   resetLayout();
   resetShellView();
@@ -81,6 +92,37 @@ describe("PaneView", () => {
     render(<PaneView paneId="p-1" rect={RECT} focused />);
     await showing("t-prs");
     expect(bodies()).toEqual(["prs"]);
+  });
+
+  it("retains only a registered document, keeps it inert and returns to the same node", async () => {
+    plugin.ready = true;
+    await showing("t-prs");
+    render(<PaneView paneId="p-1" rect={RECT} focused />);
+    const page = screen.getByTestId("body");
+    await showing("t-th");
+    expect(bodies()).toEqual(["thread:s-1", "prs"]);
+    expect(page.closest("[inert][hidden]")).not.toBeNull();
+    expect(page.dataset.focused).toBe("false");
+    await showing("t-prs");
+    expect(screen.getByTestId("body")).toBe(page);
+    expect(page.closest("[inert]")).toBeNull();
+    expect(page.dataset.focused).toBe("true");
+    plugin.ready = false;
+    await showing("t-th");
+    expect(bodies()).toEqual(["thread:s-1"]);
+  });
+
+  it("drops a parked page on memory pressure without disturbing the active tab", async () => {
+    plugin.ready = true;
+    await showing("t-prs");
+    render(<PaneView paneId="p-1" rect={RECT} focused />);
+    const page = screen.getByTestId("body");
+    act(() => { window.dispatchEvent(new Event("cf-page-pressure")); });
+    expect(screen.getByTestId("body")).toBe(page);
+    await showing("t-th");
+    expect(page.isConnected).toBe(true);
+    act(() => { window.dispatchEvent(new Event("cf-page-pressure")); });
+    expect(bodies()).toEqual(["thread:s-1"]);
   });
 
   it("a press in a pane without the focus focuses it (pane.focus); in the focused pane it asks nothing", async () => {

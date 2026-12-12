@@ -16,6 +16,8 @@ import { demoView, type DemoTab } from "@/test/pluginFixtures";
 import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { seedWorld } from "@/test/projectsWorld";
 import { PageCaptureContext, type PageCapture } from "./pageCapture";
+import { ShellPaneContext } from "@/shell/paneContext";
+import { pageCachePolicy } from "@/shell/pageCache";
 import { PluginSurface } from "./PluginSurface";
 import { DefaultView } from "./DefaultView";
 import { useSettingsStore } from "@/stores/settings";
@@ -857,6 +859,62 @@ describe("custom plugin pages", () => {
     await tick();
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
+  });
+
+  it("parks the document without input, suspends reads and resumes the same subscription", async () => {
+    enable();
+    const tab = makeTab("plugin.hello.demo", "Hello Demo");
+    const show = (background: boolean) => (
+      <ShellPaneContext.Provider value={{ paneId: "pane", focused: !background, background }}>
+        <PluginSurface tab={tab} />
+      </ShellPaneContext.Provider>
+    );
+    const view = render(show(false));
+    await tick();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const watch = vi.mocked(watchFrontendResource);
+    watch.mockClear().mockImplementation(async function* (_request, signal) {
+      yield { ok: true, data: {} };
+      await new Promise<void>(resolve => { signal.addEventListener("abort", () => { resolve(); }); });
+    });
+    const page = { key: "custom", title: "Review", html, preferencesId: "key",
+      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["pr.viewer"], commands: ["thread.pin"] } };
+    await send(
+      { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
+      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+    );
+    const id = mount();
+    receive(id, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    const msg = { type: "cf:view:watchResource", id: 6, command: "pr.viewer", version: 2, args: {} };
+    receive(id, msg);
+    await tick();
+    vi.useFakeTimers();
+    try {
+      view.rerender(show(true));
+      expect(screen.getByTestId("plugin-document").hasAttribute("data-native-page")).toBe(false);
+      expect(messages.filter(m => m.type === "layout").at(-1)).toMatchObject({ id, w: 0, h: 0, blocked: true });
+      const api = vi.mocked(callFrontend).mockClear();
+      receive(id, { ...msg, type: "cf:view:invoke", command: "thread.pin", id: 7 }, true);
+      receive(id, { ...msg, type: "cf:view:read", id: 8 });
+      expect(api).not.toHaveBeenCalled();
+      expect(watch.mock.calls[0]?.[1].aborted).toBe(false);
+      act(() => { vi.advanceTimersByTime(pageCachePolicy.subscribeMs); });
+      expect(watch.mock.calls[0]?.[1].aborted).toBe(true);
+      view.rerender(show(false));
+    } finally {
+      vi.useRealTimers();
+    }
+    await tick();
+    expect(mount()).toBe(id);
+    expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("ready");
+    expect(watch).toHaveBeenCalledTimes(2);
+    expect(lastPost()?.data).toMatchObject({ type: "cf:view:resource", id: 6 });
+    view.rerender(show(true));
+    await send({ kind: "state", instance: INSTANCE, phase: "plugin-down", message: "", pluginState: "failed" });
+    expect(screen.queryByTestId("plugin-document")).toBeNull();
+    expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
+    expect(messages.at(-1)).toMatchObject({ type: "close", id });
   });
 
   it("allows background reads, requires a gesture for mutations and cancels on removal", async () => {

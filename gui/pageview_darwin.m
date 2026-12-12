@@ -223,8 +223,12 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
     CGFloat zoom = self.shell.pageZoom;
     NSRect box = boundsOf(packet, zoom);
     if (!self.shell.isFlipped) box.origin.y = NSHeight(self.shell.bounds) - NSMaxY(box);
-    page.frame = [self.shell convertRect:box toView:self.superview];
-    if (page.pageZoom != zoom) page.pageZoom = zoom;
+    // Preserve the last viewport while parked. Resizing a virtual list
+    // to zero can discard its measurements and change the scroll offset.
+    if (!NSIsEmptyRect(box)) {
+        page.frame = [self.shell convertRect:box toView:self.superview];
+        if (page.pageZoom != zoom) page.pageZoom = zoom;
+    }
     page.hidden = NSIsEmptyRect(box);
     page.blocked = [packet[@"blocked"] boolValue];
     page.exclusions = packet[@"exclude"];
@@ -311,6 +315,28 @@ static CFPageRouter *routerFor(NSWindow *win) {
     return nil;
 }
 
+// The process owns a single source. Resolve windows at delivery time so
+// the handler never keeps a window, a shell or a plugin document alive.
+static void releaseParkedPages(void) {
+    for (NSWindow *window in NSApp.windows) {
+        CFPageRouter *router = routerFor(window);
+        if (router.capture || !router.pages.count) continue;
+        [router.shell evaluateJavaScript:@"window.dispatchEvent(new Event('cf-page-pressure'))" completionHandler:nil];
+    }
+}
+
+static void watchPageMemory(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        static dispatch_source_t pressure;
+        pressure = dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0,
+            DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL, dispatch_get_main_queue());
+        if (!pressure) return;
+        dispatch_source_set_event_handler(pressure, ^{ releaseParkedPages(); });
+        dispatch_resume(pressure);
+    });
+}
+
 // A document ID belongs to one NativePage mount. Never substitute a new
 // document or a page from an interactive window for a vanished one.
 WKWebView *cfShotDocument(NSWindow *win, NSString *identifier) {
@@ -342,6 +368,7 @@ int cfInstallPages(void *window, const char *document, bool capture) {
         router.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         router.shell = shell;
         router.capture = capture;
+        if (!capture) watchPageMemory();
         router.pages = [NSMutableDictionary dictionary];
         router.document = [NSString stringWithUTF8String:document];
         [win.contentView addSubview:router positioned:NSWindowAbove relativeTo:shell];
