@@ -1,14 +1,15 @@
 {
   "name": "pulse",
   "displayName": "Pulse",
-  "version": "0.1.0",
-  "description": "Follow thread activity and open the linked thread or a terminal.",
+  "version": "0.2.0",
+  "description": "Pin threads on an activity board or inspect one linked thread.",
   "protocol": 1,
   "permissions": {
     "events": ["threads"],
     "commands": ["thread.open", "terminal.new"]
   },
   "surfaces": [
-    { "id": "activity", "title": "Pulse", "icon": "activity", "scope": "thread", "entry": "ui/index.html" }
+    { "id": "overview", "title": "Pulse", "icon": "activity", "scope": "global", "entry": "ui/index.html" },
+    { "id": "activity", "title": "Pulse thread", "icon": "message-square", "scope": "thread", "entry": "ui/thread.html" }
   ]
 }

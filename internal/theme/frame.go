@@ -39,6 +39,10 @@ const maxVars = 512
 //go:embed frame.css
 var frameCSS string
 
+// FrameBaseCSS supplies the component aliases and typography to an isolated
+// view whose resolved color slots come from the live theme messages.
+func FrameBaseCSS() string { return frameCSS }
+
 //go:embed frame-defaults.json
 var frameDefaultsJSON []byte
 

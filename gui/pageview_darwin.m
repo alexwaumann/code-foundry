@@ -1,6 +1,8 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 
+extern void *cfPluginAsset(const char *path, size_t *size);
+
 // One handler per page. A URL looks up an immutable asset in this package,
 // never a path on disk. No handler is installed in Wails or file viewers.
 @interface CFPackageFiles : NSObject <WKURLSchemeHandler>
@@ -16,13 +18,23 @@
 - (void)webView:(WKWebView *)view startURLSchemeTask:(id<WKURLSchemeTask>)task {
     NSURL *url = task.request.URL;
     NSString *path = url.path;
-    NSDictionary *asset = [url.host isEqual:@"bundle"] && [path hasPrefix:@"/ui/"] ? self.files[[path substringFromIndex:1]] : nil;
-    NSData *bytes = asset ? [[[NSData alloc] initWithBase64EncodedString:asset[@"data"] options:0] autorelease] : nil;
+    NSString *mime = nil;
+    NSData *bytes = nil;
+    if ([url.scheme isEqual:@"cf-sdk"] && [url.host isEqual:@"v1"] && path) {
+        size_t size = 0;
+        void *body = cfPluginAsset(path.UTF8String, &size);
+        if (body) bytes = [NSData dataWithBytesNoCopy:body length:size freeWhenDone:YES];
+        mime = [path hasSuffix:@".css"] ? @"text/css" : @"text/javascript";
+    } else if ([url.scheme isEqual:@"cf-package"] && [url.host isEqual:@"bundle"] && [path hasPrefix:@"/ui/"]) {
+        NSDictionary *asset = self.files[[path substringFromIndex:1]];
+        if (asset) bytes = [[[NSData alloc] initWithBase64EncodedString:asset[@"data"] options:0] autorelease];
+        mime = asset[@"mime"];
+    }
     if (!bytes) {
         [task didFailWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorFileDoesNotExist userInfo:nil]];
         return;
     }
-    NSDictionary *headers = @{@"Content-Type":asset[@"mime"], @"Access-Control-Allow-Origin":@"*", @"Cache-Control":@"no-store"};
+    NSDictionary *headers = @{@"Content-Type":mime, @"Access-Control-Allow-Origin":@"*", @"Cache-Control":@"no-store"};
     NSHTTPURLResponse *response = [[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:headers] autorelease];
     [task didReceiveResponse:response];
     [task didReceiveData:bytes];
@@ -171,10 +183,11 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
     if (!self.monitor) [self watchInput];
     if (!self.pageStore) self.pageStore = [WKWebsiteDataStore nonPersistentDataStore];
     config.websiteDataStore = self.pageStore;
-    if (packet[@"srcDoc"] && packet[@"assets"]) {
+    if (packet[@"srcDoc"]) {
         CFPackageFiles *handler = [[[CFPackageFiles alloc] init] autorelease];
         handler.files = packet[@"assets"];
-        [config setURLSchemeHandler:handler forURLScheme:@"cf-package"];
+        [config setURLSchemeHandler:handler forURLScheme:@"cf-sdk"];
+        if (handler.files) [config setURLSchemeHandler:handler forURLScheme:@"cf-package"];
         config.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
         NSMutableDictionary *mount = [[packet mutableCopy] autorelease];
         [mount removeObjectForKey:@"assets"];

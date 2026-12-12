@@ -8,7 +8,7 @@ import { INLINE_TYPE_ROLES, RADIUS_NAMES, SPACING_NAMES, TYPE_ROLES } from "@/de
  * colour and weight utilities sit beside them), the inline roles get a group of their own,
  * and rounded-pane / *-shell join the radius and spacing scales.
  */
-export const cn = createCn({
+export const cn: ReturnType<typeof createCn> = createCn({
   extend: {
     theme: { text: [...TYPE_ROLES], radius: [...RADIUS_NAMES], spacing: [...SPACING_NAMES] },
     classGroups: { "type-inline": INLINE_TYPE_ROLES.map((r) => `text-${r}`) },

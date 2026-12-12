@@ -7,7 +7,8 @@ description: "Build, debug and publish a Code Foundry plugin. Use for packaged H
 
 {{cf.provenance}}
 
-Declare tabs and permissions in `plugin.json`. For event feeds and linked tabs use
+Each tab declares its own scope in `plugin.json`. Use `global` for standalone tabs,
+`thread` for linked ones. For the React SDK or plain JavaScript use
 `code-foundry plugin new <name> <dir> --frontend` and **Frontend-only tabs**
 in `reference/pages.md`.
 

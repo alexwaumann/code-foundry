@@ -1379,8 +1379,11 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 
 * **Frontend only.** Omit `exec` and set each panel's `entry` under `ui/`. The
   daemon holds the assets in memory and serves scoped views with live event
-  subscriptions. macOS hosts the page in its own WebKit view. The app opens
-  linked tabs in response to user gestures (`docs/notes/frontend-plugins.md`).
+  subscriptions. Each surface independently chooses its scope. A global tab
+  works without an open thread. macOS hosts each document in its own WebKit
+  view, with optional local React and design system modules. The app opens
+  linked tabs in response to user gestures (`docs/notes/frontend-plugins.md`,
+  `docs/notes/plugin-view-sdk.md`).
 * **Package.** A folder `$CONFIG/plugins/<name>` with a `plugin.json` (name, version,
   protocol, permissions, surfaces) and either web assets or an executable. `plugin dev`
   links a folder there (`--watch` reloads pages or rebuilds the executable).

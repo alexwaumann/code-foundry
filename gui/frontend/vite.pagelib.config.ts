@@ -157,6 +157,7 @@ export default defineConfig(({ mode }) => {
         entry: {
           ...Object.fromEntries(Object.keys(REACT_MODULES).map((name) => [name, `cf-pagelib:${name}`])),
           ui: path.resolve(here, "src/pagelib/ui.ts"),
+          view: path.resolve(here, "src/pagelib/view.ts"),
           icons: path.resolve(here, "src/pagelib/icons.ts"),
         },
         formats: ["es" as const],

@@ -1,7 +1,6 @@
-// Package pluginscaffold starts a plugin repository from the embedded minimal example
-// (plugins.Minimal), for `code-foundry plugin new` (docs/notes/plugin-new.md): it
-// writes the template's files with "minimal" replaced by the plugin's name, then has the
-// injected go step make the module and fetch the SDK at this daemon's pin.
+// Package pluginscaffold starts a repository from a runnable example. The Go
+// starter fetches the pinned SDK. The frontend starter includes module
+// declarations for the WebKit runtime and needs no install or build step.
 package pluginscaffold
 
 import (
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/pagelib"
 	"github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
@@ -122,6 +122,13 @@ func Scaffold(ctx context.Context, req Request) (Result, error) {
 	files, err := render(req.Template, req.Name, req.Frontend)
 	if err != nil {
 		return Result{}, err
+	}
+	if req.Frontend {
+		types, dependencies, err := pagelib.PluginTypes()
+		if err != nil {
+			return Result{}, fmt.Errorf("plugin SDK declarations: %w", err)
+		}
+		files = append(files, file{"package.json", dependencies}, file{"sdk.d.ts", types})
 	}
 	if !filepath.IsAbs(req.Parent) {
 		return Result{}, fmt.Errorf("%w: %q is not an absolute path", ErrInvalid, req.Parent)

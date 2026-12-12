@@ -14,7 +14,7 @@
     "themes": "tsx themes/convert.ts",
     "themes:check": "tsx themes/check.ts",
     "rendered-text-fixture": "tsx scripts/renderedTextFixture.ts",
-    "pagelib": "vite build -c vite.pagelib.config.ts --mode modules && vite build -c vite.pagelib.config.ts --mode scripts",
+    "pagelib": "vite build -c vite.pagelib.config.ts --mode modules && vite build -c vite.pagelib.config.ts --mode scripts && bun scripts/pluginTypes.ts",
     "dev:mock": "vite --mode mock",
     "e2e": "playwright test",
     "e2e:live": "playwright test -c playwright.live.config.ts"

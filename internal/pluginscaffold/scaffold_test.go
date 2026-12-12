@@ -286,4 +286,12 @@ func TestFrontendStarter(t *testing.T) {
 	if err != nil || !m.FrontendOnly() || m.Name != "my-board" || m.DisplayName != "My Board" || result.Module != "" || !slices.Contains(result.Files, "ui/app.js") {
 		t.Fatalf("starter: %+v %+v %v", result, m, err)
 	}
+	if len(m.Surfaces) != 2 || m.Surfaces[0].Scope != pluginsdk.ScopeGlobal || m.Surfaces[1].Scope != pluginsdk.ScopeThread || m.Surfaces[0].Entry == m.Surfaces[1].Entry {
+		t.Fatalf("starter views: %+v", m.Surfaces)
+	}
+	for _, f := range []string{"sdk.d.ts", "package.json", "tsconfig.json", "ui/overview.js", "ui/thread.js"} {
+		if !slices.Contains(result.Files, f) {
+			t.Errorf("starter missing %s", f)
+		}
+	}
 }
