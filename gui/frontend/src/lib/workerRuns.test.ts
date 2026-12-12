@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import type { ThreadView } from "@/api/threads";
 import { buildRows, buildTurns, rowTurns, type TimelineItem, type TimelineRow, type WorkerState } from "./threadTimeline";
-import { decodeWorkers, isNothingNew, senderOf, workerNowOf, workerRuns, workersKey, type RunContext, type WorkerNow } from "./workerRuns";
+import type { WorkerAgent } from "./workerAgents";
+import { cardTitle, decodeWorkers, groupAgents, isNothingNew, senderOf, workerNowOf, workerRuns, workersKey, type RunContext, type WorkerNow } from "./workerRuns";
 
 // The lead is "L"; its workers are W1, W2, W3; "O" is another lead; "C" created L. Times are minutes.
 const M = 60_000;
@@ -438,5 +439,48 @@ describe("isNothingNew", () => {
     ["[nothing new] but W2 failed", false],
   ])("%j → %s", (text, want) => {
     expect(isNothingNew(text)).toBe(want);
+  });
+});
+
+describe("subagents share the user turn's worker card", () => {
+  const run: WorkerAgent = { id: "a1", name: "Trace", start: M, resumed: null, end: null, duration: null, call: "c", note: "", state: "working" };
+  const call = item("c", "tool", { name: "Agent", toolUseId: "c" });
+  function timeline(items: TimelineItem[], runs: WorkerAgent[], workers: WorkerNow[] = [], working = true) {
+    const turns = buildTurns(items);
+    const { agents, grouped } = groupAgents(turns, runs, "L", "C");
+    const rows = buildRows(turns, { fold: () => false, working, strips: working, grouped });
+    return workerRuns(rows, ctx(workers, { agents, creator: "C" }));
+  }
+
+  it("orders a single mixed card by start and excludes the call before forming live tool strips", () => {
+    const runs = [run, { ...run, id: "a2", call: "d", start: 3 * M }];
+    const rows = timeline([user("u", 0), call, tool("b"), { ...call, id: "d", toolUseId: "d", name: "Task" }], runs, [worker("W", 2, "working")]);
+    expect(shape(rows)).toEqual(["user:u", "live", "card(live 0..-: a1 working 1..-, W working 2..-, a2 working 3..-)", "tool:b"]);
+    expect(rows[1]).toMatchObject({ steps: 3 });
+    const card = rows[2];
+    expect(card?.type === "workers" && cardTitle(card)).toBe("Working with 1 thread and 2 subagents");
+  });
+
+  it("freezes an agent at the next message and carries it until it finishes, hiding only the matching note", () => {
+    const rows = timeline([user("u", 0), call, text("a"), end("e"), user("v", 3), text("b"), end("e2"), item("n", "note"), item("other", "note"), user("w", 8)], [
+      { ...run, end: 6 * M, state: "failed", note: "n" },
+    ]);
+    expect(shape(rows)).toEqual([
+      "user:u", "header:u", "card(frozen,folded 0..3: a1 working 1..3)", "final:a", "gutter:u",
+      "user:v", "header:v", "card(frozen,folded 3..8: a1 failed 1..6)", "final:b", "gutter:v",
+      "system:other", "user:w", "live",
+    ]);
+    expect(rows[1]).toMatchObject({ steps: 1, foldable: false });
+  });
+
+  it("keeps an untracked call and one without a user turn, and shows a blocked run even without a live header", () => {
+    expect(shape(timeline([user("u", 0), call], []))).toEqual(["user:u", "live", "tool:c"]);
+    expect(shape(timeline([call], [run]))).toContain("tool:c");
+    expect(shape(timeline([user("u", 0), call], [{ ...run, state: "needs" }], [], false))).toEqual(["user:u", "card(live 0..-: a1 needs 1..-)"]);
+  });
+
+  it("places a creator's subagent under its assigned turn and keeps attached permission details", () => {
+    const rows = timeline([msg("u", 0, "C"), call, item("perm", "permission", { toolUseId: "c" }), end("e")], [{ ...run, state: "finished", end: 2 * M }]);
+    expect(shape(rows)).toEqual(["user:u", "header:u", "card(live 0..2: a1 finished 1..2)", "permission:perm", "gutter:u latest"]);
   });
 });

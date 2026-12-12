@@ -27,12 +27,14 @@
  */
 import type { ThreadItemView } from "@/api/thread";
 import type { ThreadView } from "@/api/threads";
+import { agentsLabel } from "./agents";
 import { lineageStatus } from "./lineage";
 import type { RowTone } from "./statusRegistry";
 import { statusLine } from "./statusLine";
 import { decodeSent, peerStart, peerWords, type PeerEvent } from "./peerLines";
-import type { PeerRow, TimelineRow, WorkerLine, WorkerState, WorkersRow } from "./threadTimeline";
+import type { PeerRow, TimelineRow, TimelineTurn, WorkerLine, WorkerState, WorkersRow } from "./threadTimeline";
 import { wakeLines } from "./wake";
+import { agentLine, type WorkerAgent } from "./workerAgents";
 
 /**
  * What a part of a wake says about a thread: `done` its turn ended, `fail` it failed,
@@ -144,15 +146,45 @@ export const WORKER_STATES: Readonly<Record<WorkerState, { word: string; tone: R
 };
 
 /** A card's title: "Working with 3 threads" while it is the current one and any line is live, else "Worked with …". */
-export function cardTitle(row: Pick<WorkersRow, "lines" | "live">): string {
-  const n = row.lines.length;
+export function cardTitle(row: Pick<WorkersRow, "lines" | "live">, compact = false): string {
+  const agents = row.lines.filter((l) => l.agent).length;
+  const threads = row.lines.length - agents;
+  const parts = [threads && `${String(threads)} ${threads === 1 ? "thread" : "threads"}`, agents && agentsLabel(agents)].filter(Boolean);
+  if (compact && parts.length === 2) return parts.join(" + ");
   const working = row.live && row.lines.some((l) => isLive(l.state));
-  return `${working ? "Working" : "Worked"} with ${String(n)} ${n === 1 ? "thread" : "threads"}`;
+  return `${working ? "Working" : "Worked"} with ${parts.join(" and ")}`;
+}
+
+export function cardToggleLabel(row: WorkersRow, open: boolean): string {
+  const noun = row.lines.some((l) => l.agent) ? "details" : "the threads";
+  return `${open ? "Hide" : "Show"} ${noun}: ${cardTitle(row)}`;
 }
 
 /** Whether a state is a worker still on its work (it counts as running and keeps a card "Working"). */
 export function isLive(s: WorkerState): boolean {
   return s === "working" || s === "needs" || s === "asks";
+}
+
+/** Only group runs in the part of the log anchored by the user or this thread's creator.
+ * The card replaces its own calls and completion notes by item id, never by matching text. */
+export function groupAgents(turns: readonly TimelineTurn[], runs: readonly WorkerAgent[], self: string, creator: string) {
+  const grouped = new Set<string>();
+  if (!runs.length) return { agents: runs, grouped };
+  for (const turn of turns) {
+    for (const id of turn.user) {
+      const msg = turn.senders?.[id];
+      const sender = decodeSender(msg?.from);
+      if (sender.kind !== "user" && !(sender.kind === "thread" && (sender.id === creator || sender.id === self))) continue;
+      const first = msg?.at;
+      const agents = runs.filter((r) => first === undefined || r.start >= first || r.end === null || r.end > first);
+      for (const r of agents) {
+        if (r.call) grouped.add(r.call);
+        if (r.note) grouped.add(r.note);
+      }
+      return { agents, grouped };
+    }
+  }
+  return { agents: [], grouped };
 }
 
 export interface RunContext {
@@ -162,6 +194,8 @@ export interface RunContext {
   creator: string;
   /** The threads this thread created, as the threads store has them now. */
   workers: ReadonlyMap<string, WorkerNow>;
+  /** The direct native runs returned by groupAgents. */
+  agents?: readonly WorkerAgent[];
   /** The user's fold choice for a frozen card, by its row key; undefined: folded. */
   fold: (key: string) => boolean | undefined;
 }
@@ -231,7 +265,8 @@ export function workerRuns(rows: TimelineRow[], ctx: RunContext): TimelineRow[] 
     const s = decodeSender(r.from);
     return s.kind === "thread" && roleOf(r.from) === "other" ? { id: s.id, wanted: s.wanted, at: r.at ?? null } : null;
   };
-  if (known.size === 0 && !sent) return rows;
+  const agents = ctx.agents ?? [];
+  if (known.size === 0 && !sent && agents.length === 0) return rows;
 
   const blocks = splitBlocks(rows, roleOf);
   const events = workerEvents(rows, ctx, known);
@@ -256,12 +291,14 @@ export function workerRuns(rows: TimelineRow[], ctx: RunContext): TimelineRow[] 
     const runs = seg.blocks.filter((b) => b.role === "worker");
     // Where the card goes: right under the user's turn's (first) header, from the moment it has a line; with no user turn, at the run.
     const anchorRows = seg.anchor ? seg.anchor.rows.filter((r) => !ex.hidden.has(r)) : [];
-    const head = seg.anchor ? cardPlace(anchorRows, seg.anchor === lastBlock && !seg.anchor.ended) : -1;
+    // A running native call can also be waiting for input without a Working header.
+    const hasAgent = seg.anchor === lastBlock && agents.some((r) => r.start >= (start ?? 0) || r.state === "asks" || r.state === "needs");
+    const head = seg.anchor ? cardPlace(anchorRows, seg.anchor === lastBlock && !seg.anchor.ended && !hasAgent) : -1;
     const after = seg.anchor && head >= 0 ? seg.anchor : null;
     const at = seg.anchor ? after : (runs[0] ?? null);
     let card: WorkersRow | null = null;
     if (at) {
-      const lines = cardLines(events, ctx.workers, known, start, live ? null : end, live);
+      const lines = cardLines(events, ctx.workers, known, start, live ? null : end, live, agents);
       if (lines.length > 0) {
         const key = `w:${at.turn || (at.rows[0]?.key ?? "")}`;
         const ends = lines.flatMap((l) => (l.until !== null ? [l.until] : []));
@@ -542,6 +579,7 @@ function cardLines(
   start: number | null,
   end: number | null,
   live: boolean,
+  agents: readonly WorkerAgent[],
 ): WorkerLine[] {
   const lines: { line: WorkerLine; order: number }[] = [];
   for (const id of known) {
@@ -578,6 +616,10 @@ function cardLines(
       const ran = r.state !== "none" && !isLive(r.state);
       lines.push({ line: { id, state: now.state, since: r.since ?? now.createdAtMs, until: ran ? r.until : now.sinceMs }, order });
     }
+  }
+  for (const agent of agents) {
+    const line = agentLine(agent, start, end);
+    if (line) lines.push({ line, order: agent.start });
   }
   return lines.sort((a, b) => a.order - b.order || a.line.id.localeCompare(b.line.id)).map((l) => l.line);
 }

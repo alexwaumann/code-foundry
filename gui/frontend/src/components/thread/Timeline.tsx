@@ -8,7 +8,8 @@ import { setupRowPhase } from "@/lib/threadSetup";
 import { registerTimeline } from "@/stores/cite";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkers } from "@/stores/lineage";
-import { workerRuns } from "@/lib/workerRuns";
+import { useWorkerAgents } from "@/stores/agents";
+import { groupAgents, workerRuns } from "@/lib/workerRuns";
 import { pinIndex } from "@/lib/workerPin";
 import { heldScroll, spacerAfterGrowth } from "@/lib/timelineHold";
 import { keepTimelinePlace, placeRow, placeTop, timelinePlace, type TimelinePlace } from "@/lib/timelinePlace";
@@ -103,11 +104,13 @@ function useRows(threadId: string, working: boolean, strips: boolean): TimelineR
   const shown = useSetupShown(threadId).size > 0;
   const setup = useThreadsStore((s) => setupRowPhase(s.byId[threadId]?.setup, shown));
   const workers = useWorkers(threadId);
+  const runs = useWorkerAgents(threadId);
   const creator = useThreadsStore((s) => s.byId[threadId]?.createdBy ?? "");
   const turns = useMemo(() => buildTurns(keys.map(decodeTimelineKey)), [keys]);
-  const rows = useMemo(() => buildRows(turns, { fold: (k) => folds[k], deferred: (e) => deferred[e] === true, working, strips, setup }), [turns, folds, deferred, working, strips, setup]);
+  const { agents, grouped } = useMemo(() => groupAgents(turns, runs, threadId, creator), [turns, runs, threadId, creator]);
+  const rows = useMemo(() => buildRows(turns, { grouped, fold: (k) => folds[k], deferred: (e) => deferred[e] === true, working, strips, setup }), [turns, grouped, folds, deferred, working, strips, setup]);
   // The turns this thread's workers started read as one card per run (docs/notes/worker-card.md).
-  const all = useMemo(() => workerRuns(rows, { self: threadId, creator, workers, fold: (k) => folds[k] }), [rows, threadId, creator, workers, folds]);
+  const all = useMemo(() => workerRuns(rows, { self: threadId, creator, workers, agents, fold: (k) => folds[k] }), [rows, threadId, creator, workers, agents, folds]);
   return loaded ? all : NO_ROWS;
 }
 

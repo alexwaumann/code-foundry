@@ -1,8 +1,8 @@
 import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { WorkersRow } from "@/lib/threadTimeline";
 import { pinState } from "@/lib/workerPin";
-import { cardTitle } from "@/lib/workerRuns";
-import { CardHead, WorkerLineRow } from "./WorkerCard";
+import { cardToggleLabel } from "@/lib/workerRuns";
+import { CardHead, WorkerLines } from "./WorkerCard";
 
 /**
  * The live worker card's title line as the thread's list draws it (lib/workerPin,
@@ -135,7 +135,7 @@ export function PinnedLine({
           className="wh text-caption"
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
-          aria-label={`${open ? "Hide" : "Show"} the threads: ${cardTitle(row)}`}
+          aria-label={cardToggleLabel(row, open)}
           onClick={onToggle}
         >
           <CardHead row={row} open={open} />
@@ -147,9 +147,7 @@ export function PinnedLine({
       )}
       {open && (
         <div className="wpin-lines" id={listId} data-testid="thread-workers-pin-lines">
-          {row.lines.map((l) => (
-            <WorkerLineRow key={l.id} line={l} live onOpen={onLine} />
-          ))}
+          <WorkerLines row={row} onOpen={onLine} />
         </div>
       )}
     </div>

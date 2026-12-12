@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import { sentTime } from "@/lib/format";
-import type { TimelineRow, WorkersRow } from "@/lib/threadTimeline";
+import type { TimelineRow, WorkerLine, WorkersRow } from "@/lib/threadTimeline";
 import { useThreadStore } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import { PinnedCardContext, ThreadContext } from "./context";
@@ -10,7 +10,8 @@ import { TimelineRowView } from "./rows";
 import { PinnedLine, WorkerPin } from "./WorkerPin";
 import { cardTitle } from "@/lib/workerRuns";
 
-const { openThread } = vi.hoisted(() => ({ openThread: vi.fn() }));
+const { openThread, openAgentRun, canOpen } = vi.hoisted(() => ({ openThread: vi.fn(), openAgentRun: vi.fn(), canOpen: vi.fn(() => true) }));
+vi.mock("@/stores/subagentActions", async (orig) => ({ ...(await orig<typeof import("@/stores/subagentActions")>()), openAgentRun, useCanOpenAgents: canOpen }));
 vi.mock("@/stores/openThread", () => ({ openThread }));
 
 const NOW = new Date("2026-11-19T15:00:00Z").getTime();
@@ -26,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   openThread.mockClear();
+  openAgentRun.mockClear();
   vi.useRealTimers();
   useThreadStore.setState({ folds: {} });
 });
@@ -54,6 +56,9 @@ const live: WorkersRow = {
   ],
 };
 
+const native: WorkerLine = { id: "W1", agent: { name: "Trace the reset", duration: 38_000 }, state: "finished", since: NOW - M, until: NOW - 1000 };
+const mixed: WorkersRow = { ...live, lines: [...live.lines.slice(0, 1), native, { ...native, id: "a2", state: "working", agent: { name: "Test shortcuts", duration: null }, until: null }] };
+
 /** What the first title line holds, in order: its parts' classes, a chevron by which way it points. */
 function headParts(c: HTMLElement) {
   return [...(c.querySelector(".wh")?.children ?? [])].map((el) => (el.matches("svg.chev") ? (el.getAttribute("class")?.match(/lucide-(chevron-[a-z]+)/)?.[1] ?? "chevron") : el.getAttribute("class")));
@@ -77,12 +82,12 @@ describe("the worker card", () => {
     // The live card has no fold.
     expect(c.querySelector("button.wh")).toBeNull();
     expect(lines(c)).toEqual([
-      "PR row project name | finished |  | 8m | bg-cf-success | BUTTON",
+      "PR row project name |  |  | 8m | bg-cf-success | BUTTON",
       "Resize across collapsed panes | failed | error | 14m | bg-cf-error | BUTTON",
-      "Code block header | working |  | 3m | circle | BUTTON",
+      "Code block header |  |  | 3m | circle | BUTTON",
       "Docs | needs you | warning | 20m | bg-cf-warning | BUTTON",
       // Removed: not a link.
-      "Removed thread | finished |  | 3m | bg-cf-success | DIV",
+      "Removed thread |  |  | 3m | bg-cf-success | DIV",
     ]);
   });
 
@@ -92,6 +97,29 @@ describe("the worker card", () => {
     ["frozen with one working", false, ["working"], "Worked with 1 thread"],
   ] as const)("title: %s", (_n, isLive, states, want) => {
     expect(cardTitle({ live: isLive, lines: states.map((state, i) => ({ id: String(i), state, since: null, until: null })) })).toBe(want);
+  });
+
+  it("labels only mixed rows and opens the right kind even when the ids coincide", () => {
+    const c = show(mixed);
+    expect(c.querySelector(".ttl")?.textContent).toBe("Working with 1 thread and 2 subagents");
+    expect([...c.querySelectorAll(".kind")].map((el) => el.textContent)).toEqual(["thread", "subagent", "subagent"]);
+    expect(c.querySelectorAll(".st")).toHaveLength(0);
+    const agent = within(c).getByRole("button", { name: "Open read-only subagent, Trace the reset, finished, 38s" });
+    expect(agent.textContent).not.toContain("finished");
+    expect(within(c).getByRole("button", { name: /Test shortcuts, working, 1m/ }).querySelector("[data-status-circle]")).not.toBeNull();
+    fireEvent.click(agent);
+    expect(openAgentRun).toHaveBeenCalledWith("L", "W1");
+    expect(openThread).not.toHaveBeenCalled();
+    fireEvent.click(within(c).getByRole("button", { name: /PR row project name/ }));
+    expect(openThread).toHaveBeenCalledWith("W1", { from: "L" });
+  });
+
+  it("a lone native run needs no type column and is inert when the command is missing", () => {
+    canOpen.mockReturnValueOnce(false);
+    const c = show({ ...live, lines: [native], end: native.until });
+    expect(c.querySelector(".ttl")?.textContent).toBe("Worked with 1 subagent");
+    expect(c.querySelector(".kind")).toBeNull();
+    expect(c.querySelector(".wl")?.tagName).toBe("DIV");
   });
 
   it("live with nothing running: the time from its start to its last worker's stop", () => {
@@ -166,12 +194,12 @@ describe("the live card's title line", () => {
 });
 
 describe("the pinned line", () => {
-  function pinned(o: { pinned: boolean; open: boolean }) {
+  function pinned(o: { pinned: boolean; open: boolean }, row = live) {
     const onToggle = vi.fn();
     const onLine = vi.fn();
     const c = render(
       <ThreadContext.Provider value={{ threadId: "L", cwd: "/w" }}>
-        <PinnedLine row={live} listId="pl" onToggle={onToggle} onLine={onLine} {...o} />
+        <PinnedLine row={row} listId="pl" onToggle={onToggle} onLine={onLine} {...o} />
       </ThreadContext.Provider>,
     ).container;
     return { c, onToggle, onLine };
@@ -199,6 +227,14 @@ describe("the pinned line", () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
+  it("opens native runs from the same mixed lines when pinned", () => {
+    const { c, onLine } = pinned({ pinned: true, open: true }, mixed);
+    expect(c.querySelector(".ttl")?.textContent).toBe("Working with 1 thread and 2 subagents");
+    fireEvent.click(within(c).getByRole("button", { name: /Test shortcuts, working/ }));
+    expect(openAgentRun).toHaveBeenCalledWith("L", "a2");
+    expect(onLine).toHaveBeenCalledOnce();
+  });
+
   it("opened: the card's own lines under it; a line opens its thread and folds the lines", () => {
     const { c, onLine } = pinned({ pinned: true, open: true });
     const b = c.querySelector<HTMLButtonElement>("button.wh");
@@ -207,11 +243,11 @@ describe("the pinned line", () => {
     expect(b?.getAttribute("aria-label")).toBe("Hide the threads: Working with 5 threads");
     expect(headParts(c)).toEqual(["ttl", "rt", "chevron-down"]);
     expect(lines(c)).toEqual([
-      "PR row project name | finished |  | 8m | bg-cf-success | BUTTON",
+      "PR row project name |  |  | 8m | bg-cf-success | BUTTON",
       "Resize across collapsed panes | failed | error | 14m | bg-cf-error | BUTTON",
-      "Code block header | working |  | 3m | circle | BUTTON",
+      "Code block header |  |  | 3m | circle | BUTTON",
       "Docs | needs you | warning | 20m | bg-cf-warning | BUTTON",
-      "Removed thread | finished |  | 3m | bg-cf-success | DIV",
+      "Removed thread |  |  | 3m | bg-cf-success | DIV",
     ]);
     act(() => {
       const line = c.querySelector<HTMLButtonElement>('[data-thread="W4"]');
