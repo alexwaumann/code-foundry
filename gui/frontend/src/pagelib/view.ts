@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
+export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
 
 import type { GetViewerResponse, GetDashboardResponse, GetBranchPullRequestsResponse, GetPullRequestDetailResponse, ListReviewerCandidatesResponse } from "./resourceTypes";
@@ -22,6 +23,8 @@ export interface ViewContext {
 
 export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
 export interface Snapshot<Model = ViewContext> {
+  /** True when selected as the contents of a host tab, false in a standalone plugin tab. */
+  inHostTab?: boolean;
   instance: string;
   version: number;
   model: Model;
@@ -100,6 +103,8 @@ export interface NavigationResult { existing: boolean; focused: boolean }
 export interface PageCommands {
   "surface.open": [[target: SurfaceTarget], NavigationResult];
   "pr.show": [[target: PullRequestTarget], NavigationResult];
+  "pr.github.open": [[target: PullRequestTarget], null];
+  "pr.link.copy": [[target: PullRequestTarget], null];
   "pr.diff.show": [[target: PullRequestTarget & { path?: string }], NavigationResult];
   "pr.refresh": [[target: PullRequestTarget], null];
   "pr.ready": [[target: PullRequestTarget], null];

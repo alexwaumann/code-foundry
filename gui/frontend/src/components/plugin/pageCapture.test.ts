@@ -7,7 +7,9 @@ it("waits for initial events, an empty source, a read and fonts before measuring
   const send = vi.spyOn(window, "postMessage").mockImplementation(() => {});
   let ready: () => void = () => undefined;
   const fonts = new Promise<void>((resolve) => { ready = resolve; });
+  let loading = true;
   const doc = {
+    querySelector: (selector: string) => loading && selector === "[data-cf-loading]",
     readyState: "complete", fonts: { ready: fonts },
     documentElement: { style: {} }, scrollingElement: { scrollHeight: 740, scrollWidth: window.innerWidth + 86 },
   };
@@ -41,6 +43,9 @@ it("waits for initial events, an empty source, a read and fonts before measuring
     expect(paints()).toHaveLength(0);
     deliver("response", { id: 1, result: { ok: true } });
     await rows;
+    await vi.advanceTimersByTimeAsync(60);
+    expect(paints()).toHaveLength(0);
+    loading = false;
     await vi.advanceTimersByTimeAsync(60);
     expect(paints()).toEqual([[{ type: "cf:view:painted", version: 4, overflow: 240, overflowX: 86 }, "*"]]);
   } finally {

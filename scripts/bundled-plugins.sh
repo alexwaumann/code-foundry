@@ -1,0 +1,23 @@
+#!/bin/bash
+# Build each TypeScript plugin as an editable copy, with only the public declarations.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+ln -s "$PWD/gui/frontend/node_modules" "$tmp/node_modules"
+for dir in plugins/bundled/*; do
+  [[ -f "$dir/tsconfig.json" ]] || continue
+  out="$tmp/${dir##*/}"
+  mkdir -p "$out"
+  cp -R "$dir/src" "$dir/tsconfig.json" internal/pagelib/dist/sdk.d.ts "$out/"
+  gui/frontend/node_modules/.bin/tsc -p "$out"
+  if [[ "${1:-}" == --write ]]; then
+    mkdir -p "$dir/ui/lib"
+    cp -R "$out/ui/lib/." "$dir/ui/lib/"
+  fi
+  diff -qr "$dir/ui/lib" "$out/ui/lib" || {
+    echo "Run bash scripts/bundled-plugins.sh --write and remove obsolete modules in $dir/ui/lib" >&2
+    exit 1
+  }
+  if [[ -d "$dir/test" ]]; then (cd "$dir" && bun test); fi
+done

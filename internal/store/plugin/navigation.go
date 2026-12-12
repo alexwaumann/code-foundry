@@ -195,6 +195,14 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 		}
 		ref := SurfaceRef{Plugin: g.in.plugin, Surface: surface, Target: target, Context: command.Context{ActiveThreadID: g.uctx.ThreadID, Origin: command.OriginPlugin}}
 		out, err = m.OpenPluginTab(ctx, ref, "", req.Interactive)
+	case "pr.github.open", "pr.link.copy":
+		// Only the interactive shell can perform this operation. Derive the
+		// link here, after authorization. A page cannot supply a URL or text.
+		if !req.Interactive || !hasPR {
+			return failed("expected a user gesture and a pull request")
+		}
+		raw, err := json.Marshal(fmt.Sprintf("https://github.com/%s/pull/%d", repo, number))
+		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
 	case "pr.show", "pr.diff.show":
 		if !hasPR {
 			return failed("expected a repository and number")

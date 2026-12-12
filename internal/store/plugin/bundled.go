@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"slices"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/pagelib"
 	"github.com/alexwaumann/code-foundry/internal/pluginscaffold"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
@@ -250,6 +252,21 @@ func (m *Manager) CopyBundled(ctx context.Context, name, as, parent string) (Plu
 	}
 	if err := os.CopyFS(dir, e.bundle.source); err != nil {
 		return Plugin{}, fmt.Errorf("copy to %s: %w", dir, err)
+	}
+	// Give TypeScript authors the same declarations and dependencies as
+	// plugin new. Keep any package-specific build instructions intact.
+	if _, err := fs.Stat(e.bundle.source, "tsconfig.json"); err == nil {
+		types, deps, err := pagelib.PluginTypes()
+		if err != nil {
+			return Plugin{}, err
+		}
+		for file, data := range map[string][]byte{"sdk.d.ts": types, "package.json": deps} {
+			if _, err := fs.Stat(e.bundle.source, file); errors.Is(err, fs.ErrNotExist) {
+				if err := os.WriteFile(filepath.Join(dir, file), data, 0600); err != nil {
+					return Plugin{}, err
+				}
+			}
+		}
 	}
 	if err := os.WriteFile(filepath.Join(dir, pluginsdk.ManifestFile), manifest, 0600); err != nil {
 		return Plugin{}, err

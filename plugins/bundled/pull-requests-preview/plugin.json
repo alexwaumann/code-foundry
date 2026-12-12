@@ -1,0 +1,15 @@
+{
+  "name": "pull-requests-preview",
+  "displayName": "Pull Requests Preview",
+  "version": "0.1.0",
+  "protocol": 1,
+  "uiVersion": 2,
+  "description": "Triage pull requests, inspect checks and conversations, and update description tasks. Opens reviews and diffs in Code Foundry.",
+  "permissions": {
+    "commands": ["pr.dashboard", "pr.detail", "pr.refresh", "pr.checkbox", "surface.open", "pr.show", "pr.diff.show", "pr.github.open", "pr.link.copy"]
+  },
+  "surfaces": [
+    { "id": "queue", "title": "Pull Requests Preview", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "global", "provides": "pull-requests" },
+    { "id": "detail", "title": "Review", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "pr", "provides": "pull-request" }
+  ]
+}

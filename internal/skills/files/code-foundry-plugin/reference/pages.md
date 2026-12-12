@@ -279,7 +279,8 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `useEvent<T>(source, callback)` | Listen while mounted. The callback gets `{source, event, snapshot}`, with `event` of type T. |
 | `useThreads()` | Requires `threads`. Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
 | `useThread(id)` | Shares the same source-wide `threads` grant and index. Returns null while loading and undefined for a missing ID. A linked view can pass `useView()?.model.threadId`. |
-| `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. |
+| `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
+| `Markdown` | Pass `text` for GitHub Markdown. Raw HTML and remote images stay inert. Optional `onLink(url)` handles HTTP(S) clicks. Optional `onTask(item, checked)` receives the zero-based index and original text in `item`. Only the page decides whether to invoke a granted action. Use `taskOverrides` (a map from index to boolean) while saving and discard it when the source changes. |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
 | `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share a separate 8 KiB in memory. |
 | `Sortable` | A vertical list. Pass `label`, `items` (unique string ids), `getLabel(id)`, `renderItem(id)` and `onReorder(ids)`. The grip supports drag, arrows, Home and End. See the starter's `ui/overview.js`. |

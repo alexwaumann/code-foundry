@@ -72,7 +72,7 @@ func (s SurfaceSpec) validateEntry(f string, bad func(string, string, ...any)) {
 type PageCommandSpec struct {
 	// Resource identifies a snapshot backed by the host cache.
 	Resource bool
-	// Navigation returns a small public tab outcome, even for a write.
+	// Navigation routes a tab or authorizes a window action on a PR link.
 	Navigation bool
 	ReadOnly   bool
 	Thread     bool
@@ -90,7 +90,7 @@ func PageCommand(name string) (PageCommandSpec, bool) {
 		return PageCommandSpec{Navigation: true, Args: []string{"surface", "repo", "number", "item"}}, true
 	case "pr.diff.show":
 		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number", "path"}}, true
-	case "pr.show":
+	case "pr.show", "pr.github.open", "pr.link.copy":
 		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number"}}, true
 	case "pr.viewer":
 		return PageCommandSpec{Resource: true, ReadOnly: true}, true

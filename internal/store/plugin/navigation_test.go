@@ -27,7 +27,7 @@ func TestPluginNavigation(t *testing.T) {
 	})
 	const entry = "ui/index.html"
 	pkg := e.install(e.opts.Dir, "demo", "", pluginsdk.Manifest{Name: "demo", Protocol: 1, UIVersion: 2, Version: "1.0.0",
-		Permissions: pluginsdk.Permissions{Commands: []string{"surface.open", "pr.show", "pr.diff.show"}},
+		Permissions: pluginsdk.Permissions{Commands: []string{"surface.open", "pr.show", "pr.diff.show", "pr.github.open", "pr.link.copy"}},
 		Surfaces: []pluginsdk.SurfaceSpec{
 			{ID: "board", Title: "Board", Entry: entry, Scope: "global"},
 			{ID: "detail", Title: "Detail", Entry: entry, Scope: "pr"},
@@ -136,6 +136,15 @@ func TestPluginNavigation(t *testing.T) {
 	call("surface.open", `{"surface":"hidden","item":"one"}`, true, plugin.ErrFailedPrecondition)
 	call("surface.open", `{"surface":"missing"}`, true, plugin.ErrNotFound)
 	call("pr.diff.show", `{"repo":"owner/repo","number":42,"path":"../x"}`, true, plugin.ErrInvalidArgument)
+	for _, op := range []string{"pr.github.open", "pr.link.copy"} {
+		target := `{"repo":"Owner/Repo","number":42}`
+		if got := call(op, target, true, nil); got != `"https://github.com/owner/repo/pull/42"` {
+			t.Fatalf("%s: %s", op, got)
+		}
+		call(op, target, false, plugin.ErrInvalidArgument)
+		call(op, `{"repo":"owner/repo","number":42,"url":"https://example.org"}`, true, plugin.ErrInvalidArgument)
+		call(op, `{"repo":"owner/repo","number":0}`, true, plugin.ErrInvalidArgument)
+	}
 	call("pr.show", `{"repo":"owner/repo","number":42}`, true, nil)
 	for _, path := range []string{"foo", "bar"} {
 		res := call("pr.diff.show", `{"repo":"owner/repo","number":42,"path":"`+path+`"}`, true, nil)
@@ -156,6 +165,8 @@ func TestNavigationRequiresGrant(t *testing.T) {
 	e := newEnv(t, nil)
 	board, _, _, call := e.frontendCalls("thread.list")
 	call(board, false, "surface.open", `{"surface":"detail"}`, plugin.ErrFailedPrecondition)
+	call(board, false, "pr.github.open", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
+	call(board, false, "pr.link.copy", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
 	call(board, false, "pr.show", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
 	call(board, false, "pr.diff.show", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
 }

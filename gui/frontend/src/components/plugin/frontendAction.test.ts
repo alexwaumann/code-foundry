@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Clipboard } from "@wailsio/runtime";
+import { openExternal } from "@/api/app";
 import { callFrontend } from "@/api/plugin";
 import { answerConfirm, requestConfirm, useConfirmStore } from "@/stores/confirm";
 import { runFrontendCall } from "./frontendAction";
 
+vi.mock("@wailsio/runtime", () => ({ Clipboard: { SetText: vi.fn() } }));
+vi.mock("@/api/app", () => ({ openExternal: vi.fn() }));
 vi.mock("@/api/plugin", () => ({ callFrontend: vi.fn() }));
 const api = vi.mocked(callFrontend);
 const req = { instance: "board", binding: "bound", command: "pr.merge", argsJson: "{}", version: 2, readOnly: false };
@@ -79,4 +83,21 @@ it("surfaces a changed head after confirmation without replaying", async () => {
   answerConfirm(true);
   await expect(action).rejects.toThrow("head changed");
   expect(api).toHaveBeenCalledTimes(2);
+});
+
+it.each(["pr.link.copy", "pr.github.open"])("completes %s only for a granted, live document", async (command) => {
+  const url = "https://github.com/owner/repo/pull/42";
+  const op = { ...req, command };
+  const signal = new AbortController().signal;
+  vi.mocked(openExternal).mockClear();
+  vi.mocked(Clipboard.SetText).mockClear();
+  api.mockReset().mockRejectedValueOnce(new Error("Not granted")).mockResolvedValueOnce(done).mockResolvedValue({ ...done, data: url });
+  await expect(runFrontendCall(op, signal)).rejects.toThrow("Not granted");
+  await expect(runFrontendCall(op, signal)).rejects.toThrow("Invalid pull request link");
+  await expect(runFrontendCall(op, AbortSignal.abort())).rejects.toThrow();
+  expect(openExternal).not.toHaveBeenCalled();
+  expect(Clipboard.SetText).not.toHaveBeenCalled();
+  expect(await runFrontendCall(op, signal)).toEqual(done);
+  expect(command === "pr.link.copy" ? Clipboard.SetText : openExternal).toHaveBeenCalledExactlyOnceWith(url);
+  expect(command === "pr.link.copy" ? openExternal : Clipboard.SetText).not.toHaveBeenCalled();
 });

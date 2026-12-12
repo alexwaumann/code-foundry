@@ -41,7 +41,7 @@ app intent can name a destination such as
 `panel.plugin.reviews.detail?repo=owner%2Fname&number=42`. This is an
 internal route. There is no new operating-system URL handler.
 
-The frontend-only bridge exposes three separately granted operations.
+The frontend-only bridge exposes separately granted tab operations.
 `surface.open` targets a declared surface in the same installation.
 `pr.show` and `pr.diff.show` navigate to Code Foundry's existing PR and
 diff tabs. The PR tab respects the [user's chosen view](plugin-view-defaults.md).
@@ -49,6 +49,10 @@ A relative file path selects a file in the native diff and
 does not change tab identity. Both the CLI and page return whether a tab
 already existed and whether focus was requested. The page cannot choose
 a pane, a foreign installation, a thread ID or a focus override.
+
+The interactive window also handles `pr.link.copy` and `pr.github.open`.
+Both use the validated PR identity and require separate grants. The
+daemon builds the link. No URL or clipboard payload comes from the page.
 
 ## Verification
 
