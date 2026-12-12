@@ -2349,8 +2349,8 @@ export class World {
         ? { state: ThreadState.CONNECTED, disconnectReason: "", status: ThreadStatus.BUSY, statusReason: "working", statusChangedAt: ago(1), lastActivityAt: ago(0) }
         : { state: ThreadState.DISCONNECTED, disconnectReason: "idle", status: ThreadStatus.IDLE, statusReason: "at prompt", statusChangedAt: ago(4), lastActivityAt: ago(4) };
       const s = this.addThread({ id, projectId: "", worktreePath: `${HOME}/.code-foundry/residents/ember`, name: "Ember", model: "claude-opus-5-5[1m]", effort: "high",
-        ...live, createdAt: ago(600), resident: "ember", epoch: 2, held: true });
-      this.logs.seedEmber(id, this.emberLive);
+        ...live, createdAt: ago(600), resident: "ember", epoch: 2, held: !this.ember.emptyStart });
+      if (!this.ember.emptyStart) this.logs.seedEmber(id, this.emberLive);
       this.publishThread(s);
       this.ember.changed();
     }
@@ -2364,6 +2364,7 @@ export class World {
    */
   addEmberWorkers(): void {
     const resident = this.addResident();
+    if (this.ember.emptyStart) return;
     // A lead waits on its team by its subscriptions to them (the daemon's rule: World.applyWaiting).
     const teams = new Map<string, string[]>();
     for (const w of emberWorkers()) if (w.createdBy && !this.threads.has(w.id)) teams.set(w.createdBy, [...(teams.get(w.createdBy) ?? []), w.id]);

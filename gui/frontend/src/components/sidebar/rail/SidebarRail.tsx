@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { CommandButton } from "@/components/command/CommandButton";
 import { EmberLine, EmberRowMenu } from "@/components/ember/EmberRow";
 import { useEmberSelected } from "@/components/ember/useEmberSelected";
-import { Flame } from "@/components/ember/Flame";
+import { LiveFlame } from "@/components/ember/LiveFlame";
 import { DaemonStatus } from "@/components/status/DaemonStatus";
 import { UpdateTile } from "@/components/update/UpdateIndicator";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -180,7 +180,7 @@ function RailEmberShown({ threadId }: { threadId: string }) {
               openEmber(threadId);
             }}
           >
-            <Flame state={flame} size="nav" />
+            <LiveFlame state={flame} size="rail" active={!selected} />
           </div>
         </ContextMenuTrigger>
       </Tip>

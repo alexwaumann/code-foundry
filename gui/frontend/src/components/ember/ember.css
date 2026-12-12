@@ -1,34 +1,35 @@
-/* Ember's flame (Flame.tsx; docs/notes/ember-flame-c.md): a chubby body with a cream core,
-   eyes, eyebrows and a mouth, animated by state. idle: a slow wobble, dimmed glow, the eyes
-   drifting around; thinking: taller, the eyes up, one brow raised; working: a flicker,
-   sparks, the brows pulled in; attention: a bounce, wide eyes, the brows up and an amber
-   ring. The eyes blink every few seconds in every state; hovering winks. There is no
-   prefers-reduced-motion block on purpose: that setting is for interaction animations, and
-   a mascot's idle motion is not one (decided 2026-10-21). */
-/* The flame's own colours: a mascot, the same in every theme. */
+/* Ember keeps its own colours in every theme. As in docs/notes/ember-flame-c.md,
+   the mascot stays alive with Reduce Motion on. */
+.cf-flame, .cf-ember-welcome, .cf-ember-landing {
+  --cf-flame-tip: #ffad26;
+  --cf-flame-orange: #ff7025;
+  --cf-flame-red: #f83c27;
+  --cf-flame-light: #fff894;
+  --cf-flame-gold: #ffd144;
+  --cf-flame-ink: #211527;
+  --cf-flame-coal: #502130;
+  --cf-flame-eye: #fff6c9;
+  --cf-flame-cheek: #fc704c;
+}
 .cf-flame {
-  --cf-flame-tip: #ffb13d;
-  --cf-flame-mid: #ff7a2f;
-  --cf-flame-base: #ff5a1f;
-  --cf-flame-core-top: #fff3c2;
-  --cf-flame-core-bottom: #ffcf58;
-  --cf-flame-eye: #fff8e6;
-  --cf-flame-catchlight: #ffffff;
-  --cf-flame-ink: #2b1a0e;
-  --cf-flame-spark: #ffd45c;
-  --cf-flame-glow: #ff963c;
-  --cf-flame-glow-hot: #ffaa46;
-  --cf-flame-glow-deep: #ff641e;
   position: relative;
   display: inline-block;
   flex: none;
   vertical-align: middle;
 }
 .cf-flame[data-size="row"] {
-  width: 28px;
-  height: 32px;
+  width: 32px;
+  height: 36px;
 }
 .cf-flame[data-size="header"] {
+  width: 22px;
+  height: 25px;
+}
+.cf-flame[data-size="setting"] {
+  width: 42px;
+  height: 47.25px;
+}
+.cf-flame[data-size="rail"] {
   width: 18px;
   height: 20px;
 }
@@ -40,290 +41,483 @@
   width: 64px;
   height: 72px;
 }
+.cf-flame::before {
+  content: "";
+  position: absolute;
+  inset: -16% -28% -24%;
+  pointer-events: none;
+  background: radial-gradient(ellipse closest-side, var(--cf-flame-orange), transparent);
+  opacity: 0.22;
+}
 .cf-flame svg {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
-  transition: transform 0.25s;
-}
-.cf-flame .body {
-  transform-box: view-box;
-  transform-origin: 50% 92%;
-}
-.cf-flame .glow {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--cf-flame-glow) 75%, transparent)) drop-shadow(0 0 8px color-mix(in srgb, var(--cf-flame-glow-deep) 35%, transparent));
-}
-.cf-flame .spark {
-  fill: var(--cf-flame-spark);
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-.cf-flame .eye {
-  fill: var(--cf-flame-eye);
-}
-.cf-flame .pupil {
-  fill: var(--cf-flame-ink);
-}
-.cf-flame .catchlight {
-  fill: var(--cf-flame-catchlight);
-}
-.cf-flame .stop-tip {
-  stop-color: var(--cf-flame-tip);
-}
-.cf-flame .stop-mid {
-  stop-color: var(--cf-flame-mid);
-}
-.cf-flame .stop-base {
-  stop-color: var(--cf-flame-base);
-}
-.cf-flame .stop-core-top {
-  stop-color: var(--cf-flame-core-top);
-}
-.cf-flame .stop-core-bottom {
-  stop-color: var(--cf-flame-core-bottom);
-}
-.cf-flame .eyes {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-  animation: cf-flame-blink 5.2s steps(1, end) infinite;
-}
-.cf-flame .eye-left,
-.cf-flame .eye-right {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-  transition: transform 0.2s;
-}
-.cf-flame .pupils {
-  transition: transform 0.35s;
-}
-.cf-flame .brow {
-  stroke: var(--cf-flame-ink);
-  stroke-width: 1.15;
-  stroke-linecap: round;
-  fill: none;
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-  transition: transform 0.35s;
-}
-.cf-flame .mouth {
-  stroke: var(--cf-flame-ink);
-  stroke-linecap: round;
-  fill: none;
-}
-.cf-flame .mouthfill {
-  fill: var(--cf-flame-ink);
-}
-/* The attention ring, drawn around the lower bulb. */
-.cf-flame::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 58%;
-  width: 100%;
-  height: 100%;
-  border: 1.5px solid var(--cf-warning);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  opacity: 0;
   pointer-events: none;
 }
+.cf-flame .sprite {
+  transform-origin: 32px 65px;
+}
+.cf-flame .face {
+  transform-origin: 32px 48px;
+}
+.cf-flame .cheeks {
+  fill: var(--cf-flame-cheek);
+}
+.cf-flame .cinder,
+.cf-flame .glint,
+.cf-flame .eyes,
+.cf-flame .eyes rect,
+.cf-flame .thought circle,
+.cf-flame .sparks path,
+.cf-flame .call {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cf-flame .eyes {
+  fill: var(--cf-flame-eye);
+  animation: cf-flame-blink 6s ease-in-out infinite;
+}
+.cf-flame .command,
+.cf-flame .smile {
+  fill: none;
+  stroke: var(--cf-flame-eye);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4.5;
+}
+.cf-flame .glint,
+.cf-flame .smile {
+  opacity: 0;
+}
+.cf-flame:is([data-size="nav"], [data-size="rail"], [data-size="header"]) .cheeks {
+  display: none;
+}
 
-/* idle */
-.cf-flame[data-state="idle"] .outer {
-  animation: cf-flame-wobble 3.2s ease-in-out infinite;
+/* Idle: bob in the updraft, then steal a glance at the occasional cinder. */
+.cf-flame[data-state="idle"] .sprite {
+  animation: cf-flame-float 3s ease-in-out infinite;
 }
-.cf-flame[data-state="idle"] .inner {
-  animation: cf-flame-wobble 2.6s ease-in-out infinite reverse;
+.cf-flame[data-state="idle"] .gaze {
+  animation: cf-flame-watch 6s ease-in-out infinite;
 }
-.cf-flame[data-state="idle"] .glow {
-  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--cf-flame-glow) 45%, transparent));
-  opacity: 0.92;
-}
-.cf-flame[data-state="idle"] .pupils {
-  animation: cf-flame-drift 9s ease-in-out infinite;
+.cf-flame .cinder {
+  fill: var(--cf-flame-orange);
+  animation: cf-flame-cinder 6s ease-out infinite;
 }
 
-/* thinking */
-.cf-flame[data-state="thinking"] .outer {
-  animation: cf-flame-think 0.9s ease-in-out infinite;
+/* Thinking: follow a trail of dots with a quizzical look. */
+.cf-flame[data-state="thinking"] .sprite {
+  animation: cf-flame-ponder 3.6s ease-in-out infinite;
 }
-.cf-flame[data-state="thinking"] .inner {
-  animation: cf-flame-wobble 0.7s ease-in-out infinite reverse;
+.cf-flame[data-state="thinking"] .gaze {
+  animation: cf-flame-track 1.8s ease-in-out infinite;
 }
-.cf-flame[data-state="thinking"] .glow {
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--cf-flame-glow-hot) 95%, transparent)) drop-shadow(0 0 10px color-mix(in srgb, var(--cf-flame-glow-deep) 50%, transparent));
+.cf-flame[data-state="thinking"] .eyes rect:first-child {
+  transform: scaleY(0.65);
 }
-.cf-flame[data-state="thinking"] .pupils {
-  transform: translate(1.1px, -1.4px);
+.cf-flame .thought circle {
+  fill: var(--cf-flame-orange);
+  animation: cf-flame-thought 1.8s ease-in-out infinite;
 }
-.cf-flame[data-state="thinking"] .brow-left {
-  transform: translateY(-1.3px) rotate(-8deg);
+.cf-flame .thought circle:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.cf-flame .thought circle:nth-child(3) {
+  animation-delay: 0.36s;
 }
 
-/* working */
-.cf-flame[data-state="working"] .outer {
-  animation: cf-flame-flicker 1.1s steps(1, end) infinite;
+/* Working: two quick strikes, each kicking up a spray of sparks. */
+.cf-flame[data-state="working"] .sprite {
+  animation: cf-flame-forge 1.6s ease-in-out infinite;
 }
-.cf-flame[data-state="working"] .inner {
-  animation: cf-flame-flicker 0.8s steps(1, end) infinite reverse;
+.cf-flame .command path:last-child {
+  animation: cf-flame-cursor 1.6s ease-in-out infinite;
+  stroke: var(--cf-flame-gold);
 }
-.cf-flame[data-state="working"] .pupils {
-  transform: translateY(0.9px);
-}
-.cf-flame[data-state="working"] .brow-left {
-  transform: rotate(14deg) translateY(0.5px);
-}
-.cf-flame[data-state="working"] .brow-right {
-  transform: rotate(-14deg) translateY(0.5px);
-}
-.cf-flame[data-state="working"] .spark {
+.cf-flame .sparks path {
+  fill: var(--cf-flame-orange);
   animation: cf-flame-spark 1.6s ease-out infinite;
 }
-.cf-flame[data-state="working"] .spark:nth-child(2) {
-  animation-delay: 0.55s;
+.cf-flame .sparks path:nth-child(2) {
+  --rise-x: 6px;
+  animation-delay: -1.2s;
 }
-.cf-flame[data-state="working"] .spark:nth-child(3) {
-  animation-delay: 1.05s;
-}
-
-/* attention */
-.cf-flame[data-state="attention"] .outer {
-  animation: cf-flame-wobble 1.9s ease-in-out infinite;
-}
-.cf-flame[data-state="attention"] .inner {
-  animation: cf-flame-wobble 1.4s ease-in-out infinite reverse;
-}
-.cf-flame[data-state="attention"] svg {
-  animation: cf-flame-bounce 1.1s ease-in-out infinite;
-}
-.cf-flame[data-state="attention"] .eyes {
-  animation:
-    cf-flame-blink 5.2s steps(1, end) infinite,
-    cf-flame-widen 0.6s ease-out both;
-}
-.cf-flame[data-state="attention"] .brow {
-  transform: translateY(-1.6px);
-}
-.cf-flame[data-state="attention"]::after {
-  animation: cf-flame-ring 1.4s ease-out infinite;
+.cf-flame .sparks path:nth-child(3) {
+  fill: var(--cf-flame-tip);
+  animation-delay: -1.12s;
 }
 
-/* hover: a wink and a tilt */
-.cf-flame:hover .eye-right {
-  transform: scaleY(0.12);
+/* Needs input: a double hop with a long rest. The mark stays up between hops. */
+.cf-flame[data-state="attention"] .sprite {
+  animation: cf-flame-hop 3.6s ease-in-out infinite;
 }
-.cf-flame:hover svg {
-  transform: rotate(-6deg);
+.cf-flame[data-state="attention"] .eyes rect {
+  transform: scale(1.25, 1.12);
+}
+.cf-flame .call {
+  fill: var(--cf-flame-orange);
+  animation: cf-flame-call 3.6s ease-out infinite;
 }
 
-@keyframes cf-flame-wobble {
-  0%,
-  100% {
-    transform: scaleY(1) skewX(0);
-  }
-  30% {
-    transform: scaleY(1.06) skewX(-3deg);
-  }
-  60% {
-    transform: scaleY(0.97) skewX(3deg);
-  }
+/* A single greeting, so resting the pointer here never hides the status. */
+.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .face {
+  animation: cf-flame-hello 1.2s ease-in-out;
 }
-@keyframes cf-flame-think {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(1.14) scaleX(0.94);
-  }
+.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .sparks,
+.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .expression {
+  animation: cf-flame-hide 1.2s ease-in-out;
 }
-@keyframes cf-flame-flicker {
-  0% {
-    transform: scaleY(1) skewX(0);
-  }
-  20% {
-    transform: scaleY(1.1) skewX(-5deg);
-  }
-  35% {
-    transform: scaleY(0.94) skewX(4deg);
-  }
-  55% {
-    transform: scaleY(1.07) skewX(-2deg);
-  }
-  70% {
-    transform: scaleY(0.98) skewX(5deg);
-  }
-  85% {
-    transform: scaleY(1.12) skewX(-4deg);
-  }
+.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .smile {
+  animation: cf-flame-smile 1.2s ease-in-out;
+}
+.cf-flame:where(:not([data-celebration], [data-still], [data-asleep])):hover .glint {
+  fill: var(--cf-flame-tip);
+  animation: cf-flame-glint 1.2s ease-out;
+}
+
+@keyframes cf-flame-hello {
+  0%, 100% { transform: none; }
+  12% { transform: translateY(1px) scale(1.03, 0.86); }
+  28% { transform: translateY(-1px) rotate(-9deg); }
+  44%, 80% { transform: rotate(-5deg); }
+}
+@keyframes cf-flame-hide {
+  0%, 5%, 90%, 100% { opacity: 1; }
+  12%, 82% { opacity: 0; }
+}
+@keyframes cf-flame-smile {
+  0%, 8%, 88%, 100% { opacity: 0; }
+  15%, 78% { opacity: 1; }
+}
+@keyframes cf-flame-glint {
+  0%, 12%, 75%, 100% { transform: scale(0); opacity: 0; }
+  27% { transform: scale(1.1); opacity: 1; }
+  45% { transform: scale(0.75); opacity: 1; }
 }
 @keyframes cf-flame-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  94%,
-  98% {
-    transform: scaleY(0.1);
-  }
+  0%, 40%, 43%, 92%, 95%, 100% { transform: scaleY(1); }
+  41.5%, 93.5% { transform: scaleY(0.12); }
 }
-@keyframes cf-flame-drift {
-  0%,
-  28% {
-    transform: translate(0, 0);
-  }
-  36%,
-  56% {
-    transform: translate(1.2px, -0.3px);
-  }
-  64%,
-  86% {
-    transform: translate(-1px, 0.2px);
-  }
-  100% {
-    transform: translate(0, 0);
-  }
+@keyframes cf-flame-float {
+  0%, 100% { transform: translateY(2px) scale(1.02, 0.98); }
+  50% { transform: translateY(-2px) scale(0.99, 1.02); }
+}
+@keyframes cf-flame-watch {
+  0%, 12%, 31%, 70%, 86%, 100% { transform: translate(0); }
+  15%, 27% { transform: translate(-2.4px, -1.6px); }
+  73%, 83% { transform: translate(2px, 0); }
+}
+@keyframes cf-flame-cinder {
+  0%, 12% { opacity: 0; transform: translate(2px, 10px) scale(0); }
+  17% { opacity: 1; transform: translate(-1px, 1px); }
+  32%, 100% { opacity: 0; transform: translate(-7px, -13px) scale(0.5); }
+}
+@keyframes cf-flame-ponder {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: translateY(-2px) rotate(-13deg); }
+}
+@keyframes cf-flame-track {
+  0%, 12%, 100% { transform: translate(0, -1px); }
+  38%, 75% { transform: translate(2.2px, -1.8px); }
+}
+@keyframes cf-flame-thought {
+  0%, 50%, 100% { transform: scale(0.8); opacity: 0.6; }
+  20% { transform: translateY(-4px) scale(1.12); opacity: 1; }
+}
+@keyframes cf-flame-forge {
+  0%, 25%, 100% { transform: scale(1.04, 0.93); }
+  12%, 40% { transform: scale(0.97, 1.03); }
+  59% { transform: scale(1, 0.98); }
+  84% { transform: scale(0.98, 1.05); }
+}
+@keyframes cf-flame-cursor {
+  0%, 32%, 90%, 100% { opacity: 1; }
+  57%, 65% { opacity: 0.4; }
 }
 @keyframes cf-flame-spark {
-  0% {
-    opacity: 0;
-    transform: translateY(2px) scale(0.6);
-  }
-  15% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-9px) scale(0.3);
-  }
+  0% { opacity: 0; transform: translateY(8px) scale(0.4); }
+  6% { opacity: 1; transform: translateY(-6px); }
+  38%, 100% { opacity: 0; transform: translate(var(--rise-x, -6px), -23px) scale(0.4); }
 }
-@keyframes cf-flame-bounce {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2.5px);
-  }
+@keyframes cf-flame-hop {
+  0%, 40%, 100% { transform: rotate(-6deg); }
+  5%, 19%, 33% { transform: rotate(-6deg) scale(1.06, 0.9); }
+  12% { transform: translateY(-5px) rotate(-9deg) scale(0.94, 1.05); }
+  26% { transform: translateY(-4px) rotate(-8deg); }
 }
-@keyframes cf-flame-widen {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.12);
-  }
+@keyframes cf-flame-call {
+  0%, 40%, 100% { transform: rotate(5deg); }
+  5%, 19% { transform: scale(0.85); }
+  13%, 27% { transform: translateY(-4px) rotate(12deg) scale(1.12); }
 }
-@keyframes cf-flame-ring {
-  0% {
-    transform: translate(-50%, -50%) scale(0.7);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1.7);
-    opacity: 0;
-  }
+
+/* The sidebar becomes a still status mark while the conversation has focus. */
+.cf-flame[data-state]:is([data-still], [data-asleep]) svg * {
+  animation: none;
+}
+.cf-flame:is([data-still], [data-asleep]) :is(.cinder, .sparks) {
+  display: none;
+}
+.cf-ember-row:has([data-needs-input]) {
+  background-image: linear-gradient(100deg, var(--cf-warning-surface), transparent 80%);
+}
+
+/* Let the eyes shut first. The last of the heat fades as the head nods,
+   then the two Zs drift up in turn. Transitions reverse even mid-nod. */
+.cf-ember-switch {
+  position: relative;
+  display: flex;
+  color: var(--cf-text-muted);
+}
+.cf-flame:is([data-size="setting"], [data-size="nav"]) {
+  transform-origin: center 94%;
+  transition: transform 740ms linear(0, 1.46 32%, .82 55%, 1.08 78%, 1), filter 350ms, opacity 250ms;
+}
+.cf-ember-switch .cf-flame:where(:not([data-asleep])) .glint {
+  fill: var(--cf-flame-tip);
+  animation: cf-flame-glint 850ms ease-out;
+}
+.cf-flame:is([data-size="setting"], [data-size="nav"]) .eyes rect {
+  transition: transform 180ms 80ms;
+}
+.cf-flame .cheeks {
+  transition: opacity 250ms;
+}
+.cf-flame[data-asleep] {
+  filter: saturate(.12);
+  opacity: .72;
+  transition: transform 660ms 110ms cubic-bezier(.52, -.28, .32, 1.25), filter 550ms 240ms, opacity 480ms 280ms;
+}
+.cf-flame[data-asleep][data-size="setting"] {
+  transform: rotate(-9deg) scale(1.03, .76);
+}
+.cf-flame[data-asleep] .eyes rect {
+  transform: scale(1.18, .16);
+  transition: transform 320ms ease-in;
+}
+.cf-flame[data-asleep] .cheeks {
+  opacity: 0;
+}
+.cf-ember-switch .doze {
+  position: absolute;
+  top: 1px;
+  right: -5px;
+  pointer-events: none;
+}
+.cf-ember-switch .doze path {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: translate(-3px, 4px) scale(.4);
+  transition: transform 150ms, opacity 120ms;
+}
+.cf-ember-switch [data-asleep] + .doze {
+  animation: cf-flame-doze 3.5s ease-in-out infinite;
+}
+.cf-ember-switch [data-asleep] + .doze path {
+  opacity: 1;
+  transform: none;
+  transition: opacity 250ms 500ms, transform 330ms cubic-bezier(.2, 1.6, .4, 1) 500ms;
+}
+.cf-ember-switch [data-asleep] + .doze path + path {
+  transition-delay: 670ms;
+}
+@keyframes cf-flame-doze {
+  50% { transform: translate(1px, -3px); opacity: .65; }
+}
+
+/* Success lasts one beat. Keep the face legible even at rail size. */
+.cf-flame[data-celebration] {
+  --beat: 1.25s;
+}
+.cf-flame[data-celebration] .expression {
+  animation: cf-flame-hide var(--beat) ease;
+}
+.cf-flame[data-celebration] .smile {
+  animation: cf-flame-smile var(--beat) ease;
+}
+.cf-flame[data-celebration="burst"] .sprite {
+  animation: cf-flame-burst var(--beat) ease-in-out;
+}
+.cf-flame .burst {
+  transform-origin: 32px 48px;
+  fill: var(--cf-flame-tip);
+  animation: cf-flame-stars var(--beat) ease-out both;
+}
+.cf-flame .burst path:nth-child(2) {
+  fill: var(--cf-flame-orange);
+}
+@keyframes cf-flame-burst {
+  12% { transform: scale(1.13, .76); }
+  32% { transform: translateY(-10px) rotate(9deg) scale(.93, 1.06); }
+  51% { transform: scale(1.12, .84); }
+  65% { transform: translateY(-3px); }
+  77% { transform: scale(1.04, .96); }
+}
+@keyframes cf-flame-stars {
+  0%, 17% { opacity: 0; transform: scale(.5); }
+  31% { opacity: 1; transform: scale(1.02); }
+  46% { opacity: 1; }
+  78%, 100% { opacity: 0; transform: scale(1.35) rotate(12deg); }
+}
+.cf-flame[data-celebration="twirl"] .sprite {
+  transform-origin: 32px 41px;
+  animation: cf-flame-twirl var(--beat) ease-in-out;
+}
+.cf-flame .orbit {
+  color: var(--cf-flame-gold);
+  fill: var(--cf-flame-tip);
+  transform-origin: 32px 36px;
+  animation: cf-flame-orbit var(--beat) ease-in-out both;
+}
+@keyframes cf-flame-twirl {
+  14% { transform: translateY(3px) rotate(-19deg) scale(1.08, .88); }
+  35% { transform: translateY(-6px) rotate(6deg) scaleX(-1); }
+  55% { transform: translateY(-3px) rotate(16deg); }
+  71% { transform: rotate(-8deg); }
+  86% { transform: rotate(3deg); }
+}
+@keyframes cf-flame-orbit {
+  0%, 16% { opacity: 0; transform: rotate(-55deg) scale(.5); }
+  35% { opacity: 1; transform: rotate(0deg); }
+  49% { opacity: 1; }
+  72%, 100% { opacity: 0; transform: rotate(65deg) scale(1.15); }
+}
+.cf-flame[data-celebration="heart"] .sprite {
+  animation: cf-flame-sway var(--beat) ease-in-out;
+}
+.cf-flame .heart {
+  fill: var(--cf-flame-red);
+  transform-origin: 56px 8px;
+  animation: cf-flame-heart var(--beat) ease-in-out both;
+}
+@keyframes cf-flame-sway {
+  16% { transform: rotate(9deg) scale(1.09, .8); }
+  34%, 65% { transform: rotate(-12deg) scale(.98, 1.04); }
+  49% { transform: rotate(-9deg) scale(1.05, .94); }
+  81% { transform: rotate(4deg); }
+}
+@keyframes cf-flame-heart {
+  0%, 15% { opacity: 0; transform: translate(-12px, 22px) scale(0); }
+  33%, 62% { opacity: 1; transform: scale(1.12); }
+  45% { transform: scale(.8); }
+  92%, 100% { opacity: 0; transform: translate(5px, -14px) scale(.54); }
+}
+
+.cf-ember-peek {
+  transform-origin: center 90%;
+  animation: cf-flame-peek 680ms cubic-bezier(.2, .8, .35, 1) both;
+}
+@keyframes cf-flame-peek {
+  0% { opacity: 0; transform: translateY(10px) scale(.76, .36); }
+  55% { opacity: 1; transform: translateY(-6px) scale(.96, 1.08); }
+  85% { transform: scale(1.02, .96); }
+  100% { transform: none; }
+}
+
+.cf-thread .dock > .cf-ember-welcome {
+  position: relative;
+  z-index: 1;
+  height: 0;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.cf-ember-welcome .intro {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-inline: 24px 12px;
+  background: linear-gradient(to right, transparent, var(--cf-flame-orange) 34%, transparent) 5px bottom / 170px 1px no-repeat;
+}
+.cf-ember-welcome .perch {
+  position: relative;
+  align-self: flex-end;
+  flex: none;
+  display: flex;
+  width: 76px;
+  aspect-ratio: 8 / 9;
+  transform: translateY(6px);
+}
+.cf-ember-welcome .perch .cf-flame {
+  width: 100%;
+  height: 100%;
+}
+.cf-ember-welcome .perch::before {
+  content: "";
+  position: absolute;
+  inset: -60px -85px;
+  background: radial-gradient(ellipse closest-side, var(--cf-flame-orange), transparent);
+  opacity: .12;
+}
+.cf-ember-welcome .hands {
+  position: absolute;
+  inset: auto 20% 0;
+  display: flex;
+  justify-content: space-between;
+}
+.cf-ember-welcome .hands::before,
+.cf-ember-welcome .hands::after {
+  content: "";
+  width: 28%;
+  aspect-ratio: 1.3;
+  border-radius: 7px 7px 5px 5px;
+  transform: rotate(-10deg);
+  background: linear-gradient(var(--cf-flame-tip), var(--cf-flame-orange));
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--cf-flame-coal) 25%, transparent);
+}
+.cf-ember-welcome .hands::after {
+  transform: rotate(10deg);
+}
+.cf-ember-welcome .perch i {
+  position: absolute;
+  left: -8px;
+  top: 22px;
+  width: 9px;
+  height: 11px;
+  background: var(--cf-flame-orange);
+  clip-path: polygon(50% 0%, 62% 36%, 100% 50%, 62% 64%, 50% 100%, 38% 64%, 0 50%, 38% 36%);
+  animation: cf-flame-flicker 3.8s ease-in-out infinite;
+}
+.cf-ember-welcome .perch i:nth-child(2) {
+  inset: 4px auto auto 7px;
+  width: 5px;
+  height: 6px;
+  animation-delay: -1.6s;
+}
+.cf-ember-welcome .perch i:nth-child(3) {
+  inset: 2px 2px auto auto;
+  animation-delay: -2.5s;
+}
+@keyframes cf-flame-flicker {
+  0%, 100% { opacity: .4; transform: scale(.7); }
+  45% { opacity: 1; transform: scale(1.1) rotate(18deg); }
+}
+@container (width < 480px) {
+  .cf-ember-welcome .intro { gap: 12px; padding-inline: 12px 0; background-size: 135px 1px; }
+  .cf-ember-welcome .perch { width: 60px; }
+  .cf-ember-welcome p + p { display: none; }
+}
+@container (width < 310px) {
+  .cf-ember-welcome .intro > div { display: none; }
+}
+.cf-ember-landing {
+  display: flex;
+  position: relative;
+  z-index: 10;
+}
+.cf-ember-landing i {
+  position: absolute;
+  pointer-events: none;
+  width: 4px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cf-flame-orange);
+}
+.cf-ember-landing i:nth-of-type(even) {
+  background: var(--cf-flame-gold);
 }

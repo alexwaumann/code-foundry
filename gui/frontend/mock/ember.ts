@@ -193,6 +193,8 @@ function teamAsks(t: EmberThreadView): boolean {
 }
 
 export class MockEmber {
+  /** First-run fixture: no chat history, tasks or worker threads. */
+  emptyStart = false;
   private tasks: MockTask[] = [];
   private timers: MockTimer[] = [];
   private workers = new Map<string, EmberWorkerFixture>();
@@ -207,8 +209,9 @@ export class MockEmber {
   constructor(private readonly deps: EmberDeps) {}
 
   /** The seeded state; republished so connected WatchBoard streams converge on it. */
-  reset(): void {
-    this.tasks = seedTasks();
+  reset(empty = false): void {
+    this.emptyStart = empty;
+    this.tasks = empty ? [] : seedTasks();
     this.timers = [];
     this.workers = new Map(emberWorkers().map((w) => [w.id, w]));
     this.epoch = 2;

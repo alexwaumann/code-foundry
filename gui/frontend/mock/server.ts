@@ -309,6 +309,7 @@
  *   GET  /__mock/search                           ({ entries, calls })
  *   GET  /__mock/ember                            (the board: status and tasks, as JSON)
  *   POST /__mock/ember?enabled=true|false         (sets ember.enabled, as the settings page would)
+ *   POST /__mock/ember?enabled=true&empty=true   (first visit, no tasks or chat yet)
  *   POST /__mock/ember?enabled=true&live=true     (the same, Ember added on a turn with a message queued: mock/emberChat.ts scriptEmberLive)
  *   Plugins (mock/pluginStore.ts, mock/areas/plugins.ts) and the hello demo (mock/plugins.ts):
  *   POST /__mock/plugin/demotab?tab=overview|form|log|assistant|shell|stress   (the demo shows that tab)
@@ -973,6 +974,7 @@ function emberControl(res: ServerResponse, q: URLSearchParams): void {
     json(res, 400, { error: "enabled must be true or false" });
     return;
   }
+  if (q.get("empty") === "true") world.ember.reset(true);
   if (q.get("live") === "true") world.emberLive = true;
   world.settings.update({ "ember.enabled": v });
   json(res, 200, world.ember.json());

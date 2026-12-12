@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlarmClock, GitBranch, X } from "lucide-react";
+import { AlarmClock, GitBranch, ListChecks, X } from "lucide-react";
 import type { EmberTaskView } from "@/api/ember";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { formatAge } from "@/lib/duration";
-import { boardSections, cardMeta, cardProgress, timerRows, unclosed, unclosedWords, workerRows, type BoardCard, type TaskDot, type TimerRow, type WorkerRow } from "@/lib/ember";
+import { boardSections, cardMeta, cardProgress, needsInput, timerRows, unclosed, unclosedWords, workerRows, type BoardCard, type TaskDot, type TimerRow, type WorkerRow } from "@/lib/ember";
 import { statusToneText, type StatusTone } from "@/lib/statusLine";
 import { cn } from "@/lib/utils";
 import { runCommandForResult } from "@/stores/commands";
@@ -73,6 +73,7 @@ function WorkerLine({ row, now }: { row: WorkerRow; now: number }) {
   );
   const cls = cn(
     "flex h-6 w-full min-w-0 items-center gap-2 rounded-sm px-1 text-left text-caption",
+    needsInput(row.meta) && "bg-cf-warning-surface",
     INDENT[Math.min(row.depth, INDENT.length - 1)],
     row.threadId === "" && "cursor-default",
   );
@@ -320,9 +321,21 @@ export function BoardSurface() {
         {!loaded ? (
           <p className="text-caption text-cf-text-muted">{error ? `Cannot load the board: ${error.replace(/\.+$/, "")}. Retrying…` : "Loading the board…"}</p>
         ) : empty ? (
-          <div className="flex flex-col items-center gap-3 pt-10 text-center" data-testid="ember-board-empty">
-            <Flame state="idle" size="hero" />
-            <p className="text-body-sm text-cf-text-muted">Nothing on the board yet. Ember adds a task before every piece of work.</p>
+          <div className="flex flex-col items-center gap-1 pt-9 text-center" data-testid="ember-board-empty">
+            <div className="relative mb-3 w-37 pb-2.5 text-cf-text-muted" aria-hidden>
+              <span className="absolute top-6 left-3 grid h-12 w-10 -rotate-22 place-items-center rounded-md border border-cf-border-strong bg-cf-surface-sunken">
+                <ListChecks className="size-5" />
+              </span>
+              <span className="absolute top-6 right-3 grid h-12 w-10 rotate-22 place-items-center rounded-md border border-cf-border-strong bg-cf-surface-sunken">
+                <GitBranch className="size-5" />
+              </span>
+              <Flame state="idle" size="hero" still className="cf-ember-peek" />
+              <span className="absolute inset-x-2 -bottom-0.5 h-5 rounded-t-sm rounded-b-pane border border-cf-border-strong bg-cf-control">
+                <span className="mx-auto mt-1 block h-1 w-9 rounded-full bg-cf-surface" />
+              </span>
+            </div>
+            <p className="text-heading">Nothing on the board yet</p>
+            <p className="text-caption text-cf-text-muted">Your first task will appear here.</p>
           </div>
         ) : (
           <div className="flex min-w-0 flex-col gap-4">
