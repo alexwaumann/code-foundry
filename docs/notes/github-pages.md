@@ -12,7 +12,9 @@ The header uses the same foundry image twice. Each side keeps its original propo
 
 ## Refreshing the tour
 
-Use the [app driving guide](../../.claude/skills/drive-app/SKILL.md) with a 1280 × 800 viewport at 2×. Save lossless WebP captures with the pointer outside the controls. The dashboard is a [custom page](../../internal/skills/files/code-foundry-pages/reference/examples.md) that subscribes to GitHub data.
+Ask for “Refresh the product tour against the latest main” or use [refresh-product-tour](../../.claude/skills/refresh-product-tour/SKILL.md). Codex and Claude share one repo skill. It builds the fetched commit in a temporary directory, seeds a private mock, then captures the real WebKit frontend at 1280 × 800 and 2×. The dashboard is a [custom page](../../.claude/skills/refresh-product-tour/scripts/rollout.html) that subscribes to mock GitHub data through the app's page bridge.
+
+Run capture again after a fixture change. For geometry changes, rerun verification against the same PNGs. The review images mark targets in cyan, text reveals in magenta and activity regions in green. Check the measured control bounds and inspect every cue. A lossless capture can still have a misplaced target, especially where Thread Info and the worker card sort the same people differently. Keep all raw, diagnostic and review files outside `website/`.
 
 The four buttons in [index.html](../../website/index.html) set the playback order. In [tour.js](../../website/tour.js), each step gives the capture name, duration in milliseconds, accessible description and optional click destination. The `notes` table puts a short cue beside the relevant control. Its rectangles and the click targets use the original 1280 × 800 app coordinates.
 
