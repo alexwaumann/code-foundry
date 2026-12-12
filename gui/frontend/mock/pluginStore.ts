@@ -1706,7 +1706,7 @@ export class MockPlugins {
     this.later(150, () => {
       if (this.instances.get(i.key) !== i || i.closed || p.state !== PluginState.RUNNING) return;
       if (p.name === "hello" && s.id === "demo") i.demo.render();
-      else if (p.name === "minimal" && s.id === "status") i.demo.show(minimalView(p.manifest.version, i.demo.threadId, i.demo.openedAt, i.demo.count));
+      else if (p.name === "minimal" && s.id === "status") i.demo.show(minimalView(i.demo.threadId, i.demo.openedAt, i.demo.count));
       else i.demo.show(simpleView({ name: p.name, version: p.manifest.version }, s, i.demo.threadId));
     });
   }
@@ -1879,7 +1879,7 @@ export class MockPlugins {
     if (inst.closed || !inst.demo.view) throw precondition(`${key} is not open (watch it first)`);
     const ver = req.version || BigInt(inst.demo.version);
     const idx = inst.demo.indexes.get(Number(ver));
-    if (!idx) throw new ConnectError("the view changed before this action reached it; try again", Code.FailedPrecondition);
+    if (!idx || (p.manifest.uiVersion === 2 && ver !== BigInt(inst.demo.version))) throw new ConnectError("the view changed before this action reached it; try again", Code.FailedPrecondition);
     const el = findElement(idx, req.key, req.action);
     const act: DemoAct = { key: el.key, kind: el.kind, event: actionName(el) };
     let value = req.value;
@@ -1932,8 +1932,7 @@ export class MockPlugins {
       if (inst.plugin === "minimal") {
         // The minimal example's Act: count and reset render again (its view has no other event).
         inst.demo.count = act.event === "count" ? inst.demo.count + 1 : 0;
-        const p = this.plugins.get("minimal");
-        inst.demo.show(minimalView(p?.manifest.version ?? "", inst.demo.threadId, inst.demo.openedAt, inst.demo.count));
+        inst.demo.show(minimalView(inst.demo.threadId, inst.demo.openedAt, inst.demo.count));
         return ver;
       }
       inst.demo.act(act, vals, (text, level = "info", description = "") => inst.demo.hub.publish({ update: { case: "toast", value: { instance: inst.key, level, text, description } } }), viewer, value ?? "");

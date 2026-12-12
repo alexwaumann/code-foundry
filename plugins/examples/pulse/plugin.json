@@ -4,6 +4,7 @@
   "version": "0.2.0",
   "description": "Pin threads on an activity board or inspect one linked thread.",
   "protocol": 1,
+  "uiVersion": 2,
   "permissions": {
     "events": ["threads"],
     "commands": ["thread.open", "companion.open"]

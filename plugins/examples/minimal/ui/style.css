@@ -1,0 +1,24 @@
+body {
+  margin: 0;
+  color: var(--cf-text);
+  background: var(--cf-surface);
+  font: 14px/1.45 system-ui, sans-serif;
+}
+main { max-width: 36rem; padding: clamp(16px, 5vw, 40px); margin: auto }
+h1 { font-size: 18px; font-weight: 600; margin: 0 }
+output { display: block; font-size: 48px; font-variant-numeric: tabular-nums; margin: 8px 0 16px }
+div { display: flex; flex-wrap: wrap; gap: 8px }
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--cf-surface-raised);
+  border: 1px solid var(--cf-divider);
+  border-radius: 6px;
+  padding: 5px 16px;
+}
+button:enabled:hover { background: var(--cf-control-hover) }
+button:disabled { color: var(--cf-text-muted) }
+button:focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 2px }
+dl { border-top: 1px solid var(--cf-divider); margin-top: 24px }
+dt { margin-top: 12px; color: var(--cf-text-muted); font-size: 13px }
+dd { margin: 3px 0; overflow-wrap: anywhere }

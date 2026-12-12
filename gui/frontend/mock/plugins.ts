@@ -301,7 +301,16 @@ export class DemoInstance {
   }
 
   viewUpdate(): SurfaceUpdateInit | null {
-    return this.view ? { update: { case: "view", value: { instance: this.key, version: BigInt(this.version), viewJson: JSON.stringify(this.view) } } } : null;
+    if (!this.view) return null;
+    const value = { instance: this.key, version: BigInt(this.version), viewJson: JSON.stringify(this.view) };
+    if (this.key.startsWith("minimal/status/")) {
+      const files: Record<string, { mime: string; data: Uint8Array }> = {};
+      for (const [file, mime] of [["index.html", "text/html"], ["app.js", "text/javascript"], ["style.css", "text/css"]] as const) {
+        files["ui/" + file] = { mime, data: readFileSync(new URL("../../../plugins/examples/minimal/ui/" + file, import.meta.url)) };
+      }
+      return { update: { case: "view", value: { ...value, pageAssets: { entry: "ui/index.html", files } } } };
+    }
+    return { update: { case: "view", value } };
   }
 
   render(): void {
@@ -655,32 +664,16 @@ export class DemoInstance {
   }
 }
 
-/** The minimal example's status view (plugins/examples/minimal main.go render): the thread, when it opened, the count. */
-export function minimalView(version: string, thread: string, openedAt: number, count: number): Record<string, unknown> {
+/** The backend starter publishes a model and operation keys without nodes. */
+export function minimalView(thread: string, openedAt: number, count: number): Record<string, unknown> {
+  const actions = count > 0 ? ["count", "reset"] : ["count"];
+  const labels = count > 0 ? { count: "Count", reset: "Reset" } : { count: "Count" };
   return {
-    header: { title: "Minimal", trailing: `v${version}`, subline: { spans: [{ text: "thread " }, { text: thread, mono: true }] } },
-    nodes: [
-      {
-        key: "facts",
-        pairs: {
-          items: [
-            { key: "thread", label: "Thread", value: { spans: [{ text: thread, mono: true }] }, copyable: true },
-            { key: "opened", label: "Opened", value: { spans: [{ time: { at: new Date(openedAt).toISOString(), style: "relative" } }] } },
-            { key: "count", label: "Count", value: String(count) },
-          ],
-        },
-      },
-      {
-        key: "actions",
-        actions: {
-          buttons: [
-            { key: "add", label: "Count", style: "attention", action: { event: "count" } },
-            { key: "reset", label: "Reset", action: { event: "reset" } },
-            { key: "greet", label: "Say hello", action: { command: { name: "plugin.minimal.hello", args: { name: "panel" } } } },
-          ],
-        },
-      },
-    ],
+    page: {
+      key: "status", title: "Minimal", packaged: true, model: { thread, opened: new Date(openedAt).toISOString(), count },
+      actions, details: { summary: `Count is ${String(count)}`, labels },
+    },
+    nodes: [],
   };
 }
 

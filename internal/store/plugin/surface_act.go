@@ -33,7 +33,7 @@ func init() {
 // kinds a GUI renders (view.node.thread and view.node.terminal come with plugin threads
 // and terminals: threads.go, terminals.go).
 var surfaceCapabilities = []string{
-	"surfaces", "view.v1", ui.PageCapability, ui.PackagedPageCapability, "view.append", "context", "invoke.ask",
+	"surfaces", "view.v1", ui.PageCapability, ui.PackagedPageCapability, pluginsdk.PageCapability, "view.append", "context", "invoke.ask",
 	"view.node.text", "view.node.markdown", "view.node.pairs", "view.node.list", "view.node.chips",
 	"view.node.log", "view.node.actions", "view.node.progress", "view.node.notice", "view.node.empty",
 	"view.node.section", "view.node.form", "view.node.columns", "view.node.pane", "view.node.container",
@@ -54,7 +54,21 @@ func (a *actor) viewUpdate(_ context.Context, params json.RawMessage) (any, erro
 		a.hostLog("refused view/update: %v", err)
 		return nil, err
 	}
-	v, canon, errs := validateView(p.View, a.name, a.permissions())
+	var v *ui.View
+	var canon []byte
+	var errs []string
+	assets := a.pageAssets(in.surfaceID)
+	packaged := assets != nil && assets.UIVersion == pluginsdk.UIVersion
+	switch {
+	case packaged && p.UIVersion != pluginsdk.UIVersion:
+		errs = []string{"UI 2 requires Host.UpdatePage instead of a Go layout"}
+	case packaged:
+		v, canon, errs = validatePage(p.View)
+	case p.UIVersion != 0 && p.UIVersion != 1:
+		errs = []string{"UpdatePage requires uiVersion 2 and a packaged entry in plugin.json"}
+	default:
+		v, canon, errs = validateView(p.View, a.name, a.permissions())
+	}
 	if len(errs) == 0 {
 		errs = a.ownedNodeProblems(v) // threads.go
 		if v.Page != nil && v.Page.Packaged && a.pageAssets(in.surfaceID) == nil {
@@ -305,9 +319,10 @@ type fieldInfo struct {
 
 // actionIndex is what Act needs of one view version.
 type actionIndex struct {
-	elements map[string]element
-	order    []string
-	fields   []fieldInfo
+	currentOnly bool // a page action can disappear in the next model
+	elements    map[string]element
+	order       []string
+	fields      []fieldInfo
 	// ops are the list row acts (list_rows.go), by kind and key, in opOrder.
 	ops     map[string]rowOp
 	opOrder []string
@@ -324,6 +339,13 @@ func buildIndex(v *ui.View) *actionIndex {
 		}
 		idx.elements[el.key] = el
 		idx.order = append(idx.order, el.key)
+	}
+	if p := v.Page; p != nil && p.Details != nil {
+		idx.currentOnly = true
+		for _, key := range p.Actions {
+			add(element{key: key, label: p.Details.Labels[key], kind: pluginsdk.ActClick, action: ui.EventAction(key, "")})
+		}
+		return idx
 	}
 	kindOf := func(a *ui.Action, event string) string {
 		switch {
@@ -546,7 +568,7 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 	idx := in.index[ver]
 	cur := in.version
 	in.mu.Unlock()
-	if idx == nil {
+	if idx == nil || (idx.currentOnly && ver != cur) {
 		m.surfLog(in.plugin, "act on version %d of %s refused: gone (the current one is %d)", ver, key, cur)
 		return 0, staleVersionError{}
 	}

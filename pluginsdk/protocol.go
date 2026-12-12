@@ -525,8 +525,11 @@ func (a SurfaceAct) Stored(name string) (StoredSecret, bool) {
 
 // ViewUpdateParams is view/update's params.
 type ViewUpdateParams struct {
-	Instance string          `json:"instance"`
-	View     json.RawMessage `json:"view"`
+	// UIVersion selects the wire payload. It must agree with the manifest.
+	// Omitted on legacy updates.
+	UIVersion int             `json:"uiVersion,omitempty"`
+	Instance  string          `json:"instance"`
+	View      json.RawMessage `json:"view"`
 }
 
 // ViewUpdateResult answers view/update and view/append: the instance's view version.

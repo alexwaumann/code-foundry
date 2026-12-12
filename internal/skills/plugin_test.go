@@ -25,6 +25,7 @@ var pluginSkillFiles = []string{
 	"code-foundry-plugin/reference/testing.md", "code-foundry-plugin/reference/publishing.md", "code-foundry-plugin/reference/removals.md",
 	"code-foundry-plugin/reference/cli.md", "code-foundry-plugin/reference/host-commands.md",
 	"code-foundry-plugin/reference/host-commands-thread-view.md",
+	"code-foundry-plugin/example/ui/index.html", "code-foundry-plugin/example/ui/app.js", "code-foundry-plugin/example/ui/style.css",
 	"code-foundry-plugin/example/plugin.json", "code-foundry-plugin/example/main.go",
 	"code-foundry-plugin/example/main_test.go", "code-foundry-plugin/example/Makefile",
 	"code-foundry-plugin/example/.gitignore", "code-foundry-plugin/example/.github/workflows/release.yml",

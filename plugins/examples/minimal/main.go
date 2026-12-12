@@ -9,12 +9,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strconv"
 	"sync"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 // version is plugin.json's version, for the view; TestManifest checks the two agree, so
@@ -69,26 +67,25 @@ func newStatus(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen)
 	return s, s.render()
 }
 
-// render sends the whole view; the host replaces the previous one.
+// The page owns its markup. The backend publishes only data and operations.
+type statusModel struct {
+	Thread string    `json:"thread"`
+	Opened time.Time `json:"opened"`
+	Count  int       `json:"count"`
+}
+
 func (s *status) render() error {
 	s.mu.Lock()
-	count := s.count
-	s.mu.Unlock()
-	thread := s.open.Context.ThreadID
-	return s.h.UpdateView(s.open.Instance, ui.View{
-		Header: &ui.Header{Title: "Minimal", Trailing: ui.Plain("v" + version), Subline: ui.Spans(ui.T("thread "), ui.T(thread).AsMono())},
-		Nodes: []ui.Node{
-			ui.NewPairs("facts",
-				ui.Pair{Key: "thread", Label: "Thread", Value: ui.Spans(ui.T(thread).AsMono()), Copyable: true},
-				ui.NewPair("opened", "Opened", ui.Spans(ui.At(s.opened, ui.TimeRelative))),
-				ui.NewPair("count", "Count", ui.Plain(strconv.Itoa(count))),
-			),
-			ui.NewActions("actions",
-				ui.EventButton("add", "Count", "count").WithStyle(ui.ButtonAttention),
-				ui.EventButton("reset", "Reset", "reset"),
-				ui.CommandButton("greet", "Say hello", "plugin.minimal.hello", map[string]string{"name": "panel"}),
-			),
-		},
+	defer s.mu.Unlock()
+	actions := []pluginsdk.PageAction{{Key: "count", Label: "Count"}}
+	if s.count > 0 {
+		actions = append(actions, pluginsdk.PageAction{Key: "reset", Label: "Reset"})
+	}
+	return s.h.UpdatePage(s.open.Instance, pluginsdk.Page{
+		Key: "status", Title: "Minimal",
+		Summary: fmt.Sprintf("Count is %d", s.count),
+		Model:   statusModel{Thread: s.open.Context.ThreadID, Opened: s.opened, Count: s.count},
+		Actions: actions,
 	})
 }
 

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Minimal</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+  <h1>Thread counter</h1>
+  <output aria-label="Count" aria-live="polite">…</output>
+  <div>
+    <button type="button" value="count" disabled>Count</button>
+    <button type="button" value="reset" disabled>Reset</button>
+  </div>
+  <p role="alert"></p>
+  <dl>
+    <dt>Thread</dt><dd id="thread"></dd>
+    <dt>Opened</dt><dd id="opened"></dd>
+  </dl>
+</main>
+<script type="module" src="./app.js"></script>
+</html>

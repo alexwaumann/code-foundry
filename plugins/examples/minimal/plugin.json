@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "The smallest complete Code Foundry plugin: one command and one side-panel surface per thread.",
   "protocol": 1,
+  "uiVersion": 2,
   "exec": ["bin/minimal"],
   "permissions": {},
   "commands": [
@@ -14,5 +15,5 @@
       "args": [{ "name": "name", "positional": true, "default": "world", "description": "Who to greet" }]
     }
   ],
-  "surfaces": [{ "id": "status", "title": "Minimal", "icon": "sparkles", "scope": "thread" }]
+  "surfaces": [{ "id": "status", "title": "Minimal", "icon": "sparkles", "scope": "thread", "entry": "ui/index.html" }]
 }

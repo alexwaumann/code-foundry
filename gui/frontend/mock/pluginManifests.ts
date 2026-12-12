@@ -45,6 +45,7 @@ export interface ManifestCommand {
 }
 
 export interface ManifestSurface {
+  entry?: string;
   id: string;
   title: string;
   icon: string;
@@ -73,6 +74,7 @@ export interface Manifest {
   commands: ManifestCommand[];
   surfaces: ManifestSurface[];
   wakes: ManifestWake[];
+  uiVersion?: number;
   minHostVersion?: string;
 }
 

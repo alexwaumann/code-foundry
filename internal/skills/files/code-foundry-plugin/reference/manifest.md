@@ -16,6 +16,7 @@ show in `code-foundry plugin list`'s NOTE column.
   "version": "0.1.0",
   "description": "Runs, jobs and failed-step logs for the selected thread's pull request.",
   "protocol": 1,
+  "uiVersion": 2,
   "exec": ["bin/gh-actions"],
   "permissions": {
     "commands": ["thread.send", "pr.checks"],
@@ -41,6 +42,7 @@ show in `code-foundry plugin list`'s NOTE column.
   "surfaces": [
     {
       "id": "runs",
+      "entry": "ui/index.html",
       "title": "Actions",
       "icon": "workflow",
       "scope": "pr",
@@ -58,7 +60,8 @@ show in `code-foundry plugin list`'s NOTE column.
 | `displayName` | Up to 60 characters; shown in lists, as the palette group of its commands and as the source of its notifications. Default: `name`. |
 | `version` | Required. Strict semantic version without a leading `v`: `0.1.0`, `1.0.0-rc.1`. The release tag is `v<version>`. |
 | `description` | Up to 300 characters; shown in the consent dialog and the registry. |
-| `protocol` | Required: `1`. |
+| `protocol` | Required. Keep it at `1`. |
+| `uiVersion` | Declare `2` for new surfaces. Omit for backend-only packages. Missing or `1` on a UI plugin enters the deprecated compatibility path. Follow the migration guide in `pages.md`. |
 | `minHostVersion` | Optional. The oldest Code Foundry this version runs on, strict semver without a `v`: `"0.31.0"`. Set it when the version uses something a Code Foundry release added (a host command, a view node, an SDK call). An older Code Foundry does not install it, does not offer it as an update (the plugin's row says what it needs) and does not start it. A development build of Code Foundry runs anything; a tip build (`v0.31.0-tip.4`) counts as the release it is built towards (`0.31.0`). Absent: any. `code-foundry version` prints the running one. |
 | `exec` | Omit for frontend-only packages and set `entry` on every surface. Otherwise give the argv the host starts. A path like `bin/gh-actions` must stay inside the package. A bare word like `python3` is looked up on PATH. |
 | `permissions` | What the plugin may do through the host (below). `{}` asks for nothing; the user still consents once to running the plugin at all. |
@@ -154,11 +157,11 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 |---|---|
 | `id` | Required, kebab case, unique. |
 | `preferenceVersion` | Optional unsigned integer. Bump it when this surface's saved preferences need a reset. See `pages.md`. |
-| `entry` | A panel HTML path like `ui/index.html`. Required on every frontend-only surface. With `exec`, set this only for surfaces that can send packaged pages. Each can also send host components. See `pages.md`. |
+| `entry` | A panel HTML path like `ui/index.html`. Required for every UI 2 surface, including those backed by an executable. See `pages.md`. |
 | `title` | Required, up to 80 characters: the tab's title and `Show <title>` in the palette. |
 | `icon` | A lucide icon name from the list below; any other name draws a plain circle. |
 | `scope` | What one instance is for (below). Choose per surface. Use `global` to open independently, `thread` (the default) to link to a thread. A plugin can provide either, both or several of each. |
-| `placement` | `["panel"]` (default): a tab in a pane of the window (the name is the old side panel's). `settings` is accepted and reserved for a later version. |
+| `placement` | `["panel"]` (default): a tab in a pane of the window (the name is the old side panel's). UI 2 accepts panel placement only. |
 | `when` | A clause; the surface is offered only where it holds (and its scope's context exists). |
 
 | Scope | One instance per | Context the plugin gets (`SurfaceOpen.Context`) | Debug it with |

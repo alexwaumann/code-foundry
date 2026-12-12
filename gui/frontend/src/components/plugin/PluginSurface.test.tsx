@@ -483,6 +483,25 @@ describe("custom plugin pages", () => {
     fireEvent.click(screen.getByRole("button", { name: "Page" }));
   });
 
+  it("exposes current UI 2 actions through Details without layout nodes", async () => {
+    enable();
+    await openDemo();
+    const packet = (version: number, actions: string[]): SurfaceUpdateView => ({
+      kind: "view", instance: INSTANCE, version, hostRendered: false,
+      view: { nodes: [], page: { key: "runs", title: "Runs", html, packaged: true, actions,
+        details: { summary: "One queued run", labels: { start: "Start run" } } } },
+    });
+    await send(packet(2, ["start"]));
+    receive(mount(), { type: "cf:view:failed" });
+    expect(screen.getByRole("button", { name: "Details" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("One queued run")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start run" }));
+    await tick();
+    expect(surfaces.acts).toMatchObject([{ key: "start", instance: INSTANCE, version: 2 }]);
+    await send(packet(3, []));
+    expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
+  });
+
   it("keeps an executable document on model changes and rebinds it on an asset-only save", async () => {
     enable();
     await openDemo();

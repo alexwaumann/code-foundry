@@ -19,6 +19,10 @@
 // The host never renders a filled button (no "primary" style; the main action is
 // ButtonAttention), shows emerald only for ToneOK in pills, status glyphs, stat figures
 // and bars, and sends destructive commands through its own confirm dialog.
+//
+// The component schema is deprecated. New views use HTML and cfView.
+// Use pluginsdk.Host.UpdatePage for an optional backend. Existing UI 1
+// plugins can continue to use the component schema during migration.
 package ui
 
 import (

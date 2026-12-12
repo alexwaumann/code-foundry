@@ -21,12 +21,22 @@ const PackagedPageCapability = "view.page.packaged.v1"
 // The model and any inline HTML share the enclosing view's size limit.
 // Packaged files have a separate budget.
 type Page struct {
+	// Details is filled by the host from a UI 2 page update. It cannot
+	// be set by a legacy view to bypass button validation.
+	Details  *PageDetails    `json:"details,omitempty"`
 	Key      string          `json:"key"`
 	Title    string          `json:"title"`
 	HTML     string          `json:"html,omitempty"`
 	Packaged bool            `json:"packaged,omitempty"`
 	Model    json.RawMessage `json:"model,omitempty"`
 	Actions  []string        `json:"actions,omitempty"`
+}
+
+// PageDetails is presentation-independent fallback information. Keys
+// are ordered by Page.Actions and resolved by the host.
+type PageDetails struct {
+	Summary string            `json:"summary,omitempty"`
+	Labels  map[string]string `json:"labels"`
 }
 
 // NewPage encodes the page model separately from the document. For Go plugins
@@ -74,6 +84,9 @@ func NewPackagedView(key, title string, model any, buttons ...Button) (View, err
 // Check the references only after all the buttons have been seen. A page
 // cannot run a host command, open a URL or submit a form by naming its key.
 func (c *checker) page(p *Page) {
+	if p.Details != nil {
+		c.bad("page.details", "reserved for the host")
+	}
 	c.key("page", p.Key)
 	c.required("page.title", p.Title)
 	c.str("page.title", p.Title, MaxTabTitle)

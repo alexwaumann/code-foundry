@@ -20,6 +20,10 @@ const ManifestFile = "plugin.json"
 // ProtocolVersion is the protocol major this SDK speaks.
 const ProtocolVersion = 1
 
+// UIVersion is the packaged-page contract. The original, unversioned
+// component schema is UI 1. Executable RPC versions are independent.
+const UIVersion = 2
+
 // Manifest is plugin.json: what a plugin is and everything it contributes. The host
 // reads it before it runs anything (consent, listing, commands that stay listed while
 // the plugin is down); initialize may narrow it, never widen it.
@@ -36,6 +40,8 @@ type Manifest struct {
 	Description string `json:"description,omitempty"`
 	// Protocol is the protocol major the plugin speaks (ProtocolVersion).
 	Protocol int `json:"protocol"`
+	// UIVersion applies only to surfaces. Leave it out for backend-only plugins.
+	UIVersion int `json:"uiVersion,omitempty"`
 	// MinHostVersion is the oldest Code Foundry this version runs on: a strict semantic
 	// version without a leading v ("0.31.0"). Empty: any. An older Code Foundry neither
 	// installs nor updates to this version, and does not start it. A development build of
@@ -281,7 +287,7 @@ func unknownFields(prefix string, raw map[string]json.RawMessage, schema any) []
 func jsonFieldNames(schema any) []string {
 	switch schema.(type) {
 	case Manifest:
-		return []string{"name", "displayName", "version", "description", "protocol", "minHostVersion", "exec", "permissions", "commands", "surfaces", "wakes"}
+		return []string{"name", "displayName", "version", "description", "protocol", "uiVersion", "minHostVersion", "exec", "permissions", "commands", "surfaces", "wakes"}
 	case Permissions:
 		return []string{"commands", "events", "threadStatus", "sessionEnv", "secrets", "threads", "terminals", "api", "notifications"}
 	case CommandSpec:
@@ -337,6 +343,12 @@ func (m Manifest) Validate() error {
 	}
 	if utf8.RuneCountInString(m.Description) > MaxDescription {
 		bad("description", "longer than %d characters", MaxDescription)
+	}
+	switch {
+	case m.UIVersion < 0:
+		bad("uiVersion", "must be a positive major version")
+	case m.UIVersion > UIVersion:
+		bad("uiVersion", "this plugin needs UI %d. Update Code Foundry (supports through UI %d)", m.UIVersion, UIVersion)
 	}
 	if m.Protocol < 1 {
 		bad("protocol", "must be a protocol major (%d)", ProtocolVersion)
@@ -400,7 +412,7 @@ func (m Manifest) Validate() error {
 	ids := map[string]bool{}
 	for i, s := range m.Surfaces {
 		f := fmt.Sprintf("surfaces[%d]", i)
-		if m.FrontendOnly() || s.Entry != "" {
+		if m.UIVersion == UIVersion || m.FrontendOnly() || s.Entry != "" {
 			s.validateEntry(f, bad)
 		}
 		if !segmentPattern.MatchString(s.ID) {

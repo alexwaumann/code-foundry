@@ -1382,6 +1382,10 @@ can also add commands, notifications, a share of every new thread's environment,
 Claude threads and terminals of their own. Design: `docs/sketches/plugins/` (`DECISIONS.md` wins); what was
 built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 
+* **[UI 2](notes/plugin-ui-contract.md).** New surfaces declare `uiVersion: 2`
+  separately from executable protocol 1. Every surface has a packaged document.
+  A backend sends models and independent actions through `Host.UpdatePage`.
+  The Go layout schema remains available for legacy installations during migration.
 * **Frontend only.** Omit `exec` and set each panel's `entry` under `ui/`. The
   daemon holds the assets in memory and serves scoped views with live event
   subscriptions. Each surface independently chooses its scope. A global tab

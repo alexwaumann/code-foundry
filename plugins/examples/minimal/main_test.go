@@ -9,7 +9,6 @@ import (
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
 // plugin.json is valid, has main.go's version and declares exactly what the plugin
@@ -62,32 +61,36 @@ func TestStatusSurface(t *testing.T) {
 	if err := h.OpenSurface(ctx, inst, "status", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
 		t.Fatal(err)
 	}
-	// view decodes the instance's last view and checks it as the host will.
-	view := func() ui.View {
+	count := func() int {
 		t.Helper()
 		raw, ok := h.View(inst)
 		if !ok {
-			t.Fatal("no view")
+			t.Fatal("no page")
 		}
-		var v ui.View
-		if err := json.Unmarshal(raw, &v); err != nil {
+		var p struct {
+			Model   statusModel            `json:"model"`
+			Actions []pluginsdk.PageAction `json:"actions"`
+		}
+		if err := json.Unmarshal(raw, &p); err != nil {
 			t.Fatal(err)
 		}
-		if err := v.Validate(); err != nil {
-			t.Fatalf("invalid view: %v", err)
+		if p.Model.Thread != "s-1" || len(p.Actions) == 0 || p.Actions[0].Key != "count" || (len(p.Actions) == 2) != (p.Model.Count > 0) {
+			t.Fatalf("unexpected page %s", raw)
 		}
-		return v
+		return p.Model.Count
 	}
-	count := func() string { return view().Nodes[0].Pairs.Items[2].Value.Text }
-	if got := count(); got != "0" {
-		t.Fatalf("count = %s, want 0", got)
+	if got := count(); got != 0 {
+		t.Fatalf("count = %d, want 0", got)
 	}
-	for _, tt := range []struct{ action, want string }{{"count", "1"}, {"count", "2"}, {"reset", "0"}} {
+	for _, tt := range []struct {
+		action string
+		want   int
+	}{{"count", 1}, {"count", 2}, {"reset", 0}} {
 		if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Kind: pluginsdk.ActClick, Action: tt.action}); err != nil {
 			t.Fatal(err)
 		}
 		if got := count(); got != tt.want {
-			t.Errorf("after %s: count = %s, want %s", tt.action, got, tt.want)
+			t.Errorf("after %s: count = %d, want %d", tt.action, got, tt.want)
 		}
 	}
 	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Kind: pluginsdk.ActClick, Action: "nope"}); err == nil {
