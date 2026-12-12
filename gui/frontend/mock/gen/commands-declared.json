@@ -2045,6 +2045,18 @@
         }
       }
     },
+    "terminal.detach-companion": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
     "terminal.find": {
       "page": "state",
       "computed": [

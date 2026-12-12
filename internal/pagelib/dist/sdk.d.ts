@@ -605,6 +605,12 @@ declare module "@cf/view" {
   }
   /** Each entry pairs the accepted arguments with the command's JSON result. */
   export interface PageReads {
+      "companion.status": [[args: {
+          task: string;
+      }], {
+          state: "missing" | "open" | "hidden";
+          retained: boolean;
+      }];
       "thread.list": [[filter?: ThreadFilter], {
           threads?: ThreadSummary[];
       }];
@@ -631,6 +637,15 @@ declare module "@cf/view" {
       }], PullRequestChecks];
   }
   export interface PageCommands {
+      "companion.open": [[args: {
+          task: string;
+      }], null];
+      "companion.focus": [[args: {
+          task: string;
+      }], null];
+      "companion.detach": [[args: {
+          task: string;
+      }], null];
       "thread.pin": [[args: {
           pinned: boolean;
       }], null];

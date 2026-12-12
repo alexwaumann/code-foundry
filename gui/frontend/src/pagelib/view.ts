@@ -52,6 +52,7 @@ export interface PullRequestChecks {
 
 /** Each entry pairs the accepted arguments with the command's JSON result. */
 export interface PageReads {
+  "companion.status": [[args: { task: string }], { state: "missing" | "open" | "hidden"; retained: boolean }];
   "thread.list": [[filter?: ThreadFilter], { threads?: ThreadSummary[] }];
   "thread.get": [[], ThreadSummary];
   "project.list": [[], { projects?: { id: string; name: string; path: string; githubSlug?: string }[] }];
@@ -60,6 +61,9 @@ export interface PageReads {
 }
 
 export interface PageCommands {
+  "companion.open": [[args: { task: string }], null];
+  "companion.focus": [[args: { task: string }], null];
+  "companion.detach": [[args: { task: string }], null];
   "thread.pin": [[args: { pinned: boolean }], null];
   "thread.rename": [[args: { name: string }], null];
   "thread.archive": [[], null];

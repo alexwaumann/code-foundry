@@ -205,3 +205,16 @@ func TestCheckProvider(t *testing.T) {
 		}
 	}
 }
+
+func TestCompanionConsent(t *testing.T) {
+	p := Permissions{Commands: []string{"thread.open", "companion.open", "companion.focus", "companion.status", "companion.detach"}}
+	lines := p.Describe()
+	if len(lines) != 5 || !slices.Contains(lines, "run Code Foundry commands: thread.open") {
+		t.Fatalf("consent: %v", lines)
+	}
+	for _, name := range p.Commands[1:] {
+		if !slices.ContainsFunc(lines, func(s string) bool { return strings.Contains(s, name) && strings.Contains(s, "terminal") }) {
+			t.Errorf("missing %s explanation: %v", name, lines)
+		}
+	}
+}

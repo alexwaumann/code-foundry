@@ -6,7 +6,7 @@
   "protocol": 1,
   "permissions": {
     "events": ["threads"],
-    "commands": ["thread.open", "terminal.new"]
+    "commands": ["thread.open", "companion.open"]
   },
   "surfaces": [
     { "id": "overview", "title": "Pulse", "icon": "activity", "scope": "global", "entry": "ui/index.html" },

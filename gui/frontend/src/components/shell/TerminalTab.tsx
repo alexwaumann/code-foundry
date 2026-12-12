@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Link2, X } from "lucide-react";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { Tip } from "@/components/ui/tooltip";
 import { TerminalHost, type TerminalHostHandle } from "@/components/terminal/TerminalHost";
@@ -7,7 +7,7 @@ import { ActionEcho, ActionStatusLine, ActionTabIcon } from "@/components/action
 import { isActionLabels } from "@/lib/termlabel";
 import { cn } from "@/lib/utils";
 import { closeTabNow } from "@/shell/commands";
-import { autoNameTab, endTabRename, forgetRan, renameAfterMenuCloses, renameTab, runAgain, terminalOfTab } from "@/shell/terminalActions";
+import { autoNameTab, detachCompanion, endTabRename, forgetRan, renameAfterMenuCloses, renameTab, runAgain, terminalOfTab } from "@/shell/terminalActions";
 import { useTerminalTabName } from "@/shell/terminalTab";
 import type { TabEntry } from "@/stores/layout";
 import { useTerminalsStore } from "@/stores/terminals";
@@ -104,6 +104,21 @@ export function TerminalTabBody({ tab }: { tab: TabEntry }) {
         if (e.target === e.currentTarget) ref.current?.focus();
       }}
     >
+      {tab.params.companion && tab.params.companionPlugin && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-cf-divider px-3 py-1 text-caption text-cf-text-muted" data-testid="terminal-companion">
+          <Link2 className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 truncate">Linked to {tab.params.companionPlugin}</span>
+          <Tip label="Remove the plugin link and keep this terminal running">
+            <button
+              type="button"
+              className="ml-auto shrink-0 rounded-sm px-1 py-0.5 hover:bg-cf-control-hover hover:text-cf-text focus-visible:ring-1 focus-visible:ring-cf-focus"
+              onClick={() => void detachCompanion(tab.id)}
+            >
+              Detach
+            </button>
+          </Tip>
+        </div>
+      )}
       {ran && (
         <RanLine
           ran={ran}
@@ -180,6 +195,9 @@ export function TerminalTabMenu({ tab, closeOthers }: { tab: TabEntry; closeOthe
       <ContextMenuItem disabled={!tab.name} onSelect={() => void autoNameTab(tab.id)}>
         Automatic name
       </ContextMenuItem>
+      {tab.params.companion && (
+        <ContextMenuItem onSelect={() => void detachCompanion(tab.id)}>Detach from {tab.params.companionPlugin}</ContextMenuItem>
+      )}
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => void closeTabNow(tab.id)}>Close terminal</ContextMenuItem>
       {closeOthers}

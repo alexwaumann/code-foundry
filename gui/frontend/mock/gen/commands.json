@@ -5170,6 +5170,23 @@
       "noIndex": true
     },
     {
+      "name": "terminal.detach-companion",
+      "title": "Detach Terminal from Plugin",
+      "description": "Forget a terminal tab's plugin task link and keep the shell running. Its thread link and close setting stay unchanged.",
+      "category": "Terminal",
+      "args": [
+        {
+          "name": "tab",
+          "type": "ARG_TYPE_STRING",
+          "description": "The terminal tab (default: focused tab) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "terminal.kill",
       "title": "Kill Terminal",
       "description": "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period).",

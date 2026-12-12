@@ -745,6 +745,10 @@ func (o *FocusPane) apply(t *tx) (Result, error) {
 // new params; one that collides with another open tab is refused. A composer's "draft" param
 // is the draft ops' own: it is kept when left out, and changing it is refused.
 type SetTabParams struct {
+	// DetachCompanion is daemon-only. Remove just the two link parameters
+	// from the matching live or remembered terminal, preserving all others.
+	DetachCompanion string `json:"-"`
+
 	Tab    string            `json:"tab"`
 	Params map[string]string `json:"params"`
 	Title  *string           `json:"title,omitempty"`
@@ -754,6 +758,9 @@ type SetTabParams struct {
 func (*SetTabParams) OpName() string { return "set_tab_params" }
 
 func (o *SetTabParams) apply(t *tx) (Result, error) {
+	if o.DetachCompanion != "" {
+		return t.detachCompanion(o.DetachCompanion)
+	}
 	sp, pane, tb, err := t.tab(o.Tab)
 	if err != nil {
 		return Result{}, err

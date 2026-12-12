@@ -248,12 +248,14 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// Plugins start once every command is registered (below), so a starting plugin's
 	// host/invoke finds them; they stop before the stores close (defers run in reverse),
 	// so a last host/invoke still has a registry and stores behind it.
+	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
 	plugins, err := plugin.New(plugin.Options{
 		Dir: p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version, APIEnv: threadEnv(port, token),
-		Facts: facts, Emitter: command.BusEmitter{Bus: events, CountWindows: clients.Windows}, Tabs: pluginTabs{layout: st.layout},
-		Flags: st.flags,
+		Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},
+		Companions: &pluginCompanions{emitter: pluginEmitter, layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot},
+		Flags:      st.flags,
 		// Wake sources: the thread store keeps the subscriptions (plugin_wakes.go).
 		Wakes: pluginWakeSink{threads: st.thread},
 		// Their notifications are the bell's, under source = the plugin's name

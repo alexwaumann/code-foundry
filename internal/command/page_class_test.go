@@ -55,7 +55,7 @@ var pageState = []string{
 	"project.create", "project.files.include", "project.refresh", "project.rename", "project.unregister", "search.clear",
 	"search.find", "search.forget", "search.open", "search.open-hit", "search.promote",
 	"search.report", "search.seen", "search.stop", "settings.reset", "settings.reveal",
-	"settings.set", "skill.browse", "skill.refresh", "terminal.close", "terminal.cycle", "terminal.find",
+	"settings.set", "skill.browse", "skill.refresh", "terminal.close", "terminal.cycle", "terminal.detach-companion", "terminal.find",
 	"terminal.find.next", "terminal.find.previous", "terminal.kill", "terminal.new", "terminal.new-free",
 	"terminal.quick", "terminal.remove", "terminal.reset", "theme.delete", "theme.duplicate", "theme.edit", "theme.pick", "theme.reset",
 	"theme.restore", "theme.save", "theme.set-dark", "theme.set-light", "theme.set-scheme",

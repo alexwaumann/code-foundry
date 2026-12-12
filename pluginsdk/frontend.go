@@ -72,6 +72,9 @@ type PageCommandSpec struct {
 // PageCommand is the exact subset of host commands exposed to packaged
 // documents. Linked tab actions keep their original, argument-free API.
 func PageCommand(name string) (PageCommandSpec, bool) {
+	if op := CompanionOp(name); op.Valid() {
+		return PageCommandSpec{ReadOnly: op == CompanionStatus, Args: []string{"task"}}, true
+	}
 	switch name {
 	case "project.list", "workspace.list":
 		return PageCommandSpec{ReadOnly: true}, true

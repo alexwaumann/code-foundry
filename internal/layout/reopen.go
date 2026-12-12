@@ -129,6 +129,10 @@ func (t *tx) reopenable(sp *Space, e *Closed, gone []string) []*Tab {
 		c := tb.Clone()
 		if c.Kind == "terminal" && c.Params != nil {
 			delete(c.Params, RanParam)
+			// Undo starts a new shell. The plugin may already have
+			// reopened this task in a different tab.
+			delete(c.Params, CompanionParam)
+			delete(c.Params, CompanionPluginParam)
 		}
 		_, key, err := Identify(c)
 		if err != nil {
