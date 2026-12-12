@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code Foundry · All your agents. One window.</title>
+  <meta name="description" content="Command a team of coding agents across projects on your Mac. Take the interactive tour and install Code Foundry.">
+  <meta name="theme-color" content="#0d0d0e">
+  <link rel="icon" href="icon.png">
+  <link rel="preload" as="image" href="captures/lead.webp">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="landing">
+    <header class="wrap" id="top">
+      <a class="brand" href="#top"><img alt="" src="icon.png">Code Foundry</a>
+      <nav aria-label="Main">
+        <a href="#tour">Product tour</a>
+        <a class="header-cta" href="#start">Get started <i data-icon="down"></i></a>
+      </nav>
+    </header>
+    <section class="hero">
+      <div class="art" aria-hidden="true"><img src="foundry.webp" alt=""></div>
+      <div class="wrap intro">
+        <div class="copy">
+          <h1>All your agents.<br><em>One window.</em></h1>
+          <p>Command a team of coding agents across projects. Assign work, follow progress, and step in when an agent needs you.</p>
+          <div class="actions">
+            <a class="primary" href="#start">Get started <i data-icon="right"></i></a>
+            <button class="play-tour"><i data-icon="play"></i> Play tour</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap demo" id="tour" aria-label="Interactive product tour">
+      <div class="flow-picker" role="group" aria-label="Choose a walkthrough">
+        <button class="previous" aria-label="Previous walkthrough"><i data-icon="previous"></i></button>
+        <div class="flows">
+          <button data-flow="lead"><i data-icon="threads"></i>Lead a team across repos</button>
+          <button data-flow="search"><i data-icon="search"></i>Search across threads</button>
+          <button data-flow="checks"><i data-icon="checks"></i>Get a PR back to green</button>
+          <button data-flow="board"><i data-icon="board"></i>Build a live PR dashboard</button>
+        </div>
+        <button class="next" aria-label="Next walkthrough"><i data-icon="next"></i></button>
+      </div>
+      <div class="player">
+        <div class="screen">
+          <div id="frame"></div>
+          <div id="targets" role="group" aria-label="Try the app controls"></div>
+          <div id="guide" aria-hidden="true">
+            <svg viewBox="0 0 36 42"><path d="M3 3L31 23L17 24L10 36Z" stroke="white" fill="#1c2027" stroke-width="3" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+        <div class="controls">
+          <div id="steps" role="group" aria-label="Jump to a step"></div>
+          <button id="toggle" aria-label="Play tour"><i data-icon="play"></i></button>
+          <p id="caption" aria-live="polite" aria-atomic="true"></p>
+          <span id="time" aria-hidden="true"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap getting" id="start">
+      <div>
+        <h2>Get started</h2>
+        <p>Use an Apple silicon Mac with Git and Claude Code on your PATH. Sign in to the GitHub CLI with <code>gh auth login</code>.</p>
+      </div>
+      <ol class="setup">
+        <li>
+          <h3>Install in Terminal</h3>
+          <div class="command">
+            <code>gh release download <span>--repo</span> alexwaumann/code-foundry <span>--pattern</span> install.sh -O - | bash</code>
+            <button aria-label="Copy install command"><i data-icon="copy"></i><span aria-live="polite">Copy</span></button>
+          </div>
+        </li>
+        <li>
+          <h3>Open Code Foundry in a new Terminal window</h3>
+          <div class="command">
+            <code>code-foundry gui</code>
+            <button aria-label="Copy launch command"><i data-icon="copy"></i><span aria-live="polite">Copy</span></button>
+          </div>
+        </li>
+        <li>
+          <h3>Press <kbd>Enter</kbd> to start the welcome tutorial</h3>
+          <p>On first launch, the prompt is already filled in. Send it to open the walkthrough beside your conversation.</p>
+        </li>
+      </ol>
+    </section>
+    <footer class="wrap">
+      <a class="brand" href="https://github.com/alexwaumann/code-foundry">Code Foundry on GitHub</a>
+      <span>Tour uses sample data</span>
+      <a href="#top">Back to top <i data-icon="up"></i></a>
+    </footer>
+  </main>
+  <script src="tour.js"></script>
+</body>
+</html>
