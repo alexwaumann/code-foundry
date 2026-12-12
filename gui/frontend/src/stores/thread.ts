@@ -36,6 +36,8 @@ import { sentDescOf } from "@/lib/peerLines";
 export interface ThreadLog {
   /** The thread's event sequence number the log includes. */
   seq: number;
+  /** Last reply completed by a live append. A snapshot never carries this across a resync. */
+  liveReplyEnd?: string;
   byId: Readonly<Record<string, ThreadItemView>>;
   /** Item ids in the log's order (itemOrder). */
   order: readonly string[];
@@ -227,7 +229,10 @@ export function applyThreadEvent(log: ThreadLog | undefined, ev: ThreadEventView
   if (ev.kind === "wakes") return log && { ...log, wakes: shareWakes(log.wakes ?? NO_WAKES, ev.wakes) }; // no seq: the list is whole, the last one wins
   if (!log || ev.seq <= log.seq) return log;
   switch (ev.kind) {
-    case "appended":
+    case "appended": {
+      const next = putItem(log, ev.item, ev.seq);
+      return completesReply(log, ev.item) ? { ...next, liveReplyEnd: ev.item.id } : next;
+    }
     case "updated":
       return putItem(log, ev.item, ev.seq);
     case "removed": {
@@ -253,6 +258,20 @@ export function applyThreadEvent(log: ThreadLog | undefined, ev: ThreadEventView
     case "agents":
       return { ...log, seq: ev.seq, agents: shareAgents(log.agents, ev.agents) };
   }
+}
+
+/** Only a new, successful end at the tail can announce a reply. Look no further than this turn. */
+function completesReply(log: ThreadLog, end: ThreadItemView): boolean {
+  if (end.kind !== "turnEnd" || end.parentToolUseId || end.subtype !== "success" || end.interrupted || end.isError || log.byId[end.id]) return false;
+  const last = log.byId[log.order.at(-1) ?? ""];
+  if (last && itemOrder(last, end) >= 0) return false;
+  for (let i = log.order.length - 1; i >= 0; i--) {
+    const it = log.byId[log.order[i] ?? ""];
+    if (!it || it.parentToolUseId) continue;
+    if (it.kind === "turnEnd") break;
+    if (it.kind === "text" && it.text.trim()) return !it.apiError;
+  }
+  return false;
 }
 
 /** The EventService thread source's pending requests after an event (item events change nothing). */
@@ -700,9 +719,10 @@ function turnEndIds(log: ThreadLog): string[] {
  * ended), synchronously inside the store update that brings them, so before React renders
  * the rows they change: the timeline decides there whether the turn folds or stays open
  * (deferTurnFolds). The ends already in the log, and those in the log's first snapshot
- * when there was none yet (the thread opening), are not new. Returns the unsubscribe.
+ * when there was none yet (the thread opening), are not new. A resync can bring new ends
+ * for folding, but only a live append can signal a reply. Returns the unsubscribe.
  */
-export function watchTurnEnds(threadId: string, onEnd: (turnEndIds: string[]) => void): () => void {
+export function watchTurnEnds(threadId: string, onEnd: (turnEndIds: string[], reply: boolean) => void): () => void {
   const first = useThreadStore.getState().logs[threadId];
   let order = first?.order;
   const seen = new Set(first ? turnEndIds(first) : []);
@@ -713,7 +733,7 @@ export function watchTurnEnds(threadId: string, onEnd: (turnEndIds: string[]) =>
     order = log.order;
     const fresh = turnEndIds(log).filter((id) => !seen.has(id));
     for (const id of fresh) seen.add(id);
-    if (!baseline && fresh.length > 0) onEnd(fresh);
+    if (!baseline && fresh.length > 0) onEnd(fresh, log.liveReplyEnd !== undefined && fresh.includes(log.liveReplyEnd));
   });
 }
 

@@ -517,6 +517,41 @@ describe("turns left open while scrolled up (deferTurnFolds, watchTurnEnds)", ()
     stop();
   });
 
+  const success = text("end", 4, "", { kind: "turnEnd", subtype: "success", isError: false, interrupted: false });
+  const answer = text("reply", 3, "Fixed.");
+  it.each<[string, ThreadItemView[], Partial<ThreadItemView>, boolean]>([
+    ["a reply", [answer], {}, true],
+    ["a turn with no text after an earlier reply", [text("old", 1, "Done"), end("previous", 2), tool("t", 3)], {}, false],
+    ["a blank answer", [text("reply", 3, " \n")], {}, false],
+    ["an API error", [{ ...answer, apiError: true } as ThreadItemView], {}, false],
+    ["a subagent's answer", [{ ...answer, parentToolUseId: "child" }], {}, false],
+    ["an interrupt", [answer], { interrupted: true }, false],
+    ["an error flag despite subtype success", [answer], { isError: true }, false],
+    ["a failed subtype without the flag", [answer], { subtype: "error_max_turns" }, false],
+    ["an earlier end backfilled into history", [answer, tool("t", 5)], {}, false],
+  ])("signals a live reply only for a successful turn with text: %s", (_, items, patch, expected) => {
+    put("s", snapshot(1, items));
+    const got = vi.fn();
+    const stop = watchTurnEnds("s", got);
+    put("s", { kind: "appended", threadId: "s", seq: 2, item: { ...success, ...patch } as ThreadItemView });
+    stop();
+    expect(got).toHaveBeenCalledWith(["end"], expected);
+  });
+
+  it("keeps resynced folds but only signals a new live reply, once across batches and remounts", () => {
+    put("s", snapshot(1, []));
+    const got = vi.fn();
+    const stop = watchTurnEnds("s", got);
+    put("s", snapshot(5, [answer, success]));
+    const next = { ...success, id: "next", ordinal: 6 };
+    put("s", { kind: "appended", threadId: "s", seq: 6, item: text("a", 5, "Yes") }, { kind: "appended", threadId: "s", seq: 7, item: next });
+    stop();
+    const remount = watchTurnEnds("s", got);
+    put("s", snapshot(8, [answer, success, next]), { kind: "appended", threadId: "s", seq: 9, item: next });
+    remount();
+    expect(got.mock.calls).toEqual([[["end"], false], [["next"], true]]);
+  });
+
   it("deferred turns fold on re-pin; leaving the thread forgets its folds, expanded rows and deferrals", () => {
     deferTurnFolds("s", ["e1"]);
     deferTurnFolds("s", ["e2"]);

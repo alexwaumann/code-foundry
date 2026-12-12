@@ -15,6 +15,7 @@ import { chipInsertText, chipToken, parseLine, parsePrompt, proseOf, serializePr
 import { dictatedSlice } from "./dictatedSlice";
 import { DictationLanding, dictationLandingKey, expireMeta, LANDED_MS, landedMeta, markerMeta } from "./dictationLanding";
 import { TagDraftContext, TAG_NODE, tagAttrs, tagOf } from "./tagContext";
+import { TagLanding, tagLandingKey } from "./tagLanding";
 import { TagNode } from "./tagNode";
 import { selectedChipId } from "./tagSelection";
 
@@ -249,7 +250,7 @@ export function PromptEditor({
   );
 
   const editor = useEditor({
-    extensions: [Document, Paragraph, Text, UndoRedo, TagNode, DictationLanding],
+    extensions: [Document, Paragraph, Text, UndoRedo, TagNode, TagLanding, DictationLanding],
     content: toDoc(value),
     editable: !disabled,
     editorProps: {
@@ -379,6 +380,7 @@ export function PromptEditor({
         const after = $at.parent.textBetween($at.parentOffset, Math.min($at.parentOffset + 1, $at.parent.content.size), undefined, LEAF_CHAR);
         const pieces: PromptPiece[] = [];
         if (before !== "" && !/\s$/.test(before)) pieces.push({ kind: "text", text: " " });
+        const tagPos = at + pieces.length;
         pieces.push({ kind: "tag", ...tag });
         if (after !== " ") pieces.push({ kind: "text", text: " " });
         const size = pieces.length + (after === " " ? 1 : 0);
@@ -386,6 +388,7 @@ export function PromptEditor({
           .chain()
           .focus()
           .insertContentAt({ from: at, to: at }, piecesToNodes(pieces))
+          .setMeta(tagLandingKey, tagPos)
           .setTextSelection(at + size)
           .scrollIntoView()
           .run();
@@ -425,6 +428,7 @@ export function PromptEditor({
             .chain()
             .focus()
             .insertContentAt(range, nodes)
+            .setMeta(tagLandingKey, range.from)
             .setTextSelection(range.from + 2)
             .scrollIntoView()
             .run();

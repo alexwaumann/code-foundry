@@ -374,6 +374,7 @@ test("leaving a thread scrolled up: back on it, the list is still scrolled up, w
   await expect(timeline).not.toHaveAttribute("data-at-bottom", "true");
   await mockPost("thread/finish");
   await expect(page.getByTestId("thread-working")).toHaveCount(0);
+  await expect(page.getByTestId("thread-jump-bottom")).toHaveText("Reply below");
 
   // s-2 opens as a tab beside it (only the active tab is drawn), then back to s-r1's tab.
   await openRowThread(page, "s-2");
@@ -383,6 +384,7 @@ test("leaving a thread scrolled up: back on it, the list is still scrolled up, w
   await expect(headers(page).last()).toHaveAttribute("data-folded", "true");
   await expect(timeline).not.toHaveAttribute("data-at-bottom", "true");
   await expect(page.getByTestId("thread-jump-bottom")).toHaveAttribute("data-shown", "true");
+  await expect(page.getByTestId("thread-jump-bottom")).toHaveText("Jump to bottom");
 });
 
 // The live tool strip (one row per run of work in the running turn, "N steps", expanding in

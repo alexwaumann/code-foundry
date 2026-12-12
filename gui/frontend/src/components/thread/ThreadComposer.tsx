@@ -50,6 +50,24 @@ import { SetupNote } from "./SetupNote";
 import { TranscriptDeletedNote } from "./TranscriptDeleted";
 import { AskStrip } from "@/components/needs/AskStrip";
 import { PendingPrompts } from "./PendingPrompt";
+import { useArrowCue } from "./useArrowCue";
+
+/** Staging and dispatch are one continuous send. Only the progress icon waits. */
+function SendIcon({ sending }: { sending: boolean }) {
+  const arrow = useArrowCue("send", sending);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!sending) return;
+    const timer = setTimeout(() => {
+      setSlow(true);
+    }, 140);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [sending]);
+  return sending && slow ? <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden /> : <ArrowUp ref={arrow} className="size-4" aria-hidden />;
+}
 
 /**
  * "/", "@" and "#", in a thread without a project too: "@" then lists other threads only
@@ -482,17 +500,18 @@ export function ThreadComposer({
                 type="button"
                 disabled={sendOff}
                 aria-label={phase === "attaching" ? "Attaching files…" : sending ? "Sending…" : "Send"}
+                aria-busy={sending}
                 data-compose-stop
                 data-testid="thread-send"
                 data-phase={phase}
-                className={`flex size-8 items-center justify-center rounded-full bg-cf-accent text-cf-accent-foreground outline-none transition-all hover:bg-cf-accent/90 focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:pointer-events-none ${SEND_DISABLED}`}
+                className={`flex size-8 items-center justify-center rounded-full bg-cf-accent text-cf-accent-foreground outline-none motion-safe:transition-colors hover:bg-cf-accent/90 focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 disabled:pointer-events-none ${SEND_DISABLED}`}
                 // A click leaves the caret in the prompt, so it is focused again after the send.
                 onMouseDown={(e) => {
                   e.preventDefault();
                 }}
                 onClick={send}
               >
-                {sending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ArrowUp className="size-4" aria-hidden />}
+                <SendIcon sending={sending} />
               </button>
             </span>
           </Tip>

@@ -1,0 +1,18 @@
+/* The node decoration sits on TipTap's wrapper. Its child owns the kind's accent and
+   normal fill and border (tagStyle.ts), which are the animation's implicit endpoint. */
+.cf-tag-landing [data-tag-kind]:not([data-editing]) {
+  animation: cf-tag-land 320ms ease-out;
+}
+@keyframes cf-tag-land {
+  from {
+    background-color: color-mix(in oklab, var(--chip-accent) 22%, transparent);
+    border-color: color-mix(in oklab, var(--chip-accent) 60%, var(--cf-border));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-tag-landing [data-tag-kind]:not([data-editing]) {
+    animation: none;
+    background-color: color-mix(in oklab, var(--chip-accent) 22%, transparent);
+    border-color: color-mix(in oklab, var(--chip-accent) 60%, var(--cf-border));
+  }
+}

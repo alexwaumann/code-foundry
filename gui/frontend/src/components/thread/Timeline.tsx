@@ -358,10 +358,12 @@ export function TimelineList<R extends ListRow>({
   // that brings the turn_end, so the rows never render folded first).
   useLayoutEffect(() => {
     if (!turns) return;
-    return watchTurnEnds(threadId, (ids) => {
-      if (!pinned.current) deferTurnFolds(threadId, ids);
+    return watchTurnEnds(threadId, (ids, reply) => {
+      if (pinned.current) return;
+      if (reply) bridge?.replyBelow();
+      deferTurnFolds(threadId, ids);
     });
-  }, [threadId, turns]);
+  }, [bridge, threadId, turns]);
   /**
    * Tells the virtualizer where the scroller is now. It hears of a scroll from the scroll
    * event, a frame after the scroll: a list this code just scrolled (to the bottom, to the
