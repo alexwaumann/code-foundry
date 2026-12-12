@@ -46,7 +46,7 @@ test("preview stays beside one composer, Escape restores the main draft before c
   await expect(editor).toHaveText("A separate idea for tomorrow");
 });
 
-test("a sent Focus reply can be found under the original request after returning to Main chat", async ({ page }) => {
+test("a sent Focus reply stays at the tail, links back to the request and remains findable after Back", async ({ page }) => {
   const { chat, editor, card, focus } = await preview(page);
   await focus.click();
   const message = "Keep the upgrade separate from the release.";
@@ -57,15 +57,31 @@ test("a sent Focus reply can be found under the original request after returning
   await expect(sent).toBeInViewport();
   await mockPost("thread/stream?id=s-resident-ember&text=I%20kept%20the%20upgrade%20separate.");
   await mockPost("thread/finish?id=s-resident-ember&rest=");
-  await expect(card.getByRole("button", { name: "1 reply" })).toBeVisible();
+  const answer = chat.getByTestId("thread-text").filter({ hasText: "I kept the upgrade separate." });
+  await expect(answer).toBeInViewport();
+  await expect(sent).toBeInViewport();
+  const link = chat.getByRole("button", { name: /Go to Focus request · Release notes/ });
+  await expect(link).toHaveCount(2);
+  if (process.env.SHOTS) {
+    await page.mouse.move(0, 0);
+    for (const scheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await chat.screenshot({ path: process.env.SHOTS + "/focus-journal-" + scheme + ".png", scale: "css", animations: "disabled" });
+    }
+  }
+  await link.last().click();
+  await expect(chat.getByTestId("thread-user").filter({ hasText: "Write the release notes" })).toBeInViewport();
+  await expect(card).toBeInViewport();
   await chat.getByRole("button", { name: "Back to main chat" }).click();
   await expect(editor).toHaveText("A separate idea for tomorrow");
-  await expect(sent).toHaveCount(0);
+
   await chat.getByTestId("ember-requests").click();
   const history = page.getByRole("dialog", { name: "Requests" });
   await history.getByRole("button", { name: /Release notes for 0.20 and Wails upgrade/ }).click();
   await history.getByRole("button", { name: /Follow-up.*Keep the upgrade separate/ }).click();
   await expect(sent).toBeInViewport();
+  await expect(answer).toBeInViewport();
+  await expect(link).toHaveCount(2);
   await expect(editor).toHaveText("A separate idea for tomorrow");
   await expect(focus).toBeVisible();
 });

@@ -5,7 +5,7 @@ import { useTabRead } from "@/components/files/useTabRead";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { isReviewImage } from "@/lib/emberReview";
+import { isReviewImage, savedImage } from "@/lib/emberReview";
 import { FeedbackDiff } from "./FeedbackText";
 import { FeedbackImage } from "./FeedbackImage";
 import type { Feedback } from "./useFeedback";
@@ -45,7 +45,7 @@ export function SavedFiles({ version, previous, feedback, current }: VersionPair
     if (version.warning.includes(unavailable) || previous?.warning.includes(unavailable)) return null;
     return <p className="px-4 pb-4 text-caption text-cf-warning-text">{unavailable}</p>;
   }
-  const file = files.rows.find((r) => r.path === path) ?? files.rows.find((r) => isReviewImage(r) && r.status !== "D" && !/before\.[^.]+$/.test(r.path)) ?? files.rows[0];
+  const file = files.rows.find((r) => r.path === path) ?? savedImage(files.rows) ?? files.rows[0];
   if (!file) return <p className="px-4 pb-4 text-caption text-cf-text-muted">No file changes saved for this version.</p>;
   const missing = !files.seen.has(file.path) ? version : previous && !files.old.has(file.path) ? previous : undefined;
   return (

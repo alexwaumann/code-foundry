@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { dragSelect, mockPost, openApp, openStreams, resetMock } from "./fixtures";
 
 /**
@@ -18,19 +18,6 @@ const replies = (page: Page) => pane(page).locator('[data-testid="thread-text"][
 
 async function enable(): Promise<void> {
   await mockPost("ember?enabled=true");
-}
-
-/** Wheels the chat up until `target` is inside it (the list stays pinned to its bottom until the user scrolls). */
-async function wheelTo(page: Page, target: Locator): Promise<void> {
-  const box = await page.getByTestId("thread-timeline").boundingBox();
-  if (!box) return;
-  await page.mouse.move(box.x + 200, box.y + 200);
-  for (let i = 0; i < 40; i++) {
-    const t = (await target.count()) > 0 ? await target.boundingBox() : null;
-    if (t && t.y >= box.y && t.y + t.height <= box.y + box.height) return;
-    await page.mouse.wheel(0, -300);
-    await page.waitForTimeout(50);
-  }
 }
 
 async function openChat(page: Page): Promise<void> {
@@ -126,34 +113,46 @@ test("turning Ember off closes its eyes and lets it settle before the Zs appear,
 
 // The arrows reaching the row from the thread list (Home, Enter, ↓ and ↑ back): src/components/sidebar/Sidebar.test.tsx ("Ember's row").
 
-// What each turn did in Ember's words: src/lib/ember.test.ts (workSummary); the turns as a thread's (wakes without
-// notes, the header's summary, the gutter without Fork, the restart line): src/lib/ember.test.ts (buildEmberRows) and
-// src/components/ember/EmberTimeline.test.tsx; Show work's store choice: src/components/ember/EmberPane.test.tsx.
-// What is left is the virtualized chat.
-test("turns fold as a thread's; one opens in place after a wheel up; Show work mounts every turn open", async ({ page }) => {
+test("Activity opens above the same journal position at the end, middle and beginning, without extra watches", async ({ page }) => {
   await enable();
   await openApp(page);
   await openChat(page);
-  const heads = pane(page).getByTestId("thread-turn-header");
-  const turn = heads.filter({ hasText: "started 2 workers" });
-  await wheelTo(page, turn);
-  await turn.getByRole("button").click();
-  await expect(turn.getByRole("button")).toHaveAttribute("aria-expanded", "true");
-  await expect(pane(page).getByTestId("thread-wake-note")).toHaveCount(0);
-  await expect(heads.filter({ hasText: "wake from Bump wails" }).getByRole("button")).toHaveAttribute("aria-expanded", "false");
-  await page.getByTestId("ember-show-work").click();
-  await expect(page.getByTestId("ember-show-work")).toHaveAttribute("aria-pressed", "true");
-  // Every header on screen (the open turns push the rest out of the virtualized list).
-  const open = () => heads.locator("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-expanded") === "true"));
-  await expect.poll(async () => (await open()).every(Boolean)).toBe(true);
-  await page.getByTestId("ember-show-work").click();
-  await expect.poll(async () => (await open()).some(Boolean)).toBe(false);
+  const chat = pane(page);
+  const trigger = chat.getByRole("button", { name: "Activity" });
+  const timeline = chat.getByTestId("thread-timeline");
+  const editor = chat.getByTestId("thread-composer").locator('[contenteditable="true"]');
+  await editor.fill("Keep this draft");
+  const position = () => timeline.evaluate((el) => [el.scrollTop, el.scrollHeight, ...Array.from(el.querySelectorAll("[data-index]"), (r) => r.getBoundingClientRect().top)]);
+  for (const tick of [-1, 1, 0]) {
+    if (tick >= 0) {
+      const bookmark = chat.getByTestId("prompt-rail-tick").nth(tick);
+      await bookmark.click();
+      await expect(bookmark).toHaveAttribute("data-current", "true");
+    }
+    await editor.focus();
+    const before = await position();
+    await trigger.click();
+    const activity = page.getByRole("dialog", { name: "Activity" });
+    await expect(activity).toBeInViewport({ ratio: 1 });
+    await activity.getByRole("button", { name: /started 2 workers/ }).click();
+    await activity.getByTestId("thread-tool").first().click();
+    expect(await position()).toEqual(before);
+    const streams = await openStreams();
+    expect(streams["ThreadService/WatchThread"]).toBe(1);
+    expect(streams["EmberService/WatchBoard"]).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(activity).toHaveCount(0);
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveText("Keep this draft");
+    expect(await position()).toEqual(before);
+  }
+  await trigger.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Activity" })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
 });
 
-// Only a turn's reply showing in its fold (Copy reply in the gutter, its task links), text between tool calls opening
-// with the turn: src/components/ember/EmberTimeline.test.tsx; the rule: src/lib/ember.test.ts.
-
-test("Ember's reply can be cited; Go to source opens the turn a folded text is in", async ({ page }) => {
+test("Find and citations reveal earlier prose between tools in place", async ({ page }) => {
   await enable();
   await openApp(page);
   await openChat(page);
@@ -165,21 +164,21 @@ test("Ember's reply can be cited; Go to source opens the turn a folded text is i
   await expect(page.getByTestId("cite-comment")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(chips).toHaveText(["the worker is still…"]);
-  // A text the turn's fold hides is citable once the turn is open, and its chip opens the turn again.
-  const turn = pane(page).getByTestId("thread-turn-header").filter({ hasText: "started 2 workers" }).getByRole("button");
-  await wheelTo(page, turn);
-  await turn.click();
+  await page.keyboard.press("Meta+f");
+  const input = page.getByTestId("thread-find-input");
+  await input.fill("both can start now");
   const note = pane(page).getByTestId("thread-text").filter({ hasText: "both can start now" });
+  await expect(note).toBeInViewport({ ratio: 1 });
+  await input.press("Escape");
   await dragSelect(page, note, "both can start now");
   await page.getByTestId("cite-button").click();
   await page.keyboard.press("Enter");
   await expect(chips).toHaveCount(2);
-  await turn.click();
-  await expect(note).toHaveCount(0);
+  await jumpShown(page).click();
+  await expect(note).not.toBeInViewport();
   await chips.nth(1).click();
   await expect(page.getByTestId("cite-popover")).toBeVisible();
-  await expect(turn).toHaveAttribute("aria-expanded", "true");
-  await expect(note).toHaveCount(1);
+  await expect(note).toBeInViewport({ ratio: 1 });
 });
 
 // The dock (docs/notes/ember-thread-parity.md, PR 2): the row sitting above the composer with the chat's bridge, no
@@ -193,7 +192,7 @@ async function openLive(page: Page): Promise<void> {
   await openApp(page);
   await emberRow(page).click();
   await expect(pane(page)).toBeVisible();
-  await expect(pane(page).locator('[data-testid="thread-turn-header"][data-live]')).toBeVisible();
+  await expect(pane(page).getByTestId("thread-queued")).toBeInViewport();
 }
 
 /** Wheels the chat up by `px`, so the list stops following its bottom. */
@@ -206,34 +205,31 @@ async function wheelUp(page: Page, px: number): Promise<void> {
 
 const jumpShown = (page: Page) => pane(page).locator('[data-testid="thread-jump-bottom"][data-shown]');
 
-test("live, the pill says Working with the live header's time; away from the bottom it adds Jump to bottom, which brings the chat back", async ({ page }) => {
+test("the live timer keeps the original start, and Jump to bottom returns to the queued message", async ({ page }) => {
   await openLive(page);
-  const working = pane(page).getByTestId("pill-working");
-  await expect(working).toBeVisible();
-  // The pill's time is the header's (the same message, the same clock): read together.
-  const times = () =>
-    pane(page).evaluate((el) => {
-      const head = el.querySelector('[data-testid="thread-turn-header"][data-live]');
-      const spans = head ? [...head.querySelectorAll(".tabular-nums")] : [];
-      const headTime = spans.at(-1)?.textContent ?? "";
-      const pill = el.querySelector('[data-testid="pill-working"]')?.textContent ?? "";
-      return { headTime, pillTime: pill.replace("Working", "").trim() };
-    });
-  await expect
-    .poll(async () => {
-      const t = await times();
-      return t.headTime !== "" && t.headTime === t.pillTime;
-    })
-    .toBe(true);
+  const chat = pane(page);
+  const working = chat.getByTestId("pill-working");
+  const prompt = chat.locator('.cf-ember-entry[data-speaker="you"]').filter({ hasText: "Does the notes worker" });
+  await expect(working).toHaveText(/^Working/);
+  const sent = Date.parse(await prompt.locator("time").getAttribute("datetime") ?? "");
+  await expect.poll(() => working.evaluate((el, start) => {
+    const value = el.textContent;
+    const seconds = Number(/(\d+)m/.exec(value)?.[1] ?? "0") * 60 + Number(/(\d+)s/.exec(value)?.[1] ?? "0");
+    return Math.abs((Date.now() - start) / 1000 - seconds);
+  }, sent)).toBeLessThan(2);
+  const queued = chat.getByTestId("thread-queued");
   await expect(jumpShown(page)).toHaveCount(0);
-
   await wheelUp(page, 900);
   await expect(jumpShown(page)).toBeVisible();
   await expect(working).toBeVisible();
-  await expect(pane(page).locator('[data-testid="thread-turn-header"][data-live]')).toHaveCount(0);
+  await expect(queued).not.toBeInViewport();
   await jumpShown(page).click();
   await expect(jumpShown(page)).toHaveCount(0);
-  await expect(pane(page).locator('[data-testid="thread-turn-header"][data-live]')).toBeInViewport();
+  await expect(queued).toBeInViewport();
+  await chat.getByRole("button", { name: "Activity" }).click();
+  const activity = page.getByRole("dialog", { name: "Activity" });
+  await activity.getByRole("button", { name: /Does the notes worker/ }).click();
+  await expect(activity.getByTestId("thread-tool").last()).toBeInViewport();
 });
 
 test("the prompt rail ticks what the user wrote, not the wakes; a tick brings its prompt to the top", async ({ page }) => {

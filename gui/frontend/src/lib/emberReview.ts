@@ -25,6 +25,11 @@ export function isReviewImage(file: CompareFileView): boolean {
   return !file.submodule && !!imageType(file.path);
 }
 
+/** Choose the same capture in the chat and when opening the saved preview. */
+export function savedImage<T extends CompareFileView>(files: readonly T[]): T | undefined {
+  return files.find((file) => isReviewImage(file) && file.status !== "D" && !/before\.[^.]+$/.test(file.path));
+}
+
 /** A worker may add two captures in one change. Pair only explicit sibling
  * names, both additions. A modified file always compares its own git sides. */
 export function screenshotPair<T extends CompareFileView>(file: T, files: readonly T[]): [T, T] | null {

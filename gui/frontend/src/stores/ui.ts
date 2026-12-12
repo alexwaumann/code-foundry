@@ -174,8 +174,6 @@ interface UiState {
   archivedCollapsed: boolean;
   /** The sidebar's Snoozed section is collapsed (its threads hidden; the header counts them). Collapsed by default. */
   snoozedCollapsed: boolean;
-  /** Ember's chat opens every "Worked for" row (components/ember/EmberPane.tsx "Show work"). */
-  emberShowWork: boolean;
 
   /** Selects; `focusPrompt` also asks a thread's prompt to take focus (promptFocusSeq). */
   select: (sel: Selection, opts?: SelectOptions) => void;
@@ -225,7 +223,6 @@ interface UiState {
   toggleWorkingCollapsed: () => void;
   toggleArchivedCollapsed: () => void;
   toggleSnoozedCollapsed: () => void;
-  setEmberShowWork: (on: boolean) => void;
 }
 
 /** The Usage page's ranges in days (UTC days, today inclusive); 30 by default. */
@@ -404,7 +401,6 @@ export const useUiStore = create<UiState>()(
       workingCollapsed: false,
       archivedCollapsed: true,
       snoozedCollapsed: true,
-      emberShowWork: false,
 
       select: (sel, opts) => {
         if (selectRoute?.(sel, opts ?? {})) return;
@@ -520,9 +516,6 @@ export const useUiStore = create<UiState>()(
       toggleSnoozedCollapsed: () => {
         set((s) => ({ snoozedCollapsed: !s.snoozedCollapsed }));
       },
-      setEmberShowWork: (emberShowWork) => {
-        set({ emberShowWork });
-      },
     }),
     {
       name: "code-foundry.ui",
@@ -560,7 +553,6 @@ export const useUiStore = create<UiState>()(
           workingCollapsed: bool(p.workingCollapsed, current.workingCollapsed),
           archivedCollapsed: bool(p.archivedCollapsed, current.archivedCollapsed),
           snoozedCollapsed: bool(p.snoozedCollapsed, current.snoozedCollapsed),
-          emberShowWork: bool(p.emberShowWork, current.emberShowWork),
         };
       },
       partialize: (s) => ({
@@ -572,7 +564,6 @@ export const useUiStore = create<UiState>()(
         workingCollapsed: s.workingCollapsed,
         archivedCollapsed: s.archivedCollapsed,
         snoozedCollapsed: s.snoozedCollapsed,
-        emberShowWork: s.emberShowWork,
       }),
     },
   ),

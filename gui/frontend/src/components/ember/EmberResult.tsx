@@ -1,11 +1,17 @@
-import { memo, useContext, useId, useRef } from "react";
+import { memo, useCallback, useContext, useId, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ArrowUpRight, CheckCircle2, ChevronRight, Circle, CircleHelp, CircleMinus, CirclePause, GitBranch, SquareKanban, Workflow } from "lucide-react";
+import { getEmberVersion, getEmberVersionFile, listEmberVersions } from "@/api/emberVersions";
+import { buildFileRows } from "@/components/diff/files";
+import { useBlobSrc } from "@/components/files/useBlobSrc";
+import { createTabReadCache, useTabRead } from "@/components/files/useTabRead";
 import { StatusCircle } from "@/components/status/StatusCircle";
 import { FoldInPlaceContext, useThreadCtx } from "@/components/thread/context";
 import { Tip } from "@/components/ui/tooltip";
 import { cardProgress, unclosedWords, waitingThreads, workerRows, workingThreads, type WorkerRow } from "@/lib/ember";
-import type { Discussion } from "@/lib/emberConversation";
+import { versionKey } from "@/lib/emberFeedback";
+import { imageType, savedImage } from "@/lib/emberReview";
+import { resultKey } from "@/lib/emberReviewDecision";
 import { useTallerThan } from "@/lib/fold";
 import { statusToneText } from "@/lib/statusLine";
 import { cn } from "@/lib/utils";
@@ -96,10 +102,65 @@ function Summary({ text, rowKey }: { text: string; rowKey: string }) {
   );
 }
 
+interface Poster {
+  version: number;
+  path: string;
+  bytes: Uint8Array;
+}
+
+// The virtual list remounts past results on scroll. Cache only immutable
+// captures and known text results, bounded by both entry count and size.
+const captures = createTabReadCache<Poster | null>({ max: 24, maxBytes: 6 << 20, sizeOf: (p) => p?.bytes.byteLength ?? 0 });
+
+/** Only saved bytes for this exact completion. Never read the worker's live
+ * checkout or put a previous version's screenshot on a revised result. */
+function SavedPoster({ taskId, result }: { taskId: string; result: string }) {
+  const pane = useContext(EmberFocusContext);
+  const { threadId } = useThreadCtx();
+  const [failed, setFailed] = useState(false);
+  const { data } = useTabRead<Poster | null>(threadId + ":" + result, async (signal) => {
+    const [latest] = await listEmberVersions(taskId, signal);
+    if (!latest || versionKey(latest) !== result) return null;
+    const { version } = latest;
+    const comparison = await getEmberVersion(taskId, version, signal);
+    const file = savedImage(buildFileRows(comparison.files));
+    if (comparison.error || !file) return null;
+    const sides = await getEmberVersionFile(taskId, version, file.path, signal);
+    const { present, truncated, bytes } = sides.new;
+    if (sides.error || !present || truncated || !bytes?.length) return null;
+    return { version, path: file.path, bytes };
+  }, { cache: captures, mode: "fresh" });
+  const src = useBlobSrc(data?.bytes ?? null, data && imageType(data.path) || "");
+  if (!data || !pane || failed) return null;
+  return (
+    <button type="button" disabled={pane.busy} className="group relative block w-full cursor-zoom-in overflow-hidden rounded-b-lg border-t border-cf-divider bg-cf-surface-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cf-focus"
+      onClick={() => { pane.preview(taskId); }}>
+      <img ref={src} className="mx-auto block max-h-64 w-full object-contain" alt={`Preview v${String(data.version)} · ${data.path}`}
+        onError={() => { setFailed(true); }} />
+      <span aria-hidden className="absolute right-2 bottom-2 rounded-md border border-cf-border bg-cf-surface-overlay/95 px-2 py-0.5 text-caption-sm font-medium text-cf-text shadow-sm">v{data.version}</span>
+    </button>
+  );
+}
+
 /** The board owns progress, outcomes and worker identity. No additional worker streams. */
-export const EmberResult = memo(function EmberResult({ taskId, rowKey, discussion }: { taskId: string; rowKey: string; discussion?: Discussion | undefined }) {
+export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskId: string; rowKey: string }) {
   const pane = useContext(EmberFocusContext);
   const selected = pane?.taskId === taskId;
+  // The virtualizer mounts rows above the viewport as well. Loading a large
+  // image there can move a later reference between pointer-down and click.
+  // Start on first view and keep the height when the card leaves the viewport.
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === "undefined");
+  const observe = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        observer.disconnect();
+        setSeen(true);
+      }
+    });
+    observer.observe(el);
+    return () => { observer.disconnect(); };
+  }, []);
   const { threadId } = useThreadCtx();
   const open = useRowExpanded(threadId, rowKey, false);
   const fold = useContext(FoldInPlaceContext);
@@ -121,92 +182,88 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey, discussio
   const progressReport = task.thread?.reportStatus === "progress" && task.thread.reportSummary && report?.tone === "muted" ? report.text : "";
   const summary = task.state === "doing" ? unclosedWords(task, tasks) || progressReport : task.outcome;
   return (
-    <div className="py-1.5 pl-1">
+    <div className="cf-ember-result pb-4 pl-6 @max-[520px]/ember:pl-[18px]">
       <section
         className={cn(
-          "max-w-xl min-w-0 space-y-1.5 rounded-lg border border-cf-border bg-cf-surface-raised/45 px-3 py-2.5",
+          "max-w-3xl min-w-0 rounded-lg border border-cf-border bg-cf-surface-raised/50",
           selected && "border-cf-warning/45 bg-linear-to-r from-cf-warning/5 to-transparent",
           asking && "border-cf-warning/35 bg-linear-to-r from-cf-warning/10 to-transparent",
         )}
+        ref={!seen && task.state === "done" && pane && !pane.taskId ? observe : undefined}
         data-testid="ember-result"
         data-task={task.id}
         aria-label={task.title}
       >
-        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-          <button
-            type="button"
-            className={cn(focus, "group flex min-w-0 items-start gap-1.5 text-left text-subheading wrap-anywhere hover:text-cf-link")}
-            aria-label={`Open ${task.title} on the board`}
-            onClick={() => {
-              openEmberBoard(task.id);
-            }}
-          >
-            {task.title}
-            <SquareKanban className="mt-1 size-3 shrink-0 text-cf-text-muted group-hover:text-cf-link" aria-hidden />
-          </button>
-          <span role="status" className={cn("flex shrink-0 items-center gap-1.5 py-0.5 text-caption-sm font-medium", color)}>
-            {working ? <StatusCircle tone="working" className="size-3.5" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
-            {label}
-          </span>
-        </div>
-        {summary && <Summary text={summary} rowKey={rowKey} />}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-caption-sm empty:hidden">
-          {progress && progress.total > 0 && (
-            <span className="inline-flex min-w-0 items-center gap-2 tabular-nums">
-              <span className="h-1 w-20 overflow-hidden rounded-full bg-cf-text/10" aria-hidden>
-                <span className="block h-full rounded-full bg-cf-success" style={{ width: `${String((progress.done / progress.total) * 100)}%` }} />
-              </span>
-              {progress.done} of {progress.total} done
-            </span>
-          )}
-          {branch && (
-            <span className="flex min-w-0 items-center gap-1">
-              <GitBranch className="size-3.5 shrink-0" aria-hidden />
-              <Tip label={branch} whenTruncated>
-                <span className="truncate font-mono">{branch}</span>
-              </Tip>
-            </span>
-          )}
-          {pieces.length > 0 && (
+        <div className="space-y-1.5 px-3.5 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
             <button
               type="button"
-              aria-expanded={open}
-              aria-controls={open ? details : undefined}
-              className={cn(focus, "-mx-1 inline-flex items-center gap-1.5 px-1 py-0.5 hover:bg-cf-control-hover/60 hover:text-cf-text")}
-              onClick={(e) => {
-                fold(e.currentTarget, () => {
-                  setRowExpanded(threadId, rowKey, !open);
-                });
+              className={cn(focus, "group flex min-w-0 items-start gap-1.5 text-left text-label font-semibold wrap-anywhere hover:text-cf-link")}
+              aria-label={`Open ${task.title} on the board`}
+              onClick={() => {
+                openEmberBoard(task.id);
               }}
             >
-              <Workflow className="size-3.5" aria-hidden />
-              {disclosure}
-              <ChevronRight className={cn("size-3.5", open && "rotate-90")} aria-hidden />
+              {task.title}
+              <SquareKanban className="mt-1 size-3 shrink-0 text-cf-text-muted group-hover:text-cf-link" aria-hidden />
             </button>
-          )}
-          <ReviewStatus threadId={threadId} task={task} />
-          {discussion && pane && (
-            <button type="button" aria-expanded={discussion.expanded} disabled={discussion.requestId === pane.target?.id}
-              className={cn(focus, "inline-flex items-center gap-1 text-cf-text hover:underline disabled:cursor-default")}
-              onClick={(e) => { fold(e.currentTarget, () => { pane.reveal(discussion.requestId, !discussion.expanded); }); }}>
-              <ChevronRight aria-hidden className={cn("size-3.5", discussion.expanded && "rotate-90")} />
-              {discussion.count === 1 ? "1 reply" : String(discussion.count) + " replies"}
-            </button>
-          )}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 empty:hidden">
-            {!pane?.taskId && <ContinueResult threadId={threadId} taskId={task.id} />}
-            <PreviewButton taskId={task.id} />
-            {task.state === "done" && <ReviewButton task={task} rowKey={rowKey} />}
+            <span role="status" className={cn("flex shrink-0 items-center gap-1.5 py-0.5 text-caption-sm font-medium", color)}>
+              {working ? <StatusCircle tone="working" className="size-3.5" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
+              {label}
+            </span>
           </div>
+          {summary && <Summary text={summary} rowKey={rowKey} />}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-caption-sm empty:hidden">
+            {progress && progress.total > 0 && (
+              <span className="inline-flex min-w-0 items-center gap-2 tabular-nums">
+                <span className="h-1 w-20 overflow-hidden rounded-full bg-cf-text/10" aria-hidden>
+                  <span className="block h-full rounded-full bg-cf-success" style={{ width: `${String((progress.done / progress.total) * 100)}%` }} />
+                </span>
+                {progress.done} of {progress.total} done
+              </span>
+            )}
+            {branch && (
+              <span className="flex min-w-0 items-center gap-1">
+                <GitBranch className="size-3.5 shrink-0" aria-hidden />
+                <Tip label={branch} whenTruncated>
+                  <span className="truncate font-mono">{branch}</span>
+                </Tip>
+              </span>
+            )}
+            {pieces.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={open ? details : undefined}
+                className={cn(focus, "-mx-1 inline-flex items-center gap-1.5 px-1 py-0.5 hover:bg-cf-control-hover/60 hover:text-cf-text")}
+                onClick={(e) => {
+                  fold(e.currentTarget, () => {
+                    setRowExpanded(threadId, rowKey, !open);
+                  });
+                }}
+              >
+                <Workflow className="size-3.5" aria-hidden />
+                {disclosure}
+                <ChevronRight className={cn("size-3.5", open && "rotate-90")} aria-hidden />
+              </button>
+            )}
+            <ReviewStatus threadId={threadId} task={task} />
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1 empty:hidden">
+              {!pane?.taskId && <ContinueResult threadId={threadId} taskId={task.id} />}
+              <PreviewButton taskId={task.id} />
+              {task.state === "done" && <ReviewButton task={task} rowKey={rowKey} />}
+            </div>
+          </div>
+          {card.subtasks.map((piece) => <ReviewStatus key={piece.id} threadId={threadId} task={piece} />)}
+          {open && pieces.length > 0 && (
+            <div id={details} className="-mx-1 border-t border-cf-border pt-1.5">
+              {pieces.map((r) => (
+                <Piece key={r.key} row={r} />
+              ))}
+            </div>
+          )}
         </div>
-        {card.subtasks.map((piece) => <ReviewStatus key={piece.id} threadId={threadId} task={piece} />)}
-        {open && pieces.length > 0 && (
-          <div id={details} className="-mx-1 border-t border-cf-border pt-1.5">
-            {pieces.map((r) => (
-              <Piece key={r.key} row={r} />
-            ))}
-          </div>
-        )}
+        {seen && pane && !pane.taskId && task.state === "done" && <SavedPoster key={resultKey(task)} taskId={taskId} result={resultKey(task)} />}
       </section>
     </div>
   );

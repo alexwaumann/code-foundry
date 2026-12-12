@@ -1,8 +1,8 @@
 /**
  * Ember in the GUI (docs/notes/ember-3-gui.md), pure: the flame's state, the board's
  * sections and cards, the words the pinned row, the chat header and a task link say, the
- * task links in Ember's text, and what a turn of Ember's did in a few words (its header's
- * summary). The chat's rows are a thread's, with Ember's quirks on top (buildEmberRows).
+ * task links in Ember's text, and the work summaries for Activity.
+ * The chat's rows are a thread's, with Ember's quirks on top (buildEmberRows).
  */
 import type { EmberTaskDescendantView, EmberTaskStateView, EmberTaskThreadView, EmberTaskView, EmberTimerView } from "@/api/ember";
 import type { ThreadItemView, WakeView } from "@/api/thread";
@@ -11,7 +11,7 @@ import { statusLine, type StatusTone } from "./statusLine";
 import { threadBadge } from "./thread";
 import { snoozeTimeShort, startOfDay } from "./snooze";
 import { waitingCount } from "./waiting";
-import { AGENT_TOOLS, buildRows, buildTurns, EXPLORE_TOOLS, rowTurns, segments, turnReply, type TimelineItem, type TimelineRow, type TimelineTurn, type WorkNode } from "./threadTimeline";
+import { AGENT_TOOLS, buildRows, buildTurns, EXPLORE_TOOLS, rowTurns, segments, type TimelineItem, type TimelineRow, type WorkNode } from "./threadTimeline";
 import { workerRuns, type WorkerNow } from "./workerRuns";
 
 // ---------- the flame ----------
@@ -654,30 +654,6 @@ export function splitTaskLinks(text: string): EmberTextPart[] {
 
 // ---------- the chat's rows ----------
 
-/*
- * Ember's chat on the thread's turns (docs/notes/ember-thread-parity.md). Its renderer stays
- * its own (EmberTimeline), and nothing here changes how a thread renders: `buildEmberRows`
- * builds a thread's turns and rows with the thread's exported builders, unchanged
- * (lib/threadTimeline buildTurns, buildRows; lib/workerRuns workerRuns for other threads'
- * lines), so its rows have the thread's shapes and the thread's row views draw most of
- * them, then applies Ember's quirks on top:
- *
- * - **Wakes.** Ember's board is its view of its workers: no wake notes and no worker card.
- *   A wake (a worker's, a timer's, a restart's) opens its turn with no row of its own; the
- *   turn's header names it (its summary: workSummary below). A wake that arrives mid-turn
- *   has no steer row either. A wake turn that left nothing for the user (only thinking, or
- *   the "[nothing new]" marker: lib/workerRuns isNothingNew) shows nothing at all.
- * - **Restarts.** Where the app's restart cut Ember's turn (restartCuts below), a line says
- *   so ("Code Foundry restarted at 01:26 while Ember was working") at the turn's end, above
- *   its gutter; a cut turn with nothing to fold has that line in place of its header.
- * - **Show work** (`emberFold`): every turn open by default; the user's own fold choice wins.
- * - **Other threads.** Lines for the other threads Ember exchanged messages with, as a
- *   thread's (workerRuns given no workers draws no card).
- *
- * `stretches` gives each header the items its summary counts: its turn's (or, split at
- * steers, its stretch's) items, the wake that opened it included.
- */
-
 /** "Code Foundry restarted at 01:26 while Ember was working": the line where the app's restart cut Ember's turn. */
 export interface RestartRow {
   type: "restart";
@@ -692,26 +668,15 @@ export type EmberRow = TimelineRow | RestartRow;
 export interface EmberRowOptions {
   /** Ember's thread id. */
   self: string;
-  /** The user's fold choice for a turn (or a stretch of one), by its fold key; undefined: Show work's default. */
-  fold: (key: string) => boolean | undefined;
-  /** "Show work": every turn open by default. */
-  showWork: boolean;
-  /** A turn (by its turn end) that ended while the list was scrolled up: it stays open (TimelineOptions.deferred). */
-  deferred?: (turnEndId: string) => boolean;
-  /** Ember works and no request waits: its open turn has the live header. */
   working: boolean;
-  /** Ember is on its open turn: its runs of work show as strips. */
-  strips?: boolean;
   /** The turn ends where the app's restart cut Ember's turn (restartCuts), with the restart's time. */
   cuts?: ReadonlyMap<string, number | null>;
 }
 
 export interface EmberRows {
   rows: EmberRow[];
-  /** Each row's turn for the gutter's hover (by index, as lib/threadTimeline rowTurns; a restart line is its turn's). */
+  /** Turn keys aligned with rows, including any restart line. */
   turnOf: string[];
-  /** Each header's items (by its row key), in order: what its summary counts. */
-  stretches: ReadonlyMap<string, readonly string[]>;
 }
 
 /** Ember's workers are its board's: the other threads' lines are drawn with no workers, so no card. */
@@ -722,107 +687,74 @@ export function isWake(from: string | undefined): boolean {
   return from?.startsWith("w:") ?? false;
 }
 
-/** A turn's fold: the user's choice, else open while Show work is on, else the thread's default. */
-export function emberFold(choice: boolean | undefined, showWork: boolean): boolean | undefined {
-  return choice ?? (showWork ? false : undefined);
-}
-
-/** A turn only wakes opened. */
-function wokeBy(t: TimelineTurn): boolean {
-  return t.user.length > 0 && t.user.every((u) => isWake(t.senders?.[u]?.from));
-}
-
 /**
- * What a folded turn still shows: its reply (turnReply's ids), notes, steers, pages and theme
- * cards. Copied from lib/threadTimeline's foldsAway (not exported there), negated.
+ * Start with all the prose, even between tools. The journal chooses which rows to
+ * display and uses the headers and gutters only for timing and reply boundaries.
+ * A wake and its quiet marker are never chat messages.
  */
-function staysFolded(n: WorkNode, reply: readonly string[] | null): boolean {
-  if (n.type === "text") return reply === null || reply.includes(n.id);
-  return n.type === "note" || n.type === "system" || n.type === "steer" || n.type === "html" || n.type === "theme";
-}
-
-/** A finished turn whose fold leaves nothing but the "[nothing new]" marker and wakes (which have no rows here). */
-function leftNothing(t: TimelineTurn): boolean {
-  if (t.end === "") return false;
-  const reply = turnReply(t);
-  return !t.body.some((n) => staysFolded(n, reply) && !(n.type === "text" && n.quiet === true) && !(n.type === "steer" && isWake(n.from)));
-}
-
-/** The chat's rows: a thread's (buildTurns, buildRows), with Ember's quirks on top (see the section's comment). */
 export function buildEmberRows(items: readonly TimelineItem[], opts: EmberRowOptions): EmberRows {
-  const cuts = opts.cuts ?? new Map<string, number | null>();
   const turns = buildTurns(items);
-  const rows = buildRows(turns, {
-    fold: (k) => emberFold(opts.fold(k), opts.showWork),
-    ...(opts.deferred ? { deferred: opts.deferred } : {}),
-    working: opts.working,
-    ...(opts.strips !== undefined ? { strips: opts.strips } : {}),
-  });
-  const woke = new Set(turns.filter(wokeBy).map((t) => t.key));
-  const silent = new Set(turns.filter((t) => woke.has(t.key) && leftNothing(t)).map((t) => t.key));
-  const cut = new Set(turns.filter((t) => t.end !== "" && cuts.has(t.end)).map((t) => t.key));
+  const rows = buildRows(turns, { fold: () => false, working: opts.working });
+  const wakes = new Set(turns.filter((t) => t.user.length && t.user.every((id) => isWake(t.senders?.[id]?.from))).map((t) => t.key));
   const turnOf = rowTurns(rows);
-  const kept: TimelineRow[] = [];
-  let droppedLatest = false;
-  for (const [i, r] of rows.entries()) {
-    const turn = turnOf[i] ?? "";
-    if ((r.type === "user" || r.type === "steer") && isWake(r.from)) continue;
-    if (silent.has(turn)) {
-      if (r.type === "gutter" && r.latest) droppedLatest = true;
-      continue;
-    }
-    if (r.type === "text" && r.quiet && woke.has(turn)) continue;
-    if (r.type === "header" && !r.live && !r.foldable && cut.has(r.turn)) continue;
-    kept.push(r);
-  }
-  if (droppedLatest) {
-    // The latest turn left nothing: the latest gutter left shows at rest, unless a turn runs after it.
-    let last = kept.length - 1;
-    while (last >= 0 && kept[last]?.type !== "gutter") last--;
-    const g = kept[last];
-    if (g?.type === "gutter" && !kept.slice(last + 1).some((r) => r.type === "header" && r.live)) kept[last] = { ...g, latest: true };
-  }
+  const kept = rows.filter((r, i) => {
+    if ((r.type === "user" || r.type === "steer") && isWake(r.from)) return false;
+    return !(r.type === "text" && r.quiet && wakes.has(turnOf[i] ?? ""));
+  });
   const shown = workerRuns(kept, { self: opts.self, creator: "", workers: NO_WORKERS, fold: () => undefined });
   const shownTurns = rowTurns(shown);
   const out: EmberRow[] = [];
   const outTurns: string[] = [];
   shown.forEach((r, i) => {
     const turn = shownTurns[i] ?? "";
-    if (r.type === "gutter" && cuts.has(r.id)) {
-      out.push({ type: "restart", key: `r:${r.id}`, atMs: cuts.get(r.id) ?? null });
+    if (r.type === "gutter" && opts.cuts?.has(r.id)) {
+      out.push({ type: "restart", key: `r:${r.id}`, atMs: opts.cuts.get(r.id) ?? null });
       outTurns.push(turn);
     }
     out.push(r);
     outTurns.push(turn);
   });
-  return { rows: out, turnOf: outTurns, stretches: stretchesOf(turns, items) };
+  return { rows: out, turnOf: outTurns };
 }
 
-/**
- * Each header's items by its row key (buildRows: `h:<turn>`, `h:<turn>:<steer>` for a
- * stretch after a read steer): from the turn's first item (or the steer) to the next
- * stretch, the turn's end, or the last item while it runs. In the items' order.
- */
-function stretchesOf(turns: readonly TimelineTurn[], items: readonly TimelineItem[]): Map<string, string[]> {
+export interface ActivityEntry {
+  key: string;
+  ids: readonly string[];
+  steps: WorkNode[];
+  /** Read times bracket work between the user's mid-turn messages. */
+  from: number | null;
+  to: number | null;
+  end: string;
+}
+
+/** Split the log at read steers just as the thread does. Include even silent
+ * wakes, and keep the actual tool nodes for their expandable inputs and outputs. */
+export function buildEmberActivity(items: readonly TimelineItem[]): ActivityEntry[] {
   const index = new Map(items.map((it, i) => [it.id, i]));
-  const out = new Map<string, string[]>();
-  for (const t of turns) {
+  const out: ActivityEntry[] = [];
+  const turns = buildTurns(items);
+  for (const [i, t] of turns.entries()) {
     const from = index.get(t.key);
-    if (from === undefined) continue;
-    const to = t.end === "" ? items.length - 1 : (index.get(t.end) ?? items.length - 1);
-    const segs = segments(t.body);
-    const starts = segs.map((s) => (s.steer ? (index.get(s.steer.id) ?? from) : from));
-    segs.forEach((s, i) => {
-      const a = starts[i] ?? from;
-      const next = starts[i + 1];
-      const b = next === undefined ? to : next - 1;
-      out.set(s.steer ? `h:${t.key}:${s.steer.id}` : `h:${t.key}`, items.slice(a, b + 1).map((it) => it.id));
+    if (from === undefined || t.waiting) continue;
+    // A process error can end the turn without a turnEnd item.
+    const after = index.get(turns[i + 1]?.key ?? "") ?? items.length;
+    const last = index.get(t.end) ?? after - 1;
+    const parts = segments(t.body);
+    parts.forEach(({ steer, nodes }, i) => {
+      const start = steer ? index.get(steer.id) ?? from : from;
+      const next = parts[i + 1]?.steer;
+      const stop = next ? index.get(next.id) ?? last + 1 : last + 1;
+      const steps = nodes.filter((n) => n.type === "tool" || n.type === "thinking" || n.type === "group" || n.type === "note");
+      const ids = items.slice(start, stop).map((it) => it.id);
+      if (steps.length || t.end || t.user.length) {
+        out.push({ key: steer?.id ?? t.key, ids, steps, from: steer?.readAt ?? null, to: next?.readAt ?? null, end: next ? "" : t.end });
+      }
     });
   }
   return out;
 }
 
-// ---------- a turn's summary (its header's, components/ember/EmberTimeline.tsx) ----------
+// ---------- a turn's summary (components/ember/EmberActivity.tsx) ----------
 
 function bashCommand(it: Extract<ThreadItemView, { kind: "tool" }>): string {
   try {

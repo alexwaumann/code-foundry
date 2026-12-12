@@ -1,0 +1,115 @@
+/* The journal keeps the shared thread row components and their hit targets.
+   Only the resident conversation changes presentation. */
+.cf-ember-entry {
+  position: relative;
+  min-width: 0;
+  padding: 0 0 18px 24px;
+  color: var(--cf-text);
+}
+.cf-ember-entry .cf-ember-byline {
+  min-height: 20px;
+  margin-bottom: 3px;
+  padding-right: 54px;
+}
+.cf-ember-entry .cf-ember-byline::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: var(--cf-text-muted);
+}
+.cf-ember-entry[data-speaker="ember"] .cf-ember-byline::before {
+  transform: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(165deg, var(--cf-warning), color-mix(in oklab, var(--cf-warning) 60%, var(--cf-error)) 65%, var(--cf-error));
+}
+.cf-ember-entry[data-request]::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 20px;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(var(--cf-divider), var(--cf-border), var(--cf-divider));
+}
+.cf-ember-entry[data-speaker="ember"] .cf-ember-byline {
+  padding-right: 28px;
+}
+.cf-ember-entry[data-speaker="ember"] .cf-ember-byline > strong {
+  color: var(--cf-warning-text);
+}
+.cf-ember-entry[data-speaker="you"] .cf-ember-byline strong {
+  color: color-mix(in oklab, var(--cf-text) 80%, var(--cf-text-muted));
+}
+.cf-thread .cf-ember-entry .u,
+.cf-thread .cf-ember-entry .a-md {
+  margin: 0;
+  align-items: flex-start;
+  position: static;
+}
+.cf-thread .cf-ember-entry .u > ul {
+  justify-content: flex-start;
+}
+.cf-thread .cf-ember-entry .u .bubble {
+  color: color-mix(in oklab, var(--cf-text) 92%, var(--cf-text-muted));
+  border: 0;
+  background: none;
+  padding: 0;
+  max-width: 100%;
+  border-radius: 0;
+}
+.cf-thread .cf-ember-entry .u .bubble,
+.cf-thread .cf-ember-entry .a-md > .cf-markdown {
+  font-size: inherit;
+  line-height: inherit;
+}
+.cf-thread .cf-ember-entry .a-md > .cf-markdown + .cf-markdown {
+  margin-top: 0.5em;
+}
+.cf-ember-entry .u .when,
+.cf-ember-entry:has(time) [data-testid="thread-steer-caption"] > :nth-last-child(2).sep,
+.cf-ember-entry:has(time) [data-testid="thread-steer-caption"] > :nth-last-child(2).sep + span {
+  display: none;
+}
+.cf-thread .cf-ember-entry .u:not(.small) .u-meta,
+.cf-thread .cf-ember-entry .copy-answer {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  padding: 0;
+  margin: 0;
+}
+.cf-thread .cf-ember-entry .u.small .u-meta {
+  flex-wrap: wrap;
+}
+.cf-thread .cf-ember-entry:hover .u-meta .ib,
+.cf-thread .cf-ember-entry:hover .copy-answer {
+  opacity: 1;
+}
+.cf-thread [data-turn-end]:has(> .cf-ember-entry, > .cf-ember-result) {
+  padding-bottom: 4px;
+}
+@container ember (max-width: 520px) {
+  .cf-ember-entry {
+    padding-left: 18px;
+  }
+  .cf-ember-entry .cf-ember-byline {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+}
+
+/* Keep room for the prompt rail on the left. Reclaim the wider right
+   gutter for the message and result actions in a narrow pane. */
+@container ember (max-width: 420px) {
+  .cf-ember-entry,
+  .cf-ember-result {
+    margin-inline: -8px -20px;
+  }
+}

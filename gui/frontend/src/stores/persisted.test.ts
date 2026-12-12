@@ -26,7 +26,7 @@ const stores: Persisted[] = [
     name: "code-foundry.ui",
     version: 4,
     rehydrate: () => useUiStore.persist.rehydrate(),
-    fields: ["sidebarExpanded", "sidebarWidth", "fontSize", "zoom", "usageRange", "workingCollapsed", "archivedCollapsed", "snoozedCollapsed", "emberShowWork", "selection"],
+    fields: ["sidebarExpanded", "sidebarWidth", "fontSize", "zoom", "usageRange", "workingCollapsed", "archivedCollapsed", "snoozedCollapsed", "selection"],
     use: () => {
       const s = useUiStore.getState();
       for (const n of [s.sidebarWidth, s.fontSize, s.zoom]) expect(Number.isFinite(n)).toBe(true);

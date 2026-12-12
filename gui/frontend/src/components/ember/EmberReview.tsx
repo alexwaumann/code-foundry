@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useRef, useState, type ReactNode } 
 import { useShallow } from "zustand/react/shallow";
 import { FileSearch, X } from "lucide-react";
 import type { EmberTaskView } from "@/api/ember";
+import { frame } from "@/components/thread/cite/reveal";
 import { useThreadCtx } from "@/components/thread/context";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -34,22 +35,33 @@ export function ReviewButton({ task, rowKey }: { task: EmberTaskView; rowKey: st
 export function EmberReviewHost({ children }: { children: ReactNode }) {
   const { threadId } = useThreadCtx();
   const [source, open] = useState<Source | null>(null);
-  const pending = useRef<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const context = useMemo(() => ({
-    open(source: Source) {
-      pending.current = null;
-      open(source);
-    },
+    open,
     register(id: string, button: HTMLButtonElement) {
       buttons.current.set(id, button);
-      if (pending.current === id) {
-        pending.current = null;
-        button.focus({ preventScroll: true });
-      }
       return () => { buttons.current.delete(id); };
     },
   }), []);
+  async function restore(source: Source) {
+    // After a resize, remeasuring earlier messages can unmount even a visible
+    // trigger. Let the virtual list settle before handing it keyboard focus.
+    const timeline = getTimeline(threadId);
+    if (timeline) {
+      let lastTop = NaN;
+      for (let i = 0; i < 10; ++i) {
+        const height = timeline.scroller.scrollHeight;
+        if (!timeline.showRow(source.rowKey)) return;
+        await frame();
+        await frame();
+        const top = buttons.current.get(source.taskId)?.getBoundingClientRect().top ?? NaN;
+        if (getTimeline(threadId) !== timeline || document.activeElement !== document.body) return;
+        if (height === timeline.scroller.scrollHeight && lastTop === top) break;
+        lastTop = top;
+      }
+    }
+    buttons.current.get(source.taskId)?.focus({ preventScroll: true });
+  }
   return (
     <ReviewContext.Provider value={context}>
       {children}
@@ -61,12 +73,7 @@ export function EmberReviewHost({ children }: { children: ReactNode }) {
             onCloseAutoFocus={(e) => {
               e.preventDefault();
               if (!useEmberStore.getState().board?.tasks.some((t) => t.id === source.taskId && t.state === "done")) return;
-              // Even a mounted trigger can be off screen after resizing. Let the
-              // timeline account for its floating composer before restoring focus.
-              const shown = getTimeline(threadId)?.showRow(source.rowKey);
-              const button = buttons.current.get(source.taskId);
-              if (button) button.focus({ preventScroll: true });
-              else if (shown) pending.current = source.taskId;
+              void restore(source);
             }}
           >
             <ReviewBody taskId={source.taskId} onSent={() => { open((current) => current === source ? null : current); }} />
