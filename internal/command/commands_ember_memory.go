@@ -1,0 +1,109 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"connectrpc.com/connect"
+
+	"github.com/alexwaumann/code-foundry/internal/store/ember"
+)
+
+// Like the settings' user-only check, this uses the origin and caller the client
+// reports. Only the resident itself can use these verbs from within a thread.
+func emberMemoryAccess(c Context, store EmberBackend) error {
+	if c.FromUser() || (c.Origin == OriginCLI && c.CallerThreadID != "" && c.CallerThreadID == store.Snapshot().Status.ThreadID) {
+		return nil
+	}
+	return connect.NewError(connect.CodePermissionDenied, errors.New("only you and Ember can access Ember's private memory"))
+}
+
+func registerEmberMemory(r *Registry, store EmberBackend) error {
+	id := ArgSpec{Name: "id", Type: String, Required: true, Positional: true, Description: "The exact id from ember memory list"}
+	kind := ArgSpec{Name: "kind", Type: Enum, Enum: ember.MemoryKinds, Required: true, Description: "personal, project, working or historical"}
+	text := ArgSpec{Name: "text", Type: String, Required: true, Positional: true, Description: "One private fact (up to 4000 bytes)"}
+	project := ArgSpec{Name: "project", Type: String, Description: "Optional project name (up to 250 bytes)"}
+	source := ArgSpec{Name: "source", Type: String, Description: "Where this came from, e.g. a short quote (up to 1000 bytes)"}
+	entry := func(a Args) ember.MemoryEntry {
+		return ember.MemoryEntry{ID: a.String("id"), Kind: a.String("kind"), Text: a.String("text"), Project: a.String("project")}
+	}
+	write := func(action string, change func(Context, Args) (ember.MemoryEntry, error)) func(context.Context, Context, Args) (Result, error) {
+		return func(_ context.Context, c Context, a Args) (Result, error) {
+			if err := emberMemoryAccess(c, store); err != nil {
+				return Result{}, err
+			}
+			e, err := change(c, a)
+			if err != nil {
+				return Result{}, emberErr("", err)
+			}
+			return Result{Message: action + " Ember memory " + e.ID, JSON: e}, nil
+		}
+	}
+	return r.RegisterAll(
+		Command{
+			Name: "ember.memory.list", Title: "Ember: List Private Memory", Category: emberCategory,
+			Description: "Show Ember's private facts and their sources, including bullet points in MEMORY.md.",
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
+			Run: func(_ context.Context, c Context, _ Args) (Result, error) {
+				if err := emberMemoryAccess(c, store); err != nil {
+					return Result{}, err
+				}
+				entries, err := store.MemoryEntries()
+				if err != nil {
+					return Result{}, emberErr("", err)
+				}
+				var lines []string
+				for _, e := range entries {
+					label := e.Kind
+					for _, part := range []string{e.Project, e.Date, e.Source} {
+						if part != "" {
+							label += " · " + part
+						}
+					}
+					lines = append(lines, fmt.Sprintf("%s [%s] %s", e.ID, label, e.Text))
+				}
+				if len(lines) == 0 {
+					lines = append(lines, "No private memories yet.")
+				}
+				return Result{Message: strings.Join(lines, "\n"), JSON: map[string][]ember.MemoryEntry{"entries": entries}}, nil
+			},
+		},
+		Command{
+			Name: "ember.memory.add", Title: "Ember: Remember Privately", Category: emberCategory,
+			Description: "Save a fact for Ember alone. Each fresh session starts with these facts.",
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			Args: []ArgSpec{text, kind, project, source},
+			Run: write("Added", func(c Context, a Args) (ember.MemoryEntry, error) {
+				e := entry(a)
+				e.Source = strings.TrimSpace(a.String("source"))
+				if e.Source == "" {
+					e.Source = "Added by you"
+					if !c.FromUser() {
+						e.Source = "Saved by Ember"
+					}
+				}
+				return store.AddMemory(e)
+			}),
+		},
+		Command{
+			Name: "ember.memory.edit", Title: "Ember: Edit Private Memory", Category: emberCategory,
+			Description: "Replace one private fact, keeping its source and date. Omit project to clear it.",
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			Args: []ArgSpec{id, text, kind, project},
+			Run: write("Updated", func(_ Context, a Args) (ember.MemoryEntry, error) {
+				return store.EditMemory(entry(a))
+			}),
+		},
+		Command{
+			Name: "ember.memory.forget", Title: "Ember: Forget Private Memory", Category: emberCategory,
+			Description: "Remove one fact from Ember's memory. Conversation history stays.",
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			Args: []ArgSpec{id},
+			Run: write("Forgot", func(_ Context, a Args) (ember.MemoryEntry, error) {
+				return store.ForgetMemory(a.String("id"))
+			}),
+		},
+	)
+}

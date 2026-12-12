@@ -27,6 +27,10 @@ type EmberBackend interface {
 	AddTask(ctx context.Context, n ember.NewTask) (ember.Task, error)
 	UpdateTask(ctx context.Context, id string, u ember.TaskUpdate) (ember.Task, error)
 	Remember(fact string) (string, error)
+	MemoryEntries() ([]ember.MemoryEntry, error)
+	AddMemory(ember.MemoryEntry) (ember.MemoryEntry, error)
+	EditMemory(ember.MemoryEntry) (ember.MemoryEntry, error)
+	ForgetMemory(id string) (ember.MemoryEntry, error)
 	Reseed(ctx context.Context) (ember.Status, error)
 	Await(ctx context.Context, done func(*ember.Snapshot) bool) (*ember.Snapshot, error)
 }
@@ -61,7 +65,7 @@ const emberEnabledKey = "ember.enabled"
 const emberEnableWait = 10 * time.Second
 
 // RegisterEmber registers ember.status, ember.board, ember.remember, ember.reseed,
-// ember.enable, ember.disable and the ember.task.* commands. ember.task.start invokes
+// ember.enable, ember.disable, ember.memory.* and ember.task.*. ember.task.start invokes
 // thread.new through r.
 func RegisterEmber(r *Registry, d EmberDeps) error {
 	if d.Ember == nil {
@@ -129,17 +133,19 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 			},
 		},
 		Command{
-			Name:      "ember.remember",
-			Page:      PageDrives,
-			NoPalette: true,
-			Title:     "Ember: Remember",
-			Description: "Keep a fact in Ember's memory now: a dated line under MEMORY.md's Notes, kept across epochs " +
-				"(a convention, a decision, a person). The rest of the memory is rewritten at each new epoch. " +
-				"A preference about how threads behave in the app goes to memory.add, which every thread gets.",
+			Name:         "ember.remember",
+			Page:         PageDrives,
+			NoPalette:    true,
+			Title:        "Ember: Remember",
+			NoIndex:      true,
+			Description:  "Append a dated note to Ember's private MEMORY.md. Use ember.memory.add for a fact with a kind and source.",
 			Category:     emberCategory,
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "fact", Type: String, Required: true, Positional: true, Description: "The fact, one line (at most 1000 characters)"}},
-			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
+			Run: func(_ context.Context, c Context, a Args) (Result, error) {
+				if err := emberMemoryAccess(c, d.Ember); err != nil {
+					return Result{}, err
+				}
 				line, err := d.Ember.Remember(a.String("fact"))
 				if err != nil {
 					return Result{}, emberErr("fact", err)
@@ -194,7 +200,7 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 			NoKeybinding: true,
 			Run:          func(ctx context.Context, _ Context, _ Args) (Result, error) { return setEnabled(ctx, false) },
 		},
-	), registerEmberTasks(r, d))
+	), registerEmberTasks(r, d), registerEmberMemory(r, d.Ember))
 }
 
 // emberErr maps an Ember store error: a bad argument is arg's (or the command's)
@@ -318,6 +324,16 @@ func (noEmber) AddTask(context.Context, ember.NewTask) (ember.Task, error) {
 }
 func (noEmber) UpdateTask(context.Context, string, ember.TaskUpdate) (ember.Task, error) {
 	return ember.Task{}, errNoEmber
+}
+func (noEmber) MemoryEntries() ([]ember.MemoryEntry, error) { return nil, errNoEmber }
+func (noEmber) AddMemory(ember.MemoryEntry) (ember.MemoryEntry, error) {
+	return ember.MemoryEntry{}, errNoEmber
+}
+func (noEmber) EditMemory(ember.MemoryEntry) (ember.MemoryEntry, error) {
+	return ember.MemoryEntry{}, errNoEmber
+}
+func (noEmber) ForgetMemory(string) (ember.MemoryEntry, error) {
+	return ember.MemoryEntry{}, errNoEmber
 }
 func (noEmber) Remember(string) (string, error)              { return "", errNoEmber }
 func (noEmber) Reseed(context.Context) (ember.Status, error) { return ember.Status{}, errNoEmber }

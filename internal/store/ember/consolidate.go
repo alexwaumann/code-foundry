@@ -199,6 +199,8 @@ func ValidMemory(out string) (string, error) {
 		return "", errors.New("the consolidation answered nothing")
 	case !strings.HasPrefix(out, "# "):
 		return "", fmt.Errorf("the consolidation's answer does not start with a \"# \" heading: %q", truncate(out, 80, "…"))
+	case strings.Contains(out, entryMarker):
+		return "", errors.New("the consolidation's answer contains private entry metadata")
 	case len(out) > maxMemory:
 		return "", fmt.Errorf("the consolidation's answer has %d bytes (at most %d)", len(out), maxMemory)
 	}
@@ -227,8 +229,13 @@ func (s *Store) consolidate(ctx context.Context, id string) error {
 		return nil
 	}
 	s.memMu.Lock()
-	before := s.readFile(memoryFile)
+	doc, err := s.readMemoryLocked()
+	corrections := s.memoryCorrections
 	s.memMu.Unlock()
+	if err != nil {
+		return err
+	}
+	before, _, _ := doc.split()
 	input := ConsolidationInput(before, changes, msgs, since, s.opts.Location)
 	stamp := s.opts.Now().UTC().Format("20060102T150405Z")
 	s.keepConsolidation(stamp+"-input.md", input)
@@ -257,8 +264,20 @@ func (s *Store) consolidate(ctx context.Context, id string) error {
 	}
 	s.memMu.Lock()
 	defer s.memMu.Unlock()
-	// Notes remembered while the call ran are kept.
-	mem = keepNewNotes(mem, before, s.readFile(memoryFile))
+	// An answer based on a corrected or forgotten fact could reintroduce it
+	// anywhere in the summary. Discard it and leave the last good cutoff intact.
+	if corrections != s.memoryCorrections {
+		return errors.New("memory was edited during consolidation, keeping the edited file")
+	}
+	latest, err := s.readMemoryLocked()
+	if err != nil {
+		return err
+	}
+	current, saved, _ := latest.split()
+	mem = keepNewNotes(mem, before, current)
+	if len(saved) != 0 {
+		mem = AddNote(mem, strings.Join(saved, "\n"))
+	}
 	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(mem)); err != nil {
 		return err
 	}

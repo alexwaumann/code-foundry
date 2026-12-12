@@ -80,7 +80,16 @@ func Prefix(memory, board, projects, recent string) string {
 	part := func(name, body string) {
 		fmt.Fprintf(&b, "\n=== %s ===\n%s\n", name, strings.TrimSpace(body))
 	}
+	// Explicit facts have their own allowance so even a full summary cannot
+	// crowd them out. RecentBudget counts both blocks.
+	var saved string
+	if doc, err := parseMemory(memory); err == nil {
+		memory, _, saved = doc.split()
+	}
 	part("MEMORY.md", truncate(memory, maxMemory, "\n[MEMORY.md cut here]"))
+	if saved != "" {
+		part("Private saved facts (take precedence over the summary)", truncate(saved, maxSaved, "\n[see code-foundry ember memory list]"))
+	}
 	part("BOARD.md", truncate(board, maxBoard, "\n[BOARD.md cut here: `code-foundry ember board` prints it whole]"))
 	part("PROJECTS.md", truncate(projects, maxProjects, "\n[PROJECTS.md cut here: `code-foundry project list` prints every project]"))
 	part("RECENT.md", recent)

@@ -554,6 +554,73 @@
       "noPalette": true
     },
     {
+      "name": "ember.memory.edit",
+      "title": "Ember: Edit Private Memory",
+      "description": "Replace one private fact, keeping its source and date. Omit project to clear it.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The exact id from ember memory list",
+          "positional": true
+        },
+        {
+          "name": "text",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "One private fact (up to 4000 bytes)",
+          "positional": true
+        },
+        {
+          "name": "kind",
+          "type": "ARG_TYPE_ENUM",
+          "required": true,
+          "description": "personal, project, working or historical",
+          "enumValues": [
+            "personal",
+            "project",
+            "working",
+            "historical"
+          ]
+        },
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Optional project name (up to 250 bytes)"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "ember.memory.forget",
+      "title": "Ember: Forget Private Memory",
+      "description": "Remove one fact from Ember's memory. Conversation history stays.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The exact id from ember memory list",
+          "positional": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "ember.memory.list",
+      "title": "Ember: List Private Memory",
+      "description": "Show Ember's private facts and their sources, including bullet points in MEMORY.md.",
+      "category": "Ember",
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "ember.task.list",
       "title": "Ember: List Tasks",
       "description": "List Ember's open tasks (todo, doing, blocked), one line each with its worker's progress; --all adds done and cancelled ones.",
@@ -578,7 +645,7 @@
     {
       "name": "ember.remember",
       "title": "Ember: Remember",
-      "description": "Keep a fact in Ember's memory now: a dated line under MEMORY.md's Notes, kept across epochs (a convention, a decision, a person). The rest of the memory is rewritten at each new epoch. A preference about how threads behave in the app goes to memory.add, which every thread gets.",
+      "description": "Append a dated note to Ember's private MEMORY.md. Use ember.memory.add for a fact with a kind and source.",
       "category": "Ember",
       "args": [
         {
@@ -589,7 +656,47 @@
           "positional": true
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "ember.memory.add",
+      "title": "Ember: Remember Privately",
+      "description": "Save a fact for Ember alone. Each fresh session starts with these facts.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "text",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "One private fact (up to 4000 bytes)",
+          "positional": true
+        },
+        {
+          "name": "kind",
+          "type": "ARG_TYPE_ENUM",
+          "required": true,
+          "description": "personal, project, working or historical",
+          "enumValues": [
+            "personal",
+            "project",
+            "working",
+            "historical"
+          ]
+        },
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Optional project name (up to 250 bytes)"
+        },
+        {
+          "name": "source",
+          "type": "ARG_TYPE_STRING",
+          "description": "Where this came from, e.g. a short quote (up to 1000 bytes)"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
     },
     {
       "name": "ember.task.show",

@@ -37,11 +37,15 @@ func (s *Store) Remember(fact string) (string, error) {
 	line := "- " + s.opts.Now().In(s.opts.Location).Format("2006-01-02") + ": " + fact
 	s.memMu.Lock()
 	defer s.memMu.Unlock()
-	mem := AddNote(s.readFile(memoryFile), line)
+	doc, err := s.readMemoryLocked()
+	if err != nil {
+		return "", err
+	}
+	mem := AddNote(doc.raw, line)
 	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(mem)); err != nil {
 		return "", err
 	}
-	s.log.Info("ember: remembered", "line", line)
+	s.log.Info("ember: remembered a note")
 	return line, nil
 }
 

@@ -56,6 +56,7 @@ func openEmber(ctx context.Context, log *slog.Logger, p paths.Paths, db *sql.DB,
 	if err != nil {
 		return nil, err
 	}
+	threads.SetResidentSeedRefresh(ember.Name, e.RefreshSeed)
 	st.OnChange(func(*settings.Snapshot) { e.ConfigChanged() })
 	return e, nil
 }

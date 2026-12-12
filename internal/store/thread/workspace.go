@@ -31,7 +31,7 @@ import (
 // files are cut there (logged).
 const MaxWorkspaceInstructions = 32 << 10
 
-// ThreadPrompt is the paragraph every thread's system prompt gets. It points at the
+// ThreadPrompt is the shared part of a thread's system prompt. It points at the
 // skills the daemon ships to every thread (Options.SkillsDir, internal/skills), the
 // entry skill first, which says what the app can do and routes to the others: driving
 // other threads, answering questions about the app, building plugins
@@ -45,12 +45,14 @@ const MaxWorkspaceInstructions = 32 << 10
 // docs/notes/model-paths.md), and where thread new puts a thread, stated without a
 // recommendation: the model's call (docs/notes/thread-new-base-origin.md), and that a
 // secret goes through the user's File tab: a real run with the skill alone never loaded it
-// (docs/notes/file-edit-3-agent.md). Its last
-// sentence holds the orchestration rule (docs/notes/orch-skill-v2.md). Static: it
-// never varies per spawn. Every request of every thread carries it: keep it short.
-const ThreadPrompt = "This thread runs inside code-foundry. Its skill code-foundry says what the app can do and which of its other skills to read (code-foundry-help, code-foundry-orchestrate to delegate work to other threads, code-foundry-plugin to build plugins). " +
-	"A rule or skill for a workspace's projects: the folder code-foundry thread checkouts prints (CLAUDE.md, .claude/skills), not a repo; what you learn about the user, a project or its code goes in your memory files; asked what you remember, give them and memory show; " +
-	"cost: code-foundry usage.show; " +
+// (docs/notes/file-edit-3-agent.md). Its last sentence holds the orchestration rule
+// (docs/notes/orch-skill-v2.md). A resident supplies its own memory advice.
+const ThreadPrompt = threadIntro + threadMemoryAdvice + threadCommands
+
+const threadIntro = "This thread runs inside code-foundry. Its skill code-foundry says what the app can do and which of its other skills to read (code-foundry-help, code-foundry-orchestrate to delegate work to other threads, code-foundry-plugin to build plugins). " +
+	"A rule or skill for a workspace's projects: the folder code-foundry thread checkouts prints (CLAUDE.md, .claude/skills), not a repo; "
+
+const threadCommands = "cost: code-foundry usage.show; " +
 	"show: code-foundry view.open.file, diff or pr (a tab beside you; --focus only if asked); " +
 	"secrets: view.open.file --edit --note, not chat; " +
 	"a path in your reply is a clickable chip: write it in full, absolute or relative to your primary working directory (not a folder you cd into), with :line for a line; a page, mockup, chart or form to fill in is an .html file in $CODE_FOUNDRY_PAGES, not the repo unless asked (skill code-foundry-pages first), shown with view.inline <file>, not markdown; " +
@@ -60,6 +62,8 @@ const ThreadPrompt = "This thread runs inside code-foundry. Its skill code-found
 	"page verbs (view.*) move every window: prefer view.open; " +
 	"say what you'll do, not command or skill names. " +
 	"Work split up, run in parallel or landed on several branches goes through code-foundry-orchestrate, never hand-made worktrees or branches, nor the Agent tool (read-only research)."
+
+const threadMemoryAdvice = "what you learn about the user, a project or its code goes in your memory files; asked what you remember, give them and memory show; "
 
 // CreatedThreadPrompt is what a thread another thread created gets after ThreadPrompt: what
 // happens to its last message (turnreport.go). Here, not in its creator's brief, so it
@@ -94,14 +98,13 @@ const ReplyPrompt = "The user sees only the last message of each turn; everythin
 	"Put everything they need in that last message: results, decisions, caveats, and the answer to anything they asked or sent mid-turn, " +
 	"restated even if you already said it earlier in the turn."
 
-// ownAppend is the part of s's system prompt that is its own: ReplyPrompt unless s is a
-// resident, CreatedThreadPrompt for a created thread and UserThreadPrompt for any other,
-// then Thread.SystemPromptAppend.
+// ownAppend is the thread's reply and memory rules, then its own append.
+// Residents supply their own rules for both.
 func ownAppend(s Thread) string {
-	var parts []string
-	if s.Kind != KindResident {
-		parts = append(parts, ReplyPrompt)
+	if s.Kind == KindResident {
+		return s.SystemPromptAppend
 	}
+	parts := []string{ReplyPrompt}
 	if s.CreatedBy != "" {
 		parts = append(parts, CreatedThreadPrompt)
 	} else {
@@ -115,16 +118,20 @@ func ownAppend(s Thread) string {
 
 // systemPrompt is --append-system-prompt: ThreadPrompt, then a referenced workspace's
 // instructions (workspaceBlock) when there are any, then the app memory's entries
-// (memoryPrompt) when there are any, then the thread's own append.
-func systemPrompt(workspaceInstructions string, memory []string, threadAppend string) string {
-	p := ThreadPrompt
+// when there are any, then the thread's own append.
+func systemPrompt(s Thread, workspaceInstructions string, memory []string) string {
+	p, heading := ThreadPrompt, MemoryHeading
+	if s.Kind == KindResident {
+		p = threadIntro + threadCommands
+		heading = "Shared preferences the user set for all threads:"
+	}
 	if workspaceInstructions != "" {
 		p += "\n\n" + workspaceInstructions
 	}
-	if mp := memoryPrompt(memory); mp != "" {
+	if mp := memoryList(heading, memory); mp != "" {
 		p += "\n\n" + mp
 	}
-	if threadAppend != "" {
+	if threadAppend := ownAppend(s); threadAppend != "" {
 		// The thread's own (Thread.SystemPromptAppend: a reseed's or a resident's).
 		p += "\n\n" + threadAppend
 	}

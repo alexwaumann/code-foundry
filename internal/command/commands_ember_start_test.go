@@ -20,9 +20,10 @@ import (
 // fakeEmber is an EmberBackend over a slice of tasks: ids t-00000001, t-00000002, …
 // unless the caller gives one.
 type fakeEmber struct {
-	mu       sync.Mutex
-	threadID string
-	tasks    []ember.Task
+	command.EmberBackend // memory commands are unused by task start
+	mu                   sync.Mutex
+	threadID             string
+	tasks                []ember.Task
 	// afterCheck runs after CheckTask, before the worker starts (the caller going away
 	// meanwhile).
 	afterCheck func()

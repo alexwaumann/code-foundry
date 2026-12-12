@@ -316,6 +316,46 @@
       "page": "state",
       "noKeybinding": true
     },
+    "ember.memory.add": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "kind": {
+          "required": true
+        },
+        "text": {
+          "required": true
+        }
+      }
+    },
+    "ember.memory.edit": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        },
+        "kind": {
+          "required": true
+        },
+        "text": {
+          "required": true
+        }
+      }
+    },
+    "ember.memory.forget": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        }
+      }
+    },
+    "ember.memory.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
     "ember.remember": {
       "page": "drives",
       "noKeybinding": true,

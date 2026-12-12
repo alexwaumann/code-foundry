@@ -5,14 +5,14 @@
  * JSON views. ember.task.start starts its worker through thread.new, as the daemon's does.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { EmberTaskState } from "../../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { type CommandEntry, verb } from "../command";
 import { type BoardTask, type BoardThread, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate } from "../ember";
 import { CommandError, wrapError } from "../errors";
 import { goJSON } from "../goJson";
-import { confirmedIn, goQuote } from "../invoke";
+import { callerIsUser, callerThread, confirmedIn, goQuote } from "../invoke";
 import { table } from "../tabwriter";
 import type { World } from "../world";
 import type { AreaCommands } from "./area";
@@ -324,6 +324,17 @@ interface StatusView {
 export const commands: AreaCommands = (world) => {
   world.ids.listers.emberTask ??= () => world.ember.taskIds();
   const ember = world.ember;
+  const memoryAccess = (ctx: UiContext | undefined) => {
+    if (callerIsUser(ctx)) return "Added by you";
+    const caller = callerThread(ctx);
+    if (ctx?.origin === CallOrigin.CLI && caller && caller === ember.status().threadId) return "Saved by Ember";
+    throw new ConnectError("only you and Ember can access Ember's private memory", Code.PermissionDenied);
+  };
+  const saveMemory = (ctx: UiContext | undefined, args: Record<string, string>) => {
+    const source = memoryAccess(ctx);
+    const entry = call(() => ember.saveMemory(args, source));
+    return Promise.resolve({ message: `${args.id ? "Updated" : "Added"} Ember memory ${entry.id}`, resultJson: goJSON(entry) });
+  };
   /** EmberStatusView: ember.status's JSON, in the daemon's field order. */
   const statusView = (): StatusView => {
     const s = ember.status();
@@ -398,8 +409,26 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message: renderBoard(all, ember.timerList(), now).trimEnd(), resultJson: goJSON(all.map((t) => taskView(t, all, now))) });
       },
     }),
+    verb("ember.memory.list", {
+      run: (c) => {
+        memoryAccess(c);
+        const entries = ember.memory;
+        const lines = entries.map((e) => `${e.id} [${[e.kind, e.project, e.date, e.source].filter(Boolean).join(" · ")}] ${e.text}`);
+        return Promise.resolve({ message: lines.join("\n") || "No private memories yet.", resultJson: goJSON({ entries }) });
+      },
+    }),
+    verb("ember.memory.add", { run: saveMemory }),
+    verb("ember.memory.edit", { run: saveMemory }),
+    verb("ember.memory.forget", {
+      run: (c, a) => {
+        memoryAccess(c);
+        const entry = call(() => ember.forgetMemory(a.id ?? ""));
+        return Promise.resolve({ message: `Forgot Ember memory ${entry.id}`, resultJson: goJSON(entry) });
+      },
+    }),
     verb("ember.remember", {
-      run: (_c, a) => {
+      run: (c, a) => {
+        memoryAccess(c);
         const line = call(() => ember.remember(a.fact ?? ""));
         return Promise.resolve({ message: `remembered: ${line}`, resultJson: goJSON({ line }) });
       },
