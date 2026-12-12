@@ -285,7 +285,7 @@ func TestFrontendViewAndStream(t *testing.T) {
 	const key, entry = "demo/main/thread:s-1", "ui/index.html"
 	view := &plugin.SurfaceView{Instance: key, Version: 2, PreferencesID: "binding", Frontend: &plugin.FrontendPage{
 		Entry: entry, Files: map[string]pack.Asset{entry: {MIME: "text/html", Data: []byte("hello")}},
-		Events: []string{"threads"}, Context: []byte(`{"threadId":"s-1"}`),
+		Events: []string{"threads"}, Reads: []string{"thread.get"}, Commands: []string{"thread.rename"}, Context: []byte(`{"threadId":"s-1"}`),
 	}}
 	if v := surfaceViewToProto(view); v.Frontend != nil || v.PreferencesId != "" {
 		t.Fatal("attached page assets or binding to GetSurface")
@@ -295,6 +295,9 @@ func TestFrontendViewAndStream(t *testing.T) {
 		t.Fatal("missing streamed page binding")
 	}
 	pg := streamed.GetFrontend()
+	if strings.Join(pg.GetReads(), ",") != "thread.get" || strings.Join(pg.GetCommands(), ",") != "thread.rename" {
+		t.Fatalf("missing frontend grants: %v", pg)
+	}
 	if pg.GetEntry() != entry || string(pg.GetFiles()[entry].GetData()) != "hello" || pg.GetContextJson() != string(view.Frontend.Context) {
 		t.Fatalf("page: %v", pg)
 	}
@@ -363,6 +366,29 @@ func TestPagePreferences(t *testing.T) {
 	}
 	req.PreferencesId = "stale"
 	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatal(err)
+	}
+}
+
+func TestCallFrontend(t *testing.T) {
+	_, surfaces, c := newSurfaceServer(t)
+	const key = "demo/main/global"
+	surfaces.Call = func(_ context.Context, r plugin.FrontendCall) (plugin.FrontendResult, error) {
+		if r.Instance != key || r.Binding != "bound" || r.Version != 5 || r.Command != "thread.list" || !r.ReadOnly || r.ArgsJSON != `{"limit":1}` {
+			return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
+		}
+		var out plugin.FrontendResult
+		out.JSON = []byte(`{"threads":[]}`)
+		out.Message = "none"
+		return out, nil
+	}
+	req := &v1.CallFrontendRequest{Instance: key, Binding: "bound", Version: 5, Command: "thread.list", ArgsJson: `{"limit":1}`, ReadOnly: true}
+	got, err := c.CallFrontend(t.Context(), connect.NewRequest(req))
+	if err != nil || got.Msg.DataJson != `{"threads":[]}` || got.Msg.Message != "none" || got.Msg.Asked {
+		t.Fatal(got, err)
+	}
+	req.ReadOnly = false
+	if _, err := c.CallFrontend(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatal(err)
 	}
 }

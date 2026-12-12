@@ -33,7 +33,7 @@
     // A page may also use postMessage for its own non-JSON data.
     let json;
     try { json = JSON.stringify(event.data); } catch { return; }
-    const input = event.data?.type === "cf:view:act" || event.data?.type === "cf:chord";
+    const input = event.data?.type === "cf:view:act" || event.data?.type === "cf:view:invoke" || event.data?.type === "cf:chord";
     if (json && json.length <= maxMessage) send("message", { origin: event.origin, json, input });
   });
   window.deliver = packet => {

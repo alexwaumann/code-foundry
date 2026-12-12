@@ -23,10 +23,17 @@ describe("the plugin SDK and injected client", () => {
     expect(first.result.current.page).toBeNull();
     expect(first.result.current.rows).toBeNull();
     expect(counts("watch")).toBe(0);
-    deliver("snapshot", { instance: "demo/board/global", model: {}, version: 1, actions: [], theme: {}, events: ["threads"], state: { color: "blue" }, draft: { count: 9 } });
+    deliver("snapshot", { instance: "demo/board/global", model: {}, version: 1, actions: [], reads: ["thread.list"], commands: [], theme: {}, events: ["threads"], state: { color: "blue" }, draft: { count: 9 } });
     expect(first.result.current.page?.model.threadId).toBeUndefined();
     expect(counts("watch")).toBe(1);
     expect(await view.open("terminal")).toBe(false);
+    expect((await view.invoke("thread.pin", { pinned: false })).ok).toBe(false);
+    expect(counts("invoke")).toBe(0);
+    const rows = view.read("thread.list", { status: "idle", limit: 3 });
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:read", id: 1, version: 1, command: "thread.list", args: { status: "idle", limit: 3 } });
+    const result = { ok: true, asked: false, exitCode: 0, message: "", data: { threads: [{ id: "thread" }] } };
+    deliver("response", { id: 1, result });
+    expect(await rows).toEqual(result);
     act(() => {
       first.result.current.count[1](v => v + 1);
       first.result.current.count[1](v => v + 1);

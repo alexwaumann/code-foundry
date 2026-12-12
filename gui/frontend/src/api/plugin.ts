@@ -551,7 +551,7 @@ export type ViewNode = { key: string } & Partial<NodeData>;
 export interface PluginPage {
   preferencesId?: string;
   // Only the daemon can attach a package to a streamed view.
-  bundle?: { entry: string; assets: Record<string, { mime: string; data: string }>; events: string[] };
+  bundle?: { entry: string; assets: Record<string, { mime: string; data: string }>; events: string[]; reads?: string[]; commands?: string[] };
   key: string;
   title: string;
   html: string;
@@ -993,8 +993,16 @@ function packagedPage(p: FrontendPage): PluginPage | undefined {
   return {
     key: p.entry, title: "Page", html: new TextDecoder().decode(html.data),
     model: JSON.parse(p.contextJson) as unknown, actions: p.actions,
-    bundle: { entry: p.entry, assets, events: p.events },
+    bundle: { entry: p.entry, assets, events: p.events, reads: p.reads, commands: p.commands },
   };
+}
+
+export async function callFrontend(req: {
+  instance: string; binding: string; version: number; command: string; argsJson: string; readOnly: boolean;
+}, signal: AbortSignal) {
+  const c = await daemon.client(PluginService);
+  const { message, dataJson, exitCode, asked } = await c.callFrontend({ ...req, version: BigInt(req.version) }, { signal, timeoutMs: 15000 });
+  return { ok: true, message, data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode, asked };
 }
 
 export async function pagePreferences(instance: string, preferencesId: string, stateJson?: string, signal?: AbortSignal): Promise<string> {

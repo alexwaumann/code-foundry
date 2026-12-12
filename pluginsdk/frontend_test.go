@@ -13,6 +13,10 @@ func TestFrontendManifest(t *testing.T) {
 		{"mixed", func(m *Manifest) { m.Surfaces = append(m.Surfaces, SurfaceSpec{ID: "more", Title: "More"}) }, false},
 		{"commands", func(m *Manifest) { m.Commands = []CommandSpec{{Name: "go", Title: "Go"}} }, false},
 		{"host access", func(m *Manifest) { m.Permissions.API = true }, false},
+		{"exact host grants", func(m *Manifest) {
+			m.Permissions.Commands = []string{"project.list", "workspace.list", "thread.list", "pr.checks", "thread.get", "thread.pin", "thread.rename", "thread.archive"}
+		}, true},
+		{"management", func(m *Manifest) { m.Permissions.Commands = []string{"plugin.enable"} }, false},
 		{"wildcard", func(m *Manifest) { m.Permissions.Commands = []string{"terminal.*"} }, false},
 		{"other command", func(m *Manifest) { m.Permissions.Commands = []string{"thread.send"} }, false},
 		{"settings", func(m *Manifest) { m.Surfaces[0].Placement = []string{"settings"} }, false},

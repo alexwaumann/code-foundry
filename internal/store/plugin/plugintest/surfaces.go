@@ -21,6 +21,7 @@ type Surfaces struct {
 	Unknown map[string]bool
 	// Frontend supplies a test page's live event stream.
 	Frontend    func(context.Context, string, uint64, string) (<-chan plugin.FeedEvent, error)
+	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	Preferences func(string, string, *string) (string, error)
 	// Elements is what SurfaceElements returns.
 	Elements []plugin.SurfaceElement
@@ -162,4 +163,12 @@ func (s *Surfaces) PagePreferences(instance, id string, state *string) (string, 
 		return "", plugin.ErrFailedPrecondition
 	}
 	return s.Preferences(instance, id, state)
+}
+
+// CallFrontend implements plugin.Surfaces.
+func (s *Surfaces) CallFrontend(ctx context.Context, req plugin.FrontendCall) (plugin.FrontendResult, error) {
+	if s.Call == nil {
+		return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
+	}
+	return s.Call(ctx, req)
 }

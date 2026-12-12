@@ -48,6 +48,7 @@ const (
 // commands go in with ReplacePrefix, and host/invoke runs commands with Invoke.
 // *command.Registry implements it.
 type CommandHost interface {
+	Get(name string) (command.Command, bool)
 	ReplacePrefix(prefix string, cmds []command.Command) error
 	Invoke(ctx context.Context, uctx command.Context, name string, raw map[string]string, opts ...command.InvokeOption) (command.Result, error)
 }

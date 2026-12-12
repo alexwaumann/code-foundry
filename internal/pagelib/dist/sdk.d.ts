@@ -14,7 +14,7 @@ declare module "@cf/internal/components/ui/badge" {
    * status pills are, so a page's status needs no colours of its own (docs/notes/pages-tab-polish.md).
    */
   const badgeVariants: (props?: ({
-      variant?: "default" | "secondary" | "destructive" | "outline" | "success" | "warning" | "error" | null | undefined;
+      variant?: "default" | "error" | "secondary" | "destructive" | "outline" | "success" | "warning" | null | undefined;
   } & import("class-variance-authority/types").ClassProp) | undefined) => string;
   function Badge({ className, variant, asChild, ...props }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & {
       asChild?: boolean;
@@ -570,6 +570,8 @@ declare module "@cf/view" {
       model: Model;
       state: unknown;
       draft: unknown;
+      reads: readonly (keyof PageReads)[];
+      commands: readonly (keyof PageCommands)[];
       actions: readonly string[];
       events: readonly Source[];
   }
@@ -578,7 +580,82 @@ declare module "@cf/view" {
       snapshot: boolean;
       event: T;
   }
+  export interface ThreadFilter {
+      archived?: boolean;
+      status?: "busy" | "idle" | "attention" | "error";
+      state?: "starting" | "connected" | "closing" | "disconnected";
+      project?: string;
+      workspace?: string;
+      label?: string;
+      limit?: number;
+  }
+  export interface PullRequestChecks {
+      repo: string;
+      number: number;
+      url?: string;
+      headSha?: string;
+      lastError?: string;
+      checks: {
+          name: string;
+          status: string;
+          conclusion?: string;
+          provider: string;
+          url?: string;
+      }[] | null;
+  }
+  /** Each entry pairs the accepted arguments with the command's JSON result. */
+  export interface PageReads {
+      "thread.list": [[filter?: ThreadFilter], {
+          threads?: ThreadSummary[];
+      }];
+      "thread.get": [[], ThreadSummary];
+      "project.list": [[], {
+          projects?: {
+              id: string;
+              name: string;
+              path: string;
+              githubSlug?: string;
+          }[];
+      }];
+      "workspace.list": [[], {
+          workspaces?: {
+              id: string;
+              name: string;
+              members?: string[];
+              rootPath?: string;
+          }[];
+      }];
+      "pr.checks": [[target?: {
+          "repo-slug": string;
+          number: number;
+      }], PullRequestChecks];
+  }
+  export interface PageCommands {
+      "thread.pin": [[args: {
+          pinned: boolean;
+      }], null];
+      "thread.rename": [[args: {
+          name: string;
+      }], null];
+      "thread.archive": [[], null];
+  }
+  export type HostResult<T> = {
+      ok: false;
+      error: string;
+  } | {
+      ok: true;
+      asked: true;
+      message: string;
+  } | {
+      ok: true;
+      asked: false;
+      exitCode: number;
+      message: string;
+      data: T;
+  };
   export interface ViewClient {
+      read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
+      invoke<K extends keyof PageCommands>(command: K, ...args: PageCommands[K][0]): Promise<HostResult<PageCommands[K][1]>>;
       getSnapshot: <Model = ViewContext>() => Snapshot<Model> | null;
       subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
       on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): () => void;
@@ -608,6 +685,7 @@ declare module "@cf/view" {
       createdAt?: string;
       lastActivityAt?: string;
       archivedAt?: string;
+      pinned?: boolean;
   }
   export interface ThreadListEvent {
       threadList: {

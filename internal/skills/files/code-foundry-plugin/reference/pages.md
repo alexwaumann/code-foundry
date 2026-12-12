@@ -63,8 +63,70 @@ The model holds the surface context. On a thread surface, `thread.open` enables
 `cfView.open("thread")` and `terminal.new` enables `cfView.open("terminal")`.
 Call from a user gesture and check the returned boolean. The app supplies the
 thread and places the tabs. A terminal starts a normal shell. **Details** shows
-package information, event access and available actions even if the page fails.
+package information, event access, reads and available actions even if the page fails.
 For background work or custom commands use an executable.
+
+## Reading and changing application data
+
+A packaged page can request **exact** names under `permissions.commands`.
+There are no command globs for frontend-only plugins. The host lists the
+grants that apply to this view in **Details** and in each snapshot's
+`reads` and `commands`. Thread-specific operations only appear in a thread
+view. A global view can read lists without a selected thread.
+
+For example, grant `["thread.list", "thread.get", "thread.pin"]` and import
+`view` from `@cf/view` or use `window.cfView`. Wait for the first snapshot.
+
+```js
+async function recent() {
+  const result = await view.read("thread.list", { status: "idle", limit: 20 })
+  if (!result.ok) throw new Error(result.error)
+  return result.data.threads ?? []
+}
+
+view.subscribe(({ commands }) => {
+  pinButton.hidden = !commands.includes("thread.pin")
+})
+pinButton.onclick = async () => {
+  const result = await view.invoke("thread.pin", { pinned: true })
+  statusLine.textContent = result.ok ? result.message : result.error
+}
+```
+
+Call `view.read(name, args)` on mount or to refresh a snapshot. For continuous updates
+use a permitted event source. Each read is a single point in time.
+The JSON result uses the existing command's `--json` shape. The generated
+TypeScript declarations describe common fields. An empty proto list can
+omit the field entirely.
+
+| Read | Arguments |
+| --- | --- |
+| `thread.list` | Optional `archived` boolean, `status`, `state`, `project`, `workspace`, `label` and positive integer `limit`. Filters use the CLI values. |
+| `project.list`, `workspace.list` | None. These lists cover the whole application. |
+| `pr.checks` | `{ "repo-slug": "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. |
+| `thread.get` | None. Returns the linked thread. |
+
+Call `view.invoke(name, args)` directly from a click or key press. The app allows one
+action per gesture. The host supplies the linked thread. A page cannot set
+the target ID, confirm a prompt itself or pass extra CLI flags.
+
+| Command | Arguments |
+| --- | --- |
+| `thread.rename` | `{ name: "New title" }` |
+| `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. Pulse's local pin order is independent. |
+| `thread.archive` | None. Archives only the linked thread. |
+
+Both methods resolve to `{ ok: false, error }` on refusal or failure.
+On success check `asked` first. When true, the app has requested confirmation
+and the action is still pending. Follow events to learn the outcome.
+Otherwise inspect `message`, `exitCode` and `data`. Mutations return null
+for `data`. Read the updated record with a separate grant when needed.
+Avoid automatic retries after a timeout. A mutation may already have run.
+
+Allow up to eight pending calls per page and 32 calls per second across
+the plugin. Keep arguments within 8 KiB of UTF-8 JSON and responses within
+2 MiB. Pass JSON booleans and numbers directly. Use the result of
+`view.getSnapshot()` to check capabilities before calling a newer host API.
 
 ## Frontend SDK
 
@@ -203,7 +265,7 @@ effort and can be evicted. Closing a tab or restarting the app clears them.
 ## The page contract
 
 - `window.cfView.subscribe(listener)` returns an unsubscribe function. The listener
-  gets the latest `{ instance, version, model, actions, state, draft, events }` when available and on each new
+  gets the latest `{ instance, version, model, actions, state, draft, events, reads, commands }` when available and on each new
   version. Executables supply their own JSON model. Read `state` defensively.
   Either may be null. A change to the page key or document reloads the page.
 - `cfView.remember(value)` replaces `state` and saves it asynchronously.

@@ -128,7 +128,7 @@ describe("mapping", () => {
     const view = toSurfaceUpdateView(create(SurfaceUpdateSchema, { update: { case: "view", value: {
       instance: "pulse/activity/thread:s-1", version: 1n, viewJson: '{"nodes":[]}',
       frontend: {
-        entry: "ui/index.html", contextJson: '{"threadId":"s-1"}', events: ["threads"], actions: ["open-terminal"],
+        entry: "ui/index.html", reads: ["thread.get"], commands: ["thread.pin"], contextJson: '{"threadId":"s-1"}', events: ["threads"], actions: ["open-terminal"],
         files: {
           "ui/index.html": { mime: "text/html", data: new TextEncoder().encode("<p>→</p>") },
           "ui/icon.png": { mime: "image/png", data: Uint8Array.of(0, 255, 0) },
@@ -137,7 +137,7 @@ describe("mapping", () => {
     } } }));
     expect(view !== HEARTBEAT && view?.kind === "view" && view.view?.page).toEqual({
       key: "ui/index.html", title: "Page", html: "<p>→</p>", model: { threadId: "s-1" }, actions: ["open-terminal"],
-      bundle: { entry: "ui/index.html", events: ["threads"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
+      bundle: { entry: "ui/index.html", events: ["threads"], reads: ["thread.get"], commands: ["thread.pin"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
     });
   });
 

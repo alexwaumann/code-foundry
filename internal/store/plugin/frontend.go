@@ -29,6 +29,9 @@ func (a *actor) runFrontend(info spawnInfo) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errPermanent, err)
 	}
+	a.mu.Lock()
+	a.perms, a.logs = info.manifest.Permissions, info.logs
+	a.mu.Unlock()
 	pkg := &frontendPackage{pageSession: a.pageSession, manifest: info.manifest, files: files, stop: a.stopCh}
 	now := a.m.opts.Now()
 	a.m.update(a.name, a, func(e *entry) {
@@ -56,6 +59,7 @@ type FrontendPage struct {
 	Files           map[string]pack.Asset
 	Context         json.RawMessage
 	Events, Actions []string
+	Reads, Commands []string
 	owner           *frontendPackage
 	done            chan struct{}
 }
@@ -95,10 +99,28 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	}
 	spec := m.Surfaces[i]
 	contextJSON, _ := json.Marshal(in.pctx)
-	pg := &FrontendPage{owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: m.Permissions.Normalize().Events}
+	perms := m.Permissions.Normalize()
+	pg := &FrontendPage{owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: perms.Events}
 	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
 	if len(pg.Events) > 0 {
 		details = append(details, ui.NewPair("events", "Event access", ui.Plain(strings.Join(pg.Events, ", "))))
+	}
+	for _, name := range perms.Commands {
+		spec, ok := pluginsdk.PageCommand(name)
+		if !ok || (spec.Thread && in.pctx.ThreadID == "") {
+			continue
+		}
+		if spec.ReadOnly {
+			pg.Reads = append(pg.Reads, name)
+		} else {
+			pg.Commands = append(pg.Commands, name)
+		}
+	}
+	if len(pg.Reads) > 0 {
+		details = append(details, ui.NewPair("reads", "Reads", ui.Plain(strings.Join(pg.Reads, ", "))))
+	}
+	if len(pg.Commands) > 0 {
+		details = append(details, ui.NewPair("commands", "Commands", ui.Plain(strings.Join(pg.Commands, ", "))))
 	}
 	v := &ui.View{Header: &ui.Header{Title: spec.Title}, Nodes: []ui.Node{ui.NewPairs("details", details...)}}
 	var buttons []ui.Button
