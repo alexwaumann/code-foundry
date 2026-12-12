@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { tildify } from "@/lib/path";
 import { projectNameError, projectsDirFrom, type PublishOwnerView } from "@/lib/publish";
-import { finishAddProject, noticeAdded, selectAddedProject, setNewProjectStep, useAddProjectStore } from "@/stores/addProject";
-import { createProject, publishProject, type CreatedProject } from "@/stores/publish";
+import { finishNewProject, setNewProjectStep, useAddProjectStore } from "@/stores/addProject";
+import { createProject, publishProject } from "@/stores/publish";
 import { useSettingsStore } from "@/stores/settings";
 
 /**
@@ -18,8 +18,7 @@ import { useSettingsStore } from "@/stores/settings";
  * to GitHub step (owner and visibility), and Create. Create runs project.create, then
  * project.github.publish when asked. A refused publish keeps the project (it exists
  * locally) and the picker, with gh's error under it, so another owner or visibility can
- * be tried, or the project kept local. Cancelling the dialog instead deletes it again
- * (the dialog's store does that).
+ * be tried, or the project kept local.
  */
 export function NewTab({ active }: { active: boolean }) {
   const [name, setName] = useState("");
@@ -27,7 +26,7 @@ export function NewTab({ active }: { active: boolean }) {
   const [publish, setPublish] = useState(false);
   const publishId = useId();
   const [choice, setChoice] = useState<PublishChoice>({ owner: "", visibility: null });
-  // Kept by the dialog's store, which reads them when the dialog is cancelled.
+  const seq = useAddProjectStore((s) => s.seq);
   const created = useAddProjectStore((s) => s.created);
   const busy = useAddProjectStore((s) => s.busy);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -57,17 +56,10 @@ export function NewTab({ active }: { active: boolean }) {
   const destination = `${tildify(projectsDir)}/${name || "<name>"}`;
   const canPublish = !publish || (choice.owner !== "" && choice.visibility !== null);
 
-  const finish = (project: CreatedProject, description?: string) => {
-    noticeAdded({ title: `Created ${project.name}`, ...(description ? { description } : {}) });
-    finishAddProject();
-    selectAddedProject(project.id);
-  };
-
   const submit = async () => {
     setTouched(true);
     if (busy || (!created && nameError) || !canPublish) return;
     // Written for this opening only: one that follows starts its own (setNewProjectStep).
-    const seq = useAddProjectStore.getState().seq;
     let project = created;
     if (!project) {
       setNewProjectStep(seq, { busy: "create" });
@@ -82,14 +74,14 @@ export function NewTab({ active }: { active: boolean }) {
       }
     }
     if (!publish || !choice.visibility) {
-      finish(project);
+      finishNewProject(seq, project);
       return;
     }
     setNewProjectStep(seq, { busy: "publish" });
     setPublishError(null);
     try {
       await publishProject({ projectId: project.id, owner: choice.owner, name: project.name, visibility: choice.visibility });
-      finish(project, `Published to ${choice.owner}/${project.name}.`);
+      finishNewProject(seq, project, `Published to ${choice.owner}/${project.name}.`);
     } catch (err) {
       setPublishError(errorMessage(err));
       setNewProjectStep(seq, { busy: null });
@@ -129,19 +121,12 @@ export function NewTab({ active }: { active: boolean }) {
           data-testid="add-project-new-name"
         />
         <span className="truncate text-caption">
-          Creates <span className="font-mono text-cf-text" data-testid="add-project-new-dest">{destination}</span>
+          {created ? <span className="text-cf-success-text" data-testid="add-project-new-created">Created locally</span> : "Creates"}{" "}
+          <span className="font-mono text-cf-text" data-testid="add-project-new-dest">{created?.path ? tildify(created.path) : destination}</span>
         </span>
         {nameMessage && (
           <span className="text-caption whitespace-pre-wrap text-cf-error-text" role="alert" data-testid="add-project-new-error">
             {nameMessage}
-          </span>
-        )}
-        {created && (
-          <span className="text-caption" data-testid="add-project-new-created">
-            <span className="text-cf-success-text">Created {created.name}.</span>{" "}
-            <span className="text-cf-warning-text" data-testid="add-project-new-created-warning">
-              Closing this dialog without publishing deletes it.{publish && " Keep it local keeps it."}
-            </span>
           </span>
         )}
       </div>
@@ -172,11 +157,11 @@ export function NewTab({ active }: { active: boolean }) {
             variant="ghost"
             disabled={busy !== null}
             onClick={() => {
-              finish(created);
+              finishNewProject(seq, created);
             }}
             data-testid="add-project-keep-local"
           >
-            Keep it local
+            Keep local
           </Button>
         )}
         <Button type="submit" size="sm" disabled={busy !== null || (!created && name === "") || !canPublish} data-testid="add-project-create">

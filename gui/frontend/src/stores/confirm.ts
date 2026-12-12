@@ -17,6 +17,8 @@ export interface ConfirmRequest {
   confirmLabel: string;
   /** The way out, when "Cancel" does not say what it keeps. */
   cancelLabel?: string;
+  /** Explicit keyboard default for a choice over another dialog. */
+  initialFocus?: "confirm" | "cancel";
   /**
    * A third answer between the two (requestChoice), drawn destructive; the confirm button
    * then is the plain default, since Enter on it is the safe answer.

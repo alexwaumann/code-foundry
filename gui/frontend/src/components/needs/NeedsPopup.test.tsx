@@ -199,8 +199,30 @@ describe("the stepper over several open requests (docs/notes/needs-you-line-item
     act(() => { closeNeedsPopup(); });
     act(() => { openNeedsPopup("s-1", null, "req-3"); });
     expect(screen.getByLabelText("Other answer")).toHaveProperty("value", "staging");
+    expect(document.activeElement).toBe(screen.getByLabelText("Other answer"));
     fireEvent.click(screen.getByTestId("needs-popup-go"));
     expect(useNeedsStore.getState().destination).toEqual({ threadId: "s-1", requestId: "req-3" });
+  });
+
+  it("a denial stays editable across an arriving question and navigation in either direction", () => {
+    render(<NeedsPopup />);
+    set(1, 2);
+    act(() => { openNeedsPopup("s-1", null, "req-2", true); });
+    const reason = () => screen.getByTestId("thread-deny-reason");
+    fireEvent.change(reason(), { target: { value: "Use a different base" } });
+    set(1, 2, 3);
+    expect(document.activeElement).toBe(reason());
+    for (const [away, back] of [["prev", "next"], ["next", "prev"]] as const) {
+      fireEvent.click(screen.getByTestId(`needs-stepper-${away}`));
+      expect(screen.queryByTestId("thread-deny-reason")).toBeNull();
+      fireEvent.click(screen.getByTestId(`needs-stepper-${back}`));
+      expect(document.activeElement).toBe(reason());
+      expect(reason()).toHaveProperty("value", "Use a different base");
+    }
+    fireEvent.keyDown(reason(), { key: "Escape" });
+    fireEvent.click(screen.getByTestId("needs-stepper-prev"));
+    fireEvent.click(screen.getByTestId("needs-stepper-next"));
+    expect(screen.queryByTestId("thread-deny-reason")).toBeNull();
   });
 
   it("answering the current one moves to the next; after the last the popup closes", () => {

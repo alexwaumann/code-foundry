@@ -11,7 +11,7 @@ import { contextLine, nextNeedsThread } from "@/lib/needsAsk";
 import { getEmberAttentionId } from "./ember";
 import { openThread } from "./openThread";
 import { getNeedsIds } from "./shellList";
-import { useOpenRequests, useThreadStore } from "./thread";
+import { updateRequestDraft, useOpenRequests, useThreadStore } from "./thread";
 import { useUiStore } from "./ui";
 
 /** One ask's detail as a card read it from the daemon (ListItems pages): its request, whole, and the line before it. */
@@ -28,7 +28,6 @@ interface NeedsState {
   popup: string | null;
   /** The request the popup opened on (a Needs you line's); null for the oldest. The popup's stepper moves from there. */
   popupRequest: string | null;
-  popupDeny: boolean;
   /** An explicit Go to thread targets the same request, including an already mounted dock. */
   destination: { threadId: string; requestId: string } | null;
   /** The hover card anchor ("sidebar:<id>", "strip:<pane>") the popup dismissed until it is hovered again. */
@@ -41,7 +40,7 @@ interface NeedsState {
   keyCursor: boolean;
 }
 
-export const useNeedsStore = create<NeedsState>()(() => ({ popup: null, popupRequest: null, popupDeny: false, destination: null, dismissed: null, details: {}, misses: {}, keyCursor: false }));
+export const useNeedsStore = create<NeedsState>()(() => ({ popup: null, popupRequest: null, destination: null, dismissed: null, details: {}, misses: {}, keyCursor: false }));
 
 /** The sidebar list's cursor moved by key: the row under it shows its card, even one the popup shut. */
 export function needsKeyMove(): void {
@@ -59,7 +58,8 @@ export function needsKeyLeave(): void {
  * request; the hover card of `anchor` stays shut until that anchor is hovered again.
  */
 export function openNeedsPopup(threadId: string, anchor: string | null = null, requestId: string | null = null, deny = false): void {
-  useNeedsStore.setState({ popup: threadId, popupRequest: requestId, popupDeny: deny, dismissed: anchor });
+  if (deny && requestId) updateRequestDraft(threadId, requestId, { editing: true });
+  useNeedsStore.setState({ popup: threadId, popupRequest: requestId, dismissed: anchor });
 }
 
 export function closeNeedsPopup(): void {
@@ -144,7 +144,7 @@ function readDetail(threadId: string, p: ThreadPendingView): void {
 /** Forgets every read detail (tests). */
 export function resetNeeds(): void {
   reading.clear();
-  useNeedsStore.setState({ popup: null, popupRequest: null, popupDeny: false, destination: null, dismissed: null, details: {}, misses: {}, keyCursor: false });
+  useNeedsStore.setState({ popup: null, popupRequest: null, destination: null, dismissed: null, details: {}, misses: {}, keyCursor: false });
 }
 
 /**

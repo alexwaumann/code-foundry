@@ -244,6 +244,26 @@ test("the popup's stepper: the arrow keys reach it from the ask, and an answer b
   await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.respond").map((i) => i.args)).toEqual([{ id: MULTI, request: req(2), decision: "allow" }]);
 });
 
+test("holding a decision key across focus changes answers once, then a fresh press works", async ({ page }) => {
+  await seed(pane("p-1", [threadTab("s-1")]), "p-1");
+  await openShell(page);
+  await lines(page).first().click();
+  const popup = page.getByTestId("needs-popup");
+  const permission = popup.getByTestId("thread-permission");
+  await expect(permission).toBeFocused();
+  await page.keyboard.down("1");
+  await expect(permission).toHaveAttribute("data-request-id", req(2));
+  await expect(permission).toBeFocused();
+  await page.keyboard.down("1");
+  await page.keyboard.up("1");
+  await page.keyboard.press("3");
+  await expect(popup.getByTestId("thread-deny-reason")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("1");
+  await expect(popup.getByTestId("thread-question")).toBeFocused();
+  expect((await invocations()).filter((i) => i.name === "thread.respond").map((i) => i.args.request)).toEqual([req(1), req(2)]);
+});
+
 test("in a short pane a longer request scrolls without hiding or moving the dots", async ({ page }) => {
   await seed(pane("p-1", [threadTab(MULTI)]), "p-1");
   await openShell(page, 665);

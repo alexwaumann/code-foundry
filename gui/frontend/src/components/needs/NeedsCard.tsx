@@ -284,6 +284,9 @@ export function NeedsHoverCard({ threadId, requestId = null, anchor, keyboardOpe
   );
   const dismissed = useNeedsStore((s) => s.dismissed === anchor);
   const popupOpen = useNeedsStore((s) => s.popup !== null);
+  // Opening a line's popup can unmount its card before the row gets a pointer leave.
+  // Don't let that stale hover cover the draft after Go to thread.
+  if (popupOpen && hover) setHover(false);
   const open = enabled && (hover || keyboardOpen) && !onLine && !dismissed && !popupOpen;
   const nested = requestId !== null;
   return (

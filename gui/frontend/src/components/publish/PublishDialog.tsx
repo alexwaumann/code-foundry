@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { projectNameError, type PublishOwnerView } from "@/lib/publish";
-import { closePublishDialog, publishProject, usePublishDialogStore } from "@/stores/publish";
+import { beginPublish, closePublishDialog, finishPublish, publishProject, usePublishDialogStore } from "@/stores/publish";
 import { useProjectsStore } from "@/stores/projects";
 import { PublishPicker } from "./PublishPicker";
 import { usePublishOwners, type PublishChoice } from "./usePublishOwners";
@@ -17,12 +17,12 @@ import { usePublishOwners, type PublishChoice } from "./usePublishOwners";
  * default) and visibility, then project.github.publish. A refusal shows gh's error under the
  * picker and keeps everything as it was, so another choice can be tried.
  */
-function PublishBody({ projectId }: { projectId: string }) {
+function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
   const project = useProjectsStore((s) => s.byId[projectId]?.name ?? "");
   const [name, setName] = useState(project);
   const nameId = useId();
   const [choice, setChoice] = useState<PublishChoice>({ owner: "", visibility: null });
-  const [busy, setBusy] = useState(false);
+  const busy = usePublishDialogStore((s) => s.busy);
   const [error, setError] = useState<string | null>(null);
   const owners = usePublishOwners(
     true,
@@ -34,16 +34,14 @@ function PublishBody({ projectId }: { projectId: string }) {
   const ready = choice.owner !== "" && choice.visibility !== null && !nameError && !busy;
 
   const submit = async () => {
-    if (!ready || !choice.visibility) return;
-    setBusy(true);
+    if (!ready || !choice.visibility || !beginPublish(seq)) return;
     setError(null);
     try {
       const msg = await publishProject({ projectId, owner: choice.owner, name, visibility: choice.visibility });
+      if (!finishPublish(seq, true)) return;
       notify({ level: "success", title: `Published ${project}`, ...(msg ? { description: msg } : {}) });
-      closePublishDialog();
     } catch (err) {
-      setError(errorMessage(err));
-      setBusy(false);
+      if (finishPublish(seq, false)) setError(errorMessage(err));
     }
   };
 
@@ -118,7 +116,7 @@ export function PublishDialog() {
       <DialogContent className="max-w-lg p-4" data-testid="publish-dialog" data-project={projectId}>
         <DialogTitle>Publish {project} to GitHub</DialogTitle>
         <DialogDescription className="sr-only">Pick the owner and visibility of the new GitHub repository.</DialogDescription>
-        {open && <PublishBody key={seq} projectId={projectId} />}
+        {open && <PublishBody key={seq} projectId={projectId} seq={seq} />}
       </DialogContent>
     </Dialog>
   );

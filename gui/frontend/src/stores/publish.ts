@@ -9,20 +9,21 @@ import { useProjectsStore } from "./projects";
  * Creating a project (project.create, the Add Project dialog's New tab), publishing one to
  * GitHub (project.github.publish: the New tab's second step, and the publish dialog the
  * project page's Publish to GitHub button, the projects index row's link, the project
- * menus and the palette open) and deleting one the New
- * tab made and then cancelled (project.delete). Errors reject with the daemon's message,
+ * menus and the palette open) and explicitly deleting one the New tab made
+ * (project.delete). Errors reject with the daemon's message,
  * which for a refused publish is gh's own words; nothing is toasted here (the dialogs
  * show errors in place).
  */
 
 interface PublishDialogState {
   open: boolean;
+  busy: boolean;
   projectId: string;
   /** Incremented on every open, so the dialog's body starts fresh. */
   seq: number;
 }
 
-export const usePublishDialogStore = create<PublishDialogState>()(() => ({ open: false, projectId: "", seq: 0 }));
+export const usePublishDialogStore = create<PublishDialogState>()(() => ({ open: false, busy: false, projectId: "", seq: 0 }));
 
 /**
  * Opens the publish dialog for a project (project.github.publish's presenter). False when
@@ -32,13 +33,29 @@ export const usePublishDialogStore = create<PublishDialogState>()(() => ({ open:
 export function openPublishDialog(projectId: string): boolean {
   if (!projectId || !useProjectsStore.getState().byId[projectId]) return false;
   queueMicrotask(() => {
-    usePublishDialogStore.setState((s) => ({ open: true, projectId, seq: s.seq + 1 }));
+    usePublishDialogStore.setState((s) => ({ open: true, busy: false, projectId, seq: s.seq + 1 }));
   });
   return true;
 }
 
 export function closePublishDialog(): void {
-  usePublishDialogStore.setState({ open: false });
+  if (!usePublishDialogStore.getState().busy) usePublishDialogStore.setState({ open: false });
+}
+
+/** Cancel, Escape and outside clicks share the same lock, even before the next render. */
+export function beginPublish(seq: number): boolean {
+  const s = usePublishDialogStore.getState();
+  if (!s.open || s.seq !== seq || s.busy) return false;
+  usePublishDialogStore.setState({ busy: true });
+  return true;
+}
+
+/** Only the opening that started a publish may close, show an error or announce success. */
+export function finishPublish(seq: number, success: boolean): boolean {
+  const s = usePublishDialogStore.getState();
+  if (!s.open || s.seq !== seq) return false;
+  usePublishDialogStore.setState({ busy: false, open: !success });
+  return true;
 }
 
 export interface CreatedProject {
@@ -85,7 +102,7 @@ export async function publishProject(req: PublishRequest): Promise<string> {
 
 /**
  * project.delete for a project the New tab created: unregisters it and removes its folder.
- * Invoked as already confirmed: the user cancelled the dialog, which is the decision.
+ * Only after the user confirms deletion of the displayed folder.
  */
 export async function deleteProject(projectId: string): Promise<void> {
   const ctx = { ...getUiContext(), activeProjectId: projectId, activeWorktreePath: "", activeThreadId: "", activeTerminalId: "", activeWorkspaceId: "" };
