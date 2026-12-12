@@ -26,9 +26,10 @@ func TestFrontendManifest(t *testing.T) {
 		{"commands", func(m *Manifest) { m.Commands = []CommandSpec{{Name: "go", Title: "Go"}} }, false},
 		{"host access", func(m *Manifest) { m.Permissions.API = true }, false},
 		{"exact host grants", func(m *Manifest) {
-			m.Permissions.Commands = []string{"project.list", "workspace.list", "thread.list", "pr.checks", "thread.get", "thread.pin", "thread.rename", "thread.archive"}
+			m.Permissions.Commands = []string{"project.list", "workspace.list", "thread.list", "pr.checks", "pr.viewer", "pr.dashboard", "pr.detail", "pr.branch", "pr.reviewers", "thread.get", "thread.pin", "thread.rename", "thread.archive"}
 		}, true},
 		{"management", func(m *Manifest) { m.Permissions.Commands = []string{"plugin.enable"} }, false},
+		{"resource wildcard", func(m *Manifest) { m.Permissions.Commands = []string{"pr.*"} }, false},
 		{"wildcard", func(m *Manifest) { m.Permissions.Commands = []string{"terminal.*"} }, false},
 		{"other command", func(m *Manifest) { m.Permissions.Commands = []string{"thread.send"} }, false},
 		{"settings", func(m *Manifest) { m.Surfaces[0].Placement = []string{"settings"} }, false},

@@ -27,25 +27,33 @@ type FrontendResult struct {
 	Asked bool
 }
 
-// CallFrontend validates a live packaged page on every call. In particular,
-// restarting the daemon can reuse both the instance name and version.
-func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error) {
+type pageGrant struct {
+	in    *instance
+	page  *FrontendPage
+	actor *actor
+	uctx  pluginsdk.UiContext
+	spec  pluginsdk.PageCommandSpec
+}
+
+// authorizePage checks identity and the exact grant before any lookup in
+// shared caches. A restart can reuse an instance name and revision.
+func (m *Manager) authorizePage(req FrontendCall) (pageGrant, error) {
 	in := m.surf.lookup(req.Instance)
 	if in == nil {
-		return FrontendResult{}, staleVersionError{}
+		return pageGrant{}, staleVersionError{}
 	}
 	in.mu.Lock()
 	pg, uctx := in.frontend, in.pctx
 	live := pg != nil && len(in.watchers) > 0 && in.state.Phase == PhaseLive && in.version == req.Version && req.Binding != "" && req.Binding == in.page.id()
 	in.mu.Unlock()
 	if !live {
-		return FrontendResult{}, staleVersionError{}
+		return pageGrant{}, staleVersionError{}
 	}
 	m.mu.Lock()
 	e := m.entries[in.plugin]
 	if e == nil || e.state != StateRunning || e.actor == nil || e.actor.frontend != pg.owner {
 		m.mu.Unlock()
-		return FrontendResult{}, staleVersionError{}
+		return pageGrant{}, staleVersionError{}
 	}
 	a := e.actor
 	m.mu.Unlock()
@@ -55,11 +63,21 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	}
 	spec, ok := pluginsdk.PageCommand(req.Command)
 	if !ok || spec.ReadOnly != req.ReadOnly || !slices.Contains(allowed, req.Command) || (spec.Thread && uctx.ThreadID == "") {
-		return FrontendResult{}, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, req.Command)
+		return pageGrant{}, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, req.Command)
 	}
 	if !a.pageCalls.allow(m.opts.Now(), 32) {
-		return FrontendResult{}, fmt.Errorf("%w: too many plugin page commands", ErrFailedPrecondition)
+		return pageGrant{}, fmt.Errorf("%w: too many plugin page commands", ErrFailedPrecondition)
 	}
+	return pageGrant{in: in, page: pg, actor: a, uctx: uctx, spec: spec}, nil
+}
+
+// CallFrontend runs an explicitly granted operation on a mounted page.
+func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error) {
+	g, err := m.authorizePage(req)
+	if err != nil {
+		return FrontendResult{}, err
+	}
+	in, pg, a, uctx, spec := g.in, g.page, g.actor, g.uctx, g.spec
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	select {
@@ -78,6 +96,17 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		case <-ctx.Done():
 		}
 	}()
+	if spec.Resource {
+		q, err := resourceQuery(req, spec)
+		if err != nil {
+			return FrontendResult{}, err
+		}
+		result := m.readResource(ctx, q)
+		if result.Err != nil {
+			return FrontendResult{}, result.Err
+		}
+		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: result.Data}}, nil
+	}
 	if op := pluginsdk.CompanionOp(req.Command); op.Valid() {
 		return a.pageCompanion(ctx, in, req, op)
 	}

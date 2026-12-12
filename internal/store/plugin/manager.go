@@ -57,6 +57,7 @@ var _ CommandHost = (*command.Registry)(nil)
 
 // Options configures a Manager. DB, Dir, DataDir, LogDir and Commands are required.
 type Options struct {
+	Resources ResourceReader
 	// Dir holds the packages (paths.Plugins), DataDir the plugins' own state
 	// (paths.PluginData), LogDir their logs (paths.PluginLogs).
 	Dir, DataDir, LogDir string
@@ -193,8 +194,9 @@ func (o *Options) defaults() {
 
 // Manager is the Store: discovery, consent, and one actor per enabled plugin.
 type Manager struct {
-	opts Options
-	log  *slog.Logger
+	resources resourcePool
+	opts      Options
+	log       *slog.Logger
 
 	// opMu serializes the operations that start and stop actors (Enable, Disable,
 	// Restart, Dev, Reload, Close); they may wait for a plugin to stop.

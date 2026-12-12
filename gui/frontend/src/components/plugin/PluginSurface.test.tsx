@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
-import { callFrontend, getFrontendSnapshot, pagePreferences, watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { callFrontend, getFrontendSnapshot, pagePreferences, watchFrontendEvents, watchFrontendResource, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -19,7 +19,7 @@ import { PageCaptureContext, type PageCapture } from "./pageCapture";
 import { PluginSurface } from "./PluginSurface";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -425,7 +425,7 @@ describe("custom plugin pages", () => {
     vi.mocked(callFrontend).mockClear();
     const page = {
       key: "ui/index.html", title: "Page", html, preferencesId: "binding", actions: ["click"],
-      bundle: { entry: "ui/index.html", assets: {}, events: ["threads"], commands: ["thread.pin"] },
+      bundle: { entry: "ui/index.html", assets: {}, events: ["threads"], reads: ["pr.viewer"], commands: ["thread.pin"] },
     };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
     const doc = mount();
@@ -443,6 +443,12 @@ describe("custom plugin pages", () => {
     expect(pagePreferences).toHaveBeenCalledTimes(1);
     expect(callFrontend).not.toHaveBeenCalled();
     expect(lastPost()?.data).toMatchObject({ type: "cf:view:result", id: 2, ok: false });
+    const read = vi.mocked(callFrontend);
+    read.mockImplementationOnce(() => new Promise(() => {}));
+    receive(doc, { type: "cf:view:watchResource", version: 2, id: 3, command: "pr.viewer", args: {} });
+    expect(read.mock.calls[0]?.[0]).toMatchObject({ command: "pr.viewer", readOnly: true });
+    receive(doc, { type: "cf:view:unwatchResource", id: 3 });
+    expect(read.mock.calls[0]?.[1].aborted).toBe(true);
     publish.mockClear();
     receive(doc, { type: "cf:view:painted", version: 1, overflow: 3, overflowX: 0 });
     receive(doc, { type: "cf:view:painted", version: 2, overflow: -1, overflowX: 0 });
@@ -676,6 +682,45 @@ describe("custom plugin pages", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("binds resource subscriptions in the shell and cancels only the matching request", async () => {
+    enable();
+    await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const watch = vi.mocked(watchFrontendResource);
+    watch.mockImplementation(async function* (_request, signal) {
+      yield { ok: true, data: { authenticated: false } };
+      await new Promise<void>(resolve => { signal.addEventListener("abort", () => { resolve(); }); });
+    });
+    const page = { key: "global", title: "Board", html, preferencesId: "current",
+      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["pr.viewer"], commands: ["thread.archive"] } };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    const msg = { type: "cf:view:watchResource", id: 6, command: "pr.viewer", version: 2, args: {}, binding: "forged" };
+    receive(doc, { ...msg, command: "thread.archive" }, true);
+    receive(doc, { ...msg, version: 1 });
+    expect(watch).not.toHaveBeenCalled();
+    receive(doc, msg);
+    receive(doc, msg);
+    await tick();
+    expect(watch).toHaveBeenCalledTimes(1);
+    expect(watch.mock.calls[0]?.[0]).toEqual({ instance: INSTANCE, binding: "current", resource: "pr.viewer", version: 2, argsJson: "{}" });
+    expect(lastPost()?.data).toEqual({ type: "cf:view:resource", id: 6, result: { ok: true, data: { authenticated: false } } });
+    const read = vi.mocked(callFrontend);
+    read.mockClear().mockImplementationOnce(() => new Promise(() => {}));
+    receive(doc, { ...msg, type: "cf:view:read", id: 7 });
+    receive(doc, { type: "cf:view:cancelRead", id: 7 });
+    expect(read.mock.calls[0]?.[1].aborted).toBe(true);
+    expect(watch.mock.calls[0]?.[1].aborted).toBe(false);
+    receive(doc, { type: "cf:view:unwatchResource", id: 6 });
+    expect(watch.mock.calls[0]?.[1].aborted).toBe(true);
+    receive(doc, { ...msg, id: 8 });
+    await tick();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
   });
 
   it("allows background reads, requires a gesture for mutations and cancels on removal", async () => {

@@ -13,7 +13,8 @@ import (
 // Surfaces is an in-memory plugin.Surfaces for API tests: availability from Available,
 // and each WatchSurface streams what the test sends with Push.
 type Surfaces struct {
-	mu sync.Mutex
+	Resource func(context.Context, plugin.FrontendCall) (<-chan plugin.ResourceSnapshot, error)
+	mu       sync.Mutex
 	// Available maps "<plugin>/<surface>" to whether it is available (any context);
 	// missing is unavailable with Why.
 	Available map[string]bool
@@ -165,6 +166,13 @@ func (s *Surfaces) PagePreferences(instance, id string, state *string) (string, 
 		return "", plugin.ErrFailedPrecondition
 	}
 	return s.Preferences(instance, id, state)
+}
+
+func (s *Surfaces) WatchFrontendResource(ctx context.Context, req plugin.FrontendCall) (<-chan plugin.ResourceSnapshot, error) {
+	if s.Resource == nil {
+		return nil, plugin.ErrFailedPrecondition
+	}
+	return s.Resource(ctx, req)
 }
 
 // CallFrontend implements plugin.Surfaces.

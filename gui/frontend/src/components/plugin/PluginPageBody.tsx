@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { callFrontend, getFrontendSnapshot, watchFrontendEvents, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { callFrontend, getFrontendSnapshot, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
@@ -67,12 +67,15 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
     });
     return () => { controller.abort(); };
   }, [instance, id, fail]);
-  const calls = useRef(new Map<number, AbortController>());
+  const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean }>());
+  const resources = useRef(new Map<number, () => void>());
   const streams = useRef(new Map<string, () => void>());
   const attach = useCallback((h: PageHandle | null) => {
     for (const stop of streams.current.values()) stop();
     streams.current.clear();
-    for (const call of calls.current.values()) call.abort();
+    for (const stop of resources.current.values()) stop();
+    resources.current.clear();
+    for (const call of calls.current.values()) call.controller.abort();
     calls.current.clear();
     capture?.publish(null);
     handle.current = h;
@@ -191,28 +194,64 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       }
       return;
     }
-    if (msg.type === "cf:view:read" || msg.type === "cf:view:invoke") {
+    if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead") {
+      if (typeof msg.id !== "number") return;
+      if (msg.type === "cf:view:unwatchResource") {
+        resources.current.get(msg.id)?.();
+        resources.current.delete(msg.id);
+      } else {
+        const call = calls.current.get(msg.id);
+        if (call?.readOnly) {
+          call.controller.abort();
+          calls.current.delete(msg.id);
+        }
+      }
+      return;
+    }
+    if (msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || msg.type === "cf:view:watchResource") {
       const { id: seq, command, args } = msg;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
+      const watch = msg.type === "cf:view:watchResource";
+      if (resources.current.has(seq)) return;
       const respond = (result: object) => {
-        if (handle.current === port) port.post({ type: "cf:view:response", id: seq, result }, "*");
+        if (handle.current === port) port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id: seq, result }, "*");
       };
-      const readOnly = msg.type === "cf:view:read";
+      const readOnly = watch || msg.type === "cf:view:read";
       const allowed = readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       if (!id || !allowed || typeof command !== "string" || !allowed.includes(command) ||
-        (!readOnly && (capture || !port.present())) || calls.current.size >= 8 ||
+        (!readOnly && (capture || !port.present())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
         respond({ ok: false, error: "Command unavailable for this page or gesture" });
         return;
       }
+      const argsJson = JSON.stringify(args);
+      const request = { instance, binding: id, version, argsJson };
+      // Captures settle on a single snapshot. Live subscriptions reconnect
+      // only as long as this exact document is mounted.
+      if (watch && !capture) {
+        const stop = runStream<ResourceResultView>({
+          open: signal => watchFrontendResource({ ...request, resource: command }, signal),
+          onEvent: respond,
+          onError: err => { respond({ ok: false, error: errorMessage(err) }); },
+        });
+        resources.current.set(seq, stop);
+        return;
+      }
       const controller = new AbortController();
-      calls.current.set(seq, controller);
-      void callFrontend({ instance, binding: id, version, command, argsJson: JSON.stringify(args), readOnly }, controller.signal)
-        .then(respond, (err: unknown) => { respond({ ok: false, error: errorMessage(err) }); })
-        .finally(() => { if (calls.current.get(seq) === controller) calls.current.delete(seq); });
+      const cancel = () => { controller.abort(); };
+      if (watch) resources.current.set(seq, cancel);
+      else calls.current.set(seq, { controller, readOnly });
+      void callFrontend({ ...request, command, readOnly }, controller.signal)
+        .then(result => { if (!controller.signal.aborted) respond(result); }, (err: unknown) => {
+          if (!controller.signal.aborted) respond({ ok: false, error: errorMessage(err) });
+        })
+        .finally(() => {
+          if (resources.current.get(seq) === cancel) resources.current.delete(seq);
+          if (calls.current.get(seq)?.controller === controller) calls.current.delete(seq);
+        });
       return;
     }
     // The offscreen mount can read settings but cannot edit them, send

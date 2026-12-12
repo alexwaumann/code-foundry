@@ -195,6 +195,62 @@ the plugin. Keep arguments within 8 KiB of UTF-8 JSON and responses within
 2 MiB. Pass JSON booleans and numbers directly. Use the result of
 `view.getSnapshot()` to check capabilities before calling a newer host API.
 
+## Watching pull request data
+
+A frontend-only package can request any of these exact names in
+`permissions.commands`. They work in global and linked views. Check
+`snapshot.reads` for availability. Grant only what the view displays.
+
+| Manifest grant | Arguments | Data |
+| --- | --- | --- |
+| "pr.viewer" | `{}` | Authentication state, optional viewer, fetch time and last error. |
+| "pr.dashboard" | `{}` or `{ projects: true }` | Viewer, authored and review queues, merged and reviewed PRs, activity, tracked repositories and optional project queues. |
+| "pr.branch" | `{ repo, branch }` | PRs for the head branch. |
+| "pr.detail" | `{ repo, number }` | Optional `detail` with PR, body, labels, checks, reviews, commits, comments and refresh state. |
+| "pr.reviewers" | `{ repo, number, query? }` | Reviewer candidates. Limit the search text to 256 UTF-8 bytes. |
+
+Use `"owner/name"` for `repo` and a positive integer for `number`.
+The dashboard grant includes viewer data. A detail or branch grant can
+read explicit targets available to the signed-in account, even without
+a linked thread. No event grant is required. These reads share the host's
+GitHub cache. Handle missing data, `lastError`, disabled dashboards and
+truncated lists. A successful read can return stale data during a refresh.
+
+```js
+const stop = cfView.watch("pr.dashboard", {}, result => {
+  if (!result.ok) return showError(result.error)
+  renderQueue(result.data.reviewRequested)
+})
+// Call stop() when leaving the queue.
+```
+
+`watch` can run before the first snapshot. Each successful update is a
+complete value. Keep the last good value across transient errors. Stop
+watching targets you no longer display. Each page can watch up to 16
+resources. For React, import `useResource` from `@cf/view`.
+
+```tsx
+function Title({ target }) {
+  const { data, error, loading } = useResource("pr.detail", target)
+  return <h2>{data?.detail?.pullRequest?.title ?? error ?? (loading ? "Loading…" : "No pull request")}</h2>
+}
+```
+
+Pass `null` as the target to suspend the hook. Switching targets clears
+the previous value. For a single lookup after mounting, use
+`await view.read("pr.reviewers", { repo, number, query }, controller.signal)`.
+The optional third argument is an `AbortSignal`. Abort the previous
+search when the input changes. Check `result.ok && !result.asked`
+before reading `result.data`.
+
+Inspect the grants with `code-foundry plugin surface <name> <surface> --model --json`.
+To inspect a single result, run
+
+```sh
+code-foundry plugin surface my-board board --read pr.detail \
+  --args '{"repo":"owner/name","number":42}' --json
+```
+
 ## Frontend SDK
 
 Both packaged and executable-backed documents can use the host's ES modules.

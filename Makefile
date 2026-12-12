@@ -89,9 +89,11 @@ all: build
 
 ## gen: regenerate protobuf/Connect code (Go + TS), Wails bindings and the page library.
 ## Commit the result.
-gen: pagelib
+gen: frontend-deps
 	$(BUF) lint
 	$(BUF) generate
+	$(BUN) scripts/resourceTypes.ts
+	$(MAKE) --no-print-directory pagelib
 	cd gui && $(WAILS3) generate bindings -clean=true -ts -i
 	$(MAKE) --no-print-directory mockgen
 
