@@ -5,6 +5,8 @@ import type { PathPlaceSource } from "@/lib/pathChips";
 export interface ThreadCtx {
   threadId: string;
   cwd: string;
+  /** Optional action beside Copy on a delivered prompt, supplied by its conversation. */
+  promptAction?: (id: string, text: string) => ReactNode;
 }
 
 export const ThreadContext = createContext<ThreadCtx>({ threadId: "", cwd: "" });

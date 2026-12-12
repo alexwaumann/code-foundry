@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { formatAge } from "@/lib/duration";
-import { boardSections, cardMeta, cardProgress, needsInput, timerRows, unclosed, unclosedWords, workerRows, type BoardCard, type TaskDot, type TimerRow, type WorkerRow } from "@/lib/ember";
+import { boardCards, boardSections, cardMeta, cardProgress, needsInput, timerRows, unclosed, unclosedWords, workerRows, type BoardCard, type TaskDot, type TimerRow, type WorkerRow } from "@/lib/ember";
 import { statusToneText, type StatusTone } from "@/lib/statusLine";
 import { cn } from "@/lib/utils";
 import { runCommandForResult } from "@/stores/commands";
@@ -265,7 +265,7 @@ function Section({ id, label, children }: { id: string; label: string; children:
 }
 
 /** Scrolls the board to the task a link asked for (stores/ember.ts focus) and marks it for a moment. */
-function useFocusedTask(scroller: React.RefObject<HTMLDivElement | null>, tasks: readonly EmberTaskView[]): string | null {
+function useFocusedTask(scroller: React.RefObject<HTMLDivElement | null>, tasks: readonly EmberTaskView[]) {
   const focus = useEmberStore((s) => s.focus);
   // The last focus request whose mark went (its seq).
   const [faded, setFaded] = useState(0);
@@ -282,7 +282,7 @@ function useFocusedTask(scroller: React.RefObject<HTMLDivElement | null>, tasks:
       clearTimeout(t);
     };
   }, [focus, card, scroller]);
-  return focus !== null && focus.seq !== faded ? card : null;
+  return { target: card, marked: focus !== null && focus.seq !== faded ? card : null };
 }
 
 /**
@@ -304,10 +304,14 @@ export function BoardSurface() {
   const timers = timerRows(useEmberTimers(), now);
   const [allDone, setAllDone] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const marked = useFocusedTask(scroller, tasks);
-  const done = allDone ? sections.doneToday : sections.doneToday.slice(0, DONE_CAP);
+  const { target, marked } = useFocusedTask(scroller, tasks);
+  // A link from a previous visit can point past today's cap or even past midnight.
+  // Keep its card available when the focus ring fades, without loading a second board.
+  const done = allDone ? sections.doneToday : sections.doneToday.filter((c, index) => index < DONE_CAP || c.task.id === target);
+  const earlier = target && ![...sections.inProgress, ...sections.upNext, ...done].some((c) => c.task.id === target)
+    ? boardCards(tasks).find((c) => c.task.id === target) : undefined;
   const more = sections.doneToday.length - done.length;
-  const empty = sections.inProgress.length + sections.upNext.length + sections.doneToday.length + timers.length === 0;
+  const empty = !earlier && sections.inProgress.length + sections.upNext.length + sections.doneToday.length + timers.length === 0;
   return (
     <div className="@container flex min-h-0 flex-1 flex-col" data-testid="ember-board">
       <header className="flex min-w-0 items-baseline gap-2 border-b border-cf-divider px-4 pt-2 pb-2.5" data-testid="ember-board-header">
@@ -339,6 +343,11 @@ export function BoardSurface() {
           </div>
         ) : (
           <div className="flex min-w-0 flex-col gap-4">
+            {earlier && (
+              <Section id="earlier" label="Earlier">
+                <TaskCard card={earlier} now={now} focused={marked} />
+              </Section>
+            )}
             {sections.inProgress.length > 0 && (
               <Section id="in-progress" label="In progress">
                 {sections.inProgress.map((c) => (

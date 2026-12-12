@@ -28,6 +28,7 @@ const { openEmberBoard } = await import("@/stores/emberPanel");
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { layoutTabs } = await import("@/test/layoutTabs");
 const { useThreadStore } = await import("@/stores/thread");
+const { useNeedsStore, closeNeedsPopup } = await import("@/stores/needs");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
 const { useViewsStore } = await import("@/stores/views");
@@ -166,6 +167,27 @@ describe("EmberBody's dock", () => {
         <EmberBody threadId={EMBER_THREAD} />
       </TooltipProvider>,
     );
+
+  it("a real worker question opens over the conversation, with priority given to Ember's own pending request", () => {
+    const worker = "s-ember-team-put";
+    const pending = [{ requestId: "req-1", itemId: "ask-1", question: true, summary: "Which code?", toolName: "AskUserQuestion" }];
+    const previous = useThreadStore.getState().pending;
+    world.status(worker, "attention", "question: 404 or 422?");
+    useThreadStore.setState({ pending: { [worker]: { threadId: worker, seq: 2, pending } } });
+    showBody();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: /Which code/ }));
+      expect(useNeedsStore.getState()).toMatchObject({ popup: worker, popupRequest: "req-1" });
+      expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: EMBER_THREAD });
+      act(() => {
+        useThreadStore.setState({ pending: { [EMBER_THREAD]: { threadId: EMBER_THREAD, seq: 3, pending } } });
+      });
+      expect(screen.queryByTestId("ember-decision")).toBeNull();
+    } finally {
+      closeNeedsPopup();
+      act(() => { useThreadStore.setState({ pending: previous }); });
+    }
+  });
 
   it("the chat and the row share one bridge: away from the bottom the row shows Jump to bottom, which runs the list's jump", () => {
     showBody();
