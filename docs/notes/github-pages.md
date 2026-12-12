@@ -12,6 +12,10 @@ The header uses the same foundry image twice. Each side keeps its original propo
 
 Use the [app driving guide](../../.claude/skills/drive-app/SKILL.md) with a 1280 × 800 viewport at 2×. Save lossless WebP captures with the pointer outside the controls. The dashboard is a [custom page](../../internal/skills/files/code-foundry-pages/reference/examples.md) that subscribes to GitHub data.
 
-In [tour.js](../../website/tour.js), each step gives the capture name, duration in milliseconds, caption and optional click destination. The player loads the next capture ahead of time and leaves the current one visible while it fades in. The `activity` rectangles describe the app's working indicators. Each `-motion.webp` strip has 36 rows sampled at six frames per second. Each row contains those rectangles side by side at 2×, each 20 CSS pixels high.
+The four buttons in [index.html](../../website/index.html) set the playback order. In [tour.js](../../website/tour.js), each step gives the capture name, duration in milliseconds, accessible description and optional click destination. The `notes` table puts a short cue beside the relevant control. Its rectangles and the click targets use the original 1280 × 800 app coordinates.
+
+Keep the app pixels intact. The player slides panes cropped from the captures and reveals text already rendered by WebKit. When replacing a capture, check the divider, scroll distance and any `reveals` entries. Each reveal specifies a rectangle, start time and duration in milliseconds, whether to reveal rows instead of characters, and offsets between glyphs or lines in the 2× image. Hide cues and compare the settled frame with the original.
+
+The `activity` rectangles describe the app's working indicators. Each `-motion.webp` strip has 36 rows sampled at six frames per second. Each row contains those rectangles side by side at 2×, each 20 CSS pixels high.
 
 Check the tour at desktop and phone widths. Play through a loop, seek and resume during a working step, and check both copy buttons. Keep all demo data fictional.
