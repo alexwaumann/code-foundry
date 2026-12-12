@@ -3,7 +3,7 @@ import { ChevronDown, CircleAlert, CircleCheck, CircleDashed, CircleX, GitMerge,
 import { useDraft, usePreference, useView, view } from "@cf/view";
 import { Time } from "./common.js";
 import { Modal, type EditorProps } from "./compose.js";
-import { allowedMethods, keepBranchReason, mergeGuard, methodHint, methods, preferredMethod, readiness,
+import { allowedMethods, keepBranchReason, mergeGuard, methodHint, methods, preferredMethod, readiness, taskLabels,
   type Change, type Method, type Operation } from "./readiness.js";
 
 const labels = {
@@ -142,8 +142,13 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
       {status.rows.map(row => {
         const Mark = row.tone === "success" ? CircleCheck : row.tone === "error" ? CircleX :
           row.tone === "warning" ? CircleAlert : CircleDashed;
+        const kind = row.task;
         return <div key={row.text} className="requirement">
           <Mark className={row.tone} /><span>{row.text}{row.detail && <span className="muted"> · {row.detail}</span>}</span>
+          {kind && grants?.includes("pr.thread.task") && <button className="text-link push" disabled={busy || !writable}
+            onClick={() => void actions.run(kind, () => view.invoke("pr.thread.task", { ...target, kind }))}>
+            {taskLabels[kind]} in thread…
+          </button>}
         </div>;
       })}
       {!!status.secondary.length && <div className="tools">{status.secondary.map(control)}</div>}

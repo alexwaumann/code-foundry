@@ -3,10 +3,36 @@ import { openExternal } from "@/api/app";
 import { confirmButtonLabel } from "@/api/command";
 import { callFrontend, type FrontendCall } from "@/api/plugin";
 import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "@/stores/confirm";
+import type { TaskKind } from "@/components/pr/readiness";
+import type { PrRef } from "@/surfaces/pullrequestTarget";
+
+type ThreadIntent = { caller: string; pr: PrRef } & (
+  | { operation: "ask" | "explain" | "fix" | "link" }
+  | { operation: "task"; kind: TaskKind }
+);
+export type ThreadOutcome = "done" | "declined" | "timeout" | "cancelled" | "failed";
+export type ThreadPrompt = (intent: ThreadIntent, signal: AbortSignal, recheck: () => Promise<void>) => Promise<ThreadOutcome>;
+
+function task(value: unknown): value is TaskKind {
+  return value === "checks" || value === "review" || value === "conversations" || value === "conflicts" || value === "behind" || value === "review-request";
+}
+
+function threadIntent(name: string, value: unknown): ThreadIntent {
+  if (value && typeof value === "object" &&
+    "repo" in value && typeof value.repo === "string" && value.repo &&
+    "number" in value && typeof value.number === "number" && Number.isSafeInteger(value.number) && value.number > 0 &&
+    "caller" in value && typeof value.caller === "string" && value.caller) {
+    const pr = { slug: value.repo, number: value.number };
+    const operation = name.slice("pr.thread.".length);
+    if (operation === "task" && "kind" in value && task(value.kind)) return { pr, caller: value.caller, operation, kind: value.kind };
+    if (operation === "link" || operation === "ask" || operation === "explain" || operation === "fix") return { pr, caller: value.caller, operation };
+  }
+  throw new Error("Invalid thread action");
+}
 
 // Only the shell gets the question. The document's promise stays pending
 // until this window has answered and the daemon has completed the action.
-export async function runFrontendCall(req: FrontendCall, signal: AbortSignal) {
+export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, prompt?: ThreadPrompt) {
   const { question, ...result } = await callFrontend(req, signal);
   if (req.command === "pr.github.open" || req.command === "pr.link.copy") {
     // Only the daemon can supply the canonical link. Complete the gesture
@@ -19,6 +45,23 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal) {
     if (req.command === "pr.github.open") await openExternal(url);
     else await Clipboard.SetText(url);
     return { ...result, data: null };
+  }
+  if (req.command.startsWith("pr.thread.")) {
+    signal.throwIfAborted();
+    if (!prompt || req.readOnly || question || result.asked || result.exitCode) throw new Error("Invalid thread action");
+    const intent = threadIntent(req.command, result.data);
+    const outcome = await prompt(intent, signal, async () => {
+      // An update or a revoked grant invalidates an already visible chooser.
+      signal.throwIfAborted();
+      const check = await callFrontend(req, signal);
+      signal.throwIfAborted();
+      if (check.question || check.asked || check.exitCode || JSON.stringify(check.data) !== JSON.stringify(result.data)) {
+        throw new Error("Thread action changed");
+      }
+    });
+    if (outcome === "done") return { ...result, data: null, message: "" };
+    return { ok: false, reason: outcome, error: outcome === "timeout" ? "Confirmation timed out" :
+      outcome === "failed" ? "Thread action unavailable" : "Action cancelled" };
   }
   if (!question) return result;
   if (req.readOnly || !question.id || !result.asked) throw new Error("Invalid action confirmation");

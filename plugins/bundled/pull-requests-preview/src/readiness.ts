@@ -1,4 +1,4 @@
-import type { CheckRun, PullRequestDetail, PullRequestMergeMethod } from "@cf/view";
+import type { CheckRun, PullRequestDetail, PullRequestMergeMethod, PullRequestTaskKind } from "@cf/view";
 import { reviewAccess } from "./feedback.js";
 import type { Tone } from "./model.js";
 
@@ -10,7 +10,10 @@ export const methods = {
 export type Method = keyof typeof methods;
 export type Operation = "merge" | "auto";
 export type Change = "ready" | "draft" | "close" | "reopen" | "revert" | "cancel";
-export interface Requirement { text: string; detail?: string; tone: Tone }
+export const taskLabels: Record<PullRequestTaskKind, string> = {
+  checks: "Fix", review: "Address", conversations: "Address", conflicts: "Resolve", behind: "Update", "review-request": "Review",
+};
+export interface Requirement { task?: PullRequestTaskKind; text: string; detail?: string; tone: Tone }
 export interface Readiness {
   title: string;
   tone: Tone;
@@ -67,7 +70,7 @@ function requirements(d: PullRequestDetail, login: string) {
   if (waiting.length) rows.push({ tone: "warning", text: "Workflow approval needed", detail: waiting.map(c => c.name).join(", ") });
   const failed = d.checks.filter(c => checkTone(c) === "error");
   if (failed.length || checks?.failed || checks?.state === "CHECK_ROLLUP_STATE_ERROR" || checks?.state === "CHECK_ROLLUP_STATE_FAILURE") {
-    rows.push({ tone: "error", text: "Checks failing", detail: failed.slice(0, 3).map(c => c.name).join(", ") });
+    rows.push({ tone: "error", text: "Checks failing", task: "checks", detail: failed.slice(0, 3).map(c => c.name).join(", ") });
   }
   if (checks?.pending || checks?.state === "CHECK_ROLLUP_STATE_PENDING" || checks?.state === "CHECK_ROLLUP_STATE_EXPECTED" ||
     d.checks.some(c => checkTone(c) === "pending")) rows.push({ tone: "warning", text: "Waiting on checks" });
@@ -81,19 +84,20 @@ function requirements(d: PullRequestDetail, login: string) {
   const required = pr.reviewDecision === "REVIEW_DECISION_REVIEW_REQUIRED";
   const changes = d.reviewers.filter(r => !r.stale && r.state === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED");
   if (pr.reviewDecision === "REVIEW_DECISION_CHANGES_REQUESTED" || changes.length) {
-    rows.push({ tone: "error", text: "Changes requested", detail: changes.map(r => "@" + r.login).join(", ") });
+    rows.push({ tone: "error", text: "Changes requested", task: "review", detail: changes.map(r => "@" + r.login).join(", ") });
   } else if (pr.reviewDecision === "REVIEW_DECISION_APPROVED") {
     rows.push({ tone: "success", text: "Review approved" });
   }
+  const { requested } = reviewAccess(d, login);
   if (required || pending) {
-    rows.push({ tone: required ? "warning" : "accent", text: required ? "Review required" : "Review requested", detail: pending });
+    rows.push({ tone: required || requested ? "warning" : "accent", task: requested ? "review-request" : undefined, text: required ? "Review required" : "Review requested", detail: pending });
   }
   if (login && d.reviewers.some(r => r.stale && !r.isTeam && r.login.toLowerCase() === login.toLowerCase())) {
-    rows.push({ tone: "warning", text: "New commits since your review" });
+    rows.push({ tone: "warning", task: requested ? undefined : "review-request", text: "New commits since your review" });
   }
   const threads = d.reviewThreads.filter(t => !t.isResolved);
   if (threads.length) {
-    rows.push({ tone: "warning", text: threads.length + (d.reviewThreadsTruncated ? "+" : "") +
+    rows.push({ tone: "warning", task: "conversations", text: threads.length + (d.reviewThreadsTruncated ? "+" : "") +
       (threads.length === 1 && !d.reviewThreadsTruncated ? " unresolved conversation" : " unresolved conversations"),
       detail: threads.slice(0, 3).map(t => t.path + (t.line ? ":" + t.line : "")).join(", ") });
   }
@@ -123,9 +127,12 @@ export function readiness(d: PullRequestDetail, login: string): Readiness {
   const conflict = pr.mergeable === "MERGEABLE_CONFLICTING" || state === "MERGE_STATE_STATUS_DIRTY";
   const behind = state === "MERGE_STATE_STATUS_BEHIND";
   const blocked = behind || state === "MERGE_STATE_STATUS_BLOCKED";
-  if (conflict) rows.unshift({ tone: "error", text: "Resolve conflicts with " + base });
-  else if (behind) rows.unshift({ tone: "warning", text: "Update this branch from " + base });
+  if (conflict) rows.unshift({ tone: "error", task: "conflicts", text: "Resolve conflicts with " + base });
+  else if (behind) rows.unshift({ tone: "warning", task: "behind", text: "Update this branch from " + base });
   else if (pr.mergeable === "MERGEABLE_MERGEABLE") rows.push({ tone: "success", text: "No conflicts with " + base });
+  if (!writer && !own) {
+    for (const row of rows) if (row.task !== "review-request") delete row.task;
+  }
   if (blocked && !rows.some(r => r.tone === "error" || r.tone === "warning")) {
     rows.unshift({ tone: "warning", text: "Branch protection requirements are still pending" });
   }

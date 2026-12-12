@@ -81,7 +81,8 @@ actions and version checks.
 ## Navigation
 
 Read `navigation.md` for independent PR or item tabs, opening another
-surface of this plugin, navigating to a native PR or diff, and opening,
+surface of this plugin, navigating to a native PR or diff, offering host
+dialogs for PR threads and agent tasks, and opening,
 focusing or detaching a companion terminal for a task.
 
 ## Reading and changing application data

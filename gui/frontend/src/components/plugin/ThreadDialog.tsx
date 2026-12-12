@@ -1,0 +1,158 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { useArmed } from "@/components/confirm/useArmed";
+import { detailFresh, type TaskKind } from "@/components/pr/readiness";
+import { reviewMenu, taskMenu } from "@/components/pr/reviewRouting";
+import { pushes, taskVerb } from "@/components/pr/taskRouting";
+import { useReadiness } from "@/components/pr/useReadiness";
+import { links, useSpaceThreads } from "@/components/pr/useSpaceThreads";
+import { useTaskRouting } from "@/components/pr/useTaskRouting";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { pullRequestDetailResource, pullRequestKey, useViewerLogin } from "@/stores/gh";
+import { openThread } from "@/stores/openThread";
+import { linkPullRequestToThread } from "@/stores/prPanel";
+import { runPrTask } from "@/stores/prTasks";
+import { startPrThread } from "@/stores/prThreads";
+import { useResource } from "@/stores/resource";
+import { useThreadsStore } from "@/stores/threads";
+import type { PullRequestDetailView } from "@/api/gh";
+import type { ThreadRequest } from "./useThreadPrompt";
+
+interface Choice {
+  id: string;
+  label: string;
+  hint?: string;
+  disabled?: boolean;
+  submit: string;
+  run: () => Promise<boolean>;
+}
+
+function Prompt({ request, heading, description, choices, children, warn }: {
+  request: ThreadRequest; heading: string; description: string; choices: Choice[]; children?: ReactNode; warn?: boolean;
+}) {
+  const armed = useArmed(true);
+  const [selected, select] = useState(request.intent.operation === "link" ? undefined : choices[0]?.id);
+  const [busy, setBusy] = useState(false);
+  const { pr, caller } = request.intent;
+  const choice = choices.find(c => c.id === selected);
+  // Keep the exact user choice through the grant round trip. A removed
+  // thread, newly linked destination or changed review head invalidates it.
+  const current = useRef(choice);
+  useLayoutEffect(() => {
+    current.current = choice;
+    return () => { current.current = undefined; };
+  }, [choice]);
+  function confirm() {
+    if (!armed || busy || !choice || choice.disabled) return;
+    setBusy(true);
+    request.accept(async () => {
+      const live = current.current;
+      if (!live || live.id !== choice.id || live.disabled) return false;
+      return choice.run();
+    });
+  }
+  return <Dialog open onOpenChange={open => { if (!open) request.cancel(); }}>
+    <DialogContent className="cf-guarded max-h-[80vh] max-w-md overflow-auto p-5" data-tone={warn ? undefined : "success"}
+      onOpenAutoFocus={event => {
+        if (!(event.currentTarget instanceof HTMLElement)) return;
+        event.preventDefault();
+        event.currentTarget.querySelector<HTMLElement>("textarea, [data-cancel]")?.focus();
+      }}>
+      <DialogTitle>{heading}</DialogTitle>
+      <DialogDescription className="mt-2 break-words">
+        <strong>{pr.slug} #{pr.number}</strong> · Requested by <bdi>{caller}</bdi>
+      </DialogDescription>
+      <p className="text-body mt-3">{description}</p>
+      {children}
+      {choices.some(c => c.label) && <fieldset disabled={busy} className="mt-3 max-h-56 overflow-auto">
+        <legend className="sr-only">Destination</legend>
+        {choices.map(c => <label key={c.id} className="flex items-center gap-2 py-1.5 text-body">
+          <input type="radio" name="destination" value={c.id} disabled={c.disabled}
+            checked={selected === c.id} onChange={() => { select(c.id); }} />
+          <span className="min-w-0 break-words"><bdi>{c.label}</bdi>
+            {c.hint && <span className="block text-caption">{c.hint}</span>}
+          </span>
+        </label>)}
+      </fieldset>}
+      <DialogFooter className="mt-5">
+        <Button variant="ghost" size="sm" data-cancel onClick={request.cancel}>Cancel</Button>
+        {choices.length > 0 && <Button size="sm" data-confirm-answer disabled={busy || !armed || !choice || choice.disabled}
+          onClick={confirm}>{choice?.submit ?? choices[0]?.submit}</Button>}
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function Link({ request }: { request: ThreadRequest }) {
+  const { pr } = request.intent;
+  const ids = useSpaceThreads();
+  const threads = useThreadsStore(useShallow(s => ids.map(id => s.byId[id])));
+  const linked = useThreadsStore(useShallow(s => ids.map(id => links(s.byId, id, pr))));
+  const choices = ids.map((id, i) => ({
+    id, label: threads[i]?.name || id, hint: linked[i] ? "Already linked" : "", disabled: linked[i] || !threads[i],
+    submit: "Link thread", run: () => linkPullRequestToThread(id, pr),
+  }));
+  return <Prompt request={request} heading="Link to thread" choices={choices}
+    description={ids.length ? "Choose a thread in this space. The link is permanent." : "Open a thread in this space first."} />;
+}
+
+function Task({ request, detail, kind }: { request: ThreadRequest; detail: PullRequestDetailView; kind: TaskKind }) {
+  const { pr } = request.intent;
+  const routing = useTaskRouting(pr, detail.pullRequest);
+  const readiness = useReadiness(detail);
+  const verb = taskVerb(kind, detail, useViewerLogin());
+  if (!verb || !readiness.rows.some(r => r.task === kind)) {
+    return <Prompt request={request} heading="Task unavailable" choices={[]} description="Check the latest pull request status and your access." />;
+  }
+  const menu = kind === "review-request" ? reviewMenu(routing.review) : taskMenu(kind, verb, routing.tasks);
+  const choices = menu.items.map(({ target, text, hint }) => ({
+    id: JSON.stringify([detail.pullRequest.headSha, target]), label: target.kind === "open" ? "Open " + target.name : text,
+    hint, submit: target.kind === "open" ? "Open thread" : target.kind === "new" ? "Start thread" : "Send task",
+    run: async () => {
+      if (target.kind === "open") {
+        openThread(target.threadId);
+        return true;
+      }
+      return await runPrTask(pr, kind, target) !== null;
+    },
+  }));
+  const description = pushes(kind) ? "This asks the agent to change code, run tests and push to the PR branch." +
+    (kind === "conversations" ? " It also asks the agent to reply on GitHub and resolve addressed conversations." : "") :
+    routing.review.state === "current" ? "Open the existing review without sending a task, or start a new review." :
+      "Choose a thread for the agent’s review. You decide what to submit on GitHub.";
+  return <Prompt request={request} heading={menu.title} description={description} choices={choices} warn={pushes(kind)} />;
+}
+
+function TaskRequest({ request, kind }: { request: ThreadRequest; kind: TaskKind }) {
+  const { pr } = request.intent;
+  const entry = useResource(pullRequestDetailResource, pullRequestKey(pr.slug, pr.number));
+  if (!entry?.data || entry.error || !detailFresh(entry.data)) {
+    return <Prompt request={request} heading="Check pull request status" choices={[]} description={
+      entry?.error || entry?.data?.fetchFailed ? "Could not verify the latest status. Refresh and try again." : "Checking available tasks…"} />;
+  }
+  return <Task request={request} kind={kind} detail={entry.data} />;
+}
+
+const starts = {
+  ask: ["Ask a question", "Start a new thread with your question about this pull request."],
+  explain: ["Explain this pull request", "Start a new thread to walk through the changes for a first-time reviewer."],
+  fix: ["Fix findings", "Start a new thread to edit code for review findings and failed checks. This may create a worktree on the PR branch."],
+} as const;
+
+export default function ThreadDialog(request: ThreadRequest) {
+  const [question, setQuestion] = useState("");
+  const { intent } = request;
+  if (intent.operation === "link") return <Link request={request} />;
+  if (intent.operation === "task") return <TaskRequest request={request} kind={intent.kind} />;
+  const { operation, pr } = intent;
+  const [title, description] = starts[operation];
+  const ask = operation === "ask";
+  return <Prompt request={request} heading={title} description={description} warn={operation === "fix"}
+    choices={[{ id: operation, label: "", submit: ask ? "Ask in new thread" : "Start thread",
+      disabled: ask && !question.trim(), run: async () => await startPrThread(operation, pr, question.trim()) !== null }]}>
+    {ask && <Textarea className="mt-3" aria-label="Question" rows={4} value={question}
+      placeholder="What would you like to know?" onChange={e => { setQuestion(e.target.value); }} />}
+  </Prompt>;
+}

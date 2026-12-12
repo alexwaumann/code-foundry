@@ -53,6 +53,29 @@ copy.onclick = () => cfView.invoke("pr.link.copy", pr)
 github.onclick = () => cfView.invoke("pr.github.open", pr)
 ```
 
+### Pull request threads
+
+Offer these actions on any page with a PR target, including a standalone
+view. Grant each name separately. A click opens a Code Foundry dialog.
+
+```js
+ask.onclick = () => cfView.invoke("pr.thread.ask", pr)
+explain.onclick = () => cfView.invoke("pr.thread.explain", pr)
+fix.onclick = () => cfView.invoke("pr.thread.fix", pr)
+link.onclick = () => cfView.invoke("pr.thread.link", pr)
+review.onclick = () => cfView.invoke("pr.thread.task", { ...pr, kind: "review-request" })
+```
+
+Only offer a task for a matching issue on an open PR. Use "checks",
+"review" (requested changes), "conversations", "conflicts", "behind" or
+"review-request" (a read-only review). Code Foundry checks availability,
+asks the user for the destination and shows what the agent will do.
+The user writes questions directly in the dialog. Pass no question,
+thread, model or prompt. Success returns null data. Respect a declined
+or cancelled action and never retry it automatically.
+
+### Opening tabs
+
 On the destination read `snapshot.model` and use separate grants for the
 data. For Go surfaces the same fields are on `SurfaceOpen.Context`. Item
 IDs use 1–128 ASCII letters, digits, dots, underscores or hyphens starting

@@ -8,7 +8,8 @@ disabled, and enabling it leaves both existing PR views selected.
 
 1. Enable **Pull Requests Preview** under Settings → Plugins. Read the grants.
    Version 0.2 adds [review and comment permissions](preview-reviews.md)
-   and 0.3 adds [lifecycle actions](preview-lifecycle.md). Each expansion
+   and 0.3 adds [lifecycle actions](preview-lifecycle.md). Version 0.4 adds
+   [thread and agent workflows](preview-threads.md). Each expansion
    needs fresh consent if you previously enabled the plugin.
 2. Use **Show Pull Requests Preview** in the palette. A click in the standalone
    queue opens its own Review tab through `surface.open`. **Open in app**
@@ -30,6 +31,7 @@ disabled, and enabling it leaves both existing PR views selected.
 | Detail | Cached `pr.detail` watch, explicit refresh, branches, status, labels, reviewers, checks, Markdown, comments, review threads and commits. Description tasks use the public `pr.checkbox` action. |
 | Feedback | Separate drafts for conversation comments and formal reviews, Markdown preview, verdicts, reviewer search, user and team requests. |
 | Lifecycle | Requirements, allowed methods, merge and auto-merge, remote branch options, draft and ready, close and reopen, and a link to a newly created revert PR. |
+| Threads | Ask, explain, fix findings, link to a thread and send readiness tasks through guarded host dialogs. |
 | Window operations | Separate grants to copy a PR link or open it on GitHub. The daemon builds the URL after validating the target. The window completes the gesture. |
 | SDK | Lazy Markdown with task indices from the same parser as the app. Design capture waits for the parser. Virtual lists can mount a keyboard target outside the viewport. |
 
@@ -39,8 +41,8 @@ The queue uses compact activity bars and filterable rows. Measure these
 against the original charts and tables. Counts currently describe loaded
 rows. Project search caps, partial data, large results, shortcuts, focus,
 accessibility and refresh behavior still need parity evaluation. Markdown
-uses text for links and image alternatives. Thread linking and agent routing still require the
-original views. The diff button opens the existing file viewer.
+uses text for links and image alternatives. The diff button opens the
+existing file viewer.
 
 This release is for evaluation. Follow the [parity and benchmark
 plan](../PLUGIN-ROADMAP.md#replacement-evidence) before any recommendation

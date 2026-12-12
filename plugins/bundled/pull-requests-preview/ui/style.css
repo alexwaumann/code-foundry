@@ -34,6 +34,10 @@ strong { font-weight: 550 }
 .control[aria-pressed=true] { color: var(--cf-accent-surface-foreground); background: var(--cf-accent-surface); border-color: var(--cf-focus) }
 .icon { padding: 6px; border-color: transparent }
 .tools { gap: 4px }
+.thread-actions { justify-content: flex-end; margin-top: 10px; gap: 6px }
+.thread-actions .control { border-color: transparent }
+.thread-actions .control:hover { border-color: var(--cf-border) }
+.headline [aria-expanded=true].control svg { transform: rotate(180deg) }
 .alert, .notice { border-radius: 6px; padding: 9px 12px; margin-block: 12px; background: var(--cf-warning-surface); overflow-wrap: anywhere }
 .notice { position: fixed; bottom: 12px; z-index: 3; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90vw; background: var(--cf-surface-raised); border: 1px solid var(--cf-border); box-shadow: 0 4px 14px #0002 }
 .notice .icon { padding: 2px; min-height: 0 }
@@ -126,6 +130,8 @@ button.disclosure:hover { color: var(--cf-link) }
 .requirements { display: grid; gap: 8px; font-size: 12px; padding: 10px 0 2px; margin-top: 8px; border-top: 1px solid var(--cf-divider) }
 .requirement { display: flex; gap: 8px; align-items: flex-start; min-width: 0 }
 .requirement svg { margin-top: 2px }
+.requirement > span { min-width: 0; overflow-wrap: anywhere }
+.requirement .text-link { flex: none; font-size: inherit }
 .requirements .tools { margin-top: 4px; gap: 7px }
 .control.danger { color: var(--cf-error-text) }
 .outcome { border-top: 1px solid var(--cf-divider); padding-top: 8px; margin-top: 9px; font-size: 12px }
@@ -198,6 +204,13 @@ button.disclosure:hover { color: var(--cf-link) }
   .filters .search { flex-basis: 100% }
   select { max-width: calc(100% - 145px) }
   .tools { margin-left: 0 }
+  .review > header .tools { gap: 3px }
+  .review > header .control { padding-inline: 6px }
+  .review > header .icon { padding-inline: 4px }
+  .thread-actions { justify-content: flex-start }
+  .requirement { flex-wrap: wrap; row-gap: 2px }
+  .requirement > span { flex: 1 1 calc(100% - 23px) }
+  .requirement .text-link { margin-left: 23px }
   .readiness { padding: 9px 10px }
   .readiness > .headline { gap: 6px 9px }
   .readiness .headline > div.push { margin-left: 0 }

@@ -62,6 +62,7 @@ export interface PullRequestChecks {
   checks: { name: string; status: string; conclusion?: string; provider: string; url?: string }[] | null;
 }
 
+export type PullRequestTaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
 export interface PullRequestTarget { repo: string; number: number }
 export interface PageResources {
   "pr.viewer": [Record<string, never>, GetViewerResponse];
@@ -105,6 +106,12 @@ export interface PageCommands {
   "pr.show": [[target: PullRequestTarget], NavigationResult];
   "pr.github.open": [[target: PullRequestTarget], null];
   "pr.link.copy": [[target: PullRequestTarget], null];
+  /** The host collects all questions and destinations. These never return thread details. */
+  "pr.thread.link": [[target: PullRequestTarget], null];
+  "pr.thread.ask": [[target: PullRequestTarget], null];
+  "pr.thread.explain": [[target: PullRequestTarget], null];
+  "pr.thread.fix": [[target: PullRequestTarget], null];
+  "pr.thread.task": [[target: PullRequestTarget & { kind: PullRequestTaskKind }], null];
   "pr.diff.show": [[target: PullRequestTarget & { path?: string }], NavigationResult];
   "pr.refresh": [[target: PullRequestTarget], null];
   "pr.ready": [[target: PullRequestTarget], null];

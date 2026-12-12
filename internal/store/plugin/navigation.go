@@ -168,10 +168,10 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 	if req.ConfirmationID != "" {
 		return failed("navigation has no confirmation")
 	}
-	var surface, repo, item, path string
+	var surface, repo, item, path, kind string
 	var number int32
 	fields, err := pageFields(req, g.spec, map[string]any{
-		"surface": &surface, "repo": &repo, "number": &number, "item": &item, "path": &path,
+		"surface": &surface, "repo": &repo, "number": &number, "item": &item, "path": &path, "kind": &kind,
 	})
 	if err != nil {
 		return FrontendResult{}, err
@@ -195,6 +195,26 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 		}
 		ref := SurfaceRef{Plugin: g.in.plugin, Surface: surface, Target: target, Context: command.Context{ActiveThreadID: g.uctx.ThreadID, Origin: command.OriginPlugin}}
 		out, err = m.OpenPluginTab(ctx, ref, "", req.Interactive)
+	case "pr.thread.link", "pr.thread.ask", "pr.thread.explain", "pr.thread.fix", "pr.thread.task":
+		// A grant only opens the host's chooser. Neither a destination nor
+		// a prompt crosses the page boundary, even on an approved call.
+		if !req.Interactive || !hasPR {
+			return failed("expected a user gesture and a pull request")
+		}
+		if req.Command == "pr.thread.task" {
+			switch kind {
+			case "checks", "review", "conversations", "conflicts", "behind", "review-request":
+			default:
+				return failed("expected a pull request task kind")
+			}
+		}
+		raw, err := json.Marshal(struct {
+			Repo   string `json:"repo"`
+			Number int32  `json:"number"`
+			Caller string `json:"caller"`
+			Kind   string `json:"kind,omitempty"`
+		}{repo, number, g.actor.frontend.manifest.DisplayNameOr(), kind})
+		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
 	case "pr.github.open", "pr.link.copy":
 		// Only the interactive shell can perform this operation. Derive the
 		// link here, after authorization. A page cannot supply a URL or text.

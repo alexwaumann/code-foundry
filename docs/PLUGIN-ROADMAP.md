@@ -42,10 +42,10 @@ The [UI 2 contract](notes/plugin-ui-contract.md),
 and [independent dashboard and detail defaults](notes/plugin-view-defaults.md)
 complete step 5. [Pull Requests Preview](notes/pull-requests-preview.md)
 is the first opt-in package (step 6). Step 7 is in progress.
-[Reviews, comments and reviewer requests](notes/preview-reviews.md)
-and [merge readiness and lifecycle actions](notes/preview-lifecycle.md)
-now run in the plugin. Continue with thread and agent workflows,
-file navigation and the remaining comparisons
+[Reviews, comments and reviewer requests](notes/preview-reviews.md),
+[merge readiness and lifecycle actions](notes/preview-lifecycle.md)
+and [thread links and agent workflows](notes/preview-threads.md)
+now run in the plugin. Continue with file navigation and the remaining comparisons
 under [Replacement evidence](#replacement-evidence).
 Both decision points above still apply.
 

@@ -1399,6 +1399,9 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   under a new identity with no inherited grants. The first package,
   [Pull Requests Preview](notes/pull-requests-preview.md), supplies a
   dashboard and a review page using only public grants. It starts disabled.
+  [PR thread actions](notes/preview-threads.md) open a guarded window dialog.
+  The host chooses available destinations, collects user input and checks
+  the live grant again before dispatching a command.
 * **[Default views](notes/plugin-view-defaults.md).** UI 2 panels can offer
   the pull requests dashboard or a specific PR view. User settings select
   the content independently. The host owns tab identity, links and fallback
