@@ -540,7 +540,9 @@ type PluginSurface struct {
 	UnavailableReason string `protobuf:"bytes,10,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
 	// Not available for now because its when clause reads a fact that is not known yet
 	// (a pull request's checks while they are fetched): neither on nor off.
-	Unknown       bool `protobuf:"varint,11,opt,name=unknown,proto3" json:"unknown,omitempty"`
+	Unknown bool `protobuf:"varint,11,opt,name=unknown,proto3" json:"unknown,omitempty"`
+	// Optional UI 2 view offered to the user as a default. No implicit access.
+	Provides      string `protobuf:"bytes,12,opt,name=provides,proto3" json:"provides,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -650,6 +652,13 @@ func (x *PluginSurface) GetUnknown() bool {
 		return x.Unknown
 	}
 	return false
+}
+
+func (x *PluginSurface) GetProvides() string {
+	if x != nil {
+		return x.Provides
+	}
+	return ""
 }
 
 type Plugin struct {
@@ -6384,7 +6393,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\rPluginCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xb1\x02\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xcd\x02\n" +
 	"\rPluginSurface\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -6399,7 +6408,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\tavailable\x18\t \x01(\bR\tavailable\x12-\n" +
 	"\x12unavailable_reason\x18\n" +
 	" \x01(\tR\x11unavailableReason\x12\x18\n" +
-	"\aunknown\x18\v \x01(\bR\aunknown\"\x99\v\n" +
+	"\aunknown\x18\v \x01(\bR\aunknown\x12\x1a\n" +
+	"\bprovides\x18\f \x01(\tR\bprovides\"\x99\v\n" +
 	"\x06Plugin\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x18\n" +

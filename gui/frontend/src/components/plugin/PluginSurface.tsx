@@ -17,6 +17,7 @@ import { useShowState } from "@/surfaces/plugin";
 import { ViewContext, type ViewCtx } from "./context";
 import { SurfaceHeader } from "./Header";
 import { NodeList } from "./NodeList";
+import { PluginPageBody } from "./PluginPageBody";
 import { SurfaceFrame } from "./SurfaceFrame";
 import { ViewTabsBar } from "./ViewTabsBar";
 
@@ -168,6 +169,8 @@ export function PluginSurface({ tab }: { tab: Tab }) {
 
 export interface PluginSurfaceBodyProps {
   tabId?: string;
+  /** For a user-selected provider, the original body of this host tab. */
+  originalView?: ReactNode;
   /** The watch the view comes from (stores/pluginSurfaces): the caller starts and stops it. */
   watchKey: string;
   plugin: string;
@@ -189,7 +192,7 @@ export interface PluginSurfaceBodyProps {
  * available here). docs/notes/plugins-layout-3-chrome.md has the strips. A plugin
  * tab (PluginSurface) and the shot page (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, plugin, surface, context: uiContext, unavailable = false, off = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, plugin, surface, context: uiContext, unavailable = false, off = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
@@ -257,6 +260,22 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, plugin, surface,
     );
   }
 
+  const pageDocument = view?.page && phase === "live" && !banner && !switching && !hostRendered
+    ? { tabId, identity: JSON.stringify([tabId, instance, viewTab, view.page.key, view.page.preferencesId]), page: view.page, version }
+    : undefined;
+
+  // A failed provider must not strand a host tab. Keep its watch while
+  // showing the original so recovery does not require changing settings.
+  if (originalView !== undefined) {
+    if (banner || hostRendered || (phase === "live" && view && !view.page)) return originalView;
+    if (!pageDocument) return <Opening />;
+    return (
+      <ViewContext.Provider value={ctx}>
+        <PluginPageBody key={pageDocument.identity} {...pageDocument} provider={pluginName}>{originalView}</PluginPageBody>
+      </ViewContext.Provider>
+    );
+  }
+
   return (
     <ViewContext.Provider value={ctx}>
       {/* @container: the header, tabs, strips and rows adapt to the panel's width (down to 280px). */}
@@ -278,9 +297,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, plugin, surface,
           toolbar={view?.toolbar ?? NO_NODES}
           footer={view?.footer ?? NO_NODES}
           stale={down}
-          document={view?.page && phase === "live" && !banner && !switching && !hostRendered
-            ? { tabId, identity: JSON.stringify([tabId, instance, viewTab, view.page.key, view.page.preferencesId]), page: view.page, version }
-            : undefined}
+          document={pageDocument}
         >
           {banner}
           {view ? (

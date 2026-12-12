@@ -218,3 +218,34 @@ func TestCompanionConsent(t *testing.T) {
 		}
 	}
 }
+
+func TestProvidedViews(t *testing.T) {
+	mf, warnings, err := LoadManifest([]byte(`{"name":"sample","protocol":1,"uiVersion":2,"version":"1.0.0","surfaces":[{"id":"queue","title":"Queue","scope":"global","entry":"ui/index.html","provides":"pull-requests"}]}`))
+	if err != nil || len(warnings) != 0 || mf.Surfaces[0].Provides != ViewPullRequests {
+		t.Fatalf("load: %+v %v %v", mf, warnings, err)
+	}
+	for _, tt := range []struct {
+		view, scope, when string
+		placement         []string
+		ok                bool
+	}{
+		{ViewPullRequests, ScopeGlobal, "", nil, true},
+		{ViewPullRequest, ScopePR, "", []string{PlacementPanel}, true},
+		{ViewPullRequests, ScopeThread, "", nil, false},
+		{ViewPullRequest, ScopeGlobal, "", nil, false},
+		{ViewPullRequest, ScopePR, "thread.hasPr", nil, false},
+		{ViewPullRequest, ScopePR, "", []string{PlacementSettings}, false},
+		{"unknown", ScopeGlobal, "", nil, false},
+	} {
+		mf := Manifest{Name: "reviews", Version: "1.0.0", Protocol: 1, UIVersion: 2,
+			Surfaces: []SurfaceSpec{{ID: "queue", Title: "Queue", Entry: "ui/index.html", Provides: tt.view, Scope: tt.scope, When: tt.when, Placement: tt.placement}}}
+		if err := mf.Validate(); (err == nil) != tt.ok || (err != nil && !strings.Contains(err.Error(), ".provides")) {
+			t.Errorf("%+v: %v", tt, err)
+		}
+	}
+	m := validManifest()
+	m.Surfaces = []SurfaceSpec{{ID: "queue", Title: "Queue", Provides: ViewPullRequests, Scope: ScopeGlobal}}
+	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), ".provides") {
+		t.Fatalf("legacy UI provider: %v", err)
+	}
+}

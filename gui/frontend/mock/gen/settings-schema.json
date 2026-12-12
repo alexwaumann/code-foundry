@@ -886,9 +886,29 @@
       "userOnly": true
     },
     {
+      "key": "plugins.pull_requests_view",
+      "title": "Pull requests dashboard",
+      "description": "The queue of pull requests you authored or need to review.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "page": "plugins",
+      "section": "views",
+      "userOnly": true
+    },
+    {
+      "key": "plugins.pull_request_view",
+      "title": "Pull request details",
+      "description": "The overview and activity for an individual pull request.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "page": "plugins",
+      "section": "views",
+      "userOnly": true
+    },
+    {
       "key": "plugins.registries",
       "title": "Plugin registries",
-      "description": "Where Browse all and installs look for plugins, in order; the first registry listing a name wins. Each is a GitHub repository URL (private ones work through your gh login) or an https URL of an index.json, separated by commas. Empty means no registry: Browse all lists nothing and an install needs a release or a folder.",
+      "description": "Where Browse all and installs look for plugins, in order; the first registry listing a name wins. Each is a GitHub repository URL (private ones work through your gh login) or an https URL of an index.json, separated by commas. With no registries, Browse all still lists built-in plugins. You can also install a release or link a folder.",
       "group": "plugins",
       "type": "SETTING_TYPE_STRING",
       "placeholder": "https://github.com/<owner>/<repo>",
@@ -3163,6 +3183,11 @@
       "title": "Plugins",
       "description": "Programs that add commands, panels and thread options to Code Foundry.",
       "sections": [
+        {
+          "id": "views",
+          "title": "Default views",
+          "description": "Choose which enabled plugin opens each view. Code Foundry uses the original if the plugin is unavailable."
+        },
         {
           "id": "registries",
           "title": "Registries",

@@ -15,6 +15,7 @@ var namedChecks = map[string]func(string) error{
 	"executable":     checkExecutable,
 	"backdropFile":   checkBackdropFile,
 	"registries":     checkRegistries,
+	"pluginView":     checkPluginView,
 	"snoozeEvents":   checkSnoozeEvents,
 	"includeIgnored": fsx.CheckIncludeSetting,
 }

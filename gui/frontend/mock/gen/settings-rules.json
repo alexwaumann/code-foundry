@@ -84,6 +84,8 @@
     "appearance.backdrop_file": "backdropFile",
     "ember.worker_models": "modelList",
     "files.include_ignored": "includeIgnored",
+    "plugins.pull_request_view": "pluginView",
+    "plugins.pull_requests_view": "pluginView",
     "plugins.registries": "registries",
     "projects.branch_prefix": "branchPrefix",
     "threads.snooze_events": "snoozeEvents"

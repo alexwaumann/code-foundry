@@ -455,7 +455,7 @@ func TestBranchPrefix(t *testing.T) {
 // The settings a page, a plugin or a thread may not change. A new one that names a program,
 // a command or where code comes from belongs here (docs/notes/settings-user-only.md).
 func TestUserOnlyFields(t *testing.T) {
-	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
+	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, KeyPullRequestsView, KeyPullRequestView, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
 	var got []string
 	for _, f := range staticFields {
 		if f.UserOnly {
@@ -517,6 +517,19 @@ func TestSnoozeEventsField(t *testing.T) {
 	} {
 		if _, err := f.parse(tt.in); (err == nil) != tt.ok {
 			t.Errorf("parse(%q) err = %v, want ok %v", tt.in, err, tt.ok)
+		}
+	}
+}
+
+func TestDefaultPluginViews(t *testing.T) {
+	r := resolve(map[string]string{KeyPullRequestsView: "plugin.reviews.queue", KeyPullRequestView: "plugin.my-reviews.detail-2"}, nil)
+	if r.settings.Plugins.PullRequestsView != "plugin.reviews.queue" || r.settings.Plugins.PullRequestView != "plugin.my-reviews.detail-2" {
+		t.Fatal(r.issues)
+	}
+	for _, bad := range []string{"plugin.queue", "plugin.x.show.y", "plugin.x..y", "plugin.X.y", "plugin.foo./bar", "foo.demo.queue"} {
+		r = resolve(map[string]string{KeyPullRequestView: bad}, nil)
+		if r.settings.Plugins.PullRequestView != "" || len(r.issues) == 0 {
+			t.Errorf("accepted %q", bad)
 		}
 	}
 }

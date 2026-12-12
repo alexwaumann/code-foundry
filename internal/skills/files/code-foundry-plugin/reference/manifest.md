@@ -162,6 +162,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | Field | Rules |
 |---|---|
 | `id` | Required, kebab case, unique. |
+| `provides` | Optional on a UI 2 panel without `when`. Offer `pull-requests` with `global` scope or `pull-request` with `pr` scope. The user chooses each default in Settings → Plugins. Request ordinary page permissions. |
 | `preferenceVersion` | Optional unsigned integer. Bump it when this surface's saved preferences need a reset. See `pages.md`. |
 | `entry` | A panel HTML path like `ui/index.html`. Required for every UI 2 surface, including those backed by an executable. See `pages.md`. |
 | `title` | Required, up to 80 characters: the tab's title and `Show <title>` in the palette. |

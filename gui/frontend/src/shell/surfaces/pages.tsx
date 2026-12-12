@@ -1,5 +1,6 @@
 import { Folders, GitPullRequest } from "lucide-react";
 import { ProjectsPageAt } from "@/components/projects/ProjectsPage";
+import { DefaultView } from "@/components/plugin/DefaultView";
 import { PullRequestsPage } from "@/components/prs/PullRequestsPage";
 import type { ShellSurface } from "./types";
 
@@ -8,7 +9,11 @@ export const prsSurface: ShellSurface = {
   kind: "prs",
   icon: GitPullRequest,
   useTitle: () => "Pull Requests",
-  render: () => <PullRequestsPage />,
+  render: (tab) => (
+    <DefaultView view="pull-requests" tabId={tab.id}>
+      <PullRequestsPage />
+    </DefaultView>
+  ),
 };
 
 /**

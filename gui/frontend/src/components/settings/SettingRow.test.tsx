@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PluginView } from "@/api/plugin";
 import type { SettingFieldView } from "@/api/settings";
 
 vi.mock("@/lib/notify", () => ({ notify: vi.fn(), notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
@@ -9,6 +10,7 @@ vi.mock("@/stores/settings", async (orig) => ({ ...(await orig<typeof import("@/
 const { SettingRow, SettingRowPair } = await import("./SettingRow");
 const { BrowseThemesRow } = await import("./LinkRow");
 const { useSettingsStore } = await import("@/stores/settings");
+const { usePluginsStore } = await import("@/stores/plugins");
 const { useViewsStore } = await import("@/stores/views");
 const { useThemePickerStore } = await import("@/stores/themePicker");
 
@@ -223,4 +225,24 @@ describe("SettingRowPair", () => {
     // The editors stay usable while dimmed.
     for (const t of screen.getAllByRole("combobox")) expect((t as HTMLButtonElement).disabled).toBe(false);
   });
+});
+
+it("lists only compatible view providers and keeps an unavailable choice resettable", () => {
+  const field: SettingFieldView = { ...text, key: "plugins.pull_requests_view", title: "Pull requests dashboard" };
+  const surface = { scope: "global", id: "board", title: "Queue", when: "", kind: "plugin.reviews.board", provides: "pull-requests" };
+  const reviews = {
+    name: "reviews", displayName: "Reviews", enabled: true, state: "running", needsConsent: false,
+    surfaces: [surface, { ...surface, id: "other", title: "Other", kind: "plugin.reviews.other", provides: "pull-request" }],
+  } as PluginView;
+  usePluginsStore.setState({ byName: { reviews }, order: ["reviews"], loaded: true });
+  setValues({ [field.key]: "plugin.removed.board" });
+  const { unmount } = render(<SettingRow field={field} />);
+  expect(screen.getByText(/Using Code Foundry until/)).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("combobox", { name: field.title }), { key: "Enter" });
+  expect(screen.getByRole("option", { name: "Code Foundry" })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /Other/ })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: "Reviews · Queue" }));
+  expect(save.fn).toHaveBeenCalledExactlyOnceWith({ [field.key]: surface.kind });
+  unmount();
+  usePluginsStore.setState({ byName: {}, order: [], loaded: false });
 });

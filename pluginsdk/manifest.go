@@ -174,7 +174,16 @@ type SurfaceSpec struct {
 	Scope     string   `json:"scope,omitempty"`     // default ScopeThread
 	Placement []string `json:"placement,omitempty"` // default [PlacementPanel]
 	When      string   `json:"when,omitempty"`
+	// Provides offers this surface in Settings as a default view. The user
+	// chooses an implementation. It grants no extra permissions.
+	Provides string `json:"provides,omitempty"`
 }
+
+// Views which can be provided by an unconditional UI 2 panel.
+const (
+	ViewPullRequests = "pull-requests"
+	ViewPullRequest  = "pull-request"
+)
 
 // EventSources are the sources Permissions.Events may name.
 var EventSources = []string{"project", "workspace", "threads", "thread", "gh", "gitops", "settings", "update", "action", "plugin"}
@@ -296,7 +305,7 @@ func jsonFieldNames(schema any) []string {
 	case ArgSpec:
 		return []string{"name", "type", "description", "required", "enum", "default", "positional", "context"}
 	case SurfaceSpec:
-		return []string{"entry", "id", "title", "preferenceVersion", "icon", "scope", "placement", "when"}
+		return []string{"entry", "id", "title", "preferenceVersion", "icon", "scope", "placement", "when", "provides"}
 	case WakeSpec:
 		return []string{"name", "title", "description", "args", "scope"}
 	case WakeArgSpec:
@@ -427,6 +436,20 @@ func (m Manifest) Validate() error {
 		}
 		if s.Icon != "" && !iconPattern.MatchString(s.Icon) {
 			bad(f+".icon", "%q is not a lucide icon name", s.Icon)
+		}
+		if s.Provides != "" {
+			switch s.Provides {
+			case ViewPullRequests, ViewPullRequest:
+				scope := ScopeGlobal
+				if s.Provides == ViewPullRequest {
+					scope = ScopePR
+				}
+				if m.UIVersion != UIVersion || s.Scope != scope || s.When != "" || (len(s.Placement) > 0 && !slices.Contains(s.Placement, PlacementPanel)) {
+					bad(f+".provides", "%q needs a UI %d panel with scope %q and no when clause", s.Provides, UIVersion, scope)
+				}
+			default:
+				bad(f+".provides", "unknown view %q", s.Provides)
+			}
 		}
 		if s.Scope == ScopeItem && m.UIVersion != UIVersion {
 			bad(f+".scope", "item requires UI 2")

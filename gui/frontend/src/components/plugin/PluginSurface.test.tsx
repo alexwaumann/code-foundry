@@ -17,6 +17,8 @@ import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { seedWorld } from "@/test/projectsWorld";
 import { PageCaptureContext, type PageCapture } from "./pageCapture";
 import { PluginSurface } from "./PluginSurface";
+import { DefaultView } from "./DefaultView";
+import { useSettingsStore } from "@/stores/settings";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
@@ -441,6 +443,81 @@ describe("custom plugin pages", () => {
     vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
   }
   afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("keeps the PR tab and offers the original on request, page failure, lost permission or removal", async () => {
+    enable();
+    const panel = { id: "detail", title: "Review", kind: "plugin.hello.detail", provides: "pull-request", scope: "pr", when: "", icon: "", showCommand: "plugin.hello.show.detail" };
+    const installed: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [panel] };
+    const setPlugins = (plugins: PluginView[]) => {
+      act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins })); });
+    };
+    const choose = (kind: string) => {
+      act(() => { useSettingsStore.setState({ snapshot: { values: { "plugins.pull_request_view": kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } }); });
+    };
+    setPlugins([installed]);
+    choose("");
+    const original = "Original contents";
+    const { unmount } = render(<DefaultView view="pull-request" pr={{ slug: "Owner/Repo", number: 42 }} tabId="host-pr">{original}</DefaultView>);
+    expect(screen.getByText(original)).toBeTruthy();
+    expect(surfaces.streams).toHaveLength(0);
+    choose(panel.kind);
+    await tick();
+    expect(surfaces.streams).toHaveLength(1);
+    expect(surfaces.streams[0]?.ref).toMatchObject({ plugin: "hello", surface: "detail", target: "pr:owner/repo#42", context: { activeThreadId: "", activeProjectId: "" } });
+    const live: SurfaceUpdateView = { kind: "state", instance: "hello/detail/pr:owner/repo#42", phase: "live", message: "", pluginState: "running" };
+    await send(live, { ...update(1), instance: live.instance });
+    expect(screen.queryByText(original)).toBeNull();
+    expect(screen.queryByTestId("plugin-top")).toBeNull();
+    const first = mount();
+    fireEvent.click(screen.getByRole("button", { name: "Original" }));
+    expect(messages).toContainEqual({ type: "close", id: first });
+    expect(screen.getByText(original)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hello" }));
+    receive(mount(), { type: "cf:view:failed" });
+    expect(screen.getByText(original)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry Hello" }));
+    await send({ ...live, phase: "failed" });
+    expect(screen.getByText(original)).toBeTruthy();
+    await send(live);
+    expect(screen.queryByText(original)).toBeNull();
+    setPlugins([{ ...installed, needsConsent: true }]);
+    await tick();
+    expect(screen.getByText(original)).toBeTruthy();
+    expect(surfaces.streams).toHaveLength(0);
+    setPlugins([]);
+    expect(screen.getByText(original)).toBeTruthy();
+    setPlugins([{ ...installed, surfaces: [{ ...panel, provides: "pull-requests" }] }]);
+    expect(screen.getByText(original)).toBeTruthy();
+    setPlugins([installed]);
+    await tick();
+    expect(surfaces.streams).toHaveLength(1);
+    unmount();
+    await tick();
+    expect(surfaces.streams).toHaveLength(0);
+    choose("");
+  });
+
+  it("keeps the dashboard independent from the selected thread and PR detail default", async () => {
+    const queue = { id: "queue", title: "Queue", kind: "plugin.hello.queue", provides: "pull-requests", scope: "global", when: "", icon: "", showCommand: "plugin.hello.show.queue" };
+    const installed: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [queue] };
+    usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins: [installed] }));
+    useSettingsStore.setState({ snapshot: { values: { "plugins.pull_requests_view": queue.kind, "plugins.pull_request_view": queue.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+    const { unmount } = render(<>
+      <DefaultView view="pull-requests" tabId="host-queue"><div>Original list</div></DefaultView>
+      <DefaultView view="pull-request" pr={{ slug: "owner/repo", number: 1 }} tabId="host-pr"><div>Original detail</div></DefaultView>
+    </>);
+    await tick();
+    expect(screen.getByText("Original detail")).toBeTruthy();
+    expect(surfaces.streams).toHaveLength(1);
+    expect(surfaces.streams[0]?.ref).toMatchObject({ plugin: "hello", surface: "queue", context: { activeThreadId: "" } });
+    expect(surfaces.streams[0]?.ref.target).toBeUndefined();
+    act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "updated", plugin: { ...installed, enabled: false } })); });
+    await tick();
+    expect(screen.getByText("Original list")).toBeTruthy();
+    expect(surfaces.streams).toHaveLength(0);
+    unmount();
+    useSettingsStore.setState({ snapshot: null });
+  });
 
   it("captures the mounted document with the published theme and read-only state", async () => {
     enable();

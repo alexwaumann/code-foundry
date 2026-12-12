@@ -372,7 +372,7 @@ export interface PageBodyProps {
 
 /** The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, identity, tabId, children }: PageBodyProps & { children: ReactNode }) {
+export function PluginPageBody({ page, version, identity, tabId, children, provider }: PageBodyProps & { children: ReactNode; provider?: string }) {
   const available = usePagePortAvailable();
   const capture = useContext(PageCaptureContext);
   const [mode, setMode] = useState<"custom" | "standard" | "failed" | "stalled">(() => tabState(identity)?.standard ? "standard" : "custom");
@@ -386,7 +386,7 @@ export function PluginPageBody({ page, version, identity, tabId, children }: Pag
     if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
     else if (failed) capture?.publish({ error: "the custom page failed to load or render" });
   }, [available, failed, capture]);
-  const fallback = page.details ? <PageDetails page={page} version={version} /> : children;
+  const fallback = !provider && page.details ? <PageDetails page={page} version={version} /> : children;
   if (!available) return fallback;
   const custom = mode === "custom";
   // A frontend-only version identifies the package. For an executable
@@ -396,9 +396,9 @@ export function PluginPageBody({ page, version, identity, tabId, children }: Pag
     <>
       <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
         <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
-          <span className="truncate">{failed ? "Retry " : ""}{page.title}</span>
+          <span className="truncate">{failed ? "Retry " : ""}{provider ?? page.title}</span>
         </Button>
-        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{frontendOnly || page.details ? "Details" : "Standard"}</Button>
+        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{provider ? "Original" : frontendOnly || page.details ? "Details" : "Standard"}</Button>
         {failed && <span role="status" className="text-caption text-cf-text-muted">{mode === "stalled" ? "Custom view stopped responding" : "Custom view failed"}</span>}
       </div>
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
