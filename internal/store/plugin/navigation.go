@@ -214,6 +214,33 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 			Kind   string `json:"kind,omitempty"`
 		}{repo, number, g.actor.frontend.manifest.DisplayNameOr(), kind})
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
+	case "pr.search.open":
+		// Only the two host-built project searches. Resolve against the
+		// current snapshot, without renewing a lease or trusting a page URL.
+		if !req.Interactive || (kind != "open" && kind != "merged") {
+			return failed("expected a user gesture and an open or merged project search")
+		}
+		snap := m.readResource(ctx, ResourceQuery{Name: "pr.dashboard"})
+		if snap.Err != nil {
+			return FrontendResult{}, snap.Err
+		}
+		type list struct{ SearchURL string }
+		var d struct {
+			ProjectOpen, ProjectMerged list
+			DashboardsDisabled         bool
+		}
+		if err := json.Unmarshal(snap.Data, &d); err != nil {
+			return FrontendResult{}, fmt.Errorf("%w: cannot read project search", ErrFailedPrecondition)
+		}
+		link := d.ProjectOpen.SearchURL
+		if kind == "merged" {
+			link = d.ProjectMerged.SearchURL
+		}
+		if d.DashboardsDisabled || !strings.HasPrefix(link, "https://github.com/search?") {
+			return FrontendResult{}, fmt.Errorf("%w: project search unavailable", ErrFailedPrecondition)
+		}
+		raw, err := json.Marshal(link)
+		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
 	case "pr.github.open", "pr.link.copy":
 		// Only the interactive shell can perform this operation. Derive the
 		// link here, after authorization. A page cannot supply a URL or text.

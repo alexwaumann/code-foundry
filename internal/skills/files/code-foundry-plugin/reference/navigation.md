@@ -53,6 +53,19 @@ copy.onclick = () => cfView.invoke("pr.link.copy", pr)
 github.onclick = () => cfView.invoke("pr.github.open", pr)
 ```
 
+For a capped project list, request "pr.search.open" separately. Call
+`cfView.invoke("pr.search.open", { kind: "open" })` for projectOpen or
+use `"merged"` for projectMerged. The host opens the current project
+search in the browser. The page only chooses the list. Filtered counts
+can describe loaded rows only.
+
+With a live "pr.dashboard" subscription and the "pr.detail" grant, call
+`cfView.prefetchPullRequest(pr)` when the pointer or keyboard rests on a
+dashboard row. Pass `null` on leave, blur or scroll. This optional hint
+returns no data. The host validates membership and applies the same
+delay, cache, budget and backoff as its own list. Open the tab normally
+regardless of whether the hint ran.
+
 ### Pull request threads
 
 Offer these actions on any page with a PR target, including a standalone

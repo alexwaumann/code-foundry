@@ -44,9 +44,10 @@ complete step 5. [Pull Requests Preview](notes/pull-requests-preview.md)
 is the first opt-in package (step 6). Step 7 is in progress.
 [Reviews, comments and reviewer requests](notes/preview-reviews.md),
 [merge readiness and lifecycle actions](notes/preview-lifecycle.md),
-[thread links and agent workflows](notes/preview-threads.md) and
-[file inspection and navigation](notes/preview-files.md) now run in the
-plugin. Continue with dashboard, links, keyboard and the remaining comparisons
+[thread links and agent workflows](notes/preview-threads.md),
+[file inspection and navigation](notes/preview-files.md) and
+[dashboard navigation and counts](notes/preview-dashboard.md) now run
+in the plugin. Continue with detail links, interaction checks and the remaining comparisons
 under [Replacement evidence](#replacement-evidence).
 Both decision points above still apply.
 

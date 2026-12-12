@@ -10,7 +10,8 @@ disabled, and enabling it leaves both existing PR views selected.
    Version 0.2 adds [review and comment permissions](preview-reviews.md)
    and 0.3 adds [lifecycle actions](preview-lifecycle.md). Version 0.4 adds
    [thread and agent workflows](preview-threads.md). Version 0.5 adds
-   [patch and file access](preview-files.md). Each expansion
+   [patch and file access](preview-files.md). Version 0.6 adds
+   [project search navigation](preview-dashboard.md). Each expansion
    needs fresh consent if you previously enabled the plugin.
 2. Use **Show Pull Requests Preview** in the palette. A click in the standalone
    queue opens its own Review tab through `surface.open`. **Open in app**
@@ -40,9 +41,9 @@ disabled, and enabling it leaves both existing PR views selected.
 ## Boundaries for the next pass
 
 The queue uses compact activity bars and filterable rows. Measure these
-against the original charts and tables. Counts currently describe loaded
-rows. Project search caps, partial data, large results, shortcuts, focus,
-accessibility and refresh behavior still need parity evaluation. Markdown
+against the original charts and tables. Unfiltered project counts now
+include hidden results. See [dashboard testing](preview-dashboard.md) for
+partial results, shortcuts, refresh and remaining comparisons. Markdown
 uses text for links and image alternatives. The diff button opens the
 existing file viewer.
 

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DashboardPrefetch } from "./dashboardPrefetch";
 import { pluginDiffWarm } from "./pluginDiffWarm";
 import { runFrontendCall } from "./frontendAction";
 import { useThreadPrompt } from "./useThreadPrompt";
@@ -74,6 +75,7 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
     return () => { controller.abort(); };
   }, [instance, id, fail]);
   const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean }>());
+  const [dashboard] = useState(() => new DashboardPrefetch());
   const resources = useRef(new Map<number, () => void>());
   const streams = useRef(new Map<string, () => void>());
   const attach = useCallback((h: PageHandle | null) => {
@@ -202,6 +204,14 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
       }
       return;
     }
+    if (msg.type === "cf:view:prefetchPullRequest") {
+      const entry = usePluginSurfacesStore.getState().watches[watchKey];
+      if (!capture && entry?.phase === "live" && !entry.error && entry.instance === instance &&
+        entry.version === version && msg.version === version && entry.view?.page?.bundle?.reads?.includes("pr.detail")) {
+        dashboard.hint(msg.target);
+      }
+      return;
+    }
     if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead" || msg.type === "cf:view:cancelInvoke") {
       if (typeof msg.id !== "number") return;
       if (msg.type === "cf:view:unwatchResource") {
@@ -241,17 +251,19 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
       // Captures settle on a single snapshot. Live subscriptions reconnect
       // only as long as this exact document is mounted.
       if (watch && !capture) {
+        const board = command === "pr.dashboard" && page.bundle?.reads?.includes("pr.detail") ? dashboard : null;
         const warm = command === "pr.detail" && page.bundle?.commands?.includes("pr.diff.show")
           ? pluginDiffWarm(page.model, args) : null;
         const stop = runStream<ResourceResultView>({
           open: signal => watchFrontendResource({ ...request, resource: command }, signal),
           onEvent: result => {
+            board?.update(seq, result);
             warm?.update(result);
             respond(result);
           },
-          onError: err => { warm?.release(); respond({ ok: false, error: errorMessage(err) }); },
+          onError: err => { board?.update(seq); warm?.release(); respond({ ok: false, error: errorMessage(err) }); },
         });
-        resources.current.set(seq, () => { warm?.release(); stop(); });
+        resources.current.set(seq, () => { board?.update(seq); warm?.release(); stop(); });
         return;
       }
       const controller = new AbortController();

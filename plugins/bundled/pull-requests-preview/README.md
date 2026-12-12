@@ -13,9 +13,15 @@ switches the current host tab back to Code Foundry.
 
 Filter by repository, author, title, branch, status or number. Press
 `/` for search. Navigate with the arrow keys or J and K, Home and End,
-then press Enter to open. **Needs action** combines review requests
-with blocked authored pull requests. The activity bars cover the months
-available from GitHub, up to six.
+then press Enter to open. ⌘Enter and ⌘click open a PR on GitHub.
+Arrow down from search to focus the first match. **Needs action** combines
+review requests with blocked authored pull requests. Select a summary
+to narrow the list. Select it again or press Escape to go back.
+Move across either chart with the pointer or arrow keys for both counts.
+
+Version 0.6 requests consent to open a project search on GitHub. When
+GitHub caps a list, the unfiltered summary includes results beyond the cap.
+A text, repository or action filter counts only the rows you can inspect.
 
 Reading and following a PR uses the host cache. Refresh requests fresh
 details. You can tick description tasks, post a conversation **Comment**

@@ -6,10 +6,10 @@ export function key(pr) {
 }
 export const sections = {
     needs: "Needs review",
-    authored: "Yours",
-    reviewed: "Reviewed",
+    reviewed: "Reviewed by you",
+    authored: "Your pull requests",
     projects: "Other open",
-    merged: "Merged",
+    merged: "Merged · 7 days",
 };
 export const groups = Object.keys(sections);
 export function state(pr) {
@@ -38,7 +38,7 @@ export function state(pr) {
     if (pr.partial)
         return status("Partial data");
     if (pr.reviewRequests.length && pr.reviewDecision !== "REVIEW_DECISION_APPROVED")
-        return status("Awaiting review");
+        return status("Awaiting review · " + pr.reviewRequests.length);
     if (!pr.reviewRequests.length && !pr.latestReviews.length && pr.reviewDecision !== "REVIEW_DECISION_APPROVED")
         return status("No reviewers");
     if (running)
@@ -80,17 +80,30 @@ export function queues(d) {
             rows.reviewed.push(row(pr, mine?.state === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? "Approved" :
                 mine?.state === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? "Changes requested" : "Commented"));
     }
-    for (const pr of d.authored)
-        if (include(pr))
+    // An author may also appear in the reviewed list. Only the project
+    // section excludes every PR already present in a personal queue.
+    const authored = new Set();
+    for (const pr of d.authored) {
+        if (!authored.has(key(pr)))
             rows.authored.push(row(pr));
-    for (const pr of d.projectOpen?.pullRequests ?? [])
-        if (include(pr))
-            rows.projects.push(row(pr));
+        authored.add(key(pr));
+        seen.add(key(pr));
+    }
+    for (const pr of d.projectOpen?.pullRequests ?? []) {
+        if (!include(pr))
+            continue;
+        const entry = row(pr);
+        if (entry.status.label === "Ready to merge")
+            entry.status.label = pr.reviewDecision === "REVIEW_DECISION_APPROVED" ? "Approved" : "Mergeable";
+        rows.projects.push(entry);
+    }
     seen.clear();
-    for (const pr of [...d.recentlyMerged, ...d.projectMerged?.pullRequests ?? []]) {
+    for (const pr of d.recentlyMerged)
+        if (include(pr))
+            rows.merged.push({ ...row(pr), involved: true });
+    for (const pr of d.projectMerged?.pullRequests ?? [])
         if (include(pr))
             rows.merged.push(row(pr));
-    }
     for (const section of groups) {
         rows[section].sort((a, b) => {
             if (section === "merged")
@@ -107,7 +120,7 @@ export function filtered(rows, query, repo, attention) {
     const matches = { ...rows };
     for (const group of groups) {
         matches[group] = rows[group].filter(({ pr, reason, status }) => {
-            if (repo && pr.repoSlug !== repo)
+            if (repo && pr.repoSlug.toLowerCase() !== repo.toLowerCase())
                 return false;
             if (attention && group !== "needs" && !(group === "authored" && status.rank <= 5))
                 return false;

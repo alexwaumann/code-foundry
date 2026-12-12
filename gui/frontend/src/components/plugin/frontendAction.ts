@@ -34,7 +34,7 @@ function threadIntent(name: string, value: unknown): ThreadIntent {
 // until this window has answered and the daemon has completed the action.
 export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, prompt?: ThreadPrompt) {
   const { question, ...result } = await callFrontend(req, signal);
-  if (req.command === "pr.github.open" || req.command === "pr.link.copy") {
+  if (req.command === "pr.github.open" || req.command === "pr.link.copy" || req.command === "pr.search.open") {
     // Only the daemon can supply the canonical link. Complete the gesture
     // in its originating window and keep the internal response local.
     signal.throwIfAborted();
@@ -42,8 +42,8 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, pr
     if (req.readOnly || question || result.asked || result.exitCode || typeof url !== "string" || !url.startsWith("https://github.com/")) {
       throw new Error("Invalid pull request link");
     }
-    if (req.command === "pr.github.open") await openExternal(url);
-    else await Clipboard.SetText(url);
+    if (req.command === "pr.link.copy") await Clipboard.SetText(url);
+    else await openExternal(url);
     return { ...result, data: null };
   }
   if (req.command.startsWith("pr.thread.")) {
