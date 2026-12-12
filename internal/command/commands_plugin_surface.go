@@ -152,6 +152,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				ArgSpec{Name: "key", Type: String, Description: "The element's key"},
 				ArgSpec{Name: "value", Type: String, Description: "A change's new value"},
 				ArgSpec{Name: "values", Type: String, Description: `Form values as a JSON object, e.g. {"name":"Ada","notify":true}`},
+				ArgSpec{Name: "request", Type: String, Description: "Send --args to a request listed by the current executable page and print its JSON reply"},
 				ArgSpec{Name: "invoke", Type: String, Description: "Run one frontend command listed by plugin surface --model and print its result. Confirmation stays with the app."},
 				pageArgsArg, pageVersionArg,
 				ArgSpec{Name: "asked", Type: String, Description: "Set by the app's question to a page: what the user said yes to. A call that is no longer that runs nothing"},
@@ -164,7 +165,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 			ConfirmLabel: "Run",
 			ConfirmIf:    func(context.Context, Context, Args) bool { return false },
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				if a.Has("invoke") || a.Has("args") {
+				if a.Has("invoke") || a.Has("request") || a.Has("args") {
 					if _, err := settleOf(a); err != nil {
 						return Result{}, err
 					}

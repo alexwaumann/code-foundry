@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
-import { callFrontend, getFrontendSnapshot, pagePreferences, watchFrontendEvents, watchFrontendResource, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { callFrontend, getFrontendSnapshot, pagePreferences, requestPageBackend, watchFrontendEvents, watchFrontendResource, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -19,7 +19,7 @@ import { PageCaptureContext, type PageCapture } from "./pageCapture";
 import { PluginSurface } from "./PluginSurface";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -682,6 +682,37 @@ describe("custom plugin pages", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("binds backend input to the live document and requires a gesture and a declared request", async () => {
+    enable();
+    await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const backend = vi.mocked(requestPageBackend);
+    backend.mockReset().mockResolvedValueOnce({ ok: true, data: { previous: 3 } });
+    const page = { key: "status", title: "Counter", html, preferencesId: "bound", packaged: true,
+      details: { labels: { count: "Count" }, requests: ["set-count"] }, actions: ["count"],
+      bundle: { entry: "ui/index.html", assets: {}, events: [] } };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", requests: ["set-count"] }); });
+    const msg = { type: "cf:view:request", id: 1, command: "set-count", args: { count: 0 }, version: 2, binding: "forged", instance: "different" };
+    receive(doc, msg);
+    receive(doc, { ...msg, version: 1 }, true);
+    receive(doc, { ...msg, command: "count" }, true);
+    receive(doc, { ...msg, args: [] }, true);
+    expect(backend).not.toHaveBeenCalled();
+    receive(doc, msg, true);
+    receive(doc, msg, true);
+    await tick();
+    expect(backend).toHaveBeenCalledTimes(1);
+    expect(backend).toHaveBeenCalledWith({ instance: INSTANCE, binding: "bound", version: 2, name: "set-count", inputJson: '{"count":0}' }, expect.any(AbortSignal));
+    expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result: { ok: true, data: { previous: 3 } } });
+    backend.mockImplementationOnce(() => new Promise(() => {}));
+    receive(doc, { ...msg, id: 2 }, true);
+    receive(doc, { type: "cf:view:cancelInvoke", id: 2 });
+    expect(backend.mock.calls[1]?.[1].aborted).toBe(true);
   });
 
   it("binds resource subscriptions in the shell and cancels only the matching request", async () => {

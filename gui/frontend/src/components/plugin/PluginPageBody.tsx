@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { runFrontendCall } from "./frontendAction";
-import { getFrontendSnapshot, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
@@ -131,6 +131,7 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       instance,
       model: page.model ?? null,
       actions: page.actions ?? [],
+      requests: page.details?.requests ?? [],
       events: page.bundle?.events ?? [],
       reads: page.bundle?.reads ?? [],
       commands: page.bundle?.commands ?? [],
@@ -209,7 +210,8 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       }
       return;
     }
-    if (msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || msg.type === "cf:view:watchResource") {
+    const backend = msg.type === "cf:view:request";
+    if (backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || msg.type === "cf:view:watchResource") {
       const { id: seq, command, args } = msg;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
       const watch = msg.type === "cf:view:watchResource";
@@ -218,7 +220,7 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
         if (handle.current === port) port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id: seq, result }, "*");
       };
       const readOnly = watch || msg.type === "cf:view:read";
-      const allowed = readOnly ? page.bundle?.reads : page.bundle?.commands;
+      const allowed = backend ? page.details?.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       if (!id || !allowed || typeof command !== "string" || !allowed.includes(command) ||
         (!readOnly && (capture || !port.present())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
@@ -245,7 +247,10 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       const cancel = () => { controller.abort(); };
       if (watch) resources.current.set(seq, cancel);
       else calls.current.set(seq, { controller, readOnly });
-      void runFrontendCall({ ...request, command, readOnly }, controller.signal)
+      const promise = backend
+        ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson }, controller.signal)
+        : runFrontendCall({ ...request, command, readOnly }, controller.signal);
+      void promise
         .then(result => { if (!controller.signal.aborted) respond(result); }, (err: unknown) => {
           if (!controller.signal.aborted) respond({ ok: false, reason: "failed", error: errorMessage(err) });
         })

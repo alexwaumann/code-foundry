@@ -77,6 +77,10 @@ type statusModel struct {
 func (s *status) render() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	var requests []string
+	if s.h.HasCapability(pluginsdk.PageRequestCapability) {
+		requests = []string{"set-count"}
+	}
 	actions := []pluginsdk.PageAction{{Key: "count", Label: "Count"}}
 	if s.count > 0 {
 		actions = append(actions, pluginsdk.PageAction{Key: "reset", Label: "Reset"})
@@ -85,7 +89,7 @@ func (s *status) render() error {
 		Key: "status", Title: "Minimal",
 		Summary: fmt.Sprintf("Count is %d", s.count),
 		Model:   statusModel{Thread: s.open.Context.ThreadID, Opened: s.opened, Count: s.count},
-		Actions: actions,
+		Actions: actions, Requests: requests,
 	})
 }
 
@@ -103,6 +107,29 @@ func (s *status) Act(_ context.Context, act pluginsdk.SurfaceAct) error {
 	}
 	s.mu.Unlock()
 	return s.render()
+}
+
+// Request accepts an explicit value from the form. A pointer distinguishes
+// zero from missing input. The response goes only to the caller, while the
+// updated model reaches everyone looking at this instance.
+func (s *status) Request(_ context.Context, req pluginsdk.PageRequest) (any, error) {
+	if req.Name != "set-count" {
+		return nil, fmt.Errorf("unknown request %q", req.Name)
+	}
+	input, err := pluginsdk.DecodePageInput[struct {
+		Count *int `json:"count"`
+	}](req)
+	if err != nil {
+		return nil, err
+	}
+	if input.Count == nil || *input.Count < 0 || *input.Count > 999999 {
+		return nil, fmt.Errorf("enter a count from 0 to 999999")
+	}
+	s.mu.Lock()
+	previous := s.count
+	s.count = *input.Count
+	s.mu.Unlock()
+	return map[string]int{"previous": previous}, s.render()
 }
 
 // Visibility says whether anyone is looking; a plugin that polls pauses while hidden.

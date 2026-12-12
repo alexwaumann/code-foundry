@@ -8,6 +8,10 @@ main { max-width: 36rem; padding: clamp(16px, 5vw, 40px); margin: auto }
 h1 { font-size: 18px; font-weight: 600; margin: 0 }
 output { display: block; font-size: 48px; font-variant-numeric: tabular-nums; margin: 8px 0 16px }
 div { display: flex; flex-wrap: wrap; gap: 8px }
+form { margin-top: 20px }
+label, small { color: var(--cf-text-muted); font-size: 13px }
+form div { margin: 6px 0 }
+input { font: inherit; width: 9em; min-width: 0; color: inherit; background: transparent; border: 1px solid var(--cf-divider); border-radius: 6px; padding: 5px 8px }
 button {
   font: inherit;
   color: inherit;
@@ -18,7 +22,7 @@ button {
 }
 button:enabled:hover { background: var(--cf-control-hover) }
 button:disabled { color: var(--cf-text-muted) }
-button:focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 2px }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 2px }
 dl { border-top: 1px solid var(--cf-divider); margin-top: 24px }
 dt { margin-top: 12px; color: var(--cf-text-muted); font-size: 13px }
 dd { margin: 3px 0; overflow-wrap: anywhere }

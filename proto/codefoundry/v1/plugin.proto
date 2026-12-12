@@ -52,6 +52,8 @@ service PluginService {
   // All initial events for a mounted page in a screenshot. A source may have
   // no initial events, or more than one. This never opens a subscription.
   rpc GetFrontendSnapshot(GetFrontendSnapshotRequest) returns (GetFrontendSnapshotResponse) {}
+  // Call an operation published by the current UI 2 executable page.
+  rpc RequestPageBackend(RequestPageBackendRequest) returns (RequestPageBackendResponse) {}
   // Run a supported command on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
   // Live read-only snapshots. Uses the same page binding, exact grants and
@@ -512,6 +514,18 @@ message FrontendPage {
   repeated string actions = 5;
   repeated string reads = 6;
   repeated string commands = 7;
+}
+
+message RequestPageBackendRequest {
+  string instance = 1;
+  uint64 version = 2;
+  string binding = 3;
+  string name = 4;
+  string input_json = 5;
+}
+
+message RequestPageBackendResponse {
+  string data_json = 1;
 }
 
 message CallFrontendRequest {

@@ -31,7 +31,9 @@ if anything.)
 The packaged HTML in `ui/` receives the count through `cfView.subscribe`.
 The Go backend publishes a page model and the available actions with
 `Host.UpdatePage`. Reset becomes available after the first click. The same
-actions work in Details and from `code-foundry plugin act`.
+actions work in Details and from `code-foundry plugin act`. Set count sends
+an object to the executable with `cfView.request`. The handler validates it,
+publishes the new count and replies with the previous value.
 
 ## Development
 
@@ -40,6 +42,7 @@ code-foundry plugin dev "$PWD" --watch --yes      # link it; build and restart o
 make test                                         # plugintest
 code-foundry plugin surface minimal status --thread <id> --model --json
 code-foundry plugin act minimal status --thread <id> --key count
+code-foundry plugin act minimal status --thread <id> --request set-count --args '{"count":42}' --json
 code-foundry plugin logs minimal --lines 50
 ```
 

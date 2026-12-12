@@ -10,6 +10,14 @@
     <button type="button" value="count" disabled>Count</button>
     <button type="button" value="reset" disabled>Reset</button>
   </div>
+  <form hidden>
+    <label for="value">Set count</label>
+    <div>
+      <input id="value" type="number" min="0" max="999999" step="1" required>
+      <button type="submit">Set</button>
+    </div>
+    <small role="status"></small>
+  </form>
   <p role="alert"></p>
   <dl>
     <dt>Thread</dt><dd id="thread"></dd>

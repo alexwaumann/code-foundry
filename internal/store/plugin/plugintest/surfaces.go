@@ -8,6 +8,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 // Surfaces is an in-memory plugin.Surfaces for API tests: availability from Available,
@@ -24,6 +25,7 @@ type Surfaces struct {
 	// Frontend supplies a test page's live event stream.
 	Frontend    func(context.Context, string, uint64, string) (<-chan plugin.FeedEvent, error)
 	Snapshot    func(context.Context, string, uint64, string, string) ([]json.RawMessage, error)
+	Backend     func(context.Context, string, pluginsdk.PageRequest) (json.RawMessage, error)
 	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	Preferences func(string, string, *string) (string, error)
 	// Elements is what SurfaceElements returns.
@@ -173,6 +175,13 @@ func (s *Surfaces) WatchFrontendResource(ctx context.Context, req plugin.Fronten
 		return nil, plugin.ErrFailedPrecondition
 	}
 	return s.Resource(ctx, req)
+}
+
+func (s *Surfaces) RequestPageBackend(ctx context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error) {
+	if s.Backend == nil {
+		return nil, plugin.ErrFailedPrecondition
+	}
+	return s.Backend(ctx, binding, req)
 }
 
 // CallFrontend implements plugin.Surfaces.

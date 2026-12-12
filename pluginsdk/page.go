@@ -19,6 +19,9 @@ type Page struct {
 	Summary string       `json:"summary,omitempty"`
 	Model   any          `json:"model,omitempty"`
 	Actions []PageAction `json:"actions,omitempty"`
+	// Requests names the operations that accept input and return JSON
+	// through PageRequester on this revision.
+	Requests []string `json:"requests,omitempty"`
 }
 
 // PageAction is an enabled operation. Its key becomes SurfaceAct.Action
@@ -41,7 +44,7 @@ func (p Page) Validate() error {
 	if !valid(p.Summary, 1024) {
 		return fmt.Errorf("page.summary: at most 1024 characters")
 	}
-	if len(p.Actions) > 128 {
+	if len(p.Actions)+len(p.Requests) > 128 {
 		return fmt.Errorf("page.actions: at most 128 operations")
 	}
 	seen := make(map[string]bool)
@@ -54,6 +57,12 @@ func (p Page) Validate() error {
 		}
 		seen[a.Key] = true
 	}
+	for i, name := range p.Requests {
+		if !namePattern.MatchString(name) || strings.HasPrefix(name, "cf-") || seen[name] {
+			return fmt.Errorf("page.requests[%d]: invalid, reserved or duplicate name %q", i, name)
+		}
+		seen[name] = true
+	}
 	raw, err := json.Marshal(p)
 	if err != nil {
 		return fmt.Errorf("page: %w", err)
@@ -64,11 +73,14 @@ func (p Page) Validate() error {
 	return nil
 }
 
-// UpdatePage publishes a model and the actions that can be invoked on
+// UpdatePage publishes a model, actions and requests available on
 // this revision, without a Go layout. Declare uiVersion 2 in plugin.json.
 func (h *Host) UpdatePage(instance string, page Page) error {
 	if !h.HasCapability(PageCapability) {
 		return fmt.Errorf("this page requires UI %d. Update Code Foundry", UIVersion)
+	}
+	if len(page.Requests) != 0 && !h.HasCapability(PageRequestCapability) {
+		return fmt.Errorf("this page requires %s. Update Code Foundry", PageRequestCapability)
 	}
 	return h.updateView(instance, page, UIVersion)
 }

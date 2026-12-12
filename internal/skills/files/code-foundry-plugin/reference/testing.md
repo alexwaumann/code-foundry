@@ -205,6 +205,12 @@ For a native view, omit `--model` to see the host nodes and element keys.
   packaged pages. Use the same `plugin act --key` as for a button. For
   example, in Hello, select `run-list`, inspect `--model`, then use a
   Rerun key from `actions` and read the queued count again.
+- **Backend requests** take JSON input and return `data` to the caller.
+  For Minimal, inspect `requests` in the model and run
+  `code-foundry plugin act minimal status --thread "$thread" --request set-count --args '{"count":0}' --json`.
+  Add `--version` with the observed revision to reject stale form input.
+  Verify both the previous count in the reply and the updated model.
+  Use `plugintest.Host.RequestPage` in Go tests.
 - **Frontend-only pages** report their initial context as `model`. Retrieve
   data with a name from `reads` or `events`. A read returns its result in
   `data`. A snapshot returns an array of all initial event payloads, possibly

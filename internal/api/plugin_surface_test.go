@@ -19,6 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
@@ -471,6 +472,27 @@ func TestCallFrontend(t *testing.T) {
 	}
 	req.ReadOnly = false
 	if _, err := c.CallFrontend(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatal(err)
+	}
+}
+
+func TestRequestPageBackend(t *testing.T) {
+	_, surfaces, c := newSurfaceServer(t)
+	surfaces.Backend = func(_ context.Context, binding string, r pluginsdk.PageRequest) (json.RawMessage, error) {
+		if binding != "document" || r.Instance != "demo/main/global" || r.Version != 7 || r.Name != "set-count" || string(r.Input) != `{"count":0}` {
+			return nil, plugin.ErrFailedPrecondition
+		}
+		return json.RawMessage(`{"previous":42}`), nil
+	}
+	req := &v1.RequestPageBackendRequest{
+		Instance: "demo/main/global", Binding: "document", Version: 7, Name: "set-count", InputJson: `{"count":0}`,
+	}
+	got, err := c.RequestPageBackend(t.Context(), connect.NewRequest(req))
+	if err != nil || got.Msg.DataJson != `{"previous":42}` {
+		t.Fatal(got, err)
+	}
+	req.Binding = "replaced"
+	if _, err := c.RequestPageBackend(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatal(err)
 	}
 }

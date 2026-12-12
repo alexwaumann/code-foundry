@@ -800,6 +800,7 @@ declare module "@cf/view" {
       reads: readonly (keyof PageReads)[];
       commands: readonly (keyof PageCommands)[];
       actions: readonly string[];
+      requests: readonly string[];
       events: readonly Source[];
   }
   export interface SourceEvent<T = unknown> {
@@ -968,7 +969,17 @@ declare module "@cf/view" {
       message: string;
       data: T;
   };
+  export type BackendResult<T> = {
+      ok: true;
+      data: T;
+  } | {
+      ok: false;
+      error: string;
+      reason?: "cancelled" | "timeout" | "failed";
+  };
   export interface ViewClient {
+      /** Send an object to a request declared by this revision of the page's own backend. */
+      request<T = unknown>(name: string, input: object, signal?: AbortSignal): Promise<BackendResult<T>>;
       /** Subscribe to the current snapshot and subsequent changes. Returns the unsubscribe function. */
       watch<K extends keyof PageResources>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<PageResources[K][1]>) => void): () => void;
       read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;

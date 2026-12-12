@@ -17,9 +17,9 @@ var (
 // PluginPageRequest names one operation. No operation means describe the
 // page. The host obtains the document binding from its own live watch.
 type PluginPageRequest struct {
-	Surface                          *v1.GetSurfaceRequest
-	Version                          uint64
-	Read, Invoke, Snapshot, ArgsJSON string
+	Surface                                   *v1.GetSurfaceRequest
+	Version                                   uint64
+	Read, Invoke, Request, Snapshot, ArgsJSON string
 }
 
 // PluginPageBackend is local to the daemon's registry. The CLI uses the
@@ -36,13 +36,13 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 		return Result{}, InvalidArg("surface", "inspect a page separately from --shot, --design and --watch")
 	}
 	if a.Has("action") || a.Has("key") || a.Has("value") || a.Has("values") || a.Has("asked") {
-		return Result{}, InvalidArg("invoke", "choose either an element or a page command")
+		return Result{}, InvalidArg("surface", "choose either an element or a page operation")
 	}
 	n := 0
 	if a.Bool("model") {
 		n++
 	}
-	for _, flag := range []string{"read", "invoke", "snapshot"} {
+	for _, flag := range []string{"read", "invoke", "request", "snapshot"} {
 		if a.Has(flag) {
 			if a.String(flag) == "" {
 				return Result{}, InvalidArg(flag, "name the operation or source")
@@ -51,15 +51,15 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 		}
 	}
 	if n != 1 {
-		return Result{}, InvalidArg("surface", "choose one of --model, --read or --snapshot on plugin surface, or --invoke on plugin act")
+		return Result{}, InvalidArg("surface", "choose one operation (--model, --read or --snapshot on plugin surface, --invoke or --request on plugin act)")
 	}
 	if a.Has("version") && a.Int("version") < 1 {
 		return Result{}, InvalidArg("version", "expected a positive version")
 	}
 	raw := "{}"
 	if a.Has("args") {
-		if !a.Has("read") && !a.Has("invoke") {
-			return Result{}, InvalidArg("args", "requires --read or --invoke")
+		if !a.Has("read") && !a.Has("invoke") && !a.Has("request") {
+			return Result{}, InvalidArg("args", "requires --read, --invoke or --request")
 		}
 		raw = a.String("args")
 		var obj map[string]json.RawMessage
@@ -73,6 +73,6 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	}
 	return p.RunPluginPage(ctx, PluginPageRequest{
 		Surface: &v1.GetSurfaceRequest{Ref: surfaceRef(c, a), SettleMs: int32(settle.Milliseconds())},
-		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Snapshot: a.String("snapshot"), ArgsJSON: raw,
+		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), Snapshot: a.String("snapshot"), ArgsJSON: raw,
 	})
 }

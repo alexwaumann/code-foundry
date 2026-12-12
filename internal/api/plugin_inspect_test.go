@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
@@ -35,6 +36,9 @@ func TestHeadlessPluginPage(t *testing.T) {
 		{"version changed", map[string]string{"invoke": "thread.pin", "version": "6"}, "", nil, true},
 		{"inline", map[string]string{"model": "true"}, `{"page":{"key":"report","html":"private-html","title":"Report","actions":["retry"],"model":9007199254740993}}`, []string{`"kind":"inline"`, `"model":9007199254740993`, `"actions":["retry"]`}, false},
 		{"packaged", map[string]string{"model": "true"}, `{"page":{"key":"compare","packaged":true,"model":[1,2]}}`, []string{`"kind":"packaged"`, `"model":[1,2]`, `"entry":"ui/compare.html"`}, false},
+		{"requests", map[string]string{"model": "true"}, `{"page":{"key":"compare","packaged":true,"details":{"requests":["save"]}}}`, []string{`"requests":["save"]`}, false},
+		{"request", map[string]string{"request": "save", "args": `{"count":0}`}, `{"page":{"key":"compare","packaged":true,"details":{"requests":["save"]}}}`, []string{`"request":"save"`, `"data":{"previous":2}`}, false},
+		{"stale request", map[string]string{"request": "save", "version": "3"}, `{"page":{"key":"compare","packaged":true,"details":{"requests":["save"]}}}`, nil, true},
 		{"native", map[string]string{"model": "true"}, `{"nodes":[]}`, nil, true},
 		{"no direct host calls for executable", map[string]string{"read": "thread.get"}, `{"page":{"key":"page","packaged":true}}`, nil, true},
 	} {
@@ -90,8 +94,14 @@ func TestHeadlessPluginPage(t *testing.T) {
 				}
 				return []json.RawMessage{json.RawMessage(`{"a":1}`), json.RawMessage(`{"b":2}`)}, nil
 			}
+			s.Backend = func(_ context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error) {
+				if binding != view.PreferencesID || req.Version != 7 || req.Instance != key || req.Name != "save" || string(req.Input) != `{"count":0}` {
+					t.Fatal(binding, req)
+				}
+				return json.RawMessage(`{"previous":2}`), nil
+			}
 			verb := "plugin.surface"
-			if tc.flags["invoke"] != "" {
+			if tc.flags["invoke"] != "" || tc.flags["request"] != "" {
 				verb = "plugin.act"
 			}
 			tc.flags["name"], tc.flags["surface"], tc.flags["thread"] = "demo", "main", "s-1"

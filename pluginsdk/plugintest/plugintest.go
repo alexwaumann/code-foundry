@@ -24,6 +24,7 @@ package plugintest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"slices"
 	"strconv"
@@ -214,6 +215,27 @@ func (h *Host) OpenSurfaceWith(ctx context.Context, open pluginsdk.SurfaceOpen) 
 		return err
 	}
 	return h.conn.Notify(pluginsdk.MethodSurfaceVisibility, pluginsdk.SurfaceVisibility{Instance: open.Instance, Visible: true})
+}
+
+// RequestPage exercises the current revision's request handler. A zero
+// version uses the latest view, as plugin act --request does.
+func (h *Host) RequestPage(ctx context.Context, req pluginsdk.PageRequest, out any) error {
+	h.mu.Lock()
+	view, version := h.views[req.Instance], h.versions[req.Instance]
+	h.mu.Unlock()
+	if req.Version == 0 {
+		req.Version = version
+	}
+	if err := req.Validate(); err != nil {
+		return err
+	}
+	var page struct {
+		Requests []string `json:"requests"`
+	}
+	if version != req.Version || json.Unmarshal(view, &page) != nil || !slices.Contains(page.Requests, req.Name) {
+		return fmt.Errorf("request %q is unavailable on this revision", req.Name)
+	}
+	return h.conn.Call(ctx, pluginsdk.MethodPageRequest, req, out)
 }
 
 // Act sends surface/act. A zero act.Version is the instance's latest. A tab or select
