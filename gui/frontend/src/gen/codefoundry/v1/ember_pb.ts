@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/ember.proto.
  */
 export const file_codefoundry_v1_ember: GenFile = /*@__PURE__*/
-  fileDesc("Chpjb2RlZm91bmRyeS92MS9lbWJlci5wcm90bxIOY29kZWZvdW5kcnkudjEi0AIKC0VtYmVyU3RhdHVzEg8KB2VuYWJsZWQYASABKAgSEQoJdGhyZWFkX2lkGAIgASgJEg0KBWVwb2NoGAMgASgFEjQKEGVwb2NoX3N0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmNvbnRleHRfdG9rZW5zGAUgASgDEhwKFGVwb2NoX2NvbnRleHRfdG9rZW5zGAYgASgDEhUKDWNvbnNvbGlkYXRpbmcYByABKAgSOAoUbGFzdF9jb25zb2xpZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKGGxhc3RfY29uc29saWRhdGlvbl9lcnJvchgJIAEoCRIvCgZjb3VudHMYCiABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tDb3VudHMiYAoPRW1iZXJUYXNrQ291bnRzEgwKBHRvZG8YASABKAUSDQoFZG9pbmcYAiABKAUSDwoHYmxvY2tlZBgDIAEoBRIMCgRkb25lGAQgASgFEhEKCWNhbmNlbGxlZBgFIAEoBSL8AgoJRW1iZXJUYXNrEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRItCgVzdGF0ZRgEIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza1N0YXRlEhEKCXBhcmVudF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSDwoHb3V0Y29tZRgHIAEoCRIQCghwb3NpdGlvbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdkb25lX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgZ0aHJlYWQYDCABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tUaHJlYWQSDgoGYnJhbmNoGA0gASgJIvEECg9FbWJlclRhc2tUaHJlYWQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIqCgVzdGF0ZRgDIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXRlEiwKBnN0YXR1cxgEIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAUgASgJEjkKDXJlcG9ydF9zdGF0dXMYBiABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYByABKAkSLQoJcmVwb3J0X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0ChBsYXN0X2FjdGl2aXR5X2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghhcmNoaXZlZBgLIAEoCBIPCgdyZW1vdmVkGAwgASgIEhsKE2Rlc2NlbmRhbnRzX3dvcmtpbmcYDSABKAUSGwoTZGVzY2VuZGFudHNfd2FpdGluZxgOIAEoBRIZChFkZXNjZW5kYW50c190b3RhbBgPIAEoBRI4CgtkZXNjZW5kYW50cxgQIAMoCzIjLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza0Rlc2NlbmRhbnQSDQoFc2F2ZWQYESABKAgSKgoFc2V0dXAYEiABKAsyGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTZXR1cCK4AgoTRW1iZXJUYXNrRGVzY2VuZGFudBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEiwKBnN0YXR1cxgDIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAQgASgJEjkKDXJlcG9ydF9zdGF0dXMYBSABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYBiABKAkSKgoFc3RhdGUYByABKA4yGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTdGF0ZRI0ChBsYXN0X2FjdGl2aXR5X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVkZXB0aBgJIAEoBSLDAQoKRW1iZXJCb2FyZBIrCgZzdGF0dXMYASABKAsyGy5jb2RlZm91bmRyeS52MS5FbWJlclN0YXR1cxIoCgV0YXNrcxgCIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFzaxIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQSKgoGdGltZXJzGAQgAygLMhouY29kZWZvdW5kcnkudjEuRW1iZXJUaW1lciKSAQoKRW1iZXJUaW1lchIKCgJpZBgBIAEoCRIrCgduZXh0X2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVldmVyeRgDIAEoCRIMCgRub3RlGAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhgKFldhdGNoRW1iZXJCb2FyZFJlcXVlc3QqwgEKDkVtYmVyVGFza1N0YXRlEiAKHEVNQkVSX1RBU0tfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVFTUJFUl9UQVNLX1NUQVRFX1RPRE8QARIaChZFTUJFUl9UQVNLX1NUQVRFX0RPSU5HEAISHAoYRU1CRVJfVEFTS19TVEFURV9CTE9DS0VEEAMSGQoVRU1CRVJfVEFTS19TVEFURV9ET05FEAQSHgoaRU1CRVJfVEFTS19TVEFURV9DQU5DRUxMRUQQBTJkCgxFbWJlclNlcnZpY2USVAoKV2F0Y2hCb2FyZBImLmNvZGVmb3VuZHJ5LnYxLldhdGNoRW1iZXJCb2FyZFJlcXVlc3QaGi5jb2RlZm91bmRyeS52MS5FbWJlckJvYXJkIgAwAULCAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgpFbWJlclByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_thread_lifecycle, file_google_protobuf_timestamp]);
+  fileDesc("Chpjb2RlZm91bmRyeS92MS9lbWJlci5wcm90bxIOY29kZWZvdW5kcnkudjEi0AIKC0VtYmVyU3RhdHVzEg8KB2VuYWJsZWQYASABKAgSEQoJdGhyZWFkX2lkGAIgASgJEg0KBWVwb2NoGAMgASgFEjQKEGVwb2NoX3N0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmNvbnRleHRfdG9rZW5zGAUgASgDEhwKFGVwb2NoX2NvbnRleHRfdG9rZW5zGAYgASgDEhUKDWNvbnNvbGlkYXRpbmcYByABKAgSOAoUbGFzdF9jb25zb2xpZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKGGxhc3RfY29uc29saWRhdGlvbl9lcnJvchgJIAEoCRIvCgZjb3VudHMYCiABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tDb3VudHMiYAoPRW1iZXJUYXNrQ291bnRzEgwKBHRvZG8YASABKAUSDQoFZG9pbmcYAiABKAUSDwoHYmxvY2tlZBgDIAEoBRIMCgRkb25lGAQgASgFEhEKCWNhbmNlbGxlZBgFIAEoBSL8AgoJRW1iZXJUYXNrEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRItCgVzdGF0ZRgEIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza1N0YXRlEhEKCXBhcmVudF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSDwoHb3V0Y29tZRgHIAEoCRIQCghwb3NpdGlvbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdkb25lX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgZ0aHJlYWQYDCABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tUaHJlYWQSDgoGYnJhbmNoGA0gASgJIvEECg9FbWJlclRhc2tUaHJlYWQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIqCgVzdGF0ZRgDIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXRlEiwKBnN0YXR1cxgEIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAUgASgJEjkKDXJlcG9ydF9zdGF0dXMYBiABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYByABKAkSLQoJcmVwb3J0X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0ChBsYXN0X2FjdGl2aXR5X2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghhcmNoaXZlZBgLIAEoCBIPCgdyZW1vdmVkGAwgASgIEhsKE2Rlc2NlbmRhbnRzX3dvcmtpbmcYDSABKAUSGwoTZGVzY2VuZGFudHNfd2FpdGluZxgOIAEoBRIZChFkZXNjZW5kYW50c190b3RhbBgPIAEoBRI4CgtkZXNjZW5kYW50cxgQIAMoCzIjLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza0Rlc2NlbmRhbnQSDQoFc2F2ZWQYESABKAgSKgoFc2V0dXAYEiABKAsyGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTZXR1cCK4AgoTRW1iZXJUYXNrRGVzY2VuZGFudBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEiwKBnN0YXR1cxgDIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAQgASgJEjkKDXJlcG9ydF9zdGF0dXMYBSABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYBiABKAkSKgoFc3RhdGUYByABKA4yGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTdGF0ZRI0ChBsYXN0X2FjdGl2aXR5X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVkZXB0aBgJIAEoBSLzAQoKRW1iZXJCb2FyZBIrCgZzdGF0dXMYASABKAsyGy5jb2RlZm91bmRyeS52MS5FbWJlclN0YXR1cxIoCgV0YXNrcxgCIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFzaxIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQSKgoGdGltZXJzGAQgAygLMhouY29kZWZvdW5kcnkudjEuRW1iZXJUaW1lchIuCghyZXF1ZXN0cxgFIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLkVtYmVyUmVxdWVzdCLYAQoMRW1iZXJSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg8KB2l0ZW1faWQYAyABKAkSEAoIdGFza19pZHMYBCADKAkSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMZm9sbG93dXBfaWRzGAcgAygJEhQKDGRlY2lzaW9uX2lkcxgIIAMoCSKSAQoKRW1iZXJUaW1lchIKCgJpZBgBIAEoCRIrCgduZXh0X2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVldmVyeRgDIAEoCRIMCgRub3RlGAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhgKFldhdGNoRW1iZXJCb2FyZFJlcXVlc3QqwgEKDkVtYmVyVGFza1N0YXRlEiAKHEVNQkVSX1RBU0tfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVFTUJFUl9UQVNLX1NUQVRFX1RPRE8QARIaChZFTUJFUl9UQVNLX1NUQVRFX0RPSU5HEAISHAoYRU1CRVJfVEFTS19TVEFURV9CTE9DS0VEEAMSGQoVRU1CRVJfVEFTS19TVEFURV9ET05FEAQSHgoaRU1CRVJfVEFTS19TVEFURV9DQU5DRUxMRUQQBTJkCgxFbWJlclNlcnZpY2USVAoKV2F0Y2hCb2FyZBImLmNvZGVmb3VuZHJ5LnYxLldhdGNoRW1iZXJCb2FyZFJlcXVlc3QaGi5jb2RlZm91bmRyeS52MS5FbWJlckJvYXJkIgAwAULCAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgpFbWJlclByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_thread_lifecycle, file_google_protobuf_timestamp]);
 
 /**
  * EmberStatus is Ember's state.
@@ -455,6 +455,13 @@ export type EmberBoard = Message<"codefoundry.v1.EmberBoard"> & {
    * @generated from field: repeated codefoundry.v1.EmberTimer timers = 4;
    */
   timers: EmberTimer[];
+
+  /**
+   * Explicit requests, most recently touched first. The chat remains in WatchThread.
+   *
+   * @generated from field: repeated codefoundry.v1.EmberRequest requests = 5;
+   */
+  requests: EmberRequest[];
 };
 
 /**
@@ -463,6 +470,66 @@ export type EmberBoard = Message<"codefoundry.v1.EmberBoard"> & {
  */
 export const EmberBoardSchema: GenMessage<EmberBoard> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_ember, 5);
+
+/**
+ * A durable group rooted in one delivered user message in Ember's resident chat.
+ *
+ * @generated from message codefoundry.v1.EmberRequest
+ */
+export type EmberRequest = Message<"codefoundry.v1.EmberRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * The original ThreadItem.id, including across epochs.
+   *
+   * @generated from field: string item_id = 3;
+   */
+  itemId: string;
+
+  /**
+   * Top-level tasks only. Their subtasks belong to the same request.
+   *
+   * @generated from field: repeated string task_ids = 4;
+   */
+  taskIds: string[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 5;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 6;
+   */
+  updatedAt?: Timestamp | undefined;
+
+  /**
+   * Delivered messages in the same resident chat. Only the chat carries text.
+   *
+   * @generated from field: repeated string followup_ids = 7;
+   */
+  followupIds: string[];
+
+  /**
+   * @generated from field: repeated string decision_ids = 8;
+   */
+  decisionIds: string[];
+};
+
+/**
+ * Describes the message codefoundry.v1.EmberRequest.
+ * Use `create(EmberRequestSchema)` to create a new message.
+ */
+export const EmberRequestSchema: GenMessage<EmberRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_ember, 6);
 
 /**
  * EmberTimer is one of Ember's pending timers: a wake subscription of its thread.
@@ -509,7 +576,7 @@ export type EmberTimer = Message<"codefoundry.v1.EmberTimer"> & {
  * Use `create(EmberTimerSchema)` to create a new message.
  */
 export const EmberTimerSchema: GenMessage<EmberTimer> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 6);
+  messageDesc(file_codefoundry_v1_ember, 7);
 
 /**
  * @generated from message codefoundry.v1.WatchEmberBoardRequest
@@ -522,7 +589,7 @@ export type WatchEmberBoardRequest = Message<"codefoundry.v1.WatchEmberBoardRequ
  * Use `create(WatchEmberBoardRequestSchema)` to create a new message.
  */
 export const WatchEmberBoardRequestSchema: GenMessage<WatchEmberBoardRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 7);
+  messageDesc(file_codefoundry_v1_ember, 8);
 
 /**
  * A task's state on the board.
@@ -581,8 +648,8 @@ export const EmberTaskStateSchema: GenEnum<EmberTaskState> = /*@__PURE__*/
  */
 export const EmberService: GenService<{
   /**
-   * WatchBoard sends the whole board (status, every task and Ember's timers) at once,
-   * then again on every change: a task, Ember's state, a task's worker thread (its
+   * WatchBoard sends the whole board (status, requests, tasks and timers) at once,
+   * then again on every change: a request, a task, Ember's state, a task's worker thread (its
    * status or report), or one of Ember's timers (added, fired, cancelled). A quiet
    * board gets a heartbeat (EmberBoard.heartbeat) every 5 s.
    *

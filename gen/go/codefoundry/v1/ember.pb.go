@@ -753,7 +753,9 @@ type EmberBoard struct {
 	// The resident thread's timer wake subscriptions (thread subscribe --at/--every), by
 	// next fire, soonest first (docs/notes/ember-fixes-2-timers.md). Cancel one with
 	// thread.unsubscribe <id>.
-	Timers        []*EmberTimer `protobuf:"bytes,4,rep,name=timers,proto3" json:"timers,omitempty"`
+	Timers []*EmberTimer `protobuf:"bytes,4,rep,name=timers,proto3" json:"timers,omitempty"`
+	// Explicit requests, most recently touched first. The chat remains in WatchThread.
+	Requests      []*EmberRequest `protobuf:"bytes,5,rep,name=requests,proto3" json:"requests,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -816,6 +818,117 @@ func (x *EmberBoard) GetTimers() []*EmberTimer {
 	return nil
 }
 
+func (x *EmberBoard) GetRequests() []*EmberRequest {
+	if x != nil {
+		return x.Requests
+	}
+	return nil
+}
+
+// A durable group rooted in one delivered user message in Ember's resident chat.
+type EmberRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// The original ThreadItem.id, including across epochs.
+	ItemId string `protobuf:"bytes,3,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	// Top-level tasks only. Their subtasks belong to the same request.
+	TaskIds   []string               `protobuf:"bytes,4,rep,name=task_ids,json=taskIds,proto3" json:"task_ids,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Delivered messages in the same resident chat. Only the chat carries text.
+	FollowupIds   []string `protobuf:"bytes,7,rep,name=followup_ids,json=followupIds,proto3" json:"followup_ids,omitempty"`
+	DecisionIds   []string `protobuf:"bytes,8,rep,name=decision_ids,json=decisionIds,proto3" json:"decision_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmberRequest) Reset() {
+	*x = EmberRequest{}
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmberRequest) ProtoMessage() {}
+
+func (x *EmberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmberRequest.ProtoReflect.Descriptor instead.
+func (*EmberRequest) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *EmberRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *EmberRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *EmberRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *EmberRequest) GetTaskIds() []string {
+	if x != nil {
+		return x.TaskIds
+	}
+	return nil
+}
+
+func (x *EmberRequest) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *EmberRequest) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *EmberRequest) GetFollowupIds() []string {
+	if x != nil {
+		return x.FollowupIds
+	}
+	return nil
+}
+
+func (x *EmberRequest) GetDecisionIds() []string {
+	if x != nil {
+		return x.DecisionIds
+	}
+	return nil
+}
+
 // EmberTimer is one of Ember's pending timers: a wake subscription of its thread.
 type EmberTimer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -834,7 +947,7 @@ type EmberTimer struct {
 
 func (x *EmberTimer) Reset() {
 	*x = EmberTimer{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -846,7 +959,7 @@ func (x *EmberTimer) String() string {
 func (*EmberTimer) ProtoMessage() {}
 
 func (x *EmberTimer) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -859,7 +972,7 @@ func (x *EmberTimer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmberTimer.ProtoReflect.Descriptor instead.
 func (*EmberTimer) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{6}
+	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EmberTimer) GetId() string {
@@ -905,7 +1018,7 @@ type WatchEmberBoardRequest struct {
 
 func (x *WatchEmberBoardRequest) Reset() {
 	*x = WatchEmberBoardRequest{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +1030,7 @@ func (x *WatchEmberBoardRequest) String() string {
 func (*WatchEmberBoardRequest) ProtoMessage() {}
 
 func (x *WatchEmberBoardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +1043,7 @@ func (x *WatchEmberBoardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchEmberBoardRequest.ProtoReflect.Descriptor instead.
 func (*WatchEmberBoardRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{8}
 }
 
 var File_codefoundry_v1_ember_proto protoreflect.FileDescriptor
@@ -1003,13 +1116,25 @@ const file_codefoundry_v1_ember_proto_rawDesc = "" +
 	"\x0ereport_summary\x18\x06 \x01(\tR\rreportSummary\x121\n" +
 	"\x05state\x18\a \x01(\x0e2\x1b.codefoundry.v1.ThreadStateR\x05state\x12D\n" +
 	"\x10last_activity_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x0elastActivityAt\x12\x14\n" +
-	"\x05depth\x18\t \x01(\x05R\x05depth\"\xe5\x01\n" +
+	"\x05depth\x18\t \x01(\x05R\x05depth\"\x9f\x02\n" +
 	"\n" +
 	"EmberBoard\x123\n" +
 	"\x06status\x18\x01 \x01(\v2\x1b.codefoundry.v1.EmberStatusR\x06status\x12/\n" +
 	"\x05tasks\x18\x02 \x03(\v2\x19.codefoundry.v1.EmberTaskR\x05tasks\x12=\n" +
 	"\theartbeat\x18\x03 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\x122\n" +
-	"\x06timers\x18\x04 \x03(\v2\x1a.codefoundry.v1.EmberTimerR\x06timers\"\xb6\x01\n" +
+	"\x06timers\x18\x04 \x03(\v2\x1a.codefoundry.v1.EmberTimerR\x06timers\x128\n" +
+	"\brequests\x18\x05 \x03(\v2\x1c.codefoundry.v1.EmberRequestR\brequests\"\xa4\x02\n" +
+	"\fEmberRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x17\n" +
+	"\aitem_id\x18\x03 \x01(\tR\x06itemId\x12\x19\n" +
+	"\btask_ids\x18\x04 \x03(\tR\ataskIds\x129\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12!\n" +
+	"\ffollowup_ids\x18\a \x03(\tR\vfollowupIds\x12!\n" +
+	"\fdecision_ids\x18\b \x03(\tR\vdecisionIds\"\xb6\x01\n" +
 	"\n" +
 	"EmberTimer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
@@ -1045,7 +1170,7 @@ func file_codefoundry_v1_ember_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_ember_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_codefoundry_v1_ember_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_codefoundry_v1_ember_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_codefoundry_v1_ember_proto_goTypes = []any{
 	(EmberTaskState)(0),            // 0: codefoundry.v1.EmberTaskState
 	(*EmberStatus)(nil),            // 1: codefoundry.v1.EmberStatus
@@ -1054,49 +1179,53 @@ var file_codefoundry_v1_ember_proto_goTypes = []any{
 	(*EmberTaskThread)(nil),        // 4: codefoundry.v1.EmberTaskThread
 	(*EmberTaskDescendant)(nil),    // 5: codefoundry.v1.EmberTaskDescendant
 	(*EmberBoard)(nil),             // 6: codefoundry.v1.EmberBoard
-	(*EmberTimer)(nil),             // 7: codefoundry.v1.EmberTimer
-	(*WatchEmberBoardRequest)(nil), // 8: codefoundry.v1.WatchEmberBoardRequest
-	(*timestamppb.Timestamp)(nil),  // 9: google.protobuf.Timestamp
-	(ThreadState)(0),               // 10: codefoundry.v1.ThreadState
-	(ThreadStatus)(0),              // 11: codefoundry.v1.ThreadStatus
-	(ThreadReportStatus)(0),        // 12: codefoundry.v1.ThreadReportStatus
-	(*ThreadSetup)(nil),            // 13: codefoundry.v1.ThreadSetup
-	(*StreamHeartbeat)(nil),        // 14: codefoundry.v1.StreamHeartbeat
+	(*EmberRequest)(nil),           // 7: codefoundry.v1.EmberRequest
+	(*EmberTimer)(nil),             // 8: codefoundry.v1.EmberTimer
+	(*WatchEmberBoardRequest)(nil), // 9: codefoundry.v1.WatchEmberBoardRequest
+	(*timestamppb.Timestamp)(nil),  // 10: google.protobuf.Timestamp
+	(ThreadState)(0),               // 11: codefoundry.v1.ThreadState
+	(ThreadStatus)(0),              // 12: codefoundry.v1.ThreadStatus
+	(ThreadReportStatus)(0),        // 13: codefoundry.v1.ThreadReportStatus
+	(*ThreadSetup)(nil),            // 14: codefoundry.v1.ThreadSetup
+	(*StreamHeartbeat)(nil),        // 15: codefoundry.v1.StreamHeartbeat
 }
 var file_codefoundry_v1_ember_proto_depIdxs = []int32{
-	9,  // 0: codefoundry.v1.EmberStatus.epoch_started_at:type_name -> google.protobuf.Timestamp
-	9,  // 1: codefoundry.v1.EmberStatus.last_consolidated_at:type_name -> google.protobuf.Timestamp
+	10, // 0: codefoundry.v1.EmberStatus.epoch_started_at:type_name -> google.protobuf.Timestamp
+	10, // 1: codefoundry.v1.EmberStatus.last_consolidated_at:type_name -> google.protobuf.Timestamp
 	2,  // 2: codefoundry.v1.EmberStatus.counts:type_name -> codefoundry.v1.EmberTaskCounts
 	0,  // 3: codefoundry.v1.EmberTask.state:type_name -> codefoundry.v1.EmberTaskState
-	9,  // 4: codefoundry.v1.EmberTask.created_at:type_name -> google.protobuf.Timestamp
-	9,  // 5: codefoundry.v1.EmberTask.updated_at:type_name -> google.protobuf.Timestamp
-	9,  // 6: codefoundry.v1.EmberTask.done_at:type_name -> google.protobuf.Timestamp
+	10, // 4: codefoundry.v1.EmberTask.created_at:type_name -> google.protobuf.Timestamp
+	10, // 5: codefoundry.v1.EmberTask.updated_at:type_name -> google.protobuf.Timestamp
+	10, // 6: codefoundry.v1.EmberTask.done_at:type_name -> google.protobuf.Timestamp
 	4,  // 7: codefoundry.v1.EmberTask.thread:type_name -> codefoundry.v1.EmberTaskThread
-	10, // 8: codefoundry.v1.EmberTaskThread.state:type_name -> codefoundry.v1.ThreadState
-	11, // 9: codefoundry.v1.EmberTaskThread.status:type_name -> codefoundry.v1.ThreadStatus
-	12, // 10: codefoundry.v1.EmberTaskThread.report_status:type_name -> codefoundry.v1.ThreadReportStatus
-	9,  // 11: codefoundry.v1.EmberTaskThread.report_at:type_name -> google.protobuf.Timestamp
-	9,  // 12: codefoundry.v1.EmberTaskThread.created_at:type_name -> google.protobuf.Timestamp
-	9,  // 13: codefoundry.v1.EmberTaskThread.last_activity_at:type_name -> google.protobuf.Timestamp
+	11, // 8: codefoundry.v1.EmberTaskThread.state:type_name -> codefoundry.v1.ThreadState
+	12, // 9: codefoundry.v1.EmberTaskThread.status:type_name -> codefoundry.v1.ThreadStatus
+	13, // 10: codefoundry.v1.EmberTaskThread.report_status:type_name -> codefoundry.v1.ThreadReportStatus
+	10, // 11: codefoundry.v1.EmberTaskThread.report_at:type_name -> google.protobuf.Timestamp
+	10, // 12: codefoundry.v1.EmberTaskThread.created_at:type_name -> google.protobuf.Timestamp
+	10, // 13: codefoundry.v1.EmberTaskThread.last_activity_at:type_name -> google.protobuf.Timestamp
 	5,  // 14: codefoundry.v1.EmberTaskThread.descendants:type_name -> codefoundry.v1.EmberTaskDescendant
-	13, // 15: codefoundry.v1.EmberTaskThread.setup:type_name -> codefoundry.v1.ThreadSetup
-	11, // 16: codefoundry.v1.EmberTaskDescendant.status:type_name -> codefoundry.v1.ThreadStatus
-	12, // 17: codefoundry.v1.EmberTaskDescendant.report_status:type_name -> codefoundry.v1.ThreadReportStatus
-	10, // 18: codefoundry.v1.EmberTaskDescendant.state:type_name -> codefoundry.v1.ThreadState
-	9,  // 19: codefoundry.v1.EmberTaskDescendant.last_activity_at:type_name -> google.protobuf.Timestamp
+	14, // 15: codefoundry.v1.EmberTaskThread.setup:type_name -> codefoundry.v1.ThreadSetup
+	12, // 16: codefoundry.v1.EmberTaskDescendant.status:type_name -> codefoundry.v1.ThreadStatus
+	13, // 17: codefoundry.v1.EmberTaskDescendant.report_status:type_name -> codefoundry.v1.ThreadReportStatus
+	11, // 18: codefoundry.v1.EmberTaskDescendant.state:type_name -> codefoundry.v1.ThreadState
+	10, // 19: codefoundry.v1.EmberTaskDescendant.last_activity_at:type_name -> google.protobuf.Timestamp
 	1,  // 20: codefoundry.v1.EmberBoard.status:type_name -> codefoundry.v1.EmberStatus
 	3,  // 21: codefoundry.v1.EmberBoard.tasks:type_name -> codefoundry.v1.EmberTask
-	14, // 22: codefoundry.v1.EmberBoard.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	7,  // 23: codefoundry.v1.EmberBoard.timers:type_name -> codefoundry.v1.EmberTimer
-	9,  // 24: codefoundry.v1.EmberTimer.next_at:type_name -> google.protobuf.Timestamp
-	9,  // 25: codefoundry.v1.EmberTimer.created_at:type_name -> google.protobuf.Timestamp
-	8,  // 26: codefoundry.v1.EmberService.WatchBoard:input_type -> codefoundry.v1.WatchEmberBoardRequest
-	6,  // 27: codefoundry.v1.EmberService.WatchBoard:output_type -> codefoundry.v1.EmberBoard
-	27, // [27:28] is the sub-list for method output_type
-	26, // [26:27] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	15, // 22: codefoundry.v1.EmberBoard.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	8,  // 23: codefoundry.v1.EmberBoard.timers:type_name -> codefoundry.v1.EmberTimer
+	7,  // 24: codefoundry.v1.EmberBoard.requests:type_name -> codefoundry.v1.EmberRequest
+	10, // 25: codefoundry.v1.EmberRequest.created_at:type_name -> google.protobuf.Timestamp
+	10, // 26: codefoundry.v1.EmberRequest.updated_at:type_name -> google.protobuf.Timestamp
+	10, // 27: codefoundry.v1.EmberTimer.next_at:type_name -> google.protobuf.Timestamp
+	10, // 28: codefoundry.v1.EmberTimer.created_at:type_name -> google.protobuf.Timestamp
+	9,  // 29: codefoundry.v1.EmberService.WatchBoard:input_type -> codefoundry.v1.WatchEmberBoardRequest
+	6,  // 30: codefoundry.v1.EmberService.WatchBoard:output_type -> codefoundry.v1.EmberBoard
+	30, // [30:31] is the sub-list for method output_type
+	29, // [29:30] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_ember_proto_init() }
@@ -1112,7 +1241,7 @@ func file_codefoundry_v1_ember_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_ember_proto_rawDesc), len(file_codefoundry_v1_ember_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

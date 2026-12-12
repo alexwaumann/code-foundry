@@ -477,6 +477,30 @@
       "noPalette": true
     },
     {
+      "name": "ember.request.add",
+      "title": "Ember: Add Request",
+      "description": "Start a private request at one delivered user message. Its item id becomes the request id.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Exact user item id from ember request messages",
+          "positional": true
+        },
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "A short title, one line up to 200 bytes",
+          "positional": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "ember.task.add",
       "title": "Ember: Add Task",
       "description": "Add a task to Ember's board, at the end (state todo unless given). A subtask names its parent (a top-level task: one level only). Prints the task's id.",
@@ -518,6 +542,11 @@
             "done",
             "cancelled"
           ]
+        },
+        {
+          "name": "request",
+          "type": "ARG_TYPE_STRING",
+          "description": "Group a new task under this exact Ember request id (subtasks inherit it). For an existing task use ember request link first."
         }
       ],
       "noPalette": true
@@ -595,6 +624,72 @@
       "noIndex": true
     },
     {
+      "name": "ember.request.list",
+      "title": "Ember: Find Requests",
+      "description": "Find requests by original date and text in titles, messages, decisions, tasks, workers, branches or outcomes. Most recently touched first.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "description": "Text to find, case insensitive",
+          "positional": true
+        },
+        {
+          "name": "from",
+          "type": "ARG_TYPE_STRING",
+          "description": "Earliest local date (YYYY-MM-DD, inclusive)"
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_STRING",
+          "description": "Latest local date (YYYY-MM-DD, inclusive)"
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many matches, 0 for all",
+          "defaultValue": "20"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "ember.request.messages",
+      "title": "Ember: Find User Messages",
+      "description": "Find delivered user messages in the resident chat by text and sent date, newest first. Includes item ids and any existing request.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "description": "Text to find, case insensitive",
+          "positional": true
+        },
+        {
+          "name": "from",
+          "type": "ARG_TYPE_STRING",
+          "description": "Earliest local date (YYYY-MM-DD, inclusive)"
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_STRING",
+          "description": "Latest local date (YYYY-MM-DD, inclusive)"
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many matches, 0 for all",
+          "defaultValue": "20"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "ember.memory.forget",
       "title": "Ember: Forget Private Memory",
       "description": "Remove one fact from Ember's memory. Conversation history stays.",
@@ -606,6 +701,39 @@
           "required": true,
           "description": "The exact id from ember memory list",
           "positional": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "ember.request.link",
+      "title": "Ember: Link to Request",
+      "description": "Attach an existing task group or a later delivered user message. A task group belongs to one request.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Exact id from ember request list",
+          "positional": true
+        },
+        {
+          "name": "task",
+          "type": "ARG_TYPE_STRING",
+          "description": "Task id. A subtask links the whole parent group",
+          "id": true
+        },
+        {
+          "name": "item",
+          "type": "ARG_TYPE_STRING",
+          "description": "Exact follow-up item id from ember request messages"
+        },
+        {
+          "name": "decision",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Mark the user message as a decision"
         }
       ],
       "noPalette": true,
@@ -699,6 +827,24 @@
       "noIndex": true
     },
     {
+      "name": "ember.request.show",
+      "title": "Ember: Show Request",
+      "description": "Show the original message, follow-ups, decisions, tasks and subtasks with workers, reports and outcomes.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Exact id from ember request list",
+          "positional": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "ember.task.show",
       "title": "Ember: Show Task",
       "description": "Show one task: its state, detail, outcome, parent and subtasks, and its worker thread's status and report.",
@@ -758,6 +904,11 @@
           "type": "ARG_TYPE_STRING",
           "description": "The top-level task a new task is part of",
           "id": true
+        },
+        {
+          "name": "request",
+          "type": "ARG_TYPE_STRING",
+          "description": "Group a new task under this exact Ember request id (subtasks inherit it). For an existing task use ember request link first."
         },
         {
           "name": "brief",

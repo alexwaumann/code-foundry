@@ -54,7 +54,11 @@ func appendUser(out []Message, it *thread.Item, since time.Time) []Message {
 	if it.Origin != thread.OriginUser || it.SentBy != "" || it.Streaming || !it.CreatedAt.After(since) || strings.TrimSpace(it.Text) == "" {
 		return out
 	}
-	return append(out, Message{At: it.CreatedAt, User: true, Text: it.Text})
+	m := Message{At: it.CreatedAt, User: true, Text: it.Text}
+	if deliveredUser(*it) {
+		m.ItemID = it.ID
+	}
+	return append(out, m)
 }
 
 // appendTurn keeps the user's own rows and joins consecutive reply blocks, stamped

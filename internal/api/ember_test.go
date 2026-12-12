@@ -88,6 +88,7 @@ func TestEmberService(t *testing.T) {
 	}
 	next := emberFixture()
 	next.Tasks = next.Tasks[:1]
+	next.Requests = []ember.Request{{ID: "user", ItemID: "user", Title: "Docs", TaskIDs: []string{"t-00000001"}, DecisionIDs: []string{"decision"}, FollowupIDs: []string{"more"}, CreatedAt: emberAt, UpdatedAt: emberAt.Add(time.Minute)}}
 	next.Status.Consolidating = true
 	next.Timers = []ember.Timer{
 		{ID: "sub-1", NextAt: emberAt.Add(2 * time.Minute), Every: 90 * time.Minute, Note: "ping", CreatedAt: emberAt},
@@ -96,6 +97,13 @@ func TestEmberService(t *testing.T) {
 	f.put(next)
 	if !stream.Receive() || len(stream.Msg().GetTasks()) != 1 || !stream.Msg().GetStatus().GetConsolidating() {
 		t.Errorf("second board: %v, %v", stream.Msg(), stream.Err())
+	}
+	rs := stream.Msg().GetRequests()
+	if len(rs) != 1 || rs[0].GetId() != "user" || rs[0].GetItemId() != "user" || rs[0].GetTitle() != "Docs" ||
+		len(rs[0].GetTaskIds()) != 1 || rs[0].GetTaskIds()[0] != "t-00000001" || !rs[0].GetCreatedAt().AsTime().Equal(emberAt) ||
+		len(rs[0].GetDecisionIds()) != 1 || rs[0].GetDecisionIds()[0] != "decision" || len(rs[0].GetFollowupIds()) != 1 || rs[0].GetFollowupIds()[0] != "more" ||
+		!rs[0].GetUpdatedAt().AsTime().Equal(emberAt.Add(time.Minute)) {
+		t.Errorf("requests = %v", rs)
 	}
 	tm := stream.Msg().GetTimers()
 	if len(tm) != 2 || tm[0].GetId() != "sub-1" || tm[0].GetEvery() != "1h30m" || tm[0].GetNote() != "ping" ||

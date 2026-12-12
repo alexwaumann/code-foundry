@@ -153,6 +153,14 @@ type Store struct {
 	mu    sync.Mutex
 	tasks []Task // without Thread, in board order
 	st    persisted
+
+	// Requests are private, explicit links over the resident's delivered
+	// chat. historyMu serializes reads of the thread outside mu.
+	historyMu            sync.Mutex
+	book                 requestBook
+	bookErr              error
+	chat, linkedMessages []RequestMessage // delivered items, then with links resolved
+	requests             []Request        // before live task and worker activity
 	// cfg and enabled are the settings last applied (applySettings).
 	cfg     Config
 	enabled bool
@@ -218,6 +226,10 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	sctx, cancel := context.WithCancel(context.Background())
 	s := &Store{opts: opts, log: opts.Log, ctx: sctx, cancel: cancel, tasks: tasks, st: loadState(opts.Log, opts.Dir),
 		configChanged: make(chan struct{}, 1)}
+	s.book, s.bookErr = readRequests(opts.Dir, tasks)
+	if s.bookErr != nil {
+		s.log.Error("ember: leaving unreadable requests untouched", "err", s.bookErr)
+	}
 	s.mu.Lock()
 	s.resetOrphansLocked(ctx, opts.Now())
 	s.mu.Unlock()
@@ -227,11 +239,13 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	opts.Threads.SetResidentGate(Name, s.gate)
 	threadSub := bus.Subscribe[thread.Event](opts.Bus, 256)
 	subsSub := bus.Subscribe[thread.SubscriptionsChanged](opts.Bus, 64)
+	itemsSub := bus.Subscribe[thread.ThreadEvent](opts.Bus, 256)
 	s.applySettings(ctx)
+	s.refreshRequests(ctx)
 	s.onThreads()
 	s.refreshTimers()
 	s.wg.Add(1)
-	go s.run(threadSub, subsSub)
+	go s.run(threadSub, subsSub, itemsSub)
 	return s, nil
 }
 
@@ -296,16 +310,23 @@ func (s *Store) Await(ctx context.Context, done func(*Snapshot) bool) (*Snapshot
 
 // run follows thread, subscription and settings changes and checks the epoch rules on a
 // tick.
-func (s *Store) run(threadSub *bus.Subscription[thread.Event], subsSub *bus.Subscription[thread.SubscriptionsChanged]) {
+func (s *Store) run(threadSub *bus.Subscription[thread.Event], subsSub *bus.Subscription[thread.SubscriptionsChanged], itemsSub *bus.Subscription[thread.ThreadEvent]) {
 	defer s.wg.Done()
 	defer threadSub.Close()
 	defer subsSub.Close()
+	defer itemsSub.Close()
+	var drops uint64
 	tick := time.NewTicker(s.opts.CheckInterval)
 	defer tick.Stop()
 	for {
 		select {
 		case <-s.ctx.Done():
 			return
+		case event := <-itemsSub.C():
+			if s.requestEvent(event) || itemsSub.Dropped() != drops {
+				drops = itemsSub.Dropped()
+				s.refreshRequests(s.ctx)
+			}
 		case <-threadSub.C():
 			drain(threadSub.C())
 			s.onThreads()
@@ -613,6 +634,7 @@ func (s *Store) publish() {
 // and publishes it when it differs from the last one.
 func (s *Store) publishLocked(threads *thread.Snapshot) {
 	out := &Snapshot{Tasks: s.derivedTasksLocked(threads), Timers: slices.Clone(s.timers)}
+	out.Requests = boardRequests(s.requests, out.Tasks)
 	for _, t := range out.Tasks {
 		switch t.State {
 		case StateTodo:

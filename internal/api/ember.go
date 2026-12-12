@@ -82,6 +82,13 @@ func emberBoardToProto(s *ember.Snapshot) *v1.EmberBoard {
 	for i, t := range s.Tasks {
 		out.Tasks[i] = emberTaskToProto(t)
 	}
+	for _, r := range s.Requests {
+		out.Requests = append(out.Requests, &v1.EmberRequest{
+			Id: r.ID, Title: r.Title, ItemId: r.ItemID, TaskIds: r.TaskIDs,
+			FollowupIds: r.FollowupIDs, DecisionIds: r.DecisionIDs,
+			CreatedAt: timestamp(r.CreatedAt), UpdatedAt: timestamp(r.UpdatedAt),
+		})
+	}
 	for _, t := range s.Timers {
 		out.Timers = append(out.Timers, emberTimerToProto(t))
 	}

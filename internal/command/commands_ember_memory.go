@@ -14,10 +14,18 @@ import (
 // Like the settings' user-only check, this uses the origin and caller the client
 // reports. Only the resident itself can use these verbs from within a thread.
 func emberMemoryAccess(c Context, store EmberBackend) error {
+	return emberPrivateAccess(c, store, "memory")
+}
+
+func emberRequestAccess(c Context, store EmberBackend) error {
+	return emberPrivateAccess(c, store, "requests")
+}
+
+func emberPrivateAccess(c Context, store EmberBackend, what string) error {
 	if c.FromUser() || (c.Origin == OriginCLI && c.CallerThreadID != "" && c.CallerThreadID == store.Snapshot().Status.ThreadID) {
 		return nil
 	}
-	return connect.NewError(connect.CodePermissionDenied, errors.New("only you and Ember can access Ember's private memory"))
+	return connect.NewError(connect.CodePermissionDenied, errors.New("only you and Ember can access Ember's private "+what))
 }
 
 func registerEmberMemory(r *Registry, store EmberBackend) error {

@@ -58,10 +58,15 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 				{Name: "title", Type: String, Required: true, Positional: true, Description: "One line, at most 200 characters"},
 				{Name: "detail", Type: String, FileOrStdin: true, Description: "What it takes, at most 4000 characters" + FileInput},
 				{Name: "parent", Type: String, ID: EmberTaskID, Description: "The top-level task it is part of"},
-				threadArg, stateArg,
+				threadArg, stateArg, taskRequestArg,
 			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				n := ember.NewTask{Title: a.String("title"), Detail: a.String("detail"), ParentID: a.String("parent"), ThreadID: a.String("thread")}
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				if a.Has("request") {
+					if err := emberRequestAccess(c, d.Ember); err != nil {
+						return Result{}, err
+					}
+				}
+				n := ember.NewTask{RequestID: a.String("request"), Title: a.String("title"), Detail: a.String("detail"), ParentID: a.String("parent"), ThreadID: a.String("thread")}
 				if a.Has("state") {
 					s, err := ember.ParseState(a.String("state"))
 					if err != nil {

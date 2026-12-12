@@ -154,6 +154,7 @@ export interface ThreadWorld {
   agentsChanged(id: string): void;
   /** A top-level tool call started or ended: busy_tool follows (busyLine). */
   toolsChanged(id: string): void;
+  userMessageChanged(id: string): void;
   /** The thread's subscriptions changed: whether it waits follows (waiting.go: Subscribe, Unsubscribe rewait). */
   wakesChanged(id: string): void;
   /** noteTurnMessage (waiting_reminder.go): a message that starts a turn sets whether a timer's wake started it; one joining a turn only sets it. */
@@ -489,6 +490,8 @@ export class MockThreadLogs {
 
   private publish(id: string, event: ThreadEventInit): void {
     this.hub.publish({ threadId: id, event });
+    const change = event.event;
+    if ((change?.case === "appended" || change?.case === "updated") && change.value.item?.payload?.case === "userMessage") this.world.userMessageChanged(id);
   }
 
   /** ListItems' snapshot; WatchThread's adds the subscriptions (itemsSnapshotToProto sets none). */
