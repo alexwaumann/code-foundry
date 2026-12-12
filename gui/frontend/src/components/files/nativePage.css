@@ -1,0 +1,14 @@
+/* The NSWindow already paints the canvas. Keep the rest of the pane solid,
+   including the consent band, while the native page sits below the shell. */
+body:has([data-native-page]),
+#root > div:has([data-native-page]) {
+  background-color: transparent;
+}
+
+section[data-pane-id]:has([data-native-page]) {
+  background: linear-gradient(
+    var(--cf-surface) var(--page-top, 100%),
+    transparent var(--page-top, 100%) var(--page-bottom, 100%),
+    var(--cf-surface) var(--page-bottom, 100%)
+  );
+}

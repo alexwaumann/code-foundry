@@ -13,7 +13,7 @@ static WKWebsiteDataStore* cfStore;
 static id (*cfWebViewInit)(id, SEL, CGRect, WKWebViewConfiguration*);
 
 // Made on first use, not at install: the first webview's init runs on the main thread,
-// which is where WebKit wants it. Every webview of the process shares the one store. Before
+// which is where WebKit wants it. Every app webview shares the one store. Before
 // macOS 14 a store can only be named by private API, so there it lasts the run instead.
 static WKWebsiteDataStore* cfHomeStore(void) {
 	if (cfStore == nil) {
@@ -27,7 +27,8 @@ static WKWebsiteDataStore* cfHomeStore(void) {
 }
 
 static id cfInitWebView(id self, SEL cmd, CGRect frame, WKWebViewConfiguration* config) {
-	config.websiteDataStore = cfHomeStore();
+	// A dedicated HTML page explicitly requests its own ephemeral store.
+	if (config.websiteDataStore.isPersistent) config.websiteDataStore = cfHomeStore();
 	return cfWebViewInit(self, cmd, frame, config);
 }
 

@@ -1,0 +1,116 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { activeThemeSlots } from "@/lib/theme";
+import { HtmlFrame, HTML_PREVIEW_SANDBOX, THREAD_PAGE_SANDBOX } from "./HtmlFrame";
+import { HtmlPreview } from "./HtmlPreview";
+
+const origin = "http://127.0.0.1:4100";
+const url = origin + "/preview/a/page.html";
+const received = vi.fn();
+const messages: Record<string, unknown>[] = [];
+
+vi.mock("@/stores/bridgeHost", () => ({
+  createBridgeHost: (frame: { userPresent: () => boolean }) => ({
+    receive: (data: unknown) => { received(data, frame.userPresent()); },
+    loaded: () => {},
+    dispose: () => {},
+    setPage: () => false,
+  }),
+}));
+vi.mock("@/api/files", async (orig) => ({
+  ...(await orig<typeof import("@/api/files")>()),
+  previewFile: () => Promise.resolve({ url, scope: "/tmp", singleFile: false }),
+}));
+
+beforeEach(() => {
+  messages.length = 0;
+  received.mockClear();
+  vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.removeItem("code-foundry.dedicatedHtml");
+});
+
+function mountAt(i = 0) {
+  const m = messages.filter((m) => m.type === "mount")[i];
+  if (!m || typeof m.id !== "string" || typeof m.src !== "string") throw new Error("missing mount");
+  return { id: m.id, nonce: new URL(m.src).searchParams.get("cf-nonce"), sandbox: m.sandbox, background: m.background };
+}
+
+function deliver(id: string, packet: object, present = false) {
+  act(() => {
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present } }));
+  });
+}
+
+describe("dedicated HTML tabs", () => {
+  it("opts in on demand, falls back on failure, and ignores a previous view after retry", async () => {
+    render(<HtmlPreview path="/tmp/page.html" name="page.html" text="one" />);
+    const toggle = await screen.findByRole("switch", { name: "Dedicated view" });
+    expect(screen.getByTestId("file-html-frame").tagName).toBe("IFRAME");
+    fireEvent.click(toggle);
+    const first = mountAt();
+    expect(first.sandbox).toBe(HTML_PREVIEW_SANDBOX);
+    expect(first.background).toBe("Canvas");
+    expect(first.nonce).toBeTruthy();
+    expect(document.querySelector("iframe")).toBeNull();
+    deliver(first.id, { type: "failed" });
+    expect(messages).toContainEqual({ type: "close", id: first.id });
+    expect(screen.getByTestId("file-html-frame").tagName).toBe("IFRAME");
+    expect(screen.getByRole("status").textContent).toContain("Using standard view");
+    fireEvent.click(toggle);
+    const next = mountAt(1);
+    expect(next.id).not.toBe(first.id);
+    expect(next.nonce).not.toBe(first.nonce);
+    deliver(first.id, { type: "failed" });
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("keeps the source, origin, nonce and user presence of each page separate", () => {
+    const tab = (id: string) => <HtmlFrame thread={id} name="page.html" testId={id} url={url} onNativeFailure={vi.fn()} />;
+    const view = render(<>{tab("a")}{tab("b")}</>);
+    const a = mountAt();
+    const b = mountAt(1);
+    expect(a.sandbox).toBe(THREAD_PAGE_SANDBOX);
+    expect(a.background).toBe(activeThemeSlots()["--cf-surface"]);
+    deliver(a.id, { type: "ready" });
+    deliver(a.id, { type: "load" });
+    expect(messages).toContainEqual(expect.objectContaining({ type: "post", id: a.id, target: origin, data: { type: "cf:ping", seq: 1 } }));
+    const hello = { cf: 1, type: "cf:hello", nonce: a.nonce };
+    const packet = { type: "message", origin, json: JSON.stringify(hello) };
+    deliver(b.id, packet, true);
+    deliver(a.id, { ...packet, origin: "null" }, true);
+    deliver(a.id, { ...packet, json: JSON.stringify({ ...hello, nonce: b.nonce }) }, true);
+    expect(received).not.toHaveBeenCalled();
+    deliver(a.id, packet, true);
+    deliver(a.id, packet);
+    expect(received.mock.calls).toEqual([[hello, true], [hello, false]]);
+    view.unmount();
+    expect(messages).toContainEqual({ type: "close", id: b.id });
+    deliver(a.id, packet);
+    expect(received).toHaveBeenCalledTimes(2);
+  });
+
+  it("reserves modal and drag input for the shell while excluding only a floating control's rectangle", async () => {
+    const frame = <HtmlFrame name="page" testId="page" url={url} onNativeFailure={vi.fn()} />;
+    const view = render(frame);
+    const { id } = mountAt();
+    deliver(id, { type: "load" });
+    const last = () => messages.filter((m) => m.type === "layout").at(-1);
+    await waitFor(() => { expect(last()).toMatchObject({ blocked: false, exclude: [] }); });
+    const cover = render(<div data-page-input="cover" />);
+    await waitFor(() => { expect(last()).toMatchObject({ blocked: false, exclude: [{ x: 0, y: 0, w: 0, h: 0 }] }); });
+    cover.rerender(<div data-page-input="block" />);
+    await waitFor(() => { expect(last()).toMatchObject({ blocked: true, exclude: [] }); });
+    cover.unmount();
+    await waitFor(() => { expect(last()).toMatchObject({ blocked: false, exclude: [] }); });
+    const dialog = render(<div role="dialog" />);
+    await waitFor(() => { expect(last()).toMatchObject({ blocked: true }); });
+    dialog.unmount();
+    view.unmount();
+    expect(messages.at(-1)).toEqual({ id, type: "close" });
+  });
+});

@@ -202,7 +202,7 @@ export function FloatingComposer({ threadId, paneId }: { threadId: string; paneI
       className={cn("absolute bottom-4 left-1/2 z-20 flex justify-center", expanded ? "w-[min(720px,calc(100%-24px))]" : "max-w-[calc(100%-24px)]")}
       // At the bottom centre, moved by the drag. Expanded it is the thread pane's composer width, narrower in a narrow pane.
       style={{ transform: `translate(calc(-50% + ${String(x)}px), ${String(y)}px)` }}
-      data-testid="floating-composer"
+      data-page-input={dragging ? "block" : "cover"} data-testid="floating-composer"
       data-expanded={expanded || undefined}
       data-dragging={dragging || undefined}
       data-thread-id={threadId}
