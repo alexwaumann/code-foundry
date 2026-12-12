@@ -111,12 +111,12 @@ export interface PageCommands {
   "pr.draft": [[target: PullRequestTarget], null];
   "pr.close": [[target: PullRequestTarget], null];
   "pr.reopen": [[target: PullRequestTarget], null];
-  "pr.revert": [[target: PullRequestTarget], null];
+  "pr.revert": [[target: PullRequestTarget], { number: number } | null];
   "pr.checkbox": [[args: PullRequestTarget & { index: number; text: string; checked: boolean }], null];
   "pr.review.request": [[args: PullRequestTarget & { login: string; kind?: "user" | "team"; requested?: boolean }], null];
   "pr.review": [[args: PullRequestTarget & ReviewArgs], null];
   "pr.comment": [[args: PullRequestTarget & { body: string }], null];
-  "pr.merge": [[args: PullRequestTarget & { method: MergeMethod; headSha: string; deleteBranch?: boolean }], null];
+  "pr.merge": [[args: PullRequestTarget & { method: MergeMethod; headSha: string; deleteBranch?: boolean }], { merged: boolean; branchDeleted: boolean } | null];
   "pr.auto-merge": [[args: PullRequestTarget & AutoMergeArgs], null];
   "companion.open": [[args: { task: string }], null];
   "companion.focus": [[args: { task: string }], null];

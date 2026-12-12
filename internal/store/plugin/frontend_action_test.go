@@ -140,7 +140,7 @@ func TestFrontendConfirmation(t *testing.T) {
 	stale.Version++
 	call(stale, false, "pr.merge", merge, denied)
 	done := call(yes, false, "pr.merge", merge, nil)
-	if done.Asked || done.Confirmation != nil || done.Message == "" || len(done.JSON) > 0 {
+	if done.Asked || done.Confirmation != nil || done.Message == "" || string(done.JSON) != `{"merged":true,"branchDeleted":true}` {
 		t.Fatal(done)
 	}
 	call(yes, false, "pr.merge", merge, denied)
@@ -179,6 +179,30 @@ func TestFrontendConfirmation(t *testing.T) {
 	for range w.ch {
 	}
 	call(linked, false, "pr.close", target, denied)
+}
+
+func TestPageLifecycleResults(t *testing.T) {
+	e, gh, _ := actionEnv(t)
+	req, _, _, call := e.frontendCalls("pr.merge", "pr.revert")
+	req.Interactive = true
+	gh.Merge = &v1.MergePullRequestResponse{Message: "Accepted, still open", Sha: "private"}
+	const target = `{"repo":"owner/repo","number":7}`
+	const merge = `{"repo":"owner/repo","number":7,"method":"merge","headSha":"abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd"}`
+	for _, tc := range []struct{ name, args, want string }{
+		{"pr.merge", merge, `{"merged":false,"branchDeleted":false}`},
+		{"pr.revert", target, `{"number":99}`},
+	} {
+		ask := call(req, false, tc.name, tc.args, nil)
+		if !ask.Asked || ask.Confirmation == nil || len(ask.JSON) != 0 {
+			t.Fatal(ask)
+		}
+		yes := req
+		yes.Approved, yes.ConfirmationID = true, ask.Confirmation.ID
+		result := call(yes, false, tc.name, tc.args, nil)
+		if string(result.JSON) != tc.want {
+			t.Errorf("%s returned %s, want %s", tc.name, result.JSON, tc.want)
+		}
+	}
 }
 
 func TestFrontendConcurrentApproval(t *testing.T) {

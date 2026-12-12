@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, GitCommitHorizontal, MessageSquare, PanelsTopLeft, RefreshCw, UserPlus } from "@cf/icons";
 import { Markdown, VirtualList, useDraft, useResource, useView, view, type PullRequestComment, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
 import { Changes, Empty, PullIcon, Rollup, Time, useActions, useClock } from "./common.js";
-import { activity, state } from "./model.js";
+import { activity } from "./model.js";
+import { Lifecycle } from "./lifecycle.js";
+import { checkTone } from "./readiness.js";
 import { Feedback, type Editor } from "./compose.js";
 import { reviewAccess, verdicts, type ReviewDraft } from "./feedback.js";
 import { ReviewerPicker } from "./reviewers.js";
@@ -19,16 +21,18 @@ function Checks({ detail, manage }: { detail: PullRequestDetail } & Picker) {
       {!detail.checks.length && <p className="muted">{pr.checks?.total ? "Check details unavailable" : "No checks reported"}</p>}
       {detail.checks.map((check, i) => {
         const result = check.conclusion.replace("CHECK_CONCLUSION_", "").toLowerCase().replaceAll("_", " ");
-        const pending = check.status !== "CHECK_STATUS_COMPLETED";
-        const skip = result === "neutral" || result === "skipped";
-        const Icon = pending || skip ? CircleDashed : result === "success" ? CircleCheck : CircleX;
-        const tone = pending ? "warning" : skip ? "muted" : result === "success" ? "success" : "error";
+        const outcome = checkTone(check);
+        const pending = outcome === "pending" || outcome === "approval";
+        const skip = outcome === "skipped";
+        const Icon = pending || skip ? CircleDashed : outcome === "success" ? CircleCheck : CircleX;
+        const tone = pending ? "warning" : skip ? "muted" : outcome;
         return <div key={i} className="check">
           <Icon className={tone} aria-label={pending ? "Pending" : result} />
           <span title={[check.workflow, check.name, check.description].filter(Boolean).join(" · ")}>
             {check.name || check.workflow || check.app}
           </span>
-          {(tone === "error" || skip) && <span className={tone + " text-caption"}>{result}</span>}
+          {(tone === "error" || skip || outcome === "approval") &&
+            <span className={tone + " text-caption"}>{outcome === "approval" ? "Needs approval" : result}</span>}
         </div>;
       })}
       {detail.checksTruncated && <p className="warning">More checks on GitHub</p>}
@@ -146,7 +150,6 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const { run, busy, message } = actions;
   const d = data?.detail;
   const pr = d?.pullRequest;
-  const status = pr && state(pr);
   const diff = (path?: string) => void run("diff", () => view.invoke("pr.diff.show", { ...prTarget, path }));
   const stale = d?.fetchFailed || error || d?.lastError;
   const access = d && pr && reviewAccess(d, login);
@@ -183,15 +186,17 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     {stale && <p className="alert warning" role="alert">{pr && "Last known version. "}{error || d?.lastError || "Refresh failed."}</p>}
     {props && editor ? editor === "reviewers" ? <ReviewerPicker key={login} {...props} /> :
       <Feedback {...props} mode={editor} /> : message}
-    {!pr || !d || !status ? <Empty title={loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request"}
+    {!pr || !d ? <Empty title={loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request"}
       detail={stale ? "Check your GitHub connection and refresh." : undefined} /> : <>
       <h1 className="text-title">{pr.title}</h1>
       <div className="meta summary text-body-sm">
-        <span className={"status " + status.tone}>{status.label}</span>
+        <span className="status">{pr.state === "PULL_REQUEST_STATE_MERGED" ? "Merged" : pr.state === "PULL_REQUEST_STATE_CLOSED" ? "Closed" :
+          pr.state === "PULL_REQUEST_STATE_OPEN" ? pr.draft ? "Draft" : "Open" : "Unknown"}</span>
         <span>@{pr.author}</span>
         <span className="branches"><code>{pr.baseRef}</code><ArrowLeft /><code>{pr.headRef}</code></span>
         <span>Updated <Time value={pr.updatedAt} now={now} /></span>
       </div>
+      <Lifecycle detail={d} target={prTarget} actions={actions} login={login} writable={writable} now={now} hosted={hosted} />
       <div className="detail-nav">
         <nav className="tabs" aria-label="Pull request">
           <button aria-pressed={!timeline} onClick={() => setTimeline(false)}>Overview</button>

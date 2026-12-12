@@ -40,8 +40,11 @@ The registry receives the same commands as the app. PR numbers are positive.
 Task indexes start at zero. The store compares the supplied source text
 with the latest description before editing it. Merge and enabling auto-merge
 require the full SHA the user saw. The GitHub service refuses a changed
-head. A successful mutation never returns the command's underlying JSON.
-Use a separate read grant to access the updated PR. The 8 KiB
+head. The bridge filters the command's underlying JSON. A completed
+merge request can return only `merged` and `branchDeleted` booleans.
+A revert can return only the new PR's `number`. Treat missing data as
+unknown, including with older hosts. Use a separate read grant to access
+the updated PR. See the [lifecycle controls](preview-lifecycle.md). The 8 KiB
 argument limit excludes the body of a review or comment. Those two actions
 can use up to 392 KiB total for JSON escaping and 65,536 characters of
 trimmed Markdown. See [the review workflow](preview-reviews.md).

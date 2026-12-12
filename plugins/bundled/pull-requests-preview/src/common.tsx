@@ -22,7 +22,7 @@ export function useActions() {
     return () => clearTimeout(id);
   }, [notice]);
 
-  async function run(name: string, invoke: () => Promise<HostResult<unknown>>, success = "") {
+  async function run<T>(name: string, invoke: () => Promise<HostResult<T>>, success: string | ((message: string, data: T) => void) = "") {
     if (lock.current) return false;
     lock.current = true;
     setBusy(name);
@@ -36,7 +36,8 @@ export function useActions() {
       } else if (result.asked || result.exitCode) {
         setNotice({ error: true, message: result.message || "The action did not complete." });
       } else {
-        if (success) setNotice({ error: false, message: success });
+        if (typeof success === "function") success(result.message, result.data);
+        else if (success) setNotice({ error: false, message: success });
         return true;
       }
     } catch (err) {

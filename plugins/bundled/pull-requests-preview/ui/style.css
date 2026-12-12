@@ -116,6 +116,26 @@ article { border: 1px solid var(--cf-divider); border-radius: 10px; margin-top: 
 .commit { font-size: 12px; color: var(--cf-text-secondary); padding: 10px 2px }
 .commit span:first-of-type { flex: 1 1 160px }
 .comment strong { color: var(--cf-text) }
+.readiness {
+  margin-top: 16px; padding: 10px 14px; border: 1px solid var(--cf-divider);
+  border-radius: 9px; background: var(--cf-surface-raised); overflow-wrap: anywhere
+}
+.disclosure { display: flex; align-items: center; gap: 8px; text-align: left; min-height: 28px }
+button.disclosure:hover { color: var(--cf-link) }
+.disclosure[aria-expanded=true] .muted { transform: rotate(180deg) }
+.requirements { display: grid; gap: 8px; font-size: 12px; padding: 10px 0 2px; margin-top: 8px; border-top: 1px solid var(--cf-divider) }
+.requirement { display: flex; gap: 8px; align-items: flex-start; min-width: 0 }
+.requirement svg { margin-top: 2px }
+.requirements .tools { margin-top: 4px; gap: 7px }
+.control.danger { color: var(--cf-error-text) }
+.outcome { border-top: 1px solid var(--cf-divider); padding-top: 8px; margin-top: 9px; font-size: 12px }
+.outcome > span { flex: 1 1 140px }
+.review:has(.editor[open]) > .notice { display: none }
+.merge-target { margin-bottom: 13px }
+.merge-target code { color: var(--cf-text-secondary) }
+.merge-note { display: flex; gap: 8px; margin-top: 16px; align-items: flex-start }
+.merge-note input { margin-top: 3px; accent-color: var(--cf-accent); appearance: auto }
+.merge-note small { display: block; font-size: 12px; color: var(--cf-text-muted); margin-top: 2px }
 .decisions { gap: 6px; padding-bottom: 4px }
 .control.primary { background: var(--cf-accent); color: var(--cf-accent-foreground); border-color: transparent }
 .control.primary:hover:enabled { filter: brightness(.93) }
@@ -178,6 +198,11 @@ article { border: 1px solid var(--cf-divider); border-radius: 10px; margin-top: 
   .filters .search { flex-basis: 100% }
   select { max-width: calc(100% - 145px) }
   .tools { margin-left: 0 }
+  .readiness { padding: 9px 10px }
+  .readiness > .headline { gap: 6px 9px }
+  .readiness .headline > div.push { margin-left: 0 }
+  .readiness .tools .control { padding-inline: 6px }
+  .readiness .headline > div.push:empty { display: none }
   .editor { padding: 12px }
   .editor footer { gap: 6px }
   .editor footer .text-link { flex-basis: 100%; text-align: left }
