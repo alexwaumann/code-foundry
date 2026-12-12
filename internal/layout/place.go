@@ -72,6 +72,10 @@ func viewport(w, h float64) (float64, float64) {
 // while no owner of it has its own tab open in the space starts with "Closes with thread" off
 // (Tab.Stays; docs/notes/tab-closes-with-thread.md). Every other new linked tab starts on.
 type OpenSurface struct {
+	// ResumeCompanion is a daemon-only selector. Resolve an existing task
+	// instead of passing a snapshot of a possibly moved or reset terminal.
+	ResumeCompanion string `json:"-"`
+
 	Space  string  `json:"space,omitempty"`
 	Pane   string  `json:"pane,omitempty"`
 	Tab    *Tab    `json:"tab"`
@@ -86,6 +90,9 @@ type OpenSurface struct {
 func (*OpenSurface) OpName() string { return "open_surface" }
 
 func (o *OpenSurface) apply(t *tx) (Result, error) {
+	if o.ResumeCompanion != "" {
+		return t.resumeCompanion(o.ResumeCompanion, o.W, o.H)
+	}
 	if o.Tab == nil {
 		return Result{}, fmt.Errorf("no tab given: %w", ErrInvalidArgument)
 	}

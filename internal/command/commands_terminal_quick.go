@@ -53,6 +53,37 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 	l := layout{store: d.Layout}
 	return []Command{
 		{
+			Name:        "terminal.detach-companion",
+			Title:       "Detach Terminal from Plugin",
+			Description: "Forget a terminal tab's plugin task link and keep the shell running. Its thread link and close setting stay unchanged.",
+			Category:    "Terminal", Page: PageState,
+			NoIndex: true, NoPalette: true, NoKeybinding: true,
+			Args: []ArgSpec{positional(tabIDArg("The terminal tab (default: focused tab)"))},
+			When: func(c Context) bool { return c.FromUser() },
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				if !uctx.FromUser() {
+					return Result{}, fmt.Errorf("only the user can detach another plugin's terminal")
+				}
+				snap, err := l.state()
+				if err != nil {
+					return Result{}, err
+				}
+				_, _, tb, err := l.tab(snap.State, uctx, a, "tab")
+				if err != nil {
+					return Result{}, err
+				}
+				link := tb.Params[core.CompanionParam]
+				if tb.Kind != "terminal" || link == "" {
+					return Result{}, InvalidArg("tab", "this tab has no plugin link")
+				}
+				c, err := l.apply(ctx, &core.SetTabParams{DetachCompanion: link}, false)
+				if err != nil {
+					return Result{}, err
+				}
+				return layoutResult(uctx, c, "detached terminal from "+tb.Params[core.CompanionPluginParam]), nil
+			},
+		},
+		{
 			Name:  "terminal.quick",
 			Page:  PageState,
 			Title: "Toggle Quick Terminal",

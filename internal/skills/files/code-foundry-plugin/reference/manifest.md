@@ -84,6 +84,12 @@ whenever a new version asks for more (the plugin is disabled until they agree).
 | `terminals` | bool | Plugin-owned terminals (`CreateTerminal`, `terminal` node). |
 | `api` | bool | The daemon's endpoint and token in `CODE_FOUNDRY_ENDPOINT` / `CODE_FOUNDRY_TOKEN`: full control of Code Foundry, other plugins included (the API cannot tell a plugin from the user). Avoid; the consent text warns the user. |
 
+Task terminals use exact entries in `permissions.commands` for both frontend-only
+and executable plugins. Request "companion.open" to create or reuse a user shell.
+The optional "companion.focus", "companion.status" and "companion.detach" grants
+are independent. Command globs do not confer these grants. See `pages.md` for
+the task key and lifecycle. Use `Host.Companion` in Go.
+
 ## Commands
 
 Each becomes `plugin.<name>.<command>`: a palette entry under the display name, and

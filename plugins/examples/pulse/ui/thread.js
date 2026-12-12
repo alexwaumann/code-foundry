@@ -16,7 +16,9 @@ function Thread() {
   /** @param {'terminal' | 'thread'} kind */
   const open = async kind => {
     setPending(true)
-    const ok = await view.open(kind)
+    const ok = kind === 'terminal'
+      ? (await view.invoke('companion.open', { task: 'review' })).ok
+      : await view.open('thread')
     setError(ok ? '' : 'Could not open the linked tab.')
     setPending(false)
   }
@@ -30,7 +32,7 @@ function Thread() {
       h('div', null, h(Clock3), lastActive(thread))),
     h('div', { className: 'actions' },
       page.actions.includes('open-thread') && h(Button, { size: 'sm', onClick: () => open('thread'), disabled: pending }, h(MessageSquare), 'Open thread'),
-      page.actions.includes('open-terminal') && h(Button, { size: 'sm', variant: 'outline', onClick: () => open('terminal'), disabled: pending }, h(Terminal), 'New terminal')),
+      page.commands.includes('companion.open') && h(Button, { size: 'sm', variant: 'outline', onClick: () => open('terminal'), disabled: pending }, h(Terminal), 'Open terminal')),
     error && h('p', { role: 'alert' }, error))
 }
 

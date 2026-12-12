@@ -163,3 +163,35 @@ func TestTypedSetContext(t *testing.T) {
 		t.Errorf("contexts\n%s\nwant\n%s", got, want)
 	}
 }
+
+func TestCompanionGrants(t *testing.T) {
+	const instance = "demo/activity/thread:s-1"
+	hosts := make(chan *pluginsdk.Host, 1)
+	p := pluginsdk.Plugin{Surfaces: map[string]pluginsdk.SurfaceFactory{
+		"activity": func(_ context.Context, h *pluginsdk.Host, _ pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+			hosts <- h
+			return surface{}, nil
+		},
+	}}
+	h := plugintest.Start(t, p, plugintest.Options{
+		Granted: pluginsdk.Permissions{Commands: []string{"companion.*", "companion.open"}},
+		Companion: func(_ context.Context, p pluginsdk.CompanionParams) (pluginsdk.CompanionState, error) {
+			if p.Instance != instance || p.Op != pluginsdk.CompanionOpen || p.Task != "review" {
+				t.Errorf("unexpected companion request: %+v", p)
+			}
+			return pluginsdk.CompanionState{State: "open"}, nil
+		},
+	})
+	if err := h.OpenSurface(t.Context(), instance, "activity", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
+		t.Fatal(err)
+	}
+	host := <-hosts
+	if state, err := host.Companion(t.Context(), instance, pluginsdk.CompanionOpen, "review"); err != nil || state.State != "open" {
+		t.Fatal(state, err)
+	}
+	for _, op := range []pluginsdk.CompanionOp{pluginsdk.CompanionFocus, pluginsdk.CompanionStatus, pluginsdk.CompanionDetach} {
+		if _, err := host.Companion(t.Context(), instance, op, "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodePermissionDenied {
+			t.Errorf("wildcard allowed %s: %v", op, err)
+		}
+	}
+}

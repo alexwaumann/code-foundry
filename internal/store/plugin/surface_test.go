@@ -56,7 +56,8 @@ func (p *panel) view() ui.View {
 		ui.NewActions("bar", ui.EventButton("inc", "Inc", "inc"), ui.EventButton("append", "Append", "append"),
 			ui.EventButton("bad", "Bad", "bad"), ui.EventButton("flood", "Flood", "flood"), ui.EventButton("fail", "Fail", "fail"),
 			ui.CommandButton("cmd", "Cmd", "plugin.surf.on", nil)),
-		ui.NewActions("bar2", ui.EventButton("hang", "Hang", "hang"), ui.EventButton("exit", "Exit", "exit")),
+		ui.NewActions("bar2", ui.EventButton("hang", "Hang", "hang"), ui.EventButton("exit", "Exit", "exit"),
+			ui.EventButton("companion", "Open terminal", "companion")),
 		form,
 		{Key: "out", Log: &ui.Log{}},
 		ui.NewMasterDetail("pmd", ui.List{Rows: []ui.Row{ui.NewRow("pr1", "Run 1"), ui.NewRow("pr2", "Run 2")}}, "pr1",
@@ -99,6 +100,20 @@ func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 		return p.h.UpdateView(p.inst, p.view())
 	}
 	switch act.Action {
+	case "companion":
+		if _, err := p.h.Companion(ctx, p.inst, pluginsdk.CompanionDetach, "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodePermissionDenied {
+			return fmt.Errorf("unexpected detach result: %v", err)
+		}
+		if _, err := p.h.Companion(ctx, p.inst+"/other", pluginsdk.CompanionOpen, "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeNotFound {
+			return fmt.Errorf("unexpected foreign instance result: %v", err)
+		}
+		state, err := p.h.Companion(ctx, p.inst, pluginsdk.CompanionOpen, "review")
+		if err != nil {
+			return err
+		}
+		p.mu.Lock()
+		p.got = state.State
+		p.mu.Unlock()
 	case "inc":
 		p.mu.Lock()
 		p.n++
@@ -244,7 +259,7 @@ func surfacePlugin() pluginsdk.Plugin {
 func surfaceManifest() pluginsdk.Manifest {
 	return pluginsdk.Manifest{
 		Name: "surf", DisplayName: "Surf", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"},
-		Permissions: pluginsdk.Permissions{Commands: []string{"thread.archive"}, Secrets: true},
+		Permissions: pluginsdk.Permissions{Commands: []string{"thread.archive", "companion.*", "companion.open"}, Secrets: true},
 		Commands: []pluginsdk.CommandSpec{
 			{Name: "on", Title: "On"}, {Name: "off", Title: "Off"}, {Name: "ask", Title: "Ask"},
 			{Name: "toast", Title: "Toast", Args: []pluginsdk.ArgSpec{{Name: "instance"}, {Name: "description"}}},
@@ -493,6 +508,23 @@ func TestSurfaceLifecycle(t *testing.T) {
 	}
 }
 
+func TestSurfaceCompanions(t *testing.T) {
+	calls := make(companionSink, 3)
+	e := newSurfEnv(t, func(o *plugin.Options) { o.Companions = calls })
+	w := e.watch("panel", s1)
+	w.view("first", contains("count 0"))
+	if _, err := e.act(w.key, plugin.ActRequest{Key: "companion", Context: command.Context{ActiveThreadID: "s-2"}}); err != nil {
+		t.Fatal(err)
+	}
+	w.view("companion", contains("got open"))
+	if len(calls) != 1 {
+		t.Fatalf("want one granted request, got %d", len(calls))
+	}
+	if r := <-calls; r.Instance != w.key || r.ThreadID != "s-1" || r.Link == "" || r.Label != "Surf" || r.Op != pluginsdk.CompanionOpen {
+		t.Fatalf("wrong instance or viewer supplied the thread: %+v", r)
+	}
+}
+
 func TestSurfaceActs(t *testing.T) {
 	e := newSurfEnv(t, stillClock) // the first version stays kept for the act on it below
 	w := e.watch("panel", s1)
@@ -547,7 +579,7 @@ func TestSurfaceActs(t *testing.T) {
 		t.Errorf("unknown instance: %v", err)
 	}
 	elements := e.m.SurfaceElements(w.key, 0)
-	if len(elements) != 17 || elements[0].Key != "inc" || elements[8].Kind != "submit" || elements[8].Form != "form" || elements[9].Kind != "select" {
+	if len(elements) != 18 || elements[0].Key != "inc" || elements[8].Key != "companion" || elements[9].Kind != "submit" || elements[9].Form != "form" || elements[10].Kind != "select" {
 		t.Errorf("elements %+v", elements)
 	}
 }

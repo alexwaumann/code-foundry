@@ -279,3 +279,25 @@ func (f termLayoutFixture) focusedTab() string {
 	sp := st.Space(st.CurrentSpace)
 	return paneActive(st, sp.Focus)
 }
+
+func TestDetachCompanion(t *testing.T) {
+	f := newTermLayoutFixture(t)
+	c, err := f.store.Apply(t.Context(), &core.OpenSurface{Tab: &core.Tab{Kind: "terminal", Thread: threadA, Params: map[string]string{core.TerminalParam: "term", core.CompanionParam: "key", core.CompanionPluginParam: "Pulse"}}}, layoutApply())
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := map[string]string{"tab": c.Result.Tab}
+	if _, err := f.run(t, command.Context{Origin: command.OriginPlugin}, "terminal.detach-companion", args); err == nil {
+		t.Fatal("a plugin could detach an arbitrary tab")
+	}
+	if _, err := f.run(t, fromApp, "terminal.detach-companion", args); err != nil {
+		t.Fatal(err)
+	}
+	_, _, tb := f.state().FindTab(c.Result.Tab)
+	if tb == nil || tb.Thread != threadA || tb.Params[core.TerminalParam] != "term" || len(tb.Params) != 1 {
+		t.Fatalf("detached tab: %+v", tb)
+	}
+	if _, err := f.run(t, fromApp, "terminal.detach-companion", args); err == nil {
+		t.Fatal("detached an ordinary terminal")
+	}
+}

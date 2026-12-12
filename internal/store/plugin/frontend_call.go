@@ -57,22 +57,6 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	if !ok || spec.ReadOnly != req.ReadOnly || !slices.Contains(allowed, req.Command) || (spec.Thread && uctx.ThreadID == "") {
 		return FrontendResult{}, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, req.Command)
 	}
-	cmd, ok := m.opts.Commands.Get(req.Command)
-	if !ok || cmd.ReadOnly != spec.ReadOnly {
-		return FrontendResult{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, req.Command)
-	}
-	args, err := frontendArgs(req.ArgsJSON, cmd, spec)
-	if err != nil {
-		return FrontendResult{}, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
-	}
-	if spec.Thread {
-		args["id"] = uctx.ThreadID
-	}
-	p := pluginsdk.InvokeParams{Command: req.Command, Args: args, Context: uctx}
-	if !req.ReadOnly {
-		p.Confirm = pluginsdk.ConfirmAsk
-	}
-
 	if !a.pageCalls.allow(m.opts.Now(), 32) {
 		return FrontendResult{}, fmt.Errorf("%w: too many plugin page commands", ErrFailedPrecondition)
 	}
@@ -94,6 +78,25 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		case <-ctx.Done():
 		}
 	}()
+	if op := pluginsdk.CompanionOp(req.Command); op.Valid() {
+		return a.pageCompanion(ctx, in, req, op)
+	}
+	cmd, ok := m.opts.Commands.Get(req.Command)
+	if !ok || cmd.ReadOnly != spec.ReadOnly {
+		return FrontendResult{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, req.Command)
+	}
+	args, err := frontendArgs(req.ArgsJSON, cmd, spec)
+	if err != nil {
+		return FrontendResult{}, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
+	}
+	if spec.Thread {
+		args["id"] = uctx.ThreadID
+	}
+	p := pluginsdk.InvokeParams{Command: req.Command, Args: args, Context: uctx}
+	if !req.ReadOnly {
+		p.Confirm = pluginsdk.ConfirmAsk
+	}
+
 	res, err := a.invokeCommand(ctx, p)
 	if err != nil {
 		if pluginsdk.ErrorCode(err) == pluginsdk.CodeInvalidParams {

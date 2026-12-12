@@ -146,3 +146,24 @@ func TestReopenCloseOthers(t *testing.T) {
 		t.Errorf("history left %v", st.Spaces[0].Closed)
 	}
 }
+
+func TestReopenTerminalDropsCompanionLink(t *testing.T) {
+	st := NewState("sp-a", "Main")
+	ids := &SeqIDs{}
+	run := func(op Op) Result {
+		t.Helper()
+		next, res, err := Apply(st, op, ids)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st = next
+		return res
+	}
+	open := run(&OpenSurface{Tab: &Tab{Kind: "terminal", Params: map[string]string{TerminalParam: "term-a", CompanionParam: "task", CompanionPluginParam: "Pulse"}}, Focus: true})
+	run(&CloseTab{Tab: open.Tab, Record: true})
+	undo := run(&ReopenClosed{})
+	_, _, tb := st.FindTab(undo.Tab)
+	if tb == nil || tb.Params[CompanionParam] != "" || tb.Params[CompanionPluginParam] != "" || len(undo.Fresh) != 1 {
+		t.Fatalf("undo must start an independent shell: %+v, %+v", tb, undo)
+	}
+}

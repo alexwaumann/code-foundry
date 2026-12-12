@@ -44,6 +44,8 @@ type Options struct {
 	// Invoke answers host/invoke calls the permissions allow. Nil answers
 	// CodeNotFound ("unknown command").
 	Invoke func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error)
+	// Companion answers surface/companion requests with an exact grant.
+	Companion func(context.Context, pluginsdk.CompanionParams) (pluginsdk.CompanionState, error)
 	// Capabilities are the host capabilities announced in initialize: nil announces
 	// HostCapabilities (the real host's), an empty list none.
 	Capabilities []string
@@ -435,6 +437,18 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 	}
 	g := h.opts.Granted
 	switch method {
+	case pluginsdk.MethodSurfaceCompanion:
+		p, err := decode[pluginsdk.CompanionParams](params)
+		if err != nil {
+			return nil, err
+		}
+		if !p.Op.Valid() || !slices.Contains(g.Commands, string(p.Op)) {
+			return nil, denied(string(p.Op))
+		}
+		if h.opts.Companion == nil {
+			return nil, pluginsdk.NewError(pluginsdk.CodeUnavailable, "companion tabs unavailable")
+		}
+		return h.opts.Companion(ctx, p)
 	case pluginsdk.MethodHostInvoke:
 		p, err := decode[pluginsdk.InvokeParams](params)
 		if err != nil {

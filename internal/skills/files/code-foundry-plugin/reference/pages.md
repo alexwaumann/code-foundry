@@ -66,6 +66,61 @@ thread and places the tabs. A terminal starts a normal shell. **Details** shows
 package information, event access, reads and available actions even if the page fails.
 For background work or custom commands use an executable.
 
+## Reusing a terminal for a task
+
+Use a companion for **Open review terminal** or **Return to build shell**.
+One task key identifies one terminal in this surface instance. A standalone
+board and each thread's detail view have independent keys. Pick a stable key
+such as `review.42` with 1–64 ASCII letters, digits, dots, underscores or hyphens.
+Start with a letter or digit. Avoid timestamps and random IDs on each click.
+
+For a single **Open terminal** button, request only
+`"commands": ["companion.open"]` inside `permissions`. Pulse uses this pattern.
+In a frontend-only view, invoke directly from a click or key press.
+
+```js
+import { view } from '@cf/view'
+
+button.onclick = async () => {
+  const result = await view.invoke("companion.open", { task: "review.42" })
+  errorLine.textContent = result.ok ? "" : result.error
+}
+```
+
+Each operation needs its own exact grant. All take the same task argument.
+
+| Grant | Call | Effect |
+| --- | --- | --- |
+| "companion.open" | `view.invoke(name, args)` | Focus the existing tab where the user placed it, or open a new shell. |
+| "companion.focus" | `view.invoke(name, args)` | Focus an existing tab. Fail if it is missing. |
+| "companion.detach" | `view.invoke(name, args)` | Remove this task's link and keep the user's shell running. |
+| "companion.status" | `view.read(name, args)` | Read `data.state` and `data.retained` without changing focus. |
+
+The state describes the **tab**. It can be `open`, `hidden` (put away with
+the thread) or `missing`. Open and focus can bring a hidden tab back. Wake
+a snoozed thread first. A retained tab stays open when the thread closes.
+A standalone terminal is always retained.
+
+On a thread surface the shell starts in the linked checkout. Other surfaces
+use the user's home directory. The user can move the tab, change **Closes
+with thread** or choose **Detach**. Closing the plugin leaves the terminal
+alone. Opening the same task after detach starts a separate shell. These
+grants expose no terminal ID, shell input or output.
+
+In an executable plugin, handle a surface action in Go. Use the instance
+from `SurfaceOpen` and check `h.HasCapability(pluginsdk.CompanionCapability)`.
+For a packaged page backed by Go, use the usual declared event button and
+`view.act(key)` to reach that action.
+
+```go
+state, err := h.Companion(ctx, instance, pluginsdk.CompanionOpen, "review.42")
+```
+
+The Go method returns the link state after the operation. The other operations
+are `pluginsdk.CompanionFocus`, `pluginsdk.CompanionStatus` and
+`pluginsdk.CompanionDetach`. To run a tool in a plugin-owned terminal, see
+`owned.md` for the separate terminal permission.
+
 ## Reading and changing application data
 
 A frontend-only page can request **exact** names under `permissions.commands`.

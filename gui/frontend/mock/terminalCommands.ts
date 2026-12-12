@@ -533,6 +533,18 @@ export function terminalCommands(world: World): CommandEntry[] {
         return Promise.resolve(layoutResult(ctx, c, msg, res));
       },
     }),
+    verb("terminal.detach-companion", {
+      run: (ctx, a) => {
+        if (!callerIsUser(ctx)) failedPrecondition("only the user can detach another plugin's terminal");
+        const st = world.layout.state();
+        const id = a.tab || focusedPane(st, ctx, "tab", "tab")?.active;
+        const tab = id && findTab(st, id);
+        if (!tab || tab.kind !== "terminal" || !tab.params?.companion) failedPrecondition("this tab has no plugin link");
+        const { companion: _link, companionPlugin: name, ...params } = tab.params;
+        const c = apply(world, { op: "set_tab_params", tab: tab.id, params }, false);
+        return Promise.resolve(layoutResult(ctx, c, `detached terminal from ${name ?? ""}`));
+      },
+    }),
     verb("terminal.cycle", {
       run: (ctx, a) => {
         onlyFocus(ctx, a, "terminal.cycle");

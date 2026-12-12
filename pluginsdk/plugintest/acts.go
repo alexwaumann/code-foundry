@@ -13,7 +13,7 @@ import (
 // two lists equal.
 var HostCapabilities = []string{
 	"invoke", "secrets", "log", "sessionEnv", "events", "flags",
-	"surfaces", "view.v1", ui.PageCapability, ui.PackagedPageCapability, "view.append", "context", "invoke.ask",
+	"surfaces", pluginsdk.CompanionCapability, "view.v1", ui.PageCapability, ui.PackagedPageCapability, "view.append", "context", "invoke.ask",
 	"view.node.text", "view.node.markdown", "view.node.pairs", "view.node.list", "view.node.chips",
 	"view.node.log", "view.node.actions", "view.node.progress", "view.node.notice", "view.node.empty",
 	"view.node.section", "view.node.form", "view.node.columns", "view.node.pane", "view.node.container",

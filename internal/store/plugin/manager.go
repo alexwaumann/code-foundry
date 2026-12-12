@@ -106,6 +106,8 @@ type Options struct {
 	// Tabs opens a surface for a thread as a tab of the window shell's layout (the show
 	// commands of thread and pull request surfaces); nil sends their show intent instead.
 	Tabs TabOpener
+	// Companions manages task links on ordinary shell tabs.
+	Companions CompanionHost
 	// Surface timing; zero values take DefaultSurfaceGrace, DefaultFirstViewTimeout,
 	// DefaultCoalesce and DefaultActTimeout (how long an act waits for the plugin).
 	SurfaceGrace, FirstViewTimeout, CoalesceInterval, ActTimeout time.Duration

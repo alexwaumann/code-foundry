@@ -317,6 +317,10 @@ export function renameTab(tabId: string, name: string): Promise<unknown> {
   return runLayoutCommand("tab.rename", { tab: tabId, name: name.trim() });
 }
 
+export function detachCompanion(tabId: string): Promise<unknown> {
+  return runLayoutCommand("terminal.detach-companion", { tab: tabId });
+}
+
 export function autoNameTab(tabId: string): Promise<unknown> {
   return runLayoutCommand("tab.rename", { tab: tabId, auto: "true" });
 }

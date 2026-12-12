@@ -601,8 +601,26 @@ func (p Permissions) Normalize() Permissions {
 // commands: thread.send"). Empty for no permissions.
 func (p Permissions) Describe() []string {
 	var out []string
-	if len(p.Commands) > 0 {
-		out = append(out, "run Code Foundry commands: "+strings.Join(p.Commands, ", "))
+	var commands []string
+	for _, name := range p.Commands {
+		var grant string
+		switch CompanionOp(name) {
+		case CompanionOpen:
+			grant = "open or focus a terminal for a plugin task"
+		case CompanionStatus:
+			grant = "check whether a plugin task has a linked terminal"
+		case CompanionFocus:
+			grant = "focus an existing terminal linked to a plugin task"
+		case CompanionDetach:
+			grant = "detach a terminal from a plugin task and leave it running"
+		default:
+			commands = append(commands, name)
+			continue
+		}
+		out = append(out, grant+" ("+name+")")
+	}
+	if len(commands) > 0 {
+		out = append(out, "run Code Foundry commands: "+strings.Join(commands, ", "))
 	}
 	if len(p.Events) > 0 {
 		out = append(out, "read events: "+strings.Join(p.Events, ", "))

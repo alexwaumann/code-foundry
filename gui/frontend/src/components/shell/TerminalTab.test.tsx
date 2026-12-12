@@ -21,6 +21,10 @@ vi.mock("@/shell/terminalActions", async (orig) => ({
     calls.push(["rename", id, name]);
     return Promise.resolve();
   },
+  detachCompanion: (id: string) => {
+    calls.push(["detach", id]);
+    return Promise.resolve();
+  },
   autoNameTab: (id: string) => {
     calls.push(["auto", id]);
     return Promise.resolve();
@@ -79,6 +83,14 @@ describe("a terminal tab's body", () => {
     render(<TerminalTabBody tab={entry()} />);
     expect(screen.getByTestId("shell-terminal-host").getAttribute("data-terminal-id")).toBe("term-1");
     expect(screen.queryByTestId("terminal-ran-line")).toBeNull();
+  });
+
+  it("offers to detach a companion without closing the terminal", async () => {
+    await seed({ terminal: "term-1", companion: "link", companionPlugin: "pulse" });
+    render(<TerminalTabBody tab={entry()} />);
+    expect(screen.getByTestId("terminal-companion").textContent).toContain("Linked to pulse");
+    fireEvent.click(screen.getByRole("button", { name: "Detach" }));
+    expect(calls).toEqual([["detach", "t-term"]]);
   });
 
   it("restored after a snooze: one line with the last command and Run again (a click, or Enter on the line); × drops it", async () => {
