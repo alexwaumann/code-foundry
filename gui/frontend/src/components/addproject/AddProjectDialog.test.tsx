@@ -12,6 +12,7 @@ vi.mock("@/api/filesystem", async (orig) => ({ ...(await orig<typeof import("@/a
 vi.mock("@/api/publish", async (orig) => ({ ...(await orig<typeof import("@/api/publish")>()), ...(await import("@/test/addProjectFakes")).publishFakes }));
 
 const { AddProjectDialog } = await import("./AddProjectDialog");
+const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
 const { PublishDialog } = await import("@/components/publish/PublishDialog");
 const { resetPublishOwnersCache } = await import("@/components/publish/usePublishOwners");
 const { ProjectsPage } = await import("@/components/projects/ProjectsPage");
@@ -19,7 +20,7 @@ const { daemon, invocationsOf, lastInvocation, resetDaemon } = await import("@/t
 const { fakeDaemon, GH_NAME_TAKEN, PROJECTS, resetAddProjectFakes } = await import("@/test/addProjectFakes");
 const { addWorkspace, removeProject, seedWorld, texts, updateProject } = await import("@/test/projectsWorld");
 const { openAddProject, useAddProjectStore } = await import("@/stores/addProject");
-const { openPublishDialog } = await import("@/stores/publish");
+const { openPublishDialog, usePublishDialogStore } = await import("@/stores/publish");
 const { useProjectsStore } = await import("@/stores/projects");
 const { useUiStore } = await import("@/stores/ui");
 const { useWorkspacesStore } = await import("@/stores/workspaces");
@@ -52,11 +53,18 @@ async function nextFrame() {
   });
 }
 
+function clickBackdrop() {
+  const backdrop = document.querySelector('[data-slot="dialog-overlay"]') as HTMLElement;
+  fireEvent.pointerDown(backdrop, { button: 0 });
+  fireEvent.click(backdrop);
+}
+
 /** The page behind (to see what a new project opens) and the dialog, opened on a tab. */
 async function open(tab: "new" | "local" | "github" = "local") {
   render(
     <>
       <ProjectsPage />
+      <ConfirmDialog />
       <AddProjectDialog />
       <PublishDialog />
     </>,
@@ -154,6 +162,7 @@ beforeEach(() => {
     });
   };
   useAddProjectStore.setState({ open: false, created: null, busy: null, stay: false });
+  usePublishDialogStore.setState({ open: false, busy: false });
 });
 afterEach(() => {
   cleanup();
@@ -669,7 +678,7 @@ describe("the New tab", () => {
     expect(lastInvocation("project.github.publish")?.args).toMatchObject({ owner: "acme", visibility: "internal" });
   });
 
-  it("a refused publish shows gh's error and keeps the picker; the project exists, its name locked; retry publishes again; Keep it local closes on it", async () => {
+  it("a refused publish keeps the project and picker for retry, and Keep local closes on it", async () => {
     await openNew();
     fireEvent.change(name(), { target: { value: "taken" } });
     fireEvent.click(publishBox());
@@ -681,7 +690,8 @@ describe("the New tab", () => {
     expect(dialog()).toBeTruthy();
     expect(screen.getByTestId("publish-picker")).toBeTruthy();
     expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("repo-taken");
-    expect(screen.getByTestId("add-project-new-created").textContent).toBe("Created taken. Closing this dialog without publishing deletes it. Keep it local keeps it.");
+    expect(screen.getByTestId("add-project-new-created").textContent).toBe("Created locally");
+    expect(screen.getByTestId("add-project-keep-local").textContent).toBe("Keep local");
     expect(name().disabled).toBe(true);
     expect(create().textContent).toBe("Publish");
 
@@ -697,11 +707,11 @@ describe("the New tab", () => {
     await expectRevealed("taken");
   });
 
-  it("cancelling after a refused publish deletes the new project; Keep it local needs the publish step; the close button is the same cancel", async () => {
+  it("only an explicit confirmation of the folder path deletes a created project", async () => {
     render(<Toaster />);
     await openNew();
     fireEvent.change(name(), { target: { value: "taken" } });
-    // Without the publish step there is no Keep it local, and Create project has an icon.
+    // Without the publish step there is no Keep local, and Create project has an icon.
     expect(screen.queryByTestId("add-project-keep-local")).toBeNull();
     expect(create().querySelectorAll("svg")).toHaveLength(1);
     fireEvent.click(publishBox());
@@ -712,7 +722,7 @@ describe("the New tab", () => {
     expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("repo-taken");
     expect(screen.getByTestId("add-project-keep-local")).toBeTruthy();
 
-    // Unchecking the publish step hides Keep it local; the primary becomes a bare Done.
+    // Unchecking the publish step hides Keep local; the primary becomes a bare Done.
     fireEvent.click(publishBox());
     expect(screen.queryByTestId("add-project-keep-local")).toBeNull();
     expect(create().textContent).toBe("Done");
@@ -722,8 +732,15 @@ describe("the New tab", () => {
     expect(create().textContent).toBe("Publish");
     expect(create().querySelectorAll("svg")).toHaveLength(1);
 
-    // Cancelling (Escape) deletes the project again: project.delete, confirmed.
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await settle();
+    expect(screen.getByTestId("confirm-alternate").textContent).toBe("Delete folder…");
+    fireEvent.click(screen.getByTestId("confirm-alternate"));
+    await settle();
+    expect(screen.getByTestId("confirm-dialog").textContent).toContain(`${PROJECTS}/taken`);
+    expect(screen.getByTestId("confirm-ok").textContent).toBe("Delete folder");
+    expect(invocationsOf("project.delete")).toEqual([]);
+    fireEvent.click(screen.getByTestId("confirm-ok"));
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(daemon.invocations.map((i) => i.name).filter((n) => n.startsWith("project."))).toEqual(["project.create", "project.github.publish", "project.delete"]);
@@ -731,7 +748,7 @@ describe("the New tab", () => {
     expect(useProjectsStore.getState().byId["repo-taken"]).toBeUndefined();
     expect(await screen.findByText("Deleted taken")).toBeTruthy();
 
-    // The close button is the same cancel; nothing to delete this time.
+    // A new opening has nothing to delete.
     act(() => {
       openAddProject("new");
     });
@@ -753,11 +770,62 @@ describe("the New tab", () => {
     expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("repo-taken");
   }
 
-  // Closing the dialog any way but a cancel keeps the created project; the next opening
-  // starts fresh, so cancelling that one deletes nothing (docs/notes/store-owned-state.md).
+  it.each(["new", "local", "github"])("closing on %s asks before leaving and neither dismissal deletes anything", async (tab) => {
+    await refusedPublish();
+    fireEvent.mouseDown(screen.getByTestId(`add-project-tab-${tab}`));
+    await settle();
+    await nextFrame();
+    const esc = () => { fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" }); };
+    expect(dialog().getAttribute("data-tab")).toBe(tab);
+    esc();
+    await settle();
+    expect(screen.getByText("Keep this project on your Mac?")).toBeTruthy();
+    expect(screen.getByTestId("confirm-ok").textContent).toBe("Keep local");
+    esc();
+    await settle();
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    expect(dialog().getAttribute("data-tab")).toBe(tab);
+    fireEvent.click(screen.getByTestId("add-project-close"));
+    fireEvent.click(screen.getByTestId("confirm-alternate"));
+    await settle();
+    fireEvent.click(screen.getByTestId("confirm-cancel"));
+    await settle();
+    expect(useProjectsStore.getState().byId["repo-taken"]).toBeTruthy();
+    clickBackdrop();
+    fireEvent.click(screen.getByTestId("confirm-ok"));
+    await settle();
+    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+    expect(invocationsOf("project.delete")).toEqual([]);
+    await expectRevealed("taken");
+  });
+
+  it("offers only Keep local and Go back if the daemon omitted the folder path", async () => {
+    await refusedPublish();
+    act(() => { useAddProjectStore.setState({ created: { id: "repo-taken", name: "taken", path: "" } }); });
+    fireEvent.click(screen.getByTestId("add-project-close"));
+    expect(screen.queryByTestId("confirm-alternate")).toBeNull();
+    fireEvent.click(screen.getByTestId("confirm-ok"));
+    await settle();
+    expect(invocationsOf("project.delete")).toEqual([]);
+    await expectRevealed("taken");
+  });
+
+  it("a late deletion confirmation cannot act on a different opening", async () => {
+    await refusedPublish();
+    fireEvent.click(screen.getByTestId("add-project-close"));
+    fireEvent.click(screen.getByTestId("confirm-alternate"));
+    await settle();
+    act(() => { openAddProject("github"); });
+    await settle();
+    fireEvent.click(screen.getByTestId("confirm-ok"));
+    await settle();
+    expect(dialog().getAttribute("data-tab")).toBe("github");
+    expect(invocationsOf("project.delete")).toEqual([]);
+  });
+
   it.each([
     [
-      "Keep it local",
+      "Keep local",
       async () => {
         fireEvent.click(screen.getByTestId("add-project-keep-local"));
         await settle();
@@ -832,6 +900,45 @@ describe("the New tab", () => {
 });
 
 describe("the Publish to GitHub dialog", () => {
+  it.each(["success", "failure"])("blocks dismissal while busy and ignores a late %s in a new opening", async (outcome) => {
+    let finish!: () => void;
+    daemon.handlers.set("project.github.publish", () => new Promise((resolve, reject) => {
+      finish = () => {
+        if (outcome === "success") resolve({ message: "", resultJson: "" });
+        else reject(new ConnectError("old error"));
+      };
+    }));
+    render(<><PublishDialog /><Toaster /></>);
+    act(() => { openPublishDialog("repo-sk"); });
+    await settle();
+    fireEvent.click(screen.getByTestId("publish-submit"));
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    clickBackdrop();
+    await settle();
+    expect(screen.getByTestId("publish-submit").textContent).toBe("Publishing…");
+    const first = finish;
+    act(() => { openPublishDialog("repo-dot"); });
+    await settle();
+    expect(screen.getByTestId("publish-submit")).toHaveProperty("disabled", false);
+    fireEvent.click(screen.getByTestId("publish-submit"));
+    expect(invocationsOf("project.github.publish")).toHaveLength(2);
+    first();
+    await settle();
+    expect(screen.getByTestId("publish-dialog").getAttribute("data-project")).toBe("repo-dot");
+    expect(screen.getByTestId("publish-submit").textContent).toBe("Publishing…");
+    expect(screen.queryByTestId("publish-error")).toBeNull();
+    expect(screen.queryByText("Published sketches")).toBeNull();
+    finish();
+    await settle();
+    if (outcome === "success") expect(screen.queryByTestId("publish-dialog")).toBeNull();
+    else {
+      expect(screen.getByTestId("publish-error").textContent).toContain("old error");
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByTestId("publish-dialog")).toBeNull();
+    }
+  });
+
   it("opens for sketches from the index row: its name, the viewer's account, Public; a refusal keeps it; published, the row no longer offers it", async () => {
     render(
       <>

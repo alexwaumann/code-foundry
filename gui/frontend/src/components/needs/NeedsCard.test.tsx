@@ -79,7 +79,7 @@ beforeEach(() => {
   });
   resetNeeds();
   useThreadsStore.setState({ byId: {}, order: [], loaded: true });
-  useThreadStore.setState({ logs: {}, pending: {}, synced: {}, answering: {} });
+  useThreadStore.setState({ logs: {}, pending: {}, synced: {}, answering: {}, drafts: {} });
   useProjectsStore.setState({ byId: { "repo-cf": { id: "repo-cf", name: "code-foundry", git: true, githubSlug: "", remotes: [], worktrees: [] } } as never, order: ["repo-cf"] });
   useUiStore.setState({ selection: HOME });
 });
@@ -283,7 +283,8 @@ describe("the permission's states: Allow and Deny only with the whole request on
     render(<NeedsCardBody threadId="s-1" anchor="sidebar:s-1" />);
     fireEvent.click(await screen.findByTestId("needs-card-deny"));
     expect(runs).toEqual([]);
-    expect(useNeedsStore.getState()).toMatchObject({ popup: "s-1", popupRequest: "req-1", popupDeny: true });
+    expect(useNeedsStore.getState()).toMatchObject({ popup: "s-1", popupRequest: "req-1" });
+    expect(useThreadStore.getState().drafts["s-1"]?.["req-1"]?.editing).toBe(true);
   });
 });
 
@@ -341,7 +342,8 @@ describe("the oldest request changing while the card is open", () => {
     expect(screen.getByTestId("needs-card-body").getAttribute("data-request-id")).toBe("req-a");
     fireEvent.click(screen.getByTestId("needs-card-deny"));
     expect(runs).toEqual([]);
-    expect(useNeedsStore.getState()).toMatchObject({ popup: "s-1", popupRequest: "req-a", popupDeny: true });
+    expect(useNeedsStore.getState()).toMatchObject({ popup: "s-1", popupRequest: "req-a" });
+    expect(useThreadStore.getState().drafts["s-1"]?.["req-a"]?.editing).toBe(true);
   });
 
   it("a click on a request that is no longer open sends nothing", () => {

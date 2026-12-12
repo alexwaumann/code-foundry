@@ -350,11 +350,39 @@ describe("request shortcuts", () => {
     expect(screen.queryByTestId("thread-question")).toBeNull();
     fireEvent.click(screen.getByTestId("needs-stepper-next"));
     expect(screen.getByLabelText("Other answer")).toHaveProperty("value", "Hold off");
+    expect(document.activeElement).toBe(screen.getByLabelText("Other answer"));
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    fireEvent.keyDown(q(), { key: "ArrowLeft" });
+    fireEvent.keyDown(prompt(), { key: "ArrowRight", repeat: true });
+    expect(document.activeElement).toBe(q());
     expect(responds()).toEqual([]);
   });
 });
 
 describe("parallel requests", () => {
+  it("a failed denial returns with its field, separate from the next request's draft until resolution", async () => {
+    daemon.handlers.set("thread.respond", () => { throw refuse("Try again", Code.Unavailable); });
+    const w = world("parallel");
+    mount(w);
+    const reason = () => screen.getByTestId("thread-deny-reason");
+    fireEvent.keyDown(prompt(), { key: "3" });
+    fireEvent.change(reason(), { target: { value: "Check the edit" } });
+    fireEvent.click(screen.getByTestId("thread-deny-submit"));
+    await waitFor(() => { expect(screen.getByTestId("needs-stepper-prev")).toHaveProperty("disabled", false); });
+    expect(screen.queryByTestId("thread-deny-reason")).toBeNull();
+    fireEvent.keyDown(prompt(), { key: "3" });
+    expect(reason()).toHaveProperty("value", "");
+    fireEvent.change(reason(), { target: { value: "Check the branch" } });
+    fireEvent.click(screen.getByTestId("needs-stepper-prev"));
+    expect(reason()).toHaveProperty("value", "Check the edit");
+    expect(document.activeElement).toBe(reason());
+    fireEvent.keyDown(reason(), { key: "Enter", repeat: true });
+    expect(responds()).toEqual([{ id: "s-r1", request: "req-edit", decision: "deny", message: "Check the edit" }]);
+    act(() => { applyWatchBatch("s-r1", [{ kind: "pending", threadId: "s-r1", seq: 6, pending: w.pending.slice(1) }]); });
+    expect(useThreadStore.getState().drafts["s-r1"]?.["req-edit"]).toBeUndefined();
+    expect(reason()).toHaveProperty("value", "Check the branch");
+  });
+
   it("show the oldest first; an Edit says what it changes and shows the change; each is answerable, the older by key while focused", async () => {
     mount(world("parallel"));
     const stack = screen.getByTestId("thread-prompts");
@@ -455,6 +483,7 @@ describe("the question prompt", () => {
     await waitFor(() => {
       expect(responds()).toHaveLength(1);
       expect(screen.getByLabelText("Other answer")).toHaveProperty("value", "Only the title");
+      expect(screen.getByLabelText("Other answer").hasAttribute("data-compose-stop")).toBe(true);
     });
     fireEvent.click(screen.getByTestId("thread-question-back"));
     expect(radios()[0]?.getAttribute("aria-checked")).toBe("true");

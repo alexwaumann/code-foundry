@@ -125,7 +125,6 @@ function PopupContent({ threadId }: { threadId: string }) {
   // A failed send keeps this dialog and its draft on screen.
   const pending = useThreadPending(threadId);
   const asked = useNeedsStore((s) => s.popupRequest);
-  const deny = useNeedsStore((s) => s.popupDeny);
   const target = useMemo(() => asked ? { requestId: asked } : null, [asked]);
   const steps = useRequestSteps(pending, target);
   const { current } = steps;
@@ -142,7 +141,7 @@ function PopupContent({ threadId }: { threadId: string }) {
   useLayoutEffect(() => {
     if (!root || !ready) return;
     if (document.activeElement !== root && document.activeElement !== document.body && root.contains(document.activeElement)) return;
-    root.querySelector<HTMLElement>(".pend")?.focus({ preventScroll: true });
+    root.querySelector<HTMLElement>(".pend-stack [data-compose-stop]")?.focus({ preventScroll: true });
   }, [root, ready]);
   const go = (
     <Button variant="outline" size="sm" className="needs-go" data-testid="needs-popup-go" onClick={() => {
@@ -192,7 +191,7 @@ function PopupContent({ threadId }: { threadId: string }) {
       {hasAsk ? (
         <ThreadContext.Provider value={ctx}>
           {!ready && error && <p role="alert" className="px-4 pt-2 text-body-sm text-cf-error-text">{error}</p>}
-          <RequestPanel steps={steps} back={closeNeedsPopup} deny={deny && current === asked} left={toggle} right={go} />
+          <RequestPanel steps={steps} back={closeNeedsPopup} left={toggle} right={go} />
           {recent && <RecentMessages threadId={threadId} />}
         </ThreadContext.Provider>
       ) : (

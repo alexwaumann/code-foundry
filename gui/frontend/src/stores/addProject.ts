@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { inspectFolder, registerProject, type AddedProjectView, type FolderInfoView } from "@/api/addProject";
 import { errorMessage } from "@/api/stream";
 import { invokeConfirmed, refreshCommands } from "./commands";
+import { requestChoice, requestConfirm } from "./confirm";
 import { deleteProject, type CreatedProject } from "./publish";
 import { useProjectsStore } from "./projects";
 import { showWorkspacePage } from "./projectsPage";
@@ -18,9 +19,8 @@ interface AddProjectState {
   seq: number;
   /**
    * The project the New tab created this opening (its publish may have been refused).
-   * Cancelling the dialog deletes it again; Keep it local or a successful publish closes the
-   * dialog keeping it. The New tab shows it from here, the one place it is kept: reset on
-   * each opening, left as it was on close so the closing dialog still shows it.
+   * All tabs consult this on dismissal. Reset on each opening, left as it was on close
+   * so the closing dialog still shows it.
    */
   created: CreatedProject | null;
   /** What the New tab is doing; while it creates or publishes, the dialog cannot be closed. */
@@ -55,15 +55,59 @@ export function openAddProject(tab: AddProjectTab = "local", { stay = false }: O
 }
 
 /**
- * Cancels the dialog (Escape, the overlay, the close button). Ignored while the New tab
- * is creating or publishing. A project the New tab created and did not keep is deleted
- * again (project.delete), folder included.
+ * Escape, the overlay and the close button all come here, even after switching tabs.
+ * A failed publish leaves a real project on disk. Dismissal alone never removes it.
  */
 export function closeAddProject(): void {
   const s = useAddProjectStore.getState();
   if (!s.open || s.busy !== null) return;
-  useAddProjectStore.setState({ open: false });
-  if (s.created) void discardCreated(s.created);
+  if (s.created) void askAboutCreated(s.seq, s.created);
+  else finishAddProject();
+}
+
+function stillChoosing(seq: number, project: CreatedProject): boolean {
+  const s = useAddProjectStore.getState();
+  return s.open && s.seq === seq && s.created === project && !s.busy;
+}
+
+async function askAboutCreated(seq: number, project: CreatedProject): Promise<void> {
+  const keep = {
+    title: "Keep this project on your Mac?",
+    message: `You can publish “${project.name}” to GitHub later.`,
+    tone: "neutral",
+    confirmLabel: "Keep local",
+    cancelLabel: "Go back",
+    initialFocus: "confirm",
+  } as const;
+  // Never offer deletion if we cannot show the folder the daemon created.
+  if (!project.path) {
+    if (await requestConfirm(keep) && stillChoosing(seq, project)) finishNewProject(seq, project);
+    return;
+  }
+  const choice = await requestChoice({ ...keep, message: `${keep.message}\n\n${project.path}`, alternateLabel: "Delete folder…" });
+  if (!stillChoosing(seq, project) || choice === "cancel") return;
+  if (choice === "confirm") {
+    finishNewProject(seq, project);
+    return;
+  }
+  const confirmed = await requestConfirm({
+    title: "Delete this local folder?",
+    message: `This permanently deletes the folder and everything in it. This cannot be undone.\n\n${project.path}`,
+    confirmLabel: "Delete folder",
+    initialFocus: "cancel",
+  });
+  if (!confirmed || !stillChoosing(seq, project)) return;
+  finishAddProject();
+  await discardCreated(project);
+}
+
+/** The New tab and the dismissal choice keep the same project in the same way. */
+export function finishNewProject(seq: number, project: CreatedProject, description?: string): void {
+  const s = useAddProjectStore.getState();
+  if (!s.open || s.seq !== seq) return;
+  noticeAdded({ title: `Created ${project.name}`, ...(description ? { description } : {}) });
+  finishAddProject();
+  selectAddedProject(project.id);
 }
 
 /** Closes the dialog keeping what it made (a project added, created, kept or published). */
@@ -92,7 +136,7 @@ export function setNewProjectStep(seq: number, step: Partial<Pick<AddProjectStat
 async function discardCreated(p: CreatedProject): Promise<void> {
   try {
     await deleteProject(p.id);
-    notify({ level: "info", title: `Deleted ${p.name}`, description: "The project was not kept." });
+    notify({ level: "info", title: `Deleted ${p.name}`, description: p.path });
   } catch (err) {
     notify({ level: "error", title: `Could not delete ${p.name}`, description: errorMessage(err) });
   }

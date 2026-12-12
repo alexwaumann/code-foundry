@@ -73,10 +73,14 @@ function takesKey(e: KeyboardEvent) {
   return !(e.key === "Enter" && e.target instanceof HTMLButtonElement);
 }
 
-function PermissionPrompt({ r, respond, back, deny }: PromptProps & { deny: boolean }) {
+function PermissionPrompt({ r, respond, back }: PromptProps) {
   const { threadId, cwd } = useThreadCtx();
   const [draft, update] = useRequestDraft(threadId, r.requestId);
-  const [panel, setPanel] = useState<"deny" | "session" | null>(deny ? "deny" : null);
+  const [reviewing, setReviewing] = useState(false);
+  // A denial begun in another view also ends this view's session review.
+  if (draft.editing && reviewing) setReviewing(false);
+  const panel = draft.editing ? "deny" : reviewing ? "session" : null;
+  const focusReason = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const reason = useRef<HTMLInputElement>(null);
   const changes = sessionChanges(r.suggestionsJson);
@@ -84,7 +88,9 @@ function PermissionPrompt({ r, respond, back, deny }: PromptProps & { deny: bool
   const worker = useThreadsStore((s) => r.passedUp && s.byId[r.passedUp.threadId]?.name);
   const owner = r.passedUp ? askerName(r.passedUp.threadId, worker, r.passedUp.name) : "this thread";
   useLayoutEffect(() => {
-    if (panel === "deny") reason.current?.focus();
+    // A popup and a dock may share this draft. Only the initiating view takes focus.
+    if (panel === "deny" && focusReason.current) reason.current?.focus();
+    focusReason.current = false;
     if (panel === "session") {
       root.current?.focus({ preventScroll: true });
       const body = root.current?.querySelector(".request-scroll");
@@ -92,12 +98,16 @@ function PermissionPrompt({ r, respond, back, deny }: PromptProps & { deny: bool
     }
   }, [panel]);
   const cancel = () => {
-    setPanel(null);
+    setReviewing(false);
+    if (draft.editing) update({ editing: false });
     root.current?.focus({ preventScroll: true });
   };
   const decide = (d: PermissionDecision) => {
     if (d === "allow") respond("allow");
-    else setPanel(d === "deny" ? "deny" : "session");
+    else if (d === "deny") {
+      focusReason.current = true;
+      update({ editing: true });
+    } else setReviewing(true);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (!takesKey(e)) return;
@@ -114,7 +124,7 @@ function PermissionPrompt({ r, respond, back, deny }: PromptProps & { deny: bool
   };
   return (
     <div className="pend perm" ref={root} tabIndex={-1} role="group" aria-label={`Permission request: ${r.displayName || r.toolName}`}
-      data-keys-local="" data-compose-stop="" data-testid="thread-permission" data-request-id={r.requestId} data-review={panel ?? undefined} onKeyDown={onKeyDown}>
+      data-keys-local="" data-compose-stop={draft.editing ? undefined : ""} data-testid="thread-permission" data-request-id={r.requestId} data-review={panel ?? undefined} onKeyDown={onKeyDown}>
       <RequestBody>
         {panel === "session" && (
           <div className="request-scope" data-testid="thread-session-scope">
@@ -126,7 +136,7 @@ function PermissionPrompt({ r, respond, back, deny }: PromptProps & { deny: bool
       </RequestBody>
       {panel === "deny" ? (
         <form onSubmit={(e) => { e.preventDefault(); respond("deny", { message: draft.reason }); }}>
-          <input ref={reason} type="text" className="reason-in text-body-sm" value={draft.reason}
+          <input ref={reason} type="text" data-compose-stop="" className="reason-in text-body-sm" value={draft.reason}
             placeholder="Why, or what to do instead (optional)" aria-label="Reason for denying" data-testid="thread-deny-reason"
             onChange={(e) => { update({ reason: e.target.value }); }}
             onKeyDown={(e) => {
@@ -170,7 +180,7 @@ function PermissionPrompt({ r, respond, back, deny }: PromptProps & { deny: bool
 function QuestionPrompt({ r, respond, back }: PromptProps) {
   const { threadId } = useThreadCtx();
   const questions = useMemo(() => questionsOf(r.inputJson), [r.inputJson]);
-  const [{ page, picks }, update] = useRequestDraft(threadId, r.requestId);
+  const [{ page, picks, editing }, update] = useRequestDraft(threadId, r.requestId);
   const root = useRef<HTMLDivElement>(null);
   const other = useRef<HTMLInputElement>(null);
   const passed = r.passedUp;
@@ -180,23 +190,24 @@ function QuestionPrompt({ r, respond, back }: PromptProps) {
   const pick = picks[page] ?? NO_PICK;
   const last = page === questions.length - 1;
   const answered = q && answerOf(q, pick) !== "";
-  const setPick = (value: QuestionPick) => {
+  const setPick = (value: QuestionPick, edit: boolean) => {
     const next = [...picks];
     next[page] = value;
-    update({ picks: next });
+    update({ picks: next, editing: edit });
   };
   const focus = () => root.current?.focus({ preventScroll: true });
   const choose = (index: number) => {
     if (!q) return;
     const next = pickOption(q, pick, index);
-    setPick(next);
+    const edit = index === q.options.length && next.other;
+    setPick(next, edit);
     focus();
-    if (index === q.options.length && next.other) requestAnimationFrame(() => {
+    if (edit) requestAnimationFrame(() => {
       if (document.activeElement === root.current) other.current?.focus();
     });
   };
   const changePage = (index: number) => {
-    update({ page: index });
+    update({ page: index, editing: false });
     focus();
   };
   const submit = () => {
@@ -222,7 +233,7 @@ function QuestionPrompt({ r, respond, back }: PromptProps) {
   const role = q?.multiSelect ? "checkbox" : "radio";
   return (
     <div className="pend ask" ref={root} tabIndex={-1} role="group" aria-label={asker ? `Question from ${asker}` : "Claude's question"}
-      data-keys-local="" data-compose-stop="" data-testid="thread-question" data-request-id={r.requestId} onKeyDown={onKeyDown}>
+      data-keys-local="" data-compose-stop={editing ? undefined : ""} data-testid="thread-question" data-request-id={r.requestId} onKeyDown={onKeyDown}>
       <RequestBody key={page}>
         <div className="pend-h">
           <MessageCircleQuestionMark aria-hidden />
@@ -261,7 +272,9 @@ function QuestionPrompt({ r, respond, back }: PromptProps) {
               {pick.other ? (
                 <input ref={other} type="text" className="min-w-0 flex-1 bg-transparent text-body-sm outline-none"
                   placeholder="Your answer" aria-label="Other answer" value={pick.otherText}
-                  onChange={(e) => { setPick({ ...pick, otherText: e.target.value }); }}
+                  data-compose-stop={editing ? "" : undefined}
+                  onFocus={() => { if (!editing) update({ editing: true }); }}
+                  onChange={(e) => { setPick({ ...pick, otherText: e.target.value }, true); }}
                   onKeyDown={(e) => {
                     if (e.nativeEvent.isComposing) return;
                     if (e.key === "Enter") {
@@ -270,6 +283,7 @@ function QuestionPrompt({ r, respond, back }: PromptProps) {
                     } else if (e.key === "Escape") {
                       e.preventDefault();
                       e.stopPropagation();
+                      update({ editing: false });
                       focus();
                     }
                   }} />
@@ -297,10 +311,9 @@ function QuestionPrompt({ r, respond, back }: PromptProps) {
 }
 
 /** One shared decision surface. Only the selected, still-pending item can send a response. */
-export function RequestPanel({ steps, back, deny = false, left, right }: {
+export function RequestPanel({ steps, back, left, right }: {
   steps: RequestSteps;
   back: () => void;
-  deny?: boolean;
   left?: ReactNode;
   right?: ReactNode;
 }) {
@@ -319,7 +332,7 @@ export function RequestPanel({ steps, back, deny = false, left, right }: {
     previous.current = current;
     if (r && follow.current && !answering) {
       follow.current = false;
-      root.querySelector<HTMLElement>(".pend")?.focus({ preventScroll: true });
+      root.querySelector<HTMLElement>("[data-compose-stop]")?.focus({ preventScroll: true });
     }
   }, [current, r, right, answering]);
   const respond: PromptProps["respond"] = (decision, options) => {
@@ -345,7 +358,7 @@ export function RequestPanel({ steps, back, deny = false, left, right }: {
       <span className="sr-only" role="status">{steps.slots.filter((slot) => !ids.includes(slot.requestId)).map((slot) => `Resolved: ${slot.summary}`).join(". ")}</span>
       {!r ? <div role="status" className="p-4 text-body-sm text-cf-text-muted">Loading request…</div> :
         item?.kind === "question" ? <QuestionPrompt key={r.requestId} r={r} back={back} respond={respond} /> :
-        <PermissionPrompt key={r.requestId} r={r} back={back} respond={respond} deny={deny} />}
+        <PermissionPrompt key={r.requestId} r={r} back={back} respond={respond} />}
       {(left || right || steps.slots.length > 1) && (
         <div className="request-footer">
           {left}<RequestDots steps={steps} />{right}

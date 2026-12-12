@@ -69,3 +69,24 @@ test("Local folder: the chevron shows on the highlighted row only", async ({ pag
   await expect(first.getByTestId("path-entry-open")).toHaveCSS("opacity", "1");
   await expect(page.getByTestId("path-entry").nth(1).getByTestId("path-entry-open")).toHaveCSS("opacity", "0");
 });
+
+test("the failed publish choice takes focus from the Local folder tab and a second Enter cannot delete", async ({ page }) => {
+  await openApp(page);
+  await openAddProjectDialog(page);
+  await page.getByTestId("add-project-tab-new").click();
+  await page.getByTestId("add-project-new-name").fill("taken");
+  await page.getByTestId("add-project-new-publish").click();
+  await page.getByTestId("add-project-create").click();
+  await expect(page.getByTestId("publish-error")).toBeVisible();
+  await page.getByTestId("add-project-tab-local").click();
+  await expect(page.getByTestId("add-project-local-input")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("confirm-ok")).toBeFocused();
+  await page.getByTestId("confirm-alternate").focus();
+  await page.keyboard.down("Enter");
+  await expect(page.getByTestId("confirm-cancel")).toBeFocused();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+  await expect(dialog(page)).toBeVisible();
+});

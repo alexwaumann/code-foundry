@@ -61,6 +61,8 @@ export interface RequestDraft {
   page: number;
   picks: readonly QuestionPick[];
   reason: string;
+  /** Resume the active field when the user returns to the request. */
+  editing: boolean;
 }
 type ByRequest<T> = Readonly<Record<string, Readonly<Record<string, T>>>>;
 
@@ -879,16 +881,18 @@ export function getThreadItems(threadId: string): ThreadItemView[] {
   return log ? log.order.flatMap((id) => (log.byId[id] ? [log.byId[id]] : [])) : [];
 }
 
-const BLANK_REQUEST: RequestDraft = { page: 0, picks: [], reason: "" };
+const BLANK_REQUEST: RequestDraft = { page: 0, picks: [], reason: "", editing: false };
+
+export function updateRequestDraft(threadId: string, id: string, patch: Partial<RequestDraft>): void {
+  useThreadStore.setState((s) => {
+    const thread = s.drafts[threadId];
+    return { drafts: { ...s.drafts, [threadId]: { ...thread, [id]: { ...(thread?.[id] ?? BLANK_REQUEST), ...patch } } } };
+  });
+}
 
 /** Keep drafts across view changes and retries. Only the daemon's pending list retires them. */
 export function useRequestDraft(threadId: string, id: string) {
   const draft = useThreadStore((s) => s.drafts[threadId]?.[id] ?? BLANK_REQUEST);
-  const update = (patch: Partial<RequestDraft>) => {
-    useThreadStore.setState((s) => {
-      const thread = s.drafts[threadId];
-      return { drafts: { ...s.drafts, [threadId]: { ...thread, [id]: { ...(thread?.[id] ?? BLANK_REQUEST), ...patch } } } };
-    });
-  };
+  const update = (patch: Partial<RequestDraft>) => { updateRequestDraft(threadId, id, patch); };
   return [draft, update] as const;
 }

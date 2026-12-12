@@ -107,6 +107,7 @@ const looks: Record<ConfirmLookTone | "warning", ConfirmLook> = {
 /** The dialog's content, one per request: a new request starts over with its focus and its wait. */
 function ConfirmBody({ pending }: { pending: Pending | null }) {
   const guarded = pending?.guarded === true;
+  const focusCancel = guarded || pending?.initialFocus === "cancel";
   const armed = useArmed(guarded);
   const look = looks[pending?.tone ?? "warning"];
   return (
@@ -132,7 +133,8 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
         <Button
           variant="ghost"
           size="sm"
-          autoFocus={guarded}
+          autoFocus={focusCancel}
+          data-confirm-default={focusCancel || undefined}
           onClick={() => {
             answerConfirm(false);
           }}
@@ -149,7 +151,8 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
           variant={pending?.alternateLabel ? "default" : look.variant}
           className={pending?.alternateLabel ? undefined : look.confirmClass}
           size="sm"
-          autoFocus={pending !== null && !guarded}
+          autoFocus={pending !== null && !focusCancel}
+          data-confirm-default={!focusCancel || undefined}
           disabled={!armed}
           onClick={() => {
             answerConfirm(true);
@@ -187,6 +190,12 @@ export function ConfirmDialog() {
     >
       <DialogContent
         className={cn("max-w-md p-5", pending?.centered && "top-1/2 -translate-y-1/2", pending?.guarded && "cf-guarded")}
+        onOpenAutoFocus={(e) => {
+          // A dialog underneath can trap React's autoFocus until Radix hands focus over.
+          if (!pending?.initialFocus || !(e.currentTarget instanceof HTMLElement)) return;
+          e.preventDefault();
+          e.currentTarget.querySelector<HTMLElement>("[data-confirm-default]")?.focus();
+        }}
         data-tone={pending?.tone}
         data-testid="confirm-dialog"
       >
