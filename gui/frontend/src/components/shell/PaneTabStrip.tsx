@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactElement, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactElement, type Ref } from "react";
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Tip } from "@/components/ui/tooltip";
@@ -7,6 +7,7 @@ import { rowToneDotClasses, statusRegistry } from "@/lib/statusRegistry";
 import { mergeHandlers } from "@/lib/mergeHandlers";
 import { cn } from "@/lib/utils";
 import { focusTabNow } from "@/shell/commands";
+import { onStripKeyDown } from "@/shell/stripKeys";
 import { keepPreviewTab } from "@/shell/preview";
 import { closeTabAsked } from "@/shell/closeTab";
 import { hasClosesSwitch } from "@/shell/closesWithThread";
@@ -350,19 +351,6 @@ function sameFits(a: readonly TabFit[], b: readonly TabFit[]): boolean {
   return a.length === b.length && a.every((f, i) => f.label === b.at(i)?.label && f.width === b.at(i)?.width);
 }
 
-/** Left/Right (and Home/End) move between the tabs; Enter or Space on a tab activates it. */
-function onStripKeyDown(e: KeyboardEvent<HTMLElement>): void {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'));
-  const i = tabs.findIndex((t) => t === document.activeElement || t.parentElement?.contains(document.activeElement));
-  if (i < 0) return;
-  const next = e.key === "ArrowRight" ? (i + 1) % tabs.length : e.key === "ArrowLeft" ? (i - 1 + tabs.length) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
-  if (next < 0) return;
-  e.preventDefault();
-  e.stopPropagation();
-  tabs[next]?.focus();
-}
-
 /**
  * A pane's tab strip: the tab is the title (docs/notes/shell-model.md), so nothing repeats it
  * under the strip by default. Any tab drags, and the strip's free space drags the whole pane
@@ -435,10 +423,9 @@ export function PaneTabStrip({ paneId, focused, fullscreen = false }: { paneId: 
       data-testid="shell-tab-strip"
       className="relative flex shrink-0 items-center gap-0.5 overflow-hidden border-b border-cf-divider px-1.5 [--wails-draggable:no-drag]"
       style={{ height: PANE_HEADER_HEIGHT, paddingLeft: STRIP_PAD }}
-      onKeyDown={onStripKeyDown}
     >
       {/* More tabs than room even as icons: they scroll here, the controls after them stay in the pane. */}
-      <div ref={scrollerRef} className="-mx-px flex min-w-0 items-center gap-0.5 self-stretch overflow-x-auto px-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="shell-tab-scroller">
+      <div ref={scrollerRef} onKeyDown={onStripKeyDown} className="-mx-px flex min-w-0 items-center gap-0.5 self-stretch overflow-x-auto px-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="shell-tab-scroller">
         {tabIds.map((id, i) => (
           <ShellTab key={id} tabId={id} active={id === active} paneFocused={focused} fit={fits?.[i]} focusable={id === active} />
         ))}

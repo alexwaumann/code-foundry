@@ -117,7 +117,7 @@ describe("a bulk command with refusals", () => {
     { title: "unsnoozed", run: () => snoozeThreads(ids, null) },
     { title: "unarchived", run: () => archiveThreads(ids, false) },
     { title: "moved", run: () => moveThreadsToSpace(ids, "sp-b") },
-    { title: "moved", run: () => runSpaceDrop([{ name: "thread.space.move", args: { space: "sp-b", ids: ids.join(",") } }]) },
+    { title: "moved", run: () => runSpaceDrop({ space: "sp-b", commands: [{ name: "thread.space.move", args: { space: "sp-b", ids: ids.join(",") } }] }) },
   ])("counts threads $title and leaves only refusals selected", async ({ title, run }) => {
     invokeCommand.mockResolvedValueOnce(batch(["s-2"], ["s-1", "s-3"]));
     expect(await run()).toBe(false);

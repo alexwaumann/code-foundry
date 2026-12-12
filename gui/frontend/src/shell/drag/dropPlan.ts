@@ -15,7 +15,7 @@ import { threadDropArgs } from "./threadDrop";
 export interface DropPlan {
   /** The space whose tab took the drop; "" for a drop in the grid. */
   space: string;
-  /** Run in order, each after the last one's commit (shell/spaceActions.ts runSpaceDrop). */
+  /** One space move, or grid steps run in order after each commit (shell/spaceActions.ts). */
   commands: DropStep[];
 }
 

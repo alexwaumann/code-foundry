@@ -18,13 +18,15 @@ const HISTORY_BUTTON = "size-7 [&_svg]:size-4";
 
 /**
  * Back and forward through what was focused (view.back, view.forward; stores/focusHistory.ts),
- * across panes and spaces. Each dims when it would go nowhere.
+ * across panes and spaces. Each dims when it would go nowhere. Reserve both
+ * buttons and the gap while the first command list loads, so the tabs do
+ * not shift by 58px under a pointer or a drag already in progress.
  */
 function FocusHistoryButtons() {
   const back = useCanStepFocus(-1);
   const forward = useCanStepFocus(1);
   return (
-    <span className="ml-2 flex shrink-0 items-center gap-0.5 [--wails-draggable:no-drag]" data-testid="top-bar-history">
+    <span className="ml-2 flex min-w-14.5 shrink-0 items-center gap-0.5 [--wails-draggable:no-drag]" data-testid="top-bar-history">
       <CommandButton command="view.back" icon={ChevronLeft} className={HISTORY_BUTTON} disabled={!back} tooltipSide="bottom" data-testid="top-bar-back" />
       <CommandButton command="view.forward" icon={ChevronRight} className={HISTORY_BUTTON} disabled={!forward} tooltipSide="bottom" data-testid="top-bar-forward" />
     </span>

@@ -1,0 +1,16 @@
+/* The hit target is at its final size from the first frame. Radix Presence
+ * uses the change of animation name to hold only the exiting content. */
+@media (prefers-reduced-motion: no-preference) {
+  .cf-menu-fade[data-state="open"] {
+    animation: cf-menu-in 100ms ease-out;
+  }
+  .cf-menu-fade[data-state="closed"] {
+    animation: cf-menu-out 70ms ease-in;
+  }
+}
+@keyframes cf-menu-in {
+  from { opacity: 0; }
+}
+@keyframes cf-menu-out {
+  to { opacity: 0; }
+}

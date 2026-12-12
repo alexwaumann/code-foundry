@@ -3,6 +3,7 @@ import { Maximize2 } from "lucide-react";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { openPane } from "@/shell/collapse";
+import { onStripKeyDown } from "@/shell/stripKeys";
 import { focusTabNow } from "@/shell/commands";
 import { usePaneDragged } from "@/shell/drag/state";
 import { useTabDrag } from "@/shell/drag/draggable";
@@ -191,6 +192,7 @@ export function PaneRail({ paneId, rect, focused = false }: { paneId: string; re
         */}
         <div
           ref={scrollerRef}
+          onKeyDown={onStripKeyDown}
           className={cn(
             "-m-px flex min-h-0 min-w-0 items-center gap-1 p-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
             vertical ? "flex-col overflow-x-hidden overflow-y-auto" : "flex-row overflow-x-auto overflow-y-hidden",

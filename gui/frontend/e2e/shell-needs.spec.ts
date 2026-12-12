@@ -284,6 +284,8 @@ test("one fixed footer as the request grows up and the conversation grows down",
   await seed(pane("p-1", [threadTab(MULTI)]), "p-1");
   await openShell(page);
   const paneDock = page.getByTestId("thread-pane");
+  // The dots arrive with the pending list. Shift+Tab needs the card from the thread log.
+  await expect(paneDock.getByTestId("thread-permission")).toBeVisible();
   const dots = paneDock.getByTestId("needs-stepper-dot");
   const at = await centre(dots.nth(2));
   await paneDock.getByTestId("thread-composer").locator('[contenteditable="true"]').click();

@@ -108,7 +108,7 @@ async function drop(page: Page): Promise<void> {
   await expect(page.getByTestId("shell-drag-shield")).toHaveCount(0);
 }
 
-/** The page's finite animations have finished (a menu's zoom in): a screenshot shows it whole. */
+/** The page's finite animations have finished (a menu's fade in): a screenshot shows it whole. */
 async function still(page: Page): Promise<void> {
   await page.evaluate(() =>
     Promise.all(
@@ -130,6 +130,16 @@ test("a tab and a pane dropped on a space tab move to that space", async ({ page
   await seed([MAIN, RELEASE, REVIEWS]);
   await openShell(page);
 
+  // Record the short cue at its start, even if the next async assertion
+  // only returns after it has faded.
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", (e) => {
+      if (e.animationName === "cf-space-received" && e.target instanceof Element) {
+        const owner = e.target.closest<HTMLElement>("[data-space-id]");
+        if (owner) owner.dataset.received = "true";
+      }
+    });
+  });
   // A linked tab by itself: the space tab is marked while the tab is over it, and the diff waits there.
   await lift(page, centre(await boxOf(page, '[data-testid="shell-tab"][data-tab-id="t-diff-s-1"]')), centre(await boxOf(page, '[data-testid="space-tab"][data-space-id="sp-rev"]')));
   await expect(spaceTab(page, "sp-rev")).toHaveAttribute("data-drop-target", "true");
@@ -138,6 +148,7 @@ test("a tab and a pane dropped on a space tab move to that space", async ({ page
   await drop(page);
   await expect.poll(() => tabsIn("sp-rev")).toEqual(["t-diff-s-1"]);
   expect(await tabsIn("sp-main")).not.toContain("t-diff-s-1");
+  await expect(spaceTab(page, "sp-rev")).toHaveAttribute("data-received", "true");
   // The window stays in its space; the glyph of Reviews now shows one pane.
   await expect(page.getByTestId("shell-grid")).toHaveAttribute("data-space-id", "sp-main");
   await expect(spaceTab(page, "sp-rev")).not.toHaveAttribute("data-drop-target", "true");
@@ -363,4 +374,76 @@ test("at the smallest window the current space is wholly in view", async ({ page
   await spaceTab(page, "sp-main").click();
   await page.setViewportSize({ width: 940, height: 500 });
   await expect.poll(() => shown(page, "sp-main")).toBe(true);
+});
+
+if (process.env.SHOTS) {
+  for (const scheme of ["dark", "light"] as const) {
+    test.describe(`workspace screenshots (${scheme})`, () => {
+      test.use({ colorScheme: scheme, deviceScaleFactor: 2 });
+      test("space focus and a dropdown at 50 ms", async ({ page }) => {
+        await seed([MAIN, RELEASE, REVIEWS]);
+        await openShell(page);
+        await spaceTab(page, "sp-main").focus();
+        await page.keyboard.press("ArrowRight");
+        await page.getByTestId("space-tabs").screenshot({ path: `${String(process.env.SHOTS)}/focus-${scheme}.png` });
+        // Hold both versions at the same elapsed time for comparison.
+        await page.addStyleTag({ content: '[data-slot="dropdown-menu-content"][data-state="open"] { animation-play-state: paused !important; animation-delay: -50ms !important; }' });
+        await page.getByTestId("thread-header-menu-trigger").first().click();
+        const menu = page.getByTestId("thread-header-menu");
+        await expect(menu).toBeVisible();
+        const bounds = await menu.boundingBox();
+        if (!bounds) throw new Error("missing dropdown");
+        await page.screenshot({
+          path: `${String(process.env.SHOTS)}/menu-${scheme}.png`,
+          clip: { x: bounds.x - 16, y: bounds.y - 32, width: bounds.width + 32, height: bounds.height + 48 },
+        });
+      });
+    });
+  }
+}
+
+test("space keys reveal offscreen tabs without switching until activation", async ({ page }) => {
+  await seed(many(12), "sp-main");
+  await openShell(page);
+  const current = spaceTab(page, "sp-main");
+  const first = spaceTab(page, "sp-1");
+  await expect.poll(() => shown(page, "sp-1")).toBe(false);
+  await current.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(first).toBeFocused();
+  await expect.poll(() => shown(page, "sp-1")).toBe(true);
+  await expect(current).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("End");
+  await expect(current).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(first).toBeFocused();
+  await page.keyboard.press("F2");
+  const field = page.getByTestId("space-name-field");
+  await expect(field).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  await first.focus();
+  await page.keyboard.press("Space");
+  await expect(first).toHaveAttribute("aria-selected", "true");
+});
+
+test("a late command list cannot move the space under the pointer", async ({ page }) => {
+  await seed([MAIN, RELEASE, REVIEWS]);
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/CommandService\/List(?:\?|$)/, async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await openShell(page);
+  const history = page.getByTestId("top-bar-forward");
+  const destination = spaceTab(page, "sp-rev");
+  await expect(destination).toBeVisible();
+  await expect(history).toHaveCount(0);
+  const before = await destination.boundingBox();
+  release();
+  await expect(history).toBeVisible();
+  expect(await destination.boundingBox()).toEqual(before);
 });
