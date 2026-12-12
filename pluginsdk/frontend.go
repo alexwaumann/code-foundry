@@ -14,6 +14,11 @@ func (m Manifest) FrontendOnly() bool {
 	return len(m.Exec) == 0 && len(m.Surfaces) > 0 && m.Surfaces[0].Entry != ""
 }
 
+// HasFrontend reports whether any surface uses the package's public ui/ tree.
+func (m Manifest) HasFrontend() bool {
+	return slices.ContainsFunc(m.Surfaces, func(s SurfaceSpec) bool { return s.Entry != "" })
+}
+
 var frontendPart = regexp.MustCompile(`^[A-Za-z0-9_@-][A-Za-z0-9_@.-]*$`)
 
 // FrontendPath names a public asset. Use the same spelling on disk, in the
@@ -44,14 +49,14 @@ func (m Manifest) validateFrontend(bad func(string, string, ...any)) {
 			bad(fmt.Sprintf("permissions.commands[%d]", i), "%q is not a supported page command", cmd)
 		}
 	}
-	for i, s := range m.Surfaces {
-		f := fmt.Sprintf("surfaces[%d]", i)
-		if !FrontendPath(s.Entry) || path.Ext(s.Entry) != ".html" {
-			bad(f+".entry", "expected a package path such as ui/index.html")
-		}
-		if slices.Contains(s.Placement, PlacementSettings) {
-			bad(f+".placement", "a frontend page needs a panel")
-		}
+}
+
+func (s SurfaceSpec) validateEntry(f string, bad func(string, string, ...any)) {
+	if !FrontendPath(s.Entry) || path.Ext(s.Entry) != ".html" {
+		bad(f+".entry", "expected a package path such as ui/index.html")
+	}
+	if slices.Contains(s.Placement, PlacementSettings) {
+		bad(f+".placement", "a frontend page needs a panel")
 	}
 }
 

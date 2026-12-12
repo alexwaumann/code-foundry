@@ -1579,7 +1579,7 @@
     {
       "key": "keybindings.plugin.dev",
       "title": "Develop Plugin",
-      "description": "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name and enable it, asking for consent like plugin enable. A dev plugin restarts within 2 s after a crash and never gives up. --watch: the daemon watches the folder and, after each change, runs the build and restarts it (a failed build leaves the running plugin; plugin logs shows why). From a terminal the CLI then follows its log (--follow=false: do not).",
+      "description": "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name and enable it, asking for consent like plugin enable. A dev plugin restarts within 2 s after a crash and never gives up. With --watch the daemon rebuilds and restarts on source changes. Edits confined to a packaged ui/ directory reload the pages of a running executable in place. A failed build leaves the running plugin in place. From a terminal the CLI then follows its log (--follow=false to skip).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "plugin.dev",

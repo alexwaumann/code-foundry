@@ -128,6 +128,7 @@ type SurfaceView struct {
 	JSON          []byte
 	HostRendered  bool
 	Frontend      *FrontendPage
+	PageAssets    *PageAssets
 	PreferencesID string
 }
 
@@ -379,6 +380,7 @@ type instance struct {
 	facts       map[string]json.RawMessage
 	watchers    map[*watcher]struct{}
 	frontend    *FrontendPage
+	assets      *PageAssets
 	page        pageBinding
 	openConn    *pluginsdk.Conn // surface/open answered on it
 	opened      chan struct{}   // closed when the surface/open in flight ends (endOpeningLocked)
@@ -443,6 +445,7 @@ type toastRec struct {
 
 // watcher is one WatchSurface stream's cursor.
 type watcher struct {
+	assets    *PageAssets
 	wake      chan struct{}
 	version   uint64
 	appendSeq uint64
@@ -868,8 +871,14 @@ func (in *instance) pull(w *watcher) []SurfaceUpdate {
 	}
 	switch {
 	case in.version == 0:
-	case w.version != in.version || (len(in.appends) > 0 && w.appendSeq+1 < in.appends[0].seq && w.appendSeq < in.appendSeq):
-		out = append(out, SurfaceUpdate{View: &SurfaceView{Instance: in.key, Version: in.version, JSON: in.renderLocked(), HostRendered: in.hostRendered, Frontend: in.frontend, PreferencesID: in.page.id()}})
+	case w.version != in.version || w.assets != in.assets || (len(in.appends) > 0 && w.appendSeq+1 < in.appends[0].seq && w.appendSeq < in.appendSeq):
+		view := &SurfaceView{Instance: in.key, Version: in.version, JSON: in.renderLocked(), HostRendered: in.hostRendered, Frontend: in.frontend, PreferencesID: in.page.id()}
+		// Every new watcher gets a self-contained frame. Asset edits wake
+		// watchers independently of the backend's model and action version.
+		if w.assets != in.assets {
+			view.PageAssets, w.assets = in.assets, in.assets
+		}
+		out = append(out, SurfaceUpdate{View: view})
 		w.version, w.appendSeq = in.version, in.appendSeq
 	case w.appendSeq < in.appendSeq:
 		var last *SurfaceAppend
@@ -1047,7 +1056,7 @@ const (
 )
 
 // accept installs a valid view and returns its version.
-func (in *instance) accept(v *ui.View, canon []byte, now time.Time, session string) (uint64, floodChange) {
+func (in *instance) accept(v *ui.View, canon []byte, now time.Time, a *actor) (uint64, floodChange) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	flooding := in.countLocked(now)
@@ -1057,7 +1066,7 @@ func (in *instance) accept(v *ui.View, canon []byte, now time.Time, session stri
 		if v.Tabs != nil {
 			tab = v.Tabs.Active
 		}
-		page = bindPage(session, in.key, tab, v.Page.Key)
+		page = bindPage(a.pageSession, in.key, tab, v.Page.Key)
 	}
 	if page == in.page && !in.hostRendered && in.view != nil && bytes.Equal(canon, in.base) && !hasLogContent(v) {
 		// The same view again: no new version, but the instance is live.
@@ -1069,6 +1078,12 @@ func (in *instance) accept(v *ui.View, canon []byte, now time.Time, session stri
 	}
 	in.version++
 	in.base, in.view, in.hostRendered, in.page = canon, v, false, page
+	in.assets = nil
+	if v.Page != nil && v.Page.Packaged {
+		// Resolve under the instance lock so a concurrent reload cannot
+		// be overwritten by a model referencing the previous snapshot.
+		in.assets = a.pageAssets(in.surfaceID)
+	}
 	in.installLogsLocked(v)
 	in.indexLocked(v, now)
 	in.stopTimer(&in.firstView)
@@ -1209,7 +1224,7 @@ func (in *instance) reject(displayName string, errs []string, dev bool) {
 		return
 	}
 	in.version++
-	in.base, in.hostRendered = b, true
+	in.base, in.hostRendered, in.assets = b, true, nil
 	if in.view == nil {
 		in.logs = map[string]*logBuf{}
 	}

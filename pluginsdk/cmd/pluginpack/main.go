@@ -5,7 +5,7 @@
 //	    -out dist -repo owner/code-foundry-plugin-x -entry dist/x.json \
 //	    darwin/arm64=build/arm64 darwin/amd64=build/amd64
 //
-// Each argument is a package directory (plugin.json plus the executable its exec names),
+// Each argument is a package directory (plugin.json, any executable and public ui/ tree),
 // optionally prefixed with its platform (default darwin/<this machine's arch>). For each
 // it writes <out>/<name>-<version>-<os>-<arch>.tar.gz, adds its line to
 // <out>/checksums.txt, and prints `<sha256>  <file>`. With -entry it also writes the

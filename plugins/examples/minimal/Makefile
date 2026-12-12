@@ -23,18 +23,19 @@ check:
 	go vet ./...
 	go test -race ./...
 
-## dist: one release tarball per macOS architecture with plugin.json and bin/<name> at
+## dist: one release tarball per macOS architecture with plugin.json, bin/<name> and optional ui/ at
 ## its root, and their SHA-256 sums: dist/<name>-<version>-darwin-<arch>.tar.gz,
 ## dist/SHA256SUMS.
 dist:
 	rm -rf dist && mkdir -p dist
 	for arch in arm64 amd64; do \
 		pkg=dist/pkg-$$arch && mkdir -p $$pkg/bin && cp plugin.json $$pkg/ && chmod 0644 $$pkg/plugin.json && \
+		if [ -d ui ]; then cp -R ui $$pkg/; fi && \
 		GOOS=darwin GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags=-s -o $$pkg/bin/$(NAME) . && \
-		COPYFILE_DISABLE=1 tar -C $$pkg -czf dist/$(NAME)-$(VERSION)-darwin-$$arch.tar.gz plugin.json bin/$(NAME) && \
+		go run github.com/alexwaumann/code-foundry/pluginsdk/cmd/pluginpack -out dist darwin/$$arch=$$pkg && \
 		rm -rf $$pkg || exit 1; \
 	done
-	cd dist && shasum -a 256 *.tar.gz > SHA256SUMS && cat SHA256SUMS
+	mv dist/checksums.txt dist/SHA256SUMS
 
 ## release: the GitHub release v<version> from the tag on HEAD (pushed first), then the
 ## registry entry: scripts/release.sh, which release.yml runs too. DRY_RUN=1 stops

@@ -1,13 +1,6 @@
 package main
 
-import (
-	_ "embed"
-
-	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
-)
-
-//go:embed compare.html
-var compareHTML string
+import "github.com/alexwaumann/code-foundry/pluginsdk/ui"
 
 // Each run carries only its display data and an optional Rerun button key.
 // The event and its arguments stay in the standard table.
@@ -29,6 +22,6 @@ func comparePage(runs []compareRun) *ui.Page {
 		}
 	}
 	// The model contains only strings and integers.
-	page, _ := ui.NewPage("compare", "Compare", compareHTML, runs, actions...)
+	page, _ := ui.NewPackagedPage("compare", "Compare", runs, actions...)
 	return page
 }

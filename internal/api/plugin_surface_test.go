@@ -281,6 +281,22 @@ func TestSurfaceDevSettle(t *testing.T) {
 	}
 }
 
+func TestExecutablePageStream(t *testing.T) {
+	const entry = "ui/board.html"
+	v := &plugin.SurfaceView{Instance: "demo/board/global", Version: 7, PreferencesID: "binding",
+		PageAssets: &plugin.PageAssets{Entry: entry, Files: map[string]pack.Asset{
+			entry: {MIME: "text/html", Data: []byte("board")},
+		}}}
+	if got := surfaceViewToProto(v); got.PageAssets != nil || got.PreferencesId != "" {
+		t.Fatal("attached document or binding to GetSurface")
+	}
+	got := surfaceUpdateToProto(plugin.SurfaceUpdate{View: v}).GetView()
+	if got.Frontend != nil || got.GetPageAssets().GetEntry() != entry ||
+		string(got.GetPageAssets().GetFiles()[entry].GetData()) != "board" || got.PreferencesId != "binding" {
+		t.Fatalf("wrong executable page stream: %v", got)
+	}
+}
+
 func TestFrontendViewAndStream(t *testing.T) {
 	const key, entry = "demo/main/thread:s-1", "ui/index.html"
 	view := &plugin.SurfaceView{Instance: key, Version: 2, PreferencesID: "binding", Frontend: &plugin.FrontendPage{

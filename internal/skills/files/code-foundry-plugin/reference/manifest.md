@@ -134,7 +134,7 @@ restart <name>`".
 ## Surfaces
 
 A frontend-only surface loads its packaged page while mounted. See `pages.md`.
-An executable surface is a view the host renders from the plugin's view model
+An executable surface can send host components, a custom page or both
 (`reference/primitives.md`). One **instance** exists per scope value; the host opens it
 when someone first looks (`surface/open` → `Plugin.Surfaces[<id>]`) and closes it
 (`Surface.Close(reason)`) 10 minutes after the last viewer left (`idle`), or at once when
@@ -148,7 +148,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 |---|---|
 | `id` | Required, kebab case, unique. |
 | `preferenceVersion` | Optional unsigned integer. Bump it when this surface's saved preferences need a reset. See `pages.md`. |
-| `entry` | Frontend-only. Give a path like `ui/index.html` and use panel placement. The package can request event sources and the exact reads, commands and linked tab actions listed in `pages.md`. Omit commands at the manifest root and omit wakes. |
+| `entry` | A panel HTML path like `ui/index.html`. Required on every frontend-only surface. With `exec`, set this only for surfaces that can send packaged pages. Each can also send host components. See `pages.md`. |
 | `title` | Required, up to 80 characters: the tab's title and `Show <title>` in the palette. |
 | `icon` | A lucide icon name from the list below; any other name draws a plain circle. |
 | `scope` | What one instance is for (below). Choose per surface. Use `global` to open independently, `thread` (the default) to link to a thread. A plugin can provide either, both or several of each. |

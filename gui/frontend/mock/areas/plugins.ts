@@ -441,7 +441,7 @@ export const commands: AreaCommands = (world) => {
         });
         const p = res.plugin;
         let msg = `linked ${path} as dev plugin ${p.name ?? ""}; ${enabledMessage(p)}`;
-        if (p.devWatch) msg += `\nwatching ${p.devPath ?? ""}: every change runs \`${p.devBuild?.command ?? ""}\` and restarts it (plugin logs ${p.name ?? ""})`;
+        if (p.devWatch) msg += `\nwatching ${p.devPath ?? ""}: build command \`${p.devBuild?.command ?? ""}\` (plugin logs ${p.name ?? ""})`;
         if (res.removedThreadIds?.length) msg += `\nremoved the replaced plugin's threads: ${res.removedThreadIds.join(", ")}`;
         return out(msg, DevPluginResponseSchema, res);
       },

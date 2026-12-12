@@ -143,8 +143,8 @@ const (
 // view's keys.
 //
 // Page optionally renders the active tab's body in a dedicated web view.
-// Set it only when the host advertises PageCapability. Nodes remain the
-// standard view and supply the buttons the page can activate.
+// Check PageCapability for inline HTML or PackagedPageCapability for a
+// manifest entry. Nodes supply the standard view and its event buttons.
 type View struct {
 	Page    *Page   `json:"page,omitempty"`
 	Header  *Header `json:"header,omitempty"`

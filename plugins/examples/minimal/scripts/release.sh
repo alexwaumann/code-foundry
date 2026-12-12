@@ -31,7 +31,7 @@ fi
 go test ./...
 make dist
 
-notes="${display:-$name} $tag for Code Foundry: one tarball per Mac architecture (plugin.json and the executable at its root) and their SHA-256 sums."
+notes="${display:-$name} $tag for Code Foundry: one tarball per Mac architecture (manifest, executable and any packaged UI) and their SHA-256 sums."
 if [ -n "${DRY_RUN:-}" ]; then
 	echo "release: dry run; would run: gh release create $tag --verify-tag dist/*.tar.gz dist/SHA256SUMS, then make registry-entry"
 	exit 0

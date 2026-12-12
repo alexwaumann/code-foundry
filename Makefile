@@ -65,18 +65,20 @@ BUN_MIN  := 1.4.3
 .PHONY: plugins
 
 ## plugins: build example executables in place and stage each example in
-## bin/plugins/<name> with its manifest and executable or web assets.
+## bin/plugins/<name> with its manifest, executable and any web assets.
 plugins:
 	@for dir in plugins/examples/*/; do \
 		name=$$(basename "$$dir"); \
 		echo "plugin $$name"; \
-		if [ -d "$$dir/ui" ] && [ ! -f "$$dir/main.go" ]; then \
-			mkdir -p "bin/plugins/$$name" && cp -R "$$dir/ui" "$$dir/plugin.json" "bin/plugins/$$name/" || exit 1; \
-			continue; \
+		mkdir -p "bin/plugins/$$name" && cp "$$dir/plugin.json" "bin/plugins/$$name/" || exit 1; \
+		if [ -d "$$dir/ui" ]; then \
+			cp -R "$$dir/ui" "bin/plugins/$$name/" || exit 1; \
 		fi; \
-		go build -trimpath -o "$$dir/bin/$$name" "./$$dir" && \
-		mkdir -p "bin/plugins/$$name/bin" && cp "$$dir/plugin.json" "bin/plugins/$$name/" && \
-		cp "$$dir/bin/$$name" "bin/plugins/$$name/bin/$$name"; \
+		if [ -f "$$dir/main.go" ]; then \
+			go build -trimpath -o "$$dir/bin/$$name" "./$$dir" && \
+			mkdir -p "bin/plugins/$$name/bin" && \
+			cp "$$dir/bin/$$name" "bin/plugins/$$name/bin/$$name" || exit 1; \
+		fi; \
 	done
 
 .PHONY: all gen build check check-unlocked attest go-check go-lint go-test frontend-check frontend-deps bun-version gui-dist-stub pagelib pagelib-check \

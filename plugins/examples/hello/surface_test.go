@@ -82,7 +82,7 @@ func TestDemoSurface(t *testing.T) {
 		}
 	}
 	if view(t, h).Page != nil {
-		t.Fatal("sent a page without view.page.v1")
+		t.Fatal("sent a page without view.page.packaged.v1")
 	}
 	// The Runs tab's detail (a tabs node) shows once a run is chosen.
 	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Kind: pluginsdk.ActSelect, Action: "select", Key: "runs-run-5", Value: "runs-run-5", Node: "runs-md"}); err != nil {
@@ -204,7 +204,7 @@ func TestComparePage(t *testing.T) {
 	check := func(want int) {
 		t.Helper()
 		v := view(t, h)
-		if v.Page == nil || v.Page.HTML != compareHTML || len(v.Nodes) == 0 {
+		if v.Page == nil || !v.Page.Packaged || v.Page.HTML != "" || len(v.Nodes) == 0 {
 			t.Fatal("expected comparison and standard views")
 		}
 		var builds []struct {

@@ -62,7 +62,7 @@ func TestStripsAndContainerWalked(t *testing.T) {
 
 	// An invalid view after this one: the notice goes above the body and the strips stay.
 	in := newFuzzInstance()
-	if ver, _ := in.accept(v, canon, time.Unix(0, 0), ""); ver != 1 {
+	if ver, _ := in.accept(v, canon, time.Unix(0, 0), &actor{}); ver != 1 {
 		t.Fatalf("version %d", ver)
 	}
 	in.reject("P", []string{"nodes[0]: bad"}, true)
@@ -95,7 +95,7 @@ func TestExecutablePageBinding(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		in.accept(v, canon, time.Unix(0, 0), session)
+		in.accept(v, canon, time.Unix(0, 0), &actor{pageSession: session})
 		return in.page
 	}
 	first := accept("one", "a", "board", 1)

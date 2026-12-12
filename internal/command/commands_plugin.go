@@ -181,12 +181,13 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			Title:     "Develop Plugin",
 			Description: "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name " +
 				"and enable it, asking for consent like plugin enable. A dev plugin restarts within 2 s after a crash and " +
-				"never gives up. --watch: the daemon watches the folder and, after each change, runs the build and restarts it " +
-				"(a failed build leaves the running plugin; plugin logs shows why). From a terminal the CLI then follows its log (--follow=false: do not).",
+				"never gives up. With --watch the daemon rebuilds and restarts on source changes. Edits confined to a packaged " +
+				"ui/ directory reload the pages of a running executable in place. A failed build leaves the running plugin in place. " +
+				"From a terminal the CLI then follows its log (--follow=false to skip).",
 			Category: "Plugin",
 			Args: []ArgSpec{
 				{Name: "path", Type: Path, Required: true, Positional: true, Description: "The plugin's folder"},
-				{Name: "watch", Type: Bool, Description: "Build and restart the plugin now and after every change in its folder " +
+				{Name: "watch", Type: Bool, Description: "Build now and watch for source and page changes " +
 					"(kept across daemon restarts; --watch=false stops; not given: as it was)"},
 				{Name: "build", Type: String, Description: "The build command the watch runs in the folder with your login shell (default: make build for executables, no build for frontend pages)"},
 				{Name: "force", Type: Bool, Description: "Take the name from a plugin of another source (a link to another folder, " +
@@ -223,7 +224,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				if p.GetDevWatch() {
 					msg += "\nwatching " + p.GetDevPath()
 					if build := p.GetDevBuild().GetCommand(); build != "" {
-						msg += ": every change runs `" + build + "` and restarts it"
+						msg += ": build command `" + build + "`"
 					} else {
 						msg += ": every change reloads the pages"
 					}

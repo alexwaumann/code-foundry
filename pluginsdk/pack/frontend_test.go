@@ -66,3 +66,33 @@ func TestFrontendAssets(t *testing.T) {
 		})
 	}
 }
+
+func TestHybridPackage(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("plugin.json", `{"name":"demo","protocol":1,"version":"1.0.0","exec":["bin/demo"],"surfaces":[
+		{"id":"overview","title":"Overview","scope":"global"},
+		{"id":"detail","title":"Detail","scope":"thread","entry":"ui/index.html"}]}`)
+	write("ui/index.html", "<main>Details</main>")
+	if _, err := pack.Check(dir); err == nil || !strings.Contains(err.Error(), "bin/demo") {
+		t.Fatalf("missing executable: %v", err)
+	}
+	write("bin/demo", "#!/bin/sh")
+	write("ui/index.html", "")
+	if _, err := pack.Check(dir); err == nil || !strings.Contains(err.Error(), "ui/index.html") {
+		t.Fatalf("empty entry: %v", err)
+	}
+	write("ui/index.html", "<main>Details</main>")
+	if _, err := pack.Tarball(dir, t.TempDir(), "darwin/arm64"); err != nil {
+		t.Fatal(err)
+	}
+}
