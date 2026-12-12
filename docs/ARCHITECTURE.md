@@ -1374,6 +1374,9 @@ the new command goes without it, reported on its row.
 
 ## 10. Plugins
 
+See the [plugin roadmap](PLUGIN-ROADMAP.md) for the planned UI migration,
+the public SDK requirements and the Pull Requests Preview evaluation.
+
 Plugins contribute surfaces (tabs) through packaged pages or executables. Executables
 can also add commands, notifications, a share of every new thread's environment, and
 Claude threads and terminals of their own. Design: `docs/sketches/plugins/` (`DECISIONS.md` wins); what was
@@ -1552,7 +1555,10 @@ on a new epoch while the page is open and runs the `skill.*` commands for every 
 
 HTML pages the model shows (`view.inline` in the conversation, `view.open.page` and a File
 tab's preview) run in sandboxed frames that never touch the API
-(`docs/notes/bridge-1-daemon.md`).
+(`docs/notes/bridge-1-daemon.md`). On macOS, full HTML tabs, expanded conversation
+pages and custom plugin pages each use a [dedicated WebKit view](notes/native-html-tabs.md).
+Inline cards stay in the conversation's scrolling document. A failed dedicated view can
+be retried without giving its content to the shell.
 
 * **The pages listener** (`internal/daemon/pages.go`): a third loopback listener, its port
   kept in `pages.port` and tried again on the next start, and a page grant's id derived from a

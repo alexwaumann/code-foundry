@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { frameNonce } from "@/lib/bridge";
-import { pagePort, type Port } from "./useDedicatedView";
+import { pagePort, type Port } from "./pagePort";
 import "./nativePage.css";
 
 export type PageMessage = { origin: string; data: unknown };
@@ -21,12 +21,14 @@ function bounds(el: Element) {
 }
 
 // A click outside an open menu belongs to its dismiss layer, too. Floating
-// controls, on the other hand, take only the pixels they cover.
-const blockers = '[data-page-input="block"], [data-slot="dialog-overlay"], [role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))';
+// controls take only the pixels they cover. A thread's page dialog is
+// pane-local. It leaves its own document and adjacent panes interactive.
+const blockers = '[data-page-input="block"], [data-slot="dialog-overlay"], [role="dialog"]:not([data-page-dialog]), [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))';
 const floating = '[data-page-input="cover"], [data-sonner-toast]';
 
 function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => boolean) {
   const pane = el.closest<HTMLElement>("section[data-pane-id]");
+  const expanded = !!el.closest("[data-page-dialog]");
   let last = "";
   let scheduled = 0;
   let covers: Element[] = [];
@@ -43,9 +45,20 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
     if (key === last) return;
     last = key;
     if (pane) {
-      const top = box.y - bounds(pane).y - pane.clientTop;
-      pane.style.setProperty("--page-top", String(top) + "px");
-      pane.style.setProperty("--page-bottom", String(top + box.h) + "px");
+      const panel = bounds(pane);
+      if (expanded) {
+        // clip-path uses border-box coordinates, including the pane border.
+        const x = box.x - panel.x;
+        const y = box.y - panel.y;
+        const right = x + box.w;
+        const bottom = y + box.h;
+        const point = (a: number, b: number) => String(a) + "px " + String(b) + "px";
+        pane.style.setProperty("--page-cutout", [point(x, y), point(right, y), point(right, bottom), point(x, bottom), point(x, y)].join(", "));
+      } else {
+        const top = box.y - panel.y - pane.clientTop;
+        pane.style.setProperty("--page-top", String(top) + "px");
+        pane.style.setProperty("--page-bottom", String(top + box.h) + "px");
+      }
     }
     send(packet);
   };
@@ -69,6 +82,7 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
     window.removeEventListener("resize", schedule);
     pane?.style.removeProperty("--page-top");
     pane?.style.removeProperty("--page-bottom");
+    if (expanded) pane?.style.removeProperty("--page-cutout");
   };
 }
 

@@ -5,10 +5,17 @@ body:has([data-native-page]),
   background-color: transparent;
 }
 
-section[data-pane-id]:has([data-native-page]) {
+section[data-pane-id]:has([data-native-page]):not(:has([data-page-dialog] [data-native-page])) {
   background: linear-gradient(
     var(--cf-surface) var(--page-top, 100%),
     transparent var(--page-top, 100%) var(--page-bottom, 100%),
     var(--cf-surface) var(--page-bottom, 100%)
   );
+}
+
+/* The conversation, composer and dimmed backdrop are still behind a page
+   expanded in its pane. Cut out just its document, leaving the title strip,
+   info column and neighboring tabs alone. The shell keeps its input router. */
+section[data-pane-id]:has([data-page-dialog] [data-native-page="ready"]) {
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--page-cutout));
 }

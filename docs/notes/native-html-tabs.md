@@ -1,17 +1,16 @@
-# Dedicated WebKit views for HTML tabs
+# Dedicated WebKit views for HTML pages
 
 A long task in an HTML file can stop the window that contains it from
-responding. The **Dedicated view** switch in a rendered HTML tab tries a
-separate WKWebView. It starts off. Switching reloads the file and sets the
-default for the next HTML tabs opened in this app profile. Other mounted tabs
-keep running. A failed wrapper startup or terminated web content process
-turns the switch off and reloads in the standard view. Unsaved page state
-can be lost on any of these reloads.
+responding. The Mac app gives each rendered file tab, page tab, expanded
+conversation page and custom plugin page a dedicated WKWebView. The old
+opt-in preference is ignored. Inline conversation cards still use a frame
+in the scrolling timeline. The standalone development browser also uses
+frames for HTML files because there is no native window.
 
-This applies to full HTML file and page tabs. Inline cards, page checks,
-overlays, and plugin views keep their existing renderers. The switch is
-absent outside the main macOS window and if the shell cannot be made
-transparent.
+A failed startup or terminated content process leaves a visible error.
+Retry starts a fresh view and can lose unsaved page state. If the native
+port is unavailable, HTML files still offer source. The shell never takes
+over running a failed page.
 
 ## Who owns each pixel
 
@@ -21,6 +20,11 @@ the page. The shell still paints the consent band, footer, menus, dialogs
 and floating composer. NativePage measures the opening and reports changes
 in CSS pixels. CFPageRouter converts through the shell's zoom and coordinate
 system. A switch of tab or space disposes the native page with its slot.
+
+An expanded thread page sits over the conversation. The shell clips just
+the document rectangle out of that pane while the view is ready, preserving
+the dimmed backdrop, title strip and thread info. Its pane-local dialog
+doesn't block clicks in another pane. Window-level dialogs still do.
 
 Transparent pixels still receive input. A non-drawing AppKit view above
 the shell hit-tests the page underneath for points inside the opening.
@@ -36,7 +40,7 @@ checking on a real Mac since layout and native frames update asynchronously.
 
 The dedicated view has a trusted top document (pageframe.html), a separate
 ephemeral WebKit data store shared by dedicated tabs for the app session,
-and no Wails bindings. Browser storage is separate from the standard view.
+and no Wails bindings. Browser storage is separate from the shell.
 The file still loads at its granted URL inside the same sandbox. The wrapper
 accepts postMessage only from that frame, forwarding its origin with the
 JSON message. Only main documents may talk to their respective native ports.
@@ -54,6 +58,7 @@ Open two files side by side, one owned and one awaiting consent. Type and
 click in each. Open the command palette from a page with Cmd-K and dismiss
 it over a page button. The button should stay untouched. Tab back out, drag
 a divider, change zoom, and use the floating composer in full screen.
-Compare a deliberate long task in each renderer while interacting with
-the other pane. Check cf.storage across a switch. Synthetic DOM clicks
+Expand an inline card and click in it and a neighboring page. Check that
+closing it restores the inline card. Run a deliberate long task in the
+tab while interacting with the other pane. Check cf.storage across reloads. Synthetic DOM clicks
 in the shell alone cannot exercise AppKit hit testing.

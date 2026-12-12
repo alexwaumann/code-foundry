@@ -47,11 +47,11 @@ function deliver(id: string, packet: object, present = false) {
 }
 
 describe("dedicated HTML tabs", () => {
-  it("opts in on demand, falls back on failure, and ignores a previous view after retry", async () => {
+  it("always isolates a file, even with an old opt-out, and retries with a fresh identity", async () => {
+    localStorage.setItem("code-foundry.dedicatedHtml", "off");
     render(<HtmlPreview path="/tmp/page.html" name="page.html" text="one" />);
-    const toggle = await screen.findByRole("switch", { name: "Dedicated view" });
-    expect(screen.getByTestId("file-html-frame").tagName).toBe("IFRAME");
-    fireEvent.click(toggle);
+    expect((await screen.findByTestId("file-html-frame")).dataset.nativePage).toBe("blocked");
+    expect(screen.queryByRole("switch")).toBeNull();
     const first = mountAt();
     expect(first.sandbox).toBe(HTML_PREVIEW_SANDBOX);
     expect(first.background).toBe("Canvas");
@@ -59,13 +59,26 @@ describe("dedicated HTML tabs", () => {
     expect(document.querySelector("iframe")).toBeNull();
     deliver(first.id, { type: "failed" });
     expect(messages).toContainEqual({ type: "close", id: first.id });
-    expect(screen.getByTestId("file-html-frame").tagName).toBe("IFRAME");
-    expect(screen.getByRole("status").textContent).toContain("Using standard view");
-    fireEvent.click(toggle);
+    expect(document.querySelector("iframe")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     const next = mountAt(1);
     expect(next.id).not.toBe(first.id);
     expect(next.nonce).not.toBe(first.nonce);
     deliver(first.id, { type: "failed" });
+    deliver(next.id, { type: "load" });
+    expect(screen.getByTestId("file-html-frame").dataset.nativePage).toBe("ready");
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("does not start a shell frame while Wails is waiting for the native router", async () => {
+    const handlers = { external: {} };
+    vi.stubGlobal("webkit", { messageHandlers: handlers });
+    render(<HtmlPreview path="/tmp/page.html" name="page.html" text="one" />);
+    expect(await screen.findByTestId("html-view-error")).toBeTruthy();
+    expect(document.querySelector("iframe")).toBeNull();
+    Object.assign(handlers, { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } });
+    act(() => { window.dispatchEvent(new Event("cf-page-available")); });
+    expect(mountAt().sandbox).toBe(HTML_PREVIEW_SANDBOX);
     expect(document.querySelector("iframe")).toBeNull();
   });
 

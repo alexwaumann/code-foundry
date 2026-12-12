@@ -9,7 +9,7 @@ export function windowTitle(attention: number): string {
 }
 
 /** True inside the Wails webview (WKWebView with the host's message handler). */
-function inWails(): boolean {
+export function inWails(): boolean {
   const w = window as { _wails?: { environment?: unknown }; webkit?: { messageHandlers?: Record<string, unknown> } };
   return Boolean(w._wails?.environment) || Boolean(w.webkit?.messageHandlers?.external);
 }

@@ -1,0 +1,157 @@
+# Plugin views and Pull Requests Preview
+
+A bundled feature must be possible to build, install, modify and run independently
+using the public SDK and the same permissions available to any other author.
+Distribution can be special. Access to data, actions and navigation follows
+the same rules for every installation.
+
+## Decisions and sequence
+
+This is a plan. [Architecture](ARCHITECTURE.md#10-plugins) describes what ships.
+The existing [SDK](notes/plugin-view-sdk.md), [state](notes/plugin-page-state.md),
+[host commands](notes/plugin-page-host-api.md), [packaging](notes/plugin-hybrid-pages.md),
+[companion terminals](notes/plugin-companion-panes.md), [inspection](notes/plugin-page-inspection.md),
+[design checks](notes/plugin-authoring.md) and [large-list support](notes/plugin-view-performance.md)
+are the starting point.
+
+| Step | Deliverable | Evidence for completion |
+| --- | --- | --- |
+| 1 | Dedicated WebKit | Full HTML file and page tabs, expanded thread pages and custom plugin pages use dedicated views on macOS. Verify focus, typing, zoom, drag, overlays, consent, reload and recovery. |
+| 2 | UI contract and migration | Declare a UI version. Separate data, actions and fallback metadata from layout. Deprecate the Go component schema. Ship working examples, author guidance, a compatibility check and migration tooling. |
+| 3 | Public data and actions | Shared, typed resources, cancellable reads, subscriptions, confirmation outcomes and validated requests to an optional backend. Exercise headless parity. |
+| 4 | Navigation | Parameterized tabs, stable identity, deep links, restoration, focus and explicit operations for opening related views. |
+| 5 | Preinstalled packages | Ordinary plugin grants, update and removal behavior, editable copies and a user-selected default for each supported view. |
+| 6 | Pull Requests Preview | Ship an opt-in frontend-only package alongside the current implementation. Start with a useful live dashboard and detail flow. |
+| 7 | Close parity gaps | Test the dashboard, detail, diff, review controls and entry points against the existing workflows below. Record every remaining difference. |
+| 8 | Benchmark and report | Compare both implementations in the same macOS app. **Stop for the product owner's decision before changing the default or removing the original.** |
+| 9 | Other features | **Separate decision.** Even if a PR migration is approved, pause again before converting any other feature. |
+
+Keep inline conversation cards on their existing renderer for now. Explore
+different ways of presenting HTML in the conversation as a separate design
+experiment. Dedicated views embedded throughout a scrolling timeline are
+outside this plan. Keep host terminals and threads in companion tabs.
+
+## Author experience
+
+- A frontend-only plugin packages a manifest and local assets. Vanilla HTML,
+  CSS and JavaScript are sufficient. React, TypeScript, icons, UI components,
+  bundlers and the design system are optional. Encourage consistent interfaces
+  through starters, the authoring skill, accessible defaults and design checks.
+  Authors control their CSS.
+- Add an executable for external integrations, credentials, jobs that continue
+  while hidden or other durable state. Keep Go SDK support for backend work,
+  commands, events and background tasks. A backend-only plugin needs no UI.
+- Scope belongs to each surface. A plugin can have a general view, linked views
+  and several different views of one resource. A thread is optional.
+- Keep conversation and composition, agent orchestration, the terminal engine,
+  panes and tabs, permissions, credentials, confirmations, plugin management,
+  the command registry and the event infrastructure in core. Host operations
+  remain authoritative. Plugins build views and workflows around them.
+
+## Retiring the declarative Go layout
+
+Use a separate manifest field, `uiVersion`. Keep the executable communication
+`protocol`, plugin release `version`, `minHostVersion` and preference schema
+independent. Document the first supported page-contract version in one place
+when the contract lands. Validate supported versions and the actual contract.
+Changing a number alone cannot convert a legacy layout.
+
+1. Introduce the new contract and mark the old authoring path deprecated.
+   Keep legacy plugins working during migration. Declare typed actions
+   independently of buttons. Preserve validation, version checks, cancellation,
+   headless inspection, CLI invocation, host-owned Details, errors and Retry.
+   Make forms, dynamic arguments and backend replies possible without a second
+   layout. Update scaffolding and the agent skill for both authoring paths.
+2. Track migration of **all four published plugins**. Verify released packages
+   on the new contract, permissions, data retention and upgrade behavior.
+   Keep the legacy renderer until all four have migrated. The removal gate is
+   independent of the PR benchmark and is not tied to a release date.
+3. At retirement, gracefully disable incompatible UI plugins, including local
+   and dev installs missing the field or below the supported minimum. Leave
+   backend-only plugins alone. Keep the installation and data. Check before
+   starting an executable or registering its commands. Show **Plugin update
+   required**, the detected version or missing field, the minimum supported
+   version and an actionable explanation in Settings and the CLI. Offer an
+   update when available. Otherwise link to migration instructions for an
+   author or agent. Distinguish a plugin requiring a newer host. Preserve a
+   user's explicit disabled choice and review changed permissions on upgrade.
+4. Remove the legacy renderer, layout builders, validators and obsolete
+   authoring references. Keep the version check, useful diagnostics and the
+   migration guide. Test a local unversioned plugin after removal.
+
+## What the PR audit found
+
+The source audit covered the implementation at `26361e630` (the tree merged
+in #1114). It establishes gaps, not measured performance.
+
+| Area | Present behavior and work required |
+| --- | --- |
+| Data | The plugin `gh` feed gives change notifications. Its initial events cannot populate the dashboard. `pr.checks` works for a known target. An executable can force `pr.refresh`, which loses cached-first behavior. Expose viewer, dashboard, branch, detail and reviewer resources with explicit grants, stable keys, loading, freshness, partial errors and truncation. Reuse host polling, caching, watch leases and invalidation. |
+| Identity | Today's PR scope resolves the first linked PR of a thread. Pass a typed repository and number independently of selection. Keep dashboard identity per space, detail and diff identities per space and case-normalized repo/number, and file selection independent of tab identity. |
+| Actions | Executable pages activate fixed button keys. Editable review text and search require validated inputs. Confirmation handoff currently tells the caller that a question was asked. Return correlated completion, refusal, cancellation and failure. Recheck current head, revision and permissions in the host. Never replay a mutation on remount. |
+| Scale | A standard view is capped at 256 KiB. Frontend arguments and drafts each have 8 KiB limits. The 2 MiB result limit is smaller than a 4 MiB diff. Use paged or bounded reads, file identity by commit, cancellation and appropriate draft storage. The first description task has index zero, which the current positive-integer bridge rejects. |
+| Shell | Provide permissioned navigation to native PR and diff views, links and clipboard. Support keyboard reveal, shortcuts, sidebar counts, palette and composer discovery, tab icons, focus and restoration. Keep worktree creation, agent routing, destructive prompts and GitHub access in the host. |
+| Distribution | Embedded starter sources are not an installation lifecycle. Give bundled packages a stable identity. Preserve consent, disablement, explicit removal and user-owned installations across upgrades. Keep editable copies independent. |
+
+Useful starting points include the [frontend grants](../pluginsdk/frontend.go),
+[bridge validation](../internal/store/plugin/frontend_call.go), [page actions](../pluginsdk/ui/page.go),
+[scope resolution](../internal/store/plugin/surface.go), [GitHub resources](../gui/frontend/src/stores/gh.ts),
+[dashboard](../gui/frontend/src/components/prs/PullRequestsPage.tsx),
+[detail](../gui/frontend/src/components/pr/PullRequestSurface.tsx) and
+[diff](../gui/frontend/src/components/diff/PrDiffView.tsx).
+
+## A plugin anyone can fork
+
+Expose the bundled source in Settings → Plugins. **Create editable copy**
+should create an independent package with its own identity, grants and
+development path. Updates must never overwrite it. Let users choose a
+compatible implementation for each supported view. Retain the user's choice
+across upgrades and provide a working fallback if it becomes unavailable.
+Opening the same resource from different entry points must honor the same
+selection. Keep Preview opt-in throughout evaluation.
+
+The first working slice is a live needs-review and authored queue with
+filters, keyboard navigation, virtualized rows, cached detail, description,
+checks, reviewers and activity. Include explicit refresh, open in app,
+open diff, open on GitHub, copy link and a real mutation such as the first
+description checkbox. Initially the plugin can hand off review and diff to
+existing host views. Identify each handoff in the results. No private store
+imports, unrestricted daemon access, duplicate GitHub polling or bundled-only
+permissions.
+
+## Replacement evidence
+
+Use the existing [dashboard](../gui/frontend/e2e/prs.spec.ts),
+[detail](../gui/frontend/e2e/pr-panel.spec.ts),
+[cache](../gui/frontend/e2e/pr-stale-first.spec.ts) and
+[diff](../gui/frontend/e2e/pr-diff-tab.spec.ts) tests as behavioral references.
+Run the same cases against both versions and distinguish verified parity,
+host handoffs, missing behavior and untested risks.
+
+- Exercise all dashboard groups, charts, filters, counts, stale/partial data,
+  authentication loss, reconnects and disabled dashboards.
+- Cover Overview and Activity, Markdown and links, readiness, conversations,
+  reviewer search and requests, review drafts, verdicts and submission,
+  task boxes, merge and auto-merge, close/reopen, draft/ready and revert.
+  Test head changes, duplicate clicks, refusal, failure and cancellation.
+- Verify file navigation, split/unified diff, context expansion, renames,
+  binary and truncated files, linking, Ask, Explain, Fix and task routing.
+- Compare restored tabs, multiple spaces, keyboard-only paths, focus, IME,
+  dictation, screen-reader labels, narrow layouts, both themes and crash
+  recovery. Test install, fork, grants, upgrades, disable and removal.
+- Use matched fixtures, build settings, hardware, window sizes and cache
+  states. Separate cold open, cached open, refresh and rapid switching.
+  Report sample counts, median and tail latency, scroll frame times, memory
+  including WebKit children, cleanup after repeated tab changes, request
+  counts and duplicate polling. Include large queues, long timelines and
+  large diffs. Clearly separate mock results from native Wails runs.
+- Report regressions, usability differences and missing coverage. Matching
+  or improving on real workflows and performance earns a recommendation.
+  The replacement decision belongs to the product owner.
+
+## Candidates for later evaluation
+
+After a separate go-ahead, consider usage and activity dashboards, image
+gallery, projects and workspaces, Git worktree tools, diff views, MCP
+management, theme editing and file browsing. Each should justify its own
+migration and expand public capabilities useful to other authors.
