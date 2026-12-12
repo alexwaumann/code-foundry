@@ -34,29 +34,35 @@
     </section>
 
     <section class="wrap demo" id="tour" aria-label="Interactive product tour">
-      <div class="flow-picker" role="group" aria-label="Choose a walkthrough">
-        <button class="previous" aria-label="Previous walkthrough"><i data-icon="previous"></i></button>
-        <div class="flows">
-          <button data-flow="lead"><i data-icon="threads"></i>Lead a team across repos</button>
-          <button data-flow="search"><i data-icon="search"></i>Search across threads</button>
-          <button data-flow="checks"><i data-icon="checks"></i>Get a PR back to green</button>
-          <button data-flow="board"><i data-icon="board"></i>Build a live PR dashboard</button>
-        </div>
-        <button class="next" aria-label="Next walkthrough"><i data-icon="next"></i></button>
+      <div class="flows" role="group" aria-label="Choose a walkthrough">
+        <button data-flow="lead" aria-label="Lead a team across repos"><i data-icon="threads"></i><span>Lead a team</span><span class="compact">Team</span></button>
+        <button data-flow="board" aria-label="Build a live PR dashboard"><i data-icon="board"></i><span>PR dashboard</span><span class="compact">Dashboard</span></button>
+        <button data-flow="checks" aria-label="Get a PR back to green"><i data-icon="checks"></i>Fix a PR</button>
+        <button data-flow="search" aria-label="Search across threads"><i data-icon="search"></i><span>Search threads</span><span class="compact">Search</span></button>
       </div>
       <div class="player">
         <div class="screen">
           <div id="frame"></div>
           <div id="targets" role="group" aria-label="Try the app controls"></div>
+          <div id="callout">
+            <div id="outline" aria-hidden="true"></div>
+            <p id="caption" aria-live="polite" aria-atomic="true"></p>
+          </div>
           <div id="guide" aria-hidden="true">
             <svg viewBox="0 0 36 42"><path d="M3 3L31 23L17 24L10 36Z" stroke="white" fill="#1c2027" stroke-width="3" stroke-linejoin="round"/></svg>
           </div>
         </div>
         <div class="controls">
-          <div id="steps" role="group" aria-label="Jump to a step"></div>
           <button id="toggle" aria-label="Play tour"><i data-icon="play"></i></button>
-          <p id="caption" aria-live="polite" aria-atomic="true"></p>
+          <button class="previous" aria-label="Previous step" title="Previous step"><i data-icon="backStep"></i></button>
+          <button class="next" aria-label="Next step" title="Next step"><i data-icon="nextStep"></i></button>
+          <div class="track">
+            <div id="steps" aria-hidden="true"></div>
+            <input id="seek" type="range" min="0" step="10" value="0" aria-label="Walkthrough position">
+          </div>
           <span id="time" aria-hidden="true"></span>
+          <button id="speed" aria-label="Change playback speed" title="Change playback speed">1×</button>
+          <button id="cues" aria-label="Show in-app cues" aria-pressed="true" title="Hide in-app cues"><i data-icon="cues"></i></button>
         </div>
       </div>
     </section>
