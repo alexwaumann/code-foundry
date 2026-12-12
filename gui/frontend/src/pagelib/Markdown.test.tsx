@@ -31,3 +31,17 @@ it("has no implicit navigation, remote images or raw HTML controls", () => {
   fireEvent.click(screen.getByRole("button", { name: "PR" }));
   expect(onLink).toHaveBeenCalledExactlyOnceWith("https://github.com/a/b/pull/3");
 });
+
+it("resolves optional relative links and separates modified clicks without opening a frame", () => {
+  const onLink = vi.fn();
+  const onExternalLink = vi.fn();
+  render(<MarkdownBody text="[PR](/a/b/pull/3) [jump](#one) [mail](mailto:a@b.example)"
+    linkBase="https://github.com/" onLink={onLink} onExternalLink={onExternalLink} />);
+  const button = screen.getByRole("button", { name: "PR" });
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+  expect(button.getAttribute("aria-description")).toBe("https://github.com/a/b/pull/3");
+  fireEvent.click(button);
+  fireEvent.click(button, { metaKey: true });
+  expect(onLink).toHaveBeenCalledExactlyOnceWith("https://github.com/a/b/pull/3");
+  expect(onExternalLink).toHaveBeenCalledExactlyOnceWith("https://github.com/a/b/pull/3");
+});

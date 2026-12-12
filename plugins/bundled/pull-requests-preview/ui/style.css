@@ -115,13 +115,14 @@ time { font-size: 12px }
 .detail-nav .tabs { border-bottom: 0; margin-bottom: -2px }
 .overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(218px, 27%); gap: 32px }
 .overview h2, summary { margin-bottom: 11px }
-.overview aside { min-width: 0 }
+.overview aside { min-width: 0; grid-column: 2; grid-row: 1 }
 aside section, aside details { padding-bottom: 17px; margin-bottom: 17px; border-bottom: 1px solid var(--cf-divider) }
 summary { cursor: pointer }
 summary .rollup { font-size: 12px; font-weight: 400; margin-left: 6px }
 .check, .reviewer { margin-top: 7px; font-size: 12px; gap: 6px }
 .check { flex-wrap: nowrap }
-.check span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
+.check span { overflow-wrap: anywhere }
+.check > .text-caption { flex: none; max-width: 48%; text-align: right; margin-left: auto }
 .reviewer { justify-content: space-between }
 .labels { gap: 5px }
 .markdown { line-height: 1.6; overflow-wrap: anywhere }
@@ -139,8 +140,22 @@ summary .rollup { font-size: 12px; font-weight: 400; margin-left: 6px }
 .markdown blockquote { padding-left: 12px; border-left: 3px solid var(--cf-quote-border); color: var(--cf-text-secondary) }
 .markdown table { display: block; max-width: 100%; overflow-x: auto }
 .markdown td, .markdown th { border: 1px solid var(--cf-border); padding: 6px 10px; text-align: left }
-.timeline-heading { margin-bottom: 10px }
-article { border: 1px solid var(--cf-divider); border-radius: 10px; margin-top: 12px; overflow: hidden }
+.discussion > .headline { margin-bottom: 10px }
+.discussion h2 { margin-bottom: 0 }
+.overview .body { min-width: 0; grid-column: 1; grid-row: 1 }
+.overview .discussion { padding-top: 14px; margin-top: 19px; border-top: 1px solid var(--cf-divider) }
+.check-link, .permalink { display: inline-flex; min-width: 0; align-items: center; gap: 4px; text-align: left }
+.check-link:hover, .permalink:hover, button.commit:hover { color: var(--cf-link) }
+.check-link svg, .permalink svg { width: 13px; height: 13px; color: var(--cf-icon-muted) }
+.permalink { padding: 3px }
+.check-link:hover svg, .permalink:hover svg { color: inherit }
+button.commit { width: 100%; text-align: left }
+.commit code { color: var(--cf-link) }
+.discussion button, .markdown .text-link, .check-link, .branches code { overflow-wrap: anywhere; max-width: 100% }
+.markdown .text-link { display: inline; white-space: normal; text-align: left }
+.discussion > ul > li + li { padding-top: 10px }
+.discussion :is(article, .commit):focus-visible { outline: 2px solid var(--cf-focus); outline-offset: -2px }
+article { border: 1px solid var(--cf-divider); border-radius: 10px; overflow: hidden }
 .thread, .comment, .commit { padding: 12px 14px }
 .comment + .comment, .thread + .comment { border-top: 1px solid var(--cf-divider) }
 .commit { font-size: 12px; color: var(--cf-text-secondary); padding: 10px 2px }

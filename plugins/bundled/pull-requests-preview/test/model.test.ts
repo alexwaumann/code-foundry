@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import type { GetDashboardResponse, PullRequest, PullRequestDetail } from "@cf/view";
-import { activity, age, filtered, key, queues, state, target } from "../src/model";
+import { activity, age, conversation, filtered, key, queues, state, target } from "../src/model";
 
 function pr(number: number, extra: Partial<PullRequest> = {}): PullRequest {
   return {
@@ -54,12 +54,39 @@ it("orders blockers ahead of newer PRs and combines text, repo and action filter
 
 it("presents one conversation with its replies and keeps commits in time order", () => {
   const reply = { id: "r", createdAt: "2026-01-02" };
-  const rows = activity({
+  const detail = {
     comments: [reply, { id: "c", createdAt: "2026-01-01" }],
     reviewThreads: [{ id: "t", comments: [reply] }],
     commits: [{ sha: "abc", committedAt: "2026-01-03" }],
-  } as PullRequestDetail);
-  expect(rows.map(row => row.id)).toEqual(["commit-abc", "thread-t", "comment-c"]);
+  } as PullRequestDetail;
+  expect(activity(detail).map(row => row.id)).toEqual(["commit-abc", "comment-c"]);
+  expect(conversation(detail).map(row => row.id)).toEqual(["thread-t", "comment-c"]);
   expect(age(undefined, 1)).toBe("");
   expect(age("2026-01-02T00:00:00Z", Date.parse("2026-01-02T02:00:00Z"))).toBe("2h");
+});
+
+it("orders the conversation by first reply and preserves the internal reply order", () => {
+  const detail = {
+    comments: [{ id: "missing" }, { id: "mid", createdAt: "2026-12-03" }],
+    reviewThreads: [{ id: "alpha", comments: [{ id: "start", createdAt: "2026-12-01" }, { id: "latest", createdAt: "2026-12-04" }] }],
+  } as PullRequestDetail;
+  expect(conversation(detail).map(r => r.id)).toEqual(["comment-mid", "thread-alpha", "comment-missing"]);
+  expect(conversation(detail, true).map(r => r.id)).toEqual(["thread-alpha", "comment-mid", "comment-missing"]);
+  expect(detail.reviewThreads[0]?.comments.map(c => c.id)).toEqual(["start", "latest"]);
+});
+
+it("orders tied timeline events and treats an undated close as the final event", () => {
+  const at = "2026-02-08";
+  const detail = {
+    pullRequest: { author: "me", createdAt: at, state: "PULL_REQUEST_STATE_CLOSED" },
+    comments: [{ id: "review", kind: "PULL_REQUEST_COMMENT_KIND_REVIEW", createdAt: at }, { id: "first", createdAt: at }],
+    reviewThreads: [], commits: [{ sha: "abc", committedAt: at }],
+  } as PullRequestDetail;
+  const order = ["closed", "comment-review", "comment-first", "commit-abc", "opened"];
+  expect(activity(detail).map(r => r.id)).toEqual(order);
+  expect(activity(detail, true).map(r => r.id)).toEqual(order.toReversed());
+  detail.pullRequest!.state = "PULL_REQUEST_STATE_MERGED";
+  detail.mergedBy = "morgan";
+  detail.closedAt = at;
+  expect(activity(detail)[0]).toMatchObject({ id: "merged", at, actor: "morgan" });
 });

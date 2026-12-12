@@ -9,6 +9,10 @@ export interface MarkdownProps {
   taskOverrides?: ReadonlyMap<number, boolean>;
   /** HTTP(S) links remain inert until the author handles them. */
   onLink?: (url: string) => void;
+  /** Optional HTTP(S) base for resolving relative links. */
+  linkBase?: string;
+  /** Separate handler for a command/control click. */
+  onExternalLink?: (url: string) => void;
 }
 
 const Body = lazy(() => import("./MarkdownBody"));

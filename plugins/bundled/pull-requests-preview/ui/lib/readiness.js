@@ -54,7 +54,7 @@ function requirements(d, login) {
     const checks = pr.checks;
     const waiting = d.checks.filter(c => checkTone(c) === "approval");
     if (waiting.length)
-        rows.push({ tone: "warning", text: "Workflow approval needed", detail: waiting.map(c => c.name).join(", ") });
+        rows.push({ tone: "warning", text: "Workflow approval needed", link: waiting.find(c => c.url)?.url, detail: waiting.map(c => c.name).join(", ") });
     const failed = d.checks.filter(c => checkTone(c) === "error");
     if (failed.length || checks?.failed || checks?.state === "CHECK_ROLLUP_STATE_ERROR" || checks?.state === "CHECK_ROLLUP_STATE_FAILURE") {
         rows.push({ tone: "error", text: "Checks failing", task: "checks", detail: failed.slice(0, 3).map(c => c.name).join(", ") });

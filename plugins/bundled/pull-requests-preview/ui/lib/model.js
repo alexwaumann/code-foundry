@@ -130,18 +130,46 @@ export function filtered(rows, query, repo, attention) {
     }
     return matches;
 }
-export function activity(d) {
-    // A review comment can be in both the timeline and a review thread.
+function comments(d) {
     const ids = new Set(d.reviewThreads.flatMap(thread => thread.comments.map(c => c.id)));
-    const comments = d.comments.filter(c => !c.id || !ids.has(c.id))
-        .map(comment => ({ kind: "comment", id: "comment-" + comment.id, at: comment.createdAt, comment }));
+    return d.comments.filter(c => !c.id || !ids.has(c.id))
+        .map((comment, index) => ({
+        kind: "comment", id: "comment-" + (comment.id || index), at: comment.createdAt, comment,
+        rank: comment.kind === "PULL_REQUEST_COMMENT_KIND_REVIEW" ? 4 : 3,
+    }));
+}
+function ordered(rows, oldest) {
+    const dir = oldest ? 1 : -1;
+    const date = (row) => time(row.at) || (row.rank === 5 ? Number.MAX_SAFE_INTEGER : null);
+    return rows.sort((a, b) => {
+        const left = date(a), right = date(b);
+        if (left === null || right === null)
+            return left === right ? 0 : left === null ? 1 : -1;
+        return dir * (left - right || a.rank - b.rank);
+    });
+}
+export function conversation(d, oldest = false) {
     const threads = d.reviewThreads.map(thread => ({
-        kind: "thread", id: "thread-" + thread.id, at: thread.comments.at(-1)?.createdAt, thread,
+        kind: "thread", id: "thread-" + thread.id, at: thread.comments[0]?.createdAt, thread, rank: 3,
     }));
+    return ordered([...comments(d).map(c => ({ ...c, rank: 3 })), ...threads], oldest);
+}
+export function activity(d, oldest = false) {
+    const pr = d.pullRequest;
+    const events = [];
+    if (pr) {
+        events.push({ kind: "event", id: "opened", label: "Pull request opened", actor: pr.author, at: pr.createdAt, rank: 1 });
+        if (pr.state === "PULL_REQUEST_STATE_MERGED") {
+            events.push({ kind: "event", id: "merged", label: "Pull request merged", actor: d.mergedBy, at: pr.mergedAt || d.closedAt, rank: 5 });
+        }
+        else if (pr.state === "PULL_REQUEST_STATE_CLOSED") {
+            events.push({ kind: "event", id: "closed", label: "Pull request closed", at: d.closedAt, rank: 5 });
+        }
+    }
     const commits = d.commits.map(commit => ({
-        kind: "commit", id: "commit-" + commit.sha, at: commit.committedAt, commit,
+        kind: "commit", id: "commit-" + commit.sha, at: commit.committedAt, commit, rank: 2,
     }));
-    return [...comments, ...threads, ...commits].sort((a, b) => time(b.at) - time(a.at));
+    return ordered([...comments(d), ...commits, ...events], oldest);
 }
 export function age(value, now) {
     if (!value || !time(value))

@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
-import { ArrowLeft, ChevronDown, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, GitCommitHorizontal, MessageSquare, PanelsTopLeft, RefreshCw, UserPlus } from "@cf/icons";
-import { Markdown, VirtualList, useDraft, useResource, useView, view, type PullRequestComment, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ChevronDown, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, MessageSquare, PanelsTopLeft, RefreshCw, UserPlus } from "@cf/icons";
+import { Markdown, parsePullRequestUrl, useDraft, useResource, useView, view, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
 import { Changes, Empty, PullIcon, Rollup, Time, useActions, useClock } from "./common.js";
-import { activity } from "./model.js";
+import { Discussion, type Links } from "./discussion.js";
 import { Files } from "./files.js";
 import { Lifecycle } from "./lifecycle.js";
 import { checkTone } from "./readiness.js";
@@ -12,9 +12,9 @@ import { ReviewerPicker } from "./reviewers.js";
 
 type Actions = ReturnType<typeof useActions>;
 
-type Picker = { manage?: () => void };
+type Picker = { manage?: () => void; links: Links };
 
-function Checks({ detail, manage }: { detail: PullRequestDetail } & Picker) {
+function Checks({ detail, manage, links }: { detail: PullRequestDetail } & Picker) {
   const pr = detail.pullRequest!;
   return <>
     <details open={!!pr.checks?.failed || detail.checks.length <= 6}>
@@ -27,16 +27,18 @@ function Checks({ detail, manage }: { detail: PullRequestDetail } & Picker) {
         const skip = outcome === "skipped";
         const Icon = pending || skip ? CircleDashed : outcome === "success" ? CircleCheck : CircleX;
         const tone = pending ? "warning" : skip ? "muted" : outcome;
+        const label = check.name || check.workflow || check.app || "Check";
+        const hint = [check.workflow, check.name, check.description].filter(Boolean).join(" · ");
         return <div key={i} className="check">
           <Icon className={tone} aria-label={pending ? "Pending" : result} />
-          <span title={[check.workflow, check.name, check.description].filter(Boolean).join(" · ")}>
-            {check.name || check.workflow || check.app}
-          </span>
+          {check.url ? <button className="check-link" title={hint} onClick={() => links.external(check.url)}>
+            <span>{label}</span><ExternalLink />
+          </button> : <span title={hint}>{label}</span>}
           {(tone === "error" || skip || outcome === "approval") &&
             <span className={tone + " text-caption"}>{outcome === "approval" ? "Needs approval" : result}</span>}
         </div>;
       })}
-      {detail.checksTruncated && <p className="warning">More checks on GitHub</p>}
+      {detail.checksTruncated && <button className="text-link" onClick={links.github}>More checks on GitHub</button>}
     </details>
     <section>
       <div className="headline manage">
@@ -55,75 +57,32 @@ function Checks({ detail, manage }: { detail: PullRequestDetail } & Picker) {
           <span className={"text-caption " + (label === "Approved" ? "success" : label === "Changes requested" ? "error" : "muted")}>{label}</span>
         </div>;
       })}
-      {detail.reviewersTruncated && <p className="warning">More reviewers on GitHub</p>}
+      {detail.reviewersTruncated && <button className="text-link" onClick={links.github}>More reviewers on GitHub</button>}
     </section>
     {detail.labels.length > 0 && <section>
       <h2 className="text-heading">Labels</h2>
       <div className="labels">{detail.labels.map(label => <span key={label.name} className="text-caption">{label.name}</span>)}</div>
-      {detail.labelsTruncated && <p className="warning">More labels on GitHub</p>}
+      {detail.labelsTruncated && <button className="text-link" onClick={links.github}>More labels on GitHub</button>}
     </section>}
   </>;
 }
 
-function Comment({ comment, now }: { comment: PullRequestComment; now: number }) {
-  return <div className="comment">
-    <div className="meta text-caption">
-      <strong>@{comment.author || "unknown"}</strong>
-      {comment.reviewState === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? <span className="success">Approved</span> :
-        comment.reviewState === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? <span className="error">Changes requested</span> : "Commented"}
-      <Time value={comment.createdAt} now={now} />
-    </div>
-    {comment.body && <div className="markdown"><Markdown text={comment.body} /></div>}
-  </div>;
-}
-
-function Timeline({ detail, now, diff }: { detail: PullRequestDetail; now: number; diff: (path?: string) => void }) {
-  const rows = useMemo(() => activity(detail), [detail]);
-  const [oldest, setOldest] = useDraft("oldest", false);
-  const items = useMemo(() => (oldest ? [...rows].reverse() : rows).map(row => row.id), [rows, oldest]);
-  return <>
-    <div className="headline timeline-heading">
-      <h2 className="text-heading">Activity</h2>
-      <button className="control push" onClick={() => setOldest(!oldest)}>{oldest ? "Oldest first" : "Newest first"}</button>
-    </div>
-    {(detail.commentsTruncated || detail.reviewThreadsTruncated || detail.commitCount > detail.commits.length) &&
-      <p className="alert warning">Showing part of the activity. Open GitHub for the full history.</p>}
-    {items.length === 0 && <Empty title="No activity yet" />}
-    <VirtualList label="Activity" items={items} estimateSize={106} renderItem={(_, i) => {
-      const row = rows[oldest ? rows.length - 1 - i : i];
-      if (!row) return null;
-      if (row.kind === "commit") return <div className="commit">
-        <GitCommitHorizontal /><code>{row.commit.sha.slice(0, 7)}</code>
-        <span>{row.commit.headline}</span>
-        <span className="muted">{row.commit.authorLogin || row.commit.authorName}</span>
-        <Time value={row.at} now={now} />
-      </div>;
-      if (row.kind === "comment") return <article><Comment comment={row.comment} now={now} /></article>;
-      const { thread } = row;
-      return <article>
-        <div className="meta thread">
-          <button className="text-link" onClick={() => diff(thread.path)}>{thread.path}{thread.line > 0 && ":" + thread.line}</button>
-          {thread.isResolved && <span className="success">Resolved</span>}
-          {thread.isOutdated && <span>Outdated</span>}
-        </div>
-        {thread.comments.map(c => <Comment key={c.id} comment={c} now={now} />)}
-        {thread.commentsTruncated && <p className="warning">More replies on GitHub</p>}
-      </article>;
-    }} />
-  </>;
-}
-
-function Description({ detail, prTarget, actions, allowWrites, manage }: {
+function Description({ detail, prTarget, actions, allowWrites, manage, links, now }: {
+  now: number;
   detail: PullRequestDetail; prTarget: PullRequestTarget; actions: Actions; allowWrites: boolean;
 } & Picker) {
   // This component is keyed by the source. Drop local values when the
   // authoritative description changes, including a change to task order.
   const [checked, setChecked] = useState(new Map<number, boolean>());
   const editable = allowWrites && detail.viewerCanUpdate && !actions.busy;
+  const [hidden, hide] = useDraft("hideDescription", false);
   return <div className="overview">
+    <aside><Checks detail={detail} manage={manage} links={links} /></aside>
     <section className="body">
-      <h2 className="text-heading">Description</h2>
-      {detail.body ? <div className="markdown"><Markdown text={detail.body} taskOverrides={checked}
+      <h2 className="text-heading"><button className="disclosure" aria-expanded={!hidden} onClick={() => hide(!hidden)}>
+        Description <ChevronDown className="muted" />
+      </button></h2>
+      {!hidden && (detail.body ? <div className="markdown"><Markdown {...links.markdown} text={detail.body} taskOverrides={checked}
         onTask={editable ? async ({ index, text }, value) => {
           const previous = checked;
           setChecked(new Map(checked).set(index, value));
@@ -131,9 +90,9 @@ function Description({ detail, prTarget, actions, allowWrites, manage }: {
             view.invoke("pr.checkbox", { ...prTarget, index, text, checked: value }), "Task updated");
           if (!saved) setChecked(previous);
         } : undefined} />
-      </div> : <p className="muted">No description provided.</p>}
+      </div> : <p className="muted">No description provided.</p>)}
+      <Discussion detail={detail} now={now} links={links} />
     </section>
-    <aside><Checks detail={detail} manage={manage} /></aside>
   </div>;
 }
 
@@ -161,6 +120,31 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const d = data?.detail;
   const pr = d?.pullRequest;
   const diff = (path?: string) => void run("diff", () => view.invoke("pr.diff.show", { ...prTarget, path }));
+  const external = (url: string) => void run("link", () => view.invoke("pr.link.open", { ...prTarget, url }));
+  function follow(url: string) {
+    const ref = parsePullRequestUrl(url);
+    if (!ref || (ref.anchored && ref.number === prTarget.number && ref.slug.toLowerCase() === prTarget.repo.toLowerCase())) {
+      external(url);
+      return;
+    }
+    const next = { repo: ref.slug, number: ref.number };
+    void run("open", () => hosted ? view.invoke("pr.show", next) : view.invoke("surface.open", { surface: "detail", ...next }));
+  }
+  const links: Links = {
+    external, diff, github: () => void run("github", () => view.invoke("pr.github.open", prTarget)),
+    markdown: { linkBase: "https://github.com/", onLink: follow, onExternalLink: external },
+  };
+  function copy() { void run("copy", () => view.invoke("pr.link.copy", prTarget), "Link copied"); }
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || !e.metaKey || !e.shiftKey ||
+        e.key.toLowerCase() !== "c" || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      if (!e.repeat) copy();
+    }
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  });
   const stale = d?.fetchFailed || error || d?.lastError;
   const access = d && pr && reviewAccess(d, login);
   const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
@@ -186,10 +170,10 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
           <PanelsTopLeft />Open in app</button>}
         {!!available.length && <button className="control" aria-expanded={threads}
           onClick={() => showThreads(!threads)}>Threads <ChevronDown /></button>}
-        <button className="icon" title="Copy link" aria-label="Copy link" disabled={!!busy}
-          onClick={() => void run("copy", () => view.invoke("pr.link.copy", prTarget), "Link copied")}><Copy /></button>
+        <button className="icon" title="Copy link (⇧⌘C)" aria-label="Copy link" aria-keyshortcuts="Meta+Shift+C" disabled={!!busy}
+          onClick={copy}><Copy /></button>
         <button className="icon" title="Open on GitHub" aria-label="Open on GitHub" disabled={!!busy}
-          onClick={() => void run("github", () => view.invoke("pr.github.open", prTarget))}><ExternalLink /></button>
+          onClick={links.github}><ExternalLink /></button>
         <button className="icon" title="Refresh" aria-label="Refresh" disabled={!!busy || d?.refreshing}
           onClick={() => void run("refresh", () => view.invoke("pr.refresh", prTarget), "Refreshed")}>
           <RefreshCw className={busy === "refresh" || d?.refreshing ? "spin" : ""} /></button>
@@ -206,12 +190,17 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       <Feedback {...props} mode={editor} /> : message}
     {!pr || !d ? <Empty title={loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request"}
       detail={stale ? "Check your GitHub connection and refresh." : undefined} /> : <>
-      <h1 className="text-title">{pr.title}</h1>
+      <h1 className="text-title" tabIndex={-1}>{pr.title}</h1>
       <div className="meta summary text-body-sm">
         <span className="status">{pr.state === "PULL_REQUEST_STATE_MERGED" ? "Merged" : pr.state === "PULL_REQUEST_STATE_CLOSED" ? "Closed" :
           pr.state === "PULL_REQUEST_STATE_OPEN" ? pr.draft ? "Draft" : "Open" : "Unknown"}</span>
         <span>@{pr.author}</span>
-        <span className="branches"><code>{pr.baseRef}</code><ArrowLeft /><code>{pr.headRef}</code></span>
+        <span className="branches"><code>{pr.baseRef}</code><ArrowLeft /><code>{pr.headRef}</code>
+          {pr.headRef && pr.headSha && snapshot?.commands.includes("pr.branch.copy") &&
+            <button className="permalink" title="Copy branch name" aria-label="Copy branch name" disabled={!!busy}
+              onClick={() => void run("branch", () => view.invoke("pr.branch.copy", { ...prTarget, headSha: pr.headSha }), "Branch copied")}><Copy /></button>}
+        </span>
+        {pr.createdAt && <span>Opened <Time value={pr.createdAt} now={now} /></span>}
         <span>Updated <Time value={pr.updatedAt} now={now} /></span>
       </div>
       <Lifecycle detail={d} target={prTarget} actions={actions} login={login} writable={writable} now={now} hosted={hosted} />
@@ -238,8 +227,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       {section === "files" ? pr.headSha ?
         <Files key={pr.headSha + ":" + pr.baseSha} target={{ ...prTarget, headSha: pr.headSha }} baseSha={pr.baseSha} diff={diff} /> :
         <Empty title="Refresh to load the latest commit" /> :
-        section === "activity" ? <Timeline detail={d} now={now} diff={diff} /> :
-        <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={fresh}
+        section === "activity" ? <Discussion detail={d} now={now} timeline links={links} /> :
+        <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={fresh} links={links} now={now}
           manage={access?.request && granted.reviewers && writable && !busy ? () => open("reviewers") : undefined} />}
     </>}
   </div>;
