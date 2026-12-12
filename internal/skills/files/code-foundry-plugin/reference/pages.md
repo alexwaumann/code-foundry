@@ -10,9 +10,22 @@ The app owns the tab, header and view switch. The page handles its own scrolling
 Run `code-foundry plugin new my-board "$HOME" --frontend`. In the generated
 `code-foundry-plugin-my-board` folder, edit `plugin.json` and the files in `ui/`.
 Run `code-foundry plugin dev "$PWD" --watch --follow=false`. Show the user the
-requested permissions and get consent before repeating with `--yes`. From a thread,
-choose **Show My Board**. Saving a file reloads the tab. An explicit `--build`
+requested permissions and get consent before repeating with `--yes`. Saving a
+file reloads the tab. An explicit `--build`
 can run a bundler. Keep source files and build tools outside `ui/`.
+
+Choose scope **per surface**. The starter has two independent entries.
+
+| Scope | Where to open | Starter |
+| --- | --- | --- |
+| `global` | Pane **+ → Plugins → My Board** or **Show My Board** | `overview` loads `ui/index.html`. Works with no thread. |
+| `thread` | A thread's **Open → My Board thread** or **Show My Board thread** | `activity` loads `ui/thread.html` for that thread. |
+
+Keep either entry, both or add more. Give each a unique id and a useful title.
+Several surfaces can share an entry. For a standalone calculator, keep only
+the global surface and omit `permissions`. An active thread never becomes a
+global tab's context. Each view has its own `instance` and presentation state.
+Permissions are granted to the installation. Request only what it uses.
 
 Omit `exec`. Each panel surface needs an `entry` such as `ui/index.html`.
 Use relative URLs like `./app.js` and `./style.css`. Everything under `ui/` is
@@ -52,6 +65,55 @@ Call from a user gesture and check the returned boolean. The app supplies the
 thread and places the tabs. A terminal starts a normal shell. **Details** shows
 package information, event access and available actions even if the page fails.
 For background work or custom commands use an executable.
+
+## Frontend SDK
+
+Both packaged and executable-backed documents can use the host's ES modules.
+React and the stylesheet are optional. Keep your own CSS after the library.
+
+```html
+<link rel="stylesheet" href="cf-sdk://v1/ui.css">
+<main id="app"></main>
+<script type="module">
+  import { createElement as h } from 'react'
+  import { createRoot } from 'react-dom/client'
+  import { Button } from '@cf/ui'
+  import { Plus } from '@cf/icons'
+  import { usePreference } from '@cf/view'
+
+  function Counter() {
+    const [count, setCount] = usePreference('count', 0)
+    return h(Button, { onClick: () => setCount(n => n + 1) }, h(Plus), count)
+  }
+  createRoot(document.getElementById('app')).render(h(Counter))
+</script>
+```
+
+The import map provides React 19, React DOM, `react/jsx-runtime`, the app's
+components and type roles, Lucide React icons and the following `@cf/view` exports.
+
+| Export | How to use it |
+| --- | --- |
+| `view` | The same client as `window.cfView`. Read `view.getSnapshot()` for the current snapshot or null before mounting. |
+| `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
+| `useEvent<T>(source, callback)` | Listen while mounted. The callback gets `{source, event, snapshot}`, with `event` of type T. |
+| `useThreads()` | Requires `threads`. Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
+| `usePreference(key, initial)` | A value and setter for a small JSON preference. Keys share the page's temporary 8 KiB state object. |
+| `Sortable` | A vertical list. Pass `label`, `items` (unique string ids), `getLabel(id)`, `renderItem(id)` and `onReorder(ids)`. The grip supports drag, arrows, Home and End. See the starter's `ui/overview.js`. |
+
+The starter runs without installing dependencies. For TypeScript, the generated
+`sdk.d.ts` describes the same modules. Run `bun install` and `bun run check` to
+check your code. For TSX, put source under `src/` and point a module script at
+your bundled output. For example, this builds `ui/dist/app.js`.
+
+```sh
+bun build src/app.tsx --production --external react --external react-dom --external '@cf/*' --outfile ui/dist/app.js
+```
+
+Use that as the dev watch build command. Bundle other npm packages with the
+app. Keep React external so your code and the SDK use the same React runtime.
+For releases package the manifest and public assets. Keep `node_modules` outside
+the release directory.
 
 ## Pair a document with a standard view
 
@@ -117,7 +179,7 @@ A minimal `build.html` can use the injected client directly.
 ## The page contract
 
 - `window.cfView.subscribe(listener)` returns an unsubscribe function. The listener
-  gets the latest `{ version, model, actions, state, events }` when available and on each new
+  gets the latest `{ instance, version, model, actions, state, events }` when available and on each new
   version. Executables supply their own JSON model. Read `state` defensively.
   Either may be null. A change to the page key or document reloads the page.
 - `cfView.remember(value)` saves a small JSON selection or layout in memory for

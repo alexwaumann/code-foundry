@@ -17,5 +17,5 @@ const MinimalRoot = "examples/minimal"
 
 // Pulse is the frontend-only starter. Its entire public directory is shipped.
 //
-//go:embed examples/pulse/plugin.json examples/pulse/ui
+//go:embed examples/pulse/plugin.json examples/pulse/tsconfig.json examples/pulse/ui
 var Pulse embed.FS

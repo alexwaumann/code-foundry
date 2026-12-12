@@ -2,7 +2,7 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{version: number, model: unknown, state: unknown, actions: string[], events: string[]}} Snapshot */
+  /** @typedef {{instance: string, version: number, model: unknown, state: unknown, actions: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
   /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
@@ -11,6 +11,8 @@
   let seq = 0;
   /** @type {Set<(snapshot: Snapshot) => void>} */
   const listeners = new Set();
+  /** @type {Set<() => void>} */
+  const observers = new Set();
   /** @type {Map<number, (ok: boolean) => void>} */
   const pending = new Map();
   /** @param {string} type @param {object} [fields] */
@@ -19,6 +21,12 @@
   };
 
   window.cfView = Object.freeze({
+    /** @param {() => void} listener */
+    observe(listener) {
+      observers.add(listener);
+      return () => observers.delete(listener);
+    },
+    getSnapshot() { return snapshot ?? null; },
     /** @param {(snapshot: Snapshot) => void} listener */
     subscribe(listener) {
       listeners.add(listener);
@@ -49,6 +57,7 @@
       if (!snapshot) return;
       snapshot = { ...snapshot, state };
       send("remember", { state });
+      for (const notify of observers) notify();
     },
     /** @param {string} key @returns {Promise<boolean>} */
     act(key) {
@@ -89,8 +98,9 @@
           if (msg.events.includes(source)) send("watch", { source });
         }
       }
-      snapshot = { version: msg.version, model: msg.model, actions: msg.actions, state: msg.state, events: msg.events };
+      snapshot = { instance: msg.instance, version: msg.version, model: msg.model, actions: msg.actions, state: msg.state, events: msg.events };
       for (const listener of listeners) listener(snapshot);
+      for (const notify of observers) notify();
     }
   });
   addEventListener("keydown", (e) => {

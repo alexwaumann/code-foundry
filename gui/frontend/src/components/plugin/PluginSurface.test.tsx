@@ -448,6 +448,9 @@ describe("custom plugin pages", () => {
     const id = mount();
     const doc = String(messages.find((m) => m.type === "mount")?.srcDoc);
     expect(doc).toContain("default-src 'none'");
+    expect(doc).toContain('"@cf/view":"cf-sdk://v1/view.js"');
+    expect(doc).toContain('"@cf/ui":"cf-sdk://v1/ui.js"');
+    expect(doc).not.toContain("cf-package:");
     expect(doc.endsWith(html)).toBe(true);
     expect(doc).not.toContain('"data"');
     expect(document.querySelector("iframe")).toBeNull();

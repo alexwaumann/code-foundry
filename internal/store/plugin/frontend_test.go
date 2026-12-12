@@ -145,3 +145,52 @@ func TestFrontendLifecycle(t *testing.T) {
 		t.Fatalf("runtime change: %+v", p)
 	}
 }
+
+// Scope belongs to each surface. Opening the board from an active thread
+// must not copy its context or enable the linked-only commands on the board.
+func TestFrontendIndependentViews(t *testing.T) {
+	e := newEnv(t, func(o *plugin.Options) {
+		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
+	})
+	dir := filepath.Join(e.opts.Dir, "demo")
+	if err := os.MkdirAll(filepath.Join(dir, "ui"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for path, content := range map[string]string{
+		"ui/board.html": "board", "ui/thread.html": "thread",
+		"plugin.json": `{"name":"demo","protocol":1,"version":"1.0.0","permissions":{"commands":["thread.open"]},"surfaces":[
+            {"id":"overview","title":"Activity","scope":"global","entry":"ui/board.html"},
+            {"id":"detail","title":"Details","scope":"thread","entry":"ui/thread.html"}]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := e.start()
+	ctx := t.Context()
+	if _, err := m.Enable(ctx, "demo", true); err != nil {
+		t.Fatal(err)
+	}
+	e.waitState("demo", plugin.StateRunning)
+	see := func(surface, thread string) (string, *plugin.FrontendPage) {
+		t.Helper()
+		key, ch, err := m.WatchSurface(ctx, plugin.SurfaceRef{Plugin: "demo", Surface: surface, Context: command.Context{ActiveThreadID: thread}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := watcher{t: t, key: key, ch: ch}
+		return key, w.view("page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil }).Frontend
+	}
+	key, board := see("overview", "")
+	fromThread, alsoBoard := see("overview", "s-1")
+	detailKey, detail := see("detail", "s-1")
+	if board.Entry != "ui/board.html" || string(board.Context) != "{}" || len(board.Actions) != 0 || key != fromThread || board != alsoBoard {
+		t.Fatalf("global view %q %q: %+v", key, fromThread, board)
+	}
+	if detailKey == key || detail.Entry != "ui/thread.html" || !strings.Contains(string(detail.Context), "s-1") || !slices.Equal(detail.Actions, []string{"open-thread"}) {
+		t.Fatalf("linked view %q: %+v", detailKey, detail)
+	}
+	if _, err := m.Act(ctx, plugin.ActRequest{Instance: key, Key: "open-thread", Context: command.Context{ActiveThreadID: "s-1"}}); err == nil {
+		t.Fatal("a global page could invoke a linked action")
+	}
+}

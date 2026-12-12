@@ -176,7 +176,7 @@ function pluginNew(world: World, name: string, parent: string, owner: string, fr
   if (frontend && owner) throw bad("--owner is for Go modules");
   world.plugins.scaffolded.add(dir);
   if (frontend) {
-    const files = ["plugin.json", "ui/activity.svg", "ui/app.js", "ui/index.html", "ui/style.css"];
+    const files = ["plugin.json", "tsconfig.json", "ui/activity.svg", "ui/app.js", "ui/index.html", "ui/overview.js", "ui/style.css", "ui/thread.html", "ui/thread.js", "package.json", "sdk.d.ts"];
     return { message: `created ${dir} (${String(files.length)} files)\ncd ${quoteArg(dir)} && code-foundry plugin dev "$PWD" --watch --follow=false`, resultJson: JSON.stringify({ dir, module: "", files }) };
   }
   const module = owner ? `github.com/${owner}/${DIR_PREFIX}${name}` : `${DIR_PREFIX}${name}`;

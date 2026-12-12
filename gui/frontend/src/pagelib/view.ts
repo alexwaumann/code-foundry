@@ -1,0 +1,131 @@
+/** @cf/view. One module instance per plugin document, with no app store or network client. */
+import { useCallback, useEffect, useEffectEvent, useSyncExternalStore } from "react";
+import type { SetStateAction } from "react";
+export { Sortable, type SortableProps } from "./Sortable";
+
+export interface ViewContext {
+  threadId?: string;
+  projectId?: string;
+  worktreePath?: string;
+  workspaceId?: string;
+  terminalId?: string;
+  view?: string;
+}
+
+export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
+export interface Snapshot<Model = ViewContext> {
+  instance: string;
+  version: number;
+  model: Model;
+  state: unknown;
+  actions: readonly string[];
+  events: readonly Source[];
+}
+
+export interface SourceEvent<T = unknown> {
+  source: Source;
+  snapshot: boolean;
+  event: T;
+}
+
+export interface ViewClient {
+  getSnapshot: <Model = ViewContext>() => Snapshot<Model> | null;
+  subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
+  on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): () => void;
+  remember(value: unknown): void;
+  act(key: string): Promise<boolean>;
+  open(kind: "thread" | "terminal"): Promise<boolean>;
+}
+
+// The injected client predates this SDK. Existing vanilla subscribers receive
+// model changes only, while React also observes local preference writes.
+type Bridge = ViewClient & { observe: (listener: () => void) => () => void };
+function injected(): Bridge {
+  const bridge = (window as Window & { cfView?: Bridge }).cfView;
+  if (!bridge) throw new Error("@cf/view requires a Code Foundry plugin page");
+  return bridge;
+}
+const client = injected();
+export const view: ViewClient = client;
+
+/** Returns null until the host delivers the first snapshot. */
+export function useView<Model = ViewContext>(): Snapshot<Model> | null {
+  return useSyncExternalStore(client.observe, view.getSnapshot<Model>);
+}
+
+/** Share small JSON preferences within this instance. They can be evicted. */
+export function usePreference<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
+  const state = useView()?.state;
+  function bag(value: unknown): Record<string, unknown> {
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  }
+  const read = useCallback((values: Record<string, unknown>) => Object.hasOwn(values, name) ? values[name] as T : initial, [initial, name]);
+  const set = useCallback((next: SetStateAction<T>) => {
+    const values = bag(view.getSnapshot()?.state);
+    const value = typeof next === "function" ? (next as (prev: T) => T)(read(values)) : next;
+    view.remember({ ...values, [name]: value });
+  }, [name, read]);
+  return [read(bag(state)), set];
+}
+
+/** Keep one subscription through re-renders, always delivering to the latest callback. */
+export function useEvent<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): void {
+  const receive = useEffectEvent(listener);
+  useEffect(() => view.on<T>(source, (event) => { receive(event); }), [source]);
+}
+
+/** Fields used by the thread list. The wire format is EventService protojson. */
+export interface ThreadSummary {
+  id: string;
+  name?: string;
+  status?: "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
+  model?: string;
+  statusReason?: string;
+  branch?: string;
+  projectId?: string;
+  createdAt?: string;
+  lastActivityAt?: string;
+  archivedAt?: string;
+}
+
+export interface ThreadListEvent {
+  threadList: {
+    snapshot?: { threads?: ThreadSummary[] };
+    updated?: ThreadSummary;
+    removedId?: string;
+  };
+}
+
+const threads = new Map<string, ThreadSummary>();
+const readers = new Set<() => void>();
+let rows: readonly ThreadSummary[] | null = null;
+let stop: (() => void) | undefined;
+
+// Multiple controls can mount at different times. Late readers must see the
+// snapshot even if the first reader has already started the shared stream.
+function readThreads(notify: () => void) {
+  readers.add(notify);
+  stop ??= view.on<ThreadListEvent>("threads", ({ event: { threadList: list } }) => {
+    if (list.snapshot) {
+      threads.clear();
+      for (const t of list.snapshot.threads ?? []) threads.set(t.id, t);
+    }
+    if (list.updated) threads.set(list.updated.id, list.updated);
+    if (list.removedId) threads.delete(list.removedId);
+    rows = [...threads.values()];
+    for (const reader of readers) reader();
+  });
+  return () => {
+    readers.delete(notify);
+    if (readers.size) return;
+    stop?.();
+    stop = undefined;
+    threads.clear();
+    rows = null;
+  };
+}
+
+/** Requires the source-wide threads grant. Null until the snapshot arrives. */
+export function useThreads(): readonly ThreadSummary[] | null {
+  return useSyncExternalStore(readThreads, () => rows);
+}

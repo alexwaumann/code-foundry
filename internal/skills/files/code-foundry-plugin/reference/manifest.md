@@ -150,7 +150,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | `entry` | Frontend-only. Give a path like `ui/index.html` and use panel placement. The package can request event sources and the exact linked tab commands listed in `pages.md`. Omit commands at the manifest root and omit wakes. |
 | `title` | Required, up to 80 characters: the tab's title and `Show <title>` in the palette. |
 | `icon` | A lucide icon name from the list below; any other name draws a plain circle. |
-| `scope` | What one instance is for (below). Default `thread`. |
+| `scope` | What one instance is for (below). Choose per surface. Use `global` to open independently, `thread` (the default) to link to a thread. A plugin can provide either, both or several of each. |
 | `placement` | `["panel"]` (default): a tab in a pane of the window (the name is the old side panel's). `settings` is accepted and reserved for a later version. |
 | `when` | A clause; the surface is offered only where it holds (and its scope's context exists). |
 

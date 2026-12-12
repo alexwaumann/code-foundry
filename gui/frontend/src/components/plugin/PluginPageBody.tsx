@@ -13,21 +13,24 @@ import { actOnElement, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useViewCtx } from "./context";
 import client from "./pageClient.js?raw";
 
-// The document is only ever parsed in the sandboxed frame of a dedicated
-// WKWebView. The model, theme and preferences travel separately, as data.
-const prefix = `<!doctype html><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">
-<script>${client}</script>`;
+// Resolve host modules inside the dedicated view. The SDK is lazy and its
+// stylesheet is opt-in. It shares no origin or module instance with Wails.
+const imports = JSON.stringify({ imports: {
+  react: "cf-sdk://v1/react.js",
+  "react-dom": "cf-sdk://v1/react-dom.js",
+  "react-dom/client": "cf-sdk://v1/react-dom-client.js",
+  "react/jsx-runtime": "cf-sdk://v1/jsx-runtime.js",
+  "@cf/ui": "cf-sdk://v1/ui.js",
+  "@cf/icons": "cf-sdk://v1/icons.js",
+  "@cf/view": "cf-sdk://v1/view.js",
+} });
 
-// A package gets its own WebKit scheme handler. The path is a manifest
-// entry validated by the daemon. Keep the opaque srcdoc origin in both modes.
 function documentSource(page: PluginPage) {
-  if (!page.bundle) return prefix + page.html;
-  const url = new URL(page.bundle.entry, "cf-package://bundle/");
-  const base = new URL(".", url).href;
+  const pkg = page.bundle ? " cf-package:" : "";
+  const base = page.bundle ? new URL(".", new URL(page.bundle.entry, "cf-package://bundle/")).href : "";
   return `<!doctype html><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' cf-package:; style-src 'unsafe-inline' cf-package:; img-src data: blob: cf-package:; font-src data: cf-package:; base-uri cf-package:; form-action 'none'">
-<base href="${base}"><script>${client}</script>${page.html}`;
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' cf-sdk:${pkg}; style-src 'unsafe-inline' cf-sdk:${pkg}; img-src data: blob:${pkg}; font-src data:${pkg}; base-uri ${base ? "cf-package:" : "'none'"}; form-action 'none'">
+${base ? `<base href="${base}">` : ""}<script type="importmap">${imports}</script><script>${client}</script>${page.html}`;
 }
 
 // Small, disposable presentation preferences. Bound memory across all tabs,
@@ -70,6 +73,7 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
     if (!ready || ready !== handle.current) return;
     ready.post({
       type: "cf:view:snapshot",
+      instance,
       model: page.model ?? null,
       actions: page.actions ?? [],
       events: page.bundle?.events ?? [],
@@ -78,7 +82,7 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
       scheme: theme.scheme,
       state: preferences.get(identity)?.state ?? null,
     }, "*");
-  }, [page, version, theme, ready, identity]);
+  }, [page, version, theme, ready, identity, instance]);
 
   function receive({ origin, data }: PageMessage) {
     const port = handle.current;
