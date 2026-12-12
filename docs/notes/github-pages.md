@@ -22,6 +22,8 @@ The five buttons in [index.html](../../website/index.html) set the playback orde
 
 A visitor with Reduce Motion starts with a paused poster and can use the step controls without animation. Pressing Play opts into motion for that page visit, including typing and the guide pointer. Changing the system preference to Reduce Motion pauses the tour again. The player uses the same clock to reveal glyphs, move the pointer through `waypoints` and animate the working indicators. The verifier exercises both motion preferences, the chapter handoff and the CSV controls.
 
+The player fetches the current frame at high priority and looks ahead two steps during playback. A pending decode holds the clock and hides the guide, callout and targets so a slow Pages response cannot skip a step. The previous frame stays in place. An error pauses playback and Play retries the same step. The verifier holds a request open to check this behavior.
+
 Keep the app pixels intact. The player slides panes cropped from the captures and reveals text already rendered by WebKit. When replacing a capture, check the divider, scroll distance and any `reveals` entries. Each reveal specifies a rectangle, start time and duration in milliseconds, whether to reveal rows instead of characters, and offsets between glyphs or lines in the 2× image. Hide cues and compare the settled frame with the original.
 
 The `activity` rectangles describe the app's working indicators. Each `-motion.webp` strip has 36 rows sampled at six frames per second. Each row contains those rectangles side by side at 2×, each 20 CSS pixels high.
