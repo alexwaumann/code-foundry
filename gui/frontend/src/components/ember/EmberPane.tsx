@@ -12,8 +12,10 @@ import { useTimelineBridge } from "@/components/thread/timelineBridge";
 import { Button } from "@/components/ui/button";
 import { PaneHeader } from "@/components/window/PaneHeader";
 import { promptDraft, type EmberMemoryEntry } from "@/lib/emberMemory";
+import { threadDraftKey } from "@/lib/threadDraft";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
+import { useDraft } from "@/stores/compose";
 import { clearFoldChoices, holdEmberBoard, useEmberEnabled, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
 import { openEmberSettings, toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
 import { useAskStrip } from "@/shell/askStrip";
@@ -29,6 +31,7 @@ import { Flame } from "./Flame";
 import { LiveFlame } from "./LiveFlame";
 import { EmberWelcome } from "./EmberWelcome";
 import { EmberMemory, RememberPrompt } from "./EmberMemory";
+import { EmberRequests, RequestReference } from "./EmberRequests";
 import { EmberDecision, EmberRecap } from "./EmberVisit";
 import { useEmberEntrance } from "./useEmberEntrance";
 import { useEmberSelected } from "./useEmberSelected";
@@ -159,6 +162,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
   const { loaded, empty, catchingUp, watchError, open, busy, working, timelineWorking, timelineStrips } = useThreadActivity(threadId);
   const [dockAttach, dockHeight] = useElementHeight();
   const bridge = useTimelineBridge();
+  const continuing = useDraft(threadDraftKey(threadId), "emberRequest");
   const bodyRef = useRef<HTMLDivElement>(null);
   const dockEl = useRef<HTMLDivElement>(null);
   const dockRef = useCallback(
@@ -199,6 +203,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
           <HeaderStatus enabled={enabled} />
           <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-cf-text-muted tabular-nums">
             <HeaderActions threadId={threadId}>
+              <EmberRequests key={`requests:${threadId}`} threadId={threadId} className={TOGGLE} />
               <EmberMemory key={threadId} threadId={threadId} className={TOGGLE} initial={remember} clear={() => { setRemember(null); }} />
             </HeaderActions>
           </span>
@@ -239,6 +244,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
               <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
               {enabled && !welcome && open.length === 0 && <EmberDecision />}
               {welcome && <EmberWelcome perch={perch} active={active} />}
+              {enabled && <RequestReference threadId={threadId} />}
               {enabled ? (
                 <ThreadComposer
                   key={threadId}
@@ -248,6 +254,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
                   askStrip={askStrip && shellPane ? shellPane.paneId : null}
                   placeholder={PLACEHOLDER}
                   busyPlaceholder={BUSY_PLACEHOLDER}
+                  onSent={continuing ? () => { bridge.jump(); } : undefined}
                 />
               ) : (
                 <EmberOff />

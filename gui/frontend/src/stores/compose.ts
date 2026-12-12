@@ -133,6 +133,8 @@ export const ATTACHMENT_LIMITS: AttachmentLimits = {
 export type DraftPhase = "idle" | "attaching" | "starting";
 
 export interface Draft {
+  /** An explicit, removable reference for the next message in Ember's own draft. */
+  emberRequest?: { threadId: string; id: string; title: string };
   /** The prompt, tags as tokens (`![name](cf-attachment://<id>)`, `[/name](cf-skill://…)`, …). */
   text: string;
   attachments: readonly DraftAttachment[];

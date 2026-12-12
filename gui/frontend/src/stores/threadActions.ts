@@ -202,7 +202,13 @@ export async function sendThreadDraft(threadId: string): Promise<boolean> {
     // The composer's own text, so the message's bubble draws the same tags (only when it
     // has any: without tags it is the text itself).
     const composer = sentComposerText(cur.text, (id) => sent.findIndex((a) => a.id === id), cite).trim();
-    if (composer && composer !== text) args["composer-text"] = composer;
+    const request = cur.emberRequest;
+    if (request?.threadId === threadId) {
+      // The resident resolves the stable ID. The bubble keeps a readable title and
+      // the composer's own tag tokens, just as it does for a quoted passage.
+      args.text = `Continue request [${request.id}]\n${text}`;
+      args["composer-text"] = `Re · ${request.title}\n${composer}`.trimEnd();
+    } else if (composer && composer !== text) args["composer-text"] = composer;
     const res = await invokeConfirmed(THREAD_COMMANDS.send, args, threadContext(threadId));
     if (!res) {
       release();
