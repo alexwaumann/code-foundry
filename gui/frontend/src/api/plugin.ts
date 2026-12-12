@@ -708,6 +708,8 @@ export interface PluginCommandView {
 
 /** One manifest surface. Availability is its show command's (the commands store). */
 export interface PluginSurfaceView {
+  /** Optional host view this UI 2 panel can provide. */
+  provides?: string;
   id: string;
   title: string;
   /** A kebab lucide name. */
@@ -810,7 +812,7 @@ export function toPluginView(p: Plugin): PluginView {
     nextRestartAtMs: ms(p.nextRestartAt),
     restarts: p.restarts,
     commands: p.commands.map((c) => ({ name: c.name, title: c.title, description: c.description })),
-    surfaces: p.surfaces.map((s) => ({ id: s.id, title: s.title, icon: s.icon, scope: s.scope, when: s.when, showCommand: s.showCommand, kind: s.kind })),
+    surfaces: p.surfaces.map((s) => ({ id: s.id, provides: s.provides, title: s.title, icon: s.icon, scope: s.scope, when: s.when, showCommand: s.showCommand, kind: s.kind })),
     logPath: p.logPath,
     install: p.install
       ? { kind: p.install.kind, source: p.install.source, version: p.install.version, sha256: p.install.sha256, installedAtMs: ms(p.install.installedAt) }

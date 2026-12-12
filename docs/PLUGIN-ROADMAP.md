@@ -39,8 +39,8 @@ The [UI 2 contract](notes/plugin-ui-contract.md),
 [backend requests](notes/plugin-backend-requests.md) and
 [tab navigation](notes/plugin-navigation.md) document the work through step 4.
 [Bundled package lifecycle and editable copies](notes/plugin-bundles.md)
-start step 5, including copy and restore in Settings. Selecting a default for
-each supported view comes next.
+and [independent dashboard and detail defaults](notes/plugin-view-defaults.md)
+complete step 5. The opt-in Pull Requests Preview is next.
 Both decision points above still apply.
 
 ## Author experience

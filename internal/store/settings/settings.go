@@ -265,11 +265,14 @@ const (
 	ChannelTip    = "tip"
 )
 
-// Plugins configures where plugins are installed from.
+// Plugins configures package sources and the default views chosen by the user.
 type Plugins struct {
 	// Registries is the plugins.registries value: registry URLs separated by commas
 	// (registry.ParseList reads it).
 	Registries string
+	// Kind of the selected plugin surface, or empty for the original view.
+	PullRequestsView string
+	PullRequestView  string
 }
 
 // Advanced holds executable overrides and logging.

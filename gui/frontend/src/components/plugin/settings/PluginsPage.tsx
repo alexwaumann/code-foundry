@@ -8,12 +8,15 @@ import { CatalogCard, CatalogLine, CatalogNotice, GroupHeader } from "@/componen
 import { CatalogToolbar } from "@/components/settings/catalog/CatalogToolbar";
 import { catalogEntries, readHint, searchPlaceholder } from "@/components/settings/catalog/model";
 import { UpdateAll } from "@/components/settings/catalog/UpdateAll";
-import { queryWords } from "@/components/settings/model";
+import { pageSections, queryWords } from "@/components/settings/model";
 import { PageHead } from "@/components/settings/PageHead";
+import { SettingsSection } from "@/components/settings/SectionCard";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/lib/clock";
 import { loadBrowse, updatePlugin, usePluginRegistryStore } from "@/stores/pluginRegistry";
 import { loadPluginDirs, usePluginNames, usePluginsStore } from "@/stores/plugins";
+import { providersForView, viewForSetting } from "@/stores/pluginViews";
+import { useSettingsStore } from "@/stores/settings";
 import { useUiStore } from "@/stores/ui";
 import { forgetUpdated, useUpdateRunStore } from "@/stores/updateRun";
 import { CopyPluginDialog } from "./CopyPluginDialog";
@@ -24,6 +27,19 @@ import { EntryRow, PluginRow } from "./PluginRows";
 import { RegistriesDialog } from "./RegistriesDialog";
 import { emptyBrowse } from "./registry";
 import { UninstallDialog } from "./UninstallDialog";
+
+/** Show just the views a plugin can supply or the user has selected.
+ * Keep the reset control reachable after a provider is removed. */
+function DefaultViews({ schema, page }: { schema: SettingsSchemaView; page: SettingPageView }) {
+  const section = pageSections(schema, page).find((sf) => sf.section.id === "views");
+  const saved = useSettingsStore(useShallow((s) => section?.fields.filter((f) => s.snapshot?.values[f.key])));
+  const fields = usePluginsStore(useShallow((s) => section?.fields.filter((f) => {
+    if (saved?.includes(f)) return true;
+    return providersForView(s, viewForSetting(f.key)).length > 0;
+  })));
+  if (!section || !fields) return null;
+  return fields.length ? <SettingsSection schema={schema} pageId={page.id} section={{ ...section, fields }} /> : null;
+}
 
 /** Every plugin's contribution to new threads, re-read when a plugin changes. */
 function useEnvironments(): Readonly<Record<string, PluginEnvironmentView>> {
@@ -328,6 +344,7 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
         itemKey={itemKey}
         render={renderItem}
       />
+      {!browse && <DefaultViews schema={schema} page={page} />}
       {registries && (
         <RegistriesDialog
           schema={schema}

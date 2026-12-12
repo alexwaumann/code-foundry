@@ -44,7 +44,8 @@ internal route. There is no new operating-system URL handler.
 The frontend-only bridge exposes three separately granted operations.
 `surface.open` targets a declared surface in the same installation.
 `pr.show` and `pr.diff.show` navigate to Code Foundry's existing PR and
-diff tabs. A relative file path selects a file in the native diff and
+diff tabs. The PR tab respects the [user's chosen view](plugin-view-defaults.md).
+A relative file path selects a file in the native diff and
 does not change tab identity. Both the CLI and page return whether a tab
 already existed and whether focus was requested. The page cannot choose
 a pane, a foreign installation, a thread ID or a focus override.

@@ -198,7 +198,10 @@ var Pages = []Page{
 	{ID: PageKeybindings, Title: "Keybindings",
 		Description: `Change or remove a command's shortcut. App shortcuts like ⌘K, ⌘B and ⌘1–9 are reserved.`},
 	{ID: PagePlugins, Title: "Plugins", Description: "Programs that add commands, panels and thread options to Code Foundry.",
-		Sections: []Section{{ID: "registries", Title: "Registries", Description: "Where Browse all finds plugins to install."}}},
+		Sections: []Section{
+			{ID: "views", Title: "Default views", Description: "Choose which enabled plugin opens each view. Code Foundry uses the original if the plugin is unavailable."},
+			{ID: "registries", Title: "Registries", Description: "Where Browse all finds plugins to install."},
+		}},
 	{ID: PageEmber, Title: "Ember", Description: "A resident agent that plans work, runs worker threads and reports back in its own chat.", Sections: []Section{
 		{ID: "experiment", Title: "Experiment"},
 		{ID: "decisions", Title: "Decisions and updates", Description: "These preferences guide Ember from the next message or wake. You still decide on permissions, destructive actions and changes of scope. Save specific preferences like “Flag migration risks early” in Ember’s Memory."},
@@ -281,6 +284,8 @@ const (
 	KeyGhPath                    = "advanced.gh_path"
 	KeyLogLevel                  = "advanced.log_level"
 	KeyPluginRegistries          = "plugins.registries"
+	KeyPullRequestsView          = "plugins.pull_requests_view"
+	KeyPullRequestView           = "plugins.pull_request_view"
 	KeyEmberEnabled              = "ember.enabled"
 	KeyEmberAutonomy             = "ember.autonomy"
 	KeyEmberInterruptions        = "ember.interruptions"
@@ -779,10 +784,24 @@ var staticFields = []Field{
 		Placeholder: "auto-detect", UserOnly: true,
 		bind: func(s *Settings) any { return &s.GitOps.EditorCommand },
 	},
+	// Plugins › Default views. Keep the selection even while the plugin is
+	// missing, disabled or waiting on a new grant. The GUI resolves it live.
+	{
+		Key: KeyPullRequestsView, Group: GroupPlugins, Page: PagePlugins, Section: "views", Type: String, Title: "Pull requests dashboard",
+		Description: "The queue of pull requests you authored or need to review.",
+		Default:     "", UserOnly: true, check: checkPluginView,
+		bind: func(s *Settings) any { return &s.Plugins.PullRequestsView },
+	},
+	{
+		Key: KeyPullRequestView, Group: GroupPlugins, Page: PagePlugins, Section: "views", Type: String, Title: "Pull request details",
+		Description: "The overview and activity for an individual pull request.",
+		Default:     "", UserOnly: true, check: checkPluginView,
+		bind: func(s *Settings) any { return &s.Plugins.PullRequestView },
+	},
 	// Plugins › Registries.
 	{
 		Key: KeyPluginRegistries, Group: GroupPlugins, Page: PagePlugins, Section: "registries", Type: String, Title: "Plugin registries",
-		Description: "Where Browse all and installs look for plugins, in order; the first registry listing a name wins. Each is a GitHub repository URL (private ones work through your gh login) or an https URL of an index.json, separated by commas. Empty means no registry: Browse all lists nothing and an install needs a release or a folder.",
+		Description: "Where Browse all and installs look for plugins, in order; the first registry listing a name wins. Each is a GitHub repository URL (private ones work through your gh login) or an https URL of an index.json, separated by commas. With no registries, Browse all still lists built-in plugins. You can also install a release or link a folder.",
 		Default:     "", Placeholder: "https://github.com/<owner>/<repo>", UserOnly: true,
 		check: checkRegistries,
 		bind:  func(s *Settings) any { return &s.Plugins.Registries },
@@ -1150,6 +1169,15 @@ func checkBackdropChoice(o Options, values map[string]string) error {
 	}
 	if fi, err := os.Lstat(filepath.Join(o.BackdropsDir, file)); err != nil || !fi.Mode().IsRegular() {
 		return fmt.Errorf("custom needs an image, and %q is not in the backdrops folder", file)
+	}
+	return nil
+}
+
+var pluginViewPattern = regexp.MustCompile(`^plugin\.[a-z][a-z0-9]*(-[a-z0-9]+)*\.[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+
+func checkPluginView(v string) error {
+	if v != "" && !pluginViewPattern.MatchString(v) {
+		return errors.New("choose plugin.<name>.<surface> or leave empty for the original view")
 	}
 	return nil
 }

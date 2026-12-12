@@ -68,7 +68,7 @@ export function RegistriesDialog({ schema, page, focusField, onClose }: { schema
           <DialogDescription>Where Browse all reads its plugins from. Installing asks for your consent before anything runs.</DialogDescription>
         </div>
         <RegistryNotices />
-        {pageSections(schema, page).map((sf) => (
+        {pageSections(schema, page).filter((sf) => sf.section.id === "registries").map((sf) => (
           <SettingsSection key={sf.section.id} schema={schema} pageId={page.id} section={sf} bare />
         ))}
         <DialogClose asChild>

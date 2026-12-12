@@ -1397,6 +1397,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   frontend-only catalog. Installation, permission review, running pages and
   removal use the plugin store. `plugin copy` links an editable source tree
   under a new identity with no inherited grants.
+* **[Default views](notes/plugin-view-defaults.md).** UI 2 panels can offer
+  the pull requests dashboard or a specific PR view. User settings select
+  the content independently. The host owns tab identity, links and fallback
+  to the original pages. Every installation uses the same page bridge.
 * **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
   read or watch typed GitHub snapshots with exact command grants. The daemon
   shares matching queries across authorized pages and stops work when the

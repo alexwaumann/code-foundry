@@ -5,6 +5,8 @@ import { BranchNamingOff } from "./BranchNamingOff";
 import { DictationMicrophoneDescription, DictationMicrophoneEditor, DictationNeedsModel, DictationStateChip, DictationToggleEditor } from "./DictationSettings";
 import type { SettingEditor } from "./editor";
 import { IncludeIgnoredEditor } from "./IncludeIgnoredSettings";
+import { viewSettings } from "@/stores/pluginViews";
+import { PluginViewEditor } from "./PluginViewEditor";
 import { SnoozeEventsEditor } from "./SnoozeEventsSettings";
 import { ThemeDarkEditor, ThemeLightEditor } from "./ThemeSlotEditor";
 import { SmartSwapEditor, SmartSwapForcedNote, ThreadsOpenAsEditor } from "./ThreadsOpenAsSettings";
@@ -17,6 +19,8 @@ import { WorkerModelsEditor } from "./WorkerModelsEditor";
  * setting that needs more than its type's input registers here.
  */
 export const keyEditors: Readonly<Partial<Record<string, SettingEditor>>> = {
+  [viewSettings["pull-requests"]]: PluginViewEditor,
+  [viewSettings["pull-request"]]: PluginViewEditor,
   "notifications.sound_volume": VolumeEditor,
   "appearance.theme_dark": ThemeDarkEditor,
   "appearance.theme_light": ThemeLightEditor,

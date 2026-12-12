@@ -114,7 +114,7 @@ describe("mapping", () => {
     const p = toPluginView(plugin);
     expect(p).toMatchObject({ name: "hello", displayName: "hello", state: "crashed", restarts: 2, granted: null, nextRestartAtMs: 5000, startedAtMs: null });
     expect(p.permissions).toEqual({ commands: ["thread.send"], events: [], threadStatus: false, sessionEnv: false, secrets: true, threads: false, terminals: false, api: false });
-    expect(p.surfaces[0]).toEqual({ id: "demo", title: "Hello Demo", icon: "sparkles", scope: "thread", when: "", showCommand: "plugin.hello.show.demo", kind: "plugin.hello.demo" });
+    expect(p.surfaces[0]).toEqual({ id: "demo", provides: "", title: "Hello Demo", icon: "sparkles", scope: "thread", when: "", showCommand: "plugin.hello.show.demo", kind: "plugin.hello.demo" });
   });
 
   it("maps plugin events", () => {
