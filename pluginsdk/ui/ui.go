@@ -141,7 +141,12 @@ const (
 // a label, a vertical hairline; a spacer, space across, or with Flex the row's free width;
 // a group), laid out in a row that wraps; they count toward MaxElements and share the
 // view's keys.
+//
+// Page optionally renders the active tab's body in a dedicated web view.
+// Set it only when the host advertises PageCapability. Nodes remain the
+// standard view and supply the buttons the page can activate.
 type View struct {
+	Page    *Page   `json:"page,omitempty"`
 	Header  *Header `json:"header,omitempty"`
 	Tabs    *Tabs   `json:"tabs,omitempty"`
 	Toolbar []Node  `json:"toolbar,omitempty"`

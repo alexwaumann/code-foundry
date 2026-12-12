@@ -147,7 +147,7 @@ code; `pluginsdk.ErrClosed` means the host went away (Serve is ending).
 ## Capabilities
 
 `initialize` lists what the host supports, so a plugin can work with older and newer
-hosts: `invoke`, `invoke.ask`, `secrets`, `log`, `surfaces`, `view.v1`, `view.append`,
+hosts: `invoke`, `invoke.ask`, `secrets`, `log`, `surfaces`, `view.v1`, `view.page.v1` (see `pages.md`), `view.append`,
 `view.node.<kind>` for each node kind it renders, `view.tabs`, `view.fieldset`,
 `view.optionsSource`, `view.duration`, `view.hint`, `view.input.multiline`,
 `view.input.number`, `view.input.live`, `view.select.search`, `view.input.date`, `view.log.ansi`, `context`, `events`, `flags`, `sessionEnv`,

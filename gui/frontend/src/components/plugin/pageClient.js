@@ -1,0 +1,73 @@
+// Injected before the author's script in the isolated document. The host
+// checks all input independently. No Wails or thread-page bridge lives here.
+(() => {
+  "use strict";
+  /** @typedef {{version: number, model: unknown, state: unknown, actions: string[]}} Snapshot */
+  /** @type {Snapshot | undefined} */
+  let snapshot;
+  let seq = 0;
+  /** @type {Set<(snapshot: Snapshot) => void>} */
+  const listeners = new Set();
+  /** @type {Map<number, (ok: boolean) => void>} */
+  const pending = new Map();
+  /** @param {string} type @param {object} [fields] */
+  const send = (type, fields) => {
+    parent.postMessage({ type: "cf:view:" + type, ...fields }, "*");
+  };
+
+  window.cfView = Object.freeze({
+    /** @param {(snapshot: Snapshot) => void} listener */
+    subscribe(listener) {
+      listeners.add(listener);
+      if (snapshot) listener(snapshot);
+      return () => listeners.delete(listener);
+    },
+    /** @param {unknown} state */
+    remember(state) {
+      if (!snapshot) return;
+      snapshot = { ...snapshot, state };
+      send("remember", { state });
+    },
+    /** @param {string} key @returns {Promise<boolean>} */
+    act(key) {
+      if (!snapshot || !snapshot.actions.includes(key) || pending.size >= 8) return Promise.resolve(false);
+      const { version } = snapshot;
+      const id = ++seq;
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          resolve(false);
+        }, 15000);
+        pending.set(id, (ok) => {
+          clearTimeout(timer);
+          resolve(ok);
+        });
+        send("act", { id, key, version });
+      });
+    },
+  });
+
+  addEventListener("message", (e) => {
+    if (e.source !== parent) return;
+    /** @typedef {Snapshot & {type: "cf:view:snapshot", scheme: string, theme: Record<string, string>}} Update */
+    const msg = /** @type {Update | {type: "cf:view:result", id: number, ok: boolean} | null} */ (e.data);
+    if (msg?.type === "cf:view:result") {
+      pending.get(msg.id)?.(msg.ok);
+      pending.delete(msg.id);
+    } else if (msg?.type === "cf:view:snapshot") {
+      const root = document.documentElement;
+      root.style.colorScheme = msg.scheme;
+      for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
+      if (snapshot?.version === msg.version) return;
+      snapshot = { version: msg.version, model: msg.model, actions: msg.actions, state: msg.state };
+      for (const listener of listeners) listener(snapshot);
+    }
+  });
+  addEventListener("keydown", (e) => {
+    if (!e.isTrusted || e.isComposing || e.repeat || e.defaultPrevented || !(e.metaKey || e.ctrlKey || e.key === "Escape")) return;
+    parent.postMessage({ type: "cf:chord", key: e.key, code: e.code, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey }, "*");
+  });
+  addEventListener("error", () => { send("failed"); });
+  addEventListener("unhandledrejection", () => { send("failed"); });
+  addEventListener("DOMContentLoaded", () => { send("ready"); }, { once: true });
+})();

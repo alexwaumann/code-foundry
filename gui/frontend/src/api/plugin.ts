@@ -545,6 +545,15 @@ export const NODE_KINDS: readonly NodeKind[] = ["text", "markdown", "pairs", "li
 /** A body node: a key unique in the view and exactly one kind field. */
 export type ViewNode = { key: string } & Partial<NodeData>;
 
+/** An optional custom body for a panel, checked by pluginsdk/ui.Page. */
+export interface PluginPage {
+  key: string;
+  title: string;
+  html: string;
+  model?: unknown;
+  actions?: string[];
+}
+
 /**
  * One version of a surface's view: the header, tabs, and the active tab's toolbar, body
  * nodes and footer. The toolbar and footer are strips pinned around the scrolling body
@@ -552,6 +561,7 @@ export type ViewNode = { key: string } & Partial<NodeData>;
  * form nodes each; absent when the plugin sends none.
  */
 export interface PluginViewModel {
+  page?: PluginPage;
   header?: ViewHeader;
   tabs?: ViewTabs;
   toolbar?: ViewNode[];

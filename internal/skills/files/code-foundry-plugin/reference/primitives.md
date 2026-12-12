@@ -4,7 +4,8 @@
 
 A surface shows a **view** the plugin sends with `h.UpdateView(instance, view)`: a header,
 optional tabs, and a list of nodes. The host validates it, keeps it, and draws it with its
-own components; there is no HTML, CSS or script. Types and builders are in
+own components. A tab can also supply a custom HTML body in `View.Page` (see
+`pages.md`). The design rules below apply to host components. Types and builders are in
 `github.com/alexwaumann/code-foundry/pluginsdk/ui`; `ui.View.Validate()` runs the same
 checks as the host (UpdateView calls it before sending).
 

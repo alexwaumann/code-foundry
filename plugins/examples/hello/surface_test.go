@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,6 +80,9 @@ func TestDemoSurface(t *testing.T) {
 		for _, l := range view(t, h).NodeLists() {
 			walk(l)
 		}
+	}
+	if view(t, h).Page != nil {
+		t.Fatal("sent a page without view.page.v1")
 	}
 	// The Runs tab's detail (a tabs node) shows once a run is chosen.
 	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Kind: pluginsdk.ActSelect, Action: "select", Key: "runs-run-5", Value: "runs-run-5", Node: "runs-md"}); err != nil {
@@ -179,4 +183,47 @@ func TestDemoSurface(t *testing.T) {
 func mustJSON(v any) []byte {
 	b, _ := json.Marshal(v)
 	return b
+}
+
+func TestComparePage(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	h := plugintest.Start(t, plugin(), plugintest.Options{Name: "hello",
+		Granted: pluginsdk.Permissions{Secrets: true, SessionEnv: true, Events: []string{"threads"}, ThreadStatus: true},
+	})
+	if err := h.OpenSurface(ctx, inst, "demo", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
+		t.Fatal(err)
+	}
+	h.WaitFor(5*time.Second, func(h *plugintest.Host) bool { return h.Version(inst) >= 1 })
+	if view(t, h).Page != nil {
+		t.Fatal("the overview uses host components")
+	}
+	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Kind: pluginsdk.ActTab, Action: "tab", Key: "run-list", Value: "run-list"}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want int) {
+		t.Helper()
+		v := view(t, h)
+		if v.Page == nil || v.Page.HTML != compareHTML || len(v.Nodes) == 0 {
+			t.Fatal("expected comparison and standard views")
+		}
+		var builds []struct {
+			ID, Queued int
+			Retry      string
+		}
+		if err := json.Unmarshal(v.Page.Model, &builds); err != nil {
+			t.Fatal(err)
+		}
+		for _, build := range builds {
+			if build.ID == 1285 && build.Queued == want && build.Retry == "b-1285-rerun" && slices.Contains(v.Page.Actions, build.Retry) {
+				return
+			}
+		}
+		t.Fatalf("missing rerun for #1285 with %d queued", want)
+	}
+	check(0)
+	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Kind: pluginsdk.ActClick, Action: "rerun-run", Key: "b-1285-rerun", Data: "1285"}); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
 }

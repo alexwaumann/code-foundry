@@ -33,7 +33,7 @@ func init() {
 // kinds a GUI renders (view.node.thread and view.node.terminal come with plugin threads
 // and terminals: threads.go, terminals.go).
 var surfaceCapabilities = []string{
-	"surfaces", "view.v1", "view.append", "context", "invoke.ask",
+	"surfaces", "view.v1", ui.PageCapability, "view.append", "context", "invoke.ask",
 	"view.node.text", "view.node.markdown", "view.node.pairs", "view.node.list", "view.node.chips",
 	"view.node.log", "view.node.actions", "view.node.progress", "view.node.notice", "view.node.empty",
 	"view.node.section", "view.node.form", "view.node.columns", "view.node.pane", "view.node.container",

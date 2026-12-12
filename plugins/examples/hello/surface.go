@@ -121,6 +121,7 @@ func (d *demo) viewLocked() ui.View {
 		tabs.Items[2].Badge = nil
 	}
 	var nodes, toolbar, footer []ui.Node
+	var page *ui.Page
 	switch d.tab {
 	case "form":
 		nodes = d.formNodes()
@@ -137,13 +138,17 @@ func (d *demo) viewLocked() ui.View {
 		nodes = layoutNodes(id, d.ownErr, d.filter)
 		toolbar, footer = layoutChrome(d.filter)
 	case "run-list":
-		nodes = append(runsNodes(d.runs), buildsNodes(d.builds, d.h.HasCapability(ui.TableMeterCapability))...)
+		tables, builds := buildsNodes(d.builds, d.h.HasCapability(ui.TableMeterCapability))
+		nodes = append(runsNodes(d.runs), tables...)
+		if d.h.HasCapability(ui.PageCapability) {
+			page = comparePage(builds)
+		}
 	case "todo":
 		nodes = todoNodes(d.todo)
 	default:
 		nodes = d.overviewNodes(pin)
 	}
-	return ui.View{Header: header, Tabs: tabs, Toolbar: toolbar, Nodes: nodes, Footer: footer}
+	return ui.View{Page: page, Header: header, Tabs: tabs, Toolbar: toolbar, Nodes: nodes, Footer: footer}
 }
 
 func (d *demo) overviewNodes(pin string) []ui.Node {
@@ -348,9 +353,10 @@ func (d *demo) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	case "click:open-log":
 		d.tab = "log"
 	case "click:rerun-run":
+		d.builds.queued[act.Data]++
 		d.mu.Unlock()
 		_ = d.h.ToastIn(act.Instance, pluginsdk.ToastSuccess, "Build #"+act.Data+" queued again")
-		return nil
+		return d.render()
 	case "click:goto-form":
 		d.tab = "form"
 	case "click:pin":

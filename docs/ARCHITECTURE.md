@@ -1462,9 +1462,11 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   thread when thread-scoped and placed by the daemon's rules, as wide as their pane (at
   least 480 px, the whole grid in full screen), available exactly when their show command
   is (which opens the tab from the window through a ShowView `panel.<kind>`); one
-  renderer component per node kind, drawn with the app's own components (no HTML from
-  plugins, no filled buttons, neutral header icon, emerald only for `ok`); one
-  `WatchSurface` per visible surface; host-side `command`, `openUrl` and `copy`; form
+  renderer per node kind using the app's components. An optional `view.page.v1`
+  document replaces the active tab's body in a dedicated macOS WebKit view.
+  The app owns the surrounding controls and keeps the nodes for Standard and
+  shots (`docs/notes/plugin-pages.md`). Each surface uses one
+  `WatchSurface` while visible; host-side `command`, `openUrl` and `copy`; form
   drafts per instance and tab; the consent dialog is `plugin.enable`'s confirm; `shot.html`
   (`src/shot`) draws one surface alone in the published theme and reports its height when
   ready, for `plugin surface --shot` (`docs/notes/plugin-surface-shot-page.md`); the Wails

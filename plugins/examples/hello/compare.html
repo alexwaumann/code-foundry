@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Compare builds</title>
+<style>
+  :root {
+    --ink:var(--cf-text);
+    --dim:var(--cf-text-muted);
+    --edge:var(--cf-divider);
+    --panel:var(--cf-surface-raised);
+    --wash:color-mix(in srgb,var(--ink) 5%,transparent);
+    --hover:color-mix(in srgb,var(--ink) 9%,transparent);
+    --active:var(--cf-accent);
+    --ok:var(--cf-success-text);
+    --failed:var(--cf-error-text);
+    --running:var(--cf-accent);
+    --off:var(--cf-text-muted);
+    --mono:ui-monospace,"SFMono-Regular",Menlo,monospace;
+    --sans:-apple-system,system-ui,sans-serif;
+  }
+  * {box-sizing:border-box}
+  body {margin:0;color:var(--ink);font:13px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+  body,button {font-variant-numeric:tabular-nums}
+  button {border:0;padding:0;background:none;cursor:pointer;font:inherit;color:inherit}
+  button:hover {background:var(--wash)}
+  :focus-visible {outline:2px solid var(--active);outline-offset:2px}
+  [hidden] {display:none!important}
+  h2,p {margin:0}
+  svg {flex:none;display:block}
+  .line {display:flex;align-items:center;gap:8px}
+  .end {margin-left:auto}
+  .ok {--tone:var(--ok)} .failed {--tone:var(--failed)} .running {--tone:var(--running)} .off {--tone:var(--off)}
+  .state {color:var(--tone);display:inline-flex;align-items:center;gap:5px}
+  .dot {display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tone)}
+  .dot.failed {border-radius:1px;transform:rotate(45deg);width:6px;height:6px}
+  .dot.running {background:none;border:1.5px solid var(--tone)}
+  .action {font-size:12px;font-weight:500;line-height:18px;padding:4px 9px;border:1px solid var(--edge);border-radius:6px;gap:5px}
+  .action:hover {background:var(--hover)}
+
+  body {user-select:none;-webkit-user-select:none}
+  .content {padding:16px 16px 24px;max-width:1080px;margin:auto}
+  @media(max-width:365px){.content {padding:12px 9px}}
+  .legend {gap:13px;flex-wrap:wrap;row-gap:4px}
+  .legend span {display:flex;gap:5px;align-items:center;font-size:12px;color:var(--dim)}
+  .legend b {font-weight:550;color:var(--ink)}
+  .legend .metric {margin-left:auto;gap:6px}
+  .axis {position:relative;height:150px;margin:20px 3px 0 32px}
+  .level {position:absolute;left:0;right:0;height:1px;background:var(--edge)}
+  .level span {position:absolute;right:calc(100% + 10px);top:0;transform:translateY(-50%);font:10.5px var(--mono);color:var(--dim)}
+  #plot {display:flex;position:absolute;inset:0;touch-action:none;cursor:crosshair}
+  .bar {position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:end;justify-content:center;cursor:crosshair;border-radius:4px 4px 0 0}
+  .bar:hover,.bar:focus-visible,.bar.paint {background:var(--hover)}
+  .bar i {width:72%;height:var(--h);background:var(--tone);opacity:.6;border-radius:3px 3px 0 0}
+  .bar.failed i,.bar:hover i,.bar:focus-visible i,.bar[aria-pressed=true] i,.bar.paint i {opacity:1}
+  .bar.running i {background:repeating-linear-gradient(130deg,var(--tone) 0 3px,transparent 3px 5px);border:1px solid var(--tone);opacity:.9}
+  .bar.off i {height:5px;border-radius:2px}
+  .bar[aria-pressed=true]::after,.bar.paint::after {content:"";position:absolute;height:3px;border-radius:1px;width:78%;bottom:-6px;background:var(--ink)}
+  .bar.base::after {background:var(--active)}
+  .ticks {display:flex;justify-content:space-between;margin:11px 2px 0 32px;font:10.5px var(--mono);color:var(--dim)}
+  #readout {margin:12px 0 17px;font-size:12px;color:var(--dim);min-height:20px}
+  #readout b {color:var(--ink);font-weight:550}
+  h2 {font-size:13px;font-weight:600}
+  .links {gap:10px}
+  .links button {font-size:12px;color:var(--dim);border-radius:5px;padding:3px 0}
+  .links button:hover {text-decoration:underline;color:var(--ink);background:none}
+  #cards {display:grid;gap:9px;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 0 2px}
+  .card {position:relative;border:1px solid var(--edge);border-radius:10px;padding:10px 12px;background:var(--panel);min-width:0;display:flex;flex-direction:column;gap:6px}
+  .card:first-child {border-color:color-mix(in srgb,var(--active) 58%,var(--edge));background:color-mix(in srgb,var(--active) 5%,var(--panel))}
+  .grip,.remove {display:grid;place-items:center;height:23px;width:23px;color:var(--dim);border-radius:5px}
+  .grip {margin-left:-5px;cursor:grab;touch-action:none}
+  .remove {margin-right:-5px}
+  .grip:hover,.remove:hover {color:var(--ink);background:var(--hover)}
+  .identity {gap:4px}
+  strong {font-size:13px;font-weight:600}
+  .card .state {font-size:11.5px;gap:4px}
+  .time {font-size:21px;letter-spacing:-.035em;font-weight:550}
+  .meta {font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+  .comparison {min-height:28px;gap:5px;flex-wrap:wrap;margin-top:auto}
+  .delta {font:12px var(--mono);color:var(--dim)}
+  .baseline {color:var(--active);font:12px var(--sans);font-weight:500}
+  .target {outline:2px dashed var(--active);outline-offset:1px}
+  .lifted {opacity:.35}
+  .ghost {position:fixed;pointer-events:none;z-index:3;box-shadow:0 5px 18px #0002;opacity:1;transform:rotate(-2deg);cursor:grabbing}
+  .empty {grid-column:1/-1;padding:22px 0;color:var(--dim);font-size:12px}
+  .sr {position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+  @media(min-width:530px) and (max-width:620px) {
+    .card {padding:9px 8px}
+    .identity {gap:2px}
+    .card .state {font-size:11px}
+    .comparison .action {padding:3px 6px}
+  }
+  @media(max-width:529px) {
+    #cards {grid-template-columns:1fr;gap:6px}
+    .card {display:grid;grid-template-columns:minmax(110px,1fr) auto minmax(76px,.7fr) 26px;gap:0 6px;padding:8px 9px;align-items:center}
+    .identity {display:contents}
+    .grip {position:absolute;left:7px;top:50%;transform:translateY(-50%);height:38px}
+    .identity strong {grid-column:1;grid-row:1;margin-left:18px}
+    .identity .state {grid-column:1;grid-row:2;margin-left:18px}
+    .remove {grid-column:4;grid-row:1/3;justify-self:end}
+    .time {font-size:15px;grid-column:2;grid-row:1/3}
+    .meta {display:none}
+    .action[title]::after {content:" · " attr(data-count)}
+    .comparison {grid-column:3;grid-row:1/3;justify-content:end;align-self:center;margin:0;flex-direction:column;gap:2px}
+    .comparison .action {margin:0;font-size:11px;padding:1px 7px}
+    .legend {gap:8px}
+    .legend .metric {display:none}
+    .axis {height:125px}
+    .bar i {border-radius:2px 2px 0 0}
+    #readout {margin:10px 0 13px}
+    .links {gap:8px}
+  }
+  @media(max-width:365px) {
+    .legend span {font-size:11px}
+    .legend {gap:6px}
+    .ticks span:nth-child(even) {display:none}
+    .card {grid-template-columns:minmax(85px,1fr) auto 72px 20px;gap:0 3px}
+    .time {font-size:13px}
+    .comparison .action {padding-inline:3px}
+    .links {gap:5px}
+    #readout {font-size:11.5px}
+  }
+</style>
+<div class="content">
+  <div class="line legend" id="legend"></div>
+  <div class="axis">
+    <div class="level" style="bottom:100%"><span>6m</span></div>
+    <div class="level" style="bottom:66.667%"><span>4m</span></div>
+    <div class="level" style="bottom:33.333%"><span>2m</span></div>
+    <div class="level" style="bottom:0"><span>0</span></div>
+    <div id="plot" role="group" aria-label="Build duration. Toggle builds or drag across a range."></div>
+  </div>
+  <div class="ticks"></div>
+  <div id="readout"></div>
+  <div class="line">
+    <h2 id="title">Compare</h2>
+    <div class="line end links">
+      <button id="failures">Select failures</button>
+      <button id="clear">Clear</button>
+    </div>
+  </div>
+  <div id="cards"></div>
+  <div id="announce" class="sr" role="status"></div>
+</div>
+<script>
+  const $ = s => document.querySelector(s)
+  const plot = $('#plot'), cards = $('#cards')
+  const labels = {ok:'Passed',failed:'Failed',running:'Running',off:'Aborted'}
+  const duration = s => s === null ? '—' : Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s'
+  let rows, byId, picked, brush, drag
+  const hint = 'Click bars to compare, or drag across a range.'
+  const summary = row => '#' + row.id + ' · ' + row.branch + ' · ' + labels[row.state] + ' · ' + duration(row.state==='off'?null:row.seconds)
+  const describe = text => { $('#readout').textContent = text }
+  const buttons = () => Array.from(plot.children)
+  const example = [1287,1285,1286]
+
+  function paint({model:builds,state:selection}) {
+    if (drag) endMove(false)
+    if (brush != null) cancelBrush()
+    rows = [...builds].sort((a,b) => a.id-b.id)
+    byId = new Map(rows.map(row => [row.id,row]))
+    picked = (selection ?? example).filter(id => byId.has(id))
+    const times = rows.filter(r => r.state==='ok' || r.state==='failed').map(r=>r.seconds).sort((a,b)=>a-b)
+    const median = (times[Math.floor((times.length-1)/2)] + times[Math.floor(times.length/2)]) / 2
+    $('#legend').innerHTML = Object.entries(labels).map(([key,name]) =>
+      '<span><i class="dot '+key+'"></i><b>'+rows.filter(r=>r.state===key).length+'</b>'+name.toLowerCase()+'</span>'
+    ).join('') + '<span class="metric">Median <b>'+duration(Math.round(median))+'</b></span>'
+    plot.replaceChildren(...rows.map(row => {
+      const b = document.createElement('button')
+      b.className='bar '+row.state
+      b.style.setProperty('--h', Math.min(100, row.seconds/360*100)+'%')
+      b.setAttribute('aria-label',summary(row))
+      b.innerHTML='<i></i>'
+      b.onfocus = b.onpointerenter = () => {if(brush==null) describe(summary(row))}
+      b.onblur = b.onpointerleave = () => {if(brush==null) describe(hint)}
+      b.onclick = e => {if(e.detail===0) toggle(row.id)}
+      return b
+    }))
+    $('.ticks').innerHTML = [0,7,14,21,29].map(i=>'<span>#'+rows[i].id+'</span>').join('')
+    describe(hint)
+    render()
+  }
+  function toggle(id) {
+    select(picked.includes(id) ? picked.filter(i=>i!==id) : [...picked,id])
+  }
+  function select(ids) {
+    picked=ids
+    render()
+    $('#announce').textContent=ids.length ? ids.length+' selected. Baseline #'+ids[0] : 'Selection cleared'
+    cfView.remember(ids)
+  }
+  function render() {
+    buttons().forEach((b,i) => {
+      b.setAttribute('aria-pressed',String(picked.includes(rows[i].id)))
+      b.classList.toggle('base',rows[i].id===picked[0])
+    })
+    $('#title').textContent='Compare' + (picked.length ? ' · '+picked.length : '')
+    $('#clear').disabled=!picked.length
+    cards.replaceChildren(...picked.map((id,i) => {
+      const r = byId.get(id), first = byId.get(picked[0])
+      const delta = r.seconds - first.seconds
+      const timed = x => x.state==='ok'||x.state==='failed'
+      const diff = !i ? 'Baseline' : !timed(r)||!timed(first) ? '—' :
+        (delta>0?'+':delta<0?'−':'') + Math.abs(delta)+'s'
+      const el = document.createElement('div')
+      el.className='card'
+      el.dataset.id=String(id)
+      el.innerHTML='<div class="line identity"><button class="grip" aria-label="Move build '+id+'" title="Drag or use arrow keys to move">'+
+        '<svg width="12" height="16" viewBox="0 0 12 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 4h0m4 0h0M4 8h0m4 0h0M4 12h0m4 0h0"/></svg></button>'+
+        '<strong>#'+id+'</strong><span class="state end '+r.state+'"><i class="dot '+r.state+'"></i>'+labels[r.state]+'</span>'+
+        '<button class="remove" aria-label="Remove build '+id+'"><svg width="12" height="12" stroke="currentColor" stroke-width="1.4"><path d="m2.5 2.5 7 7m0-7-7 7"/></svg></button></div>'+
+        '<div class="time">'+duration(r.state==='off'?null:r.seconds)+'</div><p class="meta"></p>'+
+        '<div class="line comparison"><span class="delta '+(i?'':'baseline')+'">'+diff+'</span>'+
+        (r.retry ? '<button class="action end" aria-label="Rerun build '+id+'">Rerun</button>' : '')+'</div>'
+      el.querySelector('.meta').textContent = r.branch+' · '+r.by
+      el.querySelector('.remove').onclick=() => {
+        toggle(id)
+        ;(cards.children[Math.min(i,picked.length-1)]?.querySelector('.remove') ?? $('#failures')).focus()
+      }
+      if (r.retry) {
+        const retry = el.querySelector('.action')
+        if (r.queued) {
+          el.querySelector('.meta').textContent += ' · Queued ×' + r.queued
+          retry.setAttribute('aria-label', 'Rerun build ' + id + ', queued ' + r.queued + ' times')
+          retry.dataset.count = r.queued
+          retry.title = 'Queued ×' + r.queued
+        }
+        retry.onclick = async () => {
+          retry.disabled = true
+          if (!await cfView.act(r.retry)) describe('Could not rerun #' + id + '. Try again.')
+          retry.disabled = false
+        }
+      }
+      const grip=el.querySelector('.grip')
+      grip.onkeydown = e => {
+        const d = {ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key]
+        if(!d) return
+        e.preventDefault()
+        move(i,i+d)
+      }
+      grip.onpointerdown = e => startMove(e,el,i)
+      return el
+    }))
+    if(!picked.length) cards.innerHTML='<p class="empty">Choose a build above to set the baseline.</p>'
+  }
+  $('#failures').onclick=()=>select(rows.filter(r=>r.state==='failed').map(r=>r.id).reverse())
+  $('#clear').onclick=()=>select([])
+
+  // Continuous gestures happen entirely in this document.
+  function at(x) {
+    const rect=plot.getBoundingClientRect()
+    return Math.max(0, Math.min(rows.length-1, Math.floor((x-rect.left)/rect.width*rows.length)))
+  }
+  plot.onpointerdown = e => {
+    if(e.button || !e.isPrimary) return
+    plot.setPointerCapture(e.pointerId)
+    brush=at(e.clientX)
+    describe(summary(rows[brush]))
+  }
+  plot.onpointermove = e => {
+    if(brush==null) return
+    const end=at(e.clientX), lo=Math.min(brush,end), hi=Math.max(brush,end)
+    buttons().forEach((b,i)=>b.classList.toggle('paint',i>=lo && i<=hi))
+    describe(end===brush ? summary(rows[end]) : '#'+rows[lo].id+' – #'+rows[hi].id+' · '+(hi-lo+1)+' builds')
+  }
+  function cancelBrush() {
+    brush=null
+    buttons().forEach(b=>b.classList.remove('paint'))
+    describe(hint)
+  }
+  plot.onpointercancel=cancelBrush
+  plot.onpointerup = e => {
+    if(brush==null) return
+    const start=brush,end=at(e.clientX)
+    cancelBrush()
+    if(start===end) toggle(rows[end].id)
+    else select(rows.slice(Math.min(start,end),Math.max(start,end)+1).map(r=>r.id))
+  }
+  function move(from,to) {
+    if(to<0 || to>=picked.length || from===to) return
+    const next=[...picked]
+    next.splice(to,0,...next.splice(from,1))
+    select(next)
+    cards.children[to].querySelector('.grip').focus({preventScroll:true})
+  }
+  function startMove(e,el,i) {
+    if(e.button || !e.isPrimary || drag) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const rect=el.getBoundingClientRect(), ghost=el.cloneNode(true)
+    ghost.classList.add('ghost')
+    ghost.inert=true
+    Object.assign(ghost.style,{width:rect.width+'px',height:rect.height+'px',left:rect.left+'px',top:rect.top+'px'})
+    document.body.append(ghost)
+    el.classList.add('lifted')
+    drag={ghost,el,i,to:i,x:e.clientX-rect.left,y:e.clientY-rect.top}
+  }
+  document.onpointermove=e=>{
+    if(!drag) return
+    Object.assign(drag.ghost.style,{left:(e.clientX-drag.x)+'px',top:(e.clientY-drag.y)+'px'})
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card')
+    drag.to=Array.from(cards.children).indexOf(target)
+    for(const c of cards.children) c.classList.toggle('target',c===target && c!==drag.el)
+  }
+  function endMove(commit) {
+    if(!drag) return
+    const {ghost,el,i,to}=drag
+    drag=null
+    ghost.remove()
+    el.classList.remove('lifted')
+    cards.querySelector('.target')?.classList.remove('target')
+    if(commit) move(i,to)
+  }
+  document.onpointerup=()=>endMove(true)
+  document.onpointercancel=()=>endMove(false)
+  document.onkeydown=e=>{
+    if(e.key==='Escape' && (brush!=null || drag)) {
+      e.preventDefault()
+      cancelBrush()
+      endMove(false)
+    }
+  }
+
+  cfView.subscribe(paint)
+</script>
+</html>

@@ -13,6 +13,10 @@ function subscribe(listener: () => void) {
   };
 }
 
+export function usePagePortAvailable() {
+  return useSyncExternalStore(subscribe, () => !!pagePort());
+}
+
 const preference = "code-foundry.dedicatedHtml";
 
 function preferred() {
@@ -25,7 +29,7 @@ function preferred() {
 
 /** Opt in on this Mac. A toggle reloads only this tab, never another open page. */
 export function useDedicatedView() {
-  const available = useSyncExternalStore(subscribe, () => !!pagePort());
+  const available = usePagePortAvailable();
   const [enabled, setEnabled] = useState(preferred);
   const [failed, setFailed] = useState(false);
   const select = (on: boolean, failure: boolean) => {
