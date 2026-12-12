@@ -1,6 +1,6 @@
 /**
  * The new-thread composer over the mock's world (src/test/projectsWorld.ts): the settings
- * the mock starts with (Sonnet 5.5 at medium, its model registry) and helpers for its
+ * the mock starts with (Opus 5.5 at medium, its model registry) and helpers for its
  * pickers. src/test/SelectedComposer.tsx renders the composer the selection shows.
  * Pair with src/test/daemonFakes.ts (thread.new and the other commands) and
  * src/test/composerFakes.ts (ListRefs, ListSkills, StageAttachment).
@@ -54,7 +54,7 @@ export function seedComposer(settings: Record<string, string> = {}): void {
   useComposeStore.setState({ drafts: {}, refs: {}, preview: null });
   useSettingsStore.setState({
     modelChoices: MODEL_CHOICES,
-    snapshot: { values: { "threads.default_model": "claude-sonnet-5-5[1m]", "threads.default_effort": "medium", ...settings }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] },
+    snapshot: { values: { "threads.default_model": "claude-opus-5-5[1m]", "threads.default_effort": "medium", ...settings }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] },
   });
 }
 

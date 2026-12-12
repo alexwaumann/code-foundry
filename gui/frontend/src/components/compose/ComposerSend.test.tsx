@@ -36,7 +36,7 @@ describe("a project's composer (compose.spec.ts)", () => {
     await settle();
     expect(screen.getByTestId("composer-project-name").textContent).toBe("code-foundry");
     expect(screen.getByTestId("composer-input").getAttribute("aria-placeholder")).toBe("Ask anything. @ files and threads, / skills and commands");
-    expect(screen.getByTestId("composer-controls").getAttribute("aria-label")).toBe(`Model: Sonnet 5.5, Reasoning: ${choiceLabel(EFFORT_CHOICES, "medium")}, Permission mode: ${choiceLabel(PERMISSION_CHOICES, "auto")}`);
+    expect(screen.getByTestId("composer-controls").getAttribute("aria-label")).toBe(`Model: Opus 5.5, Reasoning: ${choiceLabel(EFFORT_CHOICES, "medium")}, Permission mode: ${choiceLabel(PERMISSION_CHOICES, "auto")}`);
     expect(screen.getByTestId("composer-worktree").textContent).toBe("Fresh copy");
     expect(screen.getByTestId("composer-worktree").getAttribute("aria-label")).toBe("Work in: Fresh copy");
     expect(screen.getByTestId("composer-base").textContent).toBe("From default");
@@ -48,7 +48,7 @@ describe("a project's composer (compose.spec.ts)", () => {
       ...BACKGROUND,
       project: "repo-cf",
       "new-worktree": "true",
-      model: "claude-sonnet-5-5[1m]",
+      model: "claude-opus-5-5[1m]",
       effort: "medium",
       permission: "auto",
       prompt: "Add a dark mode toggle\nin settings",
@@ -114,7 +114,7 @@ describe("a failed start and the Work in picker (compose.spec.ts)", () => {
     });
     expect(screen.queryByTestId("composer-error")).toBeNull();
     await send();
-    expect(lastInvocation("thread.new")?.args).toEqual({ ...BACKGROUND, project: "repo-cf", worktree: CF, model: "claude-sonnet-5-5[1m]", effort: "medium", permission: "auto", prompt: "Please work" });
+    expect(lastInvocation("thread.new")?.args).toEqual({ ...BACKGROUND, project: "repo-cf", worktree: CF, model: "claude-opus-5-5[1m]", effort: "medium", permission: "auto", prompt: "Please work" });
     // The new thread replaces the composer.
     expect(screen.getByTestId("selected-thread").textContent).toBe("s-new-1");
   });

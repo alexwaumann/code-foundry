@@ -46,7 +46,7 @@ export const PERMISSION_CHOICES: readonly (Choice & { value: ComposePermission; 
   { value: "auto", label: "Auto", hint: "Claude decides what runs and what asks." },
 ];
 
-export const DEFAULT_MODEL = "claude-sonnet-5-5[1m]";
+export const DEFAULT_MODEL = "claude-opus-5-5[1m]";
 export const DEFAULT_EFFORT = "medium";
 export const DEFAULT_PERMISSION: ComposePermission = "auto";
 

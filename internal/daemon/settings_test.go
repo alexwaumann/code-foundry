@@ -73,20 +73,20 @@ func TestApplySettings(t *testing.T) {
 	applySettings(st, reg, level, false)
 
 	if _, err := st.Update(context.Background(), map[string]string{
-		settings.KeyDefaultModel: "claude-opus-5-5[1m]", settings.KeyDefaultEffort: "high", settings.KeyLogLevel: "warn",
+		settings.KeyDefaultModel: "claude-sonnet-5-5[1m]", settings.KeyDefaultEffort: "high", settings.KeyLogLevel: "warn",
 		settings.KeybindingKey("terminal.new"): "none", settings.KeybindingKey("thread.new"): "cmd+t",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	c, _ := reg.Get("thread.new")
-	if c.Args[0].Default != "claude-opus-5-5[1m]" || c.Args[1].Default != "high" || !slices.Equal(c.Keybindings, []string{"cmd+t"}) {
+	if c.Args[0].Default != "claude-sonnet-5-5[1m]" || c.Args[1].Default != "high" || !slices.Equal(c.Keybindings, []string{"cmd+t"}) {
 		t.Errorf("thread.new = defaults %q/%q keybindings %v", c.Args[0].Default, c.Args[1].Default, c.Keybindings)
 	}
 	// The pull request thread commands start threads too, with the same defaults.
 	for _, name := range []string{"pr.ask", "pr.explain", "pr.fix.findings", "pr.task"} {
 		c, _ := reg.Get(name)
-		if m, e := argDefault(c, "model"), argDefault(c, "effort"); m != "claude-opus-5-5[1m]" || e != "high" {
-			t.Errorf("%s defaults = %q/%q, want opus/high", name, m, e)
+		if m, e := argDefault(c, "model"), argDefault(c, "effort"); m != "claude-sonnet-5-5[1m]" || e != "high" {
+			t.Errorf("%s defaults = %q/%q, want sonnet/high", name, m, e)
 		}
 	}
 	if c, _ := reg.Get("terminal.new"); len(c.Keybindings) != 0 {
@@ -96,14 +96,14 @@ func TestApplySettings(t *testing.T) {
 		t.Errorf("log level = %v", level.Level())
 	}
 
-	// Reset: back to the settings defaults (Sonnet 5, medium).
+	// Reset: back to the settings defaults (Opus 5.5, medium).
 	if _, err := st.Update(context.Background(), map[string]string{settings.KeyDefaultModel: "", settings.KeyDefaultEffort: ""}); err != nil {
 		t.Fatal(err)
 	}
-	if c, _ := reg.Get("thread.new"); c.Args[0].Default != "claude-sonnet-5-5[1m]" || c.Args[1].Default != "medium" {
+	if c, _ := reg.Get("thread.new"); c.Args[0].Default != "claude-opus-5-5[1m]" || c.Args[1].Default != "medium" {
 		t.Errorf("defaults after reset = %q/%q", c.Args[0].Default, c.Args[1].Default)
 	}
-	if c, _ := reg.Get("pr.fix.findings"); argDefault(c, "model") != "claude-sonnet-5-5[1m]" || argDefault(c, "effort") != "medium" {
+	if c, _ := reg.Get("pr.fix.findings"); argDefault(c, "model") != "claude-opus-5-5[1m]" || argDefault(c, "effort") != "medium" {
 		t.Errorf("pr.fix.findings defaults after reset = %q/%q", argDefault(c, "model"), argDefault(c, "effort"))
 	}
 }

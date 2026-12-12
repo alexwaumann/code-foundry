@@ -115,7 +115,7 @@ test("new thread: a checkout's New thread here on its project page opens the com
   await page.keyboard.press("Enter");
   const last = await invoked("thread.new");
   // compose: the window shell's composer tab, which becomes the thread's tab.
-  expect(last.args).toEqual({ ...BACKGROUND, project: "repo-cf", worktree: FIX_RESIZE, model: "claude-sonnet-5-5[1m]", effort: "medium", permission: "auto", prompt: "Fix the resize race", compose: expect.any(String) as unknown as string });
+  expect(last.args).toEqual({ ...BACKGROUND, project: "repo-cf", worktree: FIX_RESIZE, model: "claude-opus-5-5[1m]", effort: "medium", permission: "auto", prompt: "Fix the resize race", compose: expect.any(String) as unknown as string });
   // The thread is the newest row, in that worktree, selected and shown.
   const created = page.locator('[data-row-kind="thread"][aria-selected="true"]');
   await expect(created).toBeVisible();

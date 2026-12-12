@@ -57,7 +57,7 @@ describe("modelName", () => {
   });
 
   it("the fallback is the default model alone", () => {
-    expect(FALLBACK_MODEL_CHOICES).toEqual([{ value: "claude-sonnet-5-5[1m]", label: "Sonnet 5.5" }]);
+    expect(FALLBACK_MODEL_CHOICES).toEqual([{ value: "claude-opus-5-5[1m]", label: "Opus 5.5" }]);
     expect(modelName(FALLBACK_MODEL_CHOICES, "claude-opus-4-8[1m]")).toBe("claude-opus-4-8[1m]");
   });
 });

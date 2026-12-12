@@ -11,7 +11,9 @@ import (
 // A model setting that names a retired model, or an effort setting a retired level, reads
 // as its replacement, with no issue, and the next save writes the replacement. A value
 // without a retired one is left as it is.
-// (models.utility also goes back to its default once: TestUtilityModelReset.)
+// (models.utility also goes back to its default once: TestUtilityModelReset. A
+// threads.default_model on a Sonnet that was the default moved to Opus 5.5 once:
+// TestDefaultModelMovesToOpus; here that step is already done.)
 func TestRetiredModelSettings(t *testing.T) {
 	tests := []struct {
 		name string
@@ -120,6 +122,9 @@ func TestRetiredModelSettings(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tt.file), 0o600); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.WriteFile(path+ClearedSuffix, []byte(defaultModelOpus+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
 			s := reopen(t, path)
 			defer func() { _ = s.Close() }()
 			snap := s.Snapshot()
@@ -162,19 +167,8 @@ func TestRetiredModelSettings(t *testing.T) {
 // app.
 func TestUtilityModelReset(t *testing.T) {
 	const def = "claude-sonnet-5-5[1m]"
-	type step struct {
-		open   bool
-		file   string            // write this file by hand first, then reload
-		update map[string]string // save from the app
-		want   string            // models.utility's value after the step
-		done   bool              // the reset is recorded in the marker file
-	}
-	tests := []struct {
-		name   string
-		marker string
-		file   string
-		steps  []step
-	}{
+	type step = resetStep
+	tests := []resetTest{
 		{name: "a listed model goes back to the default; a later pick stays", file: "[models]\nutility = \"claude-haiku-5-5[1m]\"\n", steps: []step{
 			{open: true, want: def},
 			{update: map[string]string{KeyUtilityModel: "claude-haiku-5-5[1m]"}, want: "claude-haiku-5-5[1m]", done: true},
@@ -208,6 +202,73 @@ func TestUtilityModelReset(t *testing.T) {
 			{open: true, want: "claude-sonnet-5-5[1m]", done: true},
 		}},
 	}
+	runResetTests(t, KeyUtilityModel, utilityModelReset, tests)
+}
+
+// Opus 5.5 took over from Sonnet 5.5 as threads.default_model's default: a file still on
+// an old default (Sonnet 5.5, or a retired Sonnet) follows the new one, any other model
+// stays (Haiku 4.5 too, which reads as Sonnet 5.5), and Sonnet 5.5 picked after that
+// stays.
+func TestDefaultModelMovesToOpus(t *testing.T) {
+	const def, sonnet, haiku = "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"
+	type step = resetStep
+	set := func(v string) string { return "[threads]\ndefault_model = \"" + v + "\"\n" }
+	tests := []resetTest{
+		{name: "the old default follows the new one; picking Sonnet again stays", file: set(sonnet), steps: []step{
+			{open: true, want: def},
+			{update: map[string]string{KeyDefaultModel: sonnet}, want: sonnet, done: true},
+			{open: true, want: sonnet, done: true},
+		}},
+		{name: "the old default is left out of the next save", file: set(sonnet), steps: []step{
+			{open: true, want: def},
+			{update: map[string]string{KeyFontSize: "14"}, want: def, done: true},
+			{open: true, want: def, done: true},
+		}},
+		{name: "a retired Sonnet follows too, at every start until a save", file: set("claude-sonnet-5[1m]"), steps: []step{
+			{open: true, want: def},
+			{open: true, want: def},
+		}},
+		{name: "another model is the user's choice", file: set(haiku), steps: []step{
+			{open: true, want: haiku, done: true},
+			{file: set(sonnet), want: sonnet, done: true},
+		}},
+		{name: "Haiku 4.5 was picked: it reads as Sonnet 5.5 and stays there", file: set("claude-4.5-haiku[1m]"), steps: []step{
+			{open: true, want: sonnet, done: true},
+			{update: map[string]string{KeyFontSize: "14"}, want: sonnet, done: true},
+			{open: true, want: sonnet, done: true},
+		}},
+		{name: "no value: the new default, and Sonnet set later stays", file: "[appearance]\nfont_size = 15\n", steps: []step{
+			{open: true, want: def, done: true},
+			{file: set(sonnet), want: sonnet, done: true},
+			{open: true, want: sonnet, done: true},
+		}},
+		{name: "already done: Sonnet stays", marker: defaultModelOpus + "\n", file: set(sonnet), steps: []step{
+			{open: true, want: sonnet, done: true},
+		}},
+	}
+	runResetTests(t, KeyDefaultModel, defaultModelOpus, tests)
+}
+
+// resetStep is one step of a once clear's test: open the store anew (a restart), set the
+// file by hand, or save from the app.
+type resetStep struct {
+	open   bool
+	file   string            // write this file by hand first, then reload
+	update map[string]string // save from the app
+	want   string            // the key's value after the step
+	done   bool              // the clear is recorded in the marker file
+}
+
+type resetTest struct {
+	name   string
+	marker string
+	file   string
+	steps  []resetStep
+}
+
+// runResetTests runs tests of the once clear id on key.
+func runResetTests(t *testing.T, key, id string, tests []resetTest) {
+	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), FileName)
@@ -239,14 +300,14 @@ func TestUtilityModelReset(t *testing.T) {
 					}
 				}
 				snap := s.Snapshot()
-				if got := snap.Values[KeyUtilityModel]; got != st.want {
-					t.Errorf("step %d: models.utility = %q, want %q", i, got, st.want)
+				if got := snap.Values[key]; got != st.want {
+					t.Errorf("step %d: %s = %q, want %q", i, key, got, st.want)
 				}
 				if len(snap.Issues) != 0 {
 					t.Errorf("step %d: issues %v", i, snap.Issues)
 				}
 				data, _ := os.ReadFile(marker)
-				if done := strings.Contains(string(data), utilityModelReset+"\n"); done != st.done {
+				if done := strings.Contains(string(data), id+"\n"); done != st.done {
 					t.Errorf("step %d: marker %q, want done %v", i, data, st.done)
 				}
 			}

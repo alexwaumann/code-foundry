@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"slices"
@@ -26,8 +27,9 @@ type onceClear struct {
 	id string
 	// key is the setting cleared.
 	key string
-	// stale reports whether the file's raw value is the one to clear.
-	stale func(raw string) bool
+	// stale reports whether the file's value is the one to clear: the value as written,
+	// a retired model included (decodeWritten), not its replacement.
+	stale func(written string) bool
 }
 
 // onceClears are the one-time clears, in the order they were added.
@@ -41,10 +43,25 @@ type onceClear struct {
 // (2026-12), every user's models.utility went back to it once, whatever it held (one
 // read from the moved key threads.naming_model too: decode renames it first), so everyone
 // runs the app's small jobs on the new default; a model picked after that stays.
+//
+// threads.default_model-opus-5-5: Opus 5.5 took over from Sonnet 5.5 as the default model
+// of new threads (2026-12). A file that held the old default (Sonnet 5.5, or a retired
+// Sonnet, each the default in its time) follows the new one; any other model is the
+// user's choice and stays, and so does Sonnet 5.5 picked after that. Haiku 4.5 stays too,
+// though it reads as Sonnet 5.5 now: it was picked, never a default.
 var onceClears = []onceClear{
 	{id: "terminal.new-none-2026-11", key: KeybindingKey("terminal.new"), stale: isKeybindingNone},
 	{id: utilityModelReset, key: KeyUtilityModel, stale: func(string) bool { return true }},
+	{id: defaultModelOpus, key: KeyDefaultModel, stale: func(written string) bool { return slices.Contains(defaultModelsBeforeOpus, written) }},
 }
+
+// defaultModelOpus is the id of the once clear that moved a threads.default_model still
+// on an old default to Opus 5.5.
+const defaultModelOpus = "threads.default_model-opus-5-5-2026-12"
+
+// defaultModelsBeforeOpus are the old defaults that clear moves: Sonnet 5.5 and the
+// retired Sonnets it replaced.
+var defaultModelsBeforeOpus = []string{"claude-sonnet-5-5[1m]", "claude-sonnet-5[1m]", "claude-sonnet-4-6[1m]"}
 
 // utilityModelReset is the id of the once clear that put models.utility back to its
 // default when Sonnet 5.5 became it.
@@ -77,16 +94,17 @@ func (s *Store) readCleared() {
 	}
 }
 
-// applyOnceClears drops the pending clears' stale values from raw. fromFile is set when
-// raw is what the settings file holds now (not the last-good copy): a pending clear whose
-// stale value it lacks is done. s.mu held (or Open).
-func (s *Store) applyOnceClears(raw map[string]string, fromFile bool) {
+// applyOnceClears drops the pending clears' stale values from raw. written is what the
+// file wrote where raw holds a retired model's replacement (decodeWritten). fromFile is
+// set when raw is what the settings file holds now (not the last-good copy): a pending
+// clear whose stale value it lacks is done. s.mu held (or Open).
+func (s *Store) applyOnceClears(raw, written map[string]string, fromFile bool) {
 	var done []string
 	for _, c := range onceClears {
 		if s.cleared[c.id] {
 			continue
 		}
-		if v, ok := raw[c.key]; ok && c.stale(v) {
+		if v, ok := raw[c.key]; ok && c.stale(cmp.Or(written[c.key], v)) {
 			delete(raw, c.key)
 			s.log.Info("settings: cleared a value left from before a change", "key", c.key, "value", v, "clear", c.id)
 			continue
