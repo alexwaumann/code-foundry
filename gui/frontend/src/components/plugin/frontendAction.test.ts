@@ -101,3 +101,37 @@ it.each(["pr.link.copy", "pr.github.open"])("completes %s only for a granted, li
   expect(command === "pr.link.copy" ? Clipboard.SetText : openExternal).toHaveBeenCalledExactlyOnceWith(url);
   expect(command === "pr.link.copy" ? openExternal : Clipboard.SetText).not.toHaveBeenCalled();
 });
+
+const target = { caller: "Preview", repo: "org/repo", number: 2 };
+const task = { ...req, command: "pr.thread.task" };
+
+it("rechecks a thread operation against its bound grant and returns no caller or thread data", async () => {
+  const signal = new AbortController().signal;
+  api.mockReset().mockResolvedValue({ ...done, data: { ...target, kind: "review-request" }, message: "private" });
+  const result = await runFrontendCall(task, signal, async (intent, original, recheck) => {
+    expect(original).toBe(signal);
+    expect(intent).toEqual({ operation: "task", kind: "review-request", caller: "Preview", pr: { slug: "org/repo", number: 2 } });
+    await recheck();
+    return "done";
+  });
+  expect(api.mock.calls).toEqual([[task, signal], [task, signal]]);
+  expect(result).toEqual({ ...done, message: "" });
+});
+
+it("rejects expired grants, changed targets, invalid task kinds and cancelled calls", async () => {
+  const signal = new AbortController().signal;
+  const authorized = { ...done, data: { ...target, kind: "checks" } };
+  api.mockReset().mockResolvedValueOnce(authorized).mockResolvedValueOnce({ ...authorized, data: { ...target, kind: "review" } })
+    .mockResolvedValueOnce(authorized).mockRejectedValueOnce(new Error("disabled"))
+    .mockResolvedValueOnce({ ...done, data: { ...target, kind: "other" } }).mockResolvedValue(authorized);
+  const prompt = vi.fn<import("./frontendAction").ThreadPrompt>(async (_, __, recheck) => {
+    await recheck();
+    return "done";
+  });
+  await expect(runFrontendCall(task, signal, prompt)).rejects.toThrow("changed");
+  await expect(runFrontendCall(task, signal, prompt)).rejects.toThrow("disabled");
+  await expect(runFrontendCall(task, signal, prompt)).rejects.toThrow("Invalid");
+  await expect(runFrontendCall(task, AbortSignal.abort(), prompt)).rejects.toThrow();
+  await expect(runFrontendCall({ ...task, readOnly: true }, signal, prompt)).rejects.toThrow("Invalid");
+  expect(prompt).toHaveBeenCalledTimes(2);
+});

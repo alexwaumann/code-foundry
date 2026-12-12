@@ -94,3 +94,21 @@ it("guards stale dialogs and rechecks permission, action, method and remote bran
     expect(mergeGuard(start, changed, "merge", "squash", true, true, "me")).toBeTruthy();
   }
 });
+
+it("offers a single personal review and restricts tasks that push to the author and writers", () => {
+  const reviewers = [{ login: "me", requested: true, stale: true }] as PullRequestReviewer[];
+  const checks = [{ name: "Unit", conclusion: "CHECK_CONCLUSION_FAILURE" }] as CheckRun[];
+  const d = detail({ mergeStateStatus: "MERGE_STATE_STATUS_BEHIND", reviewDecision: "REVIEW_DECISION_CHANGES_REQUESTED" },
+    { viewerCanUpdate: false, checks, reviewers, reviewThreads: [{ isResolved: false }] as PullRequestDetail["reviewThreads"] });
+  const tasks = (login: string) => readiness(d, login).rows.flatMap(r => r.task ?? []);
+  expect(tasks("me")).toEqual(["review-request"]);
+  expect(tasks("other")).toEqual([]);
+  expect(tasks("Aria")).toEqual(["behind", "checks", "review", "conversations"]);
+  reviewers[0]!.isTeam = true;
+  expect(tasks("me")).toEqual([]);
+  d.viewerCanUpdate = true;
+  d.pullRequest!.mergeStateStatus = "MERGE_STATE_STATUS_DIRTY";
+  expect(tasks("me")).toEqual(["conflicts", "checks", "review", "conversations"]);
+  d.pullRequest!.state = "PULL_REQUEST_STATE_CLOSED";
+  expect(tasks("me")).toEqual([]);
+});

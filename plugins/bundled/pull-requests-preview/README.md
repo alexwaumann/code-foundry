@@ -35,7 +35,13 @@ a revert PR. Pick a merge method and optionally delete the remote branch.
 Code Foundry confirms the target and action. Pick **Open #…** to see
 the new revert PR.
 
-Diff opens the host's diff tab. Use the original PR page for thread workflows. Markdown renders images as alternative
+Version 0.4 adds **Threads**. Ask a question, get an explanation,
+fix findings or link an open thread in this space. The status rows can
+also offer an agent task for a specific issue or a read-only review.
+Code Foundry collects questions and destinations and checks the request
+when you confirm. Review the new permissions on upgrade.
+
+Diff opens the host's diff tab. Markdown renders images as alternative
 text and links as text. Use **Open on GitHub** for those destinations.
 
 ## Make it yours

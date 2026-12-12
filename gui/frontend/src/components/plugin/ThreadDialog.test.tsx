@@ -1,0 +1,143 @@
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { CONFIRM_ARM_MS } from "@/components/confirm/useArmed";
+import { useThreadPrompt, type ThreadRequest } from "./useThreadPrompt";
+import type { ThreadOutcome } from "./frontendAction";
+
+const services = vi.hoisted(() => ({
+  start: vi.fn(), link: vi.fn(), task: vi.fn(), open: vi.fn(), ids: ["old", "new"],
+  review: { state: "current", thread: { id: "old", name: "Current review" },
+    default: { kind: "open", threadId: "old", name: "Current review" },
+    targets: [{ kind: "open", threadId: "old", name: "Current review" }, { kind: "new", threadId: null, clones: "" }] },
+}));
+vi.mock("@/stores/prThreads", () => ({ startPrThread: services.start }));
+vi.mock("@/stores/prPanel", () => ({ linkPullRequestToThread: services.link }));
+vi.mock("@/stores/prTasks", () => ({ runPrTask: services.task }));
+vi.mock("@/stores/openThread", () => ({ openThread: services.open }));
+vi.mock("@/stores/gh", () => ({ pullRequestDetailResource: {}, pullRequestKey: () => "org/repo#2", useViewerLogin: () => "aria" }));
+vi.mock("@/stores/resource", () => ({ useResource: () => ({ data: { pullRequest: { headSha: "abc", state: "open", author: "kai" } } }) }));
+vi.mock("@/components/pr/useTaskRouting", () => ({ useTaskRouting: () => ({ review: services.review }) }));
+vi.mock("@/components/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review-request" }] }) }));
+vi.mock("@/components/pr/useSpaceThreads", () => ({
+  useSpaceThreads: () => services.ids, links: (_: unknown, id: string) => id === "old",
+}));
+vi.mock("@/stores/threads", () => ({
+  useThreadsStore: (select: (s: unknown) => unknown) => select({ byId: { old: { name: "Linked" }, new: { name: "Another" } } }),
+}));
+const { default: ThreadDialog } = await import("./ThreadDialog");
+
+const pr = { slug: "org/repo", number: 2 };
+const ask = { caller: "Preview", pr, operation: "ask" } as const;
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function mount(intent: ThreadRequest["intent"], recheck = vi.fn(async () => {})) {
+  const { result } = renderHook(useThreadPrompt);
+  const controller = new AbortController();
+  let answer!: Promise<ThreadOutcome>;
+  act(() => { answer = result.current.prompt(intent, controller.signal, recheck); });
+  const request = result.current.request;
+  if (!request) throw new Error("Missing thread request");
+  const ui = render(<ThreadDialog {...request} />);
+  const arm = () => { act(() => { vi.advanceTimersByTime(CONFIRM_ARM_MS + 10); }); };
+  function submit(label: string) {
+    fireEvent.click(screen.getByRole("button", { name: label }));
+  }
+  return { answer, request, recheck, result, controller, arm, submit, ui };
+}
+
+it("only sends the user's own question once, after the guard and live grant check", async () => {
+  services.start.mockResolvedValue("private thread");
+  const { arm, submit, answer, recheck } = mount(ask);
+  expect(document.activeElement?.tagName).toBe("TEXTAREA");
+  submit("Ask in new thread");
+  arm();
+  submit("Ask in new thread");
+  expect(recheck).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "  Is this tested? " } });
+  await act(async () => {
+    submit("Ask in new thread");
+    submit("Ask in new thread");
+    expect(await answer).toBe("done");
+  });
+  expect(recheck).toHaveBeenCalledOnce();
+  expect(services.start).toHaveBeenCalledExactlyOnceWith("ask", pr, "Is this tested?");
+});
+
+it("requires a destination and invalidates a link when the tab closes during approval", async () => {
+  const { request, arm, submit, answer, ui } = mount({ ...ask, operation: "link" });
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: /Linked/ }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("radio", { name: "Another" }));
+  arm();
+  submit("Link thread");
+  services.ids = ["old"];
+  ui.rerender(<ThreadDialog {...request} />);
+  await act(async () => { expect(await answer).toBe("failed"); });
+  services.ids = ["old", "new"];
+  expect(services.link).not.toHaveBeenCalled();
+});
+
+it("links only the chosen tab and keeps agent commands out of a manual link", async () => {
+  services.link.mockResolvedValue(true);
+  const { arm, answer, submit } = mount({ ...ask, operation: "link" });
+  fireEvent.click(screen.getByRole("radio", { name: "Another" }));
+  arm();
+  await act(async () => {
+    submit("Link thread");
+    expect(await answer).toBe("done");
+  });
+  expect(services.link).toHaveBeenCalledExactlyOnceWith("new", pr);
+  expect(services.task).not.toHaveBeenCalled();
+  expect(services.start).not.toHaveBeenCalled();
+});
+
+it("opens a review on the current head without sending a second task", async () => {
+  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "review-request" });
+  arm();
+  await act(async () => {
+    submit("Open thread");
+    expect(await answer).toBe("done");
+  });
+  expect(services.open).toHaveBeenCalledExactlyOnceWith("old");
+  expect(services.task).not.toHaveBeenCalled();
+});
+
+it("sends a new review only after explicitly choosing it", async () => {
+  services.task.mockResolvedValue("new-id");
+  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "review-request" });
+  fireEvent.click(screen.getByRole("radio", { name: "New thread" }));
+  arm();
+  await act(async () => {
+    submit("Start thread");
+    expect(await answer).toBe("done");
+  });
+  expect(services.task).toHaveBeenCalledExactlyOnceWith(pr, "review-request", services.review.targets[1]);
+  expect(services.open).not.toHaveBeenCalled();
+});
+
+it("does not dispatch a second chooser, a cancelled action or a detached approval", async () => {
+  const { result, request, controller, answer, recheck } = mount(ask);
+  expect(await result.current.prompt(ask, controller.signal, recheck)).toBe("cancelled");
+  const run = vi.fn(() => Promise.resolve(true));
+  act(() => {
+    request.accept(run);
+    controller.abort();
+  });
+  expect(await answer).toBe("cancelled");
+  expect(result.current.request).toBeNull();
+  expect(run).not.toHaveBeenCalled();
+});
+
+it("expires a chooser without sending or leaving the slot occupied", async () => {
+  const { result, answer, recheck } = mount(ask);
+  act(() => { vi.advanceTimersByTime(90_000); });
+  expect(await answer).toBe("timeout");
+  expect(result.current.request).toBeNull();
+  expect(recheck).not.toHaveBeenCalled();
+});

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, GitCommitHorizontal, MessageSquare, PanelsTopLeft, RefreshCw, UserPlus } from "@cf/icons";
+import { ArrowLeft, ChevronDown, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, GitCommitHorizontal, MessageSquare, PanelsTopLeft, RefreshCw, UserPlus } from "@cf/icons";
 import { Markdown, VirtualList, useDraft, useResource, useView, view, type PullRequestComment, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
 import { Changes, Empty, PullIcon, Rollup, Time, useActions, useClock } from "./common.js";
 import { activity } from "./model.js";
@@ -136,11 +136,18 @@ function Description({ detail, prTarget, actions, allowWrites, manage }: {
   </div>;
 }
 
+const threadActions = [
+  ["pr.thread.ask", "Ask a question"], ["pr.thread.explain", "Explain this PR"],
+  ["pr.thread.fix", "Fix findings"], ["pr.thread.link", "Link to thread"],
+] as const;
+
 export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; hosted: boolean }) {
   const { data, error, loading } = useResource("pr.detail", prTarget);
   const snapshot = useView();
   const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null);
   const login = viewer.data?.authenticated && !viewer.error && !viewer.data.lastError ? viewer.data.viewer?.login ?? "" : "";
+  const [threads, showThreads] = useState(false);
+  const available = threadActions.filter(([name]) => snapshot?.commands.includes(name));
   const [editor, setEditor] = useState<Editor>();
   const [draft] = useDraft<ReviewDraft | null>("review", null);
   const [comment] = useDraft<ReviewDraft | null>("comment", null);
@@ -174,6 +181,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       <div className="tools push">
         {!hosted && <button className="control" disabled={!!busy} onClick={() => void run("show", () => view.invoke("pr.show", prTarget))}>
           <PanelsTopLeft />Open in app</button>}
+        {!!available.length && <button className="control" aria-expanded={threads}
+          onClick={() => showThreads(!threads)}>Threads <ChevronDown /></button>}
         <button className="icon" title="Copy link" aria-label="Copy link" disabled={!!busy}
           onClick={() => void run("copy", () => view.invoke("pr.link.copy", prTarget), "Link copied")}><Copy /></button>
         <button className="icon" title="Open on GitHub" aria-label="Open on GitHub" disabled={!!busy}
@@ -183,6 +192,12 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
           <RefreshCw className={busy === "refresh" || d?.refreshing ? "spin" : ""} /></button>
       </div>
     </header>
+    {threads && !!available.length && <div className="tools thread-actions" role="group" aria-label="Thread actions">
+      {available.map(([name, label]) => <button className="control" key={name} disabled={!!busy || (name === "pr.thread.fix" && !fresh)}
+        onClick={() => void run(name, () => view.invoke(name, prTarget), name === "pr.thread.link" ? "Thread linked" : "")}>
+        {label}…
+      </button>)}
+    </div>}
     {stale && <p className="alert warning" role="alert">{pr && "Last known version. "}{error || d?.lastError || "Refresh failed."}</p>}
     {props && editor ? editor === "reviewers" ? <ReviewerPicker key={login} {...props} /> :
       <Feedback {...props} mode={editor} /> : message}

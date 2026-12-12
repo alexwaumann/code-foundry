@@ -4,7 +4,7 @@ import { ChevronDown, CircleAlert, CircleCheck, CircleDashed, CircleX, GitMerge,
 import { useDraft, usePreference, useView, view } from "@cf/view";
 import { Time } from "./common.js";
 import { Modal } from "./compose.js";
-import { allowedMethods, keepBranchReason, mergeGuard, methodHint, methods, preferredMethod, readiness } from "./readiness.js";
+import { allowedMethods, keepBranchReason, mergeGuard, methodHint, methods, preferredMethod, readiness, taskLabels } from "./readiness.js";
 const labels = {
     merge: "Merge…", auto: "Enable auto-merge…", cancel: "Cancel auto-merge", ready: "Ready for review",
     draft: "Convert to draft", close: "Close pull request", reopen: "Reopen pull request", revert: "Revert…",
@@ -98,7 +98,8 @@ export function Lifecycle(props) {
     return _jsxs("section", { className: "readiness", "aria-label": "Merge status", children: [_jsxs("div", { className: "headline", children: [more ? _jsxs("button", { className: "disclosure", "aria-expanded": show, title: "Merge requirements and actions", onClick: () => setExpanded(!show), children: [title, _jsx(ChevronDown, { className: "muted" })] }) : _jsx("div", { className: "disclosure", children: title }), merged && detail.mergeCommitSha && _jsx("code", { title: detail.mergeCommitSha, children: detail.mergeCommitSha.slice(0, 7) }), _jsx(Time, { value: merged ? pr.mergedAt : detail.closedAt, now: now }), status.main && _jsx("div", { className: "push", children: control(status.main) })] }), more && show && _jsxs("div", { className: "requirements", children: [status.rows.map(row => {
                         const Mark = row.tone === "success" ? CircleCheck : row.tone === "error" ? CircleX :
                             row.tone === "warning" ? CircleAlert : CircleDashed;
-                        return _jsxs("div", { className: "requirement", children: [_jsx(Mark, { className: row.tone }), _jsxs("span", { children: [row.text, row.detail && _jsxs("span", { className: "muted", children: [" \u00B7 ", row.detail] })] })] }, row.text);
+                        const kind = row.task;
+                        return _jsxs("div", { className: "requirement", children: [_jsx(Mark, { className: row.tone }), _jsxs("span", { children: [row.text, row.detail && _jsxs("span", { className: "muted", children: [" \u00B7 ", row.detail] })] }), kind && grants?.includes("pr.thread.task") && _jsxs("button", { className: "text-link push", disabled: busy || !writable, onClick: () => void actions.run(kind, () => view.invoke("pr.thread.task", { ...target, kind })), children: [taskLabels[kind], " in thread\u2026"] })] }, row.text);
                     }), !!status.secondary.length && _jsx("div", { className: "tools", children: status.secondary.map(control) })] }), outcome && !(outcome.pending && merged) && _jsxs("div", { className: "headline outcome", role: "status", children: [pending || outcome.warning ? _jsx(CircleAlert, { className: "warning" }) : _jsx(CircleCheck, { className: "success" }), _jsx("span", { children: outcome.text }), revert && _jsxs("button", { className: "text-link", disabled: busy, onClick: () => void actions.run("open", () => hosted
                             ? view.invoke("pr.show", { repo: target.repo, number: revert })
                             : view.invoke("surface.open", { surface: "detail", repo: target.repo, number: revert })), children: ["Open #", revert] }), _jsx("button", { className: "icon push", "aria-label": "Dismiss outcome", onClick: () => setOutcome(null), children: _jsx(X, {}) })] }), operation && _jsx(MergeOptions, { ...props, writable: writable && !!grants?.includes(commands[operation]), operation: operation, close: () => setOperation(undefined), done: outcome => record(operation, outcome) })] });

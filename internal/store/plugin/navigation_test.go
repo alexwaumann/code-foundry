@@ -166,7 +166,40 @@ func TestNavigationRequiresGrant(t *testing.T) {
 	board, _, _, call := e.frontendCalls("thread.list")
 	call(board, false, "surface.open", `{"surface":"detail"}`, plugin.ErrFailedPrecondition)
 	call(board, false, "pr.github.open", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
+	call(board, false, "pr.thread.link", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
 	call(board, false, "pr.link.copy", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
 	call(board, false, "pr.show", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
 	call(board, false, "pr.diff.show", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
+}
+
+func TestPluginNavigationThreadActions(t *testing.T) {
+	e := newEnv(t, nil)
+	board, _, _, invoke := e.frontendCalls("pr.thread.ask", "pr.thread.explain", "pr.thread.fix", "pr.thread.link", "pr.thread.task")
+	call := func(name, args string, interactive bool, want error) string {
+		t.Helper()
+		req := board
+		req.Interactive = interactive
+		return string(invoke(req, false, name, args, want).JSON)
+	}
+	invoke(board, true, "pr.thread.ask", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
+	invoke(board, false, "pr.ask", `{}`, plugin.ErrFailedPrecondition)
+	for _, op := range []string{"pr.thread.link", "pr.thread.ask", "pr.thread.explain", "pr.thread.fix"} {
+		target := `{"repo":"Owner/Repo","number":42}`
+		if got := call(op, target, true, nil); got != `{"repo":"owner/repo","number":42,"caller":"demo"}` {
+			t.Fatalf("%s: %s", op, got)
+		}
+		call(op, target, false, plugin.ErrInvalidArgument)
+		call(op, `{}`, true, plugin.ErrInvalidArgument)
+	}
+	for _, field := range []string{"thread", "question", "kind", "caller"} {
+		call("pr.thread.ask", `{"repo":"owner/repo","number":42,"`+field+`":"other"}`, true, plugin.ErrInvalidArgument)
+	}
+	for _, kind := range []string{"checks", "review", "conversations", "conflicts", "behind", "review-request"} {
+		if got := call("pr.thread.task", `{"repo":"Owner/Repo","number":42,"kind":"`+kind+`"}`, true, nil); got != `{"repo":"owner/repo","number":42,"caller":"demo","kind":"`+kind+`"}` {
+			t.Fatalf("task %s: %s", kind, got)
+		}
+	}
+	call("pr.thread.task", `{"repo":"owner/repo","number":42}`, true, plugin.ErrInvalidArgument)
+	call("pr.thread.task", `{"repo":"owner/repo","number":42,"kind":"send"}`, true, plugin.ErrInvalidArgument)
+	call("pr.thread.task", `{"repo":"owner/repo","number":42,"kind":"checks","thread":"s-1"}`, true, plugin.ErrInvalidArgument)
 }

@@ -1,5 +1,5 @@
 import { Check, Ellipsis, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { PullRequestDetailView } from "@/api/gh";
 import {
   DropdownMenu,
@@ -23,10 +23,8 @@ import { openUrl, pullRequestKey, useFreshness, useViewerLogin } from "@/stores/
 import { copyPullRequestLink, linkPullRequestToThread, refreshPullRequest, setPullRequestDraft, usePrPanelStore, usePullRequestChange } from "@/stores/prPanel";
 import { canClosePullRequest, canReopenPullRequest, closePullRequest, copyPullRequestBranch, reopenPullRequest, usePullRequestClosing } from "@/stores/prClose";
 import { startingKey, startPrThread, usePrThreadsStore, type PrThreadKind } from "@/stores/prThreads";
-import { useLayoutStore } from "@/stores/layout";
+import { links, useLinks, useSpaceThreads } from "./useSpaceThreads";
 import { useThreadsStore } from "@/stores/threads";
-import { spaceTabs } from "@/shell/linked";
-import { samePullRequest } from "./model";
 import { toneText } from "./tones";
 import { sameLogin } from "./review";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
@@ -67,25 +65,6 @@ function RefreshHint({ fetchedAtMs, lastError, busy }: { fetchedAtMs: number | n
 /** Whether kind's command is running for ref (its menu item shows a spinner). */
 function useStarting(prRef: PrRef, kind: PrThreadKind): boolean {
   return usePrThreadsStore((s) => s.starting[startingKey(prRef, kind)] ?? false);
-}
-
-/**
- * The threads with a tab in the current space (the shell's layout, not the sidebar), in the
- * panes' order, each once: the rows of Link to thread. One string in the selector, so the
- * menu re-renders only when that list changes.
- */
-function useSpaceThreads(): readonly string[] {
-  const joined = useLayoutStore((s) => [...new Set(spaceTabs(s, s.currentSpaceId).flatMap((t) => (t.kind === "thread" && t.thread ? [t.thread] : [])))].join("\n"));
-  return useMemo(() => (joined ? joined.split("\n") : []), [joined]);
-}
-
-/** Whether a thread's linked pull requests include ref (any case of the slug). */
-function links(byId: ReturnType<typeof useThreadsStore.getState>["byId"], threadId: string, ref: PrRef): boolean {
-  return (byId[threadId]?.linkedPullRequests ?? []).some((l) => samePullRequest(l, ref));
-}
-
-function useLinks(threadId: string, ref: PrRef): boolean {
-  return useThreadsStore((s) => links(s.byId, threadId, ref));
 }
 
 /** Calls `then` once the thread lists ref (now, or when the daemon publishes it). Returns the cancel. */

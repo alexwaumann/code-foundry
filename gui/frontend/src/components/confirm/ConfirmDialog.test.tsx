@@ -17,7 +17,8 @@ vi.mock("@/api/command", async (orig) => ({
 }));
 vi.mock("@/lib/notify", () => ({ notify: vi.fn(), notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 
-const { CONFIRM_ARM_MS, ConfirmDialog } = await import("./ConfirmDialog");
+const { CONFIRM_ARM_MS } = await import("./useArmed");
+const { ConfirmDialog } = await import("./ConfirmDialog");
 const { runCommand, runCommandForResult } = await import("@/stores/commands");
 const { answerConfirm, requestChoice, requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 

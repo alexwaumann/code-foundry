@@ -1,5 +1,6 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { runFrontendCall } from "./frontendAction";
+import { useThreadPrompt } from "./useThreadPrompt";
 import { getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
@@ -37,6 +38,8 @@ function documentSource(html: string, entry?: string) {
 ${base ? `<base href="${base}">` : ""}<script type="importmap">${imports}</script><script>${client}</script>${html}`;
 }
 
+const ThreadDialog = lazy(() => import("./ThreadDialog"));
+
 const probeInterval = 3000;
 
 function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageBodyProps & { inHostTab: boolean; fail: (reason?: "stalled") => void }) {
@@ -45,6 +48,7 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
   const capture = useContext(PageCaptureContext);
   const active = useActiveTheme();
   const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
+  const { prompt, request: dialog } = useThreadPrompt();
   const handle = useRef<PageHandle | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
   const id = page.preferencesId;
@@ -250,7 +254,7 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
       else calls.current.set(seq, { controller, readOnly });
       const promise = backend
         ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson }, controller.signal)
-        : runFrontendCall({ ...request, command, readOnly }, controller.signal);
+        : runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt);
       void promise
         .then(result => { if (!controller.signal.aborted) respond(result); }, (err: unknown) => {
           if (!controller.signal.aborted) respond({ ok: false, reason: "failed", error: errorMessage(err) });
@@ -336,6 +340,7 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
         onLoad={() => {}}
         onFailed={fail}
       />
+      {dialog && <Suspense fallback={null}><ThreadDialog {...dialog} /></Suspense>}
       {(!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
     </div>
   );
