@@ -9,7 +9,7 @@ import type { PageCheckReport } from "@/lib/pageCheck";
 
 /** A report the host takes: the page's ShotReport (src/shot/controller.ts). */
 export type HostShotReport =
-  | { id: string; ok: true; contentHeight: number; documentId?: string }
+  | { id: string; ok: true; contentHeight: number; documentId?: string; version: number; scheme: string; overflowX: number }
   | { id: string; ok: false; failure: string; reason: string };
 
 /** Whether the page runs in the Wails host (lib/title.ts reads it the same way). */
@@ -33,7 +33,10 @@ export function shotPageReady(): void {
 /** Hands the host a request's report: it snapshots a rendered surface, or answers with the reason. */
 export function reportShotToHost(r: HostShotReport): void {
   if (!inShotHost()) return;
-  const call = r.ok ? Rendered(r.id, { contentHeight: r.contentHeight, ...(r.documentId ? { documentId: r.documentId } : {}) }) : Failed(r.id, r.failure, r.reason);
+  const call = r.ok ? Rendered(r.id, {
+    contentHeight: r.contentHeight, version: r.version, scheme: r.scheme, overflowX: r.overflowX,
+    ...(r.documentId ? { documentId: r.documentId } : {}),
+  }) : Failed(r.id, r.failure, r.reason);
   call.catch(warn("shot report"));
 }
 

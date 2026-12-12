@@ -2946,7 +2946,7 @@
     {
       "name": "plugin.new",
       "title": "New Plugin",
-      "description": "Start a plugin repository: <dir>/code-foundry-plugin-<name> from the minimal example with its name filled in, then go mod init, go get the SDK at this daemon's pin and go mod tidy (up to 5 minutes). If go fails, the files stay and it prints the commands to finish by hand (exit 1). With --frontend it writes the Pulse web assets and skips Go. It runs neither git init nor plugin dev.",
+      "description": "Start a plugin repository: <dir>/code-foundry-plugin-<name> from the minimal example with its name filled in, then go mod init, go get the SDK at this daemon's pin and go mod tidy (up to 5 minutes). If go fails, the files stay and it prints the commands to finish by hand (exit 1). The frontend templates skip Go. --frontend selects Pulse by default. It runs neither git init nor plugin dev.",
       "category": "Plugin",
       "args": [
         {
@@ -2962,6 +2962,16 @@
           "required": true,
           "description": "The folder to make the repository in, inside your home directory",
           "positional": true
+        },
+        {
+          "name": "template",
+          "type": "ARG_TYPE_ENUM",
+          "description": "minimal (default Go plugin), checklist (standalone HTML with no permissions), or pulse (React board and linked thread)",
+          "enumValues": [
+            "minimal",
+            "checklist",
+            "pulse"
+          ]
         },
         {
           "name": "frontend",
@@ -3117,6 +3127,11 @@
           "name": "watch",
           "type": "ARG_TYPE_BOOL",
           "description": "CLI: keep printing updates until interrupted"
+        },
+        {
+          "name": "design",
+          "type": "ARG_TYPE_PATH",
+          "description": "CLI: write four PNGs and report.json to a new directory. Checks light and dark at 320 and 840 CSS pixels wide with the app open"
         },
         {
           "name": "shot",

@@ -19,6 +19,7 @@ import { inShotHost, reportPageCheckToHost, reportShotToHost, shotPageReady } fr
 import { getPublishedTheme, type PublishedTheme } from "@/api/ui";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { PageCheckReport } from "@/lib/pageCheck";
+import { DEFAULT_DARK, DEFAULT_LIGHT, themeById } from "@/themes";
 import { publishedTheme } from "@/lib/theme";
 import { startEventSync } from "@/stores/events";
 import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
@@ -77,7 +78,18 @@ function mark(r: ShotReport): void {
 // Marked first: the host snapshots on its report, and the marks are not drawn.
 const report = (r: ShotReport) => {
   mark(r);
-  reportShotToHost(r);
+  if (!r.ok) {
+    reportShotToHost(r);
+    return;
+  }
+  const surface = document.querySelector<HTMLElement>('[data-testid="shot-stage"] [data-testid="plugin-surface"]');
+  const scroll = surface?.querySelector<HTMLElement>("[data-scroll-root]");
+  const overflow = (el: HTMLElement | null | undefined) => el ? el.scrollWidth - el.clientWidth : 0;
+  reportShotToHost({
+    ...r,
+    scheme: document.documentElement.style.colorScheme,
+    overflowX: Math.max(r.overflowX ?? 0, overflow(surface), overflow(scroll)),
+  });
 };
 
 const controller = new ShotController({
@@ -95,9 +107,14 @@ const controller = new ShotController({
       if (s.watches[watchKey] !== prev.watches[watchKey]) cb(s.watches[watchKey]);
     });
   },
-  prepare: async () => {
+  prepare: async (scheme) => {
     const { stage } = useShotStage.getState();
-    const theme = await getPublishedTheme().catch(publishedTheme);
+    // The catalog is read-only. Changing the global theme store would also
+    // write the user's last-used theme to local storage.
+    const preset = scheme && themeById.get(scheme === "light" ? DEFAULT_LIGHT : DEFAULT_DARK);
+    const theme = preset
+      ? { id: preset.id, scheme: preset.scheme, vars: preset.slots }
+      : await getPublishedTheme().catch(publishedTheme);
     if (!stage || useShotStage.getState().stage !== stage) return;
     setTheme(theme);
     if (inShotHost()) {

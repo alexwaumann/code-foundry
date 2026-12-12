@@ -95,17 +95,18 @@ describe("ShotController", () => {
   it("requires the current document paint and includes inner scrolling in the height", async () => {
     let paint: PagePaint | null = null;
     const w = world(() => paint);
-    w.c.start(req());
+    w.c.start(req({ scheme: "light" }));
+    expect(w.deps.prepare).toHaveBeenCalledWith("light");
     w.send({ phase: "live", version: 2, view: custom });
     await w.settle();
     await vi.advanceTimersByTimeAsync(30);
     w.send({ phase: "live", version: 3, view: custom });
-    paint = { version: 2, documentId: "old", overflow: 0 };
+    paint = { version: 2, documentId: "old", overflow: 0, overflowX: 44 };
     await vi.advanceTimersByTimeAsync(30);
     expect(w.reports).toEqual([]);
-    paint = { version: 3, documentId: "current", overflow: 142 };
+    paint = { version: 3, documentId: "current", overflow: 142, overflowX: 8 };
     await vi.advanceTimersByTimeAsync(30);
-    expect(w.reports).toEqual([{ id: "r1", ok: true, contentHeight: 742, version: 3, documentId: "current" }]);
+    expect(w.reports).toEqual([{ id: "r1", ok: true, contentHeight: 742, version: 3, documentId: "current", overflowX: 8 }]);
   });
 
   it("reports a broken document instead of taking a picture of its fallback", async () => {

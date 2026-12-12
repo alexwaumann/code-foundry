@@ -1,5 +1,5 @@
 // Package plugins embeds the executable and frontend starters used by plugin new.
-// Both directories are also runnable examples (make plugins).
+// The template sources also run directly as examples.
 package plugins
 
 import "embed"
@@ -15,7 +15,8 @@ var Minimal embed.FS
 // MinimalRoot is the minimal example's directory in Minimal.
 const MinimalRoot = "examples/minimal"
 
-// Pulse is the frontend-only starter. Its entire public directory is shipped.
+// Frontend includes only the starter sources, never installed dependencies.
 //
-//go:embed examples/pulse/plugin.json examples/pulse/tsconfig.json examples/pulse/ui
-var Pulse embed.FS
+//go:embed examples/pulse/plugin.json examples/pulse/tsconfig.json examples/pulse/ui examples/pulse/README.md
+//go:embed examples/checklist/plugin.json examples/checklist/tsconfig.json examples/checklist/ui examples/checklist/README.md
+var Frontend embed.FS

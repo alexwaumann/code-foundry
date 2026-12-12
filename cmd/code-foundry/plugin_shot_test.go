@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/png"
@@ -43,6 +44,12 @@ func (f *shotPlugins) ShotSurface(_ context.Context, req *connect.Request[v1.Sho
 	if f.err != nil {
 		return nil, f.err
 	}
+	if req.Msg.Scheme != "" {
+		return connect.NewResponse(&v1.ShotSurfaceResponse{
+			Png: f.res.Png, Width: req.Msg.Width, Height: req.Msg.Height, ContentHeight: 800,
+			Metrics: &v1.SurfaceMetrics{Scheme: req.Msg.Scheme, Version: req.Msg.MinVersion, OverflowX: 27},
+		}), nil
+	}
 	return connect.NewResponse(f.res), nil
 }
 
@@ -60,6 +67,7 @@ func TestPluginSurfaceShot(t *testing.T) {
 	pngBytes := tinyPNG(t)
 	tests := []struct {
 		name       string
+		design     bool
 		args       []string
 		res        *v1.ShotSurfaceResponse
 		err        error
@@ -95,6 +103,10 @@ func TestPluginSurfaceShot(t *testing.T) {
 			wantStderr: "screenshot: /work/out.png (420 by 900 CSS px, 2 by 3 px)\n"},
 		{name: "a size out of bounds fails before anything", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png", "--width", "100"},
 			wantErr: errUsage, wantStderr: "--width 100 is out of bounds (280 to 1600)"},
+		{name: "design writes the full matrix and preserves json", design: true, args: []string{"plugin", "surface", "hello", "main", "--design", "review", "--json"},
+			res: &v1.ShotSurfaceResponse{Png: pngBytes}, wantShot: true, wantW: 840, wantH: 720, wantStdout: []string{`"instance":"hello/main/global"`}, wantStderr: "horizontal overflow: 27 px"},
+		{name: "conflicting screenshot options", args: []string{"plugin", "surface", "hello", "main", "--design", "review", "--shot", "out.png"},
+			wantErr: errUsage, wantStderr: "run --design separately"},
 		{name: "no --shot: no shot", args: []string{"plugin", "surface", "hello", "main"}, wantStdout: []string{"view version 4:"}},
 	}
 	for _, tt := range tests {
@@ -124,7 +136,7 @@ func TestPluginSurfaceShot(t *testing.T) {
 			// The path flag resolves against the working directory; write under dir instead.
 			args := make([]string, len(tt.args))
 			for i, a := range tt.args {
-				if a == "out.png" {
+				if a == "out.png" || a == "review" {
 					a = filepath.Join(dir, a)
 				}
 				args[i] = a
@@ -147,6 +159,23 @@ func TestPluginSurfaceShot(t *testing.T) {
 			if tt.wantFile != (readErr == nil) || (tt.wantFile && !bytes.Equal(got, pngBytes)) {
 				t.Errorf("file written = %v (%v), want %v", readErr == nil, readErr, tt.wantFile)
 			}
+			if tt.design {
+				report, err := os.ReadFile(filepath.Join(dir, "review", "report.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var shots []designShot
+				if err := json.Unmarshal(report, &shots); err != nil || len(shots) != 4 {
+					t.Fatalf("report: %s %v", report, err)
+				}
+				for i, name := range []string{"light-320.png", "dark-320.png", "light-840.png", "dark-840.png"} {
+					shot := shots[i]
+					data, err := os.ReadFile(filepath.Join(dir, "review", name))
+					if shot.File != name || shot.Version != 4 || shot.ContentHeight != 800 || shot.OverflowX != 27 || err != nil || !bytes.Equal(data, pngBytes) {
+						t.Fatalf("shot %d: %+v %v", i, shot, err)
+					}
+				}
+			}
 			if tt.wantShot {
 				r := plugins.got
 				if r == nil || r.GetInstance() != "hello/main/global" || r.GetMinVersion() != 4 || r.GetRef().GetPlugin() != "hello" ||
@@ -157,5 +186,42 @@ func TestPluginSurfaceShot(t *testing.T) {
 				t.Errorf("ShotSurface called: %v", plugins.got)
 			}
 		})
+	}
+}
+
+func TestDesignCleanup(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "shots")
+	fired := 0
+	take := func(scheme string, w, h int32) (*v1.ShotSurfaceResponse, error) {
+		fired++
+		if fired == 2 {
+			return nil, errors.New("lost the window")
+		}
+		return &v1.ShotSurfaceResponse{Png: tinyPNG(t), Width: w, Height: h, Metrics: &v1.SurfaceMetrics{Version: 1, Scheme: scheme}}, nil
+	}
+	if err := writeDesign(dir, take, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "lost the window") {
+		t.Fatalf("second capture: %v", err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("partial results: %v", err)
+	}
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeDesign(dir, take, &bytes.Buffer{}); err == nil || fired != 2 {
+		t.Fatal("reused an existing directory")
+	}
+}
+
+func TestDesignRejectsUnconfirmedTheme(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "review")
+	err := writeDesign(dir, func(_ string, width, height int32) (*v1.ShotSurfaceResponse, error) {
+		return &v1.ShotSurfaceResponse{Width: width, Height: height, Png: tinyPNG(t)}, nil
+	}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "Update and restart") {
+		t.Fatalf("missing measurements: %v", err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("partial results: %v", err)
 	}
 }

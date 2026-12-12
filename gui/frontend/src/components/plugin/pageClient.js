@@ -72,7 +72,11 @@
       await frame();
       if (!snapshot || generation !== paint || loading.size || calls.size || pending.size) return;
       const root = document.scrollingElement || document.documentElement;
-      send("painted", { version: snapshot.version, overflow: Math.max(0, root.scrollHeight - innerHeight) });
+      send("painted", {
+        version: snapshot.version,
+        overflow: Math.max(0, root.scrollHeight - innerHeight),
+        overflowX: Math.max(0, root.scrollWidth - innerWidth),
+      });
     })();
   }
 

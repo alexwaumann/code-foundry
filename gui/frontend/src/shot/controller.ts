@@ -24,6 +24,8 @@ export interface ShotRequest {
   scope?: string;
   /** The oldest view version the shot may show (default 1: the first view). */
   minVersion?: number;
+  /** Design checks use the default theme of each scheme, local to this shot. */
+  scheme?: "light" | "dark";
   /** How long to wait for it (default SHOT_TIMEOUT_MS). */
   timeoutMs?: number;
 }
@@ -38,7 +40,7 @@ export type ShotFailure = "plugin-down" | "failed" | "unavailable" | "timeout" |
 
 export type ShotReport =
   /** contentHeight: the surface's full height in CSS px, its scroll area unrolled (at least the window's height). */
-  | { id: string; ok: true; contentHeight: number; version: number; documentId?: string }
+  | { id: string; ok: true; contentHeight: number; version: number; documentId?: string; overflowX?: number }
   | { id: string; ok: false; failure: ShotFailure; reason: string };
 
 /** The watch a request mounts. */
@@ -56,7 +58,7 @@ export interface ShotDeps {
   /** Calls `cb` with the watch's entry now and after each change; returns the unsubscribe. */
   follow: (watchKey: string, cb: (e: SurfaceEntry | undefined) => void) => () => void;
   /** Applies the theme as last published and reads the plugins' manifests (the surface's title and icon). */
-  prepare: () => Promise<void>;
+  prepare: (scheme?: ShotRequest["scheme"]) => Promise<void>;
   /** document.fonts.ready. */
   fontsReady: () => Promise<unknown>;
   /** Resolves once the screen shows what the store holds (two animation frames). */
@@ -132,7 +134,7 @@ export class ShotController {
     job.stops.push(() => {
       clearTimeout(timer);
     });
-    const prepared = this.deps.prepare().catch((err: unknown) => {
+    const prepared = this.deps.prepare(req.scheme).catch((err: unknown) => {
       // The colours and names stay the last read; the shot still reports.
       console.warn("shot prepare", err);
     });
@@ -194,7 +196,7 @@ export class ShotController {
             return;
           }
           if (paint.version !== version) continue;
-          this.finish(job, { id: job.id, ok: true, contentHeight: Math.ceil(this.deps.measure()) + paint.overflow, version, documentId: paint.documentId });
+          this.finish(job, { id: job.id, ok: true, contentHeight: Math.ceil(this.deps.measure()) + paint.overflow, version, documentId: paint.documentId, overflowX: paint.overflowX });
         } else {
           this.finish(job, { id: job.id, ok: true, contentHeight: Math.ceil(this.deps.measure()), version });
         }

@@ -60,6 +60,9 @@ export interface ShotRendered {
      */
     "contentHeight": number;
     "documentId"?: string;
+    "scheme"?: string;
+    "version"?: number;
+    "overflowX"?: number;
 }
 
 /**

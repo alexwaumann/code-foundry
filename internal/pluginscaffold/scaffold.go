@@ -1,6 +1,6 @@
 // Package pluginscaffold starts a repository from a runnable example. The Go
-// starter fetches the pinned SDK. The frontend starter includes module
-// declarations for the WebKit runtime and needs no install or build step.
+// starter fetches the pinned SDK. Frontend starters include module
+// declarations for the WebKit runtime and need no install or build step.
 package pluginscaffold
 
 import (
@@ -41,7 +41,7 @@ type GoFunc func(ctx context.Context, dir, script string) ([]byte, error)
 
 // Request is one plugin to scaffold.
 type Request struct {
-	Frontend bool // use the static starter and skip the Go step
+	Starter string // "minimal" (default), "pulse" or "checklist"
 	// Template is the template's files at its root (fs.Sub of plugins.Minimal).
 	Template fs.FS
 	// Name is the plugin's name.
@@ -116,14 +116,16 @@ func goScript(cmds []string) string {
 // before it writes anything. A failed go step keeps the files and is reported in
 // Result.GoError, not as an error.
 func Scaffold(ctx context.Context, req Request) (Result, error) {
-	if req.Frontend && req.Owner != "" {
+	starter := cmp.Or(req.Starter, "minimal")
+	frontend := starter != "minimal"
+	if frontend && req.Owner != "" {
 		return Result{}, fmt.Errorf("%w: --owner is for Go modules", ErrInvalid)
 	}
-	files, err := render(req.Template, req.Name, req.Frontend)
+	files, err := render(req.Template, req.Name, starter)
 	if err != nil {
 		return Result{}, err
 	}
-	if req.Frontend {
+	if frontend {
 		types, dependencies, err := pagelib.PluginTypes()
 		if err != nil {
 			return Result{}, fmt.Errorf("plugin SDK declarations: %w", err)
@@ -156,7 +158,7 @@ func Scaffold(ctx context.Context, req Request) (Result, error) {
 		}
 		res.Files = append(res.Files, f.path)
 	}
-	if req.Frontend {
+	if frontend {
 		res.Module = ""
 		return res, nil
 	}
@@ -187,13 +189,17 @@ type Scaffolder struct {
 }
 
 // New scaffolds plugin name in parent with owner's module path (see Scaffold).
-func (s Scaffolder) New(ctx context.Context, name, parent, owner string, frontend bool) (Result, error) {
-	if frontend {
-		tmpl, err := fs.Sub(plugins.Pulse, "examples/pulse")
+func (s Scaffolder) New(ctx context.Context, name, parent, owner, starter string) (Result, error) {
+	switch starter {
+	case "pulse", "checklist":
+		tmpl, err := fs.Sub(plugins.Frontend, "examples/"+starter)
 		if err != nil {
 			return Result{}, fmt.Errorf("pluginscaffold: %w", err)
 		}
-		return Scaffold(ctx, Request{Template: tmpl, Name: name, Parent: parent, Home: s.Home, Owner: owner, Frontend: true})
+		return Scaffold(ctx, Request{Template: tmpl, Name: name, Parent: parent, Home: s.Home, Owner: owner, Starter: starter})
+	case "", "minimal":
+	default:
+		return Result{}, fmt.Errorf("%w: unknown plugin template %q", ErrInvalid, starter)
 	}
 	tmpl := s.Template
 	if tmpl == nil {
@@ -230,12 +236,8 @@ type file struct {
 
 // render reads the template with the name filled in, and checks the name with the
 // SDK's rules on the manifest it makes.
-func render(tmpl fs.FS, name string, frontend bool) ([]file, error) {
-	title := Title(name)
-	from, fromTitle := "minimal", "Minimal"
-	if frontend {
-		from, fromTitle = "pulse", "Pulse"
-	}
+func render(tmpl fs.FS, name, starter string) ([]file, error) {
+	names := strings.NewReplacer(Title(starter), Title(name), starter, name)
 	var files []file
 	err := fs.WalkDir(tmpl, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -245,7 +247,7 @@ func render(tmpl fs.FS, name string, frontend bool) ([]file, error) {
 		if err != nil {
 			return err
 		}
-		b = []byte(strings.NewReplacer(fromTitle, title, from, name).Replace(string(b)))
+		b = []byte(names.Replace(string(b)))
 		files = append(files, file{p, b})
 		return nil
 	})

@@ -371,6 +371,12 @@ describe("custom plugin pages", () => {
     if (typeof message?.id !== "string") throw new Error("missing mount");
     return message.id;
   }
+  // An animation frame can deliver a layout packet after any model or
+  // reply. Only posts to this mount belong to the document's protocol.
+  function lastPost() {
+    const id = mount();
+    return messages.filter((m) => m.id === id && m.type === "post").at(-1);
+  }
   function receive(id: string, data: object, present = false, origin = "null") {
     const packet = { type: "message", origin, json: JSON.stringify(data) };
     act(() => {
@@ -400,24 +406,24 @@ describe("custom plugin pages", () => {
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await tick();
-    expect(messages.at(-1)?.data).toMatchObject({ capture: true, theme: theme.vars, scheme: "light", state: { pins: ["a"] } });
+    expect(lastPost()?.data).toMatchObject({ capture: true, theme: theme.vars, scheme: "light", state: { pins: ["a"] } });
     receive(doc, { type: "cf:view:watch", source: "threads" });
     await tick();
     expect(watchFrontendEvents).not.toHaveBeenCalled();
     expect(getFrontendSnapshot).toHaveBeenCalledWith(INSTANCE, 2, "binding", "threads", expect.any(AbortSignal));
-    expect(messages.at(-1)?.data).toMatchObject({ type: "cf:view:events", source: "threads", events: [{ id: "a" }, { id: "b" }] });
+    expect(lastPost()?.data).toMatchObject({ type: "cf:view:events", source: "threads", events: [{ id: "a" }, { id: "b" }] });
     receive(doc, { type: "cf:view:remember", state: [] }, true);
     receive(doc, { type: "cf:view:invoke", version: 2, id: 1, command: "thread.pin", args: {} }, true);
     receive(doc, { type: "cf:view:act", version: 2, id: 2, key: "click" }, true);
     expect(pagePreferences).toHaveBeenCalledTimes(1);
     expect(callFrontend).not.toHaveBeenCalled();
-    expect(messages.at(-1)?.data).toMatchObject({ type: "cf:view:result", id: 2, ok: false });
+    expect(lastPost()?.data).toMatchObject({ type: "cf:view:result", id: 2, ok: false });
     publish.mockClear();
-    receive(doc, { type: "cf:view:painted", version: 1, overflow: 3 });
-    receive(doc, { type: "cf:view:painted", version: 2, overflow: -1 });
+    receive(doc, { type: "cf:view:painted", version: 1, overflow: 3, overflowX: 0 });
+    receive(doc, { type: "cf:view:painted", version: 2, overflow: -1, overflowX: 0 });
     expect(publish).not.toHaveBeenCalled();
-    receive(doc, { type: "cf:view:painted", documentId: "other", version: 2, overflow: 3 });
-    expect(publish).toHaveBeenCalledWith({ documentId: doc, version: 2, overflow: 3 });
+    receive(doc, { type: "cf:view:painted", documentId: "other", version: 2, overflow: 3, overflowX: 17 });
+    expect(publish).toHaveBeenCalledWith({ documentId: doc, version: 2, overflow: 3, overflowX: 17 });
   });
 
   it("starts one feed per granted source, releasing it on unsubscribe and when the page leaves", async () => {
@@ -442,7 +448,7 @@ describe("custom plugin pages", () => {
     await tick();
     expect(api).toHaveBeenCalledTimes(1);
     expect(api.mock.calls[0]?.slice(0, 3)).toEqual([INSTANCE, 2, "threads"]);
-    expect(messages.filter((m) => m.type === "post").at(-1)?.data).toMatchObject({ type: "cf:view:event", source: "threads", snapshot: true });
+    expect(lastPost()?.data).toMatchObject({ type: "cf:view:event", source: "threads", snapshot: true });
     receive(id, { type: "cf:view:unwatch", source: "threads" });
     expect(api.mock.calls[0]?.[3].aborted).toBe(true);
     receive(id, watch);
@@ -465,14 +471,14 @@ describe("custom plugin pages", () => {
     receive(id, { type: "cf:view:ready" });
     await send(packet(3));
     expect(mount()).toBe(id);
-    expect(messages.at(-1)).toMatchObject({ id, data: { type: "cf:view:snapshot", version: 3, model: 3, actions: ["click"] } });
+    expect(lastPost()).toMatchObject({ id, data: { type: "cf:view:snapshot", version: 3, model: 3, actions: ["click"] } });
     await send(packet(3, { ...bundle, assets: { "ui/app.js": { mime: "text/javascript", data: "YQ==" } } }));
     const fresh = mount();
     expect(fresh).not.toBe(id);
     receive(id, { type: "cf:view:act", id: 1, key: "click", version: 3 }, true);
     expect(surfaces.acts).toHaveLength(0);
     receive(fresh, { type: "cf:view:ready" });
-    expect(messages.at(-1)).toMatchObject({ id: fresh, data: { type: "cf:view:snapshot", version: 3, model: 3 } });
+    expect(lastPost()).toMatchObject({ id: fresh, data: { type: "cf:view:snapshot", version: 3, model: 3 } });
   });
 
   it("waits for a replacement package after reconnecting at the same version", async () => {
@@ -491,7 +497,7 @@ describe("custom plugin pages", () => {
     expect(id).not.toBe(old);
     expect(messages.filter((m) => m.id === id && m.type === "post")).toHaveLength(0);
     receive(id, { type: "cf:view:ready" });
-    expect(messages.at(-1)).toMatchObject({ id, type: "post", data: { type: "cf:view:snapshot", version: 2 } });
+    expect(lastPost()).toMatchObject({ id, type: "post", data: { type: "cf:view:snapshot", version: 2 } });
   });
 
   it("keeps nodes on hosts without a dedicated view", async () => {
@@ -519,7 +525,7 @@ describe("custom plugin pages", () => {
     const click = { type: "cf:view:act", id: 7, key: "click", version: 2 };
     receive(id, click, true);
     receive(id, { type: "cf:view:ready" });
-    expect(messages.at(-1)).toMatchObject({ type: "post", data: { type: "cf:view:snapshot", version: 2, actions: ["click"], model: { data: "</script>" } } });
+    expect(lastPost()).toMatchObject({ type: "post", data: { type: "cf:view:snapshot", version: 2, actions: ["click"], model: { data: "</script>" } } });
     receive(id, click, false);
     receive(id, click, true, "https://example.org");
     receive(id, { ...click, key: "greet" }, true);
@@ -534,7 +540,7 @@ describe("custom plugin pages", () => {
     expect(messages).toContainEqual({ type: "post", target: "*", id, data: { type: "cf:view:result", id: 7, ok: true } });
     await send(update(3));
     expect(mount()).toBe(id);
-    expect(messages.filter((m) => m.type === "post").at(-1)?.data).toMatchObject({ version: 3 });
+    expect(lastPost()?.data).toMatchObject({ version: 3 });
     receive(id, click, true);
     await send({ kind: "state", instance: INSTANCE, phase: "plugin-down", message: "", pluginState: "failed" });
     expect(screen.queryByTestId("plugin-document")).toBeNull();
@@ -579,21 +585,22 @@ describe("custom plugin pages", () => {
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
-    await tick();
-    expect(messages.at(-1)?.data).toMatchObject({ reads: ["thread.get"], commands: ["thread.pin"] });
-    expect(messages.at(-1)?.data).not.toHaveProperty("binding");
+    await waitFor(() => {
+      expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", reads: ["thread.get"], commands: ["thread.pin"] });
+    });
+    expect(lastPost()?.data).not.toHaveProperty("binding");
     const read = { type: "cf:view:read", id: 1, version: 2, command: "thread.get", args: {}, binding: "other", instance: "other" };
     receive(doc, read);
     await tick();
     expect(api).toHaveBeenCalledWith({ instance: INSTANCE, binding: "key", version: 2, command: "thread.get", argsJson: "{}", readOnly: true }, expect.any(AbortSignal));
-    expect(messages.at(-1)?.data).toEqual({ type: "cf:view:response", id: 1, result });
+    expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result });
     const pin = { type: "cf:view:invoke", id: 2, version: 2, command: "thread.pin", args: { pinned: true } };
     receive(doc, pin);
     receive(doc, { ...pin, type: "cf:view:read" }, true);
     receive(doc, { ...pin, command: "thread.rename" }, true);
     receive(doc, { ...pin, version: 1 }, true);
     expect(api).toHaveBeenCalledTimes(1);
-    expect(messages.at(-1)?.data).toMatchObject({ id: 2, result: { ok: false } });
+    expect(lastPost()?.data).toMatchObject({ id: 2, result: { ok: false } });
     let finish!: (reply: typeof result) => void;
     api.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     receive(doc, pin, true);
@@ -632,20 +639,20 @@ describe("custom plugin pages", () => {
     expect(api).toHaveBeenCalledWith(INSTANCE, "binding", undefined, expect.any(AbortSignal));
     read('[3]');
     await tick();
-    expect(messages.at(-1)?.data).toMatchObject({ state: [3], draft: null });
+    expect(lastPost()?.data).toMatchObject({ state: [3], draft: null });
     receive(first, { type: "cf:view:draft", state: { filter: "only mine" } });
     receive(first, { type: "cf:view:scroll", x: 0, y: 200 });
     for (const n of [4, 5, 6]) receive(first, { type: "cf:view:remember", state: [n] });
     receive(first, { type: "cf:view:remember", state: "é".repeat(4096) });
     await send(bound(3));
-    expect(messages.at(-1)?.data).toMatchObject({ state: [6], version: 3 });
+    expect(lastPost()?.data).toMatchObject({ state: [6], version: 3 });
     expect(api).toHaveBeenCalledTimes(2);
     expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", "[4]");
     fireEvent.click(screen.getByRole("button", { name: "Standard" }));
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     receive(mount(), { type: "cf:view:ready" });
     await tick();
-    expect(messages.at(-1)?.data).toMatchObject({ state: [6], draft: { filter: "only mine" }, scroll: { x: 0, y: 200 } });
+    expect(lastPost()?.data).toMatchObject({ state: [6], draft: { filter: "only mine" }, scroll: { x: 0, y: 200 } });
     write("");
     await tick();
     expect(api).toHaveBeenCalledTimes(3);
@@ -656,7 +663,7 @@ describe("custom plugin pages", () => {
     receive(old, { type: "cf:view:remember", state: [7] });
     receive(mount(), { type: "cf:view:ready" });
     await tick();
-    expect(messages.at(-1)?.data).toMatchObject({ state: null, draft: null });
+    expect(lastPost()?.data).toMatchObject({ state: null, draft: null });
     expect(api).toHaveBeenCalledTimes(4);
   });
 
@@ -674,7 +681,7 @@ describe("custom plugin pages", () => {
     fireEvent.click(retry);
     receive(mount(), { type: "cf:view:ready" });
     await tick();
-    expect(messages.at(-1)?.data).toMatchObject({ state: [2] });
+    expect(lastPost()?.data).toMatchObject({ state: [2] });
     expect(api).toHaveBeenCalledTimes(2);
   });
 
@@ -697,7 +704,7 @@ describe("custom plugin pages", () => {
     expect(next).not.toBe(first);
     receive(first, { type: "cf:view:failed" });
     receive(next, { type: "cf:view:ready" });
-    expect(messages.at(-1)).toMatchObject({ type: "post", id: next, data: { state: [7, 1] } });
+    expect(lastPost()).toMatchObject({ type: "post", id: next, data: { state: [7, 1] } });
     await send(update(3, "<p>Different document</p>"));
     expect(mount()).not.toBe(next);
     await send(update(4, html));

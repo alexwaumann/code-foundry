@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -22,6 +23,7 @@ func TestPluginNew(t *testing.T) {
 		want     string
 		wantCode int
 		wantErr  connect.Code
+		invalid  bool
 	}{
 		{
 			name: "frontend",
@@ -29,6 +31,17 @@ func TestPluginNew(t *testing.T) {
 			res:  pluginscaffold.Result{Dir: "/Users/a/src/code-foundry-plugin-hello", Files: make([]string, 5)},
 			want: "created /Users/a/src/code-foundry-plugin-hello (5 files)\n" +
 				"cd /Users/a/src/code-foundry-plugin-hello && code-foundry plugin dev \"$PWD\" --watch --follow=false",
+		},
+		{
+			name: "checklist",
+			args: map[string]string{"name": "hello", "dir": "/Users/a/src", "template": "checklist"},
+			res:  pluginscaffold.Result{Dir: "/Users/a/src/code-foundry-plugin-hello", Files: make([]string, 7)},
+			want: "created /Users/a/src/code-foundry-plugin-hello (7 files)\ncd /Users/a/src/code-foundry-plugin-hello && code-foundry plugin dev \"$PWD\" --watch --follow=false",
+		},
+		{
+			name:    "contradictory",
+			args:    map[string]string{"name": "hello", "dir": "/Users/a/src", "template": "minimal", "frontend": "true"},
+			invalid: true,
 		},
 		{
 			name: "owner",
@@ -76,6 +89,12 @@ func TestPluginNew(t *testing.T) {
 				t.Fatal(err)
 			}
 			res, err := reg.Invoke(context.Background(), command.Context{}, "plugin.new", tt.args)
+			if tt.invalid {
+				if !errors.Is(err, command.ErrInvalidArgs) || f.Name != "" {
+					t.Fatalf("wanted an argument error before scaffolding, got %v, name %q", err, f.Name)
+				}
+				return
+			}
 			if tt.wantErr != 0 {
 				if connect.CodeOf(err) != tt.wantErr {
 					t.Fatalf("err = %v, want %v", err, tt.wantErr)
@@ -85,8 +104,12 @@ func TestPluginNew(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if f.Name != tt.args["name"] || f.Parent != tt.args["dir"] || f.Owner != tt.args["owner"] || f.Frontend != (tt.args["frontend"] == "true") {
-				t.Errorf("New(%q, %q, %q, %t)", f.Name, f.Parent, f.Owner, f.Frontend)
+			starter := tt.args["template"]
+			if tt.args["frontend"] == "true" && starter == "" {
+				starter = "pulse"
+			}
+			if f.Name != tt.args["name"] || f.Parent != tt.args["dir"] || f.Owner != tt.args["owner"] || f.Starter != starter {
+				t.Errorf("New(%q, %q, %q, %q)", f.Name, f.Parent, f.Owner, f.Starter)
 			}
 			if res.Message != tt.want {
 				t.Errorf("message =\n%s\nwant\n%s", res.Message, tt.want)

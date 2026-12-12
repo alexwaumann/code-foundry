@@ -7,17 +7,15 @@ description: "Build, debug and publish a Code Foundry plugin. Use for packaged H
 
 {{cf.provenance}}
 
-Each tab declares its own scope in `plugin.json`. Use `global` for standalone tabs,
-`thread` for linked ones. For the React SDK or plain JavaScript use
-`code-foundry plugin new <name> <dir> --frontend` and **Frontend-only tabs**
-in `reference/pages.md`.
-
+Choose scope per tab in `plugin.json`. Use `global` for standalone, `thread` for linked.
+Start with `code-foundry plugin new <name> <dir>`. Add `--template checklist` for
+plain HTML or `--frontend` for React. See `reference/pages.md` for both.
 For commands, host components or background work use the Go workflow below
-with `github.com/alexwaumann/code-foundry/pluginsdk`. This is {{cf.version}}.
+with `github.com/alexwaumann/code-foundry/pluginsdk` ({{cf.version}}).
 
 ## Read only what the task needs
 
-Files are split into `##` sections: `grep -n "^## " <file>`, then read the one you need.
+Find sections with `grep -n "^## " <file>`.
 
 | To | Read (in `reference/`) |
 |---|---|
@@ -33,7 +31,7 @@ Files are split into `##` sections: `grep -n "^## " <file>`, then read the one y
 | Let agents wait on the plugin instead of polling | `wakes.md` |
 | Run its own Claude threads or terminals | `owned.md` |
 | Debug the wire: lifecycle, process, errors, timeouts, crashes | `protocol.md` |
-| Write tests, drive it against the daemon | `testing.md` |
+| Test, drive the daemon, review layout and accessibility with `--design` | `testing.md` |
 | Release, runners, the registry | `publishing.md` |
 | Look up a CLI flag, or a host command it may run | `cli.md`, `host-commands.md` (threads, views: `host-commands-thread-view.md`) |
 
@@ -70,7 +68,7 @@ replaces it, and offer to move it to the new path as part of the work.
 6. **Check** stderr and refusals with `code-foundry plugin logs <name> --lines 50`.
    Drive `plugin <name> <command>`, `plugin surface` and `plugin act` (see
    `reference/testing.md`). Inspect custom pages with `--model --json` and
-   capture the surface separately with `--shot s.png`.
+   review both schemes and widths with `--design <new-dir>`.
 7. **Test**: `go test ./...` with plugintest: every command, every act, and every view
    through `ui.View.Validate`.
 8. **Publish** (`publishing.md`): only after asking the user, since it goes out under their

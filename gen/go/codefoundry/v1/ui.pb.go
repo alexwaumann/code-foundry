@@ -431,7 +431,9 @@ type ShotRequest struct {
 	Width  int32 `protobuf:"varint,5,opt,name=width,proto3" json:"width,omitempty"`
 	Height int32 `protobuf:"varint,6,opt,name=height,proto3" json:"height,omitempty"`
 	// A page check in place of a surface: answered with PublishShotRequest.page_report.
-	Page          *PageShot `protobuf:"bytes,7,opt,name=page,proto3" json:"page,omitempty"`
+	Page *PageShot `protobuf:"bytes,7,opt,name=page,proto3" json:"page,omitempty"`
+	// Surface design checks only. See ShotSurfaceRequest.scheme.
+	Scheme        string `protobuf:"bytes,8,opt,name=scheme,proto3" json:"scheme,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -513,6 +515,13 @@ func (x *ShotRequest) GetPage() *PageShot {
 		return x.Page
 	}
 	return nil
+}
+
+func (x *ShotRequest) GetScheme() string {
+	if x != nil {
+		return x.Scheme
+	}
+	return ""
 }
 
 // PageShot is the page a check renders (docs/notes/page-self-check.md).
@@ -601,6 +610,7 @@ type PublishShotRequest struct {
 	// A page check's report (ShotRequest.page): it answers the request with or without a
 	// PNG (its shot_error says why there is none).
 	PageReport    *PageCheckReport `protobuf:"bytes,5,opt,name=page_report,json=pageReport,proto3" json:"page_report,omitempty"`
+	Metrics       *SurfaceMetrics  `protobuf:"bytes,6,opt,name=metrics,proto3" json:"metrics,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -666,6 +676,13 @@ func (x *PublishShotRequest) GetContentHeight() int32 {
 func (x *PublishShotRequest) GetPageReport() *PageCheckReport {
 	if x != nil {
 		return x.PageReport
+	}
+	return nil
+}
+
+func (x *PublishShotRequest) GetMetrics() *SurfaceMetrics {
+	if x != nil {
+		return x.Metrics
 	}
 	return nil
 }
@@ -1779,7 +1796,7 @@ const file_codefoundry_v1_ui_proto_rawDesc = "" +
 	"\x19PublishThemeReportRequest\x125\n" +
 	"\areports\x18\x01 \x03(\v2\x1b.codefoundry.v1.ThemeReportR\areports\"\x1c\n" +
 	"\x1aPublishThemeReportResponse\"\x13\n" +
-	"\x11WatchShotsRequest\"\xe4\x01\n" +
+	"\x11WatchShotsRequest\"\xfc\x01\n" +
 	"\vShotRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
 	"\x03ref\x18\x02 \x01(\v2\x1a.codefoundry.v1.SurfaceRefR\x03ref\x12\x1a\n" +
@@ -1788,19 +1805,21 @@ const file_codefoundry_v1_ui_proto_rawDesc = "" +
 	"minVersion\x12\x14\n" +
 	"\x05width\x18\x05 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\x06 \x01(\x05R\x06height\x12,\n" +
-	"\x04page\x18\a \x01(\v2\x18.codefoundry.v1.PageShotR\x04page\"j\n" +
+	"\x04page\x18\a \x01(\v2\x18.codefoundry.v1.PageShotR\x04page\x12\x16\n" +
+	"\x06scheme\x18\b \x01(\tR\x06scheme\"j\n" +
 	"\bPageShot\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x1b\n" +
 	"\tsettle_ms\x18\x03 \x01(\x05R\bsettleMs\x12\x10\n" +
-	"\x03png\x18\x04 \x01(\bR\x03png\"\xb5\x01\n" +
+	"\x03png\x18\x04 \x01(\bR\x03png\"\xef\x01\n" +
 	"\x12PublishShotRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03png\x18\x02 \x01(\fR\x03png\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\x12%\n" +
 	"\x0econtent_height\x18\x04 \x01(\x05R\rcontentHeight\x12@\n" +
 	"\vpage_report\x18\x05 \x01(\v2\x1f.codefoundry.v1.PageCheckReportR\n" +
-	"pageReport\"\x15\n" +
+	"pageReport\x128\n" +
+	"\ametrics\x18\x06 \x01(\v2\x1e.codefoundry.v1.SurfaceMetricsR\ametrics\"\x15\n" +
 	"\x13PublishShotResponse\"\xb9\x01\n" +
 	"\x13PublishThemeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
@@ -1942,7 +1961,8 @@ var file_codefoundry_v1_ui_proto_goTypes = []any{
 	nil,                                // 30: codefoundry.v1.UiIntent.ShowView.ParamsEntry
 	(*SurfaceRef)(nil),                 // 31: codefoundry.v1.SurfaceRef
 	(*PageCheckReport)(nil),            // 32: codefoundry.v1.PageCheckReport
-	(*UiContext)(nil),                  // 33: codefoundry.v1.UiContext
+	(*SurfaceMetrics)(nil),             // 33: codefoundry.v1.SurfaceMetrics
+	(*UiContext)(nil),                  // 34: codefoundry.v1.UiContext
 }
 var file_codefoundry_v1_ui_proto_depIdxs = []int32{
 	1,  // 0: codefoundry.v1.ThemeReport.issues:type_name -> codefoundry.v1.ThemeContrastIssue
@@ -1951,39 +1971,40 @@ var file_codefoundry_v1_ui_proto_depIdxs = []int32{
 	31, // 3: codefoundry.v1.ShotRequest.ref:type_name -> codefoundry.v1.SurfaceRef
 	8,  // 4: codefoundry.v1.ShotRequest.page:type_name -> codefoundry.v1.PageShot
 	32, // 5: codefoundry.v1.PublishShotRequest.page_report:type_name -> codefoundry.v1.PageCheckReport
-	17, // 6: codefoundry.v1.PublishThemeRequest.vars:type_name -> codefoundry.v1.PublishThemeRequest.VarsEntry
-	18, // 7: codefoundry.v1.GetThemeResponse.vars:type_name -> codefoundry.v1.GetThemeResponse.VarsEntry
-	25, // 8: codefoundry.v1.UiIntent.focus_terminal:type_name -> codefoundry.v1.UiIntent.FocusTerminal
-	26, // 9: codefoundry.v1.UiIntent.focus_project:type_name -> codefoundry.v1.UiIntent.FocusProject
-	27, // 10: codefoundry.v1.UiIntent.open_palette:type_name -> codefoundry.v1.UiIntent.OpenPalette
-	28, // 11: codefoundry.v1.UiIntent.notify:type_name -> codefoundry.v1.UiIntent.Notify
-	24, // 12: codefoundry.v1.UiIntent.focus_thread:type_name -> codefoundry.v1.UiIntent.FocusThread
-	23, // 13: codefoundry.v1.UiIntent.show_view:type_name -> codefoundry.v1.UiIntent.ShowView
-	22, // 14: codefoundry.v1.UiIntent.play_alert_sound:type_name -> codefoundry.v1.UiIntent.PlayAlertSound
-	21, // 15: codefoundry.v1.UiIntent.show_agent_run:type_name -> codefoundry.v1.UiIntent.ShowAgentRun
-	20, // 16: codefoundry.v1.UiIntent.invoke_command:type_name -> codefoundry.v1.UiIntent.InvokeCommand
-	19, // 17: codefoundry.v1.UiIntent.stage_composer:type_name -> codefoundry.v1.UiIntent.StageComposer
-	29, // 18: codefoundry.v1.UiIntent.InvokeCommand.args:type_name -> codefoundry.v1.UiIntent.InvokeCommand.ArgsEntry
-	33, // 19: codefoundry.v1.UiIntent.InvokeCommand.context:type_name -> codefoundry.v1.UiContext
-	30, // 20: codefoundry.v1.UiIntent.ShowView.params:type_name -> codefoundry.v1.UiIntent.ShowView.ParamsEntry
-	0,  // 21: codefoundry.v1.UiIntent.Notify.level:type_name -> codefoundry.v1.UiIntent.Notify.Level
-	15, // 22: codefoundry.v1.UiService.WatchIntents:input_type -> codefoundry.v1.WatchIntentsRequest
-	11, // 23: codefoundry.v1.UiService.PublishTheme:input_type -> codefoundry.v1.PublishThemeRequest
-	13, // 24: codefoundry.v1.UiService.GetTheme:input_type -> codefoundry.v1.GetThemeRequest
-	4,  // 25: codefoundry.v1.UiService.PublishThemeReport:input_type -> codefoundry.v1.PublishThemeReportRequest
-	6,  // 26: codefoundry.v1.UiService.WatchShots:input_type -> codefoundry.v1.WatchShotsRequest
-	9,  // 27: codefoundry.v1.UiService.PublishShot:input_type -> codefoundry.v1.PublishShotRequest
-	16, // 28: codefoundry.v1.UiService.WatchIntents:output_type -> codefoundry.v1.UiIntent
-	12, // 29: codefoundry.v1.UiService.PublishTheme:output_type -> codefoundry.v1.PublishThemeResponse
-	14, // 30: codefoundry.v1.UiService.GetTheme:output_type -> codefoundry.v1.GetThemeResponse
-	5,  // 31: codefoundry.v1.UiService.PublishThemeReport:output_type -> codefoundry.v1.PublishThemeReportResponse
-	7,  // 32: codefoundry.v1.UiService.WatchShots:output_type -> codefoundry.v1.ShotRequest
-	10, // 33: codefoundry.v1.UiService.PublishShot:output_type -> codefoundry.v1.PublishShotResponse
-	28, // [28:34] is the sub-list for method output_type
-	22, // [22:28] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	33, // 6: codefoundry.v1.PublishShotRequest.metrics:type_name -> codefoundry.v1.SurfaceMetrics
+	17, // 7: codefoundry.v1.PublishThemeRequest.vars:type_name -> codefoundry.v1.PublishThemeRequest.VarsEntry
+	18, // 8: codefoundry.v1.GetThemeResponse.vars:type_name -> codefoundry.v1.GetThemeResponse.VarsEntry
+	25, // 9: codefoundry.v1.UiIntent.focus_terminal:type_name -> codefoundry.v1.UiIntent.FocusTerminal
+	26, // 10: codefoundry.v1.UiIntent.focus_project:type_name -> codefoundry.v1.UiIntent.FocusProject
+	27, // 11: codefoundry.v1.UiIntent.open_palette:type_name -> codefoundry.v1.UiIntent.OpenPalette
+	28, // 12: codefoundry.v1.UiIntent.notify:type_name -> codefoundry.v1.UiIntent.Notify
+	24, // 13: codefoundry.v1.UiIntent.focus_thread:type_name -> codefoundry.v1.UiIntent.FocusThread
+	23, // 14: codefoundry.v1.UiIntent.show_view:type_name -> codefoundry.v1.UiIntent.ShowView
+	22, // 15: codefoundry.v1.UiIntent.play_alert_sound:type_name -> codefoundry.v1.UiIntent.PlayAlertSound
+	21, // 16: codefoundry.v1.UiIntent.show_agent_run:type_name -> codefoundry.v1.UiIntent.ShowAgentRun
+	20, // 17: codefoundry.v1.UiIntent.invoke_command:type_name -> codefoundry.v1.UiIntent.InvokeCommand
+	19, // 18: codefoundry.v1.UiIntent.stage_composer:type_name -> codefoundry.v1.UiIntent.StageComposer
+	29, // 19: codefoundry.v1.UiIntent.InvokeCommand.args:type_name -> codefoundry.v1.UiIntent.InvokeCommand.ArgsEntry
+	34, // 20: codefoundry.v1.UiIntent.InvokeCommand.context:type_name -> codefoundry.v1.UiContext
+	30, // 21: codefoundry.v1.UiIntent.ShowView.params:type_name -> codefoundry.v1.UiIntent.ShowView.ParamsEntry
+	0,  // 22: codefoundry.v1.UiIntent.Notify.level:type_name -> codefoundry.v1.UiIntent.Notify.Level
+	15, // 23: codefoundry.v1.UiService.WatchIntents:input_type -> codefoundry.v1.WatchIntentsRequest
+	11, // 24: codefoundry.v1.UiService.PublishTheme:input_type -> codefoundry.v1.PublishThemeRequest
+	13, // 25: codefoundry.v1.UiService.GetTheme:input_type -> codefoundry.v1.GetThemeRequest
+	4,  // 26: codefoundry.v1.UiService.PublishThemeReport:input_type -> codefoundry.v1.PublishThemeReportRequest
+	6,  // 27: codefoundry.v1.UiService.WatchShots:input_type -> codefoundry.v1.WatchShotsRequest
+	9,  // 28: codefoundry.v1.UiService.PublishShot:input_type -> codefoundry.v1.PublishShotRequest
+	16, // 29: codefoundry.v1.UiService.WatchIntents:output_type -> codefoundry.v1.UiIntent
+	12, // 30: codefoundry.v1.UiService.PublishTheme:output_type -> codefoundry.v1.PublishThemeResponse
+	14, // 31: codefoundry.v1.UiService.GetTheme:output_type -> codefoundry.v1.GetThemeResponse
+	5,  // 32: codefoundry.v1.UiService.PublishThemeReport:output_type -> codefoundry.v1.PublishThemeReportResponse
+	7,  // 33: codefoundry.v1.UiService.WatchShots:output_type -> codefoundry.v1.ShotRequest
+	10, // 34: codefoundry.v1.UiService.PublishShot:output_type -> codefoundry.v1.PublishShotResponse
+	29, // [29:35] is the sub-list for method output_type
+	23, // [23:29] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_ui_proto_init() }

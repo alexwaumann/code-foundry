@@ -47,6 +47,7 @@ type shotPageRequest struct {
 	Scope      string `json:"scope,omitempty"`
 	MinVersion uint64 `json:"minVersion,omitempty"`
 	TimeoutMs  int64  `json:"timeoutMs"`
+	Scheme     string `json:"scheme,omitempty"`
 	// Page is a page check in place of a surface.
 	Page *shotPageCheck `json:"page,omitempty"`
 }
@@ -72,6 +73,7 @@ func pageRequestOf(r *v1.ShotRequest, timeout time.Duration) shotPageRequest {
 		Surface:    ref.GetSurface(),
 		Instance:   r.GetInstance(),
 		MinVersion: r.GetMinVersion(),
+		Scheme:     r.GetScheme(),
 		TimeoutMs:  timeout.Milliseconds(),
 	}
 	if p.Instance == "" {
@@ -122,6 +124,9 @@ type ShotRendered struct {
 	// ContentHeight is the surface's full height in CSS px, its scroll area unrolled.
 	ContentHeight int    `json:"contentHeight"`
 	DocumentID    string `json:"documentId,omitempty"`
+	Scheme        string `json:"scheme,omitempty"`
+	Version       uint64 `json:"version,omitempty"`
+	OverflowX     int32  `json:"overflowX,omitempty"`
 }
 
 // PageChecked is the page's report of a page check (frontend/src/lib/pageCheck.ts
@@ -309,7 +314,11 @@ func (s *ShotService) shoot(ctx context.Context, job shotJob) {
 		return
 	}
 	s.log.Info("shot: captured", "id", id, "bytes", len(pic.png), "content_height", got.rendered.ContentHeight)
-	s.reply(job, &v1.PublishShotRequest{Id: id, Png: pic.png, ContentHeight: int32(got.rendered.ContentHeight)})
+	out := &v1.PublishShotRequest{Id: id, Png: pic.png, ContentHeight: int32(got.rendered.ContentHeight)}
+	if job.req.GetScheme() != "" {
+		out.Metrics = &v1.SurfaceMetrics{Scheme: got.rendered.Scheme, Version: got.rendered.Version, OverflowX: got.rendered.OverflowX}
+	}
+	s.reply(job, out)
 }
 
 // checked answers a page check with the page's report, and a snapshot of the card's frame

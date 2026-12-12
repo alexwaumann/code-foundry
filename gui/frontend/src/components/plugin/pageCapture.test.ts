@@ -9,7 +9,7 @@ it("waits for initial events, an empty source, a read and fonts before measuring
   const fonts = new Promise<void>((resolve) => { ready = resolve; });
   const doc = {
     readyState: "complete", fonts: { ready: fonts },
-    documentElement: { style: {} }, scrollingElement: { scrollHeight: 740 },
+    documentElement: { style: {} }, scrollingElement: { scrollHeight: 740, scrollWidth: window.innerWidth + 86 },
   };
   const bridge = {} as { cfView: {
     on: (source: string, listener: (event: unknown) => void) => void;
@@ -42,7 +42,7 @@ it("waits for initial events, an empty source, a read and fonts before measuring
     deliver("response", { id: 1, result: { ok: true } });
     await rows;
     await vi.advanceTimersByTimeAsync(60);
-    expect(paints()).toEqual([[{ type: "cf:view:painted", version: 4, overflow: 240 }, "*"]]);
+    expect(paints()).toEqual([[{ type: "cf:view:painted", version: 4, overflow: 240, overflowX: 86 }, "*"]]);
   } finally {
     vi.useRealTimers();
     send.mockRestore();
