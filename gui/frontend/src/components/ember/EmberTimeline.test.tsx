@@ -66,16 +66,14 @@ const { useThreadStore } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
 const { seedWorld } = await import("@/test/projectsWorld");
-const { EMBER_THREAD, putEmberThread, setEmberEnabled } = await import("@/test/emberBoard");
+const { useEmberStore } = await import("@/stores/ember");
+const { request } = await import("@/test/threadWorld");
+const { EMBER_THREAD, EmberWorld, putEmberThread, setEmberEnabled } = await import("@/test/emberBoard");
 const { closeThreadFind, openThreadFind, openThreadFindItem, useThreadFindStore } = await import("@/stores/threadFind");
 
 /**
- * Ember's chat (EmberTimeline: lib/ember buildEmberRows, a thread's turns with Ember's
- * quirks, drawn with the thread's rows and Ember's header and gutter) over small
- * conversations like the mock's (mock/emberChat.ts): a turn folds as a thread's, its header
- * saying what the work was; paths in a reply; the line where a restart cut Ember's turn.
- * The row rules are lib/ember.test.ts's; the virtualized list, the wheel and Show work's
- * every turn on screen are e2e (ember.spec.ts).
+ * Small resident conversations over real thread items and board snapshots. The virtual
+ * list, scrolling back to a result and opening a disclosure in place are WebKit tests.
  */
 
 const DIR = "/Users/dev/.code-foundry/ember";
@@ -118,13 +116,14 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   openFileInPanel.mockClear();
+  useEmberStore.setState({ board: null });
 });
 
 const headers = () => screen.getAllByTestId("thread-turn-header");
 const rowTypes = () => [...screen.getByTestId("ember-list").children].map((r) => r.getAttribute("data-row-type"));
 
 describe("EmberTimeline", () => {
-  it("a turn reads as a thread's: its header says what the work was, the reply alone shows, Copy reply in the gutter with no Fork; the header opens the work", () => {
+  it("leads with the reply and keeps its work disclosure and Copy underneath; opening the work restores the full timeline", () => {
     setLog([
       user("u1", "Validate the notes API input, and the same for thread read."),
       text("t1", "Two pieces, both can start now."),
@@ -133,25 +132,26 @@ describe("EmberTimeline", () => {
       end("e1"),
     ]);
     show();
-    expect(rowTypes()).toEqual(["user", "header", "text", "gutter"]);
+    expect(rowTypes()).toEqual(["user", "text", "header"]);
     const head = headers()[0] as HTMLElement;
-    expect(head.textContent).toBe("Worked for 5.0s·started 1 worker");
+    expect(head.textContent).toBe("Work·5.0s·started 1 worker");
     expect(within(head).getByTestId("ember-work-summary").className).toContain("truncate");
     expect(replies().map((r) => r.textContent.includes("On it. Two pieces"))).toEqual([true]);
     expect(texts().some((t) => t.textContent.includes("both can start now"))).toBe(false);
     expect(within(replies()[0] as HTMLElement).getAllByTestId("ember-task-link")).toHaveLength(2);
-    // The gutter: Copy reply, steps, cost, model; no Fork from here.
+    // The compact gutter keeps Copy. Steps and cost appear with the work.
     const gutter = screen.getByTestId("thread-turn-gutter");
     expect(gutter.hasAttribute("data-shown")).toBe(true);
     expect(within(gutter).getByTestId("thread-copy-reply")).toBeTruthy();
     expect(within(gutter).queryByTestId("thread-fork-here")).toBeNull();
-    expect(gutter.textContent).toContain("1 step·$0.18");
+    expect(gutter.textContent).not.toContain("$0.18");
     // The header opens the turn's work: the text between tool calls among its rows, not the reply.
     fireEvent.click(within(head).getByRole("button"));
     expect(headers()[0]?.querySelector("button")?.getAttribute("aria-expanded")).toBe("true");
     const note = texts().find((t) => t.textContent.includes("both can start now"));
     expect(note?.hasAttribute("data-final")).toBe(false);
     expect(rowTypes()).toEqual(["user", "header", "text", "tool", "text", "gutter"]);
+    expect(screen.getByTestId("thread-turn-gutter").textContent).toContain("1 step·$0.18");
   });
 
   it("a wake opens its turn with no wake note: its header names it; a wake Ember only thought about shows nothing", () => {
@@ -170,10 +170,120 @@ describe("EmberTimeline", () => {
     show();
     expect(screen.queryByTestId("thread-wake-note")).toBeNull();
     expect(screen.queryByTestId("thread-worker-card")).toBeNull();
-    expect(rowTypes()).toEqual(["user", "header", "text", "gutter", "header", "text", "gutter"]);
+    expect(rowTypes()).toEqual(["user", "text", "gutter", "text", "header"]);
     expect(screen.getAllByTestId("ember-work-summary").map((e) => e.textContent)).toEqual(["wake from Release notes, closed 1 task"]);
     // The turn before a wake's carries the space between turns.
     expect(screen.getAllByTestId("thread-turn-gutter")[0]?.parentElement?.hasAttribute("data-turn-end")).toBe(true);
+  });
+
+  it("keeps one result at the original request through a later question, a wake, and a board arriving late", () => {
+    const world = new EmberWorld();
+    setLog([
+      user("u1", "Write the notes.", { attachments: ["/tmp/notes.png"] }),
+      text("a1", "I started **both**.\n\n[Notes](cf-task://t-1a2b3c4d)\n[Piece](cf-task://t-2b3c4d5e)\n[Wails](cf-task://t-9c0d1e2f)\n\nI’ll check back."),
+      end("e1"),
+      user("u2", "How is the draft?"),
+      text("a2", "Still drafting.\n\n[Notes](cf-task://t-1a2b3c4d)"),
+      end("e2"),
+      wakeFrom("w", "Notes"),
+      text("a3", "The first piece is done.\n\n[First piece](cf-task://t-2b3c4d5e)"),
+      end("e3"),
+    ]);
+    show();
+    expect(screen.queryByTestId("ember-result")).toBeNull();
+    expect(screen.getByTestId("thread-attachment")).toBeTruthy();
+    act(() => {
+      world.publish();
+    });
+    expect(rowTypes()).toEqual(["user", "text", "result", "result", "gutter", "user", "text", "gutter", "text", "gutter"]);
+    const results = () => screen.getAllByTestId("ember-result");
+    expect(results().map((r) => r.dataset.task)).toEqual(["t-1a2b3c4d", "t-9c0d1e2f"]);
+    expect(screen.getAllByRole("button", { name: /Go to result/ })).toHaveLength(2);
+    expect(replies().map((r) => r.dataset.citeItem)).toEqual(["a1", "a2", "a3"]);
+    expect(replies()[0]?.querySelector("strong")?.textContent).toBe("both");
+    expect(replies()[0]?.textContent).toContain("I’ll check back.");
+    const card = screen.getByRole("region", { name: "Add release notes for 0.20" });
+    expect(card.textContent).toContain("1 of 2 done");
+    expect(results()[1]?.textContent).toContain("Blocked");
+    expect(results()[1]?.textContent).toContain("needs Go 1.27");
+    const button = within(card).getByRole("button", { name: "1 thread" });
+    fireEvent.click(button);
+    expect(card.textContent).toContain("Link each note to its PR");
+    act(() => {
+      world.task("t-5e6f7a8b", { state: "done" });
+      world.task("t-1a2b3c4d", { state: "done", title: "Release notes", outcome: "Published", branch: "cf/notes" });
+    });
+    expect(results()[0]).toBe(card);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(within(card).getByRole("status").textContent).toBe("Completed");
+    for (const word of ["Release notes", "Published", "cf/notes", "2 of 2 done"]) expect(card.textContent).toContain(word);
+    expect(results()).toHaveLength(2);
+  });
+
+  it("a team member asking for input updates the original card and opens the actual thread", () => {
+    const world = new EmberWorld();
+    world.publish();
+    setLog([user("u", "Validate input."), text("a", "Under way.\n\n[Notes](cf-task://t-4c5d6e7f)"), end("e")]);
+    show();
+    const card = screen.getByTestId("ember-result");
+    const status = within(card).getByRole("status");
+    expect(status.textContent).toBe("In progress");
+    act(() => {
+      world.status("s-ember-team-put", "attention", "question: Return 404 or 422?");
+    });
+    expect(status.textContent).toBe("Needs input");
+    expect(status.className).toContain("text-cf-warning-text");
+    fireEvent.click(within(card).getByRole("button", { name: "4 threads" }));
+    const put = within(card).getByRole("button", { name: /Open thread.*validate PUT/ });
+    expect(put.textContent).toContain("Needs input");
+    fireEvent.click(put);
+    expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-ember-team-put" });
+    act(() => {
+      world.status("s-ember-team-put", "busy", "working");
+    });
+    expect(status.textContent).toBe("In progress");
+    expect(put.textContent).not.toContain("Needs input");
+  });
+
+  it("keeps draft-only links out of the results even in Show work, and leaves a standalone wake at its own reply", () => {
+    new EmberWorld().publish();
+    setLog([
+      user("u", "[Notes](cf-task://t-1a2b3c4d)"),
+      text("draft", "[Bump wails](cf-task://t-9c0d1e2f)"),
+      bash("b", "code-foundry ember board"),
+      text("answer", "Here is the link format.\n\n```md\n[Notes](cf-task://t-1a2b3c4d)\n```\n\n[Missing](cf-task://t-00000000)"),
+      end("e"),
+      wakeFrom("w", "Release notes"),
+      text("update", "Separate work.\n\n[API input](cf-task://t-4c5d6e7f)"),
+      end("e2"),
+    ]);
+    show();
+    const card = screen.getByTestId("ember-result");
+    expect(card.dataset.task).toBe("t-4c5d6e7f");
+    expect(rowTypes()).toEqual(["user", "text", "header", "text", "result", "gutter"]);
+    expect(screen.getByTestId("ember-task-link").dataset.task).toBe("t-00000000");
+    act(() => {
+      useUiStore.setState({ emberShowWork: true });
+    });
+    expect(rowTypes()).toEqual(["user", "header", "text", "tool", "text", "gutter", "header", "text", "result", "gutter"]);
+    expect(screen.getByTestId("ember-result")).toBe(card);
+    expect(screen.getAllByTestId("ember-task-link").map((el) => el.dataset.task)).toEqual(["t-9c0d1e2f", "t-00000000"]);
+  });
+
+  it("never folds away a failed turn's status or a pending question or permission", () => {
+    setLog([
+      user("u", "Check the build."),
+      text("a", "Checking."),
+      end("e", { isError: true, subtype: "error" }),
+      user("u2", "Try again."),
+      { ...base, id: "q", ordinal: 1, kind: "question", request: request({ toolName: "AskUserQuestion", requestId: "ask" }) },
+      { ...base, id: "p", ordinal: 2, kind: "permission", request: request({ toolName: "Bash", requestId: "approve" }) },
+    ]);
+    show();
+    expect(rowTypes()).toEqual(["user", "header", "text", "gutter", "user", "question", "permission"]);
+    expect(headers()[0]?.textContent).toContain("Failed");
+    expect(screen.getByTestId("thread-question-row").textContent).toContain("waiting for you");
+    expect(screen.getByTestId("thread-permission-row").textContent).toContain("waiting for you");
   });
 
   it("the row above the composer: the list gets the bridge and the prompt rail; the bridge is told the live turn's message, and none once it ends or the chat goes", () => {

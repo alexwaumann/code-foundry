@@ -1,0 +1,191 @@
+import { memo, useContext, useId, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { ArrowUpRight, CheckCircle2, ChevronRight, Circle, CircleHelp, CircleMinus, CirclePause, GitBranch, SquareKanban, Workflow } from "lucide-react";
+import { StatusCircle } from "@/components/status/StatusCircle";
+import { FoldInPlaceContext, useThreadCtx } from "@/components/thread/context";
+import { Tip } from "@/components/ui/tooltip";
+import { cardProgress, unclosedWords, waitingThreads, workerRows, workingThreads, type WorkerRow } from "@/lib/ember";
+import { useTallerThan } from "@/lib/fold";
+import { statusToneText } from "@/lib/statusLine";
+import { cn } from "@/lib/utils";
+import { useEmberStore } from "@/stores/ember";
+import { openEmberBoard } from "@/stores/emberPanel";
+import { openThread } from "@/stores/openThread";
+import { setRowExpanded, useRowExpanded } from "@/stores/thread";
+
+const states = {
+  todo: { Icon: Circle, label: "Queued", color: "text-cf-text-muted" },
+  doing: { Icon: Circle, label: "In progress", color: "text-cf-info-text" },
+  blocked: { Icon: CirclePause, label: "Blocked", color: "text-cf-warning-text" },
+  cancelled: { Icon: CircleMinus, label: "Canceled", color: "text-cf-text-muted" },
+  done: { Icon: CheckCircle2, label: "Completed", color: "text-cf-success-text" },
+  input: { Icon: CircleHelp, label: "Needs input", color: "text-cf-warning-text" },
+};
+const focus = "cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-cf-focus/60";
+
+function Piece({ row }: { row: WorkerRow }) {
+  const description = useId();
+  const detail = row.outcome || row.meta.text;
+  const line = (
+    <>
+      <span className="min-w-0 flex-1 wrap-anywhere">{row.title}</span>
+      {detail && (
+        <Tip label={detail} whenTruncated>
+          <span id={description} className={cn("max-w-[48%] truncate text-cf-text-muted", statusToneText[row.meta.tone])}>
+            {detail}
+          </span>
+        </Tip>
+      )}
+      {row.threadId && <ArrowUpRight className="size-3.5 shrink-0 text-cf-text-muted" aria-hidden />}
+    </>
+  );
+  const style = cn("flex w-full min-w-0 items-center gap-2 px-1 py-1 text-left text-body-sm", row.depth > 0 && "pl-4");
+  if (!row.threadId) return <div className={style}>{line}</div>;
+  return (
+    <button
+      type="button"
+      className={cn(style, focus, "hover:bg-cf-control-hover/60")}
+      aria-label={`Open thread ${row.title}`}
+      aria-describedby={detail ? description : undefined}
+      data-thread={row.threadId}
+      onClick={() => {
+        openThread(row.threadId);
+      }}
+    >
+      {line}
+    </button>
+  );
+}
+
+/** A board outcome may be a long diagnostic. Measure the full text even while clipped. */
+function Summary({ text, rowKey }: { text: string; rowKey: string }) {
+  const { threadId } = useThreadCtx();
+  const key = `${rowKey}:summary`;
+  const box = useRef<HTMLDivElement>(null);
+  const [measure, long] = useTallerThan(54);
+  const open = useRowExpanded(threadId, key, false);
+  const fold = useContext(FoldInPlaceContext);
+  return (
+    <div ref={box} className="text-body-sm text-cf-text/85">
+      <div className={cn(!open && long && "max-h-[54px] overflow-clip")}>
+        <p ref={measure} className="selectable wrap-anywhere whitespace-pre-line">
+          {text}
+        </p>
+      </div>
+      {long && (
+        <button
+          type="button"
+          aria-expanded={open}
+          className={cn(focus, "mt-1 text-caption-sm hover:text-cf-text")}
+          onClick={(e) => {
+            fold(box.current ?? e.currentTarget, () => {
+              setRowExpanded(threadId, key, !open);
+            });
+          }}
+        >
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The board owns progress, outcomes and worker identity. No additional worker streams. */
+export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskId: string; rowKey: string }) {
+  const { threadId } = useThreadCtx();
+  const open = useRowExpanded(threadId, rowKey, false);
+  const fold = useContext(FoldInPlaceContext);
+  const details = useId();
+  const tasks = useEmberStore(useShallow((s) => s.board?.tasks.filter((t) => t.id === taskId || t.parentId === taskId) ?? []));
+  const task = tasks.find((t) => t.id === taskId);
+  if (!task) return null;
+  const card = { task, subtasks: tasks.filter((t) => t.parentId === taskId) };
+  const progress = cardProgress(card);
+  const asking = (task.state === "doing" || task.state === "blocked") && waitingThreads(tasks) > 0;
+  const working = !asking && task.state === "doing" && workingThreads(tasks) > 0;
+  const { Icon, label, color } = states[asking ? "input" : task.state];
+  const pieces = workerRows(card);
+  const threads = new Set(pieces.flatMap((r) => (r.threadId ? [r.threadId] : []))).size;
+  const more = tasks.some((t) => t.thread && t.thread.descendantsTotal > t.thread.descendants.length);
+  const disclosure = more ? "Threads" : !threads ? "Details" : threads === 1 ? "1 thread" : `${String(threads)} threads`;
+  const branch = task.state === "done" ? task.branch : "";
+  const report = pieces[0]?.meta;
+  const progressReport = task.thread?.reportStatus === "progress" && task.thread.reportSummary && report?.tone === "muted" ? report.text : "";
+  const summary = task.state === "doing" ? unclosedWords(task, tasks) || progressReport : task.outcome;
+  return (
+    <div className="py-1.5 pl-1">
+      <section
+        className={cn(
+          "max-w-xl min-w-0 space-y-1.5 rounded-lg border border-cf-border bg-cf-surface-raised/45 px-3 py-2.5",
+          asking && "border-cf-warning/35 bg-linear-to-r from-cf-warning/10 to-transparent",
+        )}
+        data-testid="ember-result"
+        data-task={task.id}
+        aria-label={task.title}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <button
+            type="button"
+            className={cn(focus, "group flex min-w-0 items-start gap-1.5 text-left text-subheading wrap-anywhere hover:text-cf-link")}
+            aria-label={`Open ${task.title} on the board`}
+            onClick={() => {
+              openEmberBoard(task.id);
+            }}
+          >
+            {task.title}
+            <SquareKanban className="mt-1 size-3 shrink-0 text-cf-text-muted group-hover:text-cf-link" aria-hidden />
+          </button>
+          <span role="status" className={cn("flex shrink-0 items-center gap-1.5 py-0.5 text-caption-sm font-medium", color)}>
+            {working ? <StatusCircle tone="working" className="size-3.5" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
+            {label}
+          </span>
+        </div>
+        {summary && <Summary text={summary} rowKey={rowKey} />}
+        {(branch || pieces.length > 0) && (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-caption-sm">
+            {progress && progress.total > 0 && (
+              <span className="inline-flex min-w-0 items-center gap-2 tabular-nums">
+                <span className="h-1 w-20 overflow-hidden rounded-full bg-cf-text/10" aria-hidden>
+                  <span className="block h-full rounded-full bg-cf-success" style={{ width: `${String((progress.done / progress.total) * 100)}%` }} />
+                </span>
+                {progress.done} of {progress.total} done
+              </span>
+            )}
+            {branch && (
+              <span className="flex min-w-0 items-center gap-1">
+                <GitBranch className="size-3.5 shrink-0" aria-hidden />
+                <Tip label={branch} whenTruncated>
+                  <span className="truncate font-mono">{branch}</span>
+                </Tip>
+              </span>
+            )}
+            {pieces.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={open ? details : undefined}
+                className={cn(focus, "-mx-1 inline-flex items-center gap-1.5 px-1 py-0.5 hover:bg-cf-control-hover/60 hover:text-cf-text")}
+                onClick={(e) => {
+                  fold(e.currentTarget, () => {
+                    setRowExpanded(threadId, rowKey, !open);
+                  });
+                }}
+              >
+                <Workflow className="size-3.5" aria-hidden />
+                {disclosure}
+                <ChevronRight className={cn("size-3.5", open && "rotate-90")} aria-hidden />
+              </button>
+            )}
+          </div>
+        )}
+        {open && pieces.length > 0 && (
+          <div id={details} className="-mx-1 border-t border-cf-border pt-1.5">
+            {pieces.map((r) => (
+              <Piece key={r.key} row={r} />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+});
