@@ -56,6 +56,72 @@ test("the row sits 8px under the menu pane, above the first thread row", async (
   expect(rowBox && firstBox && rowBox.y + rowBox.height <= firstBox.y).toBe(true);
 });
 
+// Sample the actual curves. A CSS transform on the whole icon leaves their lengths unchanged.
+test("Ember's flame changes shape in WebKit even with Reduce Motion on", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await enable();
+  await openApp(page);
+  const flame = emberRow(page).getByTestId("ember-flame");
+  await expect(flame).toHaveAttribute("data-state", "working");
+  const lengths = () => flame.evaluate((el) => Array.from(el.querySelectorAll("path"), (path) => path.getTotalLength()));
+  const initial = await lengths();
+  await expect.poll(lengths).not.toEqual(initial);
+});
+
+test("the first message takes Ember from the composer to the header, where the last task gets one celebration", async ({ page }) => {
+  await mockPost("ember?enabled=true&empty=true");
+  await openApp(page);
+  await emberRow(page).click();
+  const intro = pane(page).getByTestId("ember-empty");
+  const header = pane(page).getByTestId("ember-title").getByTestId("ember-flame");
+  const composer = pane(page).getByTestId("thread-composer");
+  await expect(intro).toBeVisible();
+  await expect(header).toHaveCount(0);
+  const start = await intro.boundingBox();
+  const dock = await composer.boundingBox();
+  expect(start && dock && Math.abs(start.y + start.height - dock.y) < 1).toBe(true);
+  await composer.getByTestId("composer-input").click();
+  await page.keyboard.type("Draft the release notes.");
+  await page.keyboard.press("Enter");
+  await expect(intro).toHaveCount(0);
+  await expect(header).toBeVisible();
+  await expect(emberRow(page).getByTestId("ember-flame")).toHaveAttribute("data-still", "true");
+  await expect(header).toHaveAttribute("data-state", "idle", { timeout: 10_000 });
+  await expect(pane(page).getByTestId("thread-user")).toContainText("Draft the release notes.");
+
+  // The mock runs the real board verbs and delivers the resulting snapshots over WatchBoard.
+  const task = (verb: string, args: Record<string, string>) =>
+    page.evaluate<{ resultJson: string }>(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.${verb}", ${JSON.stringify(args)}, {quiet:true}))`);
+  const added = await task("add", { title: "Release notes", state: "doing" });
+  const { id } = JSON.parse(added.resultJson) as { id: string };
+  await expect(pane(page).getByTestId("ember-header-status")).not.toHaveText("Nothing in progress");
+  await task("done", { id, outcome: "Published" });
+  await expect(header).toHaveAttribute("data-celebration", /^(burst|twirl|heart)$/);
+  await expect(page.locator("[data-celebration]")).toHaveCount(1);
+  await expect(page.locator("[data-celebration]")).toHaveCount(0);
+});
+
+test("turning Ember off closes its eyes and lets it settle before the Zs appear, then it wakes", async ({ page }) => {
+  await enable();
+  await openApp(page);
+  await page.keyboard.press("Meta+,");
+  await page.getByTestId("settings-nav-ember").click();
+  const row = page.locator('[data-setting="ember.enabled"]');
+  const toggle = row.getByRole("switch");
+  const flame = row.getByTestId("ember-flame");
+  const z = row.locator(".doze path").last();
+  await expect(z).toHaveCSS("opacity", "0");
+  await toggle.click();
+  await expect(flame).toHaveAttribute("data-asleep", "true");
+  await expect(flame.locator("animate")).toHaveCount(0);
+  await expect(z).toHaveCSS("opacity", "1");
+  await expect(flame).toHaveCSS("opacity", "0.72");
+  await toggle.click();
+  await expect(z).toHaveCSS("opacity", "0");
+  await expect(flame).toHaveCSS("opacity", "1");
+  await expect(flame.locator("animate")).toHaveCount(2);
+});
+
 // The row opening the chat (selected), the chat's header and prompt, and the row's menu: src/components/ember/EmberRow.test.tsx ("a click opens the chat…", "its menu: Open board and Settings only…") and EmberPane.test.tsx ("the flame and Ember, the board's summary…").
 
 // The arrows reaching the row from the thread list (Home, Enter, ↓ and ↑ back): src/components/sidebar/Sidebar.test.tsx ("Ember's row").

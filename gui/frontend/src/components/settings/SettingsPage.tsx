@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentType } from "react"
 import { Bell, GitBranch, Keyboard, Mic, Palette, PanelsTopLeft, Search, Settings2, SlidersHorizontal, TriangleAlert, Wrench, X, type LucideIcon } from "lucide-react";
 import { FinderIcon } from "@/components/icons/AppIcon";
 import type { SettingPageView, SettingsSchemaView } from "@/api/settings";
-import { FlameNavIcon } from "@/components/ember/Flame";
+import { Flame } from "@/components/ember/Flame";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tooltip";
@@ -10,6 +10,7 @@ import { DialogTitle } from "@/components/ui/dialog";
 import { SheetHeader } from "@/components/window/SheetHeader";
 import { tildify } from "@/lib/path";
 import { cn } from "@/lib/utils";
+import { useEmberEnabled } from "@/stores/ember";
 import { runCommand } from "@/stores/commands";
 import { loadSettingsSchema, useSettingsStore } from "@/stores/settings";
 import { closeSettings, setSettingsPage, useViewsStore } from "@/stores/views";
@@ -20,6 +21,11 @@ import { PageHead } from "./PageHead";
 import { SearchResults } from "./SearchResults";
 import { SettingsSection } from "./SectionCard";
 import { sectionRowSearch } from "./sectionLinks";
+
+function FlameNavIcon({ className }: { className?: string }) {
+  const enabled = useEmberEnabled();
+  return <Flame state="idle" size="nav" still asleep={!enabled} className={className} />;
+}
 
 /** The nav's icon per page id; a page without one gets a generic gear. Ember's is its flame. */
 const pageIcons: Readonly<Partial<Record<string, LucideIcon | ComponentType<{ className?: string }>>>> = {

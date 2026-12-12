@@ -25,6 +25,7 @@ import {
   type HeaderDot,
   type Words,
 } from "@/lib/ember";
+import { celebrationBag, watchFinish, type Celebration } from "@/lib/emberFinish";
 import { useSettingsStore } from "./settings";
 import { useThreadStore } from "./thread";
 import { isAttention, useThreadsStore, type ThreadsData } from "./threads";
@@ -35,6 +36,8 @@ export const EMBER_RESIDENT = "ember";
 export const EMBER_ENABLED = "ember.enabled";
 
 interface EmberState {
+  /** Only a change is played, by the flame that is active at that instant. */
+  lastCelebration: Celebration | null;
   /** The last board WatchBoard sent; null before the first (or with no stream ever opened). */
   board: EmberBoardView | null;
   /** Why the stream retries; null while it is fine. */
@@ -43,13 +46,14 @@ interface EmberState {
   focus: { id: string; seq: number } | null;
 }
 
-export const useEmberStore = create<EmberState>()(() => ({ board: null, error: null, focus: null }));
+export const useEmberStore = create<EmberState>()(() => ({ board: null, error: null, focus: null, lastCelebration: null }));
 
 const NO_TASKS: readonly EmberTaskView[] = [];
 const NO_TIMERS: readonly EmberTimerView[] = [];
 
 // ---------- the board stream ----------
 
+const nextCelebration = celebrationBag();
 let holders = 0;
 let stop: (() => void) | null = null;
 
@@ -61,16 +65,36 @@ let stop: (() => void) | null = null;
 export function holdEmberBoard(): () => void {
   holders++;
   if (stop === null) {
-    stop = runStream<EmberBoardView>({
+    const finished = watchFinish();
+    let live: EmberBoardView | null = null;
+    const unlisten = useThreadsStore.subscribe((now, before) => {
+      const id = live?.status.threadId;
+      if (id && now.byId[id] !== before.byId[id] && finished(live, now.byId[id])) {
+        useEmberStore.setState({ lastCelebration: nextCelebration() });
+      }
+    });
+    const close = runStream<EmberBoardView>({
       open: (signal) => watchEmberBoard(signal),
       onEvent: (board) => {
-        useEmberStore.setState({ board, error: null });
+        // Only an identified resident supplies a baseline for the next finish.
+        const id = "status" in board ? board.status.threadId : "";
+        live = id ? board : null;
+        const celebrate = finished(live, id ? useThreadsStore.getState().byId[id] : undefined);
+        useEmberStore.setState({ board, error: null, ...(celebrate && { lastCelebration: nextCelebration() }) });
       },
       onStatus: (status, err) => {
-        if (status === "retrying") useEmberStore.setState({ error: err ?? "the board's stream ended" });
+        if (status === "retrying") {
+          live = null;
+          finished(null, undefined);
+          useEmberStore.setState({ error: err ?? "the board's stream ended" });
+        }
       },
       onError: invalidateOnTransportError,
     });
+    stop = () => {
+      unlisten();
+      close();
+    };
   }
   let released = false;
   return () => {

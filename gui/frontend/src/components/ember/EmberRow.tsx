@@ -1,7 +1,8 @@
 import { useEffect } from "react";
+import { Workflow } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { emberStatusWords } from "@/lib/ember";
+import { emberStatusWords, needsInput } from "@/lib/ember";
 import { statusToneText } from "@/lib/statusLine";
 import { cn } from "@/lib/utils";
 import {
@@ -20,17 +21,17 @@ import {
 import { EMBER_ROW_KEY, openEmber, openEmberBoard, openEmberSettings } from "@/stores/emberPanel";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
-import { Flame } from "./Flame";
+import { LiveFlame } from "./LiveFlame";
 import { useEmberSelected } from "./useEmberSelected";
 
 /**
- * "<Status> · <task> · N threads · N blocked · N scheduled", the status in the thread rows'
- * colours: Needs input (or a budget stop's words) while a worker waits on the user, naming
+ * The pinned row puts the thread count next to Ember's name. The rail tooltip keeps
+ * it inline after the task. The status uses the thread rows' colours: Needs input (or a budget stop's words) while a worker waits on the user, naming
  * that worker's task; Working only while a worker thread works; To check while a task
  * waits on Ember alone (its worker reported and is idle); Worker idle while a task is
  * doing with no one on it; Blocked while a task is blocked and nothing else goes on.
  */
-export function EmberLine({ threadId }: { threadId: string }) {
+export function EmberLine({ threadId, pinned = false }: { threadId: string; pinned?: boolean }) {
   const doing = useDoingCount();
   const toCheck = useToCheckCount();
   const t = useThreadsStore(
@@ -46,42 +47,56 @@ export function EmberLine({ threadId }: { threadId: string }) {
   const working = useWorkingThreads();
   const words = emberStatusWords(t, { working, toCheck, doing, waiting, waitingWords, blocked });
   const title = useRowTitle();
-  return (
-    <span className="min-w-0 truncate text-caption-sm" data-testid="ember-row-line">
-      <span className={statusToneText[words.tone]} data-testid="ember-row-status">
-        {words.text}
-      </span>
-      {title && (
-        <>
-          <span aria-hidden> · </span>
-          <span data-testid="ember-row-task">{title}</span>
-        </>
-      )}
-      {working > 0 && (
-        <>
-          <span aria-hidden> · </span>
-          <span className="tabular-nums" data-testid="ember-row-threads">
-            {working} {working === 1 ? "thread" : "threads"}
-          </span>
-        </>
-      )}
-      {(words.text === "Blocked" ? blocked > 1 : blocked > 0) && (
-        <>
-          <span aria-hidden> · </span>
-          <span className="tabular-nums" data-testid="ember-row-blocked">
-            {blocked} blocked
-          </span>
-        </>
-      )}
-      {timers > 0 && (
-        <>
-          <span aria-hidden> · </span>
-          <span className="tabular-nums" data-testid="ember-row-scheduled">
-            {timers} scheduled
-          </span>
-        </>
-      )}
+  const count = working > 0 && (
+    <span className="inline-flex items-center gap-1 text-caption-sm text-cf-text-muted tabular-nums" data-testid="ember-row-threads">
+      {pinned && <Workflow className="size-3" aria-hidden />}
+      {working} {working === 1 ? "thread" : "threads"}
     </span>
+  );
+  return (
+    <>
+      {pinned && (
+        <span className="flex items-center justify-between gap-1">
+          <span className="truncate text-body font-semibold text-inherit" data-testid="ember-row-name">
+            Ember
+          </span>
+          {count}
+        </span>
+      )}
+      <span className="min-w-0 truncate text-caption-sm" data-testid="ember-row-line" data-needs-input={needsInput(words) || undefined}>
+        <span className={statusToneText[words.tone]} data-testid="ember-row-status">
+          {words.text}
+        </span>
+        {title && (
+          <>
+            <span aria-hidden> · </span>
+            <span data-testid="ember-row-task">{title}</span>
+          </>
+        )}
+        {!pinned && count && (
+          <>
+            <span aria-hidden> · </span>
+            {count}
+          </>
+        )}
+        {(words.text === "Blocked" ? blocked > 1 : blocked > 0) && (
+          <>
+            <span aria-hidden> · </span>
+            <span className="tabular-nums" data-testid="ember-row-blocked">
+              {blocked} blocked
+            </span>
+          </>
+        )}
+        {timers > 0 && (
+          <>
+            <span aria-hidden> · </span>
+            <span className="tabular-nums" data-testid="ember-row-scheduled">
+              {timers} scheduled
+            </span>
+          </>
+        )}
+      </span>
+    </>
   );
 }
 
@@ -114,7 +129,7 @@ function EmberRowShown({ threadId }: { threadId: string }) {
           data-cursor={cursor || undefined}
           data-flame={flame}
           className={cn(
-            "flex h-12.5 shrink-0 cursor-default items-center gap-2.5 rounded-md px-2 select-none [--wails-draggable:no-drag]",
+            "cf-ember-row flex h-12.5 shrink-0 cursor-default items-center gap-2.5 rounded-md px-2 select-none [--wails-draggable:no-drag]",
             selected ? "bg-cf-sidebar-row-selected text-cf-sidebar-foreground" : "text-cf-sidebar-foreground/90 hover:bg-cf-sidebar-row-hover",
             // The keyboard cursor while the thread list has focus (its arrows reach this row).
             cursor && "[[data-testid=sidebar-body]:has([data-testid=thread-list]:focus)_&]:ring-1 [[data-testid=sidebar-body]:has([data-testid=thread-list]:focus)_&]:ring-cf-focus [[data-testid=sidebar-body]:has([data-testid=thread-list]:focus)_&]:ring-inset",
@@ -124,12 +139,9 @@ function EmberRowShown({ threadId }: { threadId: string }) {
             openEmber(threadId);
           }}
         >
-          <Flame state={flame} size="row" />
+          <LiveFlame state={flame} size="row" active={!selected} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-body font-semibold text-inherit" data-testid="ember-row-name">
-              Ember
-            </span>
-            <EmberLine threadId={threadId} />
+            <EmberLine threadId={threadId} pinned />
           </span>
         </div>
       </ContextMenuTrigger>

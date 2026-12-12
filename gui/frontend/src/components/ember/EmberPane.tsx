@@ -25,6 +25,10 @@ import { useUiStore } from "@/stores/ui";
 import { PaneOverlay } from "@/components/thread/InlineHtml";
 import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
+import { LiveFlame } from "./LiveFlame";
+import { EmberWelcome } from "./EmberWelcome";
+import { useEmberEntrance } from "./useEmberEntrance";
+import { useEmberSelected } from "./useEmberSelected";
 import "@/components/thread/thread.css";
 
 const PLACEHOLDER = "Tell Ember what you want done…";
@@ -163,6 +167,10 @@ export function EmberBody({ threadId }: { threadId: string }) {
   const findOpen = useThreadFindOpen(threadId);
   // A shell pane too short for the full ask draws it as one line above the composer (shell/askStrip.ts), as a thread's does.
   const shellPane = useShellPane();
+  // Its linked Board can have keyboard focus while Ember is still selected.
+  const active = useEmberSelected(threadId);
+  const welcome = enabled && loaded && empty && !working && open.length === 0;
+  const { perch, landing } = useEmberEntrance(threadId, enabled && loaded && !welcome && active);
   const askKey = open.map((p) => p.requestId).join(" ");
   const askStrip = useAskStrip(shellPane !== null && open.length > 0, bodyRef, dockEl, askKey);
   return (
@@ -170,7 +178,13 @@ export function EmberBody({ threadId }: { threadId: string }) {
       <section className="cf-thread flex min-h-0 min-w-0 flex-1 flex-col outline-none" tabIndex={-1} aria-label="Ember" data-thread-id={threadId} data-testid="ember-pane" data-region="content">
         <PaneHeader className="gap-2 px-3" data-testid="thread-header">
           <span className="flex min-w-0 shrink-0 items-center gap-1.5 px-0.5" data-testid="ember-title">
-            <Flame state={flame} size="header" />
+            {!enabled ? (
+              <Flame state="idle" size="header" still asleep />
+            ) : loaded && !welcome && (
+              <span className="cf-ember-landing" ref={landing} aria-hidden>
+                <LiveFlame state={flame} size="header" active={active} />
+              </span>
+            )}
             <span className="text-label text-cf-text">Ember</span>
           </span>
           <HeaderStatus enabled={enabled} />
@@ -198,12 +212,6 @@ export function EmberBody({ threadId }: { threadId: string }) {
               </div>
             )}
             {!loaded && <p className="absolute inset-x-0 top-10 text-center text-body text-cf-text-muted">{watchError ? `Cannot load the conversation: ${watchError}` : "Loading the conversation…"}</p>}
-            {loaded && empty && !working && enabled && (
-              <div className="absolute inset-x-0 top-1/3 flex flex-col items-center gap-3 px-10 text-center" data-testid="ember-empty">
-                <Flame state="idle" size="hero" />
-                <p className="text-body text-cf-text-muted">Tell Ember what you want done. It plans the work, starts worker threads and reports back here.</p>
-              </div>
-            )}
             <EmberPathPlace>
               <EmberTimeline
                 key={threadId}
@@ -217,6 +225,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
             <div className="dock" ref={dockRef}>
               {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
               <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
+              {welcome && <EmberWelcome perch={perch} active={active} />}
               {enabled ? (
                 <ThreadComposer
                   key={threadId}

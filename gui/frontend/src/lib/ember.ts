@@ -16,7 +16,7 @@ import { workerRuns, type WorkerNow } from "./workerRuns";
 
 // ---------- the flame ----------
 
-/** idle: slow wobble, dim; thinking: Ember is on a turn; working: its workers are; attention: it has something for the user. */
+/** idle: at rest; thinking: Ember is on a turn; working: its workers are; attention: it has something for the user. */
 export type FlameState = "idle" | "thinking" | "working" | "attention";
 
 /**
@@ -85,7 +85,7 @@ export function workerWords(th: Pick<WorkerLike, "state" | "status" | "statusRea
     case "question":
     case "plan":
     case "snoozeEnded":
-      return { text: "Needs input", tone: "amber" };
+      return NEEDS_INPUT;
     case "finished":
       return { text: "Finished", tone: "emerald" };
     case "error":
@@ -105,6 +105,11 @@ export function workerWords(th: Pick<WorkerLike, "state" | "status" | "statusRea
 
 /** The words of a worker waiting on the user. */
 const NEEDS_INPUT: Words = { text: "Needs input", tone: "amber" };
+
+/** Keep the wash off ordinary blocked work and free-form worker reports. */
+export function needsInput(words: Words): boolean {
+  return words.tone === NEEDS_INPUT.tone && words.text === NEEDS_INPUT.text;
+}
 
 /** The budget stop's status reason (internal/store/thread/budget.go); a daemon may put the amount after it. */
 const BUDGET_REASON = /^budget reached\b/;
