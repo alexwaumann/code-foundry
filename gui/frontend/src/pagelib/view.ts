@@ -1,6 +1,7 @@
 /** @cf/view. One module instance per plugin document, with no app store or network client. */
 import { useCallback, useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
+export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { Sortable, type SortableProps } from "./Sortable";
 
 export interface ViewContext {
@@ -88,7 +89,11 @@ export interface ViewClient {
 
 // The injected client predates this SDK. Existing vanilla subscribers receive
 // model changes only, while React also observes local preference writes.
-type Bridge = ViewClient & { observe: (listener: () => void) => () => void };
+type Bridge = ViewClient & {
+  observe: (listener: () => void) => () => void;
+  getThreads: () => readonly ThreadSummary[] | null;
+  getThread: (id: string | undefined) => ThreadSummary | null | undefined;
+};
 function injected(): Bridge {
   const bridge = (window as Window & { cfView?: Bridge }).cfView;
   if (!bridge) throw new Error("@cf/view requires a Code Foundry plugin page");
@@ -157,36 +162,43 @@ export interface ThreadListEvent {
   };
 }
 
-const threads = new Map<string, ThreadSummary>();
 const readers = new Set<() => void>();
-let rows: readonly ThreadSummary[] | null = null;
+let frame: number | undefined;
 let stop: (() => void) | undefined;
 
-// Multiple controls can mount at different times. Late readers must see the
-// snapshot even if the first reader has already started the shared stream.
+function publish() {
+  frame = undefined;
+  for (const reader of readers) reader();
+}
+
+// The bridge applies deltas in wire order. Notify React once per frame,
+// except for a snapshot, which replaces pending changes immediately.
 function readThreads(notify: () => void) {
   readers.add(notify);
-  stop ??= view.on<ThreadListEvent>("threads", ({ event: { threadList: list } }) => {
-    if (list.snapshot) {
-      threads.clear();
-      for (const t of list.snapshot.threads ?? []) threads.set(t.id, t);
+  stop ??= view.on("threads", ({ snapshot }) => {
+    if (snapshot) {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      publish();
+    } else {
+      frame ??= requestAnimationFrame(publish);
     }
-    if (list.updated) threads.set(list.updated.id, list.updated);
-    if (list.removedId) threads.delete(list.removedId);
-    rows = [...threads.values()];
-    for (const reader of readers) reader();
   });
   return () => {
     readers.delete(notify);
     if (readers.size) return;
     stop?.();
     stop = undefined;
-    threads.clear();
-    rows = null;
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
   };
 }
 
 /** Requires the source-wide threads grant. Null until the snapshot arrives. */
 export function useThreads(): readonly ThreadSummary[] | null {
-  return useSyncExternalStore(readThreads, () => rows);
+  return useSyncExternalStore(readThreads, client.getThreads);
+}
+
+/** Shares the threads grant and stream. Null while loading, undefined if absent. */
+export function useThread(id: string | undefined): ThreadSummary | null | undefined {
+  return useSyncExternalStore(readThreads, () => client.getThread(id));
 }

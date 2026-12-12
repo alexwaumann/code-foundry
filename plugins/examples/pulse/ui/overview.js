@@ -1,21 +1,45 @@
-import { createElement as h } from 'react'
+import { createElement as h, useMemo } from 'react'
 import { Pin, PinOff } from '@cf/icons'
 import { Button } from '@cf/ui'
-import { Sortable, useDraft, usePreference, useThreads } from '@cf/view'
+import { Sortable, VirtualList, useDraft, usePreference, useThreads } from '@cf/view'
 import { lastActive, mount, Status, status, time } from './app.js'
+
+/**
+ * @param {readonly import('@cf/view').ThreadSummary[]} threads
+ * @param {string[]} pins
+ */
+function groupThreads(threads, pins) {
+  const byId = new Map(threads.filter(t => !t.archivedAt).map(t => [t.id, t]))
+  const pinned = pins.filter(id => byId.has(id))
+  const saved = new Set(pinned)
+  const recent = Array.from(byId.values()).filter(t => !saved.has(t.id))
+    .map(thread => ({ thread, at: time(thread) })).sort((a, b) => b.at - a.at)
+  /** @type {string[]} */
+  const all = []
+  /** @type {string[]} */
+  const working = []
+  /** @type {string[]} */
+  const attention = []
+  for (const { thread } of recent) {
+    all.push(thread.id)
+    const state = status(thread)
+    if (state === 'Working') working.push(thread.id)
+    if (state === 'Waiting' || state === 'Error') attention.push(thread.id)
+  }
+  const groups = new Map([['All', all], ['Working', working], ['Needs attention', attention]])
+  return { byId, pinned, saved, groups, all }
+}
+
+const emptyPins = /** @type {string[]} */ ([])
 
 function Overview() {
   const threads = useThreads()
   const [filter, setFilter] = useDraft('filter', 'All')
-  const [pins, setPins] = usePreference('pins', /** @type {string[]} */ ([]))
-  if (!threads) return h('p', { role: 'status' }, 'Loading threads…')
+  const [pins, setPins] = usePreference('pins', emptyPins)
+  const data = useMemo(() => threads && groupThreads(threads, pins), [threads, pins])
+  if (!data) return h('p', { role: 'status' }, 'Loading threads…')
 
-  const active = threads.filter(t => !t.archivedAt)
-  const byId = new Map(active.map(t => [t.id, t]))
-  const pinned = pins.filter(id => byId.has(id))
-  const recent = active.filter(t => !pinned.includes(t.id)).sort((a, b) => time(b) - time(a))
-  /** @param {string} mode */
-  const matching = mode => recent.filter(t => mode === 'All' || (mode === 'Working' ? status(t) === 'Working' : ['Waiting', 'Error'].includes(status(t))))
+  const { byId, pinned, saved: pinSet, groups, all } = data
   /** @param {string} id */
   const title = id => byId.get(id)?.name || 'Untitled thread'
 
@@ -23,7 +47,7 @@ function Overview() {
   function row(id) {
     const thread = byId.get(id)
     if (!thread) return null
-    const saved = pinned.includes(id)
+    const saved = pinSet.has(id)
     return h('div', { className: 'row' },
       h('div', { className: 'info' },
         h('strong', { className: 'text-label' }, title(id)),
@@ -35,7 +59,7 @@ function Overview() {
       }, h(saved ? PinOff : Pin)))
   }
 
-  const visible = matching(filter).slice(0, 50)
+  const visible = groups.get(filter) ?? all
   return h('div', null,
     h('h1', { className: 'text-title' },
       h('img', { src: './activity.svg', alt: '', width: 19, height: 19 }), 'Thread activity'),
@@ -45,13 +69,13 @@ function Overview() {
     h('section', null,
       h('h2', { className: 'text-subheading' }, 'Recent'),
       h('div', { className: 'actions', role: 'group', 'aria-label': 'Filter recent threads' },
-        ['All', 'Working', 'Needs attention'].map(mode => h(Button, {
+        Array.from(groups, ([mode, ids]) => h(Button, {
           key: mode, size: 'xs', variant: filter === mode ? 'secondary' : 'ghost',
           'aria-pressed': filter === mode, onClick: () => setFilter(mode),
-        }, mode, ' ', matching(mode).length))),
+        }, mode, ' ', ids.length))),
       visible.length
-        ? h('ul', { 'aria-label': 'Recent threads' }, visible.map(t => h('li', { key: t.id }, row(t.id))))
-        : h('p', { className: 'text-body-sm text-cf-text-muted' }, active.length ? 'No recent threads match this filter.' : 'No active threads.')))
+        ? h(VirtualList, { label: 'Recent threads', items: visible, renderItem: row, estimateSize: 62 })
+        : h('p', { className: 'text-body-sm text-cf-text-muted' }, byId.size ? 'No recent threads match this filter.' : 'No active threads.')))
 }
 
 mount(Overview)

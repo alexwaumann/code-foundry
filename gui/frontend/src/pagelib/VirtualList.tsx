@@ -1,0 +1,87 @@
+import { defaultRangeExtractor, useWindowVirtualizer } from "@tanstack/react-virtual";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+export interface VirtualListProps {
+  label: string;
+  /** Unique keys in display order. Keep row state outside the list. */
+  items: readonly string[];
+  renderItem: (key: string, index: number) => ReactNode;
+  /** Approximate row height in CSS pixels until measured. Defaults to 48. */
+  estimateSize?: number;
+  className?: string;
+}
+
+const reset = { margin: 0, padding: 0, listStyle: "none" };
+
+/** A vertical list that scrolls with the document. Rows can wrap and change height. */
+export function VirtualList(props: VirtualListProps) {
+  const { items, label, className, renderItem } = props;
+  if (items.length > 40) return <WindowList {...props} />;
+  return (
+    <ul aria-label={label} className={className} style={reset}>
+      {items.map((id, index) => <li key={id}>{renderItem(id, index)}</li>)}
+    </ul>
+  );
+}
+
+function WindowList({ label, items, renderItem, estimateSize = 48, className }: VirtualListProps) {
+  const list = useRef<HTMLUListElement>(null);
+  const [margin, setMargin] = useState(0);
+  // Headers, filters and earlier lists can resize independently of the viewport.
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const measure = () => { setMargin(Math.round(el.getBoundingClientRect().top + window.scrollY)); };
+    measure();
+    // Defer React state changes out of the resize notification.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    observer.observe(document.body);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  // Keep a focused control alive even when the user scrolls it out of view.
+  const [focus, setFocus] = useState<string | null>(null);
+  const focused = useMemo(() => focus === null ? -1 : items.indexOf(focus), [items, focus]);
+  const getItemKey = useCallback((index: number) => items[index] ?? index, [items]);
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns unstable functions by design.
+  const v = useWindowVirtualizer<HTMLLIElement>({
+    count: items.length,
+    getItemKey,
+    estimateSize: () => Number.isFinite(estimateSize) && estimateSize > 0 ? estimateSize : 48,
+    scrollMargin: margin,
+    overscan: 5,
+    useFlushSync: false,
+    rangeExtractor: (range) => {
+      const indices = defaultRangeExtractor(range);
+      if (focused >= 0 && !indices.includes(focused)) {
+        if (focused < range.startIndex) indices.unshift(focused);
+        else indices.push(focused);
+      }
+      return indices;
+    },
+  });
+  return (
+    <ul ref={list} aria-label={label} className={className} style={{ ...reset, position: "relative", height: v.getTotalSize() }}>
+      {v.getVirtualItems().map(({ index, key, start }) => {
+        const id = items[index];
+        if (id === undefined) return null;
+        return (
+          <li key={key} data-index={index} ref={v.measureElement} aria-posinset={index + 1} aria-setsize={items.length}
+            onFocusCapture={() => { setFocus(id); }} onBlurCapture={() => { setFocus(null); }}
+            style={{ position: "absolute", left: 0, right: 0, top: start - margin }}>
+            {renderItem(id, index)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

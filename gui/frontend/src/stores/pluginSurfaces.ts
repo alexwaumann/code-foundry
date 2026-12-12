@@ -77,7 +77,7 @@ export interface PluginSurfacesState {
    */
   collapsed: Readonly<Record<string, boolean>>;
   /** Elements whose act or command is in flight, by watch key then element key. */
-  pending: Readonly<Record<string, Readonly<Record<string, true>>>>;
+  pending: Readonly<Record<string, Readonly<Record<string, symbol>>>>;
   /**
    * Forms whose submit the plugin took, by draftKey: the view version it acted on. The
    * first newer view decides: drafts go when it shows the form without errors (or not at
@@ -534,19 +534,29 @@ export function startSurfaceWatch(watchKey: string, ref: SurfaceRefView): () => 
   };
 }
 
-function setPending(watchKey: string, key: string, on: boolean): void {
-  usePluginSurfacesStore.setState((s) => {
-    const cur = s.pending[watchKey] ?? {};
-    if (on === key in cur) return s;
-    const { [key]: _was, ...rest } = cur;
-    const next: Record<string, true> = on ? { ...rest, [key]: true } : rest;
-    return { pending: { ...s.pending, [watchKey]: next } };
-  });
+// Reopening a tab can reuse both keys while its old request is still in
+// flight. Only the request that owns the pending slot may settle it.
+function beginPending(watchKey: string, key: string) {
+  const token = Symbol();
+  usePluginSurfacesStore.setState((s) => ({
+    pending: { ...s.pending, [watchKey]: { ...s.pending[watchKey], [key]: token } },
+  }));
+  return {
+    current: () => usePluginSurfacesStore.getState().pending[watchKey]?.[key] === token,
+    finish() {
+      usePluginSurfacesStore.setState((s) => {
+        const cur = s.pending[watchKey];
+        if (cur?.[key] !== token) return s;
+        const { [key]: _was, ...rest } = cur;
+        return { pending: { ...s.pending, [watchKey]: rest } };
+      });
+    },
+  };
 }
 
 /** Whether an element's act or command is in flight. */
 export function usePending(watchKey: string, key: string): boolean {
-  return usePluginSurfacesStore((s) => s.pending[watchKey]?.[key] === true);
+  return usePluginSurfacesStore((s) => typeof s.pending[watchKey]?.[key] === "symbol");
 }
 
 export interface ActOptions {
@@ -568,7 +578,7 @@ export interface ActOptions {
 export async function actOnElement(watchKey: string, key: string, opts: ActOptions = {}): Promise<boolean> {
   const e = usePluginSurfacesStore.getState().watches[watchKey];
   if (!e?.instance || e.version === 0) return false;
-  setPending(watchKey, key, true);
+  const pending = beginPending(watchKey, key);
   try {
     await actOnSurface({
       instance: e.instance,
@@ -579,14 +589,16 @@ export async function actOnElement(watchKey: string, key: string, opts: ActOptio
       ...(opts.values ? { values: opts.values } : {}),
       ...(e.context ? { context: e.context } : {}),
     });
+    if (!pending.current()) return false;
     if (opts.submitOf) markSubmitted(watchKey, opts.submitOf, e.version);
     return true;
   } catch (err) {
     invalidateOnTransportError(err);
+    if (!pending.current()) return false;
     notify({ level: "error", title: "The plugin did not take that", description: errorMessage(err) });
     return false;
   } finally {
-    setPending(watchKey, key, false);
+    pending.finish();
   }
 }
 
@@ -657,12 +669,13 @@ export function useChoice(watchKey: string, chooser: string): string | undefined
 
 /** Runs a command action with the panel's context (its confirm dialog included), pending meanwhile. */
 export async function runCommandElement(watchKey: string, key: string, name: string, args: Record<string, string>, ctx: UiContextView): Promise<boolean> {
-  setPending(watchKey, key, true);
+  const pending = beginPending(watchKey, key);
   try {
     // The plugin chose this command: the click is the user's, what it runs is not.
-    return (await runCommandForResult(name, args, { ctx: { ...ctx, origin: "plugin" } })) !== null;
+    const result = await runCommandForResult(name, args, { ctx: { ...ctx, origin: "plugin" } });
+    return pending.current() && result !== null;
   } finally {
-    setPending(watchKey, key, false);
+    pending.finish();
   }
 }
 

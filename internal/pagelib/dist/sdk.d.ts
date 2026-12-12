@@ -14,7 +14,7 @@ declare module "@cf/internal/components/ui/badge" {
    * status pills are, so a page's status needs no colours of its own (docs/notes/pages-tab-polish.md).
    */
   const badgeVariants: (props?: ({
-      variant?: "default" | "error" | "secondary" | "destructive" | "outline" | "success" | "warning" | null | undefined;
+      variant?: "error" | "default" | "secondary" | "destructive" | "outline" | "success" | "warning" | null | undefined;
   } & import("class-variance-authority/types").ClassProp) | undefined) => string;
   function Badge({ className, variant, asChild, ...props }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & {
       asChild?: boolean;
@@ -515,6 +515,20 @@ declare module "@cf/internal/pagelib/Sortable" {
   /** Controlled vertical list. Drag the handle or use Arrow Up/Down, Home and End. */
   export function Sortable({ label, items, getLabel, renderItem, onReorder, className }: SortableProps): import("react").JSX.Element;
 }
+declare module "@cf/internal/pagelib/VirtualList" {
+  import { type ReactNode } from "react";
+  export interface VirtualListProps {
+      label: string;
+      /** Unique keys in display order. Keep row state outside the list. */
+      items: readonly string[];
+      renderItem: (key: string, index: number) => ReactNode;
+      /** Approximate row height in CSS pixels until measured. Defaults to 48. */
+      estimateSize?: number;
+      className?: string;
+  }
+  /** A vertical list that scrolls with the document. Rows can wrap and change height. */
+  export function VirtualList(props: VirtualListProps): import("react").JSX.Element;
+}
 declare module "@cf/ui" {
   /**
    * /cf/ui.js (`@cf/ui`, docs/notes/page-library.md): every component in components/ui as the
@@ -554,6 +568,7 @@ declare module "@cf/ui" {
 }
 declare module "@cf/view" {
   import type { SetStateAction } from "react";
+  export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
   export interface ViewContext {
       threadId?: string;
@@ -713,6 +728,8 @@ declare module "@cf/view" {
   }
   /** Requires the source-wide threads grant. Null until the snapshot arrives. */
   export function useThreads(): readonly ThreadSummary[] | null;
+  /** Shares the threads grant and stream. Null while loading, undefined if absent. */
+  export function useThread(id: string | undefined): ThreadSummary | null | undefined;
 }
 interface Window { readonly cfView: import("@cf/view").ViewClient }
 declare const cfView: import("@cf/view").ViewClient;

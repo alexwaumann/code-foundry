@@ -290,7 +290,7 @@ describe("a row's menu", () => {
   });
 
   it("spins its ⋯ while a picked item's act is in flight", () => {
-    usePluginSurfacesStore.setState({ pending: { w: { review: true } } } as never);
+    usePluginSurfacesStore.setState({ pending: { w: { review: Symbol() } } });
     inView(<NodeList nodes={[list([row])]} />);
     expect(screen.getByRole("button", { name: "More options" }).querySelector(".animate-spin")).not.toBeNull();
   });

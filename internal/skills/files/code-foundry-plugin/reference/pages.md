@@ -227,9 +227,26 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
 | `useEvent<T>(source, callback)` | Listen while mounted. The callback gets `{source, event, snapshot}`, with `event` of type T. |
 | `useThreads()` | Requires `threads`. Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
+| `useThread(id)` | Shares the same source-wide `threads` grant and index. Returns null while loading and undefined for a missing ID. A linked view can pass `useView()?.model.threadId`. |
+| `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
 | `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share a separate 8 KiB in memory. |
 | `Sortable` | A vertical list. Pass `label`, `items` (unique string ids), `getLabel(id)`, `renderItem(id)` and `onReorder(ids)`. The grip supports drag, arrows, Home and End. See the starter's `ui/overview.js`. |
+
+For a large collection, filter and sort before passing the IDs to `VirtualList`.
+Keep drafts keyed by ID outside the row. Rows outside the viewport can unmount.
+Use normal document scrolling and put padding inside the rows. Keep a separate
+short `Sortable` list for pins, as Pulse does. Only mounted text is available
+to the browser's find command. Offer a filter or search for the entire dataset.
+
+The thread hooks publish snapshots immediately and group incremental changes
+for the next animation frame. A detail view skips renders for unrelated deltas.
+Use `useEvent` or `view.on("threads", callback)` for every event in order.
+The host releases the document when the pane switches tabs.
+If WebKit crashes or the document
+stops answering, the shell shows the standard view or package details and
+offers Retry. Save important edits as they happen. Retrying creates a fresh
+document and does not replay commands.
 
 The starter runs without installing dependencies. For TypeScript, the generated
 `sdk.d.ts` describes the same modules. Run `bun install` and `bun run check` to

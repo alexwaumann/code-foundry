@@ -7,23 +7,30 @@ import { Sortable } from "./Sortable";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("the plugin SDK and injected client", () => {
-  it("shares a live source across late mounts, reconciles snapshots and keeps preferences local to the view", async () => {
+  async function loadSDK() {
+    vi.resetModules();
     const post = vi.spyOn(window, "postMessage").mockImplementation(() => {});
     const page = new EventTarget();
     // Run the shipped script with an isolated message target, just as the native wrapper does.
     // oxlint-disable-next-line typescript/no-implied-eval
     const run = new Function("window", "parent", "addEventListener", clientScript) as (...args: unknown[]) => void;
     run(window, window, page.addEventListener.bind(page));
-    const { useView, useThreads, usePreference, useDraft, useEvent, view } = await import("./view");
     function deliver(type: string, fields: object) {
       act(() => { page.dispatchEvent(new MessageEvent("message", { source: window, data: { type: "cf:view:" + type, ...fields } })); });
     }
     const counts = (type: string) => post.mock.calls.filter(([msg]) => (msg as { type: string }).type === "cf:view:" + type).length;
+    return { post, deliver, counts, ...await import("./view") };
+  }
+
+  it("shares a live source across late mounts, reconciles snapshots and keeps preferences local to the view", async () => {
+    const { post, deliver, counts, useView, useThreads, useThread, usePreference, useDraft, useEvent, view } = await loadSDK();
     const first = renderHook(() => ({ page: useView(), rows: useThreads(), count: usePreference("count", 0), draft: useDraft("count", 0) }));
     expect(first.result.current.page).toBeNull();
     expect(first.result.current.rows).toBeNull();
     expect(counts("watch")).toBe(0);
     deliver("snapshot", { instance: "demo/board/global", model: {}, version: 1, actions: [], reads: ["thread.list"], commands: [], theme: {}, events: ["threads"], state: { color: "blue" }, draft: { count: 9 } });
+    deliver("ping", { id: 42 });
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:pong", id: 42 });
     expect(first.result.current.page?.model.threadId).toBeUndefined();
     expect(counts("watch")).toBe(1);
     expect(await view.open("terminal")).toBe(false);
@@ -49,28 +56,75 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "demo/board/global", model: {}, version: 2, actions: [], theme: {}, events: ["threads"], state: { count: 2 }, draft: { count: 9 } });
     expect(first.result.current.count[0]).toBe(0);
     expect(first.result.current.draft[0]).toBe(10);
-    const list = (threadList: object) => { deliver("event", { source: "threads", event: { threadList } }); };
+    const list = (threadList: object) => { deliver("event", { source: "threads", snapshot: "snapshot" in threadList, event: { threadList } }); };
     list({ snapshot: { threads: [{ id: "a" }, { id: "b" }] } });
     const second = renderHook(useThreads);
     expect(second.result.current).toEqual([{ id: "a" }, { id: "b" }]);
     first.unmount();
     expect(counts("unwatch")).toBe(0);
+    const single = vi.fn();
+    const detail = renderHook(() => { single(); return useThread("b"); });
+    const nextFrame = () => act(async () => { await new Promise(requestAnimationFrame); });
+    const before = second.result.current;
+    for (let i = 0; i < 1000; i++) list({ updated: { id: "a", name: String(i) } });
+    expect(second.result.current).toBe(before);
+    await nextFrame();
+    expect(second.result.current?.[0]?.name).toBe("999");
+    expect(single).toHaveBeenCalledTimes(1);
     list({ updated: { id: "a", name: "ready" } });
     list({ removedId: "b" });
+    await nextFrame();
+    expect(detail.result.current).toBeUndefined();
+    detail.unmount();
     expect(second.result.current).toEqual([{ id: "a", name: "ready" }]);
     const seen: number[] = [];
     const other = renderHook((n: number) => { useEvent("threads", () => { seen.push(n); }); }, { initialProps: 1 });
     other.rerender(2);
+    list({ updated: { id: "a", name: "old" } });
     list({ snapshot: {} });
-    expect(seen).toEqual([2]);
+    const empty = second.result.current;
+    await nextFrame();
+    expect(second.result.current).toBe(empty);
+    expect(seen).toEqual([2, 2]);
     expect(second.result.current).toEqual([]);
     second.unmount();
+    list({ updated: { id: "late", name: "Live" } });
+    const late = renderHook(useThreads);
+    expect(late.result.current).toEqual([{ id: "late", name: "Live" }]);
+    late.unmount();
     other.unmount();
     expect(counts("watch")).toBe(1);
     expect(counts("unwatch")).toBe(1);
     const again = renderHook(useThreads);
     expect(again.result.current).toBeNull();
+    list({ snapshot: { threads: [{ id: "a" }] } });
+    list({ updated: { id: "a", name: "pending" } });
     again.unmount();
+    const fresh = renderHook(() => useThread("a"));
+    await nextFrame();
+    expect(fresh.result.current).toBeNull();
+  });
+
+  it("lets hooks join a large live feed owned by a vanilla listener", async () => {
+    const { deliver, counts, useThread, useThreads, view } = await loadSDK();
+    const list = (threadList: object) => { deliver("event", { source: "threads", snapshot: "snapshot" in threadList, event: { threadList } }); };
+    deliver("snapshot", { instance: "demo/board/global", version: 1, theme: {}, events: ["threads"] });
+    const many = Array.from({ length: 10000 }, (_, i) => ({ id: String(i) }));
+    const raw = vi.fn();
+    const unwatch = view.on("threads", raw);
+    list({ snapshot: { threads: many } });
+    list({ updated: { id: "9999", name: "latest" } });
+    const tail = renderHook(() => useThread("9999"));
+    expect(tail.result.current?.name).toBe("latest");
+    const full = renderHook(useThreads);
+    expect(full.result.current).toHaveLength(10000);
+    expect(full.result.current?.at(-1)).toBe(tail.result.current);
+    expect(raw).toHaveBeenCalledTimes(2);
+    tail.unmount();
+    full.unmount();
+    expect(counts("watch")).toBe(1);
+    expect(counts("unwatch")).toBe(0);
+    unwatch();
   });
 });
 

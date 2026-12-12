@@ -1,8 +1,12 @@
 # Pulse
 
-The overview uses React and the host's live thread feed. The activity tab
-shows one linked thread. Keep the surfaces you need and remove unused grants
-from `plugin.json`. No dependency install or build step is required to run it.
+The overview uses React and the host's live thread feed. `VirtualList`
+renders the recent rows near the viewport. Keep filter and pin state outside
+the rows so scrolling can unmount them. The activity tab uses `useThread`
+to follow one linked thread on the same source-wide grant.
+
+Keep the surfaces you need and remove unused grants from `plugin.json`.
+No dependency install or build step is required to run it.
 
 ```sh
 code-foundry plugin dev "$PWD" --watch --follow=false
