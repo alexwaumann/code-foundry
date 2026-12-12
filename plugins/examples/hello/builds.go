@@ -17,13 +17,14 @@ import (
 // build's suites with their pass rates as meters (docs/notes/plugin-table-meter.md), and a
 // dense table of its tests in groups (Passed starts collapsed).
 
-// buildsState is the Builds table's order.
+// buildsState is the Builds table's order and its demo rerun counts.
 type buildsState struct {
-	sort ui.TableSort
+	sort   ui.TableSort
+	queued map[string]int
 }
 
 func newBuilds() buildsState {
-	return buildsState{sort: ui.TableSort{Column: "b-num", Dir: ui.SortDesc}}
+	return buildsState{queued: make(map[string]int), sort: ui.TableSort{Column: "b-num", Dir: ui.SortDesc}}
 }
 
 // act sorts the table (a sort act on one of its headers).
@@ -53,7 +54,7 @@ var buildWords = map[ui.Status]struct {
 
 // buildsNodes are the Runs tab's tables; meters is whether the host draws a table cell's
 // meter (ui.TableMeterCapability): without it the pass rates are their labels.
-func buildsNodes(s buildsState, meters bool) []ui.Node {
+func buildsNodes(s buildsState, meters bool) ([]ui.Node, []compareRun) {
 	builds := demoBuilds()
 	slices.SortStableFunc(builds, func(a, b demoBuild) int {
 		var c int
@@ -81,10 +82,12 @@ func buildsNodes(s buildsState, meters bool) []ui.Node {
 		ui.TableCol("b-age", "Age").WithWidth(40).AlignEnd().WithStyle(ui.CellCaption).WithPriority(5),
 	}
 	rows := make([]ui.TableRow, len(builds))
+	runs := make([]compareRun, len(builds))
 	for i, b := range builds {
 		n := fmt.Sprint(b.n)
 		w := buildWords[b.status]
 		cause, by := ui.Plain("push · 1 commit"), []string{"timer", "kim", "sam"}[b.n%3]
+		runs[i] = compareRun{ID: b.n, Seconds: b.secs, State: b.status, Branch: b.branch, By: by, Queued: s.queued[n]}
 		switch b.status {
 		case ui.StatusFailed:
 			cause = ui.Spans(ui.T("integration · 3 failed").WithTone(ui.ToneError))
@@ -109,7 +112,9 @@ func buildsNodes(s buildsState, meters bool) []ui.Node {
 			"b-age":    ui.TextCell(age),
 		}).WithAction(ui.EventAction("open-build", n)).WithMenu(buildMenu(n, b.status))
 		if b.status == ui.StatusFailed {
-			r = r.WithButtons(ui.EventButton("b-"+n+"-rerun", "Rerun", "rerun-run").WithData(n).WithIcon("rotate-ccw"))
+			retry := ui.EventButton("b-"+n+"-rerun", "Rerun", "rerun-run").WithData(n).WithIcon("rotate-ccw")
+			r = r.WithButtons(retry)
+			runs[i].Retry = retry.Key
 		}
 		rows[i] = r
 	}
@@ -118,7 +123,7 @@ func buildsNodes(s buildsState, meters bool) []ui.Node {
 	table.Table.Title, table.Table.Count, table.Table.EmptyText = "Builds", &total, "No builds yet"
 	sort := s.sort
 	table.Table.Sort = &sort
-	return []ui.Node{table, suitesTable(meters), testsTable()}
+	return []ui.Node{table, suitesTable(meters), testsTable()}, runs
 }
 
 // suitesTable is build #1285's suites and their pass rates: a meter in each tone, a full

@@ -10,10 +10,8 @@ import { activeThemeSlots, onThemePublished, subscribeThemeSlots, themeFrameMess
 import { cn } from "@/lib/utils";
 import { fileWatcher } from "@/stores/fileStamps";
 import { openUrl } from "@/stores/gh";
-import { useLayoutStore } from "@/stores/layout";
-import { focusPaneNow } from "@/shell/commands";
+import { focusOwnPane, replayKey, forwardFrameChord, CHORD_GAP_MS } from "./frameInput";
 import { useShellPane } from "@/shell/paneContext";
-import { chordFromEvent } from "@/keys/chord";
 import { frameChordAllowed, frameChordOf } from "@/keys/frameKeys";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
 import { frameReport, grantFiles } from "./frameFiles";
@@ -64,7 +62,7 @@ export const FILES_RELOAD_MS = 150;
 export const OPEN_GAP_MS = 500;
 
 /** The least time between two chords a frame's page has the app run (docs/notes/page-frame-keys.md). */
-export const CHORD_GAP_MS = 150;
+export { CHORD_GAP_MS };
 
 /**
  * How long after a `load` a frame waits for its document's answer to `cf:ping` before it
@@ -420,18 +418,7 @@ export function HtmlFrame({
       if (!origin || e.origin !== origin) return;
       const chord = frameChordOf(e.data);
       if (chord) {
-        const now = performance.now();
-        const name = chordFromEvent({ key: chord.key ?? "", code: chord.code ?? "", metaKey: chord.metaKey ?? false, ctrlKey: chord.ctrlKey ?? false, altKey: chord.altKey ?? false, shiftKey: chord.shiftKey ?? false });
-        if (check || !name || !present.current() || now - chordAt.current < CHORD_GAP_MS) return;
-        if (name === "escape" && keyRef.current) {
-          chordAt.current = now;
-          keyRef.current("Escape");
-          return;
-        }
-        if (!frameChordAllowed(name, paneRef.current)) return;
-        chordAt.current = now;
-        focusOwnPane(paneRef.current);
-        replay(chord);
+        if (!check && present.current()) forwardFrameChord(chord, paneRef.current, chordAt, replay, keyRef.current);
         return;
       }
       if (isThemeAck(e.data)) {
@@ -653,26 +640,6 @@ export function HtmlFrame({
       )}
     </div>
   );
-}
-
-/**
- * The frame's pane takes the focus, as a press in the pane does (PaneView takeFocus): the
- * keyboard went into its page. Nothing for a frame in no pane.
- */
-function focusOwnPane(paneId: string | null): void {
-  if (paneId === null) return;
-  const s = useLayoutStore.getState();
-  const space = s.spaces[s.panes[paneId]?.spaceId ?? ""];
-  if (space && space.focus !== paneId) void focusPaneNow(paneId);
-}
-
-/**
- * A key pressed in the frame's page, as a key-down on the iframe element: the app's key
- * handling (keys/bindings.ts handleKeyDown, Shell's Escape out of full screen) takes it as a
- * key pressed there. Only what frameChordAllowed let through comes here.
- */
-function replayKey(frame: HTMLElement | null, init: KeyboardEventInit): void {
-  frame?.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
 }
 
 /** The origin a frame URL names; null for one that does not parse. */

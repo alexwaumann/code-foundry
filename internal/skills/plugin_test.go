@@ -19,7 +19,7 @@ import (
 var pluginSkillFiles = []string{
 	"code-foundry-plugin/SKILL.md",
 	"code-foundry-plugin/reference/manifest.md", "code-foundry-plugin/reference/protocol.md",
-	"code-foundry-plugin/reference/primitives.md", "code-foundry-plugin/reference/ui-layout.md", "code-foundry-plugin/reference/host-api.md",
+	"code-foundry-plugin/reference/primitives.md", "code-foundry-plugin/reference/pages.md", "code-foundry-plugin/reference/ui-layout.md", "code-foundry-plugin/reference/host-api.md",
 	"code-foundry-plugin/reference/nodes.md", "code-foundry-plugin/reference/forms.md", "code-foundry-plugin/reference/events.md",
 	"code-foundry-plugin/reference/wakes.md", "code-foundry-plugin/reference/owned.md", "code-foundry-plugin/reference/icons.md",
 	"code-foundry-plugin/reference/testing.md", "code-foundry-plugin/reference/publishing.md", "code-foundry-plugin/reference/removals.md",

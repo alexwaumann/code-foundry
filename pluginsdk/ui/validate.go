@@ -84,6 +84,9 @@ var iconPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // problem, each with its path ("nodes[2].form.fields[0]: …").
 func (v View) Validate() error {
 	c := &checker{keys: map[string]string{}}
+	if v.Page != nil {
+		c.pageButtons = make(map[string]bool)
+	}
 	if rv := reflect.ValueOf(v); !validUTF8(rv) {
 		c.utf8(nil, rv)
 	}
@@ -98,6 +101,9 @@ func (v View) Validate() error {
 		c.node(fmt.Sprintf("nodes[%d]", i), n, nil)
 	}
 	c.strip("footer", v.Footer)
+	if v.Page != nil {
+		c.page(v.Page)
+	}
 	// The view-wide problems are named even past MaxProblems: a view over a limit says
 	// so however many other problems it has.
 	if c.elements > MaxElements {
@@ -120,13 +126,14 @@ func (v View) Validate() error {
 }
 
 type checker struct {
-	errs      []error
-	problems  int
-	formNames map[string]string // the current form's field names → path
-	keys      map[string]string // key → path of its first use
-	elements  int
-	logs      int
-	logBytes  int
+	pageButtons map[string]bool
+	errs        []error
+	problems    int
+	formNames   map[string]string // the current form's field names → path
+	keys        map[string]string // key → path of its first use
+	elements    int
+	logs        int
+	logBytes    int
 }
 
 // bad records a problem; past MaxProblems it only counts it (a view of thousands of bad
@@ -333,6 +340,9 @@ func (c *checker) button(path string, b *Button) {
 		return
 	}
 	c.key(path, b.Key)
+	if c.pageButtons != nil && c.formNames == nil && b.Action != nil && b.Action.Event != "" && !b.Busy && !b.Disabled {
+		c.pageButtons[b.Key] = true
+	}
 	c.required(path+".label", b.Label)
 	c.str(path+".label", b.Label, MaxLabel)
 	c.str(path+".hint", b.Hint, MaxLabel)
@@ -814,6 +824,7 @@ func (c *checker) form(path string, f *Form) {
 	c.buttons(path+".secondary", f.Secondary, MaxBarButtons)
 	c.noMenus(path+".secondary", f.Secondary, "a form's buttons act (put the menu button in an actions bar beside the form)")
 	c.str(path+".error", f.Error, MaxLabel)
+	c.formNames = nil
 }
 
 // field checks one field and reports whether it holds a secret input.

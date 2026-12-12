@@ -357,3 +357,130 @@ describe("a plugin's intents", () => {
     });
   });
 });
+
+describe("custom plugin pages", () => {
+  const messages: Record<string, unknown>[] = [];
+  const html = "<p>Custom content</p>";
+  const update = (version: number, document = html): SurfaceUpdateView => ({
+    kind: "view", instance: INSTANCE, version, hostRendered: false,
+    view: { ...demoView("overview"), page: { key: "custom", title: "Compare", html: document, model: { data: "</script>" }, actions: ["click"] } },
+  });
+  function mount() {
+    const message = messages.filter((m) => m.type === "mount").at(-1);
+    if (typeof message?.id !== "string") throw new Error("missing mount");
+    return message.id;
+  }
+  function receive(id: string, data: object, present = false, origin = "null") {
+    const packet = { type: "message", origin, json: JSON.stringify(data) };
+    act(() => {
+      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present } }));
+    });
+  }
+  function enable() {
+    messages.length = 0;
+    vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
+  }
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("keeps nodes on hosts without a dedicated view", async () => {
+    await openDemo();
+    await send(update(2));
+    expect(screen.getByTestId("plugin-body")).toBeTruthy();
+    expect(screen.queryByText("Compare")).toBeNull();
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("delivers data separately, keeps the document across updates, and only acts on a current, present button key", async () => {
+    enable();
+    await openDemo();
+    await send(update(2));
+    const id = mount();
+    const doc = String(messages.find((m) => m.type === "mount")?.srcDoc);
+    expect(doc).toContain("default-src 'none'");
+    expect(doc.endsWith(html)).toBe(true);
+    expect(doc).not.toContain('"data"');
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(screen.queryByText("Custom content")).toBeNull();
+    const click = { type: "cf:view:act", id: 7, key: "click", version: 2 };
+    receive(id, click, true);
+    receive(id, { type: "cf:view:ready" });
+    expect(messages.at(-1)).toMatchObject({ type: "post", data: { type: "cf:view:snapshot", version: 2, actions: ["click"], model: { data: "</script>" } } });
+    receive(id, click, false);
+    receive(id, click, true, "https://example.org");
+    receive(id, { ...click, key: "greet" }, true);
+    receive(id, { ...click, version: 1 }, true);
+    expect(surfaces.acts).toHaveLength(0);
+    expect(invocationsOf("plugin.hello.greet")).toHaveLength(0);
+    receive(id, { ...click, action: "forget", value: "bad", context: {} }, true);
+    await tick();
+    expect(surfaces.acts).toMatchObject([{ key: "click", instance: INSTANCE, version: 2, context: { activeThreadId: "s-3" } }]);
+    expect(surfaces.acts[0]).not.toHaveProperty("action");
+    expect(surfaces.acts[0]).not.toHaveProperty("value");
+    expect(messages).toContainEqual({ type: "post", target: "*", id, data: { type: "cf:view:result", id: 7, ok: true } });
+    await send(update(3));
+    expect(mount()).toBe(id);
+    expect(messages.filter((m) => m.type === "post").at(-1)?.data).toMatchObject({ version: 3 });
+    receive(id, click, true);
+    await send({ kind: "state", instance: INSTANCE, phase: "plugin-down", message: "", pluginState: "failed" });
+    expect(screen.queryByTestId("plugin-document")).toBeNull();
+    expect(screen.getByTestId("plugin-body")).toBeTruthy();
+    receive(id, { ...click, version: 3 }, true);
+    expect(surfaces.acts).toHaveLength(1);
+  });
+
+  it("falls back when the wrapper loads but the document never answers, even with live updates", async () => {
+    enable();
+    await openDemo();
+    vi.useFakeTimers();
+    try {
+      await act(async () => { push([update(2)]); await vi.advanceTimersByTimeAsync(0); });
+      const id = mount();
+      act(() => {
+        window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type: "ready" } } }));
+        vi.advanceTimersByTime(3000);
+      });
+      await act(async () => { push([update(3)]); await vi.advanceTimersByTimeAsync(0); });
+      expect(surface().dataset.version).toBe("3");
+      expect(mount()).toBe(id);
+      act(() => { vi.advanceTimersByTime(2100); });
+      expect(screen.getByText("Custom view failed")).toBeTruthy();
+      expect(screen.getByTestId("plugin-body")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("restores selection after a switch or a failure and ignores messages from a previous document", async () => {
+    enable();
+    await openDemo();
+    await send(update(2));
+    const first = mount();
+    receive(first, { type: "cf:view:ready" });
+    receive(first, { type: "cf:view:remember", state: [7, 1] });
+    receive(first, { type: "cf:view:remember", state: "x".repeat(8193) });
+    fireEvent.click(screen.getByRole("button", { name: "Standard" }));
+    expect(messages).toContainEqual({ type: "close", id: first });
+    expect(screen.getByTestId("plugin-body")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+    receive(mount(), { type: "cf:view:failed" });
+    expect(screen.getByText("Custom view failed").getAttribute("role")).toBe("status");
+    fireEvent.click(screen.getByRole("button", { name: "Retry Compare" }));
+    const next = mount();
+    expect(next).not.toBe(first);
+    receive(first, { type: "cf:view:failed" });
+    receive(next, { type: "cf:view:ready" });
+    expect(messages.at(-1)).toMatchObject({ type: "post", id: next, data: { state: [7, 1] } });
+    await send(update(3, "<p>Different document</p>"));
+    expect(mount()).not.toBe(next);
+    await send(update(4, html));
+    expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("blocked");
+    receive(mount(), { type: "cf:view:ready" });
+    fireEvent.click(screen.getByRole("button", { name: "Standard" }));
+    await send({ kind: "view", instance: INSTANCE, version: 5, view: demoView("overview"), hostRendered: false });
+    await send(update(6));
+    expect(screen.queryByTestId("plugin-document")).toBeNull();
+    expect(screen.getByRole("button", { name: "Standard" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+    expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("blocked");
+  });
+});

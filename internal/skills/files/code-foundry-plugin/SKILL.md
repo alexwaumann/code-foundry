@@ -9,7 +9,7 @@ description: "Build, debug and publish a Code Foundry plugin: a Go executable wi
 
 A plugin is an executable the daemon starts and talks to over stdin and stdout
 (newline-delimited JSON-RPC 2.0). Its `plugin.json` declares everything up front: commands,
-surfaces (tabs drawn from a JSON view model; no HTML), wake sources, and the
+surfaces (tabs with host components and optional custom pages), wake sources, and the
 permissions the user consents to. Write it in Go with `github.com/alexwaumann/code-foundry/pluginsdk`
 (`/ui` builds views, `/plugintest` is a fake host). This Code Foundry is {{cf.version}}.
 
@@ -22,6 +22,7 @@ Files are split into `##` sections: `grep -n "^## " <file>`, then read the one y
 | Declare commands, surfaces, permissions, `when` clauses | `manifest.md` |
 | Find an icon name (search it, do not read it) | `icons.md` |
 | Draw a view: model, value types, limits, acts, design rules, which node to use | `primitives.md` |
+| Add a custom HTML body, keep a standard view and handle page actions | `pages.md` |
 | Use a display node (list, chips, log, notice, section…) or a menu | `nodes.md` |
 | Take input (fields, pickers that search, drafts, secrets in forms) | `forms.md` |
 | Lay out: columns, pane, grid, group, master-detail; a toolbar or footer (search, filters) | `ui-layout.md` |

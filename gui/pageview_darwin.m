@@ -10,6 +10,8 @@
 @property(retain) NSArray *exclusions;
 @property BOOL blocked;
 @property BOOL entered;
+@property BOOL documentOnly;
+@property NSTimeInterval lastInput;
 @end
 
 @implementation CFPageView
@@ -82,6 +84,12 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
     if (!page || self.pages[page.pageID] != page) return;
     BOOL present = page.entered && !page.hidden && !page.blocked &&
                    page.window.keyWindow && hasKeyboard(page);
+    // At most one command or event per recent AppKit gesture in a plugin.
+    // State messages (including ready) never consume the gesture.
+    if (page.documentOnly && [packet[@"input"] boolValue]) {
+        present = present && page.lastInput > 0 && NSProcessInfo.processInfo.systemUptime - page.lastInput < 2;
+        page.lastInput = 0;
+    }
     [self.shell callAsyncJavaScript:@"window.dispatchEvent(new CustomEvent('cf-page-view',{detail:{id,packet,present}}))"
                           arguments:@{@"id":page.pageID, @"packet":packet, @"present":@(present)}
                             inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
@@ -95,12 +103,16 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
         handler:^NSEvent *(NSEvent *event) {
             if (event.window != router.window) return event;
             if (event.type == NSEventTypeKeyDown) {
+                for (CFPageView *page in router.pages.allValues) {
+                    if (page.documentOnly && hasKeyboard(page)) page.lastInput = event.timestamp;
+                }
                 router.tabAt = event.keyCode == 48 && hasKeyboard(router.shell) ? event.timestamp : 0;
                 return event;
             }
             router.tabAt = 0;
             CFPageView *hit = [router pageAt:[router.superview convertPoint:event.locationInWindow fromView:nil]];
             for (CFPageView *page in router.pages.allValues) page.entered = page == hit;
+            if (hit.documentOnly) hit.lastInput = event.timestamp;
             if (hit) [router tellShell:hit packet:@{@"type":@"enter"}];
             return event;
         }];
@@ -130,6 +142,7 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
     CFPageView *page = [[[CFPageView alloc] initWithFrame:NSZeroRect configuration:config] autorelease];
     page.pageID = packet[@"id"];
     page.mount = packet;
+    page.documentOnly = packet[@"srcDoc"] != nil;
     page.hidden = YES;
     page.navigationDelegate = self;
     self.pages[page.pageID] = page;
@@ -147,6 +160,7 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
     page.blocked = [packet[@"blocked"] boolValue];
     page.exclusions = packet[@"exclude"];
     if (page.hidden || page.blocked) {
+        page.lastInput = 0;
         page.entered = NO;
         if (hasKeyboard(page)) [self.window makeFirstResponder:self.shell];
     }
@@ -197,8 +211,11 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action
         decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
-    BOOL allowed = action.targetFrame && (!action.targetFrame.mainFrame ||
-                    [action.request.URL.absoluteString isEqual:@"about:blank"]);
+    CFPageView *page = (CFPageView *)webView;
+    NSString *url = action.request.URL.absoluteString;
+    BOOL allowed = action.targetFrame && (action.targetFrame.mainFrame
+        ? page.mount != nil && [url isEqual:@"about:blank"]
+        : !page.documentOnly || [url isEqual:@"about:srcdoc"]);
     decide(allowed ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 

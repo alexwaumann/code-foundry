@@ -271,6 +271,9 @@ export function PluginSurfaceBody({ watchKey, plugin, surface, context: uiContex
           toolbar={view?.toolbar ?? NO_NODES}
           footer={view?.footer ?? NO_NODES}
           stale={down}
+          document={view?.page && phase === "live" && !banner && !switching && !hostRendered
+            ? { identity: JSON.stringify([instance, viewTab, view.page.key]), page: view.page, version }
+            : undefined}
         >
           {banner}
           {view ? (

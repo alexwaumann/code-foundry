@@ -73,12 +73,18 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
 
 /** The shell paints a transparent rectangle. AppKit positions an independent
  * WKWebView below it. The wrapper in pageframe.html owns the actual iframe. */
-export function NativePage(props: {
-  attach: (handle: PageHandle | null) => void;
+export function NativePage(props: ({
   src: string;
+  sandbox: string;
+  srcDoc?: never;
+} | {
+  srcDoc: string;
+  src?: never;
+  sandbox?: never;
+}) & {
+  attach: (handle: PageHandle | null) => void;
   scheme: string;
   background: string;
-  sandbox: string;
   name: string;
   testId: string;
   blocked: boolean;
@@ -87,7 +93,7 @@ export function NativePage(props: {
   onLoad: () => void;
   onFailed: () => void;
 }) {
-  const { attach, src, sandbox, scheme, background } = props;
+  const { attach, src, srcDoc, sandbox, scheme, background } = props;
   const slot = useRef<HTMLDivElement>(null);
   const current = useRef(props);
   useLayoutEffect(() => {
@@ -147,7 +153,7 @@ export function NativePage(props: {
     const close = () => { write({ type: "close" }); };
     window.addEventListener("cf-page-view", receive);
     window.addEventListener("pagehide", close);
-    write({ type: "mount", src, sandbox, scheme: current.current.scheme, background: current.current.background });
+    write({ type: "mount", ...(srcDoc === undefined ? { src, sandbox } : { srcDoc }), scheme: current.current.scheme, background: current.current.background });
     const stop = watchLayout(el, write, () => current.current.blocked);
     return () => {
       clearTimeout(timer);
@@ -158,7 +164,7 @@ export function NativePage(props: {
       send.current = null;
       close();
     };
-  }, [attach, src, sandbox]);
+  }, [attach, src, srcDoc, sandbox]);
   useLayoutEffect(() => {
     send.current?.({ type: "theme", scheme, background });
   }, [scheme, background]);

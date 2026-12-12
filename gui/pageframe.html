@@ -25,7 +25,7 @@
     return el;
   }
   const frame = document.createElement("iframe");
-  frame.allow = "clipboard-write";
+  let maxMessage = 8 * 1024 * 1024;
   frame.referrerPolicy = "no-referrer";
   frame.onload = () => send("load");
   window.addEventListener("message", event => {
@@ -33,16 +33,26 @@
     // A page may also use postMessage for its own non-JSON data.
     let json;
     try { json = JSON.stringify(event.data); } catch { return; }
-    if (json && json.length <= 8 * 1024 * 1024) send("message", { origin: event.origin, json });
+    const input = event.data?.type === "cf:view:act" || event.data?.type === "cf:chord";
+    if (json && json.length <= maxMessage) send("message", { origin: event.origin, json, input });
   });
   window.deliver = packet => {
     switch (packet.type) {
       case "mount":
         if (frame.isConnected) return;
-        frame.sandbox.value = packet.sandbox;
         frame.style.colorScheme = packet.scheme;
         document.body.style.background = packet.background;
-        frame.src = packet.src;
+        if (typeof packet.srcDoc === "string") {
+          // Plugin documents always get an opaque origin, without the file
+          // renderer’s network grant, clipboard permission or popup flags.
+          maxMessage = 16 * 1024;
+          frame.sandbox.value = "allow-scripts";
+          frame.srcdoc = packet.srcDoc;
+        } else {
+          frame.allow = "clipboard-write";
+          frame.sandbox.value = packet.sandbox;
+          frame.src = packet.src;
+        }
         document.body.append(edge(), frame, edge());
         break;
       case "theme":
