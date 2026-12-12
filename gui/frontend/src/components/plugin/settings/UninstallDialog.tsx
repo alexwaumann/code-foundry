@@ -21,6 +21,12 @@ export function UninstallDialog({ name, onClose }: { name: string; onClose: () =
   const displayName = p?.displayName ?? name;
   const dir = usePluginsStore((s) => pluginsDirWords(s.dirs));
   const dataDir = usePluginsStore((s) => pluginDataDirWords(s.dirs, name));
+  const bundled = p?.install?.kind === "bundled";
+  const removal = bundled
+    ? "It will stay removed across app updates. You can restore it from Browse all."
+    : p?.dev
+      ? `It stops and its link is removed from ${dir}. Your folder stays.`
+      : `It stops and its package is removed from ${dir}.`;
   const its = dataDir ? `Its data (${dataDir}), secrets` : "Its data, secrets";
   const threads = useThreadsStore((s) => ownedBy(s.owned, s.byId, name));
   return (
@@ -36,9 +42,9 @@ export function UninstallDialog({ name, onClose }: { name: string; onClose: () =
           <div className="min-w-0 flex-1 space-y-3">
             <DialogTitle>Uninstall {displayName}?</DialogTitle>
             <DialogDescription className="break-words">
-              {p?.dev ? `It stops and its link is removed from ${dir}; your folder stays.` : `It stops and its package is removed from ${dir}.`}{" "}
+              {removal}{" "}
               {threads > 0 ? `It removes its ${threads === 1 ? "1 thread" : `${String(threads)} threads`}. ` : ""}
-              {purge ? "" : `${its} and the consent you gave stay for a reinstall.`}
+              {purge || bundled ? "" : `${its} and the consent you gave stay for a reinstall.`}
             </DialogDescription>
             <Label className="items-start gap-2 text-body-sm font-normal">
               <Checkbox
@@ -49,7 +55,7 @@ export function UninstallDialog({ name, onClose }: { name: string; onClose: () =
                 className="mt-px"
                 data-testid="uninstall-purge"
               />
-              <span>Also delete its data, its secrets in the Keychain, its logs and the consent given</span>
+              <span>{bundled ? "Also delete its data, logs and permissions" : "Also delete its data, its secrets in the Keychain, its logs and the consent given"}</span>
             </Label>
           </div>
         </div>

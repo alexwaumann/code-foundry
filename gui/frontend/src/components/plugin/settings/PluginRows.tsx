@@ -1,6 +1,7 @@
 import { ArrowUpCircle, Check, Download, Loader2, RotateCw, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import type { PluginEnvironmentView, PluginView } from "@/api/plugin";
+import { CopyButton } from "@/components/copy/CopyButton";
 import { CatalogRow, RowButton, RowSwitch, RowWorking } from "@/components/settings/catalog/CatalogRow";
 import { Button } from "@/components/ui/button";
 import { startCommandNamed } from "@/keys/bindings";
@@ -148,7 +149,12 @@ function PluginDetails({ p, env, secrets }: { p: PluginView; env: PluginEnvironm
           </>
         )}
       </p>
-      {p.dev && p.devPath && <p className="truncate font-mono text-caption-sm">{p.devPath}</p>}
+      {p.dev && p.devPath && (
+        <div className="flex items-center gap-1">
+          <p className="min-w-0 break-all font-mono text-caption-sm">{p.devPath}</p>
+          <CopyButton text={p.devPath} label="Copy plugin folder path" testId="plugin-copy-path" />
+        </div>
+      )}
       {p.heldUpdate && !p.dev && <HostNeedLine need={p.heldUpdate} />}
       {p.disabledReason && <p className="text-caption-sm text-cf-warning-text">{p.disabledReason}</p>}
       {p.lastError && p.state !== "running" && (
@@ -177,6 +183,7 @@ export function PluginRow({
   onToggle,
   onSecrets,
   onLogs,
+  onCopy,
   onUninstall,
 }: {
   name: string;
@@ -187,6 +194,7 @@ export function PluginRow({
   onToggle: () => void;
   onSecrets: () => void;
   onLogs: () => void;
+  onCopy: () => void;
   onUninstall: () => void;
 }) {
   const p = usePlugin(name);
@@ -207,9 +215,9 @@ export function PluginRow({
       onToggle={onToggle}
       attrs={{ "data-testid": "plugin-row-settings", "data-plugin": p.name, "data-state": p.state }}
       pills={
-        p.dev && (
-          <span className="shrink-0 rounded-sm border border-cf-border px-1 text-caption-sm" data-testid="plugin-dev-pill">
-            dev
+        (p.dev || p.install?.kind === "bundled") && (
+          <span className="shrink-0 rounded-sm border border-cf-border px-1 text-caption-sm" data-testid={p.dev ? "plugin-dev-pill" : "plugin-bundled-pill"}>
+            {p.dev ? "dev" : "Built-in"}
           </span>
         )
       }
@@ -242,6 +250,7 @@ export function PluginRow({
             void runPluginAction(p.name, "restart");
           },
           onLogs,
+          onCopy,
           onSecrets,
           onReload: () => {
             void runPluginAction(p.name, "reload");
@@ -299,6 +308,7 @@ export function EntryRow({ name, first, open, onToggle }: { name: string; first:
       first={first}
       open={open}
       onToggle={onToggle}
+      pills={e.bundled && <span className="shrink-0 rounded-sm border border-cf-border px-1 text-caption-sm">Built-in</span>}
       attrs={{ "data-testid": "registry-entry", "data-plugin": e.name, "data-relation": e.relation }}
       action={
         <>
@@ -312,7 +322,7 @@ export function EntryRow({ name, first, open, onToggle }: { name: string; first:
           )}
           {action === "install" && (
             <RowButton
-              icon={Download}
+              icon={e.bundled ? RotateCw : Download}
               busy={busy === "install"}
               disabled={!e.available || busy !== null}
               onClick={() => {
@@ -320,7 +330,7 @@ export function EntryRow({ name, first, open, onToggle }: { name: string; first:
               }}
               testId="registry-install"
             >
-              Install
+              {e.bundled ? "Restore" : "Install"}
             </RowButton>
           )}
           {action === "needs-host" && e.needsHost && <HostNeedMark words={`Needs Code Foundry ${e.needsHost.minHostVersion}`} testId="registry-needs-host" />}

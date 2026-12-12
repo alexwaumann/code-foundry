@@ -39,16 +39,21 @@ export interface PluginRegistryState {
 export const usePluginRegistryStore = create<PluginRegistryState>()(() => ({ browse: null, loading: false, error: "", epoch: 0, progress: {}, busy: {}, failures: {} }));
 
 let inflight: Promise<void> | null = null;
+let readingNames: readonly string[] | undefined;
 
-/** Reads Browse (refresh: every registry again instead of its cached index). */
-export async function loadBrowse(refresh = false): Promise<void> {
-  if (inflight && !refresh) return inflight;
+/** Share reads for the same installations. A changed set needs a new
+ * relation for each entry even when the registry itself is cached. */
+export async function loadBrowse(refresh = false, names?: readonly string[]): Promise<void> {
+  if (inflight && !refresh && (!names || names === readingNames)) return inflight;
+  readingNames = names;
   usePluginRegistryStore.setState({ loading: true });
   const run = browsePlugins(refresh)
     .then((browse) => {
+      if (inflight !== run) return;
       usePluginRegistryStore.setState({ browse, loading: false, error: "" });
     })
     .catch((err: unknown) => {
+      if (inflight !== run) return;
       usePluginRegistryStore.setState({ loading: false, error: errorMessage(err) });
     })
     .finally(() => {
@@ -94,7 +99,18 @@ function setBusy(name: string, action: RegistryAction | null): void {
   });
 }
 
-/** Installs a registry plugin, then enables it through plugin.enable (the consent dialog asks first). */
+/** The daemon links a disabled dev plugin. The normal event stream adds its row. */
+export async function copyBundledPlugin(name: string, as: string, dir: string): Promise<string | null> {
+  let failure = "";
+  const result = await runCommandForResult("plugin.copy", { name, as, dir }, {
+    quiet: true,
+    expected: () => true,
+    onError: (message) => { failure = message; },
+  });
+  return result ? null : failure || "Could not create the copy. Check the plugin ID and folder.";
+}
+
+/** Registry installs offer to enable immediately. Restore puts a bundled plugin back disabled. */
 export async function installPlugin(name: string): Promise<void> {
   setBusy(name, "install");
   usePluginRegistryStore.setState((s) => ({ progress: applyInstallProgress(s.progress, { ref: name, name, version: "", phase: "resolving", message: "", bytes: 0 }) }));
@@ -111,7 +127,7 @@ export async function installPlugin(name: string): Promise<void> {
     usePluginRegistryStore.setState((s) => ({ progress: applyInstallProgress(s.progress, { ref: name, name, version: out?.version ?? "", phase: "done", message: "", bytes: 0 }) }));
     void loadBrowse();
     // The row shows it enabled: no success toast (Settings' rows, docs/notes/toast-success-rule.md).
-    if (out && !out.enabled) await runCommand("plugin.enable", { name: out.name || name }, undefined, { inView: true });
+    if (out && !out.bundled && !out.enabled) await runCommand("plugin.enable", { name: out.name || name }, undefined, { inView: true });
   } catch (err) {
     usePluginRegistryStore.setState((s) => ({ progress: { ...s.progress, [name]: { ref: name, name, version: "", phase: "failed", message: errorMessage(err), bytes: 0 } } }));
   } finally {

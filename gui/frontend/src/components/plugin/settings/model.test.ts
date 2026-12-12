@@ -136,7 +136,7 @@ describe("a row", () => {
 describe("the row's menu", () => {
   const noop = () => undefined;
   const menu = (p: PluginView, o: { available?: string[]; busy?: boolean } = {}): OverflowItem[] =>
-    pluginMenu(p, { available: new Set(o.available ?? []), busy: o.busy ?? false, onSurface: noop, onRestart: noop, onLogs: noop, onSecrets: noop, onReload: noop, onUninstall: noop });
+    pluginMenu(p, { available: new Set(o.available ?? []), busy: o.busy ?? false, onSurface: noop, onRestart: noop, onLogs: noop, onSecrets: noop, onReload: noop, onCopy: noop, onUninstall: noop });
   const labels = (items: readonly OverflowItem[]) => items.map((i) => (i === "separator" ? "---" : i.label));
 
   it.each([

@@ -162,6 +162,16 @@ func TestBundleEditableCopy(t *testing.T) {
 	if _, err := m.Enable(ctx, "sample", true); err != nil {
 		t.Fatal(err)
 	}
+	existing := filepath.Join(e.opts.Home, "code-foundry-plugin-existing")
+	if err := os.Mkdir(existing, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.CopyBundled(ctx, "sample", "existing", ""); !errors.Is(err, plugin.ErrFailedPrecondition) || !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("folder conflict: %v", err)
+	}
+	if files, err := os.ReadDir(existing); err != nil || len(files) != 0 {
+		t.Fatalf("modified existing folder: %v %v", files, err)
+	}
 	p, err := m.CopyBundled(ctx, "sample", "", "")
 	if err != nil || p.Name != "my-sample" || p.Manifest.DisplayName != "My Sample" || p.Enabled || p.Granted != nil || !p.Dev || p.DevPath != filepath.Join(e.opts.Home, "code-foundry-plugin-my-sample") {
 		t.Fatalf("copy: %+v %v", p, err)
