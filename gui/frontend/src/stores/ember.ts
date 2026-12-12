@@ -27,6 +27,7 @@ import {
 } from "@/lib/ember";
 import { celebrationBag, watchFinish, type Celebration } from "@/lib/emberFinish";
 import { useSettingsStore } from "./settings";
+import { waitingFollowUps } from "@/lib/emberFollowUps";
 import { isAttention, useThreadsStore, type ThreadsData } from "./threads";
 
 /** The resident's name the daemon gives Ember's thread (Thread.resident_name). */
@@ -77,6 +78,21 @@ export function holdEmberBoard(): () => void {
       onEvent: (board) => {
         // Only an identified resident supplies a baseline for the next finish.
         const id = "status" in board ? board.status.threadId : "";
+        // Board pushes also carry worker activity. Keep the journal's schedule
+        // stable across those pushes. A change always has a new revision or
+        // a new immutable proposal ID.
+        if (live && id === live.status.threadId) {
+          const entries = live.followUps;
+          const proposals = live.followUpProposals;
+          if (entries && entries.length === board.followUps?.length &&
+            entries.every((f, i) => f.id === board.followUps?.[i]?.id && f.revision === board.followUps[i].revision)) {
+            board = { ...board, followUps: entries };
+          }
+          if (proposals && proposals.length === board.followUpProposals?.length &&
+            proposals.every((p, i) => p.id === board.followUpProposals?.[i]?.id)) {
+            board = { ...board, followUpProposals: proposals };
+          }
+        }
         live = id ? board : null;
         const celebrate = finished(live, id ? useThreadsStore.getState().byId[id] : undefined);
         useEmberStore.setState({ board, error: null, ...(celebrate && { lastCelebration: nextCelebration() }) });
@@ -155,17 +171,17 @@ export function pendingTimers(board: EmberBoardView | null): number {
 
 /** The chat header's "1 needs you · 2 threads working · 1 blocked · 1 queued". */
 export function useHeaderSummary(): string {
-  return useEmberStore((s) => headerSummary(s.board?.tasks ?? NO_TASKS, pendingTimers(s.board)).text);
+  return useEmberStore((s) => headerSummary(s.board?.tasks ?? NO_TASKS, pendingTimers(s.board), waitingFollowUps(s.board).length).text);
 }
 
 /** The chat header's dot: amber while something waits on the user, sky while workers run. */
 export function useHeaderDot(): HeaderDot {
-  return useEmberStore((s) => headerSummary(s.board?.tasks ?? NO_TASKS, pendingTimers(s.board)).dot);
+  return useEmberStore((s) => headerSummary(s.board?.tasks ?? NO_TASKS, pendingTimers(s.board), waitingFollowUps(s.board).length).dot);
 }
 
 /** The pinned row's middle part: the waiting worker's task, else the first doing task, else the first blocked one. */
 export function useRowTitle(): string {
-  return useEmberStore((s) => rowTitle(s.board?.tasks ?? NO_TASKS));
+  return useEmberStore((s) => waitingFollowUps(s.board)[0]?.title ?? rowTitle(s.board?.tasks ?? NO_TASKS));
 }
 
 /** Blocked tasks no worker of which waits on the user (the row's Blocked, the header's "N blocked"). */
@@ -197,7 +213,7 @@ export function useToCheckCount(): number {
 
 /** Worker threads (leads' teams included) waiting on the user's answer: the row's Needs input, Ember's attention. */
 export function useWaitingThreads(): number {
-  return useEmberStore((s) => waitingThreads(s.board?.tasks ?? NO_TASKS));
+  return useEmberStore((s) => waitingThreads(s.board?.tasks ?? NO_TASKS) + waitingFollowUps(s.board).length);
 }
 
 /** A task link's words after its title, joined ("in progress · 3 pieces · 2 working"); "" for a task not on the board. */
@@ -274,7 +290,8 @@ export function emberAttentionId(threads: ThreadsData, enabled: boolean, workers
 }
 
 export function getEmberAttentionId(): string {
-  const waiting = waitingThreads(useEmberStore.getState().board?.tasks ?? NO_TASKS);
+  const board = useEmberStore.getState().board;
+  const waiting = waitingThreads(board?.tasks ?? NO_TASKS) + waitingFollowUps(board).length;
   return emberAttentionId(useThreadsStore.getState(), useSettingsStore.getState().snapshot?.values[EMBER_ENABLED] === "true", waiting);
 }
 

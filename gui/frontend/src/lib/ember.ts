@@ -492,8 +492,8 @@ export type HeaderDot = "amber" | "sky" | "";
  * none of those, a doing task still says "1 in progress" (its worker is idle without a
  * report), so the header never says less than the board; "" only when nothing goes on.
  */
-export function headerSummary(tasks: readonly EmberTaskView[], timers = 0): { text: string; dot: HeaderDot } {
-  const waiting = waitingThreads(tasks);
+export function headerSummary(tasks: readonly EmberTaskView[], timers = 0, followUpsWaiting = 0): { text: string; dot: HeaderDot } {
+  const waiting = waitingThreads(tasks) + followUpsWaiting;
   const working = workingThreads(tasks);
   const toCheck = unclosedTasks(tasks);
   const blocked = blockedTasks(tasks);

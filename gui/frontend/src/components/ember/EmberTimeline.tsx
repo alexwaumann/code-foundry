@@ -11,6 +11,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { buildEmberRows, clockTime, restartCuts, splitTaskLinks, type RestartRow } from "@/lib/ember";
 import { buildEmberConversation, conversationItem, type ConversationRow, type EmberConversation, type ResultLinks } from "@/lib/emberConversation";
+import { withFollowUps } from "@/lib/emberFollowUpJournal";
 import { sentTime } from "@/lib/format";
 import { decodeTimelineKey, type TimelineRow } from "@/lib/threadTimeline";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ import { useEmberStore, useLinkBranch, useLinkMeta, useLinkTitle, useLinkWaiting
 import { openEmberBoard } from "@/stores/emberPanel";
 import { useThreadItem, useThreadStore, useTimelineKeys } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
+import { EmberJournalReceipt } from "./EmberJournalReceipt";
 import { EmberResult } from "./EmberResult";
 import { EmberReviewHost } from "./EmberReview";
 import { EmberReviews } from "./EmberReviewActions";
@@ -51,13 +53,16 @@ function useEmberConversation(threadId: string, working: boolean): EmberConversa
     );
     return buildEmberRows(keys.map(decodeTimelineKey), { self: threadId, working, cuts });
   }, [keys, threadId, working, cutList]);
+  const followUps = useEmberStore((s) => s.board && "status" in s.board && s.board.status.threadId === threadId ? s.board.followUps : undefined);
+  const proposals = useEmberStore((s) => s.board && "status" in s.board && s.board.status.threadId === threadId ? s.board.followUpProposals : undefined);
+  const receipts = !!(followUps?.length || proposals?.length);
   const items = useThreadStore(
     useShallow((s) => {
       const log = s.logs[threadId];
       if (!log) return [];
       return log.order.flatMap((id) => {
         const it = log.byId[id];
-        return it && conversationItem(it) ? [it] : [];
+        return it && (conversationItem(it) || (receipts && (it.kind === "user" || (it.kind === "text" && !it.streaming)))) ? [it] : [];
       });
     }),
   );
@@ -74,7 +79,8 @@ function useEmberConversation(threadId: string, working: boolean): EmberConversa
       return new Map(requests?.flatMap((r) => r.taskIds.map((id) => [id, r.itemId] as const)));
     }),
   );
-  return useMemo(() => buildEmberConversation(timeline, items, parents, anchors), [timeline, items, parents, anchors]);
+  return useMemo(() => withFollowUps(buildEmberConversation(timeline, items, parents, anchors), items, followUps ?? [], proposals ?? []),
+    [timeline, items, parents, anchors, followUps, proposals]);
 }
 
 /** A first guess of a row's height before it is measured (Timeline.tsx's estimate, for the rows Ember has). */
@@ -82,6 +88,8 @@ function estimate(r: ConversationRow | undefined): number {
   switch (r?.type) {
     case "user":
       return r.request ? 120 : 80;
+    case "proposal":
+    case "followUp":
     case "result":
       return 132;
     case "steer":
@@ -160,6 +168,9 @@ function Failure({ id }: { id: string }) {
 
 function renderRow(row: ConversationRow) {
   switch (row.type) {
+    case "proposal":
+    case "followUp":
+      return <EmberJournalReceipt row={row} />;
     case "result":
       return <EmberResult taskId={row.taskId} rowKey={row.key} />;
     case "text":

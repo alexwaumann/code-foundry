@@ -31,6 +31,7 @@ import { useThreadsStore } from "@/stores/threads";
 import { PaneOverlay } from "@/components/thread/InlineHtml";
 import { FocusBar, FocusCrumb } from "./EmberFocus";
 import { EmberFocusContext, useEmberFocus } from "./useEmberFocus";
+import { EmberAgendaHost, FollowUpClock } from "./EmberAgendaHost";
 import { EmberShelf } from "./EmberShelf";
 import { useEmberShelf } from "./useEmberShelf";
 import { EmberActivity } from "./EmberActivity";
@@ -188,7 +189,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
   const summary = useHeaderSummary();
   const { perch, landing } = useEmberEntrance(threadId, enabled && loaded && !welcome && active);
   function escape() {
-    if (!focus.taskId || focus.busy || findOpen || document.querySelector('[role=menu][data-state=open], [data-slot=popover-content][data-state=open], [data-slot=select-content][data-state=open]')) return false;
+    if ((!focus.taskId && !focus.target) || focus.busy || findOpen || document.querySelector('[role=menu][data-state=open], [data-slot=popover-content][data-state=open], [data-slot=select-content][data-state=open]')) return false;
     if (focus.target) focus.back();
     else focus.close();
     return true;
@@ -208,6 +209,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
             e.preventDefault();
             e.stopPropagation();
           }}>
+          <EmberAgendaHost key={threadId} threadId={threadId} header={
           <PaneHeader className="cf-ember-header relative justify-between px-3" data-testid="thread-header"
             data-welcome={welcome || undefined} data-state={flame} style={{ height: "var(--ember-head, 82px)" }}>
             <Tip label={enabled ? summary : "Ember is off"}>
@@ -222,12 +224,14 @@ export function EmberBody({ threadId }: { threadId: string }) {
                 <span className={welcome || !loaded ? "text-label text-cf-text" : "sr-only"}>Ember</span>
               </span>
             </Tip>
-            <span className="sr-only">{focus.taskId ? <FocusCrumb /> : <HeaderStatus enabled={enabled} />}</span>
+            <span className="sr-only">{focus.taskId || focus.target ? <FocusCrumb /> : <HeaderStatus enabled={enabled} />}</span>
             <HeaderActions threadId={threadId}>
               <EmberRequests key={`requests:${threadId}`} threadId={threadId} className={TOGGLE} />
+              <FollowUpClock threadId={threadId} />
               <EmberMemory key={threadId} threadId={threadId} className={TOGGLE} initial={remember} clear={() => { setRemember(null); }} />
             </HeaderActions>
           </PaneHeader>
+          }>
           {enabled && !welcome && <EmberShelf threadId={threadId} shelf={shelf} />}
           {enabled && active && <EmberRecap threadId={threadId} bridge={bridge} />}
           <div className={cn("grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)]",
@@ -298,6 +302,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
               </PaneOverlay>
             </div>
           </div>
+          </EmberAgendaHost>
         </section>
       </EmberFocusContext.Provider>
     </ThreadContext.Provider>

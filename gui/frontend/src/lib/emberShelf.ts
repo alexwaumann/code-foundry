@@ -1,5 +1,7 @@
 import type { EmberBoardView, EmberRequestView, EmberTaskView } from "@/api/ember";
 import type { ThreadItemView } from "@/api/thread";
+import type { EmberFollowUpView } from "@/api/emberFollowUps";
+import { followUpStatus } from "./emberFollowUps";
 import { workingThreads } from "./ember";
 import { resultKey, reviewIndex } from "./emberReviewDecision";
 import { nextDecision } from "./emberVisit";
@@ -19,7 +21,8 @@ export const shelfLabels = {
 export interface ShelfEntry {
   request: EmberRequestView;
   tasks: readonly EmberTaskView[];
-  lead: EmberTaskView;
+  lead: EmberTaskView | undefined;
+  followUps: readonly EmberFollowUpView[];
   status: keyof typeof shelfLabels;
   decision: ReturnType<typeof nextDecision>;
 }
@@ -36,6 +39,14 @@ export function shelfEntries(board: EmberBoardView, messages: readonly ThreadIte
     groups.set(id, group);
   }
   const entries: ShelfEntry[] = [];
+  const live = new Map<string, EmberFollowUpView[]>();
+  for (const f of board.followUps ?? []) {
+    const state = followUpStatus(f, now);
+    if (state === "scheduled" || state === "canceled" || state === "archived") continue;
+    const list = live.get(f.requestId) ?? [];
+    list.push(f);
+    live.set(f.requestId, list);
+  }
   for (const request of board.requests ?? []) {
     const tasks = request.taskIds.flatMap((id) => groups.get(id) ?? []);
     const roots = tasks.filter((t) => !t.parentId);
@@ -49,13 +60,15 @@ export function shelfEntries(board: EmberBoardView, messages: readonly ThreadIte
     };
     const ready = roots.find((t) => t.state === "done" && (t.doneAtMs ?? 0) > now - 86_400_000 && verdict(t) !== "approve");
     const current = decision?.task ?? blocked ?? doing ?? queued ?? ready;
-    if (!current && request.itemId !== focused) continue;
+    const followUps = live.get(request.id) ?? [];
+    if (!current && !followUps.length && request.itemId !== focused) continue;
     const lead = current ? roots.find((t) => t.id === (current.parentId || current.id)) : roots[0];
-    if (!lead) continue;
-    const status = decision ? "needs" : blocked ? "blocked" : doing ? (workingThreads(tasks) ? "working" : "doing")
+    if (!lead && !followUps.length) continue;
+    const needs = followUps.some((f) => f.state === "needs" || f.state === "missed");
+    const status = decision || needs ? "needs" : blocked ? "blocked" : followUps.some((f) => f.state === "running") ? "working" : doing ? (workingThreads(tasks) ? "working" : "doing")
       : queued ? "queued" : ready ? (verdict(ready) === "changes" ? "changes" : "ready")
-      : lead.state === "cancelled" ? "cancelled" : verdict(lead) === "approve" ? "reviewed" : "ready";
-    entries.push({ request, tasks, lead, status, decision });
+      : followUps.length ? "ready" : lead?.state === "cancelled" ? "cancelled" : lead && verdict(lead) === "approve" ? "reviewed" : "ready";
+    entries.push({ request, tasks, lead, status, decision, followUps });
   }
   // Board order is last activity. Keep requests anchored in conversation order
   // even when a worker reports or a user replies to an earlier request.
@@ -68,7 +81,7 @@ export function shelfSlots(entries: readonly ShelfEntry[], focused?: string, pee
   if (entries.length <= 4) return { visible: entries, more: [] };
   const rank = (entry: ShelfEntry) => {
     if (entry.request.itemId === focused || entry.request.itemId === peek) return 0;
-    if (entry.decision) return 1;
+    if (entry.status === "needs") return 1;
     if (entry.status === "blocked") return 2;
     return entry.status === "ready" || entry.status === "changes" ? 4 : 3;
   };

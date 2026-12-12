@@ -610,3 +610,29 @@
   .cf-ember-request { padding: 6px 8px; }
   .cf-ember-request:nth-child(3)::before { display: none; }
 }
+
+/* The next time stays beside Requests without displacing the centered flame. */
+.cf-ember-clock { max-width: 12rem; }
+@container ember (width < 900px) {
+  .cf-ember-header:has(.cf-ember-clock) [data-testid="ember-memory"] .cf-ember-action-label,
+  .cf-ember-count { display: none; }
+}
+@container ember (width < 690px) {
+  .cf-ember-header:has(.cf-ember-clock) .cf-ember-action-label { display: none; }
+  .cf-ember-clock { max-width: min(9rem, 50cqi - 120px); }
+}
+@container ember (width < 500px) {
+  .cf-ember-header:has(.cf-ember-clock) [data-testid="pane-actions"] > span:first-child {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: start;
+  }
+  .cf-ember-header .cf-ember-clock {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: calc(50cqi - 40px);
+    height: 22px;
+    border: 0;
+    padding-inline: 6px;
+  }
+}

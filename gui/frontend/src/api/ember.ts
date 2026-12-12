@@ -3,6 +3,7 @@
  * models. The board is read-only here: Ember changes it through the `ember.*` commands.
  */
 import { EmberService, EmberTaskState, type EmberBoard, type EmberStatus, type EmberTask, type EmberTaskDescendant, type EmberTaskThread, type EmberTimer } from "@/gen/codefoundry/v1/ember_pb";
+import { toFollowUps, type EmberFollowUpProposalView, type EmberFollowUpView } from "./emberFollowUps";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { reportStatusMap, stateMap, statusMap, toThreadSetupView, type ThreadReportStatusView, type ThreadSetupView, type ThreadStateView, type ThreadStatusView } from "./threads";
@@ -121,6 +122,9 @@ export interface EmberBoardView {
   status: EmberStatusView;
   /** Most recently touched first. */
   requests?: readonly EmberRequestView[];
+  followUps?: readonly EmberFollowUpView[];
+  followUpProposals?: readonly EmberFollowUpProposalView[];
+  followUpError?: string;
   /** In board order. */
   tasks: readonly EmberTaskView[];
   /** Soonest first. */
@@ -210,6 +214,7 @@ export function toEmberTimerView(t: EmberTimer): EmberTimerView {
 export function toEmberBoardView(b: EmberBoard): EmberBoardView {
   return {
     status: toEmberStatusView(b.status),
+    ...toFollowUps(b),
     requests: b.requests.map((r) => ({
       id: r.id, title: r.title, itemId: r.itemId, taskIds: r.taskIds, followupIds: r.followupIds, decisionIds: r.decisionIds,
       createdAtMs: ms(r.createdAt), updatedAtMs: ms(r.updatedAt),
