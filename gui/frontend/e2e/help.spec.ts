@@ -25,3 +25,18 @@ test("help overlay: the guide first, its contents scroll it, then the shortcuts"
   await page.keyboard.press("Escape");
   await expect(help).toHaveCount(0);
 });
+
+if (process.env.SHOTS) {
+  for (const scheme of ["dark", "light"] as const) {
+    test(`guide terminal shortcuts (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await openApp(page);
+      await page.keyboard.press("Meta+Slash");
+      const paragraph = page.getByTestId("help-guide").locator("p").filter({ hasText: "quick terminal under" });
+      await expect(paragraph).toBeAttached();
+      await paragraph.evaluate((el) => { el.scrollIntoView({ block: "center" }); });
+      await expect(paragraph).toBeInViewport();
+      await page.getByTestId("help-overlay").screenshot({ path: `${String(process.env.SHOTS)}/guide-${scheme}.png`, animations: "disabled" });
+    });
+  }
+}

@@ -9,6 +9,7 @@ export interface AppInfo {
      * Version is this GUI binary's version (same ldflag as the daemon's).
      */
     "version": string;
+    "menuCommands": string[] | null;
 }
 
 /**

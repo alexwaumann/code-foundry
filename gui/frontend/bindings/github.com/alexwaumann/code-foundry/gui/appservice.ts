@@ -86,6 +86,14 @@ export function SetBadge(count: number): $CancellablePromise<void> {
 }
 
 /**
+ * SetMenuState mirrors the page's current targets in the native menu. The page
+ * rechecks them when the click arrives (the focus might already have changed).
+ */
+export function SetMenuState(enabled: string[] | null, archived: boolean, snoozed: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3881482158, enabled, archived, snoozed);
+}
+
+/**
  * SetWindowBackground paints the window behind the page in the active theme's sheet and
  * saves both themes' sheets and the scheme, so the next launch opens in the right colour
  * before the page loads. The frontend calls it on start and on every theme, scheme or

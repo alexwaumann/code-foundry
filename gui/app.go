@@ -3,8 +3,10 @@ package main
 import (
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,7 +23,8 @@ const EventCheckForUpdates = "app:check-for-updates"
 // AppInfo is what the frontend knows about the window shell itself.
 type AppInfo struct {
 	// Version is this GUI binary's version (same ldflag as the daemon's).
-	Version string `json:"version"`
+	Version      string   `json:"version"`
+	MenuCommands []string `json:"menuCommands"`
 }
 
 // AppService is bound to the frontend: the GUI's own version, relaunching itself, the
@@ -29,7 +32,8 @@ type AppInfo struct {
 // bounce and alert sound (notify.go), and the window background (windowbg.go).
 // Updates are installed by the daemon; the host only quits and reopens the window.
 type AppService struct {
-	log *slog.Logger
+	log  *slog.Logger
+	menu commandItems
 	// window is the main window, set by main after it is created (for SetZoom).
 	window *application.WebviewWindow
 	// badge holds the Dock badge until the app has finished launching (dockLaunched).
@@ -50,7 +54,7 @@ type AppService struct {
 // window zoom in zoomPath.
 func NewAppService(log *slog.Logger, bgPath, zoomPath string) *AppService {
 	return &AppService{
-		log: log, badge: &dockBadge{apply: setDockBadgeLabel},
+		log: log, menu: make(commandItems), badge: &dockBadge{apply: setDockBadgeLabel},
 		bgPath: bgPath, bgSaved: loadWindowBackground(bgPath),
 		zoomPath: zoomPath, zoomSaved: loadWindowZoom(zoomPath),
 	}
@@ -119,7 +123,7 @@ func (s *AppService) dockLaunched() {
 
 // Info returns the GUI's version.
 func (s *AppService) Info() AppInfo {
-	return AppInfo{Version: version.Version}
+	return AppInfo{Version: version.Version, MenuCommands: slices.Sorted(maps.Keys(s.menu))}
 }
 
 // SetZoom zooms the window to percent (appearance.zoom): the webview's own page zoom, so
@@ -195,27 +199,11 @@ func relaunchCommand(pid int, exe string) string {
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
-// appMenu is the default macOS menu with "Check for Updates…" in the app menu, which
-// asks the frontend to open the update dialog and check. The View menu is custom: the
-// default one binds Reload (cmd+r) and Force Reload (cmd+shift+r): cmd+r is
-// thread.rename, a stray cmd+shift+r must not reload the GUI either, and Zoom (cmd+0/=/-), which the GUI uses for
-// its own page zoom (appearance.zoom; AppService.SetZoom, see gui/frontend/src/lib/zoom.ts). A menu chord fires whenever the page leaves the key unhandled,
-// so cmd+r with no thread selected would reload the whole GUI. Keep the chords left
-// here in command.ReservedChords.
-//
-// The File menu is custom too: the default role binds Close Window to cmd+w, and the
-// page owns cmd+w (tab.close: close the focused tab). With the role, any cmd+w the page left
-// unhandled closed the only window, which quits the app
-// (ApplicationShouldTerminateAfterLastWindowClosed; with dictation.anywhere on the window
-// hides instead, menubar.go). Close Window stays in the menu,
-// without a key equivalent; the red traffic light still closes the window.
-//
-// Settings…, the Thread menu and the Help menu run commands in the window
-// (EventRunCommand; menu.go). For the same reason none of them has a key equivalent:
-// their chords (cmd+, cmd+n, cmd+r, cmd+/, cmd+k, ...) belong to the page, where the
-// user can rebind them, and a native one would also fire whenever the page left the key
-// unhandled. Wails cannot show a chord without binding it, so the menus show none.
-func appMenu(app *application.App) *application.Menu {
+// Keep the stock Edit and Window menus, but leave cmd+w (Close Tab), cmd+r
+// (Rename Tab), cmd+shift+r (automatic naming) and page zoom to the window.
+// Stock File and View would also bind Close Window, Reload and native zoom.
+// Only the native roles own accelerators (command.ReservedChords).
+func appMenu(app *application.App, items commandItems) *application.Menu {
 	run := runInWindow(app)
 	menu := application.NewMenu()
 	m := menu.AddSubmenu("Code Foundry")
@@ -224,7 +212,7 @@ func appMenu(app *application.App) *application.Menu {
 		app.Event.Emit(EventCheckForUpdates)
 	})
 	m.AddSeparator()
-	addCommandGroups(m, [][]menuCommand{{settingsItem}}, run)
+	items.add(m, [][]menuCommand{{settingsItem}}, run)
 	m.AddSeparator()
 	m.AddRole(application.ServicesMenu)
 	m.AddSeparator()
@@ -234,6 +222,8 @@ func appMenu(app *application.App) *application.Menu {
 	m.AddSeparator()
 	m.AddRole(application.Quit)
 	file := menu.AddSubmenu("File")
+	items.add(file, fileMenu, run)
+	file.AddSeparator()
 	file.Add("Close Window").OnClick(func(*application.Context) {
 		if w := app.Window.Current(); w != nil {
 			w.Close()
@@ -241,12 +231,14 @@ func appMenu(app *application.App) *application.Menu {
 	})
 	menu.AddRole(application.EditMenu)
 	view := menu.AddSubmenu("View")
-	view.AddRole(application.OpenDevTools) // nil, so skipped, in production builds
+	items.add(view, viewMenu, run)
 	view.AddRole(application.ToggleFullscreen)
-	addCommandGroups(menu.AddSubmenu("Thread"), threadMenu, run)
+	view.AddRole(application.OpenDevTools) // nil, so skipped, in production builds
+	items.add(menu.AddSubmenu("Thread"), threadMenu, run)
+	items.add(menu.AddSubmenu("Terminal"), terminalMenu, run)
 	menu.AddRole(application.WindowMenu)
 	help := menu.AddSubmenu("Help")
-	addCommandGroups(help, helpMenu, run)
+	items.add(help, helpMenu, run)
 	help.AddSeparator()
 	help.Add("Report an Issue…").OnClick(func(*application.Context) {
 		if err := app.Browser.OpenURL(reportIssueURL); err != nil {

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -29,11 +31,30 @@ type menuCommand struct {
 // settingsItem follows Check for Updates… in the Code Foundry menu.
 var settingsItem = menuCommand{"Settings…", "view.settings"}
 
-// threadMenu is the Thread menu, one slice per separated group.
-var threadMenu = [][]menuCommand{
+// Each inner slice is a group between separators. The window roles follow in appMenu.
+var fileMenu = [][]menuCommand{
 	{{"New Thread", "thread.new"}, {"Add Project…", "project.add"}},
-	{{"Rename Thread", "thread.rename"}, {"Fork Thread", "thread.fork"}, {"Snooze…", "thread.snooze"}, {"Archive", "thread.archive"}},
+	{{"Go to File…", "file.find"}, {"Save File", "file.save"}},
+	{{"Reopen Closed Tab or Pane", "tab.reopen"}, {"Close Tab", "tab.close"}, {"Close Pane", "pane.close"}},
+}
+
+var viewMenu = [][]menuCommand{
+	{{"Command Palette…", "ui.palette.open"}, {"Toggle Sidebar", "view.sidebar"}},
+	{{"Zoom In", "view.zoom.in"}, {"Zoom Out", "view.zoom.out"}, {"Reset Zoom", "view.zoom.reset"}},
+	{{"Toggle Full Screen Pane", "pane.fullscreen"}},
+}
+
+var archiveItem = menuCommand{"Archive", "thread.archive"}
+var snoozeItem = menuCommand{"Snooze…", "thread.snooze"}
+
+var threadMenu = [][]menuCommand{
+	{{"Rename Thread", "thread.rename"}, {"Fork Thread", "thread.fork"}, snoozeItem, archiveItem},
 	{{"Next Thread Needing You", "thread.needs.next"}, {"Next Finished Thread", "thread.finished.next"}},
+}
+
+var terminalMenu = [][]menuCommand{
+	{{"New Terminal", "terminal.new"}, {"New Terminal in Home Folder", "terminal.new-free"}},
+	{{"Toggle Quick Terminal", "terminal.quick"}, {"Cycle Thread Terminals", "terminal.cycle"}},
 }
 
 // helpMenu is the Help menu's command items, one slice per separated group. Report an
@@ -42,19 +63,45 @@ var threadMenu = [][]menuCommand{
 // (a toggle), so picking one while the overlay shows switches its tab.
 var helpMenu = [][]menuCommand{
 	{{"Getting Started", "help.guide"}, {"Keyboard Shortcuts and Help", "help.shortcuts"}},
-	{{"Open Command Palette", "ui.palette.open"}},
 }
 
-// addCommandGroups adds groups to m with a separator between them; a click calls run
-// with the item's command.
-func addCommandGroups(m *application.Menu, groups [][]menuCommand, run func(command string)) {
+// The window owns availability. Only these items participate, never AppKit roles.
+// Built once before launch. Until the first report the page cannot handle clicks.
+type commandItems map[string]*application.MenuItem
+
+func (items commandItems) add(m *application.Menu, groups [][]menuCommand, run func(command string)) {
 	for i, g := range groups {
 		if i > 0 {
 			m.AddSeparator()
 		}
 		for _, c := range g {
-			m.Add(c.label).OnClick(func(*application.Context) { run(c.command) })
+			items[c.command] = m.Add(c.label).SetEnabled(false).OnClick(func(*application.Context) { run(c.command) })
 		}
+	}
+}
+
+// SetMenuState mirrors the page's current targets in the native menu. The page
+// rechecks them when the click arrives (the focus might already have changed).
+func (s *AppService) SetMenuState(enabled []string, archived, snoozed bool) {
+	application.InvokeSync(func() { s.menu.update(enabled, archived, snoozed) })
+}
+
+func (items commandItems) update(enabled []string, archived, snoozed bool) {
+	for name, item := range items {
+		if on := slices.Contains(enabled, name); item.Enabled() != on {
+			item.SetEnabled(on)
+		}
+	}
+	items.toggleLabel(archiveItem, archived, "Unarchive")
+	items.toggleLabel(snoozeItem, snoozed, "Unsnooze")
+}
+
+func (items commandItems) toggleLabel(c menuCommand, on bool, label string) {
+	if !on {
+		label = c.label
+	}
+	if item := items[c.command]; item != nil && item.Label() != label {
+		item.SetLabel(label)
 	}
 }
 
