@@ -159,15 +159,16 @@ func (st *streamState) setSwapping(on bool) {
 // threadCmd is a Store call the runner carries out on its goroutine.
 type threadCmd struct {
 	// ctx is the caller's: a send held across a restart is dropped once it is done.
-	ctx       context.Context
-	send      *outgoing
-	effort    *string  // SetEffort
-	restart   bool     // Restart (restart.go)
-	reseed    *seed    // Reseed (reseed.go)
-	wakeLimit bool     // the wake limit was reached (subscriptions_fire.go)
-	unread    bool     // MarkUnread (unread.go)
-	verb      *Item    // ShowHTML, ShowTheme: an item a verb adds (html.go verbItem)
-	putAway   *PutAway // PutAwaySelf (putaway.go)
+	ctx          context.Context
+	send         *outgoing
+	effort       *string  // SetEffort
+	restart      bool     // Restart (restart.go)
+	reseed       *seed    // Reseed (reseed.go)
+	stopForReset bool     // ResetResident: stop only if idle, without applying a seed
+	wakeLimit    bool     // the wake limit was reached (subscriptions_fire.go)
+	unread       bool     // MarkUnread (unread.go)
+	verb         *Item    // ShowHTML, ShowTheme: an item a verb adds (html.go verbItem)
+	putAway      *PutAway // PutAwaySelf (putaway.go)
 	// snoozeEnded sets (true) or clears the "snooze ended" attention (snooze.go).
 	snoozeEnded *bool
 	// reuse, with verb, may answer with an item already in the log instead.
@@ -880,6 +881,8 @@ func (r *runner) onThreadCmd(cmd threadCmd) {
 		rep.thread, rep.restarted = r.requestRestart()
 	case cmd.reseed != nil:
 		rep.thread, rep.restarted = r.onReseed(*cmd.reseed)
+	case cmd.stopForReset:
+		rep.err = r.stopForResidentReset()
 	case cmd.wakeLimit:
 		rep.item = r.onWakeLimit()
 	case cmd.unread:

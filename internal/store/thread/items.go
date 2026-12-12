@@ -479,6 +479,10 @@ type threadLog struct {
 	bus *bus.Bus
 	now func() time.Time
 
+	// A resident reset must not cut between a start's gate and its write, or
+	// between an item's publication and its save. Readers span both steps.
+	// Reset takes the write side only with TryLock, never waiting on a reader.
+	writes  sync.RWMutex
 	mu      sync.Mutex
 	seq     uint64
 	items   []Item

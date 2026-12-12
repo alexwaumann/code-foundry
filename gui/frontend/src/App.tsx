@@ -42,6 +42,7 @@ import { useUiStore, type FocusRegion } from "@/stores/ui";
 import { startViewSync } from "@/stores/views";
 import { startFileEditGuards } from "@/stores/fileEditGuards";
 import { startArchiveCleanup } from "@/stores/archiveCleanup";
+import { startEmberResetSync } from "@/stores/emberReset";
 import { startNextThread } from "@/stores/nextThread";
 import { startPutAwayUndo } from "@/stores/putAwayUndo";
 import { startWelcomeSync } from "@/stores/welcome";
@@ -81,6 +82,7 @@ function startApp(): () => void {
     installJumpHold(),
     startViewSync(),
     startArchiveCleanup(),
+    startEmberResetSync(),
     startPutAwayUndo(),
     startNextThread(),
     startFileEditGuards(),

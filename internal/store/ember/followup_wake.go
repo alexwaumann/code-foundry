@@ -101,7 +101,7 @@ func (s *Store) nextFollowUps() (*followUpRun, []FollowUp, time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u := &s.followUps
-	if u.unreadable || s.ctx.Err() != nil {
+	if s.resetting.Load() || u.unreadable || s.ctx.Err() != nil {
 		return nil, nil, 0
 	}
 	if observed != u.run {

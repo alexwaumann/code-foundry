@@ -266,6 +266,9 @@ func (s *Store) RecordRequest(ctx context.Context, c RequestChange) (Request, er
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.resetting.Load() {
+		return Request{}, errResetting
+	}
 	origin := slices.IndexFunc(s.linkedMessages, func(m RequestMessage) bool { return m.ItemID == c.ID })
 	if origin < 0 {
 		return Request{}, fmt.Errorf("%w: no delivered user message %s", ErrNotFound, c.ID)

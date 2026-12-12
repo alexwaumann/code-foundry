@@ -516,6 +516,18 @@ export class MockThreadLogs {
     this.setWakes(id, this.wakes.get(id) ?? []);
   }
 
+  resetResident(id: string): void {
+    const log = this.log(id);
+    log.items = [];
+    log.pending = [];
+    log.seq++;
+    log.nextOrdinal = 1;
+    this.wakes.delete(id);
+    this.agents.delete(id);
+    this.shells.delete(id);
+    this.publish(id, this.snapshot(id));
+  }
+
   /** The thread's items (no check), for the verbs that read them. */
   itemsOf(id: string): readonly ItemInit[] {
     return this.logs.get(id)?.items ?? [];

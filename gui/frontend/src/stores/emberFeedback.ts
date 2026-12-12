@@ -39,6 +39,20 @@ export const useFeedbackStore = create<FeedbackState>()(
   }),
 );
 
+/** Checkmarks append the item id and comment number to feedbackKey. Match
+ * the complete first JSON field, including its delimiter, in every map. */
+export function forgetEmberFeedback(threadId: string): void {
+  const prefix = "[" + JSON.stringify(threadId) + ",";
+  const { drafts, addressed, sending, errors } = useFeedbackStore.getState();
+  if (![drafts, addressed, sending, errors].some((map) => Object.keys(map).some((key) => key.startsWith(prefix)))) return;
+  function kept<T>(entries: Record<string, T>) {
+    return Object.fromEntries(Object.entries(entries).filter(([key]) => !key.startsWith(prefix)));
+  }
+  useFeedbackStore.setState({
+    drafts: kept(drafts), addressed: kept(addressed), sending: kept(sending), errors: kept(errors),
+  });
+}
+
 export function setAddressed(key: string, inVersion?: EmberVersionView) {
   const { [key]: _previous, ...addressed } = useFeedbackStore.getState().addressed;
   if (inVersion) addressed[key] = { version: inVersion.version, updatedAtMs: inVersion.updatedAtMs };
@@ -100,6 +114,7 @@ export async function sendFeedback(d: FeedbackDraft, action: "changes" | "commen
     if (paths.length > MAX_ATTACHMENTS) throw new Error("Send at most " + String(MAX_ATTACHMENTS) + " screenshots at a time.");
     const attachments = await Promise.all(paths.map((path) => stageCapture(d, path)));
     const [latest] = await listEmberVersions(d.taskId);
+    if (!useFeedbackStore.getState().sending[key]) return;
     if (!latest || latest.version !== d.version || versionKey(latest) !== versionKey(d)) throw new Error("The saved result changed. Reopen Preview to check it.");
     const task = checkedTask(d);
     const result = await runCommandForResult(THREAD_COMMANDS.send, {
@@ -110,6 +125,7 @@ export async function sendFeedback(d: FeedbackDraft, action: "changes" | "commen
     error = err instanceof Error && err.message || "Feedback wasn’t sent. Try again.";
   }
   useFeedbackStore.setState((s) => {
+    if (!s.sending[key]) return s;
     const { [key]: current, ...drafts } = s.drafts;
     if (current && error) drafts[key] = current;
     else if (current && current !== d) drafts[key] = { ...current, comments: current.comments.slice(d.comments.length) };

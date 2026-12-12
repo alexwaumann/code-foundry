@@ -15,6 +15,7 @@ import {
   openPageModal,
   PAGE_FLASH_MS,
   prunePageModals,
+  resetThreadView,
   setAnswering,
   setPageModalSource,
   foldDeferredTurns,
@@ -414,6 +415,30 @@ describe("startThreadWatch", () => {
     other();
     expect(openThreadWatches()).toBe(0);
     expect(useThreadStore.getState().watches).toEqual({});
+  });
+
+  it("replaces an old log on reset for both views and keeps the watch that already delivered the new snapshot", async () => {
+    watched.events = [snapshot(1, [text("a", 1, "pre-reset")])];
+    const main = startThreadWatch("s");
+    const inline = startThreadWatch("s");
+    try {
+      await vi.advanceTimersByTimeAsync(WATCH_BATCH_MS);
+      expect(useThreadStore.getState().logs.s?.order).toEqual(["a"]);
+      watched.events = [snapshot(2, [])];
+      resetThreadView("s");
+      expect(useThreadStore.getState().logs.s).toBeUndefined();
+      expect(openThreadWatches()).toBe(1);
+      await vi.advanceTimersByTimeAsync(WATCH_BATCH_MS);
+      expect(useThreadStore.getState().logs.s?.order).toEqual([]);
+      resetThreadView("s");
+      expect(useThreadStore.getState().synced.s).toBe(true);
+      expect(watched.opened).toBe(2);
+      main();
+      expect(openThreadWatches()).toBe(1);
+    } finally {
+      main();
+      inline();
+    }
   });
 
   it("keeps logs up to the budget, dropping the oldest, and sizes a thread that grew when it is left", async () => {

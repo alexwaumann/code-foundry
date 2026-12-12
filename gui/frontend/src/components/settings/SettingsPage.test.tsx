@@ -560,6 +560,42 @@ describe("settings that follow a switch", () => {
     useSettingsStore.setState({ schema: switched });
   });
 
+  it("finds Reset Ember at the end of the page and keeps it available while Ember is off", () => {
+    open();
+    expect(screen.queryByTestId("ember-reset-review")).toBeNull();
+    fireEvent.change(search(), { target: { value: "reset ember" } });
+    expect(within(nav("ember")).getByTestId("settings-nav-count").textContent).toBe("1");
+    fireEvent.click(screen.getByTestId("settings-section-hit"));
+    expect(body().dataset.page).toBe("ember");
+    const reset = screen.getByRole("region", { name: "Reset Ember" });
+    expect(within(body()).getAllByTestId("settings-section").at(-1)).toBe(reset);
+    expect(reset.textContent).toContain("This can’t be undone.");
+    expect(within(reset).getByRole<HTMLButtonElement>("button", { name: "Review reset…" }).disabled).toBe(false);
+    expect(within(row("ember.enabled")).getByRole("switch").getAttribute("aria-checked")).toBe("false");
+    expect(save.fn).not.toHaveBeenCalled();
+  });
+
+  it("Escape during reset review returns to the Ember settings sheet", async () => {
+    const api = await import("@/api/emberReset");
+    const read = vi.spyOn(api, "reviewEmberReset").mockResolvedValueOnce({
+      token: "review", threadId: "", enabled: false, blockers: [],
+      memories: 0, requests: 0, tasks: 0, followUps: 0, questions: 0, timers: 0, proposals: 0, messages: 0,
+    });
+    try {
+      open("ember");
+      const button = screen.getByTestId("ember-reset-review");
+      fireEvent.click(button);
+      const field = await screen.findByRole("textbox", { name: /Type RESET to confirm/ });
+      expect(document.activeElement).toBe(field);
+      press(field, "Escape");
+      await waitFor(() => { expect(document.activeElement).toBe(button); });
+      expect(screen.queryByTestId("ember-reset-dialog")).toBeNull();
+      expect(body().dataset.page).toBe("ember");
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it("Ember off dims its settings, the model pair too, with no note on the page; on, none dim", () => {
     open("ember");
     for (const key of emberRows) expect(row(key).dataset.dimmed).toBe("true");

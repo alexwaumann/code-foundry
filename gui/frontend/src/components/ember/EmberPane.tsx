@@ -20,7 +20,7 @@ import { threadDraftKey } from "@/lib/threadDraft";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
 import { useDraft } from "@/stores/compose";
-import { holdEmberBoard, useEmberEnabled, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
+import { holdEmberBoard, useEmberEnabled, useEmberResetId, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
 import { openEmberSettings, toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
 import { useAskStrip } from "@/shell/askStrip";
 import { useCurrentTarget } from "@/shell/host";
@@ -40,6 +40,7 @@ import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
 import { LiveFlame } from "./LiveFlame";
 import { EmberWelcome } from "./EmberWelcome";
+import { EmberArchiveLink } from "./EmberArchive";
 import { EmberMemory, RememberPrompt } from "./EmberMemory";
 import { EmberRequests, RequestReference } from "./EmberRequests";
 import { EmberDecision, EmberRecap } from "./EmberVisit";
@@ -150,6 +151,13 @@ export function EmberPathPlace({ children }: { children: ReactNode }) {
  */
 export function EmberBody({ threadId }: { threadId: string }) {
   useEffect(() => holdEmberBoard(), []);
+  // A reset replaces the conversation under the same id. Recreate the pane's
+  // Focus history, open drawers and editor undo stack, keeping the board holder.
+  const resetId = useEmberResetId(threadId);
+  return <EmberChat key={threadId + ":" + resetId} threadId={threadId} resetId={resetId} />;
+}
+
+function EmberChat({ threadId, resetId }: { threadId: string; resetId: string }) {
   const enabled = useEmberEnabled();
   const cwd = useThreadsStore((s) => s.byId[threadId]?.worktreePath ?? "");
   const flame = useFlameState(threadId);
@@ -234,6 +242,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
           }>
           {enabled && !welcome && <EmberShelf threadId={threadId} shelf={shelf} />}
           {enabled && active && <EmberRecap threadId={threadId} bridge={bridge} />}
+          {welcome && resetId && <EmberArchiveLink resetId={resetId} welcome />}
           <div className={cn("grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)]",
             focus.taskId && "grid-rows-[minmax(0,32%)_minmax(0,1fr)] @max-[760px]/ember:has-[[data-ember-feedback]]:grid-rows-[minmax(0,60%)_minmax(0,1fr)] @min-[760px]/ember:grid-cols-[1fr_min(45%,44rem)] @min-[760px]/ember:grid-rows-[minmax(0,1fr)]")}>
             {focus.taskId && <EmberPreview key={focus.taskId} taskId={focus.taskId} />}
@@ -271,7 +280,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
                   {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
                   <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
                   {enabled && !welcome && open.length === 0 && <EmberDecision shown={shelf.shown} />}
-                  {welcome && <EmberWelcome perch={perch} active={active} />}
+                  {welcome && <EmberWelcome perch={perch} active={active} reset={!!resetId} />}
                   {enabled && !focus.target && <RequestReference threadId={threadId} />}
                   {enabled ? (
                     <ThreadComposer

@@ -165,6 +165,8 @@ message EmberBoard {
   repeated EmberFollowUp follow_ups = 6;
   repeated EmberFollowUpProposal follow_up_proposals = 7;
   string follow_up_error = 8;
+  // Changes on full reset, including across disconnects and restarts.
+  string reset_id = 9;
 }
 
 // A durable group rooted in one delivered user message in Ember's resident chat.

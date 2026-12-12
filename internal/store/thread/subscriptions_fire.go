@@ -72,6 +72,9 @@ type wakeQueue struct {
 	items   []delivery
 	running bool
 	holding bool
+	// active spans next to delivered. Once past the batch window a delivery
+	// may already be inside Send, so ResetResident cannot take it back.
+	active bool
 	// taken are the wakes the drain took off items and has not sent yet, by subscription:
 	// through the batch window (seconds) and while their message is built. Only a Send
 	// that started is past stopping. A restart's wakes are under "" and their
@@ -313,6 +316,7 @@ func (s *subscriptions) next(subscriber string, batching bool) (delivery, bool) 
 	}
 	d := q.items[0]
 	q.items = q.items[1:]
+	q.active = true
 	q.holding = batching && d.batched()
 	if d.batched() {
 		q.take(d)
@@ -326,6 +330,7 @@ func (s *subscriptions) delivered(subscriber string) {
 	defer s.mu.Unlock()
 	if q := s.queues[subscriber]; q != nil {
 		q.taken, q.dropped = nil, nil
+		q.active = false
 	}
 }
 
@@ -351,24 +356,23 @@ func (m *Manager) drain(subscriber string) {
 			m.mu.Unlock()
 			return
 		}
-		if d.limit {
+		switch {
+		case d.limit:
 			m.wakeLimitReached(subscriber)
-			continue
-		}
-		if d.batched() {
+		case d.batched():
 			m.deliverThreadWakes(subscriber, m.collectBatch(subscriber, d))
-			m.subs.delivered(subscriber)
-			continue
+		default:
+			msg := m.withWakeNote(subscriber, d.msg(m.ctx), nil)
+			if _, err := m.Send(m.ctx, subscriber, msg); err != nil {
+				m.log.Warn("wake not delivered", "thread", subscriber, "subscription", d.sub, "err", err)
+			} else {
+				m.log.Info("woke thread", "thread", subscriber, "subscription", d.sub, "wake", msg.WakeTitle)
+				if d.after != nil {
+					d.after(m.ctx)
+				}
+			}
 		}
-		msg := m.withWakeNote(subscriber, d.msg(m.ctx), nil)
-		if _, err := m.Send(m.ctx, subscriber, msg); err != nil {
-			m.log.Warn("wake not delivered", "thread", subscriber, "subscription", d.sub, "err", err)
-			continue
-		}
-		m.log.Info("woke thread", "thread", subscriber, "subscription", d.sub, "wake", msg.WakeTitle)
-		if d.after != nil {
-			d.after(m.ctx)
-		}
+		m.subs.delivered(subscriber)
 	}
 }
 

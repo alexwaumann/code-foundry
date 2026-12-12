@@ -35,6 +35,8 @@ type itemWriter struct {
 }
 
 func (w itemWriter) add(it Item) Item {
+	w.log.writes.RLock()
+	defer w.log.writes.RUnlock()
 	it = w.log.append(it)
 	if !it.Streaming {
 		w.save(it)
@@ -43,6 +45,8 @@ func (w itemWriter) add(it Item) Item {
 }
 
 func (w itemWriter) change(id string, fn func(*Item)) (Item, bool) {
+	w.log.writes.RLock()
+	defer w.log.writes.RUnlock()
 	it, ok := w.log.update(id, fn)
 	if ok && !it.Streaming {
 		w.save(it)

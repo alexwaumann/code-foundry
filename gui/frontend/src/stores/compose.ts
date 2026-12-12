@@ -63,6 +63,7 @@ import { remapAttachmentChips } from "@/lib/setupDraft";
 import { resolveSet, toggled, WORKSPACE_PRIMARY, type ResolvedSet, type SetDefaults } from "@/lib/projectSet";
 import { NO_PROJECT } from "@/lib/threadRow";
 import { sentComposerText } from "@/lib/userMessage";
+import { draftThreadId } from "@/lib/threadDraft";
 import { projectPrompt, removeReferences, removeProjectTags, projectTagCount, stagedPdfPages, tagsByProject } from "@/lib/prompt";
 import type { Citation } from "@/lib/citation";
 import { notify } from "@/lib/notify";
@@ -220,6 +221,23 @@ export const emptyDraft: Draft = {
 
 
 export const useComposeStore = create<ComposeState>()(() => ({ drafts: {}, refs: {}, preview: null }));
+
+// A resident may start over under the same thread id. A file read, send or
+// message recovery begun before that boundary must not write to its new draft.
+const resets = new Map<string, number>();
+
+export function draftLifetime(key: string): () => boolean {
+  const id = draftThreadId(key) ?? "";
+  const before = resets.get(id);
+  return () => resets.get(id) === before;
+}
+
+export function resetThreadDrafts(threadId: string): void {
+  resets.set(threadId, (resets.get(threadId) ?? 0) + 1);
+  const { drafts, preview } = useComposeStore.getState();
+  if (preview && draftThreadId(preview.draftKey) === threadId) useComposeStore.setState({ preview: null });
+  for (const key of Object.keys(drafts)) if (draftThreadId(key) === threadId) clearDraft(key);
+}
 
 export function getDraft(key: string): Draft {
   return useComposeStore.getState().drafts[key] ?? emptyDraft;
@@ -597,11 +615,13 @@ async function stagePath(path: string): Promise<StagedPath> {
  */
 export async function addAttachmentPaths(key: string, paths: readonly string[]): Promise<DraftAttachment[]> {
   if (paths.length === 0) return [];
+  const current = draftLifetime(key);
   const room = Math.max(0, MAX_ATTACHMENTS - getDraft(key).attachments.length);
   const take = paths.slice(0, room);
   const notices: string[] = [];
   if (paths.length > take.length) notices.push(`At most ${String(MAX_ATTACHMENTS)} attachments per message; ${String(paths.length - take.length)} not attached`);
   const results = await Promise.allSettled(take.map(stagePath));
+  if (!current()) return [];
   const staged: StagedPath[] = [];
   results.forEach((r, i) => {
     if (r.status === "fulfilled") staged.push(r.value);

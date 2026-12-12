@@ -89,6 +89,20 @@ func retireThread(ctx context.Context, db *sql.DB, id string, buckets []UsageBuc
 		return fmt.Errorf("thread: delete %s: %w", id, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := retireUsageTx(ctx, tx, id, buckets); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM threads WHERE id = ?`, id); err != nil {
+		return fmt.Errorf("thread: delete %s: %w", id, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("thread: delete %s: %w", id, err)
+	}
+	return nil
+}
+
+// retireUsageTx keeps the totals when a removal or resident reset forgets the sources.
+func retireUsageTx(ctx context.Context, tx *sql.Tx, id string, buckets []UsageBucket) error {
 	for _, b := range buckets {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO usage_retired (`+usageColumns+`)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -101,12 +115,6 @@ func retireThread(ctx context.Context, db *sql.DB, id string, buckets []UsageBuc
 				cache_write_1h = cache_write_1h + excluded.cache_write_1h`, usageArgs(b)...); err != nil {
 			return fmt.Errorf("thread: retire usage of %s: %w", id, err)
 		}
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM threads WHERE id = ?`, id); err != nil {
-		return fmt.Errorf("thread: delete %s: %w", id, err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("thread: delete %s: %w", id, err)
 	}
 	return nil
 }

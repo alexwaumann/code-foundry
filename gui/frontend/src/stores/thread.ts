@@ -546,6 +546,36 @@ export function pruneThreadLogs(keep: (threadId: string) => boolean): void {
   });
 }
 
+/** The id survives a reset. Forget even the message folds that outlive a
+ * normal visit. If a visible log still has items, its replacement snapshot
+ * can race the reset across streams. Reopen the shared watch once in that
+ * case so neither queued old events nor a lost new snapshot can win. */
+export function resetThreadView(threadId: string): void {
+  const log = useThreadStore.getState().logs[threadId];
+  const active = openWatches.get(threadId);
+  const clean = active && log && !log.order.length && !log.pending.length && !log.agents.length && !log.wakes?.length;
+  const watch = clean ? undefined : active;
+  watch?.stop();
+  function without<T>(record: Readonly<Record<string, T>>) {
+    if (!(threadId in record)) return record;
+    const { [threadId]: _gone, ...kept } = record;
+    return kept;
+  }
+  useThreadStore.setState((s) => ({
+    logs: clean ? s.logs : without(s.logs),
+    synced: clean ? s.synced : without(s.synced),
+    pending: without(s.pending),
+    drafts: without(s.drafts),
+    answering: without(s.answering),
+    expanded: without(s.expanded),
+    folds: without(s.folds),
+    deferred: without(s.deferred),
+    setupShown: without(s.setupShown),
+  }));
+  prunePageModals((id) => id !== threadId);
+  if (watch) watch.stop = openThreadWatch(threadId);
+}
+
 /** Folds (true) or unfolds (false) a turn of a thread. */
 export function setTurnFolded(threadId: string, turnKey: string, folded: boolean): void {
   useThreadStore.setState((s) => ({ folds: { ...s.folds, [threadId]: { ...s.folds[threadId], [turnKey]: folded } } }));

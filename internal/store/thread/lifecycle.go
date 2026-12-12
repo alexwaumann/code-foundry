@@ -430,6 +430,16 @@ func (m *Manager) resumeLaunch(prev Thread) (l launch, lastErr, note string, err
 // keeps the process up a while. One start at most: a process that ends before its
 // handshake is an error.
 func (m *Manager) running(ctx context.Context, id string) (*runner, error) {
+	// A start without a prompt crosses the resident gate just like a Send.
+	// A reset must not slip in before startStopped reserves the thread.
+	log, err := m.thread(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !log.writes.TryRLock() {
+		return nil, fmt.Errorf("%w: resident reset in progress", ErrFailedPrecondition)
+	}
+	defer log.writes.RUnlock()
 	started := false
 	for {
 		live, closing, reserved, s, err := m.lifecycle(id)

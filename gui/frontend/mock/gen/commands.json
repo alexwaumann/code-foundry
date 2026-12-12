@@ -838,6 +838,15 @@
       "noIndex": true
     },
     {
+      "name": "ember.archive.list",
+      "title": "Ember: List Previous Chats",
+      "description": "List read-only chats saved before previous resets.",
+      "category": "Ember",
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "ember.memory.list",
       "title": "Ember: List Private Memory",
       "description": "Show Ember's private facts and their sources, including bullet points in MEMORY.md.",
@@ -907,6 +916,28 @@
           "fileOrStdin": true
         }
       ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "ember.archive.read",
+      "title": "Ember: Read Previous Chat",
+      "description": "Read one page of a previous chat in Ember.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Previous chat id"
+        },
+        {
+          "name": "offset",
+          "type": "ARG_TYPE_INT",
+          "description": "Number of messages to skip"
+        }
+      ],
+      "readOnly": true,
       "noPalette": true,
       "noIndex": true
     },
@@ -1018,6 +1049,37 @@
           "positional": true
         }
       ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "ember.reset.apply",
+      "title": "Ember: Reset Ember",
+      "description": "Clear the reviewed private state and start a fresh Ember chat from Settings.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "token",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Current Settings review"
+        },
+        {
+          "name": "confirmation",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Confirmation typed in Settings"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "ember.reset.review",
+      "title": "Ember: Review Reset",
+      "description": "Review the private data to clear and any work still running in Settings.",
+      "category": "Ember",
+      "readOnly": true,
       "noPalette": true,
       "noIndex": true
     },

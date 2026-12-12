@@ -119,6 +119,7 @@ export interface EmberRequestView {
 
 /** The whole board: what WatchBoard sends first and again on every change. */
 export interface EmberBoardView {
+  resetId?: string;
   status: EmberStatusView;
   /** Most recently touched first. */
   requests?: readonly EmberRequestView[];
@@ -215,6 +216,7 @@ export function toEmberBoardView(b: EmberBoard): EmberBoardView {
   return {
     status: toEmberStatusView(b.status),
     ...toFollowUps(b),
+    resetId: b.resetId,
     requests: b.requests.map((r) => ({
       id: r.id, title: r.title, itemId: r.itemId, taskIds: r.taskIds, followupIds: r.followupIds, decisionIds: r.decisionIds,
       createdAtMs: ms(r.createdAt), updatedAtMs: ms(r.updatedAt),

@@ -20,6 +20,7 @@ import { pageSections, queryWords, searchGuiPages, searchSectionRows, searchSett
 import { PageHead } from "./PageHead";
 import { SearchResults } from "./SearchResults";
 import { SettingsSection } from "./SectionCard";
+import { pageEnds } from "./sectionBodies";
 import { sectionRowSearch } from "./sectionLinks";
 
 function FlameNavIcon({ className }: { className?: string }) {
@@ -116,12 +117,14 @@ function SettingsNav({ pages, current, counts, onPick }: { pages: readonly Setti
 
 /** A page of section cards. */
 function FieldsPage({ schema, page }: { schema: SettingsSchemaView; page: SettingPageView }) {
+  const end = pageEnds[page.id];
   return (
     <>
       <PageHead page={page} />
       {pageSections(schema, page).map((s) => (
         <SettingsSection key={s.section.id} schema={schema} pageId={page.id} section={s} />
       ))}
+      {end && <end.component section={end} />}
     </>
   );
 }
@@ -162,7 +165,7 @@ export function SettingsPage() {
       new Set(schema.pages.map((p) => p.id)),
       words,
     );
-    const rowsHit = searchSectionRows(schema, sectionRowSearch, result.hits, words);
+    const rowsHit = searchSectionRows(schema, sectionRowSearch, result.hits, words, pageEnds);
     return { hits: [...rowsHit.hits, ...pagesHit.hits], counts: pagesHit.counts, rowCounts: rowsHit.counts };
   }, [schema, searching, words, result]);
   const counts = useMemo(() => {

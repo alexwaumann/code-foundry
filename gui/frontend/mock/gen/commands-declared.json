@@ -304,6 +304,19 @@
         "whyUnavailable"
       ]
     },
+    "ember.archive.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "ember.archive.read": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        }
+      }
+    },
     "ember.board": {
       "page": "runs",
       "noKeybinding": true
@@ -455,6 +468,22 @@
     },
     "ember.reseed": {
       "page": "drives",
+      "noKeybinding": true
+    },
+    "ember.reset.apply": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "confirmation": {
+          "required": true
+        },
+        "token": {
+          "required": true
+        }
+      }
+    },
+    "ember.reset.review": {
+      "page": "runs",
       "noKeybinding": true
     },
     "ember.status": {
