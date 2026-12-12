@@ -2931,6 +2931,21 @@
           "contextBound": true
         },
         {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "Repository owner/name for a pr surface (with --number)"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "Pull request number for --repo"
+        },
+        {
+          "name": "item",
+          "type": "ARG_TYPE_STRING",
+          "description": "Stable id for an item surface"
+        },
+        {
           "name": "project",
           "type": "ARG_TYPE_STRING",
           "description": "Project a project scoped surface is for (default: the active project)",
@@ -3266,6 +3281,62 @@
       "noPalette": true
     },
     {
+      "name": "plugin.open",
+      "title": "Open Plugin Tab",
+      "description": "Open or find a plugin tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "name",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Plugin name (code-foundry plugin list)",
+          "positional": true
+        },
+        {
+          "name": "surface",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Surface id (code-foundry plugin list shows them)",
+          "positional": true
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Thread a thread or pr scoped surface is for (or a unique suffix of 4+ characters) (default: the active thread)",
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "Repository owner/name for a pr surface (with --number)"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "Pull request number for --repo"
+        },
+        {
+          "name": "item",
+          "type": "ARG_TYPE_STRING",
+          "description": "Stable id for an item surface"
+        },
+        {
+          "name": "pane",
+          "type": "ARG_TYPE_STRING",
+          "description": "Place a new tab in this pane (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take focus when the user asks to see the tab"
+        }
+      ],
+      "noPalette": true
+    },
+    {
       "name": "plugin.reload",
       "title": "Reload Plugins",
       "description": "Rescan ~/.code-foundry/plugins for added, changed and removed plugins.",
@@ -3365,6 +3436,21 @@
           "description": "Thread a thread or pr scoped surface is for (or a unique suffix of 4+ characters) (default: the active thread)",
           "id": true,
           "contextBound": true
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "Repository owner/name for a pr surface (with --number)"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "Pull request number for --repo"
+        },
+        {
+          "name": "item",
+          "type": "ARG_TYPE_STRING",
+          "description": "Stable id for an item surface"
         },
         {
           "name": "project",

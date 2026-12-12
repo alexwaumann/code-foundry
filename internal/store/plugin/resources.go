@@ -35,32 +35,12 @@ type ResourceSnapshot struct {
 }
 
 func resourceQuery(req FrontendCall, spec pluginsdk.PageCommandSpec) (ResourceQuery, error) {
-	var fields map[string]json.RawMessage
-	var q ResourceQuery
-	if len(req.ArgsJSON) > 8<<10 || json.Unmarshal([]byte(req.ArgsJSON), &fields) != nil || fields == nil {
-		return q, fmt.Errorf("%w: expected a resource argument object of at most 8 KiB", ErrInvalidArgument)
-	}
-	q.Name = req.Command
-	for key, val := range fields {
-		if !slices.Contains(spec.Args, key) {
-			return q, fmt.Errorf("%w: %s does not accept %q", ErrInvalidArgument, q.Name, key)
-		}
-		var dest any
-		switch key {
-		case "repo":
-			dest = &q.Repo
-		case "branch":
-			dest = &q.Branch
-		case "number":
-			dest = &q.Number
-		case "projects":
-			dest = &q.Projects
-		case "query":
-			dest = &q.Query
-		}
-		if dest == nil || string(val) == "null" || json.Unmarshal(val, dest) != nil {
-			return q, fmt.Errorf("%w: invalid %s argument %q", ErrInvalidArgument, q.Name, key)
-		}
+	q := ResourceQuery{Name: req.Command}
+	_, err := pageFields(req, spec, map[string]any{
+		"repo": &q.Repo, "number": &q.Number, "branch": &q.Branch, "projects": &q.Projects, "query": &q.Query,
+	})
+	if err != nil {
+		return q, err
 	}
 	if slices.Contains(spec.Args, "repo") {
 		slug, err := gh.NormalizeSlug(q.Repo)

@@ -25,6 +25,9 @@ type Result struct {
 	Tab   string `json:"tab,omitempty"`
 	// Existing: the tab asked for was already open (same identity), and was used instead.
 	Existing bool `json:"existing,omitempty"`
+	// ExistingThread is the link retained by a reused surface tab. The
+	// requested link can differ for a tab identified by a resource.
+	ExistingThread string `json:"-"`
 	// Closed lists the tabs the op took out of the layout, in layout order. The caller ends
 	// what they hold (an unlinked terminal) or closes what they show (a thread).
 	Closed []*Tab `json:"closed,omitempty"`

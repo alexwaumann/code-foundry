@@ -55,6 +55,10 @@ func (s *Surfaces) SurfaceAvailable(p, surface string, _ command.Context) plugin
 	return plugin.Availability{Unknown: s.Unknown[p+"/"+surface], Reason: s.Why}
 }
 
+func (s *Surfaces) OpenPluginTab(context.Context, plugin.SurfaceRef, string, bool) (plugin.ShowResult, error) {
+	return plugin.ShowResult{}, plugin.ErrUnavailable
+}
+
 // WatchSurface implements plugin.Surfaces: the instance key is
 // <plugin>/<surface>/thread:<thread id>; updates come from Push.
 func (s *Surfaces) WatchSurface(ctx context.Context, ref plugin.SurfaceRef) (string, <-chan plugin.SurfaceUpdate, error) {

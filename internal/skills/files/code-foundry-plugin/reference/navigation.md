@@ -1,0 +1,114 @@
+# Plugin tabs and companion terminals
+
+{{cf.provenance}}
+
+## Open another tab from a page
+
+Give each destination its own surface. A plugin can offer all of these at once.
+
+| Scope | Instance data | Typical use |
+| --- | --- | --- |
+| `global` | No target needed | Queue, including when no thread exists |
+| `thread` | `threadId` and the thread's context | Activity for one thread |
+| `pr` | `repo` and `number` | A specific pull request |
+| `item` | `item` | A plugin-defined resource such as a build |
+
+For example, add the following entries to a UI 2 frontend-only manifest.
+The three command permissions are independent. Remove any you do not use.
+
+```json
+{
+  "permissions": {"commands": ["surface.open", "pr.show", "pr.diff.show"]},
+  "surfaces": [
+    {"id":"queue","scope":"global","title":"Queue","entry":"ui/index.html"},
+    {"id":"detail","scope":"pr","title":"Review","entry":"ui/detail.html"},
+    {"id":"build","scope":"item","title":"Build","entry":"ui/build.html"}
+  ]
+}
+```
+
+Call directly from a user click or key press. This example uses the injected
+client. The typed equivalent is `view.invoke("surface.open", target)`.
+
+```js
+const pr = { repo: "owner/name", number: 42 }
+review.onclick = () => cfView.invoke("surface.open", { surface: "detail", ...pr })
+build.onclick = () => cfView.invoke("surface.open", { surface: "build", item: "build-7" })
+back.onclick = () => cfView.invoke("surface.open", { surface: "queue" })
+inApp.onclick = () => cfView.invoke("pr.show", pr)
+diff.onclick = () => cfView.invoke("pr.diff.show", { ...pr, path: "src/app.ts" })
+```
+
+On the destination read `snapshot.model` and use separate grants for the
+data. For Go surfaces the same fields are on `SurfaceOpen.Context`. Item
+IDs use 1–128 ASCII letters, digits, dots, underscores or hyphens starting
+with a letter or digit. Pick stable public IDs. They appear in the saved
+layout. Repository case is normalized. A file path in a diff is optional.
+
+A second open finds the tab in that space and preserves its original thread
+link. The operation returns `data.existing` and `data.focused` on success.
+Check `ok` and show `error` on failure. The host can unmount the source
+during navigation, so save important state before leaving. A thread view
+can open another view for that thread. A global page cannot supply a thread
+ID. The target surface must belong to the calling plugin.
+
+To open a tab directly use
+`code-foundry plugin open reviews detail --repo owner/name --number 42` or
+`code-foundry plugin open reviews build --item build-7`. Add `--thread` to
+link the new tab. Use `--focus` only if the user asks to see it. The target
+flags also work for inspection, design checks and actions.
+
+## Reusing a terminal for a task
+
+Use a companion for **Open review terminal** or **Return to build shell**.
+One task key identifies one terminal in this surface instance. A standalone
+board and each thread's detail view have independent keys. Pick a stable key
+such as `review.42` with 1–64 ASCII letters, digits, dots, underscores or hyphens.
+Start with a letter or digit. Avoid timestamps and random IDs on each click.
+
+For a single **Open terminal** button, request only
+`"commands": ["companion.open"]` inside `permissions`. Pulse uses this pattern.
+In a frontend-only view, invoke directly from a click or key press.
+
+```js
+import { view } from '@cf/view'
+
+button.onclick = async () => {
+  const result = await view.invoke("companion.open", { task: "review.42" })
+  errorLine.textContent = result.ok ? "" : result.error
+}
+```
+
+Each operation needs its own exact grant. All take the same task argument.
+
+| Grant | Call | Effect |
+| --- | --- | --- |
+| "companion.open" | `view.invoke(name, args)` | Focus the existing tab where the user placed it, or open a new shell. |
+| "companion.focus" | `view.invoke(name, args)` | Focus an existing tab. Fail if it is missing. |
+| "companion.detach" | `view.invoke(name, args)` | Remove this task's link and keep the user's shell running. |
+| "companion.status" | `view.read(name, args)` | Read `data.state` and `data.retained` without changing focus. |
+
+The state describes the **tab**. It can be `open`, `hidden` (put away with
+the thread) or `missing`. Open and focus can bring a hidden tab back. Wake
+a snoozed thread first. A retained tab stays open when the thread closes.
+A standalone terminal is always retained.
+
+On a thread surface the shell starts in the linked checkout. Other surfaces
+use the user's home directory. The user can move the tab, change **Closes
+with thread** or choose **Detach**. Closing the plugin leaves the terminal
+alone. Opening the same task after detach starts a separate shell. These
+grants expose no terminal ID, shell input or output.
+
+In an executable plugin, handle a surface action in Go. Use the instance
+from `SurfaceOpen` and check `h.HasCapability(pluginsdk.CompanionCapability)`.
+For a packaged page backed by Go, use the usual declared event button and
+`view.act(key)` to reach that action.
+
+```go
+state, err := h.Companion(ctx, instance, pluginsdk.CompanionOpen, "review.42")
+```
+
+The Go method returns the link state after the operation. The other operations
+are `pluginsdk.CompanionFocus`, `pluginsdk.CompanionStatus` and
+`pluginsdk.CompanionDetach`. To run a tool in a plugin-owned terminal, see
+`owned.md` for the separate terminal permission.

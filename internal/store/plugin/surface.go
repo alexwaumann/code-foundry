@@ -110,6 +110,7 @@ type SurfaceRef struct {
 	// Headless is a one-shot GetSurface, never a mounted document.
 	Headless        bool
 	Plugin, Surface string
+	Target          string // optional UI 2 tab scope, validated again when the tab is restored
 	Context         command.Context
 	Instance        string
 }
@@ -195,6 +196,8 @@ type Surfaces interface {
 	// SurfaceAvailable reports whether a surface is available in uctx, why not, and
 	// whether that is only for now (its when clause waits on a fact not known yet).
 	SurfaceAvailable(plugin, surface string, uctx command.Context) Availability
+	// OpenPluginTab validates a deep link and finds or creates a tab.
+	OpenPluginTab(context.Context, SurfaceRef, string, bool) (ShowResult, error)
 	// WatchSurface opens (or joins) the instance ref names and streams its updates until
 	// ctx ends; it returns the instance key. The channel closes when ctx ends.
 	WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-chan SurfaceUpdate, error)
@@ -533,6 +536,8 @@ func (m *Manager) scopeOf(spec pluginsdk.SurfaceSpec, uctx command.Context) (str
 			return "worktree:" + w, pluginsdk.UiContext{ProjectID: env.projectID(), WorktreePath: w}, ""
 		}
 		return "", pluginsdk.UiContext{}, "it shows a worktree: select one (or pass --context-worktree)"
+	case pluginsdk.ScopeItem:
+		return "", pluginsdk.UiContext{}, "it needs an item id (pass --item)"
 	case pluginsdk.ScopePR:
 		if pr, ok := env.pullRequest(); ok {
 			return fmt.Sprintf("pr:%s#%d", pr.Slug, pr.Number), pluginsdk.UiContext{ProjectID: env.projectID()}, ""
@@ -597,45 +602,20 @@ func (m *Manager) SurfaceAvailable(plugin, surface string, uctx command.Context)
 
 // resolve finds the instance ref names; create makes it when there is none.
 func (h *surfaceHub) resolve(ref SurfaceRef, create bool) (*instance, error) {
-	m := h.m
 	if ref.Instance != "" {
+		if ref.Target != "" {
+			return nil, fmt.Errorf("%w: specify one of instance or target", ErrInvalidArgument)
+		}
 		if in := h.lookup(ref.Instance); in != nil {
 			return in, nil
 		}
 		return nil, fmt.Errorf("%w: no surface instance %q (open it by plugin, surface and context first)", ErrNotFound, ref.Instance)
 	}
-	p, ok := m.Snapshot().Plugin(ref.Plugin)
-	if !ok {
-		return nil, fmt.Errorf("%w: no plugin %q", ErrNotFound, ref.Plugin)
-	}
-	spec, ok := surfaceSpec(p, ref.Surface)
-	if !ok {
-		return nil, fmt.Errorf("%w: plugin %s has no surface %q", ErrNotFound, ref.Plugin, ref.Surface)
-	}
-	if !p.Enabled {
-		return nil, fmt.Errorf("%w: plugin %s is disabled", ErrFailedPrecondition, ref.Plugin)
-	}
-	scope, pctx, why := m.scopeOf(spec, ref.Context)
-	if why != "" {
-		return nil, fmt.Errorf("%w: %s %s is not available here: %s", ErrFailedPrecondition, ref.Plugin, ref.Surface, why)
-	}
-	pred, err := m.predicate(spec.When)
+	l, err := h.m.locate(ref)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s %s: its when clause does not compile: %v", ErrFailedPrecondition, ref.Plugin, ref.Surface, err)
+		return nil, err
 	}
-	if a := m.evalPredicate(pred, ref.Context); !a.ok {
-		return nil, fmt.Errorf("%w: %s %s is not available here: %s", ErrFailedPrecondition, ref.Plugin, ref.Surface, a.reason)
-	}
-	facts := m.factsJSON(pred, ref.Context)
-	if spec.Scope == pluginsdk.ScopePR {
-		env := m.factEnv(ref.Context)
-		if pr, ok := env.pullRequest(); ok {
-			if facts == nil {
-				facts = map[string]json.RawMessage{}
-			}
-			facts["pr"], _ = json.Marshal(map[string]any{"repo": pr.Slug, "number": pr.Number, "url": pr.URL})
-		}
-	}
+	scope, pctx, facts := l.scope, l.model, l.facts
 	key := InstanceKey(ref.Plugin, ref.Surface, scope)
 	h.mu.Lock()
 	defer h.mu.Unlock()

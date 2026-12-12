@@ -77,6 +77,25 @@ func (m *Manager) authorizePage(req FrontendCall) (pageGrant, error) {
 	return pageGrant{in: in, page: pg, actor: a, uctx: uctx, spec: spec}, nil
 }
 
+// pageFields decodes the exact public argument names, including the
+// distinction between an omitted field and an explicitly empty value.
+func pageFields(req FrontendCall, spec pluginsdk.PageCommandSpec, into map[string]any) (map[string]json.RawMessage, error) {
+	var fields map[string]json.RawMessage
+	if len(req.ArgsJSON) > 8<<10 || json.Unmarshal([]byte(req.ArgsJSON), &fields) != nil || fields == nil {
+		return nil, fmt.Errorf("%w: expected an argument object of at most 8 KiB", ErrInvalidArgument)
+	}
+	for name, raw := range fields {
+		dst := into[name]
+		if dst == nil || !slices.Contains(spec.Args, name) {
+			return nil, fmt.Errorf("%w: %s does not accept %q", ErrInvalidArgument, req.Command, name)
+		}
+		if string(raw) == "null" || json.Unmarshal(raw, dst) != nil {
+			return nil, fmt.Errorf("%w: invalid %s argument %q", ErrInvalidArgument, req.Command, name)
+		}
+	}
+	return fields, nil
+}
+
 // CallFrontend runs an explicitly granted operation on a mounted page.
 func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error) {
 	if req.Interactive && req.ReadOnly {
@@ -109,6 +128,9 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		case <-ctx.Done():
 		}
 	}()
+	if spec.Navigation {
+		return m.navigate(ctx, g, req)
+	}
 	if spec.Resource {
 		q, err := resourceQuery(req, spec)
 		if err != nil {

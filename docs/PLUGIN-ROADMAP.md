@@ -31,6 +31,15 @@ different ways of presenting HTML in the conversation as a separate design
 experiment. Dedicated views embedded throughout a scrolling timeline are
 outside this plan. Keep host terminals and threads in companion tabs.
 
+## Implementation record
+
+The [UI 2 contract](notes/plugin-ui-contract.md),
+[public resources](notes/plugin-resources.md),
+[page actions](notes/plugin-page-actions.md),
+[backend requests](notes/plugin-backend-requests.md) and
+[tab navigation](notes/plugin-navigation.md) document the work through step 4.
+The remaining distribution and evaluation steps retain both decision points above.
+
 ## Author experience
 
 - A frontend-only plugin packages a manifest and local assets. Vanilla HTML,

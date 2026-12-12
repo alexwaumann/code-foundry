@@ -71,8 +71,12 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	if !ok {
 		return Result{}, Failed(errors.New("this host cannot inspect plugin pages"))
 	}
+	ref, err := surfaceRef(c, a)
+	if err != nil {
+		return Result{}, err
+	}
 	return p.RunPluginPage(ctx, PluginPageRequest{
-		Surface: &v1.GetSurfaceRequest{Ref: surfaceRef(c, a), SettleMs: int32(settle.Milliseconds())},
+		Surface: &v1.GetSurfaceRequest{Ref: ref, SettleMs: int32(settle.Milliseconds())},
 		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), Snapshot: a.String("snapshot"), ArgsJSON: raw,
 	})
 }

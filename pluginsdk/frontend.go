@@ -72,9 +72,11 @@ func (s SurfaceSpec) validateEntry(f string, bad func(string, string, ...any)) {
 type PageCommandSpec struct {
 	// Resource identifies a snapshot backed by the host cache.
 	Resource bool
-	ReadOnly bool
-	Thread   bool
-	Args     []string
+	// Navigation returns a small public tab outcome, even for a write.
+	Navigation bool
+	ReadOnly   bool
+	Thread     bool
+	Args       []string
 }
 
 // PageCommand is the exact subset of host commands exposed to packaged
@@ -84,6 +86,12 @@ func PageCommand(name string) (PageCommandSpec, bool) {
 		return PageCommandSpec{ReadOnly: op == CompanionStatus, Args: []string{"task"}}, true
 	}
 	switch name {
+	case "surface.open":
+		return PageCommandSpec{Navigation: true, Args: []string{"surface", "repo", "number", "item"}}, true
+	case "pr.diff.show":
+		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number", "path"}}, true
+	case "pr.show":
+		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number"}}, true
 	case "pr.viewer":
 		return PageCommandSpec{Resource: true, ReadOnly: true}, true
 	case "pr.dashboard":

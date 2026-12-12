@@ -26,6 +26,7 @@ coexist. Read `reference/pages.md` before building a page.
 | Declare commands, surfaces, permissions, `when` clauses | `manifest.md` |
 | Find an icon name (search it, do not read it) | `icons.md` |
 | Build a page, add actions or migrate an older layout | `pages.md` |
+| Open tabs, target PRs or items, reuse terminals | `navigation.md` |
 | Maintain a legacy UI 1 plugin during migration | `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
 | React to daemon events | `events.md` |

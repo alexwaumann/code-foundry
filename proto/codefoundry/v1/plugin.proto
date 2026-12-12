@@ -440,14 +440,17 @@ message PluginSnapshot {
 // SurfaceRef names a surface instance by plugin, surface and the context its scope reads
 // (a thread scope the thread, a project scope the project, …). The daemon derives the
 // instance key from them: <plugin>/<surface>/<scope id>, where the scope id is
-// "global", "thread:<id>", "project:<id>", "worktree:<path>" or "pr:<owner>/<repo>#<n>".
+// "global", "thread:<id>", "project:<id>", "worktree:<path>", "item:<id>" or "pr:<owner>/<repo>#<n>".
 message SurfaceRef {
   string plugin = 1;
   string surface = 2;
   UiContext context = 3;
-  // Instead of the three above: the key of an instance the daemon already has (one
+  // Instead of a surface and target: the key of an instance the daemon already has (one
   // opened before, e.g. by GetSurface), as GetSurfaceResponse.state.instance names it.
   string instance = 4;
+  // A plugin tab's saved scope, e.g. pr:owner/name#42 or item:build-7.
+  // The host validates it against the manifest on every open and restore.
+  string target = 5;
 }
 
 enum SurfacePhase {

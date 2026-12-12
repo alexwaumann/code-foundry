@@ -135,6 +135,10 @@ const (
 // UiContext is what the user was looking at when a command ran or a surface opened. A
 // command invoked from the CLI carries its --context-* flags.
 type UiContext struct {
+	// The stable target of an item or pull request surface, independent of selection.
+	Item         string `json:"item,omitempty"`
+	Repo         string `json:"repo,omitempty"`
+	Number       int32  `json:"number,omitempty"`
 	ThreadID     string `json:"threadId,omitempty"`
 	ProjectID    string `json:"projectId,omitempty"`
 	WorktreePath string `json:"worktreePath,omitempty"`

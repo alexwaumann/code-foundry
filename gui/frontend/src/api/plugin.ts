@@ -1116,6 +1116,8 @@ export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage): Su
 
 /** Which surface, for which context (the scope's part of it is what the daemon reads). */
 export interface SurfaceRefView {
+  /** Saved item or PR scope. The daemon validates this against the manifest. */
+  target?: string;
   plugin: string;
   surface: string;
   context: UiContextView;
@@ -1128,7 +1130,7 @@ export async function* watchSurface(ref: SurfaceRefView, signal: AbortSignal, co
   const c = await conn.client(PluginService);
   // Never reuse files across subscriptions, including reconnects.
   let previous: PluginPage | undefined;
-  for await (const u of c.watchSurface({ ref: { plugin: ref.plugin, surface: ref.surface, context: toUiContext(ref.context), instance: ref.instance ?? "" } }, { signal })) {
+  for await (const u of c.watchSurface({ ref: { plugin: ref.plugin, surface: ref.surface, context: toUiContext(ref.context), instance: ref.instance ?? "", target: ref.target ?? "" } }, { signal })) {
     const v = toSurfaceUpdateView(u, previous);
     if (v && v !== HEARTBEAT && v.kind === "view") previous = v.view?.page;
     if (v) yield v;

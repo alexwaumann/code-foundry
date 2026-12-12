@@ -2630,15 +2630,18 @@ func (x *PluginSnapshot) GetPlugins() []*Plugin {
 // SurfaceRef names a surface instance by plugin, surface and the context its scope reads
 // (a thread scope the thread, a project scope the project, …). The daemon derives the
 // instance key from them: <plugin>/<surface>/<scope id>, where the scope id is
-// "global", "thread:<id>", "project:<id>", "worktree:<path>" or "pr:<owner>/<repo>#<n>".
+// "global", "thread:<id>", "project:<id>", "worktree:<path>", "item:<id>" or "pr:<owner>/<repo>#<n>".
 type SurfaceRef struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Plugin  string                 `protobuf:"bytes,1,opt,name=plugin,proto3" json:"plugin,omitempty"`
 	Surface string                 `protobuf:"bytes,2,opt,name=surface,proto3" json:"surface,omitempty"`
 	Context *UiContext             `protobuf:"bytes,3,opt,name=context,proto3" json:"context,omitempty"`
-	// Instead of the three above: the key of an instance the daemon already has (one
+	// Instead of a surface and target: the key of an instance the daemon already has (one
 	// opened before, e.g. by GetSurface), as GetSurfaceResponse.state.instance names it.
-	Instance      string `protobuf:"bytes,4,opt,name=instance,proto3" json:"instance,omitempty"`
+	Instance string `protobuf:"bytes,4,opt,name=instance,proto3" json:"instance,omitempty"`
+	// A plugin tab's saved scope, e.g. pr:owner/name#42 or item:build-7.
+	// The host validates it against the manifest on every open and restore.
+	Target        string `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2697,6 +2700,13 @@ func (x *SurfaceRef) GetContext() *UiContext {
 func (x *SurfaceRef) GetInstance() string {
 	if x != nil {
 		return x.Instance
+	}
+	return ""
+}
+
+func (x *SurfaceRef) GetTarget() string {
+	if x != nil {
+		return x.Target
 	}
 	return ""
 }
@@ -6523,13 +6533,14 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x0eregistry_epoch\x18\x06 \x01(\x04H\x00R\rregistryEpochB\a\n" +
 	"\x05event\"B\n" +
 	"\x0ePluginSnapshot\x120\n" +
-	"\aplugins\x18\x01 \x03(\v2\x16.codefoundry.v1.PluginR\aplugins\"\x8f\x01\n" +
+	"\aplugins\x18\x01 \x03(\v2\x16.codefoundry.v1.PluginR\aplugins\"\xa7\x01\n" +
 	"\n" +
 	"SurfaceRef\x12\x16\n" +
 	"\x06plugin\x18\x01 \x01(\tR\x06plugin\x12\x18\n" +
 	"\asurface\x18\x02 \x01(\tR\asurface\x123\n" +
 	"\acontext\x18\x03 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12\x1a\n" +
-	"\binstance\x18\x04 \x01(\tR\binstance\"\xb8\x01\n" +
+	"\binstance\x18\x04 \x01(\tR\binstance\x12\x16\n" +
+	"\x06target\x18\x05 \x01(\tR\x06target\"\xb8\x01\n" +
 	"\fSurfaceState\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x122\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1c.codefoundry.v1.SurfacePhaseR\x05phase\x12\x18\n" +
