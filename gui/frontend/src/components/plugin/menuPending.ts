@@ -11,6 +11,6 @@ export function useMenuPending(items: readonly ViewMenuItem[] | undefined): bool
   const { watchKey } = useViewCtx();
   return usePluginSurfacesStore((s) => {
     const p = s.pending[watchKey];
-    return p !== undefined && items !== undefined && menuKeys(items).some((k) => p[k] === true);
+    return p !== undefined && items !== undefined && menuKeys(items).some((k) => typeof p[k] === "symbol");
   });
 }

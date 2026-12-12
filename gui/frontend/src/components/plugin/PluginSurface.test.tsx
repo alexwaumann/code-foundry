@@ -8,7 +8,7 @@ import { contextKey, getUiContext } from "@/stores/context";
 import { applyIntent } from "@/stores/intents";
 import { findTab, makeTab, openTab, shownTab, tabPlace, type Tab } from "@/shell/host";
 import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
-import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
+import { actOnElement, startSurfaceWatch, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useUiStore } from "@/stores/ui";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { confirmFirst, daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
@@ -100,6 +100,31 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe("PluginSurface", () => {
+  it("ignores delayed answers when a reopened watch has a new act on the same key", async () => {
+    const ref = { plugin: "hello", surface: "demo", context: getUiContext() };
+    const open = async () => {
+      const close = startSurfaceWatch("tab", ref);
+      await tick();
+      await send({ kind: "view", instance: INSTANCE, version: 1, view: demoView("overview"), hostRendered: false });
+      return close;
+    };
+    const answers: ((version: number) => void)[] = [];
+    surfaces.answer = () => new Promise((resolve) => { answers.push(resolve); });
+    const close = await open();
+    const first = actOnElement("tab", "save", { submitOf: "draft" });
+    close();
+    const closeNext = await open();
+    const second = actOnElement("tab", "save");
+    answers[0]?.(1);
+    expect(await first).toBe(false);
+    expect(usePluginSurfacesStore.getState().submitted.draft).toBeUndefined();
+    expect(usePluginSurfacesStore.getState().pending.tab?.save).toBeDefined();
+    answers[1]?.(1);
+    expect(await second).toBe(true);
+    expect(usePluginSurfacesStore.getState().pending.tab?.save).toBeUndefined();
+    closeNext();
+  });
+
   it("opens live with the view's header and tabs; the tab takes the view's title", async () => {
     const tab = await openDemo();
     expect(within(surface()).getByTestId("plugin-title").textContent).toBe("Hello demo");
@@ -547,6 +572,69 @@ describe("custom plugin pages", () => {
     expect(screen.getByTestId("plugin-body")).toBeTruthy();
     receive(id, { ...click, version: 3 }, true);
     expect(surfaces.acts).toHaveLength(1);
+  });
+
+  function native(id: string, type: "ready" | "failed") {
+    act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type } } })); });
+  }
+
+  it("releases a crashed WebKit document and restores its draft in a fresh one", async () => {
+    enable();
+    await openDemo();
+    await send(update(2));
+    const id = mount();
+    receive(id, { type: "cf:view:ready" });
+    receive(id, { type: "cf:view:draft", state: { filter: "Working" } });
+    native(id, "failed");
+    expect(messages).toContainEqual({ type: "close", id });
+    fireEvent.click(screen.getByRole("button", { name: "Retry Compare" }));
+    const fresh = mount();
+    expect(fresh).not.toBe(id);
+    native(id, "failed");
+    receive(id, { type: "cf:view:act", key: "click", version: 2, id: 1 }, true);
+    expect(surfaces.acts).toHaveLength(0);
+    receive(fresh, { type: "cf:view:ready" });
+    expect(lastPost()?.data).toMatchObject({ draft: { filter: "Working" } });
+  });
+
+  it("probes a running document only in the foreground and releases a stalled view", async () => {
+    enable();
+    await openDemo();
+    await send(update(2));
+    const id = mount();
+    native(id, "ready");
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    vi.useFakeTimers();
+    try {
+      const advance = (ms: number) => { act(() => { vi.advanceTimersByTime(ms); }); };
+      receive(id, { type: "cf:view:ready" });
+      advance(3000);
+      expect(lastPost()?.data).toEqual({ type: "cf:view:ping", id: 1 });
+      receive(id, { type: "cf:view:pong", id: 1 });
+      advance(3000);
+      expect(lastPost()?.data).toEqual({ type: "cf:view:ping", id: 2 });
+      hidden.mockReturnValue(true);
+      advance(30000);
+      expect(lastPost()?.data).toEqual({ type: "cf:view:ping", id: 2 });
+      hidden.mockReturnValue(false);
+      advance(3000);
+      expect(lastPost()?.data).toEqual({ type: "cf:view:ping", id: 3 });
+      receive(id, { type: "cf:view:pong", id: 2 });
+      advance(6000);
+      await act(async () => { push([update(3)]); await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByTestId("plugin-document")).toBeTruthy();
+      advance(3000);
+      expect(screen.getByText("Custom view stopped responding")).toBeTruthy();
+      expect(messages).toContainEqual({ type: "close", id });
+      expect(screen.getByTestId("plugin-body")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Retry Compare" }));
+      expect(mount()).not.toBe(id);
+      receive(mount(), { type: "cf:view:ready" });
+      expect(lastPost()?.data).toMatchObject({ version: 3 });
+    } finally {
+      hidden.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("falls back when the wrapper loads but the document never answers, even with live updates", async () => {

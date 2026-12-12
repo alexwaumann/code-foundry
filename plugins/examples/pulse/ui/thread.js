@@ -1,16 +1,15 @@
 import { createElement as h, useState } from 'react'
 import { Bot, Clock3, GitBranch, MessageSquare, Terminal } from '@cf/icons'
 import { Button } from '@cf/ui'
-import { useThreads, useView, view } from '@cf/view'
+import { useThread, useView, view } from '@cf/view'
 import { lastActive, mount, Status } from './app.js'
 
 function Thread() {
   const page = useView()
-  const threads = useThreads()
+  const thread = useThread(page?.model.threadId)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  if (!threads || !page) return h('p', { role: 'status' }, 'Loading thread…')
-  const thread = threads.find(t => t.id === page.model.threadId)
+  if (thread === null || !page) return h('p', { role: 'status' }, 'Loading thread…')
   if (!thread) return h('p', { role: 'status' }, 'Thread unavailable')
 
   /** @param {'terminal' | 'thread'} kind */

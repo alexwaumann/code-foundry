@@ -8,6 +8,32 @@
   /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
   /** @type {Map<string, Set<(value: SourceEvent) => void>>} */
   const sources = new Map();
+  // A vanilla listener can own the feed before the first React component
+  // mounts. Keep one index for the lifetime of the source, including captures.
+  /** @typedef {import("../../pagelib/view").ThreadSummary} ThreadSummary */
+  /** @type {Map<string, ThreadSummary> | undefined} */
+  let threads;
+  /** @type {ThreadSummary[] | undefined} */
+  let rows;
+  /** @param {SourceEvent} msg */
+  function deliver(msg) {
+    const group = sources.get(msg.source);
+    if (!group) return;
+    if (msg.source === "threads") {
+      const { threadList } = /** @type {Partial<import("../../pagelib/view").ThreadListEvent>} */ (msg.event);
+      if (threadList?.snapshot) {
+        threads = new Map();
+        for (const t of threadList.snapshot.threads ?? []) threads.set(t.id, t);
+        rows = undefined;
+      } else if (threadList?.updated) {
+        threads?.set(threadList.updated.id, threadList.updated);
+        rows = undefined;
+      } else if (threadList?.removedId && threads?.delete(threadList.removedId)) {
+        rows = undefined;
+      }
+    }
+    for (const listener of group) listener(msg);
+  }
   let seq = 0;
   /** @type {Set<(snapshot: Snapshot) => void>} */
   const listeners = new Set();
@@ -91,6 +117,16 @@
       return () => observers.delete(listener);
     },
     getSnapshot() { return snapshot ?? null; },
+    // Internal snapshots for @cf/view. A detail never needs a list copy.
+    getThreads() {
+      if (!threads) return null;
+      return rows ??= [...threads.values()];
+    },
+    /** @param {string | undefined} id */
+    getThread(id) {
+      if (!threads) return null;
+      return id ? threads.get(id) : undefined;
+    },
     /** @param {(snapshot: Snapshot) => void} listener */
     subscribe(listener) {
       listeners.add(listener);
@@ -109,6 +145,10 @@
       return () => {
         if (!group.delete(listener) || group.size) return;
         sources.delete(source);
+        if (source === "threads") {
+          threads = undefined;
+          rows = undefined;
+        }
         if (loading.delete(source)) reportPaint();
         if (snapshot?.events.includes(source)) send("unwatch", { source });
       };
@@ -178,8 +218,10 @@
   addEventListener("message", (e) => {
     if (e.source !== parent) return;
     /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
-    const msg = /** @type {Update | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
-    if (msg?.type === "cf:view:result") {
+    const msg = /** @type {Update | {type: "cf:view:ping", id: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
+    if (msg?.type === "cf:view:ping") {
+      send("pong", { id: msg.id });
+    } else if (msg?.type === "cf:view:result") {
       pending.get(msg.id)?.(msg.ok);
       pending.delete(msg.id);
       reportPaint();
@@ -189,14 +231,10 @@
       reportPaint();
     } else if (msg?.type === "cf:view:events" && capture) {
       loading.delete(msg.source);
-      const group = sources.get(msg.source);
-      if (group) for (const event of msg.events) {
-        for (const listener of group) listener({ source: msg.source, event, snapshot: true });
-      }
+      for (const event of msg.events) deliver({ source: msg.source, event, snapshot: true });
       reportPaint();
     } else if (msg?.type === "cf:view:event") {
-      const group = sources.get(msg.source);
-      if (group) for (const listener of group) listener(msg);
+      deliver(msg);
     } else if (msg?.type === "cf:view:snapshot") {
       const root = document.documentElement;
       root.style.colorScheme = msg.scheme;

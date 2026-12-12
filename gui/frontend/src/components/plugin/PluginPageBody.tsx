@@ -28,15 +28,17 @@ const imports = JSON.stringify({ imports: {
   "@cf/view": "cf-sdk://v1/view.js",
 } });
 
-function documentSource(page: PluginPage) {
-  const pkg = page.bundle ? " cf-package:" : "";
-  const base = page.bundle ? new URL(".", new URL(page.bundle.entry, "cf-package://bundle/")).href : "";
+function documentSource(html: string, entry?: string) {
+  const pkg = entry ? " cf-package:" : "";
+  const base = entry ? new URL(".", new URL(entry, "cf-package://bundle/")).href : "";
   return `<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' cf-sdk:${pkg}; style-src 'unsafe-inline' cf-sdk:${pkg}; img-src data: blob:${pkg}; font-src data:${pkg}; base-uri ${base ? "cf-package:" : "'none'"}; form-action 'none'">
-${base ? `<base href="${base}">` : ""}<script type="importmap">${imports}</script><script>${client}</script>${page.html}`;
+${base ? `<base href="${base}">` : ""}<script type="importmap">${imports}</script><script>${client}</script>${html}`;
 }
 
-function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & { fail: () => void }) {
+const probeInterval = 3000;
+
+function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & { fail: (reason?: "stalled") => void }) {
   const { instance, watchKey } = useViewCtx();
   const paneId = useShellPane()?.paneId ?? null;
   const capture = useContext(PageCaptureContext);
@@ -78,13 +80,44 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
     if (h) setReady(null);
   }, [capture]);
   const lastChord = useRef(-Infinity);
-  const srcDoc = useMemo(() => documentSource(page), [page]);
+  const assetEntry = page.bundle?.entry;
+  const srcDoc = useMemo(() => documentSource(page.html, assetEntry), [page.html, assetEntry]);
   // A stream of fresh models must not keep a broken document loading forever.
   useEffect(() => {
     if (ready && loaded) return;
     const timeout = setTimeout(fail, 5000);
     return () => { clearTimeout(timeout); };
   }, [ready, loaded, fail]);
+
+  // Probe the author's event loop, not the wrapper. Keep one request in
+  // flight and give a suspended window a fresh chance when it wakes.
+  const probe = useRef<{ id: number; sent: number } | null>(null);
+  useEffect(() => {
+    if (!loaded || !ready || capture) return;
+    let seq = 0;
+    let last = performance.now();
+    const reset = () => { probe.current = null; };
+    const timer = setInterval(() => {
+      if (handle.current !== ready) return;
+      const now = performance.now();
+      if (document.hidden || now - last > 2 * probeInterval) reset();
+      last = now;
+      if (document.hidden) return;
+      if (probe.current) {
+        if (now - probe.current.sent >= 3 * probeInterval) fail("stalled");
+        return;
+      }
+      probe.current = { id: ++seq, sent: now };
+      ready.post({ type: "cf:view:ping", id: seq }, "*");
+    }, probeInterval);
+    document.addEventListener("visibilitychange", reset);
+    return () => {
+      reset();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", reset);
+    };
+  }, [capture, ready, loaded, fail]);
+
   useEffect(() => {
     if (!loaded || !ready || ready !== handle.current) return;
     const tab = tabState(identity);
@@ -119,6 +152,10 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       return;
     }
     if (!loaded || ready !== port) return;
+    if (msg.type === "cf:view:pong") {
+      if (probe.current?.id === msg.id) probe.current = null;
+      return;
+    }
     if (msg.type === "cf:view:painted") {
       const extent = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n < 1_000_000_000;
       if (capture && msg.version === version && extent(msg.overflow) && extent(msg.overflowX)) {
@@ -149,7 +186,7 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       } else if (!streams.current.has(source)) {
         streams.current.set(source, runStream<FrontendEventView>({
           open: (signal) => watchFrontendEvents(instance, version, source, signal),
-          onEvent: (event) => { port.post({ type: "cf:view:event", source, ...event }, "*"); },
+          onEvent: (event) => { if (handle.current === port) port.post({ type: "cf:view:event", source, ...event }, "*"); },
         }));
       }
       return;
@@ -267,16 +304,17 @@ export interface PageBodyProps {
 export function PluginPageBody({ page, version, identity, tabId, children }: PageBodyProps & { children: ReactNode }) {
   const available = usePagePortAvailable();
   const capture = useContext(PageCaptureContext);
-  const [mode, setMode] = useState<"custom" | "standard" | "failed">(() => tabState(identity)?.standard ? "standard" : "custom");
+  const [mode, setMode] = useState<"custom" | "standard" | "failed" | "stalled">(() => tabState(identity)?.standard ? "standard" : "custom");
   function switchTo(mode: "standard" | "custom") {
     rememberTab(tabId, identity, { standard: mode === "standard" });
     setMode(mode);
   }
-  const fail = useCallback(() => { setMode("failed"); }, []);
+  const fail = useCallback((reason?: "stalled") => { setMode(reason ?? "failed"); }, []);
+  const failed = mode === "failed" || mode === "stalled";
   useEffect(() => {
     if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
-    else if (mode === "failed") capture?.publish({ error: "the custom page failed to load or render" });
-  }, [available, mode, capture]);
+    else if (failed) capture?.publish({ error: "the custom page failed to load or render" });
+  }, [available, failed, capture]);
   if (!available) return children;
   const custom = mode === "custom";
   // A frontend-only version identifies the package. For an executable
@@ -286,10 +324,10 @@ export function PluginPageBody({ page, version, identity, tabId, children }: Pag
     <>
       <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
         <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
-          <span className="truncate">{mode === "failed" ? "Retry " : ""}{page.title}</span>
+          <span className="truncate">{failed ? "Retry " : ""}{page.title}</span>
         </Button>
         <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{frontendOnly ? "Details" : "Standard"}</Button>
-        {mode === "failed" && <span role="status" className="text-caption text-cf-text-muted">Custom view failed</span>}
+        {failed && <span role="status" className="text-caption text-cf-text-muted">{mode === "stalled" ? "Custom view stopped responding" : "Custom view failed"}</span>}
       </div>
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
       {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} fail={fail} /> : children}
