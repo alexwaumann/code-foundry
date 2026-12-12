@@ -37,7 +37,9 @@ export function useActions() {
                 setNotice({ error: true, message: result.message || "The action did not complete." });
             }
             else {
-                if (success)
+                if (typeof success === "function")
+                    success(result.message, result.data);
+                else if (success)
                     setNotice({ error: false, message: success });
                 return true;
             }

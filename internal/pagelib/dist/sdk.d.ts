@@ -1058,7 +1058,9 @@ declare module "@cf/view" {
       "pr.draft": [[target: PullRequestTarget], null];
       "pr.close": [[target: PullRequestTarget], null];
       "pr.reopen": [[target: PullRequestTarget], null];
-      "pr.revert": [[target: PullRequestTarget], null];
+      "pr.revert": [[target: PullRequestTarget], {
+          number: number;
+      } | null];
       "pr.checkbox": [[args: PullRequestTarget & {
           index: number;
           text: string;
@@ -1077,7 +1079,10 @@ declare module "@cf/view" {
           method: MergeMethod;
           headSha: string;
           deleteBranch?: boolean;
-      }], null];
+      }], {
+          merged: boolean;
+          branchDeleted: boolean;
+      } | null];
       "pr.auto-merge": [[args: PullRequestTarget & AutoMergeArgs], null];
       "companion.open": [[args: {
           task: string;

@@ -28,8 +28,14 @@ by entering `org/team`, withdraw a pending request or ask again. The
 plugin saves up to six recent reviewers per PR. Version 0.2 needs fresh
 consent for the additional GitHub grants.
 
-Diff opens the host's diff tab. Use the original PR page for merge,
-other lifecycle actions and thread workflows. Markdown renders images as alternative
+Version 0.3 adds lifecycle grants. Expand the merge status to see issues,
+convert to draft or close. Depending on permissions and the current state,
+you can mark ready, reopen, merge, set or cancel auto-merge, or create
+a revert PR. Pick a merge method and optionally delete the remote branch.
+Code Foundry confirms the target and action. Pick **Open #…** to see
+the new revert PR.
+
+Diff opens the host's diff tab. Use the original PR page for thread workflows. Markdown renders images as alternative
 text and links as text. Use **Open on GitHub** for those destinations.
 
 ## Make it yours
@@ -41,8 +47,9 @@ declarations. Enabling the copy requires its own permission review.
 - Edit `ui/style.css` for visual changes and `src/model.ts` for ranking.
 - Edit `src/queue.tsx` and `src/review.tsx` for the two views.
 - Edit `src/compose.tsx` for feedback and `src/reviewers.tsx` for requests.
+- Edit `src/readiness.ts` for status rules and `src/lifecycle.tsx` for actions.
 - In your editable copy run `bun install`, then `bun run tsc` to check and
-  emit JavaScript into `ui/lib`. Run `bun test` for the queue, timeline and review rules.
+  emit JavaScript into `ui/lib`. Run `bun test` for the queue, timeline, review and lifecycle rules.
   Restart the copy from Settings after rebuilding. Select it under
   **Default views** when ready.
 

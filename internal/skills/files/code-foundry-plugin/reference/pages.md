@@ -145,8 +145,12 @@ automatically. Read the current state before offering another attempt.
 
 On success, check `asked` for compatibility with older hosts and headless
 calls. If true, confirmation is still pending. Otherwise inspect `message`,
-`exitCode` and `data`. Mutations return null for `data`. Read the updated
-record with a separate grant when needed.
+`exitCode` and `data`. Most mutations return null for `data`. A successful
+"pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
+still be pending. A successful "pr.revert" can return `{ number }` for
+the new PR in the same repository. Handle null on earlier hosts. Read
+the updated record with a separate grant when needed. Never retry a write
+because a result field is missing.
 
 Allow up to eight pending calls per page and 32 calls per second across
 the plugin. Keep arguments within 8 KiB of UTF-8 JSON and responses within

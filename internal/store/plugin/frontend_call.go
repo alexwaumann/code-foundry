@@ -182,14 +182,41 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return FrontendResult{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 	}
 	if !req.ReadOnly {
-		// A mutation may return a complete thread to CLI callers. It does
-		// not imply permission to read that record from a document.
-		res.JSON = nil
+		res.JSON = pageActionResult(req.Command, res)
 	}
 	if len(res.Message)+len(res.JSON) > 2<<20 {
 		return FrontendResult{}, fmt.Errorf("%w: response exceeds 2 MiB", ErrFailedPrecondition)
 	}
 	return res, nil
+}
+
+// A command may return entire records to the CLI. A page only gets the
+// outcome fields of the specific action it ran. Unknown or missing results
+// stay null: never turn a completed write into a retryable decoding error.
+func pageActionResult(name string, res FrontendResult) json.RawMessage {
+	if res.Asked || res.ExitCode != 0 || len(res.JSON) == 0 || string(res.JSON) == "null" {
+		return nil
+	}
+	switch name {
+	case "pr.merge":
+		var out struct {
+			Merged        bool `json:"merged"`
+			BranchDeleted bool `json:"branchDeleted"`
+		}
+		if json.Unmarshal(res.JSON, &out) == nil {
+			b, _ := json.Marshal(out)
+			return b
+		}
+	case "pr.revert":
+		var out struct {
+			Number int32 `json:"number"`
+		}
+		if json.Unmarshal(res.JSON, &out) == nil && out.Number > 0 {
+			b, _ := json.Marshal(out)
+			return b
+		}
+	}
+	return nil
 }
 
 // Check the document's scalar types before converting to registry strings.
