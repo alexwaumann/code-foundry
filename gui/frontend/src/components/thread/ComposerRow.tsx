@@ -27,7 +27,8 @@ import { useThreadStore } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import { PillSnoozeMenu } from "./PillSnoozeMenu";
 import { usePillSnooze, useStopWaiting, useWaitData } from "./pillData";
-import { useBridgeAway, useBridgeSince, type TimelineBridge } from "./timelineBridge";
+import { useBridgeJump, useBridgeSince, type TimelineBridge } from "./timelineBridge";
+import { useArrowCue } from "./useArrowCue";
 import { WaitingPanel } from "./WaitingPanel";
 
 /** The turn header's units (rows.tsx ELAPSED). */
@@ -68,6 +69,7 @@ function Chevron({ open }: { open: boolean }) {
 
 /** What a segment says in each form; `timer` is the elapsed time (or, measuring, its widest text). */
 interface SegmentData {
+  reply: boolean;
   timer: ReactNode;
   snooze: PillSnooze | null;
   counts: WaitCounts;
@@ -116,11 +118,14 @@ function WaitingBody({ form, counts, open, measure }: { form: number; counts: Wa
   );
 }
 
-function JumpBody() {
+function JumpBody({ reply, measure }: { reply: boolean; measure: boolean }) {
+  const arrow = useArrowCue("reply", reply);
   return (
     <>
-      <ArrowDown className={cn(ICON, MUTED)} aria-hidden />
-      Jump to bottom
+      <Icon measure={measure}>
+        <ArrowDown ref={arrow} className={cn(ICON, !reply && MUTED)} aria-hidden />
+      </Icon>
+      {reply ? "Reply below" : "Jump to bottom"}
     </>
   );
 }
@@ -145,7 +150,7 @@ function segmentBody(seg: PillSegment, form: number, d: SegmentData, open: boole
     case "stop":
       return "Stop waiting";
     case "jump":
-      return <JumpBody />;
+      return <JumpBody reply={d.reply} measure={measure} />;
   }
 }
 
@@ -246,7 +251,7 @@ export function ComposerRow({ threadId, working, bridge }: { threadId: string; w
   const snooze = usePillSnooze(threadId);
   const wait = useWaitData(threadId);
   const stopper = useStopWaiting(threadId);
-  const away = useBridgeAway(bridge);
+  const jump = useBridgeJump(bridge);
   const since = useBridgeSince(bridge);
   const start = useTurnStart(threadId, working ? since : "");
   const now = useNow(30_000);
@@ -256,10 +261,11 @@ export function ComposerRow({ threadId, working, bridge }: { threadId: string; w
     snooze: snooze !== null,
     waiting: wait.shown,
     canStopWaiting: wait.canStop,
-    away,
+    away: jump !== "hidden",
   });
   const { rowRef, measureRef, step } = usePillStep(segs);
   const d: SegmentData = {
+    reply: jump === "reply",
     timer: start === null ? null : <Elapsed from={start} />,
     snooze,
     counts: wait.counts,
@@ -322,7 +328,9 @@ export function ComposerRow({ threadId, working, bridge }: { threadId: string; w
           <button
             key={seg}
             type="button"
-            className={cn(SEG, BUTTON)}
+            className={cn(SEG, BUTTON, d.reply && "bg-cf-info-surface text-cf-info-text")}
+            aria-live="polite"
+            aria-label={d.reply ? "New reply below. Jump to bottom" : undefined}
             data-testid="thread-jump-bottom"
             data-shown="true"
             onMouseDown={(e) => {
@@ -332,7 +340,7 @@ export function ComposerRow({ threadId, working, bridge }: { threadId: string; w
               bridge.jump();
             }}
           >
-            <JumpBody />
+            {segmentBody(seg, form, d, false, false)}
           </button>
         );
     }

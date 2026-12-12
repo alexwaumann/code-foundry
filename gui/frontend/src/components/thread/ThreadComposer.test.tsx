@@ -43,6 +43,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   useComposeStore.setState({ drafts: {} });
   useThreadsStore.setState({ byId: {}, order: [] });
   useThreadStore.setState({ logs: {}, synced: {}, answering: {} });
@@ -306,6 +307,64 @@ describe("a message the daemon refuses", () => {
 });
 
 describe("sending", () => {
+  it.each([false, true])("acknowledges once through attachment staging and waits 140ms for progress (reduced %s)", (reduced) => {
+    vi.useFakeTimers();
+    updateDraft(KEY, { text: "Look at this" });
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    const send = screen.getByTestId("thread-send");
+    const arrow = send.querySelector("svg");
+    const animate = vi.fn();
+    Object.defineProperty(arrow, "animate", { value: animate });
+    vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
+    act(() => {
+      updateDraft(KEY, { phase: "attaching" });
+    });
+    expect(editor().getAttribute("contenteditable")).toBe("false");
+    expect(send).toHaveProperty("disabled", true);
+    expect(send.getAttribute("aria-label")).toBe("Attaching files…");
+    expect(send.getAttribute("aria-busy")).toBe("true");
+    act(() => {
+      vi.advanceTimersByTime(100);
+      updateDraft(KEY, { phase: "starting" });
+    });
+    expect(send.getAttribute("aria-label")).toBe("Sending…");
+    act(() => {
+      vi.advanceTimersByTime(39);
+    });
+    expect(send.querySelector("svg")).toBe(arrow);
+    expect(animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(send.querySelector("svg")).not.toBe(arrow);
+    act(() => {
+      updateDraft(KEY, { phase: "idle" });
+    });
+    expect(send.getAttribute("aria-busy")).toBe("false");
+    expect(send.querySelector(".lucide-arrow-up")).not.toBeNull();
+  });
+
+  it("a quick send cancels its loader, even if another send is already under way when it would show", () => {
+    vi.useFakeTimers();
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    const send = screen.getByTestId("thread-send");
+    const arrow = send.querySelector("svg");
+    act(() => {
+      updateDraft(KEY, { phase: "starting" });
+    });
+    act(() => {
+      vi.advanceTimersByTime(50);
+      updateDraft(KEY, { phase: "idle" });
+    });
+    act(() => {
+      updateDraft(KEY, { phase: "starting" });
+    });
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(send.querySelector("svg")).toBe(arrow);
+  });
+
   it("a message while Claude works goes through thread.send like any (the timeline shows it as a steer)", async () => {
     render(<ThreadComposer threadId="s-r1" pending={[]} busy />);
     act(() => {

@@ -34,6 +34,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function set(id: string, o: Partial<ThreadView>): void {
@@ -130,6 +131,36 @@ describe("ComposerRow: which segments show", () => {
       bridge.setAway(false);
     });
     expect(screen.queryByTestId("composer-pill")).toBeNull();
+  });
+
+  it.each([false, true])("a reply stays on this view's jump until it reaches the bottom, one dip at most (reduced %s)", (reduced) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
+    const other = new TimelineBridge();
+    bridge.setAway(true);
+    const view = show("s-3");
+    const jump = screen.getByTestId("thread-jump-bottom");
+    const animate = vi.fn();
+    Object.defineProperty(jump.querySelector("svg"), "animate", { value: animate });
+    act(() => {
+      bridge.replyBelow();
+      other.replyBelow();
+    });
+    expect(other.getJumpState()).toBe("hidden");
+    expect(jump.textContent).toBe("Reply below");
+    expect(jump.getAttribute("aria-label")).toBe("New reply below. Jump to bottom");
+    act(() => {
+      bridge.setAway(true);
+      bridge.replyBelow();
+    });
+    expect(animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    view.unmount();
+    show("s-3");
+    expect(screen.getByTestId("thread-jump-bottom").textContent).toBe("Reply below");
+    act(() => {
+      bridge.setAway(false);
+      bridge.setAway(true);
+    });
+    expect(screen.getByTestId("thread-jump-bottom").textContent).toBe("Jump to bottom");
   });
 });
 

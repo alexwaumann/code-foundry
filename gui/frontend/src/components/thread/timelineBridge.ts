@@ -1,5 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 
+type JumpState = "hidden" | "away" | "reply";
+
 /**
  * What a thread's timeline tells the row above its composer (ComposerRow,
  * docs/notes/composer-row-pill.md): whether the list is scrolled away from its bottom, how to
@@ -8,7 +10,7 @@ import { useState, useSyncExternalStore } from "react";
  * itself does not re-render when the list scrolls.
  */
 export class TimelineBridge {
-  private away = false;
+  private jumpState: JumpState = "hidden";
   private since = "";
   private jumpTo: (() => void) | null = null;
   private readonly listeners = new Set<() => void>();
@@ -26,12 +28,19 @@ export class TimelineBridge {
 
   /** The list is away from its bottom (the Jump to bottom segment shows). */
   setAway(away: boolean): void {
-    if (away === this.away) return;
-    this.away = away;
+    if (away === (this.jumpState !== "hidden")) return;
+    this.jumpState = away ? "away" : "hidden";
     this.emit();
   }
 
-  getAway = (): boolean => this.away;
+  /** Coalesce until this view reaches the bottom, independently of other views of the thread. */
+  replyBelow(): void {
+    if (this.jumpState !== "away") return;
+    this.jumpState = "reply";
+    this.emit();
+  }
+
+  getJumpState = (): JumpState => this.jumpState;
 
   /** The live turn header's message id ("" when no turn runs or it has none). */
   setSince(id: string): void {
@@ -58,8 +67,8 @@ export function useTimelineBridge(): TimelineBridge {
   return bridge;
 }
 
-export function useBridgeAway(bridge: TimelineBridge): boolean {
-  return useSyncExternalStore(bridge.subscribe, bridge.getAway);
+export function useBridgeJump(bridge: TimelineBridge): JumpState {
+  return useSyncExternalStore(bridge.subscribe, bridge.getJumpState);
 }
 
 export function useBridgeSince(bridge: TimelineBridge): string {
