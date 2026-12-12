@@ -854,6 +854,21 @@ func (f *Fake) AppendItem(id string, it thread.Item) thread.Item {
 	return it
 }
 
+// WakeReceipt returns a wake and whether a top-level turn end followed it.
+func (f *Fake) WakeReceipt(ctx context.Context, id, itemID string) (thread.Item, bool, error) {
+	snap, err := f.Items(ctx, id)
+	if err != nil {
+		return thread.Item{}, false, err
+	}
+	i := slices.IndexFunc(snap.Items, func(it thread.Item) bool { return it.ID == itemID })
+	if i < 0 {
+		return thread.Item{}, false, thread.ErrNotFound
+	}
+	return snap.Items[i], slices.ContainsFunc(snap.Items[i+1:], func(it thread.Item) bool {
+		return it.Kind == thread.KindTurnEnd && it.ParentToolUseID == ""
+	}), nil
+}
+
 // Send records "Send <id> <text>" (" attachments=<a,b>" and " composer=<text>" when
 // set) and appends a user_message item. A disconnected thread becomes CONNECTED (the
 // Manager starts it). Sending unarchives and unsnoozes. A resident whose gate refuses
@@ -861,6 +876,11 @@ func (f *Fake) AppendItem(id string, it thread.Item) thread.Item {
 func (f *Fake) Send(_ context.Context, id string, msg thread.Message) (thread.Item, error) {
 	if err := f.refuseResidentOff(id); err != nil {
 		return thread.Item{}, err
+	}
+	if msg.WakeGuard != nil {
+		if err := msg.WakeGuard(); err != nil {
+			return thread.Item{}, err
+		}
 	}
 	f.mu.Lock()
 	call := "Send " + id + " " + msg.Text
@@ -894,7 +914,7 @@ func (f *Fake) Send(_ context.Context, id string, msg thread.Message) (thread.It
 	}
 	f.next++
 	it, ev := f.appendItem(id, thread.Item{ID: fmt.Sprintf("u-%d", f.next), Kind: thread.KindUserMessage, Text: msg.Text, Attachments: msg.Attachments, ComposerText: msg.ComposerText,
-		SentBy: msg.ByThreadID, Reply: msg.Reply})
+		SentBy: msg.ByThreadID, Reply: msg.Reply, Origin: msg.Origin, WakeTitle: msg.WakeTitle, WakeJSON: msg.WakeJSON})
 	// A message starts a stopped thread (no handshake to fake: connected at once).
 	started := s.State == thread.StateDisconnected
 	if started {

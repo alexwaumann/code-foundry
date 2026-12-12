@@ -2,9 +2,45 @@ package thread
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 )
+
+// WakeReceipt reads one wake and whether the turn that took it has ended.
+// A resident's scheduler needs to check this after a cold start and when it
+// might have lost a bus event, without copying the entire conversation.
+func (m *Manager) WakeReceipt(ctx context.Context, id, itemID string) (Item, bool, error) {
+	log, err := m.thread(ctx, id)
+	if err != nil {
+		return Item{}, false, err
+	}
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	i, ok := log.byID[itemID]
+	if !ok {
+		return Item{}, false, fmt.Errorf("%w: no wake %s", ErrNotFound, itemID)
+	}
+	it := log.items[i]
+	return it, log.handled >= it.Ordinal, nil
+}
+
+// A time-sensitive wake cannot wait in the subscription queue. Apply the
+// same backoff and hourly limit, returning a refusal to its scheduler.
+func (m *Manager) reserveResidentWake(id string, guard func() error) error {
+	if err := guard(); err != nil {
+		return err
+	}
+	if m.wakeHold(id) > 0 {
+		return fmt.Errorf("%w: waiting after a failed resident start", ErrFailedPrecondition)
+	}
+	m.subs.mu.Lock()
+	defer m.subs.mu.Unlock()
+	if !m.subs.allowLocked(id, m.opts.Now().Round(0), m.opts.WakeLimit) {
+		return fmt.Errorf("%w: resident wake limit reached", ErrFailedPrecondition)
+	}
+	return nil
+}
 
 // Hooks a resident agent's store sets on the thread store (docs/notes/ember-2-store.md),
 // so the thread store never imports it: the model and effort of the threads a resident

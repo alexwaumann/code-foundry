@@ -22,6 +22,7 @@ import {
 import { ThreadReportStatus, ThreadState, ThreadStatus, type ThreadSetupSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { MessageDelivery, MessageOrigin, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { RELEASE_ITEM, RELEASE_DECISION } from "./emberChat";
+import { MockFollowUps } from "./emberFollowUps";
 import type { MockEmberVersions } from "./emberVersions";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
@@ -249,6 +250,7 @@ function seedMemory(): EmberMemoryEntry[] {
 
 export class MockEmber {
   /** First-run fixture: no chat history, tasks or worker threads. */
+  agenda = new MockFollowUps();
   emptyStart = false;
   private tasks: MockTask[] = [];
   private timers: MockTimer[] = [];
@@ -265,6 +267,7 @@ export class MockEmber {
 
   /** The seeded state; republished so connected WatchBoard streams converge on it. */
   reset(empty = false): void {
+    this.agenda = new MockFollowUps();
     this.emptyStart = empty;
     this.tasks = empty ? [] : seedTasks();
     this.deps.versions.reset();
@@ -343,7 +346,7 @@ export class MockEmber {
       followupIds: history.messages.filter((m) => m.requestId === r.id && m.kind === "followup").map((m) => m.itemId),
       decisionIds: history.messages.filter((m) => m.requestId === r.id && m.kind === "decision").map((m) => m.itemId),
     }));
-    return { status: this.status(), tasks: this.list(), timers: this.timerMsgs(), requests };
+    return { status: this.status(), tasks: this.list(), timers: this.timerMsgs(), requests, ...this.agenda.board() };
   }
 
   /** Ember's timers, soonest first. */

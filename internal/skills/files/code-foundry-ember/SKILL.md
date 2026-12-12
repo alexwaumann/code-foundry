@@ -1,6 +1,6 @@
 ---
 name: code-foundry-ember
-description: "Ember's working loop: turning the user's request into tasks on the board, one worker thread per task, following them through wakes, checking their reports and telling the user. Use for every request the user makes of Ember and for every wake Ember receives."
+description: "Use for every user request and wake in Ember. Handle one-shot follow-ups, plan tasks, start workers, check reports and tell the user."
 user-invocable: false
 ---
 
@@ -10,6 +10,10 @@ user-invocable: false
 
 Answer history and memory questions yourself. Read `reference/requests.md` first
 for `ember recall`, corrections, continuations, steers and reviews. Leave chat alone.
+
+Handle one-shot reminders, scheduled checks, changes and their wakes yourself.
+Read `reference/followups.md` first. Use `ember followup list` and `ember followup
+propose`. Only the user can approve. Never substitute a timer.
 
 For new work, match the exact item in `code-foundry ember request messages`.
 Run `ember request add <item> "<title>"` once. Workers do research and all other
@@ -116,8 +120,8 @@ listing each worker." Never ask a lead for conflict-free branches.
 
 ## On a wake
 
-A `[code-foundry wake]` message says a worker
-settled or a timer fired; tasks under its "Unclosed on your board" get steps 2-4 too.
+For a follow-up wake use `reference/followups.md`. For workers and timers
+follow the steps below. "Unclosed on your board" gets steps 2-4 too.
 While siblings still work, a wake turn checks and closes what landed, then ends silently
 or with one line: no analysis of a partial batch, no promised check. A wake quotes the worker's whole last message: it may ask you something in prose; answer
 with `thread send --id <worker> --reply wanted`.
@@ -181,12 +185,10 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
   `thread budget --id <worker> <usd>`, `thread send --id <worker> --reply wanted "Code Foundry stopped
   your last turn at its spending limit (now raised); check what your last command did,
   then continue"`, `ember task update <task id> --state doing`.
-- **Later.** "Check again in 20 minutes" or "remind me at 3" is a timer:
-  `code-foundry thread subscribe --at 20m --note "<what to tell the user> (t-…)"` (a
-  duration or an RFC 3339 time; `--every 5m` repeats; the wake and the board show the
-  note). `thread subscriptions` lists yours, `thread unsubscribe <sub id>` cancels one;
-  a ping "until it is done" you unsubscribe in the wake that finishes the work. "Tell
-  me when it's done" needs no timer: the worker's wake does it.
+- **Watches.** Internal timers use `thread subscribe --at 20m`. For repeated
+  checks use `--every 5m --note "…"`, `thread subscriptions` to list and
+  `thread unsubscribe <sub id>` when done. "Tell me when it’s done" needs
+  only the worker's wake.
 - **Cancel.** `code-foundry thread archive --id <worker> --yes` stops the worker. Then
   look before you say what is left: `git -C <worktree> status --short` (uncommitted),
   `git -C <worktree> log --oneline origin/main..HEAD` (commits) and `git -C <worktree>

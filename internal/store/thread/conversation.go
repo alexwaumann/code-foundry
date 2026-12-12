@@ -133,6 +133,14 @@ func (m *Manager) send(ctx context.Context, id string, msg Message) (Item, error
 	if err != nil {
 		return Item{}, err
 	}
+	if msg.WakeGuard != nil {
+		if msg.Origin != OriginWake || s.Kind != KindResident {
+			return Item{}, fmt.Errorf("%w: only a resident wake takes a guard", ErrInvalidArgument)
+		}
+		if err := m.reserveResidentWake(id, msg.WakeGuard); err != nil {
+			return Item{}, err
+		}
+	}
 	var written string // its item, when a setup took it and then let it through
 	if s.setupUnfinished() {
 		// No process to send it to, and maybe no worktrees yet (setup_actions.go).
@@ -172,7 +180,7 @@ func (m *Manager) send(ctx context.Context, id string, msg Message) (Item, error
 		prompt = from + "\n\n" + prompt
 	}
 	o := &outgoing{text: strings.TrimSpace(msg.Text), composer: strings.TrimSpace(msg.ComposerText), attachments: attachments, prompt: prompt,
-		origin: msg.Origin, wakeTitle: msg.WakeTitle, wakeJSON: msg.WakeJSON, by: strings.TrimSpace(msg.ByThreadID), relation: rel, reply: msg.Reply,
+		origin: msg.Origin, wakeTitle: msg.WakeTitle, wakeJSON: msg.WakeJSON, wakeGuard: msg.WakeGuard, by: strings.TrimSpace(msg.ByThreadID), relation: rel, reply: msg.Reply,
 		note: note, resume: resume, itemID: written, compact: msg.compact, shown: msg.shownAttachments}
 	m.nameFromFirstMessage(id, log, o)
 	for {
@@ -181,8 +189,13 @@ func (m *Manager) send(ctx context.Context, id string, msg Message) (Item, error
 		switch {
 		case err != nil:
 			return Item{}, err
+		case msg.WakeGuard != nil && (closing != nil || reserved != nil):
+			return Item{}, fmt.Errorf("%w: the resident is stopping or starting", ErrFailedPrecondition)
 		case live != nil:
 			if it, err = live.call(ctx, threadCmd{send: o}); errors.Is(err, errProcessGone) {
+				if msg.WakeGuard != nil {
+					return Item{}, fmt.Errorf("%w: the resident stopped during delivery", ErrFailedPrecondition)
+				}
 				continue // it is ending: wait for it, then start again
 			}
 		case closing != nil:

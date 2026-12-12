@@ -25,6 +25,8 @@ import (
 type Threads interface {
 	Snapshot() *thread.Snapshot
 	Items(ctx context.Context, id string) (thread.ItemsSnapshot, error)
+	Send(ctx context.Context, id string, msg thread.Message) (thread.Item, error)
+	WakeReceipt(ctx context.Context, id, itemID string) (thread.Item, bool, error)
 	EnsureResident(ctx context.Context, name string, o thread.ResidentOptions) (thread.Thread, bool, error)
 	Reseed(ctx context.Context, id string, o thread.ReseedOptions) (thread.Thread, bool, error)
 	SetModel(ctx context.Context, id, model string) (thread.Thread, error)
@@ -169,6 +171,7 @@ type Store struct {
 	bookErr              error
 	chat, linkedMessages []RequestMessage // delivered items, then with links resolved
 	requests             []Request        // before live task and worker activity
+	followUps            followUpStore
 	// cfg and enabled are the settings last applied (applySettings).
 	cfg     Config
 	enabled bool
@@ -235,6 +238,11 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	s := &Store{opts: opts, log: opts.Log, ctx: sctx, cancel: cancel, tasks: tasks, st: loadState(opts.Log, opts.Dir),
 		configChanged: make(chan struct{}, 1), versionGate: make(chan struct{}, 1)}
 	s.book, s.bookErr = readRequests(opts.Dir, tasks)
+	s.loadFollowUps()
+	// Before enabling, settle old claims and offline deadlines. No wake can
+	// start until the settings and resident hooks are installed.
+	s.followUps.unavailableThrough = opts.Now().UTC()
+	s.nextFollowUps()
 	if s.bookErr != nil {
 		s.log.Error("ember: leaving unreadable requests untouched", "err", s.bookErr)
 	}
@@ -252,14 +260,22 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	s.refreshRequests(ctx)
 	s.onThreads()
 	s.refreshTimers()
-	s.wg.Add(1)
+	s.wg.Add(2)
 	go s.run(threadSub, subsSub, itemsSub)
+	go s.followUpLoop()
 	return s, nil
 }
 
 // Close stops following changes and waits for a running epoch boundary.
 func (s *Store) Close() {
 	s.cancel()
+	// Drain an in-flight follow-up commit before another store can open
+	// its file. New writes check s.ctx under this same lock.
+	s.mu.Lock()
+	if r := s.followUps.run; r != nil {
+		r.stopped.Store(true)
+	}
+	s.mu.Unlock()
 	s.wg.Wait()
 	s.opts.Threads.SetCreateDefaults(nil)
 	s.opts.Threads.SetResidentWakeNote(Name, nil)
@@ -331,6 +347,7 @@ func (s *Store) run(threadSub *bus.Subscription[thread.Event], subsSub *bus.Subs
 		case <-s.ctx.Done():
 			return
 		case event := <-itemsSub.C():
+			s.followUpEvent(event)
 			if s.requestEvent(event) || itemsSub.Dropped() != drops {
 				drops = itemsSub.Dropped()
 				s.refreshRequests(s.ctx)
@@ -376,7 +393,15 @@ func (s *Store) applySettings(ctx context.Context) {
 	defer func() {
 		s.mu.Lock()
 		s.cfg, s.enabled, s.applied, s.enableFailed = cfg, cfg.Enabled, true, enableErr != nil
+		if !was || !cfg.Enabled || failed || enableErr != nil {
+			s.followUps.unavailableThrough = s.opts.Now().UTC()
+		}
+		if r := s.followUps.run; r != nil && !cfg.Enabled {
+			// A later enable must never revive a pending start.
+			r.stopped.Store(true)
+		}
 		s.mu.Unlock()
+		s.checkFollowUpsSoon()
 		s.publish()
 	}()
 	switch {
@@ -550,6 +575,10 @@ func (s *Store) onThreads() {
 		s.consolidating = true
 	}
 	s.publishLocked(snap)
+	if r := s.followUps.run; r != nil && (!ok || res.State == thread.StateDisconnected ||
+		res.Status == thread.StatusError || r.ordinal > 0 && res.HandledThrough >= r.ordinal) {
+		s.checkFollowUpsSoon()
+	}
 	s.mu.Unlock()
 	if reason != "" {
 		s.log.Info("ember: a new epoch is due", "thread", res.ID, "reason", reason, "context_tokens", res.ContextTokens,
@@ -643,6 +672,10 @@ func (s *Store) publish() {
 func (s *Store) publishLocked(threads *thread.Snapshot) {
 	out := &Snapshot{Tasks: s.derivedTasksLocked(threads), Timers: slices.Clone(s.timers)}
 	out.Requests = boardRequests(s.requests, out.Tasks)
+	out.FollowUps, out.FollowUpProposals = s.followUps.book.Entries, s.followUps.book.Proposals
+	if err := s.followUps.err; err != nil {
+		out.FollowUpError = err.Error()
+	}
 	for _, t := range out.Tasks {
 		switch t.State {
 		case StateTodo:
@@ -775,12 +808,20 @@ func descends(snap *thread.Snapshot, id, root string) bool {
 
 // writeAtomic writes data to path through a temporary file and a rename.
 func writeAtomic(path string, data []byte) error {
+	return writeAtomicFile(path, data, false)
+}
+
+func writeAtomicFile(path string, data []byte, syncData bool) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
 		return fmt.Errorf("ember: write %s: %w", path, err)
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.Write(data); err != nil {
+	_, err = tmp.Write(data)
+	if err == nil && syncData {
+		err = tmp.Sync()
+	}
+	if err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("ember: write %s: %w", path, err)
 	}

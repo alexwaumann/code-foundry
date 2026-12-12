@@ -316,6 +316,49 @@
       "page": "state",
       "noKeybinding": true
     },
+    "ember.followup.act": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "action": {
+          "required": true
+        },
+        "id": {
+          "required": true
+        },
+        "revision": {
+          "required": true
+        }
+      }
+    },
+    "ember.followup.decide": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "approve": {
+          "required": true
+        },
+        "id": {
+          "required": true
+        }
+      }
+    },
+    "ember.followup.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "ember.followup.propose": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "changes": {
+          "required": true
+        },
+        "item": {
+          "required": true
+        }
+      }
+    },
     "ember.memory.add": {
       "page": "state",
       "noKeybinding": true,

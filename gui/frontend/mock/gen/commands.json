@@ -583,6 +583,29 @@
       "noPalette": true
     },
     {
+      "name": "ember.followup.decide",
+      "title": "Ember: Decide Follow-up Proposal",
+      "description": "Approve or reject the entire pending proposal you reviewed. Only the user can decide.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Exact proposal id from ember followup list",
+          "positional": true
+        },
+        {
+          "name": "approve",
+          "type": "ARG_TYPE_BOOL",
+          "required": true,
+          "description": "Use --approve to apply or --approve=false to reject"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "ember.memory.edit",
       "title": "Ember: Edit Private Memory",
       "description": "Replace one private fact. Keep the date and source unless the source repeats the old fact. Omit project to clear it.",
@@ -740,6 +763,81 @@
       "noIndex": true
     },
     {
+      "name": "ember.followup.list",
+      "title": "Ember: List Follow-ups",
+      "description": "Find private follow-ups in due order, with exact ids and revisions. Pending proposals are separate and always shown in full. Use --json for instructions, events and move previews.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "description": "Exact follow-up id"
+        },
+        {
+          "name": "request",
+          "type": "ARG_TYPE_STRING",
+          "description": "Exact original request id"
+        },
+        {
+          "name": "state",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Only this state",
+          "enumValues": [
+            "scheduled",
+            "running",
+            "needs",
+            "missed",
+            "delivered",
+            "canceled"
+          ]
+        },
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Exact project display name, case insensitive"
+        },
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "description": "Text in the title, case insensitive"
+        },
+        {
+          "name": "exclude",
+          "type": "ARG_TYPE_STRING",
+          "description": "Omit titles containing this text, case insensitive. Repeat for more exclusions",
+          "repeatable": true
+        },
+        {
+          "name": "zone",
+          "type": "ARG_TYPE_STRING",
+          "description": "IANA time zone for dates and clocks, e.g. America/Chicago (default local)"
+        },
+        {
+          "name": "day",
+          "type": "ARG_TYPE_STRING",
+          "description": "Due date, YYYY-MM-DD, today or tomorrow"
+        },
+        {
+          "name": "from",
+          "type": "ARG_TYPE_STRING",
+          "description": "Earliest clock time, HH:MM inclusive"
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_STRING",
+          "description": "End of clock range, HH:MM exclusive"
+        },
+        {
+          "name": "move-to",
+          "type": "ARG_TYPE_STRING",
+          "description": "Preview moving matching scheduled follow-ups to YYYY-MM-DD at their original wall times. Pass the reviewed JSON changes to propose"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "ember.memory.list",
       "title": "Ember: List Private Memory",
       "description": "Show Ember's private facts and their sources, including bullet points in MEMORY.md.",
@@ -788,6 +886,29 @@
       "description": "Start a new epoch now: consolidate Ember's memory (a one-shot claude -p), rebuild its seed and give it a fresh session. Its next message starts the new session; a running turn ends first.",
       "category": "Ember",
       "noPalette": true
+    },
+    {
+      "name": "ember.followup.propose",
+      "title": "Ember: Propose Follow-ups",
+      "description": "Stage one private batch for review. Nothing changes until you approve this exact proposal in Ember or with ember followup decide.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "item",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Exact delivered scheduling message id from ember request messages"
+        },
+        {
+          "name": "changes",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "JSON array of changes. Each needs action and its fields. create needs requestId, title, instruction, at and optionally project. move needs id, revision, at. cancel needs id, revision. Use exact ids, integer revisions and RFC 3339 times with offsets (@<path>: read from that file, -: stdin)",
+          "fileOrStdin": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
     },
     {
       "name": "ember.recall",
@@ -1069,6 +1190,59 @@
       "description": "Turn Ember on (the ember.enabled setting): its thread is made on first use, in ~/.code-foundry/residents/ember. A page asks the user first.",
       "category": "Ember",
       "noPalette": true
+    },
+    {
+      "name": "ember.followup.act",
+      "title": "Ember: Update Follow-up",
+      "description": "Use the current revision from ember followup list. Only you may move, cancel, run a missed follow-up or answer a question. Ember may deliver a running follow-up or ask for a decision.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Exact follow-up id",
+          "positional": true
+        },
+        {
+          "name": "revision",
+          "type": "ARG_TYPE_INT",
+          "required": true,
+          "description": "Current revision for this id"
+        },
+        {
+          "name": "action",
+          "type": "ARG_TYPE_ENUM",
+          "required": true,
+          "description": "One action on this follow-up",
+          "enumValues": [
+            "move",
+            "cancel",
+            "run",
+            "answer",
+            "deliver",
+            "ask"
+          ]
+        },
+        {
+          "name": "at",
+          "type": "ARG_TYPE_STRING",
+          "description": "For move, a future RFC 3339 instant with an offset"
+        },
+        {
+          "name": "text",
+          "type": "ARG_TYPE_STRING",
+          "description": "For answer, deliver or ask, the answer, outcome or question (@<path>: read from that file, -: stdin)",
+          "fileOrStdin": true
+        },
+        {
+          "name": "choices",
+          "type": "ARG_TYPE_STRING",
+          "description": "For ask, optional JSON array of nonempty strings"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
     },
     {
       "name": "ember.task.update",

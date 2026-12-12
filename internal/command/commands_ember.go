@@ -25,6 +25,9 @@ type EmberBackend interface {
 	RequestHistory(ctx context.Context) (ember.RequestHistory, error)
 	Recall(ctx context.Context, around string) (ember.RecallHistory, error)
 	RecordRequest(ctx context.Context, c ember.RequestChange) (ember.Request, error)
+	ProposeFollowUps(ctx context.Context, itemID string, changes []ember.FollowUpChange) (ember.FollowUpProposal, error)
+	DecideFollowUps(ctx context.Context, proposalID string, approve bool) error
+	ActOnFollowUp(ctx context.Context, action ember.FollowUpAction) (ember.FollowUp, error)
 	TaskIDs() []string
 	ListVersions(context.Context, string) ([]ember.Version, error)
 	CheckTask(n ember.NewTask) error
@@ -69,8 +72,8 @@ const emberEnabledKey = "ember.enabled"
 const emberEnableWait = 10 * time.Second
 
 // RegisterEmber registers ember.status, ember.board, ember.remember, ember.reseed,
-// ember.enable, ember.disable, ember.memory.* and ember.task.*. ember.task.start invokes
-// thread.new through r.
+// ember.enable, ember.disable, private memory, requests, follow-ups and tasks.
+// ember.task.start invokes thread.new through r.
 func RegisterEmber(r *Registry, d EmberDeps) error {
 	if d.Ember == nil {
 		d.Ember = noEmber{}
@@ -204,7 +207,7 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 			NoKeybinding: true,
 			Run:          func(ctx context.Context, _ Context, _ Args) (Result, error) { return setEnabled(ctx, false) },
 		},
-	), registerEmberTasks(r, d), registerEmberMemory(r, d.Ember), registerEmberRequests(r, d))
+	), registerEmberTasks(r, d), registerEmberMemory(r, d.Ember), registerEmberRequests(r, d), registerEmberFollowUps(r, d))
 }
 
 // emberErr maps an Ember store error: a bad argument is arg's (or the command's)
@@ -356,4 +359,11 @@ func (noEmber) RequestHistory(context.Context) (ember.RequestHistory, error) {
 }
 func (noEmber) RecordRequest(context.Context, ember.RequestChange) (ember.Request, error) {
 	return ember.Request{}, errNoEmber
+}
+func (noEmber) ProposeFollowUps(context.Context, string, []ember.FollowUpChange) (ember.FollowUpProposal, error) {
+	return ember.FollowUpProposal{}, errNoEmber
+}
+func (noEmber) DecideFollowUps(context.Context, string, bool) error { return errNoEmber }
+func (noEmber) ActOnFollowUp(context.Context, ember.FollowUpAction) (ember.FollowUp, error) {
+	return ember.FollowUp{}, errNoEmber
 }
