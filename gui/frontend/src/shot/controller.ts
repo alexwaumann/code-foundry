@@ -6,6 +6,7 @@
  * never reports.
  */
 import type { UiContextView } from "@/api/command";
+import type { PagePaint } from "@/components/plugin/pageCapture";
 import type { SurfaceEntry } from "@/stores/pluginSurfaces";
 
 /** How long a request waits for its view when it does not say. */
@@ -37,7 +38,7 @@ export type ShotFailure = "plugin-down" | "failed" | "unavailable" | "timeout" |
 
 export type ShotReport =
   /** contentHeight: the surface's full height in CSS px, its scroll area unrolled (at least the window's height). */
-  | { id: string; ok: true; contentHeight: number; version: number }
+  | { id: string; ok: true; contentHeight: number; version: number; documentId?: string }
   | { id: string; ok: false; failure: ShotFailure; reason: string };
 
 /** The watch a request mounts. */
@@ -60,6 +61,8 @@ export interface ShotDeps {
   fontsReady: () => Promise<unknown>;
   /** Resolves once the screen shows what the store holds (two animation frames). */
   painted: () => Promise<void>;
+  /** The second WebKit view reports its own paint and scroll extent. */
+  pagePaint?: () => PagePaint | null;
   /** The mounted surface's full height (contentHeight). */
   measure: () => number;
   report: (r: ShotReport) => void;
@@ -92,7 +95,7 @@ interface Job {
   id: string;
   minVersion: number;
   last: SurfaceEntry | undefined;
-  /** Waiting for the theme, fonts and paint: entries no longer decide. */
+  /** One paint loop follows the latest live model while the two views settle. */
   settling: boolean;
   done: boolean;
   stops: (() => void)[];
@@ -156,7 +159,7 @@ export class ShotController {
   }
 
   private onEntry(job: Job, e: SurfaceEntry | undefined, prepared: Promise<void>): void {
-    if (job.done || job.settling) return;
+    if (job.done) return;
     job.last = e;
     if (!e) return;
     if (e.error !== null) {
@@ -172,14 +175,31 @@ export class ShotController {
       this.fail(job, "plugin-down", e.message || `the plugin is ${e.pluginState}`);
       return;
     }
-    if (e.phase !== "live" || e.version < job.minVersion) return;
+    if (job.settling || e.phase !== "live" || e.version < job.minVersion) return;
     job.settling = true;
     void (async () => {
       await prepared;
       await this.deps.fontsReady();
-      await this.deps.painted();
-      if (job.done) return;
-      this.finish(job, { id: job.id, ok: true, contentHeight: Math.ceil(this.deps.measure()), version: job.last?.version ?? 0 });
+      for (;;) {
+        await this.deps.painted();
+        if (job.done) return;
+        const current = job.last;
+        if (!current || current.phase !== "live" || current.version < job.minVersion) continue;
+        const { version } = current;
+        if (this.deps.pagePaint && current.view?.page && !current.hostRendered) {
+          const paint = this.deps.pagePaint();
+          if (!paint) continue;
+          if ("error" in paint) {
+            this.fail(job, "failed", paint.error);
+            return;
+          }
+          if (paint.version !== version) continue;
+          this.finish(job, { id: job.id, ok: true, contentHeight: Math.ceil(this.deps.measure()) + paint.overflow, version, documentId: paint.documentId });
+        } else {
+          this.finish(job, { id: job.id, ok: true, contentHeight: Math.ceil(this.deps.measure()), version });
+        }
+        return;
+      }
     })();
   }
 
@@ -188,7 +208,7 @@ export class ShotController {
     this.finish(job, { id: job.id, ok: false, failure, reason });
   }
 
-  /** Reports and stops following; the surface stays on screen until the next request. */
+  /** Reports and stops following; the surface stays on screen until the host takes its snapshot. */
   private finish(job: Job, r: ShotReport): void {
     job.done = true;
     for (const s of job.stops.splice(0)) s();
@@ -198,6 +218,9 @@ export class ShotController {
 
 function timeoutReason(job: Job, ms: number): string {
   const e = job.last;
+  if (job.settling && e?.phase === "live" && e.view?.page && !e.hostRendered) {
+    return `the custom page did not finish rendering within ${String(ms)} ms`;
+  }
   const want = `no live view at version ${String(job.minVersion)} or later within ${String(ms)} ms`;
   if (!e) return `${want} (the stream sent nothing)`;
   const at = `phase ${e.phase}, version ${String(e.version)}`;

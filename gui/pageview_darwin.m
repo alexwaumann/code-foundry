@@ -1,5 +1,14 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#import <objc/message.h>
+
+// Both views of the offscreen window need animation frames for a shot.
+BOOL cfIgnoreOcclusion(WKWebView *view) {
+    SEL occlusion = NSSelectorFromString(@"_setWindowOcclusionDetectionEnabled:");
+    if (![view respondsToSelector:occlusion]) return NO;
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(view, occlusion, NO);
+    return YES;
+}
 
 extern void *cfPluginAsset(const char *path, size_t *size);
 
@@ -72,6 +81,7 @@ extern void *cfPluginAsset(const char *path, size_t *size);
 // a slow page can't hold the main thread up waiting for a script reply.
 @interface CFPageRouter : NSView <WKScriptMessageHandler, WKNavigationDelegate>
 @property(assign) WKWebView *shell;
+@property BOOL capture;
 @property(copy) NSString *document;
 @property(retain) NSMutableDictionary<NSString *, CFPageView *> *pages;
 @property(retain) id monitor;
@@ -127,7 +137,7 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
 
 - (void)tellShell:(CFPageView *)page packet:(NSDictionary *)packet {
     if (!page || self.pages[page.pageID] != page) return;
-    BOOL present = page.entered && !page.hidden && !page.blocked &&
+    BOOL present = !self.capture && page.entered && !page.hidden && !page.blocked &&
                    page.window.keyWindow && hasKeyboard(page);
     // At most one command or event per recent AppKit gesture in a plugin.
     // State messages (including ready) never consume the gesture.
@@ -180,7 +190,7 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
 
 - (void)mountPage:(NSDictionary *)packet {
     WKWebViewConfiguration *config = [[[WKWebViewConfiguration alloc] init] autorelease];
-    if (!self.monitor) [self watchInput];
+    if (!self.capture && !self.monitor) [self watchInput];
     if (!self.pageStore) self.pageStore = [WKWebsiteDataStore nonPersistentDataStore];
     config.websiteDataStore = self.pageStore;
     if (packet[@"srcDoc"]) {
@@ -202,6 +212,10 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
     page.navigationDelegate = self;
     self.pages[page.pageID] = page;
     [self.superview addSubview:page positioned:NSWindowBelow relativeTo:self.shell];
+    if (self.capture && !cfIgnoreOcclusion(page)) {
+        [self tellShell:page packet:@{@"type":@"failed"}];
+        return;
+    }
     [page loadHTMLString:self.document baseURL:nil];
 }
 
@@ -233,7 +247,7 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
         CFPageView *page = self.pages[key];
         if ([type isEqual:@"mount"]) {
             [self closePage:page];
-            [self mountPage:packet];
+            if (!self.capture || packet[@"srcDoc"]) [self mountPage:packet];
         } else if (page) {
             if ([type isEqual:@"close"]) [self closePage:page];
             else if ([type isEqual:@"layout"]) [self layoutPage:page packet:packet];
@@ -241,7 +255,7 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
                 page.entered = NO;
                 [self.window makeFirstResponder:self.shell];
             }
-            else if ([type isEqual:@"focus"] && !page.blocked && !page.hidden) {
+            else if ([type isEqual:@"focus"] && !self.capture && !page.blocked && !page.hidden) {
                 if (!self.tabAt || NSProcessInfo.processInfo.systemUptime - self.tabAt > 0.25) return;
                 self.tabAt = 0;
                 page.entered = YES;
@@ -279,19 +293,55 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
 }
 @end
 
-int cfInstallPages(void *window, const char *document) {
+// A document is a sibling below the shell, so it can come first in subviews.
+WKWebView *cfShotWebView(NSView *view) {
+    if ([view isKindOfClass:CFPageView.class]) return nil;
+    if ([view isKindOfClass:WKWebView.class]) return (WKWebView *)view;
+    for (NSView *child in view.subviews) {
+        WKWebView *shell = cfShotWebView(child);
+        if (shell) return shell;
+    }
+    return nil;
+}
+
+static CFPageRouter *routerFor(NSWindow *win) {
+    for (NSView *child in win.contentView.subviews) {
+        if ([child isKindOfClass:CFPageRouter.class]) return (CFPageRouter *)child;
+    }
+    return nil;
+}
+
+// A document ID belongs to one NativePage mount. Never substitute a new
+// document or a page from an interactive window for a vanished one.
+WKWebView *cfShotDocument(NSWindow *win, NSString *identifier) {
+    CFPageRouter *router = routerFor(win);
+    CFPageView *page = router.pages[identifier];
+    return router.capture && page.documentOnly && !page.hidden && !page.blocked ? page : nil;
+}
+
+void cfClearShotPages(void *window) {
+    CFPageRouter *router = routerFor((__bridge NSWindow *)window);
+    if (!router.capture) return;
+    for (CFPageView *page in router.pages.allValues) [router closePage:page];
+}
+
+int cfInstallPages(void *window, const char *document, bool capture) {
     NSWindow *win = (__bridge NSWindow *)window;
+    CFPageRouter *installed = routerFor(win);
+    if (installed) return installed.capture == capture;
     for (NSView *child in win.contentView.subviews) {
         if (![child isKindOfClass:WKWebView.class]) continue;
         WKWebView *shell = (WKWebView *)child;
         @try {
-            if ([[shell valueForKey:@"drawsBackground"] boolValue]) return 0;
+            // Shots composite the two bitmaps, so the shell can be opaque.
+            if (!capture && [[shell valueForKey:@"drawsBackground"] boolValue]) return 0;
         } @catch (NSException *exception) {
             return 0;
         }
         CFPageRouter *router = [[[CFPageRouter alloc] initWithFrame:win.contentView.bounds] autorelease];
         router.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         router.shell = shell;
+        router.capture = capture;
         router.pages = [NSMutableDictionary dictionary];
         router.document = [NSString stringWithUTF8String:document];
         [win.contentView addSubview:router positioned:NSWindowAbove relativeTo:shell];

@@ -406,5 +406,16 @@ The host updates CSS variables and `color-scheme` live. Start with
 You control the CSS. Check contrast in light and dark themes and resize from a
 narrow pane to full screen. Provide keyboard alternatives to dragging and keep
 focus visible. Try switching to Standard and back after changing the selection.
-Use `plugintest` with and without the capability. Exercise the document in the
-macOS app because a surface shot renders the standard nodes.
+Use `plugintest` with and without the capability. With the macOS app open,
+capture the actual WebKit page and its host controls at two widths.
+
+```sh
+code-foundry plugin surface pulse overview --shot /tmp/board.png --width 720 --height 540
+code-foundry plugin surface pulse activity --thread "$thread" --shot /tmp/detail.png --width 300
+```
+
+A shot opens a fresh document with saved preferences, the current model,
+initial source snapshots and granted reads. It cannot invoke commands,
+send actions or save edits. Unsaved drafts, scroll positions and the
+choice to show Standard or Details stay with the interactive tab. Try those
+and the keyboard and pointer interactions in the app.

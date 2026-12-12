@@ -3,7 +3,8 @@ package main
 /*
 #cgo LDFLAGS: -framework Cocoa -framework WebKit
 #include <stdlib.h>
-extern int cfInstallPages(void *window, const char *document);
+#include <stdbool.h>
+extern int cfInstallPages(void *window, const char *document, bool capture);
 */
 import "C"
 
@@ -15,10 +16,14 @@ import (
 //go:embed pageframe.html
 var pageFrameDocument string
 
-// installPageViews attaches the native page router only to the main Wails window,
-// after its own web view has been configured. It never runs in a shot or overlay.
+// installPageViews enables interactive pages in the main window.
 func installPageViews(window unsafe.Pointer) bool {
+	return installPageRouter(window, false)
+}
+
+// The offscreen window uses the same package loader, without input routing.
+func installPageRouter(window unsafe.Pointer, capture bool) bool {
 	doc := C.CString(pageFrameDocument)
 	defer C.free(unsafe.Pointer(doc))
-	return C.cfInstallPages(window, doc) != 0
+	return C.cfInstallPages(window, doc, C.bool(capture)) != 0
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -294,6 +295,37 @@ func TestExecutablePageStream(t *testing.T) {
 	if got.Frontend != nil || got.GetPageAssets().GetEntry() != entry ||
 		string(got.GetPageAssets().GetFiles()[entry].GetData()) != "board" || got.PreferencesId != "binding" {
 		t.Fatalf("wrong executable page stream: %v", got)
+	}
+}
+
+func TestGetFrontendSnapshot(t *testing.T) {
+	_, surfaces, c := newSurfaceServer(t)
+	surfaces.Snapshot = func(_ context.Context, instance string, version uint64, binding, source string) ([]json.RawMessage, error) {
+		if instance != "demo/board/global" || version != 2 || binding != "mounted" {
+			return nil, plugin.ErrFailedPrecondition
+		}
+		if source == "empty" {
+			return nil, nil
+		}
+		return []json.RawMessage{json.RawMessage(`{"id":1}`), json.RawMessage(`{"id":2}`)}, nil
+	}
+	get := func(binding, source string) ([]string, error) {
+		r, err := c.GetFrontendSnapshot(t.Context(), connect.NewRequest(&v1.GetFrontendSnapshotRequest{
+			Instance: "demo/board/global", Version: 2, Binding: binding, Source: source,
+		}))
+		if err != nil {
+			return nil, err
+		}
+		return r.Msg.EventsJson, nil
+	}
+	if events, err := get("mounted", "threads"); err != nil || strings.Join(events, ",") != `{"id":1},{"id":2}` {
+		t.Fatalf("snapshot: %v, %v", events, err)
+	}
+	if events, err := get("mounted", "empty"); err != nil || len(events) != 0 {
+		t.Fatalf("empty snapshot: %v, %v", events, err)
+	}
+	if _, err := get("old", "threads"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("stale binding: %v", err)
 	}
 }
 

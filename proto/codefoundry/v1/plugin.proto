@@ -49,6 +49,9 @@ service PluginService {
   rpc WatchSurface(WatchSurfaceRequest) returns (stream SurfaceUpdate) {}
   // A mounted frontend subscribes to one granted source. Ends on package or instance change.
   rpc WatchFrontendEvents(WatchFrontendEventsRequest) returns (stream FrontendEvent) {}
+  // All initial events for a mounted page in a screenshot. A source may have
+  // no initial events, or more than one. This never opens a subscription.
+  rpc GetFrontendSnapshot(GetFrontendSnapshotRequest) returns (GetFrontendSnapshotResponse) {}
   // Run a supported command on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
   // Read or replace the preferences of a page delivered by WatchSurface.
@@ -927,4 +930,15 @@ message UninstallPluginResponse {
 message PageAssets {
   string entry = 1;
   map<string, FrontendAsset> files = 2;
+}
+
+message GetFrontendSnapshotRequest {
+  string instance = 1;
+  uint64 version = 2;
+  string binding = 3;
+  string source = 4;
+}
+
+message GetFrontendSnapshotResponse {
+  repeated string events_json = 1;
 }

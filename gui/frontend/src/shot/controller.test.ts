@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PagePaint } from "@/components/plugin/pageCapture";
 import { emptyEntry, type SurfaceEntry } from "@/stores/pluginSurfaces";
 import { EMPTY_CONTEXT, requestFromSearch, SHOT_TIMEOUT_MS, ShotController, targetOf, type ShotReport, type ShotRequest, type ShotTarget } from "./controller";
 
-function world() {
+function world(pagePaint?: () => PagePaint | null) {
   const mounts: { watchKey: string; target: ShotTarget; unmounted: boolean }[] = [];
   const followers = new Map<string, (e: SurfaceEntry | undefined) => void>();
   const reports: ShotReport[] = [];
@@ -25,7 +26,8 @@ function world() {
     },
     prepare: vi.fn(() => Promise.resolve()),
     fontsReady: vi.fn(() => new Promise<void>((r) => (fonts = r))),
-    painted: () => Promise.resolve(),
+    ...(pagePaint ? { pagePaint } : {}),
+    painted: () => pagePaint ? new Promise<void>((resolve) => setTimeout(resolve, 10)) : Promise.resolve(),
     measure: () => height,
     report: (r: ShotReport) => {
       reports.push(r);
@@ -86,6 +88,47 @@ describe("ShotController", () => {
     await w.settle();
     expect(w.reports).toHaveLength(1);
     expect(w.mounts[0]?.unmounted).toBe(false);
+  });
+
+  const custom = { nodes: [], page: { key: "demo", title: "Demo", html: "<p>Demo</p>" } };
+
+  it("requires the current document paint and includes inner scrolling in the height", async () => {
+    let paint: PagePaint | null = null;
+    const w = world(() => paint);
+    w.c.start(req());
+    w.send({ phase: "live", version: 2, view: custom });
+    await w.settle();
+    await vi.advanceTimersByTimeAsync(30);
+    w.send({ phase: "live", version: 3, view: custom });
+    paint = { version: 2, documentId: "old", overflow: 0 };
+    await vi.advanceTimersByTimeAsync(30);
+    expect(w.reports).toEqual([]);
+    paint = { version: 3, documentId: "current", overflow: 142 };
+    await vi.advanceTimersByTimeAsync(30);
+    expect(w.reports).toEqual([{ id: "r1", ok: true, contentHeight: 742, version: 3, documentId: "current" }]);
+  });
+
+  it("reports a broken document instead of taking a picture of its fallback", async () => {
+    const w = world(() => ({ error: "document failed" }));
+    w.c.start(req());
+    w.send({ phase: "live", version: 1, view: custom });
+    await w.settle();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(w.reports).toEqual([{ id: "r1", ok: false, failure: "failed", reason: "document failed" }]);
+  });
+
+  it("stops waiting for WebKit at the deadline and cannot leak a paint into a standard shot", async () => {
+    const w = world(() => null);
+    w.c.start(req({ timeoutMs: 100 }));
+    w.send({ phase: "live", version: 1, view: custom });
+    await w.settle();
+    await vi.advanceTimersByTimeAsync(120);
+    expect(w.reports).toEqual([{ id: "r1", ok: false, failure: "timeout", reason: "the custom page did not finish rendering within 100 ms" }]);
+    w.c.start(req({ id: "next" }));
+    w.send({ phase: "live", version: 2, hostRendered: true, view: custom });
+    await w.settle();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(w.reports.at(-1)).toEqual({ id: "next", ok: true, contentHeight: 600, version: 2 });
   });
 
   it("a view that is not live yet does not count, whatever its version", async () => {

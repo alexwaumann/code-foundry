@@ -74,10 +74,12 @@ func (p *fakeShotPanel) show(width, height int, req shotPageRequest) error {
 	return nil
 }
 
-func (p *fakeShotPanel) snapshot(clip int) <-chan shotPicture {
+func (p *fakeShotPanel) snapshot(clip int, documentID string) <-chan shotPicture {
 	p.mu.Lock()
 	id := p.shown
-	if clip > 0 {
+	if documentID != "" {
+		p.logs = append(p.logs, "snapshot:"+id+" document="+documentID)
+	} else if clip > 0 {
 		p.logs = append(p.logs, fmt.Sprintf("snapshot:%s clip=%d", id, clip))
 	} else {
 		p.logs = append(p.logs, "snapshot:"+id)
@@ -164,10 +166,12 @@ func TestShotOneAtATimeInOrder(t *testing.T) {
 	svc, pub, ctx, _ := newShotHarness(t, panel)
 	// The second request arrives while the first is on the page.
 	panel.onShow = func(req shotPageRequest) {
+		report := ShotRendered{ContentHeight: 1640}
 		if req.ID == "a" {
+			report.DocumentID = "custom"
 			svc.take(ctx, shotReq("b"))
 		}
-		go svc.Rendered(req.ID, ShotRendered{ContentHeight: 1640})
+		go svc.Rendered(req.ID, report)
 	}
 	svc.take(ctx, shotReq("a"))
 	for _, want := range []string{"a png=png:a h=1640", "b png=png:b h=1640"} {
@@ -175,7 +179,7 @@ func TestShotOneAtATimeInOrder(t *testing.T) {
 			t.Fatalf("published %q, want %q", got, want)
 		}
 	}
-	want := []string{"open", "show:a 420x900", "snapshot:a", "hide", "show:b 420x900", "snapshot:b", "hide"}
+	want := []string{"open", "show:a 420x900", "snapshot:a document=custom", "hide", "show:b 420x900", "snapshot:b", "hide"}
 	if got := panel.got(); !slices.Equal(got, want) {
 		t.Errorf("panel %v, want %v", got, want)
 	}

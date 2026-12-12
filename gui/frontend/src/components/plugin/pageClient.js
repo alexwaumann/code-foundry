@@ -49,6 +49,33 @@
     });
   }
 
+  // Only offscreen documents report a paint. Wait for the initial model,
+  // the complete source snapshots, any reads they start, fonts and React's
+  // render. The shell owns the timeout and the actual WebKit snapshot.
+  let capture = false;
+  const loading = new Set();
+  /** @param {string} source */
+  function watch(source) {
+    if (capture) loading.add(source);
+    send("watch", { source });
+  }
+  let paint = 0;
+  function reportPaint() {
+    if (!capture) return;
+    const generation = ++paint;
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    void (async () => {
+      if (document.readyState !== "complete") await new Promise((resolve) => { addEventListener("load", resolve, { once: true }); });
+      await frame();
+      await document.fonts.ready;
+      await frame();
+      await frame();
+      if (!snapshot || generation !== paint || loading.size || calls.size || pending.size) return;
+      const root = document.scrollingElement || document.documentElement;
+      send("painted", { version: snapshot.version, overflow: Math.max(0, root.scrollHeight - innerHeight) });
+    })();
+  }
+
   window.cfView = Object.freeze({
     /** @param {string} command @param {object} [args] */
     read(command, args = {}) { return call("read", command, args); },
@@ -72,12 +99,13 @@
       if (!group) {
         group = new Set();
         sources.set(source, group);
-        if (snapshot?.events.includes(source)) send("watch", { source });
+        if (snapshot?.events.includes(source)) watch(source);
       }
       group.add(listener);
       return () => {
         if (!group.delete(listener) || group.size) return;
         sources.delete(source);
+        if (loading.delete(source)) reportPaint();
         if (snapshot?.events.includes(source)) send("unwatch", { source });
       };
     },
@@ -145,14 +173,23 @@
 
   addEventListener("message", (e) => {
     if (e.source !== parent) return;
-    /** @typedef {Snapshot & {type: "cf:view:snapshot", scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
-    const msg = /** @type {Update | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | null} */ (e.data);
+    /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
+    const msg = /** @type {Update | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
     if (msg?.type === "cf:view:result") {
       pending.get(msg.id)?.(msg.ok);
       pending.delete(msg.id);
+      reportPaint();
     } else if (msg?.type === "cf:view:response") {
       calls.get(msg.id)?.(msg.result);
       calls.delete(msg.id);
+      reportPaint();
+    } else if (msg?.type === "cf:view:events" && capture) {
+      loading.delete(msg.source);
+      const group = sources.get(msg.source);
+      if (group) for (const event of msg.events) {
+        for (const listener of group) listener({ source: msg.source, event, snapshot: true });
+      }
+      reportPaint();
     } else if (msg?.type === "cf:view:event") {
       const group = sources.get(msg.source);
       if (group) for (const listener of group) listener(msg);
@@ -161,10 +198,11 @@
       root.style.colorScheme = msg.scheme;
       for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
       if (snapshot?.version === msg.version) return;
+      capture = !!msg.capture;
       if (!snapshot) {
         if (msg.scroll) restoreScroll(msg.scroll);
         for (const source of sources.keys()) {
-          if (msg.events.includes(source)) send("watch", { source });
+          if (msg.events.includes(source)) watch(source);
         }
       }
       // A model update can be in flight when the user edits a local value.
@@ -173,6 +211,7 @@
       snapshot = { instance: msg.instance, version: msg.version, model: msg.model, actions: msg.actions, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
       for (const listener of listeners) listener(snapshot);
       for (const notify of observers) notify();
+      reportPaint();
     }
   });
   addEventListener("keydown", (e) => {

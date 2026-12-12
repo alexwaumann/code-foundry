@@ -15,10 +15,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../index.css";
 import { listPlugins } from "@/api/plugin";
-import { reportPageCheckToHost, reportShotToHost, shotPageReady } from "@/api/shot";
-import { getPublishedTheme } from "@/api/ui";
+import { inShotHost, reportPageCheckToHost, reportShotToHost, shotPageReady } from "@/api/shot";
+import { getPublishedTheme, type PublishedTheme } from "@/api/ui";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { PageCheckReport } from "@/lib/pageCheck";
+import { publishedTheme } from "@/lib/theme";
 import { startEventSync } from "@/stores/events";
 import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
 import { startSurfaceWatch, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
@@ -30,14 +31,15 @@ import { useShotStage } from "./stageStore";
 
 declare global {
   interface Window {
+    /** Release the surface watch as soon as the host has the bitmap. */
+    cfShotStop?: () => void;
     /** Starts a shot request or a page check, replacing the one in hand (src/shot/controller.ts, pageCheckRunner.ts). */
     cfShot?: (req: ShotRequest | PageCheckRequest) => void;
   }
 }
 
 /** <html> with the theme's resolved slots, id and scheme, as lib/theme.ts syncDocumentScheme sets them in the app. */
-async function applyTheme(): Promise<void> {
-  const theme = await getPublishedTheme();
+function setTheme(theme: PublishedTheme): void {
   const root = document.documentElement;
   for (const [name, value] of Object.entries(theme.vars)) root.style.setProperty(name, value);
   root.dataset.theme = theme.id;
@@ -81,10 +83,10 @@ const report = (r: ShotReport) => {
 const controller = new ShotController({
   mount: (watchKey, target) => {
     const stop = startSurfaceWatch(watchKey, target);
-    useShotStage.setState({ stage: { watchKey, target } });
+    useShotStage.setState({ stage: { watchKey, target }, capture: null, paint: null });
     return () => {
       stop();
-      useShotStage.setState((s) => (s.stage?.watchKey === watchKey ? { stage: null } : s));
+      useShotStage.setState((s) => (s.stage?.watchKey === watchKey ? { stage: null, capture: null, paint: null } : s));
     };
   },
   follow: (watchKey, cb) => {
@@ -94,19 +96,32 @@ const controller = new ShotController({
     });
   },
   prepare: async () => {
-    await Promise.all([applyTheme(), loadPlugins()]);
+    const { stage } = useShotStage.getState();
+    const theme = await getPublishedTheme().catch(publishedTheme);
+    if (!stage || useShotStage.getState().stage !== stage) return;
+    setTheme(theme);
+    if (inShotHost()) {
+      useShotStage.setState({ capture: {
+        theme,
+        publish: (paint) => {
+          if (useShotStage.getState().stage === stage) useShotStage.setState({ paint });
+        },
+      } });
+    }
+    await loadPlugins();
   },
   fontsReady: () => document.fonts.ready,
   painted: async () => {
     await frame();
     await frame();
   },
+  ...(inShotHost() ? { pagePaint: () => useShotStage.getState().paint } : {}),
   measure,
   report,
 });
 
 const checks = new PageCheckRunner({
-  applyTheme,
+  applyTheme: async () => { setTheme(await getPublishedTheme()); },
   follow: () => startEventSync({ observer: true }),
   report: (id: string, r: PageCheckReport) => {
     // Marked first, as a surface's report is.
@@ -118,6 +133,7 @@ const checks = new PageCheckRunner({
   },
 });
 
+window.cfShotStop = () => { controller.stop(); };
 window.cfShot = (req) => {
   const ds = document.documentElement.dataset;
   delete ds.shotId;
@@ -125,6 +141,7 @@ window.cfShot = (req) => {
   delete ds.shotError;
   delete ds.pageCheck;
   if ("page" in req) {
+    controller.stop();
     void checks.start(req);
     return;
   }

@@ -62,6 +62,9 @@ const (
 	// PluginServiceWatchFrontendEventsProcedure is the fully-qualified name of the PluginService's
 	// WatchFrontendEvents RPC.
 	PluginServiceWatchFrontendEventsProcedure = "/codefoundry.v1.PluginService/WatchFrontendEvents"
+	// PluginServiceGetFrontendSnapshotProcedure is the fully-qualified name of the PluginService's
+	// GetFrontendSnapshot RPC.
+	PluginServiceGetFrontendSnapshotProcedure = "/codefoundry.v1.PluginService/GetFrontendSnapshot"
 	// PluginServiceCallFrontendProcedure is the fully-qualified name of the PluginService's
 	// CallFrontend RPC.
 	PluginServiceCallFrontendProcedure = "/codefoundry.v1.PluginService/CallFrontend"
@@ -125,6 +128,9 @@ type PluginServiceClient interface {
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest]) (*connect.ServerStreamForClient[v1.SurfaceUpdate], error)
 	// A mounted frontend subscribes to one granted source. Ends on package or instance change.
 	WatchFrontendEvents(context.Context, *connect.Request[v1.WatchFrontendEventsRequest]) (*connect.ServerStreamForClient[v1.FrontendEvent], error)
+	// All initial events for a mounted page in a screenshot. A source may have
+	// no initial events, or more than one. This never opens a subscription.
+	GetFrontendSnapshot(context.Context, *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// Read or replace the preferences of a page delivered by WatchSurface.
@@ -253,6 +259,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendEvents")),
 			connect.WithClientOptions(opts...),
 		),
+		getFrontendSnapshot: connect.NewClient[v1.GetFrontendSnapshotRequest, v1.GetFrontendSnapshotResponse](
+			httpClient,
+			baseURL+PluginServiceGetFrontendSnapshotProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("GetFrontendSnapshot")),
+			connect.WithClientOptions(opts...),
+		),
 		callFrontend: connect.NewClient[v1.CallFrontendRequest, v1.CallFrontendResponse](
 			httpClient,
 			baseURL+PluginServiceCallFrontendProcedure,
@@ -330,6 +342,7 @@ type pluginServiceClient struct {
 	deleteSecret        *connect.Client[v1.DeletePluginSecretRequest, v1.DeletePluginSecretResponse]
 	watchSurface        *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
 	watchFrontendEvents *connect.Client[v1.WatchFrontendEventsRequest, v1.FrontendEvent]
+	getFrontendSnapshot *connect.Client[v1.GetFrontendSnapshotRequest, v1.GetFrontendSnapshotResponse]
 	callFrontend        *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
 	pagePreferences     *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
 	getSurface          *connect.Client[v1.GetSurfaceRequest, v1.GetSurfaceResponse]
@@ -400,6 +413,11 @@ func (c *pluginServiceClient) WatchSurface(ctx context.Context, req *connect.Req
 // WatchFrontendEvents calls codefoundry.v1.PluginService.WatchFrontendEvents.
 func (c *pluginServiceClient) WatchFrontendEvents(ctx context.Context, req *connect.Request[v1.WatchFrontendEventsRequest]) (*connect.ServerStreamForClient[v1.FrontendEvent], error) {
 	return c.watchFrontendEvents.CallServerStream(ctx, req)
+}
+
+// GetFrontendSnapshot calls codefoundry.v1.PluginService.GetFrontendSnapshot.
+func (c *pluginServiceClient) GetFrontendSnapshot(ctx context.Context, req *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error) {
+	return c.getFrontendSnapshot.CallUnary(ctx, req)
 }
 
 // CallFrontend calls codefoundry.v1.PluginService.CallFrontend.
@@ -488,6 +506,9 @@ type PluginServiceHandler interface {
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error
 	// A mounted frontend subscribes to one granted source. Ends on package or instance change.
 	WatchFrontendEvents(context.Context, *connect.Request[v1.WatchFrontendEventsRequest], *connect.ServerStream[v1.FrontendEvent]) error
+	// All initial events for a mounted page in a screenshot. A source may have
+	// no initial events, or more than one. This never opens a subscription.
+	GetFrontendSnapshot(context.Context, *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// Read or replace the preferences of a page delivered by WatchSurface.
@@ -612,6 +633,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendEvents")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServiceGetFrontendSnapshotHandler := connect.NewUnaryHandler(
+		PluginServiceGetFrontendSnapshotProcedure,
+		svc.GetFrontendSnapshot,
+		connect.WithSchema(pluginServiceMethods.ByName("GetFrontendSnapshot")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pluginServiceCallFrontendHandler := connect.NewUnaryHandler(
 		PluginServiceCallFrontendProcedure,
 		svc.CallFrontend,
@@ -698,6 +725,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceWatchSurfaceHandler.ServeHTTP(w, r)
 		case PluginServiceWatchFrontendEventsProcedure:
 			pluginServiceWatchFrontendEventsHandler.ServeHTTP(w, r)
+		case PluginServiceGetFrontendSnapshotProcedure:
+			pluginServiceGetFrontendSnapshotHandler.ServeHTTP(w, r)
 		case PluginServiceCallFrontendProcedure:
 			pluginServiceCallFrontendHandler.ServeHTTP(w, r)
 		case PluginServicePagePreferencesProcedure:
@@ -773,6 +802,10 @@ func (UnimplementedPluginServiceHandler) WatchSurface(context.Context, *connect.
 
 func (UnimplementedPluginServiceHandler) WatchFrontendEvents(context.Context, *connect.Request[v1.WatchFrontendEventsRequest], *connect.ServerStream[v1.FrontendEvent]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.WatchFrontendEvents is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) GetFrontendSnapshot(context.Context, *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.GetFrontendSnapshot is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
