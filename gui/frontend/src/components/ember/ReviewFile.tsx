@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { parseDiffFromFile } from "@pierre/diffs";
 import { FileDiff, FileX, ImageIcon, TriangleAlert } from "lucide-react";
 import { getCompareFile, type CompareFileSidesView, type CompareSideView, type CompareTarget } from "@/api/compare";
+import type { DiffSelection } from "@/components/code/CodeDiff";
 import { DiffCode } from "@/components/diff/DiffFile";
 import type { FileRow } from "@/components/diff/files";
 import { FileHeader } from "@/components/files/FileHeader";
@@ -72,9 +73,12 @@ export function ReviewFile(props: FileProps) {
   );
 }
 
-export function Capture({ label, path, side }: { label: string; path: string; side: CompareSideView }) {
+export function Capture({ label, path, side, overlay }: {
+  label: string; path: string; side: CompareSideView;
+  overlay?: (size: { width: number; height: number }) => ReactNode;
+}) {
   const [failed, setFailed] = useState(false);
-  const [size, setSize] = useState("");
+  const [size, setSize] = useState<{ width: number; height: number }>();
   const mime = imageType(path);
   const src = useBlobSrc(side.bytes ?? null, mime ?? "");
   return (
@@ -82,33 +86,34 @@ export function Capture({ label, path, side }: { label: string; path: string; si
       <figcaption className="flex items-center gap-2 text-caption-sm">
         <span className="text-label text-cf-text">{label}</span>
         <span className="min-w-0 truncate">{path}</span>
-        <span className="ml-auto shrink-0 tabular-nums">{size}</span>
+        <span className="ml-auto shrink-0 tabular-nums">{size && String(size.width) + " × " + String(size.height)}</span>
       </figcaption>
       {side.truncated ? (
         <p className="text-caption">Image exceeds the 1 MiB comparison limit.</p>
       ) : !mime || !side.bytes || failed ? (
         <p className="text-caption">This image could not be displayed.</p>
       ) : (
-        <img
-          ref={src} alt={`${label}: ${path}`} className="mx-auto max-w-full rounded-md border border-cf-border"
-          onError={() => { setFailed(true); }}
-          onLoad={({ currentTarget: img }) => { setSize(`${String(img.naturalWidth)} × ${String(img.naturalHeight)}`); }}
-        />
+        <div className="relative mx-auto w-fit max-w-full rounded-md border border-cf-border">
+          <img ref={src} alt={`${label}: ${path}`} className="block max-w-full rounded-md"
+            onError={() => { setFailed(true); }}
+            onLoad={({ currentTarget: img }) => { setSize({ width: img.naturalWidth, height: img.naturalHeight }); }} />
+          {size && overlay?.(size)}
+        </div>
       )}
     </figure>
   );
 }
 
-export function TextChanges({ sides, file }: { sides: CompareFileSidesView; file: FileRow }) {
+export function TextChanges({ sides, file, selection }: { sides: CompareFileSidesView; file: FileRow; selection?: DiffSelection }) {
   const diff = useMemo(() => parseDiffFromFile(
     sides.old.present ? { name: file.oldPath || file.path, contents: sides.old.text } : null,
     { name: file.path, contents: sides.new.text },
-  ), [sides, file]);
+  ), [sides, file.oldPath, file.path]);
   const lines = diff.hunks.reduce((n, h) => n + h.unifiedLineCount, 0);
   return (
     <>
       {(sides.old.truncated || sides.new.truncated) && <NoticeBar testId="review-truncated">This diff is incomplete. Each side is limited to 1 MiB.</NoticeBar>}
-      {lines ? <DiffCode input={{ fileDiff: diff }} lines={lines} /> : (
+      {lines ? <DiffCode input={{ fileDiff: diff, selection }} lines={lines} /> : (
         <FileEmptyState icon={FileDiff} heading="No text changes to display" detail={file.oldPath ? `Renamed from ${file.oldPath}` : undefined} testId="review-no-text" />
       )}
     </>

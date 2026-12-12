@@ -8,30 +8,50 @@ import { useThreadCtx } from "@/components/thread/context";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PaneHeader } from "@/components/window/PaneHeader";
+import { versionKey } from "@/lib/emberFeedback";
 import { decisions, resultKey, reviewIndex } from "@/lib/emberReviewDecision";
 import { cn } from "@/lib/utils";
 import { useEmberStore } from "@/stores/ember";
 import { useThreadStore } from "@/stores/thread";
 import { EmberFocusContext } from "./useEmberFocus";
 import { EmberReviewActions, EmberReviews } from "./EmberReviewActions";
+import { useFeedback } from "./useFeedback";
+import { FeedbackPanel } from "./FeedbackPanel";
+import { Outcome } from "./FeedbackText";
 import { SavedFiles } from "./SavedFiles";
 import { ReviewChanges } from "./ReviewChanges";
 
 export function EmberPreview({ taskId }: { taskId: string }) {
   const { threadId } = useThreadCtx();
   const pane = useContext(EmberFocusContext);
-  const task = useEmberStore(({ board }) => board?.status.threadId === threadId ? board.tasks.find((t) => t.id === taskId) : undefined);
+  const [piece, selectPiece] = useState(taskId);
+  const family = useEmberStore(useShallow(({ board }) => board?.status.threadId === threadId
+    ? board.tasks.filter((t) => t.id === taskId || (t.parentId === taskId && (t.state === "done" || t.id === piece))) : []));
+  const task = family.find((t) => t.id === piece);
   return (
     <aside aria-label="Preview" className="flex min-h-0 min-w-0 flex-col overflow-hidden border-y motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-3 motion-safe:duration-200 border-cf-divider bg-cf-surface-raised/50 @min-[760px]/ember:col-start-2 @min-[760px]/ember:row-span-2 @min-[760px]/ember:row-start-1 @min-[760px]/ember:border-y-0 @min-[760px]/ember:border-l">
       <PaneHeader className="gap-2 px-3">
         <PanelRight aria-hidden className="size-4 text-cf-text-muted" />
         <h2 className="text-label text-cf-text">Preview</h2>
+        {(family.length > 1 || piece !== taskId) && (
+          <Select value={piece} onValueChange={selectPiece}>
+            <SelectTrigger size="sm" aria-label="Preview task" className="min-w-0 max-w-48 flex-1 text-caption">
+              <SelectValue>{piece === taskId ? "Main task" : "Subtask"}</SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start" className="max-w-[calc(100vw-2rem)]">
+              {family.map((t) => <SelectItem key={t.id} value={t.id} textValue={t.title}>
+                <span className="min-w-0 truncate">{t.title}</span>
+                <span className="shrink-0 font-mono text-caption-sm text-cf-text-muted">{t.id}</span>
+              </SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
         <Button type="button" size="xs" variant="ghost" className="ml-auto text-cf-text-muted" disabled={pane?.busy} onClick={pane?.close}>
           <X aria-hidden /> Close preview
         </Button>
       </PaneHeader>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain" tabIndex={0}>
-        {task ? <PreviewBody task={task} threadId={threadId} /> :
+        {task ? <PreviewBody key={task.id} task={task} threadId={threadId} /> :
           <p role="status" className="p-4 text-body-sm text-cf-text-muted">This task is unavailable.</p>}
       </div>
     </aside>
@@ -54,11 +74,12 @@ function PreviewBody({ task, threadId }: { task: EmberTaskView; threadId: string
   const latest = versions.at(-1);
   const saved = task.state === "done" && latest && versionKey(latest) === resultKey(task) ? latest : undefined;
   const [version, select] = useState<number>();
-  const [compare, setCompare] = useState(false);
+  const [compare, setCompare] = useState<number>();
   const selected = versions.find((v) => v.version === version) ?? saved;
   const previous = selected && versions.filter((v) => v.version < selected.version).at(-1);
-  const other = compare ? previous : undefined;
+  const other = selected && versions.find((v) => v.version === compare && v.version < selected.version);
   const verdict = reviews.get(selected ? versionKey(selected) : resultKey(task));
+  const feedback = useFeedback(threadId, task, messages, saved, selected, !!verdict?.queued);
   const current = selected === saved;
   const canReview = current && task.state === "done";
   const approved = verdict?.action === "approve" && !verdict.queued;
@@ -67,9 +88,10 @@ function PreviewBody({ task, threadId }: { task: EmberTaskView; threadId: string
   const report = task.thread?.removed ? "" : task.thread?.reportSummary;
   const branch = selected?.branch ?? task.branch;
   const pieces = useEmberStore(useShallow(({ board }) => board?.tasks.filter((t) => t.parentId === task.id) ?? []));
-  function choose(v?: EmberVersionView) {
+  function choose(v?: EmberVersionView, against?: EmberVersionView) {
     select(v?.version);
-    setCompare(false);
+    setCompare(against?.version);
+    feedback.highlight(undefined);
   }
   if (read.loading) return <p role="status" className="p-4 text-caption">Loading preview…</p>;
   if (read.error) return (
@@ -114,11 +136,11 @@ function PreviewBody({ task, threadId }: { task: EmberTaskView; threadId: string
               {!saved && <Button type="button" size="xs" variant={!selected ? "outline" : "ghost"} aria-pressed={!selected} onClick={() => { choose(); }}>Current</Button>}
             </div>}
             {previous && <Button type="button" size="xs" variant={other ? "secondary" : "ghost"} className="ml-auto" aria-pressed={!!other}
-              onClick={() => { select(selected.version); setCompare(!other); }}><Columns2 aria-hidden />Compare with v{previous.version}</Button>}
+              onClick={() => { choose(selected, other ? undefined : previous); }}><Columns2 aria-hidden />Compare with v{(other ?? previous).version}</Button>}
           </div>
         )}
-        {other && <Outcome version={other} />}
-        {selected ? <Outcome version={selected} label={!!other} /> : (
+        {other && <Outcome key={versionKey(other)} version={other} label current={false} feedback={feedback} />}
+        {selected ? <Outcome key={versionKey(selected)} version={selected} label={!!other} current={current} feedback={feedback} /> : (
           <p className="selectable text-body-sm wrap-anywhere whitespace-pre-wrap">{task.outcome || report || "No update yet."}</p>
         )}
         {branch && <p className="flex items-center gap-1.5 text-caption text-cf-text-muted"><GitBranch aria-hidden className="size-3.5 shrink-0" /><span className="selectable truncate font-mono">{branch}</span></p>}
@@ -137,31 +159,18 @@ function PreviewBody({ task, threadId }: { task: EmberTaskView; threadId: string
           ))}
         </ul>}
       </div>}
-      {selected ? <SavedFiles version={selected} previous={other} /> :
+      {selected ? <SavedFiles version={selected} previous={other} feedback={feedback} current={current} /> :
         task.state === "done" ? <div className="flex min-h-72 flex-1 flex-col">
           <p className="px-4 pb-2 text-caption text-cf-text-muted">No snapshot for this result. Showing the live checkout.</p>
           <ReviewChanges task={task} hasPieces={pieces.length > 0} />
         </div> : null}
+      <FeedbackPanel feedback={feedback} versions={versions} saved={saved} selected={selected} other={other} view={choose} />
       {!current && <div className="mt-auto flex items-center justify-end border-t border-cf-divider px-4 py-3">
         <Button type="button" variant="outline" size="sm" onClick={() => { choose(); }}>
           {saved ? "View v" + String(saved.version) : "View current result"} <ArrowRight aria-hidden />
         </Button>
       </div>}
-      {canReview && <EmberReviewActions key={resultKey(task)} threadId={threadId} task={task} preview={saved ? "v" + String(saved.version) : "result"} />}
+      {canReview && !feedback.draft && <EmberReviewActions key={resultKey(task)} threadId={threadId} task={task} preview={saved ? "v" + String(saved.version) : "result"} />}
     </EmberReviews>
-  );
-}
-
-function versionKey(version: EmberVersionView) {
-  return version.taskId + "@" + String(version.updatedAtMs);
-}
-
-function Outcome({ version, label = true }: { version: EmberVersionView; label?: boolean }) {
-  return (
-    <div className="space-y-1 text-body-sm wrap-anywhere">
-      {label && <p className="text-caption font-medium text-cf-text-muted">v{version.version}</p>}
-      <p className="selectable whitespace-pre-wrap">{version.outcome || "No outcome was recorded."}</p>
-      {version.warning && <p className="text-caption text-cf-warning-text">{version.warning}</p>}
-    </div>
   );
 }

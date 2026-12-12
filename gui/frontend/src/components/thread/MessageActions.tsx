@@ -14,7 +14,8 @@ import { useThreadCtx } from "./context";
  * message), and they are no taller than Copy, so the row keeps its height.
  */
 export function MessageActions({ itemId, delivery, sent }: { itemId: string; delivery: Extract<DeliveryView, "queued" | "unsent">; sent: SentMessage }) {
-  const { threadId } = useThreadCtx();
+  const { threadId, recoverMessage } = useThreadCtx();
+  const recover = recoverMessage?.(sent);
   const [busy, setBusy] = useState(false);
   const run = (fn: () => Promise<boolean>) => {
     setBusy(true);
@@ -24,7 +25,7 @@ export function MessageActions({ itemId, delivery, sent }: { itemId: string; del
   };
   return (
     <span className="mact" data-testid="thread-message-actions">
-      {delivery === "unsent" && (
+      {delivery === "unsent" && !recover && (
         <button
           type="button"
           className="text-caption"
@@ -43,10 +44,10 @@ export function MessageActions({ itemId, delivery, sent }: { itemId: string; del
         data-testid="thread-message-cancel"
         disabled={busy}
         onClick={() => {
-          run(() => cancelThreadMessage(threadId, itemId, sent));
+          run(() => recover ? cancelThreadMessage(threadId, itemId, sent, recover) : cancelThreadMessage(threadId, itemId, sent));
         }}
       >
-        Cancel
+        {recover ? "Restore feedback" : "Cancel"}
       </button>
     </span>
   );

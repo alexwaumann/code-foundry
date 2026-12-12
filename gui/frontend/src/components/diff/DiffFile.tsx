@@ -59,7 +59,7 @@ export function DiffCode({ input, lines }: { input: CodeDiffInput; lines: number
   const box = useRef<HTMLDivElement>(null);
   const virtual = lines > VIRTUALIZE_LINES;
   useKeepTopLine(box, virtual, "index");
-  const diff = "fileDiff" in input ? <CodeDiff fileDiff={input.fileDiff} loadDiffFiles={input.loadDiffFiles} /> : "patch" in input ? <CodeDiff patch={input.patch} /> : <CodeDiff oldFile={input.oldFile} newFile={input.newFile} />;
+  const diff = "fileDiff" in input ? <CodeDiff selection={input.selection} fileDiff={input.fileDiff} loadDiffFiles={input.loadDiffFiles} /> : "patch" in input ? <CodeDiff patch={input.patch} /> : <CodeDiff oldFile={input.oldFile} newFile={input.newFile} />;
   return virtual ? (
     <div ref={box} className="flex min-h-0 flex-1 flex-col" data-testid="diff-code" data-virtual="">
       <CodeScroll className="min-h-0 flex-1 overflow-auto">{diff}</CodeScroll>

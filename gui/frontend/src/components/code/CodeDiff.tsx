@@ -1,5 +1,6 @@
 import { memo, useMemo, type ReactNode } from "react";
 import { FileDiff, MultiFileDiff, PatchDiff, Virtualizer, type FileDiffContentsLoader, type FileDiffMetadata, type FileDiffOptions } from "@pierre/diffs/react";
+import type { SelectedLineRange } from "@pierre/diffs";
 import { useCodeTheme } from "@/lib/codeTheme";
 import { cn } from "@/lib/utils";
 import { useCodeViewStore, type DiffStyle } from "@/stores/codeView";
@@ -13,12 +14,17 @@ export interface CodeSide {
   contents: string;
 }
 
+export interface DiffSelection {
+  range: SelectedLineRange | null;
+  select?: ((range: SelectedLineRange | null) => void) | undefined;
+}
+
 /**
  * A unified patch for one file, or both sides' contents (a side null for an added or deleted
  * file), or a patch already parsed (a pull request's file) with what reads its sides when a
  * hunk separator is expanded.
  */
-export type CodeDiffInput = { patch: string } | { oldFile: CodeSide | null; newFile: CodeSide } | { fileDiff: FileDiffMetadata; loadDiffFiles?: FileDiffContentsLoader };
+export type CodeDiffInput = { patch: string } | { oldFile: CodeSide | null; newFile: CodeSide } | { fileDiff: FileDiffMetadata; loadDiffFiles?: FileDiffContentsLoader; selection?: DiffSelection | undefined };
 
 export type CodeDiffProps = CodeDiffInput & {
   /** The codeView store's choice when unset. */
@@ -59,9 +65,11 @@ function PatchView({ patch, options }: { patch: string; options: Options }) {
   return <PatchDiff patch={patch} options={options} />;
 }
 
-function ParsedView({ fileDiff, loadDiffFiles, options }: { fileDiff: FileDiffMetadata; loadDiffFiles?: FileDiffContentsLoader; options: Options }) {
+function ParsedView({ fileDiff, loadDiffFiles, options, selection }: { fileDiff: FileDiffMetadata; loadDiffFiles?: FileDiffContentsLoader; options: Options; selection?: DiffSelection | undefined }) {
   const withLoader = useMemo((): Options => (loadDiffFiles ? { ...options, loadDiffFiles } : options), [options, loadDiffFiles]);
-  return <FileDiff fileDiff={fileDiff} options={withLoader} />;
+  const select = selection?.select;
+  const interactive = useMemo((): Options => select ? { ...withLoader, enableLineSelection: true, onLineSelected: select } : withLoader, [withLoader, select]);
+  return <FileDiff fileDiff={fileDiff} options={interactive} selectedLines={selection?.range} />;
 }
 
 function FilesView({ oldFile, newFile, options }: { oldFile: CodeSide | null; newFile: CodeSide; options: Options }) {
@@ -85,7 +93,7 @@ export const CodeDiff = memo(function CodeDiff(props: CodeDiffProps) {
       {"patch" in props ? (
         <PatchView patch={props.patch} options={options} />
       ) : "fileDiff" in props ? (
-        <ParsedView fileDiff={props.fileDiff} loadDiffFiles={props.loadDiffFiles} options={options} />
+        <ParsedView selection={props.selection} fileDiff={props.fileDiff} loadDiffFiles={props.loadDiffFiles} options={options} />
       ) : (
         <FilesView oldFile={props.oldFile} newFile={props.newFile} options={options} />
       )}

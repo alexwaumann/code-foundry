@@ -2,8 +2,9 @@ import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sentDraftKey } from "@/lib/threadDraft";
 import { useDraft } from "@/stores/compose";
-import { useFailedPrompt } from "@/stores/failedNotice";
+import { holdFailedNotice, useFailedPrompt } from "@/stores/failedNotice";
 import { getThreadItems, useThreadItem } from "@/stores/thread";
+import { useThreadCtx } from "./context";
 import { editThreadMessage, resendThreadMessage } from "@/stores/threadActions";
 
 /** The failed user message as sent, read when a button is pressed (null when it is gone). */
@@ -22,10 +23,12 @@ function sentMessage(threadId: string, itemId: string) {
  * a send from this composer is in flight.
  */
 export function FailedPromptNote({ threadId, draftKey, pending, focusEditor }: { threadId: string; draftKey: string; pending: number; focusEditor: () => void }) {
+  const { recoverMessage } = useThreadCtx();
   const failed = useFailedPrompt(threadId, pending);
   const phase = useDraft(draftKey, "phase");
   const item = useThreadItem(threadId, failed?.itemId ?? "");
   if (!failed || phase !== "idle" || (item?.kind === "user" && sentDraftKey(threadId, item) !== draftKey)) return null;
+  const recover = item?.kind === "user" && recoverMessage?.(item);
   const edit = async () => {
     const m = sentMessage(threadId, failed.itemId);
     if (!m || !(await editThreadMessage(threadId, m, draftKey))) return;
@@ -42,7 +45,10 @@ export function FailedPromptNote({ threadId, draftKey, pending, focusEditor }: {
       <span className="min-w-0 flex-1 truncate" data-testid="thread-failed-reason">
         {failed.line}
       </span>
-      <div className="flex shrink-0 items-center gap-1">
+      {recover ? <Button type="button" size="xs" variant="secondary" onClick={() => {
+        recover();
+        holdFailedNotice(threadId);
+      }}>Restore feedback</Button> : <div className="flex shrink-0 items-center gap-1">
         <Button
           type="button"
           variant="ghost"
@@ -58,7 +64,7 @@ export function FailedPromptNote({ threadId, draftKey, pending, focusEditor }: {
         <Button type="button" variant="secondary" size="xs" className="bg-cf-control-hover font-normal text-cf-text hover:bg-cf-control-active" data-testid="thread-failed-resend" onClick={resend}>
           Send again
         </Button>
-      </div>
+      </div>}
     </div>
   );
 }

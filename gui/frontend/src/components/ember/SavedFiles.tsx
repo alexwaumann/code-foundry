@@ -1,13 +1,16 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { getEmberVersion, getEmberVersionFile, type EmberVersionView } from "@/api/emberVersions";
 import { buildFileRows, type FileRow } from "@/components/diff/files";
 import { useTabRead } from "@/components/files/useTabRead";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { isReviewImage } from "@/lib/emberReview";
-import { Capture, TextChanges } from "./ReviewFile";
+import { FeedbackDiff } from "./FeedbackText";
+import { FeedbackImage } from "./FeedbackImage";
+import type { Feedback } from "./useFeedback";
 
-type VersionPair = { version: EmberVersionView; previous: EmberVersionView | undefined };
+type VersionPair = { feedback: Feedback; current: boolean; version: EmberVersionView; previous: EmberVersionView | undefined };
 
 function versionId(v: EmberVersionView) {
   return v.taskId + "@" + String(v.version);
@@ -21,8 +24,8 @@ function ReadError({ message, retry }: { message: string; retry: () => void }) {
 
 /** One saved file on demand. In Compare we match exact paths, and use the
  * saved result on both sides. A missing capture cannot imply a deletion. */
-export function SavedFiles({ version, previous }: VersionPair) {
-  const [path, select] = useState("");
+export function SavedFiles({ version, previous, feedback, current }: VersionPair) {
+  const { path, selectPath } = feedback;
   const key = versionId(version) + (previous ? "/" + versionId(previous) : "");
   const read = useTabRead(key, async (signal) => {
     const load = (v: EmberVersionView) => getEmberVersion(v.taskId, v.version, signal);
@@ -46,20 +49,20 @@ export function SavedFiles({ version, previous }: VersionPair) {
   if (!file) return <p className="px-4 pb-4 text-caption text-cf-text-muted">No file changes saved for this version.</p>;
   const missing = !files.seen.has(file.path) ? version : previous && !files.old.has(file.path) ? previous : undefined;
   return (
-    <div className="flex min-h-64 min-w-0 flex-1 flex-col gap-3 px-4 pb-4">
-      <Select value={file.path} onValueChange={select}>
+    <div className={cn("flex min-w-0 flex-col gap-3 px-4 pb-4", isReviewImage(file) ? "shrink-0" : "min-h-64 flex-1")}>
+      <Select value={file.path} onValueChange={(value) => { selectPath(value); feedback.highlight(undefined); }}>
         <SelectTrigger aria-label="Saved file" className="w-full min-w-0"><SelectValue /></SelectTrigger>
         <SelectContent align="start" className="max-w-[calc(100vw-2rem)]">
           {files.rows.map((f) => <SelectItem key={f.path} value={f.path}><span className="truncate">{f.path}</span></SelectItem>)}
         </SelectContent>
       </Select>
       {missing ? <p className="text-caption text-cf-text-muted">This path wasn’t captured in v{missing.version}.</p> :
-        <SavedFile key={key + file.path} file={file} version={version} previous={previous} />}
+        <SavedFile key={key + file.path} file={file} version={version} previous={previous} feedback={feedback} current={current} />}
     </div>
   );
 }
 
-function SavedFile({ file, version, previous }: VersionPair & { file: FileRow }) {
+function SavedFile({ file, version, previous, feedback, current }: VersionPair & { file: FileRow }) {
   const read = useTabRead(file.path, async (signal) => {
     const fetch = (v: EmberVersionView) => getEmberVersionFile(v.taskId, v.version, file.path, signal);
     const [now, then] = await Promise.all([fetch(version), previous && fetch(previous)]);
@@ -70,19 +73,14 @@ function SavedFile({ file, version, previous }: VersionPair & { file: FileRow })
   const sides = read.data;
   if (!sides) return <p role="status" className="text-caption">Loading saved file…</p>;
   if (isReviewImage(file)) return (
-    <div className="@container overflow-y-auto">
+    <div className="@container shrink-0">
       <div className="grid grid-cols-1 gap-3 @min-[440px]:grid-cols-2 [&>:only-child]:col-span-full">
-        {previous && sides.old.present && <Capture side={sides.old} path={file.path} label={"v" + String(previous.version)} />}
-        {sides.new.present ? <Capture side={sides.new} path={file.path} label={"v" + String(version.version)} /> :
+        {previous && sides.old.present && <FeedbackImage side={sides.old} path={file.path} version={previous} current={false} feedback={feedback} />}
+        {sides.new.present ? <FeedbackImage side={sides.new} path={file.path} version={version} current={current} feedback={feedback} /> :
           <p className="text-caption">Removed in v{version.version}</p>}
       </div>
     </div>
   );
   if (sides.old.binary || sides.new.binary || file.submodule) return <p className="text-caption">No preview available for this file.</p>;
-  return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
-      <p className="text-caption text-cf-text-muted">{previous ? "v" + String(previous.version) : "Saved base"} → v{version.version}</p>
-      <TextChanges sides={sides} file={previous ? { ...file, oldPath: "" } : file} />
-    </div>
-  );
+  return <FeedbackDiff sides={sides} file={file} version={version} previous={previous} current={current} feedback={feedback} />;
 }

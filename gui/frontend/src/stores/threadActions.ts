@@ -356,7 +356,7 @@ function alreadyRead(err: unknown): boolean {
  * (editThreadMessage: after a blank line when there is a draft), focused. Claude read it
  * first: nothing changes but a quiet notice (the bubble turns into the read steer by itself).
  */
-export async function cancelThreadMessage(threadId: string, itemId: string, m: SentMessage): Promise<boolean> {
+export async function cancelThreadMessage(threadId: string, itemId: string, m: SentMessage, restore?: () => void): Promise<boolean> {
   if (takingBack.has(itemId)) return false;
   const key = sentDraftKey(threadId, m);
   takingBack.add(itemId);
@@ -366,6 +366,10 @@ export async function cancelThreadMessage(threadId: string, itemId: string, m: S
     if (res === null) {
       if (failure.read) notify({ level: "info", title: "Claude already read your message", id: `read:${itemId}` });
       return false;
+    }
+    if (restore) {
+      restore();
+      return true;
     }
     return await restoreCancelled(key, m);
   } finally {
