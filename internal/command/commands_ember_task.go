@@ -15,7 +15,8 @@ import (
 // worker thread whose progress (status, report, age) is derived when it is read.
 
 // registerEmberTasks registers ember.task.add, ember.task.update, ember.task.done,
-// ember.task.start, ember.task.cancel, ember.task.list and ember.task.show.
+// ember.task.start, ember.task.cancel, ember.task.list, ember.task.show,
+// ember.task.versions and ember.task.revise.
 func registerEmberTasks(r *Registry, d EmberDeps) error {
 	idArg := ArgSpec{Name: "id", Type: String, Required: true, Positional: true, ID: EmberTaskID, Description: "Task id (t-…; a unique suffix of 4+ characters)"}
 	stateArg := ArgSpec{Name: "state", Type: Enum, Enum: ember.StateNames, Description: "todo, doing, blocked, done or cancelled"}
@@ -117,7 +118,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 			Page:      PageState,
 			NoPalette: true,
 			Title:     "Ember: Task Done",
-			Description: "Mark a task done, with its outcome (what came of it: a PR, a finding). With branch, " +
+			Description: "Save a review version and mark the task done with its outcome. Each completion saves another version. With branch, " +
 				"origin/<branch> must exist in its worker's worktree first; the task records it (the board shows it).",
 			Category:     emberCategory,
 			NoKeybinding: true,
@@ -134,6 +135,53 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 					u.Branch = &branch
 				}
 				return update(ctx, a.String("id"), "done:", u)
+			},
+		},
+		Command{
+			Name: "ember.task.versions", Title: "Ember: List Task Versions", Category: emberCategory,
+			Description: "List saved results and review receipts for a task, newest first.",
+			NoPalette:   true, NoIndex: true, NoKeybinding: true, ReadOnly: true,
+			Args: []ArgSpec{idArg},
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				if err := emberPrivateAccess(c, d.Ember, "versions"); err != nil {
+					return Result{}, err
+				}
+				versions, err := d.Ember.ListVersions(ctx, a.String("id"))
+				if err != nil {
+					return Result{}, emberErr("id", err)
+				}
+				var lines []string
+				for _, v := range versions {
+					line := fmt.Sprintf("v%d %s@%d %s", v.Version, v.TaskID, v.UpdatedAtMs, v.Title)
+					for _, part := range []string{v.Branch, v.Outcome, v.Warning} {
+						if part != "" {
+							line += " · " + part
+						}
+					}
+					lines = append(lines, line)
+				}
+				if len(lines) == 0 {
+					lines = append(lines, "No saved versions.")
+				}
+				return Result{Message: strings.Join(lines, "\n"), JSON: versions}, nil
+			},
+		},
+		Command{
+			Name: "ember.task.revise", Title: "Ember: Reopen Reviewed Task", Category: emberCategory,
+			Description: "Reopen the current done result with its worker, clearing the outcome. Refuses an outdated receipt. Send the worker the requested changes, then use ember task done again.",
+			NoPalette:   true, NoIndex: true, NoKeybinding: true, Page: PageState,
+			Args: []ArgSpec{{Name: "receipt", Type: String, Required: true, Positional: true, Description: "Exact taskId@updatedAtMs from the review"}},
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				if err := emberPrivateAccess(c, d.Ember, "versions"); err != nil {
+					return Result{}, err
+				}
+				receipt := a.String("receipt")
+				id, stamp, ok := strings.Cut(receipt, "@")
+				if _, err := strconv.ParseInt(stamp, 10, 64); !ok || id == "" || err != nil {
+					return Result{}, InvalidArg("receipt", "use taskId@updatedAtMs from the review")
+				}
+				doing, empty := ember.StateDoing, ""
+				return update(ctx, id, "reopened", ember.TaskUpdate{State: &doing, Outcome: &empty, Receipt: receipt})
 			},
 		},
 		emberTaskStart(r, d),

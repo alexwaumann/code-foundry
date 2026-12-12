@@ -453,6 +453,15 @@
       "page": "runs",
       "noKeybinding": true
     },
+    "ember.task.revise": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "receipt": {
+          "required": true
+        }
+      }
+    },
     "ember.task.show": {
       "page": "runs",
       "noKeybinding": true,
@@ -494,6 +503,16 @@
         },
         "thread": {
           "id": "thread"
+        }
+      }
+    },
+    "ember.task.versions": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true,
+          "id": "emberTask"
         }
       }
     },

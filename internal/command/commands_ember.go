@@ -25,6 +25,7 @@ type EmberBackend interface {
 	RequestHistory(ctx context.Context) (ember.RequestHistory, error)
 	RecordRequest(ctx context.Context, c ember.RequestChange) (ember.Request, error)
 	TaskIDs() []string
+	ListVersions(context.Context, string) ([]ember.Version, error)
 	CheckTask(n ember.NewTask) error
 	AddTask(ctx context.Context, n ember.NewTask) (ember.Task, error)
 	UpdateTask(ctx context.Context, id string, u ember.TaskUpdate) (ember.Task, error)
@@ -321,6 +322,9 @@ func (noEmber) Snapshot() *ember.Snapshot     { return &ember.Snapshot{} }
 func (noEmber) Dir() string                   { return "" }
 func (noEmber) TaskIDs() []string             { return nil }
 func (noEmber) CheckTask(ember.NewTask) error { return errNoEmber }
+func (noEmber) ListVersions(context.Context, string) ([]ember.Version, error) {
+	return nil, errNoEmber
+}
 func (noEmber) AddTask(context.Context, ember.NewTask) (ember.Task, error) {
 	return ember.Task{}, errNoEmber
 }

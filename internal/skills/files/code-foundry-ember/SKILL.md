@@ -166,7 +166,7 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
 - **Steering.** A change for a working worker goes to it: `code-foundry thread send
   --id <worker> --reply wanted --text - <<'EOF'` (never `--wait`). A change to a finished piece goes to the worker that
   built it (a lead's: `thread list --descendants-of <lead>` names it); reopen its task
-  (`ember task update <task id> --state doing`), never a new task or worktree. When the
+  (`ember task revise <receipt>` for reviews, else `ember task update <task id> --state doing`). When the
   goal changed, rename the worker (`thread rename --id <worker> --name "..."`) and the
   task (`ember task update <task id> --title "..."`, the parent's too).
 - **A worker's permission or question.** Its wake says what it asks, with the command. Answer it

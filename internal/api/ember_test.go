@@ -19,6 +19,7 @@ import (
 
 // emberFake is an EmberStore whose snapshot a test replaces (and publishes).
 type emberFake struct {
+	EmberVersions
 	snap atomic.Pointer[ember.Snapshot]
 	bus  *bus.Bus
 }

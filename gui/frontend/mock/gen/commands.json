@@ -749,6 +749,25 @@
       "noIndex": true
     },
     {
+      "name": "ember.task.versions",
+      "title": "Ember: List Task Versions",
+      "description": "List saved results and review receipts for a task, newest first.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Task id (t-…; a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "ember.task.list",
       "title": "Ember: List Tasks",
       "description": "List Ember's open tasks (todo, doing, blocked), one line each with its worker's progress; --all adds done and cancelled ones.",
@@ -821,6 +840,23 @@
           "name": "source",
           "type": "ARG_TYPE_STRING",
           "description": "Where this came from, e.g. a short quote (up to 1000 bytes)"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "ember.task.revise",
+      "title": "Ember: Reopen Reviewed Task",
+      "description": "Reopen the current done result with its worker, clearing the outcome. Refuses an outdated receipt. Send the worker the requested changes, then use ember task done again.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "receipt",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Exact taskId@updatedAtMs from the review",
+          "positional": true
         }
       ],
       "noPalette": true,
@@ -957,7 +993,7 @@
     {
       "name": "ember.task.done",
       "title": "Ember: Task Done",
-      "description": "Mark a task done, with its outcome (what came of it: a PR, a finding). With branch, origin/<branch> must exist in its worker's worktree first; the task records it (the board shows it).",
+      "description": "Save a review version and mark the task done with its outcome. Each completion saves another version. With branch, origin/<branch> must exist in its worker's worktree first; the task records it (the board shows it).",
       "category": "Ember",
       "args": [
         {
