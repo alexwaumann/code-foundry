@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refresh Product Tour"
+  short_description: "Refresh the Code Foundry walkthroughs from main"
+  default_prompt: "Use $refresh-product-tour to refresh the product tour against the latest main."

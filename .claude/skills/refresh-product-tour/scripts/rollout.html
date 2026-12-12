@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSV rollout</title>
+<link rel="stylesheet" href="/cf/theme.css">
+<script src="/cf/bridge.js"></script>
+<style>
+  body { margin:18px; font:14px/1.5 system-ui; color:var(--cf-text); background:var(--cf-bg) }
+  h1 { font-size:20px; letter-spacing:-.04em; margin:0 }
+  small, summary { font-size:13px; color:var(--cf-text-muted) }
+  section, header { display:flex; gap:12px; align-items:center; justify-content:space-between }
+  section { margin:16px 0 }
+  details header { margin-top:12px; padding-top:10px; border-top:1px solid var(--cf-border) }
+  article { flex:1; padding:14px; border:1px solid var(--cf-border); border-radius:12px; margin-bottom:10px }
+  section article { margin:0 }
+  strong { display:block; font-size:25px; font-weight:500; margin:6px 0 }
+  meter { width:100%; height:8px; display:block }
+  button { font:inherit; color:inherit; border:0; padding:3px 12px; background:transparent; border-radius:6px; margin-bottom:12px }
+  [aria-pressed=true] { background:var(--cf-border) }
+  span { color:#49db80; font-size:12px }
+  .waiting { color:#f5bd4b }
+  p { font-weight:600; margin:8px 0 10px }
+</style>
+<header><h1>CSV rollout</h1><span>● Live</span></header>
+<small>Activity workspace · Two repositories</small>
+<section></section>
+<button aria-pressed="true">All PRs</button><button>Needs review</button>
+<main></main>
+<script type="module">
+  await cf.ready;
+  let prs, filtering = false;
+  const buttons = document.querySelectorAll("button");
+  const metric = (label, n, total) => '<article><small>' + label + '</small><strong>' + n + ' / ' + total + '</strong><meter max="' + total + '" value="' + n + '"></meter></article>';
+  const approved = pr => pr.review === "approved";
+  function draw() {
+    const open = document.querySelector("details[open]")?.id;
+    document.querySelector("section").innerHTML = metric("Checks passed", prs.reduce((n, p) => n + p.checks.passed, 0), 12) + metric("PRs approved", prs.filter(approved).length, 2);
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(!!i === filtering)));
+    document.querySelector("main").replaceChildren(...prs.filter(p => !filtering || !approved(p)).map(pr => {
+      const card = document.createElement("article");
+      card.innerHTML = "<header><b></b><span></span></header><p></p><details><summary></summary><header><small></small><span></span></header></details>";
+      card.querySelector("b").textContent = pr.repoSlug.split("/")[1] + " #" + pr.number;
+      card.querySelector("p").textContent = pr.title;
+      const state = card.querySelector("span");
+      state.textContent = approved(pr) ? "Approved" : "Review needed";
+      state.classList.toggle("waiting", !approved(pr));
+      const details = card.querySelector("details");
+      details.id = "pr-" + pr.number;
+      details.open = details.id === open;
+      card.querySelector("summary").textContent = pr.checks.passed + " of 6 checks passed";
+      details.querySelector("small").textContent = pr.headRef + " → " + pr.baseRef;
+      details.querySelector("span").textContent = "+" + pr.additions + "  −" + pr.deletions;
+      return card;
+    }));
+  }
+  buttons.forEach((b, i) => b.onclick = () => { filtering = !!i; draw(); });
+  cf.on("gh", dash => {
+    prs = dash.authored.filter(p => [86, 142].includes(p.number)).sort((a,b) => a.number - b.number);
+    draw();
+  });
+</script>
