@@ -39,8 +39,8 @@ export function useEmberEntrance(threadId: string, inChat: boolean) {
 
     const trail = [0, 8, 19, arc, arc * .6, -x * .32].map((dx, i) => {
       const spark = document.createElement("i");
-      spark.style.left = `${String(x + dx + 9)}px`;
-      spark.style.top = `${String(y * (1 - i * .117) + 16)}px`;
+      spark.style.left = `${String(x + dx + slot.offsetWidth / 2 - 2)}px`;
+      spark.style.top = `${String(y * (1 - i * .117) + slot.offsetHeight * .64)}px`;
       slot.append(spark);
       spark.animate([
         { opacity: 0, transform: "scale(.1)" },

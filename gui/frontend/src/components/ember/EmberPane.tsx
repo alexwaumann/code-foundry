@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Eye, Loader2 } from "lucide-react";
+import { Eye, Loader2, SquareKanban } from "lucide-react";
 import { CiteLayer } from "@/components/thread/cite/CiteLayer";
 import { FindBar } from "@/components/thread/find/FindBar";
 import { FindLayer } from "@/components/thread/find/FindLayer";
@@ -10,6 +10,7 @@ import { ComposerRow } from "@/components/thread/ComposerRow";
 import { ThreadComposer } from "@/components/thread/ThreadComposer";
 import { useTimelineBridge } from "@/components/thread/timelineBridge";
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tooltip";
 import { PaneHeader } from "@/components/window/PaneHeader";
 import { readFeedback } from "@/lib/emberFeedback";
 import type { SentMessage } from "@/lib/failedPrompt";
@@ -31,6 +32,8 @@ import { useUiStore } from "@/stores/ui";
 import { PaneOverlay } from "@/components/thread/InlineHtml";
 import { FocusBar, FocusCrumb } from "./EmberFocus";
 import { EmberFocusContext, useEmberFocus } from "./useEmberFocus";
+import { EmberShelf } from "./EmberShelf";
+import { useEmberShelf } from "./useEmberShelf";
 import { EmberPreview } from "./EmberPreview";
 import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
@@ -85,45 +88,48 @@ function HeaderActions({ threadId, children }: { threadId: string; children: Rea
   const board = useEmberBoardShown(panelKey);
   const showWork = useUiStore((s) => s.emberShowWork);
   return (
-    <span className="-mr-1.5 flex items-center gap-1 [--wails-draggable:no-drag]" data-testid="pane-actions">
-      {children}
-      {enabled && (
+    <span className="contents [--wails-draggable:no-drag]" data-testid="pane-actions">
+      <span className="flex items-center gap-0.5">{children}</span>
+      <span className="flex items-center gap-0.5">
+        {enabled && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className={cn(TOGGLE, board && TOGGLE_ON)}
+            aria-pressed={board}
+            aria-label="Board"
+            data-testid="ember-board-toggle"
+            onMouseDown={(e) => {
+              e.preventDefault();
+            }}
+            onClick={() => {
+              toggleEmberBoard();
+            }}
+          >
+            <SquareKanban aria-hidden /><span className="cf-ember-action-label">Board</span>
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"
           size="xs"
-          className={cn(TOGGLE, board && TOGGLE_ON)}
-          aria-pressed={board}
-          data-testid="ember-board-toggle"
+          className={cn(TOGGLE, showWork && TOGGLE_ON)}
+          aria-pressed={showWork}
+          data-testid="ember-show-work"
+          aria-label="Show work"
           onMouseDown={(e) => {
             e.preventDefault();
           }}
           onClick={() => {
-            toggleEmberBoard();
+            clearFoldChoices(threadId);
+            useUiStore.getState().setEmberShowWork(!showWork);
           }}
         >
-          Board
+          <Eye aria-hidden />
+          <span className="cf-ember-action-label">Show work</span>
         </Button>
-      )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        className={cn(TOGGLE, showWork && TOGGLE_ON)}
-        aria-pressed={showWork}
-        data-testid="ember-show-work"
-        aria-label="Show work"
-        onMouseDown={(e) => {
-          e.preventDefault();
-        }}
-        onClick={() => {
-          clearFoldChoices(threadId);
-          useUiStore.getState().setEmberShowWork(!showWork);
-        }}
-      >
-        <Eye aria-hidden />
-        <span className="cf-ember-action-label">Show work</span>
-      </Button>
+      </span>
     </span>
   );
 }
@@ -195,6 +201,10 @@ export function EmberBody({ threadId }: { threadId: string }) {
   // Its linked Board can have keyboard focus while Ember is still selected.
   const active = useEmberSelected(threadId);
   const welcome = enabled && loaded && empty && !working && open.length === 0;
+  const [paneRef, height] = useElementHeight();
+  const compact = height > 0 && height < 520;
+  const shelf = useEmberShelf(threadId, compact, focus.target?.id);
+  const summary = useHeaderSummary();
   const { perch, landing } = useEmberEntrance(threadId, enabled && loaded && !welcome && active);
   function escape() {
     if (!focus.taskId || focus.busy || findOpen || document.querySelector('[role=menu][data-state=open], [data-slot=popover-content][data-state=open], [data-slot=select-content][data-state=open]')) return false;
@@ -208,6 +218,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
     <ThreadContext.Provider value={ctx}>
       <EmberFocusContext.Provider value={focus}>
         <section className="cf-thread @container/ember flex min-h-0 min-w-0 flex-1 flex-col outline-none" tabIndex={-1}
+          ref={paneRef} data-short={compact || undefined}
           aria-label="Ember" data-thread-id={threadId} data-testid="ember-pane" data-region="content"
           onKeyDown={(e) => {
             if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing ||
@@ -216,30 +227,30 @@ export function EmberBody({ threadId }: { threadId: string }) {
             e.preventDefault();
             e.stopPropagation();
           }}>
-          <div className={cn("grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_1fr]",
-            focus.taskId && "grid-rows-[auto_minmax(0,32%)_1fr] @max-[760px]/ember:has-[[data-ember-feedback]]:grid-rows-[auto_minmax(0,60%)_1fr] @min-[760px]/ember:grid-cols-[1fr_min(45%,44rem)] @min-[760px]/ember:grid-rows-[auto_1fr]")}>
-            <div className="min-w-0">
-              <PaneHeader className={cn("cf-ember-header gap-2 px-3", focus.taskId && "cf-ember-preview-open", focus.target && "bg-linear-to-r from-cf-warning/10 to-transparent")} data-testid="thread-header">
-                <span className="flex min-w-0 shrink-0 items-center gap-1.5 px-0.5" data-testid="ember-title">
-                  {!enabled ? (
-                    <Flame state="idle" size="header" still asleep />
-                  ) : loaded && !welcome && (
-                    <span className="cf-ember-landing" ref={landing} aria-hidden>
-                      <LiveFlame state={flame} size="header" active={active} />
-                    </span>
-                  )}
-                  <span className="text-label text-cf-text">Ember</span>
-                </span>
-                {focus.taskId ? <FocusCrumb /> : <HeaderStatus enabled={enabled} />}
-                <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-cf-text-muted tabular-nums">
-                  <HeaderActions threadId={threadId}>
-                    <EmberRequests key={`requests:${threadId}`} threadId={threadId} className={TOGGLE} />
-                    <EmberMemory key={threadId} threadId={threadId} className={TOGGLE} initial={remember} clear={() => { setRemember(null); }} />
-                  </HeaderActions>
-                </span>
-              </PaneHeader>
-              {enabled && active && <EmberRecap threadId={threadId} bridge={bridge} />}
-            </div>
+          <PaneHeader className="cf-ember-header relative justify-between px-3" data-testid="thread-header"
+            data-welcome={welcome || undefined} data-state={flame} style={{ height: "var(--ember-head, 82px)" }}>
+            <Tip label={enabled ? summary : "Ember is off"}>
+              <span className="absolute left-1/2 -translate-x-1/2" data-testid="ember-title">
+                {!enabled ? (
+                  <Flame state="idle" size="pane" still asleep />
+                ) : loaded && !welcome && (
+                  <span className="cf-ember-landing" ref={landing} aria-hidden>
+                    <LiveFlame state={flame} size="pane" active={active} />
+                  </span>
+                )}
+                <span className={welcome || !loaded ? "text-label text-cf-text" : "sr-only"}>Ember</span>
+              </span>
+            </Tip>
+            <span className="sr-only">{focus.taskId ? <FocusCrumb /> : <HeaderStatus enabled={enabled} />}</span>
+            <HeaderActions threadId={threadId}>
+              <EmberRequests key={`requests:${threadId}`} threadId={threadId} className={TOGGLE} />
+              <EmberMemory key={threadId} threadId={threadId} className={TOGGLE} initial={remember} clear={() => { setRemember(null); }} />
+            </HeaderActions>
+          </PaneHeader>
+          {enabled && !welcome && <EmberShelf threadId={threadId} shelf={shelf} />}
+          {enabled && active && <EmberRecap threadId={threadId} bridge={bridge} />}
+          <div className={cn("grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)]",
+            focus.taskId && "grid-rows-[minmax(0,32%)_minmax(0,1fr)] @max-[760px]/ember:has-[[data-ember-feedback]]:grid-rows-[minmax(0,60%)_minmax(0,1fr)] @min-[760px]/ember:grid-cols-[1fr_min(45%,44rem)] @min-[760px]/ember:grid-rows-[minmax(0,1fr)]")}>
             {focus.taskId && <EmberPreview key={focus.taskId} taskId={focus.taskId} />}
             {/* Clipped, as ThreadBody's: in a pane narrower than a thread's minimum the composer's footer stacks and the dock would cover the header. */}
             <div
@@ -274,7 +285,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
                 <div className="dock" ref={dockRef}>
                   {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
                   <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
-                  {enabled && !welcome && open.length === 0 && <EmberDecision />}
+                  {enabled && !welcome && open.length === 0 && <EmberDecision shown={shelf.shown} />}
                   {welcome && <EmberWelcome perch={perch} active={active} />}
                   {enabled && !focus.target && <RequestReference threadId={threadId} />}
                   {enabled ? (

@@ -29,7 +29,7 @@ export function EmberPreview({ taskId }: { taskId: string }) {
     ? board.tasks.filter((t) => t.id === taskId || (t.parentId === taskId && (t.state === "done" || t.id === piece))) : []));
   const task = family.find((t) => t.id === piece);
   return (
-    <aside aria-label="Preview" className="flex min-h-0 min-w-0 flex-col overflow-hidden border-y motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-3 motion-safe:duration-200 border-cf-divider bg-cf-surface-raised/50 @min-[760px]/ember:col-start-2 @min-[760px]/ember:row-span-2 @min-[760px]/ember:row-start-1 @min-[760px]/ember:border-y-0 @min-[760px]/ember:border-l">
+    <aside aria-label="Preview" className="flex min-h-0 min-w-0 flex-col overflow-hidden border-y motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-3 motion-safe:duration-200 border-cf-divider bg-cf-surface-raised/50 @min-[760px]/ember:col-start-2 @min-[760px]/ember:row-start-1 @min-[760px]/ember:border-y-0 @min-[760px]/ember:border-l">
       <PaneHeader className="gap-2 px-3">
         <PanelRight aria-hidden className="size-4 text-cf-text-muted" />
         <h2 className="text-label text-cf-text">Preview</h2>

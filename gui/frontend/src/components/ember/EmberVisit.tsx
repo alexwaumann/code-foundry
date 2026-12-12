@@ -149,9 +149,9 @@ export function EmberRecap(props: VisitProps) {
 }
 
 /** A real question or permission belongs to its worker. Only its request UI can answer it. */
-export function EmberDecision() {
+export function EmberDecision({ shown }: { shown?: ReadonlySet<string> }) {
   const tasks = useEmberTasks();
-  const decision = nextDecision(tasks);
+  const decision = nextDecision(shown?.size ? tasks.filter((task) => !shown.has(task.id)) : tasks);
   const [request] = useOpenRequests(decision?.worker ?? "");
   if (!decision) return null;
   const { worker, task, title, question, count } = decision;
