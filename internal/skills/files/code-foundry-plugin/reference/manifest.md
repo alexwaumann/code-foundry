@@ -9,6 +9,12 @@ its Go type; `pluginsdk.LoadManifest(data)` parses and validates it as the host 
 (the example's `TestManifest` runs it). Unknown fields are warnings, never errors: they
 show in `code-foundry plugin list`'s NOTE column.
 
+To customize a plugin that ships with the app, use `code-foundry plugin copy NAME`.
+It writes the full package to `~/code-foundry-plugin-my-NAME` and links it disabled.
+Choose a fresh id with `--as` and an existing parent folder with `--dir`.
+Edit the copy, then let the user review its permissions with `plugin enable my-NAME`.
+The copy has independent settings and data. App upgrades leave your files alone.
+
 ```json
 {
   "name": "gh-actions",

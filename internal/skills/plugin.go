@@ -277,8 +277,8 @@ var pluginHelpers = []string{"thread.flags", "thread.flag.clear", "pr.checks"}
 // an installed plugin's plugin.<name>.<command>, whose name can never be a verb's).
 func isPluginVerb(name string) bool {
 	rest, ok := strings.CutPrefix(name, "plugin.")
-	first, _, _ := strings.Cut(rest, ".")
-	return ok && slices.Contains(pluginsdk.ReservedNames, first)
+	first, _, nested := strings.Cut(rest, ".")
+	return ok && (!nested || slices.Contains(pluginsdk.ReservedNames, first))
 }
 
 // pluginCLIReference renders the plugin verbs' and helpers' help texts.

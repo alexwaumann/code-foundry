@@ -53,6 +53,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/internal/version"
+	packages "github.com/alexwaumann/code-foundry/plugins"
 )
 
 // shutdownTimeout bounds graceful shutdown; open streams are cut after it.
@@ -250,7 +251,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// so a last host/invoke still has a registry and stores behind it.
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
 	plugins, err := plugin.New(plugin.Options{
-		Dir: p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
+		Bundled: packages.Bundled,
+		Dir:     p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version, APIEnv: threadEnv(port, token),
 		Resources: ghAPI, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},

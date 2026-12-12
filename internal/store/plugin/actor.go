@@ -96,6 +96,7 @@ func (a *actor) permissions() pluginsdk.Permissions {
 
 // spawnInfo is what one attempt needs, read from the entry at the attempt.
 type spawnInfo struct {
+	bundle   *bundle
 	dir      string
 	dev      bool
 	manifest pluginsdk.Manifest
@@ -110,7 +111,7 @@ func (m *Manager) spawnInfo(a *actor) (spawnInfo, bool) {
 	if e == nil || e.actor != a || e.loadErr != "" {
 		return spawnInfo{}, false
 	}
-	info := spawnInfo{dir: e.dir, dev: e.dev, manifest: e.manifest, logs: e.logs}
+	info := spawnInfo{bundle: e.bundle, dir: e.dir, dev: e.dev, manifest: e.manifest, logs: e.logs}
 	if e.row.Granted != nil {
 		info.granted = *e.row.Granted
 	}

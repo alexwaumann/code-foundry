@@ -39,6 +39,8 @@ func originOf(kind InstallKind, source string) string {
 func originWords(origin string) string {
 	kind, src, _ := strings.Cut(origin, ":")
 	switch InstallKind(kind) {
+	case KindBundled:
+		return "the app bundle"
 	case KindRegistry:
 		return "the registry " + src
 	case KindGitHub:
@@ -55,7 +57,7 @@ func originWords(origin string) string {
 // its install record's, else its dev link's folder, else the package dir. "" when there
 // is no package. m.mu not held.
 func (m *Manager) currentOrigin(name string) string {
-	if rec, ok := m.inst.record(name); ok {
+	if rec, ok := m.inst.record(name); ok && rec.Kind != removedBundle {
 		return originOf(rec.Kind, rec.Source)
 	}
 	e, ok := m.entry(name)
@@ -64,6 +66,9 @@ func (m *Manager) currentOrigin(name string) string {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if e.bundle != nil {
+		return originOf(KindBundled, bundleSource)
+	}
 	if e.dev {
 		return originOf(KindPath, e.dir)
 	}
@@ -138,6 +143,9 @@ func (t *takeover) done() string {
 // without force an ErrFailedPrecondition saying what and how; with force the takeover
 // to carry out (claimLocked).
 func (m *Manager) checkOrigin(ctx context.Context, name, origin string, force bool) (*takeover, error) {
+	if m.bundledSource(m.Snapshot(), name) != nil {
+		return nil, fmt.Errorf("%w: %s is bundled with Code Foundry. Choose another name for this plugin", ErrFailedPrecondition, name)
+	}
 	rows, err := loadRows(ctx, m.opts.DB)
 	if err != nil {
 		return nil, err

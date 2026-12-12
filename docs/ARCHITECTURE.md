@@ -1393,6 +1393,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   view, with optional local React and design system modules. The app opens
   linked tabs in response to user gestures (`docs/notes/frontend-plugins.md`,
   `docs/notes/plugin-view-sdk.md`).
+* **[Bundled packages](notes/plugin-bundles.md).** The app provides an immutable
+  frontend-only catalog. Installation, permission review, running pages and
+  removal use the plugin store. `plugin copy` links an editable source tree
+  under a new identity with no inherited grants.
 * **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
   read or watch typed GitHub snapshots with exact command grants. The daemon
   shares matching queries across authorized pages and stops work when the

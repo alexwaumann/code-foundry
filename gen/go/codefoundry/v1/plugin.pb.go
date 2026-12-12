@@ -4964,7 +4964,7 @@ func (x *PluginEnvironmentResponse) GetEnvironments() []*PluginEnvironment {
 // PluginInstall says where an installed package came from.
 type PluginInstall struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// registry, github (a release) or path (a linked folder).
+	// registry, github (a release), path (a linked folder) or bundled (in the app).
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The registry's URL, owner/repo, or the folder.
 	Source  string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
@@ -5297,7 +5297,7 @@ type PluginIndexEntry struct {
 	// The permissions in words, as the consent dialog lists them.
 	PermissionLines []string               `protobuf:"bytes,8,rep,name=permission_lines,json=permissionLines,proto3" json:"permission_lines,omitempty"`
 	Artifacts       []*PluginIndexArtifact `protobuf:"bytes,9,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
-	// The URL of the registry listing it.
+	// The registry URL, or the app name for bundled packages.
 	Registry string `protobuf:"bytes,10,opt,name=registry,proto3" json:"registry,omitempty"`
 	// There is a build for this machine's platform.
 	Available bool `protobuf:"varint,11,opt,name=available,proto3" json:"available,omitempty"`
@@ -5313,7 +5313,9 @@ type PluginIndexEntry struct {
 	MinHostVersion string `protobuf:"bytes,16,opt,name=min_host_version,json=minHostVersion,proto3" json:"min_host_version,omitempty"`
 	// Set when this Code Foundry is older than min_host_version: neither Install nor
 	// Update is offered, whatever relation says (update_available is false).
-	NeedsHost     *PluginHostNeed `protobuf:"bytes,17,opt,name=needs_host,json=needsHost,proto3" json:"needs_host,omitempty"`
+	NeedsHost *PluginHostNeed `protobuf:"bytes,17,opt,name=needs_host,json=needsHost,proto3" json:"needs_host,omitempty"`
+	// Shipped in this app, with no platform-specific download.
+	Bundled       bool `protobuf:"varint,18,opt,name=bundled,proto3" json:"bundled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5465,6 +5467,13 @@ func (x *PluginIndexEntry) GetNeedsHost() *PluginHostNeed {
 		return x.NeedsHost
 	}
 	return nil
+}
+
+func (x *PluginIndexEntry) GetBundled() bool {
+	if x != nil {
+		return x.Bundled
+	}
+	return false
 }
 
 type BrowsePluginsRequest struct {
@@ -5663,7 +5672,7 @@ func (x *InstallPluginRequest) GetRefresh() bool {
 type InstallPluginResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Plugin *Plugin                `protobuf:"bytes,1,opt,name=plugin,proto3" json:"plugin,omitempty"`
-	// registry, github or path; source as PluginInstall.source.
+	// registry, github, path or bundled; source as PluginInstall.source.
 	Kind    string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	Source  string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
 	Version string `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`
@@ -6739,7 +6748,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x13PluginIndexArtifact\x12\x1a\n" +
 	"\bplatform\x18\x01 \x01(\tR\bplatform\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x16\n" +
-	"\x06sha256\x18\x03 \x01(\tR\x06sha256\"\xd4\x05\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\"\xee\x05\n" +
 	"\x10PluginIndexEntry\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12 \n" +
@@ -6759,7 +6768,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x0einstalled_from\x18\x0f \x01(\tR\rinstalledFrom\x12(\n" +
 	"\x10min_host_version\x18\x10 \x01(\tR\x0eminHostVersion\x12=\n" +
 	"\n" +
-	"needs_host\x18\x11 \x01(\v2\x1e.codefoundry.v1.PluginHostNeedR\tneedsHost\"0\n" +
+	"needs_host\x18\x11 \x01(\v2\x1e.codefoundry.v1.PluginHostNeedR\tneedsHost\x12\x18\n" +
+	"\abundled\x18\x12 \x01(\bR\abundled\"0\n" +
 	"\x14BrowsePluginsRequest\x12\x18\n" +
 	"\arefresh\x18\x01 \x01(\bR\arefresh\"\xaf\x01\n" +
 	"\x15BrowsePluginsResponse\x12:\n" +

@@ -25,9 +25,15 @@ type frontendPackage struct {
 }
 
 func (a *actor) runFrontend(info spawnInfo) error {
-	files, err := pack.ReadFrontend(info.dir, info.manifest)
-	if err != nil {
-		return fmt.Errorf("%w: %w", errPermanent, err)
+	var files map[string]pack.Asset
+	if info.bundle != nil {
+		files = info.bundle.files
+	} else {
+		var err error
+		files, err = pack.ReadFrontend(info.dir, info.manifest)
+		if err != nil {
+			return fmt.Errorf("%w: %w", errPermanent, err)
+		}
 	}
 	a.mu.Lock()
 	a.perms, a.logs = info.manifest.Permissions, info.logs

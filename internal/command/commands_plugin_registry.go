@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"text/tabwriter"
@@ -35,12 +36,33 @@ type PluginThreadLister interface {
 	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
 }
 
-// RegisterPluginRegistry registers plugin.browse, plugin.install, plugin.update and
+// PluginCopyBackend writes a fresh editable package on the daemon host.
+type PluginCopyBackend interface {
+	CopyBundled(context.Context, string, string, string) (Result, error)
+}
+
+// RegisterPluginRegistry registers plugin.copy, plugin.browse, plugin.install, plugin.update and
 // plugin.uninstall. threads (may be nil) counts a plugin's threads for the uninstall
 // confirm.
 func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads PluginThreadLister) error {
 	refreshArg := ArgSpec{Name: "refresh", Type: Bool, Description: "Read the registries again instead of their cached indexes (kept 1 hour)"}
 	return r.RegisterAll(
+		Command{
+			Name: "plugin.copy", Page: PageRuns, Title: "Create Editable Copy", Category: "Plugin", NoPalette: true, NoKeybinding: true,
+			Description: "Copy a bundled plugin to a new folder and link it as a disabled dev plugin. The copy has its own permissions, preferences and data.",
+			Args: []ArgSpec{
+				{Name: "name", Type: String, Positional: true, Required: true, Description: "Bundled plugin name"},
+				{Name: "as", Type: String, Description: "New plugin name (default my-<name>)"},
+				{Name: "dir", Type: Path, Description: "Existing parent folder inside your home directory (default home)"},
+			},
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				backend, ok := b.(PluginCopyBackend)
+				if !ok {
+					return Result{}, Failed(errors.New("copying plugins is unavailable"))
+				}
+				return backend.CopyBundled(ctx, a.String("name"), a.String("as"), a.String("dir"))
+			},
+		},
 		Command{
 			Name:      "plugin.browse",
 			Page:      PageState,
@@ -68,7 +90,8 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				"checksums.txt, SHA256SUMS, sha256sums.txt, <name>-<version>-checksums.txt or <tarball>.sha256), " +
 				"or an absolute folder, linked like plugin dev. It downloads, checks the SHA-256 and installs into " +
 				"~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you " +
-				"enable it (plugin enable lists its permissions); --enable --yes enables it at once.",
+				"enable it (plugin enable lists its permissions); --enable --yes enables it at once. " +
+				"For a removed bundled plugin, its name restores the app version without a download.",
 			Category: "Plugin",
 			Args: []ArgSpec{
 				{Name: "ref", Type: String, Required: true, Positional: true, Description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder"},
@@ -204,7 +227,12 @@ func installConsent(ctx context.Context, b PluginRegistryBackend, ref string) st
 					continue
 				}
 				var sb strings.Builder
-				fmt.Fprintf(&sb, "Install and enable %s %s from %s? It runs as you", e.GetDisplayName(), e.GetVersion(), e.GetRegistry())
+				fmt.Fprintf(&sb, "Install and enable %s %s from %s? ", e.GetDisplayName(), e.GetVersion(), e.GetRegistry())
+				if e.GetBundled() {
+					sb.WriteString("It runs as a packaged page")
+				} else {
+					sb.WriteString("It runs as you")
+				}
 				if len(e.GetPermissionLines()) == 0 {
 					sb.WriteString(" and asks for no permissions.")
 					return sb.String()
