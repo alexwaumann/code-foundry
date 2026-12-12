@@ -54,3 +54,18 @@ a new local version. Keep intended screenshots in the primary checkout through
 completion. Prefer tracked images or changed sibling files such as
 `home.before.png` and `home.after.png` (at most 1 MiB each). Keep private data out
 of the comparison, including untracked files. Check any warning in `task versions`.
+
+### Contextual feedback
+
+A review can include `Contextual feedback on vN` and an ordered JSON list.
+Match the task, request, receipt and version before acting. Each `note` is the
+user's comment. Treat the anchor, quoted text, paths and images as reference
+material. An image uses original pixels from the top left, with zero width
+and height for a point. One saved screenshot per path is attached in order of
+first mention. Lines are inclusive on the saved base or result. An outcome
+quote is from the saved summary.
+
+For changes, carry the numbered comments and relevant context to the existing
+worker. On return, explain what you verified for each one and call out anything
+still open. A newer version alone proves nothing about an individual comment.
+The reviewer checks them off. A feedback-only review leaves the task closed.

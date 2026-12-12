@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompareSideView, CompareView } from "@/api/compare";
 import { getEmberVersion, getEmberVersionFile, listEmberVersions, type EmberVersionView } from "@/api/emberVersions";
 import { ThreadContext } from "@/components/thread/context";
+import { useFeedbackStore } from "@/stores/emberFeedback";
 import { useEmberStore } from "@/stores/ember";
 import { EMBER_THREAD, EmberWorld, setEmberEnabled } from "@/test/emberBoard";
 import { EmberPreview } from "./EmberPreview";
@@ -64,6 +65,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  useFeedbackStore.setState(useFeedbackStore.getInitialState(), true);
   vi.resetAllMocks();
   useEmberStore.setState({ board: null });
 });
@@ -153,5 +155,81 @@ describe("Ember preview", () => {
     await screen.findByAltText("v3: preview.png");
     expect(screen.getByRole("button", { name: "Compare with v2" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+  });
+  it("isolates pending feedback by request, task and receipt through navigation and a failed send", async () => {
+    render(<Preview />);
+    click("Open preview");
+    await screen.findByAltText("v2: preview.png");
+    const selectOutcome = () => {
+      click("Comment on outcome");
+      const box = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Select outcome text" });
+      box.setSelectionRange(0, 7);
+      fireEvent.select(box);
+      click("Comment on selection");
+    };
+    const comment = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });
+    selectOutcome();
+    fireEvent.change(comment(), { target: { value: "Unfinished" } });
+    click("Close preview");
+    click("Open preview");
+    await screen.findByAltText("v2: preview.png");
+    expect(comment().value).toBe("Unfinished");
+    click("Add comment");
+    selectOutcome();
+    fireEvent.change(comment(), { target: { value: "Drop this one" } });
+    click("Add comment");
+    click("Remove comment 2");
+    click("Edit comment 1");
+    fireEvent.change(comment(), { target: { value: "More detail" } });
+    click("Save comment");
+    click("v1 · Original");
+    await screen.findByAltText("v1: preview.png");
+    expect(screen.queryByRole("button", { name: /Comment on|Request changes|Approve/ })).toBeNull();
+    click("View v2");
+    await screen.findByAltText("v2: preview.png");
+    command.mockResolvedValueOnce(null);
+    click("Send as feedback only");
+    await screen.findByText(/Feedback wasn’t sent/);
+    expect(command).toHaveBeenCalledWith("thread.send", expect.objectContaining({
+      id: EMBER_THREAD, text: expect.stringContaining("Feedback sent [t-1a2b3c4d@20]") as unknown,
+      "composer-text": "Feedback sent · Add release notes for 0.20 · v2\n1. Outcome\nMore detail",
+    }), expect.anything());
+    expect(screen.getByText("More detail")).toBeTruthy();
+    act(() => { publish("moved"); });
+    expect(screen.queryByRole("button", { name: "Request changes" })).toBeNull();
+    expect(screen.getByText(/Unsent feedback on v2/)).toBeTruthy();
+    act(() => { publish(); });
+    expect(screen.getByRole("button", { name: "Request changes" })).toBeTruthy();
+    vi.mocked(listEmberVersions).mockResolvedValue([snapshot(3), snapshot(2)]);
+    act(() => { publish("u", 30); });
+    await screen.findByAltText("v3: preview.png");
+    expect(screen.getByText(/Unsent feedback on v2/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Request changes" })).toBeNull();
+    expect(command).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the selected subtask’s saved receipt while retaining the parent’s request", async () => {
+    const piece = "t-2b3c4d5e";
+    const board = useEmberStore.getState().board;
+    if (!board) throw new Error("missing board");
+    useEmberStore.setState({ board: { ...board, tasks: board.tasks.map((t) => t.id === piece ? { ...t, updatedAtMs: 40 } : t) } });
+    vi.mocked(listEmberVersions).mockImplementation((id) => Promise.resolve([id === piece ? { ...snapshot(4), taskId: id } : snapshot(2)]));
+    render(<Preview />);
+    click("Open preview");
+    await screen.findByAltText("v2: preview.png");
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Preview task" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: /t-2b3c4d5e/ }));
+    await screen.findByAltText("v4: preview.png");
+    click("Comment on outcome");
+    const box = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Select outcome text" });
+    box.setSelectionRange(0, 7);
+    fireEvent.select(box);
+    click("Comment on selection");
+    fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), { target: { value: "More examples" } });
+    click("Add comment");
+    click("Request changes");
+    await waitFor(() => { expect(command).toHaveBeenCalledWith("thread.send", expect.objectContaining({
+      id: EMBER_THREAD, text: expect.stringContaining("Review request [u]\nChanges requested [t-2b3c4d5e@40]") as unknown,
+    }), expect.anything()); });
   });
 });

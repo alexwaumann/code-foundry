@@ -11,6 +11,9 @@ import { ThreadComposer } from "@/components/thread/ThreadComposer";
 import { useTimelineBridge } from "@/components/thread/timelineBridge";
 import { Button } from "@/components/ui/button";
 import { PaneHeader } from "@/components/window/PaneHeader";
+import { readFeedback } from "@/lib/emberFeedback";
+import type { SentMessage } from "@/lib/failedPrompt";
+import { restoreFeedback } from "@/stores/emberFeedback";
 import { promptDraft, type EmberMemoryEntry } from "@/lib/emberMemory";
 import { threadDraftKey } from "@/lib/threadDraft";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
@@ -180,6 +183,10 @@ export function EmberBody({ threadId }: { threadId: string }) {
   const [remember, setRemember] = useState<EmberMemoryEntry | null>(null);
   const ctx = useMemo(() => ({
     threadId, cwd,
+    recoverMessage: (message: SentMessage) => {
+      const batch = readFeedback(threadId, message);
+      return batch ? () => { restoreFeedback(batch); } : undefined;
+    },
     promptAction: (id: string, text: string) => <RememberPrompt onClick={() => { setRemember(promptDraft(id, text)); }} />,
   }), [threadId, cwd]);
   const findOpen = useThreadFindOpen(threadId);
@@ -210,7 +217,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
             e.stopPropagation();
           }}>
           <div className={cn("grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_1fr]",
-            focus.taskId && "grid-rows-[auto_minmax(0,32%)_1fr] @min-[760px]/ember:grid-cols-[1fr_min(45%,44rem)] @min-[760px]/ember:grid-rows-[auto_1fr]")}>
+            focus.taskId && "grid-rows-[auto_minmax(0,32%)_1fr] @max-[760px]/ember:has-[[data-ember-feedback]]:grid-rows-[auto_minmax(0,60%)_1fr] @min-[760px]/ember:grid-cols-[1fr_min(45%,44rem)] @min-[760px]/ember:grid-rows-[auto_1fr]")}>
             <div className="min-w-0">
               <PaneHeader className={cn("cf-ember-header gap-2 px-3", focus.taskId && "cf-ember-preview-open", focus.target && "bg-linear-to-r from-cf-warning/10 to-transparent")} data-testid="thread-header">
                 <span className="flex min-w-0 shrink-0 items-center gap-1.5 px-0.5" data-testid="ember-title">

@@ -1,10 +1,13 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { SentMessage } from "@/lib/failedPrompt";
 import type { PathPlaceSource } from "@/lib/pathChips";
 
 /** The thread a timeline row belongs to, and its worktree (paths inside it are shown relative). */
 export interface ThreadCtx {
   threadId: string;
   cwd: string;
+  /** A structured message may have its own editor for canceled or failed sends. */
+  recoverMessage?: (message: SentMessage) => (() => void) | undefined;
   /** Optional action beside Copy on a delivered prompt, supplied by its conversation. */
   promptAction?: (id: string, text: string) => ReactNode;
 }

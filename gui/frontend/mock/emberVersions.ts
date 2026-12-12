@@ -136,18 +136,18 @@ export class MockEmberVersions {
     const base = text.encode("# Release notes\n\nDraft\n");
     const first = "# Release notes for 0.20\n\n- Review worker changes\n- Find earlier requests\n";
     const second = "# Release notes for 0.20\n\n## Ember\n\n- Review worker changes (#241)\n- Find earlier requests (#248)\n";
-    const before = preview(0);
+    const before = previewImage(0);
     for (const [index, notes] of [first, second].entries()) {
       if (index) this.world.ember.updateTask(id, { state: EmberTaskState.DOING, outcome: "" });
       disk.seedComparison(root + "/docs/release-notes/0.20.md", base, text.encode(notes));
-      disk.seedComparison(root + "/docs/release-notes/preview.png", before, preview(index + 1));
+      disk.seedComparison(root + "/docs/release-notes/preview.png", before, previewImage(index + 1));
       this.world.ember.updateTask(id, { state: EmberTaskState.DONE, outcome: index ? "Grouped the notes by feature and added links to the pull requests." : "Drafted the release notes for 0.20." });
     }
   }
 }
 
-// Two revisions of a little document thumbnail, including new link chips.
-function preview(revision: number) {
+// The release notes thumbnail, then links, then the revision after feedback.
+export function previewImage(revision: number) {
   return fixturePng(480, 264, (row, y) => {
     const rect = (x: number, top: number, width: number, height: number, rgb: number[]) => {
       if (y >= top && y < top + height) row.fill(Buffer.from(rgb), x * 3, (x + width) * 3);
@@ -155,12 +155,12 @@ function preview(revision: number) {
     row.fill(249);
     rect(32, 32, revision ? 232 : 136, 18, [35, 41, 56]);
     rect(32, 68, 416, 2, [220, 222, 228]);
-    if (revision === 2) rect(32, 92, 78, 12, [111, 71, 185]);
+    if (revision >= 2) rect(32, 92, 78, 12, [111, 71, 185]);
     for (let i = 0; i < (revision ? 3 : 1); i++) {
-      const top = (revision === 2 ? 132 : 96) + 36 * i;
+      const top = (revision >= 2 ? 132 : 96) + 36 * i;
       rect(32, top, 9, 9, [111, 71, 185]);
       rect(56, top, [210, 260, 166][i] ?? 0, 9, [112, 120, 138]);
-      if (revision === 2) rect(353, top - 4, 70, 17, [178, 195, 251]);
+      if (revision >= 2) rect(revision === 3 ? 378 : 353, top - 4, 70, 17, [178, 195, 251]);
     }
   });
 }
