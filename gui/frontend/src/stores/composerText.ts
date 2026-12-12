@@ -4,14 +4,14 @@
  * (UiIntent.StageComposer). It goes after what the draft already holds, and the thread's
  * prompt takes focus, so the user reads it, edits it and sends it themselves.
  */
+import { visibleThreadDraftKey } from "./cite";
 import { getDraft, updateDraft } from "./compose";
 import { leaveSubagent } from "./subagentView";
-import { threadDraftKey } from "./threadActions";
 import { useUiStore } from "./ui";
 
 /** Puts text in threadId's composer, after any draft, and focuses its prompt. */
 export function putInThreadComposer(threadId: string, text: string): void {
-  const key = threadDraftKey(threadId);
+  const key = visibleThreadDraftKey(threadId);
   const cur = getDraft(key).text.trimEnd();
   updateDraft(key, { text: cur ? `${cur}\n\n${text}` : text, error: null });
   // A subagent's view has no prompt: its parent's is where the text went.
@@ -30,7 +30,7 @@ export function putInThreadComposer(threadId: string, text: string): void {
 export function stageInThreadComposer(threadId: string, text: string): boolean {
   const ui = useUiStore.getState();
   if (ui.selection.kind !== "thread" || ui.selection.id !== threadId) return false;
-  const key = threadDraftKey(threadId);
+  const key = visibleThreadDraftKey(threadId);
   const cur = getDraft(key).text.trimEnd();
   updateDraft(key, { text: cur ? `${cur}\n${text}` : text, error: null });
   useUiStore.setState((s) => ({ promptFocusSeq: s.promptFocusSeq + 1 }));

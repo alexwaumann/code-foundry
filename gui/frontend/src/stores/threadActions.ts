@@ -19,7 +19,7 @@ import { projectPrompt } from "@/lib/prompt";
 import { newCitationId } from "@/lib/citation";
 import { appendToDraft, draftOfSent, sentAttachmentNames, type SentMessage } from "@/lib/failedPrompt";
 import { sentComposerText } from "@/lib/userMessage";
-import { threadDraftKey } from "@/lib/threadDraft";
+import { sentDraftKey, threadDraftKey, type EmberFocusTarget } from "@/lib/threadDraft";
 import { readAttachmentFile } from "./attachments";
 import { invokeConfirmed, refreshCommands, runCommand, runCommandForResult, useCommandsStore, type CommandSource } from "./commands";
 import { addStagedAttachments, clearDraft, findCitation, getDraft, isDraftEmpty, NOTHING_TO_SEND, putCitation, refusedAttachments, stageForSend, updateDraft, useComposeStore } from "./compose";
@@ -168,8 +168,9 @@ export { threadDraftKey };
  * error. Allowed while Claude works: Claude picks the message up mid-turn (a steer), and
  * the timeline shows it inside the running turn (lib/threadTimeline).
  */
-export async function sendThreadDraft(threadId: string): Promise<boolean> {
-  const key = threadDraftKey(threadId);
+export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusTarget): Promise<boolean> {
+  if (emberFocus && emberFocus.threadId !== threadId) return false;
+  const key = threadDraftKey(threadId, emberFocus);
   const d = getDraft(key);
   if (d.phase !== "idle" || isDraftEmpty(d)) return false;
   const pending = d.attachments.filter((a) => a.stagedPath === null || a.file === null);
@@ -203,7 +204,11 @@ export async function sendThreadDraft(threadId: string): Promise<boolean> {
     // has any: without tags it is the text itself).
     const composer = sentComposerText(cur.text, (id) => sent.findIndex((a) => a.id === id), cite).trim();
     const request = cur.emberRequest;
-    if (request?.threadId === threadId) {
+    if (emberFocus) {
+      // Keep routing out of the bubble, including when only attachment tiles remain.
+      args.text = `Continue request [${emberFocus.id}]\n[Focus]\n${text}`;
+      args["composer-text"] = composer || `Re · ${emberFocus.title}`;
+    } else if (request?.threadId === threadId) {
       // The resident resolves the stable ID. The bubble keeps a readable title and
       // the composer's own tag tokens, just as it does for a quoted passage.
       args.text = `Continue request [${request.id}]\n${text}`;
@@ -235,7 +240,7 @@ export async function sendThreadDraft(threadId: string): Promise<boolean> {
  * and its composer text, through thread.send like any message, so a stopped thread
  * starts. The draft is left alone; a failure is its error line.
  */
-export async function resendThreadMessage(threadId: string, m: SentMessage): Promise<boolean> {
+export async function resendThreadMessage(threadId: string, m: SentMessage, draftKey = threadDraftKey(threadId)): Promise<boolean> {
   const args: Record<string, string> = { id: threadId, text: m.text };
   if (m.attachments.length > 0) args.attachments = m.attachments.join(",");
   if (m.composerText && m.composerText !== m.text) args["composer-text"] = m.composerText;
@@ -246,7 +251,7 @@ export async function resendThreadMessage(threadId: string, m: SentMessage): Pro
     return res !== null;
   } catch (err) {
     release();
-    updateDraft(threadDraftKey(threadId), { error: sendErrorMessage(err) });
+    updateDraft(draftKey, { error: sendErrorMessage(err) });
     return false;
   } finally {
     void refreshCommands();
@@ -260,15 +265,14 @@ export async function resendThreadMessage(threadId: string, m: SentMessage): Pro
  * already. An attachment the daemon no longer has is left out, with a notice. Resolves
  * false when a send began meanwhile (the draft is not editable then).
  */
-export function editThreadMessage(threadId: string, m: SentMessage): Promise<boolean> {
-  return restoreMessage(threadId, m, "edit");
+export function editThreadMessage(threadId: string, m: SentMessage, draftKey = threadDraftKey(threadId)): Promise<boolean> {
+  return restoreMessage(draftKey, m, "edit");
 }
 
 /** After Cancel the bubble is gone. Keep the payload and any loaded files here until a
  * concurrent send clears its draft or leaves it editable with an error. Recheck on every
  * wake in case another send started. From the idle check through the append is synchronous. */
-async function restoreMessage(threadId: string, m: SentMessage, from: "edit" | "cancel"): Promise<boolean> {
-  const key = threadDraftKey(threadId);
+async function restoreMessage(key: string, m: SentMessage, from: "edit" | "cancel"): Promise<boolean> {
   const names = sentAttachmentNames(m);
   const files = await Promise.all(
     m.attachments.map(async (stagedPath, i) => {
@@ -304,9 +308,9 @@ async function restoreMessage(threadId: string, m: SentMessage, from: "edit" | "
 }
 
 /** Retry only the local restore, never the already accepted cancellation. */
-async function restoreCancelled(threadId: string, m: SentMessage): Promise<boolean> {
+async function restoreCancelled(key: string, m: SentMessage): Promise<boolean> {
   try {
-    await restoreMessage(threadId, m, "cancel");
+    await restoreMessage(key, m, "cancel");
   } catch (err) {
     let retried = false;
     notify({
@@ -319,14 +323,14 @@ async function restoreCancelled(threadId: string, m: SentMessage): Promise<boole
         onClick: () => {
           if (retried) return;
           retried = true;
-          void restoreCancelled(threadId, m);
+          void restoreCancelled(key, m);
         },
       },
     });
     return false;
   }
   requestAnimationFrame(() => {
-    focusCiteTarget(threadDraftKey(threadId));
+    focusCiteTarget(key);
   });
   return true;
 }
@@ -354,6 +358,7 @@ function alreadyRead(err: unknown): boolean {
  */
 export async function cancelThreadMessage(threadId: string, itemId: string, m: SentMessage): Promise<boolean> {
   if (takingBack.has(itemId)) return false;
+  const key = sentDraftKey(threadId, m);
   takingBack.add(itemId);
   try {
     const failure = { read: false };
@@ -362,7 +367,7 @@ export async function cancelThreadMessage(threadId: string, itemId: string, m: S
       if (failure.read) notify({ level: "info", title: "Claude already read your message", id: `read:${itemId}` });
       return false;
     }
-    return await restoreCancelled(threadId, m);
+    return await restoreCancelled(key, m);
   } finally {
     takingBack.delete(itemId);
   }

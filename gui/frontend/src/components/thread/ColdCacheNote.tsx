@@ -11,8 +11,8 @@ import { threadDraftKey } from "@/stores/threadActions";
  * looking; only this line re-renders. The clock may lag by one tick, which can only delay
  * the line (a new result's expiry is in the future), never show it early.
  */
-export function ColdCacheNote({ threadId, pending }: { threadId: string; pending: number }) {
-  const phase = useDraft(threadDraftKey(threadId), "phase");
+export function ColdCacheNote({ threadId, pending, draftKey = threadDraftKey(threadId) }: { threadId: string; pending: number; draftKey?: string }) {
+  const phase = useDraft(draftKey, "phase");
   const state = useThreadsStore((s) => s.byId[threadId]?.state ?? "unknown");
   const status = useThreadsStore((s) => s.byId[threadId]?.status ?? "unknown");
   const contextTokens = useThreadsStore((s) => s.byId[threadId]?.contextTokens ?? 0);

@@ -3,7 +3,9 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import type { ThreadView } from "@/api/threads";
+import { emberFocusDraftKey } from "@/lib/threadDraft";
 import { getDraft, updateDraft } from "@/stores/compose";
+import { activeDraftKey } from "@/stores/promptHistory";
 import { useThreadStore } from "@/stores/thread";
 import { threadDraftKey } from "@/stores/threadActions";
 import { useSettingsStore } from "@/stores/settings";
@@ -83,6 +85,44 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   useThreadStore.setState({ logs: {} });
+});
+
+describe("Ember Focus in the thread composer", () => {
+  it("routes Edit and prompt history to the mounted draft, while each composer sends only its own text", async () => {
+    const focus = { threadId: ID, id: "u1", title: "Review" };
+    const key = emberFocusDraftKey(ID, focus.id);
+    const main = threadDraftKey(ID);
+    seedThread({ state: "connected", status: "idle" }, [
+      user("u1", 1, "Review"),
+      user("u2", 2, "Continue request [u1]\n[Focus]\nTry again", { composerText: "Try again" }),
+      turnEnd("t1", 3, { isError: true, subtype: "error_during_execution" }),
+    ]);
+    updateDraft(main, { text: "Main draft" });
+    const pane = render(<ThreadComposer threadId={ID} pending={[]} busy={false} emberFocus={focus} scopeBar={<span>Review</span>} />);
+    await settle();
+    expect(within(screen.getByTestId("thread-composer")).getByText("Review")).toBeTruthy();
+    expect(activeDraftKey({ kind: "thread", id: ID })).toBe(key);
+    fireEvent.click(screen.getByTestId("thread-failed-edit"));
+    await settle();
+    expect(getDraft(key).text).toBe("Try again");
+    expect(getDraft(main).text).toBe("Main draft");
+
+    const floating = render(<ThreadComposer threadId={ID} pending={[]} busy={false} focusRequests={false} />);
+    await settle();
+    expect(activeDraftKey({ kind: "thread", id: ID })).toBe(main);
+    fireEvent.click(within(floating.container).getByTestId("thread-send"));
+    await settle(20);
+    expect(sends()).toEqual([{ id: ID, text: "Main draft" }]);
+    expect(getDraft(key).text).toBe("Try again");
+    floating.unmount();
+    expect(activeDraftKey({ kind: "thread", id: ID })).toBe(key);
+    fireEvent.click(within(pane.container).getByTestId("thread-send"));
+    await settle(20);
+    expect(sends().at(-1)).toEqual({ id: ID, text: "Continue request [u1]\n[Focus]\nTry again", "composer-text": "Try again" });
+    expect(getDraft(key).text).toBe("");
+    pane.unmount();
+    expect(activeDraftKey({ kind: "thread", id: ID })).toBe(main);
+  });
 });
 
 describe("the failed-prompt notice (composer-failed-notice.spec.ts)", () => {

@@ -1,9 +1,10 @@
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { sentDraftKey } from "@/lib/threadDraft";
 import { useDraft } from "@/stores/compose";
 import { useFailedPrompt } from "@/stores/failedNotice";
-import { getThreadItems } from "@/stores/thread";
-import { editThreadMessage, resendThreadMessage, threadDraftKey } from "@/stores/threadActions";
+import { getThreadItems, useThreadItem } from "@/stores/thread";
+import { editThreadMessage, resendThreadMessage } from "@/stores/threadActions";
 
 /** The failed user message as sent, read when a button is pressed (null when it is gone). */
 function sentMessage(threadId: string, itemId: string) {
@@ -20,19 +21,20 @@ function sentMessage(threadId: string, itemId: string) {
  * starts). No close button: any message sent, or Claude's reply, clears it. Hidden while
  * a send from this composer is in flight.
  */
-export function FailedPromptNote({ threadId, pending, focusEditor }: { threadId: string; pending: number; focusEditor: () => void }) {
+export function FailedPromptNote({ threadId, draftKey, pending, focusEditor }: { threadId: string; draftKey: string; pending: number; focusEditor: () => void }) {
   const failed = useFailedPrompt(threadId, pending);
-  const phase = useDraft(threadDraftKey(threadId), "phase");
-  if (!failed || phase !== "idle") return null;
+  const phase = useDraft(draftKey, "phase");
+  const item = useThreadItem(threadId, failed?.itemId ?? "");
+  if (!failed || phase !== "idle" || (item?.kind === "user" && sentDraftKey(threadId, item) !== draftKey)) return null;
   const edit = async () => {
     const m = sentMessage(threadId, failed.itemId);
-    if (!m || !(await editThreadMessage(threadId, m))) return;
+    if (!m || !(await editThreadMessage(threadId, m, draftKey))) return;
     // After the editor has taken the new text (it rebuilds on the next render).
     requestAnimationFrame(focusEditor);
   };
   const resend = () => {
     const m = sentMessage(threadId, failed.itemId);
-    if (m) void resendThreadMessage(threadId, m);
+    if (m) void resendThreadMessage(threadId, m, draftKey);
   };
   return (
     <div className="col-span-2 flex min-w-0 items-center gap-2 border-b border-cf-border py-2 pr-2 pl-4 text-body-sm" role="status" data-testid="thread-failed-note">

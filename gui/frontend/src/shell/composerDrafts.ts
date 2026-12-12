@@ -28,7 +28,7 @@
  *   space's composer to become a tab while the user types); a key typed into a No project compose
  *   tab showing it makes it one, as any text typed there does.
  * - So is the text typed in a thread's own composer and not yet sent (its compose store key,
- *   lib/threadDraft threadDraftKey, which the floating composer shares): put back at start, gone
+ *   lib/threadDraft threadDraftKey, plus each Ember Focus draft): put back at start, gone
  *   once sent (the send clears it) and dropped when the thread is archived or removed.
  *
  * The bodies of the quotes a kept text names (its `cf-cite://<id>` tokens, Draft.citations) are
@@ -61,7 +61,7 @@ import { CITE_SCHEME, type Citation } from "@/lib/citation";
 import { DEFAULT_PERMISSION, DRAFT_KEY, HOME_KEY, SPACE_KEY, type ComposeTarget } from "@/lib/compose";
 import { draftLabel } from "@/lib/draftLabel";
 import { keptBranches, keptModel, keptPlace, parsePicks, type BranchList, type DraftPicks } from "@/lib/setupDraft";
-import { threadDraftKey } from "@/lib/threadDraft";
+import { draftThreadId, threadDraftKey } from "@/lib/threadDraft";
 import { onBeforeRestart } from "@/stores/beforeRestart";
 import {
   attachmentRecords,
@@ -86,7 +86,7 @@ import { useWorkspacesStore } from "@/stores/workspaces";
 import { runLayoutCommand } from "./commands";
 
 /**
- * localStorage: `{ v: 1, texts: { [draftId]: text }, threads: { [threadId]: text }, spaces: { [spaceId]: text },
+ * localStorage: `{ v: 1, texts: { [draftId]: text }, threads: { [threadKeySuffix]: text }, spaces: { [spaceId]: text },
  * cites: { [citationId]: Citation }, records: { texts | threads | spaces: { [id]: DraftRecord } } }`. `records` came
  * later: a document without it reads as no picks and no attachments, and an older window reading this one ignores
  * it. A text is "" only for a draft of attachments alone (its record has them); an older window drops it.
@@ -748,7 +748,8 @@ export function startComposerDrafts(): () => void {
       park(id, d && !isDraftEmpty(d) ? d : null);
     }
     for (const key of Object.keys(useComposeStore.getState().drafts)) {
-      if (key.startsWith(THREAD_KEY) && !s.byId[key.slice(THREAD_KEY.length)]) clearDraft(key);
+      const id = draftThreadId(key);
+      if (id !== null && !s.byId[id]) clearDraft(key);
     }
   };
   const prune = (s: LayoutState) => {

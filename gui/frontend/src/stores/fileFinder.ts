@@ -6,10 +6,9 @@
  * its find bar on the searched text when the bar can search it); ⌘⏎ puts it in the
  * thread's prompt as an @ file (at a line).
  */
-import { threadDraftKey } from "@/lib/threadDraft";
 import { isNoProject } from "@/lib/threadRow";
 import { fileTab } from "@/surfaces/fileTarget";
-import { insertTagInto } from "./cite";
+import { insertTagInto, visibleThreadDraftKey } from "./cite";
 import { fileEditKey } from "./fileEdit";
 import { openFileFind, setFileFindCurrent, setFileFindQuery } from "./fileFind";
 import { openFileInPanel } from "./filePanel";
@@ -87,10 +86,11 @@ export function openTextMatch(threadId: string, f: FinderFile, line: number, fin
  * prompt takes the keyboard.
  */
 export function tagFoundFile(threadId: string, f: FinderFile, line?: number): void {
+  const draftKey = visibleThreadDraftKey(threadId);
   useUiStore.setState((s) => ({ palette: { ...s.palette, returnTo: "content" } }));
   useUiStore.getState().closePalette();
   // After the palette has closed and handed the keyboard back to the prompt.
   requestAnimationFrame(() => {
-    insertTagInto(threadDraftKey(threadId), { tagKind: "file", projectId: f.projectId, path: f.path, ...(line === undefined ? {} : { line }) });
+    insertTagInto(draftKey, { tagKind: "file", projectId: f.projectId, path: f.path, ...(line === undefined ? {} : { line }) });
   });
 }

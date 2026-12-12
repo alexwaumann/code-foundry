@@ -530,3 +530,9 @@
     display: none;
   }
 }
+
+@container (max-width: 800px) {
+  .cf-ember-preview-open .cf-ember-action-label {
+    display: none;
+  }
+}

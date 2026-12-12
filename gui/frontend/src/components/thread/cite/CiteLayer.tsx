@@ -6,10 +6,10 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea";
 import { Tip } from "@/components/ui/tooltip";
 import { CITE_EDGE, CITE_GAP, citableItem, pinCite, placeCite, quoteAt, type CitePin, type CitePlacement, type CiteSide } from "@/lib/citation";
+import { threadDraftKey, type EmberFocusTarget } from "@/lib/threadDraft";
 import { findCitation } from "@/stores/compose";
 import { endEdit, getEditing, getOpenComment, getTimeline, openComment, setCommentText, takeFlash, useCiteStore, useCommentText, useEditing, useOpenComment, type OpenComment } from "@/stores/cite";
 import { cancelComment, saveComment } from "@/stores/citeComment";
-import { threadDraftKey } from "@/stores/threadActions";
 import { CITE_ITEM_ATTR, citeItemSelector, clampToRoot, quoteItemSelector, highlightsSupported, lineRects, offsetOf, paint, plainText, rangeOf } from "./citeDom";
 import { dockTop, frame, paneBox, quoteEdge, restBottom, restTop, revealQuote } from "./reveal";
 import "./cite.css";
@@ -84,8 +84,8 @@ interface CommentPlace {
  * per thread body; `paneRef` is the body under the header (the edges, the timeline and the
  * composer dock).
  */
-export function CiteLayer({ threadId, paneRef }: { threadId: string; paneRef: RefObject<HTMLElement | null> }) {
-  const draftKey = threadDraftKey(threadId);
+export function CiteLayer({ threadId, paneRef, emberFocus }: { threadId: string; paneRef: RefObject<HTMLElement | null>; emberFocus?: EmberFocusTarget | undefined }) {
+  const draftKey = threadDraftKey(threadId, emberFocus);
   // This layer's paint owners (citeDom paint): the popover's span, and Go to source's flash.
   // Another pane's layer paints the same names under its own.
   const layerId = useId();

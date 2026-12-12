@@ -9,6 +9,7 @@
 import { create } from "zustand";
 import type { CitationBody } from "@/lib/citation";
 import type { PromptTag } from "@/lib/prompt";
+import { draftThreadId, threadDraftKey } from "@/lib/threadDraft";
 
 /** Where a cite surface hangs: a span of an answer's plain text, centred on a pointer x (px from the body's left) or the span's end. */
 export interface CiteAnchor {
@@ -35,11 +36,11 @@ export interface OpenComment {
 
 export interface CiteState {
   /**
-   * Per draft key (one per thread): the composer chip whose comment is being edited, asked
+   * Per draft key: the composer chip whose comment is being edited, asked
    * for (its quote being found) or open (the chip gets a ring).
    */
   editing: Readonly<Record<string, string>>;
-  /** Per draft key: the open comment popover, at most one per thread. */
+  /** The open comment popover, at most one per draft key. */
   comments: Readonly<Record<string, OpenComment>>;
   /** Per draft key: what is typed in the open comment popover. */
   texts: Readonly<Record<string, string>>;
@@ -169,10 +170,23 @@ function registry<T>() {
 }
 
 const targets = registry<CiteTarget>();
+const threadDrafts = registry<string>();
 
 /** A composer offers to take citations (the thread composer, by its draft key). Returns the unregister. */
 export function registerCiteTarget(draftKey: string, target: CiteTarget): () => void {
-  return targets.add(draftKey, target);
+  const remove = targets.add(draftKey, target);
+  const threadId = draftThreadId(draftKey);
+  if (threadId === null) return remove;
+  const unregister = threadDrafts.add(threadId, draftKey);
+  return () => {
+    remove();
+    unregister();
+  };
+}
+
+/** For tools inserting into the on-screen composer. Sends always use their own explicit scope. */
+export function visibleThreadDraftKey(threadId: string): string {
+  return threadDrafts.top(threadId) ?? threadDraftKey(threadId);
 }
 
 /** Inserts a citation tag into a draft's composer; false when no composer of that draft is mounted. */

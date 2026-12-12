@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ArrowUpRight, ChevronDown, CornerDownRight, History, MessagesSquare, Search, X } from "lucide-react";
 import type { EmberRequestView } from "@/api/ember";
@@ -12,6 +12,7 @@ import { focusCiteTarget } from "@/stores/cite";
 import { updateDraft, useDraft } from "@/stores/compose";
 import { useEmberEnabled, useEmberStore } from "@/stores/ember";
 import { useThreadStore } from "@/stores/thread";
+import { EmberFocusContext } from "./useEmberFocus";
 import { jumpToRequestItem } from "./requestJump";
 
 const PAGE = 20;
@@ -19,12 +20,14 @@ const states = { todo: "Queued", doing: "In progress", blocked: "Blocked", done:
 
 function ContinueButton({ threadId, request, close }: { threadId: string; request: EmberRequestView; close?: () => void }) {
   const enabled = useEmberEnabled();
+  const pane = useContext(EmberFocusContext);
   const key = threadDraftKey(threadId);
   const busy = useDraft(key, "phase") !== "idle";
   if (!enabled) return null;
   return (
-    <Button type="button" variant={close ? "outline" : "ghost"} size="xs" disabled={busy}
+    <Button type="button" variant={close ? "outline" : "ghost"} size="xs" disabled={busy || pane?.busy}
       onClick={() => {
+        pane?.back();
         updateDraft(key, { emberRequest: { threadId, id: request.id, title: request.title } });
         if (close) close();
         else focusCiteTarget(key);
