@@ -41,6 +41,7 @@ const { useViewsStore } = await import("@/stores/views");
 
 let world: EmberWorld;
 
+const showBody = () => render(<TooltipProvider><EmberBody threadId={EMBER_THREAD} /></TooltipProvider>);
 const header = () => screen.getByTestId("thread-header");
 const summary = () => screen.getByTestId("ember-header-status");
 const dot = () => summary().querySelector("[data-dot]")?.getAttribute("data-dot") ?? null;
@@ -62,7 +63,7 @@ afterEach(() => {
 
 describe("EmberBody's header", () => {
   it("the flame and Ember, the board's summary, Board and Show work; no archive; Ember's prompt", () => {
-    render(<EmberBody threadId={EMBER_THREAD} />);
+    showBody();
     expect(screen.getByTestId("ember-title").textContent).toBe("Ember");
     expect(summary().textContent).toBe("4 threads working · 1 blocked · 1 queued");
     // The blocked wails task: amber.
@@ -75,7 +76,7 @@ describe("EmberBody's header", () => {
   });
 
   it("the summary follows the board: workers waiting on the user first, then timers", () => {
-    render(<EmberBody threadId={EMBER_THREAD} />);
+    showBody();
     // A team member finishing leaves the count.
     act(() => {
       world.status("s-ember-team-post", "attention", "finished");
@@ -100,7 +101,7 @@ describe("EmberBody's header", () => {
   });
 
   it("Board opens the board beside the chat, pressed; pressed again it stays", async () => {
-    render(<EmberBody threadId={EMBER_THREAD} />);
+    showBody();
     const toggle = screen.getByTestId("ember-board-toggle");
     const kinds = () => layoutTabs().map((t) => [t.kind, t.thread]);
     await act(async () => {
@@ -124,7 +125,7 @@ describe("EmberBody's header", () => {
   });
 
   it("a task link's click (TaskPointer) opens the board too, pressed", async () => {
-    render(<EmberBody threadId={EMBER_THREAD} />);
+    showBody();
     const toggle = screen.getByTestId("ember-board-toggle");
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     await act(async () => {
@@ -136,7 +137,7 @@ describe("EmberBody's header", () => {
 
   it("Show work opens every turn and drops the user's own fold choices on them", () => {
     useThreadStore.setState({ folds: { [EMBER_THREAD]: { "u-1": true, "u-2": false }, "s-other": { "u-9": true } }, expanded: { [EMBER_THREAD]: { "t:tool-1": true } } });
-    render(<EmberBody threadId={EMBER_THREAD} />);
+    showBody();
     const show = screen.getByTestId("ember-show-work");
     fireEvent.click(show);
     expect(show.getAttribute("aria-pressed")).toBe("true");
@@ -161,13 +162,6 @@ describe("EmberBody's dock", () => {
       useThreadsStore.setState((s) => ({ byId: { ...s.byId, [EMBER_THREAD]: { ...(s.byId[EMBER_THREAD] as ThreadView), ...o } } }));
     });
   };
-  const showBody = () =>
-    render(
-      <TooltipProvider>
-        <EmberBody threadId={EMBER_THREAD} />
-      </TooltipProvider>,
-    );
-
   it("a real worker question opens over the conversation, with priority given to Ember's own pending request", () => {
     const worker = "s-ember-team-put";
     const pending = [{ requestId: "req-1", itemId: "ask-1", question: true, summary: "Which code?", toolName: "AskUserQuestion" }];

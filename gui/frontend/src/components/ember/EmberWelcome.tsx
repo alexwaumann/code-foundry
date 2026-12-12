@@ -12,7 +12,7 @@ export function EmberWelcome({ perch, active }: { perch: Ref<HTMLSpanElement>; a
           <Flame state="idle" size="hero" still={!active} />
           <span className="hands" />
         </span>
-        <div className="pb-4">
+        <div className="text-center">
           <p className="text-title tracking-tight text-balance">What should we tackle?</p>
           <p className="mt-1 text-caption text-pretty text-cf-text-muted">I’ll plan the work, start threads, and report back here.</p>
         </div>

@@ -4,7 +4,7 @@ import type { Celebration } from "@/lib/emberFinish";
 import { cn } from "@/lib/utils";
 import "./ember.css";
 
-export type FlameSize = "row" | "header" | "nav" | "hero" | "rail" | "setting";
+export type FlameSize = "pane" | "row" | "header" | "nav" | "hero" | "rail" | "setting";
 
 // WebKit interpolates matching Bézier segments between poses. The lower
 // curves stay fixed around the face while the two layers curl in succession.

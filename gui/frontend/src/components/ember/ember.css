@@ -1,6 +1,6 @@
 /* Ember keeps its own colours in every theme. As in docs/notes/ember-flame-c.md,
    the mascot stays alive with Reduce Motion on. */
-.cf-flame, .cf-ember-welcome, .cf-ember-landing {
+.cf-flame, .cf-ember-welcome, .cf-ember-landing, .cf-ember-header, .cf-ember-requests {
   --cf-flame-tip: #ffad26;
   --cf-flame-orange: #ff7025;
   --cf-flame-red: #f83c27;
@@ -24,6 +24,11 @@
 .cf-flame[data-size="header"] {
   width: 22px;
   height: 25px;
+}
+.cf-flame[data-size="pane"] {
+  width: var(--ember-size, 56px);
+  height: auto;
+  aspect-ratio: 8 / 9;
 }
 .cf-flame[data-size="setting"] {
   width: 42px;
@@ -430,13 +435,12 @@
   inset: auto 0 0;
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding-inline: 24px 12px;
-  background: linear-gradient(to right, transparent, var(--cf-flame-orange) 34%, transparent) 5px bottom / 170px 1px no-repeat;
+  flex-direction: column-reverse;
+  gap: 12px;
+  background: linear-gradient(to right, transparent, var(--cf-flame-orange), transparent) center bottom / 170px 1px no-repeat;
 }
 .cf-ember-welcome .perch {
   position: relative;
-  align-self: flex-end;
   flex: none;
   display: flex;
   width: 76px;
@@ -498,7 +502,7 @@
   45% { opacity: 1; transform: scale(1.1) rotate(18deg); }
 }
 @container (width < 480px) {
-  .cf-ember-welcome .intro { gap: 12px; padding-inline: 12px 0; background-size: 135px 1px; }
+  .cf-ember-welcome .intro { gap: 8px; background-size: 135px 1px; }
   .cf-ember-welcome .perch { width: 60px; }
   .cf-ember-welcome p + p { display: none; }
 }
@@ -522,17 +526,87 @@
   background: var(--cf-flame-gold);
 }
 
+.cf-thread .dock:has(> .cf-ember-welcome) {
+  bottom: clamp(0px, 50% - 200px, 40%);
+}
 .cf-ember-header {
+  z-index: 1;
   container-type: inline-size;
+  --glow: color-mix(in srgb, var(--cf-flame-orange) 9%, transparent);
+  background: radial-gradient(ellipse 170px 82px at 50% 91%, var(--glow), transparent);
+}
+.cf-ember-header[data-state="attention"] {
+  --glow: var(--cf-warning-surface);
+}
+.cf-ember-header:not([data-welcome])::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 29%;
+  width: 42%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cf-flame-orange) 60%, transparent), transparent);
+}
+.cf-thread[data-short] .cf-ember-header {
+  --ember-head: 48px;
+  --ember-size: 34px;
+}
+.cf-thread[data-short] .cf-ember-welcome .intro > div { display: none; }
+.cf-ember-header[data-welcome] {
+  --ember-head: 52px;
+  background: none;
 }
 @container (max-width: 570px) {
-  .cf-ember-header .cf-ember-action-label {
-    display: none;
+  .cf-ember-header .cf-ember-action-label { display: none; }
+}
+@container ember (width < 520px) {
+  .cf-ember-header {
+    --ember-head: 64px;
+    --ember-size: 44px;
+    padding-inline: 6px;
   }
 }
 
-@container (max-width: 800px) {
-  .cf-ember-preview-open .cf-ember-action-label {
-    display: none;
-  }
+.cf-ember-requests {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.cf-ember-request {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 14px;
+  text-align: left;
+}
+.cf-ember-request + .cf-ember-request::before {
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px 0;
+  border-left: 1px solid var(--cf-divider);
+}
+.cf-ember-request[aria-current] {
+  background: linear-gradient(to top, color-mix(in srgb, var(--cf-warning) 7%, transparent), transparent);
+}
+.cf-ember-request[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 12px -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--cf-flame-orange), var(--cf-flame-tip));
+}
+.cf-ember-request[data-status="needs"] {
+  color: var(--cf-warning-text);
+  background: linear-gradient(110deg, var(--cf-warning-surface), color-mix(in srgb, var(--cf-warning) 4%, transparent));
+}
+.cf-ember-request:is(:hover, [aria-expanded="true"]) { background-color: var(--cf-control-hover); }
+@container ember (width < 600px) {
+  .cf-ember-requests[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
+  .cf-ember-request { padding: 6px 8px; }
+  .cf-ember-request:nth-child(3)::before { display: none; }
 }

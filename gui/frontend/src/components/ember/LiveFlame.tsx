@@ -6,7 +6,7 @@ import { Flame } from "./Flame";
 
 /** Only the foreground flame plays a finish. Opening a chat or switching the
  * sidebar to its rail must never replay a previous celebration. */
-export function LiveFlame({ state, size, active }: { state: FlameState; size: "row" | "rail" | "header"; active: boolean }) {
+export function LiveFlame({ state, size, active }: { state: FlameState; size: "pane" | "row" | "rail" | "header"; active: boolean }) {
   const [gesture, setGesture] = useState<Celebration | null>(null);
   useEffect(() => {
     if (!active) return;
