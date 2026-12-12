@@ -1,38 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, Loader2, MessageCircleQuestionMark, ShieldAlert } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, ArrowUpRight, Check, Loader2, MessageCircleQuestionMark, ShieldAlert } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { PlaceIcon } from "@/components/sidebar/SidebarRow";
-import { TokenSpans } from "@/components/thread/Code";
-import { PromptDiff } from "@/components/thread/PromptDiff";
+import { RequestDetails } from "@/components/thread/RequestDetails";
 import { useThreadPlace } from "@/components/thread/useThreadPlace";
-import { shellTokens } from "@/lib/highlight";
-import { askTarget } from "@/lib/needsAsk";
-import { askerName, askTitle, passedUpLine, passedUpPermissionLine } from "@/lib/passUp";
+import { askerName, askTitle, passedUpLine } from "@/lib/passUp";
 import { statusLine } from "@/lib/statusLine";
 import { statusBadge } from "@/lib/statusRegistry";
-import { permissionTitle, questionsOf } from "@/lib/threadRequest";
-import { parseObject } from "@/lib/toolSummary";
+import { questionsOf } from "@/lib/threadRequest";
+import { quickCommand } from "@/lib/needsAsk";
 import { cn } from "@/lib/utils";
 import { dismissNeedsCard, goToNeedsThread, openNeedsPopup, rehoverNeedsAnchor, requestOpen, useAskView, useNeedsStore } from "@/stores/needs";
 import { respondThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import "@/components/thread/thread.css";
-
-/**
- * The Needs-you hover card (docs/notes/shell-model.md, "Sidebar"; docs/notes/shell-17-needs-you.md):
- * the whole ask of a thread that waits on the user. A permission shows the tool, the full command
- * or file (for an edit or a write, its +/− summary and the diff too, open, as the pane's card has
- * them), the thread and the last line Claude wrote, with Allow, Deny and Go to thread, and only
- * once that whole request is known: while it is read the card says so, and when it cannot be read
- * it shows the one-line summary with Open… (the popup) and Go to thread. A question is never
- * answered here: it offers the popup and the thread. Quick actions only; the popup has today's
- * cards (the deny reason, the options).
- *
- * The card is sized by its content up to a maximum and scrolls beyond it; today's command box
- * cap is lifted inside it (thread.css `.cf-needs-card`). The pointer can move from the anchor into
- * it. The same card serves a Needs you row (and its icon on the sidebar's rail) and a pane's ask strip.
- */
 
 /** The thread the ask comes from: its place's icon, the project (or "No project"), its name. */
 function ThreadOf({ threadId }: { threadId: string }) {
@@ -52,21 +34,21 @@ function ThreadOf({ threadId }: { threadId: string }) {
 function Context({ text }: { text: string }) {
   if (!text) return null;
   return (
-    <p className="mt-1 text-body-sm text-cf-text-muted italic" data-testid="needs-card-context">
+    <p className="mt-3 border-l-2 pl-2 text-body-sm text-cf-text-muted selectable" data-testid="needs-card-context">
       “{text}”
     </p>
   );
 }
 
-function GoToThread({ threadId, anchor }: { threadId: string; anchor: string }) {
+function GoToThread({ threadId, anchor, requestId }: { threadId: string; anchor: string; requestId: string | undefined }) {
   return (
     <button
       type="button"
-      className="ml-auto inline-flex items-center gap-1 rounded-sm px-1 text-body-sm text-cf-text-muted outline-none hover:text-cf-text focus-visible:ring-1 focus-visible:ring-cf-focus"
+      className="btn outline"
       data-testid="needs-card-go"
       onClick={() => {
         dismissNeedsCard(anchor);
-        goToNeedsThread(threadId);
+        goToNeedsThread(threadId, requestId);
       }}
     >
       Go to thread
@@ -97,12 +79,32 @@ export function NeedsCardBody({ threadId, anchor, read = true, requestId = null 
     </span>
   ) : null;
 
-  // The buttons answer the request whose command is on screen (`request`, the shown request's
-  // own), and only while it is still open: a click never lands on another request.
-  const answer = (requestId: string, decision: "allow" | "deny") => {
-    if (!requestOpen(threadId, requestId)) return;
+  const root = useRef<HTMLDivElement>(null);
+  const [clipped, setClipped] = useState(false);
+  const quick = request && !question && quickCommand(request);
+  const clippedNow = (card: HTMLElement) => card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1;
+  // A short command can still be clipped beside a narrow pane or at high zoom.
+  useLayoutEffect(() => {
+    const body = root.current;
+    const card = body?.parentElement;
+    if (!body || !card || !quick) return;
+    const measure = () => { setClipped(clippedNow(card)); };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    observer.observe(card);
+    return () => { observer.disconnect(); };
+  }, [quick, request]);
+  const allow = () => {
+    const card = root.current?.parentElement;
+    if (!request || !card || !quick || clipped || clippedNow(card)) return;
+    if (!requestOpen(threadId, request.requestId)) return;
     dismissNeedsCard(anchor);
-    void respondThread(threadId, requestId, decision);
+    void respondThread(threadId, request.requestId, "allow");
+  };
+  const review = (deny: boolean) => {
+    if (pending && !requestOpen(threadId, pending.requestId)) return;
+    openNeedsPopup(threadId, anchor, pending?.requestId ?? null, deny);
   };
 
   let head: ReactNode;
@@ -125,54 +127,22 @@ export function NeedsCardBody({ threadId, anchor, read = true, requestId = null 
       <>
         {passed}
         {questions.length > 0 ? (
-        questions.map((q, i) => (
-          <div key={i} className="q-text selectable" data-testid="needs-card-question">
-            {q.header && <span className="q-hdr">{q.header}</span>} {q.question}
-            {q.options.length > 0 && <span className="mt-0.5 block text-body-sm text-cf-text-muted">{q.options.map((o) => o.label).join(" · ")}</span>}
+          questions.map((q, i) => (
+            <div key={i} className="q-text selectable" data-testid="needs-card-question">
+              {q.header && <span className="q-hdr">{q.header}</span>} {q.question}
+              {q.options.length > 0 && <span className="mt-0.5 block text-body-sm text-cf-text-muted">{q.options.map((o) => o.label).join(" · ")}</span>}
+            </div>
+          ))
+        ) : (
+          <div className="q-text selectable" data-testid="needs-card-question">
+            {pending.summary}
           </div>
-        ))
-      ) : (
-        <div className="q-text selectable" data-testid="needs-card-question">
-          {pending.summary}
-        </div>
         )}
       </>
     );
   } else if (pending && request) {
-    // The whole request is known: the only state with Allow and Deny.
-    const input = parseObject(request.inputJson);
-    const target = askTarget(request, cwd);
-    head = (
-      <>
-        <ShieldAlert aria-hidden />
-        <span>{permissionTitle(request, input, cwd)}</span>
-        <span className="chip tool" data-testid="needs-card-tool">
-          {request.displayName || request.toolName}
-        </span>
-        {more}
-      </>
-    );
-    body = (
-      <>
-        {from && (
-          <p className="pend-sub text-body-sm text-cf-text-muted" data-testid="needs-card-passed-up">
-            {passedUpPermissionLine(askerName(from, fromName, request.passedUp?.name), request.passedUp)}
-          </p>
-        )}
-        <div className="cmdbox selectable" data-testid="needs-card-target" data-kind={target?.kind ?? "none"}>
-          {target?.kind === "command" ? (
-            <>
-              <span className="text-cf-text-muted">$ </span>
-              <TokenSpans tokens={shellTokens(target.text)} />
-            </>
-          ) : (
-            (target?.text ?? "")
-          )}
-        </div>
-        {/* An edit or a write: the change itself, shown whole (the card scrolls), as the pane's card has it. */}
-        <PromptDiff r={request} cwd={cwd} open />
-      </>
-    );
+    head = null;
+    body = <RequestDetails r={request} threadId={threadId} cwd={cwd} preview more={more} />;
   } else if (pending) {
     // Not known (yet): the summary at most, never Allow or Deny under a command not shown whole.
     head = (
@@ -216,6 +186,7 @@ export function NeedsCardBody({ threadId, anchor, read = true, requestId = null 
 
   return (
     <div
+      ref={root}
       className="cf-thread cf-needs-card"
       data-testid="needs-card-body"
       data-thread-id={threadId}
@@ -223,52 +194,27 @@ export function NeedsCardBody({ threadId, anchor, read = true, requestId = null 
       data-ask-state={ask.state}
       data-request-id={request?.requestId}
     >
+      <div className="border-b px-3.5 py-2"><ThreadOf threadId={threadId} /></div>
       <div className={cn("pend", question ? "ask" : "perm")}>
-        <div className="pend-h">{head}</div>
+        {head && <div className="pend-h">{head}</div>}
         {body}
-        <div className="mt-2.5 flex min-w-0 flex-col">
-          <ThreadOf threadId={threadId} />
-          <Context text={ask.context} />
-        </div>
-        <div className="acts mt-3">
-          {request && !question && (
+        <Context text={ask.context} />
+        <div className="acts mt-3" key={pending?.requestId}>
+          <GoToThread threadId={threadId} anchor={anchor} requestId={pending?.requestId} />
+          {quick ? (
             <>
-              <button
-                type="button"
-                className="btn primary"
-                data-testid="needs-card-allow"
-                onClick={() => {
-                  answer(request.requestId, "allow");
-                }}
-              >
-                <Check aria-hidden />
-                Allow
-              </button>
-              <button
-                type="button"
-                className="btn outline"
-                data-testid="needs-card-deny"
-                onClick={() => {
-                  answer(request.requestId, "deny");
-                }}
-              >
-                Deny
+              <button type="button" className="btn outline ml-auto" data-testid="needs-card-open" onClick={() => { review(false); }}>Review…</button>
+              <button type="button" className="btn outline" data-testid="needs-card-deny" onClick={() => { review(true); }}>Deny…</button>
+              {/* Keep its footprint so hiding the action cannot make the card fit and re-enable it. */}
+              <button type="button" className={cn("btn primary", clipped && "invisible")} disabled={clipped} data-testid="needs-card-allow" onClick={allow}>
+                <Check aria-hidden />Allow once
               </button>
             </>
-          )}
-          {!(request && !question) && (
-            <button
-              type="button"
-              className="btn primary"
-              data-testid="needs-card-open"
-              onClick={() => {
-                openNeedsPopup(threadId, anchor, requestId);
-              }}
-            >
-              {question ? "Answer…" : "Open…"}
+          ) : (
+            <button type="button" className="btn primary ml-auto" data-testid="needs-card-open" onClick={() => { review(false); }}>
+              {question ? "Answer questions" : !request ? "Open…" : request.toolName === "Bash" ? "Review full command" : "Review request"}<ArrowRight aria-hidden />
             </button>
           )}
-          <GoToThread threadId={threadId} anchor={anchor} />
         </div>
       </div>
     </div>
@@ -365,7 +311,7 @@ export function NeedsHoverCard({ threadId, requestId = null, anchor, keyboardOpe
         align={align}
         // Within the room Radix measures beside the row: at 200% zoom the room right of the
         // sidebar can be under 320px.
-        className="w-max max-w-[min(560px,var(--radix-hover-card-content-available-width))] min-w-[min(320px,var(--radix-hover-card-content-available-width))] overflow-y-auto overscroll-contain p-0 max-h-[min(560px,var(--radix-hover-card-content-available-height))]"
+        className="w-[min(450px,var(--radix-hover-card-content-available-width))] max-w-none overflow-y-auto overscroll-contain p-0 max-h-[min(560px,var(--radix-hover-card-content-available-height))]"
         data-testid="needs-card"
         data-thread-id={threadId}
         data-anchor={anchor}

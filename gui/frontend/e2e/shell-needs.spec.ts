@@ -3,8 +3,7 @@ import { appPath, invocations, mockPost, mockUrl, openStreams, resetMock, thread
 
 /**
  * The Needs-you inbox (docs/notes/shell-17-needs-you.md), what only a browser shows: the pointer
- * moving from a row into its hover card, a long command growing the card to its maximum and
- * scrolling inside it, the one-line strip in a short pane, and the popup holding one WatchThread
+ * moving from a row into its hover card, the command preview and dialog geometry, the one-line strip in a short pane, and the popup holding one WatchThread
  * (shared with a pane) only while open. What the card shows and which verb each control runs are
  * vitest's (components/needs/*.test.tsx, lib/needsAsk.test.ts).
  */
@@ -87,30 +86,24 @@ test("the pointer goes from a row into its card, from the title or from the ask'
   await expect(page.locator('[data-pane-id="p-1"] [data-testid="shell-tab"][data-active="true"]')).toHaveAttribute("data-tab-id", "t-s-1");
 });
 
-test("a long command grows the card to its maximum width and height, then scrolls inside it", async ({ page }) => {
+test("a long command is previewed in the available room and reviewed in full in a scrolling dialog", async ({ page }) => {
   await seed(null, "");
-  // A short window: the card's maximum height is the window's less a margin.
   await openShell(page, 340);
   await rowEl(page, "s-ny-badge").getByTestId("thread-name").hover();
   await expect(card(page).getByTestId("needs-card-target")).toHaveAttribute("data-kind", "command");
   await still(page);
-  const m = await card(page).evaluate((el) => {
-    const box = el.querySelector<HTMLElement>('[data-testid="needs-card-target"]');
-    return { width: el.getBoundingClientRect().width, height: el.clientHeight, scroll: el.scrollHeight, boxH: box?.clientHeight ?? 0, boxScroll: box?.scrollHeight ?? 0, vh: window.innerHeight };
-  });
-  expect(Math.round(m.width)).toBe(560);
-  // At most the room the card has: the window less its 12px collision padding on each side.
-  expect(m.height).toBeLessThanOrEqual(m.vh - 24);
-  expect(m.scroll).toBeGreaterThan(m.height);
-  // The command box is whole (today's 160px cap lifted): the card scrolls, not the box.
-  expect(m.boxH).toBeGreaterThan(160);
-  expect(m.boxScroll).toBe(m.boxH);
-  // A wheel over the card scrolls it, with the pointer still in it.
-  const c = await centre(card(page));
-  await page.mouse.move(c.x, c.y);
-  await page.mouse.wheel(0, 400);
-  await expect.poll(() => card(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-  await expect(card(page)).toBeVisible();
+  const box = await card(page).boundingBox();
+  expect(box && box.y + box.height).toBeLessThanOrEqual(340);
+  await card(page).getByTestId("needs-card-open").click();
+  const popup = page.getByTestId("needs-popup");
+  await expect(popup.getByTestId("thread-permission")).toBeVisible();
+  await still(page);
+  const body = popup.locator(".request-scroll");
+  await expect(body).toContainText("/tmp/pr-heads.json");
+  const before = await centre(popup.getByTestId("thread-permission-allow"));
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await centre(popup.getByTestId("thread-permission-allow"))).toEqual(before);
 });
 
 test("a short pane shows the ask as one line above the composer, and the full card again with room", async ({ page }) => {
@@ -186,7 +179,7 @@ test("in a 550x360 window (1100x720 at 200%) the card stays in the window and th
 const MULTI = "s-ny-multi";
 const req = (n: number) => `req-ask-${MULTI}${n === 1 ? "" : `-${String(n)}`}`;
 const lines = (page: Page) => rowEl(page, MULTI).getByTestId("needs-line");
-const stepperCount = (page: Page) => page.getByTestId("needs-stepper-count");
+
 
 test("a thread with three requests: its row grows by its lines in the list, and the pointer goes from a line into that request's card", async ({ page }) => {
   await seed(pane("p-1", [threadTab("s-1")]), "p-1");
@@ -228,25 +221,118 @@ test("the popup's stepper: the arrow keys reach it from the ask, and an answer b
   await openShell(page);
   await lines(page).nth(2).click();
   const popup = page.getByTestId("needs-popup");
-  await expect(stepperCount(page)).toHaveText("3 of 3");
+  await expect(popup).toHaveAttribute("data-request-id", req(3));
   await expect(popup.getByTestId("thread-question")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(stepperCount(page)).toHaveText("2 of 3");
+  await expect(popup).toHaveAttribute("data-request-id", req(2));
   await expect(popup.getByTestId("thread-permission")).toBeFocused();
-  await expect(popup.getByTestId("thread-prompts")).toHaveAttribute("data-count", "1");
+  await expect(popup.getByTestId("thread-prompts").locator(".pend")).toHaveCount(1);
   // In the deny reason the arrows move the caret.
-  await page.keyboard.press("2");
+  await page.keyboard.press("3");
   await expect(popup.getByTestId("thread-deny-reason")).toBeFocused();
   await page.keyboard.type("no");
   await page.keyboard.press("ArrowLeft");
   await expect(popup.getByTestId("thread-deny-reason")).toBeFocused();
-  await expect(stepperCount(page)).toHaveText("2 of 3");
+  await expect(popup).toHaveAttribute("data-request-id", req(2));
   await page.keyboard.press("Escape");
   await expect(popup).toBeVisible();
   // Allowed by its digit: the next one after it, the question.
   await popup.getByTestId("thread-permission").focus();
   await page.keyboard.press("1");
-  await expect(stepperCount(page)).toHaveText("2 of 2");
+  await expect(popup).toHaveAttribute("data-request-id", req(3));
   await expect(popup.getByTestId("thread-question")).toBeFocused();
   await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.respond").map((i) => i.args)).toEqual([{ id: MULTI, request: req(2), decision: "allow" }]);
+});
+
+test("in a short pane a longer request scrolls without hiding or moving the dots", async ({ page }) => {
+  await seed(pane("p-1", [threadTab(MULTI)]), "p-1");
+  await openShell(page, 665);
+  const paneDock = page.getByTestId("thread-pane");
+  const dot = paneDock.getByTestId("needs-stepper-dot").nth(2);
+  await expect(dot).toBeVisible();
+  await still(page);
+  const position = await centre(dot);
+  await dot.click();
+  await expect(paneDock.getByTestId("thread-question")).toBeFocused();
+  await still(page);
+  expect(await centre(dot)).toEqual(position);
+  await expect(paneDock.getByRole("button", { name: "Show more", exact: true })).toBeVisible();
+  await expect(paneDock.getByTestId("ask-strip")).toHaveCount(0);
+});
+
+test("one fixed footer as the request grows up and the conversation grows down", async ({ page }) => {
+  await seed(pane("p-1", [threadTab(MULTI)]), "p-1");
+  await openShell(page);
+  const paneDock = page.getByTestId("thread-pane");
+  const dots = paneDock.getByTestId("needs-stepper-dot");
+  const at = await centre(dots.nth(2));
+  await paneDock.getByTestId("thread-composer").locator('[contenteditable="true"]').click();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(paneDock.getByTestId("thread-question")).toBeFocused();
+  expect(await centre(dots.nth(2))).toEqual(at);
+  await lines(page).nth(0).click();
+  const popup = page.getByTestId("needs-popup");
+  await expect(popup.getByTestId("thread-permission")).toBeFocused();
+  await still(page);
+  const initial = await centre(popup);
+  expect(Math.abs(initial.y - 450)).toBeLessThan(1);
+  const first = await popup.boundingBox();
+  const dot = popup.getByTestId("needs-stepper-dot").nth(2);
+  const position = await centre(dot);
+  await dot.click();
+  await expect(popup.getByTestId("thread-question")).toBeFocused();
+  const taller = await popup.boundingBox();
+  expect(taller?.y).toBeLessThan(first?.y ?? 0);
+  expect(await centre(dot)).toEqual(position);
+  await popup.getByTestId("needs-recent-toggle").click();
+  const expanded = await popup.boundingBox();
+  expect(expanded?.y).toBe(taller?.y);
+  expect(expanded?.height).toBeGreaterThan(taller?.height ?? 0);
+  expect(await centre(dot)).toEqual(position);
+  await page.keyboard.press("3");
+  const custom = popup.getByLabel("Other answer");
+  await expect(custom).toBeFocused();
+  await page.keyboard.type("release/123");
+  await page.keyboard.press("Escape");
+  await expect(popup.getByTestId("thread-question")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+  await expect(paneDock.getByLabel("Other answer")).toHaveValue("release/123");
+});
+
+test("the quick dialog returns keyboard focus to an unfinished message after the last answer", async ({ page }) => {
+  await seed(pane("p-1", [threadTab("s-1")]), "p-1");
+  await openShell(page);
+  const editor = page.getByTestId("thread-composer").locator('[contenteditable="true"]');
+  await editor.click();
+  await page.keyboard.type("Keep this draft");
+  await page.keyboard.press("Meta+Shift+n");
+  const popup = page.getByTestId("needs-popup");
+  await expect(popup.getByTestId("thread-permission")).toBeFocused();
+  await page.keyboard.press("1");
+  await expect(popup).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveText("Keep this draft");
+});
+
+test("hover denial opens the selected request and backs out to that request without sending", async ({ page }) => {
+  await seed(pane("p-1", [threadTab(MULTI)]), "p-1");
+  await openShell(page);
+  await lines(page).nth(1).hover();
+  await card(page).getByTestId("needs-card-deny").click();
+  const popup = page.getByTestId("needs-popup");
+  const reason = popup.getByTestId("thread-deny-reason");
+  await expect(reason).toBeFocused();
+  await reason.fill("Only after tests");
+  await page.keyboard.press("Escape");
+  await expect(popup.getByTestId("thread-permission")).toBeFocused();
+  await popup.getByTestId("needs-popup-go").click();
+  await expect(popup).toHaveCount(0);
+  const dock = page.getByTestId("thread-pane");
+  await expect(dock.getByTestId("thread-permission")).toHaveAttribute("data-request-id", req(2));
+  await dock.getByTestId("thread-permission-deny").click();
+  await expect(dock.getByTestId("thread-deny-reason")).toHaveValue("Only after tests");
+  expect((await invocations()).filter((i) => i.name === "thread.respond")).toEqual([]);
 });

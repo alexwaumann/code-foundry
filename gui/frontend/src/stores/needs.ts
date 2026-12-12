@@ -28,6 +28,9 @@ interface NeedsState {
   popup: string | null;
   /** The request the popup opened on (a Needs you line's); null for the oldest. The popup's stepper moves from there. */
   popupRequest: string | null;
+  popupDeny: boolean;
+  /** An explicit Go to thread targets the same request, including an already mounted dock. */
+  destination: { threadId: string; requestId: string } | null;
   /** The hover card anchor ("sidebar:<id>", "strip:<pane>") the popup dismissed until it is hovered again. */
   dismissed: string | null;
   /** Asks read for a card, by request id; absent until read. */
@@ -38,7 +41,7 @@ interface NeedsState {
   keyCursor: boolean;
 }
 
-export const useNeedsStore = create<NeedsState>()(() => ({ popup: null, popupRequest: null, dismissed: null, details: {}, misses: {}, keyCursor: false }));
+export const useNeedsStore = create<NeedsState>()(() => ({ popup: null, popupRequest: null, popupDeny: false, destination: null, dismissed: null, details: {}, misses: {}, keyCursor: false }));
 
 /** The sidebar list's cursor moved by key: the row under it shows its card, even one the popup shut. */
 export function needsKeyMove(): void {
@@ -55,8 +58,8 @@ export function needsKeyLeave(): void {
  * Opens a thread's popup on `requestId` (a Needs you line's request), else on its oldest open
  * request; the hover card of `anchor` stays shut until that anchor is hovered again.
  */
-export function openNeedsPopup(threadId: string, anchor: string | null = null, requestId: string | null = null): void {
-  useNeedsStore.setState({ popup: threadId, popupRequest: requestId, dismissed: anchor });
+export function openNeedsPopup(threadId: string, anchor: string | null = null, requestId: string | null = null, deny = false): void {
+  useNeedsStore.setState({ popup: threadId, popupRequest: requestId, popupDeny: deny, dismissed: anchor });
 }
 
 export function closeNeedsPopup(): void {
@@ -95,7 +98,8 @@ export function openNextNeedsPopup(): boolean {
  * "Go to thread": the thread's space and its tab, focused or opened in the focused pane
  * (select(), which the selection bridge turns into thread.open --focus). The popup closes.
  */
-export function goToNeedsThread(threadId: string): void {
+export function goToNeedsThread(threadId: string, requestId?: string): void {
+  if (requestId) useNeedsStore.setState({ destination: { threadId, requestId } });
   closeNeedsPopup();
   openThread(threadId);
 }
@@ -140,7 +144,7 @@ function readDetail(threadId: string, p: ThreadPendingView): void {
 /** Forgets every read detail (tests). */
 export function resetNeeds(): void {
   reading.clear();
-  useNeedsStore.setState({ popup: null, popupRequest: null, dismissed: null, details: {}, misses: {}, keyCursor: false });
+  useNeedsStore.setState({ popup: null, popupRequest: null, popupDeny: false, destination: null, dismissed: null, details: {}, misses: {}, keyCursor: false });
 }
 
 /**

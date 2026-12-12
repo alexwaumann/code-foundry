@@ -1,300 +1,165 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
-import { ArrowLeft, ArrowRight, Check, MessageCircleQuestionMark, ShieldAlert } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowLeft, ChevronDown, MessageCircleQuestionMark } from "lucide-react";
 import type { ThreadPendingView, ThreadRequestView } from "@/api/thread";
 import { Kbd } from "@/components/ui/kbd";
-import { Tip } from "@/components/ui/tooltip";
-import { shellTokens } from "@/lib/highlight";
-import {
-  answerOf,
-  answersOf,
-  askingAgentLabel,
-  modeHint,
-  NO_PICK,
-  permissionChoices,
-  permissionTitle,
-  pickOption,
-  promptKey,
-  questionsOf,
-  suggestedMode,
-  suggestedRules,
-  suggestionCount,
-  type PermissionDecision,
-  type PromptKey,
-  type PromptKeyAction,
-  type PromptShape,
-  type QuestionPick,
-} from "@/lib/threadRequest";
-import { askerName, askTitle, passedUpLine, passedUpPermissionLine } from "@/lib/passUp";
-import { parseObject, relPath, str } from "@/lib/toolSummary";
-import { useThreadsStore } from "@/stores/threads";
-import { useAgentInputOf, useThreadItem } from "@/stores/thread";
+import { askerName, passedUpLine } from "@/lib/passUp";
+import { answerOf, answersOf, NO_PICK, pickOption, promptKey, questionsOf, sessionChanges, type PermissionDecision, type QuestionPick } from "@/lib/threadRequest";
+import { requestOpen, useNeedsStore } from "@/stores/needs";
+import { useRequestDraft, useThreadItem, useThreadStore } from "@/stores/thread";
 import { respondThread } from "@/stores/threadActions";
-import { TokenSpans } from "./Code";
+import { useThreadsStore } from "@/stores/threads";
 import { useThreadCtx } from "./context";
-import { PromptDiff } from "./PromptDiff";
-
-/**
- * The docked prompts (rendered threads PR 3, docs/notes/rendered-threads-3-interaction.md):
- * every pending permission request and question, oldest first, stacked at the top of the
- * composer card. Each is answerable by click or keyboard while it has focus, and each is a
- * composer Tab stop (Shift+Tab from the editor reaches it). The oldest, when a question, also
- * takes digits and Enter from the composer's editor while the editor is empty (`keysRef`,
- * lib/threadRequest promptKey); a permission takes no key from the editor, but still holds
- * `keysRef` so the editor's digit cannot fall through to a question behind it. An answer
- * goes out through thread.respond and the prompt leaves at once; it comes back if the
- * answer fails.
- */
-
-/** Hands a key from the composer's editor to the oldest prompt; true when it took it. */
-export type PromptKeys = (k: PromptKey) => boolean;
+import { AskingAgent, RequestDetails } from "./RequestDetails";
+import { RequestDots } from "./RequestDots";
+import { useRequestSteps, type RequestSteps } from "./useRequestSteps";
 
 interface PromptProps {
   r: ThreadRequestView;
-  /** Set on the oldest prompt only: the editor's keys reach it through this. */
-  keysRef: RefObject<PromptKeys | null> | null;
-  /** Focus back to the composer's editor. */
-  refocus: () => void;
+  back: () => void;
+  respond: (decision: PermissionDecision, options?: { answers?: Record<string, string>; message?: string }) => void;
 }
 
-function plainKey(e: ReactKeyboardEvent): boolean {
-  return !e.metaKey && !e.ctrlKey && !e.altKey;
+function Key({ children }: { children: ReactNode }) {
+  return <Kbd variant="inherit" size="sm">{children}</Kbd>;
 }
 
-/** Wires a prompt's key handling: its own keydown (focus inside it, not in a text field) and the editor's (keysRef). */
-function usePromptKeys(shape: PromptShape, act: (a: PromptKeyAction) => void, keysRef: RefObject<PromptKeys | null> | null) {
-  const latest = useRef({ shape, act });
+/** Scroll the evidence and options only. Longer requests leave the actions and dots in place. */
+function RequestBody({ children }: { children: ReactNode }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
   useLayoutEffect(() => {
-    latest.current = { shape, act };
-  });
-  useLayoutEffect(() => {
-    if (!keysRef) return;
-    const handler: PromptKeys = (k) => {
-      const a = promptKey(latest.current.shape, k);
-      if (!a) return false;
-      latest.current.act(a);
-      return true;
-    };
-    keysRef.current = handler;
+    const el = body.current;
+    if (!el) return;
+    const measure = () => { setMore(el.scrollHeight - el.scrollTop > el.clientHeight + 1); };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    el.addEventListener("scroll", measure);
     return () => {
-      if (keysRef.current === handler) keysRef.current = null;
+      observer.disconnect();
+      el.removeEventListener("scroll", measure);
     };
-  }, [keysRef]);
-  return (e: ReactKeyboardEvent<HTMLElement>) => {
-    if (e.defaultPrevented || (e.target instanceof HTMLInputElement && e.target.type === "text")) return;
-    // A focused action button (Back, Skip, Cancel, Show the change) keeps its own Enter and Space.
-    if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLButtonElement && e.target.closest(".acts, .pdiff")) return;
-    const a = promptKey(latest.current.shape, { key: e.key, plain: plainKey(e), from: "prompt", editorEmpty: false });
-    if (!a) return;
+  }, []);
+  return (
+    <div className="request-body">
+      <div className="request-scroll" ref={body}><div>{children}</div></div>
+      {more && (
+        <button type="button" className="request-more" onClick={() => {
+          const el = body.current;
+          if (!el) return;
+          el.scrollTop += Math.max(40, el.clientHeight - 44);
+          el.closest<HTMLElement>(".pend")?.focus({ preventScroll: true });
+        }}>
+          Show more <ChevronDown className="size-3" aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function takesKey(e: KeyboardEvent) {
+  if ((e.defaultPrevented && e.key !== "Escape") || e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return false;
+  if (e.repeat && (e.key === "Enter" || e.key === " " || /^[1-9]$/.test(e.key))) {
+    e.preventDefault();
+    return false;
+  }
+  if (e.key === "PageDown" || e.key === "PageUp") {
+    const body = e.currentTarget.querySelector(".request-scroll");
+    if (body) body.scrollTop += (e.key === "PageDown" ? 1 : -1) * Math.max(40, body.clientHeight - 44);
+    e.preventDefault();
+    return false;
+  }
+  return !(e.key === "Enter" && e.target instanceof HTMLButtonElement);
+}
+
+function PermissionPrompt({ r, respond, back, deny }: PromptProps & { deny: boolean }) {
+  const { threadId, cwd } = useThreadCtx();
+  const [draft, update] = useRequestDraft(threadId, r.requestId);
+  const [panel, setPanel] = useState<"deny" | "session" | null>(deny ? "deny" : null);
+  const root = useRef<HTMLDivElement>(null);
+  const reason = useRef<HTMLInputElement>(null);
+  const changes = sessionChanges(r.suggestionsJson);
+  const sessionRule = changes.length > 0;
+  const worker = useThreadsStore((s) => r.passedUp && s.byId[r.passedUp.threadId]?.name);
+  const owner = r.passedUp ? askerName(r.passedUp.threadId, worker, r.passedUp.name) : "this thread";
+  useLayoutEffect(() => {
+    if (panel === "deny") reason.current?.focus();
+    if (panel === "session") {
+      root.current?.focus({ preventScroll: true });
+      const body = root.current?.querySelector(".request-scroll");
+      if (body) body.scrollTop = 0;
+    }
+  }, [panel]);
+  const cancel = () => {
+    setPanel(null);
+    root.current?.focus({ preventScroll: true });
+  };
+  const decide = (d: PermissionDecision) => {
+    if (d === "allow") respond("allow");
+    else setPanel(d === "deny" ? "deny" : "session");
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!takesKey(e)) return;
+    const action = promptKey({ kind: "permission", sessionRule }, { key: e.key, plain: true });
+    if (!action && !(panel === "session" && e.key === "Enter")) return;
     e.preventDefault();
     e.stopPropagation();
-    latest.current.act(a);
+    if (action?.kind === "editor") {
+      if (panel) cancel();
+      else back();
+    } else if (panel === "session" && e.key === "Enter" && sessionRule) respond("allow-session");
+    else if (panel === "deny" && e.key === "3") reason.current?.focus();
+    else if (!panel && action?.kind === "decide") decide(action.decision);
   };
-}
-
-/** A button's key hint, in the button's own colour. */
-function ButtonKey({ k }: { k: string }) {
   return (
-    <Kbd variant="inherit" size="sm">
-      {k}
-    </Kbd>
-  );
-}
-
-/** Which subagent asked: its Agent call's type and description ("subagent" until that call is known). */
-function AskingAgent({ toolUseId }: { toolUseId: string }) {
-  const { threadId } = useThreadCtx();
-  const label = askingAgentLabel(useAgentInputOf(threadId, toolUseId));
-  // A tooltip only for a label a narrow pane cut short.
-  return (
-    <Tip label={label} whenTruncated>
-      <span className="chip muted agent" data-testid="thread-asking-agent">
-        {label}
-      </span>
-    </Tip>
-  );
-}
-
-/** A pending permission prompt: what Claude wants to do and why it asks; Allow / Allow for session / Deny (with an optional reason). */
-function PermissionPrompt({ r, keysRef, refocus }: PromptProps) {
-  const { threadId, cwd: ownCwd } = useThreadCtx();
-  // A worker's prompt this thread passed up (docs/notes/pass-up-permission.md): its paths and mode are the worker's.
-  const passed = r.passedUp;
-  const from = passed?.threadId ?? "";
-  const fromName = useThreadsStore((s) => (from ? s.byId[from]?.name : undefined));
-  const fromCwd = useThreadsStore((s) => (from ? s.byId[from]?.worktreePath : undefined));
-  const cwd = passed ? (fromCwd ?? ownCwd) : ownCwd;
-  const permissionMode = useThreadsStore((s) => s.byId[from || threadId]?.permissionMode ?? "");
-  const input = parseObject(r.inputJson);
-  const command = str(input, "command");
-  const path = str(input, "file_path") || str(input, "notebook_path") || str(input, "url");
-  const rules = suggestedRules(r.suggestionsJson);
-  const sessionMode = suggestedMode(r.suggestionsJson);
-  const sessionRule = suggestionCount(r.suggestionsJson) > 0;
-  // The CLI's description is often just the file name the box above already shows.
-  const rawDescription = str(input, "description") || r.description;
-  const description = path && (rawDescription === relPath(path, cwd) || path.endsWith(`/${rawDescription}`)) ? "" : rawDescription;
-  const hint = modeHint(permissionMode, r.toolName);
-  // Why Claude asks, when it says (and says more than the mode hint, whatever its case: the
-  // app names the mode "Accept Edits", Claude's reasons may say "Accept edits").
-  const reason = r.decisionReason || (r.blockedPath ? `Outside the working directories: ${relPath(r.blockedPath, cwd)}` : "");
-  const why = reason.toLowerCase() === hint.toLowerCase() ? "" : reason;
-  const [denying, setDenying] = useState(false);
-  const [denyReason, setDenyReason] = useState("");
-  const rootRef = useRef<HTMLDivElement>(null);
-  const reasonRef = useRef<HTMLInputElement>(null);
-  const choices = permissionChoices(sessionRule);
-  const numberOf = (d: PermissionDecision) => String(choices.indexOf(d) + 1);
-
-  const answer = (decision: PermissionDecision, message = "") => {
-    refocus();
-    void respondThread(threadId, r.requestId, decision, { message });
-  };
-  const decide = (decision: PermissionDecision) => {
-    if (decision !== "deny") {
-      answer(decision);
-      return;
-    }
-    setDenying(true);
-    requestAnimationFrame(() => reasonRef.current?.focus());
-  };
-  const cancelDeny = () => {
-    setDenying(false);
-    setDenyReason("");
-    rootRef.current?.focus();
-  };
-  const onKeyDown = usePromptKeys(
-    { kind: "permission", sessionRule },
-    (a) => {
-      if (denying) {
-        // The reason is open: only Deny's number (back to the field) and Escape (cancel) apply.
-        if (a.kind === "decide" && a.decision === "deny") reasonRef.current?.focus();
-        else if (a.kind === "editor") cancelDeny();
-        return;
-      }
-      if (a.kind === "decide") decide(a.decision);
-      else if (a.kind === "editor") refocus();
-    },
-    keysRef,
-  );
-
-  return (
-    <div
-      className="pend perm"
-      ref={rootRef}
-      tabIndex={-1}
-      role="group"
-      aria-label={`Permission request: ${r.displayName || r.toolName}`}
-      data-keys-local=""
-      data-compose-stop=""
-      data-testid="thread-permission"
-      data-request-id={r.requestId}
-      onKeyDown={onKeyDown}
-    >
-      <div className="pend-h">
-        <ShieldAlert aria-hidden />
-        <span>{permissionTitle(r, input, cwd)}</span>
-        <span className="chip tool">{r.displayName || r.toolName}</span>
-        {r.agentId && <AskingAgent toolUseId={r.toolUseId} />}
-        {hint && (
-          <span className="why" data-testid="thread-permission-hint">
-            {hint}
-          </span>
+    <div className="pend perm" ref={root} tabIndex={-1} role="group" aria-label={`Permission request: ${r.displayName || r.toolName}`}
+      data-keys-local="" data-compose-stop="" data-testid="thread-permission" data-request-id={r.requestId} data-review={panel ?? undefined} onKeyDown={onKeyDown}>
+      <RequestBody>
+        {panel === "session" && (
+          <div className="request-scope" data-testid="thread-session-scope">
+            <b>Allow this action and update permissions for {owner} for this session?</b>
+            <ul>{changes.map((change, i) => <li key={i}>{change}</li>)}</ul>
+          </div>
         )}
-      </div>
-      {passed && (
-        <p className="pend-sub text-body-sm text-cf-text-muted" data-testid="thread-permission-passed-up">
-          {passedUpPermissionLine(askerName(passed.threadId, fromName, passed.name), passed)}
-        </p>
-      )}
-      {command ? (
-        <div className="cmdbox selectable">
-          <span className="text-cf-text-muted">$ </span>
-          <TokenSpans tokens={shellTokens(command)} />
-        </div>
-      ) : path ? (
-        <div className="cmdbox selectable">{relPath(path, cwd)}</div>
-      ) : (
-        r.inputJson && <div className="cmdbox selectable">{JSON.stringify(input, null, 2)}</div>
-      )}
-      <PromptDiff r={r} cwd={cwd} />
-      {(description || rules.length > 0 || sessionMode || why) && (
-        <div className="desc">
-          {description}
-          {rules.length > 0 && (
-            <span style={{ opacity: 0.8 }}>
-              {description ? " " : ""}Allow for session adds{" "}
-              {rules.map((rule, i) => (
-                <span key={rule}>
-                  {i > 0 && ", "}
-                  <code>{rule}</code>
-                </span>
-              ))}
-              .
-            </span>
-          )}
-          {sessionMode && (
-            <span style={{ opacity: 0.8 }}>
-              {description || rules.length > 0 ? " " : ""}Allow for session switches the thread to {sessionMode}.
-            </span>
-          )}
-          {why && (
-            <span className="reason" data-testid="thread-permission-why">
-              {why}
-            </span>
-          )}
-        </div>
-      )}
-      {denying ? (
-        <form
-          className="acts deny"
-          onSubmit={(e) => {
-            e.preventDefault();
-            answer("deny", denyReason);
-          }}
-        >
-          <input
-            ref={reasonRef}
-            type="text"
-            className="reason-in"
-            value={denyReason}
-            placeholder="Tell Claude why or what to do instead (optional)"
-            aria-label="Reason for denying"
-            data-testid="thread-deny-reason"
-            onChange={(e) => {
-              setDenyReason(e.target.value);
-            }}
+        <RequestDetails r={r} threadId={threadId} cwd={cwd} />
+      </RequestBody>
+      {panel === "deny" ? (
+        <form onSubmit={(e) => { e.preventDefault(); respond("deny", { message: draft.reason }); }}>
+          <input ref={reason} type="text" className="reason-in text-body-sm" value={draft.reason}
+            placeholder="Why, or what to do instead (optional)" aria-label="Reason for denying" data-testid="thread-deny-reason"
+            onChange={(e) => { update({ reason: e.target.value }); }}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Enter" && e.repeat) e.preventDefault();
               if (e.key === "Escape") {
                 e.preventDefault();
                 e.stopPropagation();
-                cancelDeny();
+                cancel();
               }
-            }}
-          />
-          <button type="submit" className="btn primary" data-testid="thread-deny-submit">
-            Deny <ButtonKey k="↵" />
-          </button>
-          <button
-            type="button"
-            className="btn outline"
-            onClick={cancelDeny}
-          >
-            Cancel <ButtonKey k="esc" />
-          </button>
+            }} />
+          <div className="acts">
+            <button type="button" className="btn outline" onClick={cancel}>Cancel <Key>Esc</Key></button>
+            <button type="submit" className="btn outline ml-auto text-cf-error-text" data-testid="thread-deny-submit">Send denial <Key>↵</Key></button>
+          </div>
         </form>
+      ) : panel === "session" ? (
+        <div className="acts">
+          <button type="button" className="btn outline" onClick={cancel}>Cancel <Key>Esc</Key></button>
+          <button type="button" className="btn primary ml-auto" data-testid="thread-session-confirm" disabled={!sessionRule} onClick={() => { respond("allow-session"); }}>
+            Apply and allow <Key>↵</Key>
+          </button>
+        </div>
       ) : (
         <div className="acts">
-          <button type="button" className="btn primary" data-testid="thread-permission-allow" onClick={() => { decide("allow"); }}>
-            <Check aria-hidden />
-            Allow <ButtonKey k={numberOf("allow")} />
-          </button>
+          <button type="button" className="btn outline" data-testid="thread-permission-deny" onClick={() => { decide("deny"); }}>Deny… <Key>3</Key></button>
           {sessionRule && (
-            <button type="button" className="btn outline" data-testid="thread-permission-allow-session" onClick={() => { decide("allow-session"); }}>
-              Allow for session <ButtonKey k={numberOf("allow-session")} />
+            <button type="button" className="btn outline ml-auto" aria-label="Allow for session" data-testid="thread-permission-allow-session" onClick={() => { decide("allow-session"); }}>
+              <span className="session-label"><span>Allow for </span>session…</span> <Key>2</Key>
             </button>
           )}
-          <button type="button" className="btn outline" data-testid="thread-permission-deny" onClick={() => { decide("deny"); }}>
-            Deny <ButtonKey k={numberOf("deny")} />
+          <button type="button" className={sessionRule ? "btn primary" : "btn primary ml-auto"} data-testid="thread-permission-allow" onClick={() => { decide("allow"); }}>
+            Allow once <Key>1</Key>
           </button>
         </div>
       )}
@@ -302,209 +167,197 @@ function PermissionPrompt({ r, keysRef, refocus }: PromptProps) {
   );
 }
 
-/** A pending AskUserQuestion: a pager over its questions, options as radios (checkboxes for a multi-select), Other, Submit or Skip. */
-function QuestionPrompt({ r, keysRef, refocus }: PromptProps) {
+function QuestionPrompt({ r, respond, back }: PromptProps) {
   const { threadId } = useThreadCtx();
   const questions = useMemo(() => questionsOf(r.inputJson), [r.inputJson]);
-  const [page, setPage] = useState(0);
-  const [picks, setPicks] = useState<QuestionPick[]>(() => questions.map(() => NO_PICK));
-  const otherRef = useRef<HTMLInputElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const [{ page, picks }, update] = useRequestDraft(threadId, r.requestId);
+  const root = useRef<HTMLDivElement>(null);
+  const other = useRef<HTMLInputElement>(null);
+  const passed = r.passedUp;
+  const name = useThreadsStore((s) => passed && s.byId[passed.threadId]?.name);
+  const asker = passed ? askerName(passed.threadId, name, passed.name) : null;
   const q = questions[page];
   const pick = picks[page] ?? NO_PICK;
-  const last = page >= questions.length - 1;
-  const answered = q ? answerOf(q, pick) !== "" : false;
-  // A worker's question this thread passed up to the user (docs/notes/pass-up-question.md).
-  const passed = r.passedUp;
-  const fromName = useThreadsStore((s) => (passed ? s.byId[passed.threadId]?.name : undefined));
-  const asker = passed ? askerName(passed.threadId, fromName, passed.name) : null;
-
-  const setPick = (p: QuestionPick) => {
-    setPicks((all) => all.map((x, i) => (i === page ? p : x)));
+  const last = page === questions.length - 1;
+  const answered = q && answerOf(q, pick) !== "";
+  const setPick = (value: QuestionPick) => {
+    const next = [...picks];
+    next[page] = value;
+    update({ picks: next });
   };
+  const focus = () => root.current?.focus({ preventScroll: true });
   const choose = (index: number) => {
     if (!q) return;
     const next = pickOption(q, pick, index);
     setPick(next);
-    if (index === q.options.length && next.other) requestAnimationFrame(() => otherRef.current?.focus());
+    focus();
+    if (index === q.options.length && next.other) requestAnimationFrame(() => {
+      if (document.activeElement === root.current) other.current?.focus();
+    });
+  };
+  const changePage = (index: number) => {
+    update({ page: index });
+    focus();
   };
   const submit = () => {
     if (!answered) return;
     if (!last) {
-      setPage(page + 1);
-      rootRef.current?.focus();
+      changePage(page + 1);
       return;
     }
     const answers = answersOf(questions, picks);
-    if (!answers) {
-      // An earlier page is unanswered: go back to it.
-      setPage(Math.max(0, questions.findIndex((x, i) => answerOf(x, picks[i] ?? NO_PICK) === "")));
-      return;
-    }
-    refocus();
-    void respondThread(threadId, r.requestId, "allow", { answers });
+    if (answers) respond("allow", { answers });
+    else changePage(Math.max(0, questions.findIndex((x, i) => !answerOf(x, picks[i] ?? NO_PICK))));
   };
-  const skip = () => {
-    refocus();
-    void respondThread(threadId, r.requestId, "deny");
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!takesKey(e)) return;
+    const action = promptKey({ kind: "question", options: q?.options.length ?? 0 }, { key: e.key, plain: true });
+    if (!action) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (action.kind === "pick") choose(action.index);
+    else if (action.kind === "submit") submit();
+    else if (action.kind === "editor") back();
   };
-  const onKeyDown = usePromptKeys(
-    { kind: "question", options: q?.options.length ?? 0 },
-    (a) => {
-      if (a.kind === "pick") choose(a.index);
-      else if (a.kind === "submit") submit();
-      else if (a.kind === "skip") skip();
-    },
-    keysRef,
-  );
-  if (!q) return null;
-  const role = q.multiSelect ? "checkbox" : "radio";
+  const role = q?.multiSelect ? "checkbox" : "radio";
   return (
-    <div
-      className="pend ask"
-      ref={rootRef}
-      tabIndex={-1}
-      role="group"
-      aria-label={asker ? `Question from ${asker}` : questions.length === 1 ? "Claude's question" : "Claude's questions"}
-      data-keys-local=""
-      data-compose-stop=""
-      data-testid="thread-question"
-      data-request-id={r.requestId}
-      onKeyDown={onKeyDown}
-    >
-      <div className="pend-h">
-        <MessageCircleQuestionMark aria-hidden />
-        <span>{askTitle(asker, questions.length)}</span>
-        {r.agentId && <AskingAgent toolUseId={r.toolUseId} />}
-        {questions.length > 1 && (
-          <span className="pager" aria-label={`Question ${String(page + 1)} of ${String(questions.length)}`}>
-            {questions.map((_, i) => (
-              <i key={i} className={i === page ? "on" : undefined} />
-            ))}
-            <span style={{ marginLeft: 4 }}>
-              {page + 1} of {questions.length}
-            </span>
+    <div className="pend ask" ref={root} tabIndex={-1} role="group" aria-label={asker ? `Question from ${asker}` : "Claude's question"}
+      data-keys-local="" data-compose-stop="" data-testid="thread-question" data-request-id={r.requestId} onKeyDown={onKeyDown}>
+      <RequestBody key={page}>
+        <div className="pend-h">
+          <MessageCircleQuestionMark aria-hidden />
+          <span className="min-w-0 flex-1 selectable">
+            {q?.question || "The question could not be read."}
+            {q?.multiSelect && <span className="q-multi"> Select all that apply.</span>}
           </span>
-        )}
-      </div>
-      {passed && (
-        <p className="pend-sub text-body-sm text-cf-text-muted" data-testid="thread-question-passed-up">
-          {passedUpLine(passed)}
-        </p>
-      )}
-      <div className="q-text selectable">
-        {q.header && <span className="q-hdr">{q.header}</span>} {q.question}
-        {q.multiSelect && <span className="q-multi"> Pick any.</span>}
-      </div>
-      <div className={q.multiSelect ? "opts multi" : "opts"} role={q.multiSelect ? "group" : "radiogroup"} aria-label={q.question}>
-        {q.options.map((o, i) => {
-          const sel = pick.selected.includes(i);
-          return (
-            <button
-              key={o.label}
-              type="button"
-              role={role}
-              aria-checked={sel}
-              className={sel ? "opt sel" : "opt"}
-              onClick={() => {
-                choose(i);
-              }}
-            >
-              <span className="on" />
-              <span>
-                <b>{o.label}</b>
-                {o.description && o.description !== o.label && <small>{o.description}</small>}
-              </span>
-              <span className="kn">{i + 1}</span>
-            </button>
-          );
-        })}
-        <div
-          className={pick.other ? "opt sel" : "opt"}
-          role={role}
-          aria-checked={pick.other}
-          aria-label="Other"
-          data-testid="thread-question-other"
-          onClick={(e) => {
-            if (e.target !== otherRef.current) choose(q.options.length);
-          }}
-        >
-          <span className="on" />
-          <span style={{ flex: 1 }}>
-            <b>Other</b>
-            <input
-              ref={otherRef}
-              type="text"
-              className="mt-1.5 h-[26px] w-full rounded-md border bg-transparent px-2 text-body-sm"
-              placeholder="Type your own answer"
-              aria-label="Other answer"
-              value={pick.otherText}
-              onFocus={() => {
-                if (!pick.other) setPick({ ...pickOption(q, pick, q.options.length), otherText: pick.otherText });
-              }}
-              onChange={(e) => {
-                setPick({ ...pick, other: true, ...(q.multiSelect ? {} : { selected: [] }), otherText: e.target.value });
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  submit();
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  rootRef.current?.focus();
-                }
-              }}
-            />
-          </span>
-          <span className="kn">{q.options.length + 1}</span>
+          {r.agentId && <AskingAgent threadId={threadId} toolUseId={r.toolUseId} />}
+          {questions.length > 1 && <span className="request-meta">Question {page + 1} of {questions.length}</span>}
         </div>
-      </div>
+        {passed && <p className="pend-sub text-body-sm text-cf-text-muted" data-testid="thread-question-passed-up">{asker} · {passedUpLine(passed)}</p>}
+        {q && (
+          <div className={q.multiSelect ? "opts multi" : "opts"} role={q.multiSelect ? "group" : "radiogroup"} aria-label={q.question}>
+            {q.options.map((o, i) => {
+              const sel = pick.selected.includes(i);
+              return (
+                <button key={i} type="button" role={role} aria-checked={sel} className={sel ? "opt sel" : "opt"} onClick={() => { choose(i); }}>
+                  <span className="on" />
+                  <span className="min-w-0">
+                    <b>{o.label}</b>
+                    {o.description && o.description !== o.label && <small>{o.description}</small>}
+                  </span>
+                  <Key>{i + 1}</Key>
+                </button>
+              );
+            })}
+            <div className={pick.other ? "opt sel" : "opt"} role={role} aria-checked={pick.other} aria-label="Other" tabIndex={0}
+              data-testid="thread-question-other" onClick={(e) => { if (e.target !== other.current) choose(q.options.length); }}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === " " || e.key === "Enter") && !e.repeat) {
+                  e.preventDefault();
+                  choose(q.options.length);
+                }
+              }}>
+              <span className="on" />
+              {pick.other ? (
+                <input ref={other} type="text" className="min-w-0 flex-1 bg-transparent text-body-sm outline-none"
+                  placeholder="Your answer" aria-label="Other answer" value={pick.otherText}
+                  onChange={(e) => { setPick({ ...pick, otherText: e.target.value }); }}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return;
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (!e.repeat) submit();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      focus();
+                    }
+                  }} />
+              ) : <b>Write my own answer</b>}
+              <Key>{q.options.length + 1}</Key>
+            </div>
+          </div>
+        )}
+      </RequestBody>
       <div className="acts">
         {page > 0 && (
-          <button
-            type="button"
-            className="btn outline"
-            data-testid="thread-question-back"
-            aria-label="Previous question"
-            onClick={() => {
-              setPage(page - 1);
-            }}
-          >
-            <ArrowLeft aria-hidden />
+          <button type="button" className="btn" data-testid="thread-question-back" aria-label="Previous question" onClick={() => { changePage(page - 1); }}>
+            <ArrowLeft aria-hidden /> Back
           </button>
         )}
-        <button type="button" className="btn primary" data-testid="thread-question-next" disabled={!answered} onClick={submit}>
-          {last ? "Submit" : "Next"}
-          {last ? <ButtonKey k="↵" /> : <ArrowRight aria-hidden />}
+        <button type="button" className="btn" data-testid="thread-question-skip" onClick={() => { respond("deny"); }}>
+          {questions.length > 1 ? `Skip all ${String(questions.length)}` : "Skip question"}
         </button>
-        <button type="button" className="btn outline" data-testid="thread-question-skip" onClick={skip}>
-          Skip {questions.length === 1 ? "question" : "questions"} <ButtonKey k="esc" />
+        <button type="button" className="btn primary ml-auto" data-testid="thread-question-next" disabled={!answered} onClick={submit}>
+          {last ? (questions.length === 1 ? "Send answer" : "Send answers") : "Next question"} <Key>↵</Key>
         </button>
       </div>
     </div>
   );
 }
 
-/** One pending request, docked. */
-function PendingPrompt({ pending, keysRef, refocus }: { pending: ThreadPendingView; keysRef: RefObject<PromptKeys | null> | null; refocus: () => void }) {
+/** One shared decision surface. Only the selected, still-pending item can send a response. */
+export function RequestPanel({ steps, back, deny = false, left, right }: {
+  steps: RequestSteps;
+  back: () => void;
+  deny?: boolean;
+  left?: ReactNode;
+  right?: ReactNode;
+}) {
   const { threadId } = useThreadCtx();
-  const item = useThreadItem(threadId, pending.itemId);
-  if (!item || (item.kind !== "permission" && item.kind !== "question")) return null;
-  return item.kind === "question" ? (
-    <QuestionPrompt key={item.id} r={item.request} keysRef={keysRef} refocus={refocus} />
-  ) : (
-    <PermissionPrompt key={item.id} r={item.request} keysRef={keysRef} refocus={refocus} />
+  const { current, pending, ids } = steps;
+  const item = useThreadItem(threadId, pending?.itemId ?? "");
+  const r = (item?.kind === "permission" || item?.kind === "question") && item.request.requestId === current && item.request.state === "pending" ? item.request : null;
+  const panel = useRef<HTMLDivElement>(null);
+  const answering = useThreadStore((s) => current !== null && s.answering[threadId]?.[current] === true);
+  const previous = useRef(current);
+  const follow = useRef(false);
+  useLayoutEffect(() => {
+    const root = panel.current;
+    if (!root) return;
+    if (previous.current !== current && (right || root.contains(document.activeElement))) follow.current = true;
+    previous.current = current;
+    if (r && follow.current && !answering) {
+      follow.current = false;
+      root.querySelector<HTMLElement>(".pend")?.focus({ preventScroll: true });
+    }
+  }, [current, r, right, answering]);
+  const respond: PromptProps["respond"] = (decision, options) => {
+    if (!r || !requestOpen(threadId, r.requestId)) return;
+    if (ids.length > 1 || right) follow.current = true;
+    else back();
+    void respondThread(threadId, r.requestId, decision, options);
+  };
+  return (
+    <div className="pend-stack" ref={panel} data-testid="thread-prompts" data-count={ids.length} data-keys-local=""
+      aria-busy={answering || undefined}
+      onKeyDown={(e) => {
+        steps.onKeyDown(e);
+        if (e.defaultPrevented && (e.key === "ArrowLeft" || e.key === "ArrowRight")) follow.current = true;
+      }}
+      onClickCapture={(e) => {
+        if ((e.target as Element).closest(".request-steps")) follow.current = true;
+        if (e.detail > 1 && (e.target as Element).closest(".acts")) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}>
+      <span className="sr-only" role="status">{steps.slots.filter((slot) => !ids.includes(slot.requestId)).map((slot) => `Resolved: ${slot.summary}`).join(". ")}</span>
+      {!r ? <div role="status" className="p-4 text-body-sm text-cf-text-muted">Loading request…</div> :
+        item?.kind === "question" ? <QuestionPrompt key={r.requestId} r={r} back={back} respond={respond} /> :
+        <PermissionPrompt key={r.requestId} r={r} back={back} respond={respond} deny={deny} />}
+      {(left || right || steps.slots.length > 1) && (
+        <div className="request-footer">
+          {left}<RequestDots steps={steps} />{right}
+        </div>
+      )}
+    </div>
   );
 }
 
-/** Every pending request, oldest first; the oldest takes the editor's keys. */
-export function PendingPrompts({ pending, keysRef, refocus }: { pending: readonly ThreadPendingView[]; keysRef: RefObject<PromptKeys | null>; refocus: () => void }) {
-  return (
-    <div className="pend-stack" data-testid="thread-prompts" data-count={pending.length}>
-      {pending.map((p, i) => (
-        <PendingPrompt key={p.requestId} pending={p} keysRef={i === 0 ? keysRef : null} refocus={refocus} />
-      ))}
-    </div>
-  );
+export function PendingPrompts({ pending, refocus }: { pending: readonly ThreadPendingView[]; refocus: () => void }) {
+  const { threadId } = useThreadCtx();
+  const target = useNeedsStore((s) => s.destination?.threadId === threadId ? s.destination : null);
+  const steps = useRequestSteps(pending, target);
+  return <RequestPanel steps={steps} back={refocus} />;
 }

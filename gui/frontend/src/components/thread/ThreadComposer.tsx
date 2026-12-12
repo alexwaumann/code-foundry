@@ -49,7 +49,7 @@ import { RetryNote } from "./RetryNote";
 import { SetupNote } from "./SetupNote";
 import { TranscriptDeletedNote } from "./TranscriptDeleted";
 import { AskStrip } from "@/components/needs/AskStrip";
-import { PendingPrompts, type PromptKeys } from "./PendingPrompt";
+import { PendingPrompts } from "./PendingPrompt";
 
 /**
  * "/", "@" and "#", in a thread without a project too: "@" then lists other threads only
@@ -89,10 +89,8 @@ function useThreadSources(threadId: string) {
  * new-thread composer's prompt editor with its "/" skills (the running process's slash
  * commands when it has reported them) and "@" files, image
  * and PDF attachments, attach, the model / reasoning / permission pill, Interrupt while Claude
- * works (the only Interrupt), and send. Pending permissions and questions dock into the
- * top of the card, oldest first (the card turns opaque); while the editor is empty its
- * digits and Enter answer the oldest when it is a question (a permission is answered with
- * focus in it, Shift+Tab from the editor). Escape does not interrupt (it stopped
+ * works (the only Interrupt), and send. Pending requests sit in their own card above the editor.
+ * Shift+Tab focuses the card. Escape does not interrupt (it stopped
  * turns by accident); only the Interrupt button does. An effort change restarts Claude,
  * after the turn when one runs. The draft is the compose store's `thread:<id>`.
  */
@@ -132,7 +130,6 @@ export function ThreadComposer({
   const effort = useThreadsStore((s) => s.byId[threadId]?.effort ?? "");
   const permission = useThreadsStore((s) => s.byId[threadId]?.permissionMode ?? "");
   const effortPending = useThreadsStore((s) => s.byId[threadId]?.effortPending ?? false);
-  const promptKeys = useRef<PromptKeys | null>(null);
   const sources = useThreadSources(threadId);
   const editorRef = useRef<PromptEditorHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -320,13 +317,12 @@ export function ThreadComposer({
   return (
     // data-chord-yield: cmd chords bound to commands (cmd+j, cmd+r) reach
     // the app from the prompt, as they did from a thread's terminal (keys/bindings.ts).
-    <div className="relative" ref={rootRef} data-chord-yield="" onBlur={picker.onBlur}>
+    <div className="relative" ref={rootRef} data-chord-yield="" onBlur={picker.onBlur} onKeyDown={cycleStops}>
+      {docked && (askStrip !== null ? <AskStrip threadId={threadId} pending={pending} paneId={askStrip} /> : <PendingPrompts pending={pending} refocus={refocus} />)}
       <div
         className={cn("ccard", docked && "docked")}
         data-testid="thread-composer"
         data-dragging={dragging || undefined}
-        // Tab and Shift+Tab walk the prompts, the editor, the pickers, attach and send (WebKit skips buttons).
-        onKeyDown={cycleStops}
         // A native drop (Wails host) lands here by this id; the runtime marks the card
         // file-drop-target-active while a drag from the OS is over it (thread.css).
         {...hostFiles.dropTarget}
@@ -347,24 +343,12 @@ export function ThreadComposer({
           attach(files);
         }}
       >
-        {docked && (askStrip !== null ? <AskStrip threadId={threadId} pending={pending} paneId={askStrip} /> : <PendingPrompts pending={pending} keysRef={promptKeys} refocus={refocus} />)}
         <SetupNote threadId={threadId} />
         <RetryNote threadId={threadId} />
         <FailedPromptNote threadId={threadId} pending={pending.length} focusEditor={() => editorRef.current?.focusCollapsed()} />
         {/* A cold cache means nothing once the conversation is gone. */}
         {transcriptMissing ? <TranscriptDeletedNote threadId={threadId} /> : <ColdCacheNote threadId={threadId} pending={pending.length} />}
-        <div
-          className="col-span-2 flex min-w-0 flex-col"
-          onKeyDownCapture={(e) => {
-            // The oldest prompt, a question, takes an empty editor's digits and Enter (ahead of the editor).
-            const take = promptKeys.current;
-            if (!take || e.nativeEvent.isComposing || !(e.target instanceof HTMLElement) || !e.target.isContentEditable) return;
-            if (take({ key: e.key, plain: !e.metaKey && !e.ctrlKey && !e.altKey, from: "editor", editorEmpty })) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
-          }}
-        >
+        <div className="col-span-2 flex min-w-0 flex-col">
           <Attachments draftKey={draftKey} disabled={inputOff} refocus={refocus} />
           <AttachmentPreview draftKey={draftKey} />
           <TagMultiProjectContext.Provider value={sources.projectIds.length > 1}>

@@ -4,15 +4,11 @@ import type { ThreadRequestView } from "@/api/thread";
 import { diffStats, toolDiff, toolDiffFiles } from "@/lib/toolSummary";
 import { ToolDiffView } from "./ToolDiffView";
 
-/**
- * An Edit/Write waiting for permission: its +/− summary, and the diff, on demand in the pane's
- * card (PendingPrompt) and shown from the start in the Needs-you hover card (`open`), which offers
- * Allow only with the whole change on screen. Nothing for a request with no change to show.
- */
-export function PromptDiff({ r, cwd, open: openAtFirst = false }: { r: Pick<ThreadRequestView, "toolName" | "inputJson">; cwd: string; open?: boolean }) {
+/** Show the change and its +/− summary upfront in the request and its hover preview. */
+export function PromptDiff({ r, cwd }: { r: Pick<ThreadRequestView, "toolName" | "inputJson">; cwd: string }) {
   const diff = useMemo(() => toolDiff({ name: r.toolName, inputJson: r.inputJson, resultJson: "" }), [r.toolName, r.inputJson]);
   const stats = useMemo(() => (diff ? diffStats(toolDiffFiles(diff)) : null), [diff]);
-  const [open, setOpen] = useState(openAtFirst);
+  const [open, setOpen] = useState(true);
   if (!diff || !stats) return null;
   const { added, removed } = stats;
   const Chevron = open ? ChevronDown : ChevronRight;

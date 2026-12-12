@@ -301,9 +301,9 @@ for (const scheme of ["dark", "light"] as const) {
       const color = await waiting.getByTestId("thread-waiting").evaluate((el) => getComputedStyle(el).color);
       expect(color).not.toBe(await waiting.locator(".lbl").evaluate((el) => getComputedStyle(el).color));
       const composer = page.getByTestId("thread-composer");
-      const promptBox = await composer.getByTestId("thread-permission").boundingBox();
-      const editorBox = await composer.getByTestId("composer-prompt").boundingBox();
-      expect(promptBox && editorBox && promptBox.y + promptBox.height <= editorBox.y + 1).toBe(true);
+      const promptBox = await pane(page).getByTestId("thread-prompts").boundingBox();
+      const editorBox = await composer.boundingBox();
+      expect(promptBox && editorBox && promptBox.y + promptBox.height < editorBox.y).toBe(true);
     });
   });
 }

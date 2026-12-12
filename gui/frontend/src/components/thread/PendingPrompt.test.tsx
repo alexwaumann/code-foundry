@@ -11,11 +11,11 @@ const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daem
 const { CF, thread } = await import("@/test/projectsWorld");
 const { Toaster } = await import("@/components/ui/sonner");
 const { useCommandsStore } = await import("@/stores/commands");
-const { useThreadStore, useOpenRequests } = await import("@/stores/thread");
+const { applyWatchBatch, useThreadStore, useOpenRequests } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { ThreadContext } = await import("./context");
 const { PendingPrompts } = await import("./PendingPrompt");
-type PromptKeys = import("./PendingPrompt").PromptKeys;
+
 
 /**
  * The docked prompts (PendingPrompts) over the mock's scripted s-r1 requests (mock/thread.ts:
@@ -187,13 +187,9 @@ function publish(w: World): void {
 }
 
 const refocus = vi.fn();
-/** The composer's ref the oldest prompt registers its key handler on. */
-const keys: { current: PromptKeys | null } = { current: null };
-
-/** The composer's dock: the open requests (answered ones leave at once), the oldest taking the editor's keys. */
 function Dock() {
   const open = useOpenRequests("s-r1");
-  return open.length > 0 ? <PendingPrompts pending={open} keysRef={keys} refocus={refocus} /> : null;
+  return open.length > 0 ? <PendingPrompts pending={open} refocus={refocus} /> : null;
 }
 
 function mount(w: World) {
@@ -204,15 +200,6 @@ function mount(w: World) {
       <Toaster theme="dark" />
     </ThreadContext.Provider>,
   );
-}
-
-/** A key the composer's empty editor hands to the oldest prompt (ThreadComposer's keysRef). */
-function editorKey(key: string): boolean {
-  let took = false;
-  act(() => {
-    took = keys.current?.({ key, plain: true, from: "editor", editorEmpty: true }) ?? false;
-  });
-  return took;
 }
 
 const frames: FrameRequestCallback[] = [];
@@ -242,7 +229,7 @@ afterEach(() => {
   });
   cleanup();
   vi.restoreAllMocks();
-  useThreadStore.setState({ logs: {}, synced: {}, answering: {} });
+  useThreadStore.setState({ logs: {}, synced: {}, answering: {}, drafts: {} });
 });
 
 const prompt = () => screen.getByTestId("thread-permission");
@@ -254,13 +241,24 @@ describe("the permission prompt", () => {
     mount(world("permission"));
     expect(prompt().textContent).toContain("Allow Claude to run this command?");
     expect(prompt().textContent).toContain(PUSH);
-    expect(prompt().textContent).toContain("Allow for session adds Bash(git push:*)");
+    expect(prompt().textContent).toContain("Allow once");
     expect(screen.getByTestId("thread-permission-hint").textContent).toBe("Accept Edits asks before commands");
     expect(screen.queryByTestId("thread-permission-why")).toBeNull();
-    expect([...prompt().querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(["1", "2", "3"]);
+    expect([...prompt().querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(["3", "2", "1"]);
     expect(screen.getByTestId("thread-permission-allow")).toBeTruthy();
     expect(screen.getByTestId("thread-permission-allow-session")).toBeTruthy();
     expect(screen.getByTestId("thread-permission-deny")).toBeTruthy();
+  });
+
+  it.each(["", "This changes a shared branch."])("Auto only gives a reason when the request supplies it (%j)", (decisionReason) => {
+    const w = world("permission");
+    const item = w.items.find((it) => it.kind === "permission");
+    if (!item) throw new Error("missing permission");
+    item.request.decisionReason = decisionReason;
+    useThreadsStore.setState({ byId: { "s-r1": thread("s-r1", { permissionMode: "auto" }) } });
+    mount(w);
+    expect(screen.getByTestId("thread-permission-hint").textContent).toBe(decisionReason ? "Auto" : "Auto · Approval requested.");
+    expect(screen.queryByTestId("thread-permission-why")?.textContent ?? "").toBe(decisionReason);
   });
 
   it("Deny opens the reason, focused; Enter denies with it and the prompt leaves", async () => {
@@ -304,12 +302,15 @@ describe("the permission prompt", () => {
   });
 });
 
-describe("keys from the editor", () => {
-  it("an empty editor's digits do not answer a permission: nothing is sent and the prompt stays", () => {
+describe("request shortcuts", () => {
+  it("ignores key repeats and lets Escape cancel scope review without a response", () => {
     mount(world("permission"));
-    for (const k of ["1", "2", "3", "Escape"]) expect(editorKey(k)).toBe(false);
+    fireEvent.keyDown(prompt(), { key: "1", repeat: true });
+    fireEvent.keyDown(prompt(), { key: "2" });
+    expect(screen.getByTestId("thread-session-scope").textContent).toContain("Bash(git push:*)");
+    fireEvent.keyDown(prompt(), { key: "Escape" });
+    expect(screen.queryByTestId("thread-session-scope")).toBeNull();
     expect(responds()).toEqual([]);
-    expect(prompt()).toBeTruthy();
   });
 
   it.each([
@@ -319,6 +320,10 @@ describe("keys from the editor", () => {
     mount(world("permission"));
     prompt().focus();
     fireEvent.keyDown(prompt(), { key });
+    if (decision === "allow-session") {
+      expect(responds()).toEqual([]);
+      fireEvent.keyDown(prompt(), { key: "Enter" });
+    }
     await waitFor(() => {
       expect(responds()).toEqual([{ id: "s-r1", request: "req-push", decision }]);
     });
@@ -333,47 +338,50 @@ describe("keys from the editor", () => {
     expect(responds()).toEqual([]);
   });
 
-  it("a permission docked ahead of a question: the editor's digit answers neither", () => {
-    mount(world("mixed"));
-    expect(screen.getByTestId("thread-prompts").getAttribute("data-count")).toBe("2");
-    expect(editorKey("1")).toBe(false);
-    expect(editorKey("Enter")).toBe(false);
-    expect(responds()).toEqual([]);
-    expect(radios().every((r) => r.getAttribute("aria-checked") !== "true")).toBe(true);
-  });
-
-  it("each prompt is a composer Tab stop", () => {
+  it("only the visible request is a composer stop and switches keep custom answers", () => {
     mount(world("mixed"));
     expect(prompt().hasAttribute("data-compose-stop")).toBe(true);
+    expect(screen.queryByTestId("thread-question")).toBeNull();
+    fireEvent.keyDown(prompt(), { key: "ArrowRight" });
     expect(q().hasAttribute("data-compose-stop")).toBe(true);
+    fireEvent.keyDown(q(), { key: "4" });
+    fireEvent.change(screen.getByLabelText("Other answer"), { target: { value: "Hold off" } });
+    fireEvent.click(screen.getByTestId("needs-stepper-prev"));
+    expect(screen.queryByTestId("thread-question")).toBeNull();
+    fireEvent.click(screen.getByTestId("needs-stepper-next"));
+    expect(screen.getByLabelText("Other answer")).toHaveProperty("value", "Hold off");
+    expect(responds()).toEqual([]);
   });
 });
 
 describe("parallel requests", () => {
-  it("stack oldest first; an Edit says what it changes and shows the change; each is answerable, the older by key while focused", async () => {
+  it("show the oldest first; an Edit says what it changes and shows the change; each is answerable, the older by key while focused", async () => {
     mount(world("parallel"));
     const stack = screen.getByTestId("thread-prompts");
     expect(stack.getAttribute("data-count")).toBe("2");
-    const [edit, push] = within(stack).getAllByTestId("thread-permission");
-    if (!edit || !push) throw new Error("two prompts");
+    const edit = within(stack).getByTestId("thread-permission");
     expect(edit.textContent).toContain("Allow Claude to edit internal/store/pr/poller.go?");
-    expect(edit.textContent).toContain("Allow for session switches the thread to Accept Edits.");
+    fireEvent.click(screen.getByTestId("thread-permission-allow-session"));
+    expect(screen.getByTestId("thread-session-scope").textContent).toContain("Switch to Accept Edits");
+    fireEvent.keyDown(edit, { key: "Escape" });
     expect(within(edit).getByTestId("thread-permission-hint").textContent).toBe("Accept Edits asks for files outside the project");
-    expect(push.textContent).toContain(PUSH);
+
 
     const diff = within(edit).getByTestId("thread-permission-diff");
     expect(diff.textContent).toContain("+1");
-    fireEvent.click(within(diff).getByRole("button", { name: /Show the change/ }));
+
     // The diff itself renders in @pierre/diffs' shadow root (e2e reads its lines).
     expect(within(diff).getByTestId("thread-diff").querySelector("diffs-container")).not.toBeNull();
     expect(within(diff).getByRole("button", { name: /Hide the change/ })).toBeTruthy();
 
     // The newer one first, by click: the older stays.
-    fireEvent.click(within(push).getByTestId("thread-permission-allow"));
+    fireEvent.click(screen.getByTestId("needs-stepper-next"));
+    expect(prompt().textContent).toContain(PUSH);
+    fireEvent.click(screen.getByTestId("thread-permission-allow"));
+    expect(screen.getAllByTestId("needs-stepper-dot")[1]).toHaveProperty("disabled", true);
     expect(screen.getByTestId("thread-prompts").getAttribute("data-count")).toBe("1");
     expect(responds()).toEqual([{ id: "s-r1", request: "req-push", decision: "allow" }]);
     // Then the older by its key, focused (the editor's digits are not a permission's).
-    expect(editorKey("1")).toBe(false);
     const older = screen.getByTestId("thread-permission");
     older.focus();
     fireEvent.keyDown(older, { key: "1" });
@@ -403,7 +411,7 @@ describe("a subagent's request", () => {
 describe("the question prompt", () => {
   it("docks with its pager: 2 questions, 1 of 2, three options and Other; Next goes to the second", () => {
     mount(world("question"));
-    expect(q().textContent).toContain("Claude has 2 questions");
+    expect(q().textContent).toContain(QUESTIONS.questions[0]?.question);
     expect(q().textContent).toContain("1 of 2");
     expect(radios()).toHaveLength(4);
     fireEvent.click(radios()[1] as HTMLElement);
@@ -418,6 +426,7 @@ describe("the question prompt", () => {
     fireEvent.click(radios()[0] as HTMLElement);
     fireEvent.click(screen.getByTestId("thread-question-next"));
     expect(q().textContent).toContain("2 of 2");
+    fireEvent.click(screen.getByTestId("thread-question-other"));
     const other = within(q()).getByLabelText("Other answer");
     fireEvent.focus(other);
     fireEvent.change(other, { target: { value: "Only the title" } });
@@ -435,6 +444,24 @@ describe("the question prompt", () => {
     expect(screen.queryByTestId("thread-question")).toBeNull();
   });
 
+  it("keeps a failed answer for retry, then forgets it when the request leaves the pending list", async () => {
+    daemon.handlers.set("thread.respond", () => { throw refuse("Try again", Code.Unavailable); });
+    mount(world("question"));
+    fireEvent.click(radios()[0] as HTMLElement);
+    fireEvent.click(screen.getByTestId("thread-question-next"));
+    fireEvent.click(screen.getByTestId("thread-question-other"));
+    fireEvent.change(screen.getByLabelText("Other answer"), { target: { value: "Only the title" } });
+    fireEvent.click(screen.getByTestId("thread-question-next"));
+    await waitFor(() => {
+      expect(responds()).toHaveLength(1);
+      expect(screen.getByLabelText("Other answer")).toHaveProperty("value", "Only the title");
+    });
+    fireEvent.click(screen.getByTestId("thread-question-back"));
+    expect(radios()[0]?.getAttribute("aria-checked")).toBe("true");
+    act(() => { applyWatchBatch("s-r1", [{ kind: "pending", threadId: "s-r1", seq: 4, pending: [] }]); });
+    expect(useThreadStore.getState().drafts["s-r1"]).toBeUndefined();
+  });
+
   it("a multi-select: checkboxes, two picks, Submit joins them", async () => {
     mount(world("multi"));
     const boxes = within(q()).getAllByRole("checkbox");
@@ -449,30 +476,29 @@ describe("the question prompt", () => {
     expect(JSON.parse(responds()[0]?.answer ?? "{}")).toEqual({ "Which checks should I run before pushing?": "go test ./..., staticcheck" });
   });
 
-  it("the editor's keys: Enter with nothing picked stays, a digit picks, Enter moves on, then submits", async () => {
+  it("the focused question's keys: Enter with nothing picked stays, a digit picks, Enter moves on, then submits", async () => {
     mount(world("question"));
-    editorKey("Enter");
+    fireEvent.keyDown(q(), { key: "Enter" });
     expect(q().textContent).toContain("1 of 2");
-    editorKey("2");
+    fireEvent.keyDown(q(), { key: "2" });
     expect(radios()[1]?.getAttribute("aria-checked")).toBe("true");
-    editorKey("Enter");
+    fireEvent.keyDown(q(), { key: "Enter" });
     expect(q().textContent).toContain("2 of 2");
-    editorKey("1");
-    editorKey("Enter");
+    fireEvent.keyDown(q(), { key: "1" });
+    fireEvent.keyDown(q(), { key: "Enter" });
     await waitFor(() => {
       expect(responds()).toHaveLength(1);
     });
     expect(Object.values(JSON.parse(responds()[0]?.answer ?? "{}") as Record<string, string>)).toEqual(["Push to a new branch", "Yes"]);
   });
 
-  it("Escape on the focused prompt skips it (a deny)", async () => {
+  it("Escape goes back without skipping, even after picking an answer", () => {
     mount(world("question"));
-    q().focus();
-    expect(document.activeElement).toBe(q());
+    fireEvent.keyDown(q(), { key: "1" });
     fireEvent.keyDown(q(), { key: "Escape" });
-    await waitFor(() => {
-      expect(responds()).toEqual([{ id: "s-r1", request: "req-push-q", decision: "deny" }]);
-    });
+    expect(refocus).toHaveBeenCalled();
+    expect(responds()).toEqual([]);
+    expect(radios()[0]?.getAttribute("aria-checked")).toBe("true");
   });
 
   it("its page and picks survive the timeline streaming meanwhile", async () => {
@@ -521,9 +547,10 @@ describe("a passed-up question", () => {
   it("a thread ask: the worker's name, the line with its assumption, and Other's answer sent as this thread's respond", async () => {
     useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-w": thread("s-w", { name: "Resize across collapsed panes", createdBy: "s-r1" }) } }));
     mount(passedUp(true));
-    expect(q().querySelector(".pend-h")?.textContent).toBe("Resize across collapsed panes has a question");
+    expect(q().querySelector(".pend-h")?.textContent).toBe(ASKED);
     expect(q().getAttribute("aria-label")).toBe("Question from Resize across collapsed panes");
-    expect(screen.getByTestId("thread-question-passed-up").textContent).toBe("Passed up by this thread. Until you answer, it assumes: only the gutters.");
+    expect(screen.getByTestId("thread-question-passed-up").textContent).toBe("Resize across collapsed panes · Passed up by this thread. Until you answer, it assumes: only the gutters.");
+    fireEvent.click(screen.getByTestId("thread-question-other"));
     const other = within(q()).getByLabelText("Other answer");
     fireEvent.focus(other);
     fireEvent.change(other, { target: { value: "The body too" } });
@@ -538,8 +565,8 @@ describe("a passed-up question", () => {
 
   it("a question tool's prompt: options as usual, only the passed-up line; Skip denies it", async () => {
     mount(passedUp(false));
-    expect(q().querySelector(".pend-h")?.textContent).toBe("Resize has a question");
-    expect(screen.getByTestId("thread-question-passed-up").textContent).toBe("Passed up by this thread.");
+    expect(q().querySelector(".pend-h")?.textContent).toBe(ASKED);
+    expect(screen.getByTestId("thread-question-passed-up").textContent).toBe("Resize · Passed up by this thread.");
     expect(within(q()).getAllByRole("radio")).toHaveLength(3);
     fireEvent.click(screen.getByTestId("thread-question-skip"));
     await waitFor(() => {
@@ -550,7 +577,7 @@ describe("a passed-up question", () => {
 
   it("the thread's own question keeps Claude's title and no line", () => {
     mount(world("question"));
-    expect(q().querySelector(".pend-h")?.textContent).toContain("Claude has 2 questions");
+    expect(q().querySelector(".pend-h")?.textContent).toContain(QUESTIONS.questions[0]?.question);
     expect(screen.queryByTestId("thread-question-passed-up")).toBeNull();
   });
 });
@@ -592,6 +619,10 @@ describe("a passed-up permission prompt", () => {
     mount(passedUp(false));
     expect(screen.getByTestId("thread-permission-passed-up").textContent).toBe("Push the badge fix asks. Passed up by this thread.");
     fireEvent.click(screen.getByTestId(testId));
+    if (decision === "allow-session") {
+      expect(screen.getByTestId("thread-session-scope").textContent).toContain("Push the badge fix");
+      fireEvent.click(screen.getByTestId("thread-session-confirm"));
+    }
     await waitFor(() => {
       expect(responds()).toHaveLength(1);
     });

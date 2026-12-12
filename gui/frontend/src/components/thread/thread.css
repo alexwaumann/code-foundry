@@ -1438,7 +1438,7 @@ html[data-thread-width="full"] {
   height: 14px;
 }
 
-/* ---------- the floating composer, prompts docked into it ---------- */
+/* ---------- the floating composer and its separate request panel ---------- */
 .cf-thread .dock {
   position: absolute;
   left: 0;
@@ -1496,22 +1496,6 @@ html[data-thread-width="full"] {
 .cf-thread .ccard.file-drop-target-active {
   border-color: color-mix(in oklab, var(--cf-info) 70%, transparent);
 }
-.cf-thread .pend-stack {
-  grid-column: 1 / 3;
-  /* Several prompts at once (subagents ask in parallel): scroll rather than cover the pane. */
-  max-height: min(60vh, 520px);
-  overflow-y: auto;
-  border-radius: 10px 10px 0 0;
-}
-.cf-thread .pend {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--cf-border);
-  outline: none;
-}
-.cf-thread .pend:focus-visible,
-.cf-thread .pend:focus {
-  box-shadow: inset 2px 0 0 var(--t-amber);
-}
 .cf-thread .pend .chip {
   flex: none;
 }
@@ -1524,11 +1508,6 @@ html[data-thread-width="full"] {
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 16px;
-}
-.cf-thread .pend .desc .reason {
-  display: block;
-  margin-top: 2px;
-  color: var(--t-amber);
 }
 .cf-thread .pdiff {
   margin: 0 0 8px;
@@ -1564,21 +1543,6 @@ html[data-thread-width="full"] {
   max-height: 260px;
   overflow: auto;
   border-radius: 8px;
-}
-.cf-thread .acts.deny .reason-in {
-  flex: 1 1 220px;
-  min-width: 0;
-  height: 28px;
-  border: 1px solid var(--cf-border);
-  border-radius: 6px;
-  background: transparent;
-  padding: 0 8px;
-  font-size: 12px;
-  outline: none;
-}
-.cf-thread .acts.deny .reason-in:focus-visible {
-  border-color: var(--cf-focus);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--cf-focus) 50%, transparent);
 }
 .cf-thread .btn:disabled {
   opacity: 0.45;
@@ -1628,15 +1592,6 @@ html[data-thread-width="full"] {
 .cf-thread .pend-sub {
   margin: 2px 0 0 23px;
 }
-.cf-thread .pend-h .why {
-  margin-left: auto;
-  font-weight: 400;
-  font-size: 12px;
-  color: var(--cf-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .cf-thread .pend .cmdbox {
   margin: 10px 0 6px;
   font-family: var(--t-mono);
@@ -1649,8 +1604,7 @@ html[data-thread-width="full"] {
   white-space: pre-wrap;
   word-break: break-word;
   background: color-mix(in oklab, var(--cf-text) 2%, transparent);
-  max-height: 160px;
-  overflow: auto;
+  overflow-wrap: anywhere;
 }
 .dark .cf-thread:not(:where(.light *)) .pend .cmdbox {
   background: color-mix(in oklab, var(--cf-text) 3%, transparent);
@@ -1658,13 +1612,8 @@ html[data-thread-width="full"] {
 .cf-thread .pend .desc {
   font-size: 12px;
   color: var(--cf-text-muted);
-  margin-bottom: 10px;
+  margin-top: 6px;
   line-height: 1.45;
-}
-.cf-thread .pend .desc code {
-  font-family: var(--t-mono);
-  font-size: 11px;
-  color: color-mix(in oklab, var(--cf-text) 80%, transparent);
 }
 .cf-thread .acts {
   display: flex;
@@ -1715,15 +1664,15 @@ html[data-thread-width="full"] {
 .cf-thread .opts {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
+  gap: 2px;
+  margin-top: 8px;
 }
 .cf-thread .opt {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  padding: 6px 10px;
-  border: 1px solid var(--cf-border);
+  padding: 5px 9px;
+  border: 1px solid transparent;
   border-radius: 8px;
   font-size: 13px;
   text-align: left;
@@ -1761,32 +1710,6 @@ html[data-thread-width="full"] {
   font-size: 12px;
   color: var(--cf-text-muted);
   margin-top: 1px;
-}
-.cf-thread .opt .kn {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--cf-text-muted);
-  font-variant-numeric: tabular-nums;
-  margin-top: 2px;
-}
-.cf-thread .pager {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  margin-left: auto;
-  font-weight: 400;
-  font-size: 12px;
-  color: var(--cf-text-muted);
-}
-.cf-thread .pager i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: color-mix(in oklab, var(--cf-text) 20%, transparent);
-  display: block;
-}
-.cf-thread .pager i.on {
-  background: var(--cf-text);
 }
 .cf-thread .intr {
   height: 32px;
@@ -1878,21 +1801,211 @@ html[data-thread-width="full"] {
 .cf-thread-inline .dock {
   padding: 16px 8px 8px;
 }
-/* The Needs-you hover card (components/needs/NeedsCard.tsx): today's prompt look, the command
-   box whole (the card itself scrolls past its maximum), no divider under the one prompt. */
-.cf-thread.cf-needs-card .pend {
-  border-bottom: 0;
-}
-.cf-thread.cf-needs-card .pend .cmdbox {
-  max-height: none;
-  overflow: visible;
-}
-.cf-thread.cf-needs-card .q-text {
-  margin-bottom: 0;
-}
 /* A short shell pane's ask as one line (components/needs/AskStrip.tsx), where the prompts dock. */
-.cf-thread .ccard > .ask-strip {
-  grid-column: 1 / 3;
-  border-bottom: 1px solid var(--cf-border);
-  border-radius: 10px 10px 0 0;
+.cf-thread .ask-strip {
+  width: 100%;
+  margin-bottom: var(--float-gap);
+  background: var(--cf-surface-raised);
+  border: 1px solid var(--cf-border);
+  border-radius: 10px;
+}
+/* The composer and footer stay put. Only the evidence and answer list scroll. */
+.cf-thread .pend-stack,
+.cf-thread .pend-stack .pend {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  outline: none;
+}
+.cf-thread .pend-stack {
+  container-type: inline-size;
+  max-height: min(60vh, 520px, var(--request-max, 520px));
+  margin-bottom: var(--float-gap);
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--t-amber) 40%, var(--cf-border));
+  background: var(--cf-surface-raised);
+  overflow: hidden;
+}
+.cf-thread .pend { overflow-wrap: anywhere; }
+.cf-thread .pend-h { align-items: baseline; font-size: 14px; font-weight: 600; }
+.cf-thread .pend-h > svg { align-self: flex-start; margin-top: 2px; }
+.cf-thread .pend-h .request-meta {
+  color: var(--cf-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  max-width: 40%;
+  text-align: right;
+}
+.cf-thread .pend-h .chip.agent { max-width: 32%; }
+.cf-thread .request-body {
+  position: relative;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cf-thread .request-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.cf-thread .request-scroll > div { padding: 14px 16px 3px; }
+.cf-thread .request-body:has(.request-more) .request-scroll {
+  mask-image: linear-gradient(currentColor calc(100% - 38px), transparent);
+}
+.cf-thread .request-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: absolute;
+  align-self: center;
+  bottom: 3px;
+  padding: 3px 10px;
+  background: var(--cf-surface-raised);
+  border: 1px solid var(--cf-border);
+  border-radius: 999px;
+  font-size: 11px;
+}
+.cf-thread .request-scope {
+  padding: 10px 12px;
+  background: var(--t-hover);
+  margin-bottom: 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.cf-thread .request-scope ul { list-style: disc; padding-left: 18px; margin-top: 4px; white-space: pre-wrap; }
+.cf-thread .pend-stack .acts {
+  flex: none;
+  min-height: 52px;
+  padding: 9px 16px;
+  gap: 8px;
+}
+.cf-thread .pend .btn { height: 31px; }
+.cf-thread .pend-stack[aria-busy] .acts { opacity: .55; pointer-events: none; }
+.cf-thread .pend .reason-in {
+  display: block;
+  margin: 6px 16px 0;
+  width: calc(100% - 32px);
+  border: 1px solid var(--cf-border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: var(--cf-canvas);
+}
+.cf-thread .reason-in:focus,
+.cf-thread .opt:has(input:focus) { outline: 1px solid var(--cf-focus); }
+.cf-thread .opt kbd { margin-left: auto; flex-shrink: 0; }
+.cf-thread .opt:not(.sel):hover { background: var(--t-hover); }
+.cf-thread .opt small { display: inline; margin-left: 8px; }
+.cf-thread .request-footer {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  border-top: 1px solid var(--cf-border);
+  background: color-mix(in oklab, var(--cf-surface) 45%, transparent);
+  padding: 4px 14px;
+}
+.cf-thread .request-steps,
+.cf-thread .request-dots {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.cf-thread .request-steps {
+  grid-column: 2;
+  justify-self: center;
+  max-width: min(92cqi, 260px);
+  gap: 4px;
+  color: var(--cf-text-muted);
+}
+.cf-thread .request-dots { position: relative; overflow-x: auto; scrollbar-width: none; }
+.cf-thread .request-steps button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.cf-thread .request-steps button:enabled:hover { background: var(--cf-control-hover); color: var(--cf-text); }
+.cf-thread .request-steps > button:disabled { opacity: .4; }
+.cf-thread .request-steps svg { width: 16px; height: 16px; }
+.cf-thread .request-dots button { width: 24px; }
+.cf-thread .request-dots button span {
+  width: 7px;
+  height: 7px;
+  background: color-mix(in oklab, var(--cf-text-muted) 65%, transparent);
+  border-radius: 50%;
+}
+.cf-thread .request-dots button[aria-current] span { width: 9px; height: 9px; background: var(--t-amber); }
+.cf-thread .pend:focus-visible + .request-footer [aria-current] span,
+.cf-thread .pend-stack:not(:has(.request-steps)) .pend:focus-visible .pend-h > svg {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--t-amber) 22%, transparent);
+  border-radius: 50%;
+}
+.cf-thread .request-dots svg { width: 14px; height: 14px; color: var(--t-emerald); }
+
+/* The dialog's bottom edge sits below its anchored footer by the height of recent messages. */
+.cf-thread.needs-dialog {
+  --space-below: clamp(56px, 14vh, 104px);
+  top: auto;
+  bottom: calc(var(--request-gap, 50vh) - var(--recent-height, 0px));
+  translate: -50% 0;
+  width: min(608px, 100vw - 24px);
+  height: auto;
+  max-height: calc(100vh - max(2 * var(--space-below), var(--request-gap, 0px) + 12px) + var(--recent-height, 0px));
+  background: var(--cf-surface-raised);
+}
+.cf-thread.needs-dialog[data-loading] { bottom: 50vh; translate: -50% 50%; }
+.cf-thread.needs-dialog .pend-stack { margin: 0; border: 0; border-radius: 0; max-height: none; }
+.cf-thread.needs-dialog .request-footer { padding: 8px 14px; }
+.cf-thread.needs-dialog .request-steps { max-width: min(220px, 100cqi - 310px); }
+.cf-thread .needs-go { grid-column: 3; justify-self: end; }
+.cf-thread .needs-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  color: var(--cf-text-muted);
+}
+.cf-thread .needs-toggle:hover { color: var(--cf-text); }
+.cf-thread .needs-recent {
+  flex: none;
+  max-height: min(260px, var(--request-gap, var(--space-below)) - 12px);
+  background: var(--cf-surface);
+  border-top: 1px solid var(--cf-border);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cf-thread .needs-recent p { display: grid; grid-template-columns: 50px 1fr; gap: 8px; }
+.cf-thread .needs-recent b { font-weight: 500; color: var(--cf-text-muted); }
+.cf-thread .needs-recent p + p { margin-top: 7px; }
+.cf-thread.cf-needs-card { container-type: inline-size; }
+.cf-thread.cf-needs-card .pend { padding: 12px 14px; }
+.cf-thread.cf-needs-card .q-text { margin-bottom: 0; }
+@container (max-width: 490px) {
+  .cf-thread .opt small { display: block; margin-left: 0; }
+  .cf-thread.needs-dialog .request-footer { grid-template-columns: 1fr 0 1fr; row-gap: 4px; }
+  .cf-thread.needs-dialog .request-steps { grid-column: 1 / -1; grid-row: 1; max-width: min(90cqi, 260px); }
+  .cf-thread .pend-stack .acts { padding-inline: 10px; gap: 5px; }
+  .cf-thread .pend .btn { padding-inline: 7px; gap: 4px; }
+}
+@container (max-width: 410px) {
+  .cf-thread .pend .session-label { text-transform: capitalize; }
+  .cf-thread .pend .session-label span { display: none; }
+  .cf-thread .pend .btn { font-size: 11px; padding-inline: 5px; }
+  .cf-thread .pend .btn svg { display: none; }
+  .cf-thread .request-scroll > div { padding: 10px 10px 2px; }
+}
+@container (max-width: 350px) {
+  .cf-thread .pend-stack .acts { padding-inline: 6px; gap: 3px; }
+  .cf-thread .pend .btn { gap: 3px; padding-inline: 4px; }
+  .cf-thread .pend .btn kbd { min-width: 13px; padding-inline: 2px; }
+  .cf-thread.cf-needs-card .acts { display: grid; grid-template-columns: 1fr 1fr; }
+  .cf-thread.cf-needs-card .acts .btn { margin-left: 0; white-space: normal; text-align: center; }
 }
