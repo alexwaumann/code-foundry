@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
@@ -19,12 +21,16 @@ type FrontendCall struct {
 	Version           uint64
 	Command, ArgsJSON string
 	ReadOnly          bool
+	Interactive       bool
+	ConfirmationID    string
+	Approved          bool
 }
 
 // FrontendResult distinguishes a command that ran from a pending confirmation.
 type FrontendResult struct {
 	pluginsdk.CommandResult
-	Asked bool
+	Asked        bool
+	Confirmation *FrontendConfirmation
 }
 
 type pageGrant struct {
@@ -73,6 +79,13 @@ func (m *Manager) authorizePage(req FrontendCall) (pageGrant, error) {
 
 // CallFrontend runs an explicitly granted operation on a mounted page.
 func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error) {
+	if req.Interactive && req.ReadOnly {
+		return FrontendResult{}, fmt.Errorf("%w: a read cannot ask for confirmation", ErrInvalidArgument)
+	}
+	if req.ConfirmationID != "" && (!req.Interactive || pluginsdk.CompanionOp(req.Command).Valid()) ||
+		req.Approved && req.ConfirmationID == "" {
+		return FrontendResult{}, fmt.Errorf("%w: invalid confirmation", ErrInvalidArgument)
+	}
 	g, err := m.authorizePage(req)
 	if err != nil {
 		return FrontendResult{}, err
@@ -122,11 +135,24 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		args["id"] = uctx.ThreadID
 	}
 	p := pluginsdk.InvokeParams{Command: req.Command, Args: args, Context: uctx}
-	if !req.ReadOnly {
+	mode := handoff
+	var finish func(*FrontendConfirmation)
+	if req.Interactive {
+		mode, finish, err = pg.actions.begin(req, args, m.opts.Now())
+		if err != nil {
+			return FrontendResult{}, err
+		}
+		if finish == nil {
+			return FrontendResult{CommandResult: pluginsdk.CommandResult{Message: "Action declined"}}, nil
+		}
+	} else if !req.ReadOnly {
 		p.Confirm = pluginsdk.ConfirmAsk
 	}
 
-	res, err := a.invokeCommand(ctx, p)
+	res, err := a.invokeCommand(ctx, p, mode)
+	if finish != nil {
+		finish(res.Confirmation)
+	}
 	if err != nil {
 		if pluginsdk.ErrorCode(err) == pluginsdk.CodeInvalidParams {
 			return FrontendResult{}, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
@@ -153,10 +179,19 @@ func frontendArgs(raw string, cmd command.Command, spec pluginsdk.PageCommandSpe
 		return nil, fmt.Errorf("expected an argument object of at most 8 KiB")
 	}
 	args := map[string]string{}
-	for key, v := range values {
+	for name, v := range values {
+		key := name
+		switch name {
+		case "repo":
+			key = "repo-slug"
+		case "headSha":
+			key = "head-sha"
+		case "deleteBranch":
+			key = "delete-branch"
+		}
 		i := slices.IndexFunc(cmd.Args, func(arg command.ArgSpec) bool { return arg.Name == key })
-		if i < 0 || !slices.Contains(spec.Args, key) {
-			return nil, fmt.Errorf("%s does not accept %q from pages", cmd.Name, key)
+		if i < 0 || !slices.Contains(spec.Args, name) {
+			return nil, fmt.Errorf("%s does not accept %q from pages", cmd.Name, name)
 		}
 		kind := cmd.Args[i].Type
 		switch value := v.(type) {
@@ -171,14 +206,38 @@ func frontendArgs(raw string, cmd command.Command, spec pluginsdk.PageCommandSpe
 				continue
 			}
 		case float64:
-			if kind == command.Int && value > 0 && value == float64(int32(value)) {
+			firstTask := cmd.Name == "pr.checkbox" && key == "index" && value == 0
+			if kind == command.Int && (value > 0 || firstTask) && value == float64(int32(value)) {
 				args[key] = strconv.Itoa(int(value))
 				continue
 			}
 		}
 		return nil, fmt.Errorf("invalid %s argument %q for %s", kind, key, cmd.Name)
 	}
+	if !spec.ReadOnly && strings.HasPrefix(cmd.Name, "pr.") {
+		slug, err := gh.NormalizeSlug(args["repo-slug"])
+		if err != nil || args["number"] == "" {
+			return nil, fmt.Errorf("%s needs repo (owner/name) and a positive number", cmd.Name)
+		}
+		args["repo-slug"] = slug
+	}
 	switch cmd.Name {
+	case "pr.merge", "pr.auto-merge":
+		if args["off"] == "true" {
+			if _, method := values["method"]; method || values["headSha"] != nil {
+				return nil, fmt.Errorf("omit method and headSha when turning off auto-merge")
+			}
+		} else if !gh.IsCommitSHA(args["head-sha"]) || args["method"] == "" {
+			return nil, fmt.Errorf("%s needs a method and the full headSha shown in the review", cmd.Name)
+		}
+	case "pr.checkbox":
+		if _, ok := args["text"]; !ok {
+			return nil, fmt.Errorf("pr.checkbox needs the task text shown in the description")
+		}
+	case "pr.comment", "pr.review":
+		if args["verdict"] != "approve" && strings.TrimSpace(args["body"]) == "" {
+			return nil, fmt.Errorf("%s needs a nonempty body", cmd.Name)
+		}
 	case "thread.pin":
 		if args["pinned"] == "" {
 			return nil, fmt.Errorf("thread.pin needs a boolean pinned argument")

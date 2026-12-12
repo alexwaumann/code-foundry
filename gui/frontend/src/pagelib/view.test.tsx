@@ -46,6 +46,22 @@ describe("the plugin SDK and injected client", () => {
     expect(counts("unwatchResource")).toBe(2);
   });
 
+  it("sends a typed action without host authority and ignores its result after cancellation", async () => {
+    const { view, deliver, post } = await loadSDK();
+    deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.close"], actions: [], events: [], theme: {} });
+    const controller = new AbortController();
+    const target = { repo: "a/b", number: 42 };
+    const action = view.invoke("pr.close", target, controller.signal);
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:invoke", id: 1, version: 1, command: "pr.close", args: target });
+    controller.abort();
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:cancelInvoke", id: 1 });
+    deliver("response", { id: 1, result: { ok: true } });
+    expect(await action).toMatchObject({ ok: false, reason: "cancelled" });
+    const next = view.invoke("pr.close", target);
+    deliver("response", { id: 2, result: { ok: false, reason: "declined", error: "Action declined" } });
+    expect(await next).toMatchObject({ ok: false, reason: "declined" });
+  });
+
   it("cancels an outstanding search, ignores late replies and releases its slot", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], events: [], theme: {} });
@@ -59,7 +75,7 @@ describe("the plugin SDK and injected client", () => {
     const first = view.read("pr.reviewers", args, controller.signal);
     controller.abort();
     expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:cancelRead", id: 2 });
-    expect(await first).toEqual({ ok: false, error: "Read cancelled" });
+    expect(await first).toEqual({ ok: false, error: "Read cancelled", reason: "cancelled" });
     deliver("response", { id: 2, result: { ok: true, data: {} } });
     const next = view.read("pr.reviewers", { ...args, query: "ad" });
     const result = { ok: true, asked: false, exitCode: 0, data: { candidates: [] }, message: "" };

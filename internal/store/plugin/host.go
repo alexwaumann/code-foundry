@@ -171,13 +171,13 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.invokeCommand(ctx, p)
+	result, err := a.invokeCommand(ctx, p, handoff)
 	return result.CommandResult, err
 }
 
 // Both plugin runtimes enter the registry here. Neither can confirm on
 // the user's behalf. Keep a handoff distinct from a completed command.
-func (a *actor) invokeCommand(ctx context.Context, p pluginsdk.InvokeParams) (FrontendResult, error) {
+func (a *actor) invokeCommand(ctx context.Context, p pluginsdk.InvokeParams, mode confirmationMode) (FrontendResult, error) {
 	switch {
 	case p.Command == "":
 		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "host/invoke: command is required")
@@ -193,8 +193,20 @@ func (a *actor) invokeCommand(ctx context.Context, p pluginsdk.InvokeParams) (Fr
 		ActiveTerminalID: p.Context.TerminalID, ActiveWorkspaceID: p.Context.WorkspaceID, ActiveView: p.Context.View,
 		Origin: command.OriginPlugin,
 	}
-	res, err := a.m.opts.Commands.Invoke(ctx, uctx, p.Command, p.Args)
+	res, err := a.m.opts.Commands.Invoke(ctx, uctx, p.Command, p.Args, command.Confirmed(mode == approvedInWindow))
 	if err != nil {
+		var ce *command.ConfirmError
+		if mode == inWindow && errors.As(err, &ce) {
+			// A second-stage question can describe a partially completed
+			// operation. No page command supports those extra arguments.
+			if ce.Command != p.Command || len(ce.Args) != 0 || ce.Declined != nil {
+				return FrontendResult{}, invokeError(err)
+			}
+			return FrontendResult{Asked: true, Confirmation: &FrontendConfirmation{
+				Caller: a.frontend.manifest.DisplayNameOr(), Title: ce.Title, Message: ce.Message,
+				Label: ce.Label, Tone: ce.Tone, bind: ce.Bind,
+			}}, nil
+		}
 		if asked, ok := a.askUser(err, p); ok {
 			a.m.log.Info("command invoked", "caller", "plugin:"+a.name, "command", p.Command, "asked", true)
 			return FrontendResult{CommandResult: asked, Asked: true}, nil

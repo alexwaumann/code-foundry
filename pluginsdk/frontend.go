@@ -94,6 +94,20 @@ func PageCommand(name string) (PageCommandSpec, bool) {
 		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"repo", "number"}}, true
 	case "pr.reviewers":
 		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"repo", "number", "query"}}, true
+	case "pr.refresh", "pr.close", "pr.reopen", "pr.ready", "pr.draft", "pr.revert":
+		return PageCommandSpec{Args: []string{"repo", "number"}}, true
+	case "pr.checkbox":
+		return PageCommandSpec{Args: []string{"repo", "number", "index", "text", "checked"}}, true
+	case "pr.review.request":
+		return PageCommandSpec{Args: []string{"repo", "number", "login", "kind", "requested"}}, true
+	case "pr.review":
+		return PageCommandSpec{Args: []string{"repo", "number", "verdict", "body"}}, true
+	case "pr.comment":
+		return PageCommandSpec{Args: []string{"repo", "number", "body"}}, true
+	case "pr.merge":
+		return PageCommandSpec{Args: []string{"repo", "number", "headSha", "method", "deleteBranch"}}, true
+	case "pr.auto-merge":
+		return PageCommandSpec{Args: []string{"repo", "number", "headSha", "method", "off"}}, true
 	case "project.list", "workspace.list":
 		return PageCommandSpec{ReadOnly: true}, true
 	case "thread.list":

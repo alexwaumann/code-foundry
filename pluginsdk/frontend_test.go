@@ -28,6 +28,9 @@ func TestFrontendManifest(t *testing.T) {
 		{"exact host grants", func(m *Manifest) {
 			m.Permissions.Commands = []string{"project.list", "workspace.list", "thread.list", "pr.checks", "pr.viewer", "pr.dashboard", "pr.detail", "pr.branch", "pr.reviewers", "thread.get", "thread.pin", "thread.rename", "thread.archive"}
 		}, true},
+		{"pull request actions", func(m *Manifest) {
+			m.Permissions.Commands = []string{"pr.refresh", "pr.close", "pr.reopen", "pr.ready", "pr.draft", "pr.revert", "pr.checkbox", "pr.review.request", "pr.review", "pr.comment", "pr.merge", "pr.auto-merge"}
+		}, true},
 		{"management", func(m *Manifest) { m.Permissions.Commands = []string{"plugin.enable"} }, false},
 		{"resource wildcard", func(m *Manifest) { m.Permissions.Commands = []string{"pr.*"} }, false},
 		{"wildcard", func(m *Manifest) { m.Permissions.Commands = []string{"terminal.*"} }, false},

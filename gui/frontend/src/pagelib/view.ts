@@ -82,17 +82,33 @@ export interface PageReads extends ResourceReads {
   "pr.checks": [[target?: { "repo-slug": string; number: number }], PullRequestChecks];
 }
 
+type MergeMethod = "merge" | "squash" | "rebase";
+type ReviewArgs = { verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string };
+type AutoMergeArgs = { off: true } | { off?: false; method: MergeMethod; headSha: string };
+
 export interface PageCommands {
+  "pr.refresh": [[target: PullRequestTarget], null];
+  "pr.ready": [[target: PullRequestTarget], null];
+  "pr.draft": [[target: PullRequestTarget], null];
+  "pr.close": [[target: PullRequestTarget], null];
+  "pr.reopen": [[target: PullRequestTarget], null];
+  "pr.revert": [[target: PullRequestTarget], null];
+  "pr.checkbox": [[args: PullRequestTarget & { index: number; text: string; checked: boolean }], null];
+  "pr.review.request": [[args: PullRequestTarget & { login: string; kind?: "user" | "team"; requested?: boolean }], null];
+  "pr.review": [[args: PullRequestTarget & ReviewArgs], null];
+  "pr.comment": [[args: PullRequestTarget & { body: string }], null];
+  "pr.merge": [[args: PullRequestTarget & { method: MergeMethod; headSha: string; deleteBranch?: boolean }], null];
+  "pr.auto-merge": [[args: PullRequestTarget & AutoMergeArgs], null];
   "companion.open": [[args: { task: string }], null];
   "companion.focus": [[args: { task: string }], null];
   "companion.detach": [[args: { task: string }], null];
   "thread.pin": [[args: { pinned: boolean }], null];
   "thread.rename": [[args: { name: string }], null];
-  "thread.archive": [[], null];
+  "thread.archive": [[args?: Record<string, never>], null];
 }
 
 export type HostResult<T> =
-  | { ok: false; error: string }
+  | { ok: false; error: string; reason?: "declined" | "cancelled" | "timeout" | "failed" }
   | { ok: true; asked: true; message: string }
   | { ok: true; asked: false; exitCode: number; message: string; data: T };
 
@@ -100,7 +116,7 @@ export interface ViewClient {
   /** Subscribe to the current snapshot and subsequent changes. Returns the unsubscribe function. */
   watch<K extends keyof PageResources>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<PageResources[K][1]>) => void): () => void;
   read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
-  invoke<K extends keyof PageCommands>(command: K, ...args: PageCommands[K][0]): Promise<HostResult<PageCommands[K][1]>>;
+  invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], signal?: AbortSignal]): Promise<HostResult<PageCommands[K][1]>>;
   getSnapshot: <Model = ViewContext>() => Snapshot<Model> | null;
   subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
   on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): () => void;

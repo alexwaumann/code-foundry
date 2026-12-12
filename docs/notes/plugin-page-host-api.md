@@ -18,7 +18,9 @@ Adding a CLI flag never implicitly grants access to it.
 Reads have to match a registry command marked read-only. Changes take
 the existing AppKit gesture path. Both reach the same command invocation
 and confirmation code as executables, with the installation as caller.
-A confirmation handoff sets `asked`. It is not a completed command.
+[Interactive page actions](plugin-page-actions.md) now wait for the
+answer in the initiating window. Headless calls still set `asked` when
+handing a confirmation to the app.
 A mutation does not return the underlying thread JSON. Getting that
 record takes its own grant. Calls are cancelled on unmount. Never replay
 a mutation automatically, even on timeout.

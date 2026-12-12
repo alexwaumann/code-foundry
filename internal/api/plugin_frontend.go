@@ -95,9 +95,17 @@ func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallF
 		return nil, err
 	}
 	msg := req.Msg
-	res, err := h.surfaces.CallFrontend(ctx, plugin.FrontendCall{Instance: msg.Instance, Version: msg.Version, Binding: msg.Binding, Command: msg.Command, ArgsJSON: msg.ArgsJson, ReadOnly: msg.ReadOnly})
+	res, err := h.surfaces.CallFrontend(ctx, plugin.FrontendCall{
+		Instance: msg.Instance, Version: msg.Version, Binding: msg.Binding, Command: msg.Command,
+		ArgsJSON: msg.ArgsJson, ReadOnly: msg.ReadOnly, Interactive: msg.Interactive,
+		ConfirmationID: msg.ConfirmationId, Approved: msg.Approved,
+	})
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.CallFrontendResponse{Message: res.Message, DataJson: string(res.JSON), ExitCode: int32(res.ExitCode), Asked: res.Asked}), nil
+	out := &v1.CallFrontendResponse{Message: res.Message, DataJson: string(res.JSON), ExitCode: int32(res.ExitCode), Asked: res.Asked}
+	if q := res.Confirmation; q != nil {
+		out.Confirmation = &v1.FrontendConfirmation{Id: q.ID, Caller: q.Caller, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone}
+	}
+	return connect.NewResponse(out), nil
 }

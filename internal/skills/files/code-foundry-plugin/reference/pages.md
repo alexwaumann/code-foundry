@@ -175,7 +175,7 @@ omit the field entirely.
 
 Call `view.invoke(name, args)` directly from a click or key press. The app allows one
 action per gesture. The host supplies the linked thread. A page cannot set
-the target ID, confirm a prompt itself or pass extra CLI flags.
+the linked thread ID, confirm a prompt itself or pass extra CLI flags.
 
 | Command | Arguments |
 | --- | --- |
@@ -184,16 +184,60 @@ the target ID, confirm a prompt itself or pass extra CLI flags.
 | `thread.archive` | None. Archives only the linked thread. |
 
 Both methods resolve to `{ ok: false, error }` on refusal or failure.
-On success check `asked` first. When true, the app has requested confirmation
-and the action is still pending. Follow events to learn the outcome.
-Otherwise inspect `message`, `exitCode` and `data`. Mutations return null
-for `data`. Read the updated record with a separate grant when needed.
-Avoid automatic retries after a timeout. A mutation may already have run.
+On a mounted page, `view.invoke(name, args)` waits for the user to answer a confirmation
+in that window and for the command to finish. On failure, handle `reason`
+when present. It can be `declined`, `cancelled`, `timeout` or `failed`.
+A confirmation times out after 90 seconds. Pass an optional `AbortSignal`
+as the third argument to withdraw a pending question. Cancelling after
+submission stops waiting and may leave a completed change. Never retry
+automatically. Read the current state before offering another attempt.
+
+On success, check `asked` for compatibility with older hosts and headless
+calls. If true, confirmation is still pending. Otherwise inspect `message`,
+`exitCode` and `data`. Mutations return null for `data`. Read the updated
+record with a separate grant when needed.
 
 Allow up to eight pending calls per page and 32 calls per second across
 the plugin. Keep arguments within 8 KiB of UTF-8 JSON and responses within
 2 MiB. Pass JSON booleans and numbers directly. Use the result of
 `view.getSnapshot()` to check capabilities before calling a newer host API.
+
+## Acting on a pull request
+
+A frontend-only page needs an exact `permissions.commands` grant for
+each action. These actions work with or without a linked thread. Always
+pass `{ repo, number }` for the PR shown to the user. Additional fields
+belong in the same object.
+
+| Manifest grant | Additional fields |
+| --- | --- |
+| "pr.refresh" | None. Refresh this PR's detail from GitHub. |
+| "pr.ready", "pr.draft" | None. Change draft status. |
+| "pr.close", "pr.reopen", "pr.revert" | None. Close and revert ask for confirmation. Revert opens a new PR. |
+| "pr.checkbox" | `index` starts at zero. Include the exact source `text` after the box, even if empty, and the desired boolean `checked`. |
+| "pr.review.request" | `login`, optional `kind` ("user" or "team") and optional `requested` (false withdraws). |
+| "pr.comment" | Nonempty Markdown `body`. |
+| "pr.review" | `verdict` ("approve", "comment" or "request-changes") and `body` (optional for approval). |
+| "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch`. |
+| "pr.auto-merge" | Use `method` and full `headSha` to enable. Use only `off: true` with the target to disable. |
+
+Use the commit SHA from the detail the user reviewed. If the head changed,
+show fresh detail and wait for a new decision. Keep the button disabled
+while its call is pending. A watcher can keep the displayed data current.
+
+```js
+button.onclick = async () => {
+  button.disabled = true
+  try {
+    const result = await cfView.invoke("pr.checkbox", {
+      repo, number, index: 0, text: firstItem.source, checked: true
+    })
+    statusLine.textContent = result.ok ? result.message : result.error
+  } finally {
+    button.disabled = false
+  }
+}
+```
 
 ## Watching pull request data
 

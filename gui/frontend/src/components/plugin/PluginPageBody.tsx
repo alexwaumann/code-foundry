@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { callFrontend, getFrontendSnapshot, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { runFrontendCall } from "./frontendAction";
+import { getFrontendSnapshot, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
@@ -194,14 +195,14 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       }
       return;
     }
-    if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead") {
+    if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead" || msg.type === "cf:view:cancelInvoke") {
       if (typeof msg.id !== "number") return;
       if (msg.type === "cf:view:unwatchResource") {
         resources.current.get(msg.id)?.();
         resources.current.delete(msg.id);
       } else {
         const call = calls.current.get(msg.id);
-        if (call?.readOnly) {
+        if (call && call.readOnly === (msg.type === "cf:view:cancelRead")) {
           call.controller.abort();
           calls.current.delete(msg.id);
         }
@@ -244,9 +245,9 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       const cancel = () => { controller.abort(); };
       if (watch) resources.current.set(seq, cancel);
       else calls.current.set(seq, { controller, readOnly });
-      void callFrontend({ ...request, command, readOnly }, controller.signal)
+      void runFrontendCall({ ...request, command, readOnly }, controller.signal)
         .then(result => { if (!controller.signal.aborted) respond(result); }, (err: unknown) => {
-          if (!controller.signal.aborted) respond({ ok: false, error: errorMessage(err) });
+          if (!controller.signal.aborted) respond({ ok: false, reason: "failed", error: errorMessage(err) });
         })
         .finally(() => {
           if (resources.current.get(seq) === cancel) resources.current.delete(seq);

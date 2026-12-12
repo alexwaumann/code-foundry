@@ -1,0 +1,82 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { callFrontend } from "@/api/plugin";
+import { answerConfirm, requestConfirm, useConfirmStore } from "@/stores/confirm";
+import { runFrontendCall } from "./frontendAction";
+
+vi.mock("@/api/plugin", () => ({ callFrontend: vi.fn() }));
+const api = vi.mocked(callFrontend);
+const req = { instance: "board", binding: "bound", command: "pr.merge", argsJson: "{}", version: 2, readOnly: false };
+const done = { ok: true, asked: false, message: "Merged", data: null, exitCode: 0 };
+const question = { id: "once", caller: "Review board", title: "Merge", message: "Merge #2?", label: "Merge this", tone: "success" };
+
+beforeEach(() => {
+  api.mockReset().mockResolvedValueOnce({ ...done, asked: true, question }).mockResolvedValue(done);
+});
+afterEach(() => {
+  answerConfirm(false);
+  vi.useRealTimers();
+});
+
+it("returns only the completion and sends the answer for the exact originating request", async () => {
+  const signal = new AbortController().signal;
+  const action = runFrontendCall(req, signal);
+  await Promise.resolve();
+  expect(useConfirmStore.getState().pending).toMatchObject({
+    guarded: true, caller: question.caller, message: question.message, confirmLabel: question.label, tone: "success",
+  });
+  expect(api).toHaveBeenCalledTimes(1);
+  answerConfirm(true);
+  expect(await action).toEqual(done);
+  expect(api).toHaveBeenLastCalledWith(req, signal, { confirmationId: "once", approved: true });
+});
+
+it("reports a declined confirmation and consumes the question", async () => {
+  const action = runFrontendCall(req, new AbortController().signal);
+  await Promise.resolve();
+  answerConfirm(false);
+  expect(await action).toMatchObject({ ok: false, reason: "declined" });
+  expect(api.mock.calls[1]?.[2]).toEqual({ confirmationId: "once", approved: false });
+});
+
+it("withdraws a queued prompt without dismissing another window action", async () => {
+  const other = requestConfirm({ title: "Other", message: "Keep?", confirmLabel: "Keep" });
+  const controller = new AbortController();
+  const action = runFrontendCall(req, controller.signal);
+  await Promise.resolve();
+  controller.abort();
+  expect(await action).toMatchObject({ ok: false, reason: "cancelled" });
+  expect(useConfirmStore.getState().pending?.title).toBe("Other");
+  answerConfirm(true);
+  expect(await other).toBe(true);
+  expect(useConfirmStore.getState().pending).toBeNull();
+  expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
+});
+
+it("cancels a yes if the page disappears before submit", async () => {
+  const controller = new AbortController();
+  const action = runFrontendCall(req, controller.signal);
+  await Promise.resolve();
+  answerConfirm(true);
+  controller.abort();
+  expect(await action).toMatchObject({ ok: false, reason: "cancelled" });
+  expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
+});
+
+it("expires a question without running it", async () => {
+  vi.useFakeTimers();
+  const action = runFrontendCall(req, new AbortController().signal);
+  await Promise.resolve();
+  await vi.advanceTimersByTimeAsync(90000);
+  expect(await action).toMatchObject({ ok: false, reason: "timeout" });
+  expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
+  expect(useConfirmStore.getState().pending).toBeNull();
+});
+
+it("surfaces a changed head after confirmation without replaying", async () => {
+  api.mockRejectedValueOnce(new Error("head changed"));
+  const action = runFrontendCall(req, new AbortController().signal);
+  await Promise.resolve();
+  answerConfirm(true);
+  await expect(action).rejects.toThrow("head changed");
+  expect(api).toHaveBeenCalledTimes(2);
+});
