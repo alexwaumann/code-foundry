@@ -83,7 +83,7 @@ export function nextAttention(): boolean {
   return openNextNeedsPopup();
 }
 
-function togglePalette(): void {
+export function togglePalette(): void {
   const ui = useUiStore.getState();
   // Closed: the keyboard goes back to what had it, as on Escape.
   if (ui.palette.open) ui.closePalette(true);
@@ -163,12 +163,14 @@ export function isViewActionChord(chord: string): boolean {
 const contextSupplied: ReadonlySet<string> = new Set(["thread.new"]);
 
 /**
- * Commands whose chord the window presents even where the daemon lists them as unavailable:
+ * The menu and key map share the window presenter even outside the daemon context.
  * cmd+t's terminal.new opens a free terminal in the home directory where no thread is in
  * context (shell/terminalActions.ts newTerminalTab; docs/notes/shell-model.md, "Keys"). The
  * palette and buttons still follow the daemon: there the free terminal has its own entry.
  */
-const chordSupplied: ReadonlySet<string> = new Set(["terminal.new"]);
+export function startableFromWindow(c: CommandView): boolean {
+  return isStartable(c) || c.name === "terminal.new";
+}
 
 /**
  * What a subagent's view does not start from the keyboard, the palette or a command button
@@ -268,7 +270,7 @@ export function commandBindings(commands: readonly CommandView[]): Map<string, C
   if (bindingCache?.commands === commands && bindingCache.inSubagent === inSubagent) return bindingCache.map;
   const map = new Map<string, CommandView>();
   for (const c of commands) {
-    if (!(isStartable(c) || chordSupplied.has(c.name)) || terminalScoped.has(c.name) || fileScoped.has(c.name)) continue;
+    if (!startableFromWindow(c) || terminalScoped.has(c.name) || fileScoped.has(c.name)) continue;
     for (const k of c.keybindings) {
       const chord = normalizeChord(k);
       if (chord && !map.has(chord)) map.set(chord, c);
@@ -383,8 +385,13 @@ const modalAlways: ReadonlySet<string> = new Set(["dictation.toggle", "composer.
 const modalPage: ReadonlySet<string> = new Set(["view.settings", "view.usage", "view.help", "view.back", "search.open", "thread.needs.next", "terminal.new"]);
 
 /** A modal that is one of the window's pages (a sheet: Settings, Themes, Usage, a Needs you popup; or Help): cmd+k opens the palette over it. */
-function pageModal(modal: Element): boolean {
+export function pageModal(modal: Element): boolean {
   return modal.matches('[data-size="sheet"], [data-testid="help-overlay"]');
+}
+
+/** A native click must respect the same dialog boundary as its key. */
+export function modalAllowsCommand(name: string, modal: Element): boolean {
+  return modalAlways.has(name) || (pageModal(modal) && modalPage.has(name));
 }
 
 /**
@@ -405,7 +412,7 @@ function modalKey(e: KeyboardEvent, chord: string, modal: HTMLElement): void {
     return;
   }
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
-  if (!c || !(modalAlways.has(c.name) || (page && modalPage.has(c.name)))) return;
+  if (!c || !modalAllowsCommand(c.name, modal)) return;
   const target = e.target instanceof Element ? e.target : null;
   if (isEditable(target) ? !terminalYieldable(chord) || editingChord(chord) : !chordFires(chord, target)) return;
   e.preventDefault();

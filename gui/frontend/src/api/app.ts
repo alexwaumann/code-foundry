@@ -1,10 +1,11 @@
 import { Browser, Events } from "@wailsio/runtime";
-import { Bounce, Info, PickDirectory, PickFiles, PlaySound, Relaunch, SetBadge, SetWindowBackground, SetZoom } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
+import { Bounce, Info, PickDirectory, PickFiles, PlaySound, Relaunch, SetBadge, SetMenuState, SetWindowBackground, SetZoom } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
 
 /** The Wails host (window shell). */
 export interface AppInfoView {
   /** The GUI binary's version (same ldflag as the daemon's). */
   version: string;
+  menuCommands: string[];
 }
 
 /** Emitted by the app menu's "Check for Updates…" (gui/app.go EventCheckForUpdates). */
@@ -26,12 +27,17 @@ let info: Promise<AppInfoView | null> | null = null;
  */
 export function appInfo(): Promise<AppInfoView | null> {
   info ??= Promise.race([
-    Info().then((i): AppInfoView => ({ version: i.version })),
+    Info().then((i): AppInfoView => ({ version: i.version, menuCommands: i.menuCommands ?? [] })),
     new Promise<null>((resolve) => setTimeout(() => {
       resolve(null);
     }, INFO_TIMEOUT_MS)),
   ]).catch(() => null);
   return info;
+}
+
+/** Only sent by the main window, after appInfo has found the host. */
+export async function setMenuState(enabled: string[], archived: boolean, snoozed: boolean): Promise<void> {
+  await SetMenuState(enabled, archived, snoozed);
 }
 
 /** Opens a URL in the user's browser (navigating the Wails webview would replace the app). */

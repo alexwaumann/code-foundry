@@ -93,7 +93,7 @@ func main() {
 		},
 	})
 
-	app.Menu.Set(appMenu(app))
+	app.Menu.Set(appMenu(app, appService.menu))
 	installDockIcon(app, appService.dockLaunched)
 
 	// Hidden-inset title bar: the traffic lights float over the web content (centred on

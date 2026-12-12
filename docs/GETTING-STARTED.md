@@ -88,9 +88,17 @@ Drop a tab, a pane or a thread onto a space to move it there; a pane takes its t
 along. <kbd>⌘[</kbd> and <kbd>⌘]</kbd> go
 back and forward through what you looked at, across panes and spaces.
 
-<kbd>⌘J</kbd> opens the thread's quick terminal under its conversation, a shell in the
-thread's folder; press it again to close it. <kbd>⌘T</kbd> opens a terminal tab in the
-thread's folder, <kbd>⇧⌘T</kbd> one in your home folder. Closing a terminal's tab ends it.
+<kbd>⌘J</kbd> opens the thread's quick terminal under its conversation. Press it again
+while the shell has focus to hide it. <kbd>⇧⌘J</kbd> cycles through the thread's terminal
+tabs and back to the thread. <kbd>⌘T</kbd> opens a terminal tab in the current thread's
+folder, the current checkout shell's folder, or your home folder. To start in home from
+anywhere, choose **Terminal → New Terminal in Home Folder**.
+
+<kbd>⇧⌘T</kbd> reopens the last closed tab or pane in this space. Closing a terminal
+ends the shell, so reopening it starts a fresh one.
+
+Use **View → Zoom In** (<kbd>⌘+</kbd>) or **Zoom Out** (<kbd>⌘−</kbd>) to resize the
+whole interface, including terminals. **Reset Zoom** (<kbd>⌘0</kbd>) returns to 100%.
 
 ### While it runs
 
