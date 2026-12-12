@@ -111,6 +111,9 @@ interface Poster {
 // The virtual list remounts past results on scroll. Cache only immutable
 // captures and known text results, bounded by both entry count and size.
 const captures = createTabReadCache<Poster | null>({ max: 24, maxBytes: 6 << 20, sizeOf: (p) => p?.bytes.byteLength ?? 0 });
+useEmberStore.subscribe(({ reset }, before) => {
+  if (reset && reset.resetId !== before.reset?.resetId) captures.clear((key) => key.startsWith(reset.threadId + ":"));
+});
 
 /** Only saved bytes for this exact completion. Never read the worker's live
  * checkout or put a previous version's screenshot on a revised result. */

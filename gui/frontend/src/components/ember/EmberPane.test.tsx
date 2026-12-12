@@ -21,13 +21,14 @@ vi.mock("@/components/thread/ThreadComposer", () => ({
 }));
 vi.mock("@/components/thread/cite/CiteLayer", () => ({ CiteLayer: () => null }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
+vi.mock("@/api/emberReset", () => ({ listEmberArchives: () => Promise.resolve([{ id: "reset", atMs: 1000, messages: 1 }]) }));
 
 const { EmberBody } = await import("./EmberPane");
 const { useEmberStore } = await import("@/stores/ember");
 const { openEmberBoard } = await import("@/stores/emberPanel");
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { layoutTabs } = await import("@/test/layoutTabs");
-const { useThreadStore } = await import("@/stores/thread");
+const { applyWatchBatch, useThreadStore } = await import("@/stores/thread");
 const { useNeedsStore, closeNeedsPopup } = await import("@/stores/needs");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
@@ -166,6 +167,34 @@ describe("EmberBody's dock", () => {
       useThreadsStore.setState((s) => ({ byId: { ...s.byId, [EMBER_THREAD]: { ...(s.byId[EMBER_THREAD] as ThreadView), ...o } } }));
     });
   };
+  it("replaces an open drawer and its reading position with the perched welcome on a reset of the same thread", async () => {
+    const before = useThreadStore.getState();
+    try {
+      applyWatchBatch(EMBER_THREAD, [{ kind: "snapshot", threadId: EMBER_THREAD, seq: 1, items: [], pending: [], mcp: null, commands: [], agents: [] }]);
+      showBody();
+      expect(screen.getByTestId("ember-empty")).toBeTruthy();
+      expect(screen.queryByTestId("ember-reset-notice")).toBeNull();
+      act(() => { timeline.bridge?.setAway(true); });
+      fireEvent.click(screen.getByRole("button", { name: "Requests" }));
+      expect(screen.getByRole("dialog", { name: "Requests" })).toBeTruthy();
+      act(() => {
+        useEmberStore.setState({ board: { ...world.board(), resetId: "reset", tasks: [] } });
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByTestId("thread-jump-bottom")).toBeNull();
+      expect(screen.getByTestId("ember-empty").querySelector(".perch .cf-ember-peek")).toBeTruthy();
+      await screen.findByRole("button", { name: "View previous chat" });
+      act(() => {
+        applyWatchBatch(EMBER_THREAD, [{ kind: "appended", threadId: EMBER_THREAD, seq: 2,
+          item: { id: "new", kind: "text", text: "New conversation", ordinal: 1, createdAtMs: 2, updatedAtMs: 2, parentToolUseId: "", streaming: false } }]);
+      });
+      expect(screen.queryByTestId("ember-empty")).toBeNull();
+      expect(screen.queryByTestId("ember-reset-notice")).toBeNull();
+    } finally {
+      cleanup();
+      useThreadStore.setState(before);
+    }
+  });
   it("a real worker question opens over the conversation, with priority given to Ember's own pending request", () => {
     const worker = "s-ember-team-put";
     const pending = [{ requestId: "req-1", itemId: "ask-1", question: true, summary: "Which code?", toolName: "AskUserQuestion" }];

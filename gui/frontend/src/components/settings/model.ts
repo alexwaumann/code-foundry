@@ -185,8 +185,8 @@ export function searchGuiPages(pages: readonly SettingPageView[], schemaPageIds:
 }
 
 /**
- * The search across rows the GUI adds to schema sections (sectionRowSearch: Dictation's
- * Model): a section whose title, description or keywords have every word, unless one of
+ * The search across rows and final sections the GUI adds to schema pages. A section
+ * whose title, description or keywords have every word, unless one of
  * its fields matched already (the field's row is the better hit). Counts are per page.
  */
 export function searchSectionRows(
@@ -194,16 +194,18 @@ export function searchSectionRows(
   rows: Readonly<Partial<Record<string, { description: string; keywords: readonly string[] }>>>,
   fieldHits: readonly SearchHit[],
   words: readonly string[],
+  ends: Readonly<Partial<Record<string, SettingSectionView>>> = {},
 ): { hits: PageSectionHit[]; counts: Record<string, number> } {
   const hits: PageSectionHit[] = [];
   const counts: Record<string, number> = {};
   if (words.length === 0) return { hits, counts };
   for (const page of schema.pages) {
-    for (const section of page.sections) {
-      const row = rows[`${page.id}/${section.id}`];
+    const end = ends[page.id];
+    for (const section of end ? [...page.sections, end] : page.sections) {
+      const row = section === end ? end : rows[`${page.id}/${section.id}`];
       if (!row || fieldHits.some((h) => h.page.id === page.id && h.section?.id === section.id)) continue;
       // A page's single untitled section (Dictation) goes by the page's name.
-      const hay = `${page.title} ${section.title} ${section.description} ${row.description} ${row.keywords.join(" ")}`.toLowerCase();
+      const hay = `${page.title} ${section.title} ${section.description} ${row.description} ${(row.keywords ?? []).join(" ")}`.toLowerCase();
       if (!words.every((w) => hay.includes(w))) continue;
       hits.push({ page, section: { ...section, description: row.description } });
       counts[page.id] = (counts[page.id] ?? 0) + 1;

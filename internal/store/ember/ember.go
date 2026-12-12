@@ -187,6 +187,7 @@ type Status struct {
 // Snapshot is the published state: Ember's status, every task in board order
 // (position, then creation) and its pending timers. Never mutate it.
 type Snapshot struct {
+	ResetID           string
 	Status            Status
 	Tasks             []Task
 	Requests          []Request // most recently touched first

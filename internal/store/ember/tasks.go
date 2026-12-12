@@ -109,6 +109,9 @@ func (s *Store) AddTask(ctx context.Context, n NewTask) (Task, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.resetting.Load() {
+		return Task{}, errResetting
+	}
 	if _, ok := s.taskLocked(id); ok {
 		return Task{}, fmt.Errorf("%w: task %s exists", ErrInvalidArgument, id)
 	}

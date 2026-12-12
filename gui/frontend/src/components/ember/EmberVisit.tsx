@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import type { TimelineBridge } from "@/components/thread/timelineBridge";
 import { EMBER_INTERRUPTIONS, interruptions } from "@/lib/emberAttention";
-import { nextDecision, replyCount, sinceVisit, visit, type EmberVisit } from "@/lib/emberVisit";
+import { checkpointKey, nextDecision, replyCount, sinceVisit, visit, type EmberVisit } from "@/lib/emberVisit";
 import { cn } from "@/lib/utils";
 import { useEmberStore, useEmberTasks } from "@/stores/ember";
 import { openEmberBoard, openEmberSettings } from "@/stores/emberPanel";
@@ -14,10 +14,6 @@ import { openThread } from "@/stores/openThread";
 import { isRecord } from "@/stores/persisted";
 import { useSettingValue } from "@/stores/settings";
 import { structOf, useOpenRequests, useThreadStore, useThreadSynced } from "@/stores/thread";
-
-function checkpointKey(id: string): string {
-  return "code-foundry.ember-visit.v1." + id;
-}
 
 function readVisit(id: string): EmberVisit | null {
   try {
@@ -39,7 +35,7 @@ function readVisit(id: string): EmberVisit | null {
 function rememberVisit(id: string): void {
   const board = useEmberStore.getState().board;
   const log = useThreadStore.getState().logs[id];
-  if (!log || board?.status.threadId !== id) return;
+  if (!log || board?.status.threadId !== id || (board.resetId && !log.order.length && !board.tasks.length)) return;
   let end = "";
   for (let i = log.order.length - 1; i >= 0; i--) {
     const key = log.order[i];

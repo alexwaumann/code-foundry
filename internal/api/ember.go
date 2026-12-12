@@ -79,7 +79,7 @@ func (h *Ember) WatchBoard(ctx context.Context, _ *connect.Request[v1.WatchEmber
 
 // emberBoardToProto converts a snapshot to the wire board.
 func emberBoardToProto(s *ember.Snapshot) *v1.EmberBoard {
-	out := &v1.EmberBoard{Status: emberStatusToProto(s.Status), Tasks: make([]*v1.EmberTask, len(s.Tasks))}
+	out := &v1.EmberBoard{ResetId: s.ResetID, Status: emberStatusToProto(s.Status), Tasks: make([]*v1.EmberTask, len(s.Tasks))}
 	for i, t := range s.Tasks {
 		out.Tasks[i] = emberTaskToProto(t)
 	}

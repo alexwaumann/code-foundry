@@ -128,6 +128,9 @@ func (f FollowUp) matchesEvent(e FollowUpEvent) bool {
 }
 
 func (s *Store) followUpWritableLocked(ctx context.Context) error {
+	if s.resetting.Load() {
+		return errResetting
+	}
 	switch {
 	case s.ctx.Err() != nil:
 		return ErrClosed

@@ -416,6 +416,9 @@
   transform-origin: center 90%;
   animation: cf-flame-peek 680ms cubic-bezier(.2, .8, .35, 1) both;
 }
+@media (prefers-reduced-motion: reduce) {
+  .cf-ember-peek { animation: none; }
+}
 @keyframes cf-flame-peek {
   0% { opacity: 0; transform: translateY(10px) scale(.76, .36); }
   55% { opacity: 1; transform: translateY(-6px) scale(.96, 1.08); }

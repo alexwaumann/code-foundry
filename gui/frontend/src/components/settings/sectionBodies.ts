@@ -1,4 +1,6 @@
 import type { ComponentType } from "react";
+import type { SettingSectionView } from "@/api/settings";
+import { EmberResetSection } from "./EmberResetSection";
 import { IncludeIgnoredSection } from "./IncludeIgnoredSettings";
 import type { SectionFields } from "./model";
 import { SnoozeEventsSection } from "./SnoozeEventsSettings";
@@ -14,4 +16,19 @@ export const sectionBodies: Readonly<Partial<Record<string, ComponentType<{ sect
   "general/files": IncludeIgnoredSection,
   // threads.snooze_events as checkboxes (docs/notes/snooze-until-event.md).
   "general/until-event": SnoozeEventsSection,
+};
+
+/** A final section with no settings-file fields. Search opens its page at the section. */
+interface PageEnd extends SettingSectionView {
+  component: ComponentType<{ section: SettingSectionView }>;
+}
+
+export const pageEnds: Readonly<Partial<Record<string, PageEnd>>> = {
+  ember: {
+    id: "reset",
+    title: "Reset Ember",
+    description: "Permanently erase Ember’s private memory and work history, and cancel all follow-ups.",
+    keywords: ["clear", "forget", "delete", "archive", "start fresh"],
+    component: EmberResetSection,
+  },
 };

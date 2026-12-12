@@ -30,7 +30,7 @@ func fromMillis(ms int64) time.Time {
 	return time.UnixMilli(ms)
 }
 
-func saveThread(ctx context.Context, db *sql.DB, s Thread) error {
+func saveThread(ctx context.Context, db execer, s Thread) error {
 	_, err := db.ExecContext(ctx, `INSERT INTO threads (
 			id, claude_session_id, project_id, worktree_path, name, auto_named, model, effort,
 			created_at, last_activity_at, parent_id, state, disconnect_reason, exit_code, last_error,

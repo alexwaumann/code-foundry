@@ -36,6 +36,7 @@ export function watchFinish() {
       !board?.status.enabled ||
       !board.status.threadId ||
       before.status.threadId !== board.status.threadId ||
+      before.resetId !== board.resetId ||
       before.status.epoch !== board.status.epoch ||
       board.followUps?.some((f) => f.state === "needs" || f.state === "missed" || f.state === "running") ||
       board.tasks.some(open)

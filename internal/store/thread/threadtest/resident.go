@@ -68,3 +68,44 @@ func (f *Fake) Reseed(_ context.Context, id string, o thread.ReseedOptions) (thr
 	})
 	return s, stopped, err
 }
+
+// ResetResident replaces the resident log, row and owned subscriptions together.
+func (f *Fake) ResetResident(ctx context.Context, id string, expected thread.ItemsSnapshot, o thread.ReseedOptions, prepare func() error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.record("ResetResident " + id); err != nil {
+		return err
+	}
+	s, err := f.get(id)
+	if err != nil {
+		return err
+	}
+	current := f.itemsLocked(id)
+	next, err := s.AfterResidentReset(current, expected, o, f.Now())
+	if err != nil {
+		return err
+	}
+	if prepare == nil {
+		return fmt.Errorf("%w: missing resident reset preparation", thread.ErrInvalidArgument)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := prepare(); err != nil {
+		return fmt.Errorf("thread: prepare resident reset: %w", err)
+	}
+	f.byID[id] = next
+	f.items[id] = &thread.ItemsSnapshot{ThreadID: id, Seq: current.Seq + 1}
+	f.subs = slices.DeleteFunc(f.subs, func(sub thread.Subscription) bool { return sub.SubscriberID == id })
+	if len(s.Usage) > 0 {
+		f.retired = thread.SumUsage(f.retired, s.Usage)
+	}
+	f.rebuild()
+	bus.Publish[thread.Event](f.bus, thread.Updated{Thread: next})
+	if len(s.Usage) > 0 {
+		bus.Publish[thread.Event](f.bus, thread.RetiredUsage{Buckets: f.retired})
+	}
+	bus.Publish(f.bus, thread.SubscriptionsChanged{SubscriberID: id})
+	bus.Publish[thread.ThreadEvent](f.bus, thread.ItemsReset{ThreadID: id, Seq: current.Seq + 1})
+	return nil
+}

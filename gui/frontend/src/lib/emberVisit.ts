@@ -3,6 +3,10 @@ import { isWake, waitingThreads, workerAsks, workingThreads } from "./ember";
 import type { Interruptions } from "./emberAttention";
 import { buildTurns, turnReply, type TimelineItem } from "./threadTimeline";
 
+export function checkpointKey(id: string): string {
+  return "code-foundry.ember-visit.v1." + id;
+}
+
 /** Stored only for the resident. No titles, prompts, replies or report text in web storage. */
 export interface EmberVisit {
   end: string;

@@ -10,6 +10,7 @@ import { EmberTaskState } from "../../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { type CommandEntry, verb } from "../command";
 import { type BoardTask, type BoardThread, type MockRequest, type RequestMessage, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate } from "../ember";
+import { resetCommands } from "../emberReset";
 import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
 import { goJSON } from "../goJson";
@@ -520,6 +521,7 @@ export const commands: AreaCommands = (world) => {
 
   return [
     ...requestCommands(world),
+    ...resetCommands(world),
     ...(["list", "act", "propose", "decide"] as const).map((name) => verb("ember.followup." + name, {
       run: (ctx, args) => {
         const thread = ctx?.origin === CallOrigin.CLI ? callerThread(ctx) : "";

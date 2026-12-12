@@ -16,6 +16,12 @@ import { useThreadsStore } from "./threads";
  */
 const useHolds = create<{ holds: Readonly<Record<string, number>> }>()(() => ({ holds: {} }));
 
+/** The replacement conversation can reuse ordinals from the previous one. */
+export function resetFailedNotice(threadId: string): void {
+  const { [threadId]: _old, ...holds } = useHolds.getState().holds;
+  useHolds.setState({ holds });
+}
+
 /** Hides the thread's current failed prompt for a send that is beginning; call the returned function if the send fails. */
 export function holdFailedNotice(threadId: string): () => void {
   const log = useThreadStore.getState().logs[threadId];

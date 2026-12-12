@@ -33,7 +33,7 @@ const SETUP_PLACEHOLDER = "Add to your message. It goes in once Claude starts.";
 /** A setup its creator waits for: the daemon takes nothing, since its failure takes the thread too. */
 const BLOCKING_PLACEHOLDER = "You can reply once Claude has started.";
 import { cn } from "@/lib/utils";
-import { addAttachments, openPreview, updateDraft, useDraft } from "@/stores/compose";
+import { addAttachments, draftLifetime, openPreview, updateDraft, useDraft } from "@/stores/compose";
 import { useKeepPreviewOnDraft } from "@/shell/preview";
 import { useThreadsStore } from "@/stores/threads";
 import { loadBuiltinCommands } from "@/stores/builtinCommands";
@@ -321,7 +321,10 @@ export function ThreadComposer({
     // Dictating: stop, let the last phrase land, then send what the prompt holds.
     if (focusUnavailable) return;
     if (dictation.phase) {
-      if (!inputOff && !setupBlocks) void dictation.flush().then(sendNow);
+      if (!inputOff && !setupBlocks) {
+        const current = draftLifetime(draftKey);
+        void dictation.flush().then(() => current() ? sendNow() : undefined);
+      }
       return;
     }
     if (canSend) void sendNow();

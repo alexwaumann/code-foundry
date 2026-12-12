@@ -252,6 +252,9 @@ export class MockEmber {
   /** First-run fixture: no chat history, tasks or worker threads. */
   agenda = new MockFollowUps();
   emptyStart = false;
+  resetId = "";
+  archives: { id: string; atMs: number; rows: { atMs: number; text: string; user: boolean }[] }[] = [];
+  review?: { token: string; snapshot: string; expires: number };
   private tasks: MockTask[] = [];
   private timers: MockTimer[] = [];
   private workers = new Map<string, EmberWorkerFixture>();
@@ -266,7 +269,10 @@ export class MockEmber {
   constructor(private readonly deps: EmberDeps) {}
 
   /** The seeded state; republished so connected WatchBoard streams converge on it. */
-  reset(empty = false): void {
+  reset(empty = false, resetId = ""): void {
+    this.resetId = resetId;
+    if (!resetId) this.archives = [];
+    delete this.review;
     this.agenda = new MockFollowUps();
     this.emptyStart = empty;
     this.tasks = empty ? [] : seedTasks();
@@ -278,11 +284,11 @@ export class MockEmber {
     });
     this.timers = [];
     this.workers = new Map(emberWorkers().map((w) => [w.id, w]));
-    this.epoch = 2;
-    this.epochStartedAt = ago(180);
-    this.contextTokens = 182_000;
+    this.epoch = resetId ? this.epoch + 1 : 2;
+    this.epochStartedAt = resetId ? new Date() : ago(180);
+    this.contextTokens = resetId ? 0 : 182_000;
     this.consolidating = false;
-    this.lastConsolidatedAt = ago(185);
+    this.lastConsolidatedAt = resetId ? null : ago(185);
     this.lastConsolidationError = "";
     this.memory = empty ? [] : seedMemory();
     this.corrections.clear();
@@ -346,7 +352,7 @@ export class MockEmber {
       followupIds: history.messages.filter((m) => m.requestId === r.id && m.kind === "followup").map((m) => m.itemId),
       decisionIds: history.messages.filter((m) => m.requestId === r.id && m.kind === "decision").map((m) => m.itemId),
     }));
-    return { status: this.status(), tasks: this.list(), timers: this.timerMsgs(), requests, ...this.agenda.board() };
+    return { resetId: this.resetId, status: this.status(), tasks: this.list(), timers: this.timerMsgs(), requests, ...this.agenda.board() };
   }
 
   /** Ember's timers, soonest first. */

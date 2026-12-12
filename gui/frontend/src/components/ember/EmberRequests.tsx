@@ -10,10 +10,11 @@ import { ownMessage, requestIndex } from "@/lib/emberRequests";
 import { threadDraftKey } from "@/lib/threadDraft";
 import { focusCiteTarget } from "@/stores/cite";
 import { updateDraft, useDraft } from "@/stores/compose";
-import { useEmberEnabled, useEmberStore } from "@/stores/ember";
+import { useEmberEnabled, useEmberResetId, useEmberStore } from "@/stores/ember";
 import { useThreadStore } from "@/stores/thread";
 import { EmberFocusContext } from "./useEmberFocus";
 import { FollowUpsLink } from "./EmberAgendaHost";
+import { EmberArchiveLink } from "./EmberArchive";
 import { jumpToRequestItem } from "./requestJump";
 
 const PAGE = 20;
@@ -132,6 +133,7 @@ function RequestHistory({ threadId, close }: { threadId: string; close: (compose
 
 export function EmberRequests({ threadId, className }: { threadId: string; className: string }) {
   const [open, setOpen] = useState(false);
+  const resetId = useEmberResetId(threadId);
   const compose = useRef(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -163,6 +165,7 @@ export function EmberRequests({ threadId, className }: { threadId: string; class
           </DialogClose>
         </div>
         <FollowUpsLink close={() => { setOpen(false); }} />
+        {resetId && <EmberArchiveLink resetId={resetId} />}
         <RequestHistory threadId={threadId} close={(reply) => { compose.current = reply; setOpen(false); }} />
       </DialogContent>
     </Dialog>

@@ -70,6 +70,7 @@ import {
   getDraft,
   isDraftEmpty,
   loadBranches,
+  resetThreadDrafts,
   restoreAttachments,
   settleStaging,
   takeDraft,
@@ -684,6 +685,32 @@ export async function saveComposerDrafts(waitMs = SAVE_WAIT_MS): Promise<void> {
 
 function writeIfRunning(): void {
   saveNow?.();
+}
+
+/** Clear a resident's main and Focus drafts before a reload can restore them.
+ * The board may arrive before the shell has read the stored document. In that
+ * case keep every unrelated record and every quote still named elsewhere. */
+export function forgetThreadDrafts(threadId: string): void {
+  unpark(threadId);
+  resetThreadDrafts(threadId);
+  if (saveNow) {
+    saveNow();
+    return;
+  }
+  const stored = readStored();
+  const removed: string[] = [];
+  for (const [id, text] of Object.entries(stored.threads)) {
+    if (draftThreadId(threadDraftKey(id)) !== threadId) continue;
+    removed.push(text);
+    Reflect.deleteProperty(stored.threads, id);
+    Reflect.deleteProperty(stored.records.threads, id);
+  }
+  if (!removed.length) return;
+  const kept = KINDS.flatMap((k) => Object.values(stored[k]));
+  for (const id of Object.keys(stored.cites)) {
+    if (removed.some((t) => names(t, id)) && !kept.some((t) => names(t, id))) Reflect.deleteProperty(stored.cites, id);
+  }
+  writeStored(stored);
 }
 
 /** The draft ids the layout lists in any space. */

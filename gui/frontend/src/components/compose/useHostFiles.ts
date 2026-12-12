@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type RefObject } from "react";
 import { appInfo, onFilesDropped, pickFiles } from "@/api/app";
 import { errorMessage } from "@/api/stream";
 import { pathsAsText, splitDroppedPaths } from "@/lib/droppedPaths";
-import { addAttachmentPaths, getDraft, updateDraft } from "@/stores/compose";
+import { addAttachmentPaths, draftLifetime, getDraft, updateDraft } from "@/stores/compose";
 import type { PromptEditorHandle } from "./PromptEditor";
 
 /**
@@ -82,12 +82,13 @@ export function useHostFiles({
   );
 
   const pick = () => {
+    const current = draftLifetime(draftKey);
     void (async () => {
       try {
         const paths = await pickFiles(startDir);
-        if (paths && paths.length > 0) await routePaths(draftKey, editorRef, paths);
+        if (current() && paths && paths.length > 0) await routePaths(draftKey, editorRef, paths);
       } catch (err) {
-        updateDraft(draftKey, { notice: errorMessage(err) });
+        if (current()) updateDraft(draftKey, { notice: errorMessage(err) });
       }
     })();
   };

@@ -100,6 +100,8 @@ func (t *threadLog) consume(id string, read bool) (Item, bool) {
 
 // consume applies threadLog.consume and persists the item.
 func (w itemWriter) consume(id string, read bool) (Item, bool) {
+	w.log.writes.RLock()
+	defer w.log.writes.RUnlock()
 	it, ok := w.log.consume(id, read)
 	if ok {
 		w.save(it)

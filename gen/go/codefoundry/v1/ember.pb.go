@@ -760,8 +760,10 @@ type EmberBoard struct {
 	FollowUps         []*EmberFollowUp         `protobuf:"bytes,6,rep,name=follow_ups,json=followUps,proto3" json:"follow_ups,omitempty"`
 	FollowUpProposals []*EmberFollowUpProposal `protobuf:"bytes,7,rep,name=follow_up_proposals,json=followUpProposals,proto3" json:"follow_up_proposals,omitempty"`
 	FollowUpError     string                   `protobuf:"bytes,8,opt,name=follow_up_error,json=followUpError,proto3" json:"follow_up_error,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Changes on full reset, including across disconnects and restarts.
+	ResetId       string `protobuf:"bytes,9,opt,name=reset_id,json=resetId,proto3" json:"reset_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EmberBoard) Reset() {
@@ -846,6 +848,13 @@ func (x *EmberBoard) GetFollowUpProposals() []*EmberFollowUpProposal {
 func (x *EmberBoard) GetFollowUpError() string {
 	if x != nil {
 		return x.FollowUpError
+	}
+	return ""
+}
+
+func (x *EmberBoard) GetResetId() string {
+	if x != nil {
+		return x.ResetId
 	}
 	return ""
 }
@@ -1918,7 +1927,7 @@ const file_codefoundry_v1_ember_proto_rawDesc = "" +
 	"\x0ereport_summary\x18\x06 \x01(\tR\rreportSummary\x121\n" +
 	"\x05state\x18\a \x01(\x0e2\x1b.codefoundry.v1.ThreadStateR\x05state\x12D\n" +
 	"\x10last_activity_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x0elastActivityAt\x12\x14\n" +
-	"\x05depth\x18\t \x01(\x05R\x05depth\"\xdc\x03\n" +
+	"\x05depth\x18\t \x01(\x05R\x05depth\"\xf7\x03\n" +
 	"\n" +
 	"EmberBoard\x123\n" +
 	"\x06status\x18\x01 \x01(\v2\x1b.codefoundry.v1.EmberStatusR\x06status\x12/\n" +
@@ -1929,7 +1938,8 @@ const file_codefoundry_v1_ember_proto_rawDesc = "" +
 	"\n" +
 	"follow_ups\x18\x06 \x03(\v2\x1d.codefoundry.v1.EmberFollowUpR\tfollowUps\x12U\n" +
 	"\x13follow_up_proposals\x18\a \x03(\v2%.codefoundry.v1.EmberFollowUpProposalR\x11followUpProposals\x12&\n" +
-	"\x0ffollow_up_error\x18\b \x01(\tR\rfollowUpError\"\xa4\x02\n" +
+	"\x0ffollow_up_error\x18\b \x01(\tR\rfollowUpError\x12\x19\n" +
+	"\breset_id\x18\t \x01(\tR\aresetId\"\xa4\x02\n" +
 	"\fEmberRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x17\n" +

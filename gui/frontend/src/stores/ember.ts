@@ -36,6 +36,8 @@ export const EMBER_RESIDENT = "ember";
 export const EMBER_ENABLED = "ember.enabled";
 
 interface EmberState {
+  /** The last reset observed here, including a local result that beat the board. */
+  reset: { threadId: string; resetId: string; archived?: boolean } | null;
   /** Only a change is played, by the flame that is active at that instant. */
   lastCelebration: Celebration | null;
   /** The last board WatchBoard sent; null before the first (or with no stream ever opened). */
@@ -46,7 +48,7 @@ interface EmberState {
   focus: { id: string; seq: number } | null;
 }
 
-export const useEmberStore = create<EmberState>()(() => ({ board: null, error: null, focus: null, lastCelebration: null }));
+export const useEmberStore = create<EmberState>()(() => ({ reset: null, board: null, error: null, focus: null, lastCelebration: null }));
 
 const NO_TASKS: readonly EmberTaskView[] = [];
 const NO_TIMERS: readonly EmberTimerView[] = [];
@@ -81,7 +83,11 @@ export function holdEmberBoard(): () => void {
         // Board pushes also carry worker activity. Keep the journal's schedule
         // stable across those pushes. A change always has a new revision or
         // a new immutable proposal ID.
-        if (live && id === live.status.threadId) {
+        if (live && id === live.status.threadId && live.resetId === board.resetId) {
+          // A reset reply or another window can get ahead of this stream.
+          // Ignore any queued updates from the previous conversation.
+          const { reset } = useEmberStore.getState();
+          if (reset?.threadId === id && reset.resetId !== board.resetId) return;
           const entries = live.followUps;
           const proposals = live.followUpProposals;
           if (entries && entries.length === board.followUps?.length &&
@@ -141,6 +147,11 @@ export function emberThreadOf(s: ThreadsData): string {
 
 export function useEmberThreadId(): string {
   return useThreadsStore(emberThreadOf);
+}
+
+export function useEmberResetId(threadId: string): string {
+  return useEmberStore(({ reset, board }) => reset?.threadId === threadId ? reset.resetId :
+    board?.status.threadId === threadId ? board.resetId ?? "" : "");
 }
 
 /** Ember's thread when Ember is on and has one: the pinned row shows then; "" otherwise. */

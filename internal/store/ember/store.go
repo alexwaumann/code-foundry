@@ -23,6 +23,7 @@ import (
 
 // Threads is the thread store as Ember's store uses it (*thread.Manager).
 type Threads interface {
+	ResetResident(ctx context.Context, id string, expected thread.ItemsSnapshot, seed thread.ReseedOptions, prepare func() error) error
 	Snapshot() *thread.Snapshot
 	Items(ctx context.Context, id string) (thread.ItemsSnapshot, error)
 	Send(ctx context.Context, id string, msg thread.Message) (thread.Item, error)
@@ -159,6 +160,12 @@ type Store struct {
 	versionGate   chan struct{}
 	versionFailed map[string]bool
 
+	// resetMu serializes resident lifecycle and reset reviews. No thread
+	// store calls that acquire its locks while holding mu.
+	resetMu   sync.Mutex
+	resetting atomic.Bool
+	review    resetReviewProof
+
 	// mu guards everything below.
 	mu    sync.Mutex
 	tasks []Task // without Thread, in board order
@@ -237,7 +244,15 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	sctx, cancel := context.WithCancel(context.Background())
 	s := &Store{opts: opts, log: opts.Log, ctx: sctx, cancel: cancel, tasks: tasks, st: loadState(opts.Log, opts.Dir),
 		configChanged: make(chan struct{}, 1), versionGate: make(chan struct{}, 1)}
-	s.book, s.bookErr = readRequests(opts.Dir, tasks)
+	// Timer dispatch may already be live in the thread store. Keep the
+	// resident quiet until any interrupted reset has been completed.
+	s.resetting.Store(true)
+	opts.Threads.SetResidentGate(Name, s.gate)
+	if err := s.resumeReset(ctx); err != nil {
+		cancel()
+		return nil, fmt.Errorf("ember: finish interrupted reset: %w", err)
+	}
+	s.book, s.bookErr = readRequests(opts.Dir, s.tasks)
 	s.loadFollowUps()
 	// Before enabling, settle old claims and offline deadlines. No wake can
 	// start until the settings and resident hooks are installed.
@@ -252,7 +267,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	opts.Threads.SetResidentTools(Name, Tools)
 	opts.Threads.SetCreateDefaults(s.workerDefaults)
 	opts.Threads.SetResidentWakeNote(Name, s.wakeNote)
-	opts.Threads.SetResidentGate(Name, s.gate)
+	s.resetting.Store(false)
 	threadSub := bus.Subscribe[thread.Event](opts.Bus, 256)
 	subsSub := bus.Subscribe[thread.SubscriptionsChanged](opts.Bus, 64)
 	itemsSub := bus.Subscribe[thread.ThreadEvent](opts.Bus, 256)
@@ -286,6 +301,9 @@ func (s *Store) Close() {
 // message, wake or start reaches it. It reads the setting itself, not s.enabled, so it
 // holds from the moment the setting changes and on a start with Ember already off.
 func (s *Store) gate() error {
+	if s.resetting.Load() {
+		return fmt.Errorf("%w: Ember is resetting", thread.ErrFailedPrecondition)
+	}
 	if s.opts.Config().Enabled {
 		return nil
 	}
@@ -383,6 +401,11 @@ func drain[T any](c <-chan T) {
 // applySettings applies the ember.* settings: enabling makes (or configures) the
 // resident, disabling stops it; a model or effort change goes to the resident at once.
 func (s *Store) applySettings(ctx context.Context) {
+	s.resetMu.Lock()
+	defer s.resetMu.Unlock()
+	if s.resetting.Load() {
+		return
+	}
 	cfg := s.opts.Config()
 	s.mu.Lock()
 	was, first, prev, failed := s.enabled, !s.applied, s.cfg, s.enableFailed
@@ -555,6 +578,11 @@ func (s *Store) addDirs() []string {
 // blocked, the resident's epoch is followed, the snapshot republished when anything it
 // derives changed, and an epoch boundary started when the rules say so.
 func (s *Store) onThreads() {
+	s.resetMu.Lock()
+	defer s.resetMu.Unlock()
+	if s.resetting.Load() {
+		return
+	}
 	snap := s.opts.Threads.Snapshot()
 	now := s.opts.Now()
 	s.mu.Lock()
@@ -641,6 +669,11 @@ func residentOf(snap *thread.Snapshot) (thread.Thread, bool) {
 // when they changed. It runs on every SubscriptionsChanged: a timer added, fired (a
 // one-shot goes, an interval's next slot moves) or cancelled.
 func (s *Store) refreshTimers() {
+	s.resetMu.Lock()
+	defer s.resetMu.Unlock()
+	if s.resetting.Load() {
+		return
+	}
 	var timers []Timer
 	if res, ok := residentOf(s.opts.Threads.Snapshot()); ok {
 		subs, err := s.opts.Threads.Subscriptions(s.ctx, res.ID)
@@ -670,7 +703,7 @@ func (s *Store) publish() {
 // publishLocked builds the snapshot (tasks with their workers' progress, the status)
 // and publishes it when it differs from the last one.
 func (s *Store) publishLocked(threads *thread.Snapshot) {
-	out := &Snapshot{Tasks: s.derivedTasksLocked(threads), Timers: slices.Clone(s.timers)}
+	out := &Snapshot{ResetID: s.st.ResetID, Tasks: s.derivedTasksLocked(threads), Timers: slices.Clone(s.timers)}
 	out.Requests = boardRequests(s.requests, out.Tasks)
 	out.FollowUps, out.FollowUpProposals = s.followUps.book.Entries, s.followUps.book.Proposals
 	if err := s.followUps.err; err != nil {

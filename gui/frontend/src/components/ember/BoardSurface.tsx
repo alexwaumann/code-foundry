@@ -295,6 +295,11 @@ function useFocusedTask(scroller: React.RefObject<HTMLDivElement | null>, tasks:
  */
 export function BoardSurface() {
   useEffect(() => holdEmberBoard(), []);
+  const resetId = useEmberStore((s) => s.reset?.resetId ?? s.board?.resetId);
+  return <Board key={resetId} />;
+}
+
+function Board() {
   const loaded = useEmberStore((s) => s.board !== null);
   const error = useEmberStore((s) => s.error);
   const tasks = useEmberTasks();

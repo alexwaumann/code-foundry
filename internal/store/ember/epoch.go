@@ -19,6 +19,7 @@ import (
 // persisted is Ember's state.json: what the store keeps across daemon restarts besides
 // the board (ember_tasks) and the thread's own row.
 type persisted struct {
+	ResetID string `json:"reset_id,omitempty"`
 	// Epoch is the resident's epoch the store last saw, EpochStartedAt when it began.
 	Epoch          int       `json:"epoch"`
 	EpochStartedAt time.Time `json:"epoch_started_at"`
@@ -109,16 +110,23 @@ func (s *Store) buildSeed(ctx context.Context, id string) (seedParts, error) {
 	if len(msgs) == 0 && (doc.corrections.Salt != "" || err != nil) {
 		recent = "# Recent messages\n\nUse code-foundry ember recall for history.\n"
 	}
+	if err := s.writeSeed(board, projects, recent); err != nil {
+		return seedParts{}, err
+	}
+	return seedParts{system: SystemPrompt(rules, soul), prefix: Prefix(memory, board, projects, recent)}, nil
+}
+
+func (s *Store) writeSeed(board, projects, recent string) error {
 	dir := filepath.Join(s.opts.Dir, seedDir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return seedParts{}, fmt.Errorf("ember: make %s: %w", dir, err)
+		return fmt.Errorf("ember: make %s: %w", dir, err)
 	}
 	for name, body := range map[string]string{boardFile: board, projectFile: projects, recentFile: recent} {
 		if err := writeAtomic(filepath.Join(dir, name), []byte(body)); err != nil {
-			return seedParts{}, err
+			return err
 		}
 	}
-	return seedParts{system: SystemPrompt(rules, soul), prefix: Prefix(memory, board, projects, recent)}, nil
+	return nil
 }
 
 // messages reads the same visible conversation for consolidation and RECENT.md.
@@ -173,6 +181,9 @@ func (s *Store) projectSeeds() []ProjectSeed {
 func (s *Store) Reseed(ctx context.Context) (Status, error) {
 	s.mu.Lock()
 	switch {
+	case s.resetting.Load():
+		s.mu.Unlock()
+		return Status{}, errResetting
 	case !s.enabled:
 		s.mu.Unlock()
 		return Status{}, fmt.Errorf("%w: Ember is off (code-foundry ember enable turns it on)", ErrFailedPrecondition)

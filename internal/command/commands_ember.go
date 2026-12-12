@@ -20,6 +20,10 @@ import (
 
 // EmberBackend is the Ember store (*ember.Store) as the ember.* commands use it.
 type EmberBackend interface {
+	ReviewReset(context.Context) (ember.ResetReview, error)
+	Reset(context.Context, string, string) (ember.ResetResult, error)
+	ListArchives() ([]ember.Archive, error)
+	ReadArchive(string, int) (ember.ArchivePage, error)
 	Snapshot() *ember.Snapshot
 	Dir() string
 	RequestHistory(ctx context.Context) (ember.RequestHistory, error)
@@ -207,7 +211,7 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 			NoKeybinding: true,
 			Run:          func(ctx context.Context, _ Context, _ Args) (Result, error) { return setEnabled(ctx, false) },
 		},
-	), registerEmberTasks(r, d), registerEmberMemory(r, d.Ember), registerEmberRequests(r, d), registerEmberFollowUps(r, d))
+	), registerEmberTasks(r, d), registerEmberMemory(r, d.Ember), registerEmberRequests(r, d), registerEmberFollowUps(r, d), registerEmberReset(r, d.Ember))
 }
 
 // emberErr maps an Ember store error: a bad argument is arg's (or the command's)

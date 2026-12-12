@@ -22,7 +22,7 @@ import { sentComposerText } from "@/lib/userMessage";
 import { sentDraftKey, threadDraftKey, type EmberFocusTarget } from "@/lib/threadDraft";
 import { readAttachmentFile } from "./attachments";
 import { invokeConfirmed, refreshCommands, runCommand, runCommandForResult, useCommandsStore, type CommandSource } from "./commands";
-import { addStagedAttachments, clearDraft, findCitation, getDraft, isDraftEmpty, NOTHING_TO_SEND, putCitation, refusedAttachments, stageForSend, updateDraft, useComposeStore } from "./compose";
+import { addStagedAttachments, clearDraft, draftLifetime, findCitation, getDraft, isDraftEmpty, NOTHING_TO_SEND, putCitation, refusedAttachments, stageForSend, updateDraft, useComposeStore } from "./compose";
 import { getUiContext } from "./context";
 import { holdFailedNotice } from "./failedNotice";
 import { focusCiteTarget } from "./cite";
@@ -171,6 +171,7 @@ export { threadDraftKey };
 export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusTarget): Promise<boolean> {
   if (emberFocus && emberFocus.threadId !== threadId) return false;
   const key = threadDraftKey(threadId, emberFocus);
+  const current = draftLifetime(key);
   const d = getDraft(key);
   if (d.phase !== "idle" || isDraftEmpty(d)) return false;
   const pending = d.attachments.filter((a) => a.stagedPath === null || a.file === null);
@@ -178,7 +179,9 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
   // The composer's failed-prompt notice goes with any message sent (back if this fails).
   const release = holdFailedNotice(threadId);
   try {
-    if (!(await stageForSend(key))) {
+    const ready = await stageForSend(key);
+    if (!current()) return false;
+    if (!ready) {
       release();
       updateDraft(key, { phase: "idle" });
       return false;
@@ -215,6 +218,7 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
       args["composer-text"] = `Re · ${request.title}\n${composer}`.trimEnd();
     } else if (composer && composer !== text) args["composer-text"] = composer;
     const res = await invokeConfirmed(THREAD_COMMANDS.send, args, threadContext(threadId));
+    if (!current()) return false;
     if (!res) {
       release();
       updateDraft(key, { phase: "idle" });
@@ -225,6 +229,7 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
     releaseEdit(key);
     return true;
   } catch (err) {
+    if (!current()) return false;
     release();
     const stale = refusedAttachments(key, err);
     updateDraft(key, { phase: "idle", error: stale === null ? sendErrorMessage(err) : stale || null });
@@ -241,15 +246,18 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
  * starts. The draft is left alone; a failure is its error line.
  */
 export async function resendThreadMessage(threadId: string, m: SentMessage, draftKey = threadDraftKey(threadId)): Promise<boolean> {
+  const current = draftLifetime(draftKey);
   const args: Record<string, string> = { id: threadId, text: m.text };
   if (m.attachments.length > 0) args.attachments = m.attachments.join(",");
   if (m.composerText && m.composerText !== m.text) args["composer-text"] = m.composerText;
   const release = holdFailedNotice(threadId);
   try {
     const res = await invokeConfirmed(THREAD_COMMANDS.send, args, threadContext(threadId));
+    if (!current()) return false;
     if (!res) release();
     return res !== null;
   } catch (err) {
+    if (!current()) return false;
     release();
     updateDraft(draftKey, { error: sendErrorMessage(err) });
     return false;
@@ -272,7 +280,7 @@ export function editThreadMessage(threadId: string, m: SentMessage, draftKey = t
 /** After Cancel the bubble is gone. Keep the payload and any loaded files here until a
  * concurrent send clears its draft or leaves it editable with an error. Recheck on every
  * wake in case another send started. From the idle check through the append is synchronous. */
-async function restoreMessage(key: string, m: SentMessage, from: "edit" | "cancel"): Promise<boolean> {
+async function restoreMessage(key: string, m: SentMessage, from: "edit" | "cancel", current = draftLifetime(key)): Promise<boolean> {
   const names = sentAttachmentNames(m);
   const files = await Promise.all(
     m.attachments.map(async (stagedPath, i) => {
@@ -282,7 +290,7 @@ async function restoreMessage(key: string, m: SentMessage, from: "edit" | "cance
       return blob ? { file: new File([blob], names[i] ?? "attachment", { type: blob.type }), stagedPath, index: i } : null;
     }),
   );
-  while (getDraft(key).phase !== "idle") {
+  while (current() && getDraft(key).phase !== "idle") {
     if (from === "edit") return false;
     await new Promise<void>((resolve) => {
       const stop = useComposeStore.subscribe(() => {
@@ -292,6 +300,7 @@ async function restoreMessage(key: string, m: SentMessage, from: "edit" | "cance
       });
     });
   }
+  if (!current()) return false;
   const kept = files.flatMap((f) => (f ? [f] : []));
   const added = addStagedAttachments(key, kept);
   const idByIndex = new Map(kept.map((f, j) => [f.index, added[j]?.id ?? ""]));
@@ -308,10 +317,11 @@ async function restoreMessage(key: string, m: SentMessage, from: "edit" | "cance
 }
 
 /** Retry only the local restore, never the already accepted cancellation. */
-async function restoreCancelled(key: string, m: SentMessage): Promise<boolean> {
+async function restoreCancelled(key: string, m: SentMessage, current: () => boolean): Promise<boolean> {
   try {
-    await restoreMessage(key, m, "cancel");
+    if (!(await restoreMessage(key, m, "cancel", current))) return false;
   } catch (err) {
+    if (!current()) return false;
     let retried = false;
     notify({
       level: "error",
@@ -321,9 +331,9 @@ async function restoreCancelled(key: string, m: SentMessage): Promise<boolean> {
       action: {
         label: "Retry",
         onClick: () => {
-          if (retried) return;
+          if (retried || !current()) return;
           retried = true;
-          void restoreCancelled(key, m);
+          void restoreCancelled(key, m, current);
         },
       },
     });
@@ -359,10 +369,12 @@ function alreadyRead(err: unknown): boolean {
 export async function cancelThreadMessage(threadId: string, itemId: string, m: SentMessage, restore?: () => void): Promise<boolean> {
   if (takingBack.has(itemId)) return false;
   const key = sentDraftKey(threadId, m);
+  const current = draftLifetime(key);
   takingBack.add(itemId);
   try {
     const failure = { read: false };
     const res = await runCommandForResult(THREAD_COMMANDS.cancelMessage, { id: threadId, message: itemId }, { ctx: threadContext(threadId), quiet: true, expected: (err) => (failure.read = alreadyRead(err)) });
+    if (!current()) return false;
     if (res === null) {
       if (failure.read) notify({ level: "info", title: "Claude already read your message", id: `read:${itemId}` });
       return false;
@@ -371,7 +383,7 @@ export async function cancelThreadMessage(threadId: string, itemId: string, m: S
       restore();
       return true;
     }
-    return await restoreCancelled(key, m);
+    return await restoreCancelled(key, m, current);
   } finally {
     takingBack.delete(itemId);
   }
