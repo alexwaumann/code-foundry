@@ -99,6 +99,10 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 			Category:     "Plugin",
 			NoKeybinding: true,
 			Args: append(surfaceArgs(), settleArg("", "before printing"),
+				ArgSpec{Name: "model", Type: Bool, Description: "Inspect a custom page's model and available operations without rendering HTML"},
+				ArgSpec{Name: "read", Type: String, Description: "Run a read listed by --model, such as thread.list"},
+				ArgSpec{Name: "snapshot", Type: String, Description: "Read all initial events for one source listed by --model, such as threads"},
+				pageArgsArg, pageVersionArg,
 				ArgSpec{Name: "watch", Type: Bool, Description: "CLI: keep printing updates until interrupted"},
 				ArgSpec{Name: "shot", Type: Path, Description: "CLI: after the view, write a PNG of the surface as the app draws it to this file (the app must be open)"},
 				withDefault(ArgSpec{Name: "width", Type: Int, Description: fmt.Sprintf("--shot's viewport width in CSS pixels (%d to %d)", shot.MinWidth, shot.MaxWidth)}, strconv.Itoa(shot.DefaultWidth)),
@@ -111,6 +115,9 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				}
 				if err := shotSizeOK(a); err != nil {
 					return Result{}, err
+				}
+				if a.Bool("model") || a.Has("read") || a.Has("snapshot") || a.Has("args") || a.Has("version") {
+					return pluginPage(ctx, b, uctx, a, settle)
 				}
 				res, err := b.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: surfaceRef(uctx, a), SettleMs: int32(settle.Milliseconds())}))
 				if err != nil {
@@ -141,7 +148,8 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				ArgSpec{Name: "key", Type: String, Description: "The element's key"},
 				ArgSpec{Name: "value", Type: String, Description: "A change's new value"},
 				ArgSpec{Name: "values", Type: String, Description: `Form values as a JSON object, e.g. {"name":"Ada","notify":true}`},
-				ArgSpec{Name: "version", Type: Int, Description: "The view version acted on (default: the current one)"},
+				ArgSpec{Name: "invoke", Type: String, Description: "Run one frontend command listed by plugin surface --model and print its result. Confirmation stays with the app."},
+				pageArgsArg, pageVersionArg,
 				ArgSpec{Name: "asked", Type: String, Description: "Set by the app's question to a page: what the user said yes to. A call that is no longer that runs nothing"},
 				settleArg("500ms", "before printing the view"),
 				ArgSpec{Name: "quiet", Type: Bool, Description: "Print only what happened, not the view after it"},
@@ -152,6 +160,12 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 			ConfirmLabel: "Run",
 			ConfirmIf:    func(context.Context, Context, Args) bool { return false },
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				if a.Has("invoke") || a.Has("args") {
+					if _, err := settleOf(a); err != nil {
+						return Result{}, err
+					}
+					return pluginPage(ctx, b, uctx, a, 0)
+				}
 				return pluginAct(ctx, r, b, uctx, a)
 			},
 		},

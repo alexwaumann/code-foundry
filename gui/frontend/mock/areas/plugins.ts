@@ -513,6 +513,12 @@ export const commands: AreaCommands = (world) => {
       run: async (ctx, a) => {
         const settle = settleOf(a);
         shotSizeOK(a);
+        if (yes(a, "model") || a.read !== undefined || a.snapshot !== undefined || a.args !== undefined || a.version !== undefined) {
+          // The mock's fixtures have native views only.
+          if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
+          if (yes(a, "model")) throw new CommandError("unavailable", "this view has no custom page. Use plugin surface without --model to inspect its elements", true);
+          throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act --key for an executable plugin", true);
+        }
         const res = await plugins.getSurface({ ref: create(SurfaceRefSchema, { plugin: a.name ?? "", surface: a.surface ?? "", context: uiContext(ctx) }), waitMs: 0, settleMs: settle });
         const json = toJsonString(GetSurfaceResponseSchema, create(GetSurfaceResponseSchema, res));
         return { message: yes(a, "watch") ? "" : formatSurface(res), resultJson: json };
@@ -520,7 +526,13 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("plugin.act", {
       confirmIf: () => false,
-      run: (ctx, a) => pluginAct(world, ctx, a),
+      run: (ctx, a) => {
+        if (a.invoke !== undefined || a.args !== undefined) {
+          if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
+          throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act --key for an executable plugin", true);
+        }
+        return pluginAct(world, ctx, a);
+      },
     }),
     verb("plugin.browse", {
       run: (_ctx, a) => {

@@ -183,6 +183,54 @@ and check `code-foundry plugin list` (state, NOTE), `plugin logs <name>` (no ref
 views or calls), `plugin surface` for each surface and `plugin act` for each event.
 `plugin surface` prints the view the host accepted and the elements an act can name.
 
+## Inspect a custom page without opening a window
+
+Run these commands against a development install. The daemon opens the
+surface in the requested context. It does not execute the HTML or simulate
+a mouse click. Executable plugins still run their normal surface handlers.
+
+```sh
+code-foundry plugin surface pulse overview --model --json
+code-foundry plugin surface pulse overview --snapshot threads --json
+code-foundry plugin surface pulse activity --thread "$thread" --model --json
+```
+
+Read `instance`, `version`, `kind`, `model` and `actions`. A standalone view
+and a linked one can have different models and operations. `--model`
+omits package files, inline HTML, storage and document handles. The model
+contains whatever the plugin published, so treat it as application data.
+For a native view, omit `--model` to see the host nodes and element keys.
+
+- **Executable plugins** publish the model and action keys for inline and
+  packaged pages. Use the same `plugin act --key` as for a button. For
+  example, in Hello, select `run-list`, inspect `--model`, then use a
+  Rerun key from `actions` and read the queued count again.
+- **Frontend-only pages** report their initial context as `model`. Retrieve
+  data with a name from `reads` or `events`. A read returns its result in
+  `data`. A snapshot returns an array of all initial event payloads, possibly
+  empty. A source can include other threads. No subscription stays open.
+- Pass a name from `commands` to `plugin act --invoke`. The `arguments` map
+  lists accepted field names for each operation with arguments. Supply typed
+  JSON in `--args` (up to 8 KiB). The host derives the target thread.
+  A command returns its own result. If `asked` is true, approval is still
+  pending in the app. Do not report success or retry the command automatically.
+
+For example, a test plugin that declares "thread.get" and "thread.pin" can
+pin a scratch thread and verify the result. Inspect the current version
+before acting.
+
+```sh
+version=$(code-foundry plugin surface board detail --thread "$thread" --model --json | jq -r .version)
+code-foundry plugin act board detail --thread "$thread" --version "$version" --invoke thread.pin --args '{"pinned":true}' --json
+code-foundry plugin surface board detail --thread "$thread" --read thread.get --json
+```
+
+The optional `--version` guards against changes to the inspected view in the
+running daemon. Refresh the model after a restart, idle expiry or stale
+version error. Data from events and reads can change without a view update.
+Keep `--shot` and `--watch` separate from one-shot inspections. Verify
+browser-only interactions such as dragging and typing in the app.
+
 ## Against the daemon
 
 What the unit tests cannot show, with the plugin linked by `plugin dev` (its folder, and

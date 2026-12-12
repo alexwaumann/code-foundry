@@ -357,3 +357,42 @@ func TestPluginActButtonOrigin(t *testing.T) {
 		})
 	}
 }
+
+func TestHeadlessPageFlags(t *testing.T) {
+	b := &commandtest.PluginSurface{}
+	r := command.NewRegistry()
+	if err := command.RegisterPluginSurface(r, b); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		verb  string
+		flags map[string]string
+	}{
+		{"surface", map[string]string{"model": "true", "watch": "true"}},
+		{"surface", map[string]string{"snapshot": "threads", "shot": "a.png"}},
+		{"surface", map[string]string{"model": "true", "read": "thread.list"}},
+		{"surface", map[string]string{"read": "thread.list", "version": "0"}},
+		{"surface", map[string]string{"read": "thread.list", "args": "null"}},
+		{"surface", map[string]string{"snapshot": "threads", "args": "{}"}},
+		{"surface", map[string]string{"args": "{}"}},
+		{"act", map[string]string{"invoke": "thread.pin", "args": "[]"}},
+		{"act", map[string]string{"invoke": "thread.pin", "args": strings.Repeat(" ", 8192) + "{}"}},
+		{"act", map[string]string{"invoke": "thread.pin", "key": "open-thread"}},
+		{"act", map[string]string{"invoke": "thread.pin", "action": "submit"}},
+		{"act", map[string]string{"invoke": "thread.pin", "values": "{}"}},
+		{"act", map[string]string{"args": "{}", "key": "foo"}},
+	} {
+		tc.flags["name"], tc.flags["surface"] = "demo", "main"
+		if _, err := r.Invoke(t.Context(), command.Context{Origin: command.OriginCLI}, "plugin."+tc.verb, tc.flags); !errors.Is(err, command.ErrInvalidArgs) {
+			t.Errorf("flags %v: %v", tc.flags, err)
+		}
+	}
+	for _, origin := range []v1.CallOrigin{command.OriginPage, command.OriginPlugin, command.OriginUnknown} {
+		if _, err := r.Invoke(t.Context(), command.Context{Origin: origin}, "plugin.act", map[string]string{"name": "demo", "surface": "main", "invoke": "thread.pin"}, command.Confirmed(true)); err == nil || !strings.Contains(err.Error(), "CLI") {
+			t.Errorf("origin %v: %v", origin, err)
+		}
+	}
+	if len(b.Requests()) != 0 {
+		t.Fatal("opened a watch on an invalid request")
+	}
+}

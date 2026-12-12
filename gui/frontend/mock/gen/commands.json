@@ -2684,9 +2684,19 @@
           "description": "Form values as a JSON object, e.g. {\"name\":\"Ada\",\"notify\":true}"
         },
         {
+          "name": "invoke",
+          "type": "ARG_TYPE_STRING",
+          "description": "Run one frontend command listed by plugin surface --model and print its result. Confirmation stays with the app."
+        },
+        {
+          "name": "args",
+          "type": "ARG_TYPE_STRING",
+          "description": "Typed arguments for the page operation as a JSON object, e.g. {\"task\":\"review\"}"
+        },
+        {
           "name": "version",
           "type": "ARG_TYPE_INT",
-          "description": "The view version acted on (default: the current one)"
+          "description": "Require this page or view version (default: current)"
         },
         {
           "name": "asked",
@@ -3077,6 +3087,31 @@
           "name": "settle",
           "type": "ARG_TYPE_STRING",
           "description": "Wait until no new view has come for this long (a Go duration: 2s, 500ms; at most 30s) before printing"
+        },
+        {
+          "name": "model",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Inspect a custom page's model and available operations without rendering HTML"
+        },
+        {
+          "name": "read",
+          "type": "ARG_TYPE_STRING",
+          "description": "Run a read listed by --model, such as thread.list"
+        },
+        {
+          "name": "snapshot",
+          "type": "ARG_TYPE_STRING",
+          "description": "Read all initial events for one source listed by --model, such as threads"
+        },
+        {
+          "name": "args",
+          "type": "ARG_TYPE_STRING",
+          "description": "Typed arguments for the page operation as a JSON object, e.g. {\"task\":\"review\"}"
+        },
+        {
+          "name": "version",
+          "type": "ARG_TYPE_INT",
+          "description": "Require this page or view version (default: current)"
         },
         {
           "name": "watch",
