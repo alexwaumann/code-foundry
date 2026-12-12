@@ -521,3 +521,12 @@
 .cf-ember-landing i:nth-of-type(even) {
   background: var(--cf-flame-gold);
 }
+
+.cf-ember-header {
+  container-type: inline-size;
+}
+@container (max-width: 460px) {
+  .cf-ember-header .cf-ember-action-label {
+    display: none;
+  }
+}

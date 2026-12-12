@@ -171,6 +171,24 @@ describe("BoardSurface", () => {
     expect(counts()).toBe("3 in progress · 0 up next");
   });
 
+  it("reveals the linked result even beyond the ten latest cards or after midnight", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const old = new EmberWorld(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    for (let i = 1; i <= 12; i++) {
+      const id = "today-" + String(i);
+      old.addTask(id, id);
+      old.task(id, { state: "done" });
+    }
+    old.publish();
+    render(<BoardSurface />);
+    expect(ids("done-today")).toHaveLength(10);
+    act(() => { focusEmberTask("today-12"); });
+    expect(card("today-12").dataset.focused).toBe("true");
+    act(() => { focusEmberTask("t-3a4b5c6d"); });
+    expect(ids("earlier")).toEqual(["t-3a4b5c6d"]);
+    expect(card("t-3a4b5c6d").dataset.focused).toBe("true");
+  });
+
   it("the task a link asks for is marked; a piece marks its parent's card", () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(<BoardSurface />);

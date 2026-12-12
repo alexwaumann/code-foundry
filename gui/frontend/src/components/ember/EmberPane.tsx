@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Eye, Loader2 } from "lucide-react";
 import { CiteLayer } from "@/components/thread/cite/CiteLayer";
@@ -11,6 +11,7 @@ import { ThreadComposer } from "@/components/thread/ThreadComposer";
 import { useTimelineBridge } from "@/components/thread/timelineBridge";
 import { Button } from "@/components/ui/button";
 import { PaneHeader } from "@/components/window/PaneHeader";
+import { promptDraft, type EmberMemoryEntry } from "@/lib/emberMemory";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
 import { clearFoldChoices, holdEmberBoard, useEmberEnabled, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
@@ -27,6 +28,8 @@ import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
 import { LiveFlame } from "./LiveFlame";
 import { EmberWelcome } from "./EmberWelcome";
+import { EmberMemory, RememberPrompt } from "./EmberMemory";
+import { EmberDecision, EmberRecap } from "./EmberVisit";
 import { useEmberEntrance } from "./useEmberEntrance";
 import { useEmberSelected } from "./useEmberSelected";
 import "@/components/thread/thread.css";
@@ -66,14 +69,15 @@ function EmberOff() {
   );
 }
 
-/** Board (the Board surface beside the chat) and Show work (every turn open). */
-function HeaderActions({ threadId }: { threadId: string }) {
+/** The memory drawer, Board beside the chat and Show work to open every turn. */
+function HeaderActions({ threadId, children }: { threadId: string; children: ReactNode }) {
   const enabled = useEmberEnabled();
   const panelKey = useCurrentTarget();
   const board = useEmberBoardShown(panelKey);
   const showWork = useUiStore((s) => s.emberShowWork);
   return (
     <span className="-mr-1.5 flex items-center gap-1 [--wails-draggable:no-drag]" data-testid="pane-actions">
+      {children}
       {enabled && (
         <Button
           type="button"
@@ -99,6 +103,7 @@ function HeaderActions({ threadId }: { threadId: string }) {
         className={cn(TOGGLE, showWork && TOGGLE_ON)}
         aria-pressed={showWork}
         data-testid="ember-show-work"
+        aria-label="Show work"
         onMouseDown={(e) => {
           e.preventDefault();
         }}
@@ -108,7 +113,7 @@ function HeaderActions({ threadId }: { threadId: string }) {
         }}
       >
         <Eye aria-hidden />
-        Show work
+        <span className="cf-ember-action-label">Show work</span>
       </Button>
     </span>
   );
@@ -163,7 +168,11 @@ export function EmberBody({ threadId }: { threadId: string }) {
     },
     [dockAttach],
   );
-  const ctx = useMemo(() => ({ threadId, cwd }), [threadId, cwd]);
+  const [remember, setRemember] = useState<EmberMemoryEntry | null>(null);
+  const ctx = useMemo(() => ({
+    threadId, cwd,
+    promptAction: (id: string, text: string) => <RememberPrompt onClick={() => { setRemember(promptDraft(id, text)); }} />,
+  }), [threadId, cwd]);
   const findOpen = useThreadFindOpen(threadId);
   // A shell pane too short for the full ask draws it as one line above the composer (shell/askStrip.ts), as a thread's does.
   const shellPane = useShellPane();
@@ -176,7 +185,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
   return (
     <ThreadContext.Provider value={ctx}>
       <section className="cf-thread flex min-h-0 min-w-0 flex-1 flex-col outline-none" tabIndex={-1} aria-label="Ember" data-thread-id={threadId} data-testid="ember-pane" data-region="content">
-        <PaneHeader className="gap-2 px-3" data-testid="thread-header">
+        <PaneHeader className="cf-ember-header gap-2 px-3" data-testid="thread-header">
           <span className="flex min-w-0 shrink-0 items-center gap-1.5 px-0.5" data-testid="ember-title">
             {!enabled ? (
               <Flame state="idle" size="header" still asleep />
@@ -189,9 +198,12 @@ export function EmberBody({ threadId }: { threadId: string }) {
           </span>
           <HeaderStatus enabled={enabled} />
           <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-cf-text-muted tabular-nums">
-            <HeaderActions threadId={threadId} />
+            <HeaderActions threadId={threadId}>
+              <EmberMemory key={threadId} threadId={threadId} className={TOGGLE} initial={remember} clear={() => { setRemember(null); }} />
+            </HeaderActions>
           </span>
         </PaneHeader>
+        {enabled && active && <EmberRecap threadId={threadId} bridge={bridge} />}
         {/* Clipped, as ThreadBody's: in a pane narrower than a thread's minimum the composer's footer stacks and the dock would cover the header. */}
         <div
           className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -225,6 +237,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
             <div className="dock" ref={dockRef}>
               {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
               <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
+              {enabled && !welcome && open.length === 0 && <EmberDecision />}
               {welcome && <EmberWelcome perch={perch} active={active} />}
               {enabled ? (
                 <ThreadComposer

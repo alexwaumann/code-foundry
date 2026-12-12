@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { type PdfSummary, useAttachment, usePdfSummary } from "@/stores/attachments";
 import { useProjectsStore } from "@/stores/projects";
 import { CiteChip } from "./cite/CiteChip";
+import { useThreadCtx } from "./context";
 import { GutterCopy } from "./GutterCopy";
 import { MessageActions } from "./MessageActions";
 import { MessageFold } from "./MessageFold";
@@ -231,6 +232,7 @@ export const UserBubble = memo(function UserBubble({
   /** The user's own message's item id: Cancel and Re-send while Claude has not read it. Absent: another thread's message, or outside a timeline. */
   messageId?: string | undefined;
 }) {
+  const { promptAction } = useThreadCtx();
   const pieces = useMemo(() => parseUserMessage(text, composerText, attachments), [text, composerText, attachments]);
   const inline = useMemo(() => inlineAttachmentPaths(pieces), [pieces]);
   const extra = attachments.filter((p) => !inline.has(p));
@@ -300,6 +302,7 @@ export const UserBubble = memo(function UserBubble({
       {plain || actions ? (
         <span className="u-meta">
           {actions}
+          {messageId && plain && !waiting && promptAction?.(messageId, plain)}
           {plain && !actions && <GutterCopy label="Copy prompt" copied={copied} copy={copy} text={() => plain} testId="thread-copy-prompt" />}
           {meta}
         </span>
