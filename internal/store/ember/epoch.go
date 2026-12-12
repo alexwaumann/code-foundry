@@ -109,41 +109,13 @@ func (s *Store) buildSeed(ctx context.Context, id string) (seedParts, error) {
 	return seedParts{system: SystemPrompt(rules, soul), prefix: Prefix(memory, board, projects, recent)}, nil
 }
 
-// messages are resident id's visible messages after since, oldest first: the user's
-// own (not wakes) and its replies (top-level text; one turn's texts joined).
+// messages reads the same visible conversation for consolidation and RECENT.md.
 func (s *Store) messages(ctx context.Context, id string, since time.Time) ([]Message, error) {
 	items, err := s.opts.Threads.Items(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	return visibleMessages(items.Items, since), nil
-}
-
-// visibleMessages picks the user's messages and Ember's replies from items, after since.
-// Consecutive reply texts (one turn's, around its tool calls) are one message.
-func visibleMessages(items []thread.Item, since time.Time) []Message {
-	var out []Message
-	lastReply := false
-	for _, it := range items {
-		if !it.CreatedAt.After(since) || it.Streaming {
-			continue
-		}
-		switch {
-		case it.Kind == thread.KindUserMessage && it.Origin == thread.OriginUser && strings.TrimSpace(it.Text) != "":
-			out = append(out, Message{At: it.CreatedAt, User: true, Text: it.Text})
-			lastReply = false
-		case it.Kind == thread.KindUserMessage:
-			lastReply = false // a wake: the next reply is another message
-		case it.Kind == thread.KindAssistantText && it.ParentToolUseID == "" && strings.TrimSpace(it.Text) != "":
-			if lastReply {
-				out[len(out)-1].Text += "\n\n" + it.Text
-				continue
-			}
-			out = append(out, Message{At: it.CreatedAt, Text: it.Text})
-			lastReply = true
-		}
-	}
-	return out
 }
 
 // projectSeeds are every project with its latest threads the user sees.
