@@ -2,6 +2,9 @@ import { useState, useSyncExternalStore } from "react";
 
 type JumpState = "hidden" | "away" | "reply";
 
+/** A lightweight place within this mounted list. Null follows new messages. */
+export type TimelinePosition = { key: string; offset: number } | null;
+
 /**
  * What a thread's timeline tells the row above its composer (ComposerRow,
  * docs/notes/composer-row-pill.md): whether the list is scrolled away from its bottom, how to
@@ -10,6 +13,10 @@ type JumpState = "hidden" | "away" | "reply";
  * itself does not re-render when the list scrolls.
  */
 export class TimelineBridge {
+  navigation?: {
+    capture(): TimelinePosition;
+    restore(position: TimelinePosition): boolean;
+  } | undefined;
   private jumpState: JumpState = "hidden";
   private since = "";
   private jumpTo: (() => void) | null = null;

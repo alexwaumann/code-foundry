@@ -168,7 +168,7 @@ export function EmberBody({ threadId }: { threadId: string }) {
   const { loaded, empty, catchingUp, watchError, open, busy, working, timelineWorking, timelineStrips } = useThreadActivity(threadId);
   const [dockAttach, dockHeight] = useElementHeight();
   const bridge = useTimelineBridge();
-  const focus = useEmberFocus(threadId, enabled);
+  const focus = useEmberFocus(threadId, enabled, bridge);
   const prompt = focus.target ? "Reply to " + focus.target.title + "…" : "";
   const continuing = useDraft(threadDraftKey(threadId), "emberRequest");
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -282,7 +282,8 @@ export function EmberBody({ threadId }: { threadId: string }) {
                       key={focus.draftKey}
                       threadId={threadId}
                       emberFocus={focus.target}
-                      scopeBar={focus.taskId && <FocusBar />}
+                      editorRef={focus.editor}
+                      scopeBar={<FocusBar />}
                       focusUnavailable={focus.stale}
                       onEscape={escape}
                       pending={open}
