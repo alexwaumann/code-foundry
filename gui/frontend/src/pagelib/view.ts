@@ -1,8 +1,11 @@
 /** @cf/view. One module instance per plugin document, with no app store or network client. */
-import { useCallback, useEffect, useEffectEvent, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { Sortable, type SortableProps } from "./Sortable";
+
+import type { GetViewerResponse, GetDashboardResponse, GetBranchPullRequestsResponse, GetPullRequestDetailResponse, ListReviewerCandidatesResponse } from "./resourceTypes";
+export type * from "./resourceTypes";
 
 export interface ViewContext {
   threadId?: string;
@@ -51,8 +54,26 @@ export interface PullRequestChecks {
   checks: { name: string; status: string; conclusion?: string; provider: string; url?: string }[] | null;
 }
 
+export interface PullRequestTarget { repo: string; number: number }
+export interface PageResources {
+  "pr.viewer": [Record<string, never>, GetViewerResponse];
+  "pr.dashboard": [{ projects?: boolean }, GetDashboardResponse];
+  "pr.branch": [{ repo: string; branch: string }, GetBranchPullRequestsResponse];
+  "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
+  "pr.reviewers": [PullRequestTarget & { query?: string }, ListReviewerCandidatesResponse];
+}
+export type ResourceResult<T> = { ok: true; data: T } | { ok: false; error: string };
+type ResourceReads = {
+  [K in keyof PageResources]: [
+    K extends "pr.viewer" | "pr.dashboard"
+      ? [args?: PageResources[K][0], signal?: AbortSignal]
+      : [args: PageResources[K][0], signal?: AbortSignal],
+    PageResources[K][1],
+  ];
+};
+
 /** Each entry pairs the accepted arguments with the command's JSON result. */
-export interface PageReads {
+export interface PageReads extends ResourceReads {
   "companion.status": [[args: { task: string }], { state: "missing" | "open" | "hidden"; retained: boolean }];
   "thread.list": [[filter?: ThreadFilter], { threads?: ThreadSummary[] }];
   "thread.get": [[], ThreadSummary];
@@ -76,6 +97,8 @@ export type HostResult<T> =
   | { ok: true; asked: false; exitCode: number; message: string; data: T };
 
 export interface ViewClient {
+  /** Subscribe to the current snapshot and subsequent changes. Returns the unsubscribe function. */
+  watch<K extends keyof PageResources>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<PageResources[K][1]>) => void): () => void;
   read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
   invoke<K extends keyof PageCommands>(command: K, ...args: PageCommands[K][0]): Promise<HostResult<PageCommands[K][1]>>;
   getSnapshot: <Model = ViewContext>() => Snapshot<Model> | null;
@@ -105,6 +128,26 @@ export const view: ViewClient = client;
 /** Returns null until the host delivers the first snapshot. */
 export function useView<Model = ViewContext>(): Snapshot<Model> | null {
   return useSyncExternalStore(client.observe, view.getSnapshot<Model>);
+}
+
+/** A new key starts empty. A transient error preserves the last value for
+ * the same key. Pass null to suspend a subscription. */
+export function useResource<K extends keyof PageResources>(name: K, args: PageResources[K][0] | null) {
+  type Data = PageResources[K][1];
+  type State = { loading: boolean; data?: Data; error?: string };
+  const key = JSON.stringify(args);
+  const store = useMemo(() => {
+    const query = JSON.parse(key) as PageResources[K][0] | null;
+    let state: State = { loading: query !== null };
+    return {
+      get: () => state,
+      subscribe: (notify: () => void) => query === null ? () => {} : client.watch(name, query, result => {
+        state = result.ok ? { loading: false, data: result.data } : { ...state, loading: false, error: result.error };
+        notify();
+      }),
+    };
+  }, [name, key]);
+  return useSyncExternalStore(store.subscribe, store.get);
 }
 
 /** Save a small JSON preference across reopens of this page and context. */

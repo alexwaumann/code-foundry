@@ -1021,6 +1021,19 @@ export async function pagePreferences(instance: string, preferencesId: string, s
   return response.stateJson;
 }
 
+export type ResourceResultView = { ok: true; data: unknown } | { ok: false; error: string };
+
+export async function* watchFrontendResource(req: {
+  instance: string; binding: string; version: number; resource: string; argsJson: string;
+}, signal: AbortSignal): AsyncGenerator<ResourceResultView | Heartbeat> {
+  const c = await daemon.client(PluginService);
+  for await (const msg of c.watchFrontendResource({ ...req, version: BigInt(req.version) }, { signal })) {
+    if (msg.heartbeat) yield HEARTBEAT;
+    else if (msg.error) yield { ok: false, error: msg.error };
+    else yield { ok: true, data: JSON.parse(msg.dataJson) as unknown };
+  }
+}
+
 export interface FrontendEventView { event: unknown; snapshot: boolean }
 
 export async function getFrontendSnapshot(instance: string, version: number, binding: string, source: string, signal: AbortSignal): Promise<unknown[]> {

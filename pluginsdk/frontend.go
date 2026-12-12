@@ -70,6 +70,8 @@ func (s SurfaceSpec) validateEntry(f string, bad func(string, string, ...any)) {
 // commands get their target from the mounted surface. The host supplies
 // identity, availability, argument types and confirmation.
 type PageCommandSpec struct {
+	// Resource identifies a snapshot backed by the host cache.
+	Resource bool
 	ReadOnly bool
 	Thread   bool
 	Args     []string
@@ -82,6 +84,16 @@ func PageCommand(name string) (PageCommandSpec, bool) {
 		return PageCommandSpec{ReadOnly: op == CompanionStatus, Args: []string{"task"}}, true
 	}
 	switch name {
+	case "pr.viewer":
+		return PageCommandSpec{Resource: true, ReadOnly: true}, true
+	case "pr.dashboard":
+		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"projects"}}, true
+	case "pr.branch":
+		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"repo", "branch"}}, true
+	case "pr.detail":
+		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"repo", "number"}}, true
+	case "pr.reviewers":
+		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"repo", "number", "query"}}, true
 	case "project.list", "workspace.list":
 		return PageCommandSpec{ReadOnly: true}, true
 	case "thread.list":

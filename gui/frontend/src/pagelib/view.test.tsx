@@ -22,6 +22,51 @@ describe("the plugin SDK and injected client", () => {
     return { post, deliver, counts, ...await import("./view") };
   }
 
+  it("keys React snapshots by target, keeps data on a failed refresh and drops it when switching", async () => {
+    const { useResource, deliver, counts, post } = await loadSDK();
+    const live = renderHook((number: number) => useResource("pr.detail", number ? { repo: "org/repo", number } : null), { initialProps: 4 });
+    expect(live.result.current).toEqual({ loading: true });
+    expect(counts("watchResource")).toBe(0);
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.detail", args: { repo: "org/repo", number: 4 } });
+    const data = { detail: { body: "First" } };
+    deliver("resource", { id: 1, result: { ok: true, data } });
+    expect(live.result.current).toEqual({ loading: false, data });
+    live.rerender(4);
+    expect(counts("watchResource")).toBe(1);
+    deliver("resource", { id: 1, result: { ok: false, error: "Offline" } });
+    expect(live.result.current).toEqual({ loading: false, data, error: "Offline" });
+    live.rerender(7);
+    expect(counts("unwatchResource")).toBe(1);
+    expect(counts("watchResource")).toBe(2);
+    deliver("resource", { id: 1, result: { ok: true, data } });
+    expect(live.result.current).toEqual({ loading: true });
+    live.rerender(0);
+    expect(live.result.current).toEqual({ loading: false });
+    expect(counts("unwatchResource")).toBe(2);
+  });
+
+  it("cancels an outstanding search, ignores late replies and releases its slot", async () => {
+    const { view, deliver, counts, post } = await loadSDK();
+    deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], events: [], theme: {} });
+    const listener = vi.fn();
+    const stop = view.watch("pr.viewer", {}, listener);
+    expect(listener).toHaveBeenCalledWith({ ok: false, error: "Resource not granted" });
+    expect(counts("watchResource")).toBe(0);
+    stop();
+    const controller = new AbortController();
+    const args = { repo: "owner/repo", number: 8, query: "a" };
+    const first = view.read("pr.reviewers", args, controller.signal);
+    controller.abort();
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:cancelRead", id: 2 });
+    expect(await first).toEqual({ ok: false, error: "Read cancelled" });
+    deliver("response", { id: 2, result: { ok: true, data: {} } });
+    const next = view.read("pr.reviewers", { ...args, query: "ad" });
+    const result = { ok: true, asked: false, exitCode: 0, data: { candidates: [] }, message: "" };
+    deliver("response", { id: 3, result });
+    expect(await next).toEqual(result);
+  });
+
   it("shares a live source across late mounts, reconciles snapshots and keeps preferences local to the view", async () => {
     const { post, deliver, counts, useView, useThreads, useThread, usePreference, useDraft, useEvent, view } = await loadSDK();
     const first = renderHook(() => ({ page: useView(), rows: useThreads(), count: usePreference("count", 0), draft: useDraft("count", 0) }));

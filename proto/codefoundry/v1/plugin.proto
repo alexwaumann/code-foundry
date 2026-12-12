@@ -54,6 +54,9 @@ service PluginService {
   rpc GetFrontendSnapshot(GetFrontendSnapshotRequest) returns (GetFrontendSnapshotResponse) {}
   // Run a supported command on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
+  // Live read-only snapshots. Uses the same page binding, exact grants and
+  // typed arguments as a one-shot read. No events grant is implied.
+  rpc WatchFrontendResource(WatchFrontendResourceRequest) returns (stream FrontendResource) {}
   // Read or replace the preferences of a page delivered by WatchSurface.
   rpc PagePreferences(PagePreferencesRequest) returns (PagePreferencesResponse) {}
   // GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
@@ -528,6 +531,21 @@ message CallFrontendResponse {
   int32 exit_code = 3;
   // Handed to the app for confirmation. No action has run yet.
   bool asked = 4;
+}
+
+message WatchFrontendResourceRequest {
+  string instance = 1;
+  uint64 version = 2;
+  string binding = 3;
+  string resource = 4;
+  string args_json = 5;
+}
+
+message FrontendResource {
+  string data_json = 1;
+  // A failed refresh preserves the last successful snapshot in the client.
+  string error = 2;
+  StreamHeartbeat heartbeat = 3;
 }
 
 message FrontendAsset {

@@ -49,8 +49,9 @@
   /** @typedef {{ok: boolean, error?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /** @type {Map<number, (result: Reply) => void>} */
   const calls = new Map();
-  /** @param {"read"|"invoke"} type @param {string} command @param {object} args @returns {Promise<Reply>} */
-  function call(type, command, args) {
+  /** @param {"read"|"invoke"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
+  function call(type, command, args, signal) {
+    if (signal?.aborted) return Promise.resolve({ ok: false, error: "Read cancelled" });
     const allowed = type === "read" ? snapshot?.reads : snapshot?.commands;
     if (!snapshot || !allowed?.includes(command) || calls.size >= 8) {
       return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls" });
@@ -58,14 +59,21 @@
     const { version } = snapshot;
     const id = ++seq;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
+      /** @param {string} error */
+      const stop = (error) => {
+        if (type === "read") send("cancelRead", { id });
+        calls.get(id)?.({ ok: false, error });
         calls.delete(id);
-        resolve({ ok: false, error: "Command timed out" });
-      }, 16000);
+        reportPaint();
+      };
+      const abort = () => { stop("Read cancelled"); };
+      const timer = setTimeout(() => { stop("Command timed out"); }, 16000);
       calls.set(id, (result) => {
+        signal?.removeEventListener("abort", abort);
         clearTimeout(timer);
         resolve(result);
       });
+      signal?.addEventListener("abort", abort, { once: true });
       try {
         send(type, { id, version, command, args });
       } catch {
@@ -106,9 +114,44 @@
     })();
   }
 
+  /** @typedef {{name: string, args: object, listener: (value: Reply) => void}} Watch */
+  /** @type {Map<number, Watch>} */
+  const resources = new Map();
+  /** @param {number} id @param {Watch} sub */
+  function startResource(id, sub) {
+    if (!snapshot) return;
+    if (!snapshot.reads.includes(sub.name)) {
+      sub.listener({ ok: false, error: "Resource not granted" });
+      return;
+    }
+    try {
+      if (capture) loading.add("resource:" + String(id));
+      send("watchResource", { id, command: sub.name, args: sub.args, version: snapshot.version });
+    } catch {
+      loading.delete("resource:" + String(id));
+      sub.listener({ ok: false, error: "Invalid resource arguments" });
+    }
+  }
+
   window.cfView = Object.freeze({
-    /** @param {string} command @param {object} [args] */
-    read(command, args = {}) { return call("read", command, args); },
+    /** @param {string} name @param {object} args @param {Watch["listener"]} listener */
+    watch(name, args, listener) {
+      if (resources.size >= 16) {
+        listener({ ok: false, error: "Too many active resource subscriptions" });
+        return () => {};
+      }
+      const id = ++seq;
+      const sub = { name, args, listener };
+      resources.set(id, sub);
+      startResource(id, sub);
+      return () => {
+        if (!resources.delete(id)) return;
+        if (loading.delete("resource:" + String(id))) reportPaint();
+        if (snapshot) send("unwatchResource", { id });
+      };
+    },
+    /** @param {string} command @param {object} [args] @param {AbortSignal} [signal] */
+    read(command, args = {}, signal) { return call("read", command, args, signal); },
     /** @param {string} command @param {object} [args] */
     invoke(command, args = {}) { return call("invoke", command, args); },
     /** @param {() => void} listener */
@@ -218,12 +261,16 @@
   addEventListener("message", (e) => {
     if (e.source !== parent) return;
     /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
-    const msg = /** @type {Update | {type: "cf:view:ping", id: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
+    const msg = /** @type {Update | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
     if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id });
     } else if (msg?.type === "cf:view:result") {
       pending.get(msg.id)?.(msg.ok);
       pending.delete(msg.id);
+      reportPaint();
+    } else if (msg?.type === "cf:view:resource") {
+      loading.delete("resource:" + String(msg.id));
+      resources.get(msg.id)?.listener(msg.result);
       reportPaint();
     } else if (msg?.type === "cf:view:response") {
       calls.get(msg.id)?.(msg.result);
@@ -240,6 +287,7 @@
       root.style.colorScheme = msg.scheme;
       for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
       if (snapshot?.version === msg.version) return;
+      const initial = !snapshot;
       capture = !!msg.capture;
       if (!snapshot) {
         if (msg.scroll) restoreScroll(msg.scroll);
@@ -251,6 +299,7 @@
       // Only a new document needs the shell's initial state.
       const { state, draft } = snapshot ?? msg;
       snapshot = { instance: msg.instance, version: msg.version, model: msg.model, actions: msg.actions, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
+      if (initial) for (const [id, sub] of [...resources]) startResource(id, sub);
       for (const listener of listeners) listener(snapshot);
       for (const notify of observers) notify();
       reportPaint();

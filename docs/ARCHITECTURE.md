@@ -1393,6 +1393,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   view, with optional local React and design system modules. The app opens
   linked tabs in response to user gestures (`docs/notes/frontend-plugins.md`,
   `docs/notes/plugin-view-sdk.md`).
+* **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
+  read or watch typed GitHub snapshots with exact command grants. The daemon
+  shares matching queries across authorized pages and stops work when the
+  last subscription ends. The GitHub store owns caching and polling.
 * **Package.** A folder `$CONFIG/plugins/<name>` with a `plugin.json` (name, version,
   protocol, permissions, surfaces) and either web assets or an executable. `plugin dev`
   links a folder there (`--watch` reloads pages or rebuilds the executable).
