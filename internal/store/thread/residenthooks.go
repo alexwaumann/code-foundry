@@ -170,3 +170,21 @@ func (m *Manager) refreshSeed(id, prefix string) (string, error) {
 	sd, err := cleanSeed("", nil, hook.(func(string) string)(prefix))
 	return sd.prefix, err
 }
+
+// SetResidentGuidance registers a resident's live preferences (nil removes the
+// hook). Read on the runner goroutine, so the hook must not block or call back
+// into the thread store. Unlike a prepared seed this also covers a resumed chat.
+func (m *Manager) SetResidentGuidance(name string, read func() string) {
+	if read == nil {
+		m.residentGuidance.Delete(name)
+		return
+	}
+	m.residentGuidance.Store(name, read)
+}
+
+func (r *runner) guidance() string {
+	if read, ok := r.m.residentGuidance.Load(r.resident); ok {
+		return read.(func() string)()
+	}
+	return ""
+}

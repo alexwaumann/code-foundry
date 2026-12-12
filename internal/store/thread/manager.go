@@ -421,6 +421,8 @@ type Manager struct {
 	residentGates sync.Map
 	// residentSeeds refresh pending prefixes just before delivery (residenthooks.go).
 	residentSeeds sync.Map
+	// residentGuidance supplies live preferences at message delivery (residenthooks.go).
+	residentGuidance sync.Map
 	// passUps are the open passed-up questions by their request id on the lead (passup.go);
 	// guarded by mu. anyPassUps is set once one was made, so a settled request costs nothing
 	// before.
@@ -1096,6 +1098,9 @@ func (m *Manager) spawn(ctx context.Context, id string, l launch) error {
 	m.preTrustCheckouts(s)
 
 	r := newRunner(m, id, s.WorktreePath, l)
+	if s.Kind == KindResident {
+		r.resident = s.ResidentName
+	}
 	if l.resume == "" {
 		// A fresh session: a reseed's prefix goes with its first message (reseed.go).
 		r.seed = s.SeedPrefix

@@ -1,16 +1,18 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { ArrowDown, ArrowUpRight, ChevronDown, CircleCheck, Clock3, MessageCircleQuestion, ShieldAlert, X } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ArrowDown, ArrowUpRight, ChevronDown, CircleCheck, CirclePause, Clock3, MessageCircleQuestion, ShieldAlert, SlidersHorizontal, X } from "lucide-react";
 import { isPageAttended, onPageStateChange } from "@/api/stream";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import type { TimelineBridge } from "@/components/thread/timelineBridge";
+import { EMBER_INTERRUPTIONS, interruptions } from "@/lib/emberAttention";
 import { nextDecision, replyCount, sinceVisit, visit, type EmberVisit } from "@/lib/emberVisit";
 import { cn } from "@/lib/utils";
 import { useEmberStore, useEmberTasks } from "@/stores/ember";
-import { openEmberBoard } from "@/stores/emberPanel";
+import { openEmberBoard, openEmberSettings } from "@/stores/emberPanel";
 import { openNeedsPopup } from "@/stores/needs";
 import { openThread } from "@/stores/openThread";
 import { isRecord } from "@/stores/persisted";
+import { useSettingValue } from "@/stores/settings";
 import { structOf, useOpenRequests, useThreadStore, useThreadSynced } from "@/stores/thread";
 
 function checkpointKey(id: string): string {
@@ -64,14 +66,16 @@ function recap(id: string) {
     const item = log.byId[key];
     return item ? [structOf(item)] : [];
   });
-  return sinceVisit(before, board.tasks, replyCount(items));
+  return { before, tasks: board.tasks, replies: replyCount(items) };
 }
 
 type VisitProps = { threadId: string; bridge: TimelineBridge };
 
 /** One snapshot per visit. Ordinary live updates keep using the cards in the conversation. */
 function VisitSummary({ threadId, bridge }: VisitProps) {
-  const [changes, setChanges] = useState(() => recap(threadId));
+  const [snapshot, setSnapshot] = useState(() => recap(threadId));
+  const mode = interruptions(useSettingValue(EMBER_INTERRUPTIONS));
+  const changes = useMemo(() => snapshot && sinceVisit(snapshot.before, snapshot.tasks, snapshot.replies, mode), [snapshot, mode]);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     const leave = () => { rememberVisit(threadId); };
@@ -82,7 +86,7 @@ function VisitSummary({ threadId, bridge }: VisitProps) {
     };
   }, [threadId]);
   if (!changes) return null;
-  const dismiss = () => { setChanges(null); };
+  const dismiss = () => { setSnapshot(null); };
   return (
     <div className="shrink-0 border-b border-cf-divider bg-cf-surface-raised/50 px-3 py-1" data-testid="ember-recap">
       <div className="flex items-center gap-1">
@@ -97,6 +101,9 @@ function VisitSummary({ threadId, bridge }: VisitProps) {
           <span className="truncate">{changes.summary}</span>
           <ChevronDown aria-hidden className={cn("ml-auto size-3.5 shrink-0", expanded && "rotate-180")} />
         </button>
+        <Tip label="Adjust Ember’s updates">
+          <Button type="button" variant="ghost" size="icon-xs" aria-label="Adjust Ember’s updates" onClick={openEmberSettings}><SlidersHorizontal /></Button>
+        </Tip>
         <Tip label="Dismiss update">
           <Button type="button" variant="ghost" size="icon-xs" aria-label="Dismiss update" onClick={dismiss}><X /></Button>
         </Tip>
@@ -108,16 +115,20 @@ function VisitSummary({ threadId, bridge }: VisitProps) {
               <ArrowDown aria-hidden />Go to latest reply
             </Button>
           )}
-          {changes.changed.map((task) => (
+          {changes.changed.map(({ task, subtasks }) => (
             <button
               key={task.id}
               type="button"
               className="flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left hover:bg-cf-control-hover"
               onClick={() => { if (openEmberBoard(task.id)) dismiss(); }}
             >
-              {task.state === "done" ? <CircleCheck aria-hidden className="size-3.5 shrink-0 text-cf-success-text" /> : <span className="w-3.5 shrink-0" />}
+              {task.state === "done" ? <CircleCheck aria-hidden className="size-3.5 shrink-0 text-cf-success-text" /> :
+                task.state === "blocked" ? <CirclePause aria-hidden className="size-3.5 shrink-0 text-cf-warning-text" /> : <span className="w-3.5 shrink-0" />}
               <span className="min-w-0">
-                <span className="block truncate font-medium text-cf-text">{task.title}</span>
+                <span className="flex items-baseline gap-2">
+                  <span className="truncate font-medium text-cf-text">{task.title}</span>
+                  {subtasks > 0 && <span className="shrink-0 text-cf-text-muted">{subtasks} {subtasks === 1 ? "subtask" : "subtasks"} finished</span>}
+                </span>
                 {task.outcome && <span className="line-clamp-2 text-cf-text-muted">{task.outcome}</span>}
               </span>
               <span className="ml-auto shrink-0 text-cf-text-muted">{{ done: "Finished", cancelled: "Cancelled", doing: "In progress", todo: "Queued", blocked: "Blocked" }[task.state]}</span>

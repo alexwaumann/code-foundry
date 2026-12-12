@@ -346,7 +346,9 @@ Services (v1):
   each task with its worker's derived status and report (`docs/notes/ember-2-store.md`),
   and its pending timers (`EmberBoard.timers`, followed through the thread store's
   `SubscriptionsChanged`). Read only: Ember and the CLI change the board
-  with the `ember.*` commands; `ember.*` settings turn it on and pick its models. Its
+  with the `ember.*` commands. Settings turn Ember on, pick its models and guide its
+  decisions and updates. The resident's delivery hook reads the current preferences
+  beside its seed, including changes during a session (`docs/notes/ember-autonomy.md`). Its
   chat is its resident thread. The `ember.memory.*` commands inspect and change its
   private entries in `residents/ember/MEMORY.md`. They travel only in the resident's
   seed (`docs/notes/ember-private-memory.md`). A thread Ember or a thread below it creates without a
@@ -1299,8 +1301,9 @@ the new command goes without it, reported on its row.
   surface (`surfaces/ember.ts`, a tab linked to Ember's thread) at the task. One shared
   `EmberService.WatchBoard` (`stores/ember.ts`) feeds the row, the chat header and the
   Board while any of them shows (inline for the row alone, core with the chat or the
-  Board). cmd+shift+n (`thread.needs.next`) visits Ember first while it waits, then the Needs-you popups; the
-  window title, the Dock badge, Needs you, the space tabs' counts and marks and cmd+shift+b leave it out.
+  Board). cmd+shift+n (`thread.needs.next`) visits Ember first while it waits, then the Needs-you popups.
+  The Dock gives Ember and its team one place according to `ember.interruptions`.
+  The window title, Needs you, the space tabs' counts and marks and cmd+shift+b leave it out.
 * Skills page (`docs/notes/skills-page-redesign.md`, over `docs/notes/skills-4-gui.md`):
   Settings → Skills is a GUI page (`components/settings/guiPages.ts`,
   `components/skill/settings`) on the shared catalog layout (`components/settings/catalog`)

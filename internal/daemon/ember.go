@@ -26,6 +26,7 @@ import (
 func emberConfig(s settings.Settings) ember.Config {
 	return ember.Config{
 		Enabled: s.Ember.Enabled, Model: s.Ember.Model, Effort: s.Ember.Effort,
+		Autonomy: s.Ember.Autonomy, Interruptions: s.Ember.Interruptions,
 		WorkerModels: settings.SplitList(s.Ember.WorkerModels), WorkerEffort: s.Ember.WorkerEffort,
 		EpochContextTokens: s.Ember.EpochContextTokens, EpochMaxHours: s.Ember.EpochMaxHours,
 	}
@@ -57,6 +58,7 @@ func openEmber(ctx context.Context, log *slog.Logger, p paths.Paths, db *sql.DB,
 		return nil, err
 	}
 	threads.SetResidentSeedRefresh(ember.Name, e.RefreshSeed)
+	threads.SetResidentGuidance(ember.Name, e.Guidance)
 	st.OnChange(func(*settings.Snapshot) { e.ConfigChanged() })
 	return e, nil
 }

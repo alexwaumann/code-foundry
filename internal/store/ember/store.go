@@ -45,6 +45,8 @@ type Threads interface {
 type Config struct {
 	// Enabled is ember.enabled.
 	Enabled bool
+	// Autonomy and Interruptions are user preferences, never permission modes.
+	Autonomy, Interruptions string
 	// Model and Effort are the resident's (ember.model, ember.effort).
 	Model, Effort string
 	// WorkerModels and WorkerEffort are its workers' (ember.worker_models,

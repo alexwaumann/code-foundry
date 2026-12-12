@@ -117,9 +117,10 @@ const (
 
 // Ember configures the resident agent (internal/store/ember).
 type Ember struct {
-	Enabled bool
-	Model   string // a model registry value; default model.EmberDefault
-	Effort  string // low, medium, high
+	Enabled                 bool
+	Autonomy, Interruptions string
+	Model                   string // a model registry value; default model.EmberDefault
+	Effort                  string // low, medium, high
 	// WorkerModels is the comma-separated model ids its worker threads alternate
 	// between (SplitList reads it).
 	WorkerModels       string
