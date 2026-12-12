@@ -365,6 +365,47 @@
         }
       }
     },
+    "ember.request.add": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        },
+        "title": {
+          "required": true
+        }
+      }
+    },
+    "ember.request.link": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        },
+        "task": {
+          "id": "emberTask"
+        }
+      }
+    },
+    "ember.request.list": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "ember.request.messages": {
+      "page": "runs",
+      "noKeybinding": true
+    },
+    "ember.request.show": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "id": {
+          "required": true
+        }
+      }
+    },
     "ember.reseed": {
       "page": "drives",
       "noKeybinding": true

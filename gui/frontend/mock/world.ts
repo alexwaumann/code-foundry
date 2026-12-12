@@ -1013,6 +1013,9 @@ export class World {
         if (s?.runningTool !== undefined) this.noteTools(s);
         if (s) this.publishThread(s);
       },
+      userMessageChanged: (id) => {
+        if (id === EMBER_THREAD) this.ember.changed();
+      },
       toolsChanged: (id) => {
         const s = this.threads.get(id);
         if (s && this.noteTools(s)) this.publishThread(s);
@@ -1115,6 +1118,7 @@ export class World {
    * turning it on adds the resident thread and the board's worker threads.
    */
   readonly ember = new MockEmber({
+    items: () => this.logs.itemsOf(EMBER_THREAD),
     enabled: () => this.settings.value("ember.enabled") === "true",
     epochContextTokens: () => Number(this.settings.value("ember.epoch_context_tokens")),
     residentId: () => (this.threads.has(EMBER_THREAD) ? EMBER_THREAD : ""),

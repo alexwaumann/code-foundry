@@ -148,6 +148,8 @@ var rules = []rule{
 		"project branch delete", "pr merge", "thread subscribe --at", `git -c <worktree> log origin/<branch>`, "--branch <branch>",
 		"no new errors", "blocked, not done"},
 		never: []string{`--prompt "`, "every caveat", `ember task update <task id> --thread`}},
+	{note: "ember-requests", file: emberFile, says: []string{"ember request messages", "ember request add", "--request <id>", "reference/requests.md"}},
+	{note: "ember-requests", file: skills.Ember + "/reference/requests.md", says: []string{"ember request list", "ember request show", "ember request link", "--decision", "review task", "continue request", "review request", "separate instructions"}},
 	// The first battle test: steering a worker, its questions, the task loop (S1 to S6).
 	{note: "ember-fixes-1-skill-cli", file: emberFile, says: []string{
 		"ember task add", "ember task start", "--notify", "--labels ember,<task id>", "never pass --model", "cf-task://", `reference/leads\.md`,

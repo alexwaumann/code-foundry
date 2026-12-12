@@ -9,7 +9,7 @@ import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command
 import { EmberTaskState } from "../../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { type CommandEntry, verb } from "../command";
-import { type BoardTask, type BoardThread, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate } from "../ember";
+import { type BoardTask, type BoardThread, type MockRequest, type RequestMessage, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate } from "../ember";
 import { CommandError, wrapError } from "../errors";
 import { goJSON } from "../goJson";
 import { callerIsUser, callerThread, confirmedIn, goQuote } from "../invoke";
@@ -321,6 +321,77 @@ interface StatusView {
   openTasks: number;
 }
 
+const requestLine = (r: MockRequest) =>
+  `${goTime(r.createdAt).slice(0, 10)} ${r.id} ${r.title} · updated ${goTime(r.updatedAt).slice(0, 16).replace("T", " ")} · tasks ${r.taskIds.join(", ") || "none"}`;
+
+function messageLine(m: RequestMessage, brief: boolean): string {
+  const text = [m.text, ...(m.attachments ?? [])].join("\n");
+  const label = [m.kind, m.requestId, m.taskId].filter(Boolean).join(" ");
+  return `${goTime(m.at).slice(0, 16).replace("T", " ")} ${m.itemId}${label ? ` [${label}]` : ""} ${brief ? oneLine(text, 200) : text}`;
+}
+
+function requestCommands(world: World): CommandEntry[] {
+  const ember = world.ember;
+  const change = (ctx: UiContext | undefined, a: Record<string, string>) => {
+    requestAccess(world, ctx);
+    const r = call(() => ember.recordRequest(a));
+    return Promise.resolve({ message: requestLine(r), resultJson: goJSON(r) });
+  };
+  const search = (chat: boolean) => (ctx: UiContext | undefined, a: Record<string, string>) => {
+    requestAccess(world, ctx);
+    const { from, to } = a;
+    const query = (a.query ?? "").trim().toLowerCase();
+    const limit = Number(a.limit ?? 20);
+    for (const day of [from, to]) {
+      if (day && (Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) throw new CommandError("invalid", "use a local date (YYYY-MM-DD)");
+    }
+    if (from && to && from > to) throw new CommandError("invalid", "end date precedes start date");
+    if (limit < 0) throw new CommandError("invalid", "limit must be nonnegative");
+    const inRange = (at: Date) => {
+      const day = goTime(at).slice(0, 10);
+      return (!from || from <= day) && (!to || day <= to);
+    };
+    const matches = (...fields: (string | undefined)[]) => fields.some((s) => s?.toLowerCase().includes(query));
+    const { messages, requests } = ember.requestHistory();
+    if (chat) {
+      const rows = messages.reverse().filter((m) => inRange(m.at) && matches(m.text, m.itemId, m.taskId, m.requestId, m.attachments?.join(" "))).slice(0, limit || undefined);
+      return Promise.resolve({ message: rows.map((m) => messageLine(m, true)).join("\n") || "no matching user messages", resultJson: goJSON(rows) });
+    }
+    const all = ember.derived();
+    const rows = requests.filter((r) => inRange(r.createdAt) && (
+      matches(r.id, r.title) || messages.some((m) => m.requestId === r.id && matches(m.itemId, m.text, m.attachments?.join(" "))) ||
+      all.some((t) => r.taskIds.includes(t.parentId || t.id) && matches(t.id, t.title, t.detail, t.branch, t.outcome, t.threadId, t.thread?.name, t.thread?.report?.summary))
+    )).slice(0, limit || undefined);
+    return Promise.resolve({ message: rows.map(requestLine).join("\n") || "no matching requests", resultJson: goJSON(rows) });
+  };
+  return [
+    verb("ember.request.add", { run: change }),
+    verb("ember.request.link", { run: change }),
+    verb("ember.request.messages", { run: search(true) }),
+    verb("ember.request.list", { run: search(false) }),
+    verb("ember.request.show", {
+      run: (c, a) => {
+        requestAccess(world, c);
+        const h = ember.requestHistory();
+        const r = h.requests.find((x) => x.id === a.id);
+        if (!r) throw new ConnectError(`not found: no request ${a.id ?? ""}`, Code.NotFound);
+        const all = ember.derived();
+        const messages = h.messages.filter((m) => m.requestId === r.id);
+        const tasks = all.filter((t) => r.taskIds.includes(t.parentId || t.id));
+        const now = new Date();
+        const message = [requestLine(r), ...messages.map((m) => messageLine(m, false)), ...tasks.map((t) => formatTask(t, all, now))].join("\n\n");
+        return Promise.resolve({ message, resultJson: goJSON({ ...r, messages, tasks: tasks.map((t) => taskView(t, all, now)) }) });
+      },
+    }),
+  ];
+}
+
+function requestAccess(world: World, ctx: UiContext | undefined): void {
+  const caller = callerThread(ctx);
+  if (callerIsUser(ctx) || (ctx?.origin === CallOrigin.CLI && caller && caller === world.ember.status().threadId)) return;
+  throw new ConnectError("only you and Ember can access Ember's private requests", Code.PermissionDenied);
+}
+
 export const commands: AreaCommands = (world) => {
   world.ids.listers.emberTask ??= () => world.ember.taskIds();
   const ember = world.ember;
@@ -396,6 +467,7 @@ export const commands: AreaCommands = (world) => {
   const opt = (a: Record<string, string>, name: string) => (has(a, name) ? a[name] : undefined);
 
   return [
+    ...requestCommands(world),
     verb("ember.status", {
       run: () => {
         const v = statusView();
@@ -450,8 +522,9 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("ember.disable", { run: () => Promise.resolve(setEnabled(false)) }),
     verb("ember.task.add", {
-      run: (_c, a) => {
-        const id = call(() => ember.addTask({ title: a.title ?? "", detail: a.detail ?? "", parentId: a.parent ?? "", threadId: a.thread ?? "", state: has(a, "state") ? stateOf(a.state ?? "") : undefined }));
+      run: (c, a) => {
+        if (has(a, "request")) requestAccess(world, c);
+        const id = call(() => ember.addTask({ requestId: a.request, title: a.title ?? "", detail: a.detail ?? "", parentId: a.parent ?? "", threadId: a.thread ?? "", state: has(a, "state") ? stateOf(a.state ?? "") : undefined }));
         return Promise.resolve(one(id, "added"));
       },
     }),
@@ -524,6 +597,10 @@ function taskStart(world: World): CommandEntry {
   const ember = world.ember;
   return verb("ember.task.start", {
     run: async (c: UiContext | undefined, a) => {
+      if (has(a, "request")) {
+        requestAccess(world, c);
+        if (has(a, "task")) throw new CommandError("invalid", "use ember request link <id> --task <task> before starting an existing task");
+      }
       const creator = (a["created-by"] ?? "").trim() || ember.status().threadId || "";
       if (!creator) throw new CommandError("invalid", "Ember has no thread yet (code-foundry ember enable), and none was given");
       if (has(a, "budget")) {
@@ -565,7 +642,7 @@ function taskStart(world: World): CommandEntry {
         id = call(() =>
           p.existing
             ? ember.updateTask(p.id, { state: EmberTaskState.DOING, threadId: tid, outcome: "" })
-            : ember.addTask({ id: p.id, title: p.title, detail: a.detail ?? "", parentId: a.parent ?? "", threadId: tid, state: EmberTaskState.DOING }),
+            : ember.addTask({ id: p.id, requestId: a.request, title: p.title, detail: a.detail ?? "", parentId: a.parent ?? "", threadId: tid, state: EmberTaskState.DOING }),
         );
       } catch (err) {
         throw wrapError(`thread ${tid} started, but task ${p.id} is not written`, err);
@@ -589,7 +666,7 @@ function startPiece(world: World, a: Record<string, string>): { id: string; titl
     const title = a.title ?? "";
     if (title.trim() === "") throw new CommandError("invalid", "give the new task's title, or --task <id> to start a task on the board");
     call(() => {
-      world.ember.checkTask({ title, detail: a.detail ?? "", parentId: a.parent ?? "", state: EmberTaskState.DOING });
+      world.ember.checkTask({ requestId: a.request, title, detail: a.detail ?? "", parentId: a.parent ?? "", state: EmberTaskState.DOING });
     });
     return { id: newTaskId(), title: title.trim(), existing: false, state: "" };
   }

@@ -39,8 +39,8 @@ const (
 
 // EmberServiceClient is a client for the codefoundry.v1.EmberService service.
 type EmberServiceClient interface {
-	// WatchBoard sends the whole board (status, every task and Ember's timers) at once,
-	// then again on every change: a task, Ember's state, a task's worker thread (its
+	// WatchBoard sends the whole board (status, requests, tasks and timers) at once,
+	// then again on every change: a request, a task, Ember's state, a task's worker thread (its
 	// status or report), or one of Ember's timers (added, fired, cancelled). A quiet
 	// board gets a heartbeat (EmberBoard.heartbeat) every 5 s.
 	WatchBoard(context.Context, *connect.Request[v1.WatchEmberBoardRequest]) (*connect.ServerStreamForClient[v1.EmberBoard], error)
@@ -78,8 +78,8 @@ func (c *emberServiceClient) WatchBoard(ctx context.Context, req *connect.Reques
 
 // EmberServiceHandler is an implementation of the codefoundry.v1.EmberService service.
 type EmberServiceHandler interface {
-	// WatchBoard sends the whole board (status, every task and Ember's timers) at once,
-	// then again on every change: a task, Ember's state, a task's worker thread (its
+	// WatchBoard sends the whole board (status, requests, tasks and timers) at once,
+	// then again on every change: a request, a task, Ember's state, a task's worker thread (its
 	// status or report), or one of Ember's timers (added, fired, cancelled). A quiet
 	// board gets a heartbeat (EmberBoard.heartbeat) every 5 s.
 	WatchBoard(context.Context, *connect.Request[v1.WatchEmberBoardRequest], *connect.ServerStream[v1.EmberBoard]) error

@@ -22,6 +22,8 @@
 //     session that begins with the seed, while the conversation stays in thread_items;
 //   - the task board (ember_tasks): Ember's units of work, each optionally owned by a
 //     worker thread whose status and report are derived when the board is read;
+//   - private request links in requests.json, joining delivered user messages
+//     and top-level tasks across epochs (docs/notes/ember-requests.md);
 //   - the worker defaults: a thread Ember (or a thread below it) creates without a model
 //     runs on the next of ember.worker_models (round robin) at ember.worker_effort.
 //
@@ -181,8 +183,9 @@ type Status struct {
 // Snapshot is the published state: Ember's status, every task in board order
 // (position, then creation) and its pending timers. Never mutate it.
 type Snapshot struct {
-	Status Status
-	Tasks  []Task
+	Status   Status
+	Tasks    []Task
+	Requests []Request // most recently touched first
 	// Timers are the resident thread's timer wake subscriptions (thread subscribe
 	// --at/--every), soonest first; nil for none.
 	Timers []Timer

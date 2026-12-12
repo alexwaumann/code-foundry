@@ -52,6 +52,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 			{Name: "prompt", Type: String, Required: true, FileOrStdin: true, Description: "The worker's whole task" + FileInput},
 			{Name: "detail", Type: String, FileOrStdin: true, Description: "A new task's detail on the board" + FileInput},
 			{Name: "parent", Type: String, ID: EmberTaskID, Description: "The top-level task a new task is part of"},
+			taskRequestArg,
 			{Name: "brief", Type: String, Description: "What the worker is for, at most 500 characters"},
 			{Name: "labels", Type: String, Description: "More comma-separated labels (ember and the task id are always set)"},
 			{Name: "budget", Type: String, Description: "The worker's spending limit in USD, e.g. 2.00"},
@@ -61,6 +62,14 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 				Description: "The thread woken when the worker settles (default: the thread this runs in, else Ember's)"},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			if a.Has("request") {
+				if err := emberRequestAccess(uctx, d.Ember); err != nil {
+					return Result{}, err
+				}
+				if a.Has("task") {
+					return Result{}, InvalidArg("request", "use ember request link <id> --task <task> before starting an existing task")
+				}
+			}
 			creator := strings.TrimSpace(a.String("created-by"))
 			if creator == "" {
 				creator = d.Ember.Snapshot().Status.ThreadID
@@ -113,7 +122,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 				doing, none := ember.StateDoing, ""
 				t, err = d.Ember.UpdateTask(bctx, p.id, ember.TaskUpdate{State: &doing, ThreadID: &tid, Outcome: &none})
 			} else {
-				t, err = d.Ember.AddTask(bctx, ember.NewTask{ID: p.id, Title: p.title, Detail: a.String("detail"), ParentID: a.String("parent"),
+				t, err = d.Ember.AddTask(bctx, ember.NewTask{ID: p.id, Title: p.title, Detail: a.String("detail"), ParentID: a.String("parent"), RequestID: a.String("request"),
 					ThreadID: tid, State: ember.StateDoing})
 			}
 			if err != nil {
@@ -141,7 +150,7 @@ type startedPiece struct {
 func startPiece(d EmberDeps, a Args) (startedPiece, error) {
 	id := a.String("task")
 	if id == "" {
-		n := ember.NewTask{Title: a.String("title"), Detail: a.String("detail"), ParentID: a.String("parent"), State: ember.StateDoing}
+		n := ember.NewTask{Title: a.String("title"), Detail: a.String("detail"), ParentID: a.String("parent"), RequestID: a.String("request"), State: ember.StateDoing}
 		if strings.TrimSpace(n.Title) == "" {
 			return startedPiece{}, InvalidArg("title", "give the new task's title, or --task <id> to start a task on the board")
 		}

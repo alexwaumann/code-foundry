@@ -22,6 +22,8 @@ import (
 type EmberBackend interface {
 	Snapshot() *ember.Snapshot
 	Dir() string
+	RequestHistory(ctx context.Context) (ember.RequestHistory, error)
+	RecordRequest(ctx context.Context, c ember.RequestChange) (ember.Request, error)
 	TaskIDs() []string
 	CheckTask(n ember.NewTask) error
 	AddTask(ctx context.Context, n ember.NewTask) (ember.Task, error)
@@ -200,7 +202,7 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 			NoKeybinding: true,
 			Run:          func(ctx context.Context, _ Context, _ Args) (Result, error) { return setEnabled(ctx, false) },
 		},
-	), registerEmberTasks(r, d), registerEmberMemory(r, d.Ember))
+	), registerEmberTasks(r, d), registerEmberMemory(r, d.Ember), registerEmberRequests(r, d))
 }
 
 // emberErr maps an Ember store error: a bad argument is arg's (or the command's)
@@ -339,4 +341,11 @@ func (noEmber) Remember(string) (string, error)              { return "", errNoE
 func (noEmber) Reseed(context.Context) (ember.Status, error) { return ember.Status{}, errNoEmber }
 func (noEmber) Await(ctx context.Context, _ func(*ember.Snapshot) bool) (*ember.Snapshot, error) {
 	return &ember.Snapshot{}, errNoEmber
+}
+
+func (noEmber) RequestHistory(context.Context) (ember.RequestHistory, error) {
+	return ember.RequestHistory{}, errNoEmber
+}
+func (noEmber) RecordRequest(context.Context, ember.RequestChange) (ember.Request, error) {
+	return ember.Request{}, errNoEmber
 }

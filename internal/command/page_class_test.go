@@ -46,7 +46,7 @@ var pageState = []string{
 	"composer.history", "composer.stage", "dictation.allow", "dictation.download",
 	"dictation.download.cancel", "dictation.hold", "dictation.remove", "dictation.stop",
 	"dictation.toggle", "ember.disable", "ember.enable", "ember.memory.add", "ember.memory.edit", "ember.memory.forget",
-	"ember.task.cancel", "ember.task.done",
+	"ember.request.add", "ember.request.link", "ember.task.cancel", "ember.task.done",
 	"file.find", "file.find.text", "file.save", "file.search", "file.search.next", "file.search.previous", "memory.clear", "memory.remove", "notifications.test",
 	"notification.clear", "notification.dismiss", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
 	"page.allow", "page.disallow",

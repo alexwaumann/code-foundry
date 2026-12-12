@@ -102,9 +102,25 @@ export interface EmberTimerView {
   note: string;
 }
 
+/** An explicit group of work anchored to a delivered message in the resident chat. */
+export interface EmberRequestView {
+  id: string;
+  title: string;
+  /** The original user ThreadItemView.id. */
+  itemId: string;
+  /** Top-level tasks. Each includes its whole group. */
+  taskIds: readonly string[];
+  followupIds: readonly string[];
+  decisionIds: readonly string[];
+  createdAtMs: number | null;
+  updatedAtMs: number | null;
+}
+
 /** The whole board: what WatchBoard sends first and again on every change. */
 export interface EmberBoardView {
   status: EmberStatusView;
+  /** Most recently touched first. */
+  requests?: readonly EmberRequestView[];
   /** In board order. */
   tasks: readonly EmberTaskView[];
   /** Soonest first. */
@@ -192,7 +208,15 @@ export function toEmberTimerView(t: EmberTimer): EmberTimerView {
 }
 
 export function toEmberBoardView(b: EmberBoard): EmberBoardView {
-  return { status: toEmberStatusView(b.status), tasks: b.tasks.map(toEmberTaskView), timers: b.timers.map(toEmberTimerView) };
+  return {
+    status: toEmberStatusView(b.status),
+    requests: b.requests.map((r) => ({
+      id: r.id, title: r.title, itemId: r.itemId, taskIds: r.taskIds, followupIds: r.followupIds, decisionIds: r.decisionIds,
+      createdAtMs: ms(r.createdAt), updatedAtMs: ms(r.updatedAt),
+    })),
+    tasks: b.tasks.map(toEmberTaskView),
+    timers: b.timers.map(toEmberTimerView),
+  };
 }
 
 /**

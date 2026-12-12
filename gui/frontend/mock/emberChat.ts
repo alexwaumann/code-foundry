@@ -79,6 +79,10 @@ function helpers(s: EmberChatScript) {
   return { bash, end, text };
 }
 
+// Stable ids shared with the mock's private request links.
+export const RELEASE_ITEM = "ember-release-020";
+export const RELEASE_DECISION = "ember-release-links";
+
 export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
   const ago = (min: number, sec = 0) => new Date(now - min * 60_000 + sec * 1000);
   const { bash, end, text } = helpers(s);
@@ -128,7 +132,7 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
         attachments: [],
       },
     },
-    { at: ago(90) },
+    { id: RELEASE_ITEM, at: ago(90) },
   );
   bash("code-foundry ember board", "# Task board\n\nNothing in progress.", ago(90, 4));
   s.tool("Read", { file_path: `${CF}/docs/PLAN.md` }, { output: "# Plan\n…" }, { at: ago(90, 9), until: ago(90, 10) });
@@ -176,7 +180,7 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
   end(ago(40, 41), 41_000);
 
   // 3. A follow-up, taken as a piece of the notes and sent to the notes worker.
-  s.it({ case: "userMessage", value: { text: "Leave wails for now. And link each release note to its PR.", attachments: [] } }, { at: ago(30) });
+  s.it({ case: "userMessage", value: { text: "Leave wails for now. And link each release note to its PR.", attachments: [] } }, { id: RELEASE_DECISION, at: ago(30) });
   bash('code-foundry ember task add "Link each note to its PR" --parent t-1a2b3c4d', "t-5e6f7a8b", ago(30, 8));
   bash("code-foundry thread send --id s-ember-notes - <<'EOF'\nOnce the draft is done, link each note to its PR (#N); keep one line per PR.\nEOF", "sent", ago(30, 10));
   text(

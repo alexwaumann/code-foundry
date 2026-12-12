@@ -41,8 +41,9 @@ const SeedHeader = "[code-foundry ember seed] You are starting a new epoch; your
 type Message struct {
 	At time.Time
 	// User: the user wrote it; else it is Ember's.
-	User bool
-	Text string
+	User   bool
+	Text   string
+	ItemID string // only a delivered message from the user can anchor a request
 }
 
 // ProjectSeed is a project as PROJECTS.md lists it.
@@ -114,6 +115,9 @@ func RenderRecent(msgs []Message, budget int, loc *time.Location) string {
 		who := "Ember"
 		if m.User {
 			who = "user"
+			if m.ItemID != "" {
+				who += " · item " + m.ItemID
+			}
 		}
 		text := truncate(strings.TrimSpace(m.Text), maxMessageBytes, " […]")
 		entries[i] = fmt.Sprintf("### %s · %s\n%s\n", m.At.In(loc).Format("2006-01-02 15:04"), who, text)
@@ -402,4 +406,18 @@ func truncate(s string, n int, mark string) string {
 		cut--
 	}
 	return s[:cut] + mark
+}
+
+// renderRequests is a bounded index for the resident's own seed only.
+// Older and closed work remains addressable through the private CLI.
+func renderRequests(requests []Request, loc *time.Location) string {
+	if len(requests) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n## Recent requests\n\nUse `code-foundry ember request show <id>` for decisions and outcomes, `ember request list` for older work.\n")
+	for _, r := range requests[:min(10, len(requests))] {
+		fmt.Fprintf(&b, "- %s · %s · %s · tasks %s\n", r.CreatedAt.In(loc).Format(time.DateOnly), r.ID, r.Title, oneLine(strings.Join(r.TaskIDs, ", "), 160))
+	}
+	return b.String()
 }

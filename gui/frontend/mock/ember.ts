@@ -8,7 +8,7 @@
  * cancels one. Controls: POST /__mock/ember?enabled=, GET /__mock/ember (server.ts).
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   EmberTaskState,
   type EmberBoardSchema,
@@ -19,6 +19,8 @@ import {
   type EmberTimerSchema,
 } from "../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus, type ThreadSetupSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { MessageDelivery, MessageOrigin, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
+import { RELEASE_ITEM, RELEASE_DECISION } from "./emberChat";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
 import { goQuote } from "./invoke";
@@ -157,7 +159,29 @@ function seedTasks(): MockTask[] {
   ];
 }
 
+export interface MockRequest {
+  id: string;
+  title: string;
+  itemId: string;
+  taskIds: string[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface RequestMessage {
+  itemId: string;
+  at: Date;
+  text: string;
+  attachments?: string[];
+  requestId?: string;
+  taskId?: string;
+  kind?: string;
+}
+
+const requestMarker = (text: string) => /^(Continue request|Review request|Review task) \[([^\]\r\n]+)\]\r?\n(?=\s*\S)/.exec(text);
+
 export interface EmberDeps {
+  items: () => readonly MessageInitShape<typeof ThreadItemSchema>[];
   /** ember.enabled. */
   enabled: () => boolean;
   /** ember.epoch_context_tokens. */
@@ -235,6 +259,11 @@ export class MockEmber {
   reset(empty = false): void {
     this.emptyStart = empty;
     this.tasks = empty ? [] : seedTasks();
+    this.requests.clear();
+    if (!empty) this.requests.set(RELEASE_ITEM, {
+      title: "Release notes for 0.20 and Wails upgrade", taskIds: ["t-1a2b3c4d", "t-9c0d1e2f"],
+      items: new Map([[RELEASE_DECISION, "decision"]]), updatedAt: ago(30),
+    });
     this.timers = [];
     this.workers = new Map(emberWorkers().map((w) => [w.id, w]));
     this.epoch = 2;
@@ -298,7 +327,13 @@ export class MockEmber {
   }
 
   board(): EmberBoardInit {
-    return { status: this.status(), tasks: this.list(), timers: this.timerMsgs() };
+    const history = this.requestHistory();
+    const requests = history.requests.map((r) => ({
+      ...r, createdAt: timestampFromDate(r.createdAt), updatedAt: timestampFromDate(r.updatedAt),
+      followupIds: history.messages.filter((m) => m.requestId === r.id && m.kind === "followup").map((m) => m.itemId),
+      decisionIds: history.messages.filter((m) => m.requestId === r.id && m.kind === "decision").map((m) => m.itemId),
+    }));
+    return { status: this.status(), tasks: this.list(), timers: this.timerMsgs(), requests };
   }
 
   /** Ember's timers, soonest first. */
@@ -451,10 +486,110 @@ export class MockEmber {
     return [...this.tasks].sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
+  private requests = new Map<string, { title: string; taskIds: string[]; items: Map<string, string>; updatedAt: Date }>();
+
+  /** Only delivered user items from the one resident chat can anchor work. */
+  requestHistory(): { messages: RequestMessage[]; requests: MockRequest[] } {
+    const messages: RequestMessage[] = [];
+    const requests = new Map<string, MockRequest>();
+    const tasks = this.derived();
+    for (const it of this.deps.items()) {
+      if (!it.id || !it.createdAt || it.streaming || it.parentToolUseId || it.payload?.case !== "userMessage") continue;
+      const u = it.payload.value;
+      if (u.origin === MessageOrigin.WAKE || u.sentByThreadId || u.queued || (u.delivery && u.delivery !== MessageDelivery.READ)) continue;
+      if (!u.text?.trim() && !u.attachments?.length) continue;
+      const at = timestampDate(it.createdAt as Parameters<typeof timestampDate>[0]);
+      const m: RequestMessage = { itemId: it.id, at, text: u.text ?? "", ...(u.attachments?.length ? { attachments: u.attachments } : {}) };
+      messages.push(m);
+      const record = this.requests.get(it.id);
+      if (record) {
+        m.requestId = it.id;
+        m.kind = "origin";
+        requests.set(it.id, { id: it.id, title: record.title, itemId: it.id, taskIds: [...record.taskIds], createdAt: at, updatedAt: new Date(Math.max(+at, +record.updatedAt)) });
+        continue;
+      }
+      const marker = requestMarker(m.text);
+      if (marker?.[1] === "Review task" && tasks.some((t) => t.id === marker[2])) {
+        m.taskId = marker[2];
+        m.kind = "decision";
+      }
+      for (const r of requests.values()) {
+        const task = m.taskId ? tasks.find((t) => t.id === m.taskId) : undefined;
+        const kind = !marker ? this.requests.get(r.id)?.items.get(it.id)
+          : task ? (r.taskIds.includes(task.parentId || task.id) ? "decision" : undefined)
+          : marker[2] === r.id && marker[1] !== "Review task" ? (marker[1] === "Review request" ? "decision" : "followup") : undefined;
+        if (kind) {
+          m.requestId = r.id;
+          m.kind = kind;
+          if (m.at > r.updatedAt) r.updatedAt = m.at;
+          break;
+        }
+      }
+    }
+    for (const r of requests.values()) {
+      for (const task of tasks) {
+        if (!r.taskIds.includes(task.parentId || task.id)) continue;
+        for (const at of [task.updatedAt, task.thread?.lastActivityAt, task.thread?.report?.at]) if (at && at > r.updatedAt) r.updatedAt = at;
+      }
+    }
+    return { messages, requests: [...requests.values()].sort((a, b) => +b.updatedAt - +a.updatedAt || +b.createdAt - +a.createdAt || a.id.localeCompare(b.id)) };
+  }
+
+  recordRequest(a: Record<string, string>): MockRequest {
+    const { messages, requests } = this.requestHistory();
+    const id = a.id ?? "";
+    const origin = messages.find((m) => m.itemId === id);
+    if (!origin) throw new EmberError("notfound", `no delivered user message ${id}`);
+    const r = this.requests.get(id);
+    if (a.title !== undefined) {
+      const title = cleanTitle(a.title);
+      if (requestMarker(origin.text) || (!r && origin.requestId)) throw new EmberError("precondition", "a follow-up cannot start another request");
+      if (r && r.title !== title) throw new EmberError("precondition", `message ${id} already starts ${goQuote(r.title)}`);
+      if (!r) this.requests.set(id, { title, taskIds: [], items: new Map(), updatedAt: new Date() });
+    } else if (!r) throw new EmberError("notfound", `no request ${id}`);
+    else if (!!a.task === !!a.item || (a.decision === "true" && !a.item)) throw new EmberError("invalid", "give one --task or --item (only --item takes --decision)");
+    else if (a.task) {
+      const task = this.task(a.task);
+      if (!task) throw new EmberError("notfound", `no task ${a.task}`);
+      const root = task.parentId || task.id;
+      const owner = requests.find((x) => x.taskIds.includes(root));
+      if (owner && owner.id !== id) throw new EmberError("precondition", `task ${root} belongs to request ${owner.id}`);
+      if (!owner) {
+        r.taskIds.push(root);
+        r.updatedAt = new Date();
+      }
+    } else {
+      const m = messages.find((v) => v.itemId === a.item);
+      if (!m) throw new EmberError("notfound", `no delivered user message ${a.item ?? ""}`);
+      if (messages.indexOf(m) <= messages.indexOf(origin) || (m.requestId && m.requestId !== id)) throw new EmberError("precondition", "use a later message that belongs to no other request");
+      if (requestMarker(m.text)) {
+        if (m.requestId !== id) throw new EmberError("precondition", "the message addresses another or unknown request");
+      } else {
+        const kind = a.decision === "true" || m.kind === "decision" ? "decision" : "followup";
+        if (m.kind !== kind) {
+          r.items.set(m.itemId, kind);
+          r.updatedAt = new Date();
+        }
+      }
+    }
+    this.changed();
+    const result = this.requestHistory().requests.find((x) => x.id === id);
+    if (!result) throw new EmberError("notfound", `no request ${id}`);
+    return result;
+  }
+
+  private checkRequest(n: NewTask): void {
+    if (!n.requestId) return;
+    const r = this.requestHistory().requests.find((x) => x.id === n.requestId);
+    if (!r) throw new EmberError("notfound", `no request ${n.requestId}`);
+    if (n.parentId && !r.taskIds.includes(n.parentId)) throw new EmberError("precondition", `link the parent to this request first with ember request link ${r.id} --task ${n.parentId}`);
+  }
+
   /** CheckTask: whether AddTask would take n, but for its thread and id. */
   checkTask(n: NewTask): void {
     cleanNewTask(n);
     if (n.parentId) this.parent(n.parentId);
+    this.checkRequest(n);
   }
 
   /** AddTask: a task at the end of the board. */
@@ -465,6 +600,8 @@ export class MockEmber {
     const now = new Date();
     if (this.tasks.some((t) => t.id === id)) throw new EmberError("invalid", `task ${id} exists`);
     const parentId = c.parentId ? this.parent(c.parentId).id : "";
+    this.checkRequest(c);
+    if (c.requestId && !parentId) this.requests.get(c.requestId)?.taskIds.push(id);
     const position = this.tasks.reduce((p, x) => Math.max(p, x.position + 1), 0);
     this.tasks.push({ id, title: c.title, detail: c.detail, state: c.state, parentId, threadId: c.threadId, outcome: "", branch: "", position, createdAt: now, updatedAt: now, doneAt: c.state === EmberTaskState.DONE ? now : null });
     this.rollup(parentId, now);
@@ -629,6 +766,7 @@ export type BoardTask = MockTask & { thread: BoardThread | null };
 
 /** NewTask. */
 export interface NewTask {
+  requestId?: string;
   id?: string;
   title: string;
   detail?: string;
@@ -695,6 +833,7 @@ function cleanBranch(v: string): string {
 function cleanNewTask(n: NewTask): Required<NewTask> {
   return {
     id: n.id ?? "",
+    requestId: n.requestId ?? "",
     title: cleanTitle(n.title),
     detail: cleanText("detail", n.detail ?? "", MAX_DETAIL),
     parentId: n.parentId ?? "",

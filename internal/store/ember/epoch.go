@@ -87,7 +87,7 @@ func (s *Store) buildSeed(ctx context.Context, id string) (seedParts, error) {
 	memory := s.readFile(memoryFile)
 	s.memMu.Unlock()
 	snap := s.Snapshot()
-	board := RenderBoard(snap.Tasks, snap.Timers, now, loc)
+	board := RenderBoard(snap.Tasks, snap.Timers, now, loc) + renderRequests(snap.Requests, loc)
 	projects := RenderProjects(s.projectSeeds()) + RenderSkills(s.opts.OrchestrateSkill)
 	var msgs []Message
 	if id != "" {

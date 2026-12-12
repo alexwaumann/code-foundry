@@ -37,6 +37,8 @@ type NewTask struct {
 	Title, Detail string
 	// ParentID makes it part of a top-level task.
 	ParentID string
+	// RequestID explicitly groups a new root. Children inherit their parent.
+	RequestID string
 	// ThreadID is its worker thread (it must exist).
 	ThreadID string
 	// State is StateTodo when unspecified.
@@ -67,13 +69,14 @@ func (s *Store) CheckTask(n NewTask) error {
 	if _, err := cleanNewTask(n); err != nil {
 		return err
 	}
-	if n.ParentID == "" {
-		return nil
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.parentLocked(n.ParentID)
-	return err
+	if n.ParentID != "" {
+		if _, err := s.parentLocked(n.ParentID); err != nil {
+			return err
+		}
+	}
+	return s.checkRequestLocked(n.RequestID, n.ParentID)
 }
 
 // AddTask adds a task at the end of the board.
@@ -111,10 +114,18 @@ func (s *Store) AddTask(ctx context.Context, n NewTask) (Task, error) {
 	for _, x := range s.tasks {
 		t.Position = max(t.Position, x.Position+1)
 	}
+	book, err := s.reserveRequestLocked(t, n.RequestID)
+	if err != nil {
+		return Task{}, err
+	}
 	if err := saveTask(ctx, s.opts.DB, t); err != nil {
 		return Task{}, err
 	}
 	s.tasks = append(s.tasks, t)
+	if book != nil {
+		s.book = book
+		s.requests, s.linkedMessages = projectRequests(book, s.tasks, s.chat)
+	}
 	s.rollupLocked(ctx, t.ParentID, now)
 	s.publishLocked(s.opts.Threads.Snapshot())
 	s.log.Info("ember: task added", "task", t.ID, "title", t.Title, "state", t.State, "parent", t.ParentID, "thread", t.ThreadID)

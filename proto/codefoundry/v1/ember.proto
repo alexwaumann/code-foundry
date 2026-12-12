@@ -12,8 +12,8 @@ import "google/protobuf/timestamp.proto";
 // choose its models. Ember's chat is its resident thread (Thread.kind RESIDENT,
 // resident_name "ember"), read through ThreadService like any thread.
 service EmberService {
-  // WatchBoard sends the whole board (status, every task and Ember's timers) at once,
-  // then again on every change: a task, Ember's state, a task's worker thread (its
+  // WatchBoard sends the whole board (status, requests, tasks and timers) at once,
+  // then again on every change: a request, a task, Ember's state, a task's worker thread (its
   // status or report), or one of Ember's timers (added, fired, cancelled). A quiet
   // board gets a heartbeat (EmberBoard.heartbeat) every 5 s.
   rpc WatchBoard(WatchEmberBoardRequest) returns (stream EmberBoard) {}
@@ -151,6 +151,23 @@ message EmberBoard {
   // next fire, soonest first (docs/notes/ember-fixes-2-timers.md). Cancel one with
   // thread.unsubscribe <id>.
   repeated EmberTimer timers = 4;
+  // Explicit requests, most recently touched first. The chat remains in WatchThread.
+  repeated EmberRequest requests = 5;
+}
+
+// A durable group rooted in one delivered user message in Ember's resident chat.
+message EmberRequest {
+  string id = 1;
+  string title = 2;
+  // The original ThreadItem.id, including across epochs.
+  string item_id = 3;
+  // Top-level tasks only. Their subtasks belong to the same request.
+  repeated string task_ids = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+  // Delivered messages in the same resident chat. Only the chat carries text.
+  repeated string followup_ids = 7;
+  repeated string decision_ids = 8;
 }
 
 // EmberTimer is one of Ember's pending timers: a wake subscription of its thread.

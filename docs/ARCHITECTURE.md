@@ -349,7 +349,10 @@ Services (v1):
   with the `ember.*` commands. Settings turn Ember on, pick its models and guide its
   decisions and updates. The resident's delivery hook reads the current preferences
   beside its seed, including changes during a session (`docs/notes/ember-autonomy.md`). Its
-  chat is its resident thread. The `ember.memory.*` commands inspect and change its
+  chat is its resident thread. Private `ember.request.*` commands group delivered user
+  messages and top-level tasks across epochs. WatchBoard includes summaries, with
+  the original message id and root task ids (`docs/notes/ember-requests.md`). The
+  `ember.memory.*` commands inspect and change its
   private entries in `residents/ember/MEMORY.md`. They travel only in the resident's
   seed (`docs/notes/ember-private-memory.md`). A thread Ember or a thread below it creates without a
   model runs on `ember.worker_models` (round robin) at `ember.worker_effort`
