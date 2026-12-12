@@ -41,9 +41,10 @@ const SeedHeader = "[code-foundry ember seed] You are starting a new epoch; your
 type Message struct {
 	At time.Time
 	// User: the user wrote it; else it is Ember's.
-	User   bool
-	Text   string
-	ItemID string // only a delivered message from the user can anchor a request
+	User    bool
+	Text    string
+	ItemID  string // only a delivered message from the user can anchor a request
+	replyTo string // last delivered user item in this turn, for source exclusions only
 }
 
 // ProjectSeed is a project as PROJECTS.md lists it.
@@ -86,6 +87,8 @@ func Prefix(memory, board, projects, recent string) string {
 	var saved string
 	if doc, err := parseMemory(memory); err == nil {
 		memory, _, saved = doc.split()
+	} else {
+		memory = "[Private memory unavailable]"
 	}
 	part("MEMORY.md", truncate(memory, maxMemory, "\n[MEMORY.md cut here]"))
 	if saved != "" {

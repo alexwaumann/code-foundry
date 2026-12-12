@@ -186,6 +186,12 @@ func (s *Store) ListVersions(ctx context.Context, task string) ([]Version, error
 	if err := s.checkVersionTask(task); err != nil {
 		return nil, err
 	}
+	return s.versionSummaries(ctx, task)
+}
+
+// An empty task reads the private summaries for recall in one pass. Never
+// fetch a saved comparison or a file body to answer a history question.
+func (s *Store) versionSummaries(ctx context.Context, task string) ([]Version, error) {
 	if err := s.lockVersions(ctx); err != nil {
 		return nil, err
 	}
@@ -201,7 +207,13 @@ func (s *Store) ListVersions(ctx context.Context, task string) ([]Version, error
 		return nil, err
 	}
 	defer func() { _ = db.Close() }()
-	rows, err := db.QueryContext(ctx, "SELECT summary,comparison IS NULL FROM versions WHERE task=? ORDER BY number DESC", task)
+	query := "SELECT summary,comparison IS NULL FROM versions"
+	var args []any
+	if task != "" {
+		query += " WHERE task=?"
+		args = append(args, task)
+	}
+	rows, err := db.QueryContext(ctx, query+" ORDER BY number DESC", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -221,6 +233,9 @@ func (s *Store) ListVersions(ctx context.Context, task string) ([]Version, error
 			v.Warning = expired
 		}
 		out = append(out, v)
+	}
+	if task == "" && len(s.versionFailed) > 0 {
+		return out, fmt.Errorf("%w: some reviews could not be saved", ErrFailedPrecondition)
 	}
 	return out, rows.Err()
 }

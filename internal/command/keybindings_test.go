@@ -21,7 +21,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"app.version", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version",
 		"dictation.hold", "dictation.start", "dictation.status", "dictation.stop",
 		"ember.status", "ember.board", "ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list",
-		"ember.remember", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.show", "ember.reseed", "ember.enable", "ember.disable", "ember.task.add", "ember.task.update", "ember.task.done", "ember.task.revise", "ember.task.versions", "ember.task.start", "ember.task.cancel", "ember.task.list", "ember.task.show",
+		"ember.recall", "ember.remember", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.show", "ember.reseed", "ember.enable", "ember.disable", "ember.task.add", "ember.task.update", "ember.task.done", "ember.task.revise", "ember.task.versions", "ember.task.start", "ember.task.cancel", "ember.task.list", "ember.task.show",
 		"file.export", "memory.show", "memory.add", "memory.remove", "memory.clear",
 		"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
 		"page.allow", "page.check", "page.disallow", "page.get",

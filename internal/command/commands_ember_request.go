@@ -59,6 +59,7 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		return Result{Message: requestLine(req), JSON: req}, nil
 	}
 	return r.RegisterAll(
+		emberRecall(d.Ember, search),
 		read("messages", "Find User Messages", "Find delivered user messages in the resident chat by text and sent date, newest first. Includes item ids and any existing request.", search),
 		read("list", "Find Requests", "Find requests by original date and text in titles, messages, decisions, tasks, workers, branches or outcomes. Most recently touched first.", search),
 		read("show", "Show Request", "Show the original message, follow-ups, decisions, tasks and subtasks with workers, reports and outcomes.", []ArgSpec{id}),

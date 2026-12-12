@@ -356,6 +356,10 @@
       "page": "runs",
       "noKeybinding": true
     },
+    "ember.recall": {
+      "page": "runs",
+      "noKeybinding": true
+    },
     "ember.remember": {
       "page": "drives",
       "noKeybinding": true,

@@ -585,7 +585,7 @@
     {
       "name": "ember.memory.edit",
       "title": "Ember: Edit Private Memory",
-      "description": "Replace one private fact, keeping its source and date. Omit project to clear it.",
+      "description": "Replace one private fact. Keep the date and source unless the source repeats the old fact. Omit project to clear it.",
       "category": "Ember",
       "args": [
         {
@@ -692,7 +692,7 @@
     {
       "name": "ember.memory.forget",
       "title": "Ember: Forget Private Memory",
-      "description": "Remove one fact from Ember's memory. Conversation history stays.",
+      "description": "Remove one fact from Ember's memory. Screen its source and matching words from future summaries. History stays and paraphrases may recur.",
       "category": "Ember",
       "args": [
         {
@@ -790,6 +790,44 @@
       "noPalette": true
     },
     {
+      "name": "ember.recall",
+      "title": "Ember: Recall History",
+      "description": "Search the private resident chat, answers, tasks, reports and saved outcomes across epochs. All words must match one record. Dates apply to that record, newest first. Use --json for full text.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "description": "Text to find, case insensitive",
+          "positional": true
+        },
+        {
+          "name": "from",
+          "type": "ARG_TYPE_STRING",
+          "description": "Earliest local date (YYYY-MM-DD, inclusive)"
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_STRING",
+          "description": "Latest local date (YYYY-MM-DD, inclusive)"
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many matches, 0 for all",
+          "defaultValue": "20"
+        },
+        {
+          "name": "around",
+          "type": "ARG_TYPE_STRING",
+          "description": "Instead of a search, show this exact chat item with up to two neighbors on either side, in chat order. Proximity implies no link."
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "ember.remember",
       "title": "Ember: Remember",
       "description": "Append a dated note to Ember's private MEMORY.md. Use ember.memory.add for a fact with a kind and source.",
@@ -839,7 +877,7 @@
         {
           "name": "source",
           "type": "ARG_TYPE_STRING",
-          "description": "Where this came from, e.g. a short quote (up to 1000 bytes)"
+          "description": "Source up to 1000 bytes. Prefer Ember chat · <item id> for a delivered message."
         }
       ],
       "noPalette": true,

@@ -83,9 +83,6 @@ func reseedOptions(sd seedParts, dirs []string) thread.ReseedOptions {
 func (s *Store) buildSeed(ctx context.Context, id string) (seedParts, error) {
 	now, loc := s.opts.Now(), s.opts.Location
 	soul := s.readFile(soulFile)
-	s.memMu.Lock()
-	memory := s.readFile(memoryFile)
-	s.memMu.Unlock()
 	snap := s.Snapshot()
 	board := RenderBoard(snap.Tasks, snap.Timers, now, loc) + renderRequests(snap.Requests, loc)
 	projects := RenderProjects(s.projectSeeds()) + RenderSkills(s.opts.OrchestrateSkill)
@@ -96,7 +93,22 @@ func (s *Store) buildSeed(ctx context.Context, id string) (seedParts, error) {
 			s.log.Warn("ember: read its messages for the seed", "thread", id, "err", err)
 		}
 	}
+	// Serialize generated cache writes with invalidation on edit/forget.
+	s.memMu.Lock()
+	defer s.memMu.Unlock()
+	doc, err := s.readMemoryLocked()
+	if err != nil {
+		// A damaged file must neither leak metadata nor disable the resident.
+		s.log.Warn("ember: private memory unavailable for seed", "err", err)
+		doc.raw, msgs = "[Private memory unavailable]", nil
+	}
+	memory := doc.raw
+	msgs = msgs[max(0, len(msgs)-maxRecentMessages):]
+	msgs = slices.DeleteFunc(msgs, doc.corrections.omitMessage)
 	recent := RenderRecent(msgs, RecentBudget(memory, board, projects), loc)
+	if len(msgs) == 0 && (doc.corrections.Salt != "" || err != nil) {
+		recent = "# Recent messages\n\nUse code-foundry ember recall for history.\n"
+	}
 	dir := filepath.Join(s.opts.Dir, seedDir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return seedParts{}, fmt.Errorf("ember: make %s: %w", dir, err)

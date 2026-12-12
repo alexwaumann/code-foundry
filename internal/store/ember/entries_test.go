@@ -85,7 +85,9 @@ func TestLegacyMemory(t *testing.T) {
 	if _, err := e.s.ForgetMemory(rows[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(path); string(b) != strings.Replace(raw, "* Short messages\r\n  except reviews\r\n", "", 1) {
+	b, _ := os.ReadFile(path)
+	doc, err := parseMemory(string(b))
+	if err != nil || doc.raw != strings.Replace(raw, "* Short messages\r\n  except reviews\r\n", "", 1) {
 		t.Fatalf("unrelated Markdown changed: %q", b)
 	}
 	edited, err := e.s.EditMemory(MemoryEntry{ID: rows[2].ID, Kind: "working", Text: "New note"})

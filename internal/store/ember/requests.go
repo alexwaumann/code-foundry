@@ -217,15 +217,22 @@ func boardRequests(requests []Request, tasks []Task) []Request {
 // turn that delivered a message never races the bus. No thread-store call
 // that takes its locks runs under s.mu (workerDefaults takes s.mu).
 func (s *Store) RequestHistory(ctx context.Context) (RequestHistory, error) {
+	h, _, err := s.requestHistory(ctx)
+	return h, err
+}
+
+func (s *Store) requestHistory(ctx context.Context) (RequestHistory, []thread.Item, error) {
 	s.historyMu.Lock()
 	defer s.historyMu.Unlock()
 	var chat []RequestMessage
+	var items []thread.Item
 	if t, ok := residentOf(s.opts.Threads.Snapshot()); ok {
 		snap, err := s.opts.Threads.Items(ctx, t.ID)
 		if err != nil {
-			return RequestHistory{}, fmt.Errorf("ember: read request messages: %w", err)
+			return RequestHistory{}, nil, fmt.Errorf("ember: read request messages: %w", err)
 		}
-		for _, it := range snap.Items {
+		items = snap.Items
+		for _, it := range items {
 			if deliveredUser(it) {
 				chat = append(chat, RequestMessage{ItemID: it.ID, At: it.CreatedAt, Text: it.Text, Attachments: it.Attachments})
 			}
@@ -234,11 +241,11 @@ func (s *Store) RequestHistory(ctx context.Context) (RequestHistory, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.bookErr != nil {
-		return RequestHistory{}, s.bookErr
+		return RequestHistory{}, nil, s.bookErr
 	}
 	s.chat = chat
 	s.reindexLocked()
-	return RequestHistory{Board: s.Snapshot(), Messages: s.linkedMessages}, nil
+	return RequestHistory{Board: s.Snapshot(), Messages: s.linkedMessages}, items, nil
 }
 
 func (s *Store) reindexLocked() {

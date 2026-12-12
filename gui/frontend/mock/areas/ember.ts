@@ -10,9 +10,10 @@ import { EmberTaskState } from "../../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { type CommandEntry, verb } from "../command";
 import { type BoardTask, type BoardThread, type MockRequest, type RequestMessage, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate } from "../ember";
+import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
 import { goJSON } from "../goJson";
-import { callerIsUser, callerThread, confirmedIn, goQuote } from "../invoke";
+import { callerIsUser, callerThread, confirmedIn, givenArg, goQuote } from "../invoke";
 import { table } from "../tabwriter";
 import type { World } from "../world";
 import type { AreaCommands } from "./area";
@@ -339,7 +340,7 @@ function requestCommands(world: World): CommandEntry[] {
     const r = call(() => ember.recordRequest(a));
     return Promise.resolve({ message: requestLine(r), resultJson: goJSON(r) });
   };
-  const search = (chat: boolean) => (ctx: UiContext | undefined, a: Record<string, string>) => {
+  const search = (kind: "messages" | "list" | "recall") => (ctx: UiContext | undefined, a: Record<string, string>) => {
     requestAccess(world, ctx);
     const { from, to } = a;
     const query = (a.query ?? "").trim().toLowerCase();
@@ -355,7 +356,55 @@ function requestCommands(world: World): CommandEntry[] {
     };
     const matches = (...fields: (string | undefined)[]) => fields.some((s) => s?.toLowerCase().includes(query));
     const { messages, requests } = ember.requestHistory();
-    if (chat) {
+    if (kind === "recall") {
+      if (a.around && (query || from || to || givenArg(ctx, "limit"))) throw new CommandError("invalid", "use --around alone with an exact chat item id");
+      const titles = new Map(requests.map((r) => [r.id, r.title]));
+      const records = recalledChat(world, messages, titles, a.around);
+      if (!a.around) {
+        records.reverse();
+        const owners = new Map(requests.flatMap((r) => r.taskIds.map((id) => [id, r] as const)));
+        for (const t of ember.derived()) {
+          const r = owners.get(t.parentId || t.id);
+          const ref = { taskId: t.id, taskTitle: t.title, ...(r ? { requestId: r.id, requestTitle: r.title } : {}) };
+          records.push({ ...ref, at: t.updatedAt, kind: "task", text: t.outcome, state: stateName(t.state),
+            ...(t.detail ? { detail: t.detail } : {}), ...(t.branch ? { branch: t.branch } : {}) });
+          const w = t.thread;
+          if (w?.report) records.push({ ...ref, at: w.report.at, kind: "report", text: `${w.id} ${w.name} [${reportName(w.report.status)}] ${w.report.summary}` });
+          for (const v of world.emberVersions.list(t.id)) {
+            if (t.state === EmberTaskState.DONE && v.updatedAtMs === +t.updatedAt && t.outcome === v.outcome && t.branch === v.branch) continue;
+            records.push({ ...ref, at: new Date(v.updatedAtMs), kind: "version", taskTitle: v.title, version: v.version, text: v.outcome, ...(v.branch ? { branch: v.branch } : {}) });
+          }
+        }
+        records.sort((x, y) => +y.at - +x.at);
+      }
+      const terms = query.split(/\s+/);
+      const entries: Evidence[] = [];
+      const lines: string[] = [];
+      let more = false;
+      for (const e of records) {
+        if (!inRange(e.at)) continue;
+        let label = e.kind + (e.itemId ? " " + e.itemId : "");
+        if (e.requestId) label += ` · request ${e.requestId} ${goQuote(e.requestTitle ?? "")}`;
+        if (e.taskId) label += " · cf-task://" + e.taskId;
+        if (e.version) label += " v" + String(e.version);
+        if (e.taskTitle) label += " " + goQuote(e.taskTitle);
+        if (e.state) label += ` [${e.state}]`;
+        if (e.branch) label += " · " + e.branch;
+        const text = (e.detail ? e.detail + " · " : "") + e.text;
+        const fields = (label + "\n" + text).toLowerCase();
+        if (!terms.every((term) => fields.includes(term))) continue;
+        if (limit && entries.length === limit) {
+          more = true;
+          lines.push("More matches. Narrow the search or increase --limit.");
+          break;
+        }
+        entries.push(e);
+        const runes = Array.from(text.trim().replace(/\s+/g, " "));
+        lines.push(`${goTime(e.at).slice(0, 16).replace("T", " ")} ${label} · ${runes.length > 300 ? runes.slice(0, 299).join("").trim() + "…" : runes.join("")}`);
+      }
+      return Promise.resolve({ message: lines.join("\n") || "no matching Ember history", resultJson: goJSON({ entries, more }) });
+    }
+    if (kind === "messages") {
       const rows = messages.reverse().filter((m) => inRange(m.at) && matches(m.text, m.itemId, m.taskId, m.requestId, m.attachments?.join(" "))).slice(0, limit || undefined);
       return Promise.resolve({ message: rows.map((m) => messageLine(m, true)).join("\n") || "no matching user messages", resultJson: goJSON(rows) });
     }
@@ -369,8 +418,9 @@ function requestCommands(world: World): CommandEntry[] {
   return [
     verb("ember.request.add", { run: change }),
     verb("ember.request.link", { run: change }),
-    verb("ember.request.messages", { run: search(true) }),
-    verb("ember.request.list", { run: search(false) }),
+    verb("ember.recall", { run: search("recall") }),
+    verb("ember.request.messages", { run: search("messages") }),
+    verb("ember.request.list", { run: search("list") }),
     verb("ember.request.show", {
       run: (c, a) => {
         requestAccess(world, c);

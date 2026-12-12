@@ -12,6 +12,19 @@ import (
 // visible before applying since, as even the turn's opener may predate the cutoff.
 func visibleMessages(items []thread.Item, since time.Time) []Message {
 	var out, queued []Message
+	visitTurns(items, func(turn []*thread.Item, finished bool) {
+		if len(turn) == 1 && turn[0].Queued {
+			queued = appendUser(queued, turn[0], since)
+		} else {
+			out = appendTurn(out, turn, finished, since)
+		}
+	})
+	return append(out, queued...)
+}
+
+// The seed includes settled text in an open turn. Historical recall waits
+// for the turn end before treating an assistant block as a reply.
+func visitTurns(items []thread.Item, visit func([]*thread.Item, bool)) {
 	var turn []*thread.Item
 	var failed bool
 	for i := range items {
@@ -19,19 +32,16 @@ func visibleMessages(items []thread.Item, since time.Time) []Message {
 		switch {
 		case it.ParentToolUseID != "" || it.Cancelled:
 			continue
-		case it.Queued:
-			queued = appendUser(queued, it, since) // the timeline draws unread messages last
-			continue
-		case it.Unsent && len(turn) == 0:
-			out = appendUser(out, it, since) // a standalone row, no turn
+		case it.Queued, it.Unsent && len(turn) == 0:
+			visit([]*thread.Item{it}, false) // a standalone row, no turn
 			continue
 		case it.Kind == thread.KindTurnEnd:
-			out = appendTurn(out, turn, true, since)
+			visit(turn, true)
 			turn, failed = turn[:0], false
 			continue
 		case failed && it.Kind == thread.KindUserMessage && !it.Unsent:
 			// A failed process may have left no turn end before the next message.
-			out = appendTurn(out, turn, false, since)
+			visit(turn, false)
 			turn = turn[:0]
 		}
 		if len(turn) == 0 {
@@ -45,8 +55,7 @@ func visibleMessages(items []thread.Item, since time.Time) []Message {
 		}
 		turn = append(turn, it)
 	}
-	out = appendTurn(out, turn, false, since)
-	return append(out, queued...)
+	visit(turn, false)
 }
 
 // A message from another thread also has OriginUser. Keep only the user's own.
@@ -68,39 +77,49 @@ func appendTurn(out []Message, turn []*thread.Item, finished bool, since time.Ti
 	if finished {
 		first = replyStart(turn)
 	}
-	// lib/ember.wokeBy looks only at consecutive opening messages, never steers.
-	woke := false
-	for _, it := range turn {
-		if it.Kind != thread.KindUserMessage || it.Unsent {
-			break
-		}
-		woke = it.Origin == thread.OriginWake
-		if !woke {
-			break
-		}
-	}
+	woke := wakeTurn(turn)
 	lastReply := false
+	var replyTo string
 	for i, it := range turn {
 		switch it.Kind {
 		case thread.KindUserMessage:
 			lastReply = false
+			if deliveredUser(*it) {
+				replyTo = it.ID
+			}
 			out = appendUser(out, it, since)
 		case thread.KindAssistantText:
-			if i < first || it.APIError || it.Streaming || !it.CreatedAt.After(since) {
-				continue
-			}
-			if strings.TrimSpace(it.Text) == "" || (woke && nothingNew(it.Text)) {
+			if i < first || !it.CreatedAt.After(since) || !visibleReply(it, woke) {
 				continue
 			}
 			if lastReply {
 				out[len(out)-1].Text += "\n\n" + it.Text
 			} else {
-				out = append(out, Message{At: it.CreatedAt, Text: it.Text})
+				out = append(out, Message{At: it.CreatedAt, Text: it.Text, replyTo: replyTo})
 				lastReply = true
 			}
 		}
 	}
 	return out
+}
+
+// lib/ember.wokeBy looks only at consecutive opening messages, never steers.
+func wakeTurn(turn []*thread.Item) bool {
+	woke := false
+	for _, it := range turn {
+		if it.Kind != thread.KindUserMessage || it.Unsent {
+			break
+		}
+		if it.Origin != thread.OriginWake {
+			return false
+		}
+		woke = true
+	}
+	return woke
+}
+
+func visibleReply(it *thread.Item, woke bool) bool {
+	return !it.APIError && !it.Streaming && strings.TrimSpace(it.Text) != "" && !(woke && nothingNew(it.Text))
 }
 
 // replyStart mirrors markFinal and turnReply. The trailing texts are the answer,
