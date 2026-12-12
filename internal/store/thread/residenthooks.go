@@ -147,3 +147,26 @@ func (m *Manager) refuseResidentOff(id string) error {
 	}
 	return v.(ResidentGateFunc)()
 }
+
+// SetResidentSeedRefresh sets a hook to refresh a prepared prefix just before a
+// resident's first message. Memory can change while that prefix waits for delivery.
+func (m *Manager) SetResidentSeedRefresh(name string, refresh func(string) string) {
+	if refresh == nil {
+		m.residentSeeds.Delete(name)
+		return
+	}
+	m.residentSeeds.Store(name, refresh)
+}
+
+func (m *Manager) refreshSeed(id, prefix string) (string, error) {
+	t, ok := m.Snapshot().Thread(id)
+	if !ok || t.Kind != KindResident {
+		return prefix, nil
+	}
+	hook, ok := m.residentSeeds.Load(t.ResidentName)
+	if !ok {
+		return prefix, nil
+	}
+	sd, err := cleanSeed("", nil, hook.(func(string) string)(prefix))
+	return sd.prefix, err
+}

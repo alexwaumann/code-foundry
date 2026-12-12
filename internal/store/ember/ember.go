@@ -8,7 +8,7 @@
 // The store owns:
 //
 //   - Ember's home, <home>/residents/ember: SOUL.md (who it is; user-editable), MEMORY.md
-//     (long-lived facts, rewritten by consolidation), seed/ (BOARD.md, PROJECTS.md,
+//     (saved facts and a summary rewritten by consolidation), seed/ (BOARD.md, PROJECTS.md,
 //     RECENT.md, rebuilt before every epoch), skills/ (the code-foundry-ember skill,
 //     passed as --add-dir) and consolidation/ (the last inputs and outputs, for
 //     debugging), with state.json (epoch start, consolidation, the worker counter);

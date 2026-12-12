@@ -659,6 +659,10 @@ func (r *runner) sendMessage(o *outgoing) (Item, error) {
 		seed = "" // the next message gets it
 	}
 	if seed != "" {
+		var err error
+		if seed, err = r.m.refreshSeed(r.id, seed); err != nil {
+			return Item{}, err
+		}
 		prompt = seed + "\n\n" + prompt
 	}
 	// A resumed conversation whose app memory changed since it started gets the new list
@@ -728,8 +732,9 @@ func (r *runner) sendMessage(o *outgoing) (Item, error) {
 		r.m.clearSetupQueued(r.id, id)
 	}
 	if seed != "" {
+		// Compare against the prefix as recorded, before a resident refreshed it.
+		r.m.clearSeedPrefix(r.id, r.seed)
 		r.seed = ""
-		r.m.clearSeedPrefix(r.id, seed)
 		r.log().info("sent the seed prefix with the fresh session's first message", "prefix_bytes", len(seed))
 	}
 	if memNote != "" {

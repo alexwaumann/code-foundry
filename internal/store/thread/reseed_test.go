@@ -359,3 +359,21 @@ func TestEnsureResident(t *testing.T) {
 		t.Errorf("a second resident = %+v, %v, %v", other, created, err)
 	}
 }
+
+func TestPendingResidentSeedRefresh(t *testing.T) {
+	e := newEnv(t)
+	e.m.SetResidentSeedRefresh("ember", func(prefix string) string { return "updated " + prefix })
+	resident, _, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: filepath.Join(e.home, "ember"), Prefix: "memory"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.m.Send(e.ctx(), resident.ID, Message{Text: "Hello"}); err != nil {
+		t.Fatal(err)
+	}
+	e.waitSent("refreshed memory", func(m map[string]any) bool { return userTextOf(m) == "updated memory\n\nHello" })
+	e.waitFor(resident.ID, "prefix cleared", func(s Thread) bool { return turnOver(s) && s.SeedPrefix == "" })
+	items, err := e.m.Items(e.ctx(), resident.ID)
+	if err != nil || lastUser(items.Items).SeedPrefix != "updated memory" {
+		t.Fatalf("user item = %+v, %v", lastUser(items.Items), err)
+	}
+}

@@ -168,6 +168,8 @@ type Store struct {
 	// epochMu serializes epoch boundaries; memMu MEMORY.md's read-modify-writes.
 	epochMu sync.Mutex
 	memMu   sync.Mutex
+	// memoryCorrections invalidates a consolidation on any edit or deletion (memMu).
+	memoryCorrections uint64
 
 	snap atomic.Pointer[Snapshot]
 }
@@ -463,6 +465,8 @@ func (s *Store) disable() {
 // prepareHome makes Ember's directories, writes SOUL.md and MEMORY.md when missing and
 // installs its skill.
 func (s *Store) prepareHome() error {
+	s.memMu.Lock()
+	defer s.memMu.Unlock()
 	for _, d := range []string{s.opts.Dir, filepath.Join(s.opts.Dir, seedDir), filepath.Join(s.opts.Dir, consolDir), s.skillsDir()} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return fmt.Errorf("ember: make %s: %w", d, err)

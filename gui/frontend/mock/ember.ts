@@ -192,6 +192,29 @@ function teamAsks(t: EmberThreadView): boolean {
   return t.status === ThreadStatus.NEEDS_ATTENTION && t.state !== ThreadState.DISCONNECTED && t.state !== ThreadState.CLOSING && /^(permission|question):/.test(t.statusReason);
 }
 
+export interface EmberMemoryEntry {
+  id: string;
+  kind: string;
+  text: string;
+  project?: string;
+  source: string;
+  date: string;
+}
+
+function memoryDate(d = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function seedMemory(): EmberMemoryEntry[] {
+  return [
+    { id: "m-personal", kind: "personal", text: "Keep updates short and lead with the result.", source: "You asked for shorter updates", date: memoryDate(ago(180)) },
+    { id: "m-project", kind: "project", text: "Group release notes by feature.", project: "Code Foundry", source: "Release notes discussion", date: memoryDate(ago(1440)) },
+    { id: "m-working", kind: "working", text: "Check the notes API on a test workspace before release.", project: "Notes", source: "Saved by Ember", date: memoryDate() },
+    { id: "md-history", kind: "historical", text: "We deferred the Wails upgrade until the toolchain update.", source: "MEMORY.md · Notes", date: memoryDate(ago(2880)) },
+  ];
+}
+
 export class MockEmber {
   /** First-run fixture: no chat history, tasks or worker threads. */
   emptyStart = false;
@@ -220,7 +243,7 @@ export class MockEmber {
     this.consolidating = false;
     this.lastConsolidatedAt = ago(185);
     this.lastConsolidationError = "";
-    this.notes = [];
+    this.memory = empty ? [] : seedMemory();
     this.changed();
   }
 
@@ -479,15 +502,43 @@ export class MockEmber {
     if (f === "") throw new EmberError("invalid", "an empty fact");
     const n = new TextEncoder().encode(f).length;
     if (n > MAX_FACT) throw new EmberError("invalid", `the fact has ${String(n)} bytes (at most ${String(MAX_FACT)})`);
-    const d = new Date();
-    const p = (x: number) => String(x).padStart(2, "0");
-    const line = `- ${String(d.getFullYear())}-${p(d.getMonth() + 1)}-${p(d.getDate())}: ${f}`;
-    this.notes.push(line);
-    return line;
+    const date = memoryDate();
+    this.memory.push({ id: `md-${crypto.randomUUID()}`, kind: "historical", text: f, source: "MEMORY.md · Notes", date });
+    return `- ${date}: ${f}`;
   }
 
-  /** The Notes lines remembered since the reset (MEMORY.md's, as far as the mock keeps it). */
-  notes: string[] = [];
+  memory: EmberMemoryEntry[] = [];
+
+  /** An edited legacy note becomes a saved entry, with its original provenance. */
+  saveMemory(args: Record<string, string>, by: string): EmberMemoryEntry {
+    const old = args.id ? this.entry(args.id) : undefined;
+    const clean = (key: string, value: string, limit: number) => cleanText(key, value, limit).replace(/\s+/g, " ");
+    const text = clean("text", args.text ?? "", 4000);
+    const project = clean("project", args.project ?? "", 250);
+    const source = old?.source ?? (clean("source", args.source ?? "", 1000) || by);
+    if (!text) throw new EmberError("invalid", "a memory needs text");
+    const e = {
+      id: old?.id.startsWith("m-") ? old.id : `m-${crypto.randomUUID()}`,
+      kind: args.kind ?? "", text, ...(project ? { project } : {}), source, date: old?.date ?? memoryDate(),
+    };
+    const next = old ? this.memory.map((v) => (v === old ? e : v)) : [...this.memory, e];
+    const prompt = next.filter((v) => v.id.startsWith("m-")).map((v) => `- [${[v.kind, v.project, v.date].filter(Boolean).join(" · ")}] ${v.text}\n`).join("");
+    if (bytes(prompt) > 32 * 1024) throw new EmberError("precondition", "saved Ember memory is full (32 KiB)");
+    this.memory = next;
+    return e;
+  }
+
+  private entry(id: string): EmberMemoryEntry {
+    const entry = this.memory.find((v) => v.id === id);
+    if (!entry) throw new EmberError("notfound", `no Ember memory ${id}`);
+    return entry;
+  }
+
+  forgetMemory(id: string): EmberMemoryEntry {
+    const entry = this.entry(id);
+    this.memory = this.memory.filter((v) => v !== entry);
+    return entry;
+  }
 
   /**
    * Reseed: a new epoch now. Ember must be on, not consolidating, with a thread; the mock's

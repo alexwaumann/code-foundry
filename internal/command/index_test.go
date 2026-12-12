@@ -44,9 +44,13 @@ import (
 //     listing them put the guide over its budget.
 //   - tab.close-others: the user's tidying from a tab's menu (a model closes tabs by id with
 //     tab.close); listing it put the guide over its budget.
+//   - Only Ember and the user may use Ember’s private memory commands. Ember learns
+//     them from its own rules.
 var noIndex = []string{
 	"action.last", "composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open",
-	"composer.draft.start", "composer.history", "composer.new", "file.export", "layout.threads-open-as.preview",
+	"composer.draft.start", "composer.history", "composer.new",
+	"ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list", "ember.remember",
+	"file.export", "layout.threads-open-as.preview",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
 	"notification.seen", "notification.snooze", "notification.withdraw", "page.allow", "page.disallow", "page.get",
 	"pane.focus", "pane.focus.down", "pane.focus.left", "pane.focus.right", "pane.focus.up", "pane.fullscreen", "pane.move.down",

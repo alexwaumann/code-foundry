@@ -31,11 +31,10 @@ func TestUserThreadPrompt(t *testing.T) {
 		wantAdd bool
 	}{
 		{"a user's thread", Thread{}, true},
-		{"a resident", Thread{Kind: KindResident, SystemPromptAppend: "You are Ember."}, true},
 		{"a created thread", Thread{CreatedBy: "s-1"}, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := systemPrompt("", mem, ownAppend(tt.s))
+			got := systemPrompt(tt.s, "", mem)
 			if strings.Contains(got, add) != tt.wantAdd {
 				t.Errorf("names %q: %v, want %v: %q", add, !tt.wantAdd, tt.wantAdd, got)
 			}
@@ -52,5 +51,19 @@ func TestUserThreadPrompt(t *testing.T) {
 	// created thread reads it too.
 	if strings.Contains(MemoryHeading, "goes here") {
 		t.Errorf("MemoryHeading sends a new preference to the memory: %q", MemoryHeading)
+	}
+}
+
+// A resident reads existing shared preferences but decides where to save its own.
+func TestResidentMemoryPrompt(t *testing.T) {
+	s := Thread{Kind: KindResident, ResidentName: "ember", SystemPromptAppend: "Private resident rules"}
+	got := systemPrompt(s, "", []string{"Prefer small changes"})
+	for _, fragment := range []string{UserThreadPrompt, CreatedThreadPrompt, ReplyPrompt, "memory add", "your memory files", "memory show"} {
+		if strings.Contains(got, fragment) {
+			t.Errorf("resident got %q", fragment)
+		}
+	}
+	if !strings.Contains(got, "- Prefer small changes") || !strings.HasSuffix(got, s.SystemPromptAppend) {
+		t.Errorf("resident prompt = %q", got)
 	}
 }

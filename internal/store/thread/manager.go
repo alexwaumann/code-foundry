@@ -87,7 +87,7 @@ type Options struct {
 	SkillsDir string
 	// Memory reads the app memory (internal/store/memory: the user's standing
 	// preferences) at every spawn, never cached across spawns; non-empty, its entries
-	// follow ThreadPrompt in --append-system-prompt (memoryPrompt). An error is logged
+	// follow ThreadPrompt in --append-system-prompt. An error is logged
 	// and the thread starts without them. Nil: no memory.
 	Memory func() ([]string, error)
 	// AttachmentMaxAge is how long a staged attachment is kept. Default
@@ -419,6 +419,8 @@ type Manager struct {
 	// residentGates are each resident's gates (residenthooks.go): resident name ->
 	// ResidentGateFunc.
 	residentGates sync.Map
+	// residentSeeds refresh pending prefixes just before delivery (residenthooks.go).
+	residentSeeds sync.Map
 	// passUps are the open passed-up questions by their request id on the lead (passup.go);
 	// guarded by mu. anyPassUps is set once one was made, so a settled request costs nothing
 	// before.
@@ -1197,7 +1199,7 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	mem = memorySpawned(l, s.MemoryHash, entries, memOK)
 	sa := spawnArgs{model: s.Model, effort: s.Effort, perm: s.PermissionMode,
 		allowedTools: allowedTools(append(residentAllow, g.allow...)), disallowedTools: append(residentDeny, g.deny...),
-		appendSystemPrompt: systemPrompt("", entries, ownAppend(s))}
+		appendSystemPrompt: systemPrompt(s, "", entries)}
 	if m.opts.SkillsDir != "" {
 		// First, so the skills load whatever else is added (docs/notes/agent-skills.md).
 		sa.addDirs = append(sa.addDirs, m.opts.SkillsDir)
@@ -1216,7 +1218,7 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	// read now (workspace.go).
 	ws := m.workspaceSpawn(ctx, s)
 	if ws.prompt != "" {
-		sa.appendSystemPrompt = systemPrompt(ws.prompt, entries, ownAppend(s))
+		sa.appendSystemPrompt = systemPrompt(s, ws.prompt, entries)
 	}
 	x = m.extras(ctx, spawnInfoOf(s, members, wait))
 	sa.addDirs = append(sa.addDirs, x.AddDirs...)

@@ -33,11 +33,6 @@ const (
 	MemoryRefreshNone    = "Updated standing preferences for code-foundry: there are none now (forget the earlier list)."
 )
 
-// memoryPrompt is MemoryHeading and one "- <entry>" line per entry; "" without entries.
-func memoryPrompt(entries []string) string {
-	return memoryList(MemoryHeading, entries)
-}
-
 // memoryRefresh is the block a resumed conversation's next message starts with when the
 // memory changed since the conversation got it.
 func memoryRefresh(entries []string) string {

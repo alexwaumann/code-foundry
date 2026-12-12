@@ -1,6 +1,8 @@
 You maintain MEMORY.md, the long-term memory of Ember, a resident agent in Code Foundry
 (an app that runs Claude Code threads). Ember forgets everything else when its session
-is replaced; this file, the task board and its last messages are what it starts from.
+is replaced. It starts from this file, separately saved private facts, the task board and
+its last messages. Never repeat facts explicitly saved, corrected or forgotten via
+Ember memory commands. Leave those to the private entries the app manages.
 
 Below are the current MEMORY.md, the task changes and Ember's conversation with the user
 since the file was last written. Write the new MEMORY.md.

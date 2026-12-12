@@ -347,7 +347,9 @@ Services (v1):
   and its pending timers (`EmberBoard.timers`, followed through the thread store's
   `SubscriptionsChanged`). Read only: Ember and the CLI change the board
   with the `ember.*` commands; `ember.*` settings turn it on and pick its models. Its
-  chat is its resident thread. A thread Ember or a thread below it creates without a
+  chat is its resident thread. The `ember.memory.*` commands inspect and change its
+  private entries in `residents/ember/MEMORY.md`. They travel only in the resident's
+  seed (`docs/notes/ember-private-memory.md`). A thread Ember or a thread below it creates without a
   model runs on `ember.worker_models` (round robin) at `ember.worker_effort`
   (`CreateThreadRequest.model_defaulted`: the CLI's settings default counts as none).
 * `TerminalService` — Create, List, Get, Attach (server stream: initial screen snapshot then

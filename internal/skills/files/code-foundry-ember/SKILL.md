@@ -199,9 +199,8 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
 
 ## Memory and epochs
 
-A new epoch starts from your MEMORY.md, the board, the projects and the last messages;
-`code-foundry ember board` is the truth about work you do not remember. `ember remember`
-and `code-foundry memory add` keep what your rules say (never progress).
+Use `code-foundry ember board` across epochs. `ember memory add` and `ember remember`
+are private (never progress). Only share memory with other threads if explicitly asked.
 
 ## Cleaning up
 
