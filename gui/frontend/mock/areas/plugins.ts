@@ -509,10 +509,12 @@ export const commands: AreaCommands = (world) => {
         return out(formatPluginTerminals(name, terminals), ListTerminalsResponseSchema, { terminals });
       },
     }),
+    verb("plugin.open", { run: (ctx, a) => Promise.resolve(plugins.openPluginTab(ctx, a)) }),
     verb("plugin.surface", {
       run: async (ctx, a) => {
         const settle = settleOf(a);
         shotSizeOK(a);
+        if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw new CommandError("unavailable", "parameterized tabs require UI 2", true);
         if (yes(a, "model") || a.read !== undefined || a.snapshot !== undefined || a.args !== undefined || a.version !== undefined) {
           // The mock's fixtures have native views only.
           if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
@@ -527,7 +529,8 @@ export const commands: AreaCommands = (world) => {
     verb("plugin.act", {
       confirmIf: () => false,
       run: (ctx, a) => {
-        if (a.invoke !== undefined || a.args !== undefined) {
+        if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw new CommandError("unavailable", "parameterized tabs require UI 2", true);
+        if (a.request !== undefined || a.invoke !== undefined || a.args !== undefined) {
           if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
           throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act --key for an executable plugin", true);
         }

@@ -8,6 +8,7 @@
  */
 import { notify } from "@/lib/notify";
 import { getUiContext } from "./context";
+import { runCommand } from "./commands";
 import { openTab } from "@/shell/host";
 import { surfaceManifestOf } from "./plugins";
 import { useThreadsStore } from "./threads";
@@ -32,6 +33,15 @@ export function showPluginView(name: string): boolean {
   const m = surfaceManifestOf(parsed.kind);
   if (!m) {
     notify({ level: "error", title: "That plugin surface is not available", description: parsed.kind });
+    return true;
+  }
+  if (["repo", "number", "item"].some((key) => parsed.params.has(key))) {
+    const args: Record<string, string> = { name: m.plugin, surface: m.id };
+    for (const key of ["repo", "number", "item", "thread", "project"]) {
+      const value = parsed.params.get(key);
+      if (value !== null) args[key] = value;
+    }
+    void runCommand("plugin.open", args);
     return true;
   }
   const ui = useUiStore.getState();

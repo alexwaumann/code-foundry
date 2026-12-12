@@ -2165,6 +2165,29 @@ export class MockPlugins {
     }
   }
 
+  // The mock's sample plugins all use the legacy surface contract.
+  openPluginTab(ctx: UiContext | undefined, a: Record<string, string>): InvokeOut {
+    const p = this.plugins.get(a.name ?? "");
+    if (!p) throw notFound("no such plugin");
+    const s = p.manifest.surfaces.find((view) => view.id === a.surface);
+    if (!s) throw notFound("no such surface");
+    if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw precondition("parameterized tabs require UI 2");
+    const available = this.surfaceAvailable(p, s, ctx);
+    if (!available.ok) throw precondition(available.reason);
+    if (s.scope === "project" || s.scope === "worktree") throw precondition("use the surface's show command for this scope");
+    return this.placeTab(p, s, this.scopeOf(s, ctx).threadId, ctx, a);
+  }
+
+  private placeTab(p: MockPlugin, s: ManifestSurface, thread: string, ctx: UiContext | undefined, a: Record<string, string>): InvokeOut {
+    const focus = a.focus !== undefined && a.focus !== "" ? a.focus === "true" : fromUser(ctx);
+    const r = this.deps.openTab({ kind: `plugin.${p.name}.${s.id}`, thread, title: s.title }, focus, a.pane || undefined);
+    const verb = r.existing ? "found" : "opened";
+    let msg = thread ? `${verb} ${s.title} for thread ${thread} as tab ${r.tab ?? ""} in pane ${r.pane ?? ""}` : `${verb} ${s.title} as tab ${r.tab ?? ""} in pane ${r.pane ?? ""}`;
+    if (!focus) msg += " (the user's focus did not move)";
+    const json = { thread_id: thread, space_id: r.space ?? "", pane_id: r.pane ?? "", tab_id: r.tab ?? "", ...(r.existing ? { existing: true } : {}), ...(focus ? { focused: true } : {}) };
+    return { message: msg, resultJson: JSON.stringify(json) };
+  }
+
   /** showCommands: Show <Title>, available where the surface is. */
   private showCommand(p: MockPlugin, s: ManifestSurface): CommandEntry {
     const scope = s.scope || "thread";
@@ -2202,13 +2225,7 @@ export class MockPlugins {
       run: (ctx, a) => {
         if (threadScoped || a.pane) {
           const thread = threadScoped ? (ctx?.activeThreadId ?? "") : "";
-          const focus = a.focus !== undefined && a.focus !== "" ? a.focus === "true" : fromUser(ctx);
-          const r = this.deps.openTab({ kind: `plugin.${p.name}.${s.id}`, thread, title: s.title }, focus, a.pane || undefined);
-          const verb = r.existing ? "found" : "opened";
-          let msg = thread ? `${verb} ${s.title} for thread ${thread} as tab ${r.tab ?? ""} in pane ${r.pane ?? ""}` : `${verb} ${s.title} as tab ${r.tab ?? ""} in pane ${r.pane ?? ""}`;
-          if (!focus) msg += " (the user's focus did not move)";
-          const json = { thread_id: thread, space_id: r.space ?? "", pane_id: r.pane ?? "", tab_id: r.tab ?? "", ...(r.existing ? { existing: true } : {}), ...(focus ? { focused: true } : {}) };
-          return Promise.resolve({ message: msg, resultJson: JSON.stringify(json) } satisfies InvokeOut);
+          return Promise.resolve(this.placeTab(p, s, thread, ctx, a));
         }
         let name = `panel.plugin.${p.name}.${s.id}`;
         const qs = new URLSearchParams();

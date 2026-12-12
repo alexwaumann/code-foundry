@@ -150,6 +150,7 @@ const (
 	ScopeProject  = "project"
 	ScopeWorktree = "worktree"
 	ScopePR       = "pr"
+	ScopeItem     = "item"
 )
 
 // Surface placements.
@@ -427,7 +428,10 @@ func (m Manifest) Validate() error {
 		if s.Icon != "" && !iconPattern.MatchString(s.Icon) {
 			bad(f+".icon", "%q is not a lucide icon name", s.Icon)
 		}
-		if s.Scope != "" && !slices.Contains([]string{ScopeGlobal, ScopeThread, ScopeProject, ScopeWorktree, ScopePR}, s.Scope) {
+		if s.Scope == ScopeItem && m.UIVersion != UIVersion {
+			bad(f+".scope", "item requires UI 2")
+		}
+		if s.Scope != "" && !slices.Contains([]string{ScopeGlobal, ScopeThread, ScopeProject, ScopeWorktree, ScopePR, ScopeItem}, s.Scope) {
 			bad(f+".scope", "unknown scope %q", s.Scope)
 		}
 		for _, p := range s.Placement {

@@ -287,6 +287,24 @@ describe("PluginSurface", () => {
 
 // The tab is a thin caller of PluginSurfaceBody (the shot page's too): what it decides itself.
 describe("PluginSurface's own states", () => {
+  it("restores the pinned scope when there is no shortcut and keeps its stream across selection changes", async () => {
+    useCommandsStore.setState({ commands: daemon.commands.map((c) => ({ ...c, available: false })) });
+    const tab = makeTab("plugin.hello.demo", "PR #42", { scope: "pr:owner/repo#42" });
+    const mounted = render(<PluginSurface tab={tab} />);
+    await tick();
+    const stream = surfaces.streams[0];
+    expect(stream?.ref).toMatchObject({ plugin: "hello", surface: "demo", target: tab.params.scope, context: { activeThreadId: "", activeProjectId: "" } });
+    await act(async () => {
+      useUiStore.getState().select({ kind: "thread", id: "s-4" });
+      await layoutSettled();
+    });
+    expect(surfaces.streams).toHaveLength(1);
+    expect(surfaces.streams[0]).toBe(stream);
+    mounted.unmount();
+    await tick();
+    expect(surfaces.streams).toHaveLength(0);
+  });
+
   it("a surface its show command makes unavailable here: the body's notice, its kind on the root, and no stream", async () => {
     useCommandsStore.setState({ commands: daemon.commands.map((c) => (c.name === "plugin.hello.show.demo" ? { ...c, available: false } : c)) });
     render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
@@ -355,6 +373,16 @@ describe("PluginSurface's own states", () => {
 });
 
 describe("a plugin's intents", () => {
+  it("sends a direct PR link through the daemon without changing the selected thread", async () => {
+    act(() => {
+      applyIntent({ kind: "showView", name: "panel.plugin.hello.demo?repo=Owner%2FRepo&number=42" });
+    });
+    await waitFor(() => {
+      expect(invocationsOf("plugin.open")[0]?.args).toEqual({ name: "hello", surface: "demo", repo: "Owner/Repo", number: "42" });
+    });
+    expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-3" });
+  });
+
   it("ShowView with a thread opens the surface as a tab linked to that thread", async () => {
     await act(async () => {
       applyIntent({ kind: "showView", name: "panel.plugin.hello.demo?thread=s-4" });

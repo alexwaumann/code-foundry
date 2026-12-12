@@ -1405,6 +1405,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   publish named requests alongside its UI 2 actions. The host routes JSON
   input to the current surface and returns the result to the caller.
   The backend publishes shared changes through the usual model updates.
+* **[Navigation](notes/plugin-navigation.md).** UI 2 item and pull request
+  tabs store a validated target in the existing per-space scope key. The
+  same target works from another surface, an app intent or the CLI.
+  A thread link is optional. The host handles focus and tab reuse.
 * **Package.** A folder `$CONFIG/plugins/<name>` with a `plugin.json` (name, version,
   protocol, permissions, surfaces) and either web assets or an executable. `plugin dev`
   links a folder there (`--watch` reloads pages or rebuilds the executable).
@@ -1447,7 +1451,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   (thread, project, workspace, the thread's pull request and its checks, fetched
   lazily) and the plugins' own `context/set` facts.
 * **Surfaces.** An instance per scope value (`<plugin>/<surface>/<global | thread:id |
-  project:id | worktree:path | pr:owner/repo#n>`), opened on the first watcher, closed
+  project:id | worktree:path | item:id | pr:owner/repo#n>`), opened on the first watcher, closed
   10 minutes after the last (`idle`), or at once when its thread or project goes
   (`context_gone`, on the daemon's thread and project events) or its `when` stops
   holding (`unavailable`). Views are the `pluginsdk/ui` JSON, validated by the daemon

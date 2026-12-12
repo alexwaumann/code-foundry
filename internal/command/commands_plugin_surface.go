@@ -51,12 +51,74 @@ func surfaceArgs() []ArgSpec {
 		{Name: "name", Type: String, Required: true, Positional: true, Description: "Plugin name (code-foundry plugin list)"},
 		{Name: "surface", Type: String, Required: true, Positional: true, Description: "Surface id (code-foundry plugin list shows them)"},
 		{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "Thread a thread or pr scoped surface is for" + IDHelp},
+		{Name: "repo", Type: String, Description: "Repository owner/name for a pr surface (with --number)"},
+		{Name: "number", Type: Int, Description: "Pull request number for --repo"},
+		{Name: "item", Type: String, Description: "Stable id for an item surface"},
 		{Name: "project", Type: String, Context: ContextProject, Description: "Project a project scoped surface is for"},
 	}
 }
 
-func surfaceRef(uctx Context, a Args) *v1.SurfaceRef {
-	return &v1.SurfaceRef{Plugin: a.String("name"), Surface: a.String("surface"), Context: UiContextToProto(uctx)}
+// Explicit targets are independent of the caller's current selection.
+// Only a deliberate --thread can link the tab to a thread.
+func surfaceRef(uctx Context, a Args) (*v1.SurfaceRef, error) {
+	ref := &v1.SurfaceRef{Plugin: a.String("name"), Surface: a.String("surface"), Context: UiContextToProto(uctx)}
+	for _, name := range []string{"item", "repo", "number"} {
+		if a.Blank(name) {
+			return nil, InvalidArg(name, "expected a non-empty target")
+		}
+	}
+	if !a.Has("item") && !a.Has("repo") && !a.Has("number") {
+		return ref, nil
+	}
+	if a.Given("project") {
+		return nil, InvalidArg("project", "cannot combine a project with an item or pull request")
+	}
+	ref.Context = &v1.UiContext{Origin: uctx.Origin}
+	if a.Given("thread") {
+		ref.Context.ActiveThreadId = uctx.ActiveThreadID
+	}
+	if a.Has("item") {
+		if a.Has("repo") || a.Has("number") {
+			return nil, InvalidArg("item", "choose either --item or --repo and --number")
+		}
+		ref.Target = "item:" + a.String("item")
+	} else {
+		if a.String("repo") == "" || a.Int("number") < 1 || a.Int("number") > 1<<31-1 {
+			return nil, InvalidArg("number", "supply --repo owner/name and a positive --number")
+		}
+		ref.Target = fmt.Sprintf("pr:%s#%d", a.String("repo"), a.Int("number"))
+	}
+	return ref, nil
+}
+
+// PluginTabBackend opens a validated plugin target in the daemon layout.
+type PluginTabBackend interface {
+	OpenPluginTab(context.Context, *v1.SurfaceRef, string, bool) (Result, error)
+}
+
+func pluginOpen(b PluginSurfaceBackend) Command {
+	return Command{
+		Name: "plugin.open", Page: PageRuns, Title: "Open Plugin Tab", Category: "Plugin", NoPalette: true, NoKeybinding: true,
+		Description: "Open or find a plugin tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
+		Args: append(slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return a.Name == "project" }),
+			ArgSpec{Name: "pane", Type: String, ID: PaneID, Description: "Place a new tab in this pane" + IDHelp},
+			ArgSpec{Name: "focus", Type: Bool, Description: "Take focus when the user asks to see the tab"}),
+		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+			backend, ok := b.(PluginTabBackend)
+			if !ok {
+				return Result{}, Failed(errors.New("plugin navigation is unavailable"))
+			}
+			ref, err := surfaceRef(c, a)
+			if err != nil {
+				return Result{}, err
+			}
+			focus := c.FromUser()
+			if a.Given("focus") {
+				focus = a.Bool("focus")
+			}
+			return backend.OpenPluginTab(ctx, ref, a.String("pane"), focus)
+		},
+	}
 }
 
 // settleArg is plugin.surface's and plugin.act's --settle.
@@ -86,6 +148,7 @@ func settleOf(a Args) (time.Duration, error) {
 // through r, as the GUI does.
 func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 	return r.RegisterAll(
+		pluginOpen(b),
 		Command{
 			Name:      "plugin.surface",
 			Page:      PageState,
@@ -123,7 +186,11 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				if a.Bool("model") || a.Has("read") || a.Has("snapshot") || a.Has("args") || a.Has("version") {
 					return pluginPage(ctx, b, uctx, a, settle)
 				}
-				res, err := b.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: surfaceRef(uctx, a), SettleMs: int32(settle.Milliseconds())}))
+				ref, err := surfaceRef(uctx, a)
+				if err != nil {
+					return Result{}, err
+				}
+				res, err := b.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: ref, SettleMs: int32(settle.Milliseconds())}))
 				if err != nil {
 					return Result{}, err
 				}
@@ -243,8 +310,12 @@ func pluginAct(ctx context.Context, r *Registry, b PluginSurfaceBackend, uctx Co
 	if err != nil {
 		return Result{}, err
 	}
-	req := &v1.SurfaceActRequest{Ref: surfaceRef(uctx, a), Version: uint64(max(a.Int("version"), 0)),
-		Key: a.String("key"), Action: a.String("action"), Context: UiContextToProto(uctx)}
+	ref, err := surfaceRef(uctx, a)
+	if err != nil {
+		return Result{}, err
+	}
+	req := &v1.SurfaceActRequest{Ref: ref, Version: uint64(max(a.Int("version"), 0)),
+		Key: a.String("key"), Action: a.String("action"), Context: ref.Context}
 	if a.Has("value") {
 		v := a.String("value")
 		req.Value = &v

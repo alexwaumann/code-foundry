@@ -292,7 +292,7 @@ func (t *tx) placeExisting(sp *Space, chosen *Node, same, req *Tab, focus bool) 
 		sp2 = chosen
 	}
 	t.show(ssp, sp2, same.ID, focus)
-	return Result{Space: ssp.ID, Pane: sp2.ID, Tab: same.ID, Existing: true, Rule: "1"}
+	return Result{Space: ssp.ID, Pane: sp2.ID, Tab: same.ID, Existing: true, ExistingThread: same.Thread, Rule: "1"}
 }
 
 // kindHost is where smart placement puts tb by its kind (docs/notes/placement-by-kind.md), and

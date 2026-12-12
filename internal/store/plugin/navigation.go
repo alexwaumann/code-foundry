@@ -1,0 +1,222 @@
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
+)
+
+// location is resolved before placing a tab and again when its watch
+// starts. Restoring a saved layout never bypasses the current manifest.
+type location struct {
+	spec  pluginsdk.SurfaceSpec
+	scope string
+	model pluginsdk.UiContext
+	facts map[string]json.RawMessage
+}
+
+var itemID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+func parseTarget(scope, target string) (pluginsdk.UiContext, error) {
+	var model pluginsdk.UiContext
+	kind, value, ok := strings.Cut(target, ":")
+	if !ok || scope != kind {
+		return model, fmt.Errorf("%w: target does not match %s surface", ErrInvalidArgument, scope)
+	}
+	switch kind {
+	case pluginsdk.ScopeItem:
+		if !itemID.MatchString(value) {
+			return model, fmt.Errorf("%w: expected an item id of 1 to 128 letters, digits, dots, underscores or hyphens starting with a letter or digit", ErrInvalidArgument)
+		}
+		model.Item = value
+	case pluginsdk.ScopePR:
+		slug, raw, found := strings.Cut(value, "#")
+		repo, err := gh.NormalizeSlug(slug)
+		n, parseErr := strconv.ParseInt(raw, 10, 32)
+		if !found || err != nil || parseErr != nil || n < 1 || strconv.FormatInt(n, 10) != raw {
+			return model, fmt.Errorf("%w: expected owner/name and a positive pull request number", ErrInvalidArgument)
+		}
+		model.Repo, model.Number = repo, int32(n)
+	default:
+		return model, fmt.Errorf("%w: a %s surface takes no target", ErrInvalidArgument, scope)
+	}
+	return model, nil
+}
+
+func (m *Manager) locate(ref SurfaceRef) (location, error) {
+	var l location
+	p, ok := m.Snapshot().Plugin(ref.Plugin)
+	if !ok {
+		return l, fmt.Errorf("%w: no plugin %q", ErrNotFound, ref.Plugin)
+	}
+	spec, ok := surfaceSpec(p, ref.Surface)
+	if !ok {
+		return l, fmt.Errorf("%w: plugin %s has no surface %q", ErrNotFound, ref.Plugin, ref.Surface)
+	}
+	if !p.Enabled {
+		return l, fmt.Errorf("%w: plugin %s is disabled", ErrFailedPrecondition, ref.Plugin)
+	}
+	l.spec = spec
+	target := ref.Target
+	if target != "" && p.Manifest.UIVersion != pluginsdk.UIVersion {
+		return l, fmt.Errorf("%w: parameterized tabs require UI 2", ErrFailedPrecondition)
+	}
+	if target == "" {
+		scope, model, why := m.scopeOf(spec, ref.Context)
+		if why != "" {
+			return l, fmt.Errorf("%w: %s %s is not available here: %s", ErrFailedPrecondition, ref.Plugin, ref.Surface, why)
+		}
+		l.scope, l.model = scope, model
+		// Freeze a linked PR shortcut at open time, even if the thread's
+		// first PR later changes. Older surfaces keep their original contract.
+		if spec.Scope == pluginsdk.ScopePR && p.Manifest.UIVersion == pluginsdk.UIVersion {
+			target = scope
+		}
+	}
+	if target != "" {
+		model, err := parseTarget(spec.Scope, target)
+		if err != nil {
+			return l, err
+		}
+		l.model, l.scope = model, target
+		if model.Repo != "" {
+			l.scope = fmt.Sprintf("pr:%s#%d", model.Repo, model.Number)
+		}
+	}
+	pred, err := m.predicate(spec.When)
+	if err != nil {
+		return l, fmt.Errorf("%w: %s %s: its when clause does not compile: %v", ErrFailedPrecondition, ref.Plugin, ref.Surface, err)
+	}
+	if a := m.evalPredicate(pred, ref.Context); !a.ok {
+		return l, fmt.Errorf("%w: %s %s is not available here: %s", ErrFailedPrecondition, ref.Plugin, ref.Surface, a.reason)
+	}
+	l.facts = m.factsJSON(pred, ref.Context)
+	if spec.Scope == pluginsdk.ScopePR {
+		var pr PullRequestRef
+		if l.model.Repo != "" {
+			pr = PullRequestRef{Slug: l.model.Repo, Number: int(l.model.Number), URL: fmt.Sprintf("https://github.com/%s/pull/%d", l.model.Repo, l.model.Number)}
+		} else {
+			pr, _ = m.factEnv(ref.Context).pullRequest()
+		}
+		if l.facts == nil {
+			l.facts = map[string]json.RawMessage{}
+		}
+		l.facts["pr"], _ = json.Marshal(map[string]any{"repo": pr.Slug, "number": pr.Number, "url": pr.URL})
+	}
+	return l, nil
+}
+
+// OpenPluginTab is shared by direct deep links, linked PR shortcuts and
+// a page opening another surface of its own plugin.
+func (m *Manager) OpenPluginTab(ctx context.Context, ref SurfaceRef, pane string, focus bool) (ShowResult, error) {
+	l, err := m.locate(ref)
+	if err != nil {
+		return ShowResult{}, err
+	}
+	tb := &layout.Tab{Kind: SurfaceKind(ref.Plugin, ref.Surface), Title: l.spec.Title}
+	if l.model.Repo != "" || l.model.Item != "" {
+		tb.Params = map[string]string{"scope": l.scope}
+		tb.Thread = ref.Context.ActiveThreadID
+		if tb.Thread != "" {
+			if th, ok := m.factEnv(ref.Context).thread(); !ok || th.Archived {
+				return ShowResult{}, fmt.Errorf("%w: the linked thread is unavailable", ErrFailedPrecondition)
+			}
+		}
+		if l.model.Repo != "" {
+			tb.Title = fmt.Sprintf("%s #%d", tb.Title, l.model.Number)
+		} else {
+			tb.Title += " · " + l.model.Item
+		}
+	} else if threadScoped(l.spec.Scope) {
+		tb.Thread = ref.Context.ActiveThreadID
+	} else if l.spec.Scope != pluginsdk.ScopeGlobal {
+		return ShowResult{}, fmt.Errorf("%w: use the surface's show command for %s tabs", ErrFailedPrecondition, l.spec.Scope)
+	}
+	return m.placeTab(ctx, tb, pane, focus)
+}
+
+func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, pane string, focus bool) (ShowResult, error) {
+	if m.opts.Tabs == nil {
+		return ShowResult{}, fmt.Errorf("%w: no layout available", ErrFailedPrecondition)
+	}
+	r, err := m.opts.Tabs.OpenTab(ctx, tb, pane, focus)
+	if err != nil {
+		return ShowResult{}, fmt.Errorf("%w: could not open tab: %w", ErrFailedPrecondition, err)
+	}
+	thread := tb.Thread
+	if r.Existing {
+		thread = r.ExistingThread
+	}
+	return ShowResult{Thread: thread, Space: r.Space, Pane: r.Pane, Tab: r.Tab, Existing: r.Existing, Focused: focus}, nil
+}
+
+// The caller can neither choose another installation nor supply an
+// arbitrary tab, thread, pane, or layout operation.
+func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (FrontendResult, error) {
+	failed := func(why string) (FrontendResult, error) {
+		return FrontendResult{}, fmt.Errorf("%w: %s", ErrInvalidArgument, why)
+	}
+	if req.ConfirmationID != "" {
+		return failed("navigation has no confirmation")
+	}
+	var surface, repo, item, path string
+	var number int32
+	fields, err := pageFields(req, g.spec, map[string]any{
+		"surface": &surface, "repo": &repo, "number": &number, "item": &item, "path": &path,
+	})
+	if err != nil {
+		return FrontendResult{}, err
+	}
+	hasPR := fields["repo"] != nil || fields["number"] != nil
+	var target string
+	if hasPR {
+		repo, err = gh.NormalizeSlug(repo)
+		if err != nil || number <= 0 || fields["item"] != nil {
+			return failed("expected a repository and positive number without an item")
+		}
+		target = fmt.Sprintf("pr:%s#%d", repo, number)
+	} else if fields["item"] != nil {
+		target = "item:" + item
+	}
+	var out ShowResult
+	switch req.Command {
+	case "surface.open":
+		if surface == "" {
+			return failed("a surface id is required")
+		}
+		ref := SurfaceRef{Plugin: g.in.plugin, Surface: surface, Target: target, Context: command.Context{ActiveThreadID: g.uctx.ThreadID, Origin: command.OriginPlugin}}
+		out, err = m.OpenPluginTab(ctx, ref, "", req.Interactive)
+	case "pr.show", "pr.diff.show":
+		if !hasPR {
+			return failed("expected a repository and number")
+		}
+		n := strconv.Itoa(int(number))
+		tb := &layout.Tab{Kind: "pullrequest", Title: "#" + n, Thread: g.uctx.ThreadID, Params: map[string]string{"slug": repo, "number": n}}
+		if req.Command == "pr.diff.show" {
+			tb.Kind, tb.Title = "prdiff", "Diff #"+n
+			if path != "" {
+				if len(path) > 4096 || !fs.ValidPath(path) || path == "." || strings.ContainsAny(path, "\x00\r\n") {
+					return failed("expected a repository-relative file path")
+				}
+				tb.Params["path"] = path
+			}
+		}
+		out, err = m.placeTab(ctx, tb, "", req.Interactive)
+	default:
+		return failed("unknown navigation command")
+	}
+	if err != nil {
+		return FrontendResult{}, err
+	}
+	raw, err := json.Marshal(map[string]bool{"existing": out.Existing, "focused": out.Focused})
+	return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
+}

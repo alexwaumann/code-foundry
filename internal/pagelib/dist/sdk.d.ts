@@ -783,6 +783,10 @@ declare module "@cf/view" {
   import type { GetViewerResponse, GetDashboardResponse, GetBranchPullRequestsResponse, GetPullRequestDetailResponse, ListReviewerCandidatesResponse } from "@cf/internal/pagelib/resourceTypes";
   export type * from "@cf/internal/pagelib/resourceTypes";
   export interface ViewContext {
+      /** Stable item scope, or the pair repo/number on a PR scope. */
+      item?: string;
+      repo?: string;
+      number?: number;
       threadId?: string;
       projectId?: string;
       worktreePath?: string;
@@ -910,7 +914,30 @@ declare module "@cf/view" {
       method: MergeMethod;
       headSha: string;
   };
+  export type SurfaceTarget = {
+      surface: string;
+      item?: never;
+      repo?: never;
+      number?: never;
+  } | {
+      surface: string;
+      item: string;
+      repo?: never;
+      number?: never;
+  } | ({
+      surface: string;
+      item?: never;
+  } & PullRequestTarget);
+  export interface NavigationResult {
+      existing: boolean;
+      focused: boolean;
+  }
   export interface PageCommands {
+      "surface.open": [[target: SurfaceTarget], NavigationResult];
+      "pr.show": [[target: PullRequestTarget], NavigationResult];
+      "pr.diff.show": [[target: PullRequestTarget & {
+          path?: string;
+      }], NavigationResult];
       "pr.refresh": [[target: PullRequestTarget], null];
       "pr.ready": [[target: PullRequestTarget], null];
       "pr.draft": [[target: PullRequestTarget], null];

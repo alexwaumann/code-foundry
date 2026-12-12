@@ -190,7 +190,7 @@ func (m *Manager) showCommands(name string, mf pluginsdk.Manifest) []command.Com
 // any surface given --pane: a tab of the surface, linked to the thread when the surface is a
 // thread's, placed by the rules beside it like the view.open verbs'
 // (docs/notes/shell-24a-import-moves.md, item 5), or in the pane given (a pane's "+" menu). Its
-// identity is one per surface and thread (internal/layout identity.go); a surface of another
+// identity is per surface and thread, or per target for UI 2 PRs. A surface of another
 // scope opened in a pane is the space's one unlinked tab of it, as the window opens it. The
 // user's own call focuses it; a thread's, a page's or a plugin's never does without --focus.
 func (m *Manager) openSurfaceTab(ctx context.Context, uctx command.Context, a command.Args, name string, spec pluginsdk.SurfaceSpec) (command.Result, error) {
@@ -203,21 +203,30 @@ func (m *Manager) openSurfaceTab(ctx context.Context, uctx command.Context, a co
 		focus = a.Bool("focus")
 	}
 	tb := &layout.Tab{Kind: SurfaceKind(name, spec.ID), Thread: thread, Title: spec.Title}
-	r, err := m.opts.Tabs.OpenTab(ctx, tb, a.String("pane"), focus)
-	if err != nil {
-		return command.Result{}, fmt.Errorf("could not open its tab: %w", err)
+	var out ShowResult
+	var err error
+	if spec.Scope == pluginsdk.ScopePR {
+		out, err = m.OpenPluginTab(ctx, SurfaceRef{Plugin: name, Surface: spec.ID, Context: uctx}, a.String("pane"), focus)
+	} else {
+		out, err = m.placeTab(ctx, tb, a.String("pane"), focus)
 	}
-	out := ShowResult{Thread: thread, Space: r.Space, Pane: r.Pane, Tab: r.Tab, Existing: r.Existing, Focused: focus}
+	if err != nil {
+		return command.Result{}, err
+	}
+	return out.CommandResult(spec.Title), nil
+}
+
+func (r ShowResult) CommandResult(title string) command.Result {
 	verb := "opened"
 	if r.Existing {
 		verb = "found"
 	}
-	msg := fmt.Sprintf("%s %s as tab %s in pane %s", verb, spec.Title, r.Tab, r.Pane)
-	if thread != "" {
-		msg = fmt.Sprintf("%s %s for thread %s as tab %s in pane %s", verb, spec.Title, thread, r.Tab, r.Pane)
+	msg := fmt.Sprintf("%s %s as tab %s in pane %s", verb, title, r.Tab, r.Pane)
+	if r.Thread != "" {
+		msg = fmt.Sprintf("%s %s for thread %s as tab %s in pane %s", verb, title, r.Thread, r.Tab, r.Pane)
 	}
-	if !focus {
+	if !r.Focused {
 		msg += " (the user's focus did not move)"
 	}
-	return command.Result{Message: msg, JSON: out}, nil
+	return command.Result{Message: msg, JSON: r}
 }

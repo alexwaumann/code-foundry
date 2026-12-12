@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { runCommand, useCommandsStore } from "@/stores/commands";
 import { runPluginAction, usePluginRegistryStore } from "@/stores/pluginRegistry";
-import { contextKey, getUiContext } from "@/stores/context";
+import { contextKey, emptyContext, getUiContext } from "@/stores/context";
 import { retitleTab, useCurrentTarget, type Tab } from "@/shell/host";
 import { surfaceManifestOf, usePluginsStore } from "@/stores/plugins";
 import { chooserKeyOf, startSurfaceWatch, useChoice, useSurfaceEntry, watchKeyOf } from "@/stores/pluginSurfaces";
@@ -107,8 +107,11 @@ export function PluginSurface({ tab }: { tab: Tab }) {
   // one for the window's selection.
   const linked = usePanelKey();
   const current = useCurrentTarget();
+  const scope = tab.params.scope ?? "";
+  const target = scope.startsWith("pr:") || scope.startsWith("item:") ? scope : "";
   const panelKey = linked || (current ?? "");
-  const watchKey = watchKeyOf(panelKey, tab.id);
+  // A pinned tab stays mounted when selection moves in another pane.
+  const watchKey = watchKeyOf(target ? linked : panelKey, tab.id);
   const { plugin, surface } = parseKind(tab.kind);
   const loaded = usePluginsStore((s) => s.loaded);
   const known = usePluginsStore((s) => {
@@ -116,7 +119,7 @@ export function PluginSurface({ tab }: { tab: Tab }) {
     return Boolean(m?.title) || Boolean(m?.icon);
   });
   const selection = useTabSelection(linked);
-  const uiContext = useMemo(() => getUiContext(selection), [selection]);
+  const uiContext = useMemo(() => target && !linked ? emptyContext : getUiContext(selection), [target, linked, selection]);
   const ctxKey = contextKey(uiContext);
   const show = useShowState(tab.kind, selection);
   // Turned off: its commands, the show command among them, left with it.
@@ -133,13 +136,16 @@ export function PluginSurface({ tab }: { tab: Tab }) {
     }) && !listed;
 
   // One stream while the tab shows and the surface may show here.
-  const watching = known && show !== "unavailable";
+  // The show command answers whether this selection has a shortcut.
+  // A saved target can open directly. Its watch still checks availability.
+  const unavailable = !target && show === "unavailable";
+  const watching = known && !off && !unavailable;
   useEffect(() => {
     if (!watching) return;
-    return startSurfaceWatch(watchKey, { plugin, surface, context: uiContext });
+    return startSurfaceWatch(watchKey, { plugin, surface, context: uiContext, ...(target ? { target } : {}) });
     // uiContext follows ctxKey.
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [watching, watchKey, plugin, surface, ctxKey]);
+  }, [watching, watchKey, plugin, surface, ctxKey, target]);
 
   // The view's tab title names the tab in the strip.
   const tabTitle = useSurfaceEntry(watchKey, (e) => e?.view?.header?.tabTitle ?? "");
@@ -157,7 +163,7 @@ export function PluginSurface({ tab }: { tab: Tab }) {
       </div>
     );
   }
-  return <PluginSurfaceBody tabId={tab.id} watchKey={watchKey} plugin={plugin} surface={surface} context={uiContext} unavailable={show === "unavailable" && !coming} off={off} />;
+  return <PluginSurfaceBody tabId={tab.id} watchKey={watchKey} plugin={plugin} surface={surface} context={uiContext} unavailable={unavailable && !coming} off={off} />;
 }
 
 export interface PluginSurfaceBodyProps {

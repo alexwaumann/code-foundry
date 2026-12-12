@@ -170,28 +170,29 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | `thread` | thread | the thread, its project, worktree, workspace | `--thread <id>` (default: yours) |
 | `project` | project | the project | `--project <id>` |
 | `worktree` | worktree | the worktree | `--context-worktree <path>` |
-| `pr` | pull request (`owner/repo#n`) | the opening thread's context, and `Facts["pr"] = {"repo","number","url"}` | `--thread <id>` of a thread with a pull request |
+| `pr` | pull request | UI 2 supplies `repo` and `number` | `--repo owner/name --number 42` or a linked `--thread` |
+| `item` | plugin item (UI 2) | `item` | `--item build-7` |
 
-`plugin surface` and `plugin act` take `--thread <id>` (a unique suffix works) or
-`--project <id>`; the global `--context-thread` works too.
+Use the same flags with `plugin surface` and `plugin act`. The global
+`--context-thread` also works for a thread. For a UI 2 target, use
+`plugin open` to address the tab directly. See `navigation.md` for
+examples and the separate grants for opening related tabs from a page.
 
-**One instance, many viewers.** A `pr` instance serves every thread on that pull request,
-but its `SurfaceOpen.Context` is the first opener's thread (the same holds for a `project`
-or `global` surface shown beside different threads). So an event that acts on "this
-thread" (send a failure to Claude) must read the thread from `act.Context`, the acting
-tab's, never from the open. A **command button** works too: the host runs it with the
-viewing tab's context, so the command's `context: thread` arg is the thread the user is
-looking at.
-Command args travel inside the view (its 256 KB budget; an event's `data` is capped at
-1 KB): pass an id the command can look up (a run id, a job id), not the text itself.
+**One instance, many viewers.** A `pr` instance serves every viewer of
+that pull request. The instance ID is `<plugin>/<surface>/<scope id>`
+(for example `reviews/detail/pr:octo/app#12` or `minimal/status/thread:s-1f2e3d4c5b6a`).
+`SurfaceOpen.Facts` carries the facts the surface's `when` clause reads.
+For PRs it also includes the repo, number and URL in `Facts["pr"]`.
+A thread link can place a PR or item beside a conversation. Use a thread
+surface for data or actions that need a specific thread. For an executable
+event, get the acting tab's context from `act.Context`.
 
-The instance id is `<plugin>/<surface>/<scope id>` (`gh-actions/runs/pr:octo/app#12`,
-`minimal/status/thread:s-1f2e3d4c5b6a`). `SurfaceOpen.Facts` also carries the value of
-every fact the surface's `when` clause reads. Each surface gets a command
-`plugin.<name>.show.<id>` (`code-foundry plugin <name> show <id>`), available exactly where
-the surface is. A thread or pr surface opens as a tab linked to the thread, placed beside it
-by the app's rules; a second call finds that tab. It leaves the user's focus where it is:
-pass `--focus` only when the user asked to be taken there. Other scopes go to the windows.
+Each surface gets a `plugin.<name>.show.<id>` shortcut wherever the
+selection supplies its scope and satisfies its `when` clause. The PR
+shortcut uses the first linked PR. In UI 2 that target stays fixed when
+the selection changes. Items need an explicit ID. A second call for the
+same target finds the existing tab within the space. Pass `--focus`
+only when the user asks to see it.
 
 ## Icons
 

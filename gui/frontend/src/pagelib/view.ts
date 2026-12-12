@@ -8,6 +8,10 @@ import type { GetViewerResponse, GetDashboardResponse, GetBranchPullRequestsResp
 export type * from "./resourceTypes";
 
 export interface ViewContext {
+  /** Stable item scope, or the pair repo/number on a PR scope. */
+  item?: string;
+  repo?: string;
+  number?: number;
   threadId?: string;
   projectId?: string;
   worktreePath?: string;
@@ -87,7 +91,16 @@ type MergeMethod = "merge" | "squash" | "rebase";
 type ReviewArgs = { verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string };
 type AutoMergeArgs = { off: true } | { off?: false; method: MergeMethod; headSha: string };
 
+export type SurfaceTarget =
+  | { surface: string; item?: never; repo?: never; number?: never }
+  | { surface: string; item: string; repo?: never; number?: never }
+  | ({ surface: string; item?: never } & PullRequestTarget);
+export interface NavigationResult { existing: boolean; focused: boolean }
+
 export interface PageCommands {
+  "surface.open": [[target: SurfaceTarget], NavigationResult];
+  "pr.show": [[target: PullRequestTarget], NavigationResult];
+  "pr.diff.show": [[target: PullRequestTarget & { path?: string }], NavigationResult];
   "pr.refresh": [[target: PullRequestTarget], null];
   "pr.ready": [[target: PullRequestTarget], null];
   "pr.draft": [[target: PullRequestTarget], null];

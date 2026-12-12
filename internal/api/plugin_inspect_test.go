@@ -33,6 +33,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 		{"read", map[string]string{"read": "thread.get", "version": "7"}, "", []string{`"data":{"name":"ready"}`}, false},
 		{"source", map[string]string{"snapshot": "threads"}, "", []string{`"data":[{"a":1},{"b":2}]`}, false},
 		{"invoke", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, "", []string{`"asked":true`, `"message":"approval pending"`}, false},
+		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
 		{"version changed", map[string]string{"invoke": "thread.pin", "version": "6"}, "", nil, true},
 		{"inline", map[string]string{"model": "true"}, `{"page":{"key":"report","html":"private-html","title":"Report","actions":["retry"],"model":9007199254740993}}`, []string{`"kind":"inline"`, `"model":9007199254740993`, `"actions":["retry"]`}, false},
 		{"packaged", map[string]string{"model": "true"}, `{"page":{"key":"compare","packaged":true,"model":[1,2]}}`, []string{`"kind":"packaged"`, `"model":[1,2]`, `"entry":"ui/compare.html"`}, false},
@@ -79,6 +80,11 @@ func TestHeadlessPluginPage(t *testing.T) {
 						t.Fatal(c)
 					}
 					out.JSON = json.RawMessage(`{"name":"ready"}`)
+				} else if c.Command == "surface.open" {
+					if c.Interactive || c.ArgsJSON != `{"surface":"queue"}` {
+						t.Fatal(c)
+					}
+					out.JSON = json.RawMessage(`{"existing":true,"focused":false}`)
 				} else {
 					if c.Command != "thread.pin" || c.ArgsJSON != `{"pinned":false}` {
 						t.Fatal(c)

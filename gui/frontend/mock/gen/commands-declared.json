@@ -1130,6 +1130,25 @@
         }
       }
     },
+    "plugin.open": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "name": {
+          "required": true
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "surface": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
     "plugin.reload": {
       "page": "state",
       "noKeybinding": true

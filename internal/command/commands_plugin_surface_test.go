@@ -399,3 +399,35 @@ func TestHeadlessPageFlags(t *testing.T) {
 		t.Fatal("opened a watch on an invalid request")
 	}
 }
+
+func TestSurfaceTarget(t *testing.T) {
+	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{State: &v1.SurfaceState{Instance: "demo/detail/pr:a/b#7", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE}}}
+	reg := command.NewRegistry()
+	if err := command.RegisterPluginSurface(reg, b); err != nil {
+		t.Fatal(err)
+	}
+	c := command.Context{ActiveThreadID: "s-1", ActiveProjectID: "p-1", Origin: command.OriginCLI}
+	args := map[string]string{"name": "demo", "surface": "detail", "repo": "A/b", "number": "7"}
+	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", args); err != nil {
+		t.Fatal(err)
+	}
+	ref := b.Requests()[0].(*v1.GetSurfaceRequest).Ref
+	if ref.Target != "pr:A/b#7" || ref.Context.ActiveThreadId != "" || ref.Context.ActiveProjectId != "" {
+		t.Fatal(ref)
+	}
+	args["thread"] = "s-2"
+	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", args); err != nil {
+		t.Fatal(err)
+	}
+	if ref := b.Requests()[1].(*v1.GetSurfaceRequest).Ref; ref.Context.ActiveThreadId != "s-2" {
+		t.Fatal(ref)
+	}
+	for _, bad := range []map[string]string{
+		{"repo": "A/b"}, {"number": "3"}, {"number": "0", "repo": "a/b"}, {"number": "4294967297", "repo": "a/b"}, {"repo": "a/b", "number": "3", "item": "4"}, {"item": "a", "project": "p-2"}, {"item": ""},
+	} {
+		bad["name"], bad["surface"] = "demo", "detail"
+		if _, err := reg.Invoke(t.Context(), c, "plugin.surface", bad); !errors.Is(err, command.ErrInvalidArgs) {
+			t.Errorf("accepted %v: %v", bad, err)
+		}
+	}
+}

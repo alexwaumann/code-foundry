@@ -17,6 +17,18 @@ import (
 )
 
 var _ command.PluginPageBackend = (*Plugin)(nil)
+var _ command.PluginTabBackend = (*Plugin)(nil)
+
+func (h *Plugin) OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, pane string, focus bool) (command.Result, error) {
+	if err := h.needSurfaces(); err != nil {
+		return command.Result{}, err
+	}
+	result, err := h.surfaces.OpenPluginTab(ctx, surfaceRefFromProto(ref), pane, focus)
+	if err != nil {
+		return command.Result{}, pluginError(err)
+	}
+	return result.CommandResult(ref.Surface), nil
+}
 
 // A safe projection of what the page can see. Keep the model as JSON, even
 // for scalar models and integers outside JavaScript's safe integer range.
@@ -139,7 +151,9 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 		}
 		out.Read, out.Invoke = q.Read, q.Invoke
 		out.Asked, out.Message, out.ExitCode = r.Asked, r.Message, r.ExitCode
-		if q.Read != "" {
+		// Navigation reports only existing and focused. Ordinary writes
+		// can contain records outside the page's read grants.
+		if spec, _ := pluginsdk.PageCommand(q.Invoke); q.Read != "" || spec.Navigation {
 			out.Data = r.JSON
 		}
 		return nil
