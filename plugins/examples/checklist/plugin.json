@@ -1,0 +1,10 @@
+{
+  "name": "checklist",
+  "displayName": "Checklist",
+  "version": "0.1.0",
+  "description": "A standalone review list that remembers completed steps.",
+  "protocol": 1,
+  "surfaces": [
+    { "id": "review", "title": "Checklist", "icon": "list-checks", "scope": "global", "entry": "ui/index.html" }
+  ]
+}

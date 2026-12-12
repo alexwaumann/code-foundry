@@ -32,8 +32,8 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	if c.Origin != OriginCLI {
 		return Result{}, Failed(errors.New("headless page operations require the CLI"))
 	}
-	if a.Bool("watch") || a.Has("shot") {
-		return Result{}, InvalidArg("surface", "inspect a page separately from --shot and --watch")
+	if a.Bool("watch") || a.Has("shot") || a.Has("design") {
+		return Result{}, InvalidArg("surface", "inspect a page separately from --shot, --design and --watch")
 	}
 	if a.Has("action") || a.Has("key") || a.Has("value") || a.Has("values") || a.Has("asked") {
 		return Result{}, InvalidArg("invoke", "choose either an element or a page command")

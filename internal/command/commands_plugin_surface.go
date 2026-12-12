@@ -104,6 +104,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				ArgSpec{Name: "snapshot", Type: String, Description: "Read all initial events for one source listed by --model, such as threads"},
 				pageArgsArg, pageVersionArg,
 				ArgSpec{Name: "watch", Type: Bool, Description: "CLI: keep printing updates until interrupted"},
+				ArgSpec{Name: "design", Type: Path, Description: "CLI: write four PNGs and report.json to a new directory. Checks light and dark at 320 and 840 CSS pixels wide with the app open"},
 				ArgSpec{Name: "shot", Type: Path, Description: "CLI: after the view, write a PNG of the surface as the app draws it to this file (the app must be open)"},
 				withDefault(ArgSpec{Name: "width", Type: Int, Description: fmt.Sprintf("--shot's viewport width in CSS pixels (%d to %d)", shot.MinWidth, shot.MaxWidth)}, strconv.Itoa(shot.DefaultWidth)),
 				withDefault(ArgSpec{Name: "height", Type: Int, Description: fmt.Sprintf("--shot's viewport height in CSS pixels (%d to %d); a taller view is cut off", shot.MinHeight, shot.MaxHeight)}, strconv.Itoa(shot.DefaultHeight)),
@@ -112,6 +113,9 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				settle, err := settleOf(a)
 				if err != nil {
 					return Result{}, err
+				}
+				if a.Has("design") && (a.Has("shot") || a.Bool("watch") || a.Given("width") || a.Given("height")) {
+					return Result{}, InvalidArg("design", "run --design separately from --shot, --width, --height and --watch")
 				}
 				if err := shotSizeOK(a); err != nil {
 					return Result{}, err

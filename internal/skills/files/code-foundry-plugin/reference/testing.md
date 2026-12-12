@@ -228,8 +228,47 @@ code-foundry plugin surface board detail --thread "$thread" --read thread.get --
 The optional `--version` guards against changes to the inspected view in the
 running daemon. Refresh the model after a restart, idle expiry or stale
 version error. Data from events and reads can change without a view update.
-Keep `--shot` and `--watch` separate from one-shot inspections. Verify
-browser-only interactions such as dragging and typing in the app.
+Run `--shot`, `--design`, `--watch` and the one-shot inspections separately.
+
+## Review layout and accessibility
+
+With the macOS app open, run a design check for each surface. Give each
+run a new output directory. These commands cover the two Pulse views.
+
+```sh
+code-foundry plugin surface my-board overview --design ./board-check
+code-foundry plugin surface my-board activity --thread "$thread" --design ./linked-check
+```
+
+Each directory gets four PNGs and `report.json`. The app draws the
+built-in light and dark themes at 320 × 720 and 840 × 720 CSS pixels.
+The main window's theme stays unchanged. Use `--shot` for the current
+theme or a specific size. The terminal summary goes to stderr with
+`--json`, leaving stdout for the usual surface data.
+
+Read the PNGs alongside the report. Each entry names a file, scheme,
+view version, viewport width and height, content height and `overflowX`.
+The captures happen in sequence. A new mount can get a new version,
+and live data can change. Use stable fixtures for comparisons.
+
+- Investigate positive `overflowX` in CSS pixels. Try wrapping action
+  groups and setting `min-width: 0` on flex items. Keep intentionally
+  wide tables in their own scroll areas. A large `contentHeight` simply
+  means the view scrolls vertically.
+- Inspect both widths for cut-off text, clipped menus, hidden actions
+  and collisions. Outer measurements cannot detect clipping inside a
+  nested scroller. Repeat with empty data, long names and errors.
+- In both themes, check contrast of text, focus rings, borders and
+  disabled controls. Pair status colours with text or distinct shapes.
+- In the interactive tab, use Tab and Shift-Tab through all controls.
+  Keep focus visible, allow Escape to dismiss popovers and return focus
+  to the trigger. Provide keyboard moves for every draggable list.
+- With VoiceOver, check names for icon buttons, labels for inputs,
+  heading order and announcements for status changes. Respect reduced
+  motion and keep controls usable at increased zoom.
+
+The report describes layout. Keyboard behavior, screen reader output
+and contrast still need review. Custom CSS is welcome.
 
 ## Against the daemon
 

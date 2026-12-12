@@ -17,7 +17,7 @@ import (
 
 // PluginScaffolder makes a plugin repository (pluginscaffold.Scaffolder).
 type PluginScaffolder interface {
-	New(ctx context.Context, name, parent, owner string, frontend bool) (pluginscaffold.Result, error)
+	New(ctx context.Context, name, parent, owner, starter string) (pluginscaffold.Result, error)
 }
 
 var errNoScaffolder = connect.NewError(connect.CodeUnimplemented, errors.New("plugin new is not available"))
@@ -31,12 +31,13 @@ func RegisterPluginNew(r *Registry, s PluginScaffolder) error {
 		Title:     "New Plugin",
 		Description: "Start a plugin repository: <dir>/" + pluginscaffold.DirPrefix + "<name> from the minimal example " +
 			"with its name filled in, then go mod init, go get the SDK at this daemon's pin and go mod tidy (up to 5 minutes). " +
-			"If go fails, the files stay and it prints the commands to finish by hand (exit 1). With --frontend it writes the Pulse web assets and skips Go. It runs neither git init nor plugin dev.",
+			"If go fails, the files stay and it prints the commands to finish by hand (exit 1). The frontend templates skip Go. --frontend selects Pulse by default. It runs neither git init nor plugin dev.",
 		Category:     "Plugin",
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			{Name: "name", Type: String, Required: true, Positional: true, Description: "The plugin's name: lowercase letters, digits and single hyphens, a letter first"},
 			{Name: "dir", Type: Path, Required: true, Positional: true, Description: "The folder to make the repository in, inside your home directory"},
+			{Name: "template", Type: Enum, Enum: []string{"minimal", "checklist", "pulse"}, Description: "minimal (default Go plugin), checklist (standalone HTML with no permissions), or pulse (React board and linked thread)"},
 			{Name: "frontend", Type: Bool, Description: "Create a frontend-only plugin with packaged HTML, CSS and JavaScript"},
 			{Name: "owner", Type: String, Description: "GitHub owner for the module path github.com/<owner>/" + pluginscaffold.DirPrefix + "<name> (default: a bare module path)"},
 		},
@@ -44,14 +45,23 @@ func RegisterPluginNew(r *Registry, s PluginScaffolder) error {
 			if s == nil {
 				return Result{}, errNoScaffolder
 			}
-			res, err := s.New(ctx, a.String("name"), a.Path("dir"), a.String("owner"), a.Bool("frontend"))
+			starter := a.String("template")
+			if a.Bool("frontend") {
+				if starter == "minimal" {
+					return Result{}, InvalidArg("template", "minimal is a Go plugin. Choose checklist or pulse with --frontend")
+				}
+				if starter == "" {
+					starter = "pulse"
+				}
+			}
+			res, err := s.New(ctx, a.String("name"), a.Path("dir"), a.String("owner"), starter)
 			if errors.Is(err, pluginscaffold.ErrInvalid) {
 				return Result{}, connect.NewError(connect.CodeInvalidArgument, err)
 			}
 			if err != nil {
 				return Result{}, err
 			}
-			if a.Bool("frontend") {
+			if res.Module == "" {
 				msg := fmt.Sprintf("created %s (%d files)\ncd %s && code-foundry plugin dev \"$PWD\" --watch --follow=false", res.Dir, len(res.Files), quoteArg(res.Dir))
 				return Result{Message: msg, JSON: res}, nil
 			}

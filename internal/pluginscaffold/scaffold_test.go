@@ -275,10 +275,10 @@ func TestShellGoTimeout(t *testing.T) {
 func TestFrontendStarter(t *testing.T) {
 	home := tempHome(t)
 	s := pluginscaffold.Scaffolder{Home: home, Go: func(context.Context, string, string) ([]byte, error) { t.Fatal("ran Go"); return nil, nil }}
-	if _, err := s.New(t.Context(), "mine", home, "ada", true); !errors.Is(err, pluginscaffold.ErrInvalid) {
+	if _, err := s.New(t.Context(), "mine", home, "ada", "pulse"); !errors.Is(err, pluginscaffold.ErrInvalid) {
 		t.Fatalf("owner: %v", err)
 	}
-	result, err := s.New(t.Context(), "my-board", home, "", true)
+	result, err := s.New(t.Context(), "my-board", home, "", "pulse")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,9 +289,30 @@ func TestFrontendStarter(t *testing.T) {
 	if len(m.Surfaces) != 2 || m.Surfaces[0].Scope != pluginsdk.ScopeGlobal || m.Surfaces[1].Scope != pluginsdk.ScopeThread || m.Surfaces[0].Entry == m.Surfaces[1].Entry {
 		t.Fatalf("starter views: %+v", m.Surfaces)
 	}
-	for _, f := range []string{"sdk.d.ts", "package.json", "tsconfig.json", "ui/overview.js", "ui/thread.js"} {
+	for _, f := range []string{"README.md", "sdk.d.ts", "package.json", "tsconfig.json", "ui/overview.js", "ui/thread.js"} {
 		if !slices.Contains(result.Files, f) {
 			t.Errorf("starter missing %s", f)
 		}
+	}
+}
+
+func TestStandaloneStarter(t *testing.T) {
+	home := tempHome(t)
+	s := pluginscaffold.Scaffolder{Home: home, Go: func(context.Context, string, string) ([]byte, error) { t.Fatal("ran Go"); return nil, nil }}
+	if _, err := s.New(t.Context(), "demo", home, "", "unknown"); !errors.Is(err, pluginscaffold.ErrInvalid) {
+		t.Fatalf("unknown template: %v", err)
+	}
+	res, err := s.New(t.Context(), "release-review", home, "", "checklist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := pack.Check(res.Dir)
+	if err != nil || !m.FrontendOnly() || m.DisplayName != "Release Review" || len(m.Surfaces) != 1 ||
+		m.Surfaces[0].Scope != pluginsdk.ScopeGlobal || len(m.Permissions.Commands) != 0 || len(m.Permissions.Events) != 0 {
+		t.Fatalf("standalone: %+v %v", m, err)
+	}
+	readme, err := os.ReadFile(filepath.Join(res.Dir, "README.md"))
+	if err != nil || !strings.Contains(string(readme), "plugin surface release-review review --design") {
+		t.Fatalf("review instructions: %s %v", readme, err)
 	}
 }

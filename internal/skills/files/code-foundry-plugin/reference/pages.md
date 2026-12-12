@@ -7,14 +7,21 @@ The app owns the tab, header and view switch. The page handles its own scrolling
 
 ## Frontend-only tabs
 
-Run `code-foundry plugin new my-board "$HOME" --frontend`. In the generated
-`code-foundry-plugin-my-board` folder, edit `plugin.json` and the files in `ui/`.
-Run `code-foundry plugin dev "$PWD" --watch --follow=false`. Show the user the
-requested permissions and get consent before repeating with `--yes`. Saving a
-file reloads the tab. An explicit `--build`
-can run a bundler. Keep source files and build tools outside `ui/`.
+Choose a starting point by the data and interactions the plugin needs.
 
-Choose scope **per surface**. The starter has two independent entries.
+| Starting point | Command | What to edit |
+| --- | --- | --- |
+| Standalone, no grants | `code-foundry plugin new review-list "$HOME" --template checklist` | Edit the labelled checkboxes and stable values in `ui/index.html`. Plain JavaScript stores completed IDs. |
+| React with host data | `code-foundry plugin new my-board "$HOME" --frontend` | Pulse includes a live board and a separate thread detail view. `--template pulse` selects the same starter. |
+| Go executable | `code-foundry plugin new my-tool "$HOME"` | The default `minimal` template starts with Go. See **Pair a packaged frontend with a Go backend** for a custom body. |
+
+In the generated `code-foundry-plugin-<name>` folder, edit `plugin.json`
+and the files in `ui/`. Run `code-foundry plugin dev "$PWD" --watch --follow=false`.
+Follow the permission instructions in the skill. Saving a file reloads the
+tab. An explicit `--build` can run a bundler. Keep source files and build
+tools outside `ui/`.
+
+Choose scope **per surface**. The Pulse starter has two independent entries.
 
 | Scope | Where to open | Starter |
 | --- | --- | --- |
@@ -407,7 +414,9 @@ You control the CSS. Check contrast in light and dark themes and resize from a
 narrow pane to full screen. Provide keyboard alternatives to dragging and keep
 focus visible. Try switching to Standard and back after changing the selection.
 Use `plugintest` with and without the capability. With the macOS app open,
-capture the actual WebKit page and its host controls at two widths.
+run `code-foundry plugin surface my-board overview --design ./review-images`.
+See **Review layout and accessibility** in `testing.md` for the report and
+interactive checks. For a specific size and your active theme, use `--shot`.
 
 ```sh
 code-foundry plugin surface pulse overview --shot /tmp/board.png --width 720 --height 540

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Checklist</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+  <header>
+    <h1>Ready for review</h1>
+    <button type="button" disabled>Reset</button>
+  </header>
+  <div class="summary">
+    <span role="status">Loading progress…</span>
+    <progress aria-label="Review progress" value="0" max="6"></progress>
+  </div>
+  <form>
+    <fieldset disabled>
+      <legend>Layout</legend>
+      <label><input type="checkbox" value="narrow"><span><strong>Resize to a narrow pane</strong><small>Try long names and check for clipped actions.</small></span></label>
+      <label><input type="checkbox" value="themes"><span><strong>Compare light and dark</strong><small>Check text, icons and selection states.</small></span></label>
+      <label><input type="checkbox" value="empty"><span><strong>Try an empty view</strong><small>Make the first useful action easy to find.</small></span></label>
+    </fieldset>
+    <fieldset disabled>
+      <legend>Interaction</legend>
+      <label><input type="checkbox" value="keyboard"><span><strong>Use the keyboard</strong><small>Tab through every control and check the focus ring.</small></span></label>
+      <label><input type="checkbox" value="labels"><span><strong>Listen with VoiceOver</strong><small>Check control names, groups and announcements.</small></span></label>
+      <label><input type="checkbox" value="restore"><span><strong>Reopen the tab</strong><small>Verify which choices survive a restart.</small></span></label>
+    </fieldset>
+  </form>
+</main>
+<script type="module" src="./app.js"></script>
+</html>

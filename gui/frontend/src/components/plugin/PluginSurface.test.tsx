@@ -413,11 +413,11 @@ describe("custom plugin pages", () => {
     expect(callFrontend).not.toHaveBeenCalled();
     expect(messages.at(-1)?.data).toMatchObject({ type: "cf:view:result", id: 2, ok: false });
     publish.mockClear();
-    receive(doc, { type: "cf:view:painted", version: 1, overflow: 3 });
-    receive(doc, { type: "cf:view:painted", version: 2, overflow: -1 });
+    receive(doc, { type: "cf:view:painted", version: 1, overflow: 3, overflowX: 0 });
+    receive(doc, { type: "cf:view:painted", version: 2, overflow: -1, overflowX: 0 });
     expect(publish).not.toHaveBeenCalled();
-    receive(doc, { type: "cf:view:painted", documentId: "other", version: 2, overflow: 3 });
-    expect(publish).toHaveBeenCalledWith({ documentId: doc, version: 2, overflow: 3 });
+    receive(doc, { type: "cf:view:painted", documentId: "other", version: 2, overflow: 3, overflowX: 17 });
+    expect(publish).toHaveBeenCalledWith({ documentId: doc, version: 2, overflow: 3, overflowX: 17 });
   });
 
   it("starts one feed per granted source, releasing it on unsubscribe and when the page leaves", async () => {

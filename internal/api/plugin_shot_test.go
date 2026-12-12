@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -88,6 +89,19 @@ func TestShotSurface(t *testing.T) {
 			req:     &v1.ShotSurfaceRequest{Ref: ref, Instance: "hello/main/thread:s-1", MinVersion: 3},
 			want:    &v1.ShotSurfaceResponse{Png: shotPNG, Width: 420, Height: 900, ContentHeight: 1640},
 			wantReq: &v1.ShotRequest{Ref: ref, Instance: "hello/main/thread:s-1", MinVersion: 3, Width: 420, Height: 900}},
+		{name: "design check requires the matching scheme",
+			answer: func(*v1.ShotRequest) *v1.PublishShotRequest {
+				return &v1.PublishShotRequest{Png: shotPNG, ContentHeight: 720, Metrics: &v1.SurfaceMetrics{Scheme: "dark", Version: 8, OverflowX: 80}}
+			},
+			req:     &v1.ShotSurfaceRequest{Instance: "hello/main/global", Width: 320, Height: 720, Scheme: "dark"},
+			wantReq: &v1.ShotRequest{Instance: "hello/main/global", Width: 320, Height: 720, Scheme: "dark"},
+			want:    &v1.ShotSurfaceResponse{Png: shotPNG, Width: 320, Height: 720, ContentHeight: 720, Metrics: &v1.SurfaceMetrics{Scheme: "dark", Version: 8, OverflowX: 80}}},
+		{name: "older app did not apply scheme",
+			req:      &v1.ShotSurfaceRequest{Instance: "hello/main/global", Scheme: "light"},
+			answer:   func(*v1.ShotRequest) *v1.PublishShotRequest { return &v1.PublishShotRequest{Png: shotPNG} },
+			wantCode: connect.CodeFailedPrecondition, wantMsg: "the open app did not render the requested scheme. Update and restart Code Foundry"},
+		{name: "invalid scheme", noCapturer: true, req: &v1.ShotSurfaceRequest{Instance: "hello/main/global", Scheme: "sepia"},
+			wantCode: connect.CodeInvalidArgument, wantMsg: "screenshot scheme must be light or dark"},
 		{name: "a size of its own",
 			answer: func(*v1.ShotRequest) *v1.PublishShotRequest {
 				return &v1.PublishShotRequest{Png: shotPNG, ContentHeight: 300}
@@ -128,15 +142,13 @@ func TestShotSurface(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := res.Msg; string(got.GetPng()) != string(tt.want.GetPng()) || got.GetWidth() != tt.want.GetWidth() ||
-				got.GetHeight() != tt.want.GetHeight() || got.GetContentHeight() != tt.want.GetContentHeight() {
+			if got := res.Msg; !proto.Equal(got, tt.want) {
 				t.Errorf("response %v, want %v", got, tt.want)
 			}
 			if tt.wantReq != nil {
 				got := <-seen
-				if got.GetId() == "" || got.GetRef().GetPlugin() != tt.wantReq.GetRef().GetPlugin() ||
-					got.GetRef().GetContext().GetActiveThreadId() != "s-1" || got.GetInstance() != tt.wantReq.GetInstance() ||
-					got.GetMinVersion() != tt.wantReq.GetMinVersion() || got.GetWidth() != tt.wantReq.GetWidth() || got.GetHeight() != tt.wantReq.GetHeight() {
+				tt.wantReq.Id = got.GetId()
+				if got.GetId() == "" || !proto.Equal(got, tt.wantReq) {
 					t.Errorf("capturer asked %v, want %v", got, tt.wantReq)
 				}
 			}

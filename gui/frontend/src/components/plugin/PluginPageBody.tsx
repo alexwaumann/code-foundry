@@ -120,9 +120,9 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
     }
     if (!loaded || ready !== port) return;
     if (msg.type === "cf:view:painted") {
-      if (capture && msg.version === version && typeof msg.overflow === "number" &&
-        Number.isSafeInteger(msg.overflow) && msg.overflow >= 0 && msg.overflow < 1_000_000_000) {
-        capture.publish({ documentId: port.id, version, overflow: msg.overflow });
+      const extent = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n < 1_000_000_000;
+      if (capture && msg.version === version && extent(msg.overflow) && extent(msg.overflowX)) {
+        capture.publish({ documentId: port.id, version, overflow: msg.overflow, overflowX: msg.overflowX });
       }
       return;
     }

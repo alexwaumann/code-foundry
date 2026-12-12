@@ -23,6 +23,9 @@ func (h *Plugin) ShotSurface(ctx context.Context, req *connect.Request[v1.ShotSu
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon takes no screenshots"))
 	}
 	m := req.Msg
+	if m.Scheme != "" && m.Scheme != "light" && m.Scheme != "dark" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("screenshot scheme must be light or dark"))
+	}
 	if m.GetInstance() == "" && (m.GetRef().GetPlugin() == "" || m.GetRef().GetSurface() == "") {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("name the surface: an instance or a ref"))
 	}
@@ -34,11 +37,14 @@ func (h *Plugin) ShotSurface(ctx context.Context, req *connect.Request[v1.ShotSu
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.shots.Shoot(ctx, &v1.ShotRequest{Ref: m.GetRef(), Instance: m.GetInstance(), MinVersion: m.GetMinVersion(), Width: w, Height: ht})
+	res, err := h.shots.Shoot(ctx, &v1.ShotRequest{Ref: m.GetRef(), Instance: m.GetInstance(), MinVersion: m.GetMinVersion(), Width: w, Height: ht, Scheme: m.Scheme})
 	if err != nil {
 		return nil, shotError(err)
 	}
-	return connect.NewResponse(&v1.ShotSurfaceResponse{Png: res.PNG, Width: w, Height: ht, ContentHeight: int32(res.ContentHeight)}), nil
+	if m.Scheme != "" && res.Metrics.GetScheme() != m.Scheme {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the open app did not render the requested scheme. Update and restart Code Foundry"))
+	}
+	return connect.NewResponse(&v1.ShotSurfaceResponse{Png: res.PNG, Metrics: res.Metrics, Width: w, Height: ht, ContentHeight: int32(res.ContentHeight)}), nil
 }
 
 // shotSize is a viewport side: def for 0, else v within [lo, hi].

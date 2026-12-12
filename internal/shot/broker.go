@@ -66,6 +66,7 @@ type Result struct {
 	PNG []byte
 	// ContentHeight is the view's content height in CSS pixels.
 	ContentHeight int
+	Metrics       *v1.SurfaceMetrics
 	// PageReport is a page check's report; nil for a surface.
 	PageReport *v1.PageCheckReport
 }
@@ -233,7 +234,7 @@ func (b *Broker) Publish(m *v1.PublishShotRequest) error {
 	case !bytes.HasPrefix(png, pngMagic):
 		a.err = ErrNotPNG
 	default:
-		a.res = Result{PNG: png, ContentHeight: max(contentHeight, 0), PageReport: m.GetPageReport()}
+		a.res = Result{PNG: png, Metrics: m.GetMetrics(), ContentHeight: max(contentHeight, 0), PageReport: m.GetPageReport()}
 	}
 	w.res <- a
 	return a.err
