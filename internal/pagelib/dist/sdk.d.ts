@@ -569,6 +569,7 @@ declare module "@cf/view" {
       version: number;
       model: Model;
       state: unknown;
+      draft: unknown;
       actions: readonly string[];
       events: readonly Source[];
   }
@@ -582,14 +583,17 @@ declare module "@cf/view" {
       subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
       on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): () => void;
       remember(value: unknown): void;
+      rememberDraft(value: unknown): void;
       act(key: string): Promise<boolean>;
       open(kind: "thread" | "terminal"): Promise<boolean>;
   }
   export const view: ViewClient;
   /** Returns null until the host delivers the first snapshot. */
   export function useView<Model = ViewContext>(): Snapshot<Model> | null;
-  /** Share small JSON preferences within this instance. They can be evicted. */
+  /** Save a small JSON preference across reopens of this page and context. */
   export function usePreference<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void];
+  /** Keep a small JSON draft while the tab is hidden, in memory only. */
+  export function useDraft<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void];
   /** Keep one subscription through re-renders, always delivering to the latest callback. */
   export function useEvent<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): void;
   /** Fields used by the thread list. The wire format is EventService protojson. */

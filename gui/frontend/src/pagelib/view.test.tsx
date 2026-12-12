@@ -14,16 +14,16 @@ describe("the plugin SDK and injected client", () => {
     // oxlint-disable-next-line typescript/no-implied-eval
     const run = new Function("window", "parent", "addEventListener", clientScript) as (...args: unknown[]) => void;
     run(window, window, page.addEventListener.bind(page));
-    const { useView, useThreads, usePreference, useEvent, view } = await import("./view");
+    const { useView, useThreads, usePreference, useDraft, useEvent, view } = await import("./view");
     function deliver(type: string, fields: object) {
       act(() => { page.dispatchEvent(new MessageEvent("message", { source: window, data: { type: "cf:view:" + type, ...fields } })); });
     }
     const counts = (type: string) => post.mock.calls.filter(([msg]) => (msg as { type: string }).type === "cf:view:" + type).length;
-    const first = renderHook(() => ({ page: useView(), rows: useThreads(), count: usePreference("count", 0) }));
+    const first = renderHook(() => ({ page: useView(), rows: useThreads(), count: usePreference("count", 0), draft: useDraft("count", 0) }));
     expect(first.result.current.page).toBeNull();
     expect(first.result.current.rows).toBeNull();
     expect(counts("watch")).toBe(0);
-    deliver("snapshot", { instance: "demo/board/global", model: {}, version: 1, actions: [], theme: {}, events: ["threads"], state: { color: "blue" } });
+    deliver("snapshot", { instance: "demo/board/global", model: {}, version: 1, actions: [], theme: {}, events: ["threads"], state: { color: "blue" }, draft: { count: 9 } });
     expect(first.result.current.page?.model.threadId).toBeUndefined();
     expect(counts("watch")).toBe(1);
     expect(await view.open("terminal")).toBe(false);
@@ -33,6 +33,15 @@ describe("the plugin SDK and injected client", () => {
     });
     expect(first.result.current.count[0]).toBe(2);
     expect(view.getSnapshot()?.state).toEqual({ color: "blue", count: 2 });
+    act(() => { first.result.current.draft[1](v => v + 1); });
+    expect(first.result.current.draft[0]).toBe(10);
+    expect(first.result.current.count[0]).toBe(2);
+    expect(counts("draft")).toBe(1);
+    expect(counts("remember")).toBe(2);
+    act(() => { view.remember(null); });
+    deliver("snapshot", { instance: "demo/board/global", model: {}, version: 2, actions: [], theme: {}, events: ["threads"], state: { count: 2 }, draft: { count: 9 } });
+    expect(first.result.current.count[0]).toBe(0);
+    expect(first.result.current.draft[0]).toBe(10);
     const list = (threadList: object) => { deliver("event", { source: "threads", event: { threadList } }); };
     list({ snapshot: { threads: [{ id: "a" }, { id: "b" }] } });
     const second = renderHook(useThreads);

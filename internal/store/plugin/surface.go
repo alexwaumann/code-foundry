@@ -123,11 +123,12 @@ type SurfaceState struct {
 // SurfaceView is one version of an instance's view, as JSON the daemon validated and
 // re-encoded (log nodes hold everything appended since).
 type SurfaceView struct {
-	Instance     string
-	Version      uint64
-	JSON         []byte
-	HostRendered bool
-	Frontend     *FrontendPage
+	Instance      string
+	Version       uint64
+	JSON          []byte
+	HostRendered  bool
+	Frontend      *FrontendPage
+	PreferencesID string
 }
 
 // SurfaceAppend extends a log node of the current version.
@@ -196,6 +197,8 @@ type Surfaces interface {
 	WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-chan SurfaceUpdate, error)
 	// WatchFrontendEvents streams one granted source for a live page version.
 	WatchFrontendEvents(ctx context.Context, instance string, version uint64, source string) (<-chan FeedEvent, error)
+	// PagePreferences reads the bound page's saved JSON, or replaces it when state is set.
+	PagePreferences(instance, id string, state *string) (string, error)
 	// SurfaceElements lists the acting elements of an instance's view version (0: the
 	// current one).
 	SurfaceElements(instance string, version uint64) []SurfaceElement
@@ -374,6 +377,7 @@ type instance struct {
 	facts       map[string]json.RawMessage
 	watchers    map[*watcher]struct{}
 	frontend    *FrontendPage
+	page        pageBinding
 	openConn    *pluginsdk.Conn // surface/open answered on it
 	opened      chan struct{}   // closed when the surface/open in flight ends (endOpeningLocked)
 	openingConn *pluginsdk.Conn // surface/open in flight on it
@@ -863,7 +867,7 @@ func (in *instance) pull(w *watcher) []SurfaceUpdate {
 	switch {
 	case in.version == 0:
 	case w.version != in.version || (len(in.appends) > 0 && w.appendSeq+1 < in.appends[0].seq && w.appendSeq < in.appendSeq):
-		out = append(out, SurfaceUpdate{View: &SurfaceView{Instance: in.key, Version: in.version, JSON: in.renderLocked(), HostRendered: in.hostRendered, Frontend: in.frontend}})
+		out = append(out, SurfaceUpdate{View: &SurfaceView{Instance: in.key, Version: in.version, JSON: in.renderLocked(), HostRendered: in.hostRendered, Frontend: in.frontend, PreferencesID: in.page.id()}})
 		w.version, w.appendSeq = in.version, in.appendSeq
 	case w.appendSeq < in.appendSeq:
 		var last *SurfaceAppend
@@ -1041,11 +1045,19 @@ const (
 )
 
 // accept installs a valid view and returns its version.
-func (in *instance) accept(v *ui.View, canon []byte, now time.Time) (uint64, floodChange) {
+func (in *instance) accept(v *ui.View, canon []byte, now time.Time, session string) (uint64, floodChange) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	flooding := in.countLocked(now)
-	if !in.hostRendered && in.view != nil && bytes.Equal(canon, in.base) && !hasLogContent(v) {
+	var page pageBinding
+	if v.Page != nil {
+		var tab string
+		if v.Tabs != nil {
+			tab = v.Tabs.Active
+		}
+		page = bindPage(session, in.key, tab, v.Page.Key)
+	}
+	if page == in.page && !in.hostRendered && in.view != nil && bytes.Equal(canon, in.base) && !hasLogContent(v) {
 		// The same view again: no new version, but the instance is live.
 		in.stopTimer(&in.firstView)
 		if in.state.Phase != PhaseLive {
@@ -1054,7 +1066,7 @@ func (in *instance) accept(v *ui.View, canon []byte, now time.Time) (uint64, flo
 		return in.version, flooding
 	}
 	in.version++
-	in.base, in.view, in.hostRendered = canon, v, false
+	in.base, in.view, in.hostRendered, in.page = canon, v, false, page
 	in.installLogsLocked(v)
 	in.indexLocked(v, now)
 	in.stopTimer(&in.firstView)

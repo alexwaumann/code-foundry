@@ -49,6 +49,8 @@ service PluginService {
   rpc WatchSurface(WatchSurfaceRequest) returns (stream SurfaceUpdate) {}
   // A mounted frontend subscribes to one granted source. Ends on package or instance change.
   rpc WatchFrontendEvents(WatchFrontendEventsRequest) returns (stream FrontendEvent) {}
+  // Read or replace the preferences of a page delivered by WatchSurface.
+  rpc PagePreferences(PagePreferencesRequest) returns (PagePreferencesResponse) {}
   // GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
   // returns it with the actions it offers (the CLI's plugin surface; agents drive
   // surfaces with it and Act). The instance stays open for the grace afterwards.
@@ -474,6 +476,20 @@ message SurfaceView {
   bool host_rendered = 4;
   // Supplied only by the daemon for a frontend-only package. Outside the SDK view model.
   FrontendPage frontend = 5;
+  // Opaque page binding for the shell. Only present on WatchSurface.
+  string preferences_id = 6;
+}
+
+message PagePreferencesRequest {
+  string instance = 1;
+  string preferences_id = 2;
+  // Omitted reads. JSON null removes the saved preferences.
+  optional string state_json = 3;
+}
+
+message PagePreferencesResponse {
+  // Empty if nothing was saved.
+  string state_json = 1;
 }
 
 message FrontendPage {

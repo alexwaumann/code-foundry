@@ -157,10 +157,11 @@ export function PluginSurface({ tab }: { tab: Tab }) {
       </div>
     );
   }
-  return <PluginSurfaceBody watchKey={watchKey} plugin={plugin} surface={surface} context={uiContext} unavailable={show === "unavailable" && !coming} off={off} />;
+  return <PluginSurfaceBody tabId={tab.id} watchKey={watchKey} plugin={plugin} surface={surface} context={uiContext} unavailable={show === "unavailable" && !coming} off={off} />;
 }
 
 export interface PluginSurfaceBodyProps {
+  tabId?: string;
   /** The watch the view comes from (stores/pluginSurfaces): the caller starts and stops it. */
   watchKey: string;
   plugin: string;
@@ -182,7 +183,7 @@ export interface PluginSurfaceBodyProps {
  * available here). docs/notes/plugins-layout-3-chrome.md has the strips. A plugin
  * tab (PluginSurface) and the shot page (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, plugin, surface, context: uiContext, unavailable = false, off = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, plugin, surface, context: uiContext, unavailable = false, off = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
@@ -272,7 +273,7 @@ export function PluginSurfaceBody({ watchKey, plugin, surface, context: uiContex
           footer={view?.footer ?? NO_NODES}
           stale={down}
           document={view?.page && phase === "live" && !banner && !switching && !hostRendered
-            ? { identity: JSON.stringify([instance, viewTab, view.page.key]), page: view.page, version }
+            ? { tabId, identity: JSON.stringify([tabId, instance, viewTab, view.page.key, view.page.preferencesId]), page: view.page, version }
             : undefined}
         >
           {banner}

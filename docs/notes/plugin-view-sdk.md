@@ -23,5 +23,5 @@ also shows how to bundle a TSX entry and keep React external.
 
 Check both Pulse tabs side by side in light and dark themes. Pin two threads
 on the board, drag one, then reorder using the grip's arrow keys. Close the
-linked thread and verify the board survives. Pins and filters use the current
-in-memory preference cache and can be evicted.
+linked thread and verify the board survives. See [page state](plugin-page-state.md) for the
+different lifetimes of pins and filters.
