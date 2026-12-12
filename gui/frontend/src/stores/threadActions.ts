@@ -12,7 +12,7 @@
  */
 import { notify } from "@/lib/notify";
 import { isFailedPrecondition, isNotFound } from "@/api/errors";
-import { sendErrorMessage } from "@/api/stream";
+import { errorMessage, sendErrorMessage } from "@/api/stream";
 import { notStagedNotice, type ComposePermission } from "@/lib/compose";
 import type { PermissionDecision } from "@/lib/threadRequest";
 import { projectPrompt } from "@/lib/prompt";
@@ -22,7 +22,7 @@ import { sentComposerText } from "@/lib/userMessage";
 import { threadDraftKey } from "@/lib/threadDraft";
 import { readAttachmentFile } from "./attachments";
 import { invokeConfirmed, refreshCommands, runCommand, runCommandForResult, useCommandsStore, type CommandSource } from "./commands";
-import { addStagedAttachments, clearDraft, findCitation, getDraft, isDraftEmpty, NOTHING_TO_SEND, putCitation, refusedAttachments, stageForSend, updateDraft } from "./compose";
+import { addStagedAttachments, clearDraft, findCitation, getDraft, isDraftEmpty, NOTHING_TO_SEND, putCitation, refusedAttachments, stageForSend, updateDraft, useComposeStore } from "./compose";
 import { getUiContext } from "./context";
 import { holdFailedNotice } from "./failedNotice";
 import { focusCiteTarget } from "./cite";
@@ -254,16 +254,34 @@ export async function resendThreadMessage(threadId: string, m: SentMessage): Pro
  * already. An attachment the daemon no longer has is left out, with a notice. Resolves
  * false when a send began meanwhile (the draft is not editable then).
  */
-export async function editThreadMessage(threadId: string, m: SentMessage): Promise<boolean> {
+export function editThreadMessage(threadId: string, m: SentMessage): Promise<boolean> {
+  return restoreMessage(threadId, m, "edit");
+}
+
+/** After Cancel the bubble is gone. Keep the payload and any loaded files here until a
+ * concurrent send clears its draft or leaves it editable with an error. Recheck on every
+ * wake in case another send started. From the idle check through the append is synchronous. */
+async function restoreMessage(threadId: string, m: SentMessage, from: "edit" | "cancel"): Promise<boolean> {
   const key = threadDraftKey(threadId);
   const names = sentAttachmentNames(m);
   const files = await Promise.all(
     m.attachments.map(async (stagedPath, i) => {
-      const blob = await readAttachmentFile(stagedPath).catch(() => null);
+      const read = readAttachmentFile(stagedPath);
+      // null means permanently gone. A temporary failure can be retried after Cancel.
+      const blob = await (from === "cancel" ? read : read.catch(() => null));
       return blob ? { file: new File([blob], names[i] ?? "attachment", { type: blob.type }), stagedPath, index: i } : null;
     }),
   );
-  if (getDraft(key).phase !== "idle") return false;
+  while (getDraft(key).phase !== "idle") {
+    if (from === "edit") return false;
+    await new Promise<void>((resolve) => {
+      const stop = useComposeStore.subscribe(() => {
+        if (getDraft(key).phase !== "idle") return;
+        stop();
+        resolve();
+      });
+    });
+  }
   const kept = files.flatMap((f) => (f ? [f] : []));
   const added = addStagedAttachments(key, kept);
   const idByIndex = new Map(kept.map((f, j) => [f.index, added[j]?.id ?? ""]));
@@ -273,8 +291,36 @@ export async function editThreadMessage(threadId: string, m: SentMessage): Promi
   const cur = getDraft(key);
   updateDraft(key, {
     text: appendToDraft(cur.text, draft.text),
-    error: null,
+    error: from === "cancel" ? cur.error : null,
     notice: missing.length > 0 ? notStagedNotice(missing) : cur.notice,
+  });
+  return true;
+}
+
+/** Retry only the local restore, never the already accepted cancellation. */
+async function restoreCancelled(threadId: string, m: SentMessage): Promise<boolean> {
+  try {
+    await restoreMessage(threadId, m, "cancel");
+  } catch (err) {
+    let retried = false;
+    notify({
+      level: "error",
+      title: "Couldn’t restore the cancelled message",
+      description: errorMessage(err),
+      sticky: true,
+      action: {
+        label: "Retry",
+        onClick: () => {
+          if (retried) return;
+          retried = true;
+          void restoreCancelled(threadId, m);
+        },
+      },
+    });
+    return false;
+  }
+  requestAnimationFrame(() => {
+    focusCiteTarget(threadDraftKey(threadId));
   });
   return true;
 }
@@ -310,12 +356,7 @@ export async function cancelThreadMessage(threadId: string, itemId: string, m: S
       if (failure.read) notify({ level: "info", title: "Claude already read your message", id: `read:${itemId}` });
       return false;
     }
-    if (await editThreadMessage(threadId, m)) {
-      requestAnimationFrame(() => {
-        focusCiteTarget(threadDraftKey(threadId));
-      });
-    }
-    return true;
+    return await restoreCancelled(threadId, m);
   } finally {
     takingBack.delete(itemId);
   }

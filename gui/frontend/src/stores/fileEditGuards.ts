@@ -13,6 +13,8 @@
  * nobody: the edits are kept and come back when the file is opened again for that thread.
  */
 import type { UiContextView } from "@/api/command";
+import { subtreeIds } from "@/lib/lineage";
+import { threadTargets } from "@/lib/threadBatch";
 import { registerCommandGuard } from "./commandGuards";
 import { dirtyEdits, fileEditKeyOfTab, fileEditOf } from "./fileEdit";
 import { confirmEndEdits } from "./fileRequest";
@@ -56,12 +58,14 @@ export function guardArchive(args: Readonly<Record<string, string>>, ctx: Pick<U
   return confirmEndEdits(keys, why);
 }
 
-/** The threads a thread.remove call removes: `ids` (comma separated), else `id`, else the thread in view. */
+/** Remove follows the creator tree, including archived children (Manager.removeCascadeTargets).
+ * A bulk selection can name both a child and its creator. */
 export function threadsRemoved(args: Readonly<Record<string, string>>, ctx: Pick<UiContextView, "activeThreadId">): string[] {
-  const ids = (args.ids ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-  if (ids.length > 0) return ids;
-  const id = args.id || ctx.activeThreadId;
-  return id ? [id] : [];
+  // The sidebar order omits owned threads. A creator chain can pass through one.
+  const { byId } = useThreadsStore.getState();
+  const threads = { byId, order: Object.keys(byId) };
+  const ids = threadTargets(args, ctx, threads);
+  return [...new Set(ids.flatMap((root) => byId[root] ? subtreeIds(threads, root) : [root]))];
 }
 
 /** Asks about the dirty files of the threads a thread.remove would remove; true when it may run. */

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
+import { threadBatch, type ThreadBatch } from "@/lib/threadBatch";
 import { confirmationOf, confirmButtonLabel, invokeCommand, listCommands, type CommandView, type InvokeResultView, type UiContextView } from "@/api/command";
 import { invalidateOnTransportError } from "@/api/endpoint";
 import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
@@ -188,7 +189,11 @@ export function commandSuccessNotice(title: string, message: string): { title: s
  * the generic success toast is then not shown. Nothing is called for a failure or a declined
  * confirmation.
  */
-export type CommandWatcher = (name: string, args: Readonly<Record<string, string>>, ctx: UiContextView) => ((res: InvokeResultView) => boolean) | null;
+export type CommandWatcher = (name: string, args: Readonly<Record<string, string>>, ctx: UiContextView) => ((res: CommandResult) => boolean) | null;
+
+export interface CommandResult extends InvokeResultView {
+  batch?: ThreadBatch;
+}
 
 const watchers = new Set<CommandWatcher>();
 
@@ -235,7 +240,8 @@ export interface CommandSource {
  * user agrees; declining returns false quietly.
  */
 export async function runCommand(name: string, args: Record<string, string> = {}, ctx: UiContextView = getUiContext(), source: CommandSource = {}): Promise<boolean> {
-  return (await runCommandForResult(name, args, { ctx, ...source })) !== null;
+  const res = await runCommandForResult(name, args, { ctx, ...source });
+  return res !== null && !res.batch?.failed.length;
 }
 
 /**
@@ -244,30 +250,39 @@ export async function runCommand(name: string, args: Record<string, string> = {}
  * own way, and so does `inView` (CommandSource); failures are toasted, after `onError` (for
  * callers that also show the failure in place), unless `expected` says the failure is one
  * the caller handles itself. `asked`: the caller's own dialog already asked the user for
- * exactly this call (invokeConfirmed).
+ * exactly this call (invokeConfirmed). Undo replays commands with guards but without
+ * adding a next thread or offering another Undo.
  */
 export async function runCommandForResult(
   name: string,
   args: Record<string, string> = {},
-  opts: { ctx?: UiContextView; quiet?: boolean; onError?: (message: string) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean } & CommandSource = {},
-): Promise<InvokeResultView | null> {
+  opts: { ctx?: UiContextView; quiet?: boolean; onError?: (message: string) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean; undo?: boolean } & CommandSource = {},
+): Promise<CommandResult | null> {
   const title = useCommandsStore.getState().commands.find((c) => c.name === name)?.title ?? name;
   try {
     const ctx = opts.ctx ?? getUiContext();
-    if (opts.caller === undefined) for (const a of amenders) args = { ...args, ...a(name, args, ctx) };
+    const direct = opts.caller === undefined && !opts.undo;
+    if (direct) for (const a of amenders) args = { ...args, ...a(name, args, ctx) };
     // A plugin's call (`caller`) is not the user's: what it would end is kept, not asked about.
-    const done = opts.caller === undefined ? [...watchers].flatMap((w) => w(name, args, ctx) ?? []) : [];
+    const done = direct ? [...watchers].flatMap((w) => w(name, args, ctx) ?? []) : [];
     const guarded = opts.caller === undefined ? guardCommand(name, args, ctx) : true;
     if (guarded !== true && !(await guarded)) return null;
     // `asked` is the app's own dialog's yes, never a caller's (invokeConfirmed).
     const res = await invokeConfirmed(name, args, ctx, opts.caller, { asked: opts.asked === true && opts.caller === undefined });
     if (!res) return null;
+    const batch = threadBatch(name, args, res);
+    const result = batch ? { ...res, batch } : res;
     let told = false;
-    for (const d of done) told = d(res) || told;
+    if (!batch || batch.done.length > 0) for (const d of done) told = d(result) || told;
+    if (batch?.failed.length) {
+      const any = batch.done.length > 0;
+      if (!told) notify({ level: any ? "warning" : "error", title: batch.summary, description: batch.failed[0]?.error });
+      return any ? result : null;
+    }
     // Git operations report through their own toast (gitops events); skip the duplicate.
     const silent = told || opts.quiet || opts.inView || SHOWS_ITSELF.has(name);
     if (!silent && res.message && !isGitOpResult(res.resultJson)) notify({ level: "success", ...commandSuccessNotice(title, res.message) });
-    return res;
+    return result;
   } catch (err) {
     opts.onError?.(errorMessage(err));
     if (!isGitOpFailure(err) && !opts.expected?.(err)) notify({ level: "error", title: `${title} failed`, description: errorMessage(err) });

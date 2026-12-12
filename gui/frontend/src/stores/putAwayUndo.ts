@@ -12,7 +12,7 @@
  * confirmation shows nothing, and so do an unsnooze and an unarchive. Its toast replaces the
  * command's success toast.
  *
- * Undo runs thread.snooze --clear or thread.archive --archived false (with ids for several). A
+ * Undo reinstates the previous reminder (clear only for a new snooze) or unarchives. A
  * woken thread's tab comes back where the snooze closed it (the daemon's layout, in place of the
  * New thread tab the snooze left when nothing was typed in it); an unarchived thread's tab is
  * opened again here, where it was. The thread whose tab had the focus gets it back. An archive's
@@ -23,16 +23,19 @@
 import { createElement } from "react";
 import { AlarmClock, Archive, Bookmark } from "lucide-react";
 import type { UiContextView } from "@/api/command";
+import type { ThreadView } from "@/api/threads";
 import { applyLayoutOp } from "@/api/layout";
 import { dismissNotice, notify } from "@/lib/notify";
 import { snoozeUntilPhrase } from "@/lib/snooze";
+import { snoozeEventArgs } from "@/lib/snoozeEvents";
+import { threadTargets } from "@/lib/threadBatch";
 import { focusTabNow, runLayoutCommand } from "@/shell/commands";
 import { createdUnder } from "@/lib/inSidebar";
 import { restoreArchivedDraft } from "@/shell/composerDrafts";
 import { runCommandForResult, watchCommands } from "./commands";
 import { useLayoutStore, type LayoutState, type TabEntry } from "./layout";
 import { focusedTab } from "./selectionBridge";
-import { useThreadsStore } from "./threads";
+import { useThreadsStore, type ThreadsData } from "./threads";
 import { threadContext } from "./threadActions";
 
 /** The one id every undo toast has: a newer one replaces the one showing. */
@@ -74,12 +77,15 @@ export interface PutAway extends PutAwayAction {
   pinned?: string[];
   /** An archive's worker threads: every thread below one of `ids`, not one of them, live then (the archive takes them with it). */
   workers?: string[];
+  /** A re-snooze's previous thread.snooze args, grouped for one command per distinct reminder. */
+  reminders?: ReminderGroup[];
+  /** A partial result replaces the usual title with both counts. */
+  summary?: string;
 }
 
-function idsOf(args: Readonly<Record<string, string>>, ctx: UiContextView): string[] {
-  if (args.ids) return args.ids.split(",").map((s) => s.trim()).filter((s) => s !== "");
-  const one = args.id || ctx.activeThreadId;
-  return one ? [one] : [];
+interface ReminderGroup {
+  args: Record<string, string>;
+  ids: string[];
 }
 
 /**
@@ -89,15 +95,15 @@ function idsOf(args: Readonly<Record<string, string>>, ctx: UiContextView): stri
  * archived now, `archivedNow`) and archives several.
  */
 export function putAwayOf(name: string, args: Readonly<Record<string, string>>, ctx: UiContextView, archivedNow: (id: string) => boolean = isArchived): PutAwayAction | null {
-  if (args["descendants-of"]) return null;
-  const ids = idsOf(args, ctx);
+  if ((name !== "thread.archive" && name !== "thread.snooze") || args["descendants-of"]) return null;
+  const ids = threadTargets(args, ctx, useThreadsStore.getState());
   const first = ids[0];
   if (first === undefined) return null;
   if (name === "thread.archive") {
-    const archiving = args.archived === undefined || args.archived === "" ? ids.length > 1 || !archivedNow(first) : args.archived !== "false";
+    const archiving = args.archived === undefined || args.archived === "" ? Boolean(args.ids) || !archivedNow(first) : args.archived !== "false";
     return archiving ? { kind: "archive", ids, untilMs: null } : null;
   }
-  if (name !== "thread.snooze" || args.clear === "true") return null;
+  if (args.clear === "true") return null;
   if (args.save === "true") return { kind: "save", ids, untilMs: null };
   const until = args.until ? Date.parse(args.until) : Number.NaN;
   return { kind: "snooze", ids, untilMs: Number.isFinite(until) ? until : null };
@@ -166,7 +172,7 @@ export function showUndo(p: PutAway, now = Date.now()): void {
     id: UNDO_TOAST_ID,
     position: "bottom-left",
     icon: createElement(ICONS[p.kind]),
-    title: undoTitle(p, now),
+    title: p.summary ?? undoTitle(p, now),
     description: createElement("span", { className: "block truncate", "data-undo-names": "" }, undoDescription(p.names, p.workers?.length ?? 0)),
     action: {
       label: "Undo",
@@ -202,37 +208,58 @@ export function dismissUndo(): boolean {
 }
 
 /** A thread command on ids (`id` for one, `ids` for several), quiet: what it undoes shows. */
-async function onIds(name: string, args: Record<string, string>, ids: readonly string[]): Promise<boolean> {
+async function onIds(name: string, args: Record<string, string>, ids: readonly string[]): Promise<readonly string[]> {
   const first = ids[0] ?? "";
   const all = ids.length > 1 ? { ...args, ids: ids.join(",") } : { ...args, id: first };
-  return (await runCommandForResult(name, all, { ctx: threadContext(first), quiet: true })) !== null;
+  const res = await runCommandForResult(name, all, { ctx: threadContext(first), quiet: true, undo: true });
+  return res ? res.batch?.done ?? ids : [];
 }
 
-/** The commands Undo runs, in order, for a put-away: what the tests read. */
-export function undoCommands(p: PutAwayAction): { name: string; args: Record<string, string> } {
-  return p.kind === "archive" ? { name: "thread.archive", args: { archived: "false" } } : { name: "thread.snooze", args: { clear: "true" } };
+/** Events also set savedAtMs. Restore the target and condition or plugin arguments first. */
+function previousReminder(t: ThreadView | undefined): Record<string, string> {
+  const event = t?.snoozeEvent;
+  if (event) return snoozeEventArgs(event);
+  if (t?.snoozedUntilMs != null) return { until: new Date(t.snoozedUntilMs).toISOString() };
+  if (t?.savedAtMs != null) return { save: "true" };
+  return { clear: "true" };
+}
+
+function reminderGroups(ids: readonly string[], byId: ThreadsData["byId"]): ReminderGroup[] {
+  const groups = new Map<string, ReminderGroup>();
+  for (const id of ids) {
+    const args = previousReminder(byId[id]);
+    const key = JSON.stringify(args);
+    const group = groups.get(key);
+    if (group) group.ids.push(id);
+    else groups.set(key, { args, ids: [id] });
+  }
+  return [...groups.values()];
 }
 
 async function undo(p: PutAway): Promise<void> {
-  const { name, args } = undoCommands(p);
-  // An archive's workers come back with it in the same command: those still archived (one
-  // unarchived meanwhile, or whose archive failed, is left as it is).
-  const workers = (p.workers ?? []).filter(isArchived);
-  if (!(await onIds(name, args, [...p.ids, ...workers]))) return;
   if (p.kind === "archive") {
+    const workers = (p.workers ?? []).filter(isArchived);
+    const done = new Set(await onIds("thread.archive", { archived: "false" }, [...p.ids, ...workers]));
+    const restored = p.ids.filter((id) => done.has(id));
     // After the unarchive, so it only pins (thread.pin --pinned true on an archived thread unarchives it).
-    for (const id of p.pinned ?? []) await runCommandForResult("thread.pin", { id, pinned: "true" }, { ctx: threadContext(id), quiet: true });
+    for (const id of p.pinned ?? []) if (done.has(id)) await runCommandForResult("thread.pin", { id, pinned: "true" }, { ctx: threadContext(id), quiet: true });
     // Before the tabs open, so each opens with its text.
-    for (const id of p.ids) restoreArchivedDraft(id);
-    for (const id of p.ids) await reopen(id, p.places[id], p.focused === id);
+    for (const id of restored) restoreArchivedDraft(id);
+    for (const id of restored) await reopen(id, p.places[id], p.focused === id);
     return;
+  }
+  // Reinstating a reminder leaves the thread snoozed. Only a successful clear wakes a tab.
+  const woken: string[] = [];
+  for (const { args, ids } of p.reminders ?? [{ args: { clear: "true" }, ids: p.ids }]) {
+    const done = await onIds("thread.snooze", args, ids);
+    if (args.clear) woken.push(...done);
   }
   // A snooze whose place the next thread took (stores/nextThread.ts): the woken thread goes back
   // there with the focus it had. Under Tabs the next thread stays open beside it; under Panes and
   // Single, where the wake cannot share the pane, it replaces the next thread as any open does.
-  const took = p.ids.filter((id) => nextHolds(p, id));
+  const took = woken.filter((id) => nextHolds(p, id));
   for (const id of took) await reopen(id, p.places[id], p.focused === id);
-  if (p.focused && !took.includes(p.focused)) await focusWhenBack(p.focused);
+  if (woken.includes(p.focused) && !took.includes(p.focused)) await focusWhenBack(p.focused);
 }
 
 /** Whether the next thread's tab is in the pane thread id's tab was put away from. */
@@ -301,9 +328,7 @@ async function focusWhenBack(id: string): Promise<void> {
 }
 
 /** What the window shows of the threads a command is about to put away. */
-function snapshot(a: PutAwayAction, next = ""): PutAway {
-  const byId = useThreadsStore.getState().byId;
-  const s = useLayoutStore.getState();
+function snapshot(a: PutAwayAction, byId: ThreadsData["byId"], s: LayoutState, picked: readonly string[], next = ""): PutAway {
   const front = s.loaded ? focusedTab(s) : null;
   const places: Record<string, TabPlace> = {};
   for (const id of a.ids) {
@@ -317,14 +342,13 @@ function snapshot(a: PutAwayAction, next = ""): PutAway {
     focused: front?.kind === "thread" && a.ids.includes(front.thread) ? front.thread : "",
     places,
     ...(next ? { next } : {}),
-    ...(a.kind === "archive" ? archiveTakes(a.ids) : {}),
+    ...(a.kind === "archive" ? archiveTakes(a.ids, byId, picked) : { reminders: reminderGroups(a.ids, byId) }),
   };
 }
 
 /** What archiving ids takes beyond their tabs: their pins, and the live threads below them (the daemon's cascade, the createdBy tree). */
-function archiveTakes(ids: readonly string[]): Pick<PutAway, "pinned" | "workers"> {
-  const byId = useThreadsStore.getState().byId;
-  const picked = new Set(ids);
+function archiveTakes(ids: readonly string[], byId: ThreadsData["byId"], requested: readonly string[]): Pick<PutAway, "pinned" | "workers"> {
+  const picked = new Set(requested);
   return {
     pinned: ids.filter((id) => byId[id]?.pinned === true),
     workers: Object.values(byId)
@@ -338,8 +362,16 @@ export function startPutAwayUndo(): () => void {
   return watchCommands((name, args, ctx) => {
     const a = putAwayOf(name, args, ctx);
     if (!a) return null;
-    const p = snapshot(a, args.next);
-    return () => {
+    // A list or layout event can arrive before Invoke answers. Use the immutable snapshots
+    // from before the call, but only for rows the daemon actually put away.
+    const { byId } = useThreadsStore.getState();
+    const layout = useLayoutStore.getState();
+    return ({ batch }) => {
+      const done = batch && new Set(batch.done);
+      const ids = done ? a.ids.filter((id) => done.has(id)) : a.ids;
+      if (!ids.length) return false;
+      const p = snapshot({ ...a, ids }, byId, layout, a.ids, args.next);
+      if (batch?.failed.length) p.summary = batch.summary;
       showUndo(p);
       return true;
     };

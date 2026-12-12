@@ -22,7 +22,9 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice 
 
 const { dismissUndo, putAwayOf, runUndo, startPutAwayUndo, UNDO_TOAST_ID, undoDescription, undoShowing, undoTitle } = await import("./putAwayUndo");
 const { archiveThread, saveThreadForLater, snoozeThread } = await import("./threadActions");
-const { archiveThreads, snoozeThreads } = await import("./bulkThreadActions");
+const { archiveThreads, markThreadsUnread, moveThreadsToSpace, removeThreads, saveThreadsForLater, snoozeThreads } = await import("./bulkThreadActions");
+const { runSpaceDrop } = await import("@/shell/spaceActions");
+const { clearSidebarSelection, selectedSidebarThreads, setSidebarOrder, toggleSidebarRow } = await import("./sidebarSelection");
 const { runCommandForResult } = await import("./commands");
 const { answerConfirm, useConfirmStore } = await import("./confirm");
 const { useThreadsStore } = await import("./threads");
@@ -66,9 +68,70 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  clearSidebarSelection();
   dismissUndo();
   stop();
   vi.useRealTimers();
+});
+
+function batch(done: string[], refused: string[]) {
+  const failed = refused.map((id) => ({ id, error: "refused" }));
+  return { resultJson: JSON.stringify({ done, failed, rev: 0 }), message: "server summary", exitCode: failed.length ? 1 : 0 };
+}
+
+describe("a bulk command with refusals", () => {
+  const ids = ["s-1", "s-2", "s-3"];
+  beforeEach(() => {
+    setSidebarOrder(ids, null);
+    for (const id of ids) toggleSidebarRow(id);
+  });
+
+  it("names and undoes just the successes in selection order, even when the daemon ran the focused row last", async () => {
+    invokeCommand.mockResolvedValueOnce(batch(["s-3", "s-1"], ["s-2"]));
+    expect(await archiveThreads(ids, true)).toBe(false);
+    expect(selectedSidebarThreads()).toEqual(["s-2"]);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(lastUndo()).toMatchObject({ title: "2 archived, 1 failed", description: { props: { children: "Fix the login bug and s-3" } } });
+    runUndo();
+    await vi.waitFor(() => {
+      expect(invoked().at(-1)).toEqual({ name: "thread.archive", args: { ids: "s-1,s-3", archived: "false" } });
+    });
+    expect(selectedSidebarThreads()).toEqual(["s-2"]);
+  });
+
+  it.each([
+    { title: "0 archived, 3 failed", run: () => archiveThreads(ids, true) },
+    { title: "0 snoozed, 3 failed", run: () => snoozeThreads(ids, TOMORROW_9) },
+    { title: "0 saved for later, 3 failed", run: () => saveThreadsForLater(ids) },
+  ])("$title leaves the selection and no Undo", async ({ title, run }) => {
+    invokeCommand.mockResolvedValueOnce(batch([], ids));
+    expect(await run()).toBe(false);
+    expect(selectedSidebarThreads()).toEqual(ids);
+    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: "error", title, description: "refused" }));
+    expect(runUndo()).toBe(false);
+  });
+
+  it.each([
+    { title: "removed", run: () => removeThreads(ids) },
+    { title: "marked unread", run: () => markThreadsUnread(ids) },
+    { title: "unsnoozed", run: () => snoozeThreads(ids, null) },
+    { title: "unarchived", run: () => archiveThreads(ids, false) },
+    { title: "moved", run: () => moveThreadsToSpace(ids, "sp-b") },
+    { title: "moved", run: () => runSpaceDrop([{ name: "thread.space.move", args: { space: "sp-b", ids: ids.join(",") } }]) },
+  ])("counts threads $title and leaves only refusals selected", async ({ title, run }) => {
+    invokeCommand.mockResolvedValueOnce(batch(["s-2"], ["s-1", "s-3"]));
+    expect(await run()).toBe(false);
+    expect(selectedSidebarThreads()).toEqual(["s-1", "s-3"]);
+    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: "warning", title: `1 ${title}, 2 failed` }));
+    expect(runUndo()).toBe(false);
+  });
+
+  it("does not guess at Undo when there is a nonzero exit and no readable breakdown", async () => {
+    invokeCommand.mockResolvedValueOnce({ resultJson: "?", message: "refused", exitCode: 1 });
+    expect(await archiveThreads(ids, true)).toBe(false);
+    expect(selectedSidebarThreads()).toEqual(ids);
+    expect(runUndo()).toBe(false);
+  });
 });
 
 describe("putAwayOf", () => {
@@ -191,6 +254,71 @@ describe("after a put-away from this window", () => {
 });
 
 describe("Undo", () => {
+  it("restores a time, a save, a PR and a plugin, groups new snoozes and leaves a refusal alone", async () => {
+    const event = { target: "acme/app#12", kind: "pull_request" as const, condition: "review", args: {}, label: "review", title: "", pluginName: "", waitingFor: "", sinceMs: NOW };
+    const byId = {
+      a: { ...thread("a", "A"), snoozedUntilMs: TOMORROW_9 },
+      b: { ...thread("b", "B"), savedAtMs: NOW },
+      c: { ...thread("c", "C"), savedAtMs: NOW, snoozeEvent: event },
+      d: { ...thread("d", "D"), savedAtMs: NOW, snoozeEvent: { ...event, kind: "plugin" as const, target: "hello/tick", args: { thread: "d", every: "10s" } } },
+      e: thread("e", "E"),
+      f: thread("f", "F"),
+      g: { ...thread("g", "G"), savedAtMs: NOW },
+    };
+    const ids = Object.keys(byId);
+    useThreadsStore.setState({ byId, order: ids });
+    invokeCommand.mockImplementationOnce(() => {
+      // Simulate the new list arriving before the Invoke result.
+      useThreadsStore.setState({ byId: Object.fromEntries(ids.map((id) => [id, thread(id, id)])) });
+      return Promise.resolve(batch(ids.slice(0, -1), ["g"]));
+    });
+    await snoozeThreads(ids, TOMORROW_9 + 7 * 86400000);
+    expect(lastUndo().title).toBe("6 snoozed, 1 failed");
+    invokeCommand.mockClear();
+    runUndo();
+    await vi.waitFor(() => {
+      expect(invoked()).toEqual([
+        { name: "thread.snooze", args: { id: "a", until: new Date(TOMORROW_9).toISOString() } },
+        { name: "thread.snooze", args: { id: "b", save: "true" } },
+        { name: "thread.snooze", args: { id: "c", "until-pr": "acme/app#12", on: "review" } },
+        { name: "thread.snooze", args: { id: "d", "until-plugin": "hello/tick", arg: "every=10s\nthread=d" } },
+        { name: "thread.snooze", args: { ids: "e,f", clear: "true" } },
+      ]);
+    });
+    expect(undoToasts()).toHaveLength(1);
+    expect(undoShowing()).toBe(false);
+  });
+
+  it("restores a timed reminder after Save for later without waking the focused preview", async () => {
+    useThreadsStore.setState({ byId: { "s-1": { ...thread("s-1", "A"), snoozedUntilMs: TOMORROW_9 } } });
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-1", "thread", "s-1")]), "p-1")]));
+    await saveThreadForLater("s-1");
+    invokeCommand.mockClear();
+    runUndo();
+    await vi.waitFor(() => {
+      expect(invoked()).toEqual([{ name: "thread.snooze", args: { id: "s-1", until: new Date(TOMORROW_9).toISOString() } }]);
+    });
+    expect(undoShowing()).toBe(false);
+  });
+
+  it("reports an expired reminder and continues with the next group without clearing the refused one", async () => {
+    useThreadsStore.setState({ byId: {
+      "s-1": { ...thread("s-1", "A"), snoozedUntilMs: NOW + 1000 },
+      "s-2": thread("s-2", "B"),
+    } });
+    await saveThreadsForLater(["s-1", "s-2"]);
+    vi.setSystemTime(NOW + 2000);
+    invokeCommand.mockClear().mockRejectedValueOnce(new Error("time has passed"));
+    runUndo();
+    await vi.waitFor(() => {
+      expect(invoked()).toEqual([
+        { name: "thread.snooze", args: { id: "s-1", until: new Date(NOW + 1000).toISOString() } },
+        { name: "thread.snooze", args: { id: "s-2", clear: "true" } },
+      ]);
+    });
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ level: "error", description: "time has passed" }));
+    expect(undoShowing()).toBe(false);
+  });
   it("unsnoozes the thread", async () => {
     await snoozeThread("s-1", TOMORROW_9);
     invokeCommand.mockClear();
@@ -327,6 +455,32 @@ describe("Undo", () => {
       for (const id of ids) byId[id] = { ...byId[id], archivedAtMs: 7 } as ThreadView;
       useThreadsStore.setState({ byId });
     };
+
+    it("a refused lead contributes neither pins nor workers to another row's Undo", async () => {
+      invokeCommand.mockResolvedValueOnce(batch(["s-2"], ["s-1"]));
+      await archiveThreads(["s-1", "s-2"], true);
+      expect(lastUndo().description).toMatchObject({ props: { children: "Write docs" } });
+      archivedNow("s-2", "w-1", "w-2");
+      invokeCommand.mockClear();
+      runUndo();
+      await vi.waitFor(() => {
+        expect(invoked()).toEqual([{ name: "thread.archive", args: { id: "s-2", archived: "false" } }]);
+      });
+    });
+
+    it("a partial unarchive leaves a still archived lead unpinned and closed", async () => {
+      await seedLayout(layoutOf([space(pane("p-1", [tab("t-1", "thread", "s-1")]), "p-1")]));
+      await archiveThreads(["s-1", "s-2"], true);
+      await seedLayout(layoutOf([space(pane("p-1", [tab("t-c", "compose")]), "p-1")], 2));
+      invokeCommand.mockClear();
+      invokeCommand.mockResolvedValueOnce(batch(["s-2"], ["s-1"]));
+      runUndo();
+      await vi.waitFor(() => {
+        expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "1 unarchived, 1 failed" }));
+      });
+      expect(invoked()).toEqual([{ name: "thread.archive", args: { ids: "s-1,s-2", archived: "false" } }]);
+      expect(applyLayoutOp).not.toHaveBeenCalled();
+    });
 
     it("brings back the workers it archived, never one archived before, then the pin; the toast names them", async () => {
       await archiveThread("s-1", true);

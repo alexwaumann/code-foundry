@@ -39,6 +39,15 @@ export function clearSidebarSelection(): void {
   put(EMPTY_SELECTION);
 }
 
+/** Leave refused rows selected for retry. A row picked while the command ran stays picked too. */
+export function deselectSidebarRows(done: readonly string[]): void {
+  const s = useSidebarSelectionStore.getState();
+  const remove = new Set(done);
+  const ids = s.ids.filter((id) => !remove.has(id));
+  if (ids.length === 0) clearSidebarSelection();
+  else put({ ids, anchor: ids.at(-1) ?? null, base: null });
+}
+
 /** The rows the list shows now, and the open thread's: a selected thread that left the list leaves the selection. */
 export function setSidebarOrder(order: readonly string[], open: string | null): void {
   const s = useSidebarSelectionStore.getState();
