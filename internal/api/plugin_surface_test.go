@@ -283,14 +283,18 @@ func TestSurfaceDevSettle(t *testing.T) {
 
 func TestFrontendViewAndStream(t *testing.T) {
 	const key, entry = "demo/main/thread:s-1", "ui/index.html"
-	view := &plugin.SurfaceView{Instance: key, Version: 2, Frontend: &plugin.FrontendPage{
+	view := &plugin.SurfaceView{Instance: key, Version: 2, PreferencesID: "binding", Frontend: &plugin.FrontendPage{
 		Entry: entry, Files: map[string]pack.Asset{entry: {MIME: "text/html", Data: []byte("hello")}},
 		Events: []string{"threads"}, Context: []byte(`{"threadId":"s-1"}`),
 	}}
-	if surfaceViewToProto(view).Frontend != nil {
-		t.Fatal("attached assets to GetSurface")
+	if v := surfaceViewToProto(view); v.Frontend != nil || v.PreferencesId != "" {
+		t.Fatal("attached page assets or binding to GetSurface")
 	}
-	pg := surfaceUpdateToProto(plugin.SurfaceUpdate{View: view}).GetView().GetFrontend()
+	streamed := surfaceUpdateToProto(plugin.SurfaceUpdate{View: view}).GetView()
+	if streamed.GetPreferencesId() != view.PreferencesID {
+		t.Fatal("missing streamed page binding")
+	}
+	pg := streamed.GetFrontend()
 	if pg.GetEntry() != entry || string(pg.GetFiles()[entry].GetData()) != "hello" || pg.GetContextJson() != string(view.Frontend.Context) {
 		t.Fatalf("page: %v", pg)
 	}
@@ -330,5 +334,35 @@ func TestFrontendViewAndStream(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("feed still live after cancellation")
+	}
+}
+
+func TestPagePreferences(t *testing.T) {
+	_, surfaces, c := newSurfaceServer(t)
+	const key = "demo/main/global"
+	var saved string
+	surfaces.Preferences = func(instance, id string, state *string) (string, error) {
+		if instance != key || id != "binding" {
+			return "", plugin.ErrFailedPrecondition
+		}
+		if state != nil {
+			saved = *state
+			return "", nil
+		}
+		return saved, nil
+	}
+	state := `{"order":[2,1]}`
+	req := &v1.PagePreferencesRequest{Instance: key, PreferencesId: "binding", StateJson: &state}
+	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); err != nil {
+		t.Fatal(err)
+	}
+	req.StateJson = nil
+	got, err := c.PagePreferences(t.Context(), connect.NewRequest(req))
+	if err != nil || got.Msg.StateJson != state {
+		t.Fatalf("read: %v, %v", got, err)
+	}
+	req.PreferencesId = "stale"
+	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatal(err)
 	}
 }

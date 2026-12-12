@@ -21,7 +21,7 @@ without an executable need separate packaging work.
 
 WebKit keeps a document mounted across model updates. A different instance,
 tab, page key or HTML creates a new document. Messages and async results
-belong to that mount. The GUI keeps up to 64 small preferences in memory.
+belong to that mount. For saved preferences and drafts see [page state](plugin-page-state.md).
 The renderer switch is outside the document. A failed load, an exception
 or a missing handshake brings back the nodes and offers a retry. Shots and
 clients without the native router use the standard view.

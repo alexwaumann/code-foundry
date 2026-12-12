@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { watchFrontendEvents, type FrontendEventView, type PluginPage } from "@/api/plugin";
-import { runStream } from "@/api/stream";
+import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
 import { usePagePortAvailable } from "@/components/files/useDedicatedView";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf } from "@/keys/frameKeys";
+import { notify } from "@/lib/notify";
 import { useActiveTheme } from "@/lib/theme";
 import { useShellPane } from "@/shell/paneContext";
 import { actOnElement, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useViewCtx } from "./context";
+import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import client from "./pageClient.js?raw";
 
 // Resolve host modules inside the dedicated view. The SDK is lazy and its
@@ -33,26 +35,33 @@ function documentSource(page: PluginPage) {
 ${base ? `<base href="${base}">` : ""}<script type="importmap">${imports}</script><script>${client}</script>${page.html}`;
 }
 
-// Small, disposable presentation preferences. Bound memory across all tabs,
-// and never put plugin data in the shell's localStorage.
-interface Preference {
-  state?: unknown;
-  standard?: boolean;
-}
-const preferences = new Map<string, Preference>();
-function remember(id: string, patch: Preference) {
-  const next = { ...preferences.get(id), ...patch };
-  preferences.delete(id);
-  preferences.set(id, next);
-  if (preferences.size > 64) preferences.delete(preferences.keys().next().value ?? "");
-}
-
-function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail: () => void }) {
+function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & { fail: () => void }) {
   const { instance, watchKey } = useViewCtx();
   const paneId = useShellPane()?.paneId ?? null;
   const theme = useActiveTheme();
   const handle = useRef<PageHandle | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
+  const id = page.preferencesId;
+  const saved = useRef<unknown>(tabState(identity)?.state ?? null);
+  const [loaded, setLoaded] = useState(!id);
+  // Read once for the document, in parallel with WebKit startup. A model
+  // refresh must never replace the page's latest edits with an old read.
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    void loadPreferences(instance, id, signal).then((state) => {
+      if (signal.aborted) return;
+      saved.current = state;
+      setLoaded(true);
+    }, (err: unknown) => {
+      if (signal.aborted) return;
+      // Do not let a page initialized with defaults overwrite a failed read.
+      notify({ level: "error", id: "page-read-" + id, title: "Could not load plugin preferences", description: errorMessage(err) });
+      fail();
+    });
+    return () => { controller.abort(); };
+  }, [instance, id, fail]);
   const streams = useRef(new Map<string, () => void>());
   const attach = useCallback((h: PageHandle | null) => {
     for (const stop of streams.current.values()) stop();
@@ -65,12 +74,13 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
   const srcDoc = useMemo(() => documentSource(page), [page]);
   // A stream of fresh models must not keep a broken document loading forever.
   useEffect(() => {
-    if (ready) return;
+    if (ready && loaded) return;
     const timeout = setTimeout(fail, 5000);
     return () => { clearTimeout(timeout); };
-  }, [ready, fail]);
+  }, [ready, loaded, fail]);
   useEffect(() => {
-    if (!ready || ready !== handle.current) return;
+    if (!loaded || !ready || ready !== handle.current) return;
+    const tab = tabState(identity);
     ready.post({
       type: "cf:view:snapshot",
       instance,
@@ -80,9 +90,11 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
       version,
       theme: theme.slots,
       scheme: theme.scheme,
-      state: preferences.get(identity)?.state ?? null,
+      state: saved.current,
+      draft: tab?.draft ?? null,
+      scroll: tab?.scroll,
     }, "*");
-  }, [page, version, theme, ready, identity, instance]);
+  }, [page, version, theme, ready, loaded, identity, instance]);
 
   function receive({ origin, data }: PageMessage) {
     const port = handle.current;
@@ -96,7 +108,7 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
       setReady(port);
       return;
     }
-    if (ready !== port) return;
+    if (!loaded || ready !== port) return;
     if (msg.type === "cf:view:watch" || msg.type === "cf:view:unwatch") {
       const source = msg.source;
       if (typeof source !== "string" || !page.bundle?.events.includes(source)) return;
@@ -111,8 +123,27 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
       }
       return;
     }
-    if (msg.type === "cf:view:remember") {
-      if (msg.state !== undefined && JSON.stringify(msg.state).length <= 8192) remember(identity, { state: msg.state });
+    if (msg.type === "cf:view:scroll") {
+      const { x, y } = msg;
+      if (typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y)) {
+        rememberTab(tabId, identity, { scroll: { x, y } });
+      }
+      return;
+    }
+    if (msg.type === "cf:view:remember" || msg.type === "cf:view:draft") {
+      if (msg.state === undefined) return;
+      const json = JSON.stringify(msg.state);
+      if (new TextEncoder().encode(json).length > 8192) {
+        notify({ level: "warning", id: "page-size-" + identity, title: "Plugin state exceeds the 8 KiB limit" });
+        return;
+      }
+      if (msg.type === "cf:view:draft") {
+        rememberTab(tabId, identity, { draft: msg.state });
+      } else {
+        saved.current = msg.state;
+        if (id) void savePreferences(instance, id, json);
+        else rememberTab(tabId, identity, { state: msg.state });
+      }
       return;
     }
     const chord = frameChordOf(data);
@@ -152,18 +183,19 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
         name={page.title}
         testId="plugin-document"
         attach={attach}
-        blocked={!ready}
+        blocked={!ready || !loaded}
         onMessage={receive}
         onEnter={() => { focusOwnPane(paneId); }}
         onLoad={() => {}}
         onFailed={fail}
       />
-      {!ready && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
+      {(!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
     </div>
   );
 }
 
 export interface PageBodyProps {
+  tabId: string;
   identity: string;
   page: PluginPage;
   version: number;
@@ -171,11 +203,11 @@ export interface PageBodyProps {
 
 /** The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. Shots, settings and hosts without the router use nodes. */
-export function PluginPageBody({ page, version, identity, children }: PageBodyProps & { children: ReactNode }) {
+export function PluginPageBody({ page, version, identity, tabId, children }: PageBodyProps & { children: ReactNode }) {
   const available = usePagePortAvailable();
-  const [mode, setMode] = useState<"custom" | "standard" | "failed">(() => preferences.get(identity)?.standard ? "standard" : "custom");
+  const [mode, setMode] = useState<"custom" | "standard" | "failed">(() => tabState(identity)?.standard ? "standard" : "custom");
   function switchTo(mode: "standard" | "custom") {
-    remember(identity, { standard: mode === "standard" });
+    rememberTab(tabId, identity, { standard: mode === "standard" });
     setMode(mode);
   }
   const fail = useCallback(() => { setMode("failed"); }, []);
@@ -191,7 +223,7 @@ export function PluginPageBody({ page, version, identity, children }: PageBodyPr
         {mode === "failed" && <span role="status" className="text-caption text-cf-text-muted">Custom view failed</span>}
       </div>
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={page.bundle ? version : page.html} page={page} version={version} identity={identity} fail={fail} /> : children}
+      {custom ? <DocumentBody key={page.bundle ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} fail={fail} /> : children}
     </>
   );
 }

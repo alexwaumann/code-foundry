@@ -158,6 +158,9 @@ type SurfaceSpec struct {
 	Entry string `json:"entry,omitempty"`
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// PreferenceVersion is the schema of this surface's saved page preferences.
+	// Increment it when a new version cannot read the previous format.
+	PreferenceVersion uint32 `json:"preferenceVersion,omitempty"`
 	// Icon is a lucide icon name (unknown names fall back).
 	Icon      string   `json:"icon,omitempty"`
 	Scope     string   `json:"scope,omitempty"`     // default ScopeThread
@@ -285,7 +288,7 @@ func jsonFieldNames(schema any) []string {
 	case ArgSpec:
 		return []string{"name", "type", "description", "required", "enum", "default", "positional", "context"}
 	case SurfaceSpec:
-		return []string{"entry", "id", "title", "icon", "scope", "placement", "when"}
+		return []string{"entry", "id", "title", "preferenceVersion", "icon", "scope", "placement", "when"}
 	case WakeSpec:
 		return []string{"name", "title", "description", "args", "scope"}
 	case WakeArgSpec:

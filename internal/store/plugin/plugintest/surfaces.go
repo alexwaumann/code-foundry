@@ -20,7 +20,8 @@ type Surfaces struct {
 	// Unknown marks "<plugin>/<surface>" unavailable for now (a fact not known yet).
 	Unknown map[string]bool
 	// Frontend supplies a test page's live event stream.
-	Frontend func(context.Context, string, uint64, string) (<-chan plugin.FeedEvent, error)
+	Frontend    func(context.Context, string, uint64, string) (<-chan plugin.FeedEvent, error)
+	Preferences func(string, string, *string) (string, error)
 	// Elements is what SurfaceElements returns.
 	Elements []plugin.SurfaceElement
 	// ActErr, when set, is Act's error.
@@ -153,4 +154,12 @@ func (s *Surfaces) WatchFrontendEvents(ctx context.Context, key string, version 
 		return nil, plugin.ErrFailedPrecondition
 	}
 	return s.Frontend(ctx, key, version, source)
+}
+
+// PagePreferences implements plugin.Surfaces.
+func (s *Surfaces) PagePreferences(instance, id string, state *string) (string, error) {
+	if s.Preferences == nil {
+		return "", plugin.ErrFailedPrecondition
+	}
+	return s.Preferences(instance, id, state)
 }

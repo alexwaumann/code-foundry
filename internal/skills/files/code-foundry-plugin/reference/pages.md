@@ -98,7 +98,8 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
 | `useEvent<T>(source, callback)` | Listen while mounted. The callback gets `{source, event, snapshot}`, with `event` of type T. |
 | `useThreads()` | Requires `threads`. Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
-| `usePreference(key, initial)` | A value and setter for a small JSON preference. Keys share the page's temporary 8 KiB state object. |
+| `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
+| `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share a separate 8 KiB in memory. |
 | `Sortable` | A vertical list. Pass `label`, `items` (unique string ids), `getLabel(id)`, `renderItem(id)` and `onReorder(ids)`. The grip supports drag, arrows, Home and End. See the starter's `ui/overview.js`. |
 
 The starter runs without installing dependencies. For TypeScript, the generated
@@ -176,15 +177,39 @@ A minimal `build.html` can use the injected client directly.
 </script>
 ```
 
+## Choosing where to keep state
+
+Use `usePreference` for choices the user expects to find after reopening the
+app. Pulse saves the ordered IDs of pinned threads. Use `useDraft` for a filter
+or an unfinished edit that should survive a tab switch. The host restores the
+document scroll position. For a nested scroll area, keep its position in a
+draft. Keep hover, pointer movement and open menus in the document.
+
+Each surface has its own preferences for each scope instance, active view tab
+and page key (the entry path for a packaged page). A global board always gets
+the same preferences. Two thread views get separate preferences for each
+thread. Two tabs of the same board share saved preferences across opens but
+have independent drafts. The last save wins. A save replaces the whole
+preference object. Use the plugin process for shared or authoritative data.
+
+The daemon keeps up to 256 KiB per plugin, including keys and JSON encoding,
+in the plugin's data directory. Keep secrets out. An ordinary uninstall keeps
+the file. Purging or replacing the install source clears it. To reset this
+page, call `view.remember(null)`. To discard incompatible layouts, increment
+`preferenceVersion` on that surface in `plugin.json` (unsigned integer, default
+0). The host drops old data when that page is next opened. Drafts are best
+effort and can be evicted. Closing a tab or restarting the app clears them.
+
 ## The page contract
 
 - `window.cfView.subscribe(listener)` returns an unsubscribe function. The listener
-  gets the latest `{ instance, version, model, actions, state, events }` when available and on each new
+  gets the latest `{ instance, version, model, actions, state, draft, events }` when available and on each new
   version. Executables supply their own JSON model. Read `state` defensively.
   Either may be null. A change to the page key or document reloads the page.
-- `cfView.remember(value)` saves a small JSON selection or layout in memory for
-  the current instance, tab and page key. Keep it below 8 KiB. It can be evicted.
-  Keep pointer movement local and save the final selection on drop.
+- `cfView.remember(value)` replaces `state` and saves it asynchronously.
+  `cfView.rememberDraft(value)` replaces `draft` in memory. Both take at most
+  8 KiB of UTF-8 JSON each. Pass null to clear. React hooks use named fields
+  of these same objects. Save the final selection on drop.
 - `await cfView.act(key)` asks to activate one of the keys in `actions` and returns
   whether the plugin took it. Call directly from a click or key press. Only
   enabled, idle event buttons outside forms qualify. The host supplies the event,

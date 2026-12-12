@@ -59,6 +59,10 @@ func Read(dir string, log *slog.Logger, what ...any) (map[string]json.RawMessage
 		log.Warn("a page storage does not parse; starting it empty", append(what, "err", err)...)
 		return map[string]json.RawMessage{}, nil
 	}
+	// A literal null parses into a nil map. The next Set must still be able to write.
+	if vals == nil {
+		vals = map[string]json.RawMessage{}
+	}
 	return vals, nil
 }
 

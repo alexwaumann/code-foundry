@@ -18,6 +18,7 @@ export interface Snapshot<Model = ViewContext> {
   version: number;
   model: Model;
   state: unknown;
+  draft: unknown;
   actions: readonly string[];
   events: readonly Source[];
 }
@@ -33,6 +34,7 @@ export interface ViewClient {
   subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
   on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): () => void;
   remember(value: unknown): void;
+  rememberDraft(value: unknown): void;
   act(key: string): Promise<boolean>;
   open(kind: "thread" | "terminal"): Promise<boolean>;
 }
@@ -53,18 +55,29 @@ export function useView<Model = ViewContext>(): Snapshot<Model> | null {
   return useSyncExternalStore(client.observe, view.getSnapshot<Model>);
 }
 
-/** Share small JSON preferences within this instance. They can be evicted. */
+/** Save a small JSON preference across reopens of this page and context. */
 export function usePreference<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
-  const state = useView()?.state;
+  return useValue("state", name, initial);
+}
+
+/** Keep a small JSON draft while the tab is hidden, in memory only. */
+export function useDraft<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
+  return useValue("draft", name, initial);
+}
+
+function useValue<T>(field: "state" | "draft", name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
+  const state = useView()?.[field];
   function bag(value: unknown): Record<string, unknown> {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
   }
   const read = useCallback((values: Record<string, unknown>) => Object.hasOwn(values, name) ? values[name] as T : initial, [initial, name]);
   const set = useCallback((next: SetStateAction<T>) => {
-    const values = bag(view.getSnapshot()?.state);
+    const values = bag(view.getSnapshot()?.[field]);
     const value = typeof next === "function" ? (next as (prev: T) => T)(read(values)) : next;
-    view.remember({ ...values, [name]: value });
-  }, [name, read]);
+    const updated = { ...values, [name]: value };
+    if (field === "state") view.remember(updated);
+    else view.rememberDraft(updated);
+  }, [field, name, read]);
   return [read(bag(state)), set];
 }
 

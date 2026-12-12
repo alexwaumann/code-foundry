@@ -1,12 +1,12 @@
 import { createElement as h } from 'react'
 import { Pin, PinOff } from '@cf/icons'
 import { Button } from '@cf/ui'
-import { Sortable, usePreference, useThreads } from '@cf/view'
+import { Sortable, useDraft, usePreference, useThreads } from '@cf/view'
 import { lastActive, mount, Status, status, time } from './app.js'
 
 function Overview() {
   const threads = useThreads()
-  const [filter, setFilter] = usePreference('filter', 'All')
+  const [filter, setFilter] = useDraft('filter', 'All')
   const [pins, setPins] = usePreference('pins', /** @type {string[]} */ ([]))
   if (!threads) return h('p', { role: 'status' }, 'Loading threads…')
 

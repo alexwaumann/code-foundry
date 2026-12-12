@@ -18,9 +18,10 @@ import (
 // One immutable copy of the public files per enabled installation. The actor
 // still has the usual enable/restart lifetime, but never launches a process.
 type frontendPackage struct {
-	manifest pluginsdk.Manifest
-	files    map[string]pack.Asset
-	stop     <-chan struct{}
+	pageSession string
+	manifest    pluginsdk.Manifest
+	files       map[string]pack.Asset
+	stop        <-chan struct{}
 }
 
 func (a *actor) runFrontend(info spawnInfo) error {
@@ -28,7 +29,7 @@ func (a *actor) runFrontend(info spawnInfo) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errPermanent, err)
 	}
-	pkg := &frontendPackage{manifest: info.manifest, files: files, stop: a.stopCh}
+	pkg := &frontendPackage{pageSession: a.pageSession, manifest: info.manifest, files: files, stop: a.stopCh}
 	now := a.m.opts.Now()
 	a.m.update(a.name, a, func(e *entry) {
 		a.frontend = pkg
@@ -119,6 +120,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	in.version++
 	in.base, _ = json.Marshal(v)
 	in.view, in.frontend, in.hostRendered, in.closedFor = v, pg, false, ""
+	in.page = bindPage(pkg.pageSession, in.key, "", pg.Entry)
 	in.installLogsLocked(v)
 	in.indexLocked(v, in.h.m.opts.Now())
 	in.setStateLocked(PhaseLive, "", StateRunning)

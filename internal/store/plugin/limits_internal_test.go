@@ -27,7 +27,7 @@ func TestAppendRingIsBoundedByBytes(t *testing.T) {
 		t.Fatal(errs)
 	}
 	in := newFuzzInstance()
-	in.accept(v, canon, time.Unix(0, 0))
+	in.accept(v, canon, time.Unix(0, 0), "")
 	lines := make([]pluginsdk.AppendLine, 65535)
 	runtime.GC()
 	var before, after runtime.MemStats

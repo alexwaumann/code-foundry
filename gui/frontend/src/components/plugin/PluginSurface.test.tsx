@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
-import { watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { pagePreferences, watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -18,7 +18,7 @@ import { seedWorld } from "@/test/projectsWorld";
 import { PluginSurface } from "./PluginSurface";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), pagePreferences: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -502,6 +502,74 @@ describe("custom plugin pages", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("waits for saved preferences, coalesces edits and keeps drafts and scroll off disk", async () => {
+    const api = vi.mocked(pagePreferences);
+    let read!: (json: string) => void;
+    let write!: (json: string) => void;
+    api.mockReset()
+      .mockReturnValueOnce(new Promise<string>(resolve => { read = resolve; }))
+      .mockReturnValueOnce(new Promise<string>(resolve => { write = resolve; }))
+      .mockResolvedValue("");
+    enable();
+    await openDemo();
+    const bound = (version: number, preferencesId = "binding"): SurfaceUpdateView => ({
+      kind: "view", instance: INSTANCE, version, hostRendered: false,
+      view: { ...demoView("overview"), page: { key: "custom", title: "Compare", html, preferencesId } },
+    });
+    await send(bound(2));
+    const first = mount();
+    receive(first, { type: "cf:view:ready" });
+    expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("blocked");
+    expect(messages.some(m => m.type === "post")).toBe(false);
+    expect(api).toHaveBeenCalledWith(INSTANCE, "binding", undefined, expect.any(AbortSignal));
+    read('[3]');
+    await tick();
+    expect(messages.at(-1)?.data).toMatchObject({ state: [3], draft: null });
+    receive(first, { type: "cf:view:draft", state: { filter: "only mine" } });
+    receive(first, { type: "cf:view:scroll", x: 0, y: 200 });
+    for (const n of [4, 5, 6]) receive(first, { type: "cf:view:remember", state: [n] });
+    receive(first, { type: "cf:view:remember", state: "é".repeat(4096) });
+    await send(bound(3));
+    expect(messages.at(-1)?.data).toMatchObject({ state: [6], version: 3 });
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", "[4]");
+    fireEvent.click(screen.getByRole("button", { name: "Standard" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+    receive(mount(), { type: "cf:view:ready" });
+    await tick();
+    expect(messages.at(-1)?.data).toMatchObject({ state: [6], draft: { filter: "only mine" }, scroll: { x: 0, y: 200 } });
+    write("");
+    await tick();
+    expect(api).toHaveBeenCalledTimes(3);
+    expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", "[6]");
+    const old = mount();
+    await send(bound(4, "replacement"));
+    expect(mount()).not.toBe(old);
+    receive(old, { type: "cf:view:remember", state: [7] });
+    receive(mount(), { type: "cf:view:ready" });
+    await tick();
+    expect(messages.at(-1)?.data).toMatchObject({ state: null, draft: null });
+    expect(api).toHaveBeenCalledTimes(4);
+  });
+
+  it("offers a retry after a failed read without saving over the previous preferences", async () => {
+    const api = vi.mocked(pagePreferences);
+    api.mockReset().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("[2]");
+    enable();
+    await openDemo();
+    await send({
+      kind: "view", instance: INSTANCE, version: 2, hostRendered: false,
+      view: { ...demoView("overview"), page: { key: "custom", title: "Compare", html, preferencesId: "offline" } },
+    });
+    const retry = await screen.findByRole("button", { name: "Retry Compare" });
+    expect(api).toHaveBeenCalledTimes(1);
+    fireEvent.click(retry);
+    receive(mount(), { type: "cf:view:ready" });
+    await tick();
+    expect(messages.at(-1)?.data).toMatchObject({ state: [2] });
+    expect(api).toHaveBeenCalledTimes(2);
   });
 
   it("restores selection after a switch or a failure and ignores messages from a previous document", async () => {

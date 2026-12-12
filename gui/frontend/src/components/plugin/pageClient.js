@@ -2,7 +2,7 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{instance: string, version: number, model: unknown, state: unknown, actions: string[], events: string[]}} Snapshot */
+  /** @typedef {{instance: string, version: number, model: unknown, state: unknown, draft: unknown, actions: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
   /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
@@ -59,6 +59,13 @@
       send("remember", { state });
       for (const notify of observers) notify();
     },
+    /** @param {unknown} draft */
+    rememberDraft(draft) {
+      if (!snapshot) return;
+      snapshot = { ...snapshot, draft };
+      send("draft", { state: draft });
+      for (const notify of observers) notify();
+    },
     /** @param {string} key @returns {Promise<boolean>} */
     act(key) {
       if (!snapshot || !snapshot.actions.includes(key) || pending.size >= 8) return Promise.resolve(false);
@@ -78,9 +85,34 @@
     },
   });
 
+  // React and the initial event snapshot may arrive after the document
+  // loads. Wait for enough content, but never fight a user's own scroll.
+  /** @param {{x: number, y: number}} position */
+  function restoreScroll({ x, y }) {
+    if (!x && !y) return;
+    const stop = () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      for (const type of ["wheel", "touchstart", "keydown", "scroll"]) removeEventListener(type, stop);
+    };
+    const observer = new ResizeObserver(() => {
+      const root = document.scrollingElement || document.documentElement;
+      if (root.scrollHeight - root.clientHeight < y || root.scrollWidth - root.clientWidth < x) return;
+      stop();
+      window.scrollTo({ left: x, top: y, behavior: "instant" });
+    });
+    const timer = setTimeout(stop, 5000);
+    for (const type of ["wheel", "touchstart", "keydown", "scroll"]) addEventListener(type, stop, { passive: true });
+    observer.observe(document.documentElement);
+    observer.observe(document.body);
+  }
+  addEventListener("scroll", () => {
+    if (snapshot) send("scroll", { x: window.scrollX, y: window.scrollY });
+  }, { passive: true });
+
   addEventListener("message", (e) => {
     if (e.source !== parent) return;
-    /** @typedef {Snapshot & {type: "cf:view:snapshot", scheme: string, theme: Record<string, string>}} Update */
+    /** @typedef {Snapshot & {type: "cf:view:snapshot", scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
     const msg = /** @type {Update | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | null} */ (e.data);
     if (msg?.type === "cf:view:result") {
       pending.get(msg.id)?.(msg.ok);
@@ -94,11 +126,15 @@
       for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
       if (snapshot?.version === msg.version) return;
       if (!snapshot) {
+        if (msg.scroll) restoreScroll(msg.scroll);
         for (const source of sources.keys()) {
           if (msg.events.includes(source)) send("watch", { source });
         }
       }
-      snapshot = { instance: msg.instance, version: msg.version, model: msg.model, actions: msg.actions, state: msg.state, events: msg.events };
+      // A model update can be in flight when the user edits a local value.
+      // Only a new document needs the shell's initial state.
+      const { state, draft } = snapshot ?? msg;
+      snapshot = { instance: msg.instance, version: msg.version, model: msg.model, actions: msg.actions, state, draft, events: msg.events };
       for (const listener of listeners) listener(snapshot);
       for (const notify of observers) notify();
     }

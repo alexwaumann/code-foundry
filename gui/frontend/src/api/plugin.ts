@@ -549,6 +549,7 @@ export type ViewNode = { key: string } & Partial<NodeData>;
 
 /** An optional custom body for a panel, checked by pluginsdk/ui.Page. */
 export interface PluginPage {
+  preferencesId?: string;
   // Only the daemon can attach a package to a streamed view.
   bundle?: { entry: string; assets: Record<string, { mime: string; data: string }>; events: string[] };
   key: string;
@@ -996,6 +997,12 @@ function packagedPage(p: FrontendPage): PluginPage | undefined {
   };
 }
 
+export async function pagePreferences(instance: string, preferencesId: string, stateJson?: string, signal?: AbortSignal): Promise<string> {
+  const c = await daemon.client(PluginService);
+  const response = await c.pagePreferences({ instance, preferencesId, stateJson }, { signal });
+  return response.stateJson;
+}
+
 export interface FrontendEventView { event: unknown; snapshot: boolean }
 
 export async function* watchFrontendEvents(instance: string, version: number, source: string, signal: AbortSignal): AsyncGenerator<FrontendEventView | Heartbeat> {
@@ -1015,6 +1022,7 @@ export function toSurfaceUpdateView(u: SurfaceUpdate): SurfaceUpdateView | Heart
       const view = parseView(e.value.viewJson);
       const page = e.value.frontend && packagedPage(e.value.frontend);
       if (view && page) view.page = page;
+      if (view?.page && e.value.preferencesId) view.page.preferencesId = e.value.preferencesId;
       return { kind: "view", instance: e.value.instance, version: Number(e.value.version), view, hostRendered: e.value.hostRendered };
     }
     case "append":

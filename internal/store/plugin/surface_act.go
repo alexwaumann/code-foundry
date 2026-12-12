@@ -70,7 +70,7 @@ func (a *actor) viewUpdate(_ context.Context, params json.RawMessage) (any, erro
 		}
 		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "view rejected: %s", strings.Join(shown, "; "))
 	}
-	ver, flood := in.accept(v, canon, a.m.opts.Now())
+	ver, flood := in.accept(v, canon, a.m.opts.Now(), a.pageSession)
 	a.m.surf.setIssue(a.name, in.surfaceID, "")
 	switch flood {
 	case floodStarted:

@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -25,8 +26,9 @@ var errPermanent = errors.New("cannot start")
 // actor runs one enabled plugin: start, handshake, ping, restart with backoff, stop.
 // One goroutine (run) owns the process; host calls arrive on the Conn's goroutines.
 type actor struct {
-	m    *Manager
-	name string
+	m           *Manager
+	name        string
+	pageSession string // invalidates page bindings on replacement or disable
 
 	stopCh   chan struct{}
 	stopOnce sync.Once
@@ -61,7 +63,7 @@ type actor struct {
 }
 
 func newActor(m *Manager, name string) *actor {
-	return &actor{m: m, name: name, stopCh: make(chan struct{}), done: make(chan struct{}),
+	return &actor{m: m, name: name, pageSession: rand.Text(), stopCh: make(chan struct{}), done: make(chan struct{}),
 		envReady: make(chan struct{})}
 }
 

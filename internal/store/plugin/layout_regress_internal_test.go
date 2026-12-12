@@ -137,7 +137,7 @@ func TestKeptVersions(t *testing.T) {
 		if len(errs) > 0 {
 			t.Fatal(errs)
 		}
-		in.accept(v, canon, at)
+		in.accept(v, canon, at, "")
 	}
 	for i := range 100 {
 		accept(i, t0)

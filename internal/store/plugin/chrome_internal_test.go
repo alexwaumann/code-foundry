@@ -62,7 +62,7 @@ func TestStripsAndContainerWalked(t *testing.T) {
 
 	// An invalid view after this one: the notice goes above the body and the strips stay.
 	in := newFuzzInstance()
-	if ver, _ := in.accept(v, canon, time.Unix(0, 0)); ver != 1 {
+	if ver, _ := in.accept(v, canon, time.Unix(0, 0), ""); ver != 1 {
 		t.Fatalf("version %d", ver)
 	}
 	in.reject("P", []string{"nodes[0]: bad"}, true)
@@ -84,4 +84,32 @@ func sevenTexts() string {
 		out[i] = `{"key": "t` + string(rune('a'+i)) + `", "text": {"content": "x"}}`
 	}
 	return strings.Join(out, ",")
+}
+
+func TestExecutablePageBinding(t *testing.T) {
+	in := newFuzzInstance()
+	accept := func(session, tab, page string, model int) pageBinding {
+		t.Helper()
+		v := &ui.View{Page: &ui.Page{Key: page, Model: json.RawMessage{byte('0' + model)}}, Tabs: &ui.Tabs{Active: tab}}
+		canon, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in.accept(v, canon, time.Unix(0, 0), session)
+		return in.page
+	}
+	first := accept("one", "a", "board", 1)
+	if first.id() == "" || first != accept("one", "a", "board", 2) {
+		t.Fatal("model update changed the binding")
+	}
+	if first.key == accept("one", "b", "board", 2).key || first.key == accept("one", "a", "detail", 2).key {
+		t.Fatal("shared preferences across view tabs or pages")
+	}
+	if first != accept("one", "a", "board", 2) {
+		t.Fatal("returning to the same page changed the binding")
+	}
+	version := in.version
+	if next := accept("two", "a", "board", 2); first.key != next.key || first.id() == next.id() || version == in.version {
+		t.Fatal("identical view from a replacement plugin needs a new binding")
+	}
 }

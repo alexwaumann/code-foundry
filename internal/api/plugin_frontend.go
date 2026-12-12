@@ -54,3 +54,15 @@ func (h *Plugin) WatchFrontendEvents(ctx context.Context, req *connect.Request[v
 		}
 	}
 }
+
+// PagePreferences reads or replaces one page's presentation preferences.
+func (h *Plugin) PagePreferences(_ context.Context, req *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error) {
+	if err := h.needSurfaces(); err != nil {
+		return nil, err
+	}
+	state, err := h.surfaces.PagePreferences(req.Msg.Instance, req.Msg.PreferencesId, req.Msg.StateJson)
+	if err != nil {
+		return nil, pluginError(err)
+	}
+	return connect.NewResponse(&v1.PagePreferencesResponse{StateJson: state}), nil
+}
