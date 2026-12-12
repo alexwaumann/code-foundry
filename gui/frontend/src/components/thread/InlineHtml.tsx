@@ -3,6 +3,7 @@ import { ArrowDown, ChevronRight, Code, FileCode, LoaderCircle, Maximize2, Panel
 import type { ThreadItemView } from "@/api/thread";
 import { readFile } from "@/api/files";
 import { CodeBody } from "@/components/files/CodeBody";
+import { DedicatedHtml } from "@/components/files/DedicatedHtml";
 import { HtmlFrame } from "@/components/files/HtmlFrame";
 import { PageErrors } from "@/components/files/PageErrors";
 import { pageScrollKey } from "@/components/files/pageScroll";
@@ -490,7 +491,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
         </Button>
       </Strip>
       {grant.preview && !source ? (
-        <HtmlFrame key={version} url={grant.preview.url} scope={grantScope(grant)} name={page.title || page.name} thread={threadId} className="min-h-0 flex-1" onPageErrors={setErrors} onKey={close} testId="thread-html-lightbox-frame" />
+        <DedicatedHtml key={version} url={grant.preview.url} scope={grantScope(grant)} name={page.title || page.name} thread={threadId} className="min-h-0 flex-1" onPageErrors={setErrors} onKey={close} testId="thread-html-lightbox-frame" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-auto">
           <CardBody threadId={threadId} page={page} grant={grant} source={source} height={2000} version={version} />
@@ -548,6 +549,7 @@ function Lightbox({ onClose, returnFocus, children }: { onClose: () => void; ret
       ref={root}
       className="absolute inset-y-0 right-[var(--ti-inset,0px)] left-0 z-40 bg-black/55"
       data-testid="thread-html-lightbox"
+      data-page-dialog=""
       role="dialog"
       aria-label="Page"
       onMouseDown={(e) => {

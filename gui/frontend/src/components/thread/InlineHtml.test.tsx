@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
@@ -118,6 +118,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   disk.files = new Set(["hello.html"]);
   openFileInPanel.mockClear();
   useThreadStore.setState({ logs: {}, expanded: {}, folds: {}, pageModals: {} });
@@ -251,6 +252,35 @@ describe("the turn's fold never touches a page", () => {
 });
 
 describe("the open page (Expand)", () => {
+  it("keeps inline cards in the timeline and grants input only to the expanded document under its own dialog", async () => {
+    const messages: Record<string, unknown>[] = [];
+    vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
+    mount();
+    const inline = () => within(card("hello.html") as HTMLElement);
+    expect((await inline().findByTestId("thread-html-frame")).tagName).toBe("IFRAME");
+    expect(messages).toHaveLength(0);
+    fireEvent.click(inline().getByTestId("thread-html-expand"));
+    const frame = await screen.findByTestId("thread-html-lightbox-frame");
+    expect(frame.dataset.nativePage).toBe("blocked");
+    const id = messages.find(m => m.type === "mount")?.id;
+    const deliver = (type: string) => {
+      act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type } } })); });
+    };
+    const layout = () => messages.filter(m => m.type === "layout").at(-1);
+    deliver("ready");
+    deliver("load");
+    await waitFor(() => { expect(layout()?.blocked).toBe(false); });
+    const menu = render(<div role="menu" />);
+    await waitFor(() => { expect(layout()?.blocked).toBe(true); });
+    menu.unmount();
+    await waitFor(() => { expect(layout()?.blocked).toBe(false); });
+    deliver("failed");
+    expect(screen.getByTestId("html-view-error")).toBeTruthy();
+    expect(messages).toContainEqual({ type: "close", id });
+    fireEvent.click(screen.getByTestId("thread-html-close"));
+    expect((await inline().findByTestId("thread-html-frame")).tagName).toBe("IFRAME");
+  });
+
   it("is kept per pane scope: away and back it is up again as it was, Close focused, the card under it without a frame; closing forgets it", async () => {
     const view = mount();
     fireEvent.click(within(card("hello.html") as HTMLElement).getByTestId("thread-html-expand"));

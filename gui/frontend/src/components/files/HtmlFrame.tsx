@@ -221,7 +221,7 @@ export function HtmlFrame({
   onKey?: (key: "Escape") => void;
   /** A page check's tap (lib/pageCheck.ts): set for the frame's life, never changed. */
   check?: PageCheckTap;
-  /** Full HTML tabs only. Supplying a fallback opts into the dedicated web view. */
+  /** Dedicated tabs and expanded pages report WebKit failure to their host. */
   onNativeFailure?: (() => void) | undefined;
   testId: string;
   /** The place and file the page's scroll is kept under (pageScrollKey); "" keeps none. */

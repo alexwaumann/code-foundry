@@ -1,16 +1,13 @@
 import { useState } from "react";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Tip } from "@/components/ui/tooltip";
 import { tildify } from "@/lib/path";
 import type { PageError } from "@/lib/pageErrors";
 import { cn } from "@/lib/utils";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { answerPage } from "@/stores/pageAnswers";
 import { useThreadsStore } from "@/stores/threads";
-import { HtmlFrame } from "./HtmlFrame";
-import { useDedicatedView } from "./useDedicatedView";
+import { DedicatedHtml } from "./DedicatedHtml";
 import { PageConsentBand } from "./PageConsentBand";
 import { PageErrors } from "./PageErrors";
 import { pageFooterLead } from "./pageFooter";
@@ -45,7 +42,6 @@ import { FileEmptyState, FileLoading } from "./states";
  * loads it again (HtmlFrame `scrollKey`, docs/notes/pages-tab-polish.md).
  */
 export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path: string; text: string; name: string; page?: { title: string } | undefined; /** The user's Refresh presses: each loads the page again, as written. */ reloads?: number }) {
-  const view = useDedicatedView();
   const grant = usePreviewGrant("", path);
   const panelKey = usePanelKey();
   const page = usePageThread(path, own, grant.preview);
@@ -102,9 +98,8 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="file-html">
       {asking && <PageConsentBand busy={answering} onAnswer={answer} />}
-      <HtmlFrame
-        key={`${String(version)}:${String(reloads)}:${String(view.active)}`}
-        onNativeFailure={view.active ? view.fail : undefined}
+      <DedicatedHtml
+        key={`${String(version)}:${String(reloads)}`}
         url={grant.preview.url}
         scope={grant.preview.singleFile ? null : grant.preview.scope}
         name={page.title || name}
@@ -138,15 +133,6 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
           {` · scripts and network on · ${scope}`}
         </span>
         <div className="-my-1 ml-auto flex shrink-0 items-center gap-1.5">
-          {view.failed && <span role="status">Dedicated view failed. Using standard view.</span>}
-          {view.available && (
-            <Tip label="Reload this tab and open future HTML tabs in the selected view. A dedicated WebKit view keeps busy pages separate from the app.">
-              <label className="flex items-center gap-1.5 text-cf-text-muted">
-                <Switch size="sm" checked={view.active} onCheckedChange={view.toggle} aria-label="Dedicated view" />
-                Dedicated view
-              </label>
-            </Tip>
-          )}
           {(consent === "allowed" || consent === "refused") && (
             <Button
               variant="link"

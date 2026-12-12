@@ -3,7 +3,7 @@ import { callFrontend, getFrontendSnapshot, watchFrontendEvents, type FrontendEv
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
-import { usePagePortAvailable } from "@/components/files/useDedicatedView";
+import { usePagePortAvailable } from "@/components/files/pagePort";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf } from "@/keys/frameKeys";
