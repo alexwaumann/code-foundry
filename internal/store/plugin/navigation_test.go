@@ -153,6 +153,12 @@ func TestPluginNavigation(t *testing.T) {
 			t.Fatal(res)
 		}
 	}
+	call("pr.diff.show", `{"repo":"Owner/Repo","number":42}`, true, nil)
+	state := store.Snapshot().State
+	_, _, diff := state.FindTab(state.Spaces[0].Root.Active)
+	if diff == nil || diff.Kind != "prdiff" || diff.Params["path"] != "bar" {
+		t.Fatalf("resumed diff: %+v", diff)
+	}
 	if _, err := store.Apply(ctx, &core.NewSpace{Switch: true}, layoutstore.ApplyOptions{}); err != nil {
 		t.Fatal(err)
 	}

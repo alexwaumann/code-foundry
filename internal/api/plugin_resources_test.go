@@ -69,3 +69,60 @@ func TestWatchFrontendResource(t *testing.T) {
 		t.Fatalf("bad resource stream %v", s.Err())
 	}
 }
+
+func TestReadPRSource(t *testing.T) {
+	store := ghtest.New(bus.New())
+	h := NewGh(store)
+	d := detailFixture(time.Now())
+	head := strings.Repeat("b", 40)
+	d.PullRequest.HeadSHA, d.PullRequest.HeadRepoSlug = head, "fork/repo"
+	store.SetFullPullRequest("o/r", d)
+	q := plugin.ResourceQuery{Repo: "o/r", Number: 7, Name: "pr.file", HeadSHA: head, Path: "src/file"}
+	store.SetPullRequestFile("fork/repo", head, q.Path, gh.PullRequestFile{Contents: []byte("abc"), Truncated: true})
+	got, err := h.ReadResource(t.Context(), q)
+	if err != nil || !strings.Contains(string(got), `"contents":"YWJj"`) || !strings.Contains(string(got), `"truncated":true`) {
+		t.Fatal(string(got), err)
+	}
+	q.HeadSHA = strings.Repeat("a", 40)
+	if _, err := h.ReadResource(t.Context(), q); err == nil {
+		t.Fatal("accepted a different commit")
+	}
+	patch := gh.PullRequestDiff{HeadSHA: head, BaseSHA: strings.Repeat("c", 40), Truncated: true,
+		Diff: strings.Repeat("x", plugin.DiffPartBytes-1) + "😺" + strings.Repeat("\x00", 3*plugin.DiffPartBytes-3)}
+	store.SetPullRequestDiff("o/r", 7, patch)
+	q = plugin.ResourceQuery{Repo: "o/r", Number: 7, Name: "pr.diff", HeadSHA: head}
+	var data strings.Builder
+	for i := range 4 {
+		q.Part = i
+		got, err := h.ReadResource(t.Context(), q)
+		if err != nil || len(got) >= 2<<20 {
+			t.Fatal(i, err, len(got))
+		}
+		var part struct {
+			Revision, HeadSHA, BaseSHA string
+			More, Truncated            bool
+			Contents                   []byte
+		}
+		if err := json.Unmarshal(got, &part); err != nil || !part.Truncated || part.More != (i < 3) || part.HeadSHA != head || part.BaseSHA != patch.BaseSHA || len(part.Revision) != 64 {
+			t.Fatalf("part %d %v", i, err)
+		}
+		data.Write(part.Contents)
+		q.Revision = part.Revision
+	}
+	if data.String() != patch.Diff {
+		t.Fatal("patch changed while paginating")
+	}
+	for _, update := range []func(*gh.PullRequestDiff){
+		func(p *gh.PullRequestDiff) { p.Diff = "y" + p.Diff[1:] },
+		func(p *gh.PullRequestDiff) { p.BaseSHA = strings.Repeat("d", 40) },
+		func(p *gh.PullRequestDiff) { p.HeadSHA = strings.Repeat("e", 40) },
+		func(p *gh.PullRequestDiff) { p.Truncated = false },
+	} {
+		changed := patch
+		update(&changed)
+		store.SetPullRequestDiff("o/r", 7, changed)
+		if _, err := h.ReadResource(t.Context(), q); err == nil {
+			t.Fatal("accepted a different patch")
+		}
+	}
+}

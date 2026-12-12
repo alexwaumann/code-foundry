@@ -340,6 +340,7 @@ func TestSmartPlacement(t *testing.T) {
 		{"explicit pane wins", two(th, dif, "p-b"), &OpenThread{Thread: "th-x", Pane: "p-b", Focus: true, W: 1600, H: 900}, "p-b", "p-b", "pane"},
 		{"new thread composer", two(th, dif, "p-b"), &NewThread{Focus: true, W: 1600, H: 900}, "p-a", "p-b", "near"},
 		{"another surface keeps the focused pane", two(th, dif, "p-b"), &OpenSurface{Tab: &Tab{Kind: "prs"}, Focus: true, W: 1600, H: 900}, "p-b", "p-b", "focused"},
+		{"a diff joins its PR even when another diff is focused", two(`{"id":"t-d","kind":"prdiff","params":{"slug":"o/r","number":"4"}}`, pr, "p-a"), &OpenSurface{Tab: &Tab{Kind: "prdiff", Params: map[string]string{"slug": "O/R", "number": "3"}}, Focus: true, W: 1600, H: 900}, "p-b", "p-b", "pr"},
 		{"a pull request joins the pull requests", two(th, pr, "p-a"), &OpenSurface{Tab: &Tab{Kind: "pullrequest", Params: map[string]string{"slug": "o/r", "number": "5"}}, Focus: true, W: 1600, H: 900}, "p-b", "p-a", "kind-any"},
 		{"a thread's terminal keeps off another thread's", two(th, `{"id":"t-t","kind":"terminal","thread":"th-b","params":{"terminal":"term-1"}}`, "p-a"), &OpenSurface{Tab: &Tab{Kind: "terminal", Thread: "th-c", Params: map[string]string{"terminal": "term-2"}}, Focus: true, W: 1600, H: 900}, "p-a", "p-a", "focused"},
 	}

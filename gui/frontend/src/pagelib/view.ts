@@ -1,6 +1,7 @@
 /** @cf/view. One module instance per plugin document, with no app store or network client. */
 import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
+import type { PatchFile } from "./patch";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
@@ -64,6 +65,17 @@ export interface PullRequestChecks {
 
 export type PullRequestTaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
 export interface PullRequestTarget { repo: string; number: number }
+export interface PullRequestRevision extends PullRequestTarget { headSha: string }
+export interface DiffPart {
+  headSha: string;
+  baseSha: string;
+  revision: string;
+  more: boolean;
+  truncated: boolean;
+  /** Base64 bytes. A single UTF-8 character can span two parts. */
+  contents: string;
+}
+export type { PatchFile, PatchHunk, PatchBlock } from "./patch";
 export interface PageResources {
   "pr.viewer": [Record<string, never>, GetViewerResponse];
   "pr.dashboard": [{ projects?: boolean }, GetDashboardResponse];
@@ -83,6 +95,8 @@ type ResourceReads = {
 
 /** Each entry pairs the accepted arguments with the command's JSON result. */
 export interface PageReads extends ResourceReads {
+  "pr.diff": [[target: PullRequestRevision & { part?: number; revision?: string }, signal?: AbortSignal], DiffPart];
+  "pr.file": [[target: PullRequestRevision & { path: string }, signal?: AbortSignal], { contents: string; truncated: boolean; binary: boolean; notFound: boolean }];
   "companion.status": [[args: { task: string }], { state: "missing" | "open" | "hidden"; retained: boolean }];
   "thread.list": [[filter?: ThreadFilter], { threads?: ThreadSummary[] }];
   "thread.get": [[], ThreadSummary];
@@ -170,6 +184,48 @@ function injected(): Bridge {
 }
 const client = injected();
 export const view: ViewClient = client;
+
+function bytes(base64: string) {
+  const raw = atob(base64);
+  const data = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
+  return data;
+}
+
+/** One immutable patch, read in bounded parts. Reject on a changed base or content. */
+export async function readPullRequestDiff(target: PullRequestRevision, signal?: AbortSignal) {
+  const decoder = new TextDecoder();
+  let text = "";
+  let revision: string | undefined;
+  for (let part = 0; part < 4; part++) {
+    signal?.throwIfAborted();
+    const result = await view.read("pr.diff", { ...target, part, revision }, signal);
+    if (!result.ok) throw new Error(result.error);
+    if (result.asked || result.exitCode) throw new Error(result.message || "Could not read the diff");
+    const data = result.data;
+    if (!data.revision || (revision && revision !== data.revision) || data.headSha.toLowerCase() !== target.headSha.toLowerCase()) {
+      throw new Error("Diff changed while reading. Try again.");
+    }
+    revision = data.revision;
+    text += decoder.decode(bytes(data.contents), { stream: data.more });
+    if (!data.more) return { text, headSha: data.headSha, baseSha: data.baseSha, truncated: data.truncated };
+  }
+  throw new Error("Diff exceeds the host limit");
+}
+
+/** Load the parser on demand. Independent of permissions and the bridge. */
+export async function parsePatch(text: string): Promise<PatchFile[]> {
+  return (await import("./patch")).parse(text);
+}
+
+/** A file from the head repository. Check all three flags before expanding context. */
+export async function readPullRequestFile(target: PullRequestRevision & { path: string }, signal?: AbortSignal) {
+  const result = await view.read("pr.file", target, signal);
+  if (!result.ok) throw new Error(result.error);
+  if (result.asked || result.exitCode) throw new Error(result.message || "Could not read the file");
+  const { contents, ...flags } = result.data;
+  return { ...flags, text: flags.binary ? "" : new TextDecoder().decode(bytes(contents)) };
+}
 
 /** Returns null until the host delivers the first snapshot. */
 export function useView<Model = ViewContext>(): Snapshot<Model> | null {

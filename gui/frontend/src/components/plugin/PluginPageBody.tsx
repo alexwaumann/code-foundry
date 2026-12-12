@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { pluginDiffWarm } from "./pluginDiffWarm";
 import { runFrontendCall } from "./frontendAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
@@ -240,12 +241,17 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
       // Captures settle on a single snapshot. Live subscriptions reconnect
       // only as long as this exact document is mounted.
       if (watch && !capture) {
+        const warm = command === "pr.detail" && page.bundle?.commands?.includes("pr.diff.show")
+          ? pluginDiffWarm(page.model, args) : null;
         const stop = runStream<ResourceResultView>({
           open: signal => watchFrontendResource({ ...request, resource: command }, signal),
-          onEvent: respond,
-          onError: err => { respond({ ok: false, error: errorMessage(err) }); },
+          onEvent: result => {
+            warm?.update(result);
+            respond(result);
+          },
+          onError: err => { warm?.release(); respond({ ok: false, error: errorMessage(err) }); },
         });
-        resources.current.set(seq, stop);
+        resources.current.set(seq, () => { warm?.release(); stop(); });
         return;
       }
       const controller = new AbortController();

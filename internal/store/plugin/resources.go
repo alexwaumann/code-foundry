@@ -3,8 +3,10 @@ package plugin
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 	"sync"
@@ -15,10 +17,19 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
+// DiffPartBytes keeps even a base64-encoded, non-UTF8 patch under the 2 MiB result limit.
+const DiffPartBytes = 1 << 20
+
+func validPRPath(path string) bool {
+	return len(path) <= 4096 && fs.ValidPath(path) && path != "." && !strings.ContainsAny(path, "\x00\r\n")
+}
+
 // ResourceQuery is also the cache key. Only viewer-wide data can be shared
 // without an installation or context in this key. Never put page state here.
 type ResourceQuery struct {
 	Name, Repo, Branch, Query string
+	HeadSHA, Revision, Path   string
+	Part                      int
 	Number                    int32
 	Projects                  bool
 }
@@ -37,6 +48,7 @@ type ResourceSnapshot struct {
 func resourceQuery(req FrontendCall, spec pluginsdk.PageCommandSpec) (ResourceQuery, error) {
 	q := ResourceQuery{Name: req.Command}
 	_, err := pageFields(req, spec, map[string]any{
+		"headSha": &q.HeadSHA, "part": &q.Part, "revision": &q.Revision, "path": &q.Path,
 		"repo": &q.Repo, "number": &q.Number, "branch": &q.Branch, "projects": &q.Projects, "query": &q.Query,
 	})
 	if err != nil {
@@ -54,6 +66,27 @@ func resourceQuery(req FrontendCall, spec pluginsdk.PageCommandSpec) (ResourceQu
 	}
 	if slices.Contains(spec.Args, "branch") && (strings.TrimSpace(q.Branch) == "" || len(q.Branch) > 1024 || strings.ContainsAny(q.Branch, "\x00\r\n")) {
 		return q, fmt.Errorf("%w: expected a branch name", ErrInvalidArgument)
+	}
+	if spec.OneShot {
+		if !gh.IsCommitSHA(q.HeadSHA) {
+			return q, fmt.Errorf("%w: expected the full pull request head SHA", ErrInvalidArgument)
+		}
+		q.HeadSHA = strings.ToLower(q.HeadSHA)
+		switch q.Name {
+		case "pr.file":
+			if !validPRPath(q.Path) {
+				return q, fmt.Errorf("%w: expected a repository-relative file path", ErrInvalidArgument)
+			}
+		case "pr.diff":
+			if q.Part < 0 || q.Part >= gh.PullRequestDiffMax/DiffPartBytes || (q.Part == 0) != (q.Revision == "") {
+				return q, fmt.Errorf("%w: expected the first diff part or its revision and a continuation", ErrInvalidArgument)
+			}
+			if q.Part > 0 {
+				if b, err := hex.DecodeString(q.Revision); err != nil || len(b) != 32 {
+					return q, fmt.Errorf("%w: invalid diff revision", ErrInvalidArgument)
+				}
+			}
+		}
 	}
 	if len(q.Query) > 256 {
 		return q, fmt.Errorf("%w: reviewer search is limited to 256 bytes", ErrInvalidArgument)
@@ -100,7 +133,7 @@ func (m *Manager) WatchFrontendResource(ctx context.Context, req FrontendCall) (
 	if err != nil {
 		return nil, err
 	}
-	if !req.ReadOnly || !g.spec.Resource || m.opts.Resources == nil {
+	if !req.ReadOnly || !g.spec.Resource || g.spec.OneShot || m.opts.Resources == nil {
 		return nil, fmt.Errorf("%w: %q is not a readable resource", ErrFailedPrecondition, req.Command)
 	}
 	q, err := resourceQuery(req, g.spec)

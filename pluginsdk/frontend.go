@@ -72,6 +72,8 @@ func (s SurfaceSpec) validateEntry(f string, bad func(string, string, ...any)) {
 type PageCommandSpec struct {
 	// Resource identifies a snapshot backed by the host cache.
 	Resource bool
+	// OneShot snapshots are pinned to a revision and do not support watches.
+	OneShot bool
 	// Navigation routes a tab or authorizes a window action on a PR link.
 	Navigation bool
 	ReadOnly   bool
@@ -94,6 +96,10 @@ func PageCommand(name string) (PageCommandSpec, bool) {
 		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number", "kind"}}, true
 	case "pr.show", "pr.github.open", "pr.link.copy", "pr.thread.link", "pr.thread.ask", "pr.thread.explain", "pr.thread.fix":
 		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number"}}, true
+	case "pr.diff":
+		return PageCommandSpec{Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "headSha", "part", "revision"}}, true
+	case "pr.file":
+		return PageCommandSpec{Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "headSha", "path"}}, true
 	case "pr.viewer":
 		return PageCommandSpec{Resource: true, ReadOnly: true}, true
 	case "pr.dashboard":

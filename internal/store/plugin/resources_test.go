@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -58,6 +59,41 @@ func TestResourceRead(t *testing.T) {
 		{"pr.branch", `{"repo":"o/r","branch":""}`}, {"pr.reviewers", `{"repo":"o/r","number":7,"query":["anything"]}`},
 	} {
 		call(board, true, tc.name, tc.args, plugin.ErrInvalidArgument)
+	}
+}
+
+func TestPRSourceGrants(t *testing.T) {
+	var got plugin.ResourceQuery
+	e := resources(t, func(_ context.Context, q plugin.ResourceQuery) (json.RawMessage, error) {
+		got = q
+		return json.RawMessage(`{}`), nil
+	})
+	board, _, _, call := e.frontendCalls("pr.diff", "pr.file")
+	head := strings.Repeat("a", 40)
+	rev := strings.Repeat("f", 64)
+	target := `{"repo":"O/R","number":7,"headSha":"` + head + `"`
+	call(board, true, "pr.diff", target+`,"part":1,"revision":"`+rev+`"}`, nil)
+	if got != (plugin.ResourceQuery{Name: "pr.diff", Repo: "o/r", Number: 7, HeadSHA: head, Part: 1, Revision: rev}) {
+		t.Fatal(got)
+	}
+	call(board, true, "pr.file", target+`,"path":"a/b.ts"}`, nil)
+	if got.Path != "a/b.ts" || got.HeadSHA != head {
+		t.Fatal(got)
+	}
+	for _, bad := range []string{`,"part":-1}`, `,"part":1}`, `,"part":4,"revision":"` + rev + `"}`, `,"revision":"x"}`, `,"part":1,"revision":"x"}`, `,"path":"x"}`} {
+		call(board, true, "pr.diff", target+bad, plugin.ErrInvalidArgument)
+	}
+	for _, path := range []string{"", "/absolute", "../escape", "a/../b", "."} {
+		call(board, true, "pr.file", target+`,"path":"`+path+`"}`, plugin.ErrInvalidArgument)
+	}
+	call(board, true, "pr.file", `{"repo":"o/r","number":7,"path":"a","headSha":"HEAD"}`, plugin.ErrInvalidArgument)
+	call(board, true, "pr.diff", `{"repo":"o/r","number":7}`, plugin.ErrInvalidArgument)
+	call(board, true, "pr.detail", target+"}", plugin.ErrFailedPrecondition)
+	for _, cmd := range []string{"pr.file", "pr.diff"} {
+		board.Command, board.ReadOnly = cmd, true
+		if _, err := e.m.WatchFrontendResource(t.Context(), board); !errors.Is(err, plugin.ErrFailedPrecondition) {
+			t.Fatal(err)
+		}
 	}
 }
 
