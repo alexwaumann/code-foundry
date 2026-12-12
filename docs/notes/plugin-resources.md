@@ -31,6 +31,9 @@ a cold load. Keep current detail, branch and optional project interests
 alive through the store's normal lease. GitHub still owns network polling.
 A slow listener receives the latest complete snapshot. Equal successful
 snapshots are suppressed. A success after an error is always sent again.
+Dashboard watches also follow poll completions, including an empty first
+poll and changes to timestamps alone. [Dashboard hints](preview-dashboard.md)
+can warm details for a row while a live watch includes it.
 
 Unsubscribing, closing a document or stopping a plugin releases its
 subscriptions. Removing the last listener cancels the producer and drops

@@ -274,3 +274,49 @@ func TestResourceInitialReadRace(t *testing.T) {
 		t.Errorf("in-flight invalidation lost: %+v", got)
 	}
 }
+
+func TestDashboardUnchangedPoll(t *testing.T) {
+	var calls atomic.Int32
+	e := resources(t, func(context.Context, plugin.ResourceQuery) (json.RawMessage, error) {
+		return json.RawMessage(fmt.Sprintf(`{"fetchedAt":%d}`, calls.Add(1))), nil
+	})
+	req, _, _, _ := e.frontendCalls("pr.dashboard")
+	req.Command, req.ReadOnly, req.ArgsJSON = "pr.dashboard", true, "{}"
+	ch, err := e.m.WatchFrontendResource(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := snapshot(t, ch); string(got.Data) != `{"fetchedAt":1}` {
+		t.Fatal(got)
+	}
+	bus.Publish(e.m.Bus(), gh.Polled{})
+	if got := snapshot(t, ch); string(got.Data) != `{"fetchedAt":2}` {
+		t.Fatal(got)
+	}
+}
+
+func TestDashboardSearch(t *testing.T) {
+	data := `{"projectOpen":{"searchUrl":"https://github.com/search?q=open"},"projectMerged":{"searchUrl":"https://github.com/search?q=merged"}}`
+	e := resources(t, func(_ context.Context, q plugin.ResourceQuery) (json.RawMessage, error) {
+		if q != (plugin.ResourceQuery{Name: "pr.dashboard"}) {
+			t.Errorf("unexpected read %+v", q)
+		}
+		return json.RawMessage(data), nil
+	})
+	const op = "pr.search.open"
+	req, _, _, call := e.frontendCalls(op)
+	call(req, false, op, `{"kind":"open"}`, plugin.ErrInvalidArgument)
+	req.Interactive = true
+	for _, kind := range []string{"open", "merged"} {
+		got := call(req, false, op, fmt.Sprintf(`{"kind":%q}`, kind), nil)
+		if string(got.JSON) != fmt.Sprintf(`"https://github.com/search?q=%s"`, kind) {
+			t.Fatalf("%s: %s", kind, got.JSON)
+		}
+	}
+	for _, args := range []string{`{}`, `{"kind":"other"}`, `{"kind":"open","url":"https://github.com/"}`} {
+		call(req, false, op, args, plugin.ErrInvalidArgument)
+	}
+	for _, data = range []string{`{}`, `{"projectOpen":{"searchUrl":"https://example.org/"}}`, `{"dashboardsDisabled":true,"projectOpen":{"searchUrl":"https://github.com/search?q=open"}}`} {
+		call(req, false, op, `{"kind":"open"}`, plugin.ErrFailedPrecondition)
+	}
+}

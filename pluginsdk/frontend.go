@@ -90,6 +90,8 @@ func PageCommand(name string) (PageCommandSpec, bool) {
 	switch name {
 	case "surface.open":
 		return PageCommandSpec{Navigation: true, Args: []string{"surface", "repo", "number", "item"}}, true
+	case "pr.search.open":
+		return PageCommandSpec{Navigation: true, Args: []string{"kind"}}, true
 	case "pr.diff.show":
 		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number", "path"}}, true
 	case "pr.thread.task":

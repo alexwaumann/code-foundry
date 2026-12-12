@@ -22,6 +22,20 @@ describe("the plugin SDK and injected client", () => {
     return { post, deliver, counts, ...await import("./view") };
   }
 
+  it("sends cancellable dashboard hints only with both read grants", async () => {
+    const { view, deliver, counts, post } = await loadSDK();
+    const snap = { instance: "demo", version: 1, reads: ["pr.dashboard"], commands: [], actions: [], events: [], theme: {} };
+    const target = { repo: "a/b", number: 4 };
+    deliver("snapshot", snap);
+    view.prefetchPullRequest(target);
+    expect(counts("prefetchPullRequest")).toBe(0);
+    deliver("snapshot", { ...snap, version: 2, reads: [...snap.reads, "pr.detail"] });
+    view.prefetchPullRequest(target);
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:prefetchPullRequest", target, version: 2 });
+    view.prefetchPullRequest(null);
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:prefetchPullRequest", target: null, version: 2 });
+  });
+
   it("reassembles bytes across parts, pins the patch and reads file flags", async () => {
     const { readPullRequestDiff, readPullRequestFile, deliver, post } = await loadSDK();
     const target = { repo: "o/r", number: 3, headSha: "abc" };

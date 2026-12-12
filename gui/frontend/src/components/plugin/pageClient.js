@@ -190,6 +190,12 @@
       observers.add(listener);
       return () => observers.delete(listener);
     },
+    /** @param {import("../../pagelib/view").PullRequestTarget | null} target */
+    prefetchPullRequest(target) {
+      if (!capture && snapshot?.reads.includes("pr.detail") && snapshot.reads.includes("pr.dashboard")) {
+        send("prefetchPullRequest", { target, version: snapshot.version });
+      }
+    },
     getSnapshot() { return snapshot ?? null; },
     // Internal snapshots for @cf/view. A detail never needs a list copy.
     getThreads() {

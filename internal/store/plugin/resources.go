@@ -212,6 +212,7 @@ func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceF
 	viewer := bus.Subscribe[gh.ViewerUpdated](b, 1)
 	defer viewer.Close()
 	var dashboard <-chan gh.DashboardUpdated
+	var polled <-chan gh.Polled
 	var detail <-chan gh.PullRequestDetailUpdated
 	var branch <-chan gh.BranchPullRequestsUpdated
 	switch q.Name {
@@ -219,6 +220,11 @@ func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceF
 		sub := bus.Subscribe[gh.DashboardUpdated](b, 1)
 		defer sub.Close()
 		dashboard = sub.C()
+		// An empty first poll or a change to just the freshness
+		// timestamps need not publish DashboardUpdated.
+		polls := bus.Subscribe[gh.Polled](b, 1)
+		defer polls.Close()
+		polled = polls.C()
 	case "pr.detail", "pr.reviewers":
 		sub := bus.Subscribe[gh.PullRequestDetailUpdated](b, 64)
 		defer sub.Close()
@@ -245,6 +251,7 @@ func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceF
 				return
 			case <-viewer.C():
 			case <-dashboard:
+			case <-polled:
 			case <-renew:
 			case e := <-detail:
 				if e.Slug != q.Repo || e.Number != int(q.Number) || (q.Name == "pr.reviewers" && e.Unchanged) {

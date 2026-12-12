@@ -1,23 +1,26 @@
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "@cf/icons";
+import { ExternalLink, MessageSquare, Search, X } from "@cf/icons";
 import { VirtualList, useDraft, useResource, view } from "@cf/view";
+import { Charts } from "./charts.js";
 import { Changes, Empty, PullIcon, Rollup, Time, useActions, useClock } from "./common.js";
+import { queueItems, summaries, updated } from "./dashboard.js";
 import { filtered, groups, key, queues, sections, target } from "./model.js";
 export function Queue({ hosted }) {
     const { data, error } = useResource("pr.dashboard", { projects: true });
+    if (data?.dashboardsDisabled)
+        return _jsx(Empty, { title: "Pull request dashboards are off", detail: "Enable dashboards in Source control settings to see your queues." });
     if (!data)
         return _jsx(Empty, { title: error ? "Couldn’t load pull requests" : "Loading pull requests…", detail: error });
-    if (data.dashboardsDisabled)
-        return _jsx(Empty, { title: "Pull request dashboards are off", detail: "Enable dashboards in Source control settings to see your queues." });
-    if (!data.authenticated)
-        return _jsx(Empty, { title: "Connect GitHub", detail: data.lastError || "Sign in with gh auth login to see your pull requests." });
+    const cached = data.fetchedAt || data.projectsFetchedAt || data.reviewRequested.length || data.authored.length ||
+        data.reviewed.length || data.recentlyMerged.length || data.projectOpen?.pullRequests.length || data.projectMerged?.pullRequests.length;
+    if (!cached) {
+        if (!data.authenticated)
+            return _jsx(Empty, { title: "Connect GitHub", detail: data.lastError || "Sign in with gh auth login to see your pull requests." });
+        const issue = error || data.lastError || data.projectsLastError;
+        return _jsx(Empty, { title: issue ? "Couldn’t load pull requests" : "Loading pull requests…", detail: issue });
+    }
     return _jsx(Board, { data: data, error: error, hosted: hosted });
-}
-function Chart({ months, metric, label }) {
-    const values = months.map(month => month[metric]);
-    const peak = Math.max(1, ...values);
-    return _jsxs("div", { className: "chart " + metric, children: [_jsxs("div", { children: [_jsx("div", { className: "text-label", children: label }), _jsx("strong", { className: "text-display-sm", children: values.reduce((sum, n) => sum + n, 0).toLocaleString() })] }), _jsx("div", { className: "spark", role: "img", "aria-label": months.map(m => m.month + ": " + m[metric]).join(", "), children: months.map(m => _jsx("span", { title: m.month + " · " + m[metric] + " " + label.toLowerCase(), style: { height: Math.max(4, 100 * m[metric] / peak) + "%" } }, m.month)) })] });
 }
 function Board({ data, error, hosted }) {
     const now = useClock();
@@ -30,23 +33,14 @@ function Board({ data, error, hosted }) {
     const [cursor, setCursor] = useDraft("cursor", "");
     const [focus, setFocus] = useState();
     const rows = useMemo(() => queues(data), [data]);
-    const repos = useMemo(() => [...new Set(groups.flatMap(g => rows[g].map(row => row.pr.repoSlug)))].sort(), [rows]);
+    const repos = useMemo(() => [...new Set(groups.flatMap(g => rows[g].map(row => row.pr.repoSlug.toLowerCase())))].sort(), [rows]);
+    const filters = Boolean(query.trim() || attention || repository);
     const matches = useMemo(() => filtered(rows, query, repository, attention), [rows, query, repository, attention]);
-    const items = useMemo(() => {
-        const entries = new Map();
-        const links = [];
-        for (const section of groups) {
-            if (group !== "all" && group !== section || !matches[section].length)
-                continue;
-            entries.set(section, section);
-            for (const row of matches[section]) {
-                const id = section + "-" + key(row.pr);
-                entries.set(id, row);
-                links.push(id);
-            }
-        }
-        return { entries, links, ids: [...entries.keys()] };
-    }, [matches, group]);
+    const summary = useMemo(() => summaries(data, matches, filters), [data, matches, filters]);
+    const selected = group !== "all" && summary[group]?.count ? group : "all";
+    useEffect(() => { if (selected !== group)
+        setGroup("all"); }, [selected, group, setGroup]);
+    const items = useMemo(() => queueItems(matches, summary, selected, filters), [matches, summary, selected, filters]);
     const active = items.entries.has(cursor) ? cursor : items.links[0];
     useLayoutEffect(() => {
         if (!focus)
@@ -54,16 +48,29 @@ function Board({ data, error, hosted }) {
         const button = document.getElementById(focus);
         button?.focus({ preventScroll: true });
         button?.scrollIntoView({ block: "nearest" });
+        setFocus(undefined);
     }, [focus]);
     useEffect(() => {
         function navigate(e) {
-            if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey)
+            if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
                 return;
             if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)
                 return;
             if (e.key === "/") {
                 e.preventDefault();
+                search.current?.focus();
                 search.current?.select();
+                return;
+            }
+            if (e.key === "Escape" && (filters || selected !== "all")) {
+                e.preventDefault();
+                if (selected !== "all")
+                    setGroup("all");
+                else {
+                    setQuery("");
+                    setRepository("");
+                    setAttention(false);
+                }
                 return;
             }
             const { links } = items;
@@ -95,30 +102,87 @@ function Board({ data, error, hosted }) {
                 setFocus(next);
             }
         }
-        window.addEventListener("keydown", navigate);
-        return () => window.removeEventListener("keydown", navigate);
-    }, [items, active, setCursor]);
-    const months = data.stats?.months.filter(month => month.month).slice(0, 6).reverse();
+        // Consume local shortcuts before unhandled chords reach the shell.
+        document.addEventListener("keydown", navigate);
+        return () => document.removeEventListener("keydown", navigate);
+    }, [items, active, setCursor, filters, selected, setGroup, setQuery, setRepository, setAttention]);
+    // WebKit can synthesize a pointer move under a stationary mouse after
+    // a keyboard jump. Let the focused row keep its dwell while scrolling.
+    const pointer = useRef("");
+    const scrolling = useRef(0);
+    function leave() {
+        if (pointer.current)
+            view.prefetchPullRequest(null);
+        pointer.current = "";
+    }
+    useEffect(() => {
+        function scrolled() {
+            scrolling.current = performance.now() + 150;
+            leave();
+        }
+        window.addEventListener("scroll", scrolled, { passive: true });
+        return () => {
+            window.removeEventListener("scroll", scrolled);
+            view.prefetchPullRequest(null);
+        };
+    }, []);
     const issues = [...new Set([error, data.lastError, data.projectsLastError, data.stats?.lastError].filter(Boolean))];
-    const filters = Boolean(query || attention || repository);
-    const capped = [data.projectOpen, data.projectMerged].some(list => list && list.totalCount > list.pullRequests.length);
-    const stale = data.fetchedAt && now - Date.parse(data.fetchedAt) > 300000;
-    return _jsxs("div", { className: "board", children: [_jsxs("header", { className: "headline", children: [_jsx("h1", { className: "text-title", children: "Pull requests" }), _jsx("span", { className: "text-body muted", children: data.viewer?.login && "@" + data.viewer.login }), _jsx("span", { className: "push text-caption " + (stale ? "warning" : "muted"), children: data.fetchedAt ? _jsxs(_Fragment, { children: ["Updated ", _jsx(Time, { value: data.fetchedAt, now: now })] }) : "Waiting for GitHub…" })] }), issues.map(issue => _jsx("p", { className: "alert warning", role: "status", children: issue }, issue)), months?.length ? _jsxs("section", { className: "charts", "aria-label": "Last " + months.length + " months", children: [_jsx(Chart, { months: months, metric: "merged", label: "Merged PRs" }), _jsx(Chart, { months: months, metric: "commits", label: "Commits" }), _jsxs("div", { className: "period text-caption muted", children: [months[0]?.month, " \u2013 ", months.at(-1)?.month] })] }) : null, _jsxs("div", { className: "filters", children: [_jsxs("label", { className: "search", children: [_jsx(Search, {}), _jsx("input", { type: "search", ref: search, placeholder: "Filter pull requests\u2026", "aria-label": "Filter pull requests", maxLength: 180, value: query, onChange: e => setQuery(e.target.value), onKeyDown: e => { if (e.key === "Escape" && query) {
-                                    e.preventDefault();
-                                    setQuery("");
-                                } } }), _jsx("kbd", { "aria-hidden": "true", children: "/" })] }), _jsxs("select", { value: repository, "aria-label": "Repository", onChange: e => setRepository(e.target.value), children: [_jsx("option", { value: "", children: "All repositories" }), repository && !repos.includes(repository) && _jsx("option", { children: repository }), repos.map(repo => _jsx("option", { children: repo }, repo))] }), _jsx("button", { type: "button", className: "control", "aria-pressed": attention, onClick: () => { setAttention(!attention); setGroup("all"); }, children: "Needs action" }), filters && _jsx("button", { className: "icon", "aria-label": "Clear filters", onClick: () => {
+    const fetchedAt = updated(data);
+    const stale = fetchedAt && now - Date.parse(fetchedAt) > 300000;
+    const partial = summary.projects.capped || summary.merged.capped;
+    return _jsxs("div", { className: "board", children: [_jsxs("header", { className: "headline", children: [_jsx("h1", { className: "text-title", children: "Pull requests" }), _jsx("span", { className: "text-body muted", children: data.viewer?.login && "@" + data.viewer.login }), _jsx("span", { className: "push text-caption " + (stale ? "warning" : "muted"), children: fetchedAt ? _jsxs(_Fragment, { children: ["Updated ", _jsx(Time, { value: fetchedAt, now: now }), stale && " · Stale"] }) : "Waiting for GitHub…" })] }), (!data.authenticated || !!issues.length) && _jsxs("div", { className: "alert warning", role: "status", children: [!data.authenticated && _jsxs("p", { children: ["GitHub is disconnected. Showing cached results. Run ", _jsx("code", { children: "gh auth login" }), " to reconnect."] }), issues.map(issue => _jsx("p", { children: issue }, issue))] }), _jsx(Charts, { data: data, now: now }), _jsxs("div", { className: "filters", children: [_jsxs("label", { className: "search", children: [_jsx(Search, {}), _jsx("input", { type: "search", ref: search, placeholder: "Filter pull requests\u2026", "aria-label": "Filter pull requests", maxLength: 180, value: query, onChange: e => setQuery(e.target.value), onKeyDown: e => {
+                                    if (e.nativeEvent.isComposing)
+                                        return;
+                                    if (e.key === "Escape") {
+                                        e.preventDefault();
+                                        if (query)
+                                            setQuery("");
+                                        else
+                                            e.currentTarget.blur();
+                                    }
+                                    else if (e.key === "ArrowDown" && items.links[0]) {
+                                        e.preventDefault();
+                                        setFocus(items.links[0]);
+                                    }
+                                } }), _jsx("kbd", { "aria-hidden": "true", children: "/" })] }), _jsxs("select", { value: repository, "aria-label": "Repository", onChange: e => setRepository(e.target.value), children: [_jsx("option", { value: "", children: "All repositories" }), repository && !repos.includes(repository) && _jsx("option", { children: repository }), repos.map(repo => _jsx("option", { children: repo }, repo))] }), _jsx("button", { type: "button", className: "control", "aria-pressed": attention, onClick: () => { setAttention(!attention); setGroup("all"); }, children: "Needs action" }), (filters || selected !== "all") && _jsx("button", { className: "icon", "aria-label": "Clear filters", onClick: () => {
                             setQuery("");
                             setRepository("");
                             setAttention(false);
-                        }, children: _jsx(X, {}) })] }), _jsxs("nav", { className: "tabs", "aria-label": "Pull request lists", children: [_jsx("button", { "aria-pressed": group === "all", onClick: () => setGroup("all"), children: "All" }), groups.map(g => _jsxs("button", { "aria-pressed": group === g, onClick: () => setGroup(g), children: [sections[g], " ", _jsx("span", { className: "count", children: matches[g].length })] }, g))] }), message, capped && _jsx("p", { className: "muted text-caption", children: "GitHub returned part of the project lists. Counts reflect loaded pull requests." }), !items.links.length && _jsx(Empty, { title: filters ? "No matches" : data.fetchedAt ? "Nothing waiting here" : "Loading your queues…", detail: filters ? "Clear the filters to see all pull requests." : undefined }), _jsx(VirtualList, { label: "Pull requests", items: items.ids, activeItem: focus ?? active, estimateSize: 67, renderItem: id => {
+                            setGroup("all");
+                        }, children: _jsx(X, {}) })] }), _jsx("nav", { className: "queue-groups", "aria-label": "Pull request lists", children: groups.map(g => _jsxs("button", { "aria-pressed": selected === g, disabled: !summary[g].count, onClick: () => setGroup(selected === g ? "all" : g), children: [_jsx("span", { children: sections[g] }), _jsx("strong", { className: g === "needs" && summary[g].count ? "warning" : "", children: summary[g].count.toLocaleString() }), _jsx("small", { className: "muted", children: summary[g].subtitle })] }, g)) }), message, filters && partial && _jsx("p", { className: "muted text-caption", children: "Filters and counts cover loaded results only. Clear filters to see the full project searches." }), !items.ids.length && _jsx(Empty, { title: filters ? "No matches" : "Nothing waiting here", detail: filters ? "Clear the filters to see all pull requests." : undefined }), _jsx(VirtualList, { label: "Pull requests", items: items.ids, activeItem: focus ?? active, estimateSize: 57, renderItem: id => {
                     const item = items.entries.get(id);
                     if (!item)
                         return null;
-                    if (typeof item === "string")
-                        return _jsxs("h2", { className: "section text-heading", children: [sections[item], " ", _jsx("span", { className: "muted", children: matches[item].length })] });
-                    const { pr, status, reason } = item;
-                    return _jsxs("button", { id: id, className: "queue-row", tabIndex: id === active ? 0 : -1, onFocus: () => { if (cursor !== id)
-                            setCursor(id); setFocus(undefined); }, onClick: () => void run("open", () => hosted ? view.invoke("pr.show", target(pr)) :
-                            view.invoke("surface.open", { surface: "detail", ...target(pr) })), children: [_jsx(PullIcon, { pr: pr }), _jsxs("span", { className: "description", children: [_jsx("strong", { className: "text-label", children: pr.title || key(pr) }), _jsxs("span", { className: "meta text-caption", children: [_jsx("span", { children: key(pr) }), pr.author && _jsxs("span", { children: ["@", pr.author] }), reason && _jsx("span", { className: "accent", children: reason }), pr.partial && _jsx("span", { children: "Partial data" })] })] }), _jsx("span", { className: "row-status text-caption " + status.tone, children: status.label }), _jsxs("span", { className: "numbers text-caption", children: [_jsx(Rollup, { pr: pr }), !pr.partial && _jsx(Changes, { pr: pr })] }), _jsx(Time, { now: now, value: pr.mergedAt || pr.updatedAt })] });
+                    const nav = { id, tabIndex: id === active ? 0 : -1, onFocus: () => { if (cursor !== id)
+                            setCursor(id); } };
+                    if (item.kind === "section")
+                        return _jsxs("h2", { className: "section text-heading", children: [sections[item.section], " ", _jsx("span", { className: "muted", children: summary[item.section].count })] });
+                    if (item.kind === "repo")
+                        return _jsxs("h3", { className: "repo-group text-label", children: [item.slug, " ", _jsx("span", { className: "muted", children: item.count })] });
+                    if (item.kind === "cap") {
+                        const { search, section } = item;
+                        return _jsxs("div", { className: "cap muted text-caption", children: ["Showing ", matches[section].length, " of ", summary[section].count, search && _jsxs("button", { ...nav, className: "text-link", onClick: () => void run("search", () => view.invoke("pr.search.open", { kind: search })), children: ["See all on GitHub ", _jsx(ExternalLink, {})] })] });
+                    }
+                    const { pr, status, reason, involved } = item.row;
+                    const external = () => void run("github", () => view.invoke("pr.github.open", target(pr)));
+                    const comments = pr.commentCount + pr.reviewCount;
+                    return _jsxs("button", { ...nav, className: "queue-row", "aria-keyshortcuts": "Meta+Enter", onPointerMove: e => {
+                            if (pointer.current === id || (!e.movementX && !e.movementY) || performance.now() < scrolling.current)
+                                return;
+                            pointer.current = id;
+                            view.prefetchPullRequest(target(pr));
+                        }, onPointerLeave: leave, onFocus: () => {
+                            nav.onFocus();
+                            pointer.current = "";
+                            scrolling.current = performance.now() + 150;
+                            view.prefetchPullRequest(target(pr));
+                        }, onBlur: () => view.prefetchPullRequest(null), onKeyDown: e => {
+                            if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key === "Enter" && !e.nativeEvent.isComposing) {
+                                e.preventDefault();
+                                if (!e.repeat)
+                                    external();
+                            }
+                        }, onClick: e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.show", target(pr)) :
+                            view.invoke("surface.open", { surface: "detail", ...target(pr) })), children: [_jsx(PullIcon, { pr: pr }), _jsxs("span", { className: "description", children: [_jsx("strong", { className: "text-label", children: pr.title || key(pr) }), _jsxs("span", { className: "meta text-caption", children: [_jsx("span", { children: key(pr) }), pr.author && _jsxs("span", { children: ["@", pr.author] }), reason && _jsx("span", { className: "accent", children: reason }), involved && _jsx("span", { className: "accent", children: "Involving you" }), pr.partial && status.label !== "Partial data" && _jsx("span", { children: "Partial data" }), item.section === "authored" && !pr.partial && _jsxs("span", { className: "comment-count", "aria-label": comments + " comments and reviews", children: [_jsx(MessageSquare, {}), comments] })] })] }), _jsx("span", { className: "row-status text-caption " + status.tone, children: status.label }), _jsxs("span", { className: "numbers text-caption", children: [_jsx(Rollup, { pr: pr }), !pr.partial && _jsx(Changes, { pr: pr })] }), _jsx(Time, { now: now, value: pr.mergedAt || pr.updatedAt })] });
                 } })] });
 }

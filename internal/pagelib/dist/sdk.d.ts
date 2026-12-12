@@ -1108,6 +1108,9 @@ declare module "@cf/view" {
   export interface PageCommands {
       "surface.open": [[target: SurfaceTarget], NavigationResult];
       "pr.show": [[target: PullRequestTarget], NavigationResult];
+      "pr.search.open": [[args: {
+          kind: "open" | "merged";
+      }], null];
       "pr.github.open": [[target: PullRequestTarget], null];
       "pr.link.copy": [[target: PullRequestTarget], null];
       /** The host collects all questions and destinations. These never return thread details. */
@@ -1199,6 +1202,8 @@ declare module "@cf/view" {
       watch<K extends keyof PageResources>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<PageResources[K][1]>) => void): () => void;
       read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
       invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], signal?: AbortSignal]): Promise<HostResult<PageCommands[K][1]>>;
+      /** A hint for a row in a live dashboard. Pass null to cancel the dwell. */
+      prefetchPullRequest(target: PullRequestTarget | null): void;
       getSnapshot: <Model = ViewContext>() => Snapshot<Model> | null;
       subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
       on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): () => void;

@@ -85,8 +85,8 @@ it("surfaces a changed head after confirmation without replaying", async () => {
   expect(api).toHaveBeenCalledTimes(2);
 });
 
-it.each(["pr.link.copy", "pr.github.open"])("completes %s only for a granted, live document", async (command) => {
-  const url = "https://github.com/owner/repo/pull/42";
+it.each(["pr.link.copy", "pr.github.open", "pr.search.open"])("completes %s only for a granted, live document", async (command) => {
+  const url = command === "pr.search.open" ? "https://github.com/search?q=is%3Apr" : "https://github.com/owner/repo/pull/42";
   const op = { ...req, command };
   const signal = new AbortController().signal;
   vi.mocked(openExternal).mockClear();
