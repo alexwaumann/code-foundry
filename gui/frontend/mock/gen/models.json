@@ -44,7 +44,7 @@
   "retiredEfforts": {
     "max": "xhigh"
   },
-  "default": "claude-sonnet-5-5[1m]",
+  "default": "claude-opus-5-5[1m]",
   "utilityDefault": "claude-sonnet-5-5[1m]",
   "emberDefault": "claude-opus-5-5[1m]",
   "emberWorkersDefault": "claude-opus-5-5[1m]"

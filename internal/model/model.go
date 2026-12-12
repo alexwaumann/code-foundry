@@ -59,7 +59,7 @@ var retired = map[string]string{
 }
 
 // Default is the model for new threads when the settings do not pick one.
-const Default = "claude-sonnet-5-5[1m]"
+const Default = "claude-opus-5-5[1m]"
 
 // UtilityDefault is the model of Code Foundry's own small claude -p jobs (naming a
 // thread, naming a branch, the agent search) when the settings (models.utility) do not

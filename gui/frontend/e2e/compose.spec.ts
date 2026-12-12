@@ -105,8 +105,9 @@ test("pickers are keyboard operable; Tab goes prompt → attach → model pill �
   const popover = page.getByTestId("composer-controls-popover");
   await expect(popover).toBeVisible();
   // The model track has the keyboard on its picked stop; the arrows move and pick.
-  await expect(popover.getByRole("radio", { name: "Sonnet 5.5" })).toBeFocused();
-  await page.keyboard.press("ArrowLeft"); // Sonnet 5.5 -> Haiku 5.5
+  await expect(popover.getByRole("radio", { name: "Opus 5.5" })).toBeFocused();
+  await page.keyboard.press("ArrowLeft"); // Opus 5.5 -> Sonnet 5.5
+  await page.keyboard.press("ArrowLeft"); // -> Haiku 5.5
   await expect(popover.getByRole("radio", { name: "Haiku 5.5" })).toBeFocused();
   // Tab goes to the next track, on its picked stop.
   await page.keyboard.press("Tab");
