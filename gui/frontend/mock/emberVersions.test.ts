@@ -1,0 +1,77 @@
+// @vitest-environment node
+import { create } from "@bufbuild/protobuf";
+import { Code, createClient, createRouterTransport } from "@connectrpc/connect";
+import { expect, it } from "vitest";
+import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { EmberService } from "../src/gen/codefoundry/v1/ember_pb";
+import { EMBER_THREAD } from "./ember";
+import { emberService } from "./emberVersions";
+import { MockFiles, type ChangedFile } from "./files";
+import { HOME } from "./filesystem";
+import { World } from "./world";
+
+const id = "t-1a2b3c4d";
+const root = HOME + "/src/code-foundry";
+const path = "docs/release-notes/preview.png";
+
+function fixture() {
+  const world = new World();
+  const rows = new Map<string, ChangedFile>();
+  const disk = new MockFiles(() => ({ projectId: "repo-cf", baseRef: "origin/main", files: [...rows.values()] }));
+  disk.checkouts = () => [root];
+  disk.onWorktreeChange = (_, name, _before, row) => {
+    if (row) rows.set(name, row);
+    else rows.delete(name);
+  };
+  world.files = disk;
+  world.settings.update({ "ember.enabled": "true" });
+  const client = createClient(EmberService, createRouterTransport((router) => router.service(EmberService, emberService(world))));
+  const user = create(UiContextSchema, { activeView: "thread", activeThreadId: EMBER_THREAD });
+  const invoke = async (verb: string, args: Record<string, string>, ctx = user) => world.invoke("ember.task." + verb, ctx, args, false, true);
+  return { client, world, disk, invoke };
+}
+
+it("serves two saved document and image revisions after the worker and live files change", async () => {
+  const { client, world, disk } = fixture();
+  world.emberVersions.seed();
+  const taskId = id;
+  const { versions } = await client.listVersions({ taskId });
+  expect(versions.map((v) => v.version)).toEqual([2, 1]);
+  expect(versions[0]?.updatedAtMs).toBe(BigInt(world.ember.task(id)?.updatedAt.getTime() ?? 0));
+  expect(versions[1]?.updatedAtMs).toBeLessThan(versions[0]?.updatedAtMs ?? 0n);
+  world.threads.delete("s-ember-notes");
+  disk.reset();
+  const image = async (version: number) => (await client.getVersionFile({ taskId, version, path })).sides;
+  const [first, second] = await Promise.all([image(1), image(2)]);
+  expect(first?.new?.binary).toBe(true);
+  expect(first?.old?.contents).toEqual(second?.old?.contents);
+  expect(first?.new?.contents).not.toEqual(second?.new?.contents);
+  const notes = "docs/release-notes/0.20.md";
+  const list = await client.getVersion({ taskId, version: 2 });
+  expect(list.comparison?.files.map((f) => f.path)).toEqual([notes, path]);
+  const text = async (version: number) => new TextDecoder().decode((await client.getVersionFile({ taskId, version, path: notes })).sides?.new?.contents);
+  expect(await text(1)).not.toContain("#241");
+  expect(await text(2)).toContain("#241");
+  await expect(client.getVersionFile({ taskId, version: 1, path: "../other.png" })).rejects.toMatchObject({ code: Code.NotFound });
+  world.reset();
+  expect((await client.listVersions({ taskId })).versions).toEqual([]);
+});
+
+it("keeps late fixtures live only, then saves explicit completions and refuses stale receipts", async () => {
+  const { client, invoke, disk } = fixture();
+  await invoke("done", { id, outcome: "Legacy" });
+  disk.seedComparison(root + "/notes.md", Buffer.from("draft"), Buffer.from("ready"));
+  expect((await client.listVersions({ taskId: id })).versions).toEqual([]);
+  await invoke("done", { id, outcome: "One" });
+  const [v] = (await client.listVersions({ taskId: id })).versions;
+  expect(v).toMatchObject({ version: 1, outcome: "One" });
+  const receipt = id + "@" + String(v?.updatedAtMs);
+  await invoke("revise", { receipt });
+  disk.seedComparison(root + "/notes.md", Buffer.from("draft"), Buffer.from("revised"));
+  await invoke("done", { id, outcome: "Two" });
+  await expect(invoke("revise", { receipt })).rejects.toMatchObject({ code: Code.FailedPrecondition });
+  for (const ctx of [{ origin: CallOrigin.PAGE }, { origin: CallOrigin.PLUGIN }, { origin: CallOrigin.CLI, activeThreadId: "s-worker" }]) {
+    await expect(invoke("versions", { id }, create(UiContextSchema, ctx))).rejects.toMatchObject({ code: Code.PermissionDenied });
+  }
+  expect((await client.listVersions({ taskId: id })).versions.map((item) => item.outcome)).toEqual(["Two", "One"]);
+});

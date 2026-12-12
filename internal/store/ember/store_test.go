@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/db"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 )
@@ -39,10 +40,6 @@ type env struct {
 	skillDirs []string
 }
 
-type projectsFake struct{ snap *project.Snapshot }
-
-func (p projectsFake) Snapshot() *project.Snapshot { return p.snap }
-
 func newEnv(t *testing.T, mods ...func(*env)) *env {
 	t.Helper()
 	ctx := context.Background()
@@ -56,9 +53,11 @@ func newEnv(t *testing.T, mods ...func(*env)) *env {
 	e := &env{t: t, threads: threadtest.New(b), bus: b, dir: filepath.Join(root, "residents", "ember"),
 		now: now, answer: "# Memory\n\n- consolidated\n", cfg: defaultConfig}
 	e.threads.Now = e.clock
+	projects := projecttest.New(nil)
+	projects.Put(project.Project{ID: "p-1", Name: "app", Path: "/u/app", DefaultBranch: "main", Git: true})
 	e.opts = Options{
 		DB: database, Bus: b, Log: slog.New(slog.DiscardHandler), Threads: e.threads, Config: e.config, Dir: e.dir,
-		Projects: projectsFake{&project.Snapshot{Projects: []project.Project{{ID: "p-1", Name: "app", Path: "/u/app", DefaultBranch: "main", Git: true}}}},
+		Projects: projects,
 		Now:      e.clock, Location: utc, CheckInterval: time.Hour, OrchestrateSkill: "/h/claude/.claude/skills/code-foundry-orchestrate",
 		Consolidate: func(_ context.Context, model, prompt string) (string, error) {
 			e.mu.Lock()

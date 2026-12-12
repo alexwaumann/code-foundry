@@ -69,6 +69,7 @@ import { APP_SOURCE, MockNotifications } from "./notifications";
 import { MockThemes } from "./userThemes";
 import { MockSkills } from "./skills";
 import { EMBER_THREAD, emberWorkers, MockEmber } from "./ember";
+import { MockEmberVersions } from "./emberVersions";
 import { MockDictation } from "./dictation";
 import { MockSearches } from "./agentSearch";
 import { LEAD as WORKER_LEAD, WORKERS, leadWorks, passedUp, scriptLead, scriptRound, scriptRunningStep, scriptStep, workerPlans, type WorkerCardState } from "./workerCard";
@@ -1117,7 +1118,9 @@ export class World {
    * Ember's status and task board (mock/ember.ts; EmberService). Enabled is ember.enabled;
    * turning it on adds the resident thread and the board's worker threads.
    */
+  readonly emberVersions = new MockEmberVersions(this);
   readonly ember = new MockEmber({
+    versions: this.emberVersions,
     items: () => this.logs.itemsOf(EMBER_THREAD),
     enabled: () => this.settings.value("ember.enabled") === "true",
     epochContextTokens: () => Number(this.settings.value("ember.epoch_context_tokens")),

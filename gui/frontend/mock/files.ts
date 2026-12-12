@@ -85,8 +85,8 @@ const BIG_PNG = (() => {
   return b;
 })();
 
-/** A width by height PNG of one colour: large in pixels and small on disk, as a screenshot of nothing is. */
-function solidPng(width: number, height: number): Uint8Array {
+/** A small RGB fixture with one unfiltered scanline per row. */
+export function fixturePng(width: number, height: number, paint?: (row: Buffer, y: number) => void): Uint8Array {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
     const out = Buffer.alloc(body.length + 8);
@@ -101,7 +101,12 @@ function solidPng(width: number, height: number): Uint8Array {
   header.set([8, 2], 8); // 8 bits, RGB
   const row = Buffer.alloc(1 + width * 3, 0x60);
   row[0] = 0; // no filter
-  const rows = Buffer.concat(Array.from({ length: height }, () => row));
+  const rows = Buffer.concat(Array.from({ length: height }, (_, y) => {
+    if (!paint) return row;
+    const line = Buffer.from(row);
+    paint(line.subarray(1), y);
+    return line;
+  }));
   return Uint8Array.from(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]));
 }
 
@@ -445,7 +450,7 @@ function fixtures(): Map<string, Entry> {
     [`${CF}/docs/photo.png`, { data: BIG_PNG, mime: "image/png", binary: true }],
     // A gallery's worth (e2e/gallery.spec.ts), and one that is no picture whatever its name says.
     ...Array.from({ length: 60 }, (_, i): [string, Entry] => [`${CF}/docs/shots/shot-${String(i + 1)}.png`, { data: PNG, mime: "image/png", binary: true }]),
-    [`${CF}/docs/shots/large.png`, { data: solidPng(1600, 1000), mime: "image/png", binary: true }],
+    [`${CF}/docs/shots/large.png`, { data: fixturePng(1600, 1000), mime: "image/png", binary: true }],
     [`${CF}/docs/shots/broken.png`, { data: enc.encode("not a picture"), mime: "image/png", binary: true }],
     [`${CF}/docs/spec.pdf`, { data: Uint8Array.from(testPdf(3, Math.round(1.2 * MiB))), mime: "application/pdf", binary: true }],
     [`${CF}/docs`, { data: new Uint8Array(), mime: "", dir: true }],
@@ -607,6 +612,7 @@ export class MockFiles {
 
   reset(): void {
     this.committed.clear();
+    this.comparisonFixtures.clear();
     this.rows.clear();
     this.mediaGrants.clear();
     this.grants.clear();
@@ -723,11 +729,15 @@ export class MockFiles {
     return false;
   }
 
+  /** A fixture supplied before completion opts this checkout into saved reviews. */
+  readonly comparisonFixtures = new Set<string>();
+
   /** Seed both sides of a change, including real screenshots, on the mock disk. */
   seedComparison(path: string, base: Uint8Array, working: Uint8Array): void {
     const real = systemReal(path);
     const checkout = this.worktreeOf(real);
     if (!checkout) throw new Error("not a mock checkout");
+    this.comparisonFixtures.add(checkout.worktree);
     const c = { ...checkout, head: base, base };
     this.committed.set(real, c);
     this.disk.set(real, { data: working, mime: path.endsWith(".png") ? "image/png" : "text/plain", binary: binaryData(working) });

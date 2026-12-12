@@ -17,6 +17,7 @@ import (
 // changed by the ember.* commands, not this service.
 type EmberStore interface {
 	Snapshot() *ember.Snapshot
+	EmberVersions
 }
 
 var _ EmberStore = (*ember.Store)(nil)

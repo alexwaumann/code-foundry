@@ -209,7 +209,7 @@ func openEventBeats(t *testing.T, ctx context.Context, every time.Duration) beat
 }
 
 // emberSnap is a fixed Ember board for WatchBoard.
-type emberSnap struct{}
+type emberSnap struct{ EmberVersions }
 
 func (emberSnap) Snapshot() *ember.Snapshot {
 	return &ember.Snapshot{Status: ember.Status{Enabled: true}}

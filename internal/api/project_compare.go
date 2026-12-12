@@ -82,16 +82,20 @@ func (h *Project) CompareWorktree(ctx context.Context, req *connect.Request[v1.C
 	if err != nil {
 		return nil, readError(ctx, err)
 	}
+	return connect.NewResponse(compareToProto(c)), nil
+}
+
+func compareToProto(c project.WorktreeCompare) *v1.CompareWorktreeResponse {
 	files := make([]*v1.CompareFile, len(c.Files))
 	for i, f := range c.Files {
 		files[i] = &v1.CompareFile{Path: f.Path, OldPath: f.OldPath, Status: f.Status, Added: int32(f.Added), Deleted: int32(f.Deleted), Binary: f.Binary, Submodule: f.Submodule}
 	}
-	return connect.NewResponse(&v1.CompareWorktreeResponse{
+	return &v1.CompareWorktreeResponse{
 		Files: files, Truncated: c.Truncated,
 		TotalFiles: int32(c.TotalFiles), TotalAdded: int32(c.TotalAdded), TotalDeleted: int32(c.TotalDeleted),
 		Base: resolvedSourceToProto(c.Base), Head: resolvedSourceToProto(c.Head),
 		BaseRef: c.BaseRef, MergeBase: c.MergeBase, Error: c.Error, SkippedNames: int32(c.SkippedNames), UnmatchedPaths: c.UnmatchedPaths,
-	}), nil
+	}
 }
 
 // GetWorktreeCompareFile returns both sides of one file of a comparison.
@@ -108,7 +112,11 @@ func (h *Project) GetWorktreeCompareFile(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, readError(ctx, err)
 	}
-	return connect.NewResponse(&v1.GetWorktreeCompareFileResponse{Old: fileVersionToProto(d.Old), New: fileVersionToProto(d.New), Status: d.Status, Error: d.Error}), nil
+	return connect.NewResponse(compareSidesToProto(d)), nil
+}
+
+func compareSidesToProto(d project.CompareSides) *v1.GetWorktreeCompareFileResponse {
+	return &v1.GetWorktreeCompareFileResponse{Old: fileVersionToProto(d.Old), New: fileVersionToProto(d.New), Status: d.Status, Error: d.Error}
 }
 
 // ListCompareCommits lists the commits of a comparison.

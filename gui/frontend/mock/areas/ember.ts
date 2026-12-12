@@ -18,6 +18,8 @@ import type { World } from "../world";
 import type { AreaCommands } from "./area";
 import { pageAsks } from "./settingsCommands";
 
+export { emberService } from "../emberVersions";
+
 const STATE_NAMES: Record<number, string> = {
   [EmberTaskState.TODO]: "todo",
   [EmberTaskState.DOING]: "doing",
@@ -386,10 +388,10 @@ function requestCommands(world: World): CommandEntry[] {
   ];
 }
 
-function requestAccess(world: World, ctx: UiContext | undefined): void {
+function requestAccess(world: World, ctx: UiContext | undefined, what = "requests"): void {
   const caller = callerThread(ctx);
   if (callerIsUser(ctx) || (ctx?.origin === CallOrigin.CLI && caller && caller === world.ember.status().threadId)) return;
-  throw new ConnectError("only you and Ember can access Ember's private requests", Code.PermissionDenied);
+  throw new ConnectError("only you and Ember can access Ember's private " + what, Code.PermissionDenied);
 }
 
 export const commands: AreaCommands = (world) => {
@@ -545,6 +547,23 @@ export const commands: AreaCommands = (world) => {
           u.branch = branch;
         }
         return Promise.resolve(update(a.id ?? "", "done:", u));
+      },
+    }),
+    verb("ember.task.versions", {
+      run: (c, a) => {
+        requestAccess(world, c, "versions");
+        const versions = world.emberVersions.list(a.id ?? "");
+        const lines = versions.map((v) => [`v${String(v.version)} ${v.taskId}@${String(v.updatedAtMs)} ${v.title}`, v.branch, v.outcome, v.warning].filter(Boolean).join(" · "));
+        return Promise.resolve({ message: lines.join("\n") || "No saved versions.", resultJson: goJSON(versions) });
+      },
+    }),
+    verb("ember.task.revise", {
+      run: (c, a) => {
+        requestAccess(world, c, "versions");
+        const receipt = a.receipt ?? "";
+        const id = /^([^@]+)@\d+$/.exec(receipt)?.[1];
+        if (!id) throw new CommandError("invalid", "use taskId@updatedAtMs from the review");
+        return Promise.resolve(update(id, "reopened", { state: EmberTaskState.DOING, outcome: "", receipt }));
       },
     }),
     taskStart(world),

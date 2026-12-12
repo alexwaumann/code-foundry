@@ -57,9 +57,12 @@ type Config struct {
 	EpochContextTokens, EpochMaxHours int
 }
 
-// Projects is the project store as PROJECTS.md reads it.
+// Projects supplies PROJECTS.md and the worker comparison at completion.
 type Projects interface {
 	Snapshot() *project.Snapshot
+	CheckoutBranch(ctx context.Context, projectID, path string) (string, error)
+	CompareWorktree(context.Context, project.CompareRequest) (project.WorktreeCompare, error)
+	CompareFile(context.Context, project.CompareFileRequest) (project.CompareSides, error)
 }
 
 // Options configures New. DB, Threads, Config and Dir are required.
@@ -149,6 +152,11 @@ type Store struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 
+	// Serialize task writes through capture. Git runs outside mu so the
+	// resident loop and board can keep up with the worker during a save.
+	versionGate   chan struct{}
+	versionFailed map[string]bool
+
 	// mu guards everything below.
 	mu    sync.Mutex
 	tasks []Task // without Thread, in board order
@@ -225,7 +233,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	sortTasks(tasks)
 	sctx, cancel := context.WithCancel(context.Background())
 	s := &Store{opts: opts, log: opts.Log, ctx: sctx, cancel: cancel, tasks: tasks, st: loadState(opts.Log, opts.Dir),
-		configChanged: make(chan struct{}, 1)}
+		configChanged: make(chan struct{}, 1), versionGate: make(chan struct{}, 1)}
 	s.book, s.bookErr = readRequests(opts.Dir, tasks)
 	if s.bookErr != nil {
 		s.log.Error("ember: leaving unreadable requests untouched", "err", s.bookErr)

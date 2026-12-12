@@ -27,7 +27,7 @@ var noPalette = []string{
 	"dictation.hold", "dictation.start", "dictation.status", "dictation.stop",
 	"ember.board", "ember.disable", "ember.enable", "ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list",
 	"ember.remember", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.show", "ember.reseed",
-	"ember.status", "ember.task.add", "ember.task.cancel", "ember.task.done", "ember.task.list",
+	"ember.status", "ember.task.add", "ember.task.cancel", "ember.task.done", "ember.task.revise", "ember.task.versions", "ember.task.list",
 	"ember.task.show", "ember.task.start", "ember.task.update", "file.export", "memory.add", "memory.remove",
 	"memory.show", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze",
 	"notification.withdraw", "page.allow", "page.check", "page.disallow", "page.get", "plugin.act", "plugin.browse", "plugin.dev", "plugin.disable", "plugin.enable",

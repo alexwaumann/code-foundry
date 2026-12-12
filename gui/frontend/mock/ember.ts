@@ -21,6 +21,7 @@ import {
 import { ThreadReportStatus, ThreadState, ThreadStatus, type ThreadSetupSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { MessageDelivery, MessageOrigin, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { RELEASE_ITEM, RELEASE_DECISION } from "./emberChat";
+import type { MockEmberVersions } from "./emberVersions";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
 import { goQuote } from "./invoke";
@@ -181,6 +182,7 @@ export interface RequestMessage {
 const requestMarker = (text: string) => /^(Continue request|Review request|Review task) \[([^\]\r\n]+)\]\r?\n(?=\s*\S)/.exec(text);
 
 export interface EmberDeps {
+  versions: MockEmberVersions;
   items: () => readonly MessageInitShape<typeof ThreadItemSchema>[];
   /** ember.enabled. */
   enabled: () => boolean;
@@ -259,6 +261,7 @@ export class MockEmber {
   reset(empty = false): void {
     this.emptyStart = empty;
     this.tasks = empty ? [] : seedTasks();
+    this.deps.versions.reset();
     this.requests.clear();
     if (!empty) this.requests.set(RELEASE_ITEM, {
       title: "Release notes for 0.20 and Wails upgrade", taskIds: ["t-1a2b3c4d", "t-9c0d1e2f"],
@@ -604,6 +607,7 @@ export class MockEmber {
     if (c.requestId && !parentId) this.requests.get(c.requestId)?.taskIds.push(id);
     const position = this.tasks.reduce((p, x) => Math.max(p, x.position + 1), 0);
     this.tasks.push({ id, title: c.title, detail: c.detail, state: c.state, parentId, threadId: c.threadId, outcome: "", branch: "", position, createdAt: now, updatedAt: now, doneAt: c.state === EmberTaskState.DONE ? now : null });
+    if (c.state === EmberTaskState.DONE) this.deps.versions.capture(id, true);
     this.rollup(parentId, now);
     this.changed();
     return id;
@@ -614,13 +618,19 @@ export class MockEmber {
     if (u.threadId !== undefined) this.checkThread(u.threadId);
     const t = this.tasks.find((x) => x.id === id);
     if (!t) throw new EmberError("notfound", `no task ${id}`);
+    if (u.receipt && (t.state !== EmberTaskState.DONE || u.receipt !== `${id}@${String(t.updatedAt.getTime())}`)) {
+      throw new EmberError("precondition", "the reviewed result is no longer current");
+    }
     const next = { ...t };
     if (u.title !== undefined) next.title = cleanTitle(u.title);
     if (u.detail !== undefined) next.detail = cleanText("detail", u.detail, MAX_DETAIL);
     if (u.outcome !== undefined) next.outcome = cleanText("outcome", u.outcome, MAX_OUTCOME);
     if (u.branch !== undefined) next.branch = cleanBranch(u.branch);
-    if (u.threadId !== undefined) next.threadId = u.threadId;
-    const now = new Date();
+    if (u.threadId !== undefined) {
+      if (u.threadId !== t.threadId && u.branch === undefined) next.branch = "";
+      next.threadId = u.threadId;
+    }
+    const now = new Date(Math.max(Date.now(), t.updatedAt.getTime() + 1));
     if (u.state !== undefined) {
       if (u.state === EmberTaskState.DONE && t.state !== EmberTaskState.DONE) next.doneAt = now;
       else if (u.state !== EmberTaskState.DONE) next.doneAt = null;
@@ -628,6 +638,7 @@ export class MockEmber {
     }
     next.updatedAt = now;
     Object.assign(t, next);
+    if (t.state === EmberTaskState.DONE) this.deps.versions.capture(id, u.state !== undefined);
     this.rollup(t.parentId, now);
     this.changed();
     return t.id;
@@ -777,6 +788,7 @@ export interface NewTask {
 
 /** TaskUpdate: each defined field replaces the task's. */
 export interface TaskUpdate {
+  receipt?: string;
   title?: string;
   detail?: string;
   threadId?: string;

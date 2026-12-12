@@ -22,6 +22,8 @@
 //     session that begins with the seed, while the conversation stays in thread_items;
 //   - the task board (ember_tasks): Ember's units of work, each optionally owned by a
 //     worker thread whose status and report are derived when the board is read;
+//   - private review versions in versions.sqlite, including a bounded capture
+//     of the worker's changes (docs/notes/ember-review-versions.md);
 //   - private request links in requests.json, joining delivered user messages
 //     and top-level tasks across epochs (docs/notes/ember-requests.md);
 //   - the worker defaults: a thread Ember (or a thread below it) creates without a model

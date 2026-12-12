@@ -50,6 +50,8 @@ type NewTask struct {
 type TaskUpdate struct {
 	Title, Detail, ThreadID, Outcome, Branch *string
 	State                                    *State
+	// Receipt, if set, must still identify this task's current done result.
+	Receipt string
 }
 
 // TaskIDs are every task's id, for the CLI's id suffixes.
@@ -81,6 +83,12 @@ func (s *Store) CheckTask(n NewTask) error {
 
 // AddTask adds a task at the end of the board.
 func (s *Store) AddTask(ctx context.Context, n NewTask) (Task, error) {
+	if n.State == StateDone {
+		if err := s.lockVersions(ctx); err != nil {
+			return Task{}, err
+		}
+		defer s.unlockVersions()
+	}
 	n, err := cleanNewTask(n)
 	if err != nil {
 		return Task{}, err
@@ -94,7 +102,7 @@ func (s *Store) AddTask(ctx context.Context, n NewTask) (Task, error) {
 			return Task{}, err
 		}
 	}
-	now := s.opts.Now()
+	now := s.opts.Now().Truncate(time.Millisecond)
 	t := Task{ID: id, Title: n.Title, Detail: n.Detail, State: n.State, ThreadID: n.ThreadID, CreatedAt: now, UpdatedAt: now}
 	if t.State == StateDone {
 		t.DoneAt = now
@@ -127,9 +135,8 @@ func (s *Store) AddTask(ctx context.Context, n NewTask) (Task, error) {
 		s.requests, s.linkedMessages = projectRequests(book, s.tasks, s.chat)
 	}
 	s.rollupLocked(ctx, t.ParentID, now)
-	s.publishLocked(s.opts.Threads.Snapshot())
 	s.log.Info("ember: task added", "task", t.ID, "title", t.Title, "state", t.State, "parent", t.ParentID, "thread", t.ThreadID)
-	return s.publishedTask(t.ID), nil
+	return s.publishTaskLocked(t, true), nil
 }
 
 // cleanNewTask is n with its title and detail cleaned and its state defaulted, or why
@@ -164,8 +171,21 @@ func (s *Store) parentLocked(id string) (Task, error) {
 	return p, nil
 }
 
+// The database stores milliseconds. Use the very same value on the wire,
+// including after a restart, and never reuse a receipt when the clock stalls.
+func nextUpdate(previous, now time.Time) time.Time {
+	if now.UnixMilli() <= previous.UnixMilli() {
+		return previous.Truncate(time.Millisecond).Add(time.Millisecond)
+	}
+	return now.Truncate(time.Millisecond)
+}
+
 // UpdateTask applies u to task id.
 func (s *Store) UpdateTask(ctx context.Context, id string, u TaskUpdate) (Task, error) {
+	if err := s.lockVersions(ctx); err != nil {
+		return Task{}, err
+	}
+	defer s.unlockVersions()
 	if u.ThreadID != nil {
 		if err := s.checkThread(*u.ThreadID); err != nil {
 			return Task{}, err
@@ -178,6 +198,9 @@ func (s *Store) UpdateTask(ctx context.Context, id string, u TaskUpdate) (Task, 
 		return Task{}, fmt.Errorf("%w: no task %s", ErrNotFound, id)
 	}
 	t := s.tasks[i]
+	if u.Receipt != "" && (t.State != StateDone || u.Receipt != fmt.Sprintf("%s@%d", id, millis(t.UpdatedAt))) {
+		return Task{}, fmt.Errorf("%w: the reviewed result is no longer current", ErrFailedPrecondition)
+	}
 	if u.Title != nil {
 		title, err := cleanTitle(*u.Title)
 		if err != nil {
@@ -207,9 +230,12 @@ func (s *Store) UpdateTask(ctx context.Context, id string, u TaskUpdate) (Task, 
 		t.Branch = branch
 	}
 	if u.ThreadID != nil {
+		if *u.ThreadID != t.ThreadID && u.Branch == nil {
+			t.Branch = ""
+		}
 		t.ThreadID = *u.ThreadID
 	}
-	now := s.opts.Now()
+	now := nextUpdate(t.UpdatedAt, s.opts.Now())
 	if u.State != nil {
 		if _, ok := stateNames[*u.State]; !ok {
 			return Task{}, fmt.Errorf("%w: task state %d", ErrInvalidArgument, *u.State)
@@ -228,9 +254,8 @@ func (s *Store) UpdateTask(ctx context.Context, id string, u TaskUpdate) (Task, 
 	}
 	s.tasks[i] = t
 	s.rollupLocked(ctx, t.ParentID, now)
-	s.publishLocked(s.opts.Threads.Snapshot())
 	s.log.Info("ember: task updated", "task", t.ID, "state", t.State, "thread", t.ThreadID)
-	return s.publishedTask(t.ID), nil
+	return s.publishTaskLocked(t, u.State != nil), nil
 }
 
 // blockFailedLocked blocks every doing task whose worker reported failed or blocked
@@ -248,7 +273,7 @@ func (s *Store) blockFailedLocked(threads *thread.Snapshot, now time.Time) {
 		if !ok || (w.Report.Status != thread.ReportFailed && w.Report.Status != thread.ReportBlocked) || !w.Report.At.After(t.UpdatedAt) {
 			continue
 		}
-		t.State, t.UpdatedAt = StateBlocked, now
+		t.State, t.UpdatedAt = StateBlocked, nextUpdate(t.UpdatedAt, now)
 		t.Outcome = cmp.Or(truncate(strings.TrimSpace(w.Report.Summary), maxOutcome, "…"), "the worker reported "+w.Report.Status.String())
 		if err := saveTask(s.ctx, s.opts.DB, t); err != nil {
 			s.log.Error("ember: block a task", "task", t.ID, "err", err)
@@ -322,7 +347,7 @@ func (s *Store) rollupLocked(ctx context.Context, id string, now time.Time) {
 		return
 	}
 	from := p.State
-	p.State, p.UpdatedAt = st, now
+	p.State, p.UpdatedAt = st, nextUpdate(p.UpdatedAt, now)
 	if err := saveTask(ctx, s.opts.DB, p); err != nil {
 		s.log.Error("ember: roll a parent task up", "task", p.ID, "err", err)
 		return
@@ -339,7 +364,7 @@ func (s *Store) resetOrphansLocked(ctx context.Context, now time.Time) {
 		if t.State != StateDoing || t.ThreadID != "" || slices.ContainsFunc(s.tasks, func(c Task) bool { return c.ParentID == t.ID }) {
 			continue
 		}
-		t.State, t.UpdatedAt = StateTodo, now
+		t.State, t.UpdatedAt = StateTodo, nextUpdate(t.UpdatedAt, now)
 		t.Outcome = "its worker never started (the app restarted at " + now.In(s.opts.Location).Format("15:04") + ")"
 		if err := saveTask(ctx, s.opts.DB, t); err != nil {
 			s.log.Error("ember: reset a task whose worker never started", "task", t.ID, "err", err)
@@ -375,10 +400,19 @@ func (s *Store) taskLocked(id string) (Task, bool) {
 	return s.tasks[i], true
 }
 
-// publishedTask is task id from the published snapshot (with its worker's progress).
-func (s *Store) publishedTask(id string) Task {
-	t, _ := s.snap.Load().Task(id)
-	return t
+// Use the worker and report from the very same snapshot as WatchBoard.
+// The version gate keeps later edits and history reads in order while Git
+// runs outside the board lock.
+func (s *Store) publishTaskLocked(t Task, completed bool) Task {
+	threads := s.opts.Threads.Snapshot()
+	s.publishLocked(threads)
+	published, _ := s.snap.Load().Task(t.ID)
+	if t.State == StateDone {
+		s.mu.Unlock()
+		s.saveVersion(s.captureTask(published, threads, completed))
+		s.mu.Lock()
+	}
+	return published
 }
 
 // sortTasks puts tasks in board order: position, then creation, then id.
