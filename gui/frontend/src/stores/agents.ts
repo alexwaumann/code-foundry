@@ -6,9 +6,11 @@
  * run that moved. The list's order selector is shallow over ids: it changes only when a run
  * starts or the nesting changes.
  */
+import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { AgentRunView } from "@/api/agents";
 import { stripRuns } from "@/lib/agents";
+import { workerAgent, type WorkerAgent } from "@/lib/workerAgents";
 import { useThreadStore } from "./thread";
 
 const NO_IDS: readonly string[] = [];
@@ -31,4 +33,26 @@ export function useAgentRunOfNote(threadId: string, noteItemId: string): AgentRu
 /** The running background runs the strip names (lib/agents stripRuns), by id: shallow, so a progress update re-renders only that run's part. */
 export function useStripRunIds(threadId: string): readonly string[] {
   return useThreadStore(useShallow((s) => (s.logs[threadId] ? stripRuns(s.logs[threadId].agents).map((r) => r.id) : NO_IDS)));
+}
+
+/** Keep the timeline stable while a run reports activity or token counts. */
+export function useWorkerAgents(threadId: string): readonly WorkerAgent[] {
+  const keys = useThreadStore(
+    useShallow((s) => {
+      const log = s.logs[threadId];
+      if (!log?.agents.length) return [];
+      const waiting = new Map<string, "asks" | "needs">();
+      for (const p of log.pending) {
+        const item = log.byId[p.itemId];
+        if ((item?.kind === "question" || item?.kind === "permission") && item.request.agentId) {
+          waiting.set(item.request.agentId, p.question ? "asks" : "needs");
+        }
+      }
+      return log.agents.flatMap((run) => {
+        const agent = workerAgent(run, log.byId[run.toolUseId]?.createdAtMs ?? null, waiting.get(run.id));
+        return agent ? [JSON.stringify(agent)] : [];
+      });
+    }),
+  );
+  return useMemo(() => keys.map((key) => JSON.parse(key) as WorkerAgent), [keys]);
 }

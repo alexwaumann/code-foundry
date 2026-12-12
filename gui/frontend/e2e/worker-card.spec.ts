@@ -55,14 +55,14 @@ test("the live card updates in place: a worker finishing moves no row above it a
   await openLead(page, "live");
   const card = page.getByTestId("thread-workers");
   await expect(card.locator(".ttl")).toHaveText("Working with 3 threads");
-  await expect(card.locator('[data-thread="s-wl-3"] [data-testid="thread-worker-state"]')).toHaveText("working");
+  await expect(card.locator('[data-thread="s-wl-3"]')).toHaveAttribute("data-state", "working");
   const before = await rowsAbove(page);
   await card.evaluate((el) => {
     (el as HTMLElement & { cfMark?: boolean }).cfMark = true;
   });
 
   await mockPost("workers/step");
-  await expect(card.locator('[data-thread="s-wl-3"] [data-testid="thread-worker-state"]')).toHaveText("finished");
+  await expect(card.locator('[data-thread="s-wl-3"]')).toHaveAttribute("data-state", "finished");
   await expect(card.locator(".ttl")).toHaveText("Worked with 3 threads");
   await expect(page.getByText("All three fixes are in")).toBeVisible();
   // The same element: updated, not remounted.
@@ -81,7 +81,7 @@ test("a frozen card is one line; a click opens its lines and another folds it", 
 
   await frozen.locator("button.wh").click();
   await expect(frozen.getByTestId("thread-worker")).toHaveCount(3);
-  await expect(frozen.locator('[data-thread="s-wl-3"] [data-testid="thread-worker-state"]')).toHaveText("working");
+  await expect(frozen.locator('[data-thread="s-wl-3"]')).toHaveAttribute("data-state", "working");
 
   await frozen.locator("button.wh").click();
   await expect(frozen.getByTestId("thread-worker")).toHaveCount(0);

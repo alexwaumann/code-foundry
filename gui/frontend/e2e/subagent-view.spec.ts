@@ -7,7 +7,7 @@ import { infoCardOff, invocations, mockPost, openApp, resetMock, row, threadProm
  * a0 (its work and report), the running background "PR 1" a1 (a work log with a nested
  * Agent call a1b, a running test and a streaming reply), the running "PR 2" a2 and the
  * failed a3 (a short log and its error, with its "Agent failed" note). The view opens from
- * the Agent rows' Open, the notes' Open, the strip's names, the thread info card's agent rows and the
+ * the worker card, the strip's names, the thread info card's agent rows and the
  * CLI (thread.agent.open); Escape, the composer's Back, the crumb and the CLI
  * (thread.agent.up) go back up.
  */
@@ -15,7 +15,7 @@ import { infoCardOff, invocations, mockPost, openApp, resetMock, row, threadProm
 
 const view = (page: Page) => page.getByTestId("subagent-pane");
 const threadPane = (page: Page) => page.getByTestId("thread-pane");
-const agentCall = (page: Page, name: string) => threadPane(page).locator('[data-tool="Agent"]').filter({ hasText: name }).first();
+const agentLine = (page: Page, name: string) => threadPane(page).locator('[data-testid="thread-worker"][data-agent]').filter({ hasText: name });
 
 /**
  * Counts the GUI's ThreadService.WatchThread sockets: entering a run and going back must keep
@@ -51,22 +51,16 @@ async function openThread(page: Page): Promise<void> {
   await expect(threadPane(page)).toBeVisible();
 }
 
-/** Unfolds the finished turn (every finished turn folds by default) to show its Agent rows. */
+/** Open the ordinary work log under the card. */
 async function unfoldTurn(page: Page): Promise<void> {
   const header = page.locator('[data-testid="thread-turn-header"]:not([data-live])').first();
   await header.locator("button.fold").click();
   await expect(header).not.toHaveAttribute("data-folded", "true");
 }
 
-/** Opens a run with the hover-only "Open ›" on its Agent row in the parent's timeline. */
+/** The whole line opens a run even with the parent turn folded. */
 async function openFromRow(page: Page, name: string): Promise<void> {
-  const call = agentCall(page, name);
-  const open = call.getByTestId("thread-agent-open");
-  await expect(open).toBeHidden();
-  await call.getByTestId("thread-tool").first().hover();
-  await expect(open).toBeVisible();
-  await expect(open).toHaveText("Open");
-  await open.click();
+  await agentLine(page, name).click();
 }
 
 /** The view shows this run of s-r1, and the sidebar still has s-r1 selected. */
@@ -97,11 +91,10 @@ test.beforeEach(async () => {
 // The run's view (header, crumb, lineage, prompt, turn header and fold, its own rows, the nested
 // run not openable, the composer card's words and chips, what is left out of it and its card):
 // unit-tested in src/components/thread/SubagentPane.test.tsx, RunInfoCard.test.tsx and
-// agentOpen.test.tsx. Left here: the parent's Agent row's hover-only Open, through
+// agentOpen.test.tsx. Left here: the parent's card, through
 // thread.agent.open to the view, and what needs a browser's layout and keyboard below.
-test("Open › on a running Agent row (shown on hover) opens the run read-only", async ({ page }) => {
+test("a running subagent opens read-only from the card above a folded turn", async ({ page }) => {
   await openThread(page);
-  await unfoldTurn(page);
   await openFromRow(page, "PR 1: daemon task frames");
   await expectViewing(page, "a1", "PR 1: daemon task frames");
   expect((await invocations()).filter((i) => i.name === "thread.agent.open").map((i) => i.args)).toEqual([{ id: "s-r1", run: "a1" }]);
@@ -130,21 +123,20 @@ test("nothing jumps between a thread and its subagent: the composer card and the
 
 test("a finished run's chevron keeps its place on screen as its work opens", async ({ page }) => {
   await openThread(page);
-  await unfoldTurn(page);
   await openFromRow(page, "Find the header chip pattern");
-  const header = page.getByTestId("thread-turn-header");
+  const header = view(page).getByTestId("thread-turn-header");
   await expect(header).toHaveAttribute("data-folded", "true");
+  await expect(header).toBeVisible();
   const before = await header.boundingBox();
   await header.locator("button.fold").click();
   await expect(header).not.toHaveAttribute("data-folded", "true");
-  await expect(page.getByTestId("thread-group")).toBeVisible();
+  await expect(view(page).getByTestId("thread-group")).toBeVisible();
   expect((await header.boundingBox())?.y).toBe(before?.y);
 });
 
 test("on a narrow pane the toggle floats the card, and Escape closes it before it goes up", async ({ page }) => {
   await page.setViewportSize({ width: 980, height: 800 });
   await openThread(page);
-  await unfoldTurn(page);
   await openFromRow(page, "PR 1: daemon task frames");
   await expect(page.getByTestId("thread-info")).toHaveCount(0);
   await page.getByTestId("thread-info-toggle").click();
@@ -190,7 +182,7 @@ test("Escape goes back to the parent, the thread still selected, its one Watch k
   await expect(threadPrompt(page)).toContainText("half a thought");
   // A visit to one of its runs is not leaving the thread: the turn the reader unfolded stays open.
   await expect(page.locator('[data-testid="thread-turn-header"]:not([data-live])').first()).not.toHaveAttribute("data-folded", "true");
-  await expect(agentCall(page, "PR 1: daemon task frames")).toBeVisible();
+  await expect(agentLine(page, "PR 1: daemon task frames")).toBeVisible();
   expect(await sawLoading(page)).toBe(false);
   expect(watches()).toBe(before);
   // Escape in the parent's prompt does not reopen anything.
@@ -208,16 +200,12 @@ test("Escape goes back to the parent, the thread still selected, its one Watch k
 // The run ending while viewed (done in place, its report, no handback row): unit-tested in
 // src/components/thread/SubagentPane.test.tsx and src/lib/subagentView.test.ts.
 
-// The failed run's view (its Bash rows, the error, the composer's words) and another run failing while
-// viewed: unit-tested in src/components/thread/SubagentPane.test.tsx. Left here: the note's Open,
-// shown on hover only.
-test("the failed run's note has an Open on hover that opens the run", async ({ page }) => {
+test("a failed run opens from the card even with the work log expanded, with no duplicate call or note", async ({ page }) => {
   await openThread(page);
-  const note = page.getByTestId("thread-agent-note");
-  const open = note.getByTestId("thread-agent-note-open");
-  await expect(open).toBeHidden();
-  await note.hover();
-  await open.click();
+  await unfoldTurn(page);
+  await expect(threadPane(page).locator('[data-tool="Agent"]')).toHaveCount(0);
+  await expect(page.getByTestId("thread-agent-note")).toHaveCount(0);
+  await openFromRow(page, "Screenshot the panel in Wails");
   await expectViewing(page, "a3", "Screenshot the panel in Wails");
   await expect(page.getByTestId("thread-turn-header")).toHaveAttribute("data-status", "failed");
 });
@@ -225,3 +213,42 @@ test("the failed run's note has an Open on hover that opens the run", async ({ p
 // Selecting another thread drops the view: unit-tested in src/stores/subagentView.test.ts
 
 // thread.agent.open from the CLI showing the run and thread.agent.up going back: src/stores/subagentView.test.ts ("UiIntent.ShowAgentRun shows the run, ShowView agent.up leaves it"); the palette not listing it: subagentView.test.ts and internal/command/palette_test.go; Back to Parent's Esc: src/keys/chord.test.ts; nested and unknown runs refused: internal/command/commands_agents_view_test.go.
+
+async function openMixed(page: Page): Promise<void> {
+  await mockPost("thread?state=agents");
+  const { id } = (await mockPost("multi-thread?projects=repo-cf&name=Verify+the+panel+in+WebKit&createdBy=s-r1")) as { id: string };
+  await mockPost(`thread/status?id=${id}&status=busy`);
+  await openApp(page);
+  await row(page, "s:s-r1").click();
+  await unfoldTurn(page);
+  await expect(page.getByTestId("thread-workers")).toContainText("Verify the panel");
+}
+
+test("a narrow mixed card keeps both counts and aligns its clocks in one-line rows", async ({ page }) => {
+  await openMixed(page);
+  const card = page.getByTestId("thread-workers");
+  await expect(card.locator(".ttl")).toHaveText("Working with 1 thread and 4 subagents");
+  const extra = await page.evaluate(() => window.innerWidth - (document.querySelector('[data-testid="thread-pane"]')?.getBoundingClientRect().width ?? 0));
+  await page.setViewportSize({ width: Math.round(400 + extra), height: 920 });
+  const pin = page.getByTestId("thread-workers-pin");
+  await expect(pin.locator(".compact-ttl")).toBeVisible();
+  await expect(pin.locator(".compact-ttl")).toHaveText("1 thread + 4 subagents");
+  const rows = await card.locator(".wl").evaluateAll((els) => els.map((el) => ({
+    right: el.querySelector(".tm")?.getBoundingClientRect().right,
+    height: el.getBoundingClientRect().height,
+    overflow: el.scrollWidth > el.clientWidth,
+  })));
+  expect(rows).toHaveLength(5);
+  for (const line of rows) expect(line).toEqual({ right: rows[0]?.right, height: 25, overflow: false });
+});
+
+for (const scheme of ["dark", "light"] as const) {
+  test(`mixed worker card screenshot (${scheme})`, async ({ page }) => {
+    test.skip(!process.env.SHOTS, "SHOTS=<dir> only");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1160, height: 920 });
+    await openMixed(page);
+    await page.mouse.move(10, 10);
+    await page.getByTestId("thread-timeline").screenshot({ path: `${String(process.env.SHOTS)}/mixed-${scheme}.png` });
+  });
+}

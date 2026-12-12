@@ -251,8 +251,9 @@ export type WorkerState = "working" | "needs" | "asks" | "finished" | "failed" |
 
 /** One worker's line in a card. */
 export interface WorkerLine {
-  /** The worker thread's id. */
+  /** A child thread id, or a native run id when agent is present. */
   id: string;
+  agent?: { name: string; duration: number | null };
   state: WorkerState;
   /** When its current (or last) stretch of work started (epoch ms); null when unknown. */
   since: number | null;
@@ -590,6 +591,8 @@ export function foldingTurn(turns: readonly TimelineTurn[], itemId: string): str
 }
 
 export interface TimelineOptions {
+  /** Native calls and completion notes already represented by the worker card. */
+  grouped?: ReadonlySet<string>;
   /** The user's fold choice for a turn, by its key; undefined: the default. */
   fold: (turnKey: string) => boolean | undefined;
   /** The thread works (busy or starting) and no request waits: the open turn shows its live ("Working") header. */
@@ -662,6 +665,18 @@ export function segmentFoldKey(turnKey: string, steer: { id: string } | null): s
   return steer ? `${turnKey}>${steer.id}` : turnKey;
 }
 
+/** Only the parent timeline replaces native calls and notes with a card. Keep any attached
+ * permission as its own row, like a request without a tool. */
+function ungrouped(nodes: WorkNode[], grouped: ReadonlySet<string> | undefined): WorkNode[] {
+  if (!grouped?.size) return nodes;
+  return nodes.flatMap((n): WorkNode[] => {
+    if (n.type === "system" && grouped.has(n.id)) return [];
+    if (n.type !== "tool" || !AGENT_TOOLS.has(n.name) || !grouped.has(n.id)) return [n];
+    const id = n.permissionId;
+    return id ? [{ type: "permission", key: id, id }] : [];
+  });
+}
+
 /** The rows to lay out, top to bottom: per turn its user message(s), its header, its work (minus what the fold hides). */
 export function buildRows(turns: readonly TimelineTurn[], opts: TimelineOptions): TimelineRow[] {
   const rows: TimelineRow[] = [];
@@ -699,15 +714,16 @@ export function buildRows(turns: readonly TimelineTurn[], opts: TimelineOptions)
       const fold = segmentFoldKey(t.key, s.steer);
       // A finished turn's stretches fold by default; a running turn's settled ones only when the user folds them.
       const folded = !isLive && (t.end !== "" || split) && (opts.fold(fold) ?? byDefault);
+      // Count the actual steps, but only fold and group what the work log still draws.
+      const nodes = ungrouped(s.nodes, opts.grouped);
       if (headed || !last) {
-        const nodes = split ? s.nodes : t.body;
         rows.push({
           type: "header",
           key: s.steer ? `h:${t.key}:${s.steer.id}` : `h:${t.key}`,
           id: t.end,
           turn: t.key,
           folded,
-          steps: split ? stepCount(nodes) : steps,
+          steps: split ? stepCount(s.nodes) : steps,
           foldable: nodes.some((n) => foldsAway(n, reply)),
           finals: last ? t.body.flatMap((n) => (n.type === "text" && n.final ? [n.id] : [])) : [],
           since,
@@ -715,7 +731,7 @@ export function buildRows(turns: readonly TimelineTurn[], opts: TimelineOptions)
           ...(split ? { seg: { index: i, fold, from: s.steer?.readAt ?? null, to: segs[i + 1]?.steer?.readAt ?? null } } : {}),
         });
       }
-      for (const n of t === stripped ? stripRuns(s.nodes) : s.nodes) if (!folded || !foldsAway(n, reply)) rows.push(n.type === "steer" ? { ...n, since } : n);
+      for (const n of t === stripped ? stripRuns(nodes) : nodes) if (!folded || !foldsAway(n, reply)) rows.push(n.type === "steer" ? { ...n, since } : n);
     });
     if (finished(t)) rows.push({ type: "gutter", key: `f:${t.key}`, id: t.end, turn: t.key, steps, reply: (reply ?? []).join("\n"), latest: t === latest, ...(split ? { split: true as const } : {}) });
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentRunView } from "@/api/agents";
+import { agentLine, workerAgent } from "./workerAgents";
 import {
   parseAgentNote,
   sameAgent,
@@ -85,5 +86,34 @@ describe("parseAgentNote", () => {
 
   it.each(["Forked from Fix the badge", "Agent finished", "agent finished · x"])("not an agent note: %s", (text) => {
     expect(parseAgentNote(text)).toBeNull();
+  });
+});
+
+describe("native runs in worker cards", () => {
+  it("keeps both direct modes, skips nested and unknown runs, and falls back to the call time and type", () => {
+    expect(workerAgent(run("a"), null)?.name).toBe("run a");
+    expect(workerAgent(run("a", { background: true, description: "", startedAtMs: null }), 42)).toMatchObject({ name: "general-purpose", start: 42 });
+    for (const overrides of [{ parentId: "p" }, { spawnDepth: 2 }, { startedAtMs: null }, { status: "unknown" }] as const) {
+      expect(workerAgent(run("a", overrides), null)).toBeNull();
+    }
+  });
+
+  it("a progress delta leaves the timeline unchanged, a request changes the mark", () => {
+    const first = workerAgent(run("a"), null);
+    expect(workerAgent(run("a", { activity: "Reading", durationMs: 500, totalTokens: 12 }), null)).toEqual(first);
+    for (const ask of ["asks", "needs"] as const) {
+      const blocked = workerAgent(run("a"), null, ask);
+      expect(blocked && agentLine(blocked, 0, null)?.state).toBe(ask);
+    }
+  });
+
+  it("clamps frozen clocks before a resume and keeps Claude's total duration once done", () => {
+    const a = workerAgent(run("a", { resumedAtMs: 5000, endedAtMs: 7000, status: "done", durationMs: 3000 }), null);
+    if (!a) throw new Error("expected run");
+    expect(agentLine(a, 0, 1000)).toBeNull();
+    expect(agentLine(a, 1000, 3000)).toMatchObject({ state: "working", since: 1000, until: 3000, agent: { duration: null } });
+    expect(agentLine(a, 3000, 6000)).toMatchObject({ state: "working", since: 5000, until: 6000 });
+    expect(agentLine(a, 6000, 7000)).toMatchObject({ state: "finished", until: 7000, agent: { duration: 3000 } });
+    expect(agentLine(a, 7000, null)).toBeNull();
   });
 });

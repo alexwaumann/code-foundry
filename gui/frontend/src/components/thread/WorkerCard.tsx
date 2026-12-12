@@ -7,9 +7,10 @@ import { formatDuration } from "@/lib/duration";
 import { sentTime } from "@/lib/format";
 import { rowToneClasses, rowToneDotClasses, statusTimeUnits } from "@/lib/statusRegistry";
 import type { WorkerLine, WorkersRow } from "@/lib/threadTimeline";
-import { cardTitle, WORKER_STATES } from "@/lib/workerRuns";
+import { cardTitle, cardToggleLabel, WORKER_STATES } from "@/lib/workerRuns";
 import { cn } from "@/lib/utils";
 import { openThread } from "@/stores/openThread";
+import { openAgentRun, useCanOpenAgents } from "@/stores/subagentActions";
 import { setTurnFolded } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import { KeepRowContext, PinnedCardContext, useThreadCtx } from "./context";
@@ -33,7 +34,6 @@ export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: Workers
   const keep = useContext(KeepRowContext);
   // The list draws this card's title line itself, pinned (WorkerPin): it lies over this one, which stays empty.
   const drawnByList = useContext(PinnedCardContext) === row.key;
-  const title = cardTitle(row);
   const open = row.live || !row.folded;
   return (
     <div className="wcard" data-testid="thread-workers" data-live={row.live || undefined} data-folded={!open || undefined} data-pin-source={drawnByList || undefined}>
@@ -46,7 +46,7 @@ export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: Workers
           type="button"
           className="wh text-caption"
           aria-expanded={open}
-          aria-label={`${open ? "Hide" : "Show"} the threads: ${title}`}
+          aria-label={cardToggleLabel(row, open)}
           onClick={() => {
             keep(row.key);
             setTurnFolded(threadId, row.key, open);
@@ -55,7 +55,7 @@ export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: Workers
           <CardHead row={row} open={open} />
         </button>
       )}
-      {open && row.lines.map((l) => <WorkerLineRow key={l.id} line={l} live={row.live} />)}
+      {open && <WorkerLines row={row} />}
     </div>
   );
 });
@@ -73,9 +73,12 @@ export function CardHead({ row, open }: { row: WorkersRow; open?: boolean }) {
   const now = useNowSelect(1000, (n) => (ticking ? n : 0));
   const right = row.live ? (row.start === null ? "" : took((row.end ?? now) - row.start)) : sentTime(row.end);
   const Chevron = open ? ChevronDown : ChevronRight;
+  const title = cardTitle(row);
+  const compact = cardTitle(row, true);
   return (
     <>
-      <span className="ttl">{cardTitle(row)}</span>
+      <span className="ttl">{title}</span>
+      {compact !== title && <span className="compact-ttl">{compact}</span>}
       {right && (
         <span className="rt" data-testid="thread-workers-time">
           {right}
@@ -86,19 +89,33 @@ export function CardHead({ row, open }: { row: WorkersRow; open?: boolean }) {
   );
 }
 
-/**
- * A worker's line: its state's mark, its name (the width is its; a tooltip only when cut),
- * its state's word and how long it has worked (this stretch). The line opens the worker's
- * thread, as a lineage row does.
- */
-export function WorkerLineRow({ line, live, onOpen }: { line: WorkerLine; live: boolean; onOpen?: () => void }) {
+/** The same lines in the flow and pinned. Only a mixed list needs a type per line. */
+export function WorkerLines({ row, onOpen }: { row: WorkersRow; onOpen?: () => void }) {
+  const mixed = row.lines.some((l) => l.agent) && row.lines.some((l) => !l.agent);
+  const canOpen = useCanOpenAgents();
+  return row.lines.map((line) => (
+    <WorkerLineRow key={`${line.agent ? "agent" : "thread"}:${line.id}`} line={line} mixed={mixed} live={row.live} canOpen={canOpen} onOpen={onOpen} />
+  ));
+}
+
+function WorkerLineRow({ line, mixed, live, canOpen, onOpen }: { line: WorkerLine; mixed: boolean; live: boolean; canOpen: boolean; onOpen?: () => void }) {
   const { threadId } = useThreadCtx();
-  const name = useThreadsStore((s) => s.byId[line.id]?.name ?? null);
+  const name = useThreadsStore((s) => line.agent?.name ?? s.byId[line.id]?.name ?? null);
   const ticking = live && line.until === null && line.since !== null;
   const now = useNowSelect(1000, (n) => (ticking ? n : 0));
   const look = WORKER_STATES[line.state];
-  const time = line.since === null ? "" : took((line.until ?? now) - line.since);
+  const ms = line.agent?.duration ?? (line.since === null ? null : (line.until ?? now) - line.since);
+  const time = ms === null ? "" : took(ms);
   const label = name || (name === null ? "Removed thread" : line.id);
+  const kind = line.agent ? "subagent" : "thread";
+  const routine = line.state === "working" || line.state === "finished";
+  const inert = name === null || (line.agent && !canOpen);
+  const attrs = {
+    "data-testid": "thread-worker",
+    "data-thread": line.agent ? undefined : line.id,
+    "data-agent": line.agent ? line.id : undefined,
+    "data-state": line.state,
+  };
   const body = (
     <>
       <span className="nm">
@@ -107,28 +124,29 @@ export function WorkerLineRow({ line, live, onOpen }: { line: WorkerLine; live: 
           <span className="tx">{label}</span>
         </Tip>
       </span>
-      <span className={cn("st", look.toned && rowToneClasses[look.tone])} data-testid="thread-worker-state">
-        {look.word}
-      </span>
+      {routine ? (
+        inert && <span className="sr-only"> {look.word} </span>
+      ) : (
+        <span className={cn("st", look.toned && rowToneClasses[look.tone])} data-testid="thread-worker-state">
+          {look.word}
+        </span>
+      )}
+      {mixed && <span className="kind text-caption-sm">{kind}</span>}
       <span className="tm">{time}</span>
     </>
   );
-  if (name === null) {
-    return (
-      <div className="wl gone text-caption" data-testid="thread-worker" data-thread={line.id}>
-        {body}
-      </div>
-    );
+  if (inert) {
+    return <div className={cn("wl text-caption", name === null && "gone")} {...attrs}>{body}</div>;
   }
   return (
     <button
       type="button"
       className="wl text-caption"
-      data-testid="thread-worker"
-      data-thread={line.id}
+      aria-label={[`Open ${line.agent ? "read-only subagent" : "child thread"}`, label, look.word, time].filter(Boolean).join(", ")}
+      {...attrs}
       onClick={() => {
-        // A worker opens as a preview from its lead, as the wake note's link does (stores/openThread.ts).
-        openThread(line.id, { from: threadId });
+        if (line.agent) void openAgentRun(threadId, line.id);
+        else openThread(line.id, { from: threadId });
         onOpen?.();
       }}
     >
