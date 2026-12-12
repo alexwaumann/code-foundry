@@ -1,0 +1,177 @@
+import { useLayoutEffect, useRef } from "react";
+import { frameNonce } from "@/lib/bridge";
+import { pagePort, type Port } from "./useDedicatedView";
+import "./nativePage.css";
+
+export type PageMessage = { origin: string; data: unknown };
+export type PageHandle = {
+  post: (data: unknown, target: string) => void;
+  present: () => boolean;
+  element: HTMLElement;
+  focusShell: () => void;
+};
+
+type Packet = { type: "ready" | "load" | "failed" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
+type Delivery = { id: string; packet: Packet; present: boolean };
+
+function bounds(el: Element) {
+  const { x, y, width: w, height: h } = el.getBoundingClientRect();
+  return { x, y, w, h };
+}
+
+// A click outside an open menu belongs to its dismiss layer, too. Floating
+// controls, on the other hand, take only the pixels they cover.
+const blockers = '[data-page-input="block"], [data-slot="dialog-overlay"], [role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))';
+const floating = '[data-page-input="cover"], [data-sonner-toast]';
+
+function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => boolean) {
+  const pane = el.closest<HTMLElement>("section[data-pane-id]");
+  let last = "";
+  let scheduled = 0;
+  let covers: Element[] = [];
+  const layout = () => {
+    scheduled = 0;
+    const next = Array.from(document.querySelectorAll(floating));
+    for (const cover of covers) if (!next.includes(cover)) resize.unobserve(cover);
+    for (const cover of next) if (!covers.includes(cover)) resize.observe(cover);
+    covers = next;
+    const box = bounds(el);
+    const exclude = covers.map(bounds);
+    const packet = { type: "layout", ...box, blocked: blocked() || document.body.style.pointerEvents === "none" || !!document.querySelector(blockers), exclude };
+    const key = JSON.stringify(packet);
+    if (key === last) return;
+    last = key;
+    if (pane) {
+      const top = box.y - bounds(pane).y - pane.clientTop;
+      pane.style.setProperty("--page-top", String(top) + "px");
+      pane.style.setProperty("--page-bottom", String(top + box.h) + "px");
+    }
+    send(packet);
+  };
+  const schedule = () => {
+    if (!scheduled) scheduled = requestAnimationFrame(layout);
+  };
+  const resize = new ResizeObserver(schedule);
+  resize.observe(el);
+  // Coalesce streams of mutations (including text being written to a
+  // neighbouring thread) before reading any geometry or querying the DOM.
+  const changes = new MutationObserver(schedule);
+  changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "data-state", "data-page-input", "data-native-page"] });
+  window.addEventListener("scroll", schedule, true);
+  window.addEventListener("resize", schedule);
+  layout();
+  return () => {
+    cancelAnimationFrame(scheduled);
+    changes.disconnect();
+    resize.disconnect();
+    window.removeEventListener("scroll", schedule, true);
+    window.removeEventListener("resize", schedule);
+    pane?.style.removeProperty("--page-top");
+    pane?.style.removeProperty("--page-bottom");
+  };
+}
+
+/** The shell paints a transparent rectangle. AppKit positions an independent
+ * WKWebView below it. The wrapper in pageframe.html owns the actual iframe. */
+export function NativePage(props: {
+  attach: (handle: PageHandle | null) => void;
+  src: string;
+  scheme: string;
+  background: string;
+  sandbox: string;
+  name: string;
+  testId: string;
+  blocked: boolean;
+  onEnter: () => void;
+  onMessage: (message: PageMessage) => void;
+  onLoad: () => void;
+  onFailed: () => void;
+}) {
+  const { attach, src, sandbox, scheme, background } = props;
+  const slot = useRef<HTMLDivElement>(null);
+  const current = useRef(props);
+  useLayoutEffect(() => {
+    current.current = props;
+  });
+  const send = useRef<Port["postMessage"] | null>(null);
+  useLayoutEffect(() => {
+    const channel = pagePort();
+    const el = slot.current;
+    if (!el || !channel) {
+      current.current.onFailed();
+      return;
+    }
+    const id = frameNonce();
+    const write = (packet: Record<string, unknown>) => { channel.postMessage({ ...packet, id }); };
+    send.current = write;
+    let present = false;
+    attach({
+      element: el,
+      post: (data, target) => { write({ type: "post", data, target }); },
+      present: () => present,
+      focusShell: () => { write({ type: "shell" }); },
+    });
+    // Time out the local wrapper only. The file can take as long as it needs.
+    const timer = setTimeout(() => { current.current.onFailed(); }, 4000);
+    const receive = (event: Event) => {
+      const delivery = (event as CustomEvent<Delivery | undefined>).detail;
+      if (delivery?.id !== id) return;
+      const { packet } = delivery;
+      switch (packet.type) {
+        case "ready":
+          clearTimeout(timer);
+          break;
+        case "load":
+          current.current.onLoad();
+          break;
+        case "enter":
+          current.current.onEnter();
+          break;
+        case "leave":
+          el.focus({ preventScroll: true });
+          break;
+        case "failed":
+          current.current.onFailed();
+          break;
+        case "message":
+          // Native focus is sampled for this delivery only, never cached for
+          // the next request. Origin, nonce and command checks live in HtmlFrame.
+          present = delivery.present && !current.current.blocked;
+          try {
+            current.current.onMessage({ origin: packet.origin, data: JSON.parse(packet.json) as unknown });
+          } finally {
+            present = false;
+          }
+      }
+    };
+    const close = () => { write({ type: "close" }); };
+    window.addEventListener("cf-page-view", receive);
+    window.addEventListener("pagehide", close);
+    write({ type: "mount", src, sandbox, scheme: current.current.scheme, background: current.current.background });
+    const stop = watchLayout(el, write, () => current.current.blocked);
+    return () => {
+      clearTimeout(timer);
+      stop();
+      window.removeEventListener("cf-page-view", receive);
+      window.removeEventListener("pagehide", close);
+      attach(null);
+      send.current = null;
+      close();
+    };
+  }, [attach, src, sandbox]);
+  useLayoutEffect(() => {
+    send.current?.({ type: "theme", scheme, background });
+  }, [scheme, background]);
+  return (
+    <div
+      ref={slot}
+      role="group"
+      tabIndex={0}
+      aria-label={props.name}
+      data-testid={props.testId}
+      data-native-page={props.blocked ? "blocked" : "ready"}
+      className="absolute inset-0"
+      onFocus={() => send.current?.({ type: "focus" })}
+    />
+  );
+}

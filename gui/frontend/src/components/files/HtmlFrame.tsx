@@ -15,6 +15,7 @@ import { focusPaneNow } from "@/shell/commands";
 import { useShellPane } from "@/shell/paneContext";
 import { chordFromEvent } from "@/keys/chord";
 import { frameChordAllowed, frameChordOf } from "@/keys/frameKeys";
+import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
 import { frameReport, grantFiles } from "./frameFiles";
 import { framePath, keepPageScroll, pageScrollNote, pageScrollOf } from "./pageScroll";
 import { isThemeAck, pageFrameNote, pageKey, pageOpenUrl, pageUnsupported, resizeHeight, themedUrl } from "./previewGrant";
@@ -189,6 +190,7 @@ export function HtmlFrame({
   onPageErrors,
   onKey,
   check,
+  onNativeFailure,
   scope = null,
   scrollKey = "",
 }: {
@@ -221,12 +223,24 @@ export function HtmlFrame({
   onKey?: (key: "Escape") => void;
   /** A page check's tap (lib/pageCheck.ts): set for the frame's life, never changed. */
   check?: PageCheckTap;
+  /** Full HTML tabs only. Supplying a fallback opts into the dedicated web view. */
+  onNativeFailure?: (() => void) | undefined;
   testId: string;
   /** The place and file the page's scroll is kept under (pageScrollKey); "" keeps none. */
   scrollKey?: string;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const scheme = useActiveTheme().scheme;
+  const native = useRef<PageHandle | null>(null);
+  const attachNative = useCallback((handle: PageHandle | null) => {
+    native.current = handle;
+  }, []);
+  const receiveNative = useRef<((message: PageMessage) => void) | null>(null);
+  const send = useCallback((data: unknown, target: string) => {
+    if (native.current) native.current.post(data, target);
+    else frameRef.current?.contentWindow?.postMessage(data, target);
+  }, []);
+  const theme = useActiveTheme();
+  const scheme = theme.scheme;
   // The frame's load (its key): a reload is a new one.
   const [load, setLoad] = useState(0);
   // The slots the page shows: what it loaded in, or the last it acked.
@@ -242,10 +256,8 @@ export function HtmlFrame({
     opaqueRef.current = thread === null;
   });
   const post = () => {
-    const win = frameRef.current?.contentWindow;
-    if (!win) return;
     posted.current = activeThemeSlots();
-    win.postMessage(themeFrameMessage(), "*");
+    send(themeFrameMessage(), "*");
   };
   const postRef = useRef(post);
   useEffect(() => {
@@ -353,6 +365,7 @@ export function HtmlFrame({
     const attention = watchFrameAttention(() => frameRef.current, () => {
       focusOwnPane(paneRef.current);
     });
+    const userPresent = () => native.current?.present() ?? attention.present();
     const first = pageRef.current;
     const h = createBridgeHost({
       threadId: thread,
@@ -366,10 +379,9 @@ export function HtmlFrame({
       },
       onAsk: () => askRef.current?.(),
       onStale: () => staleRef.current?.(),
-      userPresent: attention.present,
+      userPresent,
       post: (msg) => {
-        const win = frameRef.current?.contentWindow;
-        if (win && target) win.postMessage(msg, target);
+        if (target) send(msg, target);
       },
       onError: (e) => {
         report(addPageError(errors.current, e));
@@ -378,13 +390,13 @@ export function HtmlFrame({
       ...(check ? { check } : {}),
     });
     host.current = h;
-    present.current = attention.present;
+    present.current = userPresent;
     return () => {
       h.dispose();
       attention.stop();
       if (host.current === h) host.current = null;
     };
-  }, [thread, storagePath, target, report, check]);
+  }, [thread, storagePath, target, report, check, send]);
   // The user answered (or the grant changed): the host is told; a document that had its ready loads again.
   useEffect(() => {
     const p = pageRef.current;
@@ -400,9 +412,12 @@ export function HtmlFrame({
     scrollKeyRef.current = scrollKey;
   });
   useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      const win = frameRef.current?.contentWindow;
-      if (!win || e.source !== win || !origin || e.origin !== origin) return;
+    const replay = (chord: KeyboardEventInit) => {
+      native.current?.focusShell();
+      replayKey(native.current?.element ?? frameRef.current, chord);
+    };
+    const receive = (e: PageMessage) => {
+      if (!origin || e.origin !== origin) return;
       const chord = frameChordOf(e.data);
       if (chord) {
         const now = performance.now();
@@ -416,7 +431,7 @@ export function HtmlFrame({
         if (!frameChordAllowed(name, paneRef.current)) return;
         chordAt.current = now;
         focusOwnPane(paneRef.current);
-        replayKey(frameRef.current, chord);
+        replay(chord);
         return;
       }
       if (isThemeAck(e.data)) {
@@ -487,13 +502,19 @@ export function HtmlFrame({
         const now = performance.now();
         if (check || !present.current() || now - chordAt.current < CHORD_GAP_MS || !frameChordAllowed("escape", paneRef.current)) return;
         chordAt.current = now;
-        replayKey(frameRef.current, { key: "Escape", code: "Escape" });
+        replay({ key: "Escape", code: "Escape" });
         return;
       }
       if (nonceMatches(e.data, nonce)) host.current?.receive(e.data);
     };
+    receiveNative.current = receive;
+    const onMessage = (e: MessageEvent) => {
+      const win = frameRef.current?.contentWindow;
+      if (win && e.source === win) receive(e);
+    };
     window.addEventListener("message", onMessage);
     return () => {
+      receiveNative.current = null;
       window.removeEventListener("message", onMessage);
     };
   }, [origin, nonce, report, opaque, url, check]);
@@ -501,9 +522,9 @@ export function HtmlFrame({
   useEffect(() => {
     if (!check) return;
     return check.attach((seq) => {
-      if (target) frameRef.current?.contentWindow?.postMessage({ type: "cf:ping", seq }, target);
+      if (target) send({ type: "cf:ping", seq }, target);
     });
-  }, [check, target]);
+  }, [check, target, send]);
   // The files the document said it loaded, watched: one written reloads the document in place.
   useEffect(() => {
     if (!files) return;
@@ -511,8 +532,7 @@ export function HtmlFrame({
     const reload = () => {
       clearTimeout(t);
       t = setTimeout(() => {
-        const win = frameRef.current?.contentWindow;
-        if (win && target) win.postMessage({ type: "cf:reload" }, target);
+        if (target) send({ type: "cf:reload" }, target);
       }, FILES_RELOAD_MS);
     };
     const stops = files.split("\n").map((f) => fileWatcher.watch(f, reload));
@@ -520,7 +540,7 @@ export function HtmlFrame({
       clearTimeout(t);
       for (const stop of stops) stop();
     };
-  }, [files, target]);
+  }, [files, target, send]);
   // The frame's load: visible once its `load` came (or FRAME_REVEAL_MS passed). A new grant's
   // URL for the same frame (a daemon restart) keeps it visible: that page is up.
   const frameKey = `${String(load)}:${thread ?? ""}:${storagePath ?? ""}`;
@@ -543,7 +563,7 @@ export function HtmlFrame({
     const key = frameKey;
     const at = scrolledFor.current !== key && scrollKey ? pageScrollOf(scrollKey) : null;
     scrolledFor.current = key;
-    if (target) frameRef.current?.contentWindow?.postMessage({ type: "cf:ping", seq, ...(at ? { scroll: { ...at, path: framePath(url) } } : {}) }, target);
+    if (target) send({ type: "cf:ping", seq, ...(at ? { scroll: { ...at, path: framePath(url) } } : {}) }, target);
     clearTimeout(leftTimer.current);
     leftTimer.current = setTimeout(() => {
       const h = here.current;
@@ -563,33 +583,53 @@ export function HtmlFrame({
       clearTimeout(t);
     };
   }, [frameKey, visible]);
+  const frameLoaded = () => {
+    themed.current = false;
+    setVisibleKey(frameKey);
+    post();
+    if (errors.current.length > 0) report([]);
+    host.current?.loaded();
+    loaded();
+    check?.loaded();
+  };
+  const sandbox = opaque ? HTML_PREVIEW_SANDBOX : THREAD_PAGE_SANDBOX;
   return (
-    <div className={cn("relative w-full bg-cf-surface", className)} style={style} data-testid={`${testId}-box`}>
-      <iframe
-        key={frameKey}
-        ref={frameRef}
-        onLoad={() => {
-          themed.current = false;
-          setVisibleKey(frameKey);
-          post();
-          if (errors.current.length > 0) report([]);
-          host.current?.loaded();
-          loaded();
-          check?.loaded();
-        }}
-        aria-label={`${name} (rendered)`}
-        src={src}
-        sandbox={opaque ? HTML_PREVIEW_SANDBOX : THREAD_PAGE_SANDBOX}
-        allow="clipboard-write"
-        referrerPolicy="no-referrer"
-        // Transparent: the box's surface shows until the page paints, and behind a thread's
-        // page with no background. An opaque frame's page turns white once shown, as in a browser.
-        className={cn("absolute inset-0 size-full border-0 transition-opacity duration-120 ease-out motion-reduce:transition-none", visible ? "opacity-100" : "opacity-0", visible && opaque && "bg-white")}
-        style={{ colorScheme: scheme }}
-        data-testid={testId}
-        data-load={load}
-        data-shown={visible || undefined}
-      />
+    <div className={cn("relative w-full", (!onNativeFailure || !visible || left) && "bg-cf-surface", className)} style={style} data-testid={`${testId}-box`}>
+      {onNativeFailure ? (
+        <NativePage
+          key={frameKey}
+          attach={attachNative}
+          src={src}
+          scheme={scheme}
+          background={opaque ? "Canvas" : theme.slots["--cf-surface"] ?? "Canvas"}
+          sandbox={sandbox}
+          name={name}
+          testId={testId}
+          blocked={left || !visible}
+          onEnter={() => { focusOwnPane(paneRef.current); }}
+          onMessage={(message) => { receiveNative.current?.(message); }}
+          onLoad={frameLoaded}
+          onFailed={onNativeFailure}
+        />
+      ) : (
+        <iframe
+          key={frameKey}
+          ref={frameRef}
+          onLoad={frameLoaded}
+          aria-label={`${name} (rendered)`}
+          src={src}
+          sandbox={sandbox}
+          allow="clipboard-write"
+          referrerPolicy="no-referrer"
+          // Transparent: the box's surface shows until the page paints, and behind a thread's
+          // page with no background. An opaque frame's page turns white once shown, as in a browser.
+          className={cn("absolute inset-0 size-full border-0 transition-opacity duration-120 ease-out motion-reduce:transition-none", visible ? "opacity-100" : "opacity-0", visible && opaque && "bg-white")}
+          style={{ colorScheme: scheme }}
+          data-testid={testId}
+          data-load={load}
+          data-shown={visible || undefined}
+        />
+      )}
       {left && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-cf-surface p-4 text-center" role="status" data-testid={`${testId}-left`}>
           <p className="text-body font-medium">This page went to another site</p>
@@ -631,7 +671,7 @@ function focusOwnPane(paneId: string | null): void {
  * handling (keys/bindings.ts handleKeyDown, Shell's Escape out of full screen) takes it as a
  * key pressed there. Only what frameChordAllowed let through comes here.
  */
-function replayKey(frame: HTMLIFrameElement | null, init: KeyboardEventInit): void {
+function replayKey(frame: HTMLElement | null, init: KeyboardEventInit): void {
   frame?.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
 }
 

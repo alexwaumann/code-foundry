@@ -149,6 +149,9 @@ func main() {
 			application.InvokeSync(func() {
 				clearWebViewBackground(window.NativeWindow())
 				guardNavigation(window.NativeWindow(), "main", log)
+				if !installPageViews(window.NativeWindow()) {
+					log.Warn("dedicated HTML views unavailable")
+				}
 			})
 			applyWindowFrame(window, app, p.WindowFrame(), log)
 			// The last zoom, while the window is still hidden (windowzoom.go).

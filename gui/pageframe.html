@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- The top document of a page-only WKWebView. Only this document can speak
+     to the native relay. The file itself stays inside the usual sandbox. -->
+<meta charset="utf-8">
+<style>
+  /* An opaque file gets the browser's light canvas. The iframe itself
+     always follows the scheme supplied by the app. */
+  :root { color-scheme: only light }
+  body { margin: 0 }
+  iframe { display: block; position: absolute; inset: 0; border: 0; width: 100%; height: 100% }
+</style>
+<body>
+<script>
+  "use strict";
+  const send = (type, fields) => window.webkit.messageHandlers.pagePort.postMessage({ type, ...fields });
+  // End keyboard traversal at the edges of the file. Otherwise WebKit
+  // wraps Tab back into the file instead of continuing in the app.
+  function edge() {
+    const el = document.createElement("span");
+    el.tabIndex = 0;
+    // Let WebKit finish the Tab before changing the window's first responder.
+    el.onfocus = () => requestAnimationFrame(() => {
+      if (document.activeElement === el && document.hasFocus()) send("leave");
+    });
+    return el;
+  }
+  const frame = document.createElement("iframe");
+  frame.allow = "clipboard-write";
+  frame.referrerPolicy = "no-referrer";
+  frame.onload = () => send("load");
+  window.addEventListener("message", event => {
+    if (!frame.contentWindow || event.source !== frame.contentWindow) return;
+    // A page may also use postMessage for its own non-JSON data.
+    let json;
+    try { json = JSON.stringify(event.data); } catch { return; }
+    if (json && json.length <= 8 * 1024 * 1024) send("message", { origin: event.origin, json });
+  });
+  window.deliver = packet => {
+    switch (packet.type) {
+      case "mount":
+        if (frame.isConnected) return;
+        frame.sandbox.value = packet.sandbox;
+        frame.style.colorScheme = packet.scheme;
+        document.body.style.background = packet.background;
+        frame.src = packet.src;
+        document.body.append(edge(), frame, edge());
+        break;
+      case "theme":
+        frame.style.colorScheme = packet.scheme;
+        document.body.style.background = packet.background;
+        break;
+      case "post":
+        frame.contentWindow.postMessage(packet.data, packet.target);
+        break;
+      case "focus":
+        frame.focus();
+        break;
+    }
+  };
+  send("ready");
+</script>

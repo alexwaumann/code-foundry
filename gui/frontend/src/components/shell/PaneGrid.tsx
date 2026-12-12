@@ -167,7 +167,7 @@ export function PaneGrid() {
           />
         ))}
       {/* While a gutter is dragged, the cursor says which ways it can still go wherever the pointer is. */}
-      {dragCursor && <div aria-hidden className="absolute inset-0 z-20" style={{ cursor: dragCursor }} data-testid="shell-gutter-drag" />}
+      {dragCursor && <div aria-hidden className="absolute inset-0 z-20" style={{ cursor: dragCursor }} data-page-input="block" data-testid="shell-gutter-drag" />}
     </div>
   );
 }

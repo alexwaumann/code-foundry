@@ -555,7 +555,7 @@ export function ShellDnd({ children }: { children: ReactNode }) {
       {source &&
         createPortal(
           <>
-            <div aria-hidden data-testid="shell-drag-shield" className="fixed inset-0 z-50 cursor-grabbing" />
+            <div aria-hidden data-page-input="block" data-testid="shell-drag-shield" className="fixed inset-0 z-50 cursor-grabbing" />
             <DropPreview />
             <DragGhost />
           </>,
