@@ -1,5 +1,6 @@
 import type { EmberTaskView } from "@/api/ember";
 import { isWake, waitingThreads, workerAsks, workingThreads } from "./ember";
+import type { Interruptions } from "./emberAttention";
 import { buildTurns, turnReply, type TimelineItem } from "./threadTimeline";
 
 /** Stored only for the resident. No titles, prompts, replies or report text in web storage. */
@@ -29,18 +30,45 @@ export function replyCount(items: readonly TimelineItem[]): number {
   }).length;
 }
 
-export function sinceVisit(before: EmberVisit, tasks: readonly EmberTaskView[], replies: number) {
-  const changed = tasks.filter((t) => before.tasks[t.id] !== progress(t));
-  const finished = changed.filter((t) => t.state === "done");
-  const blocked = changed.filter((t) => t.state === "blocked");
-  const other = changed.length - finished.length - blocked.length;
+/** The board nests one level. Use its parent as the link for finished pieces,
+ * but never call that parent finished until Ember actually closes it. Keep
+ * blockers and cancellations separate, even among a batch of completed tasks. */
+function groupUpdates(tasks: readonly EmberTaskView[], before: EmberVisit, mode: Interruptions) {
+  // Never present an old outcome as new when only a subtask changed.
+  const parents = new Map<string, EmberTaskView>();
+  const delta: EmberTaskView[] = [];
+  for (const t of tasks) {
+    const changed = before.tasks[t.id] !== progress(t);
+    if (!t.parentId && (changed || t.state === "doing" || t.state === "todo")) parents.set(t.id, t);
+    if (changed) delta.push(t);
+  }
+  const rows = new Map<string, { task: EmberTaskView; subtasks: number }>();
+  for (const t of delta) {
+    if (mode === "decisions" && (t.state === "doing" || t.state === "todo")) continue;
+    const parent = mode !== "frequent" && t.state === "done" && t.parentId ? parents.get(t.parentId) : undefined;
+    const task = parent ?? t;
+    const row = rows.get(task.id) ?? { task, subtasks: 0 };
+    if (parent) row.subtasks++;
+    rows.set(task.id, row);
+  }
+  const priority = { blocked: 0, done: 1, cancelled: 2, doing: 3, todo: 3 };
+  return [...rows.values()].sort((a, b) => priority[a.task.state] - priority[b.task.state]);
+}
+
+export function sinceVisit(before: EmberVisit, tasks: readonly EmberTaskView[], replies: number, mode: Interruptions = "grouped") {
+  const changed = groupUpdates(tasks, before, mode);
+  const finished = changed.filter(({ task }) => task.state === "done");
+  const blocked = changed.filter(({ task }) => task.state === "blocked");
+  const pieces = changed.reduce((n, row) => n + (row.task.state === "done" ? 0 : row.subtasks), 0);
+  const other = changed.filter(({ task, subtasks }) => !subtasks && task.state !== "done" && task.state !== "blocked").length;
   const working = workingThreads(tasks);
   const summary = [
     blocked.length && `${String(blocked.length)} blocked`,
     finished.length && `${String(finished.length)} finished`,
+    pieces && `${String(pieces)} ${pieces === 1 ? "subtask" : "subtasks"} finished`,
     replies && `${String(replies)} new ${replies === 1 ? "reply" : "replies"}`,
     other && `${String(other)} ${other === 1 ? "task" : "tasks"} updated`,
-    working && `${String(working)} ${working === 1 ? "thread" : "threads"} still working`,
+    mode !== "decisions" && working && `${String(working)} ${working === 1 ? "thread" : "threads"} still working`,
   ].filter(Boolean).join(" · ");
   return replies || changed.length ? { summary, changed, replies } : null;
 }

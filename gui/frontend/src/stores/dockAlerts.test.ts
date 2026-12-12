@@ -332,6 +332,58 @@ describe("startDockAlerts", () => {
     stop();
   });
 
+  const ember = (reason = "") => thread("ember", { resident: "ember", status: reason ? "attention" : "idle", statusReason: reason });
+  const update = (t: ThreadView) => {
+    useThreadsStore.setState((s) => applyThreadListEvent(s, { kind: "updated", thread: t }));
+  };
+
+  it.each([
+    ["decisions", []],
+    ["grouped", ["badge 1"]],
+    ["frequent", ["badge 1", "bounce"]],
+  ] as const)("Ember %s treats an unseen answer separately from a decision", (mode, reply) => {
+    settings({ "ember.enabled": "true", "ember.interruptions": mode, "notifications.cooldown_seconds": "0" });
+    update(ember());
+    update(ember("finished"));
+    expect(calls).toEqual(["badge 0", ...reply]);
+    calls = [];
+    update(ember("permission: Bash"));
+    update(ember("question: Which branch?"));
+    update(ember());
+    expect(calls).toEqual([...(mode === "decisions" ? ["badge 1"] : []), "bounce", "badge 0"]);
+  });
+
+  it("uses one slot for a team and a passed-up ask, skipping other residents, hidden work and worker finishes", () => {
+    settings({ "ember.enabled": "true", "notifications.cooldown_seconds": "0" });
+    const member = (reason: string) => thread("member", { createdBy: "lead", status: "attention", statusReason: reason });
+    update(ember());
+    update(thread("scout", { resident: "scout", status: "attention", statusReason: "question: Pick one" }));
+    update(thread("elsewhere", { createdBy: "scout", status: "attention", statusReason: "permission: Bash" }));
+    update(thread("lead", { createdBy: "ember" }));
+    update(member("finished"));
+    update({ ...member("permission: Bash"), state: "disconnected" });
+    update({ ...member("question: Which?"), archivedAtMs: 12 });
+    expect(calls).toEqual(["badge 0"]);
+    update(member("question: Which?"));
+    update(ember("question: From worker"));
+    update(member("finished"));
+    expect(calls).toEqual(["badge 0", "badge 1", "bounce"]);
+    update(ember());
+    update(member("budget reached"));
+    expect(calls.slice(3)).toEqual(["badge 0", "badge 1", "bounce"]);
+  });
+
+  it("edits the badge immediately without replaying old Ember alerts, and keeps ordinary threads independent", () => {
+    settings({ "ember.enabled": "true", "ember.interruptions": "decisions" });
+    update(ember("finished"));
+    settings({ "ember.enabled": "true", "ember.interruptions": "frequent" });
+    settings({ "ember.enabled": "false", "ember.interruptions": "frequent" });
+    update(ember("permission: Bash"));
+    update(thread("mine", { status: "attention", statusReason: "finished" }));
+    settings({ "ember.enabled": "true" });
+    expect(calls).toEqual(["badge 0", "badge 1", "badge 0", "badge 1", "bounce", "badge 2"]);
+  });
+
   it("badges once settings arrive, re-baselines on the List, then bounces on a transition while unattended", () => {
     settings({ "notifications.cooldown_seconds": "60" });
     expect(calls).toEqual(["badge 0"]);

@@ -73,7 +73,7 @@
     {
       "id": "ember",
       "title": "Ember",
-      "description": "The resident agent: whether it runs, its models, and when it starts a fresh session."
+      "description": "The resident agent, its decisions and updates, models and fresh sessions."
     },
     {
       "id": "advanced",
@@ -905,6 +905,70 @@
       "defaultValue": "false",
       "page": "ember",
       "section": "experiment"
+    },
+    {
+      "key": "ember.autonomy",
+      "title": "Autonomy",
+      "description": "When Ember should ask before choosing an approach. Permissions stay the same.",
+      "group": "ember",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "consult",
+        "balanced",
+        "independent"
+      ],
+      "defaultValue": "balanced",
+      "enumLabels": [
+        "Check in early",
+        "Use judgment",
+        "Work independently"
+      ],
+      "page": "ember",
+      "section": "decisions",
+      "dependsOn": "ember.enabled",
+      "enumDescriptions": [
+        "Ask when there are several reasonable approaches. Handle routine steps without asking.",
+        "Follow existing patterns for reversible choices. Ask when the tradeoff affects the result.",
+        "Choose a reversible approach even without a precedent. Keep independent work moving while you decide."
+      ],
+      "enumExamples": [
+        "",
+        "",
+        ""
+      ],
+      "userOnly": true
+    },
+    {
+      "key": "ember.interruptions",
+      "title": "Interruptions",
+      "description": "How Ember groups progress and which updates reach the Dock. Alerts follow your notification settings.",
+      "group": "ember",
+      "type": "SETTING_TYPE_ENUM",
+      "enumValues": [
+        "decisions",
+        "grouped",
+        "frequent"
+      ],
+      "defaultValue": "grouped",
+      "enumLabels": [
+        "Decisions only",
+        "Grouped updates",
+        "Frequent updates"
+      ],
+      "page": "ember",
+      "section": "decisions",
+      "dependsOn": "ember.enabled",
+      "enumDescriptions": [
+        "Save results for a final summary. Only requests for input reach the Dock.",
+        "Group related results in one update. Unread replies add a Dock badge. Only requests for input trigger alerts.",
+        "Share progress at each milestone. Unread replies and requests for input both trigger Dock alerts."
+      ],
+      "enumExamples": [
+        "",
+        "",
+        ""
+      ],
+      "userOnly": true
     },
     {
       "key": "ember.model",
@@ -3114,6 +3178,11 @@
         {
           "id": "experiment",
           "title": "Experiment"
+        },
+        {
+          "id": "decisions",
+          "title": "Decisions and updates",
+          "description": "These preferences guide Ember from the next message or wake. You still decide on permissions, destructive actions and changes of scope. Save specific preferences like “Flag migration risks early” in Ember’s Memory."
         },
         {
           "id": "models",

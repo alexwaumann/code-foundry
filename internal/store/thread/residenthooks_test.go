@@ -150,3 +150,40 @@ func TestResidentWakeNote(t *testing.T) {
 		t.Errorf("after removal = %q", got.Text)
 	}
 }
+
+// Exercise the delivered prompt, including a change to an already running
+// resident. The user's text, pending seed and shared app memory stay distinct.
+func TestLiveResidentGuidance(t *testing.T) {
+	e := newFixtureEnvAt(t, repeatedCapture(t, "text-table", 3), nil)
+	res, _, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: filepath.Join(e.home, "ember"), Prefix: "seed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(id, text, want, note string) {
+		t.Helper()
+		if _, err := e.m.Send(e.ctx(), id, Message{Text: text}); err != nil {
+			t.Fatal(err)
+		}
+		e.sentUser(want)
+		u := lastUser(e.waitItems(id, text, func(items []Item) bool { return lastUser(items).Text == text }))
+		e.waitFor(id, "message handled", func(s Thread) bool { return s.HandledThrough >= u.Ordinal && turnOver(s) })
+		if got := lastUser(e.items(id).Items); got.MemoryNote != note || got.Text != text {
+			t.Errorf("item text %q, note %q, want %q, %q", got.Text, got.MemoryNote, text, note)
+		}
+	}
+	e.m.SetResidentGuidance("ember", func() string { return "grouped" })
+	send(res.ID, "first", "grouped\n\nseed\n\nfirst", "grouped")
+	send(res.ID, "again", "again", "")
+	e.m.SetResidentGuidance("ember", func() string { return "decisions" })
+	send(res.ID, "update", "decisions\n\nupdate", "decisions")
+	e.resumable(res.ID)
+	if err := e.m.Close(e.ctx(), res.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.waitFor(res.ID, "stopped", stopped)
+	send(res.ID, "resume", "decisions\n\nresume", "decisions")
+	plain := e.connected(CreateOptions{})
+	send(plain.ID, "ordinary", "ordinary", "")
+	e.m.SetResidentGuidance("ember", nil)
+	send(res.ID, "removed", "removed", "")
+}

@@ -1,7 +1,8 @@
 /**
  * The Dock badge and attention alerts (docs/notes/dock-alerts.md). macOS notification
  * banners are not available to the bare GUI executable, so the Dock is the channel: the
- * badge counts the threads that need the user and the bell's shown time-sensitive
+ * badge counts the threads that need the user, at most one for Ember and its team
+ * (docs/notes/ember-autonomy.md), and the bell's shown time-sensitive
  * notifications, and an alert (a bounce, a sound or both) fires when a thread starts needing
  * them or a time-sensitive notification arrives while the user is not looking at the app
  * (another app is active, or its window is covered or minimized;
@@ -14,6 +15,8 @@
 import { bounceDock, playAlertSound, setDockBadge } from "@/api/app";
 import type { SettingsSnapshotView } from "@/api/settings";
 import { isPageAttended } from "@/api/stream";
+import { EMBER_INTERRUPTIONS, emberAttention, interruptions, type Interruptions } from "@/lib/emberAttention";
+import { EMBER_ENABLED, emberThreadOf } from "./ember";
 import { useNotificationsStore } from "./notifications";
 import { attentionIds, useThreadsStore } from "./threads";
 import { useSettingsStore } from "./settings";
@@ -67,6 +70,8 @@ export interface DockAlertsState {
   epoch: number | null;
   /** Thread ids that needed attention at the last evaluation. */
   attention: ReadonlySet<string>;
+  /** Raw resident attention, even for replies the user keeps off the Dock. */
+  ember: ReturnType<typeof emberAttention> | null;
   /** The badge count last sent to the host; null when none was sent yet. */
   badge: number | null;
   /** When the last alert fired (epoch ms); null when none has. */
@@ -75,16 +80,17 @@ export interface DockAlertsState {
   notificationSeq: number;
 }
 
-export const initialDockAlerts: DockAlertsState = { epoch: null, attention: new Set(), badge: null, lastAlertAtMs: null, notificationSeq: 0 };
+export const initialDockAlerts: DockAlertsState = { epoch: null, attention: new Set(), ember: null, badge: null, lastAlertAtMs: null, notificationSeq: 0 };
 
 export interface DockAlertsInput {
   /** useThreadsStore's epoch: a change means the set was replaced (startup, reconnect). */
   epoch: number;
   /**
    * attentionIds of the current threads: what the window title counts. Threads hidden
-   * from the sidebar (lib/inSidebar.ts) are not in it: they neither badge nor alert.
+   * from the sidebar (lib/inSidebar.ts) are not in it. Ember has its own single slot.
    */
   attention: readonly string[];
+  ember?: { kind: ReturnType<typeof emberAttention>; mode: Interruptions } | null;
   /**
    * The user is looking at the app: its window is visible and key (isPageAttended). Not
    * when another app is active, nor when Code Foundry's window is covered or minimized.
@@ -120,10 +126,11 @@ export type DockEffect = { kind: "badge"; count: number } | { kind: "alert"; bou
  */
 export function stepDockAlerts(state: DockAlertsState, input: DockAlertsInput): { state: DockAlertsState; effects: DockEffect[] } {
   const effects: DockEffect[] = [];
-  const { settings } = input;
+  const { settings, ember } = input;
+  const emberBadge = ember?.kind === "input" || (ember?.kind === "reply" && ember.mode !== "decisions");
   let badge = state.badge;
   if (settings) {
-    const count = settings.dockBadge ? input.attention.length + input.notifications.timeSensitive : 0;
+    const count = settings.dockBadge ? input.attention.length + input.notifications.timeSensitive + Number(emberBadge) : 0;
     if (count !== badge) {
       effects.push({ kind: "badge", count });
       badge = count;
@@ -134,7 +141,13 @@ export function stepDockAlerts(state: DockAlertsState, input: DockAlertsInput): 
   const sound = settings !== null && settings.sound && settings.soundVolume > 0;
   if (settings && !input.attended && (settings.bounce || sound)) {
     // A thread snapshot (a new epoch) is a baseline for threads only: the bell has its own.
-    const entered = !baseline && input.attention.some((id) => !state.attention.has(id));
+    // Changing a preference or enabling Ember is not an arrival. A new ask
+    // outranks an unread reply, even when that reply already has the badge.
+    const emberEntered = state.ember !== null && (
+      (ember?.kind === "input" && state.ember !== "input") ||
+      (ember?.kind === "reply" && ember.mode === "frequent" && state.ember === "idle")
+    );
+    const entered = !baseline && (emberEntered || input.attention.some((id) => !state.attention.has(id)));
     const arrived = input.notifications.seq !== state.notificationSeq && input.notifications.timeSensitiveArrived.length > 0;
     const cooled = lastAlertAtMs === null || input.nowMs - lastAlertAtMs >= settings.cooldownMs;
     if ((entered || arrived) && cooled) {
@@ -142,7 +155,7 @@ export function stepDockAlerts(state: DockAlertsState, input: DockAlertsInput): 
       lastAlertAtMs = input.nowMs;
     }
   }
-  return { state: { epoch: input.epoch, attention: new Set(input.attention), badge, lastAlertAtMs, notificationSeq: input.notifications.seq }, effects };
+  return { state: { epoch: input.epoch, attention: new Set(input.attention), ember: ember?.kind ?? null, badge, lastAlertAtMs, notificationSeq: input.notifications.seq }, effects };
 }
 
 export interface DockAlertsDeps {
@@ -169,7 +182,7 @@ const hostDeps: DockAlertsDeps = {
 function sameAlertSettings(a: SettingsSnapshotView | null, b: SettingsSnapshotView | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  return Object.values(NOTIFY_KEYS).every((k) => a.values[k] === b.values[k]);
+  return [...Object.values(NOTIFY_KEYS), EMBER_ENABLED, EMBER_INTERRUPTIONS].every((k) => a.values[k] === b.values[k]);
 }
 
 /** Starts the badge and alerts; returns the stop function. */
@@ -178,12 +191,15 @@ export function startDockAlerts(deps: DockAlertsDeps = hostDeps): () => void {
   const evaluate = () => {
     const threads = useThreadsStore.getState();
     const bell = useNotificationsStore.getState();
+    const snapshot = useSettingsStore.getState().snapshot;
+    const resident = snapshot?.values[EMBER_ENABLED] === "true" ? emberThreadOf(threads) : "";
     const next = stepDockAlerts(state, {
       epoch: threads.epoch,
       attention: attentionIds(threads),
+      ember: resident ? { kind: emberAttention(threads, resident), mode: interruptions(snapshot?.values[EMBER_INTERRUPTIONS]) } : null,
       attended: deps.attended(),
       nowMs: deps.now(),
-      settings: alertSettings(useSettingsStore.getState().snapshot),
+      settings: alertSettings(snapshot),
       notifications: { timeSensitive: bell.snapshot?.timeSensitive ?? 0, seq: bell.seq, timeSensitiveArrived: bell.timeSensitiveArrived },
     });
     state = next.state;

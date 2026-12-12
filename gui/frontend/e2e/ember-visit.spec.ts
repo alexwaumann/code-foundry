@@ -20,6 +20,14 @@ test("Ember links to the waiting worker and brings back one update when work fin
   const { id } = JSON.parse(result.resultJson) as { id: string };
   await task("done", { id, outcome: "Ready for review" });
   await row.click();
+  // Settings saves through the daemon, then the same visit can still jump to its task.
+  await recap.getByRole("button", { name: "Adjust Ember’s updates" }).click();
+  const choice = page.getByRole("combobox", { name: "Interruptions" });
+  await choice.click();
+  await page.getByRole("option", { name: /Decisions only/ }).click();
+  await expect(choice).toHaveAttribute("data-value", "decisions");
+  await page.getByRole("button", { name: "Close settings" }).click();
+  await expect(pane.getByTestId("ember-decision")).toBeVisible();
   await recap.getByRole("button", { name: /Since you left/ }).click();
   await recap.getByRole("button", { name: /Review release notes/ }).click();
   await expect(page.getByTestId("ember-board")).toBeVisible();

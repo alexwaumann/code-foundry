@@ -105,8 +105,8 @@ type Field struct {
 	// Row groups fields of one section into a single row (model and effort); the
 	// first field's description goes under the row.
 	Row string
-	// UserOnly marks a setting that names a program or command the daemon runs, or decides
-	// where code comes from. Only the user may change it: settings.set and settings.reset
+	// UserOnly marks a setting that controls what runs, where code comes from or how
+	// the resident consults the user. Only the user may change it: settings.set and settings.reset
 	// refuse a page, a plugin and a thread's CLI (docs/notes/settings-user-only.md).
 	UserOnly bool
 
@@ -201,6 +201,7 @@ var Pages = []Page{
 		Sections: []Section{{ID: "registries", Title: "Registries", Description: "Where Browse all finds plugins to install."}}},
 	{ID: PageEmber, Title: "Ember", Description: "A resident agent that plans work, runs worker threads and reports back in its own chat.", Sections: []Section{
 		{ID: "experiment", Title: "Experiment"},
+		{ID: "decisions", Title: "Decisions and updates", Description: "These preferences guide Ember from the next message or wake. You still decide on permissions, destructive actions and changes of scope. Save specific preferences like “Flag migration risks early” in Ember’s Memory."},
 		{ID: "models", Title: "Models"},
 		{ID: "sessions", Title: "Fresh sessions", Description: "When Ember starts a fresh session, seeded with its memory, task board and recent messages. Checked after each turn."},
 	}},
@@ -227,7 +228,7 @@ var Groups = []Group{
 	{GroupUpdate, "Updates", "Which releases the app checks for and offers to install."},
 	{GroupDictation, "Dictation", "Voice dictation into the composers, transcribed on this Mac."},
 	{GroupPlugins, "Plugins", "Where plugins are installed from."},
-	{GroupEmber, "Ember", "The resident agent: whether it runs, its models, and when it starts a fresh session."},
+	{GroupEmber, "Ember", "The resident agent, its decisions and updates, models and fresh sessions."},
 	{GroupAdvanced, "Advanced", "Executables and logging."},
 }
 
@@ -281,6 +282,8 @@ const (
 	KeyLogLevel                  = "advanced.log_level"
 	KeyPluginRegistries          = "plugins.registries"
 	KeyEmberEnabled              = "ember.enabled"
+	KeyEmberAutonomy             = "ember.autonomy"
+	KeyEmberInterruptions        = "ember.interruptions"
 	KeyDictationEnabled          = "dictation.enabled"
 	KeyDictationAnywhere         = "dictation.anywhere"
 	KeyDictationHoldKey          = "dictation.hold_key"
@@ -792,6 +795,32 @@ var staticFields = []Field{
 			"Its memory and task board live under ~/.code-foundry/residents/ember. Nothing else changes while it is off.",
 		Default: "false",
 		bind:    func(s *Settings) any { return &s.Ember.Enabled },
+	},
+	{
+		Key: KeyEmberAutonomy, Group: GroupEmber, Page: PageEmber, Section: "decisions", DependsOn: KeyEmberEnabled, Type: Enum, Title: "Autonomy",
+		Description: "When Ember should ask before choosing an approach. Permissions stay the same.",
+		Enum:        []string{"consult", "balanced", "independent"}, EnumLabels: []string{"Check in early", "Use judgment", "Work independently"},
+		EnumDescriptions: []string{
+			"Ask when there are several reasonable approaches. Handle routine steps without asking.",
+			"Follow existing patterns for reversible choices. Ask when the tradeoff affects the result.",
+			"Choose a reversible approach even without a precedent. Keep independent work moving while you decide.",
+		},
+		EnumExamples: []string{"", "", ""},
+		Default:      "balanced", UserOnly: true,
+		bind: func(s *Settings) any { return &s.Ember.Autonomy },
+	},
+	{
+		Key: KeyEmberInterruptions, Group: GroupEmber, Page: PageEmber, Section: "decisions", DependsOn: KeyEmberEnabled, Type: Enum, Title: "Interruptions",
+		Description: "How Ember groups progress and which updates reach the Dock. Alerts follow your notification settings.",
+		Enum:        []string{"decisions", "grouped", "frequent"}, EnumLabels: []string{"Decisions only", "Grouped updates", "Frequent updates"},
+		EnumDescriptions: []string{
+			"Save results for a final summary. Only requests for input reach the Dock.",
+			"Group related results in one update. Unread replies add a Dock badge. Only requests for input trigger alerts.",
+			"Share progress at each milestone. Unread replies and requests for input both trigger Dock alerts.",
+		},
+		EnumExamples: []string{"", "", ""},
+		Default:      "grouped", UserOnly: true,
+		bind: func(s *Settings) any { return &s.Ember.Interruptions },
 	},
 	{
 		Key: KeyEmberModel, Group: GroupEmber, Page: PageEmber, Section: "models", Row: "ember-model", DependsOn: KeyEmberEnabled, Type: Enum, Title: "Model",

@@ -148,7 +148,8 @@ type Item struct {
 	SeedPrefix string
 	// MemoryNote: user_message's app memory refresh, the standing preferences Claude got
 	// before the text (and the seed prefix and resume note) because they changed since its
-	// conversation started (memory.go). Not shown: the message shows as typed.
+	// conversation started (memory.go), and any live resident preferences.
+	// Not shown: the message shows as typed.
 	MemoryNote string
 	// APIError: an assistant_text that is Claude Code's synthetic API-error message (the
 	// request failed: auth, rate limit, timeout, overload), not a reply; Text is its

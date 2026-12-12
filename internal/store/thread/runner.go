@@ -67,6 +67,8 @@ type runner struct {
 	// memNote is the app memory's refresh the next message of a resumed conversation
 	// starts with, until it went out; memHash is the hash the row takes then (memory.go).
 	memNote, memHash string
+	// Resident name and the preferences last delivered to this process.
+	resident, sentGuidance string
 
 	closing bool
 	// puttingAway: the end of a turn began this close (putaway.go): the status stays as

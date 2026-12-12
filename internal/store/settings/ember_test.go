@@ -36,3 +36,22 @@ func TestEmberWorkerModels(t *testing.T) {
 		t.Errorf("SplitList = %q", got)
 	}
 }
+
+func TestEmberPreferences(t *testing.T) {
+	for _, tt := range []struct {
+		raw                     map[string]string
+		autonomy, interruptions string
+		issues                  int
+	}{
+		{nil, "balanced", "grouped", 0},
+		{map[string]string{KeyEmberAutonomy: "consult", KeyEmberInterruptions: "frequent"}, "consult", "frequent", 0},
+		{map[string]string{KeyEmberAutonomy: "independent", KeyEmberInterruptions: "decisions"}, "independent", "decisions", 0},
+		{map[string]string{KeyEmberAutonomy: "approve", KeyEmberInterruptions: "mute"}, "balanced", "grouped", 2},
+	} {
+		r := resolve(tt.raw, nil)
+		got := r.settings.Ember
+		if got.Autonomy != tt.autonomy || got.Interruptions != tt.interruptions || len(r.issues) != tt.issues {
+			t.Errorf("resolve(%v) = %+v, issues %v", tt.raw, got, r.issues)
+		}
+	}
+}

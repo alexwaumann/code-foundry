@@ -584,8 +584,11 @@ func (r *runner) onStreamEvent(ev claudestream.Event) {
 	case *claudestream.CommandsChanged:
 		r.onSlashCommands(e.Commands, true)
 	case *claudestream.ConversationReset:
+		r.sentGuidance = ""
 		r.log().info("claude reset the conversation (/clear)", "to", e.NewConversationID)
 		r.m.recordContext(r.id, 0, "")
+	case *claudestream.CompactBoundary:
+		r.sentGuidance = ""
 	case *claudestream.APIRetry:
 		r.onAPIRetry(e)
 	case *claudestream.Task:
@@ -668,8 +671,18 @@ func (r *runner) sendMessage(o *outgoing) (Item, error) {
 	// A resumed conversation whose app memory changed since it started gets the new list
 	// first (memory.go): the item keeps it apart, so the user's message shows as typed.
 	memNote := r.memNote
+	guidance := r.sentGuidance
 	if o.compact {
 		memNote = "" // the next message gets it
+	} else if r.resident != "" {
+		// Keep live preferences out of the user's text and the app memory hash.
+		guidance = r.guidance()
+		if guidance != "" && guidance != r.sentGuidance {
+			if memNote != "" {
+				memNote += "\n\n"
+			}
+			memNote += guidance
+		}
 	}
 	if memNote != "" {
 		prompt = memNote + "\n\n" + prompt
@@ -737,7 +750,8 @@ func (r *runner) sendMessage(o *outgoing) (Item, error) {
 		r.seed = ""
 		r.log().info("sent the seed prefix with the fresh session's first message", "prefix_bytes", len(seed))
 	}
-	if memNote != "" {
+	r.sentGuidance = guidance
+	if memNote != "" && r.memNote != "" {
 		r.memNote = ""
 		r.m.memorySent(r.id, r.memHash)
 		r.log().info("sent the changed app memory with the resumed conversation's next message", "memory_hash", r.memHash)
