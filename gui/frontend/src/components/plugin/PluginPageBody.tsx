@@ -1,4 +1,6 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
+import { PageStreams } from "./pageStreams";
 import { DashboardPrefetch } from "./dashboardPrefetch";
 import { pluginDiffWarm } from "./pluginDiffWarm";
 import { runFrontendCall } from "./frontendAction";
@@ -46,7 +48,9 @@ const probeInterval = 3000;
 
 function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageBodyProps & { inHostTab: boolean; fail: (reason?: "stalled") => void }) {
   const { instance, watchKey } = useViewCtx();
-  const paneId = useShellPane()?.paneId ?? null;
+  const pane = useShellPane();
+  const paneId = pane?.paneId ?? null;
+  const hidden = !!pane?.background;
   const capture = useContext(PageCaptureContext);
   const active = useActiveTheme();
   const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
@@ -76,6 +80,21 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
   }, [instance, id, fail]);
   const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean }>());
   const [dashboard] = useState(() => new DashboardPrefetch());
+  const [feeds] = useState(() => new PageStreams());
+  useCacheablePage(tabId, !!(ready && loaded && !capture && id && page.bundle && !page.packaged));
+  useLayoutEffect(() => {
+    feeds.setHidden(hidden, pageCachePolicy.subscribeMs);
+    if (!hidden) return;
+    dashboard.hint(null);
+    // A prompt belongs to the document that was visible at the gesture.
+    // Settle its promise as well as dismissing any native confirmation.
+    for (const [seq, call] of calls.current) {
+      if (call.readOnly) continue;
+      call.controller.abort();
+      calls.current.delete(seq);
+      handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: "Action cancelled" } }, "*");
+    }
+  }, [hidden, feeds, dashboard]);
   const resources = useRef(new Map<number, () => void>());
   const streams = useRef(new Map<string, () => void>());
   const attach = useCallback((h: PageHandle | null) => {
@@ -85,11 +104,12 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
     resources.current.clear();
     for (const call of calls.current.values()) call.controller.abort();
     calls.current.clear();
+    feeds.dispose();
     capture?.publish(null);
     handle.current = h;
     // A reconnect can deliver a new package with the same version number.
     if (h) setReady(null);
-  }, [capture]);
+  }, [capture, feeds]);
   const lastChord = useRef(-Infinity);
   const assetEntry = page.bundle?.entry;
   const srcDoc = useMemo(() => documentSource(page.html, assetEntry), [page.html, assetEntry]);
@@ -104,7 +124,7 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
   // flight and give a suspended window a fresh chance when it wakes.
   const probe = useRef<{ id: number; sent: number } | null>(null);
   useEffect(() => {
-    if (!loaded || !ready || capture) return;
+    if (!loaded || !ready || capture || hidden) return;
     let seq = 0;
     let last = performance.now();
     const reset = () => { probe.current = null; };
@@ -127,7 +147,7 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
       clearInterval(timer);
       document.removeEventListener("visibilitychange", reset);
     };
-  }, [capture, ready, loaded, fail]);
+  }, [capture, ready, loaded, fail, hidden]);
 
   useEffect(() => {
     if (!loaded || !ready || ready !== handle.current) return;
@@ -197,16 +217,16 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
           if (!controller.signal.aborted) fail();
         });
       } else if (!streams.current.has(source)) {
-        streams.current.set(source, runStream<FrontendEventView>({
+        streams.current.set(source, feeds.subscribe(() => runStream<FrontendEventView>({
           open: (signal) => watchFrontendEvents(instance, version, source, signal),
           onEvent: (event) => { if (handle.current === port) port.post({ type: "cf:view:event", source, ...event }, "*"); },
-        }));
+        })));
       }
       return;
     }
     if (msg.type === "cf:view:prefetchPullRequest") {
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
-      if (!capture && entry?.phase === "live" && !entry.error && entry.instance === instance &&
+      if (!capture && !hidden && entry?.phase === "live" && !entry.error && entry.instance === instance &&
         entry.version === version && msg.version === version && entry.view?.page?.bundle?.reads?.includes("pr.detail")) {
         dashboard.hint(msg.target);
       }
@@ -239,7 +259,7 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
       const allowed = backend ? page.details?.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       if (!id || !allowed || typeof command !== "string" || !allowed.includes(command) ||
-        (!readOnly && (capture || !port.present())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
+        (hidden && !watch) || (!readOnly && (capture || !port.present())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
@@ -254,15 +274,15 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
         const board = command === "pr.dashboard" && page.bundle?.reads?.includes("pr.detail") ? dashboard : null;
         const warm = command === "pr.detail" && page.bundle?.commands?.includes("pr.diff.show")
           ? pluginDiffWarm(page.model, args) : null;
-        const stop = runStream<ResourceResultView>({
+        const stop = feeds.subscribe(() => runStream<ResourceResultView>({
           open: signal => watchFrontendResource({ ...request, resource: command }, signal),
           onEvent: result => {
             board?.update(seq, result);
-            warm?.update(result);
+            if (!feeds.hidden) warm?.update(result);
             respond(result);
           },
           onError: err => { board?.update(seq); warm?.release(); respond({ ok: false, error: errorMessage(err) }); },
-        });
+        }), warm?.release);
         resources.current.set(seq, () => { board?.update(seq); warm?.release(); stop(); });
         return;
       }
@@ -283,9 +303,9 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
         });
       return;
     }
-    // The offscreen mount can read settings but cannot edit them, send
-    // shortcuts or dispatch executable actions, even on a forged gesture.
-    if (capture) {
+    // Only a visible interactive document can edit preferences, send
+    // shortcuts or dispatch actions, even on a forged gesture.
+    if (capture || hidden) {
       if (msg.type === "cf:view:act" && Number.isSafeInteger(msg.id)) port.post({ type: "cf:view:result", id: msg.id, ok: false }, "*");
       return;
     }
@@ -353,12 +373,13 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
         testId="plugin-document"
         attach={attach}
         blocked={!ready || !loaded}
+        backgrounded={hidden}
         onMessage={receive}
         onEnter={() => { focusOwnPane(paneId); }}
         onLoad={() => {}}
         onFailed={fail}
       />
-      {dialog && <Suspense fallback={null}><ThreadDialog {...dialog} /></Suspense>}
+      {!hidden && dialog && <Suspense fallback={null}><ThreadDialog {...dialog} /></Suspense>}
       {(!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
     </div>
   );
@@ -401,6 +422,7 @@ export interface PageBodyProps {
  * be dismissed. A screenshot must never pass off a fallback as the page. */
 export function PluginPageBody({ page, version, identity, tabId, children, provider }: PageBodyProps & { children: ReactNode; provider?: string }) {
   const available = usePagePortAvailable();
+  const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
   const [mode, setMode] = useState<"custom" | "standard" | "failed" | "stalled">(() => tabState(identity)?.standard ? "standard" : "custom");
   function switchTo(mode: "standard" | "custom") {
@@ -414,6 +436,7 @@ export function PluginPageBody({ page, version, identity, tabId, children, provi
     else if (failed) capture?.publish({ error: "the custom page failed to load or render" });
   }, [available, failed, capture]);
   const fallback = !provider && page.details ? <PageDetails page={page} version={version} /> : children;
+  if (hidden && (!available || mode !== "custom")) return null;
   if (!available) return fallback;
   const custom = mode === "custom";
   // A frontend-only version identifies the package. For an executable

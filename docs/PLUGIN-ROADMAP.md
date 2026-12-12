@@ -51,10 +51,12 @@ is the first opt-in package (step 6). The step 7 work covers
 
 **Paused at the step 8 decision.** The [native comparison](notes/preview-benchmark.md)
 and [measurements](benchmarks/preview-0.7.csv) cover Preview 0.7. Keep
-Original as the default pending the product owner's decision. Returning to
-a PR took a median 50 ms in Original and 228 ms in Preview. The report
-records remaining usability differences, untested conditions and a proposed
-experiment. Moving any other feature still needs a separate decision.
+Original as the default pending the product owner's decision. The
+[WebKit retention experiment](notes/preview-webview-cache.md) reduced
+Preview's median PR return from 234 ms to 71 ms in a new comparison.
+Original took 52 ms. Three extra PR documents added about 359 MiB of
+physical footprint. Cold loads and the other usability differences remain.
+Moving any other feature still needs a separate decision.
 
 ## Author experience
 

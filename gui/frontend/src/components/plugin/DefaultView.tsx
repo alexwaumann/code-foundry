@@ -5,6 +5,7 @@ import { usePluginsStore, type SurfaceManifest } from "@/stores/plugins";
 import { startSurfaceWatch, watchKeyOf } from "@/stores/pluginSurfaces";
 import { selectedProvider, viewSettings } from "@/stores/pluginViews";
 import { useSettingValue } from "@/stores/settings";
+import { useShellPane } from "@/shell/paneContext";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { PluginSurfaceBody } from "./PluginSurface";
 
@@ -16,7 +17,8 @@ export function DefaultView(props: Destination & { tabId: string; children: Reac
   const { view, tabId, children } = props;
   const choice = useSettingValue(viewSettings[view]);
   const panel = usePluginsStore(useShallow((s) => selectedProvider(s, view, choice)));
-  if (!panel) return children;
+  const hidden = useShellPane()?.background;
+  if (!panel) return hidden ? null : children;
   const target = view === "pull-request" ? `pr:${props.pr.slug.toLowerCase()}#${String(props.pr.number)}` : "";
   const watchKey = watchKeyOf(`${view}/${panel.kind}/${target}`, tabId);
   return (
