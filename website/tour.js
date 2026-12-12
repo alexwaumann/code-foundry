@@ -1,7 +1,7 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 
 const art = $(".art");
-// Crop the two sides separately on phones so the ladle keeps its shape.
+// Each side of the same artwork has its own crop.
 const background = $("img",art);
 background.after(background.cloneNode());
 
