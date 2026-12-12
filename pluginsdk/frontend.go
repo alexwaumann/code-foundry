@@ -37,11 +37,11 @@ func (m Manifest) validateFrontend(bad func(string, string, ...any)) {
 	p := m.Permissions
 	p.Events, p.Commands = nil, nil
 	if !p.Empty() {
-		bad("permissions", "frontend-only plugins can only request events and linked tab commands")
+		bad("permissions", "frontend-only plugins can only request events and supported page commands")
 	}
 	for i, cmd := range m.Permissions.Commands {
-		if cmd != "terminal.new" && cmd != "thread.open" {
-			bad(fmt.Sprintf("permissions.commands[%d]", i), "frontend-only plugins can request thread.open and terminal.new")
+		if _, ok := PageCommand(cmd); !ok && cmd != "terminal.new" && cmd != "thread.open" {
+			bad(fmt.Sprintf("permissions.commands[%d]", i), "%q is not a supported page command", cmd)
 		}
 	}
 	for i, s := range m.Surfaces {
@@ -53,4 +53,35 @@ func (m Manifest) validateFrontend(bad func(string, string, ...any)) {
 			bad(f+".placement", "a frontend page needs a panel")
 		}
 	}
+}
+
+// PageCommandSpec lists the only arguments a document may supply. Thread
+// commands get their target from the mounted surface. The host supplies
+// identity, availability, argument types and confirmation.
+type PageCommandSpec struct {
+	ReadOnly bool
+	Thread   bool
+	Args     []string
+}
+
+// PageCommand is the exact subset of host commands exposed to packaged
+// documents. Linked tab actions keep their original, argument-free API.
+func PageCommand(name string) (PageCommandSpec, bool) {
+	switch name {
+	case "project.list", "workspace.list":
+		return PageCommandSpec{ReadOnly: true}, true
+	case "thread.list":
+		return PageCommandSpec{ReadOnly: true, Args: []string{"archived", "status", "state", "project", "workspace", "label", "limit"}}, true
+	case "pr.checks":
+		return PageCommandSpec{ReadOnly: true, Args: []string{"repo-slug", "number"}}, true
+	case "thread.get":
+		return PageCommandSpec{ReadOnly: true, Thread: true}, true
+	case "thread.rename":
+		return PageCommandSpec{Thread: true, Args: []string{"name"}}, true
+	case "thread.pin":
+		return PageCommandSpec{Thread: true, Args: []string{"pinned"}}, true
+	case "thread.archive":
+		return PageCommandSpec{Thread: true}, true
+	}
+	return PageCommandSpec{}, false
 }

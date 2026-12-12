@@ -49,6 +49,8 @@ service PluginService {
   rpc WatchSurface(WatchSurfaceRequest) returns (stream SurfaceUpdate) {}
   // A mounted frontend subscribes to one granted source. Ends on package or instance change.
   rpc WatchFrontendEvents(WatchFrontendEventsRequest) returns (stream FrontendEvent) {}
+  // Run a supported command on behalf of a mounted frontend.
+  rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
   // Read or replace the preferences of a page delivered by WatchSurface.
   rpc PagePreferences(PagePreferencesRequest) returns (PagePreferencesResponse) {}
   // GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
@@ -498,6 +500,27 @@ message FrontendPage {
   string context_json = 3;
   repeated string events = 4;
   repeated string actions = 5;
+  repeated string reads = 6;
+  repeated string commands = 7;
+}
+
+message CallFrontendRequest {
+  string instance = 1;
+  uint64 version = 2;
+  // The opaque page binding from SurfaceView, supplied by the shell.
+  string binding = 3;
+  string command = 4;
+  // JSON object with typed scalar arguments, never a caller context.
+  string args_json = 5;
+  bool read_only = 6;
+}
+
+message CallFrontendResponse {
+  string message = 1;
+  string data_json = 2;
+  int32 exit_code = 3;
+  // Handed to the app for confirmation. No action has run yet.
+  bool asked = 4;
 }
 
 message FrontendAsset {

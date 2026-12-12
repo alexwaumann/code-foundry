@@ -171,15 +171,22 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 	if err != nil {
 		return nil, err
 	}
+	result, err := a.invokeCommand(ctx, p)
+	return result.CommandResult, err
+}
+
+// Both plugin runtimes enter the registry here. Neither can confirm on
+// the user's behalf. Keep a handoff distinct from a completed command.
+func (a *actor) invokeCommand(ctx context.Context, p pluginsdk.InvokeParams) (FrontendResult, error) {
 	switch {
 	case p.Command == "":
-		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "host/invoke: command is required")
+		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "host/invoke: command is required")
 	case managementVerb(p.Command):
 		a.hostLog("refused host/invoke %s: plugins cannot run plugin management commands", p.Command)
-		return nil, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: plugins cannot run %s", p.Command)
+		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: plugins cannot run %s", p.Command)
 	case !a.permissions().AllowsCommand(p.Command):
 		a.hostLog("refused host/invoke %s: not in permissions.commands", p.Command)
-		return nil, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: %s is not in plugin.json's permissions.commands", p.Command)
+		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: %s is not in plugin.json's permissions.commands", p.Command)
 	}
 	uctx := command.Context{
 		ActiveThreadID: p.Context.ThreadID, ActiveProjectID: p.Context.ProjectID, ActiveWorktreePath: p.Context.WorktreePath,
@@ -190,11 +197,11 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 	if err != nil {
 		if asked, ok := a.askUser(err, p); ok {
 			a.m.log.Info("command invoked", "caller", "plugin:"+a.name, "command", p.Command, "asked", true)
-			return asked, nil
+			return FrontendResult{CommandResult: asked, Asked: true}, nil
 		}
 		a.m.log.Info("command invoked", "caller", "plugin:"+a.name, "command", p.Command, "err", err)
 		a.hostLog("host/invoke %s failed: %v", p.Command, err)
-		return nil, invokeError(err)
+		return FrontendResult{}, invokeError(err)
 	}
 	// A plugin sweeping (gh-actions asks pr.checks every few seconds) would fill the logs.
 	a.m.log.Debug("command invoked", "caller", "plugin:"+a.name, "command", p.Command)
@@ -202,12 +209,12 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 	out := pluginsdk.CommandResult{Message: res.Message, ExitCode: res.ExitCode}
 	js, err := res.EncodeJSON()
 	if err != nil {
-		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
+		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
 	}
 	if js != "" {
 		out.JSON = json.RawMessage(js)
 	}
-	return out, nil
+	return FrontendResult{CommandResult: out}, nil
 }
 
 // invokeError maps a registry error to the protocol's codes (ARCHITECTURE.md §B.3).

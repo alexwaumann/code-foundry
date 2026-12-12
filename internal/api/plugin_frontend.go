@@ -13,7 +13,7 @@ func frontendToProto(p *plugin.FrontendPage) *v1.FrontendPage {
 	if p == nil {
 		return nil
 	}
-	out := &v1.FrontendPage{Entry: p.Entry, Events: p.Events, Actions: p.Actions, ContextJson: string(p.Context), Files: make(map[string]*v1.FrontendAsset, len(p.Files))}
+	out := &v1.FrontendPage{Entry: p.Entry, Events: p.Events, Actions: p.Actions, Reads: p.Reads, Commands: p.Commands, ContextJson: string(p.Context), Files: make(map[string]*v1.FrontendAsset, len(p.Files))}
 	for path, f := range p.Files {
 		out.Files[path] = &v1.FrontendAsset{Mime: f.MIME, Data: f.Data}
 	}
@@ -65,4 +65,17 @@ func (h *Plugin) PagePreferences(_ context.Context, req *connect.Request[v1.Page
 		return nil, pluginError(err)
 	}
 	return connect.NewResponse(&v1.PagePreferencesResponse{StateJson: state}), nil
+}
+
+// CallFrontend uses the plugin's grants and the surface's own context.
+func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
+	if err := h.needSurfaces(); err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	res, err := h.surfaces.CallFrontend(ctx, plugin.FrontendCall{Instance: msg.Instance, Version: msg.Version, Binding: msg.Binding, Command: msg.Command, ArgsJSON: msg.ArgsJson, ReadOnly: msg.ReadOnly})
+	if err != nil {
+		return nil, pluginError(err)
+	}
+	return connect.NewResponse(&v1.CallFrontendResponse{Message: res.Message, DataJson: string(res.JSON), ExitCode: int32(res.ExitCode), Asked: res.Asked}), nil
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { watchFrontendEvents, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { callFrontend, watchFrontendEvents, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
@@ -62,10 +62,13 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
     });
     return () => { controller.abort(); };
   }, [instance, id, fail]);
+  const calls = useRef(new Map<number, AbortController>());
   const streams = useRef(new Map<string, () => void>());
   const attach = useCallback((h: PageHandle | null) => {
     for (const stop of streams.current.values()) stop();
     streams.current.clear();
+    for (const call of calls.current.values()) call.abort();
+    calls.current.clear();
     handle.current = h;
     // A reconnect can deliver a new package with the same version number.
     if (h) setReady(null);
@@ -87,6 +90,8 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       model: page.model ?? null,
       actions: page.actions ?? [],
       events: page.bundle?.events ?? [],
+      reads: page.bundle?.reads ?? [],
+      commands: page.bundle?.commands ?? [],
       version,
       theme: theme.slots,
       scheme: theme.scheme,
@@ -121,6 +126,30 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
           onEvent: (event) => { port.post({ type: "cf:view:event", source, ...event }, "*"); },
         }));
       }
+      return;
+    }
+    if (msg.type === "cf:view:read" || msg.type === "cf:view:invoke") {
+      const { id: seq, command, args } = msg;
+      if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
+      const respond = (result: object) => {
+        if (handle.current === port) port.post({ type: "cf:view:response", id: seq, result }, "*");
+      };
+      const readOnly = msg.type === "cf:view:read";
+      const allowed = readOnly ? page.bundle?.reads : page.bundle?.commands;
+      const entry = usePluginSurfacesStore.getState().watches[watchKey];
+      if (!id || !allowed || typeof command !== "string" || !allowed.includes(command) ||
+        (!readOnly && !port.present()) || calls.current.size >= 8 ||
+        entry?.phase !== "live" || entry.error || entry.instance !== instance ||
+        entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
+        !args || typeof args !== "object" || Array.isArray(args)) {
+        respond({ ok: false, error: "Command unavailable for this page or gesture" });
+        return;
+      }
+      const controller = new AbortController();
+      calls.current.set(seq, controller);
+      void callFrontend({ instance, binding: id, version, command, argsJson: JSON.stringify(args), readOnly }, controller.signal)
+        .then(respond, (err: unknown) => { respond({ ok: false, error: errorMessage(err) }); })
+        .finally(() => { if (calls.current.get(seq) === controller) calls.current.delete(seq); });
       return;
     }
     if (msg.type === "cf:view:scroll") {

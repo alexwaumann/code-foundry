@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
-import { pagePreferences, watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { callFrontend, pagePreferences, watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -18,7 +18,7 @@ import { seedWorld } from "@/test/projectsWorld";
 import { PluginSurface } from "./PluginSurface";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), pagePreferences: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -502,6 +502,51 @@ describe("custom plugin pages", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("allows background reads, requires a gesture for mutations and cancels on removal", async () => {
+    enable();
+    await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const api = vi.mocked(callFrontend);
+    const result = { ok: true, asked: false, exitCode: 0, message: "found", data: { id: "s-3" } };
+    api.mockResolvedValue(result);
+    const page = {
+      key: "ui/index.html", title: "Page", html, preferencesId: "key",
+      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["thread.get"], commands: ["thread.pin"] },
+    };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await tick();
+    expect(messages.at(-1)?.data).toMatchObject({ reads: ["thread.get"], commands: ["thread.pin"] });
+    expect(messages.at(-1)?.data).not.toHaveProperty("binding");
+    const read = { type: "cf:view:read", id: 1, version: 2, command: "thread.get", args: {}, binding: "other", instance: "other" };
+    receive(doc, read);
+    await tick();
+    expect(api).toHaveBeenCalledWith({ instance: INSTANCE, binding: "key", version: 2, command: "thread.get", argsJson: "{}", readOnly: true }, expect.any(AbortSignal));
+    expect(messages.at(-1)?.data).toEqual({ type: "cf:view:response", id: 1, result });
+    const pin = { type: "cf:view:invoke", id: 2, version: 2, command: "thread.pin", args: { pinned: true } };
+    receive(doc, pin);
+    receive(doc, { ...pin, type: "cf:view:read" }, true);
+    receive(doc, { ...pin, command: "thread.rename" }, true);
+    receive(doc, { ...pin, version: 1 }, true);
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(messages.at(-1)?.data).toMatchObject({ id: 2, result: { ok: false } });
+    let finish!: (reply: typeof result) => void;
+    api.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    receive(doc, pin, true);
+    receive(doc, pin, true);
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(api).toHaveBeenLastCalledWith(expect.objectContaining({ readOnly: false, command: "thread.pin", argsJson: '{"pinned":true}' }), expect.any(AbortSignal));
+    const signal = api.mock.calls[1]?.[1];
+    expect(signal?.aborted).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(signal?.aborted).toBe(true);
+    const sent = messages.length;
+    finish(result);
+    await tick();
+    expect(messages.slice(sent).filter(m => m.type === "post")).toEqual([]);
   });
 
   it("waits for saved preferences, coalesces edits and keeps drafts and scroll off disk", async () => {

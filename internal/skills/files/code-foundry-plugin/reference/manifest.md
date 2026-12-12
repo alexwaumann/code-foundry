@@ -74,7 +74,7 @@ whenever a new version asks for more (the plugin is disabled until they agree).
 
 | Key | Type | Grants |
 |---|---|---|
-| `commands` | globs | `Host.Invoke` and view command buttons for these host commands. Globs over dotted names: `*` within a segment, `**` across (`"thread.send"`, `"view.open.*"`, `"action.**"`). `plugin.<verb>` management commands are refused whatever the globs. The list: `reference/host-commands.md` and `reference/host-commands-thread-view.md`. |
+| `commands` | names or globs | Frontend-only packages use exact names from `pages.md`. Executables can use `Host.Invoke` and view command buttons for these host commands. Globs over dotted names: `*` within a segment, `**` across (`"thread.send"`, `"view.open.*"`, `"action.**"`). `plugin.<verb>` management commands are refused whatever the globs. The list: `reference/host-commands.md` and `reference/host-commands-thread-view.md`. |
 | `events` | sources | `Host.Subscribe` to these event sources: {{cf.eventSources}}. |
 | `threadStatus` | bool | `Host.SetFlag` (deprecated: `removals.md`), which the host shows as a notification naming the thread. A new plugin asks for `notifications`. |
 | `notifications` | bool | `Host.Notify`, `WithdrawNotification`, `FireWakeNotify`: notifications in the bell, whose buttons run the plugin's commands, send to or start a thread, or open a link (`host-api.md`). |
@@ -147,7 +147,8 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | Field | Rules |
 |---|---|
 | `id` | Required, kebab case, unique. |
-| `entry` | Frontend-only. Give a path like `ui/index.html` and use panel placement. The package can request event sources and the exact linked tab commands listed in `pages.md`. Omit commands at the manifest root and omit wakes. |
+| `preferenceVersion` | Optional unsigned integer. Bump it when this surface's saved preferences need a reset. See `pages.md`. |
+| `entry` | Frontend-only. Give a path like `ui/index.html` and use panel placement. The package can request event sources and the exact reads, commands and linked tab actions listed in `pages.md`. Omit commands at the manifest root and omit wakes. |
 | `title` | Required, up to 80 characters: the tab's title and `Show <title>` in the palette. |
 | `icon` | A lucide icon name from the list below; any other name draws a plain circle. |
 | `scope` | What one instance is for (below). Choose per surface. Use `global` to open independently, `thread` (the default) to link to a thread. A plugin can provide either, both or several of each. |

@@ -34,12 +34,13 @@ type actor struct {
 	stopOnce sync.Once
 	done     chan struct{}
 
-	frontend *frontendPackage // immutable while running, guarded by m.mu
-	mu       sync.Mutex
-	conn     *pluginsdk.Conn
-	perms    pluginsdk.Permissions // the running manifest's
-	logs     *logBuffer
-	ignored  map[string]bool // unknown notifications already logged this run
+	frontend  *frontendPackage // immutable while running, guarded by m.mu
+	pageCalls rateLimiter      // shared across the installation’s mounted pages
+	mu        sync.Mutex
+	conn      *pluginsdk.Conn
+	perms     pluginsdk.Permissions // the running manifest's
+	logs      *logBuffer
+	ignored   map[string]bool // unknown notifications already logged this run
 	// removalsLogged are the deprecated or retired methods logged this run (removals.go).
 	removalsLogged map[string]bool
 	echo           rateLimiter

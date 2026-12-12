@@ -62,6 +62,9 @@ const (
 	// PluginServiceWatchFrontendEventsProcedure is the fully-qualified name of the PluginService's
 	// WatchFrontendEvents RPC.
 	PluginServiceWatchFrontendEventsProcedure = "/codefoundry.v1.PluginService/WatchFrontendEvents"
+	// PluginServiceCallFrontendProcedure is the fully-qualified name of the PluginService's
+	// CallFrontend RPC.
+	PluginServiceCallFrontendProcedure = "/codefoundry.v1.PluginService/CallFrontend"
 	// PluginServicePagePreferencesProcedure is the fully-qualified name of the PluginService's
 	// PagePreferences RPC.
 	PluginServicePagePreferencesProcedure = "/codefoundry.v1.PluginService/PagePreferences"
@@ -122,6 +125,8 @@ type PluginServiceClient interface {
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest]) (*connect.ServerStreamForClient[v1.SurfaceUpdate], error)
 	// A mounted frontend subscribes to one granted source. Ends on package or instance change.
 	WatchFrontendEvents(context.Context, *connect.Request[v1.WatchFrontendEventsRequest]) (*connect.ServerStreamForClient[v1.FrontendEvent], error)
+	// Run a supported command on behalf of a mounted frontend.
+	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// Read or replace the preferences of a page delivered by WatchSurface.
 	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
 	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
@@ -248,6 +253,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendEvents")),
 			connect.WithClientOptions(opts...),
 		),
+		callFrontend: connect.NewClient[v1.CallFrontendRequest, v1.CallFrontendResponse](
+			httpClient,
+			baseURL+PluginServiceCallFrontendProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("CallFrontend")),
+			connect.WithClientOptions(opts...),
+		),
 		pagePreferences: connect.NewClient[v1.PagePreferencesRequest, v1.PagePreferencesResponse](
 			httpClient,
 			baseURL+PluginServicePagePreferencesProcedure,
@@ -319,6 +330,7 @@ type pluginServiceClient struct {
 	deleteSecret        *connect.Client[v1.DeletePluginSecretRequest, v1.DeletePluginSecretResponse]
 	watchSurface        *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
 	watchFrontendEvents *connect.Client[v1.WatchFrontendEventsRequest, v1.FrontendEvent]
+	callFrontend        *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
 	pagePreferences     *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
 	getSurface          *connect.Client[v1.GetSurfaceRequest, v1.GetSurfaceResponse]
 	act                 *connect.Client[v1.SurfaceActRequest, v1.SurfaceActResponse]
@@ -388,6 +400,11 @@ func (c *pluginServiceClient) WatchSurface(ctx context.Context, req *connect.Req
 // WatchFrontendEvents calls codefoundry.v1.PluginService.WatchFrontendEvents.
 func (c *pluginServiceClient) WatchFrontendEvents(ctx context.Context, req *connect.Request[v1.WatchFrontendEventsRequest]) (*connect.ServerStreamForClient[v1.FrontendEvent], error) {
 	return c.watchFrontendEvents.CallServerStream(ctx, req)
+}
+
+// CallFrontend calls codefoundry.v1.PluginService.CallFrontend.
+func (c *pluginServiceClient) CallFrontend(ctx context.Context, req *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
+	return c.callFrontend.CallUnary(ctx, req)
 }
 
 // PagePreferences calls codefoundry.v1.PluginService.PagePreferences.
@@ -471,6 +488,8 @@ type PluginServiceHandler interface {
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error
 	// A mounted frontend subscribes to one granted source. Ends on package or instance change.
 	WatchFrontendEvents(context.Context, *connect.Request[v1.WatchFrontendEventsRequest], *connect.ServerStream[v1.FrontendEvent]) error
+	// Run a supported command on behalf of a mounted frontend.
+	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// Read or replace the preferences of a page delivered by WatchSurface.
 	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
 	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
@@ -593,6 +612,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendEvents")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServiceCallFrontendHandler := connect.NewUnaryHandler(
+		PluginServiceCallFrontendProcedure,
+		svc.CallFrontend,
+		connect.WithSchema(pluginServiceMethods.ByName("CallFrontend")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pluginServicePagePreferencesHandler := connect.NewUnaryHandler(
 		PluginServicePagePreferencesProcedure,
 		svc.PagePreferences,
@@ -673,6 +698,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceWatchSurfaceHandler.ServeHTTP(w, r)
 		case PluginServiceWatchFrontendEventsProcedure:
 			pluginServiceWatchFrontendEventsHandler.ServeHTTP(w, r)
+		case PluginServiceCallFrontendProcedure:
+			pluginServiceCallFrontendHandler.ServeHTTP(w, r)
 		case PluginServicePagePreferencesProcedure:
 			pluginServicePagePreferencesHandler.ServeHTTP(w, r)
 		case PluginServiceGetSurfaceProcedure:
@@ -746,6 +773,10 @@ func (UnimplementedPluginServiceHandler) WatchSurface(context.Context, *connect.
 
 func (UnimplementedPluginServiceHandler) WatchFrontendEvents(context.Context, *connect.Request[v1.WatchFrontendEventsRequest], *connect.ServerStream[v1.FrontendEvent]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.WatchFrontendEvents is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.CallFrontend is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error) {
