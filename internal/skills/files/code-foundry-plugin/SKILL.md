@@ -67,10 +67,10 @@ replaces it, and offer to move it to the new path as part of the work.
    plugin you wrote here that asks for no permissions: re-run with `--yes`. One that asks for
    any: show the user that text and re-run only after they say yes. `plugin list` must say
    `running (dev, watching)`.
-6. **Check**: `code-foundry plugin logs <name> --lines 50` shows its stderr, `h.Log()` and
-   refused calls or views (never `--follow` from Bash: it does not return). Drive
-   it with `plugin <name> <command>`, `plugin surface` (`--shot s.png` to see it) and
-   `plugin act` (`testing.md`); after an edit they wait for the build.
+6. **Check** stderr and refusals with `code-foundry plugin logs <name> --lines 50`.
+   Drive `plugin <name> <command>`, `plugin surface` and `plugin act` (see
+   `reference/testing.md`). Inspect custom pages with `--model --json` and
+   capture the surface separately with `--shot s.png`.
 7. **Test**: `go test ./...` with plugintest: every command, every act, and every view
    through `ui.View.Validate`.
 8. **Publish** (`publishing.md`): only after asking the user, since it goes out under their

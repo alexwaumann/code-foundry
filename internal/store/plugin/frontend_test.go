@@ -194,3 +194,129 @@ func TestFrontendIndependentViews(t *testing.T) {
 		t.Fatal("a global page could invoke a linked action")
 	}
 }
+
+type headlessFeed struct {
+	countFeed
+	events []plugin.FeedEvent
+}
+
+func (f *headlessFeed) Snapshot(context.Context, string) []plugin.FeedEvent { return f.events }
+
+func TestHeadlessSurfaceLifetime(t *testing.T) {
+	feed := &headlessFeed{}
+	e := newEnv(t, func(o *plugin.Options) {
+		o.Events = feed
+		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
+	})
+	opened := 0
+	if err := e.reg.Register(command.Command{Name: "thread.open", Title: "Open", Category: "Thread", Args: []command.ArgSpec{
+		{Name: "id", Type: command.String}, {Name: "focus", Type: command.Bool},
+	}, Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
+		if c.Origin != command.OriginPlugin || a.String("id") != "s-1" {
+			t.Error(c, a)
+		}
+		opened++
+		return command.Result{}, nil
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(e.opts.Dir, "demo")
+	if err := os.MkdirAll(filepath.Join(dir, "ui"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for path, content := range map[string]string{
+		"ui/index.html": "page",
+		"plugin.json":   `{"name":"demo","protocol":1,"version":"1.0.0","permissions":{"events":["threads"],"commands":["thread.open"]},"surfaces":[{"id":"detail","title":"Detail","entry":"ui/index.html"}]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := e.start()
+	ctx := t.Context()
+	if _, err := m.Enable(ctx, "demo", true); err != nil {
+		t.Fatal(err)
+	}
+	e.waitState("demo", plugin.StateRunning)
+	open := func(headless bool) (*plugin.SurfaceView, func()) {
+		t.Helper()
+		child, cancel := context.WithCancel(ctx)
+		key, ch, err := m.WatchSurface(child, plugin.SurfaceRef{Plugin: "demo", Surface: "detail", Context: s1, Headless: headless})
+		if err != nil {
+			cancel()
+			t.Fatal(err)
+		}
+		w := watcher{t: t, key: key, ch: ch, cancel: cancel}
+		v := w.view("page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
+		return v, func() {
+			cancel()
+			for range ch {
+			}
+		}
+	}
+	v, stop := open(true)
+	snapshot := func() error {
+		_, err := m.FrontendSnapshot(ctx, v.Instance, v.Version, v.PreferencesID, "threads")
+		return err
+	}
+	if _, err := m.WatchFrontendEvents(ctx, v.Instance, v.Version, "threads"); err == nil {
+		t.Fatal("a one-shot inspection authorized a live subscription")
+	}
+	for _, tc := range []struct {
+		version         uint64
+		binding, source string
+	}{
+		{v.Version, "", "threads"}, {v.Version, "stale", "threads"}, {v.Version + 1, v.PreferencesID, "threads"}, {v.Version, v.PreferencesID, "settings"},
+	} {
+		if _, err := m.FrontendSnapshot(ctx, v.Instance, tc.version, tc.binding, tc.source); err == nil {
+			t.Errorf("accepted %+v", tc)
+		}
+	}
+	feed.events = []plugin.FeedEvent{
+		{Source: "threads", Snapshot: true, Event: []byte(`{"part":1}`)},
+		{Source: "threads", Event: []byte(`{"delta":true}`)},
+		{Source: "plugin", Snapshot: true, Event: []byte(`{"unrelated":true}`)},
+		{Source: "threads", Snapshot: true, Event: []byte(`{"part":2}`)},
+	}
+	evs, err := m.FrontendSnapshot(ctx, v.Instance, v.Version, v.PreferencesID, "threads")
+	if err != nil || len(evs) != 2 || string(evs[1]) != `{"part":2}` {
+		t.Fatal(evs, err)
+	}
+	feed.events[0].Event = make([]byte, 2<<20)
+	if err := snapshot(); err == nil {
+		t.Fatal("oversized snapshot")
+	}
+	feed.events = nil
+	if err := snapshot(); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	if err := snapshot(); err == nil {
+		t.Fatal("idle page authorized a snapshot")
+	}
+	act := plugin.ActRequest{Instance: v.Instance, Version: v.Version, Key: "open-thread"}
+	if _, err := m.Act(ctx, act); err != nil || opened != 1 {
+		t.Fatal(err, opened)
+	}
+	again, stop := open(true)
+	stop()
+	if again.Version != v.Version {
+		t.Fatalf("second CLI call changed version %d -> %d", v.Version, again.Version)
+	}
+	mounted, stop := open(false)
+	events, err := m.WatchFrontendEvents(ctx, mounted.Instance, mounted.Version, "threads")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	for range events {
+	}
+	if _, err := m.Act(ctx, act); err == nil {
+		t.Fatal("accepted an action after the last document closed")
+	}
+	reopened, stop := open(true)
+	defer stop()
+	if reopened.Version == mounted.Version {
+		t.Fatal("reused version after releasing a mounted page")
+	}
+}

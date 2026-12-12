@@ -107,6 +107,8 @@ func (p SurfacePhase) String() string {
 // SurfaceRef names an instance by plugin, surface and the caller's context, or by the
 // key of an instance the store already has.
 type SurfaceRef struct {
+	// Headless is a one-shot GetSurface, never a mounted document.
+	Headless        bool
 	Plugin, Surface string
 	Context         command.Context
 	Instance        string
@@ -198,6 +200,8 @@ type Surfaces interface {
 	WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-chan SurfaceUpdate, error)
 	// WatchFrontendEvents streams one granted source for a live page version.
 	WatchFrontendEvents(ctx context.Context, instance string, version uint64, source string) (<-chan FeedEvent, error)
+	// FrontendSnapshot reads the initial events of one granted source.
+	FrontendSnapshot(ctx context.Context, instance string, version uint64, binding, source string) ([]json.RawMessage, error)
 	// CallFrontend runs one explicitly granted read or action for a mounted page.
 	CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error)
 	// PagePreferences reads the bound page's saved JSON, or replaces it when state is set.
@@ -375,20 +379,21 @@ type instance struct {
 	mu sync.Mutex // guards the fields below
 	// uctx is the context the instance was last opened or acted in: recheck evaluates
 	// the when clause in it. pctx is the same context as surface/open sends it.
-	uctx        command.Context
-	pctx        pluginsdk.UiContext
-	facts       map[string]json.RawMessage
-	watchers    map[*watcher]struct{}
-	frontend    *FrontendPage
-	assets      *PageAssets
-	page        pageBinding
-	openConn    *pluginsdk.Conn // surface/open answered on it
-	opened      chan struct{}   // closed when the surface/open in flight ends (endOpeningLocked)
-	openingConn *pluginsdk.Conn // surface/open in flight on it
-	openVersion uint64          // version when the last open was sent
-	grace       *time.Timer
-	firstView   *time.Timer
-	closedAt    time.Time // zero while open or watched
+	uctx         command.Context
+	pctx         pluginsdk.UiContext
+	facts        map[string]json.RawMessage
+	watchers     map[*watcher]struct{}
+	frontend     *FrontendPage
+	headlessOnly bool // no mounted document in this group of watchers
+	assets       *PageAssets
+	page         pageBinding
+	openConn     *pluginsdk.Conn // surface/open answered on it
+	opened       chan struct{}   // closed when the surface/open in flight ends (endOpeningLocked)
+	openingConn  *pluginsdk.Conn // surface/open in flight on it
+	openVersion  uint64          // version when the last open was sent
+	grace        *time.Timer
+	firstView    *time.Timer
+	closedAt     time.Time // zero while open or watched
 	// closedFor is why the host closed it last ("" while open, or never closed).
 	closedFor pluginsdk.CloseReason
 
@@ -445,6 +450,7 @@ type toastRec struct {
 
 // watcher is one WatchSurface stream's cursor.
 type watcher struct {
+	headless  bool
 	assets    *PageAssets
 	wake      chan struct{}
 	version   uint64
@@ -641,6 +647,10 @@ func (h *surfaceHub) resolve(ref SurfaceRef, create bool) (*instance, error) {
 		h.evictLocked()
 	}
 	in.mu.Lock()
+	if len(in.watchers) == 0 && in.pctx != pctx {
+		// A retained headless model is valid only for its original context.
+		in.closeFrontendLocked()
+	}
 	in.facts, in.uctx, in.pctx = facts, ref.Context, pctx
 	in.mu.Unlock()
 	return in, nil
@@ -683,8 +693,9 @@ func (m *Manager) WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-c
 	if err != nil {
 		return "", nil, err
 	}
-	w := &watcher{wake: make(chan struct{}, 1)}
+	w := &watcher{wake: make(chan struct{}, 1), headless: ref.Headless}
 	in.mu.Lock()
+	in.headlessOnly = ref.Headless && (len(in.watchers) == 0 || in.headlessOnly)
 	in.watchers[w] = struct{}{}
 	// The first watcher opens it, and so does one of an instance the host closed while
 	// it was watched (its when clause had stopped holding).
@@ -741,7 +752,12 @@ func (h *surfaceHub) release(in *instance, w *watcher) {
 		return
 	}
 	conn := in.openConn
-	in.closeFrontendLocked()
+	// A CLI inspection and the following act must address the same version
+	// even with no window. Retain only a headless descriptor for the same
+	// grace as an executable. Mounted pages always release their streams.
+	if !in.headlessOnly {
+		in.closeFrontendLocked()
+	}
 	in.stopTimer(&in.grace)
 	in.grace = time.AfterFunc(h.m.opts.SurfaceGrace, func() { h.graceOver(in) })
 	in.mu.Unlock()
@@ -759,6 +775,7 @@ func (h *surfaceHub) graceOver(in *instance) {
 	}
 	conn := in.openConn
 	in.openConn, in.grace = nil, nil
+	in.closeFrontendLocked()
 	in.endOpeningLocked()
 	in.stopTimer(&in.firstView)
 	in.closedAt = h.m.opts.Now()
@@ -877,6 +894,11 @@ func (in *instance) pull(w *watcher) []SurfaceUpdate {
 		// watchers independently of the backend's model and action version.
 		if w.assets != in.assets {
 			view.PageAssets, w.assets = in.assets, in.assets
+		}
+		// A settled inspection uses only the last frame. Retain the entry
+		// on every update, without handing the inspector the file map.
+		if w.headless && in.assets != nil {
+			view.PageAssets = &PageAssets{Entry: in.assets.Entry}
 		}
 		out = append(out, SurfaceUpdate{View: view})
 		w.version, w.appendSeq = in.version, in.appendSeq

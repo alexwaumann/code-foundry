@@ -2,6 +2,7 @@ package plugintest
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 
@@ -21,6 +22,7 @@ type Surfaces struct {
 	Unknown map[string]bool
 	// Frontend supplies a test page's live event stream.
 	Frontend    func(context.Context, string, uint64, string) (<-chan plugin.FeedEvent, error)
+	Snapshot    func(context.Context, string, uint64, string, string) ([]json.RawMessage, error)
 	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	Preferences func(string, string, *string) (string, error)
 	// Elements is what SurfaceElements returns.
@@ -171,4 +173,11 @@ func (s *Surfaces) CallFrontend(ctx context.Context, req plugin.FrontendCall) (p
 		return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
 	}
 	return s.Call(ctx, req)
+}
+
+func (s *Surfaces) FrontendSnapshot(ctx context.Context, key string, version uint64, binding, source string) ([]json.RawMessage, error) {
+	if s.Snapshot == nil {
+		return nil, plugin.ErrFailedPrecondition
+	}
+	return s.Snapshot(ctx, key, version, binding, source)
 }

@@ -184,25 +184,14 @@ func (m *Manager) actFrontend(ctx context.Context, in *instance, pkg *frontendPa
 // cannot attach to a new version, even if it has the same instance key.
 // A slow reader reconnects for a fresh snapshot instead of losing deltas.
 func (m *Manager) WatchFrontendEvents(ctx context.Context, key string, version uint64, source string) (<-chan FeedEvent, error) {
-	in := m.surf.lookup(key)
-	if in == nil {
-		return nil, fmt.Errorf("%w: no such surface", ErrNotFound)
-	}
-	in.mu.Lock()
-	pg := in.frontend
-	live := in.version == version && in.state.Phase == PhaseLive && len(in.watchers) > 0
-	in.mu.Unlock()
-	if !live || pg == nil || m.frontend(in.plugin) != pg.owner || !slices.Contains(pg.Events, source) {
-		return nil, fmt.Errorf("%w: this page cannot subscribe to %q", ErrFailedPrecondition, source)
-	}
-	feed := m.eventFeed()
-	if feed == nil {
-		return nil, fmt.Errorf("%w: events unavailable", ErrFailedPrecondition)
+	feed, pg, err := m.frontendFeed(key, version, "", source)
+	if err != nil {
+		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	queue := make(chan FeedEvent, eventQueueMax)
 	var queuedBytes atomic.Int64
-	err := feed.Feed(ctx, []string{source}, func(ev FeedEvent) {
+	err = feed.Feed(ctx, []string{source}, func(ev FeedEvent) {
 		if ev.Source != source || ctx.Err() != nil {
 			return
 		}
@@ -249,4 +238,68 @@ func (m *Manager) WatchFrontendEvents(ctx context.Context, key string, version u
 		}
 	}()
 	return out, nil
+}
+
+// The streaming RPC predates page bindings. One-shot requests pin both the
+// version and the current installation session obtained by the daemon.
+func (m *Manager) frontendFeed(key string, version uint64, binding, source string) (EventFeed, *FrontendPage, error) {
+	in := m.surf.lookup(key)
+	if in == nil {
+		return nil, nil, fmt.Errorf("%w: no such surface", ErrNotFound)
+	}
+	in.mu.Lock()
+	pg := in.frontend
+	authorized := !in.headlessOnly
+	if binding != "" {
+		authorized = binding == in.page.id()
+	}
+	live := authorized && in.version == version && in.state.Phase == PhaseLive && len(in.watchers) > 0
+	in.mu.Unlock()
+	if !live || pg == nil || m.frontend(in.plugin) != pg.owner || !slices.Contains(pg.Events, source) {
+		return nil, nil, fmt.Errorf("%w: this page cannot subscribe to %q", ErrFailedPrecondition, source)
+	}
+	feed := m.eventFeed()
+	if feed == nil {
+		return nil, nil, fmt.Errorf("%w: events unavailable", ErrFailedPrecondition)
+	}
+	return feed, pg, nil
+}
+
+// FrontendSnapshot obtains all initial events at once. A source can have
+// zero or several, so taking the first event from a stream could lose data
+// or wait indefinitely.
+func (m *Manager) FrontendSnapshot(ctx context.Context, key string, version uint64, binding, source string) ([]json.RawMessage, error) {
+	if binding == "" {
+		return nil, staleVersionError{}
+	}
+	feed, pg, err := m.frontendFeed(key, version, binding, source)
+	if err != nil {
+		return nil, err
+	}
+	out := []json.RawMessage{}
+	size := 2
+	for _, ev := range feed.Snapshot(ctx, source) {
+		if ev.Source != source || !ev.Snapshot {
+			continue
+		}
+		if len(out) > 0 {
+			size++ // comma
+		}
+		size += len(ev.Event)
+		if size > 2<<20 {
+			return nil, fmt.Errorf("%w: snapshot exceeds 2 MiB", ErrFailedPrecondition)
+		}
+		out = append(out, ev.Event)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	select {
+	case <-pg.done:
+		return nil, staleVersionError{}
+	case <-pg.owner.stop:
+		return nil, staleVersionError{}
+	default:
+		return out, nil
+	}
 }

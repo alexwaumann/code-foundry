@@ -138,6 +138,12 @@ const maxSurfaceSettle = 30 * time.Second
 // GetSurface opens an instance, waits for a view, and returns it with its elements.
 // With settle_ms it then waits until no new view has come for that long.
 func (h *Plugin) GetSurface(ctx context.Context, req *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {
+	return h.getSurface(ctx, req, nil)
+}
+
+// The visitor runs while the exact document returned by this watch is still
+// live. GetSurface alone releases it before returning to the caller.
+func (h *Plugin) getSurface(ctx context.Context, req *connect.Request[v1.GetSurfaceRequest], visit func(*v1.SurfaceState, *plugin.SurfaceView) error) (*connect.Response[v1.GetSurfaceResponse], error) {
 	if err := h.needSurfaces(); err != nil {
 		return nil, err
 	}
@@ -151,7 +157,9 @@ func (h *Plugin) GetSurface(ctx context.Context, req *connect.Request[v1.GetSurf
 	quiet := min(max(time.Duration(req.Msg.GetSettleMs())*time.Millisecond, 0), maxSurfaceSettle)
 	wctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	_, ch, err := h.surfaces.WatchSurface(wctx, surfaceRefFromProto(req.Msg.GetRef()))
+	ref := surfaceRefFromProto(req.Msg.GetRef())
+	ref.Headless = true
+	_, ch, err := h.surfaces.WatchSurface(wctx, ref)
 	if err != nil {
 		return nil, pluginError(err)
 	}
@@ -201,11 +209,18 @@ loop:
 	if open && quiet > 0 && view != nil && out.GetState().GetPhase() != v1.SurfacePhase_SURFACE_PHASE_FAILED {
 		view = h.settleSurface(ch, out, view, quiet)
 	}
+	var visitErr error
+	if visit != nil {
+		visitErr = visit(out.State, view)
+	}
 	cancel()
 	for range ch {
 		// Drain until the watcher has let go.
 	}
-	if view != nil {
+	if visitErr != nil {
+		return nil, visitErr
+	}
+	if view != nil && visit == nil {
 		for _, el := range h.surfaces.SurfaceElements(view.Instance, view.Version) {
 			out.Elements = append(out.Elements, &v1.SurfaceElement{Key: el.Key, Kind: el.Kind, Action: el.Action, Label: el.Label, Form: el.Form, Args: el.Args, Node: el.Node})
 		}

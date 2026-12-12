@@ -66,6 +66,11 @@ thread and places the tabs. A terminal starts a normal shell. **Details** shows
 package information, event access, reads and available actions even if the page fails.
 For background work or custom commands use an executable.
 
+To inspect the page with the GUI closed, run
+`code-foundry plugin surface <name> <surface> --model --json`. Add
+`--thread <id>` for a linked view. See `testing.md` for reads, snapshots,
+actions and version checks.
+
 ## Reusing a terminal for a task
 
 Use a companion for **Open review terminal** or **Return to build shell**.
