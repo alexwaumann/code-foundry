@@ -1,0 +1,148 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSV diff</title>
+<style>
+  * { box-sizing:border-box }
+  body { color:var(--cf-text); background:var(--cf-surface); font:14px/1.5 system-ui; margin:20px }
+  h1 { font-size:23px; margin:0 0 4px; letter-spacing:-.04em }
+  p { margin:0; color:var(--cf-text-muted) }
+  header, section, footer, label, nav, #bars { display:flex; align-items:center; gap:10px }
+  header, footer { justify-content:space-between }
+  section { margin:22px 0 }
+  label { flex:1; min-width:0; display:block; font-weight:500 }
+  textarea { display:block; resize:vertical; margin-top:8px; width:100%; height:134px; padding:10px; color:inherit; background:transparent; border:1px solid var(--cf-divider); border-radius:8px; font:12px/1.6 ui-monospace,monospace }
+  button { background:transparent; color:inherit; font:inherit; font-weight:500; cursor:pointer; border:1px solid var(--cf-divider); border-radius:7px; padding:6px 11px }
+  button:hover { filter:brightness(1.15) }
+  .primary, button[aria-pressed=true] { background:var(--cf-accent); color:var(--cf-accent-foreground, #08131e); border-color:transparent }
+  nav { gap:4px; margin:18px 0 }
+  nav button { font-size:13px }
+  nav span { margin-right:auto; color:var(--cf-text-muted) }
+  article { padding:17px; border:1px solid var(--cf-divider); border-radius:12px; margin:20px 0 }
+  strong { font-weight:550; font-size:32px; letter-spacing:-.04em }
+  #bars { gap:3px; margin:15px 0 10px }
+  #bars i { height:36px; border-radius:2px; flex:1; background:var(--cf-divider) }
+  #bars .changed { background:var(--cf-warning, #f5bd4b) }
+  #rows button { display:flex; width:100%; align-items:center; gap:14px; text-align:left; padding:13px 4px; border:0; border-radius:0; border-bottom:1px solid var(--cf-divider) }
+  #rows span { margin-left:auto; color:var(--cf-text-muted); font-size:13px }
+  #rows button:after { content:"›" }
+  #rows button[aria-expanded=true]:after { transform:rotate(90deg) }
+  table { width:100%; text-align:left; border-spacing:0; font-size:14px }
+  td, th { padding:10px 4px; overflow-wrap:anywhere }
+  th { color:var(--cf-text-muted); font-weight:400; font-size:12px }
+  del { color:var(--cf-error-text, #ff9185) }
+  ins { color:var(--cf-success-text, #65df98); text-decoration:none; font-weight:600 }
+  [role=alert] { margin-top:12px; color:var(--cf-error-text) }
+</style>
+<div id="input">
+  <h1>CSV diff</h1>
+  <p>Paste two exports or try the sample transactions.</p>
+  <section>
+    <label>Expected<textarea id="expected" placeholder="id,date,amount" spellcheck="false"></textarea></label>
+    <label>Actual<textarea id="actual" placeholder="id,date,amount" spellcheck="false"></textarea></label>
+  </section>
+  <footer><button id="sample">Try sample exports</button><button id="compare" class="primary">Compare</button></footer>
+  <p role="alert"></p>
+</div>
+<div id="result" hidden>
+  <header><h1>CSV diff</h1><button id="edit">Edit inputs</button></header>
+  <p>Expected → Actual</p>
+  <nav><span>Match by</span><button id="position">Row number</button><button id="key">Transaction ID</button></nav>
+  <article>
+    <strong id="count"></strong> rows changed
+    <div id="bars" aria-hidden="true"></div>
+    <p id="summary"></p>
+  </article>
+  <b>Changes</b>
+  <div id="rows"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+function parse(text) {
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      if (quoted && text[i+1] === '"') { field += c; i++; }
+      else quoted = !quoted;
+    } else if (!quoted && (c === "," || c === "\n")) {
+      row.push(field);
+      field = "";
+      if (c === "\n") { rows.push(row); row = []; }
+    } else if (c !== "\r") field += c;
+  }
+  if (row.length || field) rows.push([...row, field]);
+  if (quoted || rows.length < 2 || rows.some(r => r.length !== rows[0].length)) throw Error("Paste a header and complete rows in each box.");
+  return rows;
+}
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+function compare(byId) {
+  try {
+    const [header, ...left] = parse($("#expected").value);
+    const [other, ...right] = parse($("#actual").value);
+    if (JSON.stringify(header) !== JSON.stringify(other)) throw Error("Use the same columns in both exports.");
+    const id = header.findIndex(k => /^(transaction[ _-]?)?id$/i.test(k));
+    const index = rows => new Map(rows.map((r,i) => [byId ? r[id] : i+1, r]));
+    const a = index(left), b = index(right);
+    if (byId && (id < 0 || a.size !== left.length || b.size !== right.length || a.has("") || b.has("")))
+      throw Error("Match by ID needs a unique id or transaction_id in each row.");
+    const keys = new Set([...a.keys(), ...b.keys()]);
+    $("#rows").replaceChildren();
+    $("#bars").replaceChildren();
+    let changed = 0;
+    for (const k of keys) {
+      const x = a.get(k), y = b.get(k);
+      const fields = header.flatMap((h,i) => x?.[i] === y?.[i] ? [] : [i]);
+      const bar = element("i","");
+      $("#bars").append(bar);
+      if (!fields.length) continue;
+      changed++;
+      bar.className = "changed";
+      const button = element("button", byId ? k : "Row " + k);
+      const status = !x ? "Added" : !y ? "Removed" : fields.length === 1 ? header[fields[0]] + " changed" : fields.length + " fields changed";
+      button.append(element("span",status));
+      const detail = element("table","");
+      const titles = detail.insertRow();
+      for (const t of ["Field","Expected","Actual"]) titles.append(element("th",t));
+      for (const i of fields) {
+        const row = detail.insertRow();
+        row.insertCell().textContent = header[i];
+        row.insertCell().append(element("del",x?.[i] ?? "—"));
+        row.insertCell().append(element("ins",y?.[i] ?? "—"));
+      }
+      detail.hidden = true;
+      button.setAttribute("aria-expanded","false");
+      button.onclick = () => {
+        detail.hidden = !detail.hidden;
+        button.setAttribute("aria-expanded", String(!detail.hidden));
+      };
+      $("#rows").append(button, detail);
+    }
+    $("#count").textContent = changed + " of " + keys.size;
+    $("#summary").textContent = (keys.size - changed) + " unchanged · " + (byId ? "Row order ignored" : "Comparing in file order");
+    $("#position").setAttribute("aria-pressed",String(!byId));
+    $("#key").setAttribute("aria-pressed",String(byId));
+    $("#input").hidden = true;
+    $("#result").hidden = false;
+    $("[role=alert]").textContent = "";
+  } catch (e) {
+    $("#edit").click();
+    $("[role=alert]").textContent = e.message;
+  }
+}
+$("#sample").onclick = () => {
+  const rows = Array.from({length:38}, (_,i) => "TX-" + String(i+1).padStart(3,"0") + ",May " + (i===12 ? 6 : i%28+1) + "," + (12+i) + ".50");
+  const header = "id,date,amount\n";
+  $("#expected").value = header + rows.join("\n");
+  rows[12] = rows[12].replace("May 6","May 7");
+  $("#actual").value = header + rows.reverse().join("\n");
+  $("[role=alert]").textContent = "";
+};
+$("#compare").onclick = $("#position").onclick = () => compare(false);
+$("#key").onclick = () => compare(true);
+$("#edit").onclick = () => { $("#input").hidden = false; $("#result").hidden = true; };
+</script>
