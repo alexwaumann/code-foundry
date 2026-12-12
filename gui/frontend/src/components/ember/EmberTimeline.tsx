@@ -31,6 +31,7 @@ import { getThreadItems, setTurnFolded, structOf, useDeferredTurns, useThreadIte
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
 import { EmberResult } from "./EmberResult";
+import { EmberReviewHost } from "./EmberReview";
 
 /** A ticking or whole-second time: "12s", "1m 4s", "1h 5m" (rows.tsx's). */
 const ELAPSED: DurationUnits = { hours: true, minutes: true, seconds: true };
@@ -223,23 +224,25 @@ export function EmberTimeline({
     return { stretches, breaks };
   }, [rows, stretches]);
   return (
-    <EmberRowsContext.Provider value={info}>
-      <TextMarkdownContext.Provider value={emberMarkdown}>
-        <TimelineList
-          threadId={threadId}
-          rows={rows}
-          bottomInset={bottomInset}
-          renderRow={renderRow}
-          estimateRow={estimate}
-          turns
-          turnOf={turnOf}
-          place={threadId}
-          unfold={unfold}
-          overlay={overlay}
-          bridge={bridge}
-        />
-      </TextMarkdownContext.Provider>
-    </EmberRowsContext.Provider>
+    <EmberReviewHost>
+      <EmberRowsContext.Provider value={info}>
+        <TextMarkdownContext.Provider value={emberMarkdown}>
+          <TimelineList
+            threadId={threadId}
+            rows={rows}
+            bottomInset={bottomInset}
+            renderRow={renderRow}
+            estimateRow={estimate}
+            turns
+            turnOf={turnOf}
+            place={threadId}
+            unfold={unfold}
+            overlay={overlay}
+            bridge={bridge}
+          />
+        </TextMarkdownContext.Provider>
+      </EmberRowsContext.Provider>
+    </EmberReviewHost>
   );
 }
 

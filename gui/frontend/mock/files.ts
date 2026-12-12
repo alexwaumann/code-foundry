@@ -723,6 +723,17 @@ export class MockFiles {
     return false;
   }
 
+  /** Seed both sides of a change, including real screenshots, on the mock disk. */
+  seedComparison(path: string, base: Uint8Array, working: Uint8Array): void {
+    const real = systemReal(path);
+    const checkout = this.worktreeOf(real);
+    if (!checkout) throw new Error("not a mock checkout");
+    const c = { ...checkout, head: base, base };
+    this.committed.set(real, c);
+    this.disk.set(real, { data: working, mime: path.endsWith(".png") ? "image/png" : "text/plain", binary: binaryData(working) });
+    this.afterWrite(real, c);
+  }
+
   /** Writes a file's contents; with `touch`, only its modification time moves (touch(1); `s` is ignored). */
   write(path: string, s: string, touch = false): void {
     const was = this.disk.get(path);

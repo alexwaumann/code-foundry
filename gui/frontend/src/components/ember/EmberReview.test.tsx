@@ -1,0 +1,140 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { compareWorktree, getCompareFile, type CompareFileView, type CompareSideView, type CompareView } from "@/api/compare";
+import { ThreadContext } from "@/components/thread/context";
+import { useEmberStore } from "@/stores/ember";
+import { EMBER_THREAD, EmberWorld, putEmberThread } from "@/test/emberBoard";
+import { CF, FEAT, seedWorld, thread } from "@/test/projectsWorld";
+import { EmberResult } from "./EmberResult";
+import { EmberReviewHost } from "./EmberReview";
+
+vi.mock("@/api/compare", () => ({ compareWorktree: vi.fn(), getCompareFile: vi.fn() }));
+
+const root = "t-1a2b3c4d";
+const piece = "t-2b3c4d5e";
+const worker = "s-ember-notes";
+const sha = "a".repeat(40);
+const empty: CompareView = {
+  base: { label: "origin/main", sha, source: { kind: "merge-base" } },
+  head: { label: "Working tree", sha: "", source: { kind: "working" } },
+  baseRef: "origin/main", error: "", files: [], totalFiles: 0, totalAdded: 0, totalDeleted: 0, skippedNames: 0, truncated: false,
+};
+const image = (path: string): CompareFileView => ({ path, status: "A", oldPath: "", added: 0, deleted: 0, binary: true, submodule: false });
+const absent: CompareSideView = { present: false, binary: false, text: "", truncated: false, submodule: false };
+let world: EmberWorld;
+
+function show(taskId = root) {
+  return render(
+    <ThreadContext.Provider value={{ threadId: EMBER_THREAD, cwd: "/resident" }}>
+      <EmberReviewHost>
+        <EmberResult taskId={taskId} rowKey={`ember-result:${taskId}`} />
+      </EmberReviewHost>
+    </ThreadContext.Provider>,
+  );
+}
+
+function open() {
+  fireEvent.click(screen.getByRole("button", { name: /^Review / }));
+  return within(screen.getByRole("dialog", { name: "Review" }));
+}
+
+beforeEach(() => {
+  seedWorld();
+  putEmberThread({}, [thread(worker, { worktreePath: FEAT })]);
+  world = new EmberWorld();
+  world.task(root, { state: "done", outcome: "Drafted the notes.", branch: "feat/sidebar" });
+  vi.mocked(compareWorktree).mockResolvedValue(empty);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  useEmberStore.setState({ board: null });
+});
+
+describe("review from an Ember result", () => {
+  it("opens only for a completed result, reads its worker on demand and keeps its outcome with a clean tree", async () => {
+    world.task(root, { state: "doing" });
+    show();
+    expect(screen.queryByRole("button", { name: /^Review / })).toBeNull();
+    act(() => { world.task(root, { state: "done" }); });
+    expect(compareWorktree).not.toHaveBeenCalled();
+    const dialog = open();
+    expect(await dialog.findByText("No changes in this working tree")).toBeTruthy();
+    expect(dialog.getByText("Drafted the notes.")).toBeTruthy();
+    expect(dialog.getByText(/aaaaaaaa → Current working tree · feat\/sidebar/)).toBeTruthy();
+    expect(vi.mocked(compareWorktree).mock.calls[0]?.[0]).toEqual({ projectId: "repo-cf", worktree: FEAT, base: { kind: "merge-base" }, head: { kind: "working" } });
+    expect(getCompareFile).not.toHaveBeenCalled();
+  });
+
+  it("keeps selection by id through identically named tasks and never changes the subject under an open review", async () => {
+    world.task(piece, { title: "Add release notes for 0.20" });
+    show();
+    const dialog = open();
+    await dialog.findByText("No changes in this working tree");
+    fireEvent.keyDown(dialog.getByRole("combobox"), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: /t-2b3c4d5e/ }));
+    expect(await dialog.findByText("42 PRs in docs/release-notes/prs.txt")).toBeTruthy();
+    expect(dialog.getByText("This task has no worker thread.")).toBeTruthy();
+    act(() => { world.task(piece, { state: "doing" }); });
+    expect(dialog.getByText(/no longer available for review/)).toBeTruthy();
+    expect(dialog.queryByText("Drafted the notes.")).toBeNull();
+    expect(compareWorktree).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["removed", "unknown", "switched"] as const)("does not substitute a different checkout when the worker is %s", (state) => {
+    if (state === "removed") {
+      const board = world.board();
+      const task = board.tasks.find((t) => t.id === root);
+      if (task?.thread) task.thread.removed = true;
+      useEmberStore.setState({ board });
+    } else if (state === "unknown") putEmberThread();
+    else putEmberThread({}, [thread(worker, { worktreePath: CF })]);
+    show();
+    const dialog = open();
+    expect(dialog.getByText("Drafted the notes.")).toBeTruthy();
+    expect(dialog.getByTestId("review-unavailable").textContent).toContain({ removed: "removed", unknown: "unavailable", switched: "now on main" }[state]);
+    expect(compareWorktree).not.toHaveBeenCalled();
+  });
+
+  it("keeps a result that has only text and no branch, worker or subtasks reviewable", () => {
+    world.addTask("t-00000001", "Read the plan");
+    world.task("t-00000001", { state: "done", outcome: "No gaps found." });
+    show("t-00000001");
+    expect(open().getByText("No gaps found.")).toBeTruthy();
+    expect(compareWorktree).not.toHaveBeenCalled();
+  });
+
+  it("reports failures and retries without leaving old files on screen", async () => {
+    vi.mocked(compareWorktree).mockResolvedValueOnce({ ...empty, files: [image("a.png")], totalFiles: 1 }).mockRejectedValueOnce(new Error("Offline"));
+    vi.mocked(getCompareFile).mockResolvedValueOnce({ error: "Gone", status: "", old: absent, new: absent });
+    show();
+    const dialog = open();
+    expect(await dialog.findByText("Gone")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Refresh comparison" }));
+    expect(await dialog.findByText(/Offline/)).toBeTruthy();
+    expect(dialog.queryByText("a.png")).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Retry" }));
+    expect(await dialog.findByText("No changes in this working tree")).toBeTruthy();
+  });
+
+  it("reads only an explicit pair from the list against its pinned base and never renders a truncated image", async () => {
+    const files = [image("app.after.png"), image("app.before.png"), image("other.png")];
+    vi.mocked(compareWorktree).mockResolvedValue({ ...empty, files, totalFiles: 3 });
+    vi.mocked(getCompareFile).mockResolvedValue({ error: "", status: "A", old: absent, new: { ...absent, present: true, binary: true, truncated: true } });
+    show();
+    const dialog = open();
+    expect(await dialog.findAllByText(/1 MiB comparison limit/)).toHaveLength(2);
+    expect(dialog.queryByRole("img")).toBeNull();
+    expect(vi.mocked(getCompareFile).mock.calls.map(([t, path]) => [t.base, path])).toEqual([
+      [{ kind: "ref", ref: sha }, "app.before.png"], [{ kind: "ref", ref: sha }, "app.after.png"],
+    ]);
+  });
+
+  it("aborts the open worker read on close", async () => {
+    vi.mocked(compareWorktree).mockImplementation(() => new Promise(() => {}));
+    show();
+    fireEvent.click(open().getByRole("button", { name: "Close review" }));
+    await waitFor(() => { expect(vi.mocked(compareWorktree).mock.calls[0]?.[3]?.aborted).toBe(true); });
+  });
+});

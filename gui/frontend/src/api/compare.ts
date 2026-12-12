@@ -59,6 +59,8 @@ export interface CompareSideView {
   /** Larger than 1 MiB: text holds its first MiB. */
   truncated: boolean;
   binary: boolean;
+  /** Complete binary contents, only when requested for a preview. The Diff tab never caches these. */
+  bytes?: Uint8Array;
   submodule: boolean;
 }
 
@@ -127,9 +129,11 @@ function toResolved(r: ResolvedDiffSource | undefined, asked: CompareSource): Re
 
 const utf8 = new TextDecoder("utf-8");
 
-function toSide(v: FileVersion | undefined): CompareSideView {
+function toSide(v: FileVersion | undefined, includeBinary: boolean): CompareSideView {
   if (!v) return { present: false, text: "", truncated: false, binary: false, submodule: false };
-  return { present: v.present, text: v.present && !v.binary ? utf8.decode(v.contents) : "", truncated: v.truncated, binary: v.binary, submodule: v.submodule };
+  const side: CompareSideView = { present: v.present, text: v.present && !v.binary ? utf8.decode(v.contents) : "", truncated: v.truncated, binary: v.binary, submodule: v.submodule };
+  if (includeBinary && v.present && v.binary && !v.truncated) side.bytes = v.contents;
+  return side;
 }
 
 export function toCompareView(r: CompareWorktreeResponse, base: CompareSource, head: CompareSource): CompareView {
@@ -147,8 +151,8 @@ export function toCompareView(r: CompareWorktreeResponse, base: CompareSource, h
   };
 }
 
-export function toSidesView(r: GetWorktreeCompareFileResponse): CompareFileSidesView {
-  return { old: toSide(r.old), new: toSide(r.new), status: r.status, error: r.error };
+export function toSidesView(r: GetWorktreeCompareFileResponse, includeBinary = false): CompareFileSidesView {
+  return { old: toSide(r.old, includeBinary), new: toSide(r.new, includeBinary), status: r.status, error: r.error };
 }
 
 export async function compareWorktree(t: CompareTarget, paths: readonly string[], conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CompareView> {
@@ -188,11 +192,11 @@ export async function getCompareCommit(t: Pick<CompareTarget, "projectId" | "wor
   }
 }
 
-export async function getCompareFile(t: CompareTarget, file: string, oldPath: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CompareFileSidesView> {
+export async function getCompareFile(t: CompareTarget, file: string, oldPath: string, conn: DaemonConnection = daemon, signal?: AbortSignal, options?: { includeBinary: boolean }): Promise<CompareFileSidesView> {
   const c = await conn.client(ProjectService);
   try {
     const res = await c.getWorktreeCompareFile({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head), file, oldPath }, { signal });
-    return toSidesView(res);
+    return toSidesView(res, options?.includeBinary);
   } catch (err) {
     throw orOutdatedDaemon(err);
   }
