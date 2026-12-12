@@ -327,6 +327,11 @@ type Message struct {
 	Origin    MessageOrigin
 	WakeTitle string
 	WakeJSON  string
+	// WakeGuard is for a time-sensitive resident wake sent directly through
+	// Send. It must still be current and start its own turn at the actual
+	// write, even after a cold start. The guard runs on the runner, so it
+	// must not block. Ordinary subscription wakes leave it nil.
+	WakeGuard func() error `json:"-"`
 	// ByThreadID is the thread that sends it (the CLI's $CODE_FOUNDRY_THREAD), kept on the
 	// item as SentBy; "" for the user.
 	ByThreadID string

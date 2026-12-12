@@ -26,6 +26,8 @@
 //     of the worker's changes (docs/notes/ember-review-versions.md);
 //   - private request links in requests.json, joining delivered user messages
 //     and top-level tasks across epochs (docs/notes/ember-requests.md);
+//   - private follow-ups and proposals in followups.json, including their
+//     one-shot wakes and outcomes (docs/notes/ember-followup-store.md);
 //   - the worker defaults: a thread Ember (or a thread below it) creates without a model
 //     runs on the next of ember.worker_models (round robin) at ember.worker_effort.
 //
@@ -185,9 +187,12 @@ type Status struct {
 // Snapshot is the published state: Ember's status, every task in board order
 // (position, then creation) and its pending timers. Never mutate it.
 type Snapshot struct {
-	Status   Status
-	Tasks    []Task
-	Requests []Request // most recently touched first
+	Status            Status
+	Tasks             []Task
+	Requests          []Request // most recently touched first
+	FollowUps         []FollowUp
+	FollowUpProposals []FollowUpProposal
+	FollowUpError     string
 	// Timers are the resident thread's timer wake subscriptions (thread subscribe
 	// --at/--every), soonest first; nil for none.
 	Timers []Timer

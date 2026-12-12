@@ -1,4 +1,5 @@
 import { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { EmberFollowUpView } from "@/api/emberFollowUps";
 import type { EmberBoardView } from "@/api/ember";
 import type { PromptBookmark, PromptEditorHandle } from "@/components/compose/PromptEditor";
 import type { TimelineBridge, TimelinePosition } from "@/components/thread/timelineBridge";
@@ -12,7 +13,7 @@ import { focusSummary } from "./focusSummary";
 type Selection = {
   threadId: string;
   taskId: string;
-  focus?: { taskId: string; target: EmberFocusTarget; mainPreview: string };
+  focus?: { followUpId?: string; taskId: string; target: EmberFocusTarget; mainPreview: string };
 };
 type Place = { timeline: TimelinePosition | undefined; prompt: PromptBookmark | undefined };
 type PreviewChoice = { piece?: string; version?: number | undefined; compare?: number | undefined; path?: string };
@@ -23,6 +24,13 @@ export function linkedRequest(board: EmberBoardView | null, threadId: string, ta
   if (!threadId || !taskId || !board?.status.enabled || board.status.threadId !== threadId ||
       !board.tasks.some((t) => t.id === taskId && !t.parentId)) return;
   return board.requests?.find((r) => r.itemId && r.taskIds.includes(taskId));
+}
+
+function currentFocus(board: EmberBoardView | null, focus: NonNullable<Selection["focus"]>) {
+  const { target, followUpId } = focus;
+  return followUpId ? board?.status.enabled && board.status.threadId === target.threadId &&
+    board.followUps?.some((f) => f.id === followUpId && f.requestId === target.id) :
+    linkedRequest(board, target.threadId, focus.taskId)?.itemId === target.id;
 }
 
 export function draftBusy(key: string) {
@@ -76,7 +84,7 @@ export function useEmberFocus(threadId: string, enabled: boolean, bridge?: Timel
   const target = active?.target;
   const request = useEmberStore(({ board }) => linkedRequest(board, threadId, taskId));
   const disconnected = useEmberStore((s) => !!s.error);
-  const stale = useEmberStore(({ board, error }) => !!active && (!!error || target?.id !== linkedRequest(board, threadId, active.taskId)?.itemId));
+  const stale = useEmberStore(({ board, error }) => !!active && (!!error || !currentFocus(board, active)));
   const draftKey = threadDraftKey(threadId, target);
   const recording = useDictationStore((s) => s.active?.clientId.startsWith(draftKey + "@") ?? false);
   const busy = useDraft(draftKey, "phase") !== "idle" || recording;
@@ -95,21 +103,32 @@ export function useEmberFocus(threadId: string, enabled: boolean, bridge?: Timel
   }, [enabled, selection]);
   const change = useCallback((next: Selection) => {
     const key = threadDraftKey(threadId, next.focus?.target);
-    if (!enabled || current.current !== selection || draftBusy(draftKey) || draftBusy(key)) return;
+    if (!enabled || current.current !== selection || draftBusy(draftKey) || draftBusy(key)) return false;
     places.current.set(draftKey, { timeline: bridge?.navigation?.capture(), prompt: editor.current?.bookmark() });
     if (active && !next.focus) offer(active.taskId, active.target);
     current.current = next;
     select(next);
+    return true;
   }, [threadId, enabled, selection, draftKey, bridge, active, offer]);
 
   const switchTo = useCallback((id: string, expectedRequestId: string) => {
     const { board, error } = useEmberStore.getState();
     const next = linkedRequest(board, threadId, id);
     if (error || !next || next.itemId !== expectedRequestId ||
-        (active && linkedRequest(board, threadId, active.taskId)?.itemId !== active.target.id)) return;
+        (active && !currentFocus(board, active))) return;
     const target = { threadId, id: next.itemId, title: next.title };
     change({ threadId, taskId: id, focus: { taskId: id, target, mainPreview: active?.mainPreview ?? taskId } });
   }, [threadId, taskId, active, change]);
+
+  // A scheduled request can have a result before it has any worker. Use
+  // the existing per-request composer, leaving Main chat's draft untouched.
+  const continueFollowUp = useCallback((f: EmberFollowUpView) => {
+    const { board, error } = useEmberStore.getState();
+    const target = { threadId, id: f.requestId, title: f.title };
+    const next = { taskId: "", followUpId: f.id, target, mainPreview: active?.mainPreview ?? taskId };
+    if (error || !currentFocus(board, next) || (active && !currentFocus(board, active))) return false;
+    return change({ threadId, taskId: "", focus: next });
+  }, [threadId, active, taskId, change]);
 
   // Wait for the keyed composer and the new rows. Cancel on another switch or
   // unmount so a stale animation frame can never take the keyboard back.
@@ -119,7 +138,7 @@ export function useEmberFocus(threadId: string, enabled: boolean, bridge?: Timel
       const place = places.current.get(draftKey);
       const nav = bridge?.navigation;
       const restored = place?.timeline !== undefined && nav?.restore(place.timeline);
-      if (!restored && active && !nav?.restore({ key: active.target.id, offset: 16 })) {
+      if (!restored && active && !active.followUpId && !nav?.restore({ key: active.target.id, offset: 16 })) {
         nav?.restore({ key: "ember-result:" + active.taskId, offset: 16 });
       }
       editor.current?.restore(place?.prompt);
@@ -128,13 +147,13 @@ export function useEmberFocus(threadId: string, enabled: boolean, bridge?: Timel
   }, [bridge, draftKey, selection, active]);
 
   return useMemo(() => ({
-    taskId, target, draftKey, request, stale, busy, expanded, reveal, editor, choices, remember, switchTo,
+    taskId, target, draftKey, request, stale, busy, expanded, reveal, editor, choices, remember, switchTo, continueFollowUp,
     summary: target ? undefined : summary, saveSummary, bridge,
     preview: (id: string) => { change({ ...selection, threadId, taskId: id }); },
     close: () => { change({ threadId, taskId: "" }); },
     back: () => { if (active) change({ threadId, taskId: active.mainPreview || active.taskId }); },
     focus: () => { if (request) switchTo(taskId, request.itemId); },
     available: !!request && !disconnected,
-  }), [taskId, target, draftKey, request, stale, busy, expanded, reveal, choices, remember, switchTo,
+  }), [taskId, target, draftKey, request, stale, busy, expanded, reveal, choices, remember, switchTo, continueFollowUp,
     summary, saveSummary, bridge, selection, change, threadId, active, disconnected]);
 }

@@ -285,7 +285,8 @@ func TestEmberSkill(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := skills.Ember + "/SKILL.md"
-	if len(ember) != 2 || len(ember[p]) == 0 || len(ember[skills.Ember+"/reference/requests.md"]) == 0 {
+	if len(ember) != 3 || len(ember[p]) == 0 || len(ember[skills.Ember+"/reference/requests.md"]) == 0 ||
+		len(ember[skills.Ember+"/reference/followups.md"]) == 0 {
 		t.Fatalf("EmberFiles = %v", ember)
 	}
 	checkProvenance(t, ember, src)

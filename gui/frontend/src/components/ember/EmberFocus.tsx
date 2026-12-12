@@ -39,7 +39,7 @@ export function FocusBar() {
   const pane = useContext(EmberFocusContext);
   if (!pane) return null;
   return <>
-    {pane.taskId && <Destination />}
+    {(pane.taskId || pane.target) && <Destination />}
     {pane.summary && <SummaryOffer key={pane.summary.target.id} item={pane.summary} />}
   </>;
 }

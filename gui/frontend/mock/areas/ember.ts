@@ -520,6 +520,33 @@ export const commands: AreaCommands = (world) => {
 
   return [
     ...requestCommands(world),
+    ...(["list", "act", "propose", "decide"] as const).map((name) => verb("ember.followup." + name, {
+      run: (ctx, args) => {
+        const thread = ctx?.origin === CallOrigin.CLI ? callerThread(ctx) : "";
+        const user = !thread && callerIsUser(ctx);
+        if (!user && (!thread || thread !== ember.status().threadId)) {
+          throw new ConnectError("Only you and Ember can access follow-ups", Code.PermissionDenied);
+        }
+        const agenda = ember.agenda;
+        let result: unknown;
+        if (name === "list") {
+          result = agenda.list(args);
+        } else if (name === "propose") {
+          const history = ember.requestHistory();
+          if (!history.messages.some((m) => m.itemId === args.item)) throw new ConnectError("Missing scheduling instruction", Code.NotFound);
+          result = agenda.propose(args.item ?? "", JSON.parse(args.changes ?? "[]") as Parameters<typeof agenda.propose>[1], history.requests.map((r) => r.id));
+        } else if (name === "decide") {
+          if (!user) throw new ConnectError("Only you can approve a schedule", Code.PermissionDenied);
+          agenda.decide(args.id ?? "", args.approve ?? "");
+          result = { id: args.id, approved: args.approve === "true" };
+        } else {
+          if (user === (args.action === "deliver" || args.action === "ask")) throw new ConnectError("Not allowed to change this follow-up", Code.PermissionDenied);
+          result = agenda.act(args);
+        }
+        if (name !== "list") ember.changed();
+        return Promise.resolve({ message: "Follow-ups", resultJson: goJSON(result ?? {}) });
+      },
+    })),
     verb("ember.status", {
       run: () => {
         const v = statusView();

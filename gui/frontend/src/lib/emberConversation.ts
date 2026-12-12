@@ -1,5 +1,6 @@
 import type { ThreadItemView } from "@/api/thread";
 import { splitTaskLinks, type EmberRow, type EmberRows } from "./ember";
+import type { FollowUpRow } from "./emberFollowUpJournal";
 import { reviewIndex } from "./emberReviewDecision";
 import { focusedRequest } from "./threadDraft";
 
@@ -14,6 +15,7 @@ export type ConversationRow =
   | Exclude<EmberRow, Prompt | Text | { type: "header" | "gutter" | "tool" | "group" | "thinking" | "strip" }>
   | ((Prompt | (Text & { links?: ResultLinks })) & { focusId?: string; request?: boolean })
   | { type: "failure"; key: string; id: string }
+  | FollowUpRow
   | Result;
 
 export interface EmberConversation {

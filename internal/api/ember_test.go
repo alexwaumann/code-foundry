@@ -113,3 +113,25 @@ func TestEmberService(t *testing.T) {
 		t.Errorf("timers = %v", tm)
 	}
 }
+
+func TestBoardFollowUps(t *testing.T) {
+	at := time.Unix(1760000000, 0).UTC()
+	board := emberBoardToProto(&ember.Snapshot{
+		FollowUpError: "read-only",
+		FollowUps: []ember.FollowUp{{
+			ID: "f", RequestID: "original", Revision: 3, State: "needs", Question: "Ship?", Choices: []string{"Yes", "Wait"},
+			At: at, Events: []ember.FollowUpEvent{{ItemID: "schedule", At: at, Kind: "scheduled"}},
+		}},
+		FollowUpProposals: []ember.FollowUpProposal{{
+			ID: "p", ItemID: "change", Changes: []ember.FollowUpChange{{ID: "f", Revision: 3, Action: "cancel", PreviousAt: at}},
+		}},
+	})
+	if board.FollowUpError != "read-only" || len(board.FollowUps) != 1 || len(board.FollowUpProposals) != 1 {
+		t.Fatalf("unexpected board: %v", board)
+	}
+	f, p := board.FollowUps[0], board.FollowUpProposals[0]
+	if f.RequestId != "original" || f.Events[0].ItemId != "schedule" || f.Question != "Ship?" || f.Choices[1] != "Wait" ||
+		p.ItemId != "change" || p.Changes[0].Revision != f.Revision || p.Changes[0].At != nil || !p.Changes[0].PreviousAt.AsTime().Equal(at) {
+		t.Fatalf("lost schedule context: %v", board)
+	}
+}

@@ -161,6 +161,10 @@ message EmberBoard {
   repeated EmberTimer timers = 4;
   // Explicit requests, most recently touched first. The chat remains in WatchThread.
   repeated EmberRequest requests = 5;
+  // Private one-shot commitments in the resident chat, independent of task slots.
+  repeated EmberFollowUp follow_ups = 6;
+  repeated EmberFollowUpProposal follow_up_proposals = 7;
+  string follow_up_error = 8;
 }
 
 // A durable group rooted in one delivered user message in Ember's resident chat.
@@ -231,4 +235,49 @@ message GetEmberVersionFileRequest {
 
 message GetEmberVersionFileResponse {
   GetWorktreeCompareFileResponse sides = 1;
+}
+
+// Revision guards each change so a decision cannot apply to a later attempt.
+message EmberFollowUp {
+  string id = 1;
+  string request_id = 2;
+  string title = 3;
+  string project = 4;
+  string instruction = 5;
+  google.protobuf.Timestamp at = 6;
+  string state = 7;
+  int32 revision = 8;
+  string outcome = 9;
+  string question = 10;
+  repeated string choices = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  repeated EmberFollowUpEvent events = 14;
+}
+
+message EmberFollowUpEvent {
+  google.protobuf.Timestamp at = 1;
+  string kind = 2;
+  string text = 3;
+  string item_id = 4;
+}
+
+// The daemon binds this id to the exact changes that will be applied together.
+message EmberFollowUpProposal {
+  string id = 1;
+  string item_id = 2;
+  google.protobuf.Timestamp created_at = 3;
+  repeated EmberFollowUpChange changes = 4;
+}
+
+message EmberFollowUpChange {
+  string action = 1;
+  string id = 2;
+  int32 revision = 3;
+  string request_id = 4;
+  string title = 5;
+  string project = 6;
+  string instruction = 7;
+  google.protobuf.Timestamp at = 8;
+  google.protobuf.Timestamp previous_at = 9;
 }

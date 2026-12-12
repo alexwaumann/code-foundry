@@ -17,12 +17,13 @@ import { openThread } from "@/stores/openThread";
 import { startThreadWatch, useThreadPending, useThreadSynced, useThreadWatch } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import { jumpToRequestItem } from "./requestJump";
+import { useAgenda } from "./useAgenda";
 import { EmberFocusContext } from "./useEmberFocus";
 import type { useEmberShelf } from "./useEmberShelf";
 
 type Shelf = ReturnType<typeof useEmberShelf>;
 
-function Status({ status }: Pick<ShelfEntry, "status">) {
+function Status({ status, label }: Pick<ShelfEntry, "status"> & { label?: string }) {
   const finished = status === "ready" || status === "reviewed";
   const running = status === "working" || status === "doing";
   const Icon = finished ? CircleCheck : running ? LoaderCircle : status === "queued" ? Clock3 : CirclePause;
@@ -30,7 +31,7 @@ function Status({ status }: Pick<ShelfEntry, "status">) {
     <span className={cn("flex min-w-0 items-center gap-1.5 text-caption text-cf-text-muted", status === "needs" && "text-cf-warning-text")}>
       {status === "needs" ? <span className="mx-0.5 size-1.5 shrink-0 rounded-full bg-cf-warning ring-3 ring-cf-warning/15" /> :
         <Icon aria-hidden className={cn("size-3.5 shrink-0", running && "text-cf-info-text", status === "working" && "motion-safe:animate-spin", finished && "text-cf-success-text")} />}
-      <span className="truncate">{shelfLabels[status]}</span>
+      <span className="truncate">{label ?? shelfLabels[status]}</span>
     </span>
   );
 }
@@ -76,6 +77,7 @@ const taskLabels = { done: "Done", cancelled: "Canceled", blocked: "Blocked", to
 function QuickLook({ entry, threadId, close }: { entry: ShelfEntry; threadId: string; close: () => void }) {
   const pane = useContext(EmberFocusContext);
   const { request, tasks, lead, decision } = entry;
+  const agenda = useAgenda();
   const active = pane?.target?.id === request.itemId;
   const error = useEmberStore((s) => s.error);
   const [missing, setMissing] = useState(false);
@@ -85,7 +87,7 @@ function QuickLook({ entry, threadId, close }: { entry: ShelfEntry; threadId: st
     if (asked && asked !== decision?.worker) close();
   }, [asked, decision?.worker, close]);
   const roots = tasks.filter((task) => !task.parentId);
-  const [selected, select] = useState(active && request.taskIds.includes(pane.taskId) ? pane.taskId : lead.id);
+  const [selected, select] = useState(active && request.taskIds.includes(pane.taskId) ? pane.taskId : lead?.id ?? "");
   const destination = roots.find((task) => task.id === selected);
   const same = active && selected === pane.taskId;
   return (
@@ -97,6 +99,12 @@ function QuickLook({ entry, threadId, close }: { entry: ShelfEntry; threadId: st
         </div>
         <Button type="button" variant="ghost" size="icon-xs" aria-label="Close quick look" onClick={close}><X /></Button>
       </div>
+      {entry.followUps.map((f) => (
+        <Button key={f.id} type="button" variant="outline" size="sm" className="flex w-full justify-start"
+          onClick={() => { close(); agenda?.show(f.id); }}>
+          <span className="truncate">{f.question || f.title}</span><ArrowUpRight aria-hidden className="ml-auto" />
+        </Button>
+      ))}
       {error ? <p role="alert" className="text-caption text-cf-warning-text">Couldn’t refresh requests. {error}</p> :
         decision?.worker ? <QuickAnswer key={decision.worker} worker={decision.worker} question={decision.question} close={close} /> :
         decision ? <Button size="sm" variant="outline" onClick={() => { close(); openEmberBoard(decision.task.id); }}>Review on Board</Button> :
@@ -136,10 +144,20 @@ function QuickLook({ entry, threadId, close }: { entry: ShelfEntry; threadId: st
 
 function RequestSlot({ entry, shelf, threadId }: { entry: ShelfEntry; shelf: Shelf; threadId: string }) {
   const { request, status } = entry;
+  const agenda = useAgenda();
   const { remember, onCloseAutoFocus } = useKeyboardReturn();
   const active = shelf.focused === request.itemId;
   const close = () => { shelf.open(""); };
   const label = request.title + ", " + shelfLabels[status] + (active ? ", in focus" : "");
+  const only = !entry.lead && entry.followUps.length === 1 ? entry.followUps[0] : undefined;
+  const badge = only?.state === "delivered" ? "Delivered" : only?.state === "missed" ? "Missed" : shelfLabels[status];
+  if (only) return (
+    <button type="button" className="cf-ember-request" aria-label={only.title + ", " + badge}
+      data-status={status} aria-current={agenda?.selection === only.id || undefined} onClick={() => { agenda?.show(only.id); }}>
+      <Tip label={only.title} whenTruncated><span className="truncate text-label font-medium">{only.title}</span></Tip>
+      <Status status={status} label={badge} />
+    </button>
+  );
   return (
     <Popover open={shelf.peek === request.itemId} onOpenChange={(show) => { shelf.open(show ? request.itemId : ""); }}>
       <PopoverTrigger asChild>
@@ -183,10 +201,11 @@ function CatchUp({ shelf }: { shelf: Shelf }) {
 
 export function EmberShelf({ shelf, threadId }: { shelf: Shelf; threadId: string }) {
   const { entries, visible, more, collapsed, collapse } = shelf;
+  const agenda = useAgenda();
   const [overflow, showOverflow] = useState(false);
   if (overflow && (collapsed || !more.length)) showOverflow(false);
-  if (entries.length < 2) return null;
-  const waiting = entries.filter((entry) => entry.decision).length;
+  if (entries.length < 2 && !entries[0]?.followUps.length) return null;
+  const waiting = entries.filter((entry) => entry.status === "needs").length;
   const ready = entries.filter((entry) => entry.status === "ready").length;
   const running = entries.filter((entry) => entry.status === "working" || entry.status === "doing").length;
   const Toggle = collapsed ? ChevronDown : ChevronUp;
@@ -196,7 +215,7 @@ export function EmberShelf({ shelf, threadId }: { shelf: Shelf; threadId: string
         {collapsed ? (
           <button type="button" className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-caption text-cf-text-muted hover:bg-cf-control-hover"
             onClick={() => { collapse(false); }}>
-            <span className="font-medium text-cf-text">{entries.length} requests</span>
+            <span className="font-medium text-cf-text">{entries.length} request{entries.length !== 1 && "s"}</span>
             {waiting > 0 && <span className="text-cf-warning-text">{waiting} need{waiting === 1 && "s"} you</span>}
             {ready > 0 && <span>{ready} ready</span>}
             {running > 0 && <span className="hidden @min-[480px]/ember:inline">{running} in progress</span>}
@@ -215,7 +234,11 @@ export function EmberShelf({ shelf, threadId }: { shelf: Shelf; threadId: string
                 <PopoverContent className="max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-1.5" align="end" aria-label="More requests">
                   {more.map((entry) => (
                     <button type="button" key={entry.request.id} className="block w-full rounded-md px-3 py-2 text-left hover:bg-cf-control-hover"
-                      onClick={() => { showOverflow(false); shelf.open(entry.request.itemId); }}>
+                      onClick={() => {
+                        showOverflow(false);
+                        if (!entry.lead && entry.followUps.length === 1) agenda?.show(entry.followUps[0]?.id);
+                        else shelf.open(entry.request.itemId);
+                      }}>
                       <span className="block truncate text-label font-medium">{entry.request.title}</span><Status status={entry.status} />
                     </button>
                   ))}

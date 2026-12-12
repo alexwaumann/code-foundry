@@ -975,9 +975,14 @@ function emberControl(res: ServerResponse, q: URLSearchParams): void {
     json(res, 400, { error: "enabled must be true or false" });
     return;
   }
-  if (q.get("empty") === "true") world.ember.reset(true);
+  const mode = q.get("followups");
+  if (q.get("empty") === "true" || mode) world.ember.reset(true);
   if (q.get("live") === "true") world.emberLive = true;
   world.settings.update({ "ember.enabled": v });
+  if (v === "true" && mode) {
+    world.logs.seedEmber("s-resident-ember", false, (s) => { world.ember.agenda.seed(s, mode); });
+    for (const f of world.ember.agenda.followUps) world.ember.recordRequest({ id: f.requestId, title: f.title });
+  }
   if (v === "true" && q.get("versions") === "2") world.emberVersions.seed();
   json(res, 200, world.ember.json());
 }

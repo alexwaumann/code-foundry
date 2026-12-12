@@ -52,6 +52,7 @@ type outgoing struct {
 	// origin, wakeTitle and wakeJSON: the item's Origin, WakeTitle and WakeJSON.
 	origin              MessageOrigin
 	wakeTitle, wakeJSON string
+	wakeGuard           func() error
 	// by is the thread that sent it (the item's SentBy); "" for the user. relation and
 	// reply: the item's SenderRelation and Reply (replies.go).
 	by       string
@@ -705,6 +706,17 @@ func (r *runner) sendMessage(o *outgoing) (Item, error) {
 			return Item{}, err
 		}
 	}
+	if o.wakeGuard != nil {
+		if !st.sd.AtPrompt() || st.sd.budget || st.sd.wakeLimit || r.wakePending {
+			return Item{}, fmt.Errorf("%w: the resident is busy or paused", ErrFailedPrecondition)
+		}
+		if err := r.m.refuseResidentOff(r.id); err != nil {
+			return Item{}, err
+		}
+		if err := o.wakeGuard(); err != nil {
+			return Item{}, err
+		}
+	}
 	r.echo.sent(id) // its turn is not the echo's
 	ctx, cancel := context.WithTimeout(context.Background(), r.m.opts.SendTimeout)
 	defer cancel()
@@ -852,6 +864,8 @@ func (r *runner) onThreadCmd(cmd threadCmd) {
 		return
 	case cmd.send != nil && cmd.send.compact && r.st.compactHold() != "":
 		rep.err = compactRefusal(r.id, r.st.compactHold())
+	case cmd.send != nil && cmd.send.wakeGuard != nil && (!r.st.initialized || r.st.restart != restartNone || r.st.wantRestart):
+		rep.err = fmt.Errorf("%w: the resident is starting or restarting", ErrFailedPrecondition)
 	case cmd.send != nil && (r.st.restart != restartNone || r.st.wantRestart):
 		// Sent once the restarted process is up (onRestarted).
 		r.st.held = append(r.st.held, cmd)

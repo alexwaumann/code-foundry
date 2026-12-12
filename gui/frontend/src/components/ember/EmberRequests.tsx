@@ -13,6 +13,7 @@ import { updateDraft, useDraft } from "@/stores/compose";
 import { useEmberEnabled, useEmberStore } from "@/stores/ember";
 import { useThreadStore } from "@/stores/thread";
 import { EmberFocusContext } from "./useEmberFocus";
+import { FollowUpsLink } from "./EmberAgendaHost";
 import { jumpToRequestItem } from "./requestJump";
 
 const PAGE = 20;
@@ -161,6 +162,7 @@ export function EmberRequests({ threadId, className }: { threadId: string; class
             <Button size="icon-sm" variant="ghost" aria-label="Close requests"><X /></Button>
           </DialogClose>
         </div>
+        <FollowUpsLink close={() => { setOpen(false); }} />
         <RequestHistory threadId={threadId} close={(reply) => { compose.current = reply; setOpen(false); }} />
       </DialogContent>
     </Dialog>

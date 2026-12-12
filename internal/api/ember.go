@@ -90,6 +90,30 @@ func emberBoardToProto(s *ember.Snapshot) *v1.EmberBoard {
 			CreatedAt: timestamp(r.CreatedAt), UpdatedAt: timestamp(r.UpdatedAt),
 		})
 	}
+	out.FollowUpError = s.FollowUpError
+	for _, f := range s.FollowUps {
+		row := &v1.EmberFollowUp{
+			Id: f.ID, RequestId: f.RequestID, Title: f.Title, Project: f.Project, Instruction: f.Instruction,
+			At: timestamp(f.At), State: f.State, Revision: int32(f.Revision),
+			Outcome: f.Outcome, Question: f.Question, Choices: f.Choices,
+			CreatedAt: timestamp(f.CreatedAt), UpdatedAt: timestamp(f.UpdatedAt),
+		}
+		for _, e := range f.Events {
+			row.Events = append(row.Events, &v1.EmberFollowUpEvent{Kind: e.Kind, At: timestamp(e.At), Text: e.Text, ItemId: e.ItemID})
+		}
+		out.FollowUps = append(out.FollowUps, row)
+	}
+	for _, p := range s.FollowUpProposals {
+		proposal := &v1.EmberFollowUpProposal{Id: p.ID, ItemId: p.ItemID, CreatedAt: timestamp(p.CreatedAt)}
+		for _, c := range p.Changes {
+			proposal.Changes = append(proposal.Changes, &v1.EmberFollowUpChange{
+				Action: c.Action, Id: c.ID, Revision: int32(c.Revision), RequestId: c.RequestID,
+				Title: c.Title, Project: c.Project, Instruction: c.Instruction,
+				At: timestamp(c.At), PreviousAt: timestamp(c.PreviousAt),
+			})
+		}
+		out.FollowUpProposals = append(out.FollowUpProposals, proposal)
+	}
 	for _, t := range s.Timers {
 		out.Timers = append(out.Timers, emberTimerToProto(t))
 	}

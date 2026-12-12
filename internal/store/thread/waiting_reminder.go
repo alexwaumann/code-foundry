@@ -22,7 +22,7 @@ func isTimerWake(wakeJSON string) bool {
 // starts a turn (newTurn) sets it to whether it is a timer wake; one that joins a turn
 // already running only sets it. Not committed: the status the send publishes is.
 func (m *Manager) noteTurnMessage(id string, newTurn bool, o *outgoing) {
-	timer := o.origin == OriginWake && isTimerWake(o.wakeJSON)
+	timer := o.origin == OriginWake && (o.wakeGuard != nil || isTimerWake(o.wakeJSON))
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, ok := m.recs[id]

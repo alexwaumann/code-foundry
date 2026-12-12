@@ -148,6 +148,11 @@ var rules = []rule{
 		"project branch delete", "pr merge", "thread subscribe --at", `git -c <worktree> log origin/<branch>`, "--branch <branch>",
 		"no new errors", "blocked, not done"},
 		never: []string{`--prompt "`, "every caveat", `ember task update <task id> --thread`}},
+	{note: "ember-followup-commands", file: emberFile, says: []string{"reference/followups.md", "ember followup list", "ember followup propose", "only the user can approve"},
+		never: []string{"remind me at 3.{0,20}timer"}},
+	{note: "ember-followup-commands", file: skills.Ember + "/reference/followups.md", says: []string{
+		"ember request messages", "ember request add", "requestId", "--item", "--changes", "--day tomorrow", "--exclude", "--move-to", "local clock", "alternatives",
+		"every proposal needs", "never decide", "--revision", "--action deliver", "--action ask", "combined reply", "receipt"}},
 	{note: "ember-requests", file: emberFile, says: []string{"ember request messages", "ember request add", "--request <id>", "reference/requests.md"}},
 	{note: "ember-requests", file: skills.Ember + "/reference/requests.md", says: []string{"ember request list", "ember request show", "ember request link", "--decision", "review task", "continue request", "review request", "separate instructions"}},
 	{note: "ember-recall", file: emberFile, says: []string{"answer history and memory questions yourself", "ember recall"}},

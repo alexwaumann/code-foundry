@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/ember.proto.
  */
 export const file_codefoundry_v1_ember: GenFile = /*@__PURE__*/
-  fileDesc("Chpjb2RlZm91bmRyeS92MS9lbWJlci5wcm90bxIOY29kZWZvdW5kcnkudjEi0AIKC0VtYmVyU3RhdHVzEg8KB2VuYWJsZWQYASABKAgSEQoJdGhyZWFkX2lkGAIgASgJEg0KBWVwb2NoGAMgASgFEjQKEGVwb2NoX3N0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmNvbnRleHRfdG9rZW5zGAUgASgDEhwKFGVwb2NoX2NvbnRleHRfdG9rZW5zGAYgASgDEhUKDWNvbnNvbGlkYXRpbmcYByABKAgSOAoUbGFzdF9jb25zb2xpZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKGGxhc3RfY29uc29saWRhdGlvbl9lcnJvchgJIAEoCRIvCgZjb3VudHMYCiABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tDb3VudHMiYAoPRW1iZXJUYXNrQ291bnRzEgwKBHRvZG8YASABKAUSDQoFZG9pbmcYAiABKAUSDwoHYmxvY2tlZBgDIAEoBRIMCgRkb25lGAQgASgFEhEKCWNhbmNlbGxlZBgFIAEoBSL8AgoJRW1iZXJUYXNrEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRItCgVzdGF0ZRgEIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza1N0YXRlEhEKCXBhcmVudF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSDwoHb3V0Y29tZRgHIAEoCRIQCghwb3NpdGlvbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdkb25lX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgZ0aHJlYWQYDCABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tUaHJlYWQSDgoGYnJhbmNoGA0gASgJIvEECg9FbWJlclRhc2tUaHJlYWQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIqCgVzdGF0ZRgDIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXRlEiwKBnN0YXR1cxgEIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAUgASgJEjkKDXJlcG9ydF9zdGF0dXMYBiABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYByABKAkSLQoJcmVwb3J0X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0ChBsYXN0X2FjdGl2aXR5X2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghhcmNoaXZlZBgLIAEoCBIPCgdyZW1vdmVkGAwgASgIEhsKE2Rlc2NlbmRhbnRzX3dvcmtpbmcYDSABKAUSGwoTZGVzY2VuZGFudHNfd2FpdGluZxgOIAEoBRIZChFkZXNjZW5kYW50c190b3RhbBgPIAEoBRI4CgtkZXNjZW5kYW50cxgQIAMoCzIjLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza0Rlc2NlbmRhbnQSDQoFc2F2ZWQYESABKAgSKgoFc2V0dXAYEiABKAsyGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTZXR1cCK4AgoTRW1iZXJUYXNrRGVzY2VuZGFudBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEiwKBnN0YXR1cxgDIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAQgASgJEjkKDXJlcG9ydF9zdGF0dXMYBSABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYBiABKAkSKgoFc3RhdGUYByABKA4yGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTdGF0ZRI0ChBsYXN0X2FjdGl2aXR5X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVkZXB0aBgJIAEoBSLzAQoKRW1iZXJCb2FyZBIrCgZzdGF0dXMYASABKAsyGy5jb2RlZm91bmRyeS52MS5FbWJlclN0YXR1cxIoCgV0YXNrcxgCIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFzaxIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQSKgoGdGltZXJzGAQgAygLMhouY29kZWZvdW5kcnkudjEuRW1iZXJUaW1lchIuCghyZXF1ZXN0cxgFIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLkVtYmVyUmVxdWVzdCLYAQoMRW1iZXJSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg8KB2l0ZW1faWQYAyABKAkSEAoIdGFza19pZHMYBCADKAkSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMZm9sbG93dXBfaWRzGAcgAygJEhQKDGRlY2lzaW9uX2lkcxgIIAMoCSKSAQoKRW1iZXJUaW1lchIKCgJpZBgBIAEoCRIrCgduZXh0X2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVldmVyeRgDIAEoCRIMCgRub3RlGAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhgKFldhdGNoRW1iZXJCb2FyZFJlcXVlc3QiiAEKDEVtYmVyVmVyc2lvbhIPCgd0YXNrX2lkGAEgASgJEg8KB3ZlcnNpb24YAiABKA0SFQoNdXBkYXRlZF9hdF9tcxgDIAEoAxINCgV0aXRsZRgEIAEoCRIPCgdvdXRjb21lGAUgASgJEg4KBmJyYW5jaBgGIAEoCRIPCgd3YXJuaW5nGAcgASgJIisKGExpc3RFbWJlclZlcnNpb25zUmVxdWVzdBIPCgd0YXNrX2lkGAEgASgJIksKGUxpc3RFbWJlclZlcnNpb25zUmVzcG9uc2USLgoIdmVyc2lvbnMYASADKAsyHC5jb2RlZm91bmRyeS52MS5FbWJlclZlcnNpb24iOgoWR2V0RW1iZXJWZXJzaW9uUmVxdWVzdBIPCgd0YXNrX2lkGAEgASgJEg8KB3ZlcnNpb24YAiABKA0iVgoXR2V0RW1iZXJWZXJzaW9uUmVzcG9uc2USOwoKY29tcGFyaXNvbhgBIAEoCzInLmNvZGVmb3VuZHJ5LnYxLkNvbXBhcmVXb3JrdHJlZVJlc3BvbnNlIkwKGkdldEVtYmVyVmVyc2lvbkZpbGVSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoDRIMCgRwYXRoGAMgASgJIlwKG0dldEVtYmVyVmVyc2lvbkZpbGVSZXNwb25zZRI9CgVzaWRlcxgBIAEoCzIuLmNvZGVmb3VuZHJ5LnYxLkdldFdvcmt0cmVlQ29tcGFyZUZpbGVSZXNwb25zZSrCAQoORW1iZXJUYXNrU3RhdGUSIAocRU1CRVJfVEFTS19TVEFURV9VTlNQRUNJRklFRBAAEhkKFUVNQkVSX1RBU0tfU1RBVEVfVE9ETxABEhoKFkVNQkVSX1RBU0tfU1RBVEVfRE9JTkcQAhIcChhFTUJFUl9UQVNLX1NUQVRFX0JMT0NLRUQQAxIZChVFTUJFUl9UQVNLX1NUQVRFX0RPTkUQBBIeChpFTUJFUl9UQVNLX1NUQVRFX0NBTkNFTExFRBAFMpkDCgxFbWJlclNlcnZpY2USVAoKV2F0Y2hCb2FyZBImLmNvZGVmb3VuZHJ5LnYxLldhdGNoRW1iZXJCb2FyZFJlcXVlc3QaGi5jb2RlZm91bmRyeS52MS5FbWJlckJvYXJkIgAwARJlCgxMaXN0VmVyc2lvbnMSKC5jb2RlZm91bmRyeS52MS5MaXN0RW1iZXJWZXJzaW9uc1JlcXVlc3QaKS5jb2RlZm91bmRyeS52MS5MaXN0RW1iZXJWZXJzaW9uc1Jlc3BvbnNlIgASXwoKR2V0VmVyc2lvbhImLmNvZGVmb3VuZHJ5LnYxLkdldEVtYmVyVmVyc2lvblJlcXVlc3QaJy5jb2RlZm91bmRyeS52MS5HZXRFbWJlclZlcnNpb25SZXNwb25zZSIAEmsKDkdldFZlcnNpb25GaWxlEiouY29kZWZvdW5kcnkudjEuR2V0RW1iZXJWZXJzaW9uRmlsZVJlcXVlc3QaKy5jb2RlZm91bmRyeS52MS5HZXRFbWJlclZlcnNpb25GaWxlUmVzcG9uc2UiAELCAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgpFbWJlclByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_project, file_codefoundry_v1_thread_lifecycle, file_google_protobuf_timestamp]);
+  fileDesc("Chpjb2RlZm91bmRyeS92MS9lbWJlci5wcm90bxIOY29kZWZvdW5kcnkudjEi0AIKC0VtYmVyU3RhdHVzEg8KB2VuYWJsZWQYASABKAgSEQoJdGhyZWFkX2lkGAIgASgJEg0KBWVwb2NoGAMgASgFEjQKEGVwb2NoX3N0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmNvbnRleHRfdG9rZW5zGAUgASgDEhwKFGVwb2NoX2NvbnRleHRfdG9rZW5zGAYgASgDEhUKDWNvbnNvbGlkYXRpbmcYByABKAgSOAoUbGFzdF9jb25zb2xpZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKGGxhc3RfY29uc29saWRhdGlvbl9lcnJvchgJIAEoCRIvCgZjb3VudHMYCiABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tDb3VudHMiYAoPRW1iZXJUYXNrQ291bnRzEgwKBHRvZG8YASABKAUSDQoFZG9pbmcYAiABKAUSDwoHYmxvY2tlZBgDIAEoBRIMCgRkb25lGAQgASgFEhEKCWNhbmNlbGxlZBgFIAEoBSL8AgoJRW1iZXJUYXNrEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRItCgVzdGF0ZRgEIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza1N0YXRlEhEKCXBhcmVudF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSDwoHb3V0Y29tZRgHIAEoCRIQCghwb3NpdGlvbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdkb25lX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgZ0aHJlYWQYDCABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tUaHJlYWQSDgoGYnJhbmNoGA0gASgJIvEECg9FbWJlclRhc2tUaHJlYWQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIqCgVzdGF0ZRgDIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXRlEiwKBnN0YXR1cxgEIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAUgASgJEjkKDXJlcG9ydF9zdGF0dXMYBiABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYByABKAkSLQoJcmVwb3J0X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0ChBsYXN0X2FjdGl2aXR5X2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghhcmNoaXZlZBgLIAEoCBIPCgdyZW1vdmVkGAwgASgIEhsKE2Rlc2NlbmRhbnRzX3dvcmtpbmcYDSABKAUSGwoTZGVzY2VuZGFudHNfd2FpdGluZxgOIAEoBRIZChFkZXNjZW5kYW50c190b3RhbBgPIAEoBRI4CgtkZXNjZW5kYW50cxgQIAMoCzIjLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza0Rlc2NlbmRhbnQSDQoFc2F2ZWQYESABKAgSKgoFc2V0dXAYEiABKAsyGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTZXR1cCK4AgoTRW1iZXJUYXNrRGVzY2VuZGFudBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEiwKBnN0YXR1cxgDIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAQgASgJEjkKDXJlcG9ydF9zdGF0dXMYBSABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYBiABKAkSKgoFc3RhdGUYByABKA4yGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTdGF0ZRI0ChBsYXN0X2FjdGl2aXR5X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVkZXB0aBgJIAEoBSKDAwoKRW1iZXJCb2FyZBIrCgZzdGF0dXMYASABKAsyGy5jb2RlZm91bmRyeS52MS5FbWJlclN0YXR1cxIoCgV0YXNrcxgCIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFzaxIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQSKgoGdGltZXJzGAQgAygLMhouY29kZWZvdW5kcnkudjEuRW1iZXJUaW1lchIuCghyZXF1ZXN0cxgFIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLkVtYmVyUmVxdWVzdBIxCgpmb2xsb3dfdXBzGAYgAygLMh0uY29kZWZvdW5kcnkudjEuRW1iZXJGb2xsb3dVcBJCChNmb2xsb3dfdXBfcHJvcG9zYWxzGAcgAygLMiUuY29kZWZvdW5kcnkudjEuRW1iZXJGb2xsb3dVcFByb3Bvc2FsEhcKD2ZvbGxvd191cF9lcnJvchgIIAEoCSLYAQoMRW1iZXJSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg8KB2l0ZW1faWQYAyABKAkSEAoIdGFza19pZHMYBCADKAkSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMZm9sbG93dXBfaWRzGAcgAygJEhQKDGRlY2lzaW9uX2lkcxgIIAMoCSKSAQoKRW1iZXJUaW1lchIKCgJpZBgBIAEoCRIrCgduZXh0X2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVldmVyeRgDIAEoCRIMCgRub3RlGAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhgKFldhdGNoRW1iZXJCb2FyZFJlcXVlc3QiiAEKDEVtYmVyVmVyc2lvbhIPCgd0YXNrX2lkGAEgASgJEg8KB3ZlcnNpb24YAiABKA0SFQoNdXBkYXRlZF9hdF9tcxgDIAEoAxINCgV0aXRsZRgEIAEoCRIPCgdvdXRjb21lGAUgASgJEg4KBmJyYW5jaBgGIAEoCRIPCgd3YXJuaW5nGAcgASgJIisKGExpc3RFbWJlclZlcnNpb25zUmVxdWVzdBIPCgd0YXNrX2lkGAEgASgJIksKGUxpc3RFbWJlclZlcnNpb25zUmVzcG9uc2USLgoIdmVyc2lvbnMYASADKAsyHC5jb2RlZm91bmRyeS52MS5FbWJlclZlcnNpb24iOgoWR2V0RW1iZXJWZXJzaW9uUmVxdWVzdBIPCgd0YXNrX2lkGAEgASgJEg8KB3ZlcnNpb24YAiABKA0iVgoXR2V0RW1iZXJWZXJzaW9uUmVzcG9uc2USOwoKY29tcGFyaXNvbhgBIAEoCzInLmNvZGVmb3VuZHJ5LnYxLkNvbXBhcmVXb3JrdHJlZVJlc3BvbnNlIkwKGkdldEVtYmVyVmVyc2lvbkZpbGVSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoDRIMCgRwYXRoGAMgASgJIlwKG0dldEVtYmVyVmVyc2lvbkZpbGVSZXNwb25zZRI9CgVzaWRlcxgBIAEoCzIuLmNvZGVmb3VuZHJ5LnYxLkdldFdvcmt0cmVlQ29tcGFyZUZpbGVSZXNwb25zZSL1AgoNRW1iZXJGb2xsb3dVcBIKCgJpZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEg8KB3Byb2plY3QYBCABKAkSEwoLaW5zdHJ1Y3Rpb24YBSABKAkSJgoCYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXN0YXRlGAcgASgJEhAKCHJldmlzaW9uGAggASgFEg8KB291dGNvbWUYCSABKAkSEAoIcXVlc3Rpb24YCiABKAkSDwoHY2hvaWNlcxgLIAMoCRIuCgpjcmVhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIyCgZldmVudHMYDiADKAsyIi5jb2RlZm91bmRyeS52MS5FbWJlckZvbGxvd1VwRXZlbnQiaQoSRW1iZXJGb2xsb3dVcEV2ZW50EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRraW5kGAIgASgJEgwKBHRleHQYAyABKAkSDwoHaXRlbV9pZBgEIAEoCSKaAQoVRW1iZXJGb2xsb3dVcFByb3Bvc2FsEgoKAmlkGAEgASgJEg8KB2l0ZW1faWQYAiABKAkSLgoKY3JlYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoHY2hhbmdlcxgEIAMoCzIjLmNvZGVmb3VuZHJ5LnYxLkVtYmVyRm9sbG93VXBDaGFuZ2Ui5QEKE0VtYmVyRm9sbG93VXBDaGFuZ2USDgoGYWN0aW9uGAEgASgJEgoKAmlkGAIgASgJEhAKCHJldmlzaW9uGAMgASgFEhIKCnJlcXVlc3RfaWQYBCABKAkSDQoFdGl0bGUYBSABKAkSDwoHcHJvamVjdBgGIAEoCRITCgtpbnN0cnVjdGlvbhgHIAEoCRImCgJhdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLcHJldmlvdXNfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wKsIBCg5FbWJlclRhc2tTdGF0ZRIgChxFTUJFUl9UQVNLX1NUQVRFX1VOU1BFQ0lGSUVEEAASGQoVRU1CRVJfVEFTS19TVEFURV9UT0RPEAESGgoWRU1CRVJfVEFTS19TVEFURV9ET0lORxACEhwKGEVNQkVSX1RBU0tfU1RBVEVfQkxPQ0tFRBADEhkKFUVNQkVSX1RBU0tfU1RBVEVfRE9ORRAEEh4KGkVNQkVSX1RBU0tfU1RBVEVfQ0FOQ0VMTEVEEAUymQMKDEVtYmVyU2VydmljZRJUCgpXYXRjaEJvYXJkEiYuY29kZWZvdW5kcnkudjEuV2F0Y2hFbWJlckJvYXJkUmVxdWVzdBoaLmNvZGVmb3VuZHJ5LnYxLkVtYmVyQm9hcmQiADABEmUKDExpc3RWZXJzaW9ucxIoLmNvZGVmb3VuZHJ5LnYxLkxpc3RFbWJlclZlcnNpb25zUmVxdWVzdBopLmNvZGVmb3VuZHJ5LnYxLkxpc3RFbWJlclZlcnNpb25zUmVzcG9uc2UiABJfCgpHZXRWZXJzaW9uEiYuY29kZWZvdW5kcnkudjEuR2V0RW1iZXJWZXJzaW9uUmVxdWVzdBonLmNvZGVmb3VuZHJ5LnYxLkdldEVtYmVyVmVyc2lvblJlc3BvbnNlIgASawoOR2V0VmVyc2lvbkZpbGUSKi5jb2RlZm91bmRyeS52MS5HZXRFbWJlclZlcnNpb25GaWxlUmVxdWVzdBorLmNvZGVmb3VuZHJ5LnYxLkdldEVtYmVyVmVyc2lvbkZpbGVSZXNwb25zZSIAQsIBChJjb20uY29kZWZvdW5kcnkudjFCCkVtYmVyUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_project, file_codefoundry_v1_thread_lifecycle, file_google_protobuf_timestamp]);
 
 /**
  * EmberStatus is Ember's state.
@@ -464,6 +464,23 @@ export type EmberBoard = Message<"codefoundry.v1.EmberBoard"> & {
    * @generated from field: repeated codefoundry.v1.EmberRequest requests = 5;
    */
   requests: EmberRequest[];
+
+  /**
+   * Private one-shot commitments in the resident chat, independent of task slots.
+   *
+   * @generated from field: repeated codefoundry.v1.EmberFollowUp follow_ups = 6;
+   */
+  followUps: EmberFollowUp[];
+
+  /**
+   * @generated from field: repeated codefoundry.v1.EmberFollowUpProposal follow_up_proposals = 7;
+   */
+  followUpProposals: EmberFollowUpProposal[];
+
+  /**
+   * @generated from field: string follow_up_error = 8;
+   */
+  followUpError: string;
 };
 
 /**
@@ -761,6 +778,213 @@ export type GetEmberVersionFileResponse = Message<"codefoundry.v1.GetEmberVersio
  */
 export const GetEmberVersionFileResponseSchema: GenMessage<GetEmberVersionFileResponse> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_ember, 15);
+
+/**
+ * Revision guards each change so a decision cannot apply to a later attempt.
+ *
+ * @generated from message codefoundry.v1.EmberFollowUp
+ */
+export type EmberFollowUp = Message<"codefoundry.v1.EmberFollowUp"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string request_id = 2;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string project = 4;
+   */
+  project: string;
+
+  /**
+   * @generated from field: string instruction = 5;
+   */
+  instruction: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 6;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string state = 7;
+   */
+  state: string;
+
+  /**
+   * @generated from field: int32 revision = 8;
+   */
+  revision: number;
+
+  /**
+   * @generated from field: string outcome = 9;
+   */
+  outcome: string;
+
+  /**
+   * @generated from field: string question = 10;
+   */
+  question: string;
+
+  /**
+   * @generated from field: repeated string choices = 11;
+   */
+  choices: string[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 12;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 13;
+   */
+  updatedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated codefoundry.v1.EmberFollowUpEvent events = 14;
+   */
+  events: EmberFollowUpEvent[];
+};
+
+/**
+ * Describes the message codefoundry.v1.EmberFollowUp.
+ * Use `create(EmberFollowUpSchema)` to create a new message.
+ */
+export const EmberFollowUpSchema: GenMessage<EmberFollowUp> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_ember, 16);
+
+/**
+ * @generated from message codefoundry.v1.EmberFollowUpEvent
+ */
+export type EmberFollowUpEvent = Message<"codefoundry.v1.EmberFollowUpEvent"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 1;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string text = 3;
+   */
+  text: string;
+
+  /**
+   * @generated from field: string item_id = 4;
+   */
+  itemId: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.EmberFollowUpEvent.
+ * Use `create(EmberFollowUpEventSchema)` to create a new message.
+ */
+export const EmberFollowUpEventSchema: GenMessage<EmberFollowUpEvent> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_ember, 17);
+
+/**
+ * The daemon binds this id to the exact changes that will be applied together.
+ *
+ * @generated from message codefoundry.v1.EmberFollowUpProposal
+ */
+export type EmberFollowUpProposal = Message<"codefoundry.v1.EmberFollowUpProposal"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string item_id = 2;
+   */
+  itemId: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 3;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated codefoundry.v1.EmberFollowUpChange changes = 4;
+   */
+  changes: EmberFollowUpChange[];
+};
+
+/**
+ * Describes the message codefoundry.v1.EmberFollowUpProposal.
+ * Use `create(EmberFollowUpProposalSchema)` to create a new message.
+ */
+export const EmberFollowUpProposalSchema: GenMessage<EmberFollowUpProposal> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_ember, 18);
+
+/**
+ * @generated from message codefoundry.v1.EmberFollowUpChange
+ */
+export type EmberFollowUpChange = Message<"codefoundry.v1.EmberFollowUpChange"> & {
+  /**
+   * @generated from field: string action = 1;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int32 revision = 3;
+   */
+  revision: number;
+
+  /**
+   * @generated from field: string request_id = 4;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string title = 5;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string project = 6;
+   */
+  project: string;
+
+  /**
+   * @generated from field: string instruction = 7;
+   */
+  instruction: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 8;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp previous_at = 9;
+   */
+  previousAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.EmberFollowUpChange.
+ * Use `create(EmberFollowUpChangeSchema)` to create a new message.
+ */
+export const EmberFollowUpChangeSchema: GenMessage<EmberFollowUpChange> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_ember, 19);
 
 /**
  * A task's state on the board.
