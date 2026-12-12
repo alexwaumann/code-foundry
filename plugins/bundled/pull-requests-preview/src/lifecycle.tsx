@@ -145,6 +145,10 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
         const kind = row.task;
         return <div key={row.text} className="requirement">
           <Mark className={row.tone} /><span>{row.text}{row.detail && <span className="muted"> · {row.detail}</span>}</span>
+          {row.link && grants?.includes("pr.link.open") && <button className="text-link push" disabled={busy}
+            onClick={() => void actions.run("link", () => view.invoke("pr.link.open", { ...target, url: row.link! }))}>
+            Open workflow
+          </button>}
           {kind && grants?.includes("pr.thread.task") && <button className="text-link push" disabled={busy || !writable}
             onClick={() => void actions.run(kind, () => view.invoke("pr.thread.task", { ...target, kind }))}>
             {taskLabels[kind]} in thread…

@@ -1,12 +1,12 @@
 {
   "name": "pull-requests-preview",
   "displayName": "Pull Requests Preview",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "protocol": 1,
   "uiVersion": 2,
   "description": "Triage pull requests, check merge readiness, start agent tasks, review changes, manage reviewers, merge, close, reopen and revert.",
   "permissions": {
-    "commands": ["pr.dashboard", "pr.detail", "pr.diff", "pr.file", "pr.viewer", "pr.reviewers", "pr.review.request", "pr.review", "pr.comment", "pr.draft", "pr.ready", "pr.close", "pr.reopen", "pr.revert", "pr.merge", "pr.auto-merge", "pr.thread.ask", "pr.thread.explain", "pr.thread.fix", "pr.thread.link", "pr.thread.task", "pr.refresh", "pr.checkbox", "surface.open", "pr.show", "pr.diff.show", "pr.github.open", "pr.search.open", "pr.link.copy"]
+    "commands": ["pr.dashboard", "pr.detail", "pr.diff", "pr.file", "pr.viewer", "pr.reviewers", "pr.review.request", "pr.review", "pr.comment", "pr.draft", "pr.ready", "pr.close", "pr.reopen", "pr.revert", "pr.merge", "pr.auto-merge", "pr.thread.ask", "pr.thread.explain", "pr.thread.fix", "pr.thread.link", "pr.thread.task", "pr.refresh", "pr.checkbox", "surface.open", "pr.show", "pr.diff.show", "pr.github.open", "pr.search.open", "pr.link.copy", "pr.branch.copy", "pr.link.open"]
   },
   "surfaces": [
     { "id": "queue", "title": "Pull Requests Preview", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "global", "provides": "pull-requests" },

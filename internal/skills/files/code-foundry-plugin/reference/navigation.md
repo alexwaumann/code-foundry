@@ -66,6 +66,31 @@ returns no data. The host validates membership and applies the same
 delay, cache, budget and backoff as its own list. Open the tab normally
 regardless of whether the hint ran.
 
+### PR detail links
+
+With "pr.detail" and separate "pr.link.open" and "pr.branch.copy" grants,
+an interactive page can use destinations in the current PR.
+
+```js
+copyBranch.onclick = () => cfView.invoke("pr.branch.copy", { ...pr, headSha })
+checkButton.onclick = () => cfView.invoke("pr.link.open", { ...pr, url: check.url })
+```
+
+The host copies the branch for the expected full SHA. It accepts HTTP(S)
+links in PR Markdown, checks, comment permalinks and commit pages for
+commits in the current detail. Other origins than HTTPS github.com need
+confirmation. The host rechecks the destination and the grant on approval.
+The page receives null on success. Handle failure and cancellation.
+
+In `Markdown`, `onLink(url)` handles HTTP(S) clicks. Use `linkBase` to
+resolve relative URLs and `onExternalLink` for modified clicks. For PR
+links, set the base to `https://github.com/` to match the host.
+
+For a GitHub PR link in Markdown, use `parsePullRequestUrl(url)` from
+`@cf/view` to get the slug, number and whether it has an anchor or tab.
+Use the usual PR tab command for an in-app link. To preserve an anchor in
+the current PR, open the original link in the browser.
+
 ### Pull request threads
 
 Offer these actions on any page with a PR target, including a standalone

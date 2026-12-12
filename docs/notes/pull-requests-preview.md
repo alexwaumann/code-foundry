@@ -11,7 +11,8 @@ disabled, and enabling it leaves both existing PR views selected.
    and 0.3 adds [lifecycle actions](preview-lifecycle.md). Version 0.4 adds
    [thread and agent workflows](preview-threads.md). Version 0.5 adds
    [patch and file access](preview-files.md). Version 0.6 adds
-   [project search navigation](preview-dashboard.md). Each expansion
+   [project search navigation](preview-dashboard.md). Version 0.7 adds
+   [detail links and branch copy](preview-detail-links.md). Each expansion
    needs fresh consent if you previously enabled the plugin.
 2. Use **Show Pull Requests Preview** in the palette. A click in the standalone
    queue opens its own Review tab through `surface.open`. **Open in app**
@@ -35,7 +36,7 @@ disabled, and enabling it leaves both existing PR views selected.
 | Lifecycle | Requirements, allowed methods, merge and auto-merge, remote branch options, draft and ready, close and reopen, and a link to a newly created revert PR. |
 | Files | Filter changed paths and renames, inspect unified or split changes, expand verified context or open a file in the full viewer. |
 | Threads | Ask, explain, fix findings, link to a thread and send readiness tasks through guarded host dialogs. |
-| Window operations | Separate grants to copy a PR link or open it on GitHub. The daemon builds the URL after validating the target. The window completes the gesture. |
+| Window operations | Separate grants to copy a PR link or open it on GitHub. The daemon validates links and derives the branch name. The window completes the gesture. |
 | SDK | Lazy Markdown with task indices from the same parser as the app. Design capture waits for the parser. Virtual lists can mount a keyboard target outside the viewport. |
 
 ## Boundaries for the next pass
@@ -44,8 +45,8 @@ The queue uses compact activity bars and filterable rows. Measure these
 against the original charts and tables. Unfiltered project counts now
 include hidden results. See [dashboard testing](preview-dashboard.md) for
 partial results, shortcuts, refresh and remaining comparisons. Markdown
-uses text for links and image alternatives. The diff button opens the
-existing file viewer.
+links now route through the host. Images retain their alternative text.
+The diff button opens the existing file viewer.
 
 This release is for evaluation. Follow the [parity and benchmark
 plan](../PLUGIN-ROADMAP.md#replacement-evidence) before any recommendation

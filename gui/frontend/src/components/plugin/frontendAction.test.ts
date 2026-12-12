@@ -135,3 +135,41 @@ it("rejects expired grants, changed targets, invalid task kinds and cancelled ca
   await expect(runFrontendCall({ ...task, readOnly: true }, signal, prompt)).rejects.toThrow("Invalid");
   expect(prompt).toHaveBeenCalledTimes(2);
 });
+
+it("only gives the host the branch and GitHub destination resolved by the daemon", async () => {
+  vi.mocked(Clipboard.SetText).mockClear();
+  vi.mocked(openExternal).mockClear();
+  const url = "https://github.com/owner/repo/actions/runs/2";
+  api.mockReset().mockResolvedValueOnce({ ...done, data: "topic/one" }).mockResolvedValueOnce({ ...done, data: { url, caller: "Queue" } });
+  const signal = new AbortController().signal;
+  expect(await runFrontendCall({ ...req, command: "pr.branch.copy" }, signal)).toEqual(done);
+  expect(Clipboard.SetText).toHaveBeenCalledExactlyOnceWith("topic/one");
+  expect(await runFrontendCall({ ...req, command: "pr.link.open" }, signal)).toEqual(done);
+  expect(openExternal).toHaveBeenCalledExactlyOnceWith(url);
+  expect(useConfirmStore.getState().pending).toBeNull();
+});
+
+it.each(["approved", "changed", "declined", "revoked", "cancelled"])("external PR link %s", async outcome => {
+  vi.mocked(openExternal).mockClear();
+  const url = "https://github.com.example.org/guide";
+  const data = { url, caller: "Queue" };
+  api.mockReset().mockResolvedValueOnce({ ...done, data });
+  if (outcome === "revoked") api.mockRejectedValueOnce(new Error("Revoked"));
+  else api.mockResolvedValueOnce({ ...done, data: outcome === "changed" ? { ...data, url: url + "2" } : data });
+  const controller = new AbortController();
+  const action = runFrontendCall({ ...req, command: "pr.link.open" }, controller.signal);
+  await Promise.resolve();
+  expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "Queue", message: url });
+  expect(openExternal).not.toHaveBeenCalled();
+  if (outcome === "cancelled") controller.abort();
+  else answerConfirm(outcome !== "declined");
+  if (outcome === "approved") {
+    expect(await action).toEqual(done);
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(url);
+    expect(api).toHaveBeenCalledTimes(2);
+  } else {
+    if (outcome === "revoked" || outcome === "changed") await expect(action).rejects.toThrow();
+    else expect(await action).toMatchObject({ ok: false, reason: outcome });
+    expect(openExternal).not.toHaveBeenCalled();
+  }
+});

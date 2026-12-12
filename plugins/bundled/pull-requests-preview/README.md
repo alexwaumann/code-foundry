@@ -53,8 +53,17 @@ the PR head. The new grants cover the patch and any file in that commit.
 **Open diff** goes to the selected file in the app's full viewer.
 **Diff** resumes the previous file.
 
-Markdown renders images as alternative
-text and links as text. Use **Open on GitHub** for those destinations.
+Version 0.7 adds **Comments** to Overview, with the full review threads
+and an independent sort direction. Activity shows when the PR opened,
+commits, reviews, comments and the closing or merge event. Use Home
+and End to jump in long conversations. Press ⇧⌘C to copy the PR link
+or use the copy button next to the head branch for its name.
+
+Review the new grants for branch copy and PR links. An ordinary PR
+link opens a tab. ⌘click a Markdown link to use the browser. Code
+Foundry checks the link against the PR and asks before opening other
+sites. Markdown images still show alternative text. Use **Open on
+GitHub** for the original content.
 
 ## Make it yours
 
@@ -64,6 +73,7 @@ declarations. Enabling the copy requires its own permission review.
 
 - Edit `ui/style.css` for visual changes and `src/model.ts` for ranking.
 - Edit `src/queue.tsx` and `src/review.tsx` for the two views.
+- Edit `src/discussion.tsx` for the conversation and activity views.
 - Edit `src/compose.tsx` for feedback and `src/reviewers.tsx` for requests.
 - Edit `src/files.tsx` for file navigation and `src/patch.ts` for diff rows.
 - Edit `src/readiness.ts` for status rules and `src/lifecycle.tsx` for actions.

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
 import type { PatchFile } from "./patch";
+export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
@@ -120,6 +121,10 @@ export interface PageCommands {
   "pr.show": [[target: PullRequestTarget], NavigationResult];
   "pr.search.open": [[args: { kind: "open" | "merged" }], null];
   "pr.github.open": [[target: PullRequestTarget], null];
+  /** Only a link found in this PR. Other sites require a host prompt. */
+  "pr.link.open": [[args: PullRequestTarget & { url: string }], null];
+  /** Copy the host's branch name for the expected head. */
+  "pr.branch.copy": [[target: PullRequestRevision], null];
   "pr.link.copy": [[target: PullRequestTarget], null];
   /** The host collects all questions and destinations. These never return thread details. */
   "pr.thread.link": [[target: PullRequestTarget], null];

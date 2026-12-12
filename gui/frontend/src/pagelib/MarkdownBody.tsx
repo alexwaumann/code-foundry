@@ -11,10 +11,18 @@ const Actions = createContext<Omit<MarkdownProps, "text">>({});
 const components: Components = {
   img: ({ alt }) => alt ? <span>{alt}</span> : null,
   a: function Link({ href, children }) {
-    const { onLink } = useContext(Actions);
-    return href && /^https?:\/\//i.test(href) && onLink
-      ? <button type="button" className="text-link" onClick={() => { onLink(href); }}>{children}</button>
-      : <span>{children}</span>;
+    const { onLink, linkBase, onExternalLink } = useContext(Actions);
+    if (!href || !onLink || href.startsWith("#")) return <span>{children}</span>;
+    let url = href;
+    if (!/^https?:\/\//i.test(url)) {
+      if (!linkBase) return <span>{children}</span>;
+      try { url = new URL(url, linkBase).href; } catch { return <span>{children}</span>; }
+      if (!/^https?:\/\//i.test(url)) return <span>{children}</span>;
+    }
+    return <button type="button" className="text-link" aria-description={url} onClick={e => {
+      const open = (e.metaKey || e.ctrlKey) && onExternalLink ? onExternalLink : onLink;
+      open(url);
+    }}>{children}</button>;
   },
   input: function Task({ node, checked }) {
     const { onTask, taskOverrides } = useContext(Actions);

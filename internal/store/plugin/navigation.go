@@ -167,10 +167,11 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 	if req.ConfirmationID != "" {
 		return failed("navigation has no confirmation")
 	}
-	var surface, repo, item, path, kind string
+	var surface, repo, item, path, kind, link, head string
 	var number int32
 	fields, err := pageFields(req, g.spec, map[string]any{
 		"surface": &surface, "repo": &repo, "number": &number, "item": &item, "path": &path, "kind": &kind,
+		"url": &link, "headSha": &head,
 	})
 	if err != nil {
 		return FrontendResult{}, err
@@ -214,6 +215,11 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 			Kind   string `json:"kind,omitempty"`
 		}{repo, number, g.actor.frontend.manifest.DisplayNameOr(), kind})
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
+	case "pr.link.open", "pr.branch.copy":
+		if !req.Interactive || !hasPR {
+			return failed("expected a user gesture and a pull request")
+		}
+		return m.detailDestination(ctx, g, req.Command, repo, number, link, head)
 	case "pr.search.open":
 		// Only the two host-built project searches. Resolve against the
 		// current snapshot, without renewing a lease or trusting a page URL.

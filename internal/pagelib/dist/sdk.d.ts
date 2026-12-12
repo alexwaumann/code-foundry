@@ -534,6 +534,23 @@ declare module "@cf/internal/lib/pointerMotion" {
   /** For a pointermove handler: false when this event did not change the pointer's position. */
   export function pointerMoved(): boolean;
 }
+declare module "@cf/internal/lib/prUrl" {
+  /**
+   * The GitHub pull request a URL is the page of, for links that open in a tab
+   * (components/pr/prLinks.ts): `http(s)://github.com/<owner>/<repo>/pull/<n>`, also
+   * `www.github.com` (any case), with an optional tab (`/files`, `/commits`, `/checks`,
+   * `/changes`), a trailing slash, a query and a fragment (`#discussion_r1`,
+   * `#issuecomment-2`). Issues, commits, compare views, other hosts, and owners or names
+   * GitHub would not accept are null.
+   */
+  export interface PullRequestUrl {
+      slug: string;
+      number: number;
+      /** The link points into the page: a tab (`/files`, …) or a fragment (a comment, a diff line). */
+      anchored: boolean;
+  }
+  export function parsePullRequestUrl(href: string): PullRequestUrl | null;
+}
 declare module "@cf/internal/lib/taskItems" {
   /**
    * The task-list items of a body a surface lets people tick (MarkdownExtras.task), counted
@@ -606,6 +623,10 @@ declare module "@cf/internal/pagelib/Markdown" {
       taskOverrides?: ReadonlyMap<number, boolean>;
       /** HTTP(S) links remain inert until the author handles them. */
       onLink?: (url: string) => void;
+      /** Optional HTTP(S) base for resolving relative links. */
+      linkBase?: string;
+      /** Separate handler for a command/control click. */
+      onExternalLink?: (url: string) => void;
   }
   /** GFM for packaged pages. The parser loads only when a page renders Markdown. */
   export function Markdown(props: MarkdownProps): import("react").JSX.Element;
@@ -922,6 +943,7 @@ declare module "@cf/ui" {
 declare module "@cf/view" {
   import type { SetStateAction } from "react";
   import type { PatchFile } from "@cf/internal/pagelib/patch";
+  export { parsePullRequestUrl, type PullRequestUrl } from "@cf/internal/lib/prUrl";
   export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
   export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
@@ -1112,6 +1134,12 @@ declare module "@cf/view" {
           kind: "open" | "merged";
       }], null];
       "pr.github.open": [[target: PullRequestTarget], null];
+      /** Only a link found in this PR. Other sites require a host prompt. */
+      "pr.link.open": [[args: PullRequestTarget & {
+          url: string;
+      }], null];
+      /** Copy the host's branch name for the expected head. */
+      "pr.branch.copy": [[target: PullRequestRevision], null];
       "pr.link.copy": [[target: PullRequestTarget], null];
       /** The host collects all questions and destinations. These never return thread details. */
       "pr.thread.link": [[target: PullRequestTarget], null];
