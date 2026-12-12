@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { PluginPage } from "@/api/plugin";
+import { watchFrontendEvents, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
 import { usePagePortAvailable } from "@/components/files/useDedicatedView";
@@ -17,6 +18,17 @@ import client from "./pageClient.js?raw";
 const prefix = `<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">
 <script>${client}</script>`;
+
+// A package gets its own WebKit scheme handler. The path is a manifest
+// entry validated by the daemon. Keep the opaque srcdoc origin in both modes.
+function documentSource(page: PluginPage) {
+  if (!page.bundle) return prefix + page.html;
+  const url = new URL(page.bundle.entry, "cf-package://bundle/");
+  const base = new URL(".", url).href;
+  return `<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' cf-package:; style-src 'unsafe-inline' cf-package:; img-src data: blob: cf-package:; font-src data: cf-package:; base-uri cf-package:; form-action 'none'">
+<base href="${base}"><script>${client}</script>${page.html}`;
+}
 
 // Small, disposable presentation preferences. Bound memory across all tabs,
 // and never put plugin data in the shell's localStorage.
@@ -37,12 +49,17 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
   const paneId = useShellPane()?.paneId ?? null;
   const theme = useActiveTheme();
   const handle = useRef<PageHandle | null>(null);
+  const [ready, setReady] = useState<PageHandle | null>(null);
+  const streams = useRef(new Map<string, () => void>());
   const attach = useCallback((h: PageHandle | null) => {
+    for (const stop of streams.current.values()) stop();
+    streams.current.clear();
     handle.current = h;
+    // A reconnect can deliver a new package with the same version number.
+    if (h) setReady(null);
   }, []);
   const lastChord = useRef(-Infinity);
-  const [ready, setReady] = useState(false);
-  const srcDoc = useMemo(() => prefix + page.html, [page.html]);
+  const srcDoc = useMemo(() => documentSource(page), [page]);
   // A stream of fresh models must not keep a broken document loading forever.
   useEffect(() => {
     if (ready) return;
@@ -50,11 +67,12 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
     return () => { clearTimeout(timeout); };
   }, [ready, fail]);
   useEffect(() => {
-    if (!ready) return;
-    handle.current?.post({
+    if (!ready || ready !== handle.current) return;
+    ready.post({
       type: "cf:view:snapshot",
       model: page.model ?? null,
       actions: page.actions ?? [],
+      events: page.bundle?.events ?? [],
       version,
       theme: theme.slots,
       scheme: theme.scheme,
@@ -71,10 +89,24 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
       return;
     }
     if (msg.type === "cf:view:ready") {
-      setReady(true);
+      setReady(port);
       return;
     }
-    if (!ready) return;
+    if (ready !== port) return;
+    if (msg.type === "cf:view:watch" || msg.type === "cf:view:unwatch") {
+      const source = msg.source;
+      if (typeof source !== "string" || !page.bundle?.events.includes(source)) return;
+      if (msg.type === "cf:view:unwatch") {
+        streams.current.get(source)?.();
+        streams.current.delete(source);
+      } else if (!streams.current.has(source)) {
+        streams.current.set(source, runStream<FrontendEventView>({
+          open: (signal) => watchFrontendEvents(instance, version, source, signal),
+          onEvent: (event) => { port.post({ type: "cf:view:event", source, ...event }, "*"); },
+        }));
+      }
+      return;
+    }
     if (msg.type === "cf:view:remember") {
       if (msg.state !== undefined && JSON.stringify(msg.state).length <= 8192) remember(identity, { state: msg.state });
       return;
@@ -110,6 +142,7 @@ function DocumentBody({ page, version, identity, fail }: PageBodyProps & { fail:
     <div className="relative min-h-0 flex-1">
       <NativePage
         srcDoc={srcDoc}
+        assets={page.bundle?.assets}
         scheme={theme.scheme}
         background={theme.slots["--cf-surface"] ?? "Canvas"}
         name={page.title}
@@ -150,11 +183,11 @@ export function PluginPageBody({ page, version, identity, children }: PageBodyPr
         <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
           <span className="truncate">{mode === "failed" ? "Retry " : ""}{page.title}</span>
         </Button>
-        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>Standard</Button>
+        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{page.bundle ? "Details" : "Standard"}</Button>
         {mode === "failed" && <span role="status" className="text-caption text-cf-text-muted">Custom view failed</span>}
       </div>
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={page.html} page={page} version={version} identity={identity} fail={fail} /> : children}
+      {custom ? <DocumentBody key={page.bundle ? version : page.html} page={page} version={version} identity={identity} fail={fail} /> : children}
     </>
   );
 }

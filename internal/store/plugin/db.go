@@ -15,11 +15,12 @@ import (
 
 // row is one plugins row.
 type row struct {
-	Name        string
-	Enabled     bool
-	Granted     *pluginsdk.Permissions // nil: never consented
-	ConsentedAt time.Time
-	DevPath     string
+	Name         string
+	Enabled      bool
+	FrontendOnly bool                   // the runtime the user consented to
+	Granted      *pluginsdk.Permissions // nil: never consented
+	ConsentedAt  time.Time
+	DevPath      string
 	// Origin is the source the consent, secrets and data belong to (origin.go, migration
 	// 0033); "" when not known.
 	Origin string
@@ -27,6 +28,13 @@ type row struct {
 	// migration 0060); "" builds with DefaultDevBuild.
 	DevWatch bool
 	DevBuild string
+}
+
+// Existing grants belong to executables. Switching runtime needs fresh
+// consent even if the new manifest requests fewer API permissions.
+type savedGrant struct {
+	pluginsdk.Permissions
+	FrontendOnly bool `json:"frontendOnly,omitempty"`
 }
 
 func loadRows(ctx context.Context, db *sql.DB) (map[string]row, error) {
@@ -47,9 +55,9 @@ func loadRows(ctx context.Context, db *sql.DB) (map[string]row, error) {
 		}
 		r.Enabled, r.DevWatch = enabled != 0, watch != 0
 		if granted != "" {
-			var p pluginsdk.Permissions
+			var p savedGrant
 			if err := json.Unmarshal([]byte(granted), &p); err == nil {
-				r.Granted = &p
+				r.Granted, r.FrontendOnly = &p.Permissions, p.FrontendOnly
 			}
 		}
 		if consented > 0 {
@@ -66,7 +74,7 @@ func loadRows(ctx context.Context, db *sql.DB) (map[string]row, error) {
 func saveRow(ctx context.Context, db *sql.DB, r row, now time.Time) error {
 	granted := ""
 	if r.Granted != nil {
-		b, err := json.Marshal(r.Granted.Normalize())
+		b, err := json.Marshal(savedGrant{r.Granted.Normalize(), r.FrontendOnly})
 		if err != nil {
 			return fmt.Errorf("plugin: save %s: %w", r.Name, err)
 		}

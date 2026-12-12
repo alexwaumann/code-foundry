@@ -51,9 +51,7 @@ func FileName(name, version, platform string) string {
 	return name + "-" + version + "-" + strings.ReplaceAll(platform, "/", "-") + ".tar.gz"
 }
 
-// Check reads and validates dir/plugin.json and checks that the executable its exec
-// names (when it is a path, not a bare command looked up on PATH) is an executable
-// regular file inside dir.
+// Check validates the manifest and its packaged pages or local executable.
 func Check(dir string) (pluginsdk.Manifest, error) {
 	data, err := os.ReadFile(filepath.Join(dir, pluginsdk.ManifestFile))
 	if err != nil {
@@ -62,6 +60,10 @@ func Check(dir string) (pluginsdk.Manifest, error) {
 	m, _, err := pluginsdk.LoadManifest(data)
 	if err != nil {
 		return pluginsdk.Manifest{}, fmt.Errorf("%s: %w", pluginsdk.ManifestFile, err)
+	}
+	if m.FrontendOnly() {
+		_, err := ReadFrontend(dir, m)
+		return m, err
 	}
 	if exe := m.Exec[0]; strings.Contains(exe, "/") {
 		p := filepath.Join(dir, filepath.FromSlash(path.Clean(exe)))

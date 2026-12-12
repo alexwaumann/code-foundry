@@ -1,6 +1,39 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 
+// One handler per page. A URL looks up an immutable asset in this package,
+// never a path on disk. No handler is installed in Wails or file viewers.
+@interface CFPackageFiles : NSObject <WKURLSchemeHandler>
+@property(copy) NSDictionary *files;
+@end
+
+@implementation CFPackageFiles
+- (void)dealloc {
+    [_files release];
+    [super dealloc];
+}
+
+- (void)webView:(WKWebView *)view startURLSchemeTask:(id<WKURLSchemeTask>)task {
+    NSURL *url = task.request.URL;
+    NSString *path = url.path;
+    NSDictionary *asset = [url.host isEqual:@"bundle"] && [path hasPrefix:@"/ui/"] ? self.files[[path substringFromIndex:1]] : nil;
+    NSData *bytes = asset ? [[[NSData alloc] initWithBase64EncodedString:asset[@"data"] options:0] autorelease] : nil;
+    if (!bytes) {
+        [task didFailWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorFileDoesNotExist userInfo:nil]];
+        return;
+    }
+    NSDictionary *headers = @{@"Content-Type":asset[@"mime"], @"Access-Control-Allow-Origin":@"*", @"Cache-Control":@"no-store"};
+    NSHTTPURLResponse *response = [[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:headers] autorelease];
+    [task didReceiveResponse:response];
+    [task didReceiveData:bytes];
+    [task didFinish];
+}
+
+- (void)webView:(WKWebView *)view stopURLSchemeTask:(id<WKURLSchemeTask>)task {
+    // Served synchronously from memory.
+}
+@end
+
 // Wails draws the entire shell in one WKWebView. A page owns a second one
 // immediately BELOW it. Its only top document is pageframe.html. Do not give
 // it Wails' scheme, handlers, preferences or website data store.
@@ -138,6 +171,15 @@ static void deliver(WKWebView *view, NSDictionary *packet) {
     if (!self.monitor) [self watchInput];
     if (!self.pageStore) self.pageStore = [WKWebsiteDataStore nonPersistentDataStore];
     config.websiteDataStore = self.pageStore;
+    if (packet[@"srcDoc"] && packet[@"assets"]) {
+        CFPackageFiles *handler = [[[CFPackageFiles alloc] init] autorelease];
+        handler.files = packet[@"assets"];
+        [config setURLSchemeHandler:handler forURLScheme:@"cf-package"];
+        config.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
+        NSMutableDictionary *mount = [[packet mutableCopy] autorelease];
+        [mount removeObjectForKey:@"assets"];
+        packet = mount;
+    }
     [config.userContentController addScriptMessageHandler:self name:@"pagePort"];
     CFPageView *page = [[[CFPageView alloc] initWithFrame:NSZeroRect configuration:config] autorelease];
     page.pageID = packet[@"id"];

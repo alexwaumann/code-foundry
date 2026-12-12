@@ -540,8 +540,9 @@ Services (v1):
 * `PluginService` — List, Enable (with consent, else the text to consent to), Disable,
   Restart, Dev (link a folder and enable it), Reload, Logs, FollowLogs, ListSecrets,
   DeleteSecret, and the registry's Browse (`refresh` reads every registry again), Install, Update and
-  Uninstall (`docs/notes/plugins-7-registry.md`). Plugins are executables in `$CONFIG/plugins/<name>` the daemon runs
-  and speaks newline-delimited JSON-RPC 2.0 with over stdio; their manifest commands are
+  Uninstall (`docs/notes/plugins-7-registry.md`). Frontend-only packages use WatchSurface
+  for the page and WatchFrontendEvents for each subscribed source. For executables
+  the daemon speaks newline-delimited JSON-RPC 2.0 over stdio. Their manifest commands are
   `plugin.<name>.<command>` (§10; `docs/notes/plugins-1-core.md`; design in
   `docs/sketches/plugins/`).
   WatchSurface, GetSurface and Act serve plugin surfaces: views (the `pluginsdk/ui`
@@ -1365,20 +1366,23 @@ the new command goes without it, reported on its row.
 
 ## 10. Plugins
 
-Plugins extend the app without changing it: separate executables, written by users and
-mostly by agents, that the daemon runs and that contribute commands, surfaces
-(tabs), notifications, a share of every new thread's environment, and Claude threads and
-terminals of their own. Design: `docs/sketches/plugins/` (`DECISIONS.md` wins); what was
+Plugins contribute surfaces (tabs) through packaged pages or executables. Executables
+can also add commands, notifications, a share of every new thread's environment, and
+Claude threads and terminals of their own. Design: `docs/sketches/plugins/` (`DECISIONS.md` wins); what was
 built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 
+* **Frontend only.** Omit `exec` and set each panel's `entry` under `ui/`. The
+  daemon holds the assets in memory and serves scoped views with live event
+  subscriptions. macOS hosts the page in its own WebKit view. The app opens
+  linked tabs in response to user gestures (`docs/notes/frontend-plugins.md`).
 * **Package.** A folder `$CONFIG/plugins/<name>` with a `plugin.json` (name, version,
-  protocol, `exec`, permissions, commands, surfaces) and the executable. `plugin dev`
-  links a folder there (`--watch`: the daemon rebuilds and restarts it on every change);
-  registry installs unpack a release tarball there. A
+  protocol, permissions, surfaces) and either web assets or an executable. `plugin dev`
+  links a folder there (`--watch` reloads pages or rebuilds the executable).
+  Registry installs unpack a release tarball there. A
   plugin found on disk is disabled until the user consents to its permissions
   (`commands` globs, `events` sources, `threadStatus`, `sessionEnv`, `secrets`,
-  `threads`, `terminals`, `api`: the registry entry's keys); more permissions on an
-  update disable it again until they consent. An optional `minHostVersion` names the
+  `threads`, `terminals`, `api`: the registry entry's keys). Adding permissions or
+  changing runtime disables it again until they consent. An optional `minHostVersion` names the
   oldest Code Foundry a version runs on (`update.AtLeast`: a dev build runs anything, a
   tip counts as its base version); an older one neither installs, offers as an update
   (`Plugin.HeldUpdate`) nor starts it (`minhost.go`,

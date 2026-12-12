@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Pulse</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+  <section aria-labelledby="name">
+    <div class="line"><img src="./activity.svg" alt="" width="18" height="18">Linked thread<span id="status"></span></div>
+    <h1 id="name">Loading thread…</h1>
+    <p id="info"></p>
+    <div class="line">
+      <button data-open="thread" disabled>Open thread</button>
+      <button data-open="terminal" disabled>New terminal</button>
+    </div>
+    <p role="status" id="result"></p>
+  </section>
+  <div class="line tools">
+    <h2>Thread activity <span id="count"></span></h2>
+    <select id="filter" aria-label="Filter threads">
+      <option value="all">All threads</option>
+      <option value="working">Working</option>
+      <option value="attention">Needs attention</option>
+    </select>
+  </div>
+  <ul></ul>
+  <p id="empty"></p>
+</main>
+<script type="module" src="./app.js"></script>
+</html>

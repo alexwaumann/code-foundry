@@ -27,7 +27,10 @@ const (
 )
 
 // devBuildCommand is the command a row builds with.
-func devBuildCommand(build string) string {
+func devBuildCommand(build string, frontend bool) string {
+	if frontend && strings.TrimSpace(build) == "" {
+		return ""
+	}
 	if strings.TrimSpace(build) == "" {
 		return DefaultDevBuild
 	}

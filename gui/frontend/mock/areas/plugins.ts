@@ -165,7 +165,7 @@ function quoteArg(s: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`;
 }
 
-function pluginNew(world: World, name: string, parent: string, owner: string): InvokeOut {
+function pluginNew(world: World, name: string, parent: string, owner: string, frontend: boolean): InvokeOut {
   const bad = (msg: string) => new ConnectError(`invalid argument: ${msg}`, Code.InvalidArgument);
   if (!MANIFEST_NAME.test(name)) throw bad(`plugin name ${JSON.stringify(name)}: name: ${JSON.stringify(name)} must match ${MANIFEST_NAME.source}`);
   if (!parent.startsWith("/")) throw bad(`${JSON.stringify(parent)} is not an absolute path`);
@@ -173,7 +173,12 @@ function pluginNew(world: World, name: string, parent: string, owner: string): I
   const dir = `${parent.replace(/\/+$/, "") || ""}/${DIR_PREFIX}${name}`;
   if (dir !== HOME && !dir.startsWith(`${HOME}/`)) throw bad(`${dir} is outside your home directory`);
   if (world.plugins.scaffolded.has(dir) || folderInfo(dir)) throw bad(`${dir} exists and is not empty`);
+  if (frontend && owner) throw bad("--owner is for Go modules");
   world.plugins.scaffolded.add(dir);
+  if (frontend) {
+    const files = ["plugin.json", "ui/activity.svg", "ui/app.js", "ui/index.html", "ui/style.css"];
+    return { message: `created ${dir} (${String(files.length)} files)\ncd ${quoteArg(dir)} && code-foundry plugin dev "$PWD" --watch --follow=false`, resultJson: JSON.stringify({ dir, module: "", files }) };
+  }
   const module = owner ? `github.com/${owner}/${DIR_PREFIX}${name}` : `${DIR_PREFIX}${name}`;
   const lines = [`created ${dir} (module ${module}, ${String(SCAFFOLD_FILES.length)} files)`, `next: cd ${quoteArg(dir)} && code-foundry plugin dev "$PWD" --watch --follow=false`];
   if (!owner) lines.push(`before publishing: go mod edit -module github.com/<owner>/${DIR_PREFIX}${name}`);
@@ -478,7 +483,7 @@ export const commands: AreaCommands = (world) => {
       run: () => Promise.resolve({ message: formatRemovals(), resultJson: JSON.stringify({ removals: REMOVALS }) }),
     }),
     verb("plugin.new", {
-      run: (_ctx, a) => Promise.resolve(pluginNew(world, a.name ?? "", a.dir ?? "", a.owner ?? "")),
+      run: (_ctx, a) => Promise.resolve(pluginNew(world, a.name ?? "", a.dir ?? "", a.owner ?? "", yes(a, "frontend"))),
     }),
     verb("plugin.threads", {
       run: (_ctx, a) => {

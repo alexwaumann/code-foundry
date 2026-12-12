@@ -1,0 +1,56 @@
+package api
+
+import (
+	"context"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+)
+
+func frontendToProto(p *plugin.FrontendPage) *v1.FrontendPage {
+	if p == nil {
+		return nil
+	}
+	out := &v1.FrontendPage{Entry: p.Entry, Events: p.Events, Actions: p.Actions, ContextJson: string(p.Context), Files: make(map[string]*v1.FrontendAsset, len(p.Files))}
+	for path, f := range p.Files {
+		out.Files[path] = &v1.FrontendAsset{Mime: f.MIME, Data: f.Data}
+	}
+	return out
+}
+
+func (h *Plugin) WatchFrontendEvents(ctx context.Context, req *connect.Request[v1.WatchFrontendEventsRequest], stream *connect.ServerStream[v1.FrontendEvent]) error {
+	if err := h.needSurfaces(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	ch, err := h.surfaces.WatchFrontendEvents(ctx, req.Msg.Instance, req.Msg.Version, req.Msg.Source)
+	if err != nil {
+		return pluginError(err)
+	}
+	if err := stream.Send(nil); err != nil {
+		return err
+	}
+	beat := newHeartbeat(h.beat)
+	defer beat.Stop()
+	for {
+		var msg *v1.FrontendEvent
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-beat.C():
+			msg = &v1.FrontendEvent{Heartbeat: &v1.StreamHeartbeat{}}
+		case ev, ok := <-ch:
+			if !ok {
+				return nil
+			}
+			msg = &v1.FrontendEvent{EventJson: string(ev.Event), Snapshot: ev.Snapshot}
+		}
+		beat.Reset()
+		if err := stream.Send(msg); err != nil {
+			return err
+		}
+	}
+}

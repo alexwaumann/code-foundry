@@ -19,6 +19,8 @@ type Surfaces struct {
 	Why       string
 	// Unknown marks "<plugin>/<surface>" unavailable for now (a fact not known yet).
 	Unknown map[string]bool
+	// Frontend supplies a test page's live event stream.
+	Frontend func(context.Context, string, uint64, string) (<-chan plugin.FeedEvent, error)
 	// Elements is what SurfaceElements returns.
 	Elements []plugin.SurfaceElement
 	// ActErr, when set, is Act's error.
@@ -143,4 +145,12 @@ func (s *Surfaces) Settles() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string(nil), s.settles...)
+}
+
+// WatchFrontendEvents implements plugin.Surfaces.
+func (s *Surfaces) WatchFrontendEvents(ctx context.Context, key string, version uint64, source string) (<-chan plugin.FeedEvent, error) {
+	if s.Frontend == nil {
+		return nil, plugin.ErrFailedPrecondition
+	}
+	return s.Frontend(ctx, key, version, source)
 }

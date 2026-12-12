@@ -55,7 +55,7 @@ func (h *surfaceHub) recheck() {
 	h.mu.Unlock()
 	for _, in := range all {
 		in.mu.Lock()
-		open := in.openConn != nil || in.openingConn != nil
+		open := in.openConn != nil || in.openingConn != nil || in.frontend != nil
 		reopen := !open && len(in.watchers) > 0 && in.closedFor == pluginsdk.CloseUnavailable
 		uctx := in.uctx
 		in.mu.Unlock()
@@ -132,11 +132,12 @@ func (h *surfaceHub) closeNow(in *instance, reason pluginsdk.CloseReason, why st
 	if conn == nil {
 		conn = in.openingConn
 	}
-	if conn == nil {
+	if conn == nil && in.frontend == nil {
 		in.mu.Unlock()
 		return
 	}
 	in.openConn = nil
+	in.closeFrontendLocked()
 	in.endOpeningLocked()
 	in.stopTimersLocked()
 	in.closedAt, in.closedFor = h.m.opts.Now(), reason
@@ -145,7 +146,9 @@ func (h *surfaceHub) closeNow(in *instance, reason pluginsdk.CloseReason, why st
 		in.setStateLocked(PhaseFailed, "closed: "+why, StateRunning)
 	}
 	in.mu.Unlock()
-	_ = conn.Notify(pluginsdk.MethodSurfaceClose, pluginsdk.SurfaceClose{Instance: in.key, Reason: reason})
+	if conn != nil {
+		_ = conn.Notify(pluginsdk.MethodSurfaceClose, pluginsdk.SurfaceClose{Instance: in.key, Reason: reason})
+	}
 	h.m.surfLog(in.plugin, "closed %s (%s: %s)", in.key, reason, why)
 	h.mu.Lock()
 	if reason == pluginsdk.CloseContextGone && !watched {

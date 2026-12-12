@@ -325,13 +325,13 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 		p.DevPath = e.dir
 		p.DevWatch = e.row.DevWatch && e.row.Enabled && e.devWatchOff == ""
 		p.DevBuild = e.devBuild
-		p.DevBuild.Command = devBuildCommand(e.row.DevBuild)
+		p.DevBuild.Command = devBuildCommand(e.row.DevBuild, e.manifest.FrontendOnly())
 	}
 	if e.row.Granted != nil {
 		g := *e.row.Granted
 		p.Granted = &g
 	}
-	p.NeedsConsent = e.loadErr == "" && needsConsent(e.manifest.Permissions, e.row.Granted)
+	p.NeedsConsent = e.loadErr == "" && needsConsent(e.manifest, e.row)
 	p.Issues = slices.Clone(e.warnings)
 	if e.regErr != "" {
 		p.Issues = append(p.Issues, e.regErr)
@@ -345,9 +345,9 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 	return p
 }
 
-// needsConsent: never consented, or asking for more than was granted.
-func needsConsent(p pluginsdk.Permissions, granted *pluginsdk.Permissions) bool {
-	return granted == nil || !p.Within(*granted)
+// needsConsent: never consented, runtime changed, or asking for more than was granted.
+func needsConsent(m pluginsdk.Manifest, r row) bool {
+	return r.Granted == nil || m.FrontendOnly() != r.FrontendOnly || !m.Permissions.Within(*r.Granted)
 }
 
 // update runs fn on the entry a belongs to and publishes it; nothing happens when the
@@ -524,19 +524,23 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 	case !r.Enabled:
 		m.stopActor(e, StateDisabled)
 		m.unregister(name)
-	case needsConsent(f.manifest.Permissions, r.Granted):
+	case needsConsent(f.manifest, r):
 		r.Enabled = false
 		if err := saveRow(ctx, m.opts.DB, r, m.opts.Now()); err != nil {
 			m.log.Warn("plugin: cannot record a permission change", "plugin", name, "err", err)
 		}
 		m.stopActor(e, StateDisabled)
 		m.unregister(name)
-		m.forget(ctx, name, e.logs, "the plugin was disabled: its permissions changed")
+		reason := "its permissions changed"
+		if r.FrontendOnly != f.manifest.FrontendOnly() {
+			reason = "the plugin switched between packaged pages and an executable"
+		}
+		m.forget(ctx, name, e.logs, "the plugin was disabled: "+reason)
 		m.update(name, nil, func(e *entry) {
 			e.row = r
-			e.disabledReason = "its permissions changed: enable it again to review them"
+			e.disabledReason = reason + ". Enable it again to review access."
 		})
-		e.logs.add("host", "", "disabled: the manifest asks for permissions that were not granted")
+		e.logs.add("host", "", "disabled: "+reason)
 	default:
 		m.register(e)
 		m.dropUndeclaredWakes(name, f.manifest, e.logs)
@@ -629,7 +633,7 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 	if loadErr != "" {
 		return EnableResult{}, fmt.Errorf("%w: plugin %s cannot run: %s", ErrFailedPrecondition, name, loadErr)
 	}
-	needs := needsConsent(mf.Permissions, r.Granted)
+	needs := needsConsent(mf, r)
 	if needs && !consent {
 		return EnableResult{Plugin: m.public(name), NeedsConsent: true, Consent: ConsentText(mf)}, nil
 	}
@@ -639,6 +643,7 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 	r.Name, r.Enabled = name, true
 	if needs {
 		g := mf.Permissions.Normalize()
+		r.FrontendOnly = mf.FrontendOnly()
 		r.Granted, r.ConsentedAt = &g, m.opts.Now().Truncate(time.Millisecond)
 	}
 	if r.Origin == "" {
@@ -782,7 +787,7 @@ func (m *Manager) dev(ctx context.Context, dir string, consent, dryRun, force bo
 		return EnableResult{}, err
 	}
 	r := rows[name]
-	needs := took != nil || needsConsent(mf.Permissions, r.Granted)
+	needs := took != nil || needsConsent(mf, r)
 	text := ConsentText(mf)
 	if took != nil {
 		text += takeoverConsent(name, took)

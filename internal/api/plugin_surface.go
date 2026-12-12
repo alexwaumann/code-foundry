@@ -58,7 +58,9 @@ func surfaceUpdateToProto(u plugin.SurfaceUpdate) *v1.SurfaceUpdate {
 	case u.State != nil:
 		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_State{State: surfaceStateToProto(u.State)}}
 	case u.View != nil:
-		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_View{View: surfaceViewToProto(u.View)}}
+		view := surfaceViewToProto(u.View)
+		view.Frontend = frontendToProto(u.View.Frontend)
+		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_View{View: view}}
 	case u.Append != nil:
 		a := &v1.SurfaceLogAppend{Instance: u.Append.Instance, Version: u.Append.Version, Key: u.Append.Key, Text: u.Append.Text}
 		for _, l := range u.Append.Lines {

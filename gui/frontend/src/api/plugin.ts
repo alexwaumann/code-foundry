@@ -9,6 +9,7 @@
  * short enum strings, empty fields left out, an Inline that is plain text as a bare
  * string, and a node as `{key, <kind>: {…}}`.
  */
+import { base64Encode } from "@bufbuild/protobuf/wire";
 import { fromJsonString, type JsonObject } from "@bufbuild/protobuf";
 import {
   PluginIndexRelation,
@@ -29,6 +30,7 @@ import {
   type PluginPermissions,
   type PluginSecret,
   type SurfaceUpdate,
+  type FrontendPage,
 } from "@/gen/codefoundry/v1/plugin_pb";
 import { toUiContext, type UiContextView } from "./command";
 import type { BarsData, StatsData } from "./pluginCharts";
@@ -547,6 +549,8 @@ export type ViewNode = { key: string } & Partial<NodeData>;
 
 /** An optional custom body for a panel, checked by pluginsdk/ui.Page. */
 export interface PluginPage {
+  // Only the daemon can attach a package to a streamed view.
+  bundle?: { entry: string; assets: Record<string, { mime: string; data: string }>; events: string[] };
   key: string;
   title: string;
   html: string;
@@ -978,13 +982,41 @@ export type SurfaceUpdateView =
   /** `text` is the toast's title; `description`, when the plugin sent one, goes under it. */
   | { kind: "toast"; instance: string; level: ToastLevel; text: string; description?: string };
 
+function packagedPage(p: FrontendPage): PluginPage | undefined {
+  const html = p.files[p.entry];
+  if (html?.mime !== "text/html") return;
+  const assets: Record<string, { mime: string; data: string }> = {};
+  for (const [path, asset] of Object.entries(p.files)) {
+    if (asset.mime !== "text/html") assets[path] = { mime: asset.mime, data: base64Encode(asset.data) };
+  }
+  return {
+    key: p.entry, title: "Page", html: new TextDecoder().decode(html.data),
+    model: JSON.parse(p.contextJson) as unknown, actions: p.actions,
+    bundle: { entry: p.entry, assets, events: p.events },
+  };
+}
+
+export interface FrontendEventView { event: unknown; snapshot: boolean }
+
+export async function* watchFrontendEvents(instance: string, version: number, source: string, signal: AbortSignal): AsyncGenerator<FrontendEventView | Heartbeat> {
+  const c = await daemon.client(PluginService);
+  for await (const msg of c.watchFrontendEvents({ instance, version: BigInt(version), source }, { signal })) {
+    if (msg.heartbeat) yield HEARTBEAT;
+    else yield { event: JSON.parse(msg.eventJson) as unknown, snapshot: msg.snapshot };
+  }
+}
+
 export function toSurfaceUpdateView(u: SurfaceUpdate): SurfaceUpdateView | Heartbeat | null {
   const e = u.update;
   switch (e.case) {
     case "state":
       return { kind: "state", instance: e.value.instance, phase: phases[e.value.phase], message: e.value.message, pluginState: pluginStates[e.value.pluginState] };
-    case "view":
-      return { kind: "view", instance: e.value.instance, version: Number(e.value.version), view: parseView(e.value.viewJson), hostRendered: e.value.hostRendered };
+    case "view": {
+      const view = parseView(e.value.viewJson);
+      const page = e.value.frontend && packagedPage(e.value.frontend);
+      if (view && page) view.page = page;
+      return { kind: "view", instance: e.value.instance, version: Number(e.value.version), view, hostRendered: e.value.hostRendered };
+    }
     case "append":
       return {
         kind: "append",

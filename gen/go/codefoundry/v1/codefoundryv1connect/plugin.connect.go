@@ -59,6 +59,9 @@ const (
 	// PluginServiceWatchSurfaceProcedure is the fully-qualified name of the PluginService's
 	// WatchSurface RPC.
 	PluginServiceWatchSurfaceProcedure = "/codefoundry.v1.PluginService/WatchSurface"
+	// PluginServiceWatchFrontendEventsProcedure is the fully-qualified name of the PluginService's
+	// WatchFrontendEvents RPC.
+	PluginServiceWatchFrontendEventsProcedure = "/codefoundry.v1.PluginService/WatchFrontendEvents"
 	// PluginServiceGetSurfaceProcedure is the fully-qualified name of the PluginService's GetSurface
 	// RPC.
 	PluginServiceGetSurfaceProcedure = "/codefoundry.v1.PluginService/GetSurface"
@@ -114,6 +117,8 @@ type PluginServiceClient interface {
 	// per 100 ms), log appends, toasts, and heartbeats while quiet. A surface that is not
 	// available in the context fails with FailedPrecondition.
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest]) (*connect.ServerStreamForClient[v1.SurfaceUpdate], error)
+	// A mounted frontend subscribes to one granted source. Ends on package or instance change.
+	WatchFrontendEvents(context.Context, *connect.Request[v1.WatchFrontendEventsRequest]) (*connect.ServerStreamForClient[v1.FrontendEvent], error)
 	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
 	// returns it with the actions it offers (the CLI's plugin surface; agents drive
 	// surfaces with it and Act). The instance stays open for the grace afterwards.
@@ -232,6 +237,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("WatchSurface")),
 			connect.WithClientOptions(opts...),
 		),
+		watchFrontendEvents: connect.NewClient[v1.WatchFrontendEventsRequest, v1.FrontendEvent](
+			httpClient,
+			baseURL+PluginServiceWatchFrontendEventsProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendEvents")),
+			connect.WithClientOptions(opts...),
+		),
 		getSurface: connect.NewClient[v1.GetSurfaceRequest, v1.GetSurfaceResponse](
 			httpClient,
 			baseURL+PluginServiceGetSurfaceProcedure,
@@ -285,25 +296,26 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // pluginServiceClient implements PluginServiceClient.
 type pluginServiceClient struct {
-	list         *connect.Client[v1.ListPluginsRequest, v1.ListPluginsResponse]
-	enable       *connect.Client[v1.EnablePluginRequest, v1.EnablePluginResponse]
-	disable      *connect.Client[v1.DisablePluginRequest, v1.DisablePluginResponse]
-	restart      *connect.Client[v1.RestartPluginRequest, v1.RestartPluginResponse]
-	dev          *connect.Client[v1.DevPluginRequest, v1.DevPluginResponse]
-	reload       *connect.Client[v1.ReloadPluginsRequest, v1.ReloadPluginsResponse]
-	logs         *connect.Client[v1.PluginLogsRequest, v1.PluginLogsResponse]
-	followLogs   *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
-	listSecrets  *connect.Client[v1.ListPluginSecretsRequest, v1.ListPluginSecretsResponse]
-	deleteSecret *connect.Client[v1.DeletePluginSecretRequest, v1.DeletePluginSecretResponse]
-	watchSurface *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
-	getSurface   *connect.Client[v1.GetSurfaceRequest, v1.GetSurfaceResponse]
-	act          *connect.Client[v1.SurfaceActRequest, v1.SurfaceActResponse]
-	shotSurface  *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
-	environment  *connect.Client[v1.PluginEnvironmentRequest, v1.PluginEnvironmentResponse]
-	browse       *connect.Client[v1.BrowsePluginsRequest, v1.BrowsePluginsResponse]
-	install      *connect.Client[v1.InstallPluginRequest, v1.InstallPluginResponse]
-	update       *connect.Client[v1.UpdatePluginsRequest, v1.UpdatePluginsResponse]
-	uninstall    *connect.Client[v1.UninstallPluginRequest, v1.UninstallPluginResponse]
+	list                *connect.Client[v1.ListPluginsRequest, v1.ListPluginsResponse]
+	enable              *connect.Client[v1.EnablePluginRequest, v1.EnablePluginResponse]
+	disable             *connect.Client[v1.DisablePluginRequest, v1.DisablePluginResponse]
+	restart             *connect.Client[v1.RestartPluginRequest, v1.RestartPluginResponse]
+	dev                 *connect.Client[v1.DevPluginRequest, v1.DevPluginResponse]
+	reload              *connect.Client[v1.ReloadPluginsRequest, v1.ReloadPluginsResponse]
+	logs                *connect.Client[v1.PluginLogsRequest, v1.PluginLogsResponse]
+	followLogs          *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
+	listSecrets         *connect.Client[v1.ListPluginSecretsRequest, v1.ListPluginSecretsResponse]
+	deleteSecret        *connect.Client[v1.DeletePluginSecretRequest, v1.DeletePluginSecretResponse]
+	watchSurface        *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
+	watchFrontendEvents *connect.Client[v1.WatchFrontendEventsRequest, v1.FrontendEvent]
+	getSurface          *connect.Client[v1.GetSurfaceRequest, v1.GetSurfaceResponse]
+	act                 *connect.Client[v1.SurfaceActRequest, v1.SurfaceActResponse]
+	shotSurface         *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
+	environment         *connect.Client[v1.PluginEnvironmentRequest, v1.PluginEnvironmentResponse]
+	browse              *connect.Client[v1.BrowsePluginsRequest, v1.BrowsePluginsResponse]
+	install             *connect.Client[v1.InstallPluginRequest, v1.InstallPluginResponse]
+	update              *connect.Client[v1.UpdatePluginsRequest, v1.UpdatePluginsResponse]
+	uninstall           *connect.Client[v1.UninstallPluginRequest, v1.UninstallPluginResponse]
 }
 
 // List calls codefoundry.v1.PluginService.List.
@@ -359,6 +371,11 @@ func (c *pluginServiceClient) DeleteSecret(ctx context.Context, req *connect.Req
 // WatchSurface calls codefoundry.v1.PluginService.WatchSurface.
 func (c *pluginServiceClient) WatchSurface(ctx context.Context, req *connect.Request[v1.WatchSurfaceRequest]) (*connect.ServerStreamForClient[v1.SurfaceUpdate], error) {
 	return c.watchSurface.CallServerStream(ctx, req)
+}
+
+// WatchFrontendEvents calls codefoundry.v1.PluginService.WatchFrontendEvents.
+func (c *pluginServiceClient) WatchFrontendEvents(ctx context.Context, req *connect.Request[v1.WatchFrontendEventsRequest]) (*connect.ServerStreamForClient[v1.FrontendEvent], error) {
+	return c.watchFrontendEvents.CallServerStream(ctx, req)
 }
 
 // GetSurface calls codefoundry.v1.PluginService.GetSurface.
@@ -435,6 +452,8 @@ type PluginServiceHandler interface {
 	// per 100 ms), log appends, toasts, and heartbeats while quiet. A surface that is not
 	// available in the context fails with FailedPrecondition.
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error
+	// A mounted frontend subscribes to one granted source. Ends on package or instance change.
+	WatchFrontendEvents(context.Context, *connect.Request[v1.WatchFrontendEventsRequest], *connect.ServerStream[v1.FrontendEvent]) error
 	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
 	// returns it with the actions it offers (the CLI's plugin surface; agents drive
 	// surfaces with it and Act). The instance stays open for the grace afterwards.
@@ -549,6 +568,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("WatchSurface")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServiceWatchFrontendEventsHandler := connect.NewServerStreamHandler(
+		PluginServiceWatchFrontendEventsProcedure,
+		svc.WatchFrontendEvents,
+		connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pluginServiceGetSurfaceHandler := connect.NewUnaryHandler(
 		PluginServiceGetSurfaceProcedure,
 		svc.GetSurface,
@@ -621,6 +646,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceDeleteSecretHandler.ServeHTTP(w, r)
 		case PluginServiceWatchSurfaceProcedure:
 			pluginServiceWatchSurfaceHandler.ServeHTTP(w, r)
+		case PluginServiceWatchFrontendEventsProcedure:
+			pluginServiceWatchFrontendEventsHandler.ServeHTTP(w, r)
 		case PluginServiceGetSurfaceProcedure:
 			pluginServiceGetSurfaceHandler.ServeHTTP(w, r)
 		case PluginServiceActProcedure:
@@ -688,6 +715,10 @@ func (UnimplementedPluginServiceHandler) DeleteSecret(context.Context, *connect.
 
 func (UnimplementedPluginServiceHandler) WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.WatchSurface is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) WatchFrontendEvents(context.Context, *connect.Request[v1.WatchFrontendEventsRequest], *connect.ServerStream[v1.FrontendEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.WatchFrontendEvents is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {

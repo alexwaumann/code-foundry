@@ -50,7 +50,7 @@ type DevBuild struct {
 	FinishedAt time.Time
 }
 
-// devSkipped are names never scanned, at any depth (dot entries are skipped too).
+// devSkipped are build artifacts. Static pages can serve files under ui/dist/.
 var devSkipped = map[string]bool{"bin": true, "dist": true, "node_modules": true}
 
 // fileSig is one scanned file.
@@ -73,7 +73,8 @@ var errTooManyFiles = fmt.Errorf("over %d files", devWatchMaxFiles)
 
 // scanDev walks dir, hashing a file only when its size or mtime differs from prev.
 // skip is a top-level name left out (the folder of the manifest's exec).
-func scanDev(dir, skip string, prev devScan) (devScan, error) {
+func scanDev(cfg devWatchConfig, prev devScan) (devScan, error) {
+	dir, skip := cfg.dir, cfg.skip
 	out := devScan{}
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -87,7 +88,8 @@ func scanDev(dir, skip string, prev devScan) (devScan, error) {
 		}
 		name := d.Name()
 		rel, _ := filepath.Rel(dir, p)
-		if strings.HasPrefix(name, ".") || devSkipped[name] || (skip != "" && rel == skip) {
+		asset := cfg.frontend && cfg.build == "" && strings.HasPrefix(filepath.ToSlash(rel), "ui/")
+		if strings.HasPrefix(name, ".") || (devSkipped[name] && !asset) || (skip != "" && rel == skip) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -164,6 +166,7 @@ func realTicker(d time.Duration) (<-chan time.Time, func()) {
 // devWatchConfig is what a watcher reads from its entry.
 type devWatchConfig struct {
 	dir, build, skip string
+	frontend         bool
 }
 
 // devWatcher watches one dev plugin's folder.
@@ -196,7 +199,8 @@ func (m *Manager) syncDevWatch(name string) {
 	want := e != nil && e.dev && e.row.DevWatch && e.row.Enabled && !m.closed
 	var cfg devWatchConfig
 	if want {
-		cfg = devWatchConfig{dir: e.dir, build: devBuildCommand(e.row.DevBuild), skip: execSkip(e.manifest.Exec)}
+		frontend := e.manifest.FrontendOnly()
+		cfg = devWatchConfig{dir: e.dir, frontend: frontend, build: devBuildCommand(e.row.DevBuild, frontend), skip: execSkip(e.manifest.Exec)}
 	}
 	m.mu.Unlock()
 	dw := &m.devw
@@ -323,7 +327,7 @@ func (m *Manager) setDevWatchRow(ctx context.Context, name string, on bool, buil
 		return fmt.Errorf("%w: no plugin %q", ErrNotFound, name)
 	}
 	m.mu.Lock()
-	dev, r := e.dev, e.row
+	dev, r, frontend := e.dev, e.row, e.manifest.FrontendOnly()
 	m.mu.Unlock()
 	if !dev {
 		return fmt.Errorf("%w: plugin %s is not a dev plugin (link it with `code-foundry plugin dev <folder>`)", ErrFailedPrecondition, name)
@@ -342,7 +346,11 @@ func (m *Manager) setDevWatchRow(ctx context.Context, name string, on bool, buil
 		}
 	})
 	if on {
-		e.logs.add("host", "", "watching "+e.dir+" (build: "+devBuildCommand(r.DevBuild)+")")
+		msg := "watching " + e.dir
+		if cmd := devBuildCommand(r.DevBuild, frontend); cmd != "" {
+			msg += " (build: " + cmd + ")"
+		}
+		e.logs.add("host", "", msg)
 	} else {
 		e.logs.add("host", "", "stopped watching")
 	}
@@ -365,7 +373,7 @@ func (w *devWatcher) run(ticks <-chan time.Time) {
 		cfg, rebase := w.cfg, w.rebase
 		w.rebase = false
 		w.mu.Unlock()
-		s, err := scanDev(cfg.dir, cfg.skip, cache)
+		s, err := scanDev(cfg, cache)
 		switch {
 		case errors.Is(err, errTooManyFiles):
 			logs.add("host", "", fmt.Sprintf("stopped watching %s: it has over %d files (bin, dist, node_modules and dot entries are skipped)", cfg.dir, devWatchMaxFiles))
@@ -446,8 +454,13 @@ func (w *devWatcher) build() (first, settle error) {
 	cfg := w.cfg
 	w.mu.Unlock()
 	m.update(w.name, nil, func(e *entry) { e.devBuild.State = DevBuildRunning })
-	logs.add("host", "", "building: "+cfg.build)
-	res := m.runDevBuild(w.ctx, cfg.dir, cfg.build, logs)
+	var res devBuildResult
+	if cfg.build != "" {
+		logs.add("host", "", "building: "+cfg.build)
+		res = m.runDevBuild(w.ctx, cfg.dir, cfg.build, logs)
+	} else {
+		logs.add("host", "", "reloading packaged pages")
+	}
 	if w.ctx.Err() != nil {
 		return nil, nil // the watch stopped (the daemon closing, the watch turned off)
 	}
@@ -476,7 +489,11 @@ func (w *devWatcher) build() (first, settle error) {
 		if p.DevPath != "" {
 			dir = p.DevPath
 		}
-		grew := fmt.Sprintf("its permissions grew, so it was disabled: run `code-foundry plugin dev %s --yes` to review them and enable it again", dir)
+		reason := "its permissions grew"
+		if cfg.frontend != p.Manifest.FrontendOnly() {
+			reason = "its runtime changed"
+		}
+		grew := fmt.Sprintf("%s, so it was disabled: run `code-foundry plugin dev %s --yes` to grant access again", reason, dir)
 		logs.add("host", "", "build ok in "+roundDuration(res.took)+"; "+grew)
 		err := fmt.Errorf("%w: plugin %s: %s", ErrFailedPrecondition, w.name, grew)
 		return err, err

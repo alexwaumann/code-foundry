@@ -13,12 +13,13 @@ type PluginScaffolder struct {
 	Res                 pluginscaffold.Result
 	Err                 error
 	Name, Parent, Owner string
+	Frontend            bool
 }
 
 var _ command.PluginScaffolder = (*PluginScaffolder)(nil)
 
 // New implements command.PluginScaffolder.
-func (f *PluginScaffolder) New(_ context.Context, name, parent, owner string) (pluginscaffold.Result, error) {
-	f.Name, f.Parent, f.Owner = name, parent, owner
+func (f *PluginScaffolder) New(_ context.Context, name, parent, owner string, frontend bool) (pluginscaffold.Result, error) {
+	f.Name, f.Parent, f.Owner, f.Frontend = name, parent, owner, frontend
 	return f.Res, f.Err
 }

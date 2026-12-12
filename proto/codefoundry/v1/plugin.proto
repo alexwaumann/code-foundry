@@ -47,6 +47,8 @@ service PluginService {
   // per 100 ms), log appends, toasts, and heartbeats while quiet. A surface that is not
   // available in the context fails with FailedPrecondition.
   rpc WatchSurface(WatchSurfaceRequest) returns (stream SurfaceUpdate) {}
+  // A mounted frontend subscribes to one granted source. Ends on package or instance change.
+  rpc WatchFrontendEvents(WatchFrontendEventsRequest) returns (stream FrontendEvent) {}
   // GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
   // returns it with the actions it offers (the CLI's plugin surface; agents drive
   // surfaces with it and Act). The instance stays open for the grace afterwards.
@@ -470,6 +472,34 @@ message SurfaceView {
   // The daemon made this view: the plugin's view was invalid (a notice says why, above
   // the last valid view in dev mode).
   bool host_rendered = 4;
+  // Supplied only by the daemon for a frontend-only package. Outside the SDK view model.
+  FrontendPage frontend = 5;
+}
+
+message FrontendPage {
+  string entry = 1;
+  map<string, FrontendAsset> files = 2;
+  string context_json = 3;
+  repeated string events = 4;
+  repeated string actions = 5;
+}
+
+message FrontendAsset {
+  string mime = 1;
+  bytes data = 2;
+}
+
+message WatchFrontendEventsRequest {
+  string instance = 1;
+  uint64 version = 2;
+  string source = 3;
+}
+
+message FrontendEvent {
+  // The same EventService protojson as events/event in an executable plugin.
+  string event_json = 1;
+  bool snapshot = 2;
+  StreamHeartbeat heartbeat = 3;
 }
 
 message SurfaceLogLine {
