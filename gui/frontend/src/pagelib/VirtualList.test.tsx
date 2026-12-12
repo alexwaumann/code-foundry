@@ -27,6 +27,20 @@ describe("VirtualList", () => {
     expect(screen.getByText("row-61").closest("li")?.style.top).toBe("3090px");
   });
 
+  it("mounts an offscreen keyboard target without losing the focused row", () => {
+    vi.stubGlobal("innerHeight", 500);
+    vi.stubGlobal("scrollTo", vi.fn());
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(50);
+    const ui = render(list(ids));
+    const first = screen.getByText("row-0");
+    act(() => { first.focus(); });
+    expect(screen.queryByText("row-9999")).toBeNull();
+    ui.rerender(<VirtualList items={ids} label="Recent" activeItem="row-9999" renderItem={id => <button>{id}</button>} />);
+    expect(document.activeElement).toBe(first);
+    expect(screen.getByText("row-9999")).toBeTruthy();
+    expect(screen.getByRole("list").childElementCount).toBeLessThan(25);
+  });
+
   it("bounds mounted rows, preserves focus across a large jump and follows keys on reorder", () => {
     vi.stubGlobal("innerHeight", 500);
     vi.stubGlobal("scrollTo", vi.fn());

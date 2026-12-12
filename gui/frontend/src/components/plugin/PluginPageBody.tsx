@@ -39,7 +39,7 @@ ${base ? `<base href="${base}">` : ""}<script type="importmap">${imports}</scrip
 
 const probeInterval = 3000;
 
-function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & { fail: (reason?: "stalled") => void }) {
+function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageBodyProps & { inHostTab: boolean; fail: (reason?: "stalled") => void }) {
   const { instance, watchKey } = useViewCtx();
   const paneId = useShellPane()?.paneId ?? null;
   const capture = useContext(PageCaptureContext);
@@ -129,6 +129,7 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       type: "cf:view:snapshot",
       capture: !!capture,
       instance,
+      inHostTab,
       model: page.model ?? null,
       actions: page.actions ?? [],
       requests: page.details?.requests ?? [],
@@ -142,7 +143,7 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       draft: tab?.draft ?? null,
       scroll: tab?.scroll,
     }, "*");
-  }, [page, version, theme, ready, loaded, identity, instance, capture]);
+  }, [page, version, theme, ready, loaded, identity, instance, capture, inHostTab]);
 
   function receive({ origin, data }: PageMessage) {
     const port = handle.current;
@@ -402,7 +403,7 @@ export function PluginPageBody({ page, version, identity, tabId, children, provi
         {failed && <span role="status" className="text-caption text-cf-text-muted">{mode === "stalled" ? "Custom view stopped responding" : "Custom view failed"}</span>}
       </div>
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} fail={fail} /> : fallback}
+      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} inHostTab={!!provider} fail={fail} /> : fallback}
     </>
   );
 }

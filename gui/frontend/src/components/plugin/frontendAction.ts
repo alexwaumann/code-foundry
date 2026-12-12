@@ -1,3 +1,5 @@
+import { Clipboard } from "@wailsio/runtime";
+import { openExternal } from "@/api/app";
 import { confirmButtonLabel } from "@/api/command";
 import { callFrontend, type FrontendCall } from "@/api/plugin";
 import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "@/stores/confirm";
@@ -6,6 +8,18 @@ import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "@/stores/c
 // until this window has answered and the daemon has completed the action.
 export async function runFrontendCall(req: FrontendCall, signal: AbortSignal) {
   const { question, ...result } = await callFrontend(req, signal);
+  if (req.command === "pr.github.open" || req.command === "pr.link.copy") {
+    // Only the daemon can supply the canonical link. Complete the gesture
+    // in its originating window and keep the internal response local.
+    signal.throwIfAborted();
+    const url = result.data;
+    if (req.readOnly || question || result.asked || result.exitCode || typeof url !== "string" || !url.startsWith("https://github.com/")) {
+      throw new Error("Invalid pull request link");
+    }
+    if (req.command === "pr.github.open") await openExternal(url);
+    else await Clipboard.SetText(url);
+    return { ...result, data: null };
+  }
   if (!question) return result;
   if (req.readOnly || !question.id || !result.asked) throw new Error("Invalid action confirmation");
 

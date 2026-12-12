@@ -272,6 +272,33 @@ func TestBundleCollision(t *testing.T) {
 	}
 }
 
+func TestBundledPreviewCopy(t *testing.T) {
+	e := bundledEnv(t)
+	e.opts.Bundled = plugins.Bundled
+	m := e.start()
+	const name = "pull-requests-preview"
+	original, ok := m.Snapshot().Plugin(name)
+	if !ok || original.Enabled || original.Granted != nil || !original.Manifest.FrontendOnly() {
+		t.Fatalf("expected disabled frontend-only preview, got %+v", original)
+	}
+	if _, err := m.Enable(t.Context(), name, true); err != nil {
+		t.Fatal(err)
+	}
+	c, err := m.CopyBundled(t.Context(), name, "my-queue", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Dev || c.Enabled || c.Granted != nil || len(c.Manifest.Surfaces) != 2 ||
+		c.Manifest.Surfaces[0].Provides != pluginsdk.ViewPullRequests || c.Manifest.Surfaces[1].Provides != pluginsdk.ViewPullRequest {
+		t.Fatalf("expected independent queue and detail views, got %+v", c)
+	}
+	for _, file := range []string{"src/app.tsx", "ui/lib/app.js", "sdk.d.ts", "tsconfig.json", "package.json"} {
+		if data, err := os.ReadFile(filepath.Join(c.DevPath, file)); err != nil || len(data) == 0 {
+			t.Errorf("%s: expected an editable TypeScript package: %v", file, err)
+		}
+	}
+}
+
 func TestBundleCatalog(t *testing.T) {
 	dirs, err := fs.ReadDir(plugins.Bundled, "bundled")
 	if err != nil {

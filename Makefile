@@ -243,6 +243,7 @@ bun-version:
 		echo "bun $$v is too old: the frontend needs $(BUN_MIN) or newer (bun upgrade)"; exit 1; fi
 
 frontend-check: frontend-deps pagelib-check
+	bash scripts/bundled-plugins.sh
 	$(BUN) typecheck
 	$(BUN) lint
 	$(BUN) test

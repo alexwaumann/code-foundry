@@ -487,9 +487,99 @@ declare module "@cf/internal/design/tokens" {
    */
   export const SHELL_GAP = 12;
 }
+declare module "@cf/internal/lib/inlineHtml" {
+  /**
+   * Inline HTML in Claude's answers (docs/notes/panel-polish.md). A thread shows HTML as
+   * text, like Claude Code's own UI: "<pasted_content>", "<file>" and "Result<T, E>" must
+   * stay visible. Only a fixed set of inline formatting tags renders, and only as a bare,
+   * matched pair inside one paragraph (or heading, cell, list item...): `<small>fine
+   * print</small>`, `<br>`. Anything else (another tag, a tag with attributes, an HTML
+   * block, an opening tag without its closing one) stays literal text.
+   *
+   * A rehype plugin over the raw nodes remark-rehype leaves for inline HTML. Code spans and
+   * fenced blocks hold text, not raw nodes, so a tag inside them stays literal for free.
+   * It builds the elements itself rather than handing the raw tags to rehype-raw: the HTML
+   * parser re-opens unclosed formatting elements (small, s, u...) in every following
+   * paragraph, so one stray `<small>` would shrink the rest of the message.
+   */
+  /** The tags that render in a thread's answer; br is the only void one. */
+  export const INLINE_HTML_TAGS: readonly string[];
+  /** A hast node as this plugin reads and writes it. */
+  export interface HastNode {
+      type: string;
+      value?: string;
+      tagName?: string;
+      properties?: Record<string, unknown>;
+      children?: HastNode[];
+  }
+  type Tag = {
+      kind: "br";
+  } | {
+      kind: "open" | "close";
+      name: string;
+  };
+  /** A raw node that is exactly one allowlisted tag without attributes: `<small>`, `</small>`, `<br>`, `<br/>`. */
+  export function inlineTag(raw: string): Tag | null;
+  /** One parent's children with matched allowlisted pairs made elements and every other raw node made text. */
+  export function buildInline(children: readonly HastNode[]): HastNode[];
+  /** The rehype plugin: every parent's children through buildInline, depth first. */
+  export function rehypeInlineHtml(): (n: HastNode) => void;
+  export {};
+}
 declare module "@cf/internal/lib/pointerMotion" {
   /** For a pointermove handler: false when this event did not change the pointer's position. */
   export function pointerMoved(): boolean;
+}
+declare module "@cf/internal/lib/taskItems" {
+  /**
+   * The task-list items of a body a surface lets people tick (MarkdownExtras.task), counted
+   * as the daemon counts them (internal/store/gh/task_items.go): the index a click sends must
+   * name the same box there. internal/store/gh/testdata/task_items.json holds the cases both
+   * sides' tests check.
+   *
+   * An item is what remark calls one, whose first block is a paragraph and whose box is
+   * "[ ]", "[x]" or "[X]", outside footnotes (they render apart from where they are written,
+   * and only when referenced). Nothing else is one, whatever it renders as: a box in raw HTML
+   * becomes an <input> too, so telling them apart takes two passes. remarkTaskItems numbers
+   * the items and leaves the number on the <li>; rehypeTaskItems, which runs before rehype-raw
+   * so raw HTML is still text, moves it onto the <input> remark made for that item. MARK keeps
+   * a body from writing the attribute itself.
+   */
+  import type { HastNode } from "@cf/internal/lib/inlineHtml";
+  export interface TaskItem {
+      /** From 0 in source order, nested items after their parent. */
+      index: number;
+      checked: boolean;
+      /** The rest of the box's source line without the spaces around it. The daemon compares it. */
+      text: string;
+  }
+  /** On a box's <input>: MARK and its index, and its text. markdownPlugins lets them through the sanitizer. */
+  export const TASK_PROP = "dataCfTask";
+  export const TASK_TEXT_PROP = "dataCfTaskText";
+  interface MdastNode {
+      type: string;
+      checked?: boolean | null;
+      children?: MdastNode[];
+      position?: {
+          start: {
+              offset?: number;
+          };
+      };
+      data?: {
+          hProperties?: Record<string, unknown>;
+      };
+  }
+  /** Numbers the real task items, on their <li>. */
+  export function remarkTaskItems(): (tree: MdastNode, file: {
+      toString(): string;
+  }) => void;
+  /** Moves the number from each task <li> to its <input>. Must run before rehype-raw. */
+  export function rehypeTaskItems(): (n: HastNode) => void;
+  /** The task item an <input> is, or null: a box in raw HTML, or any other, is none. */
+  export function taskItemOf(node: {
+      properties?: Record<string, unknown>;
+  } | undefined): TaskItem | null;
+  export {};
 }
 declare module "@cf/internal/lib/utils" {
   import { createCn } from "cn/config";
@@ -501,6 +591,24 @@ declare module "@cf/internal/lib/utils" {
    * and rounded-pane / *-shell join the radius and spacing scales.
    */
   export const cn: ReturnType<typeof createCn>;
+}
+declare module "@cf/internal/pagelib/Markdown" {
+  import type { TaskItem } from "@cf/internal/lib/taskItems";
+  export interface MarkdownProps {
+      text: string;
+      /** Receives the original source item and the desired value. No implicit writes. */
+      onTask?: (item: TaskItem, checked: boolean) => void;
+      /** Checkbox values for this source while waiting for a fresh snapshot. */
+      taskOverrides?: ReadonlyMap<number, boolean>;
+      /** HTTP(S) links remain inert until the author handles them. */
+      onLink?: (url: string) => void;
+  }
+  /** GFM for packaged pages. The parser loads only when a page renders Markdown. */
+  export function Markdown(props: MarkdownProps): import("react").JSX.Element;
+}
+declare module "@cf/internal/pagelib/MarkdownBody" {
+  import type { MarkdownProps } from "@cf/internal/pagelib/Markdown";
+  export default function MarkdownBody(props: MarkdownProps): import("react").JSX.Element;
 }
 declare module "@cf/internal/pagelib/Sortable" {
   import { type ReactNode } from "react";
@@ -524,6 +632,8 @@ declare module "@cf/internal/pagelib/VirtualList" {
       renderItem: (key: string, index: number) => ReactNode;
       /** Approximate row height in CSS pixels until measured. Defaults to 48. */
       estimateSize?: number;
+      /** Keep a keyboard navigation target mounted until it receives focus. */
+      activeItem?: string;
       className?: string;
   }
   /** A vertical list that scrolls with the document. Rows can wrap and change height. */
@@ -779,6 +889,7 @@ declare module "@cf/ui" {
 declare module "@cf/view" {
   import type { SetStateAction } from "react";
   export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
+  export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
   import type { GetViewerResponse, GetDashboardResponse, GetBranchPullRequestsResponse, GetPullRequestDetailResponse, ListReviewerCandidatesResponse } from "@cf/internal/pagelib/resourceTypes";
   export type * from "@cf/internal/pagelib/resourceTypes";
@@ -796,6 +907,8 @@ declare module "@cf/view" {
   }
   export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
   export interface Snapshot<Model = ViewContext> {
+      /** True when selected as the contents of a host tab, false in a standalone plugin tab. */
+      inHostTab?: boolean;
       instance: string;
       version: number;
       model: Model;
@@ -935,6 +1048,8 @@ declare module "@cf/view" {
   export interface PageCommands {
       "surface.open": [[target: SurfaceTarget], NavigationResult];
       "pr.show": [[target: PullRequestTarget], NavigationResult];
+      "pr.github.open": [[target: PullRequestTarget], null];
+      "pr.link.copy": [[target: PullRequestTarget], null];
       "pr.diff.show": [[target: PullRequestTarget & {
           path?: string;
       }], NavigationResult];

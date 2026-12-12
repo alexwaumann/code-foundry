@@ -40,7 +40,9 @@ The [UI 2 contract](notes/plugin-ui-contract.md),
 [tab navigation](notes/plugin-navigation.md) document the work through step 4.
 [Bundled package lifecycle and editable copies](notes/plugin-bundles.md)
 and [independent dashboard and detail defaults](notes/plugin-view-defaults.md)
-complete step 5. The opt-in Pull Requests Preview is next.
+complete step 5. [Pull Requests Preview](notes/pull-requests-preview.md)
+is the first opt-in package (step 6). Work on parity and the recorded
+handoffs in step 7 comes next.
 Both decision points above still apply.
 
 ## Author experience

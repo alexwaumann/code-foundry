@@ -22,6 +22,15 @@ describe("the plugin SDK and injected client", () => {
     return { post, deliver, counts, ...await import("./view") };
   }
 
+  it("distinguishes a selected host view from an explicit plugin tab", async () => {
+    const { view, deliver } = await loadSDK();
+    const base = { instance: "demo/queue/global", model: {}, version: 1, reads: [], commands: [], actions: [], events: [], theme: {} };
+    deliver("snapshot", { ...base, inHostTab: true });
+    expect(view.getSnapshot()?.inHostTab).toBe(true);
+    deliver("snapshot", { ...base, version: 2, inHostTab: false });
+    expect(view.getSnapshot()?.inHostTab).toBe(false);
+  });
+
   it("keys React snapshots by target, keeps data on a failed refresh and drops it when switching", async () => {
     const { useResource, deliver, counts, post } = await loadSDK();
     const live = renderHook((number: number) => useResource("pr.detail", number ? { repo: "org/repo", number } : null), { initialProps: 4 });

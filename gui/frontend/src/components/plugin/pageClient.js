@@ -2,7 +2,7 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{instance: string, version: number, model: unknown, state: unknown, draft: unknown, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
+  /** @typedef {{instance: string, inHostTab: boolean, version: number, model: unknown, state: unknown, draft: unknown, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
   /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
@@ -106,6 +106,9 @@
       await document.fonts.ready;
       await frame();
       await frame();
+      // Lazy SDK components (e.g. Markdown) can still be showing their
+      // Suspense fallback after data and fonts are ready.
+      while (generation === paint && document.querySelector("[data-cf-loading]")) await frame();
       if (!snapshot || generation !== paint || loading.size || calls.size || pending.size) return;
       const root = document.scrollingElement || document.documentElement;
       send("painted", {
@@ -314,7 +317,7 @@
       // A model update can be in flight when the user edits a local value.
       // Only a new document needs the shell's initial state.
       const { state, draft } = snapshot ?? msg;
-      snapshot = { instance: msg.instance, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
+      snapshot = { instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
       if (initial) for (const [id, sub] of [...resources]) startResource(id, sub);
       for (const listener of listeners) listener(snapshot);
       for (const notify of observers) notify();

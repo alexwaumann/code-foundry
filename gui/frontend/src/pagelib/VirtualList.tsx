@@ -8,6 +8,8 @@ export interface VirtualListProps {
   renderItem: (key: string, index: number) => ReactNode;
   /** Approximate row height in CSS pixels until measured. Defaults to 48. */
   estimateSize?: number;
+  /** Keep a keyboard navigation target mounted until it receives focus. */
+  activeItem?: string;
   className?: string;
 }
 
@@ -24,7 +26,7 @@ export function VirtualList(props: VirtualListProps) {
   );
 }
 
-function WindowList({ label, items, renderItem, estimateSize = 48, className }: VirtualListProps) {
+function WindowList({ label, items, renderItem, activeItem, estimateSize = 48, className }: VirtualListProps) {
   const list = useRef<HTMLUListElement>(null);
   const [margin, setMargin] = useState(0);
   // Headers, filters and earlier lists can resize independently of the viewport.
@@ -51,6 +53,7 @@ function WindowList({ label, items, renderItem, estimateSize = 48, className }: 
   // Keep a focused control alive even when the user scrolls it out of view.
   const [focus, setFocus] = useState<string | null>(null);
   const focused = useMemo(() => focus === null ? -1 : items.indexOf(focus), [items, focus]);
+  const active = useMemo(() => activeItem === undefined ? -1 : items.indexOf(activeItem), [items, activeItem]);
   const getItemKey = useCallback((index: number) => items[index] ?? index, [items]);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns unstable functions by design.
   const v = useWindowVirtualizer<HTMLLIElement>({
@@ -62,11 +65,10 @@ function WindowList({ label, items, renderItem, estimateSize = 48, className }: 
     useFlushSync: false,
     rangeExtractor: (range) => {
       const indices = defaultRangeExtractor(range);
-      if (focused >= 0 && !indices.includes(focused)) {
-        if (focused < range.startIndex) indices.unshift(focused);
-        else indices.push(focused);
+      for (const extra of [focused, active]) {
+        if (extra >= 0 && !indices.includes(extra)) indices.push(extra);
       }
-      return indices;
+      return indices.sort((a, b) => a - b);
     },
   });
   return (

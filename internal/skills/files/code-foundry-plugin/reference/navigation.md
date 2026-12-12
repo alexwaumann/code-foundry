@@ -39,6 +39,20 @@ inApp.onclick = () => cfView.invoke("pr.show", pr)
 diff.onclick = () => cfView.invoke("pr.diff.show", { ...pr, path: "src/app.ts" })
 ```
 
+When the user selects you as a default view, `snapshot.inHostTab` is true.
+Use `cfView.invoke("pr.show", pr)` for a row in a host dashboard to respect
+the user's detail preference. In a standalone tab, use the first call
+above to open your own detail.
+
+To copy a GitHub PR link or open it in the browser, request separate
+"pr.link.copy" and "pr.github.open" grants in the manifest. The host
+constructs the link. These window operations return null data on success.
+
+```js
+copy.onclick = () => cfView.invoke("pr.link.copy", pr)
+github.onclick = () => cfView.invoke("pr.github.open", pr)
+```
+
 On the destination read `snapshot.model` and use separate grants for the
 data. For Go surfaces the same fields are on `SurfaceOpen.Context`. Item
 IDs use 1–128 ASCII letters, digits, dots, underscores or hyphens starting
