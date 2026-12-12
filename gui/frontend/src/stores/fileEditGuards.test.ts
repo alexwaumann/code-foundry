@@ -114,6 +114,41 @@ describe("removing a thread with unsaved files", () => {
     expect(threadsRemoved(args, ctx)).toEqual(want);
   });
 
+  it("resolves a unique suffix through the full tree, including an owned creator outside sidebar order", () => {
+    const byId = {
+      "s-1234abcd": thread("s-1234abcd", false),
+      owned: { ...thread("owned", false), createdBy: "s-1234abcd" },
+      "s-1": { ...thread("s-1", false), createdBy: "owned" },
+    };
+    useThreadsStore.setState({ byId: byId as never, order: ["s-1234abcd", "s-1"], owned: ["owned"] });
+    expect(threadsRemoved({ id: "abcd" }, ctx)).toEqual(["s-1234abcd", "owned", "s-1"]);
+  });
+
+  it.each(["keep", "discard", "save", "save failed"])("guards a put-away grandchild through an archived creator: %s", async (choice) => {
+    await dirty(true);
+    const byId = {
+      lead: thread("lead", false),
+      worker: { ...thread("worker", true), createdBy: "lead" },
+      "s-1": { ...thread("s-1", false), createdBy: "worker" },
+      fork: { ...thread("fork", false), parentId: "lead" },
+    };
+    useThreadsStore.setState({ byId: byId as never, order: Object.keys(byId) });
+    const args = { ids: "lead,worker,lead" };
+    expect(threadsRemoved(args, ctx)).toEqual(["lead", "worker", "s-1"]);
+    if (choice === "save failed") api.write.mockRejectedValueOnce(new Error("read only"));
+    else api.write.mockResolvedValueOnce({ path: view.path, size: 5, modifiedAtMs: 200, conflict: false, notFound: false });
+    const asked = guardRemove(choice === "save" ? { id: "lead" } : args, ctx);
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.title).toBe("Save changes to .env?");
+    });
+    if (choice === "discard") answerAlternate();
+    else answerConfirm(choice !== "keep");
+    const proceed = choice === "save" || choice === "discard";
+    await expect(asked).resolves.toBe(proceed);
+    expect(api.write).toHaveBeenCalledTimes(choice.startsWith("save") ? 1 : 0);
+    expect(useFileEditStore.getState().sessions[KEY]?.dirty ?? false).toBe(!proceed);
+  });
+
   it("asks for each dirty file, open or put away; Keep editing stops the removal and keeps the edits", async () => {
     await dirty(true);
     const asked = guardRemove({ id: "s-1" }, ctx);

@@ -1,20 +1,25 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Notice } from "@/lib/notify";
 
 // Cancel and Re-send of a message Claude has not read (docs/notes/cancel-queued-messages.md):
 // which command runs with which args, the text back in the composer (the failed-prompt
 // notice's Edit path), and the quiet "already read" refusal.
 
-const commands = vi.hoisted(() => ({ runCommand: vi.fn(), runCommandForResult: vi.fn(), refreshCommands: vi.fn() }));
+const commands = vi.hoisted(() => ({ runCommand: vi.fn(), runCommandForResult: vi.fn(), invokeConfirmed: vi.fn(), refreshCommands: vi.fn() }));
+const stageAttachment = vi.hoisted(() => vi.fn());
+const readAttachmentFile = vi.hoisted(() => vi.fn());
+vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), stageAttachment }));
+vi.mock("./attachments", async (orig) => ({ ...(await orig<typeof import("./attachments")>()), readAttachmentFile }));
 vi.mock("./commands", async (importOriginal) => ({ ...(await importOriginal<typeof import("./commands")>()), ...commands }));
 vi.mock("./context", () => ({ getUiContext: (target: { id: string }) => ({ activeThreadId: target.id }) }));
-const notify = vi.hoisted(() => vi.fn<(n: { level: string; title: string; description?: unknown }) => void>());
+const notify = vi.hoisted(() => vi.fn<(n: Notice) => void>());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 const focus = vi.hoisted(() => vi.fn());
 vi.mock("./cite", async (importOriginal) => ({ ...(await importOriginal<typeof import("./cite")>()), focusCiteTarget: focus }));
 
-const { cancelThreadMessage, goneAttachmentsOf, resendNotSentMessage, THREAD_COMMANDS } = await import("./threadActions");
-const { getDraft, updateDraft, clearDraft } = await import("./compose");
+const { cancelThreadMessage, goneAttachmentsOf, resendNotSentMessage, sendThreadDraft, THREAD_COMMANDS } = await import("./threadActions");
+const { addAttachments, getDraft, updateDraft, clearDraft } = await import("./compose");
 const { threadDraftKey } = await import("@/lib/threadDraft");
 const { tagToken } = await import("@/lib/prompt");
 
@@ -31,6 +36,8 @@ function failWith(err: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  URL.createObjectURL = () => "blob:image";
+  URL.revokeObjectURL = vi.fn();
   clearDraft(key);
   vi.stubGlobal("requestAnimationFrame", (fn: () => void) => {
     fn();
@@ -39,6 +46,64 @@ beforeEach(() => {
 });
 
 describe("cancelThreadMessage", () => {
+  const fileTag = tagToken({ tagKind: "file", projectId: "p1", path: "src/a.ts" });
+  const image = (id: string) => tagToken({ tagKind: "image", id, name: "shot.png" });
+  const withFile = { ...sent, composerText: `Check ${fileTag} ${image("0")}`, attachments: ["/stage/shot.png"] };
+  const blob = new Blob(["image"], { type: "image/png" });
+
+  it.each([true, false])("waits for a later upload (success: %s) and restores the text, tags and file once", async (success) => {
+    let finish = () => {};
+    stageAttachment.mockReturnValueOnce(new Promise<string>((resolve, reject) => {
+      finish = () => {
+        if (success) resolve("/stage/later.png");
+        else reject(new Error("upload failed"));
+      };
+    }));
+    commands.invokeConfirmed.mockResolvedValue({ message: "", resultJson: "" });
+    updateDraft(key, { text: "later" });
+    addAttachments(key, [new File(["later"], "later.png", { type: "image/png" })]);
+    const sending = sendThreadDraft("s1");
+    expect(getDraft(key).phase).toBe("attaching");
+    commands.runCommandForResult.mockResolvedValueOnce({ message: "", resultJson: "" });
+    readAttachmentFile.mockResolvedValueOnce(blob);
+    const cancelled = cancelThreadMessage("s1", "m1", withFile);
+    await vi.waitFor(() => {
+      expect(readAttachmentFile).toHaveBeenCalledWith("/stage/shot.png");
+    });
+    expect(getDraft(key).text).toBe("later");
+    expect(focus).not.toHaveBeenCalled();
+    expect(await cancelThreadMessage("s1", "m1", withFile)).toBe(false);
+    finish();
+    expect(await sending).toBe(success);
+    expect(await cancelled).toBe(true);
+    const d = getDraft(key);
+    expect(d.attachments.map((a) => a.name)).toEqual(success ? ["shot.png"] : ["later.png", "shot.png"]);
+    expect(d.text).toBe(`${success ? "" : "later\n\n"}Check ${fileTag} ${image(d.attachments.at(-1)?.id ?? "")}`);
+    expect(d.error).toBe(success ? null : "upload failed");
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(commands.runCommandForResult).toHaveBeenCalledTimes(1);
+    expect(readAttachmentFile).toHaveBeenCalledTimes(1);
+    if (success) expect(commands.invokeConfirmed).toHaveBeenCalledWith("thread.send", { id: "s1", text: "later", attachments: "/stage/later.png" }, expect.anything());
+  });
+
+  it("retries a temporary read failure from the retained payload without cancelling or appending twice", async () => {
+    commands.runCommandForResult.mockResolvedValueOnce({ message: "", resultJson: "" });
+    readAttachmentFile.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(blob);
+    expect(await cancelThreadMessage("s1", "m1", withFile)).toBe(false);
+    expect(getDraft(key).text).toBe("");
+    const n = notify.mock.calls[0]?.[0];
+    expect(n).toMatchObject({ level: "error", sticky: true, action: { label: "Retry" } });
+    n?.action?.onClick();
+    n?.action?.onClick();
+    await vi.waitFor(() => {
+      expect(focus).toHaveBeenCalledTimes(1);
+    });
+    expect(getDraft(key).attachments).toHaveLength(1);
+    expect(getDraft(key).text).toContain(fileTag);
+    expect(commands.runCommandForResult).toHaveBeenCalledTimes(1);
+    expect(readAttachmentFile).toHaveBeenCalledTimes(2);
+  });
+
   it("runs thread.message.cancel for the message, quiet, and puts its text in the composer, focused", async () => {
     commands.runCommandForResult.mockResolvedValueOnce({ message: "cancelled", resultJson: "{}" });
     expect(await cancelThreadMessage("s1", "m1", sent)).toBe(true);

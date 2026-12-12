@@ -5,6 +5,7 @@
  * See docs/notes/shell-15-spaces.md.
  */
 import { guardRemoveSpace } from "@/stores/fileEditGuards";
+import { moveThreadsToSpace } from "@/stores/bulkThreadActions";
 import { notify } from "@/lib/notify";
 import { errorMessage } from "@/api/stream";
 import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
@@ -116,6 +117,8 @@ export async function runSpaceDrop(cmds: readonly DropStep[]): Promise<boolean> 
     const s = useLayoutStore.getState();
     const c = resolveStep(step, s, s.currentSpaceId);
     if (!c) return false;
+    // A group on a space tab has the same per-row result as Move to space in its menu.
+    if (c.name === "thread.space.move" && c.args.ids && c.args.space) return moveThreadsToSpace(c.args.ids.split(","), c.args.space);
     const res = await runLayoutCommand(c.name, c.args);
     if (!res) return false;
     await afterRev(res.rev);

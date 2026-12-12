@@ -4,20 +4,25 @@
  * command given `ids` (thread.snooze, thread.unread, thread.archive, thread.remove, thread.space.move), never a
  * loop of single commands, so the daemon asks one question for all of them (its DynamicConfirm
  * names the count and the busy ones). The rows show the result (they move or go), so no success
- * toast. Once a command ran, the selection is dropped; a declined question keeps it.
+ * toast. Only successful rows leave the selection. A declined question keeps it.
  */
 import { afterRev, layoutResultOf, runLayoutCommand } from "@/shell/commands";
-import { clearSidebarSelection } from "./sidebarSelection";
+import { deselectSidebarRows } from "./sidebarSelection";
 import { runCommandForResult } from "./commands";
 import { THREAD_COMMANDS, threadContext } from "./threadActions";
 
-/** Runs a thread command on ids (in the first one's context, which the command's availability reads). */
+/** Runs a thread command in the first one's context. True only if every row succeeded. */
 async function onIds(name: string, ids: readonly string[], args: Record<string, string>): Promise<boolean> {
   const first = ids[0];
   if (first === undefined) return false;
-  const ok = (await runCommandForResult(name, { ...args, ids: ids.join(",") }, { ctx: threadContext(first), inView: true })) !== null;
-  if (ok) clearSidebarSelection();
-  return ok;
+  const res = await runCommandForResult(name, { ...args, ids: ids.join(",") }, { ctx: threadContext(first), inView: true });
+  if (!res) return false;
+  deselectSidebarRows(res.batch?.done ?? ids);
+  if (name === "thread.space.move") {
+    const rev = layoutResultOf(res.resultJson)?.rev ?? 0;
+    if (rev > 0) await afterRev(rev);
+  }
+  return !res.batch?.failed.length;
 }
 
 /** thread.snooze --ids: until a time (epoch ms), or unsnooze each with null. */
@@ -46,15 +51,8 @@ export function removeThreads(ids: readonly string[]): Promise<boolean> {
 }
 
 /** thread.space.move --ids: every one to the space, with its linked tabs; the window stays where it is. */
-export async function moveThreadsToSpace(ids: readonly string[], space: string): Promise<boolean> {
-  const first = ids[0];
-  if (first === undefined) return false;
-  const res = await runCommandForResult("thread.space.move", { ids: ids.join(","), space }, { quiet: true, ctx: threadContext(first) });
-  if (!res) return false;
-  clearSidebarSelection();
-  const rev = layoutResultOf(res.resultJson)?.rev ?? 0;
-  if (rev > 0) await afterRev(rev);
-  return true;
+export function moveThreadsToSpace(ids: readonly string[], space: string): Promise<boolean> {
+  return onIds("thread.space.move", ids, { space });
 }
 
 /** Move to space ▸ New space: a new space after the others (not shown), then every one moves there. */
