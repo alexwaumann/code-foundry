@@ -1,0 +1,15 @@
+# Code Foundry website
+
+[The product tour](https://alexwaumann.github.io/code-foundry/) runs from [website/](../../website/). Open [index.html](../../website/index.html) directly to try it. Use relative asset URLs so the page also works under the repository prefix on GitHub Pages.
+
+The repository's Pages source is GitHub Actions. [Publish website](../../.github/workflows/pages.yml) packages only `website/` when a change to that folder or the workflow reaches `main`. To redeploy the current site, run the workflow manually on `main`. Everything under `website/` is public. Keep design drafts, videos and offline exports outside it.
+
+The tour shows the real app in WebKit with a local mock daemon and fictional projects, threads, pull requests and checks. Clicking a permission button only advances the tour. The install buttons copy the commands from the [README](../../README.md#install).
+
+## Refreshing the tour
+
+Use the [app driving guide](../../.claude/skills/drive-app/SKILL.md) with a 1280 × 800 viewport at 2×. Save lossless WebP captures with the pointer outside the controls. The dashboard is a [custom page](../../internal/skills/files/code-foundry-pages/reference/examples.md) that subscribes to GitHub data.
+
+In [tour.js](../../website/tour.js), each step gives the capture name, duration in milliseconds, caption and optional click destination. The player loads the next capture ahead of time and leaves the current one visible while it fades in. The `activity` rectangles describe the app's working indicators. Each `-motion.webp` strip has 36 rows sampled at six frames per second. Each row contains those rectangles side by side at 2×, each 20 CSS pixels high.
+
+Check the tour at desktop and phone widths. Play through a loop, seek and resume during a working step, and check both copy buttons. Keep all demo data fictional.
