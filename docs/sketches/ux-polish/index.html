@@ -1,0 +1,1133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code Foundry · Interaction review</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --ink:var(--foreground,light-dark(#1c232c,#eff2f7));
+  --quiet:color-mix(in srgb,var(--muted-foreground,light-dark(#586373,#a6b0bf)) 79%,var(--ink));
+  --line:var(--border,light-dark(#dce1e7,#343b45));
+  --fill:var(--secondary,light-dark(#f1f3f6,#232831));
+  --paper:var(--card,light-dark(#fff,#171c23));
+  --blue:color-mix(in srgb,var(--info,light-dark(#0862c1,#7fc2ff)) 74%,var(--ink));
+  --warm:color-mix(in srgb,var(--warning,light-dark(#98500e,#ffbd78)) 66%,var(--ink));
+  --edge:var(--radius,12px);
+  --mono:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);
+  --ring-color:var(--ring,#438cf2);
+}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body {margin:0;color:var(--ink);font:14px/1.5 var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);-webkit-font-smoothing:antialiased}
+main {max-width:860px;margin:auto;padding-block:8px 16px;container-type:inline-size}
+button,input,select {font:inherit;color:inherit}
+button,summary {cursor:pointer;touch-action:manipulation}
+button {padding:0;border:0;background:none;text-align:inherit}
+button:disabled {cursor:default;opacity:.55}
+:focus-visible {outline:2px solid var(--ring-color);outline-offset:3px;border-radius:5px}
+button:not(:disabled):active {filter:brightness(.9)}
+svg {display:block;flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,h3,p,ol,ul {margin:0}
+h1 {font-size:16px;line-height:22px;letter-spacing:-.02em;font-weight:620}
+h2 {font-size:clamp(21px,3.3cqw,26px);line-height:1.17;font-weight:650;letter-spacing:-.036em;text-wrap:balance}
+h3 {font-size:15px;line-height:1.35;font-weight:620;letter-spacing:-.014em}
+p {text-wrap:pretty}
+strong,b {font-weight:610}
+code {font:12px/1.55 var(--mono);overflow-wrap:anywhere}
+kbd {display:inline-block;white-space:nowrap;line-height:1.4;font:500 12px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;border-radius:5px;border:1px solid var(--line);padding:1px 5px;min-width:21px;text-align:center;background:var(--fill);color:var(--ink)}
+summary {list-style:none}
+summary::-webkit-details-marker {display:none}
+.row,.bar,.mast,.mast h1,.nav button,.choice,.smallButton,.next,.evidence summary,.note,.meter,.result,.pair,.controls,.frameTitle,.sceneTop,.tag,.demoButton,.byline {display:flex;align-items:center;gap:8px}
+.bar,.mast,.note {justify-content:space-between}
+.mast {gap:4px;margin-bottom:13px}
+.mast img {width:30px;height:30px;margin-left:-3px}
+.mast .slash {font-size:17px;color:var(--quiet);opacity:.55;font-weight:400}
+.mast h1 span:last-child {color:var(--quiet);font-weight:450}
+.byline {color:var(--quiet);font:11px/1.4 var(--mono)}
+.nav {display:flex;gap:clamp(10px,3.9cqw,34px);border-bottom:1px solid var(--line)}
+.nav button {position:relative;padding:7px 0 12px;color:var(--quiet);font-size:13px;font-weight:550;white-space:nowrap}
+.nav button:last-child {margin-left:auto}
+.nav button[aria-selected=true],.nav button:hover {color:var(--ink)}
+.nav button[aria-selected=true]:after {content:"";position:absolute;inset:auto 0 -1px;height:2px;border-radius:3px;background:var(--ink)}
+.nav button[aria-selected=true] svg {color:var(--blue)}
+article {padding-top:22px}
+.lead {margin:7px 0 17px;max-width:74ch;font-size:14px;color:var(--quiet)}
+.muted {color:var(--quiet)}
+.small {font-size:12px}
+.choice {display:inline-flex;width:max-content;max-width:100%;align-items:stretch;gap:2px;padding:3px;border-radius:9px;background:var(--fill)}
+.choice button,.smallButton,.demoButton {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:27px;padding:4px 11px;border-radius:6px;font-size:12px;line-height:1.4;font-weight:540;color:var(--quiet);text-align:center}
+.choice button:hover,.smallButton:hover {color:var(--ink)}
+.choice button[aria-pressed=true] {background:var(--paper);color:var(--ink);box-shadow:0 1px 3px #0002,0 0 0 1px #8881}
+.smallButton {border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.smallButton:hover {background:var(--fill)}
+.smallButton svg {width:14px;height:14px}
+.note {flex-wrap:wrap;gap:7px 12px;margin:16px 0 6px}
+.note strong {font-size:13px}
+.note + p {font-size:13px;color:var(--quiet)}
+.evidence {font-size:12px;line-height:1.6;margin-top:15px}
+.evidence summary {color:var(--quiet);width:fit-content;font-weight:540;padding-block:3px}
+.evidence summary:hover {color:var(--ink)}
+.evidence summary:before,.case summary:after {content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);flex:none;margin:0 3px 0 1px}
+.evidence[open]>summary:before,.case[open]>summary:after {transform:rotate(135deg)}
+.evidence p,.evidence ul {margin:8px 0;color:var(--quiet)}
+.evidence ul {padding-left:17px}
+.evidence li {margin:5px 0}
+.evidence code,.case code {font-size:11px}
+.evidence strong,.case strong {color:var(--ink)}
+.next {font-weight:550;font-size:13px;color:var(--blue);padding:5px 0}
+.next:hover {text-decoration:underline;text-underline-offset:3px}
+.foot {margin-top:18px;padding-top:12px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.foot span {color:var(--quiet);font-size:12px}
+.rule {border-top:1px solid var(--line);margin-top:17px;padding-top:16px}
+.mark {width:7px;height:7px;border-radius:50%;background:var(--blue);flex:none}
+.callout {display:flex;align-items:baseline;gap:9px;margin:16px 0 0;font-size:13px}
+.callout b {white-space:nowrap;color:var(--warm)}
+.callout button {font-size:inherit;display:inline;color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}
+/* The mock window uses the app's GitHub Dark palette independently of the review. */
+.cf {color-scheme:dark;--ring-color:#85beff;--cf:#0d1117;--cf-raised:#161b22;--cf-border:#30363d;--cf-dim:#a2abb7;--cf-accent:#4493f8;--cf-info:#79c0ff;background:var(--cf);color:#e6edf3;font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+.desktop {position:relative;isolation:isolate;overflow:hidden;border-radius:var(--edge);border:1px solid var(--line);background:#4566ac;color:#15223a;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.wall {position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:none}
+.menubar {display:flex;gap:2px;align-items:stretch;background:#e2edffda;padding:0 9px;box-shadow:0 1px 0 #1a2b5e28;min-height:33px}
+.menubar button {display:flex;align-items:center;justify-content:center;white-space:nowrap;padding:5px clamp(5px,1.2cqw,11px);font-size:12.5px;font-weight:500;letter-spacing:-.01em;border-radius:6px;flex:0 1 auto}
+.menubar button:first-child {font-weight:680}
+.menubar button:hover {background:#2d408418}
+.menubar button[aria-pressed=true] {background:#13245a27;color:#0b1530}
+.menubar button:focus-visible,.dropdown button:focus-visible {outline:2px solid #165da8;outline-offset:-2px}
+.scenery {display:grid;grid-template-columns:minmax(203px,34%) minmax(0,1fr);align-items:start;gap:clamp(14px,4cqw,36px);padding:6px clamp(18px,4.2cqw,40px) 22px clamp(16px,3cqw,27px);min-height:294px}
+.dropdown {background:linear-gradient(130deg,#f7fbffed,#e4ecffeb);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border:1px solid #ffffffdb;border-radius:12px;box-shadow:0 13px 32px #08143740,0 0 0 1px #26345e3b,0 3px 6px #18295626;padding:5px;display:grid;gap:1px}
+.dropdown button {font-size:13px;line-height:18px;min-height:25px;font-weight:460;padding:3px 10px 4px;border-radius:6px;letter-spacing:-.012em}
+.dropdown button:hover {background:#11264713}
+.dropdown:has(button:nth-of-type(9)) button {min-height:23px;padding-block:2px}
+.dropdown:has(button:nth-of-type(9)) hr {margin-block:2px}
+.scenery:has(.dropdown button:nth-of-type(9)) {padding-bottom:12px}
+.sampleApp[data-big] .dots,.sampleApp[data-big] .worked {display:none}
+.sampleApp[data-big] .previewChat {gap:.65em;padding:.6em .75em}
+.sampleApp[data-big] .bubble {padding:.45em .75em}
+@container(min-width:491px) and (max-width:600px){
+  .previewChat {padding:.8em;gap:.8em}
+  .sampleApp .worked {display:none}
+  .sampleApp {height:214px}
+}
+.dropdown button[aria-pressed=true] {background:#1067d7;color:#fff}
+.dropdown hr {width:calc(100% - 18px);margin:4px auto;border:none;border-top:1px solid #21356128}
+.window {margin-top:21px;background:#060a0f;border:1px solid #9dadd866;box-shadow:0 13px 36px #10184266,0 3px 7px #0513374a;border-radius:13px;padding:0 9px 9px;align-self:start;min-width:0}
+.frameTitle {height:37px;gap:10px;padding:0 5px;font-weight:580;letter-spacing:-.02em;font-size:13px}
+.lights {width:10px;height:10px;border-radius:50%;background:#ff605a;box-shadow:15px 0 #febc2e,30px 0 #28ca42;margin-right:29px;flex:none}
+.frameTitle svg {color:var(--cf-dim)}
+.meter {margin-left:auto;font-size:11.5px;color:#afcfff;font-weight:500;letter-spacing:0;font-variant-numeric:tabular-nums;background:#172537;border-radius:6px;padding:2px 7px}
+.windowInner {display:flex;gap:7px;min-width:0}
+.tinyRail {width:30px;border-radius:9px;border:1px solid #282f37;display:flex;align-items:center;flex-direction:column;padding-top:11px;gap:15px;flex:none;color:var(--cf-dim)}
+.tinyRail svg:first-child {color:var(--cf-info)}
+.sampleApp {height:196px;border:1px solid #35639b;overflow:auto;scrollbar-width:thin;scrollbar-color:#455060 transparent;overscroll-behavior:contain;border-radius:9px;background:var(--cf);font-size:12.5px;flex:1;min-width:0;line-height:1.45}
+.sceneTop {padding:.6em .85em;border-bottom:1px solid #252b34;line-height:1.3;font-weight:550}
+.sceneTop svg {width:1.15em;height:1.15em}
+.sceneTop .dots {margin-left:auto;letter-spacing:.08em;color:var(--cf-dim)}
+.previewChat {padding:1.05em 1em .85em;display:flex;flex-direction:column;gap:1em}
+.bubble {border-radius:1.15em;background:#152538;border:1px solid #1e3857;max-width:95%;padding:.55em .95em;align-self:flex-end}
+.worked {font-size:.94em;display:flex;align-items:center;color:var(--cf-dim);gap:6px}
+.worked svg {width:1em;height:1em}
+.result {display:grid;grid-template-columns:auto 1fr;align-items:baseline;padding:13px 16px;background:var(--fill);font-size:13px;color:var(--quiet);gap:6px 13px;min-height:59px;align-content:center}
+.result strong {color:var(--ink)}
+.result .row {flex-wrap:wrap;gap:5px}
+.result kbd {background:var(--paper)}
+.showcase {border-radius:var(--edge);overflow:hidden;border:1px solid var(--line)}
+.showcase .desktop {border:0;border-radius:0}
+.instructions {margin-bottom:9px;font-size:12px;color:var(--quiet)}
+.brief {display:grid;grid-template-columns:1fr 1fr;gap:12px 24px}
+.brief h3 {font-size:14px;margin-bottom:4px}
+.brief p {font-size:13px;color:var(--quiet)}
+
+/* Motion studies */
+.controls {justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin-bottom:14px}
+.controls label {display:flex;align-items:center;gap:5px;font-size:12px;font-weight:520}
+.controls input {accent-color:var(--blue);width:15px;height:15px;margin:0}
+.study {display:grid;grid-template-columns:minmax(0,.89fr) minmax(0,1.24fr);align-items:center;gap:19px;border-top:1px solid var(--line);padding-block:18px}
+.study h3 {font-size:16px;margin:4px 0 6px}
+.study p {color:var(--quiet);font-size:13px}
+.timings,.eyebrow {font:550 11px/1.5 var(--mono);color:var(--blue);letter-spacing:.035em}
+.study .evidence {margin-top:6px}
+.study .evidence p {font-size:12px}
+.demo {border-radius:var(--edge);padding:15px;min-width:0;overflow:hidden;border:1px solid #323c4b;box-shadow:0 1px 3px #09162b12}
+.demo .muted {color:var(--cf-dim)}
+.demoButton {font-size:12px;padding:5px 10px;min-height:30px;line-height:1.35;background:#232b36;border:1px solid #394453;color:#e6edf3;border-radius:7px}
+.demoButton:hover:not(:disabled),.demo select:hover {background:#303c4a}
+.demoButton svg {width:14px;height:14px}
+.demoButton.accent {background:#4493f8;border-color:transparent;color:#07111d;font-weight:590}
+.demoButton.accent:hover {background:#67abff}
+.demo .bar {flex-wrap:wrap;gap:7px}
+.demo .bar.bottom {border-top:1px solid #28303c;padding-top:12px;margin-top:12px}
+.reading {min-height:58px;line-height:1.6}
+.reading strong {color:#f0f5fa}
+.reading .muted {font-size:12px;margin-bottom:4px}
+.pillRow {display:flex;justify-content:center;align-items:center;min-height:36px;margin-top:9px}
+.pill {border:1px solid var(--cf-border);font-size:11.5px;line-height:1;display:inline-flex;align-items:stretch;background:var(--cf-raised);border-radius:30px;white-space:nowrap;min-height:28px}
+.pill > * {display:inline-flex;align-items:center;gap:5px;padding:0 10px}
+#working {border-right:1px solid var(--cf-border);color:var(--cf-dim)}
+#working i {width:12px;height:12px;border:1.5px dashed #79c0ff;border-radius:50%}
+#jump {border-radius:20px;justify-content:center;min-width:121px}
+#jump:hover {background:#27313c}
+#jump svg {width:14px;height:14px}
+#jump.fresh {color:var(--cf-info);background:#4493f815}
+.composer {border:1px solid var(--cf-border);padding:11px 12px 8px;border-radius:12px;background:#10161e;line-height:1.6}
+.composer .bar {margin-top:9px}
+.composer input {border:none;outline:none;font-size:13px;width:100%;background:transparent;padding:0}
+.composer:focus-within {border-color:#548ed1}
+.send {background:var(--cf-accent);color:#081422;display:grid;place-items:center;width:32px;height:32px;border-radius:50%}
+.send svg {stroke-width:2.3}
+.send:disabled {opacity:1;color:#a9b3bf;background:#29313b}
+.send:not(:disabled):hover {background:#66a7fa}
+.loader {width:15px;height:15px;border-radius:50%;border:2px solid #aac2d9;border-right-color:transparent}
+.spinning {animation:rotate .85s linear infinite}
+@keyframes rotate {to{transform:rotate(360deg)}}
+.demo select {background:#1b2531;border:1px solid #394453;border-radius:6px;padding:4px;color:#c6d9ec;font-size:12px;max-width:100%}
+#sendStatus {font-size:12px}
+#sendStatus[data-bad] {color:#ffa198}
+.insertText {min-height:50px;line-height:1.95}
+.tag {display:inline-flex;vertical-align:middle;gap:3px;color:#cfe9ff;border:1px solid #385574;font-weight:500;font-size:12px;line-height:1.45;padding:0 5px;border-radius:5px;background:#192a3c}
+.tag svg {width:12px;height:12px}
+.tag.quote {color:#f8da93;background:#2d271a;border-color:#66562a}
+.tags {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tags.rule {border-color:#28303c;margin-top:12px;padding-top:12px}
+.motionNote {font-size:12px;color:var(--quiet);margin:-5px 0 12px}
+.motionNote button {text-decoration:underline;text-underline-offset:2px;color:var(--blue)}
+.miniMenu {position:relative;display:flex;min-height:133px;align-items:flex-start;gap:12px;justify-content:space-between}
+.miniMenu .demoButton {gap:6px}
+.menuSample {border-radius:9px;padding:4px;border:1px solid #30363d;background:#161b22;box-shadow:0 7px 20px #0003;min-width:132px}
+.menuSample div {padding:5px 9px;line-height:18px;font-size:12px;border-radius:5px}
+.menuSample div:first-child {background:#263342}
+.menuSample div:last-child {border-top:1px solid var(--cf-border);margin-top:3px;border-radius:0}
+.exp {margin-top:8px}
+/* A drop never moves the active workspace. */
+.spaceStrip {display:flex;gap:4px;align-items:center;margin-bottom:12px}
+.spaceStrip span {display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid transparent;font-size:12px;border-radius:6px;color:var(--cf-dim)}
+.spaceStrip .activeSpace {background:var(--cf-accent);color:#081422;font-weight:550}
+#destination.aim {background:#4493f827;border-color:#77b9ff;color:#e6edf3}
+#destGlyph {fill:var(--cf-accent);fill-opacity:0}
+.dragWell {border-radius:9px;display:flex;align-items:center;gap:6px;background:#080c11;border:1px solid #28303c;min-height:59px;padding:8px}
+#moveThread {display:flex;align-items:center;gap:7px;border:1px solid #394454;border-radius:6px;padding:7px 10px;background:#1e2732;cursor:grab;touch-action:none;user-select:none;font-size:12px}
+#moveThread.dragging {cursor:grabbing;z-index:2;position:relative;box-shadow:0 7px 15px #0006;opacity:.84}
+#dropResult {font-size:12px;color:var(--cf-dim);padding-left:4px}
+#moveStatus {font-size:12px;color:var(--cf-dim)}
+/* Findings & delivery */
+.case {border-top:1px solid var(--line);padding-block:1px}
+.case summary {display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;padding:13px 1px}
+.case summary:hover h3 {color:var(--blue)}
+.case .id {align-self:start;font:12px/21px var(--mono);color:var(--quiet)}
+.case summary:after {justify-self:end;margin-right:6px}
+.case summary p {font-size:13px;color:var(--quiet);margin-top:3px}
+.case .body {margin:0 18px 14px 35px;font-size:13px}
+.case .body p {margin:6px 0}
+.refs {display:block;margin-top:9px;font:11px/1.65 var(--mono);color:var(--quiet);overflow-wrap:anywhere}
+.flag {display:inline-flex;align-items:center;gap:6px;color:var(--quiet);font-size:12px;margin:0 0 8px;font-weight:540}
+.flag:before {content:"";height:6px;width:6px;border-radius:50%;background:var(--blue)}
+.flag.traced:before {background:transparent;border:1px solid currentColor}
+.group {display:flex;align-items:center;gap:8px;font-size:12px;margin:24px 0 7px;color:var(--quiet);font-weight:580}
+.group .mark {background:var(--warm)}
+.lab {margin:11px 0 10px;padding:16px}
+.spaces {display:flex;gap:5px;overflow-x:auto;padding:5px 3px}
+.spaces button {display:flex;white-space:nowrap;align-items:center;gap:5px;border-radius:6px;min-height:30px;padding:3px 9px;color:var(--cf-dim);font-size:12px}
+.spaces button[aria-selected=true] {background:#4493f8;color:#07111d;font-weight:550}
+.spaces button:hover:not([aria-selected=true]) {background:#202834;color:white}
+.spaces button:focus-visible,.spaces button.keyfocus {outline:2px solid #a5d7ff;outline-offset:1px}
+#keyStatus {color:#c4cdd7;font-size:12px;margin-top:7px}
+#keyHelp {gap:5px;display:flex;margin-top:11px;flex-wrap:wrap}
+#keyHelp button {padding:3px 8px;min-width:31px}
+.rollout {list-style:none;padding:0}
+.rollout li {border-top:1px solid var(--line);padding:18px 0;display:grid;grid-template-columns:98px 1fr;gap:10px}
+.rollout p {color:var(--quiet);font-size:13.5px;max-width:67ch;margin-top:5px}
+.rollout .next {margin-top:4px}
+.rollout .eyebrow {padding-top:1px;font-size:12px}
+.rollout li:first-child .eyebrow {color:var(--warm)}
+@container(max-width:615px){
+  .study {grid-template-columns:1fr;gap:11px}
+  .result {grid-template-columns:1fr}
+  .byline {display:none}
+  .menubar {padding-inline:3px}
+  .menubar button {font-size:11.5px;padding-inline:6px}
+  .scenery {gap:12px;padding-inline:12px;grid-template-columns:193px minmax(0,1fr)}
+  .dropdown button {font-size:12px;padding-inline:6px}
+  .frameTitle svg {display:none}
+  .brief {grid-template-columns:1fr}
+  .nav {gap:20px}
+  .nav button {gap:5px}
+  .case .body {margin-inline:0}
+}
+@container(max-width:490px){
+  .mast h1 {font-size:14px;gap:6px}
+  .nav {justify-content:space-between;gap:3px}
+  .nav button {font-size:12px;padding:6px 0 10px}
+  .nav button:last-child {margin:0}
+  .nav button svg {display:none}
+  .menubar {flex-wrap:wrap;justify-content:center;padding:4px;gap:0}
+  .menubar button {font-size:12px;padding:5px 7px}
+  .scenery {display:flex;flex-direction:column;align-items:center;padding:9px 12px 15px}
+  .window {align-self:stretch;margin:0}
+  .dropdown {width:min(248px,100%);align-self:flex-start;margin-left:6px}
+  .dropdown button {font-size:13px;min-height:28px;padding-inline:11px}
+  .sampleApp {height:148px}
+  .frameTitle {height:32px}
+  .previewChat {padding:.72em;gap:.55em}
+  .previewChat .worked {display:none}
+  .demo {padding:12px}
+  .rollout li {grid-template-columns:1fr;gap:4px}
+  .lead {font-size:13.5px}
+  .result {min-height:0}
+  .choice button {padding-inline:9px}
+  .note {margin-top:13px}
+  .case summary {gap:6px}
+  .callout {flex-direction:column;gap:3px}
+  .miniMenu {flex-wrap:wrap}
+  .study {padding-block:14px}
+}
+@container(max-width:330px){
+  .longName {display:none}
+  .mast img {width:25px;height:25px}
+  .mast h1 {font-size:13px}
+  .nav button {font-size:11px}
+  .case summary {grid-template-columns:1fr auto}
+  .case summary .id {display:none}
+  .pill {font-size:10px}
+  .pill > * {padding-inline:6px}
+  .spaces button {padding-inline:5px}
+}
+@media print {
+  article[hidden],details:not([open]) > :not(summary) {display:block!important}
+  .nav,.foot,.controls,.next {display:none}
+  .study,.case,.showcase,.rollout li {break-inside:avoid}
+  article {break-before:page}#menus {break-before:auto}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <symbol id="i-menu" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M3 9h18M7 13h4m-4 3h7"/></symbol>
+  <symbol id="i-motion" viewBox="0 0 24 24"><path d="M2 7h6M2 12h4M2 17h6"/><circle cx="15" cy="12" r="7"/><path d="m14 9 4 3-4 3Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 3v16l4-4 3 7 4-2-3-6h6L4 3Z"/><path d="M15 5V2m4 6 3-1M18 5l2-2"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><path d="m2 6 2 2 4-5m-6 15 2 2 4-5M12 6h10M12 18h10"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v11q0 2-2 2H7l-4 3V6q0-2 2-2Z"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m7 8-4 4 4 4m10-8 4 4-4 4m-3-12-4 16"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 5v6h6m-5 0a8.5 8.5 0 1 1 1 6"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11-9 9a6 6 0 0 1-8-9l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l8-8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H5V2Zm7 0v6h6M9 12h6m-6 4h6"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M5 7h5v7l-3 4M5 7v6h5m4-6h5v7l-3 4m-2-11v6h5"/></symbol>
+</defs>
+</svg>
+<main>
+<header class="mast">
+  <h1><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAIKADAAQAAAABAAAAIAAAAACPTkDJAAAIl0lEQVRYCe1XS2wdZxk9/7zu3Dv3/bCvHcdOnMZu0oS0gbZSoRXiISiCAl0gtiCxZYHEhjWw6YYNiy5QVQkViaoSBVpaaJWWlrQkVZu2TmzHcXAcP+LHfc7cO3Nn5p+fYyQ3viWw7aa/NZ6Zez3zfd/5zjnfb+DT9QkjIP5X/BdfXEotL7/0uWZz5+5ms1ON5CDtD4RI+ICl8VcSI45jhGGIft+D1w/Q9kKEcQBdj5RIIr/vyd0kihYWpXwH164N7hTrjgm8+cofHn7v4jtPvPzGxQe2d26JTqeHDAYoMfBEXsNaD2gMBAqGQpIk2PEjFPQE0xmJIOa9ULjuJ0g8DbZlqnzavpAulX564d0P3vh4Ev+VwLPP/u7hhb8+90d17XzxNx+2kMgEFv9qNKuj7JhweJ0IDbpmoJZSMHjflTo0lSANhYYfo+VI9GGgtyUh+POtKeC8W24npfHHXn79H0NJ6AczevLJP2U+ePsvv9euvnLUJKxjhyqYOX0cNVNhIFKYniphcqyAqBshr5sYz1ko2gameYyngUEMrLQimERktD6KWr2KMkLcU7bgdTr2QjM6o6ed37quG+3HNfYv9s6Nxnv3v3tl/mz3ag8nisDsTB3nlnx0O8Q+lcfC6gCrYRdWEuG+fBfbjRBv3FJIE/IJWxB+4BRRsUKFc5dW8MgDM7iq6VgVaXzYdNFWvbOVQvX+jY2N1/fjDiXgur2TjVYTplLIFzJ466aEN0jwvce/i7Xl6xhsbUF2gPuKAd7flHhrHShZQEYTWPUF2iHw+RkdjyQS7oqE0e1iJIxwfjeLSBgwMxHsonWSwe+cgKFplYQsDqRC1tFwa30XhuXAXZ5D+voNTOu7qDo9TOcTLDR0fKkC5Fi1RpIskuMOk1klOZ8NNNybB55edXEyBZypGzjfFohDCynD5FO31xACQhd2vy9xoiqxtB1AsfoRk8RbX8f9qQ3USwOMjQs0TRvfYTVFwqtbCq22jrEthdU2EespLLBlR0eArwYBSAkUSVTDFFA9gX43sm+H5+cHb9xOT+RNC7G0kAwiGKyqmKMCtDYOj0ioQwU0SKr8SIxalY7Ap4NAoIIISVMgxVffYvuukfl5anZqIHG1TdW4PmxlIGtGiJOE6dxeQwn41PBJh3/kRZjMaXjNldju9rCVC2DP2myHQrjhoz0H2CTayAkN1TMpyM8YqG53MPE3gQ92yIWaQI7PlzyJ1s0EqUjSJ3RkMjHmaV4H156nfbTazLSSjnE4w0oIpa80qLCN+bU+VpZ6yNEEli4rLF0HPHqB1+KxGMA8noI4baI6beDMOJ0yUGiTF7NnBI4TQT2UcCjlDMtVw/GHWxCHAVZdhXG+fKtDmMsV6J1NZPngZN3E2qqPbbblobMajjxKRIpMULOgisT+pkByixwggdEPUS3rmO9qODWZ4DK5kUkLtFhUyiZTD6yhFmhhH03Cdjhv4hjpfaKqw6W+N7u01T4gxwirrlAq80VnstAmfsLyjiJp/wqq1YI1G6K0LfD9iTSd0MPT5ySOmEDkxCjQJd/paSjuJXtgDbUgkRKS1nsqp3Ak7yDdGeCHdwnUj1t4fy7E5KiNidEUbOpekSeI/8VjGUJ0oQoDxLkIzixVxlZduxhjizx9vgkc0mJ4e3Il/RyHlnlgDSEgOVhS/GSxo3Byogq1K9Dd3cHdJMXybghjy0Plrhx8L0B6tQdhPcO68pAtD7FhQmTT5ISHude6WKHkfAnsUhXS1rDN+4JNl7SHERhKgEaGwzkBV5jopiv4xuwuNlcUZoo+Xm0JvPlehC8/RoP6O1l+SUJvB4i1ASR7HPH7nYUBBhsS66FAh+WSTpji9Ew0DRU9RpKmK6WdA/V/zAeCMEYvpgumTDTbfVzednHvwwI26/zB1x341HzYHiD7SB6dno7ulQ7idRfC13BjM8G5LSAUxLnIyRkmCCj5r9QSklhDI6ITcnTmM/8HAY02/NauxIM1A1s7HSSc91MLrITnihVhYsaCoJzKuo9+LYtdNnl+GWhHCsrRMVVOcKlPGybUS+sJnviiAbGm8Gc66los0Q11PGQNgT4sQymlitgzc2/oc6TeUDp+/b6Gh0oMlIR49XVOwSkd39xzRfqDUwJOHhPssw5OZAQdgXtGDXg3Y/gsNOsBP57XoNV1SHpKwIMh2Jjbaygdw7ACzebDlGA+TX0PTCxvaDQXhSuE9waHzHGPVkubnVuUuK9O0yE6LtVTqtGU2gky7QittQQ6ZfvzOYUdJTDGvjtxiFteHz3fD26H/xgHhIhbCXvV3OQuhw7m6CGsmRKWOrso9NhTKu9NjmCPW7I9Yr3U4LUPmpOCdyXB43RByesxtuQyNFxkQico2/GjBVyda0BIDVEUtQ4mMOQDN9c3FiQDdbd6KMJEkHNRHXMwqE1itmrh0SylxYBvs7+yJ3HKkIgjmlSicBe9o9Gi5EjimzS7yxxI06ctTMyWMGKn4He4U9JS3LCaCwcTGNqSsT8NE+rRL9RE/bOlNOVYw3V3A2ZacZoVUS7nMcutVr2ag+HYWA1s1EkqycrWqYS1WMc2lRLkskhG8zzrmCwfwvgG3yEiRLWjl8qzJ37x4YULH+2QhxLwfX9QyDjXhW19Wxt4qbmVLh3MhBv0sbjpohX04MbcWnH7XdDYnoxCUzeQkIEeCRbrnPcc/g0nhDbtE5EIKxd3UDYiBLVj3Uz92I+eeeqp+YMIDM3m/S9GRka+pgb9X4ZRfFZyvyfZzyMZE3fn9xjPkZxwFwwehk7n1P+zgzrtJNiWETr03BtugibbYFFkOSuDWqX27vjEkZ899/zzL+/H2D/fMYG9LwuFQimTyz2YzTmztm1VlBS2H8YiRdYYhD2dSiGVSnPuZ2DsmTx5ELPvHCV7RFOxlIHjWI2UmVnkPy//fOGFF4bIt5/Ap+dPHIF/A1PeEEGYwOjcAAAAAElFTkSuQmCC"> Code Foundry <span class="slash">/</span> <span>Interaction review</span></h1>
+  <span class="byline">macOS · 0bd83083b</span>
+</header>
+<nav class="nav" aria-label="Review sections" role="tablist">
+  <button role="tab" id="t-menus" aria-controls="menus" aria-selected="true"><svg aria-hidden="true"><use href="#i-menu"/></svg><span><span class="longName">macOS </span>Menus</span></button>
+  <button role="tab" id="t-motion" aria-controls="motion" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-motion"/></svg>Motion</button>
+  <button role="tab" id="t-consistency" aria-controls="consistency" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-focus"/></svg>Consistency</button>
+  <button role="tab" id="t-plan" aria-controls="plan" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-plan"/></svg>Priorities</button>
+</nav>
+<article id="menus" role="tabpanel" aria-labelledby="t-menus">
+  <h2>Put zoom in View and tab recovery in File</h2>
+  <p class="lead">Today, View only toggles full screen and File only closes the window. Add the existing zoom and reopen commands without changing their shortcuts.</p>
+  <div class="instructions">Pick a menu to inspect its commands. Try Zoom In, Zoom Out and Reset Zoom on the sample.</div>
+  <div class="showcase">
+    <div class="desktop">
+      <svg class="wall" aria-hidden="true" viewBox="0 0 800 360" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="sky" x2=".85" y2="1"><stop stop-color="#bddeff"/><stop offset=".42" stop-color="#77a4f3"/><stop offset=".8" stop-color="#3e5eae"/><stop offset="1" stop-color="#203570"/></linearGradient>
+          <linearGradient id="ice" x1="0" y1=".3" x2="1" y2=".5"><stop stop-color="#b9efee"/><stop offset=".5" stop-color="#c8d9ff"/><stop offset="1" stop-color="#7fa8ff"/></linearGradient>
+          <linearGradient id="bay" x1=".05" y1=".2" x2=".96" y2=".85"><stop stop-color="#174688"/><stop offset=".51" stop-color="#337dd0"/><stop offset="1" stop-color="#132e75"/></linearGradient>
+          <linearGradient id="coast" x1=".25" y1=".7" x2=".95" y2=".15"><stop stop-color="#1a306c"/><stop offset=".61" stop-color="#255599"/><stop offset="1" stop-color="#2e8fbc"/></linearGradient>
+          <linearGradient id="tide" x1="0" y1=".3" x2="1" y2=".45"><stop stop-color="#15386f"/><stop offset=".5" stop-color="#234d9b"/><stop offset="1" stop-color="#152956"/></linearGradient>
+        </defs>
+        <path fill="url(#sky)" d="M0 0H800V360H0Z"/>
+        <path fill="url(#ice)" d="M0 104C145 96 216 236 397 137S655 44 800 88V360H0Z"/>
+        <path fill="url(#bay)" d="M0 162C162 87 232 263 416 156S675 88 800 137V360H0Z"/>
+        <path fill="url(#coast)" d="M0 212C177 143 251 310 462 207S635 87 800 100V360H0Z"/>
+        <path fill="#73c6e4" opacity=".8" d="M0 351C188 207 340 361 524 246S679 132 800 144V360H0Z"/>
+        <path fill="url(#tide)" d="M0 357C188 213 339 360 532 250S692 125 800 166V360H0Z"/>
+        <path fill="#122963" opacity=".54" d="M132 360C262 314 361 387 546 281S701 155 800 178V360Z"/>
+      </svg>
+      <div class="menubar" id="menubar" role="group" aria-label="Proposed menu bar"></div>
+      <div class="scenery">
+        <div id="dropdown" class="dropdown" role="group" aria-label="View commands"></div>
+        <div class="window cf" aria-label="Illustration of app zoom">
+          <div class="frameTitle"><i class="lights"></i>Code Foundry<svg aria-hidden="true"><use href="#i-panel"/></svg><span class="meter" id="percent">100%</span></div>
+          <div class="windowInner">
+            <div class="tinyRail" id="tinyRail" hidden><svg><use href="#i-chat"/></svg><svg><use href="#i-terminal"/></svg><svg><use href="#i-code"/></svg></div>
+            <div class="sampleApp" id="sample">
+              <div class="sceneTop"><svg aria-hidden="true"><use href="#i-chat"/></svg>Fix resize race<span class="dots">•••</span></div>
+              <div class="previewChat">
+                <div class="bubble">Check the terminal resize fix.</div>
+                <div class="worked"><svg><use href="#i-chev"/></svg>Worked for 21s</div>
+                <div>The resize waits for pending writes. The test passes.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="result" aria-live="polite" aria-atomic="true"><div class="row"><strong id="cmdName"></strong><kbd id="cmdKeys"></kbd></div><span id="cmdInfo"></span></div>
+  </div>
+  <div class="note">
+    <strong>Where should Terminal live?</strong>
+    <div class="choice" id="placement" role="group" aria-label="Terminal placement">
+      <button aria-pressed="true">Own menu</button><button aria-pressed="false">File + Thread</button>
+    </div>
+  </div>
+  <p id="placementInfo" aria-live="polite">I’d give Terminal its own menu. It keeps the four shell commands together and makes the difference between a tab and a quick terminal easy to see.</p>
+  <div class="brief rule">
+    <div><h3>Keep one zoom setting</h3><p>Use the same 90–200% steps as the keyboard and Settings, including over dialogs. Reset to 100%. Window › Zoom keeps resizing the window.</p></div>
+    <div><h3>Correct the shortcut guide</h3><p>Getting Started says ⇧⌘T opens a home terminal. It actually reopens a closed tab or pane. Fix the guide and leave Close Window unbound so ⌘W stays with the tab.</p></div>
+  </div>
+  <div class="callout"><b>Fix first</b><span>Thread › Archive can act on a thread behind Settings. <button data-go="consistency" data-case="modal">See the test and fix</button></span></div>
+  <details class="evidence"><summary>Menu changes, implementation and checks</summary>
+    <p><strong>Move</strong> New Thread and Add Project from Thread to File. Move Command Palette from Help to View. Leave the app menu, Edit and Window with their current roles. Keep the two full-screen controls distinct. Show the palette, tab recovery and the zoom commands by name.</p>
+    <p><strong>Route</strong> menu clicks through the same focus checks, confirmations and handlers as shortcuts. Use the existing zoom and sidebar functions. Reuse the ⌘T handler even when there is no thread. Disable unavailable items from the window state and recheck at click time.</p>
+    <p><strong>Shortcut labels</strong> in the caption are defaults. Wails binds real keys when it adds accelerators. Keep the app’s own keys in the frontend, including ⇧⌘= for plus, so remapping still works. Avoid the stock View menu’s Reload conflict with ⌘R, which renames a tab.</p>
+    <p><strong>Check on Mac</strong> that each press changes zoom once, relaunch keeps the level, and an editor, shell, dialog or remapped key keeps its expected behavior. Check native enablement and focus before release.</p>
+    <ul>
+      <li><code>gui/app.go:198–256 · gui/menu.go:23–46 · gui/frontend/src/keys/menu.ts:16–45</code></li>
+      <li><code>gui/frontend/src/keys/bindings.ts:98–139, 368–414 · stores/ui.ts:104 · stores/settings.ts:167 · shell/terminalActions.ts:166–188</code></li>
+      <li><code>docs/GETTING-STARTED.md:92–93 · internal/command/keybindings_test.go:161–185 · gui/frontend/src/shell/keyPresenters.ts:144–177</code></li>
+    </ul>
+  </details>
+  <div class="foot"><span>Prototype · Shortcut hints show app defaults</span><button class="next" data-go="motion">Try the motion studies <svg><use href="#i-arrow"/></svg></button></div>
+</article>
+<article id="motion" role="tabpanel" aria-labelledby="t-motion" hidden>
+  <h2>Keep feedback close to the action</h2>
+  <p class="lead">Keep navigation and typing instant. Use a single gesture when a reply finishes, a send starts or a reference lands. Try each a few times at normal speed.</p>
+  <div class="controls">
+    <div class="choice" id="speed" role="group" aria-label="Demo playback">
+      <button aria-pressed="true">Normal</button><button aria-pressed="false">¼ speed</button>
+    </div>
+    <label><input type="checkbox" id="reduce"> Reduce motion</label>
+  </div>
+  <p class="motionNote" id="motionNote" hidden>Motion is reduced. <button id="enableMotion">Play motion in these samples</button></p>
+  <section class="study">
+    <div>
+      <span class="timings">01 &nbsp;·&nbsp; 220 ms</span>
+      <h3>A reply finished below you</h3>
+      <p>If a reply finishes while you’re reading earlier text, “Working” vanishes. Change “Jump to bottom” to <strong>Reply below</strong>. I’d dip the arrow once to point the way. A tint keeps dense panes still.</p>
+      <details class="evidence"><summary>Trigger and reset</summary>
+        <p>On a fresh, successful reply with text, move the arrow down 2 px and back, or let a blue tint settle over 220 ms. Keep the label until this view returns to the bottom. Skip failed turns, reconnects and earlier history. Combine completions while the cue is visible. With reduced motion, the label alone does the work.</p>
+        <code>components/thread/ComposerRow.tsx:119,320 · Timeline.tsx:349–364 · timelineBridge.ts:27 · lib/composerPill.ts:20</code>
+      </details>
+    </div>
+    <div class="demo cf">
+      <div class="reading" id="passage"><div class="muted">Earlier in this thread</div>The terminal resizes while writes are still queued. I’ll check the order.</div>
+      <div class="pillRow" aria-live="polite"><div class="pill" id="pill">
+        <span id="working"><i></i>Working</span>
+        <button id="jump"><svg aria-hidden="true"><use href="#i-down"/></svg><span>Jump to bottom</span></button>
+      </div></div>
+      <div class="bar bottom">
+        <button class="demoButton accent" id="finish">Finish reply</button>
+        <div class="row"><select id="replyStyle" aria-label="Reply cue"><option value="dip">Arrow dip</option><option value="tint">Tint</option></select>
+          <button class="demoButton" id="restart" aria-label="Reset reply example" title="Reset reply"><svg aria-hidden="true"><use href="#i-replay"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="study">
+    <div>
+      <span class="timings">02 &nbsp;·&nbsp; 90 ms</span>
+      <h3>A send without a spinner flash</h3>
+      <p>Send currently swaps its arrow for a spinner immediately. Lift the arrow 2 px on Enter or click. Show progress only if the request is still pending after <strong>140 ms</strong>.</p>
+      <details class="evidence"><summary>Timing and failure</summary>
+        <p>Dispatch and lock the field immediately. Start once per send, including attachments. Keep the accessible busy label and skip the lift under Reduce Motion. Cancel timers on finish or unmount. On error keep the draft editable and focused. The demo uses simulated delays and refills an example when you replay.</p>
+        <code>components/thread/ThreadComposer.tsx:256–298,494–512 · stores/threadActions.ts:171–220</code>
+      </details>
+    </div>
+    <div class="demo cf">
+      <form id="sendForm" class="composer">
+        <input id="draft" autocomplete="off" aria-label="Sample follow-up" value="Run the resize test again." placeholder="Reply or ask anything…" maxlength="100">
+        <div class="bar">
+          <svg class="muted" aria-hidden="true"><use href="#i-clip"/></svg>
+          <div class="row"><span class="small muted">Opus 5.5 &nbsp; · &nbsp; Auto</span>
+            <button type="submit" class="send" id="send" aria-label="Send sample">
+              <svg aria-hidden="true" id="arrow"><use href="#i-up"/></svg>
+              <i id="spinner" class="loader" hidden></i>
+            </button>
+          </div>
+        </div>
+      </form>
+      <div class="bar bottom">
+        <select id="latency" aria-label="Simulated send result"><option value="50">Fast · 50 ms</option><option value="450">Slow · 450 ms</option><option value="fail">Failure</option></select>
+        <span id="sendStatus" role="status" class="muted">Try Enter or Send</span>
+        <button class="demoButton" id="replaySend" hidden><svg aria-hidden="true"><use href="#i-replay"/></svg>Replay</button>
+      </div>
+    </div>
+  </section>
+  <section class="study">
+    <div>
+      <span class="timings">03 &nbsp;·&nbsp; 320 ms</span>
+      <h3>Show where a reference landed</h3>
+      <p>The file picker can close far from the prompt. Briefly deepen the new tag’s own tint, then let it settle. The tag stays put while you type.</p>
+      <details class="evidence"><summary>Rapid picks and editing</summary>
+        <p>On insertion, settle the fill from 22% to 11% and the border from 60% to 34%. Only the latest tag gets the cue. Selection takes over immediately. Skip undo, restored drafts and redraws. Use a temporary editor decoration. With reduced motion, hold the tint for 300 ms and clear it.</p>
+        <code>components/compose/PromptEditor.tsx:373–391 · tagStyle.ts:13–39 · useCompletion.ts:258–265 · dictationLanding.ts:25</code>
+      </details>
+    </div>
+    <div class="demo cf">
+      <div class="composer">
+        <div class="insertText" aria-live="polite">Compare <span class="tag"><svg aria-hidden="true"><use href="#i-file"/></svg>poller.go</span> with <span id="refSlot"><span class="muted">…</span></span> before merging.</div>
+      </div>
+      <div class="tags bottom rule">
+        <button class="demoButton" id="addFile"><svg aria-hidden="true"><use href="#i-plus"/></svg>File</button>
+        <button class="demoButton" id="addCite"><svg aria-hidden="true"><use href="#i-plus"/></svg>Citation</button>
+        <button class="demoButton" id="clearTag" aria-label="Reset references" style="margin-left:auto"><svg aria-hidden="true"><use href="#i-replay"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <section class="study">
+    <div>
+      <span class="timings">04 &nbsp;·&nbsp; 100 ms</span>
+      <h3>Keep menu targets still</h3>
+      <p>Right-click menus fade. The thread dropdown slides and grows from 95% over 150 ms, even with Reduce Motion on. Give both a short fade at their final size.</p>
+      <details class="evidence"><summary>Focus and dismissal</summary>
+        <p>Fade in for 100 ms, out for 70 ms. Keep selection and keyboard focus immediate. Cancel an exit on reopen. Reduce Motion skips both fades. Confirm that picking an item and typing immediately puts text in its new field.</p>
+        <code>components/ui/dropdown-menu.tsx:28,142 · context-menu.tsx:8 · select.tsx:72 · menuItemLeave.ts:12</code>
+      </details>
+    </div>
+    <div class="demo cf">
+      <div class="miniMenu">
+        <div><button id="showPopup" class="demoButton" aria-expanded="true" aria-controls="pop">Thread &nbsp;•••</button><p class="small muted exp">Click to toggle.</p></div>
+        <div id="pop" class="menuSample" aria-hidden="true"><div>Rename</div><div>Pin</div><div>Snooze &nbsp; ›</div><div>Archive</div></div>
+      </div>
+      <div class="bar bottom"><span class="small muted">In-app menu sample</span><button class="demoButton" id="replayMenu"><svg aria-hidden="true"><use href="#i-replay"/></svg>Replay</button></div>
+    </div>
+  </section>
+  <section class="study">
+    <div>
+      <span class="timings">05 &nbsp;·&nbsp; 260 ms</span>
+      <h3>Let a space acknowledge a drop</h3>
+      <p>The target loses its highlight as soon as you let go. Keep its outline until the move is confirmed, then briefly fill the space icon. Stay in Main so the next move is ready.</p>
+      <details class="evidence"><summary>Confirmation and cancellation</summary>
+        <p>Check the destination layout before showing success. Give one cue for a group. Cancel on Escape, a refused move or a new drag. Keep unread markers and focus unchanged. Use a static 350 ms tint under Reduce Motion.</p>
+        <code>components/shell/ShellDnd.tsx:448–480 · SpaceTabs.tsx:99–105 · SpaceIcon.tsx:30–47 · shell/spaceActions.ts:109–133 · commands.ts:57–73</code>
+      </details>
+    </div>
+    <div class="demo cf" id="dropDemo">
+      <div class="spaceStrip"><span class="activeSpace"><svg aria-hidden="true"><use href="#i-panel"/></svg>Main</span>
+        <span id="destination"><svg aria-hidden="true" id="destGlyph" viewBox="0 0 20 16"><rect x="1" y="1" width="18" height="14" rx="2"/><path d="M8 1v14"/></svg>Review</span>
+      </div>
+      <div class="dragWell">
+        <div id="moveThread"><svg aria-hidden="true"><use href="#i-chat"/></svg>Fix resize race</div>
+        <span id="dropResult" hidden>Thread moved to Review</span>
+      </div>
+      <div class="bar bottom"><span id="moveStatus" role="status">Drag the thread onto Review</span><button class="demoButton" id="moveIt">Move to Review</button></div>
+    </div>
+  </section>
+  <p class="small muted"><strong>Keep what works.</strong> The copy check already confirms success in place. Keep space switches, folds and request stepping instant. Preserve the app’s intentional working circle and arrival tilt. Reduce Motion removes the new gestures and keeps the visible feedback.</p>
+  <div class="foot"><span>Local simulations · No messages sent</span><button class="next" data-go="consistency">Review the interaction gaps <svg><use href="#i-arrow"/></svg></button></div>
+</article>
+<article id="consistency" role="tabpanel" aria-labelledby="t-consistency" hidden>
+  <h2>Make the same gesture mean the same thing</h2>
+  <p class="lead">Start where a single key can go further than intended. Each finding opens to the evidence, proposed behavior and a way to check the fix.</p>
+  <div class="bar">
+    <span class="small muted">5 reproduced in WebKit · 5 from code review</span>
+    <button class="smallButton" id="showAll">Expand all</button>
+  </div>
+  <h3 class="group"><i class="mark"></i>Prevent unintended actions</h3>
+  <details class="case" id="decisions" open>
+    <summary><span class="id">01</span><div><h3>One press should answer one request</h3><p>A repeated key event answered the next permission prompt as focus advanced.</p></div></summary>
+    <div class="body">
+      <span class="flag">Reproduced twice in WebKit</span>
+      <p>In a three-request Needs you popup, the first keydown and its repeat produced two responses for different requests. Clicking an answer targets only that request.</p>
+      <p><strong>Fix</strong> by ignoring auto-repeat for decisions, including keys forwarded from the editor. Keep arrow-key navigation repeatable.</p>
+      <p><strong>Check</strong> that holding a key submits once. Release it and press again to answer the next request.</p>
+      <span class="refs">components/thread/PendingPrompt.tsx:64–90 · components/needs/NeedsPopup.tsx:206–215 · gui/frontend/mock/world.ts:2499</span>
+    </div>
+  </details>
+  <details class="case" id="project">
+    <summary><span class="id">02</span><div><h3>Keep a new local project safe after publishing fails</h3><p>After a failed publish, switching tabs hides the warning. Escape still requests deletion.</p></div></summary>
+    <div class="body">
+      <span class="flag">Reproduced twice with a mock project</span>
+      <p>New → Create and publish → name taken → Local folder → Escape. The mock recorded Create, Publish and Delete. The real deletion path removes the eligible local folder. This concerns a project just created in the dialog.</p>
+      <p><strong>Fix</strong> by asking “Keep this project on your Mac?” from every tab. Make <strong>Keep local</strong> the default. Only <strong>Delete folder…</strong> may delete it, after showing the path and asking for confirmation.</p>
+      <p><strong>Check</strong> Escape, the close button and backdrop on all three tabs. Dismissing the choice must keep the folder intact.</p>
+      <span class="refs">components/addproject/NewTab.tsx:139–146 · AddProjectDialog.tsx:58–75 · stores/addProject.ts:62 · stores/publish.ts:90 · internal/store/newproject/newproject.go:322–345</span>
+    </div>
+  </details>
+  <details class="case" id="modal">
+    <summary><span class="id">03</span><div><h3>Don’t let a menu act behind a dialog</h3><p>Settings blocks ⇧⌘A. The Archive menu event archived the idle thread and closed Settings.</p></div></summary>
+    <div class="body">
+      <span class="flag">Reproduced in WebKit with simulated menu events</span>
+      <p>The same gap let a New Thread event open a second dialog over Add Project. Its keyboard shortcut left one dialog open. Zoom worked over the dialog as intended.</p>
+      <p><strong>Fix</strong> by sharing the keyboard’s rules for the topmost dialog. Show unavailable commands dimmed. Recheck on click, even if the native state is a frame behind.</p>
+      <p><strong>Check</strong> the real Mac menu with Settings, Add Project and the palette open. A blocked command must leave the thread, focus and draft untouched. Preserve actions explicitly allowed on each sheet.</p>
+      <span class="refs">gui/menu.go:23–46 · keys/menu.ts:32–45 · keys/bindings.ts:368–414, 710–714</span>
+    </div>
+  </details>
+  <details class="case">
+    <summary><span class="id">04</span><div><h3>Check child threads for unsaved edits</h3><p>Remove checks the threads you selected. The daemon can also remove their descendants.</p></div></summary>
+    <div class="body">
+      <span class="flag traced">Code review · Needs a full removal test</span>
+      <p>A linked file with unsaved changes in a child thread could miss the save prompt. Cleanup drops drafts for every removed thread.</p>
+      <p><strong>Fix</strong> by resolving the same affected threads as the daemon before collecting dirty files. Include descendants once, even for bulk removal.</p>
+      <p><strong>Check</strong> Save, Discard and Keep editing in a disposable project. Keeping any file open must cancel the whole removal.</p>
+      <span class="refs">stores/fileEditGuards.ts:59–74 · internal/store/thread/manager.go:1357–1381,1400 · stores/archiveCleanup.ts:49–54</span>
+    </div>
+  </details>
+  <h3 class="group"><i class="mark" style="background:var(--blue)"></i>Keep your place and protect drafts</h3>
+  <details class="case">
+    <summary><span class="id">05</span><div><h3>Keep unfinished answers when switching requests</h3><p>Type a denial reason, switch to another request and come back. The field is empty.</p></div></summary>
+    <div class="body">
+      <span class="flag">Reproduced twice in the Needs you popup</span>
+      <p>The thread can display several requests at once. The popup replaces one with the next, taking local field state with it.</p>
+      <p><strong>Fix</strong> by keeping answers per request until submitted, explicitly cancelled or resolved. Restore text, options and the active field when returning.</p>
+      <p><strong>Check</strong> both directions, a failed submission and the arrival of a new question. Never reuse an answer for another request.</p>
+      <span class="refs">components/thread/InlineThread.tsx:46 · PendingPrompt.tsx:141,309,502 · components/needs/NeedsPopup.tsx:130–150</span>
+    </div>
+  </details>
+  <details class="case" id="tabs">
+    <summary><span class="id">06</span><div><h3>Make space tabs and folded panes work like pane tabs</h3><p>Arrow keys move focus between pane tabs. They stop at the current space or folded pane icon.</p></div></summary>
+    <div class="body">
+      <span class="flag">Reproduced with horizontal tabs and a vertical rail</span>
+      <p><strong>Fix</strong> with one rule. The arrows move focus along the strip, Home and End go to its edges, and Enter or Space chooses the focused item. Use ↑ and ↓ on vertical rails. Keep rename fields in control of their own keys.</p>
+      <div class="demo cf lab">
+        <div class="spaces" role="tablist" id="spaces" aria-label="Sample spaces">
+          <button role="tab" aria-controls="keyStatus" aria-selected="true"><svg aria-hidden="true"><use href="#i-panel"/></svg>Main</button>
+          <button role="tab" aria-controls="keyStatus" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-menu"/></svg>Review</button>
+          <button role="tab" aria-controls="keyStatus" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#i-panel"/></svg>Release</button>
+        </div>
+        <div id="keyStatus" role="tabpanel" aria-live="polite">Main is open. Try → and then Enter.</div>
+        <div id="keyHelp" role="group" aria-label="Simulate a keypress"></div>
+      </div>
+      <p><strong>Check</strong> that an offscreen tab scrolls into view on focus, while the current workspace stays put until activation.</p>
+      <span class="refs">components/shell/PaneTabStrip.tsx:355–364 · SpaceTabs.tsx:90–120,258–278 · PaneRail.tsx:49–79,177–204</span>
+    </div>
+  </details>
+  <details class="case">
+    <summary><span class="id">07</span><div><h3>Hold a cancelled message until the draft is ready</h3><p>A second send can keep the composer busy when an earlier message needs to return.</p></div></summary>
+    <div class="body">
+      <span class="flag traced">Code review · Timing dependent</span>
+      <p>The daemon can remove a queued message before the editor is ready to restore it. Restoration may return false while Cancel still reports success.</p>
+      <p><strong>Fix</strong> by retaining the cancelled payload until the composer accepts it. Offer a recovery action if restoration fails.</p>
+      <p><strong>Check</strong> by cancelling during a slow attachment upload. Text, tags and files should return once, whether the later send succeeds or fails.</p>
+      <span class="refs">components/thread/MessageActions.tsx:18–46 · stores/threadActions.ts:253–268,301–319 · internal/store/thread/cancel.go:208</span>
+    </div>
+  </details>
+  <h3 class="group"><i class="mark" style="background:var(--quiet)"></i>Make outcomes and recovery predictable</h3>
+  <div id="moreCases"></div>
+  <div class="foot"><span>Short paths start in gui/frontend/src/</span><button class="next" data-go="plan">See the order of work <svg><use href="#i-arrow"/></svg></button></div>
+</article>
+<article id="plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+  <h2>What I’d ship first</h2>
+  <p class="lead">A held key can answer twice, a hidden warning can cost a local project, and a menu can archive the thread behind Settings. Those three fixes come first.</p>
+  <ol class="rollout">
+    <li><div class="eyebrow">01 · First</div><div>
+      <h3>Protect decisions, files and drafts</h3>
+      <p>Require a fresh press for each decision, make project deletion explicit and respect the active dialog. Check child edits and cancelled messages before users can lose work.</p>
+      <p><strong>Ready when</strong> one input affects one target and every unsaved item remains recoverable.</p>
+      <button class="next" data-go="consistency">Inspect the cases <svg><use href="#i-arrow"/></svg></button>
+    </div></li>
+    <li><div class="eyebrow">02 · Next</div><div>
+      <h3>Make navigation and recovery predictable</h3>
+      <p>Expose zoom, sidebar and tab recovery. Correct the guide. Give space tabs and folded panes the same focus rules. Make Undo respect partial results and earlier reminders.</p>
+      <p><strong>Ready when</strong> menu, pointer and keyboard agree on the target and result, even in a narrow layout or with remapped shortcuts.</p>
+      <button class="next" data-go="menus">Compare Terminal placement <svg><use href="#i-arrow"/></svg></button>
+    </div></li>
+    <li><div class="eyebrow">03 · Polish</div><div>
+      <h3>Start with the reply cue and the Send button</h3>
+      <p>Then add the tag tint, align in-app menus and try the space drop cue. Keep motion local to the control. A second input should interrupt a cue immediately.</p>
+      <p><strong>Ready when</strong> the fifth send feels as direct as the first, a fast send shows no spinner, and reduced motion preserves every outcome.</p>
+      <button class="next" data-go="motion">Try all five interactions <svg><use href="#i-arrow"/></svg></button>
+    </div></li>
+  </ol>
+  <div class="brief rule">
+    <div><h3>How this was checked</h3><p>Three independent reviews covered the macOS menu, motion and consistency at <code>0bd83083b</code>. I exercised the React app in WebKit against its local mock daemon, including repeated keys, switching requests, failed publication, tab focus, send and offscreen replies.</p></div>
+    <div><h3>What still needs a Mac check</h3><p>The menu tests delivered Wails events to the frontend. Native menu tracking, shortcut display, page scaling and persistence still need a real-window pass. These are proposals. The motion timings are starting points for testing.</p></div>
+  </div>
+</article>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+const buttons = id => Array.from(el(id).querySelectorAll("button"));
+const setPressed = (list, index) => list.forEach((b,i) => b.setAttribute("aria-pressed",String(i===index)));
+const tabButtons = all(".nav button");
+function openPanel(id, focus=false) {
+  for (const b of tabButtons) {
+    const active = b.getAttribute("aria-controls") === id;
+    b.tabIndex = active ? 0 : -1;
+    b.setAttribute("aria-selected",String(active));
+    el(b.getAttribute("aria-controls")).hidden = !active;
+    if (active && focus) b.focus({preventScroll:true});
+  }
+  if (id !== "motion") stopMotionDemo();
+}
+function nextIndex(key, i, length) {
+  if (key === "ArrowRight") return (i+1)%length;
+  if (key === "ArrowLeft") return (i+length-1)%length;
+  if (key === "Home") return 0;
+  if (key === "End") return length-1;
+  return -1;
+}
+tabButtons.forEach((b,i) => {
+  b.onclick = () => openPanel(b.getAttribute("aria-controls"));
+  b.onkeydown = e => {
+    const next = nextIndex(e.key,i,tabButtons.length);
+    if (next<0) return;
+    e.preventDefault();
+    openPanel(tabButtons[next].getAttribute("aria-controls"),true);
+  };
+});
+all("[data-go]").forEach(b => b.onclick = () => {
+  openPanel(b.dataset.go,true);
+  const target = b.dataset.case && el(b.dataset.case);
+  if (target) {
+    target.open=true;
+    target.querySelector("summary").focus({preventScroll:true});
+  }
+  (target || document.querySelector(".mast")).scrollIntoView({block:"start"});
+});
+
+// Menu inspector. The caption keeps shortcuts out of the simulated native key equivalents.
+const entries = {
+  about:["About Code Foundry","","Keep version information in the app menu."],
+  update:["Check for Updates…","","Check for a newer build without leaving the app."],
+  settings:["Settings…","⌘,","Open Settings, including zoom and custom keybindings."],
+  services:["Services  ›","","Keep macOS services for the current selection."],
+  hide:["Hide Code Foundry","⌘H","Hide the window and leave threads running."],
+  others:["Hide Others","⌥⌘H","Hide the other apps."],
+  all:["Show All","","Restore hidden apps."],
+  quit:["Quit Code Foundry","⌘Q","Quit the window app. Threads live in the daemon."],
+  newThread:["New Thread","⌘N","Pick a project and start a draft. Put creation next to Add Project."],
+  project:["Add Project…","","Create, add or clone a project in the existing dialog."],
+  find:["Go to File…","⌘P","Open the file finder for the current context."],
+  save:["Save File","⌘S","Enable while editing a file. Keep Save with the focused file editor."],
+  reopen:["Reopen Closed Tab or Pane","⇧⌘T","Restore the last closed tab or pane in this space. A reopened terminal starts a fresh shell."],
+  close:["Close Tab","⌘W","Close the focused tab. Keep existing checks for unsaved edits."],
+  closePane:["Close Pane","⇧⌘W","Close this pane’s tabs together, with the same confirmations as the shortcut."],
+  closeWindow:["Close Window","","Keep the window action separate. Closing a thread tab should never quit the app."],
+  undo:["Undo","⌘Z","Retain normal editing behavior and the existing time-limited Undo for snoozing or archiving."],
+  redo:["Redo","⇧⌘Z","Redo an edit in the focused control."],
+  cut:["Cut","⌘X","Use the macOS editing action in the focused field."],
+  copy:["Copy","⌘C","Copy the selection from the current surface."],
+  paste:["Paste","⌘V","Paste into the current field."],
+  match:["Paste and Match Style","⌥⇧⌘V","Keep the system paste option."],
+  delete:["Delete","⌫","Retain the system editing role."],
+  select:["Select All","⌘A","Use the focused control’s selection."],
+  speech:["Speech  ›","","Preserve the native speech submenu."],
+  palette:["Command Palette…","⌘K","Move this from Help to View, next to the other ways to navigate the window."],
+  sidebar:["Toggle Sidebar","⌘B","Switch between the full thread list and its icon rail."],
+  plus:["Zoom In","⌘=","Increase the whole interface by one step, including terminal text. ⌘+ works too."],
+  minus:["Zoom Out","⌘−","Use the same steps as Settings, down to 90%."],
+  reset:["Reset Zoom","⌘0","Return to 100% and clear the custom zoom value."],
+  pane:["Toggle Full Screen Pane","⇧⌘↵","Show a single pane across the workspace. Escape restores the other panes."],
+  fullscreen:["Toggle Full Screen","⌃⌘F","Keep the macOS window action distinct from expanding one pane."],
+  rename:["Rename Thread","","Use the inline sidebar field. ⌘R targets the active tab, which can also be a terminal."],
+  fork:["Fork Thread","","Branch the current conversation."],
+  snooze:["Snooze…","","Choose a return time. For an already snoozed thread, show Unsnooze. ⇧⌘S uses the default time directly."],
+  archive:["Archive","⇧⌘A","Only act on an eligible foreground thread. Show Unarchive when archived. Keep confirmation and Undo."],
+  needs:["Next Thread Needing You","⇧⌘N","Jump to the next unanswered request."],
+  finished:["Next Finished Thread","⇧⌘B","Go to the most recently finished unseen turn."],
+  terminal:["New Terminal","⌘T","Use the focused thread’s folder, a focused checkout shell’s folder, or home when neither applies."],
+  home:["New Terminal in Home Folder","","Start a separate shell in your home directory, independent of the selected thread."],
+  quick:["Toggle Quick Terminal","⌘J","Open, focus or hide the shell under this thread. Disable without a linked thread."],
+  cycle:["Cycle Thread Terminals","⇧⌘J","Step through the thread’s terminal tabs and return to the thread."],
+  mini:["Minimize","⌘M","Keep the native minimize action."],
+  zoom:["Zoom","","Resize the Mac window. Use View for interface scale."],
+  front:["Bring All to Front","","Keep standard macOS window management."],
+  guide:["Getting Started","","Fix the guide’s ⇧⌘T description and point to the home terminal menu item."],
+  shortcuts:["Keyboard Shortcuts and Help","⌘/","Open Help on the shortcuts tab from this menu. Keep remapped keys visible here."],
+  issue:["Report an Issue…","","Keep the existing link to the issue tracker."]
+};
+let dedicated = true;
+let menuName = "View";
+let chosen = "plus";
+let level = 1;
+const steps = [90,100,110,125,150,175,200];
+function menuGroups() {
+  const shells = ["terminal","home"], quick = ["quick","cycle"];
+  return {
+    "Code Foundry":[["about","update"],["settings"],["services"],["hide","others","all"],["quit"]],
+    File:[["newThread","project"],...(dedicated?[]:[shells]),["find","save"],["reopen","close","closePane"],["closeWindow"]],
+    Edit:[["undo","redo"],["cut","copy","paste","match","delete","select"],["speech"]],
+    View:[["palette","sidebar"],["plus","minus","reset"],["pane","fullscreen"]],
+    Thread:[["rename","fork","snooze","archive"],...(dedicated?[]:[quick]),["needs","finished"]],
+    ...(dedicated?{Terminal:[shells,quick]}:{}),
+    Window:[["mini","zoom"],["front"]],
+    Help:[["guide","shortcuts"],["issue"]]
+  };
+}
+const defaults = {"Code Foundry":"settings",File:"reopen",Edit:"copy",View:"plus",Thread:"needs",Terminal:"terminal",Window:"zoom",Help:"guide"};
+function inspect(id, activate=false) {
+  chosen=id;
+  const [name,keys,description] = entries[id];
+  if (activate) {
+    if(id==="plus") level=Math.min(steps.length-1,level+1);
+    if(id==="minus") level=Math.max(0,level-1);
+    if(id==="reset") level=1;
+    if(id==="sidebar") el("tinyRail").hidden=!el("tinyRail").hidden;
+  }
+  el("sample").style.fontSize=(12.5*steps[level]/100)+"px";
+  el("sample").toggleAttribute("data-big",steps[level]>=125);
+  el("percent").textContent=steps[level]+"%";
+  el("cmdName").textContent=name;
+  el("cmdKeys").hidden=!keys;
+  el("cmdKeys").textContent=keys;
+  el("cmdInfo").textContent=description;
+  buttons("dropdown").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===chosen)));
+  if(activate && ["plus","minus","reset"].includes(id)) {
+    const bound=(id==="plus" && level===steps.length-1)||(id==="minus" && level===0);
+    el("cmdInfo").textContent=steps[level]+"%"+(bound?" limit. ":". ")+description;
+  }
+}
+function displayMenu(name,id=defaults[name]) {
+  const groups=menuGroups();
+  menuName=name;
+  setPressed(buttons("menubar"),Object.keys(groups).indexOf(name));
+  const list=el("dropdown");
+  list.replaceChildren();
+  list.setAttribute("aria-label",name+" commands");
+  groups[name].forEach((group,i)=>{
+    if(i>0) list.append(document.createElement("hr"));
+    for(const item of group) {
+      const b=document.createElement("button");
+      b.dataset.id=item;
+      b.textContent=entries[item][0];
+      b.onclick=()=>inspect(item,true);
+      list.append(b);
+    }
+  });
+  inspect(id);
+}
+function drawBar() {
+  el("menubar").replaceChildren();
+  Object.keys(menuGroups()).forEach(name=>{
+    const b=document.createElement("button");
+    b.textContent=name;
+    b.onclick=()=>displayMenu(name);
+    el("menubar").append(b);
+  });
+}
+function arrowNav(id,prev,next) {
+  el(id).onkeydown=e=>{
+    const list=buttons(id), at=list.indexOf(e.target);
+    if(at<0)return;
+    if(e.key===prev || e.key===next) {
+      e.preventDefault();
+      const item=list[(at+(e.key===next?1:-1)+list.length)%list.length];
+      item.focus();
+      if(id==="menubar")item.click();
+    } else if(id==="menubar" && e.key==="ArrowDown") {
+      e.preventDefault();
+      displayMenu(e.target.textContent);
+      buttons("dropdown")[0].focus();
+    } else if(id==="dropdown" && e.key==="Escape") {
+      e.preventDefault(); el("menubar").querySelector('[aria-pressed=true]').focus();
+    }
+  };
+}
+arrowNav("menubar","ArrowLeft","ArrowRight");
+arrowNav("dropdown","ArrowUp","ArrowDown");
+const originalPlacement=el("placementInfo").textContent;
+buttons("placement").forEach((b,i)=>b.onclick=()=>{
+  dedicated=i===0;
+  setPressed(buttons("placement"),i);
+  drawBar();
+  displayMenu(dedicated?"Terminal":"File","terminal");
+  el("placementInfo").textContent=dedicated?originalPlacement:"Keep the bar shorter. File gets both ways to open a shell. Thread gets Quick Terminal and Cycle Thread Terminals, where their thread context is clear.";
+});
+drawBar();
+displayMenu(menuName);
+
+// These local studies never call the app, clipboard, network or filesystem.
+let factor=1, sendTimer, spinTimer, tagTimer, busy=false, sentText="";
+const systemMotion=matchMedia("(prefers-reduced-motion: reduce)");
+const reduced=()=>el("reduce").checked;
+el("enableMotion").onclick=()=>{el("reduce").checked=false;motionChanged()};
+el("reduce").checked=systemMotion.matches;
+el("motionNote").hidden=!reduced();
+systemMotion.addEventListener("change",e=>{el("reduce").checked=e.matches;motionChanged()});
+const motion=(node,frames,ms,easing="ease-out")=>{
+  node.getAnimations().forEach(a=>a.cancel());
+  if(!reduced()) node.animate(frames,{duration:ms*factor,easing});
+};
+function motionChanged(){
+  el("motionNote").hidden=!reduced();
+  if(reduced()) {
+    el("motion").getAnimations({subtree:true}).forEach(a=>a.cancel());
+    el("spinner").classList.remove("spinning");
+    el("pop").style.visibility=el("showPopup").getAttribute("aria-expanded")==="true"?"visible":"hidden";
+  } else if(busy && !el("spinner").hidden) el("spinner").classList.add("spinning");
+}
+el("reduce").onchange=motionChanged;
+buttons("speed").forEach((button,i)=>button.onclick=()=>{
+  factor=i===0?1:4;setPressed(buttons("speed"),i);
+});
+const initialText=el("passage").innerHTML;
+let replyDone=false, atBottom=false;
+function resetReader(){
+  el("passage").innerHTML=initialText;
+  el("pill").hidden=false;
+  el("working").hidden=false;
+  el("jump").classList.remove("fresh");
+  el("jump").querySelector("span").textContent="Jump to bottom";
+  el("jump").removeAttribute("aria-label");
+  el("jump").getAnimations({subtree:true}).forEach(a=>a.cancel());
+  el("finish").textContent="Finish reply";
+  replyDone=false;atBottom=false;
+}
+function readLatest(){
+  atBottom=true;
+  el("pill").hidden=true;
+  el("passage").innerHTML=replyDone
+    ? '<div class="muted">Latest reply</div>The resize now waits for pending writes. The race test passes.'
+    : '<div class="muted">Latest activity</div>Running the resize test…';
+  el("finish").focus({preventScroll:true});
+}
+el("jump").onclick=readLatest;
+el("restart").onclick=resetReader;
+el("finish").onclick=()=>{
+  if(replyDone) resetReader();
+  replyDone=true;
+  el("finish").textContent="Replay finish";
+  if(atBottom){readLatest();return}
+  el("working").hidden=true;
+  el("jump").querySelector("span").textContent="Reply below";
+  el("jump").setAttribute("aria-label","New reply below. Jump to bottom");
+  el("jump").classList.add("fresh");
+  if(el("replyStyle").value==="dip"){
+    motion(el("jump").querySelector("svg"),[{transform:"translateY(0)"},{transform:"translateY(2px)",offset:.45},{transform:"translateY(0)"}],220);
+  }else{
+    motion(el("jump"),[{backgroundColor:"#4493f855"},{backgroundColor:"#4493f815"}],220);
+  }
+};
+el("replyStyle").onchange=()=>{
+  if(replyDone&&!atBottom)el("finish").click();
+};
+function refreshSend(){
+  el("draft").readOnly=busy;
+  el("send").disabled=busy||!el("draft").value.trim();
+  el("send").setAttribute("aria-label",busy?"Sending…":"Send sample");
+  el("latency").disabled=busy;
+  el("replaySend").hidden=busy||!sentText||!!el("draft").value;
+  if(!busy) {
+    el("arrow").hidden=false;
+    el("spinner").hidden=true;
+    el("spinner").classList.remove("spinning");
+  }
+}
+function stopSend(){
+  clearTimeout(spinTimer);clearTimeout(sendTimer);
+  el("arrow").getAnimations().forEach(a=>a.cancel());
+  busy=false;
+  refreshSend();
+}
+function draftChanged(){
+  el("sendStatus").textContent="Try Enter or Send";
+  el("sendStatus").removeAttribute("data-bad");
+  refreshSend();
+}
+el("draft").oninput=draftChanged;
+el("draft").onkeydown=e=>{if(e.key==="Enter"&&e.repeat)e.preventDefault()};
+el("send").onmousedown=e=>e.preventDefault();
+el("sendForm").onsubmit=e=>{
+  e.preventDefault();
+  if(busy||!el("draft").value.trim())return;
+  const mode=el("latency").value, fail=mode==="fail", time=fail?450:Number(mode);
+  sentText=el("draft").value;
+  busy=true;
+  refreshSend();
+  el("draft").focus({preventScroll:true});
+  el("sendStatus").textContent="Sending…";
+  el("sendStatus").removeAttribute("data-bad");
+  motion(el("arrow"),[{transform:"translateY(0)"},{transform:"translateY(-2px)",opacity:.65}],90);
+  spinTimer=setTimeout(()=>{
+    el("arrow").hidden=true;
+    el("spinner").hidden=false;
+    el("spinner").classList.toggle("spinning",!reduced());
+  },140*factor);
+  sendTimer=setTimeout(()=>{
+    if(!fail)el("draft").value="";
+    el("sendStatus").textContent=fail?"Failed · Draft kept":time===50?"Sent · No flash":"Sent";
+    el("sendStatus").toggleAttribute("data-bad",fail);
+    stopSend();
+  },time*factor);
+};
+el("latency").onchange=()=>{
+  if(!el("draft").value)el("draft").value=sentText;
+  draftChanged();
+};
+el("replaySend").onclick=()=>{
+  el("draft").value=sentText;
+  refreshSend();el("sendForm").requestSubmit();
+};
+const initialTag=el("refSlot").innerHTML;
+function insertTag(cite){
+  clearTimeout(tagTimer);
+  el("refSlot").innerHTML='<span class="tag'+(cite?' quote':'')+'"><svg aria-hidden="true"><use href="#i-'+(cite?'quote':'file')+'"/></svg>'+(cite?'PR notes':'checks.go:42')+'</span>';
+  const tag=el("refSlot").firstElementChild;
+  const start=cite?{backgroundColor:"#44381d",borderColor:"#ad8b38"}:{backgroundColor:"#243e58",borderColor:"#649acc"};
+  if(reduced()){
+    Object.assign(tag.style,start);
+    tagTimer=setTimeout(()=>tag.removeAttribute("style"),300*factor);
+  }else{
+    const current=getComputedStyle(tag);
+    motion(tag,[start,{backgroundColor:current.backgroundColor,borderColor:current.borderColor}],320);
+  }
+}
+el("addFile").onclick=()=>insertTag(false);
+el("addCite").onclick=()=>insertTag(true);
+el("clearTag").onclick=()=>{clearTimeout(tagTimer);el("refSlot").innerHTML=initialTag};
+function showMenuSample(show,replay=false){
+  const p=el("pop");
+  const from=replay||p.style.visibility==="hidden"?0:parseFloat(getComputedStyle(p).opacity);
+  p.getAnimations().forEach(a=>a.cancel());
+  el("showPopup").setAttribute("aria-expanded",String(show));
+  p.style.visibility=show||!reduced()?"visible":"hidden";
+  if(reduced())return;
+  const a=p.animate([{opacity:from},{opacity:show?1:0}],{duration:(show?100:70)*factor,easing:"ease-out"});
+  a.onfinish=()=>{if(!show && el("showPopup").getAttribute("aria-expanded")==="false")p.style.visibility="hidden"};
+}
+el("showPopup").onclick=()=>showMenuSample(el("showPopup").getAttribute("aria-expanded")!=="true");
+el("replayMenu").onclick=()=>showMenuSample(true,true);
+el("showPopup").onkeydown=e=>{if(e.key==="Escape")showMenuSample(false)};
+let drag=null, dropTimer, tintTimer, moved=false, pending=false;
+const thread=el("moveThread"), target=el("destination"), glyph=el("destGlyph");
+function resetDrop(){
+  clearTimeout(dropTimer);clearTimeout(tintTimer);
+  glyph.getAnimations().forEach(a=>a.cancel());
+  glyph.style.fillOpacity="";
+  drag=null;moved=false;pending=false;
+  thread.hidden=false;
+  thread.classList.remove("dragging");
+  thread.style.transform="";
+  target.classList.remove("aim");
+  el("dropResult").hidden=true;
+  el("moveStatus").textContent="Drag the thread onto Review";
+  el("moveIt").textContent="Move to Review";
+}
+function commitDrop(){
+  resetDrop();
+  pending=true;
+  target.classList.add("aim");
+  el("moveStatus").textContent="Moving…";
+  el("moveIt").textContent="Cancel";
+  dropTimer=setTimeout(()=>{
+    pending=false;moved=true;
+    target.classList.remove("aim");
+    thread.hidden=true;
+    el("dropResult").hidden=false;
+    el("moveStatus").textContent="Main is still open";
+    el("moveIt").textContent="Reset";
+    if(reduced()){
+      glyph.style.fillOpacity=".6";
+      tintTimer=setTimeout(()=>glyph.style.fillOpacity="",350*factor);
+    }else{
+      motion(glyph,[{fillOpacity:".7",color:"#82c8ff"},{fillOpacity:"0",color:"#a2abb7"}],260);
+    }
+  },105*factor);
+}
+el("moveIt").onclick=()=>moved||pending?resetDrop():commitDrop();
+const hitsTarget=e=>{
+  const bounds=target.getBoundingClientRect();
+  return e.clientX>=bounds.left && e.clientX<=bounds.right && e.clientY>=bounds.top && e.clientY<=bounds.bottom;
+};
+thread.onpointerdown=e=>{
+  if(e.button!==0 || !e.isPrimary || pending)return;
+  e.preventDefault();
+  thread.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,y:e.clientY,id:e.pointerId};
+  thread.classList.add("dragging");
+};
+thread.onpointermove=e=>{
+  if(!drag || drag.id!==e.pointerId)return;
+  thread.style.transform="translate("+(e.clientX-drag.x)+"px,"+(e.clientY-drag.y)+"px)";
+  target.classList.toggle("aim",hitsTarget(e));
+};
+thread.onpointerup=e=>{
+  if(!drag || drag.id!==e.pointerId)return;
+  if(hitsTarget(e))commitDrop();
+  else resetDrop();
+};
+thread.onlostpointercapture=()=>{if(drag)resetDrop()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(drag||pending))resetDrop()});
+function stopMotionDemo(){
+  if(drag||pending) resetDrop();
+  if(busy){stopSend();draftChanged()}
+  el("motion").getAnimations({subtree:true}).forEach(a=>a.cancel());
+  el("pop").style.visibility=el("showPopup").getAttribute("aria-expanded")==="true"?"visible":"hidden";
+}
+
+const extraCases=[
+  ["08","Report partial success accurately",
+   "A bulk archive can report the full selection as archived even when one thread failed.",
+   "The daemon returns separate lists of successes and failures. The frontend clears selection on a response and builds Undo from the original request.",
+   "Show “2 archived, 1 failed”. Leave failed rows selected for retry and limit Undo to the two successes.",
+   "Simulate one refusal, then all refusals. With zero successes, offer no Undo.",
+   "internal/command/commands_thread_bulk.go:92 · internal/api/command.go:75 · stores/commands.ts:263 · stores/bulkThreadActions.ts:15 · stores/putAwayUndo.ts:337"],
+  ["09","Undo should restore the previous reminder",
+   "Reschedule a snooze and Undo clears it, even if a reminder existed before.",
+   "The reminder is replaced when rescheduled. Undo remembers the affected thread IDs and sends a clear command.",
+   "Snapshot each prior reminder and restore it on Undo. Only clear a reminder that did not previously exist.",
+   "Move tomorrow’s reminder to next week and undo. Verify tomorrow returns, including for mixed selections and event-based reminders.",
+   "components/thread/ThreadMenuItems.tsx:182 · internal/store/thread/snooze.go:84–112 · stores/putAwayUndo.ts:212,304"],
+  ["10","Use one rule for closing a busy Publish dialog",
+   "Cancel is disabled while publishing an existing project. Escape can still dismiss the dialog.",
+   "Add Project guards every exit during publishing. The separate Publish dialog accepts close events, and a late result can close a newer dialog.",
+   "Apply the same busy rule to Escape, backdrop and buttons. Only the dialog that started the request should handle its result.",
+   "Delay the result, then open another project. A late answer must leave the new dialog intact.",
+   "components/publish/PublishDialog.tsx:36–49,93–118 · stores/publish.ts:32–43 · stores/addProject.ts:62"]
+];
+for(const [number,title,issue,why,fix,check,sources] of extraCases){
+  const item=document.createElement("details");
+  item.className="case";
+  item.innerHTML='<summary><span class="id">'+number+'</span><div><h3>'+title+'</h3><p>'+issue+'</p></div></summary>'+
+    '<div class="body"><span class="flag traced">Code review · Needs a runtime check</span><p>'+why+'</p><p><strong>Fix</strong> — '+fix+'</p><p><strong>Check</strong> — '+check+'</p><span class="refs">'+sources+'</span></div>';
+  el("moreCases").append(item);
+}
+const cases=all(".case");
+function expansionLabel(){el("showAll").textContent=cases.every(c=>c.open)?"Collapse all":"Expand all"}
+el("showAll").onclick=()=>{
+  const expand=cases.some(c=>!c.open);
+  cases.forEach(c=>c.open=expand);
+  expansionLabel();
+};
+cases.forEach(c=>c.ontoggle=expansionLabel);
+const spaces=buttons("spaces");
+let spot=0,active=0;
+function changeSpace(i,commit){
+  spot=i;
+  if(commit)active=i;
+  spaces.forEach((s,k)=>{
+    s.tabIndex=k===spot?0:-1;
+    s.setAttribute("aria-selected",String(k===active));
+    s.classList.toggle("keyfocus",k===spot);
+  });
+  spaces[spot].focus({preventScroll:true});
+  spaces[spot].scrollIntoView({block:"nearest",inline:"nearest"});
+  el("keyStatus").textContent=spaces[active].textContent+" is open. "+(spot===active?"Focus is on the active space.":"Focus is on "+spaces[spot].textContent+".");
+}
+function spaceKey(key) {
+  const i=nextIndex(key,spot,spaces.length);
+  if(i>=0)changeSpace(i,false);
+  else if(key==="Enter"||key===" ")changeSpace(spot,true);
+  else return false;
+  return true;
+}
+spaces.forEach((s,i)=>{
+  s.onclick=()=>changeSpace(i,true);
+  s.onkeydown=e=>{if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&spaceKey(e.key))e.preventDefault()};
+  s.onblur=()=>s.classList.remove("keyfocus");
+});
+for(const [key,label] of [["ArrowLeft","←"],["ArrowRight","→"],["Home","Home"],["End","End"],["Enter","Enter"]]){
+  const b=document.createElement("button");
+  b.className="demoButton";b.textContent=label;b.setAttribute("aria-label","Try "+key);
+  b.onclick=()=>spaceKey(key);
+  el("keyHelp").append(b);
+}
+</script>
+</body>
+</html>
