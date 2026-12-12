@@ -25,7 +25,15 @@
     return el;
   }
   const frame = document.createElement("iframe");
-  let maxMessage = 8 * 1024 * 1024;
+  let plugin = false;
+  function messageLimit(data) {
+    if (!plugin) return 8 * 1024 * 1024;
+    // Allow for the envelope around a draft or a review body. The shell
+    // and daemon apply the actual UTF-8 limits to the payload.
+    if (data?.type === "cf:view:draft") return 808 * 1024;
+    if (data?.type === "cf:view:invoke" && (data.command === "pr.review" || data.command === "pr.comment")) return 400 * 1024;
+    return 16 * 1024;
+  }
   frame.referrerPolicy = "no-referrer";
   frame.onload = () => send("load");
   window.addEventListener("message", event => {
@@ -35,7 +43,7 @@
     try { json = JSON.stringify(event.data); } catch { return; }
     const input = event.data?.type === "cf:view:act" || event.data?.type === "cf:view:invoke" ||
       event.data?.type === "cf:view:request" || event.data?.type === "cf:chord";
-    if (json && json.length <= maxMessage) send("message", { origin: event.origin, json, input });
+    if (json && json.length <= messageLimit(event.data)) send("message", { origin: event.origin, json, input });
   });
   window.deliver = packet => {
     switch (packet.type) {
@@ -46,7 +54,7 @@
         if (typeof packet.srcDoc === "string") {
           // Plugin documents always get an opaque origin, without the file
           // renderer’s network grant, clipboard permission or popup flags.
-          maxMessage = 16 * 1024;
+          plugin = true;
           frame.sandbox.value = "allow-scripts";
           frame.srcdoc = packet.srcDoc;
         } else {

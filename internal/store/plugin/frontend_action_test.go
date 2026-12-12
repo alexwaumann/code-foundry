@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync/atomic"
@@ -81,6 +82,34 @@ func TestFrontendPRActions(t *testing.T) {
 	}
 	if got[2].(*v1.SetReviewRequestRequest).Requested || got[3].(*v1.SubmitPullRequestReviewRequest).Body != "please check" || got[4].(*v1.AddPullRequestCommentRequest).Body != "@local-file" || !got[9].(*v1.GetPullRequestDetailRequest).Refresh {
 		t.Fatal(got)
+	}
+}
+
+func TestPageReviewBodyBudget(t *testing.T) {
+	e, gh, _ := actionEnv(t)
+	req, _, _, call := e.frontendCalls("pr.checkbox", "pr.comment", "pr.review")
+	req.Interactive = true
+	const target = `{"repo":"o/r","number":7,`
+	emoji := strings.Repeat("🧪", 65536)
+	escaped := strings.Repeat("<", 65536)
+	body, err := json.Marshal(escaped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(req, false, "pr.review", target+`"verdict":"request-changes","body":"`+emoji+`"}`, nil)
+	call(req, false, "pr.comment", target+`"body":`+string(body)+"}", nil)
+	for _, tc := range []struct{ command, args string }{
+		{"pr.review", target + `"verdict":"approve","body":"` + emoji + `x"}`},
+		{"pr.comment", target + `"body":"` + emoji + `x"}`},
+		{"pr.comment", target + strings.Repeat(" ", 8192) + `"body":"ok"}`},
+		{"pr.comment", target + `"body":"` + strings.Repeat(" ", 400<<10) + `ok"}`},
+		{"pr.checkbox", target + `"index":1,"checked":true,"text":"` + emoji + `"}`},
+	} {
+		call(req, false, tc.command, tc.args, plugin.ErrInvalidArgument)
+	}
+	got := gh.Requests()
+	if len(got) != 2 || got[0].(*v1.SubmitPullRequestReviewRequest).Body != emoji || got[1].(*v1.AddPullRequestCommentRequest).Body != escaped {
+		t.Fatal("unexpected review or comment submission")
 	}
 }
 

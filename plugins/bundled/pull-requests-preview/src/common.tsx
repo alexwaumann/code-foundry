@@ -53,7 +53,7 @@ export function useActions() {
       <button className="icon" aria-label="Dismiss" onClick={() => setNotice(undefined)}><X /></button>
     </div>
   );
-  return { run, busy, message };
+  return { run, busy, message, clear: () => setNotice(undefined) };
 }
 
 export function PullIcon({ pr }: { pr: PullRequest }) {

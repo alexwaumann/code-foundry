@@ -57,6 +57,18 @@
     if (!snapshot || !allowed?.includes(command) || calls.size >= 8) {
       return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls", reason: "failed" });
     }
+    // Fail locally before an oversized request can be dropped by the
+    // native relay. The host independently checks each field and body.
+    if (type === "invoke") {
+      const limit = command === "pr.review" || command === "pr.comment" ? 392 : 8;
+      try {
+        if (new TextEncoder().encode(JSON.stringify(args)).length > limit * 1024) {
+          return Promise.resolve({ ok: false, reason: "failed", error: "Action arguments exceed " + String(limit) + " KiB" });
+        }
+      } catch {
+        return Promise.resolve({ ok: false, reason: "failed", error: "Invalid arguments" });
+      }
+    }
     const { version } = snapshot;
     const id = ++seq;
     return new Promise((resolve) => {

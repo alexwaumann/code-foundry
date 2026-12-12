@@ -1,10 +1,13 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useMemo, useState } from "react";
-import { ArrowLeft, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, GitCommitHorizontal, PanelsTopLeft, RefreshCw } from "@cf/icons";
-import { Markdown, VirtualList, useDraft, useResource, view } from "@cf/view";
+import { ArrowLeft, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, GitCommitHorizontal, MessageSquare, PanelsTopLeft, RefreshCw, UserPlus } from "@cf/icons";
+import { Markdown, VirtualList, useDraft, useResource, useView, view } from "@cf/view";
 import { Changes, Empty, PullIcon, Rollup, Time, useActions, useClock } from "./common.js";
 import { activity, state } from "./model.js";
-function Checks({ detail }) {
+import { Feedback } from "./compose.js";
+import { reviewAccess, verdicts } from "./feedback.js";
+import { ReviewerPicker } from "./reviewers.js";
+function Checks({ detail, manage }) {
     const pr = detail.pullRequest;
     return _jsxs(_Fragment, { children: [_jsxs("details", { open: !!pr.checks?.failed || detail.checks.length <= 6, children: [_jsxs("summary", { className: "text-heading", children: ["Checks ", _jsx(Rollup, { pr: pr })] }), !detail.checks.length && _jsx("p", { className: "muted", children: pr.checks?.total ? "Check details unavailable" : "No checks reported" }), detail.checks.map((check, i) => {
                         const result = check.conclusion.replace("CHECK_CONCLUSION_", "").toLowerCase().replaceAll("_", " ");
@@ -13,13 +16,13 @@ function Checks({ detail }) {
                         const Icon = pending || skip ? CircleDashed : result === "success" ? CircleCheck : CircleX;
                         const tone = pending ? "warning" : skip ? "muted" : result === "success" ? "success" : "error";
                         return _jsxs("div", { className: "check", children: [_jsx(Icon, { className: tone, "aria-label": pending ? "Pending" : result }), _jsx("span", { title: [check.workflow, check.name, check.description].filter(Boolean).join(" · "), children: check.name || check.workflow || check.app }), (tone === "error" || skip) && _jsx("span", { className: tone + " text-caption", children: result })] }, i);
-                    }), detail.checksTruncated && _jsx("p", { className: "warning", children: "More checks on GitHub" })] }), _jsxs("section", { children: [_jsx("h2", { className: "text-heading", children: "Reviewers" }), !detail.reviewers.length && _jsx("p", { className: "muted", children: "None requested" }), detail.reviewers.map(reviewer => {
+                    }), detail.checksTruncated && _jsx("p", { className: "warning", children: "More checks on GitHub" })] }), _jsxs("section", { children: [_jsxs("div", { className: "headline manage", children: [_jsx("h2", { className: "text-heading", children: "Reviewers" }), manage && _jsx("button", { className: "push icon", title: "Manage reviewers", "aria-label": "Manage reviewers", onClick: manage, children: _jsx(UserPlus, {}) })] }), !detail.reviewers.length && _jsx("p", { className: "muted", children: "None requested" }), detail.reviewers.map(reviewer => {
                         const label = reviewer.requested ? "Requested" : reviewer.stale ? "Outdated" :
                             reviewer.state === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? "Approved" :
                                 reviewer.state === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? "Changes requested" :
                                     reviewer.state === "PULL_REQUEST_REVIEW_STATE_COMMENTED" ? "Commented" :
                                         reviewer.state === "PULL_REQUEST_REVIEW_STATE_DISMISSED" ? "Dismissed" : "Pending";
-                        return _jsxs("div", { className: "reviewer", children: [_jsxs("span", { children: ["@", reviewer.login] }), _jsx("span", { className: "text-caption " + (label === "Approved" ? "success" : label === "Changes requested" ? "error" : "muted"), children: label })] }, reviewer.login);
+                        return _jsxs("div", { className: "reviewer", children: [_jsxs("span", { children: ["@", reviewer.login] }), _jsx("span", { className: "text-caption " + (label === "Approved" ? "success" : label === "Changes requested" ? "error" : "muted"), children: label })] }, (reviewer.isTeam ? "team:" : "user:") + reviewer.login);
                     }), detail.reviewersTruncated && _jsx("p", { className: "warning", children: "More reviewers on GitHub" })] }), detail.labels.length > 0 && _jsxs("section", { children: [_jsx("h2", { className: "text-heading", children: "Labels" }), _jsx("div", { className: "labels", children: detail.labels.map(label => _jsx("span", { className: "text-caption", children: label.name }, label.name)) }), detail.labelsTruncated && _jsx("p", { className: "warning", children: "More labels on GitHub" })] })] });
 }
 function Comment({ comment, now }) {
@@ -43,7 +46,7 @@ function Timeline({ detail, now, diff }) {
                     return _jsxs("article", { children: [_jsxs("div", { className: "meta thread", children: [_jsxs("button", { className: "text-link", onClick: () => diff(thread.path), children: [thread.path, thread.line > 0 && ":" + thread.line] }), thread.isResolved && _jsx("span", { className: "success", children: "Resolved" }), thread.isOutdated && _jsx("span", { children: "Outdated" })] }), thread.comments.map(c => _jsx(Comment, { comment: c, now: now }, c.id)), thread.commentsTruncated && _jsx("p", { className: "warning", children: "More replies on GitHub" })] });
                 } })] });
 }
-function Description({ detail, prTarget, actions, allowWrites }) {
+function Description({ detail, prTarget, actions, allowWrites, manage }) {
     // This component is keyed by the source. Drop local values when the
     // authoritative description changes, including a change to task order.
     const [checked, setChecked] = useState(new Map());
@@ -54,10 +57,16 @@ function Description({ detail, prTarget, actions, allowWrites }) {
                                 const saved = await actions.run("task", () => view.invoke("pr.checkbox", { ...prTarget, index, text, checked: value }), "Task updated");
                                 if (!saved)
                                     setChecked(previous);
-                            } : undefined }) }) : _jsx("p", { className: "muted", children: "No description provided." })] }), _jsx("aside", { children: _jsx(Checks, { detail: detail }) })] });
+                            } : undefined }) }) : _jsx("p", { className: "muted", children: "No description provided." })] }), _jsx("aside", { children: _jsx(Checks, { detail: detail, manage: manage }) })] });
 }
 export function Review({ prTarget, hosted }) {
     const { data, error, loading } = useResource("pr.detail", prTarget);
+    const snapshot = useView();
+    const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null);
+    const login = viewer.data?.authenticated && !viewer.error && !viewer.data.lastError ? viewer.data.viewer?.login ?? "" : "";
+    const [editor, setEditor] = useState();
+    const [draft] = useDraft("review", null);
+    const [comment] = useDraft("comment", null);
     const [timeline, setTimeline] = useDraft("timeline", false);
     const now = useClock();
     const actions = useActions();
@@ -67,6 +76,22 @@ export function Review({ prTarget, hosted }) {
     const status = pr && state(pr);
     const diff = (path) => void run("diff", () => view.invoke("pr.diff.show", { ...prTarget, path }));
     const stale = d?.fetchFailed || error || d?.lastError;
-    return _jsxs("div", { className: "review", children: [_jsxs("header", { className: "headline", children: [pr && _jsx(PullIcon, { pr: pr }), _jsxs("span", { className: "repo text-label", children: [prTarget.repo, " ", _jsxs("span", { className: "muted", children: ["#", prTarget.number] })] }), _jsxs("div", { className: "tools push", children: [!hosted && _jsxs("button", { className: "control", disabled: !!busy, onClick: () => void run("show", () => view.invoke("pr.show", prTarget)), children: [_jsx(PanelsTopLeft, {}), "Open in app"] }), _jsx("button", { className: "icon", title: "Copy link", "aria-label": "Copy link", disabled: !!busy, onClick: () => void run("copy", () => view.invoke("pr.link.copy", prTarget), "Link copied"), children: _jsx(Copy, {}) }), _jsx("button", { className: "icon", title: "Open on GitHub", "aria-label": "Open on GitHub", disabled: !!busy, onClick: () => void run("github", () => view.invoke("pr.github.open", prTarget)), children: _jsx(ExternalLink, {}) }), _jsx("button", { className: "icon", title: "Refresh", "aria-label": "Refresh", disabled: !!busy || d?.refreshing, onClick: () => void run("refresh", () => view.invoke("pr.refresh", prTarget), "Refreshed"), children: _jsx(RefreshCw, { className: busy === "refresh" || d?.refreshing ? "spin" : "" }) })] })] }), stale && _jsxs("p", { className: "alert warning", role: "alert", children: [pr && "Last known version. ", error || d?.lastError || "Refresh failed."] }), message, !pr || !d || !status ? _jsx(Empty, { title: loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request", detail: stale ? "Check your GitHub connection and refresh." : undefined }) : _jsxs(_Fragment, { children: [_jsx("h1", { className: "text-title", children: pr.title }), _jsxs("div", { className: "meta summary text-body-sm", children: [_jsx("span", { className: "status " + status.tone, children: status.label }), _jsxs("span", { children: ["@", pr.author] }), _jsxs("span", { className: "branches", children: [_jsx("code", { children: pr.baseRef }), _jsx(ArrowLeft, {}), _jsx("code", { children: pr.headRef })] }), _jsxs("span", { children: ["Updated ", _jsx(Time, { value: pr.updatedAt, now: now })] })] }), _jsxs("div", { className: "detail-nav", children: [_jsxs("nav", { className: "tabs", "aria-label": "Pull request", children: [_jsx("button", { "aria-pressed": !timeline, onClick: () => setTimeline(false), children: "Overview" }), _jsx("button", { "aria-pressed": timeline, onClick: () => setTimeline(true), children: "Activity" })] }), _jsxs("button", { className: "control push", disabled: !!busy, onClick: () => diff(), children: [_jsx(FileDiff, {}), "Diff ", _jsxs("span", { className: "muted", children: [pr.changedFiles, " files"] }), _jsx(Changes, { pr: pr })] })] }), timeline ? _jsx(Timeline, { detail: d, now: now, diff: diff }) :
-                        _jsx(Description, { detail: d, prTarget: prTarget, actions: actions, allowWrites: !stale && !d.refreshing && !pr.partial }, d.body)] })] });
+    const access = d && pr && reviewAccess(d, login);
+    const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
+    const granted = {
+        comment: snapshot?.commands.includes("pr.comment"),
+        review: snapshot?.commands.includes("pr.review"),
+        reviewers: snapshot?.commands.includes("pr.review.request") && snapshot.reads.includes("pr.reviewers"),
+    };
+    const writable = fresh && !!login;
+    function open(mode) {
+        actions.clear();
+        setEditor(mode);
+    }
+    const props = d && pr && editor && {
+        target: prTarget, detail: d, login, writable: writable && !!granted[editor], actions, close: () => setEditor(undefined),
+    };
+    return _jsxs("div", { className: "review", children: [_jsxs("header", { className: "headline", children: [pr && _jsx(PullIcon, { pr: pr }), _jsxs("span", { className: "repo text-label", children: [prTarget.repo, " ", _jsxs("span", { className: "muted", children: ["#", prTarget.number] })] }), _jsxs("div", { className: "tools push", children: [!hosted && _jsxs("button", { className: "control", disabled: !!busy, onClick: () => void run("show", () => view.invoke("pr.show", prTarget)), children: [_jsx(PanelsTopLeft, {}), "Open in app"] }), _jsx("button", { className: "icon", title: "Copy link", "aria-label": "Copy link", disabled: !!busy, onClick: () => void run("copy", () => view.invoke("pr.link.copy", prTarget), "Link copied"), children: _jsx(Copy, {}) }), _jsx("button", { className: "icon", title: "Open on GitHub", "aria-label": "Open on GitHub", disabled: !!busy, onClick: () => void run("github", () => view.invoke("pr.github.open", prTarget)), children: _jsx(ExternalLink, {}) }), _jsx("button", { className: "icon", title: "Refresh", "aria-label": "Refresh", disabled: !!busy || d?.refreshing, onClick: () => void run("refresh", () => view.invoke("pr.refresh", prTarget), "Refreshed"), children: _jsx(RefreshCw, { className: busy === "refresh" || d?.refreshing ? "spin" : "" }) })] })] }), stale && _jsxs("p", { className: "alert warning", role: "alert", children: [pr && "Last known version. ", error || d?.lastError || "Refresh failed."] }), props && editor ? editor === "reviewers" ? _jsx(ReviewerPicker, { ...props }, login) :
+                _jsx(Feedback, { ...props, mode: editor }) : message, !pr || !d || !status ? _jsx(Empty, { title: loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request", detail: stale ? "Check your GitHub connection and refresh." : undefined }) : _jsxs(_Fragment, { children: [_jsx("h1", { className: "text-title", children: pr.title }), _jsxs("div", { className: "meta summary text-body-sm", children: [_jsx("span", { className: "status " + status.tone, children: status.label }), _jsxs("span", { children: ["@", pr.author] }), _jsxs("span", { className: "branches", children: [_jsx("code", { children: pr.baseRef }), _jsx(ArrowLeft, {}), _jsx("code", { children: pr.headRef })] }), _jsxs("span", { children: ["Updated ", _jsx(Time, { value: pr.updatedAt, now: now })] })] }), _jsxs("div", { className: "detail-nav", children: [_jsxs("nav", { className: "tabs", "aria-label": "Pull request", children: [_jsx("button", { "aria-pressed": !timeline, onClick: () => setTimeline(false), children: "Overview" }), _jsx("button", { "aria-pressed": timeline, onClick: () => setTimeline(true), children: "Activity" })] }), _jsxs("div", { className: "tools push decisions", children: [_jsxs("button", { className: "control", title: pr.changedFiles + " files, +" + pr.additions + " −" + pr.deletions, disabled: !!busy, onClick: () => diff(), children: [_jsx(FileDiff, {}), "Diff ", _jsxs("span", { className: "muted", children: [pr.changedFiles, " files"] }), _jsx(Changes, { pr: pr })] }), granted.comment && _jsxs("button", { className: "control", disabled: !!busy || !writable, onClick: () => open("comment"), children: [_jsx(MessageSquare, {}), comment ? "Edit comment" : "Comment"] }), access?.review && granted.review && _jsx("button", { className: "control" + (access.requested ? " primary" : ""), disabled: !!busy || !writable, onClick: () => open("review"), children: draft ? "Resume review" : access.mine ? verdicts[access.mine].mine : "Review" })] })] }), !login && !viewer.loading && _jsx("p", { className: "alert warning", children: viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback." }), timeline ? _jsx(Timeline, { detail: d, now: now, diff: diff }) :
+                        _jsx(Description, { detail: d, prTarget: prTarget, actions: actions, allowWrites: fresh, manage: access?.request && granted.reviewers && writable && !busy ? () => open("reviewers") : undefined }, d.body)] })] });
 }

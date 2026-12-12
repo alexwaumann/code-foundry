@@ -27,6 +27,9 @@ remounts. A rejected write leaves the old disk value intact and shows a
 notice. Separate open documents do not receive each other's live edits.
 Drafts are explicit. The shell never copies form fields. It keeps at most
 64 temporary entries by layout tab and page, pruning closed tabs.
+Each temporary draft can hold 800 KiB of JSON, enough for two full
+[feedback drafts](preview-reviews.md) and tab controls. Avoid sending
+large objects unnecessarily. Each update replaces the whole draft.
 
 For the app check, pin three threads in Pulse, reorder the last to the top,
 and scroll down. Open another Pulse tab and switch back. Check the same

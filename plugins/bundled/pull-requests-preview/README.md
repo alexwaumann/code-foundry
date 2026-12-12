@@ -18,9 +18,18 @@ with blocked authored pull requests. The activity bars cover the months
 available from GitHub, up to six.
 
 Reading and following a PR uses the host cache. Refresh requests fresh
-details. The only GitHub write is ticking or clearing a description task.
-Diff opens the host's diff tab. Use the original PR page for submission,
-merge and other review operations. Markdown renders images as alternative
+details. You can tick description tasks, post a conversation **Comment**
+or **Review** the changes. The Comment verdict inside Review submits a
+formal review. Preview Markdown, submit with ⌘Enter, or press Escape to
+keep your draft in this tab. Closing the tab discards both drafts.
+
+Use the button beside **Reviewers** to search by name, request a team
+by entering `org/team`, withdraw a pending request or ask again. The
+plugin saves up to six recent reviewers per PR. Version 0.2 needs fresh
+consent for the additional GitHub grants.
+
+Diff opens the host's diff tab. Use the original PR page for merge,
+other lifecycle actions and thread workflows. Markdown renders images as alternative
 text and links as text. Use **Open on GitHub** for those destinations.
 
 ## Make it yours
@@ -31,8 +40,9 @@ declarations. Enabling the copy requires its own permission review.
 
 - Edit `ui/style.css` for visual changes and `src/model.ts` for ranking.
 - Edit `src/queue.tsx` and `src/review.tsx` for the two views.
+- Edit `src/compose.tsx` for feedback and `src/reviewers.tsx` for requests.
 - In your editable copy run `bun install`, then `bun run tsc` to check and
-  emit JavaScript into `ui/lib`. Run `bun test` for the queue and timeline.
+  emit JavaScript into `ui/lib`. Run `bun test` for the queue, timeline and review rules.
   Restart the copy from Settings after rebuilding. Select it under
   **Default views** when ready.
 

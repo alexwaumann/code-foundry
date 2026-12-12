@@ -928,7 +928,9 @@ describe("custom plugin pages", () => {
     read('[3]');
     await tick();
     expect(lastPost()?.data).toMatchObject({ state: [3], draft: null });
-    receive(first, { type: "cf:view:draft", state: { filter: "only mine" } });
+    const draft = { filter: "only mine", comment: "🧪".repeat(65536), review: "\u0001".repeat(65536) };
+    receive(first, { type: "cf:view:draft", state: draft });
+    receive(first, { type: "cf:view:draft", state: "é".repeat(400 * 1024) });
     receive(first, { type: "cf:view:scroll", x: 0, y: 200 });
     for (const n of [4, 5, 6]) receive(first, { type: "cf:view:remember", state: [n] });
     receive(first, { type: "cf:view:remember", state: "é".repeat(4096) });
@@ -940,7 +942,7 @@ describe("custom plugin pages", () => {
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     receive(mount(), { type: "cf:view:ready" });
     await tick();
-    expect(lastPost()?.data).toMatchObject({ state: [6], draft: { filter: "only mine" }, scroll: { x: 0, y: 200 } });
+    expect(lastPost()?.data).toMatchObject({ state: [6], draft, scroll: { x: 0, y: 200 } });
     write("");
     await tick();
     expect(api).toHaveBeenCalledTimes(3);

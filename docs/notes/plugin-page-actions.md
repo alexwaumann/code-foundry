@@ -41,8 +41,10 @@ Task indexes start at zero. The store compares the supplied source text
 with the latest description before editing it. Merge and enabling auto-merge
 require the full SHA the user saw. The GitHub service refuses a changed
 head. A successful mutation never returns the command's underlying JSON.
-Use a separate read grant to access the updated PR. The current 8 KiB
-argument limit still applies to comments and reviews.
+Use a separate read grant to access the updated PR. The 8 KiB
+argument limit excludes the body of a review or comment. Those two actions
+can use up to 392 KiB total for JSON escaping and 65,536 characters of
+trimmed Markdown. See [the review workflow](preview-reviews.md).
 
 ## Checks
 

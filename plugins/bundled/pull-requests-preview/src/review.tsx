@@ -1,12 +1,17 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, GitCommitHorizontal, PanelsTopLeft, RefreshCw } from "@cf/icons";
-import { Markdown, VirtualList, useDraft, useResource, view, type PullRequestComment, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
+import { ArrowLeft, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, GitCommitHorizontal, MessageSquare, PanelsTopLeft, RefreshCw, UserPlus } from "@cf/icons";
+import { Markdown, VirtualList, useDraft, useResource, useView, view, type PullRequestComment, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
 import { Changes, Empty, PullIcon, Rollup, Time, useActions, useClock } from "./common.js";
 import { activity, state } from "./model.js";
+import { Feedback, type Editor } from "./compose.js";
+import { reviewAccess, verdicts, type ReviewDraft } from "./feedback.js";
+import { ReviewerPicker } from "./reviewers.js";
 
 type Actions = ReturnType<typeof useActions>;
 
-function Checks({ detail }: { detail: PullRequestDetail }) {
+type Picker = { manage?: () => void };
+
+function Checks({ detail, manage }: { detail: PullRequestDetail } & Picker) {
   const pr = detail.pullRequest!;
   return <>
     <details open={!!pr.checks?.failed || detail.checks.length <= 6}>
@@ -29,7 +34,10 @@ function Checks({ detail }: { detail: PullRequestDetail }) {
       {detail.checksTruncated && <p className="warning">More checks on GitHub</p>}
     </details>
     <section>
-      <h2 className="text-heading">Reviewers</h2>
+      <div className="headline manage">
+        <h2 className="text-heading">Reviewers</h2>
+        {manage && <button className="push icon" title="Manage reviewers" aria-label="Manage reviewers" onClick={manage}><UserPlus /></button>}
+      </div>
       {!detail.reviewers.length && <p className="muted">None requested</p>}
       {detail.reviewers.map(reviewer => {
         const label = reviewer.requested ? "Requested" : reviewer.stale ? "Outdated" :
@@ -37,7 +45,7 @@ function Checks({ detail }: { detail: PullRequestDetail }) {
           reviewer.state === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? "Changes requested" :
           reviewer.state === "PULL_REQUEST_REVIEW_STATE_COMMENTED" ? "Commented" :
           reviewer.state === "PULL_REQUEST_REVIEW_STATE_DISMISSED" ? "Dismissed" : "Pending";
-        return <div key={reviewer.login} className="reviewer">
+        return <div key={(reviewer.isTeam ? "team:" : "user:") + reviewer.login} className="reviewer">
           <span>@{reviewer.login}</span>
           <span className={"text-caption " + (label === "Approved" ? "success" : label === "Changes requested" ? "error" : "muted")}>{label}</span>
         </div>;
@@ -100,9 +108,9 @@ function Timeline({ detail, now, diff }: { detail: PullRequestDetail; now: numbe
   </>;
 }
 
-function Description({ detail, prTarget, actions, allowWrites }: {
+function Description({ detail, prTarget, actions, allowWrites, manage }: {
   detail: PullRequestDetail; prTarget: PullRequestTarget; actions: Actions; allowWrites: boolean;
-}) {
+} & Picker) {
   // This component is keyed by the source. Drop local values when the
   // authoritative description changes, including a change to task order.
   const [checked, setChecked] = useState(new Map<number, boolean>());
@@ -120,12 +128,18 @@ function Description({ detail, prTarget, actions, allowWrites }: {
         } : undefined} />
       </div> : <p className="muted">No description provided.</p>}
     </section>
-    <aside><Checks detail={detail} /></aside>
+    <aside><Checks detail={detail} manage={manage} /></aside>
   </div>;
 }
 
 export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; hosted: boolean }) {
   const { data, error, loading } = useResource("pr.detail", prTarget);
+  const snapshot = useView();
+  const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null);
+  const login = viewer.data?.authenticated && !viewer.error && !viewer.data.lastError ? viewer.data.viewer?.login ?? "" : "";
+  const [editor, setEditor] = useState<Editor>();
+  const [draft] = useDraft<ReviewDraft | null>("review", null);
+  const [comment] = useDraft<ReviewDraft | null>("comment", null);
   const [timeline, setTimeline] = useDraft("timeline", false);
   const now = useClock();
   const actions = useActions();
@@ -135,6 +149,21 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const status = pr && state(pr);
   const diff = (path?: string) => void run("diff", () => view.invoke("pr.diff.show", { ...prTarget, path }));
   const stale = d?.fetchFailed || error || d?.lastError;
+  const access = d && pr && reviewAccess(d, login);
+  const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
+  const granted = {
+    comment: snapshot?.commands.includes("pr.comment"),
+    review: snapshot?.commands.includes("pr.review"),
+    reviewers: snapshot?.commands.includes("pr.review.request") && snapshot.reads.includes("pr.reviewers"),
+  };
+  const writable = fresh && !!login;
+  function open(mode: Editor) {
+    actions.clear();
+    setEditor(mode);
+  }
+  const props = d && pr && editor && {
+    target: prTarget, detail: d, login, writable: writable && !!granted[editor], actions, close: () => setEditor(undefined),
+  };
   return <div className="review">
     <header className="headline">
       {pr && <PullIcon pr={pr} />}
@@ -152,7 +181,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       </div>
     </header>
     {stale && <p className="alert warning" role="alert">{pr && "Last known version. "}{error || d?.lastError || "Refresh failed."}</p>}
-    {message}
+    {props && editor ? editor === "reviewers" ? <ReviewerPicker key={login} {...props} /> :
+      <Feedback {...props} mode={editor} /> : message}
     {!pr || !d || !status ? <Empty title={loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request"}
       detail={stale ? "Check your GitHub connection and refresh." : undefined} /> : <>
       <h1 className="text-title">{pr.title}</h1>
@@ -167,12 +197,23 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
           <button aria-pressed={!timeline} onClick={() => setTimeline(false)}>Overview</button>
           <button aria-pressed={timeline} onClick={() => setTimeline(true)}>Activity</button>
         </nav>
-        <button className="control push" disabled={!!busy} onClick={() => diff()}>
-          <FileDiff />Diff <span className="muted">{pr.changedFiles} files</span><Changes pr={pr} />
-        </button>
+        <div className="tools push decisions">
+          <button className="control" title={pr.changedFiles + " files, +" + pr.additions + " −" + pr.deletions} disabled={!!busy} onClick={() => diff()}>
+            <FileDiff />Diff <span className="muted">{pr.changedFiles} files</span><Changes pr={pr} />
+          </button>
+          {granted.comment && <button className="control" disabled={!!busy || !writable} onClick={() => open("comment")}>
+            <MessageSquare />{comment ? "Edit comment" : "Comment"}
+          </button>}
+          {access?.review && granted.review && <button className={"control" + (access.requested ? " primary" : "")}
+            disabled={!!busy || !writable} onClick={() => open("review")}>
+            {draft ? "Resume review" : access.mine ? verdicts[access.mine].mine : "Review"}
+          </button>}
+        </div>
       </div>
+      {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback."}</p>}
       {timeline ? <Timeline detail={d} now={now} diff={diff} /> :
-        <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={!stale && !d.refreshing && !pr.partial} />}
+        <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={fresh}
+          manage={access?.request && granted.reviewers && writable && !busy ? () => open("reviewers") : undefined} />}
     </>}
   </div>;
 }

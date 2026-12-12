@@ -116,12 +116,47 @@ article { border: 1px solid var(--cf-divider); border-radius: 10px; margin-top: 
 .commit { font-size: 12px; color: var(--cf-text-secondary); padding: 10px 2px }
 .commit span:first-of-type { flex: 1 1 160px }
 .comment strong { color: var(--cf-text) }
+.decisions { gap: 6px; padding-bottom: 4px }
+.control.primary { background: var(--cf-accent); color: var(--cf-accent-foreground); border-color: transparent }
+.control.primary:hover:enabled { filter: brightness(.93) }
+.manage h2 { margin: 0 }
+.manage { min-height: 30px; margin-block: -5px 4px }
+.editor {
+  background: var(--cf-surface-raised); color: var(--cf-text); margin: auto; border: 1px solid var(--cf-border);
+  border-radius: 12px; padding: 18px 20px; width: min(500px, 100vw - 24px); max-width: none;
+  max-height: calc(100dvh - 24px); box-shadow: 0 12px 44px #0003; overflow-wrap: anywhere
+}
+.editor::backdrop { background: #0005 }
+.editor .subject { margin: -2px 0 16px; font-size: 12px }
+.editor:has(.candidates) .editor-feedback { min-height: 32px }
+.editor .notice { position: static; margin-block: 0; transform: none; width: 100%; border: none; box-shadow: none; padding: 8px 0 0 }
+.editor .notice button { margin-left: auto }
+.verdicts { display: flex; flex-wrap: wrap; gap: 5px }
+.verdicts .control { justify-content: center; flex: auto }
+.writing { margin-block: 16px 7px }
+.hint { margin-top: 6px }
+.editor textarea, .body-preview {
+  display: block; resize: vertical; width: 100%; padding: 10px 12px; min-height: min(145px, 30vh);
+  border: 1px solid var(--cf-border); border-radius: 7px; font: inherit; background: var(--cf-input)
+}
+.editor textarea:focus { outline: 2px solid var(--cf-focus); outline-offset: 1px }
+.editor footer { margin-top: 20px }
+.editor .search { width: 100%; min-height: 34px }
+.candidates { margin-top: 14px; max-height: min(380px, 50dvh); overflow: auto }
+.candidates section + section, .candidates p + section { border-top: 1px solid var(--cf-divider); margin-top: 9px; padding-top: 12px }
+.candidate, .pick { display: flex; gap: 8px; align-items: center }
+.pick { padding: 8px; text-align: left; flex: 1; min-width: 0; border-radius: 5px }
+.pick small { display: block; font-size: 12px; color: var(--cf-text-muted) }
+.pick .push { color: var(--cf-link); flex: none }
+.pick:hover { background: var(--cf-control-hover) }
+.pick:focus-visible { outline-offset: -2px }
 @media (prefers-reduced-motion: no-preference) {
   .spin { animation: turn 1s linear infinite }
   @keyframes turn { to { transform: rotate(360deg) } }
 }
 @media (max-width: 820px) {
   .period { display: none }
+  .decisions { margin-left: 0 }
   .queue-row { grid-template-columns: 16px 1fr minmax(80px, auto) 46px }
   .numbers { display: none }
   .overview { gap: 20px }
@@ -143,6 +178,11 @@ article { border: 1px solid var(--cf-divider); border-radius: 10px; margin-top: 
   .filters .search { flex-basis: 100% }
   select { max-width: calc(100% - 145px) }
   .tools { margin-left: 0 }
+  .editor { padding: 12px }
+  .editor footer { gap: 6px }
+  .editor footer .text-link { flex-basis: 100%; text-align: left }
+  .verdicts .control { padding-inline: 5px }
+  .decisions .muted, .decisions .changes { display: none }
   .detail-nav { align-items: flex-start; flex-direction: column-reverse }
   .detail-nav .control { margin: 0 }
   .detail-nav .tabs { margin-bottom: -8px }

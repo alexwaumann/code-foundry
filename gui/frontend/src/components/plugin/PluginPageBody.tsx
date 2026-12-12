@@ -277,8 +277,11 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
     if (msg.type === "cf:view:remember" || msg.type === "cf:view:draft") {
       if (msg.state === undefined) return;
       const json = JSON.stringify(msg.state);
-      if (new TextEncoder().encode(json).length > 8192) {
-        notify({ level: "warning", id: "page-size-" + identity, title: "Plugin state exceeds the 8 KiB limit" });
+      // Two full Markdown drafts (65,536 characters with JSON escapes)
+      // plus tab controls. Persistent preferences retain their own limit.
+      const limit = msg.type === "cf:view:draft" ? 800 : 8;
+      if (new TextEncoder().encode(json).length > limit * 1024) {
+        notify({ level: "warning", id: "page-size-" + identity, title: `Plugin state exceeds the ${String(limit)} KiB limit` });
         return;
       }
       if (msg.type === "cf:view:draft") {

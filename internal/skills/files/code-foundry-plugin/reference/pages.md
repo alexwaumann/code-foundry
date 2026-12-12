@@ -150,7 +150,9 @@ record with a separate grant when needed.
 
 Allow up to eight pending calls per page and 32 calls per second across
 the plugin. Keep arguments within 8 KiB of UTF-8 JSON and responses within
-2 MiB. Pass JSON booleans and numbers directly. Use the result of
+2 MiB. For "pr.review" and "pr.comment" the Markdown body has a separate
+allowance of 65,536 Unicode characters after trimming (up to 384 KiB of
+escaped JSON). Pass JSON booleans and numbers directly. Use the result of
 `view.getSnapshot()` to check capabilities before calling a newer host API.
 
 ## Acting on a pull request
@@ -282,7 +284,7 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
 | `Markdown` | Pass `text` for GitHub Markdown. Raw HTML and remote images stay inert. Optional `onLink(url)` handles HTTP(S) clicks. Optional `onTask(item, checked)` receives the zero-based index and original text in `item`. Only the page decides whether to invoke a granted action. Use `taskOverrides` (a map from index to boolean) while saving and discard it when the source changes. |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
-| `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share a separate 8 KiB in memory. |
+| `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share 800 KiB in memory. Keep drafts small as each change sends the whole object. |
 | `Sortable` | A vertical list. Pass `label`, `items` (unique string ids), `getLabel(id)`, `renderItem(id)` and `onReorder(ids)`. The grip supports drag, arrows, Home and End. See the starter's `ui/overview.js`. |
 
 For a large collection, filter and sort before passing the IDs to `VirtualList`.
@@ -569,8 +571,8 @@ effort and can be evicted. Closing a tab or restarting the app clears them.
   version. Executables supply their own JSON model. Read `state` defensively.
   Either may be null. A change to the page key or document reloads the page.
 - `cfView.remember(value)` replaces `state` and saves it asynchronously.
-  `cfView.rememberDraft(value)` replaces `draft` in memory. Both take at most
-  8 KiB of UTF-8 JSON each. Pass null to clear. React hooks use named fields
+  `cfView.rememberDraft(value)` replaces `draft` in memory. Preferences take at most
+  8 KiB of UTF-8 JSON and in-memory drafts take 800 KiB. Pass null to clear. React hooks use named fields
   of these same objects. Save the final selection on drop.
 - `await cfView.act(key)` asks to activate one of the keys in `actions` and returns
   whether the plugin took it. Call directly from a click or key press. UI 2
