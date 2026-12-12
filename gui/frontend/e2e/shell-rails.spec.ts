@@ -164,3 +164,24 @@ test("a tab dropped on a rail joins that pane, and the highlight is where the op
   const box = await landed.boundingBox();
   expect([box?.x, box?.y, box?.width, box?.height].map((v) => Math.round(v ?? -1))).toEqual([preview.x, preview.y, preview.width, preview.height].map(Math.round));
 });
+
+test("arrow keys follow a folded rail without opening it until Enter", async ({ page }) => {
+  await seed(ROW, "p-m", ["t-s-1", "t-diff-s-1", "t-prs"]);
+  await openShell(page);
+  await gridWidth(page, 1100);
+  const rail = railEl(page, "p-l");
+  const tabs = rail.getByRole("tab");
+  await expect(tabs).toHaveCount(2);
+  await tabs.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(tabs.last()).toBeFocused();
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(tabs.first()).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(tabs.last()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-testid="shell-tab"][data-tab-id="t-projects"]')).toHaveAttribute("data-active", "true");
+});

@@ -1,0 +1,14 @@
+/* Only the miniature panes take the accent. The tab itself belongs to the
+ * sortable strip. Under Reduce Motion retain the static fill for the cue. */
+.cf-space-received rect {
+  fill: var(--cf-accent);
+  fill-opacity: 0.35;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cf-space-received rect {
+    animation: cf-space-received 260ms ease-out forwards;
+  }
+}
+@keyframes cf-space-received {
+  to { fill-opacity: 0; }
+}

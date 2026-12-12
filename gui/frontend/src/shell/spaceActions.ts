@@ -5,7 +5,7 @@
  * See docs/notes/shell-15-spaces.md.
  */
 import { guardRemoveSpace } from "@/stores/fileEditGuards";
-import { moveThreadsToSpace } from "@/stores/bulkThreadActions";
+import { moveThreadGroup } from "@/stores/bulkThreadActions";
 import { notify } from "@/lib/notify";
 import { errorMessage } from "@/api/stream";
 import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
@@ -13,6 +13,8 @@ import { getUiContext } from "@/stores/context";
 import { useLayoutStore } from "@/stores/layout";
 import { keyboardIntoFocusedPane } from "./keyboardReturn";
 import { afterRev, runLayoutCommand, type LayoutCommandResult } from "./commands";
+import type { DropPlan } from "./drag/dropPlan";
+import { beginSpaceDrop, landed } from "./drag/spaceDropCue";
 import { resolveStep, type DropStep } from "./drag/groupDrop";
 import { removeSpaceArgs, spaceAtIndex, type RemoveChoice } from "./spaces";
 
@@ -107,31 +109,36 @@ export async function removeSpace(id: string, choice: RemoveChoice): Promise<boo
   }
 }
 
-/**
- * Runs a drop on a space tab (spaces.ts spaceDropCommands), one verb after the other; stops at a
- * refusal. A step placed after a thread's tab (a dragged group's next thread, drag/groupDrop.ts)
- * is placed from the layout the step before committed. Resolves whether every verb ran.
- */
-export async function runSpaceDrop(cmds: readonly DropStep[]): Promise<boolean> {
+/** A space drop is one command, including a group (thread.space.move --ids).
+ * The drag ghost is already gone. Keep the destination marked through its commit. */
+export async function runSpaceDrop({ space, commands }: DropPlan): Promise<boolean> {
+  const command = commands[0];
+  if (!space || commands.length !== 1 || command?.args.space !== space) return false;
+  const finish = beginSpaceDrop(space);
+  let received = false;
+  try {
+    const ids = command.name === "thread.space.move" && command.args.ids;
+    const result = ids ? await moveThreadGroup(ids.split(","), space) : await runLayoutCommand(command.name, command.args);
+    if (!result) return false;
+    if (!ids) await afterRev(result.rev);
+    received = result.changed && landed(useLayoutStore.getState(), command, result.rev);
+    return received;
+  } finally {
+    finish(received);
+  }
+}
+
+/** Grid steps can depend on the tab placed by the previous step. Only a
+ * grid drop hands the keyboard to the pane it focused. */
+export async function runGridDrop(cmds: readonly DropStep[]): Promise<boolean> {
   for (const step of cmds) {
     const s = useLayoutStore.getState();
     const c = resolveStep(step, s, s.currentSpaceId);
     if (!c) return false;
-    // A group on a space tab has the same per-row result as Move to space in its menu.
-    if (c.name === "thread.space.move" && c.args.ids && c.args.space) return moveThreadsToSpace(c.args.ids.split(","), c.args.space);
     const res = await runLayoutCommand(c.name, c.args);
     if (!res) return false;
     await afterRev(res.rev);
   }
+  keyboardIntoFocusedPane();
   return true;
-}
-
-/**
- * Runs a drop in the grid (a tab or pane moved, a thread opened), then the keyboard goes into the
- * pane the drop focused: the dragged tab's node, which had it, went with the move.
- */
-export async function runGridDrop(cmds: readonly DropStep[]): Promise<boolean> {
-  const ok = await runSpaceDrop(cmds);
-  if (ok) keyboardIntoFocusedPane();
-  return ok;
 }

@@ -7,6 +7,8 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { afterRev } from "@/shell/commands";
+import { onStripKeyDown } from "@/shell/stripKeys";
+import { clearSpaceDropCue, useSpaceDropCue } from "@/shell/drag/spaceDropCue";
 import { useSpaceDropTarget } from "@/shell/drag/state";
 import { moveSpace, renameSpace, switchSpace } from "@/shell/spaceActions";
 import { reorderIndex } from "@/shell/spaces";
@@ -15,6 +17,7 @@ import { useLayoutStore } from "@/stores/layout";
 import { openRemoveSpaceDialog } from "@/stores/removeSpaceDialog";
 import { useNeedsBySpace, useNeedsScope, useUnreadBySpace } from "@/stores/shellList";
 import { SpaceIcon } from "./SpaceIcon";
+import "./spaceDrop.css";
 
 /** The name field over a tab being renamed: Enter or leaving it renames, Escape keeps the name. */
 function NameField({ spaceId, name, onDone }: { spaceId: string; name: string; onDone: () => void }) {
@@ -74,7 +77,8 @@ interface SpaceTabProps {
  */
 function SpaceTab({ spaceId, current, count, unread, only, renaming, onRename }: SpaceTabProps) {
   const name = useLayoutStore((s) => s.spaces[spaceId]?.name ?? "");
-  const dropping = useSpaceDropTarget(spaceId);
+  const cue = useSpaceDropCue(spaceId);
+  const dropping = useSpaceDropTarget(spaceId) || cue === "pending";
   // dnd-kit's attributes are left out: the tab is a tab (role, tabIndex), and their aria-disabled
   // while renaming would mark the name field inside it disabled too.
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: spaceId, disabled: renaming });
@@ -119,8 +123,9 @@ function SpaceTab({ spaceId, current, count, unread, only, renaming, onRename }:
           data-current={current || undefined}
           data-unread={unread || undefined}
           data-drop-target={dropping || undefined}
+          data-drop-cue={cue ?? undefined}
         >
-          <SpaceIcon spaceId={spaceId} filled={filled} />
+          <SpaceIcon spaceId={spaceId} filled={filled} className={cue === "received" ? "cf-space-received" : undefined} />
           {renaming ? (
             <NameField
               spaceId={spaceId}
@@ -252,11 +257,12 @@ export function SpaceTabs({ renaming, onRenaming }: { renaming: string; onRenami
       });
   };
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} autoScroll={false} onDragEnd={onDragEnd}>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} autoScroll={false} onDragStart={clearSpaceDropCue} onDragEnd={onDragEnd}>
       <SortableContext items={[...order]} strategy={horizontalListSortingStrategy}>
         {/* Not flex-1: the bar between "+" and the bell stays the window's drag band. The 1px padding keeps a tab's focus ring from being cut. */}
         <div
           ref={stripRef}
+          onKeyDown={onStripKeyDown}
           role="tablist"
           aria-label="Spaces"
           className="-mr-px ml-1.75 flex min-w-0 items-center gap-1 self-stretch overflow-x-auto px-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

@@ -18,6 +18,7 @@ import { useSettingsStore } from "@/stores/settings";
 import { rowDragSource, threadDropsInGrid } from "@/shell/drag/threadSource";
 import { panesOf, type GeoNode } from "@/shell/geometry/types";
 import { paneFitsInSpace } from "@/shell/drag/room";
+import { clearSpaceDropCue } from "@/shell/drag/spaceDropCue";
 import { runGridDrop, runSpaceDrop } from "@/shell/spaceActions";
 import { spaceDropCommands } from "@/shell/spaces";
 import { shellSurfaceOf } from "@/shell/surfaces/registry";
@@ -334,6 +335,7 @@ export function ShellDnd({ children }: { children: ReactNode }) {
   useEffect(
     () => () => {
       resetShellDrag();
+      clearSpaceDropCue();
     },
     [],
   );
@@ -394,6 +396,7 @@ export function ShellDnd({ children }: { children: ReactNode }) {
   };
 
   const onDragStart = ({ active, activatorEvent }: DragStartEvent) => {
+    clearSpaceDropCue();
     const raw = sourceOf(active.data.current);
     // A selected row while two or more are selected drags the whole selection; any other row
     // drags alone and drops the selection (docs/notes/sidebar-bulk-select.md).
@@ -461,8 +464,11 @@ export function ShellDnd({ children }: { children: ReactNode }) {
     if (group.length > 0) {
       const plan = groupDropPlan(group, target, space, useLayoutStore.getState(), spaceId, isArchived, modeOf(snap.current));
       endedSpace.current = plan?.space ?? "";
-      if (plan) {
-        void (plan.space ? runSpaceDrop(plan.commands) : runGridDrop(plan.commands)).then((ok) => {
+      if (plan?.space) {
+        // The bulk command deselects only the rows that actually moved.
+        void runSpaceDrop(plan);
+      } else if (plan) {
+        void runGridDrop(plan.commands).then((ok) => {
           if (ok) clearSidebarSelection();
         });
       }
@@ -472,7 +478,7 @@ export function ShellDnd({ children }: { children: ReactNode }) {
     const plan = dropPlan(src, target, space, useLayoutStore.getState());
     endedSpace.current = plan?.space ?? "";
     // A drop on a space tab leaves the keyboard here; one in the grid hands it to the pane it focused.
-    if (plan) void (plan.space ? runSpaceDrop(plan.commands) : runGridDrop(plan.commands));
+    if (plan) void (plan.space ? runSpaceDrop(plan) : runGridDrop(plan.commands));
   };
   const onDragCancel = () => {
     const { source: src, group } = useShellDragStore.getState();
@@ -515,7 +521,7 @@ export function ShellDnd({ children }: { children: ReactNode }) {
         const e = ended.current;
         if (!e) return undefined;
         if (e.section) return headerDroppedText(what(e.source, e.group), e.section);
-        if (endedSpace.current) return `${what(e.source, e.group)} was moved to the space ${spaceName(endedSpace.current)}.`;
+        if (endedSpace.current) return `${what(e.source, e.group)} was dropped on the space ${spaceName(endedSpace.current)}.`;
         if (e.group.length > 1) return e.target ? `${what(e.source, e.group)} was dropped on ${targetText(e.source, e.target, names())}.` : `${what(e.source, e.group)} was not opened.`;
         const effect = e.target ? modeDrop(snap.current?.scene ?? {}, e.source, e.target) : null;
         return droppedText(e.source, e.target, names(), effect ? modeDropDone(effect) : "");

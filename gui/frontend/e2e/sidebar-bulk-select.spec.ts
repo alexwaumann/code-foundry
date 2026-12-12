@@ -1,4 +1,6 @@
+import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { expect, test, type Page } from "@playwright/test";
+import { InvokeCommandRequestSchema, InvokeCommandResponseSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { appPath, holdThreads, invocations, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
@@ -141,12 +143,27 @@ test("under Threads open as Panes a selection over a pane promises nothing and o
 });
 
 test("dropped on a space tab, every one moves there and the window stays", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await seed(pane("p-1", [thread("s-1")]), pane("p-r", [thread("s-2")]));
   await openShell(page);
   await selectThree(page);
   const tab = await box(page, '[data-testid="space-tab"][data-space-id="sp-review"]');
   await lift(page, IDS[1] ?? "", { x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 });
   await expect(page.locator('[data-testid="space-tab"][data-space-id="sp-review"]')).toHaveAttribute("data-drop-target", "true");
+  // Sample the transient fill when the layout commits, independent of how
+  // quickly the next Playwright assertion reaches the page.
+  const destination = page.locator('[data-testid="space-tab"][data-space-id="sp-review"]');
+  await destination.evaluate((el) => {
+    const observer = new MutationObserver(() => {
+      if (el.getAttribute("data-drop-cue") !== "received") return;
+      observer.disconnect();
+      const rect = el.querySelector('[data-testid="space-icon"] rect');
+      if (!rect) return;
+      const style = getComputedStyle(rect);
+      el.setAttribute("data-sampled-fill", style.animationName + " " + style.fillOpacity);
+    });
+    observer.observe(el, { attributes: true, attributeFilter: ["data-drop-cue"] });
+  });
   await page.mouse.up();
   await expect
     .poll(async () => {
@@ -154,8 +171,49 @@ test("dropped on a space tab, every one moves there and the window stays", async
       return IDS.map((id) => t[id]?.space ?? "");
     })
     .toEqual(["sp-review", "sp-review", "sp-review"]);
+  await expect(destination).toHaveAttribute("data-sampled-fill", "none 0.35");
+  await expect(destination).not.toHaveAttribute("data-drop-cue");
   for (const id of IDS) await expect(row(page, id)).toHaveCount(0);
   await expect(page.locator('[data-testid="space-tab"][data-current]')).toHaveAttribute("data-space-id", "sp-main");
+});
+
+test("a partial group move keeps the refused row selected without a success cue", async ({ page }) => {
+  await seed(pane("p-1", [thread("s-1")]), pane("p-r", [thread("s-2")]));
+  await openShell(page);
+  const order = await selectThree(page);
+  const refused = order[0] ?? "";
+  const done = order.slice(1);
+  await page.route("**/codefoundry.v1.CommandService/Invoke", async (route) => {
+    const body = route.request().postDataBuffer();
+    if (!body) return route.continue();
+    const call = fromBinary(InvokeCommandRequestSchema, body);
+    if (call.name !== "thread.space.move" || !call.args.ids) return route.continue();
+    // Commit two moves on the mock and return their revision with one refusal.
+    call.args.ids = done.join(",");
+    const response = await route.fetch({ postData: Buffer.from(toBinary(InvokeCommandRequestSchema, call)) });
+    const reply = fromBinary(InvokeCommandResponseSchema, await response.body());
+    const result = JSON.parse(reply.resultJson) as { rev: number; changed: boolean };
+    const failed = [{ id: refused, error: "Move refused" }];
+    reply.resultJson = JSON.stringify({ ...result, done, failed });
+    reply.exitCode = 1;
+    await route.fulfill({ response, body: Buffer.from(toBinary(InvokeCommandResponseSchema, reply)) });
+  });
+  const selector = '[data-testid="space-tab"][data-space-id="sp-review"]';
+  const tab = await box(page, selector);
+  const destination = page.locator(selector);
+  await lift(page, order[1] ?? "", { x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 });
+  await expect(destination).toHaveAttribute("data-drop-target", "true");
+  await destination.evaluate((el) => {
+    new MutationObserver(() => {
+      if (el.getAttribute("data-drop-cue") === "received") el.setAttribute("data-received", "true");
+    }).observe(el, { attributes: true, attributeFilter: ["data-drop-cue"] });
+  });
+  await page.mouse.up();
+  await expect(page.getByText("2 moved, 1 failed")).toBeVisible();
+  for (const id of done) await expect(row(page, id)).toHaveCount(0);
+  await expect(row(page, refused)).toHaveAttribute("data-picked", "true");
+  await expect(destination).not.toHaveAttribute("data-drop-cue");
+  await expect(destination).not.toHaveAttribute("data-received");
 });
 
 test("the Archived header, collapsed, archives a dragged selection; the Snoozed header saves a single row for later", async ({ page }) => {
