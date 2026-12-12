@@ -3,7 +3,7 @@
 A macOS desktop app for running fleets of Claude Code threads across git worktrees.
 One daemon owns the threads; the app and the `code-foundry` CLI are clients of it.
 
-[Take the interactive tour](https://alexwaumann.github.io/code-foundry/) to see agents work across repositories, search past threads, fix a failing check and build a live PR dashboard.
+[Take the interactive tour](https://alexwaumann.github.io/code-foundry/) to see agents work across repositories, build a live PR dashboard, create a CSV diff plugin, fix a failing check and search past threads.
 
 ## Install
 

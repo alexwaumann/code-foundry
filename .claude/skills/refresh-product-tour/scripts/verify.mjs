@@ -5,19 +5,22 @@ import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } fro
 import { resolve } from "node:path";
 import { webkit } from "@playwright/test";
 
-const [run, site] = process.argv.slice(2);
+const [run, site, mode] = process.argv.slice(2);
+assert(!mode || mode === "--story", "Use verify for a refresh or verify --story for an intentional walkthrough change");
+const editingStory = mode === "--story";
 const before = run + "/website";
 const after = run + "/candidate";
 const raw = run + "/raw";
 const review = run + "/review";
-const flows = ["lead", "board", "checks", "search"];
+const flows = ["lead", "board", "plugin", "checks", "search"];
 for (const flow of flows) {
   assert(readdirSync(raw).includes(flow + ".complete"), "Missing or interrupted take. Recapture " + flow);
 }
 for (const dir of [after + "/captures", review]) mkdirSync(dir, { recursive: true });
 for (const file of ["index.html", "style.css", "icon.png", "foundry.webp"]) {
-  assert(readFileSync(site + "/" + file).equals(readFileSync(before + "/" + file)), "Unexpected site change: " + file);
-  copyFileSync(before + "/" + file, after + "/" + file);
+  if (!editingStory || file.endsWith(".png") || file.endsWith(".webp"))
+    assert(readFileSync(site + "/" + file).equals(readFileSync(before + "/" + file)), "Unexpected site change: " + file);
+  copyFileSync(site + "/" + file, after + "/" + file);
 }
 copyFileSync(site + "/tour.js", after + "/tour.js");
 
@@ -158,6 +161,40 @@ async function layout(width, groups) {
 }
 
 async function playback() {
+  await page.locator("#tour").evaluate(el => el.scrollIntoView({ behavior:"instant", block:"center" }));
+  // No autoplay with Reduce Motion. Manual navigation shows settled text.
+  // An explicit Play must still produce an animated walkthrough.
+  await page.locator('button[data-flow="plugin"]').click();
+  assert(await page.evaluate(() => !frame && current === "plugin-prompt" && masks.hidden));
+  await page.locator("#toggle").click();
+  await page.waitForFunction(() => current === "plugin-prompt" && elapsed > 550 && !masks.hidden);
+  const pointer = await page.evaluate(() => getComputedStyle(guide).transform);
+  await page.waitForFunction(pointer => {
+    const style = getComputedStyle(guide);
+    return style.display !== "none" && +style.opacity > 0 && style.transform !== pointer;
+  }, pointer);
+  await page.locator("#toggle").click();
+  await page.locator('button[data-flow="plugin"]').click();
+  await page.locator("#toggle").click();
+  const click = async (label, dest) => {
+    await page.locator('#targets [aria-label="' + label + '"]').first().click();
+    await page.waitForFunction(dest => current === dest && screenFrame.lastElementChild?.dataset.capture === asset(dest), dest);
+  };
+  await click("Build CSV diff", "plugin-build");
+  await page.locator("#toggle").click();
+  await page.locator(".next").click();
+  await click("Open tab", "plugin-menu");
+  await click("Compare CSVs", "plugin-open");
+  await click("Try sample exports", "plugin-inputs");
+  await click("Compare", "plugin-rows");
+  await click("Transaction ID", "plugin-match");
+  await click("Row number", "plugin-rows");
+  await click("Edit inputs", "plugin-inputs");
+  await click("Compare", "plugin-rows");
+  await click("Transaction ID", "plugin-match");
+  await click("TX-013 date changed", "plugin-detail");
+  await click("Format the CSV", "pr-entry");
+  assert.equal(await page.evaluate(() => flow), "checks");
   await page.locator('button[data-flow="lead"]').click();
   await page.locator('#targets [aria-label="New thread"]').click();
   assert.equal(await page.evaluate(() => current), "picker");
@@ -191,6 +228,7 @@ async function playback() {
         if (activity[name]) await strips[name].decode();
         elapsed = 1050;
         await new Promise(requestAnimationFrame);
+        if (reveals[name] && masks.hidden) throw Error("Missing typing or response reveal " + name);
         if (activity[name] && counters.hidden) throw Error("Missing motion " + name);
         elapsed = ms;
         await new Promise(requestAnimationFrame);
@@ -202,16 +240,20 @@ async function playback() {
 }
 
 try {
-  const baseline = await load("website");
+  // During a deliberate story edit, read the new timeline before encoding
+  // its assets. The poster also preloads the initial workspace.
+  if (editingStory) { encode("lead"); encode("projects"); }
+  const baseline = await load(editingStory ? "candidate" : "website");
   assert.deepEqual(baseline.order, flows);
   const groups = baseline.order.map((f, i) => [f, [...baseline.flows[i].map(([id]) => id), ...(f === "lead" ? ["live-web","thread-web"] : [])]]);
   const captures = new Set(baseline.flows.flat().map(row => row[4]).concat("live-web", "thread-web"));
   const names = [...captures, ...baseline.working.map(k => k + "-motion")].map(k => k + ".webp").sort();
-  assert.deepEqual(names, readdirSync(before + "/captures").filter(k => k.endsWith(".webp")).sort());
+  if (!editingStory) assert.deepEqual(names, readdirSync(before + "/captures").filter(k => k.endsWith(".webp")).sort());
   const issues = [];
   console.log("Encoding", captures.size, "WebKit captures");
   for (const key of captures) encode(key);
-  assert.deepEqual(await load("candidate"), baseline, "The refresh changed the story");
+  const candidate = await load("candidate");
+  if (!editingStory) assert.deepEqual(candidate, baseline, "The refresh changed the story");
   console.log("Packing working indicators");
   for (const [name, boxes] of Object.entries(await page.evaluate(() => activity))) {
     const stale = await pack(name, boxes);
@@ -227,6 +269,8 @@ try {
         const worker = { "API thread":"Build the export endpoint", "Web thread":"Add the download button" }[label];
         const match = measured.filter(([name]) => {
           if (worker && ["work","lead"].includes(key)) return name.startsWith((box[0] > 900 ? "" : "Open child thread, ") + worker);
+          if (label === "Compare CSVs") return name === "Compare CSVs CSV diff";
+          if (label === "Format the CSV") return name.includes("Format the CSV");
           if (label === "Open PR #145" && box[0] > 900) return name.startsWith("Use posted dates in CSV exports #145");
           if (label.startsWith("Citation ")) return name === label.replace("Citation ", "Result ");
           return name === label;
@@ -268,7 +312,7 @@ try {
   for (const [f, keys] of groups) for (const name of keys) await compare(f, name);
   console.log(captures.size, "unique app frames matched,", baseline.working.length, "motion strips packed");
   await page.locator("#cues").click();
-  for (const width of [320,390,728,1280]) await layout(width, groups);
+  for (const width of [320,360,390,728,781,840,1280]) await layout(width, groups);
   for (const [width, colorScheme] of [[1280,"dark"],[390,"light"]]) {
     await page.setViewportSize({ width, height: 1100 });
     await page.emulateMedia({ colorScheme });

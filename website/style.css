@@ -144,9 +144,9 @@ h1 em { font-family:"Times New Roman",Times,serif; font-weight:400; font-size:1.
 }
 #seek { position:absolute; inset:0; width:100%; margin:0; opacity:0; cursor:pointer; touch-action:pan-y }
 .track:focus-within { outline:2px solid var(--accent); border-radius:6px }
-@container (max-width:670px) {
+@container (max-width:780px) {
   .flows { gap:2px; justify-content:space-evenly }
-  .flows button { flex-direction:column; font-size:12px; padding:7px 2.5cqw; border-radius:10px; min-width:18%; gap:4px }
+  .flows button { flex-direction:column; font-size:12px; padding:7px 1cqw; border-radius:10px; min-width:17%; gap:4px }
   #landing .flows .icon { width:17px; height:17px }
   .flows span:not(.compact) { display:none }
   .flows .compact { display:inline }
@@ -160,7 +160,7 @@ h1 em { font-family:"Times New Roman",Times,serif; font-weight:400; font-size:1.
 }
 @container (max-width:345px) {
   #time { display:none }
-  .flows button { padding:7px 1.9cqw; font-size:11px }
+  .flows button { padding:7px .6cqw; font-size:11px }
 }
 
 #landing h2 { font-size:clamp(35px,4.4cqw,62px); font-weight:500; line-height:1.02; letter-spacing:-.052em; text-wrap:balance }
@@ -246,6 +246,5 @@ footer > :last-child { gap:6px }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior:auto }
-  #guide { display:none }
   #landing *, #landing *::after { animation:none !important; transition:none !important }
 }

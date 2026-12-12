@@ -7,6 +7,7 @@ import { AgentSearchStepKind, SearchStatus } from "./src/gen/codefoundry/v1/sear
 
 export const prompt = "Add CSV downloads to the activity page. Start one thread for the API and one for the web app. Have each open a PR, then test the two changes together.";
 export const dashboard = "Build a live dashboard for the two export PRs. Show checks and approvals, and let me filter down to what still needs review.";
+export const pluginPrompt = "Build me a CSV diff plugin. Let me match rows by transaction ID so I can spot changes even when the rows move.";
 export const question = "Why did Download CSV export 38 rows when I could only see 25?";
 const ago = seconds => new Date(Date.now() - seconds * 1000);
 const branch = "feat/csv-downloads";
@@ -73,17 +74,28 @@ function team(w, scene) {
       ? "I started two threads in the **Activity** workspace.\n\n- **activity-api** is building the CSV endpoint and testing date ranges.\n- **activity-web** is adding the download button beside the date filter.\n\nI’ll test the web app against the new endpoint when both threads finish."
       : "Both threads finished. The two pull requests are ready for review.\n\n- [activity-api #86](https://github.com/demo/activity-api/pull/86) returns every transaction in the selected date range.\n- [activity-web #142](https://github.com/demo/activity-web/pull/142) adds **Download CSV** beside the date filter.\n\nI tested the two changes together. With **38 transactions** across two pages, the CSV contained all 38 rows.\n\nMerge the API first so the endpoint is available when the button goes live.");
     end(working ? 21 : 1200);
-    if (!["board-read", "board-write", "board"].includes(scene)) return;
-    ask(dashboard, scene === "board-read" ? 5 : 16);
+    const plugin = scene.startsWith("plugin-");
+    if (!plugin && !["board-read", "board-write", "board"].includes(scene)) return;
+    ask(dashboard, plugin && scene !== "plugin-prompt" ? 120 : scene === "board-read" ? 5 : 16);
     text("I’ll connect the page to the pull requests in this workspace.");
     for (const [repo, n] of [["api",86], ["web",142]]) run("gh pr view " + n + " --repo demo/activity-" + repo + " --json reviewDecision,statusCheckRollup", "6 checks");
     if (scene === "board-read") return text("I found both pull requests and their latest check results.", true);
     text("The API needs a reviewer. I’ll add a Needs review filter and subscribe to check updates.");
     run("code-foundry page check rollout.html", "OK");
-    run("code-foundry page show rollout.html", scene === "board" ? "Opened" : undefined);
-    if (scene === "board") {
+    run("code-foundry page show rollout.html", scene === "board" || plugin ? "Opened" : undefined);
+    if (scene === "board" || plugin) {
       text("The **rollout dashboard is ready**. It tracks both pull requests beside this conversation.\n\n- **activity-api #86** needs a reviewer.\n- **activity-web #142** is approved.\n\nChoose **Needs review** to focus on outstanding work. The checks update as results come in.");
       end(31);
+      if (!plugin || scene === "plugin-prompt") return;
+      ask(pluginPrompt, scene === "plugin-build" ? 12 : 48);
+      text("I’ll build a local plugin you can open in any workspace.");
+      run("code-foundry plugin new csv-diff ~ --frontend", "Created code-foundry-plugin-csv-diff");
+      text("I added two ways to compare the exports. I’ll test them with the same 38 transactions in reverse order.");
+      run("bun test csv-diff", scene === "plugin-build" ? undefined : "3 passed");
+      if (scene === "plugin-build") return;
+      run("code-foundry plugin dev ~/code-foundry-plugin-csv-diff --follow=false --yes", "running");
+      text("**CSV diff is ready.** Open **Compare CSVs** from the **+** menu in any pane. Try the sample exports or paste your own.");
+      end(37);
     }
   });
 }
@@ -132,7 +144,7 @@ export function seed(w, scene) {
       model: "claude-opus-5-5[1m]", effort: "medium", createdAt: ago(seconds + 60), lastActivityAt: ago(seconds), held: true, ...extra });
   };
   const checks = ["pr","reproduce","repair","push","checking","request","fixed"].includes(scene);
-  const running = ["reproduce","repair","push","board-read","board-write"].includes(scene);
+  const running = ["plugin-build","reproduce","repair","push","board-read","board-write"].includes(scene);
   Object.assign(w.gh.dashboard, { authored: [], reviewed: [], reviewRequested: [], recentlyMerged: [] });
   const link = pullRequest(w, web, 145, "Use posted dates in CSV exports", "feat/csv-format", scene === "fixed" || !checks ? "ok" : ["checking","request"].includes(scene) ? "running" : "failed");
   thread("format", "Format the CSV", web, checks ? 1 : scene === "projects" ? 0 : 2040, "feat/csv-format", { linkedPullRequests: [link], status: checks && running ? ThreadStatus.BUSY : ThreadStatus.IDLE });

@@ -22,6 +22,7 @@ const icons = {
   threads:"M8 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zm0 13a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zm0-8v8m0-6c0 4 10 4 10 0V8m0-5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
   checks:"M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12l3 3 5-6",
   board:"M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z",
+  plugin:"M9 4a3 3 0 0 1 6 0h4a1 1 0 0 1 1 1v4a3 3 0 0 1 0 6v4a1 1 0 0 1-1 1h-4a3 3 0 0 0-6 0H5a1 1 0 0 1-1-1v-4a3 3 0 0 0 0-6V5a1 1 0 0 1 1-1z",
   search:"M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0zm-2 5.5L21.5 21",
   check:"m4 12 5 5L20 6",
   copy:"M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM4 15H3V5a2 2 0 0 1 2-2h10v1",
@@ -78,7 +79,18 @@ const tours = {
     ["board-filter", 4400, "Only the API change needs a reviewer. Open its check summary.", [866,537]],
     ["board-detail", 4100, "Five checks have passed. The last one is still running."],
     ["board-done", 4800, "The final check passes and the dashboard updates on its own.", [838,428]],
-    ["board-all", 5000, "All 12 checks passed across both projects. The API still needs approval.", [104,370]],
+    ["board-all", 5000, "All 12 checks passed across both projects. The API still needs approval.", [367,696]],
+  ],
+  plugin: [
+    ["plugin-prompt", 4750, "Ask the agent to build a reusable CSV diff plugin that can match transactions by ID.", [698,746]],
+    ["plugin-build", 3900, "The agent builds the plugin and tests it with 38 transactions in reverse order."],
+    ["plugin-ready", 3250, "The new plugin is available in every pane. Open the plus menu.", [934,75]],
+    ["plugin-menu", 2750, "Choose Compare CSVs under Plugins.", [1008,281]],
+    ["plugin-open", 3100, "CSV diff opens in its own tab. Try the two sample exports.", [886,478]],
+    ["plugin-inputs", 2800, "The same transactions are in a different order. Compare the two exports.", [1205,478]],
+    ["plugin-rows", 4000, "All 38 rows look different by position. Match by transaction ID instead.", [1186,288]],
+    ["plugin-match", 3300, "Only one transaction changed. Expand TX-013 to see the difference.", [1040,554]],
+    ["plugin-detail", 4050, "The date moved from May 6 to May 7. Open the CSV formatting thread.", [104,367]],
   ],
 };
 
@@ -89,22 +101,22 @@ const controls = {
   picker: [["Choose Activity", "workspace", [357,215,566,54]]],
   workspace: [["Start both threads", "work", [1187,517,32,32]], ["See the workspace", "projects", [416,418,100,28]]],
   work: [
-    ["API thread", "live-api", [294,341,600,25], [942,363,277,26]],
-    ["Web thread", "live-web", [294,316,600,25], [942,337,277,26]],
+    ["API thread", "live-api", [294,341,600,25], [942,332,277,28]],
+    ["Web thread", "live-web", [294,316,600,25], [942,360,277,28]],
   ],
   "live-api": [["Back to the lead", "work", [12,192,228,61]], ["Web thread", "live-web", [294,338,406,25]]],
   "live-web": [["Back to the lead", "work", [12,192,228,61]], ["API thread", "live-api", [294,363,406,25]]],
   lead: [
     ["API #86", "review-api", [942,353,306,58], [313,418,100,22], [198,230,40,28]],
     ["Web #142", "review-web", [942,295,306,58], [313,442,112,22]],
-    ["API thread", "thread-api", [942,502,306,26], [294,341,600,25]],
-    ["Web thread", "thread-web", [942,476,306,26], [294,316,600,25]],
+    ["API thread", "thread-api", [942,476,306,26], [294,341,600,25]],
+    ["Web thread", "thread-web", [942,502,306,26], [294,316,600,25]],
   ],
   "thread-api": [["Open API #86", "review-api", [313,429,100,22], [973,358,101,22]], ["Back to Thread Info", "lead", [12,192,228,61]], ["Web thread", "thread-web", [294,325,406,25]]],
   "thread-web": [["Open Web #142", "review-web", [313,470,110,22]], ["Back to Thread Info", "lead", [12,192,228,61]], ["API thread", "thread-api", [294,350,406,25]]],
   "review-api": [["Web #142", "review-web", [876,61,85,28], [313,470,110,22]], ["Back to Thread Info", "lead", [12,192,228,61]]],
   "review-web": [["API #86", "review-api", [795,61,79,28], [313,429,100,22]], ["Back to Thread Info", "lead", [12,192,228,61]]],
-  "pr-entry": [["Open PR #145","pr",[942,295,306,58],[188,231,48,25]]],
+  "pr-entry": [["Open PR #145","pr",[942,295,306,42],[188,231,48,25]]],
   pr: [["All 6 checks","checks",[994,435,105,24]],["Fix in this thread","reproduce",[842,435,127,24]]],
   checks: [["Fix in this thread","reproduce",[842,555,127,24]],["Show less","pr",[994,555,105,24]]],
   request: [["Open the API thread’s request","permission",[12,190,228,52]]],
@@ -117,8 +129,20 @@ const controls = {
   "board-filter": [["All PRs","board",[806,414,65,28]],["Expand check summary","board-detail",[821,528,414,18]]],
   "board-detail": [["All PRs","board",[806,414,65,28]],["Collapse check summary","board-filter",[821,528,414,18]]],
   "board-done": [["All PRs","board-all",[806,414,65,28]]],
-  "board-all": [["Needs review","board-done",[877,414,106,28]]],
+  "board-all": [["Needs review","board-done",[877,414,106,28]], ["Build a plugin","plugin-prompt",[294,666,428,64]]],
+  "plugin-prompt": [["Build CSV diff","plugin-build",[682,730,32,32]]],
+  "plugin-ready": [["Open tab","plugin-menu",[920,61,28,28]]],
+  "plugin-menu": [["Compare CSVs","plugin-open",[925,265,213,32]], ["Close menu","plugin-ready",[920,61,28,28]]],
+  "plugin-open": [["Try sample exports","plugin-inputs",[809,460,150,35]]],
+  "plugin-inputs": [["Compare","plugin-rows",[1163,460,84,35]]],
+  "plugin-rows": [["Transaction ID","plugin-match",[1134,271,113,34]], ["Edit inputs","plugin-inputs",[1153,195,94,35]]],
+  "plugin-match": [["TX-013 date changed","plugin-detail",[809,531,438,48]]],
+  "plugin-detail": [["Collapse TX-013","plugin-match",[809,531,438,48]], ["Format the CSV","pr-entry",[12,334,228,62]]],
 };
+
+for (const key of ["plugin-match", "plugin-detail"]) {
+  controls[key].push(["Row number","plugin-rows",[1029,271,101,34]], ["Edit inputs","plugin-inputs",[1153,195,94,35]]);
+}
 
 // Native Agent search rows and inline source links share the same destinations.
 const results = [
@@ -134,6 +158,9 @@ controls.answer = controls.summary = [
 controls.cite1 = controls.cite2 = controls.cite3 = results;
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+// Reduce Motion prevents autoplay. Play is an explicit opt-in for this
+// visit. The next/previous buttons and chapter tabs still work as stills.
+let motion = !reduced.matches;
 const screenFrame = $("#frame"), targets = $("#targets"), guide = $("#guide");
 const steps = $("#steps"), toggle = $("#toggle"), caption = $("#caption"), time = $("#time");
 const rail = $(".flows");
@@ -173,7 +200,7 @@ const notes = {
   picker: ["Choose the Activity workspace", 358,215,564,54,"below"],
   workspace: ["Split the work between two agents", 293,453,934,104,"below"],
   work: ["Two agents work in parallel", 293,285,602,82,"above"],
-  "live-api": ["Watch the API tests run", 807,305,420,39,"below"],
+  "live-api": ["Watch the API tests run", 807,305,420,39,"above"],
   "live-web": ["Follow the web agent", 795,242,444,137,"below"],
   "thread-api": ["12 tests passed. PR #86 is open.", 806,352,377,32,"below"],
   "thread-web": ["8 tests passed. PR #142 is open.", 806,332,377,32,"above"],
@@ -190,7 +217,17 @@ const notes = {
   "board-done": ["The last check just passed", 806,288,215,103,"left"],
   "board-all": ["12 checks passed. One PR needs review.", 806,288,443,103,"above"],
 
-  "pr-entry": ["Open the failing PR", 941,294,307,57,"below"],
+  "plugin-prompt": ["Ask for a CSV diff plugin", 294,645,429,126,"above"],
+  "plugin-build": ["Test with 38 rows in reverse order", 294,489,429,132,"above"],
+  "plugin-ready": ["Open the + menu in any pane", 920,61,28,28,"below"],
+  "plugin-menu": ["There’s your new plugin", 925,265,213,32,"left"],
+  "plugin-open": ["Try two sample exports", 809,460,150,35,"above"],
+  "plugin-inputs": ["Compare the two files", 1163,460,84,35,"below"],
+  "plugin-rows": ["All 38 look different. Match by ID.", 1134,271,113,34,"left"],
+  "plugin-match": ["Only one transaction changed", 809,531,438,48,"below"],
+  "plugin-detail": ["May 6 became May 7", 809,615,438,42,"left"],
+
+  "pr-entry": ["Open the failing PR", 941,294,307,44,"below"],
   pr: ["Find the failed check", 994,435,105,24,"below"],
   checks: ["Send it back to the same agent", 842,555,146,24,"below"],
   reproduce: ["Reproduce the CSV failure", 294,522,435,98,"above"],
@@ -271,9 +308,12 @@ async function present(key, description, instant) {
     if (previous !== old) previous.remove();
   }
   screenFrame.append(img);
+  // Mask the text in the same paint as the incoming frame, even on a
+  // cold decode. Otherwise its complete text can flash before the typing.
+  revealCapture();
   if (!old) return;
   old.setAttribute("aria-hidden","true");
-  if (instant || reduced.matches) {
+  if (instant || !motion) {
     old.remove();
     return;
   }
@@ -305,6 +345,7 @@ async function present(key, description, instant) {
   // transcript by its measured distance. The composer and PR stay in place.
   const scrolls = {
     "board-read": ["board-write", 900, 16],
+    "plugin-prompt": ["plugin-build", 740, 235],
     reproduce: ["repair", 740, 36],
     repair: ["push", 740, 78],
   };
@@ -319,6 +360,16 @@ async function present(key, description, instant) {
       {clipPath:crop(98),transform:"translateY(0)",opacity:1},
       {clipPath:crop(98+dy),transform:"translateY(-"+dy/8+"%)",opacity:0},
     ],{duration:490,easing:ease,fill:"both"}));
+  }
+  // Wipe the 38 bars in reading order as the comparison changes keys.
+  if (before === "plugin-rows" && key === "plugin-match") {
+    panel = old.cloneNode();
+    panel.setAttribute("aria-hidden","true");
+    panel.style.zIndex = 1;
+    img.before(panel);
+    const bars = x => "inset(50.5% 3.8% 44% "+x/12.8+"%)";
+    animations.push(panel.animate([{clipPath:bars(825)},{clipPath:bars(1232)}],
+      {duration:720,easing:ease,fill:"both"}));
   }
   animations.push(img.animate([{opacity:0},{opacity:1}],{duration:opens||closes?430:245,easing:ease}));
   await Promise.allSettled(animations.map(animation => animation.finished));
@@ -343,6 +394,11 @@ const reveals = {
     [309,681,549,21,360,1920,false,[0,22,38,46,52,74,99,109,116,132,152,174,191,206,223,241,258,274,285,306,321,338,353,368,384,404,419,442,462,483,499,516,534,544,560,582,600,616,627,651,667,684,711,732,748,765,782,798,816,836,853,875,895,913,931,942,958,974,989,996,1012,1023,1044,1061,1088]],
     [309,704,310,20,2280,980,false,[0,9,26,41,70,90,105,112,118,129,147,161,183,200,223,243,258,278,306,322,338,353,372,383,390,397,408,429,445,462,480,500,515,530,546,553,569,592,608]],
   ],
+  "plugin-prompt": [
+    [307,662,346,20,320,1240,false,[0,26,42,49,56,78,107,129,152,178,195,220,241,248,274,295,302,319,337,344,361,374,393,409,425,453,475,504,519,531,547,568,583,599,622,641,662]],
+    [307,684,396,20,1560,1450,false,[0,17,27,43,60,76,91,107,119,125,143,164,176,201,220,242,256,277,293,314,334,351,368,383,404,420,436,453,471,488,507,527,543,560,580,608,624,642,661,677,693,715,729,768]],
+    [307,706,50,20,3010,190,false,[0,31,48,64,81]],
+  ],
   "query": [
     [182,127,454,20,300,2040,false,[0,32,47,67,89,96,118,143,160,184,200,207,224,240,262,287,305,329,350,365,382,400,411,426,448,470,486,502,524,543,571,587,604,625,640,660,678,695,702,724,746,762,769,789,808,825,846,867,885,904]],
   ],
@@ -357,6 +413,14 @@ const reveals = {
   "board-read": [
     [292,528,595,87,640,1370,true,[0,53,116]],
   ],
+  "live-web": [[808,332,413,40,740,1100,true,[0,40]]],
+  "lead": [[294,393,604,177,400,2320,true,[0,52,98,153,192,245,298]]],
+  "board-write": [[294,569,590,53,650,1510,true,[0,53]]],
+  "plugin-build": [[294,490,429,132,450,2150,true,[0,56,114,162,211]]],
+  "plugin-ready": [[294,544,429,78,430,1040,true,[0,44,101]]],
+  "reproduce": [[294,527,429,90,480,1880,true,[0,54,116]]],
+  "repair": [[294,548,429,74,650,1670,true,[0,45,92]]],
+  "push": [[294,548,429,74,650,1620,true,[0,45,92]]],
   "answer": [
     [596,199,535,93,530,1080,true,[0,48,93,140]],
   ],
@@ -368,10 +432,12 @@ masks.setAttribute("aria-hidden","true");
 screenFrame.after(masks);
 const mask = masks.getContext("2d");
 let revealText = true;
+let lastReveal = "";
+const typing = new Set(["workspace","board-prompt","plugin-prompt","query"]);
 function revealCapture() {
   const list = reveals[current];
   const img = screenFrame.lastElementChild;
-  if (!list || !revealText || reduced.matches || img?.dataset.capture !== current) {
+  if (!list || !revealText || !motion || img?.dataset.capture !== current) {
     masks.hidden = true;
     return;
   }
@@ -379,14 +445,25 @@ function revealCapture() {
     masks.hidden = true;
     return;
   }
+  // Most frames fall between two glyphs. Avoid uploading a new full-size
+  // canvas unless the set of exposed pixels has actually changed.
+  const stop = ([,,,,start,duration,,stops]) => Math.floor(clamp((elapsed-start)/duration)*stops.length);
+  const state = current + ":" + list.map(stop).join(",");
+  if (lastReveal === state && !masks.hidden) return;
+  lastReveal = state;
   mask.clearRect(0,0,2560,1600);
   let covered = false;
-  for (const [x,y,w,h,start,duration,vertical,stops] of list) {
-    const i = Math.floor(clamp((elapsed-start)/duration)*stops.length);
+  for (const row of list) {
+    const [x,y,w,h,start,,vertical,stops] = row;
+    const i = stop(row);
     if (i===stops.length) continue;
     const dx = vertical ? 0 : stops[i];
     const dy = vertical ? stops[i] : 0;
     mask.drawImage(img,2*x+dx,2*y-2,2*w-dx,1,2*x+dx,2*y+dy,2*w-dx,2*h-dy);
+    if (typing.has(current) && elapsed >= start && (current !== "workspace" || y > 450)) {
+      mask.fillStyle = "#b9d9ff";
+      mask.fillRect(2*x+dx,2*y+3,3,2*h-6);
+    }
     covered = true;
   }
   masks.hidden = !covered;
@@ -398,6 +475,7 @@ const activity = {
   reproduce: [[296,496,184],[450,633,120],[190,649,44],[190,579,44]],
   repair: [[296,460,184],[450,633,120],[190,649,44],[190,579,44],[618,599,100]],
   push: [[296,382,184],[450,633,120],[190,649,44],[190,579,44]],
+  "plugin-build": [[296,460,184],[450,633,120],[190,649,44]],
   "board-read": [[296,496,184],[532,633,120],[190,649,44]],
   "board-write": [[296,480,184],[532,633,120],[190,649,44],[780,599,100]],
 };
@@ -412,7 +490,7 @@ const strips = {};
 let lastStrip, lastRow;
 function updateActivity(key) {
   const strip = screenFrame.lastElementChild?.dataset.capture === key && strips[key];
-  counters.hidden = reduced.matches || !strip?.naturalWidth || elapsed < 310;
+  counters.hidden = !motion || !strip?.naturalWidth || elapsed < 310;
   if (counters.hidden) return;
   const row = Math.min(35, Math.floor(elapsed * 6/1000));
   if (lastStrip === strip && lastRow === row) return;
@@ -426,33 +504,55 @@ function updateActivity(key) {
   }
 }
 
-// Travel from the previous destination, including through frames where
-// the app updates on its own. The press straddles the change of screen.
+// Guide the eye to a result while it arrives, then move on to the next
+// control. Read-only stops have no press. Keep the pointer off the text.
+const waypoints = {
+  workspace:[721,526], work:[718,375], "live-api":[1164,396], "live-web":[1184,389],
+  "thread-api":[1147,385], "thread-web":[1150,370], lead:[1141,419],
+  "review-api":[1135,441], "review-web":[1130,474],
+  "board-prompt":[729,746], "board-read":[664,610], "board-write":[721,627],
+  "board-detail":[992,384], "board-done":[947,386], "board-all":[1171,399],
+  "plugin-prompt":[546,735], "plugin-build":[666,622], "plugin-ready":[626,583],
+  "plugin-inputs":[1088,398], "plugin-rows":[1047,459], "plugin-match":[963,439],
+  "plugin-detail":[1170,656], reproduce:[663,614], repair:[423,582],
+  push:[550,583], checking:[1034,460], approved:[226,242], fixed:[1098,477],
+  query:[684,172], finding:[520,232], answer:[1091,277],
+  cite1:[1043,414], cite2:[1090,405], cite3:[1084,466], summary:[1042,304],
+};
+let entryClick = null;
 function clickAt(i) {
-  if (i < 0) return null;
+  if (i < 0) return entryClick;
   return timeline[i][3];
 }
 function pointerAt(i) {
   for (; i >= 0; i--) {
-    if (timeline[i][0] === "query") return [680,172];
-    if (clickAt(i)) return clickAt(i);
+    const dest = clickAt(i) || waypoints[timeline[i][0]];
+    if (dest) return dest;
   }
-  return [545,389];
+  return entryClick || [545,389];
+}
+
+function glide([x,y], [toX,toY], t) {
+  const progress = smooth(t);
+  const arc = Math.sin(progress*Math.PI)*Math.min(42,Math.hypot(toX-x,toY-y)*.1);
+  return [x+(toX-x)*progress, y+(toY-y)*progress-arc];
 }
 
 function movePointer() {
   updateActivity(current);
-  const [x0,y0] = pointerAt(index-1), [x1,y1] = pointerAt(index);
   const remaining = timeline[index][1] - elapsed;
-  const distance = Math.hypot(x1-x0,y1-y0);
-  const travel = Math.min(1230, 570 + distance*.62);
-  const progress = smooth((timeline[index][0] === "query" ? elapsed-300 : travel+300-remaining)/travel);
-  const arc = Math.sin(progress*Math.PI)*Math.min(42,distance*.1);
-  const x = x0+(x1-x0)*progress, y = y0+(y1-y0)*progress-arc;
+  const from = pointerAt(index-1);
+  const via = waypoints[current];
+  const target = clickAt(index);
+  // Start travelling as the control appears. On typing steps, move to
+  // Send only after the last word. The motion follows the seek clock.
+  const approach = via ? glide(from, via, (elapsed-240)/Math.min(1460,timeline[index][1]*.43)) : from;
+  const travel = via ? Math.min(1290, timeline[index][1]*.39) : Math.min(2210,timeline[index][1]*.67);
+  const [x,y] = target ? glide(approach, target, (travel+220-remaining)/travel) : approach;
   const release = clickAt(index-1) ? elapsed : Infinity;
-  const press = clickAt(index) ? remaining : Infinity;
+  const press = target ? remaining : Infinity;
   const scale = 1 - .19*(1-smooth(Math.min(release,press)/140));
-  const start = index === 0 ? smooth(elapsed/340) : 1;
+  const start = index === 0 && !entryClick ? smooth(elapsed/340) : 1;
   const end = index === timeline.length-1 && !clickAt(index) ? smooth(remaining/600) : 1;
   guide.style.opacity = start*end;
   guide.style.transform = `translate3d(${x*screenFrame.clientWidth/1280}px,${y*screenFrame.clientHeight/800}px,0) translate(-8%,-7%) scale(${scale})`;
@@ -463,8 +563,9 @@ function movePointer() {
 function activate(name) {
   const running = !!frame;
   pause();
+  if (tours[adjacent(1)][0][0] === name) setFlow(adjacent(1), clickAt(index));
   show(name);
-  if (running || (!reduced.matches && ["reproduce","finding","board-read","approved"].includes(name))) play();
+  if (running || (motion && ["reproduce","finding","board-read","plugin-build","approved"].includes(name))) play();
   else revealText = false;
 }
 
@@ -533,7 +634,7 @@ function show(name, initial=false, instant=false) {
   positionNote();
   callout.style.opacity = 1;
   callout.getAnimations().forEach(animation => animation.cancel());
-  if (!instant && !initial && !reduced.matches) {
+  if (!instant && !initial && motion) {
     callout.animate([{opacity:0},{opacity:1}],{duration:270,delay:360,fill:"backwards"});
   }
   present(asset(name),description,instant).then(() => {
@@ -550,7 +651,7 @@ function show(name, initial=false, instant=false) {
   updateMeter();
 }
 function setToggle() {
-  toggle.title = frame ? "Pause tour" : "Play tour";
+  toggle.title = frame ? "Pause tour" : motion ? "Play tour" : "Play animated tour";
   toggle.setAttribute("aria-label",toggle.title);
   toggle.innerHTML = icon(frame ? "pause" : "play");
 }
@@ -563,7 +664,9 @@ function pause(keepPointer=false) {
 }
 function play() {
   if (frame) return;
+  motion = true;
   if (poster) show(timeline[0][0]);
+  if (!elapsed) revealText = true;
   lastTick = performance.now();
   frame = requestAnimationFrame(tick);
   setToggle();
@@ -574,7 +677,7 @@ function tick(now) {
   if (elapsed >= timeline[index][1]) {
     const over = elapsed - timeline[index][1];
     if (index === timeline.length-1) {
-      setFlow(adjacent(1));
+      setFlow(adjacent(1), clickAt(index));
       show(timeline[0][0]);
     } else {
       show(timeline[index+1][0]);
@@ -584,14 +687,15 @@ function tick(now) {
   revealCapture();
   movePointer();
   updateMeter();
-  if (!reduced.matches) callout.style.opacity = smooth((timeline[index][1]-elapsed)/240);
+  if (motion) callout.style.opacity = smooth((timeline[index][1]-elapsed)/240);
   frame = requestAnimationFrame(tick);
 }
 function jump(name) {
   pause();
   show(name,false,true);
 }
-function setFlow(key) {
+function setFlow(key, origin=null) {
+  entryClick = origin;
   flow = key;
   timeline = tours[key];
   flows.forEach(button => button.setAttribute("aria-pressed",button.dataset.flow === key));
@@ -606,7 +710,7 @@ function selectFlow(key) {
   pause();
   setFlow(key);
   show(timeline[0][0]);
-  if (!reduced.matches) play();
+  if (motion) play();
 }
 function step(delta) {
   const running = !!frame;
@@ -672,6 +776,17 @@ new IntersectionObserver(([entry]) => {
     if (poster && !reduced.matches) play();
   }
 }, {threshold:[0,.65]}).observe(screen);
+function motionPreference() {
+  motion = !reduced.matches;
+  $(".play-tour").firstChild.textContent = motion ? "Play tour" : "Play animation";
+  if (!motion) {
+    pause();
+    masks.hidden = counters.hidden = true;
+  }
+  setToggle();
+}
+reduced.addEventListener("change", motionPreference);
+motionPreference();
 setFlow("lead");
 show("lead",true);
 

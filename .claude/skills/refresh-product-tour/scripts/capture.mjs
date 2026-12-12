@@ -4,12 +4,13 @@ import { createServer } from "node:net";
 import { once } from "node:events";
 import { webkit } from "@playwright/test";
 import { preview } from "vite";
-import { seed, startSearch, prompt, dashboard, question } from "./scenes.mjs";
+import { seed, startSearch, prompt, dashboard, pluginPrompt, question } from "./scenes.mjs";
+import { installPlugin, pagePort } from "./plugin.mjs";
 import { CheckRollupState } from "./src/gen/codefoundry/v1/gh_pb.ts";
 
 const out = process.argv[2];
 const groups = process.argv.slice(3);
-const animated = new Set(["reproduce", "repair", "push", "board-read", "board-write"]);
+const animated = new Set(["reproduce", "repair", "push", "board-read", "board-write", "plugin-build"]);
 const vite = await preview({ build: { outDir: "dist-e2e" }, preview: { port: 0, host: "127.0.0.1", open: false } });
 const vitePort = String(vite.httpServer.address().port);
 const probe = createServer().listen(0, "127.0.0.1");
@@ -49,6 +50,10 @@ async function open(scene, tabs = [], active) {
     const { hostname } = new URL(r.request().url());
     return hostname === "127.0.0.1" || hostname.endsWith(".localhost") ? r.continue() : r.abort();
   });
+  if (scene === "plugin-ready") {
+    installPlugin(w.plugins);
+    await page.addInitScript(pagePort);
+  }
   await openApp(page);
   if (workspace) return openWorkspacePage(page, workspace);
   await visible(thread === "lead" ? "Add CSV downloads" : "Use the posted date");
@@ -62,7 +67,7 @@ async function measure(path) {
   for (const frame of page.frames()) {
     const offset = frame === page.mainFrame() ? { x: 0, y: 0 } : await (await frame.frameElement()).boundingBox();
     if (!offset) continue;
-    boxes.push(...await frame.locator("button, a, summary, input, [role=button], [role=option], [data-thread], [data-testid=thread-pane], [contenteditable=true]").evaluateAll((els, offset) => {
+    boxes.push(...await frame.locator("button, a, summary, input, [role=menuitem], [role=button], [role=option], [data-thread], [data-testid=thread-pane], [contenteditable=true]").evaluateAll((els, offset) => {
       return els.flatMap(el => {
         const { x,y,width,height } = el.getBoundingClientRect();
         const label = el.getAttribute("aria-label") || el.innerText || el.dataset.testid;
@@ -121,6 +126,16 @@ async function lead() {
   }
 }
 
+async function openDashboard(scene) {
+  await open(scene);
+  const path = "/Users/dev/.code-foundry/pages/lead/rollout.html";
+  w.files.write(path, readFileSync("./rollout.html", "utf8"));
+  w.pages.script(path, { owner: "lead", how: "written", consent: "allowed", unavailable: null, at: null });
+  const result = await invokeAs("lead", "view.panel.page", { path, title: "CSV rollout" });
+  assert(result.ok, result.message);
+  return page.frameLocator('[data-testid="file-html-frame"]');
+}
+
 async function board() {
   await open("board-prompt");
   await test("composer-input").fill(dashboard);
@@ -129,13 +144,7 @@ async function board() {
     await open(name);
     await shot(name, name === "board-read" ? "I found both" : "The API needs a reviewer");
   }
-  await open("board");
-  const path = "/Users/dev/.code-foundry/pages/lead/rollout.html";
-  w.files.write(path, readFileSync("./rollout.html", "utf8"));
-  w.pages.script(path, { owner: "lead", how: "written", consent: "allowed", unavailable: null, at: null });
-  const result = await invokeAs("lead", "view.panel.page", { path, title: "CSV rollout" });
-  assert(result.ok, result.message);
-  const panel = page.frameLocator('[data-testid="file-html-frame"]');
+  const panel = await openDashboard("board");
   await panel.getByText("11 / 12").waitFor();
   await panel.getByText("1 / 2").waitFor();
   await shot("board");
@@ -153,6 +162,39 @@ async function board() {
   await panel.getByText("All PRs").click();
   await panel.getByText("activity-web #142").waitFor();
   await shot("board-all");
+}
+
+async function plugin() {
+  for (const name of ["plugin-prompt", "plugin-build", "plugin-ready"]) {
+    const board = await openDashboard(name);
+    await board.getByText("12 / 12").waitFor();
+    await board.locator("summary").first().click();
+    if (name === "plugin-prompt") await test("composer-input").fill(pluginPrompt);
+    await shot(name, name === "plugin-ready" ? "CSV diff is ready" : name === "plugin-build" ? "two ways to compare" : pluginPrompt);
+  }
+  await test("pane-plus").last().click();
+  const item = test("pane-plus-menu").locator('[data-kind="plugin.csv-diff.compare"]');
+  await item.waitFor();
+  await shot("plugin-menu");
+  await item.click();
+  const app = page.frameLocator('[data-testid="plugin-document"] iframe');
+  await app.getByText("Try sample exports").waitFor();
+  await shot("plugin-open");
+  await app.getByText("Try sample exports").click();
+  await shot("plugin-inputs");
+  await app.getByText("Compare", { exact:true }).click();
+  await app.getByText("38 of 38").waitFor();
+  await shot("plugin-rows");
+  await app.getByText("Transaction ID").click();
+  await app.getByText("1 of 38").waitFor();
+  await shot("plugin-match");
+  await app.getByText("TX-013").click();
+  await app.getByText("May 7").waitFor();
+  await shot("plugin-detail");
+  await app.getByText("Row number").click();
+  await app.getByText("38 of 38").waitFor();
+  await app.getByText("Edit inputs").click();
+  await app.getByText("Try sample exports").waitFor();
 }
 
 async function checks() {
@@ -204,7 +246,7 @@ async function search() {
 
 try {
   mkdirSync(out, { recursive: true });
-  for (const [name, record] of Object.entries({ lead, board, checks, search })) {
+  for (const [name, record] of Object.entries({ lead, board, plugin, checks, search })) {
     if (groups.length && !groups.includes(name)) continue;
     const marker = out + "/" + name + ".complete";
     rmSync(marker, { force: true });
