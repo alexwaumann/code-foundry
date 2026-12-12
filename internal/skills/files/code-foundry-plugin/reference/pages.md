@@ -68,7 +68,7 @@ For background work or custom commands use an executable.
 
 ## Reading and changing application data
 
-A packaged page can request **exact** names under `permissions.commands`.
+A frontend-only page can request **exact** names under `permissions.commands`.
 There are no command globs for frontend-only plugins. The host lists the
 grants that apply to this view in **Details** and in each snapshot's
 `reads` and `commands`. Thread-specific operations only appear in a thread
@@ -178,7 +178,59 @@ app. Keep React external so your code and the SDK use the same React runtime.
 For releases package the manifest and public assets. Keep `node_modules` outside
 the release directory.
 
-## Pair a document with a standard view
+## Pair a packaged frontend with a Go backend
+
+Keep `exec` and add an `entry` only to panels that need it. For example, one
+plugin can offer a standalone board, a linked view with its own document, and
+a host-rendered view.
+
+```json
+{
+  "exec": ["bin/builds"],
+  "surfaces": [
+    {"id":"board","title":"Builds","scope":"global","entry":"ui/board.html"},
+    {"id":"run","title":"This run","scope":"thread","entry":"ui/run.html"},
+    {"id":"history","title":"History","scope":"global"}
+  ]
+}
+```
+
+Register a Go surface factory for each ID. The board opens without a thread.
+The run factory gets the linked thread in `open.Context.ThreadID`. The process
+publishes the model and handles events. Only frontend-only pages get direct
+event feeds and host calls. For an executable, use the Go SDK for those calls
+and publish just the data the page needs.
+
+For a fully custom body check `h.HasCapability(ui.PackagedPageCapability)`.
+This helper creates the standard title and controls for you. Keep keys
+`page-title` and `page-controls` free.
+
+```go
+retry := ui.EventButton("retry", "Rerun #"+build, "rerun").WithData(build)
+v, err := ui.NewPackagedView("results", "Results", map[string]string{"build": build}, retry)
+if err != nil { return err }
+return h.UpdateView(open.Instance, v)
+```
+
+Use `cfView.subscribe(callback)` or `useView<Model>()` in the document.
+Call `cfView.act("retry")` from a click. The handler gets `rerun` and the build
+ID in `act.Data`. The browser can only choose among the enabled event keys.
+Publish the next model with the same page key to keep the document mounted.
+
+For a full standard layout, build the nodes yourself and attach
+`ui.NewPackagedPage("results", "Results", model, "retry")` to `v.Page`.
+The button with key `retry` must already be in that view. Omit `Page` on other
+tabs to use host components. Hello's Runs tab uses this pattern.
+
+Keep compiled HTML, styles, scripts and images under `ui/` using the file
+rules above. With `--watch`, changes confined to this tree reload the files
+in a running plugin. Invalid packages leave the last good snapshot in place.
+For a separate frontend build, run your bundler in watch mode outside the
+plugin folder and write its output into `ui/`. A change elsewhere in the
+watched folder, including `plugin.json`, runs the backend build and restart.
+Include the executable and the public tree in the release.
+
+## Pair inline HTML with a standard view
 
 Keep the useful data and actions in `Nodes`. The user can choose Standard at any
 time. Older clients, surface shots and hosts without the native renderer use the
@@ -248,7 +300,7 @@ document scroll position. For a nested scroll area, keep its position in a
 draft. Keep hover, pointer movement and open menus in the document.
 
 Each surface has its own preferences for each scope instance, active view tab
-and page key (the entry path for a packaged page). A global board always gets
+and page key (the entry path for a frontend-only page). A global board always gets
 the same preferences. Two thread views get separate preferences for each
 thread. Two tabs of the same board share saved preferences across opens but
 have independent drafts. The last save wins. A save replaces the whole
@@ -282,9 +334,10 @@ effort and can be evicted. Closing a tab or restarting the app clears them.
   styles, data fonts, and data or blob images work. Put network requests and
   long-running work in the plugin process. There is no Wails or thread-page API.
   The document can disappear whenever the tab leaves the screen.
-- For executables the document, model and nodes share the 256 KiB encoded view budget (excluding
-  log text). Give the page a unique key and a short title for the switch.
-  Page actions are references to existing button keys.
+- The executable's model, actions, nodes and any inline HTML share the 256 KiB
+  encoded view budget (excluding log text). Packaged files have a separate
+  4 MiB budget across all entries. Give the page a unique key and a short
+  title for the switch.
 
 ## Design checks
 

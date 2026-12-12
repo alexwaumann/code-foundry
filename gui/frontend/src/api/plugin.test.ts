@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PluginEventSchema, PluginSchema, PluginSecretSchema, PluginState, SurfacePhase, SurfaceUpdateSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { demoJson, demoView } from "@/test/pluginFixtures";
 import { HEARTBEAT } from "./stream";
-import { childLists, consentLines, inlineSpans, inlineText, nodeKind, NODE_KINDS, parseView, VIEW_LISTS, viewNodes, withChildLists, toPluginEventView, toPluginView, toSecretView, toSurfaceUpdateView, type ViewNode } from "./plugin";
+import { childLists, consentLines, inlineSpans, inlineText, nodeKind, NODE_KINDS, parseView, VIEW_LISTS, viewNodes, withChildLists, toPluginEventView, toPluginView, toSecretView, toSurfaceUpdateView, type PluginPage, type ViewNode } from "./plugin";
 
 function allNodes(nodes: readonly ViewNode[]): ViewNode[] {
   return nodes.flatMap((n) => [n, ...childLists(n).flatMap((l) => allNodes(l))]);
@@ -139,6 +139,33 @@ describe("mapping", () => {
       key: "ui/index.html", title: "Page", html: "<p>→</p>", model: { threadId: "s-1" }, actions: ["open-terminal"],
       bundle: { entry: "ui/index.html", events: ["threads"], reads: ["thread.get"], commands: ["thread.pin"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
     });
+  });
+
+  it("reuses only the document across executable model changes", () => {
+    const frame = (n: number, previous?: PluginPage, script?: string) => {
+      const entry = "ui/index.html";
+      const pageAssets = script && {
+        entry, files: {
+          [entry]: { mime: "text/html", data: new TextEncoder().encode("<main></main>") },
+          "ui/app.js": { mime: "text/javascript", data: new TextEncoder().encode(script) },
+        },
+      };
+      const u = toSurfaceUpdateView(create(SurfaceUpdateSchema, { update: { case: "view", value: {
+        instance: "app/board/global", version: BigInt(n), preferencesId: "binding",
+        viewJson: JSON.stringify({ nodes: [], page: { packaged: true, key: "board", title: "Board", model: n, actions: [String(n)] } }),
+        ...(pageAssets && { pageAssets }),
+      } } }), previous);
+      return u && u !== HEARTBEAT && u.kind === "view" ? u.view?.page : undefined;
+    };
+    const first = frame(1, undefined, "a");
+    expect(first).toMatchObject({ html: "<main></main>", model: 1, preferencesId: "binding", bundle: { events: [], assets: { "ui/app.js": { data: "YQ==" } } } });
+    const next = frame(2, first);
+    expect(next).toMatchObject({ key: "board", title: "Board", model: 2, actions: ["2"] });
+    expect(next?.bundle).toBe(first?.bundle);
+    const reload = frame(2, next, "b");
+    expect(reload?.bundle).not.toBe(first?.bundle);
+    expect(reload?.bundle?.assets["ui/app.js"]?.data).toBe("Yg==");
+    expect(frame(2)).toBeUndefined();
   });
 
   it("maps surface updates", () => {

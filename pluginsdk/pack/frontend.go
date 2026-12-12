@@ -98,7 +98,7 @@ func ReadFrontend(dir string, m pluginsdk.Manifest) (map[string]Asset, error) {
 		return nil, fmt.Errorf("frontend: %w", err)
 	}
 	for _, s := range m.Surfaces {
-		if len(files[s.Entry].Data) == 0 {
+		if s.Entry != "" && len(files[s.Entry].Data) == 0 {
 			return nil, fmt.Errorf("frontend: missing or empty entry %q", s.Entry)
 		}
 	}

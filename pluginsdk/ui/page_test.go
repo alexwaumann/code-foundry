@@ -40,6 +40,30 @@ func TestPage(t *testing.T) {
 	}
 }
 
+func TestPackagedView(t *testing.T) {
+	retry := EventButton("retry", "Retry", "run").WithData("42")
+	busy := EventButton("busy", "Running", "run")
+	busy.Busy = true
+	v, err := NewPackagedView("compare", "Compare", []int{42}, retry, busy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !v.Page.Packaged || v.Page.HTML != "" || string(v.Page.Model) != "[42]" ||
+		len(v.Page.Actions) != 1 || v.Page.Actions[0] != "retry" ||
+		v.Nodes[1].Actions.Buttons[0].Action.Data != "42" {
+		t.Fatalf("unexpected fallback or action binding: %+v", v)
+	}
+	if _, err := NewPackagedView("readonly", "Read only", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewPackagedView("invalid", "Bad model", make(chan int)); err == nil {
+		t.Fatal("invalid model accepted")
+	}
+	if _, err := NewPackagedView("invalid", "Bad action", nil, URLButton("link", "Link", "https://example.org")); err == nil {
+		t.Fatal("non-event action accepted")
+	}
+}
+
 func TestPageLimits(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -47,6 +71,7 @@ func TestPageLimits(t *testing.T) {
 		want string
 	}{
 		{"empty", Page{}, "page.html"},
+		{"ambiguous", Page{Key: "compare", Title: "Compare", HTML: "text", Packaged: true}, "page.html"},
 		{"size", Page{Key: "compare", Title: "Compare", HTML: strings.Repeat("x", MaxViewBytes)}, "bytes encoded"},
 		{"duplicate", Page{Key: "compare", Title: "Compare", HTML: "x", Actions: []string{"a", "a"}}, "duplicate"},
 		{"collision", Page{Key: "a", Title: "Compare", HTML: "x"}, "already used"},

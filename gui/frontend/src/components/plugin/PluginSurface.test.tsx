@@ -414,6 +414,29 @@ describe("custom plugin pages", () => {
     fireEvent.click(screen.getByRole("button", { name: "Page" }));
   });
 
+  it("keeps an executable document on model changes and rebinds it on an asset-only save", async () => {
+    enable();
+    await openDemo();
+    const bundle = { entry: "ui/index.html", assets: {}, events: [] };
+    const packet = (version: number, files = bundle): SurfaceUpdateView => ({
+      kind: "view", instance: INSTANCE, version, hostRendered: false,
+      view: { ...demoView("overview"), page: { packaged: true, html, key: "runs", title: "Runs", model: version, actions: ["click"], bundle: files } },
+    });
+    await send(packet(2));
+    const id = mount();
+    receive(id, { type: "cf:view:ready" });
+    await send(packet(3));
+    expect(mount()).toBe(id);
+    expect(messages.at(-1)).toMatchObject({ id, data: { type: "cf:view:snapshot", version: 3, model: 3, actions: ["click"] } });
+    await send(packet(3, { ...bundle, assets: { "ui/app.js": { mime: "text/javascript", data: "YQ==" } } }));
+    const fresh = mount();
+    expect(fresh).not.toBe(id);
+    receive(id, { type: "cf:view:act", id: 1, key: "click", version: 3 }, true);
+    expect(surfaces.acts).toHaveLength(0);
+    receive(fresh, { type: "cf:view:ready" });
+    expect(messages.at(-1)).toMatchObject({ id: fresh, data: { type: "cf:view:snapshot", version: 3, model: 3 } });
+  });
+
   it("waits for a replacement package after reconnecting at the same version", async () => {
     enable();
     await openDemo();

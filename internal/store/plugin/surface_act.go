@@ -33,7 +33,7 @@ func init() {
 // kinds a GUI renders (view.node.thread and view.node.terminal come with plugin threads
 // and terminals: threads.go, terminals.go).
 var surfaceCapabilities = []string{
-	"surfaces", "view.v1", ui.PageCapability, "view.append", "context", "invoke.ask",
+	"surfaces", "view.v1", ui.PageCapability, ui.PackagedPageCapability, "view.append", "context", "invoke.ask",
 	"view.node.text", "view.node.markdown", "view.node.pairs", "view.node.list", "view.node.chips",
 	"view.node.log", "view.node.actions", "view.node.progress", "view.node.notice", "view.node.empty",
 	"view.node.section", "view.node.form", "view.node.columns", "view.node.pane", "view.node.container",
@@ -57,6 +57,9 @@ func (a *actor) viewUpdate(_ context.Context, params json.RawMessage) (any, erro
 	v, canon, errs := validateView(p.View, a.name, a.permissions())
 	if len(errs) == 0 {
 		errs = a.ownedNodeProblems(v) // threads.go
+		if v.Page != nil && v.Page.Packaged && a.pageAssets(in.surfaceID) == nil {
+			errs = append(errs, "page.packaged: declare an entry for this surface in plugin.json")
+		}
 	}
 	if len(errs) > 0 {
 		pl, _ := a.m.Snapshot().Plugin(a.name)
@@ -70,7 +73,7 @@ func (a *actor) viewUpdate(_ context.Context, params json.RawMessage) (any, erro
 		}
 		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "view rejected: %s", strings.Join(shown, "; "))
 	}
-	ver, flood := in.accept(v, canon, a.m.opts.Now(), a.pageSession)
+	ver, flood := in.accept(v, canon, a.m.opts.Now(), a)
 	a.m.surf.setIssue(a.name, in.surfaceID, "")
 	switch flood {
 	case floodStarted:

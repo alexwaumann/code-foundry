@@ -49,7 +49,7 @@ func TestMasterDetailAndTabsWalked(t *testing.T) {
 		t.Error("a tab found by its action alone")
 	}
 	in := newFuzzInstance()
-	if ver, _ := in.accept(v, canon, time.Unix(0, 0), ""); ver != 1 {
+	if ver, _ := in.accept(v, canon, time.Unix(0, 0), &actor{}); ver != 1 {
 		t.Fatalf("version %d", ver)
 	}
 	if _, err := in.appendLog(pluginsdk.ViewAppendParams{Instance: in.key, Key: "lg", Text: "two\n"}); err != nil {

@@ -7,15 +7,21 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
 func frontendToProto(p *plugin.FrontendPage) *v1.FrontendPage {
 	if p == nil {
 		return nil
 	}
-	out := &v1.FrontendPage{Entry: p.Entry, Events: p.Events, Actions: p.Actions, Reads: p.Reads, Commands: p.Commands, ContextJson: string(p.Context), Files: make(map[string]*v1.FrontendAsset, len(p.Files))}
-	for path, f := range p.Files {
-		out.Files[path] = &v1.FrontendAsset{Mime: f.MIME, Data: f.Data}
+	out := &v1.FrontendPage{Entry: p.Entry, Events: p.Events, Actions: p.Actions, Reads: p.Reads, Commands: p.Commands, ContextJson: string(p.Context), Files: assetsToProto(p.Files)}
+	return out
+}
+
+func assetsToProto(files map[string]pack.Asset) map[string]*v1.FrontendAsset {
+	out := make(map[string]*v1.FrontendAsset, len(files))
+	for path, f := range files {
+		out[path] = &v1.FrontendAsset{Mime: f.MIME, Data: f.Data}
 	}
 	return out
 }

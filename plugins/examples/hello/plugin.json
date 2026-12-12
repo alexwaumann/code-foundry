@@ -114,7 +114,7 @@
     }
   ],
   "surfaces": [
-    { "id": "demo", "title": "Hello Demo", "icon": "sparkles", "scope": "thread" },
+    { "id": "demo", "title": "Hello Demo", "icon": "sparkles", "scope": "thread", "entry": "ui/compare.html" },
     { "id": "pinned", "title": "Hello Pinned", "icon": "pin", "scope": "thread", "when": "hello.pinned" },
     {
       "id": "checks",

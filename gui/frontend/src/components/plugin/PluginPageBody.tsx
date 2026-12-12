@@ -242,17 +242,20 @@ export function PluginPageBody({ page, version, identity, tabId, children }: Pag
   const fail = useCallback(() => { setMode("failed"); }, []);
   if (!available) return children;
   const custom = mode === "custom";
+  // A frontend-only version identifies the package. For an executable
+  // the version belongs to the model. NativePage reloads on new assets.
+  const frontendOnly = page.bundle && !page.packaged;
   return (
     <>
       <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider px-4 py-1.5">
         <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
           <span className="truncate">{mode === "failed" ? "Retry " : ""}{page.title}</span>
         </Button>
-        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{page.bundle ? "Details" : "Standard"}</Button>
+        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{frontendOnly ? "Details" : "Standard"}</Button>
         {mode === "failed" && <span role="status" className="text-caption text-cf-text-muted">Custom view failed</span>}
       </div>
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={page.bundle ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} fail={fail} /> : children}
+      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} fail={fail} /> : children}
     </>
   );
 }

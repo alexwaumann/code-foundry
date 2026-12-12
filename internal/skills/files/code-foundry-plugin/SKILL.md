@@ -61,7 +61,8 @@ replaces it, and offer to move it to the new path as part of the work.
    manifest command (`Commands`, by name) and surface (`Surfaces`, by id), plus `Init`,
    `OnEvent` and `Shutdown` as needed.
 5. **Run**: `code-foundry plugin dev "$PWD" --watch --follow=false` builds (`make build`)
-   and restarts it now and after each edit (a failed build exits 1; the old one runs on).
+   and restarts it after source edits. Edits confined to packaged `ui/` files reload
+   the frontend in place. See `reference/pages.md` for mixed native and custom views.
    The first time, and when permissions grow, it prints the consent text and exits 2. A
    plugin you wrote here that asks for no permissions: re-run with `--yes`. One that asks for
    any: show the user that text and re-run only after they say yes. `plugin list` must say

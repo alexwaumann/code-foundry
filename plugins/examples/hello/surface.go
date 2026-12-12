@@ -140,7 +140,7 @@ func (d *demo) viewLocked() ui.View {
 	case "run-list":
 		tables, builds := buildsNodes(d.builds, d.h.HasCapability(ui.TableMeterCapability))
 		nodes = append(runsNodes(d.runs), tables...)
-		if d.h.HasCapability(ui.PageCapability) {
+		if d.h.HasCapability(ui.PackagedPageCapability) {
 			page = comparePage(builds)
 		}
 	case "todo":

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -28,7 +29,8 @@ var errPermanent = errors.New("cannot start")
 type actor struct {
 	m           *Manager
 	name        string
-	pageSession string // invalidates page bindings on replacement or disable
+	assets      atomic.Pointer[pageEntries] // public files for executable-backed pages
+	pageSession string                      // invalidates page bindings on replacement or disable
 
 	stopCh   chan struct{}
 	stopOnce sync.Once
@@ -229,6 +231,11 @@ func (a *actor) once(info spawnInfo) (err error) {
 	if mf.FrontendOnly() {
 		closeOnce(envReady)
 		return a.runFrontend(info)
+	}
+	if mf.HasFrontend() {
+		if err := a.loadPages(info.dir, mf); err != nil {
+			return fmt.Errorf("%w: %w", errPermanent, err)
+		}
 	}
 	argv, err := resolveExec(info.dir, mf.Exec)
 	if err != nil {

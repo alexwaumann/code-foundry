@@ -9,7 +9,19 @@ func TestFrontendManifest(t *testing.T) {
 		valid bool
 	}{
 		{"page", func(*Manifest) {}, true},
-		{"executable", func(m *Manifest) { m.Exec = []string{"app"} }, false},
+		{"executable", func(m *Manifest) { m.Exec = []string{"app"} }, true},
+		{"hybrid", func(m *Manifest) {
+			m.Exec = []string{"app"}
+			m.Surfaces = append([]SurfaceSpec{{ID: "overview", Title: "Overview"}}, m.Surfaces...)
+			m.Permissions.API = true
+			if !m.HasFrontend() || m.FrontendOnly() {
+				t.Fatal("wrong runtime")
+			}
+		}, true},
+		{"invalid hybrid entry", func(m *Manifest) {
+			m.Exec = []string{"app"}
+			m.Surfaces[0].Entry = "../bad.html"
+		}, false},
 		{"mixed", func(m *Manifest) { m.Surfaces = append(m.Surfaces, SurfaceSpec{ID: "more", Title: "More"}) }, false},
 		{"commands", func(m *Manifest) { m.Commands = []CommandSpec{{Name: "go", Title: "Go"}} }, false},
 		{"host access", func(m *Manifest) { m.Permissions.API = true }, false},

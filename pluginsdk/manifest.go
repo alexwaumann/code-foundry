@@ -154,7 +154,8 @@ const (
 
 // SurfaceSpec declares one surface (a view the host renders from the plugin's view model).
 type SurfaceSpec struct {
-	// Entry is the packaged HTML under ui/ for a frontend-only panel.
+	// Entry is the packaged HTML under ui/ for this panel. An executable
+	// selects it by publishing a packaged page in its view.
 	Entry string `json:"entry,omitempty"`
 	ID    string `json:"id"`
 	Title string `json:"title"`
@@ -399,8 +400,8 @@ func (m Manifest) Validate() error {
 	ids := map[string]bool{}
 	for i, s := range m.Surfaces {
 		f := fmt.Sprintf("surfaces[%d]", i)
-		if !m.FrontendOnly() && s.Entry != "" {
-			bad(f+".entry", "a frontend-only plugin must omit exec")
+		if m.FrontendOnly() || s.Entry != "" {
+			s.validateEntry(f, bad)
 		}
 		if !segmentPattern.MatchString(s.ID) {
 			bad(f+".id", "%q must be kebab-case", s.ID)

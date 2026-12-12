@@ -95,7 +95,7 @@ func checkView(t *testing.T, raw []byte) {
 		t.Fatalf("the canonical form is not byte-stable:\n%s\n%s", canon, canon2)
 	}
 	in := newFuzzInstance()
-	ver, _ := in.accept(v2, canon2, time.Unix(0, 0), "")
+	ver, _ := in.accept(v2, canon2, time.Unix(0, 0), &actor{})
 	if ver != 1 {
 		t.Fatalf("version %d", ver)
 	}

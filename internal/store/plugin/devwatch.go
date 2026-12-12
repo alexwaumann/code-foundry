@@ -69,6 +69,23 @@ func (s devScan) sameContent(o devScan) bool {
 	return maps.EqualFunc(s, o, func(a, b fileSig) bool { return a.hash == b.hash })
 }
 
+// sameBackend compares both directions so additions and removals count.
+// Only the public output tree is live. Changes to build inputs, the manifest
+// or the executable's sources still take the normal build and restart path.
+func (s devScan) sameBackend(o devScan) bool {
+	for name, sig := range s {
+		if !strings.HasPrefix(filepath.ToSlash(name), "ui/") && sig.hash != o[name].hash {
+			return false
+		}
+	}
+	for name := range o {
+		if _, ok := s[name]; !ok && !strings.HasPrefix(filepath.ToSlash(name), "ui/") {
+			return false
+		}
+	}
+	return true
+}
+
 var errTooManyFiles = fmt.Errorf("over %d files", devWatchMaxFiles)
 
 // scanDev walks dir, hashing a file only when its size or mtime differs from prev.
@@ -88,7 +105,7 @@ func scanDev(cfg devWatchConfig, prev devScan) (devScan, error) {
 		}
 		name := d.Name()
 		rel, _ := filepath.Rel(dir, p)
-		asset := cfg.frontend && cfg.build == "" && strings.HasPrefix(filepath.ToSlash(rel), "ui/")
+		asset := (cfg.hybrid || (cfg.frontend && cfg.build == "")) && strings.HasPrefix(filepath.ToSlash(rel), "ui/")
 		if strings.HasPrefix(name, ".") || (devSkipped[name] && !asset) || (skip != "" && rel == skip) {
 			if d.IsDir() {
 				return filepath.SkipDir
@@ -166,7 +183,7 @@ func realTicker(d time.Duration) (<-chan time.Time, func()) {
 // devWatchConfig is what a watcher reads from its entry.
 type devWatchConfig struct {
 	dir, build, skip string
-	frontend         bool
+	frontend, hybrid bool
 }
 
 // devWatcher watches one dev plugin's folder.
@@ -200,7 +217,7 @@ func (m *Manager) syncDevWatch(name string) {
 	var cfg devWatchConfig
 	if want {
 		frontend := e.manifest.FrontendOnly()
-		cfg = devWatchConfig{dir: e.dir, frontend: frontend, build: devBuildCommand(e.row.DevBuild, frontend), skip: execSkip(e.manifest.Exec)}
+		cfg = devWatchConfig{dir: e.dir, frontend: frontend, hybrid: !frontend && e.manifest.HasFrontend(), build: devBuildCommand(e.row.DevBuild, frontend), skip: execSkip(e.manifest.Exec)}
 	}
 	m.mu.Unlock()
 	dw := &m.devw
@@ -368,6 +385,16 @@ func (w *devWatcher) run(ticks <-chan time.Time) {
 	}
 	var cache, base, pending devScan
 	var lastErr error
+	var retryBuild bool
+	rebuild := func(cur devScan, force bool) error {
+		assetsOnly := !force && !retryBuild && cur.sameBackend(base)
+		base, pending = cur, nil
+		var first error
+		first, lastErr = w.build(assetsOnly)
+		// A frontend edit must not hide a failed backend build.
+		retryBuild = !assetsOnly && lastErr != nil
+		return first
+	}
 	scan := func() (devScan, bool) {
 		w.mu.Lock()
 		cfg, rebase := w.cfg, w.rebase
@@ -402,9 +429,7 @@ func (w *devWatcher) run(ticks <-chan time.Time) {
 				return
 			}
 			if r.force || !cur.sameContent(base) {
-				base, pending = cur, nil
-				var reply error
-				reply, lastErr = w.build()
+				reply := rebuild(cur, r.force)
 				if r.force {
 					r.reply <- reply
 					continue
@@ -420,8 +445,7 @@ func (w *devWatcher) run(ticks <-chan time.Time) {
 			case cur.sameContent(base):
 				pending = nil
 			case pending != nil && cur.sameContent(pending):
-				base, pending = cur, nil
-				_, lastErr = w.build()
+				rebuild(cur, false)
 			default:
 				pending = cur
 			}
@@ -440,11 +464,11 @@ func (w *devWatcher) logs() *logBuffer {
 	return e.logs
 }
 
-// build runs the build and, when it succeeds, restarts the plugin and waits for it to
-// start. Both errors are nil on success; on a failure first quotes the build's last
-// lines (SetDevWatch's answer) and settle points at the log (DevSettle's, until the next
-// build).
-func (w *devWatcher) build() (first, settle error) {
+// build reloads packaged assets in place when possible. Otherwise it builds,
+// restarts and waits for the plugin to start. Both errors are nil on success.
+// On failure first quotes the build's last lines for SetDevWatch and settle
+// points at the log for DevSettle until the next build.
+func (w *devWatcher) build(assetsOnly bool) (first, settle error) {
 	m := w.m
 	logs := w.logs()
 	if logs == nil {
@@ -455,7 +479,14 @@ func (w *devWatcher) build() (first, settle error) {
 	w.mu.Unlock()
 	m.update(w.name, nil, func(e *entry) { e.devBuild.State = DevBuildRunning })
 	var res devBuildResult
-	if cfg.build != "" {
+	var reloaded bool
+	if cfg.hybrid && assetsOnly {
+		reloaded, res.err = w.reloadPages(cfg.dir)
+		if res.err != nil {
+			res.exit = -1
+		}
+	}
+	if !reloaded && cfg.build != "" {
 		logs.add("host", "", "building: "+cfg.build)
 		res = m.runDevBuild(w.ctx, cfg.dir, cfg.build, logs)
 	} else {
@@ -477,6 +508,9 @@ func (w *devWatcher) build() (first, settle error) {
 	m.update(w.name, nil, func(e *entry) {
 		e.devBuild = DevBuild{State: DevBuildOK, FinishedAt: now}
 	})
+	if reloaded {
+		return nil, nil
+	}
 	sub := bus.Subscribe[Event](m.opts.Bus, 64)
 	defer sub.Close()
 	p, err := m.Restart(w.ctx, w.name)

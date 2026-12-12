@@ -113,11 +113,13 @@ make release DRY_RUN=1 && make release
 
 `make dist` (run it locally first) builds, with `CGO_ENABLED=0`, one tarball per macOS
 architecture: `dist/<name>-<version>-darwin-arm64.tar.gz` and `…-darwin-amd64.tar.gz`.
-Each holds the package folder's contents **at its root**: `plugin.json` and the
-executable `exec` names (`bin/<name>`), nothing else. Check one:
+The archive root contains `plugin.json`, the executable named in `exec`
+(`bin/<name>`) and the public `ui/` tree if present. Build frontend assets
+before packaging. The starter uses the SDK packer to validate each package.
+Check the contents before publishing.
 
 ```
-tar -tzf dist/<name>-<version>-darwin-arm64.tar.gz     # plugin.json, bin/<name>
+tar -tzf dist/<name>-<version>-darwin-arm64.tar.gz     # plugin.json, bin/<name>, any ui/ assets
 ```
 
 A local `make dist` does not reproduce CI's tarballs byte for byte (another Go

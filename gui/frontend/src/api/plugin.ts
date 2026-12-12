@@ -31,6 +31,7 @@ import {
   type PluginSecret,
   type SurfaceUpdate,
   type FrontendPage,
+  type PageAssets,
 } from "@/gen/codefoundry/v1/plugin_pb";
 import { toUiContext, type UiContextView } from "./command";
 import type { BarsData, StatsData } from "./pluginCharts";
@@ -550,6 +551,7 @@ export type ViewNode = { key: string } & Partial<NodeData>;
 /** An optional custom body for a panel, checked by pluginsdk/ui.Page. */
 export interface PluginPage {
   preferencesId?: string;
+  packaged?: boolean;
   // Only the daemon can attach a package to a streamed view.
   bundle?: { entry: string; assets: Record<string, { mime: string; data: string }>; events: string[]; reads?: string[]; commands?: string[] };
   key: string;
@@ -983,17 +985,23 @@ export type SurfaceUpdateView =
   /** `text` is the toast's title; `description`, when the plugin sent one, goes under it. */
   | { kind: "toast"; instance: string; level: ToastLevel; text: string; description?: string };
 
-function packagedPage(p: FrontendPage): PluginPage | undefined {
+function documentAssets(p: FrontendPage | PageAssets) {
   const html = p.files[p.entry];
   if (html?.mime !== "text/html") return;
   const assets: Record<string, { mime: string; data: string }> = {};
   for (const [path, asset] of Object.entries(p.files)) {
     if (asset.mime !== "text/html") assets[path] = { mime: asset.mime, data: base64Encode(asset.data) };
   }
+  return { html: new TextDecoder().decode(html.data), bundle: { entry: p.entry, assets, events: [] as string[] } };
+}
+
+function packagedPage(p: FrontendPage): PluginPage | undefined {
+  const doc = documentAssets(p);
+  if (!doc) return;
   return {
-    key: p.entry, title: "Page", html: new TextDecoder().decode(html.data),
+    key: p.entry, title: "Page", html: doc.html,
     model: JSON.parse(p.contextJson) as unknown, actions: p.actions,
-    bundle: { entry: p.entry, assets, events: p.events, reads: p.reads, commands: p.commands },
+    bundle: { ...doc.bundle, events: p.events, reads: p.reads, commands: p.commands },
   };
 }
 
@@ -1021,15 +1029,27 @@ export async function* watchFrontendEvents(instance: string, version: number, so
   }
 }
 
-export function toSurfaceUpdateView(u: SurfaceUpdate): SurfaceUpdateView | Heartbeat | null {
+export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage): SurfaceUpdateView | Heartbeat | null {
   const e = u.update;
   switch (e.case) {
     case "state":
       return { kind: "state", instance: e.value.instance, phase: phases[e.value.phase], message: e.value.message, pluginState: pluginStates[e.value.pluginState] };
     case "view": {
       const view = parseView(e.value.viewJson);
-      const page = e.value.frontend && packagedPage(e.value.frontend);
-      if (view && page) view.page = page;
+      if (view && e.value.frontend) {
+        const page = packagedPage(e.value.frontend);
+        if (page) view.page = page;
+      } else if (view?.page?.packaged) {
+        // Only the stream can supply files. Keep the executable's model
+        // and action list fresh while reusing the mounted document.
+        const doc = e.value.pageAssets ? documentAssets(e.value.pageAssets) : previous?.packaged && previous;
+        if (doc && doc.bundle && !e.value.hostRendered) {
+          view.page.html = doc.html;
+          view.page.bundle = doc.bundle;
+        } else {
+          delete view.page;
+        }
+      }
       if (view?.page && e.value.preferencesId) view.page.preferencesId = e.value.preferencesId;
       return { kind: "view", instance: e.value.instance, version: Number(e.value.version), view, hostRendered: e.value.hostRendered };
     }
@@ -1069,8 +1089,11 @@ export interface SurfaceRefView {
 /** Holds a surface instance open, yielding its updates (HEARTBEAT for heartbeats). */
 export async function* watchSurface(ref: SurfaceRefView, signal: AbortSignal, conn: DaemonConnection = daemon): AsyncGenerator<SurfaceUpdateView | Heartbeat> {
   const c = await conn.client(PluginService);
+  // Never reuse files across subscriptions, including reconnects.
+  let previous: PluginPage | undefined;
   for await (const u of c.watchSurface({ ref: { plugin: ref.plugin, surface: ref.surface, context: toUiContext(ref.context), instance: ref.instance ?? "" } }, { signal })) {
-    const v = toSurfaceUpdateView(u);
+    const v = toSurfaceUpdateView(u, previous);
+    if (v && v !== HEARTBEAT && v.kind === "view") previous = v.view?.page;
     if (v) yield v;
   }
 }

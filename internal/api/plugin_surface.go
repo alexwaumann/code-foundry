@@ -60,6 +60,9 @@ func surfaceUpdateToProto(u plugin.SurfaceUpdate) *v1.SurfaceUpdate {
 	case u.View != nil:
 		view := surfaceViewToProto(u.View)
 		view.Frontend = frontendToProto(u.View.Frontend)
+		if p := u.View.PageAssets; p != nil {
+			view.PageAssets = &v1.PageAssets{Entry: p.Entry, Files: assetsToProto(p.Files)}
+		}
 		view.PreferencesId = u.View.PreferencesID
 		return &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_View{View: view}}
 	case u.Append != nil:

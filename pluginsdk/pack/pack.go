@@ -61,9 +61,10 @@ func Check(dir string) (pluginsdk.Manifest, error) {
 	if err != nil {
 		return pluginsdk.Manifest{}, fmt.Errorf("%s: %w", pluginsdk.ManifestFile, err)
 	}
-	if m.FrontendOnly() {
-		_, err := ReadFrontend(dir, m)
-		return m, err
+	if m.HasFrontend() {
+		if _, err := ReadFrontend(dir, m); err != nil || m.FrontendOnly() {
+			return m, err
+		}
 	}
 	if exe := m.Exec[0]; strings.Contains(exe, "/") {
 		p := filepath.Join(dir, filepath.FromSlash(path.Clean(exe)))

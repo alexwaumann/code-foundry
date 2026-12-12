@@ -480,6 +480,10 @@ message SurfaceView {
   FrontendPage frontend = 5;
   // Opaque page binding for the shell. Only present on WatchSurface.
   string preferences_id = 6;
+  // WatchSurface sends these on entry to a packaged executable page and
+  // again on asset reload. Reuse them for subsequent packaged models on
+  // this stream. Reload alone does not change the model's action version.
+  PageAssets page_assets = 7;
 }
 
 message PagePreferencesRequest {
@@ -917,4 +921,10 @@ message UninstallPluginResponse {
   repeated string purged = 2;
   // The ids of the plugin's threads, removed (as thread.remove removes a thread).
   repeated string removed_thread_ids = 3;
+}
+
+// Public files of an executable-backed WebKit page on WatchSurface.
+message PageAssets {
+  string entry = 1;
+  map<string, FrontendAsset> files = 2;
 }

@@ -601,13 +601,15 @@ func checkPackage(dir string, p plan, host string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if mf.FrontendOnly() {
-		_, err = pack.ReadFrontend(real, mf)
-	} else {
-		_, err = resolveExec(real, mf.Exec)
+	if mf.HasFrontend() {
+		if _, err := pack.ReadFrontend(real, mf); err != nil {
+			return nil, err
+		}
 	}
-	if err != nil {
-		return nil, err
+	if !mf.FrontendOnly() {
+		if _, err := resolveExec(real, mf.Exec); err != nil {
+			return nil, err
+		}
 	}
 	for i, w := range warnings {
 		warnings[i] = "plugin.json: " + w
