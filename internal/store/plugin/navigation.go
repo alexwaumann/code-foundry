@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"regexp"
 	"strconv"
 	"strings"
@@ -232,7 +231,7 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 		if req.Command == "pr.diff.show" {
 			tb.Kind, tb.Title = "prdiff", "Diff #"+n
 			if path != "" {
-				if len(path) > 4096 || !fs.ValidPath(path) || path == "." || strings.ContainsAny(path, "\x00\r\n") {
+				if !validPRPath(path) {
 					return failed("expected a repository-relative file path")
 				}
 				tb.Params["path"] = path

@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronDown, CircleCheck, CircleDashed, CircleX, Copy, Exter
 import { Markdown, VirtualList, useDraft, useResource, useView, view, type PullRequestComment, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
 import { Changes, Empty, PullIcon, Rollup, Time, useActions, useClock } from "./common.js";
 import { activity } from "./model.js";
+import { Files } from "./files.js";
 import { Lifecycle } from "./lifecycle.js";
 import { checkTone } from "./readiness.js";
 import { Feedback, type Editor } from "./compose.js";
@@ -151,7 +152,9 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const [editor, setEditor] = useState<Editor>();
   const [draft] = useDraft<ReviewDraft | null>("review", null);
   const [comment] = useDraft<ReviewDraft | null>("comment", null);
-  const [timeline, setTimeline] = useDraft("timeline", false);
+  const [tab, setTab] = useDraft<"overview" | "activity" | "files">("tab", "overview");
+  const hasFiles = snapshot?.reads.includes("pr.diff");
+  const section = tab === "files" && !hasFiles ? "overview" : tab;
   const now = useClock();
   const actions = useActions();
   const { run, busy, message } = actions;
@@ -214,8 +217,9 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       <Lifecycle detail={d} target={prTarget} actions={actions} login={login} writable={writable} now={now} hosted={hosted} />
       <div className="detail-nav">
         <nav className="tabs" aria-label="Pull request">
-          <button aria-pressed={!timeline} onClick={() => setTimeline(false)}>Overview</button>
-          <button aria-pressed={timeline} onClick={() => setTimeline(true)}>Activity</button>
+          <button aria-pressed={section === "overview"} onClick={() => setTab("overview")}>Overview</button>
+          <button aria-pressed={section === "activity"} onClick={() => setTab("activity")}>Activity</button>
+          {hasFiles && <button aria-pressed={section === "files"} onClick={() => setTab("files")}>Files</button>}
         </nav>
         <div className="tools push decisions">
           <button className="control" title={pr.changedFiles + " files, +" + pr.additions + " −" + pr.deletions} disabled={!!busy} onClick={() => diff()}>
@@ -231,7 +235,10 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
         </div>
       </div>
       {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback."}</p>}
-      {timeline ? <Timeline detail={d} now={now} diff={diff} /> :
+      {section === "files" ? pr.headSha ?
+        <Files key={pr.headSha + ":" + pr.baseSha} target={{ ...prTarget, headSha: pr.headSha }} baseSha={pr.baseSha} diff={diff} /> :
+        <Empty title="Refresh to load the latest commit" /> :
+        section === "activity" ? <Timeline detail={d} now={now} diff={diff} /> :
         <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={fresh}
           manage={access?.request && granted.reviewers && writable && !busy ? () => open("reviewers") : undefined} />}
     </>}

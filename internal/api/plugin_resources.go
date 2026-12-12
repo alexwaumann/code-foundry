@@ -19,6 +19,8 @@ import (
 // plain JSON types for exactly these response schemas.
 func (h *Gh) ReadResource(ctx context.Context, q plugin.ResourceQuery) (json.RawMessage, error) {
 	switch q.Name {
+	case "pr.diff", "pr.file":
+		return h.readPRSource(ctx, q)
 	case "pr.viewer":
 		return resourceJSON(h.GetViewer(ctx, connect.NewRequest(&v1.GetViewerRequest{})))
 	case "pr.dashboard":

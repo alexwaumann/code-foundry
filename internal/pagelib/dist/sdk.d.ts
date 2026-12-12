@@ -526,6 +526,10 @@ declare module "@cf/internal/lib/inlineHtml" {
   export function rehypeInlineHtml(): (n: HastNode) => void;
   export {};
 }
+declare module "@cf/internal/lib/patchBinary" {
+  /** Paths of the files the diff calls binary (git's "Binary files a/x and b/x differ"). */
+  export function binaryPaths(text: string): Set<string>;
+}
 declare module "@cf/internal/lib/pointerMotion" {
   /** For a pointermove handler: false when this event did not change the pointer's position. */
   export function pointerMoved(): boolean;
@@ -638,6 +642,35 @@ declare module "@cf/internal/pagelib/VirtualList" {
   }
   /** A vertical list that scrolls with the document. Rows can wrap and change height. */
   export function VirtualList(props: VirtualListProps): import("react").JSX.Element;
+}
+declare module "@cf/internal/pagelib/patch" {
+  export type PatchBlock = {
+      type: "context";
+      lines: string[];
+  } | {
+      type: "change";
+      before: string[];
+      after: string[];
+  };
+  export interface PatchHunk {
+      heading: string;
+      /** Zero-based offsets into the original and updated files. */
+      oldStart: number;
+      newStart: number;
+      /** Lines keep their original line endings. */
+      blocks: PatchBlock[];
+  }
+  export interface PatchFile {
+      path: string;
+      previousPath: string;
+      status: "added" | "deleted" | "modified" | "renamed";
+      binary: boolean;
+      added: number;
+      deleted: number;
+      hunks: PatchHunk[];
+  }
+  /** Use the host parser but keep mutable renderer state and dependencies out of the SDK types. */
+  export function parse(text: string): PatchFile[];
 }
 declare module "@cf/internal/pagelib/resourceTypes" {
   export interface GetViewerResponse {
@@ -888,6 +921,7 @@ declare module "@cf/ui" {
 }
 declare module "@cf/view" {
   import type { SetStateAction } from "react";
+  import type { PatchFile } from "@cf/internal/pagelib/patch";
   export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
   export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
@@ -953,6 +987,19 @@ declare module "@cf/view" {
       repo: string;
       number: number;
   }
+  export interface PullRequestRevision extends PullRequestTarget {
+      headSha: string;
+  }
+  export interface DiffPart {
+      headSha: string;
+      baseSha: string;
+      revision: string;
+      more: boolean;
+      truncated: boolean;
+      /** Base64 bytes. A single UTF-8 character can span two parts. */
+      contents: string;
+  }
+  export type { PatchFile, PatchHunk, PatchBlock } from "@cf/internal/pagelib/patch";
   export interface PageResources {
       "pr.viewer": [Record<string, never>, GetViewerResponse];
       "pr.dashboard": [{
@@ -982,6 +1029,18 @@ declare module "@cf/view" {
   };
   /** Each entry pairs the accepted arguments with the command's JSON result. */
   export interface PageReads extends ResourceReads {
+      "pr.diff": [[target: PullRequestRevision & {
+          part?: number;
+          revision?: string;
+      }, signal?: AbortSignal], DiffPart];
+      "pr.file": [[target: PullRequestRevision & {
+          path: string;
+      }, signal?: AbortSignal], {
+          contents: string;
+          truncated: boolean;
+          binary: boolean;
+          notFound: boolean;
+      }];
       "companion.status": [[args: {
           task: string;
       }], {
@@ -1149,6 +1208,24 @@ declare module "@cf/view" {
       open(kind: "thread" | "terminal"): Promise<boolean>;
   }
   export const view: ViewClient;
+  /** One immutable patch, read in bounded parts. Reject on a changed base or content. */
+  export function readPullRequestDiff(target: PullRequestRevision, signal?: AbortSignal): Promise<{
+      text: string;
+      headSha: string;
+      baseSha: string;
+      truncated: boolean;
+  }>;
+  /** Load the parser on demand. Independent of permissions and the bridge. */
+  export function parsePatch(text: string): Promise<PatchFile[]>;
+  /** A file from the head repository. Check all three flags before expanding context. */
+  export function readPullRequestFile(target: PullRequestRevision & {
+      path: string;
+  }, signal?: AbortSignal): Promise<{
+      text: string;
+      truncated: boolean;
+      binary: boolean;
+      notFound: boolean;
+  }>;
   /** Returns null until the host delivers the first snapshot. */
   export function useView<Model = ViewContext>(): Snapshot<Model> | null;
   /** A new key starts empty. A transient error preserves the last value for

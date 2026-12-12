@@ -41,7 +41,13 @@ also offer an agent task for a specific issue or a read-only review.
 Code Foundry collects questions and destinations and checks the request
 when you confirm. Review the new permissions on upgrade.
 
-Diff opens the host's diff tab. Markdown renders images as alternative
+Version 0.5 adds **Files**. Filter changed files, select a path and
+switch between unified and split views. Show context reads the file at
+the PR head. The new grants cover the patch and any file in that commit.
+**Open diff** goes to the selected file in the app's full viewer.
+**Diff** resumes the previous file.
+
+Markdown renders images as alternative
 text and links as text. Use **Open on GitHub** for those destinations.
 
 ## Make it yours
@@ -53,6 +59,7 @@ declarations. Enabling the copy requires its own permission review.
 - Edit `ui/style.css` for visual changes and `src/model.ts` for ranking.
 - Edit `src/queue.tsx` and `src/review.tsx` for the two views.
 - Edit `src/compose.tsx` for feedback and `src/reviewers.tsx` for requests.
+- Edit `src/files.tsx` for file navigation and `src/patch.ts` for diff rows.
 - Edit `src/readiness.ts` for status rules and `src/lifecycle.tsx` for actions.
 - In your editable copy run `bun install`, then `bun run tsc` to check and
   emit JavaScript into `ui/lib`. Run `bun test` for the queue, timeline, review and lifecycle rules.

@@ -180,6 +180,30 @@ button.disclosure:hover { color: var(--cf-link) }
   .spin { animation: turn 1s linear infinite }
   @keyframes turn { to { transform: rotate(360deg) } }
 }
+.file-tools, .patch-tools { gap: 6px; margin-block: 12px }
+.patch-pages { position: sticky; top: 0; z-index: 1; background: var(--cf-surface); padding-block: 6px; font-size: 12px }
+.file-row, .file-name { display: flex; align-items: center; gap: 12px; padding: 12px 4px; width: 100%; text-align: left; overflow-wrap: anywhere }
+.file-row { border-bottom: 1px solid var(--cf-divider) }
+.file-row:hover { background: var(--cf-control-hover) }
+.file-row .changes { margin-left: auto }
+.file-path { min-width: 0 }
+.file-path .muted { display: block; font-size: 12px }
+.file-status { width: 66px; flex: none; font-size: 12px; color: var(--cf-text-muted) }
+.file-status.added { color: var(--cf-success-text) }
+.file-status.deleted { color: var(--cf-error-text) }
+.file-status.renamed { color: var(--cf-link) }
+.file-name { flex-wrap: wrap; padding-bottom: 0 }
+.patch { font: 12px/21px ui-monospace, monospace; font-variant-numeric: tabular-nums }
+.patch code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; flex: 1; min-width: 0; padding-right: 5px }
+.hunk { color: var(--cf-text-muted); background: var(--cf-control); overflow-wrap: anywhere; padding-inline: 8px }
+.split-line { display: grid; grid-template-columns: 1fr 1fr }
+.split-line .code-line + .code-line { border-left: 1px solid var(--cf-divider) }
+.code-line { display: flex; min-width: 0 }
+.code-line > span { width: 6ch; text-align: right; user-select: none; margin-right: 1ch; color: var(--cf-text-muted) }
+.code-line.addition { background: color-mix(in srgb, var(--cf-diff-addition-surface) 15%, transparent) }
+.code-line.addition > span { color: var(--cf-diff-addition) }
+.code-line.deletion { background: color-mix(in srgb, var(--cf-diff-deletion-surface) 15%, transparent) }
+.code-line.deletion > span { color: var(--cf-diff-deletion) }
 @media (max-width: 820px) {
   .period { display: none }
   .decisions { margin-left: 0 }
@@ -208,6 +232,11 @@ button.disclosure:hover { color: var(--cf-link) }
   .review > header .control { padding-inline: 6px }
   .review > header .icon { padding-inline: 4px }
   .thread-actions { justify-content: flex-start }
+  .file-row { gap: 6px }
+  .file-status { width: 54px }
+  .file-tools .search { flex-basis: 100% }
+  .patch { font-size: 11px }
+  .code-line > span { width: 4ch; margin-right: .5ch }
   .requirement { flex-wrap: wrap; row-gap: 2px }
   .requirement > span { flex: 1 1 calc(100% - 23px) }
   .requirement .text-link { margin-left: 23px }

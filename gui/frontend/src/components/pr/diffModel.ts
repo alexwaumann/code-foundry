@@ -6,6 +6,7 @@
  */
 import { parsePatchFiles, SPLIT_WITH_NEWLINES, type FileDiffContentsLoader, type FileDiffLoadedFiles, type FileDiffMetadata } from "@pierre/diffs";
 import type { PullRequestFileView } from "@/api/prDiff";
+import { binaryPaths } from "@/lib/patchBinary";
 import { splitPath } from "@/components/diff/files";
 
 export type PrFileStatus = "A" | "M" | "D" | "R";
@@ -48,20 +49,6 @@ const statusOf: Record<FileDiffMetadata["type"], PrFileStatus> = {
   "rename-pure": "R",
   "rename-changed": "R",
 };
-
-const BINARY = /^Binary files (?:a\/(.+)|\/dev\/null) and (?:b\/(.+)|\/dev\/null) differ$/;
-
-/** Paths of the files the diff calls binary (git's "Binary files a/x and b/x differ"). */
-function binaryPaths(text: string): Set<string> {
-  const out = new Set<string>();
-  if (!text.includes("\nBinary files ")) return out;
-  for (const line of text.split("\n")) {
-    const m = BINARY.exec(line);
-    const path = m?.[2] ?? m?.[1];
-    if (path) out.add(path);
-  }
-  return out;
-}
 
 /** Parses a pull request's diff; cacheKey (head sha) keys the library's highlight cache. */
 export function parsePrDiff(text: string, cacheKey: string): PrDiffModel {

@@ -39,7 +39,8 @@ one read per subscription so captures can settle. Reads can be cancelled
 individually. A page can have 16 watches and eight concurrent calls. Opening
 a watch counts against the existing 32 calls per second per plugin.
 Arguments are capped at 8 KiB and each result at 2 MiB. An oversized value
-fails explicitly. Large queues and file diffs will need bounded reads.
+fails explicitly. [Diff and file reads](preview-files.md) are separate, bounded one-shot
+operations. Large queues still need evaluation.
 
 ## Verification
 

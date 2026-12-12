@@ -170,6 +170,11 @@ func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64,
 		if panes && same.Kind == "compose" {
 			chosen = nil // a composer is focused where it is: it never joins another pane
 		}
+		// Opening Diff without a particular file resumes the current one.
+		// An explicit file (including a conversation link) still takes precedence.
+		if tb.Kind == "prdiff" && tb.Params["path"] == "" && same.Params["path"] != "" {
+			tb.Params["path"] = same.Params["path"]
+		}
 		return t.placeExisting(sp, chosen, same, tb, focus), nil
 	}
 	if panes && tb.Kind == "compose" {
@@ -196,6 +201,17 @@ func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64,
 			return Result{}, ErrNoRoom
 		}
 		return put(chosen, chosen.TabIndex(chosen.Active)+1, "pane")
+	}
+	// As in the GUI, prefer the pane showing the PR over a different
+	// PR's diff. An explicitly chosen pane or an existing tab won above.
+	if tb.Kind == "prdiff" {
+		key, _ := prKey("pr:")(tb) // prepare already validated the same slug and number.
+		if pr := t.sameTab(sp, kinds["pullrequest"], key, ""); pr != nil {
+			_, p, _ := t.st.FindTab(pr.ID)
+			if !p.Collapsed && canTake(sp, p, w, h, tb) && t.admits(p, tb) {
+				return put(p, p.TabIndex(p.Active)+1, "pr")
+			}
+		}
 	}
 	tsp, tp, _ := t.st.FindTab(threadTabID(t.st, anchor))
 	if !tb.IsLinked() || tp == nil || tsp != sp {

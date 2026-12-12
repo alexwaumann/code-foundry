@@ -103,3 +103,44 @@ describe("a watched diff follows its detail's head", () => {
     expect(daemon.reads).toBe(3);
   });
 });
+
+it("only warms the pinned plugin target on fresh detail, sharing the cache and releasing interest", async () => {
+  const { pluginDiffWarm } = await import("@/components/plugin/pluginDiffWarm");
+  vi.useFakeTimers();
+  const target = { repo: "acme/repo", number: 5 };
+  expect(pluginDiffWarm({}, target)).toBeNull();
+  expect(pluginDiffWarm(target, { ...target, number: 6 })).toBeNull();
+  const warm = pluginDiffWarm(target, { ...target, repo: "Acme/Repo" });
+  if (!warm) throw new Error("Missing warmup");
+  stops.push(warm.release);
+  function snapshot(headSha: string, refreshing = false) {
+    warm?.update({ ok: true, data: { detail: { pullRequest: { headSha }, refreshing } } });
+  }
+  daemon.head = "a";
+  snapshot("a", true);
+  await vi.dynamicImportSettled();
+  await vi.advanceTimersByTimeAsync(DIFF_WARM_AFTER_MS);
+  expect(daemon.reads).toBe(0);
+  snapshot("a");
+  warm.release();
+  await vi.dynamicImportSettled();
+  await vi.advanceTimersByTimeAsync(DIFF_WARM_AFTER_MS);
+  expect(daemon.reads).toBe(0);
+  snapshot("a");
+  snapshot("a");
+  await vi.dynamicImportSettled();
+  await vi.advanceTimersByTimeAsync(DIFF_WARM_AFTER_MS);
+  expect(daemon.reads).toBe(1);
+  expect(pullRequestDiffResource.watched()).toEqual([]);
+  warm.release();
+  snapshot("a");
+  await vi.dynamicImportSettled();
+  await vi.advanceTimersByTimeAsync(DIFF_WARM_AFTER_MS);
+  expect(daemon.reads).toBe(1);
+  daemon.head = "b";
+  snapshot("b");
+  await vi.dynamicImportSettled();
+  await vi.advanceTimersByTimeAsync(DIFF_WARM_AFTER_MS);
+  expect(diffHead()).toBe("b");
+  expect(daemon.reads).toBe(2);
+});

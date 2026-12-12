@@ -253,6 +253,34 @@ code-foundry plugin surface my-board board --read pr.detail \
   --args '{"repo":"owner/name","number":42}' --json
 ```
 
+## Reading patches and files
+
+For navigation alone request "pr.diff.show". See `navigation.md`.
+To inspect source request "pr.diff" for a PR patch or "pr.file" for any
+repository-relative file at a PR head. File access includes unchanged
+files. Use the full head SHA from the latest detail. These are one-shot
+reads. Cancel them on a target change and discard stale results.
+
+```js
+import { readPullRequestDiff, readPullRequestFile, parsePatch } from "@cf/view"
+
+const target = { repo, number, headSha }
+const patch = await readPullRequestDiff(target, signal)
+if (patch.truncated) showWarning("Only part of this patch is available.")
+const files = await parsePatch(patch.text)
+const file = await readPullRequestFile({ ...target, path }, signal)
+if (!file.binary && !file.truncated && !file.notFound) showSource(file.text)
+```
+
+Handle rejected reads, including a changed head or base. Compare the
+head file against the hunks before expanding surrounding context.
+The helpers work in vanilla JavaScript. For the raw injected client
+use `cfView.read("pr.diff", target, signal)`, then pass the first
+`revision` and an incrementing `part` starting at 1 while `more` is true.
+Decode the base64 `contents` of each part with a streaming UTF-8 decoder.
+The host caps patches at 4 MiB and files at 1 MiB. Each part is at most
+1 MiB before encoding. The raw "pr.file" result also uses base64.
+
 ## Frontend SDK
 
 Both packaged and executable-backed documents can use the host's ES modules.

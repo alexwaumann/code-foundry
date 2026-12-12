@@ -22,6 +22,32 @@ describe("the plugin SDK and injected client", () => {
     return { post, deliver, counts, ...await import("./view") };
   }
 
+  it("reassembles bytes across parts, pins the patch and reads file flags", async () => {
+    const { readPullRequestDiff, readPullRequestFile, deliver, post } = await loadSDK();
+    const target = { repo: "o/r", number: 3, headSha: "abc" };
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.diff", "pr.file"], commands: [], events: [], actions: [], theme: {} });
+    const data = { headSha: "abc", baseSha: "def", truncated: true, revision: "hash" };
+    function part(id: number, contents: string, more: boolean, revision = "hash") {
+      deliver("response", { id, result: { ok: true, asked: false, exitCode: 0, data: { ...data, contents, more, revision } } });
+    }
+    const reading = readPullRequestDiff(target);
+    part(1, "8J8=", true);
+    await Promise.resolve();
+    expect(post.mock.calls.at(-1)?.[0]).toMatchObject({ command: "pr.diff", args: { ...target, revision: "hash", part: 1 } });
+    part(2, "mIA=", false);
+    expect(await reading).toEqual({ text: "😀", baseSha: "def", headSha: "abc", truncated: true });
+    const next = readPullRequestDiff(target);
+    part(3, "YQ==", true);
+    await Promise.resolve();
+    part(4, "Yg==", false, "different");
+    await expect(next).rejects.toThrow("changed");
+    const file = readPullRequestFile({ ...target, path: "hello" });
+    deliver("response", { id: 5, result: { ok: true, asked: false, exitCode: 0,
+      data: { contents: "YWJj", binary: true, truncated: true, notFound: false } } });
+    expect(await file).toEqual({ text: "", binary: true, truncated: true, notFound: false });
+    await expect(readPullRequestDiff(target, AbortSignal.abort())).rejects.toThrow();
+  });
+
   it("distinguishes a selected host view from an explicit plugin tab", async () => {
     const { view, deliver } = await loadSDK();
     const base = { instance: "demo/queue/global", model: {}, version: 1, reads: [], commands: [], actions: [], events: [], theme: {} };
