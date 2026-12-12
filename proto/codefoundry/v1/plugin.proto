@@ -523,6 +523,20 @@ message CallFrontendRequest {
   // JSON object with typed scalar arguments, never a caller context.
   string args_json = 5;
   bool read_only = 6;
+  // Only the shell handles these fields. Resolve a question once with
+  // the original request and the answer from the initiating window.
+  bool interactive = 7;
+  string confirmation_id = 8;
+  bool approved = 9;
+}
+
+message FrontendConfirmation {
+  string id = 1;
+  string caller = 2;
+  string title = 3;
+  string message = 4;
+  string label = 5;
+  string tone = 6;
 }
 
 message CallFrontendResponse {
@@ -531,6 +545,7 @@ message CallFrontendResponse {
   int32 exit_code = 3;
   // Handed to the app for confirmation. No action has run yet.
   bool asked = 4;
+  FrontendConfirmation confirmation = 5;
 }
 
 message WatchFrontendResourceRequest {

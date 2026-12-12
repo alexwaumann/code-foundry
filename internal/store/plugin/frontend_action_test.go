@@ -1,0 +1,181 @@
+package plugin_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+)
+
+func actionEnv(t *testing.T) (*env, *commandtest.Gh, *atomic.Int64) {
+	t.Helper()
+	var clock atomic.Int64
+	clock.Store(time.Now().Unix())
+	e := newEnv(t, func(o *plugin.Options) {
+		o.Now = func() time.Time { return time.Unix(clock.Load(), 0) }
+		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
+	})
+	gh := &commandtest.Gh{}
+	if err := command.RegisterPullRequest(e.reg, gh, nil); err != nil {
+		t.Fatal(err)
+	}
+	return e, gh, &clock
+}
+
+func TestFrontendPRActions(t *testing.T) {
+	e, gh, _ := actionEnv(t)
+	req, _, _, call := e.frontendCalls("pr.auto-merge", "pr.checkbox", "pr.close", "pr.comment", "pr.draft", "pr.merge", "pr.ready", "pr.refresh", "pr.reopen", "pr.revert", "pr.review", "pr.review.request")
+	req.Interactive = true
+	bad := plugin.ErrInvalidArgument
+	const target = `{"repo":"Org/Repo","number":7`
+	for _, tc := range []struct{ command, args string }{
+		{"pr.close", target + `,"approved":true}`},
+		{"pr.close", `{"repo":"x/..","number":7}`},
+		{"pr.close", `{"repo":"a/b","number":0}`},
+		{"pr.checkbox", target + `,"index":0,"checked":false}`},
+		{"pr.checkbox", target + `,"index":-1,"text":"a","checked":true}`},
+		{"pr.checkbox", target + `,"index":1,"text":"a","checked":"true"}`},
+		{"pr.merge", target + `,"method":"squash"}`},
+		{"pr.merge", target + `,"method":"rebase","headSha":"short"}`},
+		{"pr.auto-merge", target + `,"method":"squash","off":true}`},
+		{"pr.auto-merge", target + `,"off":false}`},
+		{"pr.review", target + `,"verdict":"request-changes"}`},
+		{"pr.review.request", target + `,"kind":"bot","login":"ada"}`},
+		{"pr.comment", target + `,"body":"  "}`},
+	} {
+		call(req, false, tc.command, tc.args, bad)
+	}
+	if len(gh.Requests()) != 0 {
+		t.Fatal("invalid input reached the GitHub service")
+	}
+	for _, tc := range []struct{ command, args string }{
+		{"pr.checkbox", target + `,"index":0,"text":"task","checked":true}`},
+		{"pr.checkbox", target + `,"index":1,"text":"","checked":false}`},
+		{"pr.review.request", target + `,"login":"ada","requested":false}`},
+		{"pr.review", target + `,"verdict":"comment","body":"please check"}`},
+		{"pr.comment", target + `,"body":"@local-file"}`},
+		{"pr.auto-merge", target + `,"off":true}`},
+		{"pr.ready", target + "}"},
+		{"pr.draft", target + "}"},
+		{"pr.reopen", target + "}"},
+		{"pr.refresh", target + "}"},
+	} {
+		r := call(req, false, tc.command, tc.args, nil)
+		if r.Asked || r.Confirmation != nil || len(r.JSON) != 0 {
+			t.Errorf("%s: unexpected result %+v", tc.command, r)
+		}
+	}
+	got := gh.Requests()
+	if len(got) != 10 {
+		t.Fatal(got)
+	}
+	if box := got[0].(*v1.SetPullRequestCheckboxRequest); box.Index != 0 || !box.Checked || box.Text != "task" || box.RepoSlug != "org/repo" || box.Number != 7 {
+		t.Fatal(box)
+	}
+	if got[2].(*v1.SetReviewRequestRequest).Requested || got[3].(*v1.SubmitPullRequestReviewRequest).Body != "please check" || got[4].(*v1.AddPullRequestCommentRequest).Body != "@local-file" || !got[9].(*v1.GetPullRequestDetailRequest).Refresh {
+		t.Fatal(got)
+	}
+}
+
+func TestFrontendConfirmation(t *testing.T) {
+	e, gh, clock := actionEnv(t)
+	board, linked, w, call := e.frontendCalls("pr.close", "pr.merge", "pr.revert")
+	board.Interactive, linked.Interactive = true, true
+	denied := plugin.ErrFailedPrecondition
+	const target = `{"repo":"owner/repo","number":7}`
+	const other = `{"repo":"owner/repo","number":8}`
+	const merge = `{"repo":"owner/repo","number":7,"headSha":"abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd","method":"squash","deleteBranch":true}`
+	ask := call(board, false, "pr.merge", merge, nil)
+	q := ask.Confirmation
+	if !ask.Asked || q == nil || q.ID == "" || q.Caller != "demo" || q.Tone != "success" || !strings.Contains(q.Message, "#7") {
+		t.Fatalf("bad prompt %+v", q)
+	}
+	call(board, false, "pr.merge", merge, denied)
+	yes := board
+	yes.Approved = true
+	call(yes, false, "pr.merge", merge, plugin.ErrInvalidArgument)
+	yes.ConfirmationID = q.ID
+	call(yes, false, "pr.merge", strings.Replace(merge, "squash", "rebase", 1), denied)
+	call(yes, false, "pr.close", target, denied)
+	wrong := linked
+	wrong.Approved, wrong.ConfirmationID = true, q.ID
+	call(wrong, false, "pr.merge", merge, denied)
+	stale := yes
+	stale.Version++
+	call(stale, false, "pr.merge", merge, denied)
+	done := call(yes, false, "pr.merge", merge, nil)
+	if done.Asked || done.Confirmation != nil || done.Message == "" || len(done.JSON) > 0 {
+		t.Fatal(done)
+	}
+	call(yes, false, "pr.merge", merge, denied)
+	got := gh.Requests()
+	if len(got) != 2 {
+		t.Fatalf("expected one detail and one merge, got %v", got)
+	}
+	if m := got[1].(*v1.MergePullRequestRequest); !m.DeleteBranch || m.ExpectedHeadSha != strings.Repeat("abcd", 10) || m.Number != 7 {
+		t.Fatal(m)
+	}
+	// Decline consumes only its own question. An expired or failed
+	// submission never becomes a fresh action.
+	decline := board
+	decline.ConfirmationID = call(board, false, "pr.revert", target, nil).Confirmation.ID
+	yes.ConfirmationID = call(board, false, "pr.revert", other, nil).Confirmation.ID
+	call(decline, false, "pr.revert", other, denied)
+	call(decline, false, "pr.revert", target, nil)
+	decline.Approved = true
+	call(decline, false, "pr.revert", target, denied)
+	clock.Add(121)
+	call(yes, false, "pr.revert", other, denied)
+	if len(gh.Requests()) != 2 {
+		t.Fatal("declined or expired action executed")
+	}
+	yes.ConfirmationID = call(board, false, "pr.merge", merge, nil).Confirmation.ID
+	gh.Err = errors.New("head changed")
+	call(yes, false, "pr.merge", merge, denied)
+	call(yes, false, "pr.merge", merge, denied)
+	if len(gh.Requests()) != 4 {
+		t.Fatal("failed merge was retried")
+	}
+	gh.Err = nil
+	linked.ConfirmationID = call(linked, false, "pr.close", target, nil).Confirmation.ID
+	linked.Approved = true
+	w.cancel()
+	for range w.ch {
+	}
+	call(linked, false, "pr.close", target, denied)
+}
+
+func TestFrontendConcurrentApproval(t *testing.T) {
+	e, _, _ := actionEnv(t)
+	var ran atomic.Int32
+	if err := e.reg.Register(command.Command{Name: "thread.rename", Title: "Rename", Category: "Thread",
+		Args:    []command.ArgSpec{{Name: "id", Type: command.String}, {Name: "name", Type: command.String}},
+		Confirm: "Rename to {name}?", Run: func(ctx context.Context, _ command.Context, _ command.Args) (command.Result, error) {
+			if !command.ConfirmedIn(ctx) {
+				t.Error("registry did not see approval")
+			}
+			ran.Add(1)
+			return command.Result{}, nil
+		}}); err != nil {
+		t.Fatal(err)
+	}
+	_, req, _, call := e.frontendCalls("thread.rename")
+	req.Command, req.ArgsJSON, req.Interactive = "thread.rename", `{"name":"next"}`, true
+	req.ConfirmationID = call(req, false, req.Command, req.ArgsJSON, nil).Confirmation.ID
+	req.Approved = true
+	errs := make(chan error, 2)
+	for range 2 {
+		go func() { _, err := e.m.CallFrontend(t.Context(), req); errs <- err }()
+	}
+	a, b := <-errs, <-errs
+	if ran.Load() != 1 || (a == nil) == (b == nil) || !errors.Is(errors.Join(a, b), plugin.ErrFailedPrecondition) {
+		t.Fatal(ran.Load(), a, b)
+	}
+}

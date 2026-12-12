@@ -46,32 +46,34 @@
     parent.postMessage({ type: "cf:view:" + type, ...fields }, "*");
   };
 
-  /** @typedef {{ok: boolean, error?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
+  /** @typedef {{ok: boolean, error?: string, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /** @type {Map<number, (result: Reply) => void>} */
   const calls = new Map();
   /** @param {"read"|"invoke"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
   function call(type, command, args, signal) {
-    if (signal?.aborted) return Promise.resolve({ ok: false, error: "Read cancelled" });
+    const cancelled = type === "read" ? "Read cancelled" : "Action cancelled";
+    if (signal?.aborted) return Promise.resolve({ ok: false, error: cancelled, reason: "cancelled" });
     const allowed = type === "read" ? snapshot?.reads : snapshot?.commands;
     if (!snapshot || !allowed?.includes(command) || calls.size >= 8) {
-      return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls" });
+      return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls", reason: "failed" });
     }
     const { version } = snapshot;
     const id = ++seq;
     return new Promise((resolve) => {
-      /** @param {string} error */
-      const stop = (error) => {
-        if (type === "read") send("cancelRead", { id });
-        calls.get(id)?.({ ok: false, error });
+      /** @param {string} error @param {string} reason */
+      const stop = (error, reason) => {
+        send(type === "read" ? "cancelRead" : "cancelInvoke", { id });
+        calls.get(id)?.({ ok: false, error, reason });
         calls.delete(id);
         reportPaint();
       };
-      const abort = () => { stop("Read cancelled"); };
-      const timer = setTimeout(() => { stop("Command timed out"); }, 16000);
+      const abort = () => { stop(cancelled, "cancelled"); };
+      // The host bounds the prompt separately from each RPC.
+      const timer = setTimeout(() => { stop("Command timed out", "timeout"); }, type === "read" ? 16000 : 125000);
       calls.set(id, (result) => {
         signal?.removeEventListener("abort", abort);
         clearTimeout(timer);
-        resolve(result);
+        resolve(type === "invoke" && !result.ok && !result.reason ? { ...result, reason: "failed" } : result);
       });
       signal?.addEventListener("abort", abort, { once: true });
       try {
@@ -152,8 +154,8 @@
     },
     /** @param {string} command @param {object} [args] @param {AbortSignal} [signal] */
     read(command, args = {}, signal) { return call("read", command, args, signal); },
-    /** @param {string} command @param {object} [args] */
-    invoke(command, args = {}) { return call("invoke", command, args); },
+    /** @param {string} command @param {object} [args] @param {AbortSignal} [signal] */
+    invoke(command, args = {}, signal) { return call("invoke", command, args, signal); },
     /** @param {() => void} listener */
     observe(listener) {
       observers.add(listener);

@@ -1397,6 +1397,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   read or watch typed GitHub snapshots with exact command grants. The daemon
   shares matching queries across authorized pages and stops work when the
   last subscription ends. The GitHub store owns caching and polling.
+* **[Page actions](notes/plugin-page-actions.md).** An interactive page
+  invokes a granted command from a gesture. The app handles confirmations
+  in the originating window. Approval is single-use and bound to the
+  live page, revision and normalized arguments.
 * **Package.** A folder `$CONFIG/plugins/<name>` with a `plugin.json` (name, version,
   protocol, permissions, surfaces) and either web assets or an executable. `plugin dev`
   links a folder there (`--watch` reloads pages or rebuilds the executable).

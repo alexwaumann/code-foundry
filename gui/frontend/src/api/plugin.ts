@@ -1007,12 +1007,20 @@ function packagedPage(p: FrontendPage): PluginPage | undefined {
   };
 }
 
-export async function callFrontend(req: {
+export interface FrontendCall {
   instance: string; binding: string; version: number; command: string; argsJson: string; readOnly: boolean;
-}, signal: AbortSignal) {
+}
+
+export async function callFrontend(req: FrontendCall, signal: AbortSignal, answer?: { confirmationId: string; approved: boolean }) {
   const c = await daemon.client(PluginService);
-  const { message, dataJson, exitCode, asked } = await c.callFrontend({ ...req, version: BigInt(req.version) }, { signal, timeoutMs: 15000 });
-  return { ok: true, message, data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode, asked };
+  const { message, dataJson, exitCode, asked, confirmation } = await c.callFrontend({
+    ...req, version: BigInt(req.version), interactive: !req.readOnly, ...answer,
+  }, { signal, timeoutMs: 15000 });
+  const question = confirmation && {
+    id: confirmation.id, title: confirmation.title, message: confirmation.message,
+    label: confirmation.label, caller: confirmation.caller, tone: confirmation.tone,
+  };
+  return { ok: true, message, data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode, asked, ...(question && { question }) };
 }
 
 export async function pagePreferences(instance: string, preferencesId: string, stateJson?: string, signal?: AbortSignal): Promise<string> {

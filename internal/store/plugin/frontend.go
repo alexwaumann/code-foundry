@@ -62,6 +62,7 @@ type FrontendPage struct {
 	Reads, Commands []string
 	owner           *frontendPackage
 	done            chan struct{}
+	actions         frontendActions
 }
 
 func (in *instance) closeFrontendLocked() {

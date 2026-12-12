@@ -418,6 +418,40 @@ func TestPagePreferences(t *testing.T) {
 	}
 }
 
+func TestCallFrontendConfirmation(t *testing.T) {
+	_, surfaces, c := newSurfaceServer(t)
+	surfaces.Call = func(_ context.Context, r plugin.FrontendCall) (plugin.FrontendResult, error) {
+		if !r.Interactive || r.ReadOnly || r.Command != "pr.close" || r.Binding != "bound" {
+			return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
+		}
+		if r.ConfirmationID == "" && !r.Approved {
+			return plugin.FrontendResult{Asked: true, Confirmation: &plugin.FrontendConfirmation{
+				ID: "once", Caller: "Board", Title: "Close", Message: "Close #7?", Label: "Close pull request",
+			}}, nil
+		}
+		if r.ConfirmationID != "once" || !r.Approved {
+			return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
+		}
+		var out plugin.FrontendResult
+		out.Message = "Closed"
+		return out, nil
+	}
+	req := &v1.CallFrontendRequest{Instance: "board", Binding: "bound", Version: 4, Command: "pr.close", Interactive: true}
+	prompt, err := c.CallFrontend(t.Context(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := prompt.Msg.Confirmation
+	if !prompt.Msg.Asked || q == nil || q.Caller != "Board" || q.Message != "Close #7?" || q.Label != "Close pull request" || q.Id == "" {
+		t.Fatal(prompt)
+	}
+	req.ConfirmationId, req.Approved = q.Id, true
+	done, err := c.CallFrontend(t.Context(), connect.NewRequest(req))
+	if err != nil || done.Msg.Confirmation != nil || done.Msg.Asked || done.Msg.Message != "Closed" {
+		t.Fatal(done, err)
+	}
+}
+
 func TestCallFrontend(t *testing.T) {
 	_, surfaces, c := newSurfaceServer(t)
 	const key = "demo/main/global"

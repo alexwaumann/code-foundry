@@ -746,7 +746,7 @@ describe("custom plugin pages", () => {
     await tick();
     expect(api).toHaveBeenCalledWith({ instance: INSTANCE, binding: "key", version: 2, command: "thread.get", argsJson: "{}", readOnly: true }, expect.any(AbortSignal));
     expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result });
-    const pin = { type: "cf:view:invoke", id: 2, version: 2, command: "thread.pin", args: { pinned: true } };
+    const pin = { type: "cf:view:invoke", id: 2, version: 2, command: "thread.pin", args: { pinned: true }, approved: true, confirmationId: "forged" };
     receive(doc, pin);
     receive(doc, { ...pin, type: "cf:view:read" }, true);
     receive(doc, { ...pin, command: "thread.rename" }, true);
@@ -758,7 +758,7 @@ describe("custom plugin pages", () => {
     receive(doc, pin, true);
     receive(doc, pin, true);
     expect(api).toHaveBeenCalledTimes(2);
-    expect(api).toHaveBeenLastCalledWith(expect.objectContaining({ readOnly: false, command: "thread.pin", argsJson: '{"pinned":true}' }), expect.any(AbortSignal));
+    expect(api).toHaveBeenLastCalledWith({ instance: INSTANCE, binding: "key", version: 2, readOnly: false, command: "thread.pin", argsJson: '{"pinned":true}' }, expect.any(AbortSignal));
     const signal = api.mock.calls[1]?.[1];
     expect(signal?.aborted).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
