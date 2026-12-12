@@ -1932,6 +1932,20 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     case "GET /__mock/files/calls":
       json(res, 200, completionCalls);
       break;
+    case "POST /__mock/compare/fixture": {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        try {
+          const f = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { path: string; base: string; working: string };
+          mockFiles.seedComparison(f.path, Buffer.from(f.base, "base64"), Buffer.from(f.working, "base64"));
+          json(res, 200, { ok: true });
+        } catch (err) {
+          json(res, 400, { error: String(err) });
+        }
+      });
+      break;
+    }
     case "POST /__mock/compare/files":
       mockFiles.extraCompareFiles = Number(q.get("count") ?? "0");
       mockFiles.firstCompareFiles = Number(q.get("first") ?? "0");

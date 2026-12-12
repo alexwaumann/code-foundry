@@ -12,6 +12,7 @@ import { useEmberStore } from "@/stores/ember";
 import { openEmberBoard } from "@/stores/emberPanel";
 import { openThread } from "@/stores/openThread";
 import { setRowExpanded, useRowExpanded } from "@/stores/thread";
+import { ReviewButton } from "./EmberReview";
 
 const states = {
   todo: { Icon: Circle, label: "Queued", color: "text-cf-text-muted" },
@@ -141,7 +142,7 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskI
           </span>
         </div>
         {summary && <Summary text={summary} rowKey={rowKey} />}
-        {(branch || pieces.length > 0) && (
+        {(task.state === "done" || pieces.length > 0) && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-caption-sm">
             {progress && progress.total > 0 && (
               <span className="inline-flex min-w-0 items-center gap-2 tabular-nums">
@@ -176,6 +177,7 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskI
                 <ChevronRight className={cn("size-3.5", open && "rotate-90")} aria-hidden />
               </button>
             )}
+            {task.state === "done" && <ReviewButton task={task} rowKey={rowKey} />}
           </div>
         )}
         {open && pieces.length > 0 && (
