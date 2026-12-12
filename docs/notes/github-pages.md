@@ -6,6 +6,8 @@ The repository's Pages source is GitHub Actions. [Publish website](../../.github
 
 The tour shows the real app in WebKit with a local mock daemon and fictional projects, threads, pull requests and checks. Clicking a permission button only advances the tour. The install buttons copy the commands from the [README](../../README.md#install).
 
+The optional last step in Get started copies the [Code Foundry plugin registry](https://github.com/alexwaumann/code-foundry-plugins) URL. Only the user can change `plugins.registries`, so point visitors to Settings → Plugins → ⋯ → Registries. A thread cannot add a registry.
+
 The header uses the same foundry image twice. Each side keeps its original proportions with `object-fit: cover`. If the artwork changes, adjust the two `object-position` values in [style.css](../../website/style.css) to keep the wheel and ladle in view.
 
 ## Refreshing the tour
@@ -18,4 +20,4 @@ Keep the app pixels intact. The player slides panes cropped from the captures an
 
 The `activity` rectangles describe the app's working indicators. Each `-motion.webp` strip has 36 rows sampled at six frames per second. Each row contains those rectangles side by side at 2×, each 20 CSS pixels high.
 
-Check the tour at desktop and phone widths. Play through a loop, seek and resume during a working step, and check both copy buttons. Keep all demo data fictional.
+Check the tour at desktop and phone widths. Play through a loop, seek and resume during a working step, and check all three copy buttons. Keep all demo data fictional.

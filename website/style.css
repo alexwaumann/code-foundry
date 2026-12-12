@@ -180,6 +180,8 @@ h1 em { font-family:"Times New Roman",Times,serif; font-weight:400; font-size:1.
 }
 #landing .command code { color:var(--ink); overflow-wrap:anywhere; user-select:all; white-space:pre-wrap; font-size:14px; line-height:1.65 }
 .command code span { white-space:nowrap }
+.command code a { text-decoration:underline; text-underline-offset:.2em }
+.command code a:hover { color:var(--accent) }
 .command button { margin-left:auto; flex:none; font-size:13px; color:var(--accent); padding:8px 10px; border-radius:7px; display:flex; gap:7px; align-items:center }
 .command button span { min-width:3.3em; text-align:left }
 #landing .command button.copied .icon { stroke-width:2.5 }
