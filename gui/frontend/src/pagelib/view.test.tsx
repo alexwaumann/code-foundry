@@ -75,6 +75,22 @@ describe("the plugin SDK and injected client", () => {
     expect(await b).toMatchObject({ ok: false, error: "Out of range" });
   });
 
+  it("allows full review bodies and rejects oversized actions before the native relay", async () => {
+    const { view, deliver, counts } = await loadSDK();
+    deliver("snapshot", { instance: "detail", version: 1, reads: [], commands: ["pr.review", "pr.comment", "pr.checkbox"], actions: [], events: [], theme: {} });
+    const target = { repo: "org/repo", number: 7 };
+    const body = "\u0001".repeat(65536);
+    const submit = view.invoke("pr.review", { ...target, body, verdict: "comment" });
+    const post = view.invoke("pr.comment", { ...target, body });
+    expect(counts("invoke")).toBe(2);
+    deliver("response", { id: 1, result: { ok: true } });
+    deliver("response", { id: 2, result: { ok: true } });
+    expect((await submit).ok && (await post).ok).toBe(true);
+    expect(await view.invoke("pr.comment", { ...target, body: body + " ".repeat(8192) })).toMatchObject({ ok: false, reason: "failed" });
+    expect(await view.invoke("pr.checkbox", { ...target, text: "é".repeat(4096), index: 0, checked: true })).toMatchObject({ ok: false, reason: "failed" });
+    expect(counts("invoke")).toBe(2);
+  });
+
   it("sends a typed action without host authority and ignores its result after cancellation", async () => {
     const { view, deliver, post } = await loadSDK();
     deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.close"], actions: [], events: [], theme: {} });

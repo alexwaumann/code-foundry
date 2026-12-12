@@ -41,8 +41,11 @@ The [UI 2 contract](notes/plugin-ui-contract.md),
 [Bundled package lifecycle and editable copies](notes/plugin-bundles.md)
 and [independent dashboard and detail defaults](notes/plugin-view-defaults.md)
 complete step 5. [Pull Requests Preview](notes/pull-requests-preview.md)
-is the first opt-in package (step 6). Work on parity and the recorded
-handoffs in step 7 comes next.
+is the first opt-in package (step 6). Step 7 is in progress.
+[Reviews, comments and reviewer requests](notes/preview-reviews.md)
+now run in the plugin. Continue with readiness and lifecycle actions,
+thread and agent workflows, file navigation and the remaining comparisons
+under [Replacement evidence](#replacement-evidence).
 Both decision points above still apply.
 
 ## Author experience

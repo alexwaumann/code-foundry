@@ -197,8 +197,21 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 // The registry still handles enum values, required arguments and availability.
 func frontendArgs(raw string, cmd command.Command, spec pluginsdk.PageCommandSpec) (map[string]string, error) {
 	var values map[string]any
-	if len(raw) > 8<<10 || json.Unmarshal([]byte(raw), &values) != nil || values == nil {
-		return nil, fmt.Errorf("expected an argument object of at most 8 KiB")
+	// A review can use six JSON bytes per character (e.g. an escaped
+	// control character). Only its body can spend the extra budget.
+	const normal = 8 << 10
+	limit := normal
+	if cmd.Name == "pr.review" || cmd.Name == "pr.comment" {
+		limit += 6 * gh.MaxCommentChars
+	}
+	if len(raw) > limit || json.Unmarshal([]byte(raw), &values) != nil || values == nil {
+		return nil, fmt.Errorf("expected an argument object of at most %d KiB", limit>>10)
+	}
+	if len(raw) > normal {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal([]byte(raw), &fields) != nil || len(raw)-len(fields["body"]) > normal {
+			return nil, fmt.Errorf("arguments excluding the body exceed 8 KiB")
+		}
 	}
 	args := map[string]string{}
 	for name, v := range values {
@@ -257,8 +270,12 @@ func frontendArgs(raw string, cmd command.Command, spec pluginsdk.PageCommandSpe
 			return nil, fmt.Errorf("pr.checkbox needs the task text shown in the description")
 		}
 	case "pr.comment", "pr.review":
-		if args["verdict"] != "approve" && strings.TrimSpace(args["body"]) == "" {
-			return nil, fmt.Errorf("%s needs a nonempty body", cmd.Name)
+		if args["verdict"] != "approve" || strings.TrimSpace(args["body"]) != "" {
+			body, err := gh.NormalizeComment(args["body"])
+			if err != nil {
+				return nil, err
+			}
+			args["body"] = body
 		}
 	case "thread.pin":
 		if args["pinned"] == "" {
