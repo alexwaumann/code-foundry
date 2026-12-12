@@ -85,6 +85,20 @@ describe("journal deliverables", () => {
     expect(await screen.findByAltText("Preview v2 · preview.png")).toBeTruthy();
     expect(listEmberVersions).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("button", { name: /^Review / })).toBeTruthy();
+
+    // Opening Preview resumes a previous choice. Clicking the picture
+    // directly must instead land on the revision shown in the journal.
+    click("Open preview");
+    await screen.findByAltText("v2: preview.png");
+    click("v1 · Original");
+    await screen.findByAltText("v1: preview.png");
+    click("Close preview");
+    click("Open preview");
+    await screen.findByAltText("v1: preview.png");
+    click("Close preview");
+    fireEvent.click(await screen.findByAltText("Preview v2 · preview.png"));
+    await screen.findByAltText("v2: preview.png");
+    expect(screen.queryByAltText("v1: preview.png")).toBeNull();
   });
 
   it("never substitutes an earlier completion or reads file bytes for code, deleted and before-only results", async () => {

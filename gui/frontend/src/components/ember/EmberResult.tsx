@@ -134,7 +134,12 @@ function SavedPoster({ taskId, result }: { taskId: string; result: string }) {
   if (!data || !pane || failed) return null;
   return (
     <button type="button" disabled={pane.busy} className="group relative block w-full cursor-zoom-in overflow-hidden rounded-b-lg border-t border-cf-divider bg-cf-surface-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cf-focus"
-      onClick={() => { pane.preview(taskId); }}>
+      onClick={() => {
+        // Open the pictured revision even if the last preview showed an
+        // older file, comparison or subtask. Open preview still resumes it.
+        pane.remember(taskId, { piece: taskId, version: data.version, path: data.path, compare: undefined });
+        pane.preview(taskId);
+      }}>
       <img ref={src} className="mx-auto block max-h-64 w-full object-contain" alt={`Preview v${String(data.version)} · ${data.path}`}
         onError={() => { setFailed(true); }} />
       <span aria-hidden className="absolute right-2 bottom-2 rounded-md border border-cf-border bg-cf-surface-overlay/95 px-2 py-0.5 text-caption-sm font-medium text-cf-text shadow-sm">v{data.version}</span>

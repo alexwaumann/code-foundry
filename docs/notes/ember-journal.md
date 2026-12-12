@@ -19,7 +19,8 @@ and completion timestamp. Only complete image bytes from the new side can appear
 The image follows the controls so a late load cannot move the button under a pointer.
 A bounded cache avoids repeating reads on virtual remounts. Missing captures and
 text results stay compact. Opening Preview removes inline captures while the pane
-owns comparison, comments and approval.
+owns comparison, comments and approval. Clicking the picture opens the exact
+file and version it shows. Open preview resumes the previous selection instead.
 
 After a window resize, restoring Review can mount older rows whose measurements still
 reflect the narrow layout. Recheck the result position and list height before focusing
