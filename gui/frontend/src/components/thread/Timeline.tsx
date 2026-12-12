@@ -335,6 +335,7 @@ export function TimelineList<R extends ListRow>({
    * layout pass scrolls to it again (applyPlace). The user's own input, a pin or a jump to a row ends it.
    */
   const placing = useRef<TimelinePlace<R> | null>(left ?? null);
+  const anchor = useRef<TimelinePlace<R> | null>(null);
   const placeUntil = useRef(0);
   const markInput = useCallback(() => {
     placing.current = null;
@@ -562,6 +563,44 @@ export function TimelineList<R extends ListRow>({
     [v],
   );
 
+  // A pane switching drafts can return to a row without remounting the list.
+  // Reuse the ordinary place restoration while the new width and dock settle.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!bridge || !el) return;
+    bridge.navigation = {
+      capture: () => {
+        const row = v.getVirtualItemForOffset(el.scrollTop);
+        if (pinned.current || !row || el.scrollHeight - el.scrollTop - el.clientHeight < PIN_SLACK) return null;
+        return { key: String(row.key), offset: row.start - el.scrollTop };
+      },
+      restore: (position) => {
+        const rows = rowsRef.current;
+        const index = position ? rows.findIndex((r) => r.key === position.key) : -1;
+        if (position && index < 0) return false;
+        held.current = null;
+        userInput.current = -Infinity;
+        setSpacer(0);
+        if (position) {
+          pinned.current = false;
+          placing.current = { rows, index, offset: position.offset };
+          // captureAnchor pauses during placement. Do not leave the preceding
+          // draft's anchor in charge of the next rows change.
+          anchor.current = placing.current;
+          placeUntil.current = 0;
+          applyPlace();
+        } else {
+          pin();
+          toBottom();
+        }
+        setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < PIN_SLACK);
+        noteScroll();
+        return true;
+      },
+    };
+    return () => { bridge.navigation = undefined; };
+  }, [bridge, v, pin, toBottom, applyPlace, setSpacer, noteScroll]);
+
   // The composer row's Jump to bottom (bridge): the chip's own action, and when it shows.
   useLayoutEffect(() => {
     if (!bridge) return;
@@ -627,7 +666,6 @@ export function TimelineList<R extends ListRow>({
   // the viewport's top) is the anchor a change of rows keeps in place.
   // Kept as the list's place for its next mount (lib/timelinePlace.ts), except while the
   // place it was left at is still being put back: that one stands until it is.
-  const anchor = useRef<TimelinePlace<R> | null>(null);
   const captureAnchor = useCallback(() => {
     if (placing.current) return;
     const el = scrollRef.current;

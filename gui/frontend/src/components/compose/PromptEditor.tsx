@@ -6,7 +6,7 @@ import { UndoRedo } from "@tiptap/extensions";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import { splitBlock } from "@tiptap/pm/commands";
 import { Fragment, Slice, type Node as PMNode } from "@tiptap/pm/model";
-import { TextSelection, type EditorState } from "@tiptap/pm/state";
+import { TextSelection, type EditorState, type SelectionBookmark } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { findTrigger, LEAF_CHAR, type TriggerChar } from "@/lib/completion";
 import { phraseAtCaret } from "@/lib/dictation";
@@ -30,8 +30,16 @@ export interface EditorTrigger {
 /** Keys the completion card takes while it is open. */
 export type CompletionKey = "up" | "down" | "enter" | "tab" | "escape";
 
+/** ProseMirror positions count chips as atoms and preserve selection direction. */
+export interface PromptBookmark {
+  text: string;
+  selection: SelectionBookmark;
+}
+
 export interface PromptEditorHandle {
   focus(): void;
+  bookmark(): PromptBookmark;
+  restore(bookmark?: PromptBookmark): void;
   /**
    * Puts chips for newly attached images into the text at the caret (T3 Code's rule:
    * only when the prompt has prose already or a selection is being replaced).
@@ -394,6 +402,15 @@ export function PromptEditor({
           .run();
       };
       return {
+        bookmark: () => ({ text: shown.current, selection: editor.state.selection.getBookmark() }),
+        restore: (bookmark) => {
+          if (editor.isDestroyed) return;
+          const { state, view } = editor;
+          // A queued message may have been restored while this draft was off screen.
+          const selection = bookmark?.text === shown.current ? bookmark.selection.resolve(state.doc) : TextSelection.atEnd(state.doc);
+          view.dispatch(state.tr.setSelection(selection).scrollIntoView());
+          view.focus();
+        },
         // Synchronous: TipTap's focus command focuses again a frame later, which takes the
         // keyboard back from whatever got it meanwhile (cmd+k right after a thread is
         // selected would lose the palette to its prompt).

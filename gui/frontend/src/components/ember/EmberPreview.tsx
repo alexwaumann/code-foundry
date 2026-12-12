@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from "react";
+import { useContext, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ArrowRight, CheckCircle2, Columns2, GitBranch, PanelRight, X } from "lucide-react";
 import type { EmberTaskView } from "@/api/ember";
@@ -24,7 +24,7 @@ import { ReviewChanges } from "./ReviewChanges";
 export function EmberPreview({ taskId }: { taskId: string }) {
   const { threadId } = useThreadCtx();
   const pane = useContext(EmberFocusContext);
-  const [piece, selectPiece] = useState(taskId);
+  const piece = pane?.choices.get(taskId)?.piece ?? taskId;
   const family = useEmberStore(useShallow(({ board }) => board?.status.threadId === threadId
     ? board.tasks.filter((t) => t.id === taskId || (t.parentId === taskId && (t.state === "done" || t.id === piece))) : []));
   const task = family.find((t) => t.id === piece);
@@ -34,7 +34,7 @@ export function EmberPreview({ taskId }: { taskId: string }) {
         <PanelRight aria-hidden className="size-4 text-cf-text-muted" />
         <h2 className="text-label text-cf-text">Preview</h2>
         {(family.length > 1 || piece !== taskId) && (
-          <Select value={piece} onValueChange={selectPiece}>
+          <Select value={piece} onValueChange={(piece) => { pane?.remember(taskId, { piece }); }}>
             <SelectTrigger size="sm" aria-label="Preview task" className="min-w-0 max-w-48 flex-1 text-caption">
               <SelectValue>{piece === taskId ? "Main task" : "Subtask"}</SelectValue>
             </SelectTrigger>
@@ -73,13 +73,14 @@ function PreviewBody({ task, threadId }: { task: EmberTaskView; threadId: string
   const versions = useMemo(() => [...(read.data ?? [])].sort((a, b) => a.version - b.version), [read.data]);
   const latest = versions.at(-1);
   const saved = task.state === "done" && latest && versionKey(latest) === resultKey(task) ? latest : undefined;
-  const [version, select] = useState<number>();
-  const [compare, setCompare] = useState<number>();
+  const pane = useContext(EmberFocusContext);
+  const { version, compare, path } = pane?.choices.get(task.id) ?? {};
   const selected = versions.find((v) => v.version === version) ?? saved;
   const previous = selected && versions.filter((v) => v.version < selected.version).at(-1);
   const other = selected && versions.find((v) => v.version === compare && v.version < selected.version);
   const verdict = reviews.get(selected ? versionKey(selected) : resultKey(task));
-  const feedback = useFeedback(threadId, task, messages, saved, selected, !!verdict?.queued);
+  const feedback = useFeedback(threadId, task, messages, saved, selected, !!verdict?.queued, path ?? "",
+    (path) => { pane?.remember(task.id, { path }); });
   const current = selected === saved;
   const canReview = current && task.state === "done";
   const approved = verdict?.action === "approve" && !verdict.queued;
@@ -89,8 +90,7 @@ function PreviewBody({ task, threadId }: { task: EmberTaskView; threadId: string
   const branch = selected?.branch ?? task.branch;
   const pieces = useEmberStore(useShallow(({ board }) => board?.tasks.filter((t) => t.parentId === task.id) ?? []));
   function choose(v?: EmberVersionView, against?: EmberVersionView) {
-    select(v?.version);
-    setCompare(against?.version);
+    pane?.remember(task.id, { version: v?.version, compare: against?.version });
     feedback.highlight(undefined);
   }
   if (read.loading) return <p role="status" className="p-4 text-caption">Loading preview…</p>;

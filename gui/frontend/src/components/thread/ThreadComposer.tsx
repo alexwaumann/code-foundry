@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useServesFocusRequests } from "@/shell/paneContext";
 import { ArrowUp, Loader2, Paperclip } from "lucide-react";
 import type { ThreadPendingView } from "@/api/thread";
@@ -122,6 +122,7 @@ export function ThreadComposer({
   focusRequests = true,
   askStrip = null,
   emberFocus,
+  editorRef: paneEditor,
   scopeBar,
   focusUnavailable = false,
   onEscape,
@@ -139,6 +140,8 @@ export function ThreadComposer({
   /** A shell pane too short for the full ask (shell/askStrip.ts): that pane's id, and the ask docks as one line (AskStrip). */
   askStrip?: string | null;
   emberFocus?: EmberFocusTarget | undefined;
+  /** The pane can retain selections when switching between keyed composers. */
+  editorRef?: RefObject<PromptEditorHandle | null>;
   /** The conversation's scope control, inside the card above the prompt. */
   scopeBar?: ReactNode;
   focusUnavailable?: boolean;
@@ -159,7 +162,8 @@ export function ThreadComposer({
   const permission = useThreadsStore((s) => s.byId[threadId]?.permissionMode ?? "");
   const effortPending = useThreadsStore((s) => s.byId[threadId]?.effortPending ?? false);
   const sources = useThreadSources(threadId);
-  const editorRef = useRef<PromptEditorHandle>(null);
+  const localEditor = useRef<PromptEditorHandle>(null);
+  const editorRef = paneEditor ?? localEditor;
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [trigger, setTrigger] = useState<EditorTrigger | null>(null);
@@ -211,7 +215,7 @@ export function ThreadComposer({
           editorRef.current?.focusCollapsed();
         },
       }),
-    [draftKey],
+    [draftKey, editorRef],
   );
 
   // Focus requests land in the prompt: a thread selected to be typed in (ui
@@ -276,7 +280,7 @@ export function ThreadComposer({
     return () => {
       cancelAnimationFrame(raf);
     };
-  }, [focusSeq, contentFocusSeq, threadId, focusRequests, serves]);
+  }, [focusSeq, contentFocusSeq, threadId, focusRequests, serves, editorRef]);
 
   // The editor turns read-only while a send is in flight. Chromium drops its focus then;
   // WebKit keeps the element focused but no longer edits in it, and the editor's focus()
@@ -307,7 +311,7 @@ export function ThreadComposer({
     if (active && active !== document.body && !hasFocusWithin(rootRef.current)) return;
     if (active instanceof HTMLElement && active !== document.body) active.blur();
     editorRef.current?.focus();
-  }, [sending]);
+  }, [sending, editorRef]);
 
   const sendNow = () =>
     sendThreadDraft(threadId, emberFocus).then((sent) => {

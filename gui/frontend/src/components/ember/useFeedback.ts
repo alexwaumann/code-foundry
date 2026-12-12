@@ -16,7 +16,8 @@ export type Feedback = ReturnType<typeof useFeedback>;
 /** The file and comparison belong to this pane. Unfinished feedback travels
  * with the resident, task, request and receipt across panes and navigation. */
 export function useFeedback(threadId: string, task: EmberTaskView, messages: readonly ThreadItemView[],
-  saved: EmberVersionView | undefined, selected: EmberVersionView | undefined, queued: boolean) {
+  saved: EmberVersionView | undefined, selected: EmberVersionView | undefined, queued: boolean,
+  path: string, selectPath: (path: string) => void) {
   const requestId = useEmberStore(({ board }) => requestFor(board, task));
   const enabled = useEmberEnabled();
   const connected = useEmberStore((s) => !s.error && s.board?.status.enabled);
@@ -31,7 +32,6 @@ export function useFeedback(threadId: string, task: EmberTaskView, messages: rea
   const current = !!target && selected === saved;
   const waiting = queued || batches.some((b) => b.queued && target && versionKey(b) === versionKey(target));
   const editable = current && enabled && connected && !sending && !waiting;
-  const [path, selectPath] = useState("");
   const [active, highlight] = useState<Mark>();
   const prefix = useId();
   const marks = new Map<string, Mark>();
