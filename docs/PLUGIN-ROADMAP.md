@@ -41,16 +41,20 @@ The [UI 2 contract](notes/plugin-ui-contract.md),
 [Bundled package lifecycle and editable copies](notes/plugin-bundles.md)
 and [independent dashboard and detail defaults](notes/plugin-view-defaults.md)
 complete step 5. [Pull Requests Preview](notes/pull-requests-preview.md)
-is the first opt-in package (step 6). Step 7 is in progress.
+is the first opt-in package (step 6). The step 7 work covers
 [Reviews, comments and reviewer requests](notes/preview-reviews.md),
 [merge readiness and lifecycle actions](notes/preview-lifecycle.md),
 [thread links and agent workflows](notes/preview-threads.md),
 [file inspection and navigation](notes/preview-files.md),
 [dashboard navigation and counts](notes/preview-dashboard.md) and
-[detail links and conversations](notes/preview-detail-links.md) now run
-in the plugin. Continue with the matched usability checks and measurements
-under [Replacement evidence](#replacement-evidence).
-Both decision points above still apply.
+[detail links and conversations](notes/preview-detail-links.md).
+
+**Paused at the step 8 decision.** The [native comparison](notes/preview-benchmark.md)
+and [measurements](benchmarks/preview-0.7.csv) cover Preview 0.7. Keep
+Original as the default pending the product owner's decision. Returning to
+a PR took a median 50 ms in Original and 228 ms in Preview. The report
+records remaining usability differences, untested conditions and a proposed
+experiment. Moving any other feature still needs a separate decision.
 
 ## Author experience
 
