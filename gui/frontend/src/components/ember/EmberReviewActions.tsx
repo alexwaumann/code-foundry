@@ -35,7 +35,7 @@ export function ReviewStatus({ threadId, task }: { threadId: string; task: Ember
   );
 }
 
-type ReviewProps = { threadId: string; task: EmberTaskView; onSent: () => void };
+type ReviewProps = { threadId: string; task: EmberTaskView; onSent?: () => void; preview?: string };
 type ReviewDraft = { action: "comment" | "changes"; note: string };
 
 /** Switching pieces within one review preserves the separate notes for each revision. */
@@ -48,7 +48,7 @@ export function EmberReviewActions(props: ReviewProps) {
   );
 }
 
-function ReviewEditor({ threadId, task, onSent, drafts, update }: ReviewProps & {
+function ReviewEditor({ threadId, task, onSent, preview, drafts, update }: ReviewProps & {
   drafts: Readonly<Record<string, ReviewDraft | undefined>>; update: (key: string, draft?: ReviewDraft) => void;
 }) {
   const enabled = useEmberEnabled();
@@ -88,13 +88,29 @@ function ReviewEditor({ threadId, task, onSent, drafts, update }: ReviewProps & 
     const request = board.requests?.find((r) => r.taskIds.includes(latest.parentId || latest.id));
     const args = reviewMessage(latest, request?.id, choice, choice === "approve" ? "" : note);
     const result = await runCommandForResult(THREAD_COMMANDS.send, { id: threadId, ...args }, { ctx: threadContext(threadId), quiet: true });
-    if (result) onSent();
-    else {
+    if (result) {
+      // The modal closes. In Preview keep the button locked until the
+      // resident stream delivers the receipt, including a queued review.
+      onSent?.();
+    } else {
       setError("Review wasn’t sent. Try again.");
       sending.current = false;
       setBusy(false);
     }
   }
+  if (preview) return (
+    <div className="mt-auto shrink-0 space-y-1 border-t border-cf-divider px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-28 flex-1 text-caption text-cf-text-muted">
+          {status?.queued ? "Waiting for Ember to read your review." : "Approval applies to this result only. Nothing is published."}
+        </p>
+        <Button type="button" size="sm" disabled={busy || status?.queued || status?.action === "approve"} onClick={() => { void send("approve"); }}>
+          <Check aria-hidden />{status?.action === "approve" && !status.queued ? "Approved" : "Approve"} {preview}
+        </Button>
+      </div>
+      {error && <p role="alert" className="text-caption text-cf-warning-text">{error}</p>}
+    </div>
+  );
   return (
     <div className="@container shrink-0 space-y-2 border-t border-cf-divider px-4 py-3" data-testid="ember-review-actions">
       {action && <Textarea autoFocus aria-label={labels[action]} rows={2} className="max-h-28 resize-none"

@@ -72,7 +72,7 @@ export function ReviewFile(props: FileProps) {
   );
 }
 
-function Capture({ label, path, side }: { label: string; path: string; side: CompareSideView }) {
+export function Capture({ label, path, side }: { label: string; path: string; side: CompareSideView }) {
   const [failed, setFailed] = useState(false);
   const [size, setSize] = useState("");
   const mime = imageType(path);
@@ -99,7 +99,7 @@ function Capture({ label, path, side }: { label: string; path: string; side: Com
   );
 }
 
-function TextChanges({ sides, file }: { sides: CompareFileSidesView; file: FileRow }) {
+export function TextChanges({ sides, file }: { sides: CompareFileSidesView; file: FileRow }) {
   const diff = useMemo(() => parseDiffFromFile(
     sides.old.present ? { name: file.oldPath || file.path, contents: sides.old.text } : null,
     { name: file.path, contents: sides.new.text },

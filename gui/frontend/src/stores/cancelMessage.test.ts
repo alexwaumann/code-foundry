@@ -20,7 +20,7 @@ vi.mock("./cite", async (importOriginal) => ({ ...(await importOriginal<typeof i
 
 const { cancelThreadMessage, goneAttachmentsOf, resendNotSentMessage, sendThreadDraft, THREAD_COMMANDS } = await import("./threadActions");
 const { addAttachments, getDraft, updateDraft, clearDraft } = await import("./compose");
-const { threadDraftKey } = await import("@/lib/threadDraft");
+const { emberFocusDraftKey, threadDraftKey } = await import("@/lib/threadDraft");
 const { tagToken } = await import("@/lib/prompt");
 
 const key = threadDraftKey("s1");
@@ -46,6 +46,16 @@ beforeEach(() => {
 });
 
 describe("cancelThreadMessage", () => {
+  it("restores a canceled Focus message to its original request even after returning to Main chat", async () => {
+    const other = emberFocusDraftKey("s1", "u1");
+    updateDraft(key, { text: "Unrelated" });
+    commands.runCommandForResult.mockResolvedValueOnce({});
+    await cancelThreadMessage("s1", "m1", { text: "Continue request [u1]\n[Focus]\nKeep the links", composerText: "Keep the links", attachments: [] });
+    expect(getDraft(other).text).toBe("Keep the links");
+    expect(getDraft(key).text).toBe("Unrelated");
+    clearDraft(other);
+  });
+
   const fileTag = tagToken({ tagKind: "file", projectId: "p1", path: "src/a.ts" });
   const image = (id: string) => tagToken({ tagKind: "image", id, name: "shot.png" });
   const withFile = { ...sent, composerText: `Check ${fileTag} ${image("0")}`, attachments: ["/stage/shot.png"] };

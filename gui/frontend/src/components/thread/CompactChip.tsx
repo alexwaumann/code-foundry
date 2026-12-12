@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { compactOffer } from "@/lib/compact";
 import { fmtTok } from "@/lib/usage";
 import { useDraft } from "@/stores/compose";
-import { compactThread, threadDraftKey } from "@/stores/threadActions";
+import { compactThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 
 /**
@@ -12,9 +12,9 @@ import { useThreadsStore } from "@/stores/threads";
  * it has no chevron. The second click of a double click sends nothing, and the press leaves
  * the caret in the prompt: the chip goes away under it.
  */
-export function CompactChip({ threadId }: { threadId: string }) {
+export function CompactChip({ threadId, draftKey }: { threadId: string; draftKey: string }) {
   const tokens = useThreadsStore((s) => compactOffer(s.byId[threadId]));
-  const phase = useDraft(threadDraftKey(threadId), "phase");
+  const phase = useDraft(draftKey, "phase");
   if (tokens === null || phase !== "idle") return null;
   return (
     <Button

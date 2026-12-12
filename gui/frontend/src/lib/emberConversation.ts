@@ -1,34 +1,45 @@
 import type { ThreadItemView } from "@/api/thread";
 import { splitTaskLinks, type EmberRow, type EmberRows } from "./ember";
+import { focusedRequest } from "./threadDraft";
+import { ownMessage } from "./emberRequests";
 import { reviewIndex } from "./emberReviewDecision";
 
 type Header = Extract<EmberRow, { type: "header" }>;
 type Gutter = Extract<EmberRow, { type: "gutter" }>;
 type Text = Extract<EmberRow, { type: "text" }>;
-type Result = { type: "result"; key: string; taskId: string };
+export interface Discussion { requestId: string; count: number; expanded: boolean }
+type Result = { type: "result"; key: string; taskId: string; discussion?: Discussion };
 
 /** A task link becomes a result here or points back to an earlier reply's result. */
 type ResultLink = "here" | { key: string };
 export type ResultLinks = ReadonlyMap<string, ResultLink>;
-export type ConversationRow =
+export type ConversationRow = (
   | Exclude<EmberRow, Header | Text | Gutter>
   | (Header & { footer?: Gutter })
   | (Gutter & { compact?: boolean })
   | (Text & { links?: ResultLinks })
-  | Result;
+  | Result) & { focusedReply?: boolean };
 
 export interface EmberConversation {
   rows: ConversationRow[];
   turnOf: string[];
   stretches: EmberRows["stretches"];
   reviews: ReturnType<typeof reviewIndex>;
+  hidden: ReadonlyMap<string, string>;
+  lastFocusedReply?: string;
+}
+
+export interface DiscussionView {
+  focused?: string | undefined;
+  preview?: string | undefined;
+  expanded: ReadonlySet<string>;
 }
 
 /** Only these items can change the conversation independently of the structural keys. */
 export function conversationItem(it: ThreadItemView): boolean {
   if (it.parentToolUseId || it.streaming) return false;
   if (it.kind === "turnEnd") return it.interrupted || it.isError;
-  if (it.kind === "user") return it.text.startsWith("Review ");
+  if (it.kind === "user") return it.text.startsWith("Review ") || it.text.startsWith("Continue request [");
   return it.kind === "text" && !it.apiError && it.text.includes("cf-task://");
 }
 
@@ -46,11 +57,17 @@ export function buildEmberConversation(
   parents: ReadonlyMap<string, string>,
   showWork: boolean,
   anchors: ReadonlyMap<string, string> = new Map(),
+  view?: DiscussionView,
 ): EmberConversation {
   const text = new Map<string, string>();
+  const focused = new Map<string, string>();
   const failed = new Set<string>();
   for (const it of items) {
     if (!conversationItem(it)) continue;
+    if (ownMessage(it) && it.delivery !== "queued") {
+      const request = focusedRequest(it);
+      if (request) focused.set(it.id, request);
+    }
     if (it.kind === "turnEnd") failed.add(it.id);
     if (it.kind === "text") text.set(it.id, it.text);
   }
@@ -132,5 +149,70 @@ export function buildEmberConversation(
       results = [];
     }
   }
-  return { rows, turnOf, stretches: timeline.stretches, reviews: reviewIndex(items) };
+  const chat: EmberConversation = { rows, turnOf, stretches: timeline.stretches, reviews: reviewIndex(items), hidden: new Map() };
+  if (!view || !focused.size || showWork) return chat;
+  const cards = new Map<string, string>();
+  for (const [task, request] of anchors) {
+    if (prompts.has(request) && parents.has(task) && (!cards.has(request) || view.preview === task)) cards.set(request, task);
+  }
+  return groupDiscussions(chat, focused, cards, failed, view);
+}
+
+/** Project only complete, unambiguous exchanges. The transcript, including live,
+ * mixed, split and failed turns, remains the source of truth. A request with
+ * several task families gets a single disclosure beside the previewed result. */
+function groupDiscussions(
+  chat: EmberConversation, focused: ReadonlyMap<string, string>, cards: ReadonlyMap<string, string>,
+  failed: ReadonlySet<string>, view: DiscussionView,
+): EmberConversation {
+  const groups = new Map<string, { start: number; end: number; requestId: string }[]>();
+  const skip = new Set<number>();
+  for (const [start, prompt] of chat.rows.entries()) {
+    if (prompt.type !== "user" || chat.rows[start - 1]?.type === "user") continue;
+    const requestId = focused.get(prompt.id);
+    const card = requestId && cards.get(requestId);
+    if (!requestId || !card) continue;
+    for (let i = start + 1; chat.turnOf[i] === prompt.id; i++) {
+      const row = chat.rows[i];
+      if (!row || row.type === "result" || row.type === "restart" || row.type === "steer") break;
+      const end = row.type === "header" ? row.footer : row.type === "gutter" ? row : undefined;
+      if (!end) continue;
+      if (end.split || failed.has(end.id) || !end.reply) break;
+      const entries = groups.get(card) ?? [];
+      entries.push({ start, end: i, requestId });
+      groups.set(card, entries);
+      for (let n = start; n <= i; n++) skip.add(n);
+      break;
+    }
+  }
+  if (!groups.size) return chat;
+  const hidden = new Map<string, string>();
+  const out: EmberConversation = { ...chat, rows: [], turnOf: [], hidden };
+  for (const [i, row] of chat.rows.entries()) {
+    if (skip.has(i)) continue;
+    const entries = row.type === "result" ? groups.get(row.taskId) : undefined;
+    const requestId = entries?.[0]?.requestId;
+    out.turnOf.push(chat.turnOf[i] ?? "");
+    if (!entries || !requestId || row.type !== "result") {
+      out.rows.push(row);
+      continue;
+    }
+    const expanded = view.focused === requestId || view.expanded.has(requestId);
+    out.rows.push({ ...row, discussion: { requestId, count: entries.length, expanded } });
+    for (const { start, end } of entries) {
+      for (let j = start; j <= end; j++) {
+        const reply = chat.rows[j];
+        if (!reply) continue;
+        if (expanded) {
+          out.rows.push({ ...reply, focusedReply: true });
+          out.turnOf.push(chat.turnOf[j] ?? "");
+          if (view.focused === requestId && reply.type === "text") out.lastFocusedReply = reply.key;
+        } else {
+          hidden.set(reply.key, requestId);
+          if ("id" in reply) hidden.set(reply.id, requestId);
+        }
+      }
+    }
+  }
+  return out;
 }

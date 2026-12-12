@@ -1,6 +1,6 @@
-import { createContext, memo, useCallback, useContext, useLayoutEffect, useMemo } from "react";
+import { createContext, memo, useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { ArrowUp, ChevronRight, GitBranch, RotateCcw, SquareKanban } from "lucide-react";
+import { ArrowUp, ChevronRight, Focus, GitBranch, RotateCcw, SquareKanban } from "lucide-react";
 import type { ThreadItemView } from "@/api/thread";
 import { StatusCircle } from "@/components/status/StatusCircle";
 import { ThreadMarkdown } from "@/components/thread/Code";
@@ -19,6 +19,7 @@ import { buildEmberRows, clockTime, restartCuts, splitTaskLinks, workSummary, ty
 import { buildEmberConversation, conversationItem, type ConversationRow, type EmberConversation, type ResultLinks } from "@/lib/emberConversation";
 import { sentTime } from "@/lib/format";
 import { canonicalModelName } from "@/lib/models";
+import { focusedRequest } from "@/lib/threadDraft";
 import { buildTurns, decodeTimelineKey, foldingTurn, turnCostLabel, type TimelineRow } from "@/lib/threadTimeline";
 import { tookText } from "@/lib/toolSummary";
 import { useCopied } from "@/lib/useCopied";
@@ -30,6 +31,7 @@ import { useModelChoices } from "@/stores/settings";
 import { getThreadItems, setTurnFolded, structOf, useDeferredTurns, useThreadItem, useThreadStore, useTimelineKeys, useTurnFolds } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
+import { EmberFocusContext } from "./useEmberFocus";
 import { EmberResult } from "./EmberResult";
 import { EmberReviewHost } from "./EmberReview";
 import { EmberReviews } from "./EmberReviewActions";
@@ -89,7 +91,12 @@ function useEmberConversation(threadId: string, working: boolean, strips: boolea
       return new Map(requests?.flatMap((r) => r.taskIds.map((id) => [id, r.itemId] as const)));
     }),
   );
-  return useMemo(() => buildEmberConversation(timeline, items, parents, showWork, anchors), [timeline, items, parents, showWork, anchors]);
+  const pane = useContext(EmberFocusContext);
+  const expanded = pane?.expanded;
+  const preview = pane?.taskId;
+  const focused = pane?.target?.id;
+  return useMemo(() => buildEmberConversation(timeline, items, parents, showWork, anchors, expanded && { expanded, preview, focused }),
+    [timeline, items, parents, showWork, anchors, expanded, preview, focused]);
 }
 
 /** What Ember's own rows read beside their row: each header's items (its summary's), and the gutters that end a turn a wake opens. */
@@ -129,10 +136,32 @@ function estimate(r: ConversationRow | undefined): number {
   }
 }
 
+/** In chronological views (including a steer or a failed turn), keep
+ * the destination readable even after the user leaves Focus. */
+function ReplyDestination({ id }: { id: string }) {
+  const { threadId } = useThreadCtx();
+  const request = useThreadStore((s) => {
+    const item = s.logs[threadId]?.byId[id];
+    return item?.kind === "user" && !item.wake && !item.from ? focusedRequest(item) : undefined;
+  });
+  const title = useEmberStore(({ board }) => request && board?.requests?.find((r) => r.itemId === request)?.title);
+  if (!title) return null;
+  return <div className="mt-3 flex min-w-0 items-center justify-end gap-1.5 text-caption text-cf-warning-text">
+    <Focus aria-hidden className="size-3 shrink-0" /><Tip label={title} whenTruncated><span className="truncate">Reply to {title}</span></Tip>
+  </div>;
+}
+
 function renderRow(row: ConversationRow) {
+  const content = rowContent(row);
+  if (row.focusedReply) return <div className="ml-3 border-l-2 border-cf-warning/35 pl-3">{content}</div>;
+  if (row.type === "user" || row.type === "steer") return <><ReplyDestination id={row.id} />{content}</>;
+  return content;
+}
+
+function rowContent(row: ConversationRow) {
   switch (row.type) {
     case "result":
-      return <EmberResult taskId={row.taskId} rowKey={row.key} />;
+      return <EmberResult taskId={row.taskId} rowKey={row.key} discussion={row.discussion} />;
     case "text":
       return row.links ? <LinkedReply row={row} /> : <TimelineRowView row={row} />;
     case "header":
@@ -156,12 +185,13 @@ function renderRow(row: ConversationRow) {
  * source; false when no fold hides it. Read from the items, not the rows on screen, so it
  * holds right after a fold changed in the same tick (Timeline.tsx unfoldTurnOf's, copied).
  */
-function unfoldTurnOf(threadId: string): (rows: readonly ConversationRow[], itemId: string) => boolean {
+function unfoldTurnOf(threadId: string, hidden: EmberConversation["hidden"], reveal?: (id: string, show: boolean) => void): (rows: readonly ConversationRow[], itemId: string) => boolean {
   return (_rows, itemId) => {
     const turn = foldingTurn(buildTurns(getThreadItems(threadId).map(structOf)), itemId);
-    if (turn === "") return false;
-    setTurnFolded(threadId, turn, false);
-    return true;
+    const request = hidden.get(itemId) ?? hidden.get(turn);
+    if (request) reveal?.(request, true);
+    if (turn) setTurnFolded(threadId, turn, false);
+    return !!(request || turn);
   };
 }
 
@@ -205,8 +235,20 @@ export function EmberTimeline({
   /** The row above the composer (ComposerRow): Jump to bottom is its, and it is told the live turn's message; the list draws no chip. */
   bridge?: TimelineBridge | undefined;
 }) {
-  const { rows, turnOf, stretches, reviews } = useEmberConversation(threadId, working, strips);
-  const unfold = useMemo(() => unfoldTurnOf(threadId), [threadId]);
+  const { rows, turnOf, stretches, reviews, hidden, lastFocusedReply } = useEmberConversation(threadId, working, strips);
+  const pane = useContext(EmberFocusContext);
+  const reveal = pane?.reveal;
+  const unfold = useMemo(() => unfoldTurnOf(threadId, hidden, reveal), [threadId, hidden, reveal]);
+  // A live reply starts at the tail. Follow it once as it settles under the card.
+  const current = pane?.target?.id;
+  const previous = useRef({ current, lastFocusedReply });
+  useLayoutEffect(() => {
+    const prev = previous.current;
+    previous.current = { current, lastFocusedReply };
+    if (!lastFocusedReply || prev.current !== current || prev.lastFocusedReply === lastFocusedReply) return;
+    const frame = requestAnimationFrame(() => { getTimeline(threadId)?.showRow(lastFocusedReply); });
+    return () => { cancelAnimationFrame(frame); };
+  }, [current, lastFocusedReply, threadId]);
   const overlay = useCallback(
     (o: TimelineOverlay<ConversationRow>) => <PromptRail threadId={threadId} list={o.list} rows={railRows(o.rows)} bottomInset={o.bottomInset} />,
     [threadId],

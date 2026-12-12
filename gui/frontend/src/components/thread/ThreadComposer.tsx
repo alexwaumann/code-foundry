@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useServesFocusRequests } from "@/shell/paneContext";
 import { ArrowUp, Loader2, Paperclip } from "lucide-react";
 import type { ThreadPendingView } from "@/api/thread";
@@ -23,6 +23,7 @@ import { choiceLabel, EFFORT_CHOICES } from "@/lib/compose";
 import { skillSources, skillSourcesKey, type TriggerChar } from "@/lib/completion";
 import { LISTENING_PLACEHOLDER } from "@/lib/dictation";
 import { heldByModal } from "@/lib/modalFocus";
+import type { EmberFocusTarget } from "@/lib/threadDraft";
 import { setupUnfinished, setupWaitedFor } from "@/lib/threadSetup";
 
 const PLACEHOLDER = "Reply or ask anything. @ files and threads, / skills and commands";
@@ -110,7 +111,7 @@ function useThreadSources(threadId: string) {
  * works (the only Interrupt), and send. Pending requests sit in their own card above the editor.
  * Shift+Tab focuses the card. Escape does not interrupt (it stopped
  * turns by accident); only the Interrupt button does. An effort change restarts Claude,
- * after the turn when one runs. The draft is the compose store's `thread:<id>`.
+ * after the turn when one runs. Ember Focus has one draft per originating request.
  */
 export function ThreadComposer({
   threadId,
@@ -120,6 +121,10 @@ export function ThreadComposer({
   busyPlaceholder,
   focusRequests = true,
   askStrip = null,
+  emberFocus,
+  scopeBar,
+  focusUnavailable = false,
+  onEscape,
   onSent,
 }: {
   threadId: string;
@@ -133,12 +138,17 @@ export function ThreadComposer({
   focusRequests?: boolean;
   /** A shell pane too short for the full ask (shell/askStrip.ts): that pane's id, and the ask docks as one line (AskStrip). */
   askStrip?: string | null;
+  emberFocus?: EmberFocusTarget | undefined;
+  /** The conversation's scope control, inside the card above the prompt. */
+  scopeBar?: ReactNode;
+  focusUnavailable?: boolean;
+  onEscape?: (() => boolean) | undefined;
   /** A send went through: the message is on its way and the draft is cleared (the floating composer collapses on it). */
   onSent?: (() => void) | undefined;
 }) {
-  const draftKey = threadDraftKey(threadId);
+  const draftKey = threadDraftKey(threadId, emberFocus);
   // Writing to a preview tab's thread keeps its tab (shell/preview.ts).
-  useKeepPreviewOnDraft(threadId);
+  useKeepPreviewOnDraft(threadId, draftKey);
   const text = useDraft(draftKey, "text");
   const hasAttachments = useDraft(draftKey, "attachments").length > 0;
   const phase = useDraft(draftKey, "phase");
@@ -177,7 +187,7 @@ export function ThreadComposer({
   const inputOff = sending || transcriptMissing;
   const hostFiles = useHostFiles({ draftKey, editorRef, disabled: inputOff, startDir: worktreePath });
   // The daemon takes a message in any state but those two: a stopped thread starts on it.
-  const canSend = !inputOff && !setupBlocks && (text.trim() !== "" || hasAttachments);
+  const canSend = !focusUnavailable && !inputOff && !setupBlocks && (text.trim() !== "" || hasAttachments);
 
   useEffect(() => {
     void loadSkills(sources.checkouts);
@@ -286,7 +296,7 @@ export function ThreadComposer({
     setMarker: (on) => editorRef.current?.setDictationMarker(on),
   });
   // Send is off with nothing to send, except while the mic listens.
-  const sendOff = !canSend && !(dictation.listening && !inputOff && !setupBlocks);
+  const sendOff = focusUnavailable || (!canSend && !(dictation.listening && !inputOff && !setupBlocks));
   useLayoutEffect(() => {
     if (sending) focusedAtSend.current ||= hasFocusWithin(rootRef.current);
   }, [sending]);
@@ -300,11 +310,12 @@ export function ThreadComposer({
   }, [sending]);
 
   const sendNow = () =>
-    sendThreadDraft(threadId).then((sent) => {
+    sendThreadDraft(threadId, emberFocus).then((sent) => {
       if (sent) onSent?.();
     });
   const send = () => {
     // Dictating: stop, let the last phrase land, then send what the prompt holds.
+    if (focusUnavailable) return;
     if (dictation.phase) {
       if (!inputOff && !setupBlocks) void dictation.flush().then(sendNow);
       return;
@@ -363,12 +374,14 @@ export function ThreadComposer({
       >
         <SetupNote threadId={threadId} />
         <RetryNote threadId={threadId} />
-        <FailedPromptNote threadId={threadId} pending={pending.length} focusEditor={() => editorRef.current?.focusCollapsed()} />
+        <FailedPromptNote threadId={threadId} draftKey={draftKey} pending={pending.length} focusEditor={() => editorRef.current?.focusCollapsed()} />
         {/* A cold cache means nothing once the conversation is gone. */}
-        {transcriptMissing ? <TranscriptDeletedNote threadId={threadId} /> : <ColdCacheNote threadId={threadId} pending={pending.length} />}
+        {transcriptMissing ? <TranscriptDeletedNote threadId={threadId} /> : <ColdCacheNote threadId={threadId} draftKey={draftKey} pending={pending.length} />}
         <div className="col-span-2 flex min-w-0 flex-col">
           <Attachments draftKey={draftKey} disabled={inputOff} refocus={refocus} />
           <AttachmentPreview draftKey={draftKey} />
+          {scopeBar}
+          {focusUnavailable && <p role="alert" className="px-3 pt-2 text-caption text-cf-warning-text">This request is unavailable. Your draft is saved.</p>}
           <TagMultiProjectContext.Provider value={sources.projectIds.length > 1}>
             <PromptEditor
               handleRef={editorRef}
@@ -393,7 +406,7 @@ export function ThreadComposer({
                 updateDraft(draftKey, { text: t, error: null });
               }}
               onSubmit={send}
-              onEscape={dictation.onEscape}
+              onEscape={() => dictation.onEscape() || (onEscape?.() ?? false)}
               onPasteFiles={attach}
               onPreviewChip={(id, el) => openPreview(draftKey, id, el)}
               // The open picker filters on the text: no completion meanwhile.
@@ -426,7 +439,7 @@ export function ThreadComposer({
             </span>
           </Tip>
           <DictationMic dictation={dictation} disabled={inputOff} stop />
-          <CompactChip threadId={threadId} />
+          <CompactChip threadId={threadId} draftKey={draftKey} />
           <div className="ml-auto flex min-w-0 items-center gap-0.5">
             {/* Claude has no live effort switch: the daemon restarts it with --resume, after the turn when one runs. */}
             <ModelControls
@@ -499,7 +512,7 @@ export function ThreadComposer({
               <button
                 type="button"
                 disabled={sendOff}
-                aria-label={phase === "attaching" ? "Attaching files…" : sending ? "Sending…" : "Send"}
+                aria-label={phase === "attaching" ? "Attaching files…" : sending ? "Sending…" : emberFocus ? "Send reply to " + emberFocus.title : "Send"}
                 aria-busy={sending}
                 data-compose-stop
                 data-testid="thread-send"

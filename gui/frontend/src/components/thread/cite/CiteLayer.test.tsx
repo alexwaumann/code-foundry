@@ -3,9 +3,9 @@ import { useRef } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Citation, CitationBody } from "@/lib/citation";
+import { emberFocusDraftKey, threadDraftKey, type EmberFocusTarget } from "@/lib/threadDraft";
 import { putCitation, useComposeStore } from "@/stores/compose";
 import { openComment, requestEdit, requestFlash, useCiteStore, type OpenComment } from "@/stores/cite";
-import { threadDraftKey } from "@/stores/threadActions";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CiteLayer } from "./CiteLayer";
 import { revealQuote } from "./reveal";
@@ -59,7 +59,7 @@ afterEach(() => {
 const TEXT = "Fold the head sha in. Touch it.";
 
 /** A thread body: its timeline with one answer, and the body's cite layer. */
-function Body({ threadId }: { threadId: string }) {
+function Body({ threadId, emberFocus }: { threadId: string; emberFocus?: EmberFocusTarget }) {
   const ref = useRef<HTMLDivElement>(null);
   return (
     <div ref={ref} data-testid={`body-${threadId}`}>
@@ -68,7 +68,7 @@ function Body({ threadId }: { threadId: string }) {
           <p>{TEXT}</p>
         </div>
       </div>
-      <CiteLayer threadId={threadId} paneRef={ref} />
+      <CiteLayer threadId={threadId} paneRef={ref} emberFocus={emberFocus} />
     </div>
   );
 }
@@ -202,17 +202,31 @@ describe("CiteLayer: a mark does not outlive what painted it", () => {
 });
 
 /** A new quote's comment open in thread t1, over "head sha". */
-function openNew(text = ""): void {
+function openNew(text = "", draftKey = threadDraftKey("t1")): void {
   const start = TEXT.indexOf("head sha");
   const c: OpenComment = { anchor: { itemId: "i1", start, end: start + 8, x: 30 }, body: { threadId: "t1", itemId: "i1", text: "head sha", comment: "", start, end: start + 8, prefix: "", suffix: "" }, editId: null, tint: "cf-cite-held" };
   act(() => {
-    openComment(threadDraftKey("t1"), c, text);
+    openComment(draftKey, c, text);
   });
 }
 
 const field = () => screen.getByTestId<HTMLTextAreaElement>("cite-comment");
 
 describe("CiteLayer: the comment popover stays open", () => {
+  it("switching between Ember Focus and the main draft keeps each comment with its own prompt", () => {
+    const focus = { threadId: "t1", id: "u1", title: "Review" };
+    const key = emberFocusDraftKey("t1", focus.id);
+    openNew("main");
+    openNew("focused", key);
+    const { rerender } = render(<Body key={key} threadId="t1" emberFocus={focus} />);
+    expect(field().value).toBe("focused");
+    fireEvent.change(field(), { target: { value: "still editing" } });
+    rerender(<Body key="main" threadId="t1" />);
+    expect(field().value).toBe("main");
+    rerender(<Body key={key} threadId="t1" emberFocus={focus} />);
+    expect(field().value).toBe("still editing");
+  });
+
   it("a pointer down or focus elsewhere leaves it open with its text", async () => {
     render(
       <>

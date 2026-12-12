@@ -231,6 +231,7 @@ func TestRequestMarkers(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ text, kind string }{
 		{"Continue request [a]\nNext", "followup"},
+		{"Continue request [a]\n[Focus]\nNext", "followup"},
 		{"Review request [a]\r\nChanges", "decision"},
 		{"Review task [piece]\nChanges", "decision"},
 		{"Review request [a]", ""},

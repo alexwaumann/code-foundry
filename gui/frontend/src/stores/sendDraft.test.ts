@@ -1,19 +1,82 @@
 import { ConnectError } from "@connectrpc/connect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { citeLink, citeToken } from "@/lib/citation";
+import { chipToken } from "@/lib/prompt";
+import { emberFocusDraftKey } from "@/lib/threadDraft";
 
 const commands = vi.hoisted(() => ({ invokeConfirmed: vi.fn(), refreshCommands: vi.fn() }));
+const stageAttachment = vi.hoisted(() => vi.fn());
+vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), stageAttachment }));
 vi.mock("./commands", async (importOriginal) => ({ ...(await importOriginal<typeof import("./commands")>()), ...commands }));
 vi.mock("./context", () => ({ getUiContext: (target: { id: string }) => ({ activeThreadId: target.id }) }));
 
 const { sendThreadDraft, threadDraftKey } = await import("./threadActions");
-const { getDraft, putCitation, updateDraft } = await import("./compose");
+const { addAttachments, getDraft, putCitation, updateDraft, useComposeStore } = await import("./compose");
 const { getCommentText, getEditing, getOpenComment, openComment, useCiteStore } = await import("./cite");
 
 const key = threadDraftKey("s-2");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useComposeStore.setState({ drafts: {} });
   updateDraft(key, { text: "hello while down", error: null, phase: "idle" });
+});
+
+describe("Ember Focus sends", () => {
+  const focus = { threadId: "s-2", id: "user-1", title: "Release notes" };
+  const focused = emberFocusDraftKey("s-2", focus.id);
+  const other = emberFocusDraftKey("s-2", "user-2");
+  const staged = "/att/one.png";
+
+  beforeEach(() => {
+    URL.createObjectURL = () => "blob:one";
+    URL.revokeObjectURL = vi.fn();
+    stageAttachment.mockResolvedValue(staged);
+  });
+
+  it("keeps a refused draft, reuses its staged file and sends its chips and quote only to the originating thread", async () => {
+    const emberRequest = { threadId: "s-2", id: "r-b", title: "Main request" };
+    updateDraft(key, { emberRequest });
+    updateDraft(other, { text: "another request" });
+    const [image] = addAttachments(focused, [new File(["one"], "one.png", { type: "image/png" })]);
+    const quote = { id: "c1", threadId: "s-2", itemId: "i1", text: "hello", start: 0, end: 5, prefix: "", suffix: "", comment: "why?" };
+    putCitation(focused, quote);
+    const text = `Compare ${chipToken(image?.id ?? "", "one.png")} with ${citeToken(quote.id)}`;
+    updateDraft(focused, { text });
+    commands.invokeConfirmed.mockResolvedValueOnce(null).mockResolvedValueOnce({ message: "", resultJson: "" });
+    expect(await sendThreadDraft("s-2", focus)).toBe(false);
+    expect(getDraft(focused)).toMatchObject({ text, phase: "idle", attachments: [{ stagedPath: staged }], citations: { c1: quote } });
+    expect(await sendThreadDraft("s-2", focus)).toBe(true);
+    expect(stageAttachment).toHaveBeenCalledOnce();
+    expect(commands.invokeConfirmed).toHaveBeenLastCalledWith("thread.send", {
+      id: "s-2", text: `Continue request [user-1]\n[Focus]\nCompare [Image: one.png; ref=${staged}] with ${citeLink(quote)}`,
+      "composer-text": `Compare ${chipToken("0", "one.png")} with ${citeLink(quote)}`, attachments: staged,
+    }, { activeThreadId: "s-2" });
+    expect(useComposeStore.getState().drafts[focused]).toBeUndefined();
+    expect(getDraft(key)).toMatchObject({ text: "hello while down", emberRequest });
+    expect(getDraft(other).text).toBe("another request");
+  });
+
+  it("uses a readable fallback for attachment tiles alone and keeps the header out of later plain prompts", async () => {
+    addAttachments(focused, [new File(["one"], "one.png", { type: "image/png" })]);
+    commands.invokeConfirmed.mockResolvedValueOnce({}).mockResolvedValueOnce({});
+    expect(await sendThreadDraft("s-2", focus)).toBe(true);
+    expect(commands.invokeConfirmed).toHaveBeenLastCalledWith("thread.send", {
+      id: "s-2", text: "Continue request [user-1]\n[Focus]\n", "composer-text": "Re · Release notes", attachments: staged,
+    }, { activeThreadId: "s-2" });
+    updateDraft(focused, { text: "Try again" });
+    expect(await sendThreadDraft("s-2", focus)).toBe(true);
+    expect(commands.invokeConfirmed).toHaveBeenLastCalledWith("thread.send", {
+      id: "s-2", text: "Continue request [user-1]\n[Focus]\nTry again", "composer-text": "Try again",
+    }, { activeThreadId: "s-2" });
+  });
+
+  it("never falls through to a populated main draft when the target is stale or the focused draft empty", async () => {
+    expect(await sendThreadDraft("s-2", { ...focus, threadId: "s-1" })).toBe(false);
+    expect(await sendThreadDraft("s-2", focus)).toBe(false);
+    expect(commands.invokeConfirmed).not.toHaveBeenCalled();
+    expect(getDraft(key).text).toBe("hello while down");
+  });
 });
 
 // What the composer shows for each failure is api/stream.test.ts's (sendErrorMessage).

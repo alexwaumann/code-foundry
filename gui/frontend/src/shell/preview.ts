@@ -35,8 +35,7 @@ export async function keepPreviewTab(tabId: string): Promise<void> {
  * mounts (or when the preview opens) keeps nothing until it changes; each preview tab is asked
  * once, not on every key.
  */
-export function useKeepPreviewOnDraft(threadId: string): void {
-  const key = threadDraftKey(threadId);
+export function useKeepPreviewOnDraft(threadId: string, key = threadDraftKey(threadId)): void {
   const text = useDraft(key, "text");
   const attachments = useDraft(key, "attachments").length;
   const tab = usePreviewTabOf(threadId);

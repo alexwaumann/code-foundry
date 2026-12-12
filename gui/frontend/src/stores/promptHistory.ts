@@ -10,10 +10,9 @@ import { newCitationId } from "@/lib/citation";
 import { copyText } from "@/lib/clipboard";
 import { draftKey as composeDraftKey, type ComposeTarget } from "@/lib/compose";
 import { draftOfSent } from "@/lib/failedPrompt";
-import { getTimeline } from "./cite";
+import { getTimeline, visibleThreadDraftKey } from "./cite";
 import { putCitation, updateDraft } from "./compose";
 import { getUiContext } from "./context";
-import { threadDraftKey } from "./threadActions";
 import { useThreadsStore } from "./threads";
 import { historyComposer as composerOf, type PromptSource } from "./historyComposers";
 import { useUiStore, type Selection } from "./ui";
@@ -86,7 +85,7 @@ function composeTarget(sel: Extract<Selection, { kind: "compose" }>): ComposeTar
 
 /** The draft the window's composer edits: the selected thread's, the new-thread composer's, or none. */
 export function activeDraftKey(sel: Selection = useUiStore.getState().selection): string | null {
-  if (sel.kind === "thread") return threadDraftKey(sel.id);
+  if (sel.kind === "thread") return visibleThreadDraftKey(sel.id);
   if (sel.kind === "compose") return composeDraftKey(composeTarget(sel));
   return null;
 }

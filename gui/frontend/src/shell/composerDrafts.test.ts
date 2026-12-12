@@ -19,7 +19,7 @@ const { addAttachments, clearDraft, getDraft, updateDraft, useComposeStore } = a
 const { beforeRestart } = await import("@/stores/beforeRestart");
 const { chipToken } = await import("@/lib/prompt");
 const { useThreadsStore } = await import("@/stores/threads");
-const { threadDraftKey } = await import("@/lib/threadDraft");
+const { emberFocusDraftKey, threadDraftKey } = await import("@/lib/threadDraft");
 const { resetLayout, useLayoutStore } = await import("@/stores/layout");
 const { useProjectsStore } = await import("@/stores/projects");
 const { useWorkspacesStore } = await import("@/stores/workspaces");
@@ -678,6 +678,27 @@ describe("a kept composer's attachments", () => {
       { id: "a2", stagedPath: "/att/2.png", file: null },
     ]);
     expect(getDraft(threadDraftKey("s-1")).attachments).toMatchObject([{ id: "a4", stagedPath: "/att/4.png", file: null }]);
+  });
+
+  it("restores each focused draft with its own staged attachments and quotes, dropping them when the thread goes", async () => {
+    useThreadsStore.setState({ byId: { "s-1": { id: "s-1", archivedAtMs: null, resident: "ember" } }, owned: ["s-1"], loaded: true } as never);
+    stop = startComposerDrafts();
+    const main = threadDraftKey("s-1");
+    const first = emberFocusDraftKey("s-1", "item:focus:1");
+    const second = emberFocusDraftKey("s-1", "item:2");
+    const quote = { id: "c1", threadId: "s-1", itemId: "i-1", text: "ok", comment: "why?", start: 0, end: 2, prefix: "", suffix: "" };
+    const text = `see ${chipToken("a1", "a1.png")} [Assistant quote](cf-cite://c1)`;
+    updateDraft(main, { text: "main draft" });
+    updateDraft(first, { text, citations: { c1: quote }, attachments: [att("a1", "/att/1.png")] });
+    updateDraft(second, { attachments: [att("a2", "/att/2.png")] });
+    reload();
+    expect(getDraft(main).text).toBe("main draft");
+    expect(getDraft(first)).toMatchObject({ text, citations: { c1: quote }, attachments: [{ id: "a1", stagedPath: "/att/1.png", file: null }] });
+    expect(getDraft(second)).toMatchObject({ text: "", attachments: [{ id: "a2", stagedPath: "/att/2.png", file: null }] });
+    useThreadsStore.setState({ byId: {}, owned: [] });
+    expect(useComposeStore.getState().drafts).toEqual({});
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it("a draft of attachments alone: the first starts it, named by its file; it is kept; taking the last away clears it", async () => {

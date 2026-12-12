@@ -1,0 +1,157 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CompareSideView, CompareView } from "@/api/compare";
+import { getEmberVersion, getEmberVersionFile, listEmberVersions, type EmberVersionView } from "@/api/emberVersions";
+import { ThreadContext } from "@/components/thread/context";
+import { useEmberStore } from "@/stores/ember";
+import { EMBER_THREAD, EmberWorld, setEmberEnabled } from "@/test/emberBoard";
+import { EmberPreview } from "./EmberPreview";
+import { FocusBar, PreviewButton } from "./EmberFocus";
+import { EmberFocusContext, useEmberFocus } from "./useEmberFocus";
+
+const command = vi.hoisted(() => vi.fn());
+vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult: command }));
+vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), threadContext: (activeThreadId: string) => ({ activeView: "thread", activeThreadId }) }));
+vi.mock("@/api/emberVersions", () => ({ listEmberVersions: vi.fn(), getEmberVersion: vi.fn(), getEmberVersionFile: vi.fn() }));
+
+const root = "t-1a2b3c4d";
+const request = { id: "u", itemId: "u", taskIds: [root], followupIds: [], decisionIds: [], title: "Release notes", createdAtMs: 1, updatedAtMs: 2 };
+const snapshot = (version: number): EmberVersionView => ({
+  taskId: root, version, updatedAtMs: version * 10, title: "Draft", branch: "feature/notes",
+  warning: version === 1 ? "One file skipped" : "", outcome: version === 1 ? "First pass" : "Updated with links",
+});
+const files = (path = "preview.png"): CompareView => ({
+  base: { label: "origin/main", sha: "a".repeat(40), source: { kind: "merge-base" } },
+  head: { label: "Working tree", sha: "", source: { kind: "working" } },
+  baseRef: "origin/main", error: "", totalFiles: 1, totalAdded: 0, totalDeleted: 0, skippedNames: 0, truncated: false,
+  files: [{ path, status: "A", oldPath: "", added: 0, deleted: 0, binary: true, submodule: false }],
+});
+const absent: CompareSideView = { present: false, binary: false, text: "", truncated: false, submodule: false };
+
+function Preview() {
+  const state = useEmberFocus(EMBER_THREAD, true);
+  return (
+    <ThreadContext.Provider value={{ threadId: EMBER_THREAD, cwd: "/resident" }}>
+      <EmberFocusContext.Provider value={state}>
+        <PreviewButton taskId={root} /><FocusBar />
+        {state.taskId && <EmberPreview taskId={root} />}
+        {state.stale && "Unavailable"}
+      </EmberFocusContext.Provider>
+    </ThreadContext.Provider>
+  );
+}
+
+const click = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
+function publish(id = "u", updatedAtMs = 20) {
+  const board = new EmberWorld().board();
+  useEmberStore.setState({
+    board: { ...board, requests: [{ ...request, id, itemId: id }], tasks: board.tasks.map((t) => t.id === root ? { ...t, state: "done", updatedAtMs } : t) },
+    error: null,
+  });
+}
+
+beforeEach(() => {
+  setEmberEnabled(true);
+  publish();
+  command.mockResolvedValue({ message: "", resultJson: "" });
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  URL.createObjectURL = () => "blob:preview";
+  URL.revokeObjectURL = vi.fn();
+  vi.mocked(listEmberVersions).mockResolvedValue([snapshot(2), snapshot(1)]);
+  vi.mocked(getEmberVersion).mockResolvedValue(files());
+  vi.mocked(getEmberVersionFile).mockResolvedValue({ old: absent, new: { ...absent, binary: true, present: true, bytes: new Uint8Array([0]) }, status: "A", error: "" });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  useEmberStore.setState({ board: null });
+});
+
+describe("Ember preview", () => {
+  it("reads only the opened task, retains the version across Back, and never retargets a draft", async () => {
+    render(<Preview />);
+    expect(listEmberVersions).not.toHaveBeenCalled();
+    click("Open preview");
+    expect(await screen.findByAltText("v2: preview.png")).toBeTruthy();
+    expect(getEmberVersionFile).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Main chat")).toBeTruthy();
+    click("v1 · Original");
+    click("Focus on Release notes");
+    expect(await screen.findByAltText("v1: preview.png")).toBeTruthy();
+    expect(screen.getByText("One file skipped")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+    act(() => { publish("other"); });
+    expect(screen.getByText("Unavailable")).toBeTruthy();
+    click("Back to main chat");
+    expect(screen.getByText("First pass")).toBeTruthy();
+    expect(screen.queryByText("Unavailable")).toBeNull();
+    expect(listEmberVersions).toHaveBeenCalledTimes(1);
+    click("Close preview");
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(command).not.toHaveBeenCalled();
+  });
+
+  it("compares saved result bytes and approves only the matching version through the resident", async () => {
+    render(<Preview />);
+    click("Open preview");
+    await screen.findByAltText("v2: preview.png");
+    click("Compare with v1");
+    await screen.findByAltText("v1: preview.png");
+    expect(screen.getByAltText("v2: preview.png")).toBeTruthy();
+    expect(getEmberVersionFile).toHaveBeenCalledWith(root, 1, "preview.png", expect.any(AbortSignal));
+    expect(getEmberVersionFile).toHaveBeenCalledWith(root, 2, "preview.png", expect.any(AbortSignal));
+    click("Approve v2");
+    click("Approve v2");
+    await waitFor(() => { expect(command).toHaveBeenCalledTimes(1); });
+    expect(command).toHaveBeenCalledWith("thread.send", expect.objectContaining({
+      id: EMBER_THREAD, text: "Review request [u]\nApproved [t-1a2b3c4d@20]\nI accept this result only. This does not authorize merging, publishing or deploying.",
+    }), expect.anything());
+  });
+
+  it("distinguishes a missing capture from a deletion, and keeps a pinned older version read-only", async () => {
+    vi.mocked(getEmberVersion).mockImplementation((_, n) => Promise.resolve(files(n === 1 ? "older.png" : "preview.png")));
+    render(<Preview />);
+    click("Open preview");
+    await screen.findByAltText("v2: preview.png");
+    click("v2 · Latest");
+    click("Compare with v1");
+    await screen.findByText("This path wasn’t captured in v1.");
+    expect(getEmberVersionFile).toHaveBeenCalledTimes(1);
+    vi.mocked(listEmberVersions).mockResolvedValue([snapshot(3), snapshot(2), snapshot(1)]);
+    act(() => { publish("u", 30); });
+    await screen.findByText("View v3");
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+    click("View v3");
+    expect(await screen.findByRole("button", { name: "Approve v3" })).toBeTruthy();
+  });
+
+  it("labels a legacy checkout separately and never substitutes it on a snapshot error", async () => {
+    vi.mocked(listEmberVersions).mockResolvedValueOnce([]);
+    render(<Preview />);
+    click("Open preview");
+    await screen.findByText(/Showing the live checkout/);
+    expect(screen.getByRole("button", { name: "Approve result" })).toBeTruthy();
+    click("Close preview");
+    vi.mocked(listEmberVersions).mockRejectedValueOnce(new Error("Offline"));
+    click("Open preview");
+    await screen.findByText(/Couldn’t load saved versions/);
+    expect(screen.queryByText(/live checkout/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+    click("Retry");
+    await screen.findByAltText("v2: preview.png");
+  });
+
+  it("offers the full history when a task has many revisions", async () => {
+    vi.mocked(listEmberVersions).mockResolvedValue([1, 2, 3, 4, 5].map(snapshot));
+    publish("u", 50);
+    render(<Preview />);
+    click("Open preview");
+    const selector = await screen.findByRole("combobox", { name: "Saved version" });
+    fireEvent.keyDown(selector, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: "v3" }));
+    await screen.findByAltText("v3: preview.png");
+    expect(screen.getByRole("button", { name: "Compare with v2" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+  });
+});

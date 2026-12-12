@@ -5,6 +5,7 @@ import { StatusCircle } from "@/components/status/StatusCircle";
 import { FoldInPlaceContext, useThreadCtx } from "@/components/thread/context";
 import { Tip } from "@/components/ui/tooltip";
 import { cardProgress, unclosedWords, waitingThreads, workerRows, workingThreads, type WorkerRow } from "@/lib/ember";
+import type { Discussion } from "@/lib/emberConversation";
 import { useTallerThan } from "@/lib/fold";
 import { statusToneText } from "@/lib/statusLine";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,8 @@ import { useEmberStore } from "@/stores/ember";
 import { openEmberBoard } from "@/stores/emberPanel";
 import { openThread } from "@/stores/openThread";
 import { setRowExpanded, useRowExpanded } from "@/stores/thread";
+import { PreviewButton } from "./EmberFocus";
+import { EmberFocusContext } from "./useEmberFocus";
 import { ReviewButton } from "./EmberReview";
 import { ContinueResult } from "./EmberRequests";
 import { ReviewStatus } from "./EmberReviewActions";
@@ -94,7 +97,9 @@ function Summary({ text, rowKey }: { text: string; rowKey: string }) {
 }
 
 /** The board owns progress, outcomes and worker identity. No additional worker streams. */
-export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskId: string; rowKey: string }) {
+export const EmberResult = memo(function EmberResult({ taskId, rowKey, discussion }: { taskId: string; rowKey: string; discussion?: Discussion | undefined }) {
+  const pane = useContext(EmberFocusContext);
+  const selected = pane?.taskId === taskId;
   const { threadId } = useThreadCtx();
   const open = useRowExpanded(threadId, rowKey, false);
   const fold = useContext(FoldInPlaceContext);
@@ -120,6 +125,7 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskI
       <section
         className={cn(
           "max-w-xl min-w-0 space-y-1.5 rounded-lg border border-cf-border bg-cf-surface-raised/45 px-3 py-2.5",
+          selected && "border-cf-warning/45 bg-linear-to-r from-cf-warning/5 to-transparent",
           asking && "border-cf-warning/35 bg-linear-to-r from-cf-warning/10 to-transparent",
         )}
         data-testid="ember-result"
@@ -179,8 +185,17 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskI
             </button>
           )}
           <ReviewStatus threadId={threadId} task={task} />
-          <div className="ml-auto flex items-center gap-1 empty:hidden">
-            <ContinueResult threadId={threadId} taskId={task.id} />
+          {discussion && pane && (
+            <button type="button" aria-expanded={discussion.expanded} disabled={discussion.requestId === pane.target?.id}
+              className={cn(focus, "inline-flex items-center gap-1 text-cf-text hover:underline disabled:cursor-default")}
+              onClick={(e) => { fold(e.currentTarget, () => { pane.reveal(discussion.requestId, !discussion.expanded); }); }}>
+              <ChevronRight aria-hidden className={cn("size-3.5", discussion.expanded && "rotate-90")} />
+              {discussion.count === 1 ? "1 reply" : String(discussion.count) + " replies"}
+            </button>
+          )}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 empty:hidden">
+            {!pane?.taskId && <ContinueResult threadId={threadId} taskId={task.id} />}
+            <PreviewButton taskId={task.id} />
             {task.state === "done" && <ReviewButton task={task} rowKey={rowKey} />}
           </div>
         </div>

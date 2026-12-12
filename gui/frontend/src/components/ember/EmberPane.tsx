@@ -26,6 +26,9 @@ import { useThreadFindOpen } from "@/stores/threadFind";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
 import { PaneOverlay } from "@/components/thread/InlineHtml";
+import { FocusBar, FocusCrumb } from "./EmberFocus";
+import { EmberFocusContext, useEmberFocus } from "./useEmberFocus";
+import { EmberPreview } from "./EmberPreview";
 import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
 import { LiveFlame } from "./LiveFlame";
@@ -162,6 +165,8 @@ export function EmberBody({ threadId }: { threadId: string }) {
   const { loaded, empty, catchingUp, watchError, open, busy, working, timelineWorking, timelineStrips } = useThreadActivity(threadId);
   const [dockAttach, dockHeight] = useElementHeight();
   const bridge = useTimelineBridge();
+  const focus = useEmberFocus(threadId, enabled);
+  const prompt = focus.target ? "Reply to " + focus.target.title + "…" : "";
   const continuing = useDraft(threadDraftKey(threadId), "emberRequest");
   const bodyRef = useRef<HTMLDivElement>(null);
   const dockEl = useRef<HTMLDivElement>(null);
@@ -184,91 +189,117 @@ export function EmberBody({ threadId }: { threadId: string }) {
   const active = useEmberSelected(threadId);
   const welcome = enabled && loaded && empty && !working && open.length === 0;
   const { perch, landing } = useEmberEntrance(threadId, enabled && loaded && !welcome && active);
+  function escape() {
+    if (!focus.taskId || focus.busy || findOpen || document.querySelector('[role=menu][data-state=open], [data-slot=popover-content][data-state=open], [data-slot=select-content][data-state=open]')) return false;
+    if (focus.target) focus.back();
+    else focus.close();
+    return true;
+  }
   const askKey = open.map((p) => p.requestId).join(" ");
   const askStrip = useAskStrip(shellPane !== null && open.length > 0, bodyRef, dockEl, askKey);
   return (
     <ThreadContext.Provider value={ctx}>
-      <section className="cf-thread flex min-h-0 min-w-0 flex-1 flex-col outline-none" tabIndex={-1} aria-label="Ember" data-thread-id={threadId} data-testid="ember-pane" data-region="content">
-        <PaneHeader className="cf-ember-header gap-2 px-3" data-testid="thread-header">
-          <span className="flex min-w-0 shrink-0 items-center gap-1.5 px-0.5" data-testid="ember-title">
-            {!enabled ? (
-              <Flame state="idle" size="header" still asleep />
-            ) : loaded && !welcome && (
-              <span className="cf-ember-landing" ref={landing} aria-hidden>
-                <LiveFlame state={flame} size="header" active={active} />
-              </span>
-            )}
-            <span className="text-label text-cf-text">Ember</span>
-          </span>
-          <HeaderStatus enabled={enabled} />
-          <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-cf-text-muted tabular-nums">
-            <HeaderActions threadId={threadId}>
-              <EmberRequests key={`requests:${threadId}`} threadId={threadId} className={TOGGLE} />
-              <EmberMemory key={threadId} threadId={threadId} className={TOGGLE} initial={remember} clear={() => { setRemember(null); }} />
-            </HeaderActions>
-          </span>
-        </PaneHeader>
-        {enabled && active && <EmberRecap threadId={threadId} bridge={bridge} />}
-        {/* Clipped, as ThreadBody's: in a pane narrower than a thread's minimum the composer's footer stacks and the dock would cover the header. */}
-        <div
-          className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
-          ref={bodyRef}
-          data-testid="ember-pane-body"
-          data-ask-strip={askStrip || undefined}
-          style={findOpen ? ({ "--ti-find": "var(--ti-find-open)" } as CSSProperties) : undefined}
-        >
-          {/* A page Ember showed expands over this body only (InlineHtml PaneOverlay). */}
-          <PaneOverlay key={threadId} scope={threadId} threadId={threadId}>
-            {loaded && catchingUp && (
-              <div
-                className="pointer-events-none absolute top-[calc(0.5rem+var(--ti-find))] right-4 z-10 flex items-center gap-1.5 rounded-md border bg-cf-surface-overlay/90 px-2 py-0.5 text-caption-sm"
-                data-testid="thread-catching-up"
-              >
-                <Loader2 className="size-3 animate-spin" />
-                catching up…
-              </div>
-            )}
-            {!loaded && <p className="absolute inset-x-0 top-10 text-center text-body text-cf-text-muted">{watchError ? `Cannot load the conversation: ${watchError}` : "Loading the conversation…"}</p>}
-            <EmberPathPlace>
-              <EmberTimeline
-                key={threadId}
-                threadId={threadId}
-                working={timelineWorking}
-                strips={timelineStrips}
-                bottomInset={dockHeight}
-                bridge={bridge}
-              />
-            </EmberPathPlace>
-            <div className="dock" ref={dockRef}>
-              {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
-              <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
-              {enabled && !welcome && open.length === 0 && <EmberDecision />}
-              {welcome && <EmberWelcome perch={perch} active={active} />}
-              {enabled && <RequestReference threadId={threadId} />}
-              {enabled ? (
-                <ThreadComposer
-                  key={threadId}
-                  threadId={threadId}
-                  pending={open}
-                  busy={busy}
-                  askStrip={askStrip && shellPane ? shellPane.paneId : null}
-                  placeholder={PLACEHOLDER}
-                  busyPlaceholder={BUSY_PLACEHOLDER}
-                  onSent={continuing ? () => { bridge.jump(); } : undefined}
-                />
-              ) : (
-                <EmberOff />
-              )}
+      <EmberFocusContext.Provider value={focus}>
+        <section className="cf-thread @container/ember flex min-h-0 min-w-0 flex-1 flex-col outline-none" tabIndex={-1}
+          aria-label="Ember" data-thread-id={threadId} data-testid="ember-pane" data-region="content"
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing ||
+                e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) ||
+                e.target.closest("input,textarea,[role=dialog],[role=menu],[data-keys-local]") || !escape()) return;
+            e.preventDefault();
+            e.stopPropagation();
+          }}>
+          <div className={cn("grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_1fr]",
+            focus.taskId && "grid-rows-[auto_minmax(0,32%)_1fr] @min-[760px]/ember:grid-cols-[1fr_min(45%,44rem)] @min-[760px]/ember:grid-rows-[auto_1fr]")}>
+            <div className="min-w-0">
+              <PaneHeader className={cn("cf-ember-header gap-2 px-3", focus.taskId && "cf-ember-preview-open", focus.target && "bg-linear-to-r from-cf-warning/10 to-transparent")} data-testid="thread-header">
+                <span className="flex min-w-0 shrink-0 items-center gap-1.5 px-0.5" data-testid="ember-title">
+                  {!enabled ? (
+                    <Flame state="idle" size="header" still asleep />
+                  ) : loaded && !welcome && (
+                    <span className="cf-ember-landing" ref={landing} aria-hidden>
+                      <LiveFlame state={flame} size="header" active={active} />
+                    </span>
+                  )}
+                  <span className="text-label text-cf-text">Ember</span>
+                </span>
+                {focus.taskId ? <FocusCrumb /> : <HeaderStatus enabled={enabled} />}
+                <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-cf-text-muted tabular-nums">
+                  <HeaderActions threadId={threadId}>
+                    <EmberRequests key={`requests:${threadId}`} threadId={threadId} className={TOGGLE} />
+                    <EmberMemory key={threadId} threadId={threadId} className={TOGGLE} initial={remember} clear={() => { setRemember(null); }} />
+                  </HeaderActions>
+                </span>
+              </PaneHeader>
+              {enabled && active && <EmberRecap threadId={threadId} bridge={bridge} />}
             </div>
-            {/* Beside the list's scroller, not in it, as a thread's (docs/notes/thread-info-own-scroll.md). */}
-            <FindBar threadId={threadId} />
-            {/* Ember's reply can be quoted into the composer, as a thread's answer can (docs/notes/citations.md). */}
-            <CiteLayer key={`cite:${threadId}`} threadId={threadId} paneRef={bodyRef} />
-            {/* The find bar searches the chat as it does a thread, opening the turn a match is folded in. */}
-            <FindLayer key={`find:${threadId}`} threadId={threadId} paneRef={bodyRef} />
-          </PaneOverlay>
-        </div>
-      </section>
+            {focus.taskId && <EmberPreview key={focus.taskId} taskId={focus.taskId} />}
+            {/* Clipped, as ThreadBody's: in a pane narrower than a thread's minimum the composer's footer stacks and the dock would cover the header. */}
+            <div
+              className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+              ref={bodyRef}
+              data-testid="ember-pane-body"
+              data-ask-strip={askStrip || undefined}
+              style={findOpen ? ({ "--ti-find": "var(--ti-find-open)" } as CSSProperties) : undefined}
+            >
+              {/* A page Ember showed expands over this body only (InlineHtml PaneOverlay). */}
+              <PaneOverlay key={threadId} scope={threadId} threadId={threadId}>
+                {loaded && catchingUp && (
+                  <div
+                    className="pointer-events-none absolute top-[calc(0.5rem+var(--ti-find))] right-4 z-10 flex items-center gap-1.5 rounded-md border bg-cf-surface-overlay/90 px-2 py-0.5 text-caption-sm"
+                    data-testid="thread-catching-up"
+                  >
+                    <Loader2 className="size-3 animate-spin" />
+                    catching up…
+                  </div>
+                )}
+                {!loaded && <p className="absolute inset-x-0 top-10 text-center text-body text-cf-text-muted">{watchError ? `Cannot load the conversation: ${watchError}` : "Loading the conversation…"}</p>}
+                <EmberPathPlace>
+                  <EmberTimeline
+                    key={threadId}
+                    threadId={threadId}
+                    working={timelineWorking}
+                    strips={timelineStrips}
+                    bottomInset={dockHeight}
+                    bridge={bridge}
+                  />
+                </EmberPathPlace>
+                <div className="dock" ref={dockRef}>
+                  {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
+                  <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
+                  {enabled && !welcome && open.length === 0 && <EmberDecision />}
+                  {welcome && <EmberWelcome perch={perch} active={active} />}
+                  {enabled && !focus.target && <RequestReference threadId={threadId} />}
+                  {enabled ? (
+                    <ThreadComposer
+                      key={focus.draftKey}
+                      threadId={threadId}
+                      emberFocus={focus.target}
+                      scopeBar={focus.taskId && <FocusBar />}
+                      focusUnavailable={focus.stale}
+                      onEscape={escape}
+                      pending={open}
+                      busy={busy}
+                      askStrip={askStrip && shellPane ? shellPane.paneId : null}
+                      placeholder={prompt || PLACEHOLDER}
+                      busyPlaceholder={prompt || BUSY_PLACEHOLDER}
+                      onSent={focus.target || continuing ? () => { bridge.jump(); } : undefined}
+                    />
+                  ) : (
+                    <EmberOff />
+                  )}
+                </div>
+                {/* Beside the list's scroller, not in it, as a thread's (docs/notes/thread-info-own-scroll.md). */}
+                <FindBar threadId={threadId} />
+                {/* Ember's reply can be quoted into the composer, as a thread's answer can (docs/notes/citations.md). */}
+                <CiteLayer key={`cite:${focus.draftKey}`} emberFocus={focus.target} threadId={threadId} paneRef={bodyRef} />
+                {/* The find bar searches the chat as it does a thread, opening the turn a match is folded in. */}
+                <FindLayer key={`find:${threadId}`} threadId={threadId} paneRef={bodyRef} />
+              </PaneOverlay>
+            </div>
+          </div>
+        </section>
+      </EmberFocusContext.Provider>
     </ThreadContext.Provider>
   );
 }
