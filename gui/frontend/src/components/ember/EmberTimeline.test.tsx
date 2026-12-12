@@ -58,6 +58,7 @@ const { openFileInPanel } = vi.hoisted(() => ({ openFileInPanel: vi.fn<(target: 
 vi.mock("@/stores/filePanel", () => ({ openFileInPanel }));
 vi.mock("@/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/stores/ember")>()), holdEmberBoard: () => () => undefined }));
 
+const { EmberActivity } = await import("./EmberActivity");
 const { EmberTimeline } = await import("./EmberTimeline");
 const { EmberPathPlace } = await import("./EmberPane");
 const { ThreadContext } = await import("@/components/thread/context");
@@ -82,7 +83,7 @@ const user = (id: string, text: string, o: Partial<Extract<ThreadItemView, { kin
 const text = (id: string, t: string): ThreadItemView => ({ ...base, id, ordinal: 1, kind: "text", text: t });
 const bash = (id: string, command: string): ThreadItemView => ({ ...base, id, ordinal: 1, kind: "tool", toolUseId: id, name: "Bash", inputJson: JSON.stringify({ command }), status: "done", output: "", isError: false, resultJson: "" });
 const end = (id: string, o: object = {}): ThreadItemView =>
-  ({ ...base, id, ordinal: 1, kind: "turnEnd", subtype: "success", interrupted: false, isError: false, durationMs: 5_000, turnCostUsd: 0.18, model: "claude-opus-4-8", ...o }) as unknown as ThreadItemView;
+  ({ ...base, id, ordinal: 1, kind: "turnEnd", subtype: "success", interrupted: false, isError: false, durationMs: 5_000, turnCostUsd: 0.18, errors: [], model: "claude-opus-4-8", ...o }) as unknown as ThreadItemView;
 const wakeFrom = (id: string, name: string): ThreadItemView =>
   user(id, `[code-foundry wake] Thread "${name}" (s-ember-notes) is idle.`, { wake: { title: `Thread "${name}" (s-ember-notes) is idle.`, json: JSON.stringify({ kind: "thread", thread: { id: "s-ember-notes", name, created_by: EMBER_THREAD } }) } });
 
@@ -96,6 +97,7 @@ function show(working = false, bridge?: InstanceType<typeof TimelineBridge>) {
   return render(
     <ThreadContext.Provider value={{ threadId: EMBER_THREAD, cwd: DIR }}>
       <EmberPathPlace>
+        <EmberActivity threadId={EMBER_THREAD} className="" />
         <EmberTimeline threadId={EMBER_THREAD} working={working} strips={working} bottomInset={0} bridge={bridge} />
       </EmberPathPlace>
     </ThreadContext.Provider>,
@@ -110,7 +112,6 @@ beforeEach(() => {
   setEmberEnabled(true);
   const { byId, order } = useThreadsStore.getState();
   putEmberThread({}, order.map((id) => byId[id] as ThreadView));
-  useUiStore.setState({ emberShowWork: false });
   useThreadStore.setState({ logs: {}, expanded: {}, folds: {} });
 });
 afterEach(() => {
@@ -119,11 +120,10 @@ afterEach(() => {
   useEmberStore.setState({ board: null });
 });
 
-const headers = () => screen.getAllByTestId("thread-turn-header");
 const rowTypes = () => [...screen.getByTestId("ember-list").children].map((r) => r.getAttribute("data-row-type"));
 
 describe("EmberTimeline", () => {
-  it("leads with the reply and keeps its work disclosure and Copy underneath; opening the work restores the full timeline", () => {
+  it("keeps prose, copy and bylines in the journal and inspects real work separately", () => {
     setLog([
       user("u1", "Validate the notes API input, and the same for thread read."),
       text("t1", "Two pieces, both can start now."),
@@ -132,29 +132,33 @@ describe("EmberTimeline", () => {
       end("e1"),
     ]);
     show();
-    expect(rowTypes()).toEqual(["user", "text", "header"]);
-    const head = headers()[0] as HTMLElement;
-    expect(head.textContent).toBe("Work·5.0s·started 1 worker");
-    expect(within(head).getByTestId("ember-work-summary").className).toContain("truncate");
+    expect(rowTypes()).toEqual(["user", "text", "text"]);
+    expect(screen.getAllByText("You")).toHaveLength(1);
+    expect(screen.getAllByText("Ember")).toHaveLength(2);
+    expect(document.querySelectorAll("time")).toHaveLength(3);
     expect(replies().map((r) => r.textContent.includes("On it. Two pieces"))).toEqual([true]);
-    expect(texts().some((t) => t.textContent.includes("both can start now"))).toBe(false);
+    expect(texts()[0]?.textContent).toContain("both can start now");
+    expect(texts()[0]?.hasAttribute("data-final")).toBe(false);
     expect(within(replies()[0] as HTMLElement).getAllByTestId("ember-task-link")).toHaveLength(2);
-    // The compact gutter keeps Copy. Steps and cost appear with the work.
-    const gutter = screen.getByTestId("thread-turn-gutter");
-    expect(gutter.hasAttribute("data-shown")).toBe(true);
-    expect(within(gutter).getByTestId("thread-copy-reply")).toBeTruthy();
-    expect(within(gutter).queryByTestId("thread-fork-here")).toBeNull();
-    expect(gutter.textContent).not.toContain("$0.18");
-    // The header opens the turn's work: the text between tool calls among its rows, not the reply.
-    fireEvent.click(within(head).getByRole("button"));
-    expect(headers()[0]?.querySelector("button")?.getAttribute("aria-expanded")).toBe("true");
-    const note = texts().find((t) => t.textContent.includes("both can start now"));
-    expect(note?.hasAttribute("data-final")).toBe(false);
-    expect(rowTypes()).toEqual(["user", "header", "text", "tool", "text", "gutter"]);
-    expect(screen.getByTestId("thread-turn-gutter").textContent).toContain("1 step·$0.18");
+    expect(within(replies()[0] as HTMLElement).getByRole("button", { name: "Copy reply" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy prompt" })).toBeTruthy();
+    for (const testId of ["thread-turn-gutter", "thread-turn-header", "thread-tool", "thread-fork-here"]) expect(screen.queryByTestId(testId)).toBeNull();
+    const before = texts();
+    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    const activity = screen.getByRole("dialog", { name: "Activity" });
+    const summary = within(activity).getByRole("button", { name: /started 1 worker/ });
+    expect(summary.textContent).toContain("5.0s");
+    fireEvent.click(summary);
+    expect(summary.getAttribute("aria-expanded")).toBe("true");
+    expect(within(activity).getByTestId("thread-tool").textContent).toContain("ember task start");
+    expect(activity.textContent).toContain("1 step · $0.18");
+    fireEvent.click(screen.getByRole("button", { name: "Close activity" }));
+    expect(texts()[0]).toBe(before[0]);
+    expect(texts()[1]).toBe(before[1]);
+    expect(rowTypes()).toEqual(["user", "text", "text"]);
   });
 
-  it("a wake opens its turn with no wake note: its header names it; a wake Ember only thought about shows nothing", () => {
+  it("keeps a wake's prose while showing its source and quiet wake history only in Activity", () => {
     setLog([
       user("u1", "Write the release notes."),
       text("t1", "Started a worker on it."),
@@ -170,10 +174,16 @@ describe("EmberTimeline", () => {
     show();
     expect(screen.queryByTestId("thread-wake-note")).toBeNull();
     expect(screen.queryByTestId("thread-worker-card")).toBeNull();
-    expect(rowTypes()).toEqual(["user", "text", "gutter", "text", "header"]);
-    expect(screen.getAllByTestId("ember-work-summary").map((e) => e.textContent)).toEqual(["wake from Release notes, closed 1 task"]);
-    // The turn before a wake's carries the space between turns.
-    expect(screen.getAllByTestId("thread-turn-gutter")[0]?.parentElement?.hasAttribute("data-turn-end")).toBe(true);
+    expect(rowTypes()).toEqual(["user", "text", "text"]);
+    expect(screen.queryByText(/wake from Release notes/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    const history = within(screen.getByRole("dialog", { name: "Activity" }));
+    const wakes = history.getAllByRole("button", { name: /wake from Release notes/ });
+    expect(wakes).toHaveLength(2);
+    expect(wakes[0]?.textContent).toContain("closed 1 task");
+    fireEvent.click(wakes[1] as HTMLElement);
+    expect(history.getByTestId("thread-thinking")).toBeTruthy();
+    expect(rowTypes()).toEqual(["user", "text", "text"]);
   });
 
   it("keeps one result at the original request through a later question, a wake, and a board arriving late", () => {
@@ -195,7 +205,7 @@ describe("EmberTimeline", () => {
     act(() => {
       world.publish();
     });
-    expect(rowTypes()).toEqual(["user", "text", "result", "result", "gutter", "user", "text", "gutter", "text", "gutter"]);
+    expect(rowTypes()).toEqual(["user", "text", "result", "result", "user", "text", "text"]);
     const results = () => screen.getAllByTestId("ember-result");
     expect(results().map((r) => r.dataset.task)).toEqual(["t-1a2b3c4d", "t-9c0d1e2f"]);
     expect(screen.getAllByRole("button", { name: /Go to result/ })).toHaveLength(2);
@@ -245,7 +255,7 @@ describe("EmberTimeline", () => {
     expect(put.textContent).not.toContain("Needs input");
   });
 
-  it("keeps draft-only links out of the results even in Show work, and leaves a standalone wake at its own reply", () => {
+  it("keeps draft-only links out of the results and leaves a standalone wake at its own reply", () => {
     new EmberWorld().publish();
     setLog([
       user("u", "[Notes](cf-task://t-1a2b3c4d)"),
@@ -260,14 +270,25 @@ describe("EmberTimeline", () => {
     show();
     const card = screen.getByTestId("ember-result");
     expect(card.dataset.task).toBe("t-4c5d6e7f");
-    expect(rowTypes()).toEqual(["user", "text", "header", "text", "result", "gutter"]);
-    expect(screen.getByTestId("ember-task-link").dataset.task).toBe("t-00000000");
-    act(() => {
-      useUiStore.setState({ emberShowWork: true });
-    });
-    expect(rowTypes()).toEqual(["user", "header", "text", "tool", "text", "gutter", "header", "text", "result", "gutter"]);
-    expect(screen.getByTestId("ember-result")).toBe(card);
+    expect(rowTypes()).toEqual(["user", "text", "text", "text", "result"]);
     expect(screen.getAllByTestId("ember-task-link").map((el) => el.dataset.task)).toEqual(["t-9c0d1e2f", "t-00000000"]);
+    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    expect(screen.getByTestId("ember-result")).toBe(card);
+  });
+
+  it("keeps Focus destinations on both messages and the queued and unsent recovery controls", () => {
+    const fromFocus = (id: string, body: string, delivery?: "queued" | "unsent") =>
+      user(id, "Continue request [u]\n[Focus]\n" + body, { composerText: body, ...(delivery && { delivery }) });
+    setLog([user("u", "Write the notes."), text("a", "Done."), end("e"), fromFocus("f", "Shorter please."), text("fa", "Shortened."), end("fe"),
+      fromFocus("unsent", "Try again.", "unsent"), fromFocus("queued", "What about the links?", "queued")]);
+    const board = new EmberWorld().board();
+    useEmberStore.setState({ board: { ...board, requests: [{ id: "r", itemId: "u", taskIds: ["t-1a2b3c4d"], title: "Release notes", followupIds: ["f"], decisionIds: [], createdAtMs: 1, updatedAtMs: 2 }] } });
+    show();
+    expect(screen.getByRole("heading", { name: "Release notes" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Go to Focus request · Release notes" })).toHaveLength(4);
+    expect(screen.getAllByTestId("thread-message-cancel")).toHaveLength(2);
+    expect(screen.getByTestId("thread-message-resend")).toBeTruthy();
+    expect(screen.getByTestId("ember-list").textContent).not.toContain("Continue request");
   });
 
   it("never folds away a failed turn's status or a pending question or permission", () => {
@@ -280,10 +301,25 @@ describe("EmberTimeline", () => {
       { ...base, id: "p", ordinal: 2, kind: "permission", request: request({ toolName: "Bash", requestId: "approve" }) },
     ]);
     show();
-    expect(rowTypes()).toEqual(["user", "header", "text", "gutter", "user", "question", "permission"]);
-    expect(headers()[0]?.textContent).toContain("Failed");
+    expect(rowTypes()).toEqual(["user", "text", "failure", "user", "question", "permission"]);
+    expect(screen.getByRole("note").textContent).toContain("Failed");
     expect(screen.getByTestId("thread-question-row").textContent).toContain("waiting for you");
     expect(screen.getByTestId("thread-permission-row").textContent).toContain("waiting for you");
+  });
+
+  it("keeps the error and interruption accessible from the journal and Activity", () => {
+    setLog([
+      user("u", "Check the build."), end("e", { isError: true, errors: ["The build failed."] }),
+      user("u2", "Try again."), text("partial", "I started."), end("e2", { interrupted: true }),
+    ]);
+    show();
+    expect(screen.getByTestId("ember-list").textContent).toContain("The build failed.");
+    expect(screen.getByTestId("ember-list").textContent).toContain("Interrupted");
+    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    const history = within(screen.getByRole("dialog", { name: "Activity" }));
+    fireEvent.click(history.getByRole("button", { name: /Check the build.*Failed/ }));
+    expect(history.getByText("The build failed.")).toBeTruthy();
+    expect(history.getByRole("button", { name: /Try again.*Interrupted/ })).toBeTruthy();
   });
 
   it("the row above the composer: the list gets the bridge and the prompt rail; the bridge is told the live turn's message, and none once it ends or the chat goes", () => {
@@ -329,7 +365,7 @@ describe("EmberTimeline", () => {
     expect(openFileInPanel).toHaveBeenCalledWith("current", expect.objectContaining({ path: "/Users/dev/src/code-foundry/README.md" }));
   });
 
-  it("find: a match in a text the turn's fold hides opens the turn, and moving on or closing puts it back", () => {
+  it("find keeps the original prose and reveal targets intact as it moves between matches", () => {
     setLog([
       user("u1", "Validate the notes API input."),
       text("t1", "Checking the handler first."),
@@ -338,29 +374,18 @@ describe("EmberTimeline", () => {
       end("e1"),
     ]);
     show();
-    const work = () => String(headers()[0]?.querySelector("button")?.getAttribute("aria-expanded") === "true");
-    const folded = () => !texts().some((t) => t.textContent.includes("Checking the handler"));
-    expect(work()).toBe("false");
-    expect(folded()).toBe(true);
+    const before = texts();
+    expect(before[0]?.dataset.findItem).toBe("t1");
+    expect(before[1]?.dataset.findItem).toBe("t2");
     openThreadFind(EMBER_THREAD, "handler");
-    act(() => {
-      openThreadFindItem(EMBER_THREAD, "t1");
-    });
-    expect(work()).toBe("true");
-    expect(folded()).toBe(false);
-    // On to the reply, which shows anyway: the turn folds again.
-    act(() => {
-      openThreadFindItem(EMBER_THREAD, "t2");
-    });
-    expect(work()).toBe("false");
-    act(() => {
-      openThreadFindItem(EMBER_THREAD, "t1");
-    });
-    expect(work()).toBe("true");
-    act(() => {
-      closeThreadFind(EMBER_THREAD);
-    });
-    expect(work()).toBe("false");
+    for (const id of ["t1", "t2", "t1"]) {
+      act(() => { openThreadFindItem(EMBER_THREAD, id); });
+      expect(useThreadFindStore.getState().byThread[EMBER_THREAD]?.opened?.itemId).toBe(id);
+      expect(texts()[0]).toBe(before[0]);
+      expect(texts()[1]).toBe(before[1]);
+    }
+    act(() => { closeThreadFind(EMBER_THREAD); });
+    expect(rowTypes()).toEqual(["user", "text", "text"]);
     expect(useThreadFindStore.getState().byThread[EMBER_THREAD]).toBeUndefined();
   });
 });

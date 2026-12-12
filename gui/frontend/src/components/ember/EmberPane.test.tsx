@@ -36,7 +36,7 @@ const { useViewsStore } = await import("@/stores/views");
 /**
  * Ember's chat header (docs/notes/ember-3-gui.md, ember-fixes-2-gui.md,
  * ember-fixes-3-board.md): the flame and "Ember", the board's summary with its dot, Board
- * and Show work, no thread buttons, and Ember's prompt.
+ * and Activity, no thread buttons, and Ember's prompt.
  */
 
 let world: EmberWorld;
@@ -50,7 +50,7 @@ beforeEach(async () => {
   await resetFakeLayout(threadSeed(EMBER_THREAD));
   setEmberEnabled(true);
   putEmberThread();
-  useUiStore.setState({ selection: { kind: "thread", id: EMBER_THREAD }, emberShowWork: false });
+  useUiStore.setState({ selection: { kind: "thread", id: EMBER_THREAD } });
   world = new EmberWorld();
   world.publish();
 });
@@ -62,14 +62,14 @@ afterEach(() => {
 });
 
 describe("EmberBody's header", () => {
-  it("the flame and Ember, the board's summary, Board and Show work; no archive; Ember's prompt", () => {
+  it("the flame and Ember, the board's summary, Board and Activity; no archive; Ember's prompt", () => {
     showBody();
     expect(screen.getByTestId("ember-title").textContent).toBe("Ember");
     expect(summary().textContent).toBe("4 threads working · 1 blocked · 1 queued");
     // The blocked wails task: amber.
     expect(dot()).toBe("amber");
     expect(screen.getByTestId("ember-board-toggle").getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByTestId("ember-show-work").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByTestId("ember-show-work").getAttribute("aria-expanded")).toBe("false");
     expect(header().querySelector('[data-command-button="thread.archive"]')).toBeNull();
     expect(screen.getByTestId("thread-composer").dataset.placeholder).toBe("Tell Ember what you want done…");
     expect(screen.getByTestId("thread-composer").dataset.busyPlaceholder).toBe("Tell Ember more; it reads it mid-turn…");
@@ -135,18 +135,22 @@ describe("EmberBody's header", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("Show work opens every turn and drops the user's own fold choices on them", () => {
-    useThreadStore.setState({ folds: { [EMBER_THREAD]: { "u-1": true, "u-2": false }, "s-other": { "u-9": true } }, expanded: { [EMBER_THREAD]: { "t:tool-1": true } } });
+  it("opens and dismisses Activity independently of chat and thread fold choices", () => {
+    const folds = { [EMBER_THREAD]: { "u-1": true, "u-2": false }, "s-other": { "u-9": true } };
+    const expanded = { [EMBER_THREAD]: { "t:tool-1": true } };
+    useThreadStore.setState({ folds, expanded });
     showBody();
-    const show = screen.getByTestId("ember-show-work");
-    fireEvent.click(show);
-    expect(show.getAttribute("aria-pressed")).toBe("true");
-    expect(useUiStore.getState().emberShowWork).toBe(true);
-    expect(useThreadStore.getState().folds[EMBER_THREAD]).toBeUndefined();
-    expect(useThreadStore.getState().folds["s-other"]).toEqual({ "u-9": true });
-    expect(useThreadStore.getState().expanded[EMBER_THREAD]).toEqual({ "t:tool-1": true });
-    fireEvent.click(show);
-    expect(useUiStore.getState().emberShowWork).toBe(false);
+    const trigger = screen.getByRole("button", { name: "Activity" });
+    expect(trigger.dataset.testid).toBe("ember-show-work");
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(trigger);
+    const history = screen.getByRole("dialog", { name: "Activity" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(trigger.getAttribute("aria-controls")).toBe(history.id);
+    fireEvent.click(screen.getByRole("button", { name: "Close activity" }));
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(useThreadStore.getState().folds).toBe(folds);
+    expect(useThreadStore.getState().expanded).toBe(expanded);
   });
 });
 

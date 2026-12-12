@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Eye, Loader2, SquareKanban } from "lucide-react";
+import { Loader2, SquareKanban } from "lucide-react";
 import { CiteLayer } from "@/components/thread/cite/CiteLayer";
 import { FindBar } from "@/components/thread/find/FindBar";
 import { FindLayer } from "@/components/thread/find/FindLayer";
@@ -20,7 +20,7 @@ import { threadDraftKey } from "@/lib/threadDraft";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
 import { useDraft } from "@/stores/compose";
-import { clearFoldChoices, holdEmberBoard, useEmberEnabled, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
+import { holdEmberBoard, useEmberEnabled, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
 import { openEmberSettings, toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
 import { useAskStrip } from "@/shell/askStrip";
 import { useCurrentTarget } from "@/shell/host";
@@ -28,12 +28,12 @@ import { useShellPane } from "@/shell/paneContext";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadFindOpen } from "@/stores/threadFind";
 import { useThreadsStore } from "@/stores/threads";
-import { useUiStore } from "@/stores/ui";
 import { PaneOverlay } from "@/components/thread/InlineHtml";
 import { FocusBar, FocusCrumb } from "./EmberFocus";
 import { EmberFocusContext, useEmberFocus } from "./useEmberFocus";
 import { EmberShelf } from "./EmberShelf";
 import { useEmberShelf } from "./useEmberShelf";
+import { EmberActivity } from "./EmberActivity";
 import { EmberPreview } from "./EmberPreview";
 import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
@@ -81,12 +81,11 @@ function EmberOff() {
   );
 }
 
-/** The memory drawer, Board beside the chat and Show work to open every turn. */
+/** The memory drawer, Board beside the chat and Activity over it. */
 function HeaderActions({ threadId, children }: { threadId: string; children: ReactNode }) {
   const enabled = useEmberEnabled();
   const panelKey = useCurrentTarget();
   const board = useEmberBoardShown(panelKey);
-  const showWork = useUiStore((s) => s.emberShowWork);
   return (
     <span className="contents [--wails-draggable:no-drag]" data-testid="pane-actions">
       <span className="flex items-center gap-0.5">{children}</span>
@@ -110,25 +109,7 @@ function HeaderActions({ threadId, children }: { threadId: string; children: Rea
             <SquareKanban aria-hidden /><span className="cf-ember-action-label">Board</span>
           </Button>
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          className={cn(TOGGLE, showWork && TOGGLE_ON)}
-          aria-pressed={showWork}
-          data-testid="ember-show-work"
-          aria-label="Show work"
-          onMouseDown={(e) => {
-            e.preventDefault();
-          }}
-          onClick={() => {
-            clearFoldChoices(threadId);
-            useUiStore.getState().setEmberShowWork(!showWork);
-          }}
-        >
-          <Eye aria-hidden />
-          <span className="cf-ember-action-label">Show work</span>
-        </Button>
+        <EmberActivity key={threadId} threadId={threadId} className={TOGGLE} />
       </span>
     </span>
   );

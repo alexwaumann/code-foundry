@@ -36,3 +36,85 @@ test("a later reference scrolls to the original result; its disclosure opens in 
   await worker.click();
   await expect(page.getByTestId("thread-pane").locator('[data-testid="thread-timeline"]')).toBeVisible();
 });
+
+test("the saved capture opens Preview and Activity preserves the focused editor on a narrow pane", async ({ page }) => {
+  await resetMock();
+  await mockPost("ember?enabled=true&versions=2");
+  await page.setViewportSize({ width: 1370, height: 980 });
+  await openApp(page);
+  await page.getByTestId("sidebar-ember").click();
+  const chat = page.getByTestId("ember-pane");
+  await chat.getByRole("button", { name: "Go to result for Add release notes for 0.20" }).last().click();
+  const image = chat.getByRole("img", { name: /Preview v2/ });
+  await expect.poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
+  await image.click();
+  const preview = chat.getByRole("complementary", { name: "Preview" });
+  await expect(preview.getByRole("img", { name: /v2: docs/ })).toBeInViewport();
+  await chat.getByRole("button", { name: /^Focus on Release notes/ }).click();
+  await page.getByTestId("top-bar-sidebar-toggle").click();
+  await page.setViewportSize({ width: 420, height: 810 });
+  const editor = chat.getByTestId("thread-composer").locator('[contenteditable="true"]');
+  await editor.fill("Keep my Focus draft");
+  await editor.press("ArrowLeft");
+  const caret = () => editor.evaluate(() => document.getSelection()?.focusOffset);
+  const offset = await caret();
+  const activity = page.getByRole("dialog", { name: "Activity" });
+  const trigger = chat.getByRole("button", { name: "Activity" });
+  await trigger.click();
+  await expect(activity).toBeInViewport({ ratio: 1 });
+  await trigger.click();
+  await expect(activity).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveText("Keep my Focus draft");
+  expect(await caret()).toBe(offset);
+  await expect(chat.getByRole("button", { name: "Back to main chat" })).toBeInViewport();
+  await expect(preview).toBeInViewport();
+});
+
+const shots = process.env.SHOTS;
+if (shots) {
+  for (const scheme of ["dark", "light"] as const) {
+    test(`journal (${scheme})`, async ({ page }) => {
+      await resetMock();
+      await mockPost("ember?enabled=true&versions=2");
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 1230, height: 1080 });
+      await openApp(page);
+      await page.getByTestId("sidebar-ember").click();
+      const chat = page.getByTestId("ember-pane");
+      const prompt = chat.getByTestId("prompt-rail-tick").nth(1);
+      const capture = async (name: string) => {
+        await page.mouse.move(0, 0);
+        await chat.screenshot({ path: shots + "/" + name + "-" + scheme + ".png", animations: "disabled", scale: "css" });
+      };
+      await prompt.click();
+      await expect(chat.getByTestId("thread-user").filter({ hasText: "Write the release notes" })).toBeInViewport();
+      const image = chat.getByRole("img", { name: /Preview v2/ });
+      await expect.poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
+      await capture("journal");
+      const trigger = chat.getByRole("button", { name: "Activity" });
+      await trigger.click();
+      const activity = page.getByRole("dialog", { name: "Activity" });
+      await activity.getByRole("button", { name: /started 2 workers/ }).click();
+      await capture("activity");
+      await page.keyboard.press("Escape");
+      await page.getByTestId("top-bar-sidebar-toggle").click();
+      await page.setViewportSize({ width: 420, height: 910 });
+      await prompt.click();
+      await capture("narrow-journal");
+      await trigger.click();
+      await expect(activity).toBeInViewport({ ratio: 1 });
+      await capture("narrow-activity");
+      await page.keyboard.press("Escape");
+      await image.evaluate((img) => img.closest("section")?.scrollIntoView({ block: "start" }));
+      const box = await image.boundingBox();
+      if (!box) throw new Error("Missing saved screenshot");
+      const pane = await chat.boundingBox();
+      if (!pane) throw new Error("Missing chat pane");
+      expect(box.x).toBeGreaterThanOrEqual(pane.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(pane.x + pane.width);
+      expect(box.y + box.height).toBeLessThan(await chat.getByTestId("thread-composer").evaluate((el) => el.getBoundingClientRect().top));
+      await capture("narrow-result");
+    });
+  }
+}

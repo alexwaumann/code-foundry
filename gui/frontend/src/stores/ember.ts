@@ -27,7 +27,6 @@ import {
 } from "@/lib/ember";
 import { celebrationBag, watchFinish, type Celebration } from "@/lib/emberFinish";
 import { useSettingsStore } from "./settings";
-import { useThreadStore } from "./thread";
 import { isAttention, useThreadsStore, type ThreadsData } from "./threads";
 
 /** The resident's name the daemon gives Ember's thread (Thread.resident_name). */
@@ -242,20 +241,6 @@ export function useEmberTimers(): readonly EmberTimerView[] {
 /** Asks the Board panel to scroll to a task (and mark it). */
 export function focusEmberTask(id: string): void {
   useEmberStore.setState((s) => ({ focus: { id, seq: (s.focus?.seq ?? 0) + 1 } }));
-}
-
-// ---------- Show work ----------
-
-/**
- * Drops the user's fold choices on a chat's turns (stores/thread.ts folds), so "Show work"
- * decides every one of them again (lib/ember emberFold).
- */
-export function clearFoldChoices(threadId: string): void {
-  useThreadStore.setState((s) => {
-    if (!(threadId in s.folds)) return s;
-    const { [threadId]: _drop, ...folds } = s.folds;
-    return { folds };
-  });
 }
 
 // ---------- the flame ----------

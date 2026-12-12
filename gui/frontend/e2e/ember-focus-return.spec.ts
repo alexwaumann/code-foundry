@@ -107,7 +107,11 @@ test("Focus and Main chat restore their own row, selections and attachment chips
   await timeline.hover();
   await page.mouse.wheel(0, -3000);
   await expect.poll(top).toBe(0);
-  await editor.press("Meta+ArrowLeft");
+  // After staging the chip and scrolling, WebKit can leave the caret
+  // after the chip. Establish the start of the draft before selecting.
+  await editor.press("Meta+a");
+  await expect.poll(selected).toContain("Adjust the headings");
+  await editor.press("ArrowLeft");
   await editor.press("ArrowRight");
   await editor.press("ArrowRight");
   await editor.press("Shift+ArrowLeft");

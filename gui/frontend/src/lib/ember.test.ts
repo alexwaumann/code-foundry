@@ -5,6 +5,7 @@ import {
   blockedTasks,
   boardSections,
   budgetStop,
+  buildEmberActivity,
   buildEmberRows,
   cardMeta,
   emberStatusWords,
@@ -132,6 +133,8 @@ function items(...specs: string[]): TimelineItem[] {
         return [{ ...base, kind: "tool", name: "Read", toolUseId: id, toolStatus: "done" }];
       case "e":
         return [{ ...base, kind: "turnEnd" }];
+      case "error":
+        return [{ ...base, kind: "error" }];
       case "h":
         return [{ ...base, kind: "thinking" }];
       case "x":
@@ -193,47 +196,44 @@ describe("restartCuts", () => {
 });
 
 describe("buildEmberRows", () => {
-  const opts = (o: Partial<EmberRowOptions> = {}): EmberRowOptions => ({ self: "s-ember", fold: () => undefined, showWork: false, working: false, ...o });
+  const opts = (o: Partial<EmberRowOptions> = {}): EmberRowOptions => ({ self: "s-ember", working: false, ...o });
   const build = (specs: string[], o: Partial<EmberRowOptions> = {}) => buildEmberRows(items(...specs), opts(o));
   const turn = ["u:u1", "b:b1", "t:t1", "e:e1"];
-  const done = ["user:u1", "header:h:u1 folded", "text:t1", "gutter:f:u1"];
+  const done = ["user:u1", "header:h:u1", "tool:b1", "text:t1", "gutter:f:u1"];
 
-  it("draws a thread's turns, with Ember's quirks on top", () => {
+  it("keeps all prose and work in the source rows while removing wake messages and quiet markers", () => {
     const cases: { name: string; specs: string[]; o?: Partial<EmberRowOptions>; want: string[] }[] = [
-      { name: "a turn as a thread's: message, folded header, the reply, the gutter", specs: turn, want: ["user:u1", "header:h:u1 folded", "text:t1", "gutter:f:u1 latest"] },
-      { name: "a wake opens its turn with no row of its own", specs: [...turn, "w:w1", "r:r1", "t:t2", "e:e2"], want: [...done, "header:h:w1 folded", "text:t2", "gutter:f:w1 latest"] },
-      { name: "a worker's wake: no worker card either", specs: [...turn, "w:w1:s-notes", "b:b2", "t:t2", "e:e2"], want: [...done, "header:h:w1 folded", "text:t2", "gutter:f:w1 latest"] },
-      { name: "a wake Ember only thought about shows nothing; the gutter before it shows at rest", specs: [...turn, "w:w1", "h:h1", "e:e2"], want: [...done.slice(0, 3), "gutter:f:u1 latest"] },
-      { name: "a wake turn that said only the marker shows nothing", specs: [...turn, "w:w1", "b:b2", "n:n1", "e:e2"], want: [...done.slice(0, 3), "gutter:f:u1 latest"] },
-      { name: "a wake turn with a page keeps the page, not the marker", specs: [...turn, "w:w1", "x:x1", "n:n1", "e:e2"], want: [...done, "header:h:w1 folded", "html:x1", "gutter:f:w1 latest"] },
-      { name: "a wake turn still running shows its live header", specs: [...turn, "w:w1", "h:h1"], o: { working: true }, want: [...done, "header:h:w1 live", "thinking:th:h1"] },
-      { name: "a wake mid-turn has no steer row", specs: ["u:u1", "b:b1", "w:w1", "b:b2", "t:t1", "e:e1"], want: ["user:u1", "header:h:u1 folded", "text:t1", "gutter:f:u1 latest"] },
-      { name: "the user's steer splits the turn, as a thread's", specs: ["u:u1", "b:b1", "s:s1", "b:b2", "t:t1", "e:e1"], want: ["user:u1", "header:h:u1 folded", "steer:s1", "header:h:u1:s1 folded", "text:t1", "gutter:f:u1 latest"] },
-      { name: "Show work opens every turn", specs: turn, o: { showWork: true }, want: ["user:u1", "header:h:u1", "tool:b1", "text:t1", "gutter:f:u1 latest"] },
-      { name: "the user's fold wins over Show work", specs: turn, o: { showWork: true, fold: (k) => (k === "u1" ? true : undefined) }, want: ["user:u1", "header:h:u1 folded", "text:t1", "gutter:f:u1 latest"] },
-      { name: "a restart cut: its line above the turn's gutter", specs: turn, o: { cuts: new Map([["e1", 1234]]) }, want: ["user:u1", "header:h:u1 folded", "text:t1", "restart:r:e1", "gutter:f:u1 latest"] },
-      { name: "a cut with nothing to fold: the line in place of its header", specs: ["u:u1", "e:e1"], o: { cuts: new Map([["e1", null]]) }, want: ["user:u1", "restart:r:e1", "gutter:f:u1 latest"] },
-      { name: "live: the thread's live header", specs: ["u:u1", "b:b1"], o: { working: true }, want: ["user:u1", "header:h:u1 live", "tool:b1"] },
+      { name: "a complete turn", specs: turn, want: [...done.slice(0, -1), "gutter:f:u1 latest"] },
+      { name: "a wake opens its turn with no row of its own", specs: [...turn, "w:w1", "r:r1", "t:t2", "e:e2"], want: [...done, "header:h:w1", "tool:r1", "text:t2", "gutter:f:w1 latest"] },
+      { name: "no worker card", specs: [...turn, "w:w1:s-notes", "b:b2", "t:t2", "e:e2"], want: [...done, "header:h:w1", "tool:b2", "text:t2", "gutter:f:w1 latest"] },
+      { name: "a silent wake keeps the underlying thinking", specs: [...turn, "w:w1", "h:h1", "e:e2"], want: [...done, "header:h:w1", "thinking:th:h1", "gutter:f:w1 latest"] },
+      { name: "a quiet wake keeps its tool", specs: [...turn, "w:w1", "b:b2", "n:n1", "e:e2"], want: [...done, "header:h:w1", "tool:b2", "gutter:f:w1 latest"] },
+      { name: "a wake with a page keeps the page", specs: [...turn, "w:w1", "x:x1", "n:n1", "e:e2"], want: [...done, "header:h:w1", "html:x1", "gutter:f:w1 latest"] },
+      { name: "a wake still running", specs: [...turn, "w:w1", "h:h1"], o: { working: true }, want: [...done, "header:h:w1 live", "thinking:th:h1"] },
+      { name: "a wake mid-turn has no steer row", specs: ["u:u1", "b:b1", "w:w1", "b:b2", "t:t1", "e:e1"], want: ["user:u1", "header:h:u1", "tool:b1", "tool:b2", "text:t1", "gutter:f:u1 latest"] },
+      { name: "a read steer splits the turn", specs: ["u:u1", "b:b1", "s:s1", "b:b2", "t:t1", "e:e1"], want: ["user:u1", "header:h:u1", "tool:b1", "steer:s1", "header:h:u1:s1", "tool:b2", "text:t1", "gutter:f:u1 latest"] },
+      { name: "a restart cut", specs: turn, o: { cuts: new Map([["e1", 1234]]) }, want: [...done.slice(0, -1), "restart:r:e1", "gutter:f:u1 latest"] },
+      { name: "a cut before work", specs: ["u:u1", "e:e1"], o: { cuts: new Map([["e1", null]]) }, want: ["user:u1", "header:h:u1", "restart:r:e1", "gutter:f:u1 latest"] },
+      { name: "live turn", specs: ["u:u1", "b:b1"], o: { working: true }, want: ["user:u1", "header:h:u1 live", "tool:b1"] },
     ];
     for (const c of cases) expect(shape(build(c.specs, c.o).rows), c.name).toEqual(c.want);
   });
 
-  it("puts the restart line in its turn for the gutter's hover", () => {
+  it("puts the restart in its turn", () => {
     const { rows, turnOf } = build(["u:u1", "b:b1", "e:e1"], { cuts: new Map([["e1", 5]]) });
     expect(rows.find((r) => r.type === "restart")).toEqual({ type: "restart", key: "r:e1", atMs: 5 });
-    expect(turnOf).toEqual(["", "u1", "u1", "u1"]);
+    expect(turnOf).toEqual(["", "u1", "u1", "u1", "u1"]);
   });
 
-  it("gives each header the items its summary counts, the wake that opened it included", () => {
-    const { stretches } = build([...turn, "w:w1", "b:b2", "t:t2", "e:e2"]);
-    expect(stretches.get("h:u1")).toEqual(["u1", "b1", "t1", "e1"]);
-    expect(stretches.get("h:w1")).toEqual(["w1", "b2", "t2", "e2"]);
-    // A turn split at a steer: each stretch its own.
-    const split = build(["u:u1", "b:b1", "s:s1", "b:b2", "t:t1", "e:e1"]).stretches;
-    expect(split.get("h:u1")).toEqual(["u1", "b1"]);
-    expect(split.get("h:u1:s1")).toEqual(["s1", "b2", "t1", "e1"]);
-    // Live: to the last item.
-    expect(build(["u:u1", "b:b1"], { working: true }).stretches.get("h:u1")).toEqual(["u1", "b1"]);
+  it("gives Activity each stretch in order, including silent wakes and work in progress", () => {
+    const entries = buildEmberActivity(items(...turn, "w:w1", "b:b2", "t:t2", "e:e2", "w:w2", "h:h1", "n:n1", "e:e3", "u:u2", "b:b3"));
+    expect(entries.map((e) => e.ids)).toEqual([["u1", "b1", "t1", "e1"], ["w1", "b2", "t2", "e2"], ["w2", "h1", "n1", "e3"], ["u2", "b3"]]);
+    expect(entries.map((e) => e.steps.map((n) => n.key))).toEqual([["b1"], ["b2"], ["th:h1"], ["b3"]]);
+    const failed = buildEmberActivity(items("u:u1", "b:b1", "error:err", "u:u2", "b:b2", "e:e2"));
+    expect(failed.map((e) => e.ids)).toEqual([["u1", "b1", "err"], ["u2", "b2", "e2"]]);
+    const split = buildEmberActivity(items("u:u1", "b:b1", "s:s1", "b:b2", "t:t1", "e:e1"));
+    expect(split.map(({ from, to }) => [from, to])).toEqual([[null, NOW + 2000], [NOW + 2000, null]]);
+    expect(split.map(({ key, ids, end }) => [key, ids, end])).toEqual([["u1", ["u1", "b1"], ""], ["s1", ["s1", "b2", "t1", "e1"], "e1"]]);
   });
 });
 

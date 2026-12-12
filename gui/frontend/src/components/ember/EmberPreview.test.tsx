@@ -6,6 +6,7 @@ import { ThreadContext } from "@/components/thread/context";
 import { useFeedbackStore } from "@/stores/emberFeedback";
 import { useEmberStore } from "@/stores/ember";
 import { EMBER_THREAD, EmberWorld, setEmberEnabled } from "@/test/emberBoard";
+import { EmberResult } from "./EmberResult";
 import { EmberPreview } from "./EmberPreview";
 import { FocusBar, PreviewButton } from "./EmberFocus";
 import { EmberFocusContext, useEmberFocus } from "./useEmberFocus";
@@ -29,12 +30,13 @@ const files = (path = "preview.png"): CompareView => ({
 });
 const absent: CompareSideView = { present: false, binary: false, text: "", truncated: false, submodule: false };
 
-function Preview() {
+function Preview({ journal = false }: { journal?: boolean }) {
   const state = useEmberFocus(EMBER_THREAD, true);
   return (
     <ThreadContext.Provider value={{ threadId: EMBER_THREAD, cwd: "/resident" }}>
       <EmberFocusContext.Provider value={state}>
-        <PreviewButton taskId={root} /><FocusBar />
+        {journal ? <EmberResult taskId={root} rowKey={"ember-result:" + root} /> : <PreviewButton taskId={root} />}
+        <FocusBar />
         {state.taskId && <EmberPreview taskId={root} />}
         {state.stale && "Unavailable"}
       </EmberFocusContext.Provider>
@@ -68,6 +70,62 @@ afterEach(() => {
   useFeedbackStore.setState(useFeedbackStore.getInitialState(), true);
   vi.resetAllMocks();
   useEmberStore.setState({ board: null });
+});
+
+describe("journal deliverables", () => {
+  it("opens the matching saved capture and removes the second image while Preview is open", async () => {
+    render(<Preview journal />);
+    const poster = await screen.findByAltText("Preview v2 · preview.png");
+    expect(poster.getAttribute("src")).toBe("blob:preview");
+    expect(getEmberVersionFile).toHaveBeenCalledWith(root, 2, "preview.png", expect.any(AbortSignal));
+    fireEvent.click(poster);
+    await screen.findByAltText("v2: preview.png");
+    expect(screen.queryByAltText(/Preview v/)).toBeNull();
+    click("Close preview");
+    expect(await screen.findByAltText("Preview v2 · preview.png")).toBeTruthy();
+    expect(listEmberVersions).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: /^Review / })).toBeTruthy();
+
+    // Opening Preview resumes a previous choice. Clicking the picture
+    // directly must instead land on the revision shown in the journal.
+    click("Open preview");
+    await screen.findByAltText("v2: preview.png");
+    click("v1 · Original");
+    await screen.findByAltText("v1: preview.png");
+    click("Close preview");
+    click("Open preview");
+    await screen.findByAltText("v1: preview.png");
+    click("Close preview");
+    fireEvent.click(await screen.findByAltText("Preview v2 · preview.png"));
+    await screen.findByAltText("v2: preview.png");
+    expect(screen.queryByAltText("v1: preview.png")).toBeNull();
+  });
+
+  it("never substitutes an earlier completion or reads file bytes for code, deleted and before-only results", async () => {
+    publish("u", 30);
+    render(<Preview journal />);
+    await waitFor(() => { expect(listEmberVersions).toHaveBeenCalledTimes(1); });
+    expect(getEmberVersion).not.toHaveBeenCalled();
+    const list = files("main.ts");
+    list.files.push(...files("before.png").files, ...files("gone.png").files.map((file) => ({ ...file, status: "D" })));
+    vi.mocked(listEmberVersions).mockResolvedValue([snapshot(4)]);
+    vi.mocked(getEmberVersion).mockResolvedValue(list);
+    act(() => { publish("u", 40); });
+    await waitFor(() => { expect(getEmberVersion).toHaveBeenCalledWith(root, 4, expect.any(AbortSignal)); });
+    expect(getEmberVersionFile).not.toHaveBeenCalled();
+    expect(screen.queryByAltText(/Preview v/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Open preview" })).toBeTruthy();
+  });
+
+  it("falls back to the compact result if the saved image is incomplete", async () => {
+    publish("u", 50);
+    vi.mocked(listEmberVersions).mockResolvedValue([snapshot(5)]);
+    vi.mocked(getEmberVersionFile).mockResolvedValue({ old: absent, new: { ...absent, present: true, truncated: true, bytes: new Uint8Array([1]) }, status: "A", error: "" });
+    render(<Preview journal />);
+    await waitFor(() => { expect(getEmberVersionFile).toHaveBeenCalledTimes(1); });
+    expect(screen.queryByAltText(/Preview v/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Open preview" })).toBeTruthy();
+  });
 });
 
 describe("Ember preview", () => {
