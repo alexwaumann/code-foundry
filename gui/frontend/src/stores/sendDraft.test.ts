@@ -18,6 +18,19 @@ beforeEach(() => {
 
 // What the composer shows for each failure is api/stream.test.ts's (sendErrorMessage).
 describe("sendThreadDraft", () => {
+  it("keeps a request reference through refusal and uses it once, leaving the text editable", async () => {
+    const emberRequest = { threadId: "s-2", id: "r-a", title: "Release notes" };
+    updateDraft(key, { emberRequest });
+    commands.invokeConfirmed.mockResolvedValueOnce(null).mockResolvedValueOnce({ message: "", resultJson: "" });
+    expect(await sendThreadDraft("s-2")).toBe(false);
+    expect(getDraft(key)).toMatchObject({ text: "hello while down", emberRequest });
+    expect(await sendThreadDraft("s-2")).toBe(true);
+    expect(commands.invokeConfirmed).toHaveBeenLastCalledWith("thread.send", {
+      id: "s-2", text: "Continue request [r-a]\nhello while down", "composer-text": "Re · Release notes\nhello while down",
+    }, { activeThreadId: "s-2" });
+    expect(getDraft(key).emberRequest).toBeUndefined();
+  });
+
   it("a send that never reached the daemon (WebKit's failed fetch) keeps the message and says why", async () => {
     commands.invokeConfirmed.mockRejectedValueOnce(ConnectError.from(new TypeError("Load failed")));
     expect(await sendThreadDraft("s-2")).toBe(false);

@@ -13,6 +13,8 @@ import { openEmberBoard } from "@/stores/emberPanel";
 import { openThread } from "@/stores/openThread";
 import { setRowExpanded, useRowExpanded } from "@/stores/thread";
 import { ReviewButton } from "./EmberReview";
+import { ContinueResult } from "./EmberRequests";
+import { ReviewStatus } from "./EmberReviewActions";
 
 const states = {
   todo: { Icon: Circle, label: "Queued", color: "text-cf-text-muted" },
@@ -142,44 +144,47 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskI
           </span>
         </div>
         {summary && <Summary text={summary} rowKey={rowKey} />}
-        {(task.state === "done" || pieces.length > 0) && (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-caption-sm">
-            {progress && progress.total > 0 && (
-              <span className="inline-flex min-w-0 items-center gap-2 tabular-nums">
-                <span className="h-1 w-20 overflow-hidden rounded-full bg-cf-text/10" aria-hidden>
-                  <span className="block h-full rounded-full bg-cf-success" style={{ width: `${String((progress.done / progress.total) * 100)}%` }} />
-                </span>
-                {progress.done} of {progress.total} done
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-caption-sm empty:hidden">
+          {progress && progress.total > 0 && (
+            <span className="inline-flex min-w-0 items-center gap-2 tabular-nums">
+              <span className="h-1 w-20 overflow-hidden rounded-full bg-cf-text/10" aria-hidden>
+                <span className="block h-full rounded-full bg-cf-success" style={{ width: `${String((progress.done / progress.total) * 100)}%` }} />
               </span>
-            )}
-            {branch && (
-              <span className="flex min-w-0 items-center gap-1">
-                <GitBranch className="size-3.5 shrink-0" aria-hidden />
-                <Tip label={branch} whenTruncated>
-                  <span className="truncate font-mono">{branch}</span>
-                </Tip>
-              </span>
-            )}
-            {pieces.length > 0 && (
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={open ? details : undefined}
-                className={cn(focus, "-mx-1 inline-flex items-center gap-1.5 px-1 py-0.5 hover:bg-cf-control-hover/60 hover:text-cf-text")}
-                onClick={(e) => {
-                  fold(e.currentTarget, () => {
-                    setRowExpanded(threadId, rowKey, !open);
-                  });
-                }}
-              >
-                <Workflow className="size-3.5" aria-hidden />
-                {disclosure}
-                <ChevronRight className={cn("size-3.5", open && "rotate-90")} aria-hidden />
-              </button>
-            )}
+              {progress.done} of {progress.total} done
+            </span>
+          )}
+          {branch && (
+            <span className="flex min-w-0 items-center gap-1">
+              <GitBranch className="size-3.5 shrink-0" aria-hidden />
+              <Tip label={branch} whenTruncated>
+                <span className="truncate font-mono">{branch}</span>
+              </Tip>
+            </span>
+          )}
+          {pieces.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={open ? details : undefined}
+              className={cn(focus, "-mx-1 inline-flex items-center gap-1.5 px-1 py-0.5 hover:bg-cf-control-hover/60 hover:text-cf-text")}
+              onClick={(e) => {
+                fold(e.currentTarget, () => {
+                  setRowExpanded(threadId, rowKey, !open);
+                });
+              }}
+            >
+              <Workflow className="size-3.5" aria-hidden />
+              {disclosure}
+              <ChevronRight className={cn("size-3.5", open && "rotate-90")} aria-hidden />
+            </button>
+          )}
+          <ReviewStatus threadId={threadId} task={task} />
+          <div className="ml-auto flex items-center gap-1 empty:hidden">
+            <ContinueResult threadId={threadId} taskId={task.id} />
             {task.state === "done" && <ReviewButton task={task} rowKey={rowKey} />}
           </div>
-        )}
+        </div>
+        {card.subtasks.map((piece) => <ReviewStatus key={piece.id} threadId={threadId} task={piece} />)}
         {open && pieces.length > 0 && (
           <div id={details} className="-mx-1 border-t border-cf-border pt-1.5">
             {pieces.map((r) => (

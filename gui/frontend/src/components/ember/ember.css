@@ -525,7 +525,7 @@
 .cf-ember-header {
   container-type: inline-size;
 }
-@container (max-width: 460px) {
+@container (max-width: 570px) {
   .cf-ember-header .cf-ember-action-label {
     display: none;
   }

@@ -10,7 +10,9 @@ test("review keeps focus in Ember and stacks the worker’s two images in a narr
   const card = chat.getByRole("region", { name: "Add release notes for 0.20" });
   await chat.getByRole("button", { name: "Go to result for Add release notes for 0.20" }).last().click();
   const base = await card.screenshot();
-  const args = { id: "t-1a2b3c4d", outcome: "Published the notes and refreshed the screenshot." };
+  // A two-line outcome gives the screenshots distinct heights even when the
+  // in-progress card already has a full row of actions.
+  const args = { id: "t-1a2b3c4d", outcome: "Published the notes.\nRefreshed the screenshot." };
   await page.evaluate(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.done", ${JSON.stringify(args)}, {quiet:true}))`);
   const review = card.getByRole("button", { name: /Review/ });
   await expect(review).toBeVisible();
@@ -44,4 +46,66 @@ test("review keeps focus in Ember and stacks the worker’s two images in a narr
   await expect(dialog.getByRole("radio", { name: "After" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(review).toBeFocused();
+});
+
+test("a review returns to the same result and the decision follows the selected piece through the resident stream", async ({ page }) => {
+  await resetMock();
+  await mockPost("ember?enabled=true");
+  await openApp(page);
+  await page.getByTestId("sidebar-ember").click();
+  const chat = page.getByTestId("ember-pane");
+  const title = "Add release notes for 0.20";
+  const card = chat.getByRole("region", { name: title });
+  await chat.getByRole("button", { name: "Go to result for " + title }).last().click();
+  await page.evaluate(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.done", {id:"t-1a2b3c4d",outcome:"Notes ready."}, {quiet:true}))`);
+  const review = card.getByRole("button", { name: "Review " + title });
+  await review.click();
+  const dialog = page.getByRole("dialog", { name: "Review" });
+  await dialog.getByRole("button", { name: "Request changes" }).click();
+  await dialog.getByRole("textbox", { name: "Request changes" }).fill("A note for the parent only");
+  await page.setViewportSize({ width: 385, height: 715 });
+  await dialog.getByRole("combobox", { name: "Completed task" }).click();
+  await page.getByRole("option", { name: /t-2b3c4d5e/ }).click();
+  await page.setViewportSize({ width: 1130, height: 840 });
+  await dialog.getByRole("button", { name: "Request changes" }).click();
+  const note = dialog.getByRole("textbox", { name: "Request changes" });
+  await expect(note).toHaveValue("");
+  await note.fill("Double-check the pull request count.");
+  await dialog.getByRole("button", { name: "Send request" }).click();
+  await expect(review).toBeFocused();
+  const decision = card.getByTestId("ember-review-status");
+  await expect(decision).toContainText("Changes requested");
+  await expect(decision).toContainText("List the PRs");
+  await expect(decision).toBeInViewport();
+  await decision.click();
+  await expect(chat.getByTestId("thread-user").filter({ hasText: "Double-check the pull request count." })).toBeInViewport();
+});
+
+test("an earlier decision leads back to chat and a continuation rejoins the same request", async ({ page }) => {
+  await resetMock();
+  await mockPost("ember?enabled=true");
+  await openApp(page);
+  await page.getByTestId("sidebar-ember").click();
+  const chat = page.getByTestId("ember-pane");
+  const history = page.getByRole("dialog", { name: "Requests" });
+  const reveal = history.getByRole("button", { name: /Release notes for 0.20 and Wails upgrade/ });
+  await chat.getByTestId("ember-requests").click();
+  await expect(history.getByRole("searchbox")).toBeFocused();
+  await history.getByRole("searchbox").fill("link each release note");
+  await reveal.click();
+  await history.getByRole("button", { name: /Decision.*Leave wails for now/ }).click();
+  await expect(chat.getByTestId("thread-user").filter({ hasText: "Leave wails for now" })).toBeInViewport();
+  await chat.getByTestId("ember-requests").click();
+  await history.getByRole("button", { name: "Continue" }).click();
+  await expect(chat.locator('[contenteditable="true"]').first()).toBeFocused();
+  const note = "Keep the dependency change separate.";
+  await page.keyboard.type(note);
+  await page.keyboard.press("Enter");
+  await expect(chat.getByTestId("ember-request-reference")).toHaveCount(0);
+  const sent = chat.getByTestId("thread-user").filter({ hasText: note });
+  await expect(sent).toContainText("Re · Release notes for 0.20");
+  await expect(sent).toBeInViewport();
+  await chat.getByTestId("ember-requests").click();
+  await reveal.click();
+  await expect(history.getByRole("button", { name: /Follow-up.*Keep the dependency change separate/ })).toBeVisible();
 });

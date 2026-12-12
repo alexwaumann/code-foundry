@@ -10,9 +10,10 @@ import { Tip } from "@/components/ui/tooltip";
 import { getTimeline } from "@/stores/cite";
 import { useEmberStore } from "@/stores/ember";
 import { ReviewChanges } from "./ReviewChanges";
+import { EmberReviewActions } from "./EmberReviewActions";
 
-type Source = { taskId: string; rowKey: string; trigger: HTMLButtonElement };
-const ReviewContext = createContext<{ open: (s: Source) => void; restore: (id: string, button: HTMLButtonElement) => void } | null>(null);
+type Source = { taskId: string; rowKey: string };
+const ReviewContext = createContext<{ open: (s: Source) => void; register: (id: string, button: HTMLButtonElement) => () => void } | null>(null);
 
 export function ReviewButton({ task, rowKey }: { task: EmberTaskView; rowKey: string }) {
   const review = useContext(ReviewContext);
@@ -20,10 +21,8 @@ export function ReviewButton({ task, rowKey }: { task: EmberTaskView; rowKey: st
     <Button
       type="button" size="xs" variant="outline" className="ml-auto gap-1.5 text-cf-text"
       aria-label={`Review ${task.title}`} aria-haspopup="dialog"
-      onClick={(e) => { review?.open({ taskId: task.id, rowKey, trigger: e.currentTarget }); }}
-      ref={(button) => {
-        if (button) review?.restore(task.id, button);
-      }}
+      onClick={() => { review?.open({ taskId: task.id, rowKey }); }}
+      ref={(button) => button ? review?.register(task.id, button) : undefined}
     >
       <FileSearch aria-hidden /> Review
     </Button>
@@ -36,15 +35,19 @@ export function EmberReviewHost({ children }: { children: ReactNode }) {
   const { threadId } = useThreadCtx();
   const [source, open] = useState<Source | null>(null);
   const pending = useRef<string | null>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
   const context = useMemo(() => ({
     open(source: Source) {
       pending.current = null;
       open(source);
     },
-    restore(id: string, button: HTMLButtonElement) {
-      if (pending.current !== id) return;
-      pending.current = null;
-      button.focus({ preventScroll: true });
+    register(id: string, button: HTMLButtonElement) {
+      buttons.current.set(id, button);
+      if (pending.current === id) {
+        pending.current = null;
+        button.focus({ preventScroll: true });
+      }
+      return () => { buttons.current.delete(id); };
     },
   }), []);
   return (
@@ -57,11 +60,16 @@ export function EmberReviewHost({ children }: { children: ReactNode }) {
             className="h-auto max-h-[calc(100dvh-2rem)] w-[min(1120px,calc(100vw-2rem))] overflow-y-auto bg-cf-surface-raised text-cf-text sm:max-h-[min(800px,calc(100dvh-6rem))] sm:w-[min(1120px,calc(100vw-6rem))]"
             onCloseAutoFocus={(e) => {
               e.preventDefault();
-              if (source.trigger.isConnected) source.trigger.focus();
-              else if (useEmberStore.getState().board?.tasks.some((t) => t.id === source.taskId && t.state === "done") && getTimeline(threadId)?.showRow(source.rowKey)) pending.current = source.taskId;
+              if (!useEmberStore.getState().board?.tasks.some((t) => t.id === source.taskId && t.state === "done")) return;
+              // Even a mounted trigger can be off screen after resizing. Let the
+              // timeline account for its floating composer before restoring focus.
+              const shown = getTimeline(threadId)?.showRow(source.rowKey);
+              const button = buttons.current.get(source.taskId);
+              if (button) button.focus({ preventScroll: true });
+              else if (shown) pending.current = source.taskId;
             }}
           >
-            <ReviewBody taskId={source.taskId} />
+            <ReviewBody taskId={source.taskId} onSent={() => { open((current) => current === source ? null : current); }} />
           </DialogContent>
         </Dialog>
       )}
@@ -71,7 +79,8 @@ export function EmberReviewHost({ children }: { children: ReactNode }) {
 
 /** Key the selection by task id, never by position, title or worker. A board update
  * can remove or reopen a piece while the user is reading its work. */
-function ReviewBody({ taskId }: { taskId: string }) {
+function ReviewBody({ taskId, onSent }: { taskId: string; onSent: () => void }) {
+  const { threadId } = useThreadCtx();
   const [id, select] = useState(taskId);
   const tasks = useEmberStore(useShallow((s) => s.board?.tasks.filter((t) => (t.id === taskId || t.parentId === taskId) && t.state === "done") ?? []));
   const boardError = useEmberStore((s) => s.error);
@@ -109,6 +118,7 @@ function ReviewBody({ taskId }: { taskId: string }) {
       ) : (
         <DialogDescription role="status" className="p-4">This task is no longer available for review. {tasks.length > 0 && "Choose another completed task."}</DialogDescription>
       )}
+      {selected && <EmberReviewActions threadId={threadId} task={selected} onSent={onSent} />}
     </>
   );
 }

@@ -32,6 +32,7 @@ import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
 import { EmberResult } from "./EmberResult";
 import { EmberReviewHost } from "./EmberReview";
+import { EmberReviews } from "./EmberReviewActions";
 
 /** A ticking or whole-second time: "12s", "1m 4s", "1h 5m" (rows.tsx's). */
 const ELAPSED: DurationUnits = { hours: true, minutes: true, seconds: true };
@@ -82,7 +83,13 @@ function useEmberConversation(threadId: string, working: boolean, strips: boolea
       return new Map(tasks.map((t) => [t.id, t.parentId]));
     }),
   );
-  return useMemo(() => buildEmberConversation(timeline, items, parents, showWork), [timeline, items, parents, showWork]);
+  const anchors = useEmberStore(
+    useShallow(({ board }) => {
+      const requests = board && "status" in board && board.status.threadId === threadId ? board.requests : undefined;
+      return new Map(requests?.flatMap((r) => r.taskIds.map((id) => [id, r.itemId] as const)));
+    }),
+  );
+  return useMemo(() => buildEmberConversation(timeline, items, parents, showWork, anchors), [timeline, items, parents, showWork, anchors]);
 }
 
 /** What Ember's own rows read beside their row: each header's items (its summary's), and the gutters that end a turn a wake opens. */
@@ -198,7 +205,7 @@ export function EmberTimeline({
   /** The row above the composer (ComposerRow): Jump to bottom is its, and it is told the live turn's message; the list draws no chip. */
   bridge?: TimelineBridge | undefined;
 }) {
-  const { rows, turnOf, stretches } = useEmberConversation(threadId, working, strips);
+  const { rows, turnOf, stretches, reviews } = useEmberConversation(threadId, working, strips);
   const unfold = useMemo(() => unfoldTurnOf(threadId), [threadId]);
   const overlay = useCallback(
     (o: TimelineOverlay<ConversationRow>) => <PromptRail threadId={threadId} list={o.list} rows={railRows(o.rows)} bottomInset={o.bottomInset} />,
@@ -224,25 +231,27 @@ export function EmberTimeline({
     return { stretches, breaks };
   }, [rows, stretches]);
   return (
-    <EmberReviewHost>
-      <EmberRowsContext.Provider value={info}>
-        <TextMarkdownContext.Provider value={emberMarkdown}>
-          <TimelineList
-            threadId={threadId}
-            rows={rows}
-            bottomInset={bottomInset}
-            renderRow={renderRow}
-            estimateRow={estimate}
-            turns
-            turnOf={turnOf}
-            place={threadId}
-            unfold={unfold}
-            overlay={overlay}
-            bridge={bridge}
-          />
-        </TextMarkdownContext.Provider>
-      </EmberRowsContext.Provider>
-    </EmberReviewHost>
+    <EmberReviews reviews={reviews}>
+      <EmberReviewHost>
+        <EmberRowsContext.Provider value={info}>
+          <TextMarkdownContext.Provider value={emberMarkdown}>
+            <TimelineList
+              threadId={threadId}
+              rows={rows}
+              bottomInset={bottomInset}
+              renderRow={renderRow}
+              estimateRow={estimate}
+              turns
+              turnOf={turnOf}
+              place={threadId}
+              unfold={unfold}
+              overlay={overlay}
+              bridge={bridge}
+            />
+          </TextMarkdownContext.Provider>
+        </EmberRowsContext.Provider>
+      </EmberReviewHost>
+    </EmberReviews>
   );
 }
 
