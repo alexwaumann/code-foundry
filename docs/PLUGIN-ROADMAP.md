@@ -52,8 +52,8 @@ outside this plan. Keep host terminals and threads in companion tabs.
 
 Use a separate manifest field, `uiVersion`. Keep the executable communication
 `protocol`, plugin release `version`, `minHostVersion` and preference schema
-independent. Document the first supported page-contract version in one place
-when the contract lands. Validate supported versions and the actual contract.
+independent. The [page contract](notes/plugin-ui-contract.md) is UI 2.
+The host validates supported versions and the actual contract.
 Changing a number alone cannot convert a legacy layout.
 
 1. Introduce the new contract and mark the old authoring path deprecated.

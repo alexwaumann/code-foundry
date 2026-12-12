@@ -550,6 +550,8 @@ export type ViewNode = { key: string } & Partial<NodeData>;
 
 /** An optional custom body for a panel, checked by pluginsdk/ui.Page. */
 export interface PluginPage {
+  /** Host recovery controls for a UI 2 backend. */
+  details?: { summary?: string; labels: Record<string, string> };
   preferencesId?: string;
   packaged?: boolean;
   // Only the daemon can attach a package to a streamed view.

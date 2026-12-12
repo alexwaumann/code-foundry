@@ -196,6 +196,11 @@ export function buildIndex(v: Json): ActionIndex {
     idx.elements.set(e.key, e);
     idx.order.push(e.key);
   };
+  const page = v.page as { actions?: string[]; details?: { labels: Record<string, string> } } | undefined;
+  if (page?.details) {
+    for (const key of page.actions ?? []) add(el(key, "click", page.details.labels[key] ?? key, { action: { event: key } }));
+    return idx;
+  }
   const menu = (m: unknown) => {
     for (const it of menuItems(m)) if (it.action) add(el(it.key ?? "", kindOf(it.action, "click"), it.label ?? "", { action: it.action }));
   };

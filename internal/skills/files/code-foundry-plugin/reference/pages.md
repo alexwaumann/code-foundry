@@ -2,7 +2,7 @@
 
 {{cf.provenance}}
 
-Use a page for your own layout or gestures, such as brushing a range on a chart.
+Set `"uiVersion": 2` in plugin.json and package each HTML document under `ui/`.
 The app owns the tab, header and view switch. The page handles its own scrolling.
 
 ## Frontend-only tabs
@@ -264,6 +264,71 @@ the release directory.
 
 ## Pair a packaged frontend with a Go backend
 
+Keep `exec` and declare an entry for **every** surface. A standalone board
+and a linked detail can share a document or use different ones.
+
+```json
+{
+  "name": "builds", "version": "1.0.0", "protocol": 1, "uiVersion": 2,
+  "exec": ["bin/builds"],
+  "surfaces": [
+    {"id":"board","title":"Builds","scope":"global","entry":"ui/board.html"},
+    {"id":"run","title":"This run","scope":"thread","entry":"ui/run.html"}
+  ]
+}
+```
+
+Register a Go surface factory for each ID. The board opens without a thread.
+The run gets its link in `open.Context.ThreadID`. Use the Go SDK for event
+feeds, secrets and host operations. Send a new model and the operations
+available at this revision. Keep the page key stable to preserve focus.
+
+```go
+return h.UpdatePage(open.Instance, pluginsdk.Page{
+    Key: "results", Title: "Results", Summary: "One failed build",
+    Model: map[string]string{"build": build},
+    Actions: []pluginsdk.PageAction{{Key: "retry", Label: "Retry build"}},
+})
+```
+
+Use `cfView.subscribe` to paint the model and enable Retry only while
+`snapshot.actions.includes("retry")`. Call `await cfView.act("retry")`
+directly from a user gesture. The backend receives `SurfaceAct.Action`
+and `SurfaceAct.Key` set to `retry`. Recheck business rules in the backend.
+A revision can omit an operation at any time. The host rejects stale action
+versions. The same operations work from Details and `plugin act --key`.
+
+Use lowercase names of up to 64 characters for keys. Use letters, numbers
+and single hyphens. Avoid the reserved `cf-` action prefix. A page has up to
+128 unique actions. The optional plain summary can use 1024 characters.
+The host advertises `view.page.v2`. Each `view/update` carries
+`uiVersion: 2`, `instance` and a `view` with the page fields above.
+The manifest and wire format must agree.
+
+## Migrate an existing plugin
+
+From the source folder run
+`go run github.com/alexwaumann/code-foundry/pluginsdk/cmd/pluginui@{{cf.sdkPin}} check`.
+Backend-only plugins need no UI declaration. If there is no Go toolchain,
+check the entries and set `uiVersion` manually for a frontend-only package.
+
+1. For an existing frontend-only package with valid assets, replace
+   `check` with `migrate` and review the manifest diff. The tool changes
+   only the manifest. It never starts the plugin.
+2. For a backend, give each surface an HTML entry. Move layout and local
+   input into the document. Replace `h.UpdateView` and calls to
+   `ui.NewPackagedView` with `h.UpdatePage`. Convert enabled event buttons
+   to named operations. Preserve scope, surface IDs, preferences, permissions
+   and backend work. Add `uiVersion` 2 once every surface is ready.
+3. Keep `protocol` at 1. Run `check` again. Verify the backend with
+   `plugin dev`, `plugin surface <name> <id> --model --json` and
+   `plugin act <name> <id> --key <key>` in a test instance. Add `--thread`
+   when linked. Verify both themes, narrow panes and keyboard access.
+4. Keep the old release usable until behavior and data have been verified.
+   The following legacy examples are for maintaining UI 1 only.
+
+## UI 1 only — legacy executable pages
+
 Keep `exec` and add an `entry` only to panels that need it. For example, one
 plugin can offer a standalone board, a linked view with its own document, and
 a host-rendered view.
@@ -314,7 +379,7 @@ plugin folder and write its output into `ui/`. A change elsewhere in the
 watched folder, including `plugin.json`, runs the backend build and restart.
 Include the executable and the public tree in the release.
 
-## Pair inline HTML with a standard view
+## UI 1 only — inline HTML and a standard view
 
 Keep the useful data and actions in `Nodes`. The user can choose Standard at any
 time. Older clients, surface shots and hosts without the native renderer use the
@@ -409,9 +474,9 @@ effort and can be evicted. Closing a tab or restarting the app clears them.
   8 KiB of UTF-8 JSON each. Pass null to clear. React hooks use named fields
   of these same objects. Save the final selection on drop.
 - `await cfView.act(key)` asks to activate one of the keys in `actions` and returns
-  whether the plugin took it. Call directly from a click or key press. Only
-  enabled, idle event buttons outside forms qualify. The host supplies the event,
-  data and context. An old version, missing user input or a pending action can
+  whether the plugin took it. Call directly from a click or key press. UI 2
+  publishes named operations. Legacy views expose enabled, idle event buttons
+  outside forms. The host supplies the context. An old version, missing user input or a pending action can
   decline the request. A timeout also returns false. Check the next model before
   retrying a request with side effects.
 - The document runs in a sandbox with an opaque origin. Inline scripts and

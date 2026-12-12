@@ -8,8 +8,9 @@ import (
 // PageAssets belongs to the daemon. A plugin can select the entry declared
 // for its surface but cannot supply paths, files or grants in view/update.
 type PageAssets struct {
-	Entry string
-	Files map[string]pack.Asset
+	UIVersion int
+	Entry     string
+	Files     map[string]pack.Asset
 }
 
 type pageEntries map[string]*PageAssets
@@ -49,7 +50,7 @@ func (a *actor) loadPages(dir string, mf pluginsdk.Manifest) error {
 	entries := pageEntries{}
 	for _, s := range mf.Surfaces {
 		if s.Entry != "" {
-			entries[s.ID] = &PageAssets{Entry: s.Entry, Files: files}
+			entries[s.ID] = &PageAssets{Entry: s.Entry, Files: files, UIVersion: mf.UIVersion}
 		}
 	}
 	a.assets.Store(&entries)

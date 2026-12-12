@@ -101,6 +101,7 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["version", "string"],
     ["description", "string"],
     ["protocol", "int"],
+    ["uiVersion", "int"],
     ["minHostVersion", "string"],
     ["exec", L("string")],
     ["permissions", S("Permissions")],
@@ -139,6 +140,7 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["context", "string"],
   ],
   SurfaceSpec: [
+    ["entry", "string"],
     ["id", "string"],
     ["title", "string"],
     ["icon", "string"],
@@ -303,6 +305,7 @@ interface Cmd {
   args?: Arg[];
 }
 interface Surf {
+  entry?: string;
   id?: string;
   title?: string;
   icon?: string;
@@ -324,6 +327,7 @@ export interface DecodedManifest {
   version?: string;
   description?: string;
   protocol?: number;
+  uiVersion?: number;
   minHostVersion?: string;
   exec?: string[];
   permissions?: { commands?: string[]; events?: string[] } & Record<string, unknown>;
@@ -537,6 +541,8 @@ export function validateManifest(m: DecodedManifest): string[] {
   if (runes(m.displayName) > MAX_DISPLAY_NAME) bad("displayName", `longer than ${String(MAX_DISPLAY_NAME)} characters`);
   if (runes(m.description) > MAX_DESCRIPTION) bad("description", `longer than ${String(MAX_DESCRIPTION)} characters`);
   if ((m.protocol ?? 0) < 1) bad("protocol", "must be a protocol major (1)");
+  if ((m.uiVersion ?? 0) < 0) bad("uiVersion", "must be a positive major version");
+  if ((m.uiVersion ?? 0) > 2) bad("uiVersion", `this plugin needs UI ${String(m.uiVersion)}. Update Code Foundry (supports through UI 2)`);
   const ex = execError(m.exec ?? []);
   if (ex) bad("exec", ex);
   (m.permissions?.commands ?? []).forEach((g, i) => {
@@ -573,6 +579,7 @@ export function validateManifest(m: DecodedManifest): string[] {
   const ids = new Set<string>();
   surfaces.forEach((s, i) => {
     const f = `surfaces[${String(i)}]`;
+    if (m.uiVersion === 2 && !s.entry) bad(`${f}.entry`, "expected a package path such as ui/index.html");
     const id = s.id ?? "";
     if (!SEGMENT.test(id)) bad(`${f}.id`, `${goQuote(id)} must be kebab-case`);
     else if (ids.has(id)) bad(`${f}.id`, `${goQuote(id)} declared twice`);

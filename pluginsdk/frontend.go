@@ -8,6 +8,12 @@ import (
 	"strings"
 )
 
+// LegacyUI reports whether the plugin needs migration before the legacy
+// layout renderer is retired. A command-only executable has no UI to migrate.
+func (m Manifest) LegacyUI() bool {
+	return len(m.Surfaces) != 0 && m.UIVersion < UIVersion
+}
+
 // FrontendOnly reports whether the manifest declares packaged pages in place
 // of an executable. Use it on a validated manifest.
 func (m Manifest) FrontendOnly() bool {

@@ -176,3 +176,16 @@ func TestPluginListNone(t *testing.T) {
 		})
 	}
 }
+
+func TestPluginListIssues(t *testing.T) {
+	for _, tc := range []struct{ reason, want string }{{"", "Legacy UI"}, {"Review permissions", "Review permissions"}} {
+		r := command.NewRegistry()
+		if err := command.RegisterPlugin(r, &commandtest.Plugin{Plugins: []*v1.Plugin{{Name: "counter", Issues: []string{"Legacy UI"}, DisabledReason: tc.reason}}}); err != nil {
+			t.Fatal(err)
+		}
+		res, err := r.Invoke(t.Context(), command.Context{}, "plugin.list", nil)
+		if err != nil || !strings.Contains(res.Message, tc.want) || (tc.reason != "" && strings.Contains(res.Message, "Legacy UI")) {
+			t.Errorf("plugin list = %s, %v", res.Message, err)
+		}
+	}
+}

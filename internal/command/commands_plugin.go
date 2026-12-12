@@ -369,6 +369,8 @@ func formatPlugins(ps []*v1.Plugin, dir string) string {
 		case p.GetHeldUpdate() != nil && note == "":
 			h := p.GetHeldUpdate()
 			note = h.GetVersion() + " needs Code Foundry " + h.GetMinHostVersion() + " (this is " + h.GetHostVersion() + ")"
+		case note == "" && len(p.GetIssues()) > 0:
+			note = p.GetIssues()[0]
 		}
 		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\n", p.GetName(), p.GetVersion(), state,
 			permissionSummary(p.GetPermissions()), len(p.GetCommands()), surfaceSummary(p.GetSurfaces()), wakeSummary(p.GetWakes()), note)

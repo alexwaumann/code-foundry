@@ -32,4 +32,5 @@ internal/store/thread/testdata/rendered_text.json
 internal/theme/
 plugins/examples/hello/plugin.json
 plugins/examples/minimal/plugin.json
+plugins/examples/minimal/ui/
 pluginsdk/ui/icons.go

@@ -7,25 +7,26 @@ description: "Build, debug and publish a Code Foundry plugin. Use for packaged H
 
 {{cf.provenance}}
 
-Choose scope per tab in `plugin.json`. Use `global` for standalone, `thread` for linked.
-Start with `code-foundry plugin new <name> <dir>`. Add `--template checklist` for
-plain HTML or `--frontend` for React. See `reference/pages.md` for both.
-For commands, host components or background work use the Go workflow below
-with `github.com/alexwaumann/code-foundry/pluginsdk` ({{cf.version}}).
+Use `uiVersion: 2`. Standalone (`global`) and linked (`thread`) surfaces can
+coexist. Read `reference/pages.md` before building a page.
+
+- **Frontend only.** Start with `code-foundry plugin new <name> <dir> --template checklist`
+  for HTML, CSS and plain JavaScript or use `--frontend` for React. Use the
+  public SDK for host data and operations. React, TypeScript and components
+  are optional. Prefer the app's theme tokens and keyboard conventions.
+- **Frontend with a backend.** Add an executable for external integrations,
+  credentials, commands and long-running work. The default starter uses
+  Go ({{cf.version}}) and a packaged frontend. Publish data and available
+  operations with `Host.UpdatePage`. Backend-only plugins omit surfaces.
 
 ## Read only what the task needs
-
-Find sections with `grep -n "^## " <file>`.
 
 | To | Read (in `reference/`) |
 |---|---|
 | Declare commands, surfaces, permissions, `when` clauses | `manifest.md` |
 | Find an icon name (search it, do not read it) | `icons.md` |
-| Draw a view: model, value types, limits, acts, design rules, which node to use | `primitives.md` |
-| Add a custom HTML body, keep a standard view and handle page actions | `pages.md` |
-| Use a display node (list, chips, log, notice, section…) or a menu | `nodes.md` |
-| Take input (fields, pickers that search, drafts, secrets in forms) | `forms.md` |
-| Lay out: columns, pane, grid, group, master-detail; a toolbar or footer (search, filters) | `ui-layout.md` |
+| Build a page, add actions or migrate an older layout | `pages.md` |
+| Maintain a legacy UI 1 plugin during migration | `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
 | React to daemon events | `events.md` |
 | Let agents wait on the plugin instead of polling | `wakes.md` |
@@ -35,12 +36,14 @@ Find sections with `grep -n "^## " <file>`.
 | Release, runners, the registry | `publishing.md` |
 | Look up a CLI flag, or a host command it may run | `cli.md`, `host-commands.md` (threads, views: `host-commands-thread-view.md`) |
 
-`example/` is the plugin to copy. `go doc github.com/alexwaumann/code-foundry/pluginsdk`
-(`/ui`, `/plugintest`) has every type. For a working use of any component, `code-foundry
-plugin install alexwaumann/code-foundry-plugin-showcase` and read its `tab_*.go`; larger
-plugins: `alexwaumann/code-foundry-plugin-gh-actions`, `-test-watcher`.
+`example/` contains the backend starter and its HTML page.
+Use `go doc github.com/alexwaumann/code-foundry/pluginsdk` for the Go API.
 
 ## Before changing a plugin
+
+If it has surfaces but omits `uiVersion` or declares 1, see the migration
+steps in `reference/pages.md`. The Go component schema is deprecated. Keep
+working layouts intact until the new page covers their behavior.
 
 Check its code against `reference/removals.md` (`code-foundry plugin removals`). For each
 deprecated or retired call it uses, tell the user plainly which call, since when and what
@@ -60,7 +63,7 @@ replaces it, and offer to move it to the new path as part of the work.
    `OnEvent` and `Shutdown` as needed.
 5. **Run**: `code-foundry plugin dev "$PWD" --watch --follow=false` builds (`make build`)
    and restarts it after source edits. Edits confined to packaged `ui/` files reload
-   the frontend in place. See `reference/pages.md` for mixed native and custom views.
+   the frontend in place. See `reference/pages.md` for the page lifecycle.
    The first time, and when permissions grow, it prints the consent text and exits 2. A
    plugin you wrote here that asks for no permissions: re-run with `--yes`. One that asks for
    any: show the user that text and re-run only after they say yes. `plugin list` must say
@@ -69,20 +72,19 @@ replaces it, and offer to move it to the new path as part of the work.
    Drive `plugin <name> <command>`, `plugin surface` and `plugin act` (see
    `reference/testing.md`). Inspect custom pages with `--model --json` and
    review both schemes and widths with `--design <new-dir>`.
-7. **Test**: `go test ./...` with plugintest: every command, every act, and every view
-   through `ui.View.Validate`.
+7. **Test**: `go test ./...` with plugintest: every command and current action. Check the
+   page model and verify withdrawn operations are absent.
 8. **Publish** (`publishing.md`): only after asking the user, since it goes out under their
    name. List it only in a registry they configured, never a default.
 
 ## Rules Validate does not catch
 
-- **Commands first.** Whatever a user can do is a manifest command (palette, CLI, agents)
-  that a button runs. Events are for what only makes sense in the view: tabs, form submits,
-  selecting a row.
+- **Commands.** Make reusable backend operations available as manifest
+  commands to people and agents. Keep local interactions in the document.
 - **Confirm** remote or side-effecting commands (cancel CI, deploy, delete, sign out) with
   `confirm` text. Local work that is cheap to redo needs none.
-- **Secrets** never go in a view, log line, command arg or argv: a form's secret input with
-  `store` keeps one, `h.Secrets().Get` reads it.
+- **Secrets** stay in the host's credential store. Read them from the
+  backend with `h.Secrets().Get`. Keep them out of models, logs and arguments.
 - **Handlers**: requests run concurrently, so guard state with a mutex; notifications run in
   order on one goroutine, so `OnEvent` returns quickly; none run before `Init` has returned.
 - **Tools**: the plugin's environment is minimal, so run the user's own tools through

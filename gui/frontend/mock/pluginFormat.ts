@@ -150,6 +150,7 @@ export function formatPlugins(ps: PluginInit[], dir: string): string {
     else if (p.state === PluginState.CRASHED && p.nextRestartAt) note = `${note} (restart ${String(p.restarts ?? 0)})`;
     else if (p.updateAvailable && note === "") note = `${p.updateVersion ?? ""} available: code-foundry plugin update ${p.name ?? ""}`;
     else if (p.heldUpdate && note === "") note = `${p.heldUpdate.version ?? ""} needs Code Foundry ${p.heldUpdate.minHostVersion ?? ""} (this is ${p.heldUpdate.hostVersion ?? ""})`;
+    else if (note === "") note = p.issues?.[0] ?? "";
     const surfaces = (p.surfaces ?? []).length === 0 ? "-" : (p.surfaces ?? []).map((s) => `${s.id ?? ""}(${s.available ? "on" : s.unknown ? "unknown" : "off"})`).join(" ");
     const wakes = (p.wakes ?? []).length === 0 ? "-" : (p.wakes ?? []).map((w) => w.name ?? "").join(" ");
     lines.push([p.name ?? "", p.version ?? "", state, permissionSummary(p.permissions), String((p.commands ?? []).length), surfaces, wakes, note].join("\t"));

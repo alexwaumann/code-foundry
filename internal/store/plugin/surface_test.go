@@ -627,10 +627,9 @@ func TestSurfaceInvalidViews(t *testing.T) {
 		t.Fatalf("bad view: %v", err)
 	}
 	e.waitLog("host  view for surf/panel/thread:s-1 rejected (1 problems)")
-	p := e.wait("surf", "the issue", func(p plugin.Plugin) bool { return len(p.Issues) > 0 })
-	if !strings.Contains(strings.Join(p.Issues, "\n"), "surface panel: its last view was rejected: nodes[0]") {
-		t.Errorf("issues %v", p.Issues)
-	}
+	e.wait("surf", "the rejected view issue", func(p plugin.Plugin) bool {
+		return strings.Contains(strings.Join(p.Issues, "\n"), "surface panel: its last view was rejected: nodes[0]")
+	})
 	// Not a dev plugin: the last good view stays.
 	if _, err := e.act(w.key, plugin.ActRequest{Key: "inc"}); err != nil {
 		t.Fatal(err)
@@ -638,7 +637,10 @@ func TestSurfaceInvalidViews(t *testing.T) {
 	if v := w.view("next", contains("count 1")); v.Version != good.Version+1 || v.HostRendered {
 		t.Errorf("after a rejected view: %+v", v)
 	}
-	e.wait("surf", "the issue cleared", func(p plugin.Plugin) bool { return len(p.Issues) == 1 }) // broken-when stays
+	e.wait("surf", "only the rejected view issue cleared", func(p plugin.Plugin) bool {
+		issues := strings.Join(p.Issues, "\n")
+		return !strings.Contains(issues, "surface panel:") && strings.Contains(issues, "commands[5].when:") && strings.Contains(issues, "Legacy UI")
+	})
 
 	// Without a good view the instance shows the host's notice.
 	b := e.watch("broken", s1)

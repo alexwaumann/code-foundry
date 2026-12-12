@@ -18,7 +18,7 @@ Code Foundry shows what the plugin may do and asks before it runs.
 | | |
 |---|---|
 | `code-foundry plugin minimal hello [name]` | "Hello, name!" (palette: *Say Hello*) |
-| **Minimal** tab (each thread's side panel) | the thread's id, when the tab opened, a counter with Count and Reset, a Say hello button |
+| **Minimal** tab (each thread's side panel) | the thread's id, when the tab opened, and a counter with Count and Reset |
 
 ## Permissions and why
 
@@ -26,12 +26,20 @@ It asks for none. (List each permission `plugin.json` asks for and what needs it
 user's words: "`notifications`: posts a notification when a thread's tests fail". Say what leaves the Mac,
 if anything.)
 
+## How it works
+
+The packaged HTML in `ui/` receives the count through `cfView.subscribe`.
+The Go backend publishes a page model and the available actions with
+`Host.UpdatePage`. Reset becomes available after the first click. The same
+actions work in Details and from `code-foundry plugin act`.
+
 ## Development
 
 ```
 code-foundry plugin dev "$PWD" --watch --yes      # link it; build and restart on every edit
 make test                                         # plugintest
-code-foundry plugin surface minimal status --thread <id>
+code-foundry plugin surface minimal status --thread <id> --model --json
+code-foundry plugin act minimal status --thread <id> --key count
 code-foundry plugin logs minimal --lines 50
 ```
 

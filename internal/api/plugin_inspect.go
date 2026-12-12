@@ -22,6 +22,7 @@ var _ command.PluginPageBackend = (*Plugin)(nil)
 // for scalar models and integers outside JavaScript's safe integer range.
 // No HTML, files, preferences, draft, or live document handle goes out.
 type inspectedPage struct {
+	Details   *ui.PageDetails     `json:"details,omitempty"`
 	Kind      string              `json:"kind"`
 	Key       string              `json:"key,omitempty"`
 	Entry     string              `json:"entry,omitempty"`
@@ -72,7 +73,7 @@ func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
 		return nil, command.Failed(errors.New("this view has no custom page. Use plugin surface without --model to inspect its elements"))
 	}
 	p := body.Page
-	out := &inspectedPage{Kind: "inline", Key: p.Key, Title: p.Title, Model: p.Model, Actions: p.Actions}
+	out := &inspectedPage{Kind: "inline", Details: p.Details, Key: p.Key, Title: p.Title, Model: p.Model, Actions: p.Actions}
 	if p.Packaged {
 		out.Kind = "packaged"
 		if v.PageAssets != nil {

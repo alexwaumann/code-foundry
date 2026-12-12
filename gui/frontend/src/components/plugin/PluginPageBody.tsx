@@ -292,6 +292,32 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
   );
 }
 
+/** A UI 2 backend can expose the current operations even if its document
+ * is offline. Check the live revision again before sending a click. */
+function PageDetails({ page, version }: { page: PluginPage; version: number }) {
+  const { watchKey, instance, inert } = useViewCtx();
+  const pending = usePluginSurfacesStore(s => s.pending[watchKey]);
+  function invoke(key: string) {
+    const live = usePluginSurfacesStore.getState().watches[watchKey];
+    if (inert || live?.instance !== instance || live.version !== version || live.phase !== "live" ||
+      live.error || !live.view?.page?.actions?.includes(key)) return;
+    void actOnElement(watchKey, key);
+  }
+  return (
+    <div className="min-h-0 flex-1 overflow-auto p-4">
+      <h3 className="text-subheading">{page.title}</h3>
+      {page.details?.summary && <p className="mt-1 wrap-anywhere whitespace-pre-wrap text-body-sm text-cf-text-muted">{page.details.summary}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {page.actions?.map(key => (
+          <Button key={key} size="sm" variant="outline" disabled={inert || !!pending?.[key]} onClick={() => { invoke(key); }}>
+            {page.details?.labels[key] ?? key}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export interface PageBodyProps {
   tabId: string;
   identity: string;
@@ -315,7 +341,8 @@ export function PluginPageBody({ page, version, identity, tabId, children }: Pag
     if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
     else if (failed) capture?.publish({ error: "the custom page failed to load or render" });
   }, [available, failed, capture]);
-  if (!available) return children;
+  const fallback = page.details ? <PageDetails page={page} version={version} /> : children;
+  if (!available) return fallback;
   const custom = mode === "custom";
   // A frontend-only version identifies the package. For an executable
   // the version belongs to the model. NativePage reloads on new assets.
@@ -326,11 +353,11 @@ export function PluginPageBody({ page, version, identity, tabId, children }: Pag
         <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
           <span className="truncate">{failed ? "Retry " : ""}{page.title}</span>
         </Button>
-        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{frontendOnly ? "Details" : "Standard"}</Button>
+        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{frontendOnly || page.details ? "Details" : "Standard"}</Button>
         {failed && <span role="status" className="text-caption text-cf-text-muted">{mode === "stalled" ? "Custom view stopped responding" : "Custom view failed"}</span>}
       </div>
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} fail={fail} /> : children}
+      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} fail={fail} /> : fallback}
     </>
   );
 }

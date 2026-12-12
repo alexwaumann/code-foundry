@@ -164,6 +164,10 @@ const viewTimeout = 10 * time.Second
 // returns the host's refusal (CodeInvalidParams naming each problem) when the view
 // breaks the schema or its limits.
 func (h *Host) UpdateView(instance string, view any) error {
+	return h.updateView(instance, view, 0)
+}
+
+func (h *Host) updateView(instance string, view any, version int) error {
 	if v, ok := view.(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
 			return fmt.Errorf("pluginsdk: view for %s: %w", instance, err)
@@ -175,7 +179,7 @@ func (h *Host) UpdateView(instance string, view any) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 	defer cancel()
-	return h.conn.Call(ctx, MethodViewUpdate, ViewUpdateParams{Instance: instance, View: raw}, nil)
+	return h.conn.Call(ctx, MethodViewUpdate, ViewUpdateParams{Instance: instance, View: raw, UIVersion: version}, nil)
 }
 
 // AppendLog extends the text of the log node key in the instance's current view (a

@@ -440,7 +440,11 @@ func readManifest(dir string) (pluginsdk.Manifest, []string, error) {
 	case len(data) > maxManifestBytes:
 		return pluginsdk.Manifest{}, nil, fmt.Errorf("%s is over %d bytes", pluginsdk.ManifestFile, maxManifestBytes)
 	}
-	return pluginsdk.LoadManifest(data)
+	mf, warnings, err := pluginsdk.LoadManifest(data)
+	if err == nil && mf.LegacyUI() {
+		warnings = append(warnings, fmt.Sprintf("Legacy UI is deprecated but still works. Ask the author to migrate to uiVersion %d. See pluginui check.", pluginsdk.UIVersion))
+	}
+	return mf, warnings, err
 }
 
 // Reload implements Store.

@@ -46,5 +46,8 @@ export function readManifest(text: string): { m: Manifest; err: string; warnings
   const o = r.m;
   const m = manifest({ ...(o as Partial<Manifest>), name: o.name ?? "", version: o.version ?? "", protocol: o.protocol ?? 0, exec: o.exec ?? [] });
   const errs = validateManifest(o);
+  if (!errs.length && m.surfaces.length && (m.uiVersion ?? 0) < 2) {
+    r.warnings.push("Legacy UI is deprecated but still works. Ask the author to migrate to uiVersion 2. See pluginui check.");
+  }
   return { m, err: errs.join("\n"), warnings: r.warnings };
 }
