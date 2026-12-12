@@ -6,6 +6,8 @@ The repository's Pages source is GitHub Actions. [Publish website](../../.github
 
 The tour shows the real app in WebKit with a local mock daemon and fictional projects, threads, pull requests and checks. Clicking a permission button only advances the tour. The install buttons copy the commands from the [README](../../README.md#install).
 
+The header uses the same foundry image twice. Each side keeps its original proportions with `object-fit: cover`. If the artwork changes, adjust the two `object-position` values in [style.css](../../website/style.css) to keep the wheel and ladle in view.
+
 ## Refreshing the tour
 
 Use the [app driving guide](../../.claude/skills/drive-app/SKILL.md) with a 1280 × 800 viewport at 2×. Save lossless WebP captures with the pointer outside the controls. The dashboard is a [custom page](../../internal/skills/files/code-foundry-pages/reference/examples.md) that subscribes to GitHub data.
