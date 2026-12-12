@@ -124,6 +124,23 @@ describe("mapping", () => {
     expect(toPluginEventView(create(PluginEventSchema, {}))).toBeNull();
   });
 
+  it("keeps packaged files outside the view JSON, with a decoded entry and binary assets", () => {
+    const view = toSurfaceUpdateView(create(SurfaceUpdateSchema, { update: { case: "view", value: {
+      instance: "pulse/activity/thread:s-1", version: 1n, viewJson: '{"nodes":[]}',
+      frontend: {
+        entry: "ui/index.html", contextJson: '{"threadId":"s-1"}', events: ["threads"], actions: ["open-terminal"],
+        files: {
+          "ui/index.html": { mime: "text/html", data: new TextEncoder().encode("<p>→</p>") },
+          "ui/icon.png": { mime: "image/png", data: Uint8Array.of(0, 255, 0) },
+        },
+      },
+    } } }));
+    expect(view !== HEARTBEAT && view?.kind === "view" && view.view?.page).toEqual({
+      key: "ui/index.html", title: "Page", html: "<p>→</p>", model: { threadId: "s-1" }, actions: ["open-terminal"],
+      bundle: { entry: "ui/index.html", events: ["threads"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
+    });
+  });
+
   it("maps surface updates", () => {
     expect(toSurfaceUpdateView(create(SurfaceUpdateSchema, { update: { case: "state", value: { instance: "i", phase: SurfacePhase.PLUGIN_DOWN, message: "m", pluginState: PluginState.FAILED } } }))).toEqual({
       kind: "state",

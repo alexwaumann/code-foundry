@@ -24,6 +24,13 @@ func TestPluginNew(t *testing.T) {
 		wantErr  connect.Code
 	}{
 		{
+			name: "frontend",
+			args: map[string]string{"name": "hello", "dir": "/Users/a/src", "frontend": "true"},
+			res:  pluginscaffold.Result{Dir: "/Users/a/src/code-foundry-plugin-hello", Files: make([]string, 5)},
+			want: "created /Users/a/src/code-foundry-plugin-hello (5 files)\n" +
+				"cd /Users/a/src/code-foundry-plugin-hello && code-foundry plugin dev \"$PWD\" --watch --follow=false",
+		},
+		{
 			name: "owner",
 			args: map[string]string{"name": "hello", "dir": "/Users/a/src", "owner": "octo"},
 			res:  pluginscaffold.Result{Dir: "/Users/a/src/code-foundry-plugin-hello", Module: "github.com/octo/code-foundry-plugin-hello", Files: make([]string, 10)},
@@ -78,8 +85,8 @@ func TestPluginNew(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if f.Name != tt.args["name"] || f.Parent != tt.args["dir"] || f.Owner != tt.args["owner"] {
-				t.Errorf("New(%q, %q, %q)", f.Name, f.Parent, f.Owner)
+			if f.Name != tt.args["name"] || f.Parent != tt.args["dir"] || f.Owner != tt.args["owner"] || f.Frontend != (tt.args["frontend"] == "true") {
+				t.Errorf("New(%q, %q, %q, %t)", f.Name, f.Parent, f.Owner, f.Frontend)
 			}
 			if res.Message != tt.want {
 				t.Errorf("message =\n%s\nwant\n%s", res.Message, tt.want)

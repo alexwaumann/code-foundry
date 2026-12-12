@@ -2580,7 +2580,7 @@
         {
           "name": "build",
           "type": "ARG_TYPE_STRING",
-          "description": "The build command the watch runs in the folder with your login shell (default: make build)"
+          "description": "The build command the watch runs in the folder with your login shell (default: make build for executables, no build for frontend pages)"
         },
         {
           "name": "force",
@@ -2749,7 +2749,7 @@
     {
       "name": "plugin.new",
       "title": "New Plugin",
-      "description": "Start a plugin repository: <dir>/code-foundry-plugin-<name> from the minimal example with its name filled in, then go mod init, go get the SDK at this daemon's pin and go mod tidy (up to 5 minutes). If go fails, the files stay and it prints the commands to finish by hand (exit 1). It runs neither git init nor plugin dev.",
+      "description": "Start a plugin repository: <dir>/code-foundry-plugin-<name> from the minimal example with its name filled in, then go mod init, go get the SDK at this daemon's pin and go mod tidy (up to 5 minutes). If go fails, the files stay and it prints the commands to finish by hand (exit 1). With --frontend it writes the Pulse web assets and skips Go. It runs neither git init nor plugin dev.",
       "category": "Plugin",
       "args": [
         {
@@ -2765,6 +2765,11 @@
           "required": true,
           "description": "The folder to make the repository in, inside your home directory",
           "positional": true
+        },
+        {
+          "name": "frontend",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Create a frontend-only plugin with packaged HTML, CSS and JavaScript"
         },
         {
           "name": "owner",

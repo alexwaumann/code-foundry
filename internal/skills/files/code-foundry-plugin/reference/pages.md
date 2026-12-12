@@ -2,10 +2,56 @@
 
 {{cf.provenance}}
 
-Use a page when the interaction needs its own layout or gestures, such as brushing
-a range on a chart. Choose per active tab. A settings tab can still use ordinary
-nodes. The app keeps the header, tabs, toolbar, footer and a switch back to
-**Standard**. The page fills the space between them and handles its own scrolling.
+Use a page for your own layout or gestures, such as brushing a range on a chart.
+The app owns the tab, header and view switch. The page handles its own scrolling.
+
+## Frontend-only tabs
+
+Run `code-foundry plugin new my-board "$HOME" --frontend`. In the generated
+`code-foundry-plugin-my-board` folder, edit `plugin.json` and the files in `ui/`.
+Run `code-foundry plugin dev "$PWD" --watch --follow=false`. Show the user the
+requested permissions and get consent before repeating with `--yes`. From a thread,
+choose **Show My Board**. Saving a file reloads the tab. An explicit `--build`
+can run a bundler. Keep source files and build tools outside `ui/`.
+
+Omit `exec`. Each panel surface needs an `entry` such as `ui/index.html`.
+Use relative URLs like `./app.js` and `./style.css`. Everything under `ui/` is
+public to the package. Keep it to 4 MiB and 256 files and directories including
+`ui/`. Use UTF-8 HTML, JS, MJS, CSS or SVG, common web images, WOFF and WOFF2.
+Avoid symlinks, hidden files, spaces and escaped paths. Network access is off.
+
+The injected client works from a module or an inline script. For this example,
+ask for `"events": ["threads"]` and `"commands": ["terminal.new"]` inside
+`permissions`. Delete unused grants from the starter.
+
+```js
+const button = document.querySelector("button")
+cfView.subscribe(({ model, actions }) => {
+  button.disabled = !actions.includes("open-terminal")
+  button.title = model.threadId || ""
+})
+button.onclick = async () => {
+  if (!await cfView.open("terminal")) button.title = "Could not open terminal"
+}
+const unsubscribe = cfView.on("threads", ({ event, snapshot }) => {
+  const list = event.threadList
+  if (snapshot && list.snapshot) replaceRows(list.snapshot.threads || [])
+  if (list.updated) updateRow(list.updated)
+  if (list.removedId) removeRow(list.removedId)
+})
+```
+
+Supply the row functions for your UI. Event permissions cover the **whole source**,
+including other threads. See `events.md` for payloads. A feed starts with its
+snapshot where available and can repeat it after reconnecting. Call the returned
+function to stop listening. Leaving the page releases its subscriptions.
+
+The model holds the surface context. On a thread surface, `thread.open` enables
+`cfView.open("thread")` and `terminal.new` enables `cfView.open("terminal")`.
+Call from a user gesture and check the returned boolean. The app supplies the
+thread and places the tabs. A terminal starts a normal shell. **Details** shows
+package information, event access and available actions even if the page fails.
+For background work or custom commands use an executable.
 
 ## Pair a document with a standard view
 
@@ -71,8 +117,8 @@ A minimal `build.html` can use the injected client directly.
 ## The page contract
 
 - `window.cfView.subscribe(listener)` returns an unsubscribe function. The listener
-  gets the latest `{ version, model, actions, state }` when available and on each new
-  version. `model` is the JSON value supplied by the plugin. Read `state` defensively.
+  gets the latest `{ version, model, actions, state, events }` when available and on each new
+  version. Executables supply their own JSON model. Read `state` defensively.
   Either may be null. A change to the page key or document reloads the page.
 - `cfView.remember(value)` saves a small JSON selection or layout in memory for
   the current instance, tab and page key. Keep it below 8 KiB. It can be evicted.
@@ -87,7 +133,7 @@ A minimal `build.html` can use the injected client directly.
   styles, data fonts, and data or blob images work. Put network requests and
   long-running work in the plugin process. There is no Wails or thread-page API.
   The document can disappear whenever the tab leaves the screen.
-- The document, model and nodes share the 256 KiB encoded view budget (excluding
+- For executables the document, model and nodes share the 256 KiB encoded view budget (excluding
   log text). Give the page a unique key and a short title for the switch.
   Page actions are references to existing button keys.
 

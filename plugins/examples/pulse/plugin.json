@@ -1,0 +1,14 @@
+{
+  "name": "pulse",
+  "displayName": "Pulse",
+  "version": "0.1.0",
+  "description": "Follow thread activity and open the linked thread or a terminal.",
+  "protocol": 1,
+  "permissions": {
+    "events": ["threads"],
+    "commands": ["thread.open", "terminal.new"]
+  },
+  "surfaces": [
+    { "id": "activity", "title": "Pulse", "icon": "activity", "scope": "thread", "entry": "ui/index.html" }
+  ]
+}

@@ -43,8 +43,8 @@ type Manifest struct {
 	MinHostVersion string `json:"minHostVersion,omitempty"`
 	// Exec is the argv the host starts. Exec[0] containing a slash is relative to the
 	// package directory and must stay inside it; a bare name ("python3", "node") is
-	// looked up on PATH.
-	Exec        []string    `json:"exec"`
+	// looked up on PATH. Omit for a frontend-only package (every surface has Entry).
+	Exec        []string    `json:"exec,omitempty"`
 	Permissions Permissions `json:"permissions"`
 	// Commands become plugin.<name>.<command> in the host's command registry: palette
 	// entries and `code-foundry plugin <name> <command>` CLI verbs.
@@ -154,6 +154,8 @@ const (
 
 // SurfaceSpec declares one surface (a view the host renders from the plugin's view model).
 type SurfaceSpec struct {
+	// Entry is the packaged HTML under ui/ for a frontend-only panel.
+	Entry string `json:"entry,omitempty"`
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	// Icon is a lucide icon name (unknown names fall back).
@@ -283,7 +285,7 @@ func jsonFieldNames(schema any) []string {
 	case ArgSpec:
 		return []string{"name", "type", "description", "required", "enum", "default", "positional", "context"}
 	case SurfaceSpec:
-		return []string{"id", "title", "icon", "scope", "placement", "when"}
+		return []string{"entry", "id", "title", "icon", "scope", "placement", "when"}
 	case WakeSpec:
 		return []string{"name", "title", "description", "args", "scope"}
 	case WakeArgSpec:
@@ -335,7 +337,9 @@ func (m Manifest) Validate() error {
 	if m.Protocol < 1 {
 		bad("protocol", "must be a protocol major (%d)", ProtocolVersion)
 	}
-	if err := validateExec(m.Exec); err != nil {
+	if m.FrontendOnly() {
+		m.validateFrontend(bad)
+	} else if err := validateExec(m.Exec); err != nil {
 		bad("exec", "%v", err)
 	}
 	for i, g := range m.Permissions.Commands {
@@ -392,6 +396,9 @@ func (m Manifest) Validate() error {
 	ids := map[string]bool{}
 	for i, s := range m.Surfaces {
 		f := fmt.Sprintf("surfaces[%d]", i)
+		if !m.FrontendOnly() && s.Entry != "" {
+			bad(f+".entry", "a frontend-only plugin must omit exec")
+		}
 		if !segmentPattern.MatchString(s.ID) {
 			bad(f+".id", "%q must be kebab-case", s.ID)
 		} else if ids[s.ID] {

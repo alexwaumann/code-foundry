@@ -2,9 +2,12 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{version: number, model: unknown, state: unknown, actions: string[]}} Snapshot */
+  /** @typedef {{version: number, model: unknown, state: unknown, actions: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
+  /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
+  /** @type {Map<string, Set<(value: SourceEvent) => void>>} */
+  const sources = new Map();
   let seq = 0;
   /** @type {Set<(snapshot: Snapshot) => void>} */
   const listeners = new Set();
@@ -21,6 +24,25 @@
       listeners.add(listener);
       if (snapshot) listener(snapshot);
       return () => listeners.delete(listener);
+    },
+    /** @param {string} source @param {(value: SourceEvent) => void} listener */
+    on(source, listener) {
+      let group = sources.get(source);
+      if (!group) {
+        group = new Set();
+        sources.set(source, group);
+        if (snapshot?.events.includes(source)) send("watch", { source });
+      }
+      group.add(listener);
+      return () => {
+        if (!group.delete(listener) || group.size) return;
+        sources.delete(source);
+        if (snapshot?.events.includes(source)) send("unwatch", { source });
+      };
+    },
+    /** @param {"terminal" | "thread"} kind */
+    open(kind) {
+      return this.act("open-" + kind);
     },
     /** @param {unknown} state */
     remember(state) {
@@ -50,16 +72,24 @@
   addEventListener("message", (e) => {
     if (e.source !== parent) return;
     /** @typedef {Snapshot & {type: "cf:view:snapshot", scheme: string, theme: Record<string, string>}} Update */
-    const msg = /** @type {Update | {type: "cf:view:result", id: number, ok: boolean} | null} */ (e.data);
+    const msg = /** @type {Update | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | null} */ (e.data);
     if (msg?.type === "cf:view:result") {
       pending.get(msg.id)?.(msg.ok);
       pending.delete(msg.id);
+    } else if (msg?.type === "cf:view:event") {
+      const group = sources.get(msg.source);
+      if (group) for (const listener of group) listener(msg);
     } else if (msg?.type === "cf:view:snapshot") {
       const root = document.documentElement;
       root.style.colorScheme = msg.scheme;
       for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
       if (snapshot?.version === msg.version) return;
-      snapshot = { version: msg.version, model: msg.model, actions: msg.actions, state: msg.state };
+      if (!snapshot) {
+        for (const source of sources.keys()) {
+          if (msg.events.includes(source)) send("watch", { source });
+        }
+      }
+      snapshot = { version: msg.version, model: msg.model, actions: msg.actions, state: msg.state, events: msg.events };
       for (const listener of listeners) listener(snapshot);
     }
   });

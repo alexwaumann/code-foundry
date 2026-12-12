@@ -32,11 +32,12 @@ type actor struct {
 	stopOnce sync.Once
 	done     chan struct{}
 
-	mu      sync.Mutex
-	conn    *pluginsdk.Conn
-	perms   pluginsdk.Permissions // the running manifest's
-	logs    *logBuffer
-	ignored map[string]bool // unknown notifications already logged this run
+	frontend *frontendPackage // immutable while running, guarded by m.mu
+	mu       sync.Mutex
+	conn     *pluginsdk.Conn
+	perms    pluginsdk.Permissions // the running manifest's
+	logs     *logBuffer
+	ignored  map[string]bool // unknown notifications already logged this run
 	// removalsLogged are the deprecated or retired methods logged this run (removals.go).
 	removalsLogged map[string]bool
 	echo           rateLimiter
@@ -221,6 +222,10 @@ func (a *actor) once(info spawnInfo) (err error) {
 	}
 	if err := a.m.needsHost(mf.Name, mf.Version, mf.MinHostVersion); err != nil {
 		return fmt.Errorf("%w: %w", errPermanent, err)
+	}
+	if mf.FrontendOnly() {
+		closeOnce(envReady)
+		return a.runFrontend(info)
 	}
 	argv, err := resolveExec(info.dir, mf.Exec)
 	if err != nil {

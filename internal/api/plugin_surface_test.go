@@ -18,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
 func newSurfaceServer(t *testing.T) (*plugintest.Fake, *plugintest.Surfaces, codefoundryv1connect.PluginServiceClient) {
@@ -277,5 +278,57 @@ func TestSurfaceDevSettle(t *testing.T) {
 	}
 	if got := surfaces.Settles(); fmt.Sprint(got) != "[hello hello]" || surfaces.Watches() != 0 || len(surfaces.Acts()) != 0 {
 		t.Errorf("settles %v, watches %d, acts %d", got, surfaces.Watches(), len(surfaces.Acts()))
+	}
+}
+
+func TestFrontendViewAndStream(t *testing.T) {
+	const key, entry = "demo/main/thread:s-1", "ui/index.html"
+	view := &plugin.SurfaceView{Instance: key, Version: 2, Frontend: &plugin.FrontendPage{
+		Entry: entry, Files: map[string]pack.Asset{entry: {MIME: "text/html", Data: []byte("hello")}},
+		Events: []string{"threads"}, Context: []byte(`{"threadId":"s-1"}`),
+	}}
+	if surfaceViewToProto(view).Frontend != nil {
+		t.Fatal("attached assets to GetSurface")
+	}
+	pg := surfaceUpdateToProto(plugin.SurfaceUpdate{View: view}).GetView().GetFrontend()
+	if pg.GetEntry() != entry || string(pg.GetFiles()[entry].GetData()) != "hello" || pg.GetContextJson() != string(view.Frontend.Context) {
+		t.Fatalf("page: %v", pg)
+	}
+	_, surfaces, c := newSurfaceServer(t)
+	events := make(chan plugin.FeedEvent, 1)
+	done := make(chan struct{})
+	surfaces.Frontend = func(ctx context.Context, instance string, version uint64, source string) (<-chan plugin.FeedEvent, error) {
+		if instance != key || version != 2 || source != "threads" {
+			return nil, plugin.ErrFailedPrecondition
+		}
+		context.AfterFunc(ctx, func() { close(done) })
+		return events, nil
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	stream, err := c.WatchFrontendEvents(ctx, connect.NewRequest(&v1.WatchFrontendEventsRequest{Instance: key, Version: 2, Source: "threads"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const payload = `{"threadList":{"snapshot":{}}}`
+	events <- plugin.FeedEvent{Source: "threads", Event: []byte(payload), Snapshot: true}
+	var gotBeat, gotEvent bool
+	for (!gotBeat || !gotEvent) && stream.Receive() {
+		msg := stream.Msg()
+		if msg.Heartbeat != nil {
+			gotBeat = true
+		} else if msg.Snapshot && msg.EventJson == payload {
+			gotEvent = true
+		}
+	}
+	if !gotBeat || !gotEvent {
+		t.Fatalf("beat %v event %v: %v", gotBeat, gotEvent, stream.Err())
+	}
+	cancel()
+	stream.Close()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("feed still live after cancellation")
 	}
 }

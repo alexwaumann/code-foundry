@@ -188,7 +188,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				{Name: "path", Type: Path, Required: true, Positional: true, Description: "The plugin's folder"},
 				{Name: "watch", Type: Bool, Description: "Build and restart the plugin now and after every change in its folder " +
 					"(kept across daemon restarts; --watch=false stops; not given: as it was)"},
-				{Name: "build", Type: String, Description: "The build command the watch runs in the folder with your login shell (default: make build)"},
+				{Name: "build", Type: String, Description: "The build command the watch runs in the folder with your login shell (default: make build for executables, no build for frontend pages)"},
 				{Name: "force", Type: Bool, Description: "Take the name from a plugin of another source (a link to another folder, " +
 					"an installed package, which it removes, or its leftovers), deleting its secrets, data and consent and removing its threads"},
 				followArg,
@@ -221,7 +221,13 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				p := res.Msg.GetPlugin()
 				msg := fmt.Sprintf("linked %s as dev plugin %s; %s", a.Path("path"), p.GetName(), enabledMessage(p))
 				if p.GetDevWatch() {
-					msg += "\nwatching " + p.GetDevPath() + ": every change runs `" + p.GetDevBuild().GetCommand() + "` and restarts it (plugin logs " + p.GetName() + ")"
+					msg += "\nwatching " + p.GetDevPath()
+					if build := p.GetDevBuild().GetCommand(); build != "" {
+						msg += ": every change runs `" + build + "` and restarts it"
+					} else {
+						msg += ": every change reloads the pages"
+					}
+					msg += " (plugin logs " + p.GetName() + ")"
 				}
 				if ids := res.Msg.GetRemovedThreadIds(); len(ids) > 0 {
 					msg += "\nremoved the replaced plugin's threads: " + strings.Join(ids, ", ")

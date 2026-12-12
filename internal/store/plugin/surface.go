@@ -127,6 +127,7 @@ type SurfaceView struct {
 	Version      uint64
 	JSON         []byte
 	HostRendered bool
+	Frontend     *FrontendPage
 }
 
 // SurfaceAppend extends a log node of the current version.
@@ -185,8 +186,7 @@ type ActRequest struct {
 	Context command.Context
 }
 
-// Surfaces is the surface half of the plugin store (the API's WatchSurface, GetSurface
-// and Act). *Manager implements it.
+// Surfaces is the surface half of the plugin store. *Manager implements it.
 type Surfaces interface {
 	// SurfaceAvailable reports whether a surface is available in uctx, why not, and
 	// whether that is only for now (its when clause waits on a fact not known yet).
@@ -194,6 +194,8 @@ type Surfaces interface {
 	// WatchSurface opens (or joins) the instance ref names and streams its updates until
 	// ctx ends; it returns the instance key. The channel closes when ctx ends.
 	WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-chan SurfaceUpdate, error)
+	// WatchFrontendEvents streams one granted source for a live page version.
+	WatchFrontendEvents(ctx context.Context, instance string, version uint64, source string) (<-chan FeedEvent, error)
 	// SurfaceElements lists the acting elements of an instance's view version (0: the
 	// current one).
 	SurfaceElements(instance string, version uint64) []SurfaceElement
@@ -293,6 +295,7 @@ func (h *surfaceHub) close() {
 	for _, in := range all {
 		in.mu.Lock()
 		in.stopTimersLocked()
+		in.closeFrontendLocked()
 		in.stopTimer(&in.flood)
 		in.mu.Unlock()
 	}
@@ -313,11 +316,17 @@ func (h *surfaceHub) instancesOf(plugin string) []*instance {
 // pluginChanged brings the plugin's instances in line with whether it runs.
 func (h *surfaceHub) pluginChanged(name string) {
 	conn := h.m.conn(name)
+	frontend := h.m.frontend(name)
 	state, why := h.m.whyDown(name)
 	for _, in := range h.instancesOf(name) {
 		in.mu.Lock()
 		reopen := false
+		if in.frontend != nil && in.frontend.owner != frontend {
+			in.closeFrontendLocked()
+		}
 		switch {
+		case frontend != nil:
+			reopen = len(in.watchers) > 0 && in.frontend == nil && in.closedFor == ""
 		case conn == nil:
 			in.openConn = nil
 			in.endOpeningLocked()
@@ -364,6 +373,7 @@ type instance struct {
 	pctx        pluginsdk.UiContext
 	facts       map[string]json.RawMessage
 	watchers    map[*watcher]struct{}
+	frontend    *FrontendPage
 	openConn    *pluginsdk.Conn // surface/open answered on it
 	opened      chan struct{}   // closed when the surface/open in flight ends (endOpeningLocked)
 	openingConn *pluginsdk.Conn // surface/open in flight on it
@@ -669,7 +679,7 @@ func (m *Manager) WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-c
 	in.watchers[w] = struct{}{}
 	// The first watcher opens it, and so does one of an instance the host closed while
 	// it was watched (its when clause had stopped holding).
-	activate := len(in.watchers) == 1 || (in.openConn == nil && in.openingConn == nil)
+	activate := len(in.watchers) == 1 || (in.openConn == nil && in.openingConn == nil && in.frontend == nil)
 	in.stopTimer(&in.grace)
 	in.closedAt = time.Time{}
 	w.toastSeq = in.toastSeq
@@ -722,6 +732,7 @@ func (h *surfaceHub) release(in *instance, w *watcher) {
 		return
 	}
 	conn := in.openConn
+	in.closeFrontendLocked()
 	in.stopTimer(&in.grace)
 	in.grace = time.AfterFunc(h.m.opts.SurfaceGrace, func() { h.graceOver(in) })
 	in.mu.Unlock()
@@ -755,6 +766,10 @@ func (h *surfaceHub) graceOver(in *instance) {
 // activate makes a watched instance visible: open it in the running plugin, or tell
 // the plugin it is visible again.
 func (h *surfaceHub) activate(in *instance) {
+	if pkg := h.m.frontend(in.plugin); pkg != nil {
+		in.openFrontend(pkg)
+		return
+	}
 	conn := h.m.conn(in.plugin)
 	state, why := h.m.whyDown(in.plugin)
 	in.mu.Lock()
@@ -848,7 +863,7 @@ func (in *instance) pull(w *watcher) []SurfaceUpdate {
 	switch {
 	case in.version == 0:
 	case w.version != in.version || (len(in.appends) > 0 && w.appendSeq+1 < in.appends[0].seq && w.appendSeq < in.appendSeq):
-		out = append(out, SurfaceUpdate{View: &SurfaceView{Instance: in.key, Version: in.version, JSON: in.renderLocked(), HostRendered: in.hostRendered}})
+		out = append(out, SurfaceUpdate{View: &SurfaceView{Instance: in.key, Version: in.version, JSON: in.renderLocked(), HostRendered: in.hostRendered, Frontend: in.frontend}})
 		w.version, w.appendSeq = in.version, in.appendSeq
 	case w.appendSeq < in.appendSeq:
 		var last *SurfaceAppend

@@ -18,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
 // Install, uninstall and dev links (docs/notes/plugins-7-registry.md).
@@ -600,7 +601,12 @@ func checkPackage(dir string, p plan, host string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := resolveExec(real, mf.Exec); err != nil {
+	if mf.FrontendOnly() {
+		_, err = pack.ReadFrontend(real, mf)
+	} else {
+		_, err = resolveExec(real, mf.Exec)
+	}
+	if err != nil {
 		return nil, err
 	}
 	for i, w := range warnings {

@@ -64,13 +64,16 @@ BUN_MIN  := 1.4.3
 
 .PHONY: plugins
 
-## plugins: build the example plugins (plugins/examples/*): each executable next to its
-## plugin.json (bin/, gitignored; for `code-foundry plugin dev plugins/examples/<name>`)
-## and a complete package in bin/plugins/<name> (plugin.json + bin/<name>). Not released.
+## plugins: build example executables in place and stage each example in
+## bin/plugins/<name> with its manifest and executable or web assets.
 plugins:
 	@for dir in plugins/examples/*/; do \
 		name=$$(basename "$$dir"); \
 		echo "plugin $$name"; \
+		if [ -d "$$dir/ui" ] && [ ! -f "$$dir/main.go" ]; then \
+			mkdir -p "bin/plugins/$$name" && cp -R "$$dir/ui" "$$dir/plugin.json" "bin/plugins/$$name/" || exit 1; \
+			continue; \
+		fi; \
 		go build -trimpath -o "$$dir/bin/$$name" "./$$dir" && \
 		mkdir -p "bin/plugins/$$name/bin" && cp "$$dir/plugin.json" "bin/plugins/$$name/" && \
 		cp "$$dir/bin/$$name" "bin/plugins/$$name/bin/$$name"; \

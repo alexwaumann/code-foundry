@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pluginscaffold"
 	"github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
 func template(t *testing.T) fs.FS {
@@ -268,5 +269,21 @@ func TestShellGoTimeout(t *testing.T) {
 	}
 	if d := time.Since(start); d > 5*time.Second {
 		t.Errorf("returned after %s", d)
+	}
+}
+
+func TestFrontendStarter(t *testing.T) {
+	home := tempHome(t)
+	s := pluginscaffold.Scaffolder{Home: home, Go: func(context.Context, string, string) ([]byte, error) { t.Fatal("ran Go"); return nil, nil }}
+	if _, err := s.New(t.Context(), "mine", home, "ada", true); !errors.Is(err, pluginscaffold.ErrInvalid) {
+		t.Fatalf("owner: %v", err)
+	}
+	result, err := s.New(t.Context(), "my-board", home, "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := pack.Check(result.Dir)
+	if err != nil || !m.FrontendOnly() || m.Name != "my-board" || m.DisplayName != "My Board" || result.Module != "" || !slices.Contains(result.Files, "ui/app.js") {
+		t.Fatalf("starter: %+v %+v %v", result, m, err)
 	}
 }

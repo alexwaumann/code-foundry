@@ -265,7 +265,11 @@ type Store interface {
 // permission in words.
 func ConsentText(m pluginsdk.Manifest) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Enable %s %s? It runs %s as you", m.DisplayNameOr(), m.Version, strings.Join(m.Exec, " "))
+	if m.FrontendOnly() {
+		fmt.Fprintf(&b, "Enable %s %s? It opens packaged pages in a sandbox", m.DisplayNameOr(), m.Version)
+	} else {
+		fmt.Fprintf(&b, "Enable %s %s? It runs %s as you", m.DisplayNameOr(), m.Version, strings.Join(m.Exec, " "))
+	}
 	perms := m.Permissions.Normalize().Describe()
 	if len(perms) == 0 {
 		b.WriteString(" and asks for no permissions.")

@@ -1,7 +1,5 @@
-// Package plugins holds the example plugins (examples/*, each its own main package,
-// built by `make plugins`) and embeds the minimal one, which the code-foundry-plugin
-// skill hands to agents as the template to copy (internal/skills). Keeping the template
-// a real package means `make check` builds, vets and tests it.
+// Package plugins embeds the executable and frontend starters used by plugin new.
+// Both directories are also runnable examples (make plugins).
 package plugins
 
 import "embed"
@@ -16,3 +14,8 @@ var Minimal embed.FS
 
 // MinimalRoot is the minimal example's directory in Minimal.
 const MinimalRoot = "examples/minimal"
+
+// Pulse is the frontend-only starter. Its entire public directory is shipped.
+//
+//go:embed examples/pulse/plugin.json examples/pulse/ui
+var Pulse embed.FS

@@ -5,7 +5,6 @@
 package pluginscaffold
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -42,6 +41,7 @@ type GoFunc func(ctx context.Context, dir, script string) ([]byte, error)
 
 // Request is one plugin to scaffold.
 type Request struct {
+	Frontend bool // use the static starter and skip the Go step
 	// Template is the template's files at its root (fs.Sub of plugins.Minimal).
 	Template fs.FS
 	// Name is the plugin's name.
@@ -116,7 +116,10 @@ func goScript(cmds []string) string {
 // before it writes anything. A failed go step keeps the files and is reported in
 // Result.GoError, not as an error.
 func Scaffold(ctx context.Context, req Request) (Result, error) {
-	files, err := render(req.Template, req.Name)
+	if req.Frontend && req.Owner != "" {
+		return Result{}, fmt.Errorf("%w: --owner is for Go modules", ErrInvalid)
+	}
+	files, err := render(req.Template, req.Name, req.Frontend)
 	if err != nil {
 		return Result{}, err
 	}
@@ -146,6 +149,10 @@ func Scaffold(ctx context.Context, req Request) (Result, error) {
 		}
 		res.Files = append(res.Files, f.path)
 	}
+	if req.Frontend {
+		res.Module = ""
+		return res, nil
+	}
 	if req.Go == nil {
 		return res, nil
 	}
@@ -173,7 +180,14 @@ type Scaffolder struct {
 }
 
 // New scaffolds plugin name in parent with owner's module path (see Scaffold).
-func (s Scaffolder) New(ctx context.Context, name, parent, owner string) (Result, error) {
+func (s Scaffolder) New(ctx context.Context, name, parent, owner string, frontend bool) (Result, error) {
+	if frontend {
+		tmpl, err := fs.Sub(plugins.Pulse, "examples/pulse")
+		if err != nil {
+			return Result{}, fmt.Errorf("pluginscaffold: %w", err)
+		}
+		return Scaffold(ctx, Request{Template: tmpl, Name: name, Parent: parent, Home: s.Home, Owner: owner, Frontend: true})
+	}
 	tmpl := s.Template
 	if tmpl == nil {
 		sub, err := fs.Sub(plugins.Minimal, plugins.MinimalRoot)
@@ -209,8 +223,12 @@ type file struct {
 
 // render reads the template with the name filled in, and checks the name with the
 // SDK's rules on the manifest it makes.
-func render(tmpl fs.FS, name string) ([]file, error) {
+func render(tmpl fs.FS, name string, frontend bool) ([]file, error) {
 	title := Title(name)
+	from, fromTitle := "minimal", "Minimal"
+	if frontend {
+		from, fromTitle = "pulse", "Pulse"
+	}
 	var files []file
 	err := fs.WalkDir(tmpl, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -220,8 +238,7 @@ func render(tmpl fs.FS, name string) ([]file, error) {
 		if err != nil {
 			return err
 		}
-		b = bytes.ReplaceAll(b, []byte("Minimal"), []byte(title))
-		b = bytes.ReplaceAll(b, []byte("minimal"), []byte(name))
+		b = []byte(strings.NewReplacer(fromTitle, title, from, name).Replace(string(b)))
 		files = append(files, file{p, b})
 		return nil
 	})

@@ -1,0 +1,34 @@
+package pluginsdk
+
+import "testing"
+
+func TestFrontendManifest(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		edit  func(*Manifest)
+		valid bool
+	}{
+		{"page", func(*Manifest) {}, true},
+		{"executable", func(m *Manifest) { m.Exec = []string{"app"} }, false},
+		{"mixed", func(m *Manifest) { m.Surfaces = append(m.Surfaces, SurfaceSpec{ID: "more", Title: "More"}) }, false},
+		{"commands", func(m *Manifest) { m.Commands = []CommandSpec{{Name: "go", Title: "Go"}} }, false},
+		{"host access", func(m *Manifest) { m.Permissions.API = true }, false},
+		{"wildcard", func(m *Manifest) { m.Permissions.Commands = []string{"terminal.*"} }, false},
+		{"other command", func(m *Manifest) { m.Permissions.Commands = []string{"thread.send"} }, false},
+		{"settings", func(m *Manifest) { m.Surfaces[0].Placement = []string{"settings"} }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := Manifest{Name: "sample", Version: "1.0.0", Protocol: 1, Surfaces: []SurfaceSpec{{ID: "board", Title: "Board", Entry: "ui/views/index.html"}},
+				Permissions: Permissions{Commands: []string{"terminal.new", "thread.open"}, Events: []string{"threads"}}}
+			tc.edit(&m)
+			if err := m.Validate(); (err == nil) != tc.valid {
+				t.Fatalf("Validate = %v, want valid %v", err, tc.valid)
+			}
+		})
+	}
+	for _, p := range []string{"./ui/index.html", "/ui/index.html", "ui//app.js", "ui/../plugin.json", "ui/.env", "ui/%2Fh", "ui/foo#bar", "ui/a?b", "ui/a\\b", "app.js"} {
+		if FrontendPath(p) {
+			t.Errorf("accepted %q", p)
+		}
+	}
+}

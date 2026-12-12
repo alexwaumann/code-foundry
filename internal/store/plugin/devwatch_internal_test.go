@@ -38,7 +38,7 @@ func TestScanDevIgnores(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run("skip="+tt.skip, func(t *testing.T) {
-			s, err := scanDev(dir, tt.skip, nil)
+			s, err := scanDev(devWatchConfig{dir: dir, skip: tt.skip}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -46,6 +46,20 @@ func TestScanDevIgnores(t *testing.T) {
 				t.Errorf("scanned %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestFrontendDevScan(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"ui/dist/bundle.js", "dist/package.tar.gz", "ui/index.html"} {
+		write(t, filepath.Join(dir, f), "x")
+	}
+	scan, err := scanDev(devWatchConfig{dir: dir, frontend: true, build: devBuildCommand("", true)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := slices.Sorted(maps.Keys(scan)); !slices.Equal(got, []string{"ui/dist/bundle.js", "ui/index.html"}) {
+		t.Fatalf("scanned %v", got)
 	}
 }
 
@@ -73,7 +87,7 @@ func TestScanDevTooManyFiles(t *testing.T) {
 	for i := range devWatchMaxFiles + 1 {
 		write(t, filepath.Join(dir, fmt.Sprintf("d%d/f%d", i%50, i)), "x")
 	}
-	if _, err := scanDev(dir, "", nil); !errors.Is(err, errTooManyFiles) {
+	if _, err := scanDev(devWatchConfig{dir: dir}, nil); !errors.Is(err, errTooManyFiles) {
 		t.Fatalf("scan: %v", err)
 	}
 }
@@ -81,7 +95,7 @@ func TestScanDevTooManyFiles(t *testing.T) {
 func TestScanDevReusesHashes(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "a"), "one")
-	first, err := scanDev(dir, "", nil)
+	first, err := scanDev(devWatchConfig{dir: dir}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,14 +103,14 @@ func TestScanDevReusesHashes(t *testing.T) {
 	sig := first["a"]
 	sig.hash[0] ^= 1
 	cached := devScan{"a": sig}
-	again, _ := scanDev(dir, "", cached)
+	again, _ := scanDev(devWatchConfig{dir: dir}, cached)
 	if again["a"].hash != sig.hash {
 		t.Error("rehashed a file whose size and mtime did not change")
 	}
 	// An identical rewrite changes the mtime, not the content.
 	time.Sleep(10 * time.Millisecond)
 	write(t, filepath.Join(dir, "a"), "one")
-	rewritten, _ := scanDev(dir, "", first)
+	rewritten, _ := scanDev(devWatchConfig{dir: dir}, first)
 	if !rewritten.sameContent(first) || rewritten["a"].mtime.Equal(first["a"].mtime) {
 		t.Errorf("identical rewrite: same content %v", rewritten.sameContent(first))
 	}

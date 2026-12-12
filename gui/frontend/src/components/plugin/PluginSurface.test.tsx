@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
-import type { PluginView, SurfaceUpdateView } from "@/api/plugin";
+import { watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -18,7 +18,7 @@ import { seedWorld } from "@/test/projectsWorld";
 import { PluginSurface } from "./PluginSurface";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -381,6 +381,57 @@ describe("custom plugin pages", () => {
     vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
   }
   afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("starts one feed per granted source, releasing it on unsubscribe and when the page leaves", async () => {
+    enable();
+    await openDemo();
+    const api = vi.mocked(watchFrontendEvents);
+    api.mockImplementation(async function* (_instance, _version, _source, signal) {
+      yield { snapshot: true, event: { threadList: { snapshot: {} } } };
+      await new Promise<void>((resolve) => { signal.addEventListener("abort", () => { resolve(); }, { once: true }); });
+    });
+    const page = { key: "ui/index.html", title: "Page", html, bundle: { entry: "ui/index.html", assets: {}, events: ["threads"] } };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
+    const id = mount();
+    expect(String(messages.find((m) => m.type === "mount")?.srcDoc)).toContain('<base href="cf-package://bundle/ui/">');
+    const watch = { type: "cf:view:watch", source: "threads" };
+    receive(id, watch);
+    receive(id, { type: "cf:view:ready" });
+    receive(id, { ...watch, source: "settings" });
+    expect(api).not.toHaveBeenCalled();
+    receive(id, watch);
+    receive(id, watch);
+    await tick();
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(api.mock.calls[0]?.slice(0, 3)).toEqual([INSTANCE, 2, "threads"]);
+    expect(messages.filter((m) => m.type === "post").at(-1)?.data).toMatchObject({ type: "cf:view:event", source: "threads", snapshot: true });
+    receive(id, { type: "cf:view:unwatch", source: "threads" });
+    expect(api.mock.calls[0]?.[3].aborted).toBe(true);
+    receive(id, watch);
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(api.mock.calls[1]?.[3].aborted).toBe(true);
+    expect(screen.getByTestId("plugin-body")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Page" }));
+  });
+
+  it("waits for a replacement package after reconnecting at the same version", async () => {
+    enable();
+    await openDemo();
+    const packet = (data: string): SurfaceUpdateView => {
+      const assets = { "ui/app.js": { mime: "text/javascript", data } };
+      const page = { key: "ui/index.html", title: "Page", html, bundle: { entry: "ui/index.html", assets, events: ["threads"] } };
+      return { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } };
+    };
+    await send(packet("eA=="));
+    const old = mount();
+    receive(old, { type: "cf:view:ready" });
+    await send(packet("eQ=="));
+    const id = mount();
+    expect(id).not.toBe(old);
+    expect(messages.filter((m) => m.id === id && m.type === "post")).toHaveLength(0);
+    receive(id, { type: "cf:view:ready" });
+    expect(messages.at(-1)).toMatchObject({ id, type: "post", data: { type: "cf:view:snapshot", version: 2 } });
+  });
 
   it("keeps nodes on hosts without a dedicated view", async () => {
     await openDemo();

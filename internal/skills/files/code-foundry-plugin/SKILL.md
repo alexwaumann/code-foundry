@@ -1,17 +1,18 @@
 ---
 name: code-foundry-plugin
-description: "Build, debug and publish a Code Foundry plugin: a Go executable with a plugin.json manifest that adds commands, surfaces (tabs), notifications, event subscriptions, session environment or its own Claude threads and terminals. Use for anything touching a plugin, plugin.json, pluginsdk, pluginsdk/ui or plugintest, for the code-foundry plugin dev, logs, surface or act commands, or for a plugin registry."
+description: "Build, debug and publish a Code Foundry plugin. Use for packaged HTML, CSS and JavaScript, Go plugins, tabs, commands, event subscriptions, plugin.json, cfView, pluginsdk, pluginsdk/ui or plugintest, for the code-foundry plugin dev, logs, surface or act commands, or for a plugin registry."
 ---
 
 # Building a Code Foundry plugin
 
 {{cf.provenance}}
 
-A plugin is an executable the daemon starts and talks to over stdin and stdout
-(newline-delimited JSON-RPC 2.0). Its `plugin.json` declares everything up front: commands,
-surfaces (tabs with host components and optional custom pages), wake sources, and the
-permissions the user consents to. Write it in Go with `github.com/alexwaumann/code-foundry/pluginsdk`
-(`/ui` builds views, `/plugintest` is a fake host). This Code Foundry is {{cf.version}}.
+Declare tabs and permissions in `plugin.json`. For event feeds and linked tabs use
+`code-foundry plugin new <name> <dir> --frontend` and **Frontend-only tabs**
+in `reference/pages.md`.
+
+For commands, host components or background work use the Go workflow below
+with `github.com/alexwaumann/code-foundry/pluginsdk`. This is {{cf.version}}.
 
 ## Read only what the task needs
 
@@ -46,7 +47,7 @@ Check its code against `reference/removals.md` (`code-foundry plugin removals`).
 deprecated or retired call it uses, tell the user plainly which call, since when and what
 replaces it, and offer to move it to the new path as part of the work.
 
-## The loop
+## The executable workflow
 
 1. **Scaffold** under the home directory (ask where the user keeps code), with Go 1.24+:
    `code-foundry plugin new <name> <dir> --owner <github owner>` makes
