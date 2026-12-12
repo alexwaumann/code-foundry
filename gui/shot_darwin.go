@@ -6,20 +6,14 @@ package main
 #include <stdint.h>
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
-#import <objc/message.h>
+extern BOOL cfIgnoreOcclusion(WKWebView *view);
+extern WKWebView *cfShotDocument(NSWindow *win, NSString *identifier);
+extern void cfClearShotPages(void *window);
+extern WKWebView* cfShotWebView(NSView* view);
 
 // cfShotDone is Go's (shot_export_darwin.go): the snapshot of request token, as PNG bytes,
 // or why there is none.
 extern void cfShotDone(uintptr_t token, void* png, int length, char* err);
-
-static WKWebView* cfShotWebView(NSView* v) {
-	if ([v isKindOfClass:[WKWebView class]]) return (WKWebView*)v;
-	for (NSView* s in v.subviews) {
-		WKWebView* w = cfShotWebView(s);
-		if (w != nil) return w;
-	}
-	return nil;
-}
 
 // The window's content, the page's viewport, to width by height points. Main thread only.
 static void cfShotSize(void* nsWindow, double width, double height) {
@@ -43,9 +37,7 @@ static void cfShotSize(void* nsWindow, double width, double height) {
 static bool cfShotOrderIn(void* nsWindow) {
 	NSWindow* w = (__bridge NSWindow*)nsWindow;
 	WKWebView* view = cfShotWebView(w.contentView);
-	SEL occlusion = NSSelectorFromString(@"_setWindowOcclusionDetectionEnabled:");
-	if (view == nil || ![view respondsToSelector:occlusion]) return false;
-	((void (*)(id, SEL, BOOL))objc_msgSend)(view, occlusion, NO);
+	if (!cfIgnoreOcclusion(view)) return false;
 	w.excludedFromWindowsMenu = YES;
 	w.animationBehavior = NSWindowAnimationBehaviorNone;
 	CGFloat right = 0, top = 0;
@@ -63,16 +55,64 @@ static void cfShotOrderOut(void* nsWindow) {
 	[(__bridge NSWindow*)nsWindow orderOut:nil];
 }
 
+static void cfShotPNG(uintptr_t token, CGImageRef cg) {
+	if (!cg) {
+		cfShotDone(token, NULL, 0, "the snapshot has no bitmap");
+		return;
+	}
+	NSBitmapImageRep* rep = [[NSBitmapImageRep alloc] initWithCGImage:cg];
+	NSData* png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+	if (png == nil) {
+		cfShotDone(token, NULL, 0, "could not encode the PNG");
+	} else {
+		cfShotDone(token, (void*)png.bytes, (int)png.length, NULL);
+	}
+	[rep release];
+}
+
+// WebKit snapshots omit sibling views. Keep the shell's exact pixel size,
+// including Retina scale, and place the document in its AppKit rectangle.
+static void cfShotComposite(uintptr_t token, NSImage* shell, NSImage* page, NSSize size, NSRect dest) {
+	CGImageRef bg = [shell CGImageForProposedRect:NULL context:nil hints:nil];
+	CGImageRef fg = [page CGImageForProposedRect:NULL context:nil hints:nil];
+	if (!bg || !fg || size.width <= 0 || size.height <= 0) {
+		cfShotDone(token, NULL, 0, "the custom page has no bitmap");
+		return;
+	}
+	size_t width = CGImageGetWidth(bg), height = CGImageGetHeight(bg);
+	CGColorSpaceRef rgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+	CGContextRef ctx = CGBitmapContextCreate(NULL, width, height, 8, 0, rgb, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+	CGColorSpaceRelease(rgb);
+	if (!ctx) {
+		cfShotDone(token, NULL, 0, "could not create the screenshot bitmap");
+		return;
+	}
+	CGContextScaleCTM(ctx, width / size.width, height / size.height);
+	CGContextDrawImage(ctx, (CGRect){CGPointZero, size}, bg);
+	CGContextDrawImage(ctx, dest, fg);
+	CGImageRef image = CGBitmapContextCreateImage(ctx);
+	CGContextRelease(ctx);
+	cfShotPNG(token, image);
+	CGImageRelease(image);
+}
+
 // Snapshots the window's webview after its next screen update and hands the PNG, in device
 // pixels, to cfShotDone: all of it, or its top clip points when clip is over 0 (a page
 // check's card frame). Main thread only; the completion runs on the main thread too.
-static void cfShotSnapshot(void* nsWindow, uintptr_t token, double clip) {
+static void cfShotSnapshot(void* nsWindow, uintptr_t token, double clip, const char* documentID) {
 	NSWindow* w = (__bridge NSWindow*)nsWindow;
 	WKWebView* view = w == nil ? nil : cfShotWebView(w.contentView);
 	if (view == nil) {
 		cfShotDone(token, NULL, 0, "the shot window has no web view");
 		return;
 	}
+	NSString* identifier = [NSString stringWithUTF8String:documentID];
+	WKWebView* page = identifier.length ? cfShotDocument(w, identifier) : nil;
+	if (identifier.length && !page) {
+		cfShotDone(token, NULL, 0, "the custom page is no longer visible");
+		return;
+	}
+	NSRect frame = page ? [page convertRect:page.bounds toView:view] : NSZeroRect;
 	WKSnapshotConfiguration* config = [[WKSnapshotConfiguration alloc] init];
 	NSRect rect = view.bounds;
 	if (clip > 0 && clip < rect.size.height) {
@@ -88,19 +128,23 @@ static void cfShotSnapshot(void* nsWindow, uintptr_t token, double clip) {
 			cfShotDone(token, NULL, 0, (char*)why.UTF8String);
 			return;
 		}
-		CGImageRef cg = [image CGImageForProposedRect:NULL context:nil hints:nil];
-		if (cg == NULL) {
-			cfShotDone(token, NULL, 0, "the snapshot has no bitmap");
+		if (!page) {
+			cfShotPNG(token, [image CGImageForProposedRect:NULL context:nil hints:nil]);
 			return;
 		}
-		NSBitmapImageRep* rep = [[NSBitmapImageRep alloc] initWithCGImage:cg];
-		NSData* png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
-		if (png == nil) {
-			cfShotDone(token, NULL, 0, "could not encode the PNG");
-		} else {
-			cfShotDone(token, (void*)png.bytes, (int)png.length, NULL);
-		}
-		[rep release];
+		WKSnapshotConfiguration* config = [[WKSnapshotConfiguration alloc] init];
+		config.afterScreenUpdates = YES;
+		[page takeSnapshotWithConfiguration:config completionHandler:^(NSImage* body, NSError* error) {
+			if (!body || page != cfShotDocument(w, identifier) ||
+			    !NSEqualRects(frame, [page convertRect:page.bounds toView:view])) {
+				cfShotDone(token, NULL, 0, "the custom page changed or could not be captured");
+				return;
+			}
+			NSRect dest = frame;
+			if (view.isFlipped) dest.origin.y = NSHeight(view.bounds) - NSMaxY(frame);
+			cfShotComposite(token, image, body, view.bounds.size, dest);
+		}];
+		[config release];
 	}];
 	[config release];
 }
@@ -188,6 +232,9 @@ func (s *shotWindow) show(width, height int, req shotPageRequest) error {
 	application.InvokeSync(func() {
 		C.cfShotSize(w.NativeWindow(), C.double(width), C.double(height))
 		in = bool(C.cfShotOrderIn(w.NativeWindow()))
+		if in && req.Page == nil {
+			installPageRouter(w.NativeWindow(), true)
+		}
 	})
 	if !in {
 		return errors.New("this macOS's WebKit cannot draw a window that is on no display")
@@ -197,7 +244,7 @@ func (s *shotWindow) show(width, height int, req shotPageRequest) error {
 	return nil
 }
 
-func (s *shotWindow) snapshot(clip int) <-chan shotPicture {
+func (s *shotWindow) snapshot(clip int, documentID string) <-chan shotPicture {
 	ch := make(chan shotPicture, 1)
 	w := s.current()
 	if w == nil {
@@ -209,13 +256,21 @@ func (s *shotWindow) snapshot(clip int) <-chan shotPicture {
 	token := shotSnapshots.next
 	shotSnapshots.open[token] = ch
 	shotSnapshots.Unlock()
-	application.InvokeAsync(func() { C.cfShotSnapshot(w.NativeWindow(), C.uintptr_t(token), C.double(clip)) })
+	application.InvokeAsync(func() {
+		id := C.CString(documentID)
+		defer C.free(unsafe.Pointer(id))
+		C.cfShotSnapshot(w.NativeWindow(), C.uintptr_t(token), C.double(clip), id)
+	})
 	return ch
 }
 
 func (s *shotWindow) hide() {
 	if w := s.current(); w != nil {
-		application.InvokeSync(func() { C.cfShotOrderOut(w.NativeWindow()) })
+		w.ExecJS("window.cfShotStop?.()")
+		application.InvokeSync(func() {
+			C.cfClearShotPages(w.NativeWindow())
+			C.cfShotOrderOut(w.NativeWindow())
+		})
 	}
 }
 
@@ -225,6 +280,7 @@ func (s *shotWindow) close() {
 	s.window = nil
 	s.mu.Unlock()
 	if w != nil {
+		application.InvokeSync(func() { C.cfClearShotPages(w.NativeWindow()) })
 		w.Close()
 	}
 }

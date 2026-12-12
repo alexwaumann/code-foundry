@@ -1021,6 +1021,12 @@ export async function pagePreferences(instance: string, preferencesId: string, s
 
 export interface FrontendEventView { event: unknown; snapshot: boolean }
 
+export async function getFrontendSnapshot(instance: string, version: number, binding: string, source: string, signal: AbortSignal): Promise<unknown[]> {
+  const c = await daemon.client(PluginService);
+  const result = await c.getFrontendSnapshot({ instance, version: BigInt(version), binding, source }, { signal });
+  return result.eventsJson.map((event) => JSON.parse(event) as unknown);
+}
+
 export async function* watchFrontendEvents(instance: string, version: number, source: string, signal: AbortSignal): AsyncGenerator<FrontendEventView | Heartbeat> {
   const c = await daemon.client(PluginService);
   for await (const msg of c.watchFrontendEvents({ instance, version: BigInt(version), source }, { signal })) {

@@ -30,7 +30,7 @@ const (
 	shotCaptureMargin = 1500 * time.Millisecond
 	// shotPublishTimeout bounds one PublishShot call.
 	shotPublishTimeout = 5 * time.Second
-	// shotIdle is how long the window and its page (and the page's one surface stream)
+	// shotIdle is how long the window and its renderer
 	// stay after the last shot. An agent iterating on a plugin shoots again within it.
 	shotIdle = 2 * time.Minute
 	// shotQueueLen is twice the daemon's backlog (shot.queueLen), so a full daemon never
@@ -109,8 +109,8 @@ type shotPanel interface {
 	// outside every display and hands the page req; or says why it cannot.
 	show(width, height int, req shotPageRequest) error
 	// snapshot captures the viewport, or its top clip CSS px when clip is over 0; the
-	// channel gets one picture.
-	snapshot(clip int) <-chan shotPicture
+	// channel gets one picture. A plugin document occupies its own webview.
+	snapshot(clip int, documentID string) <-chan shotPicture
 	// hide orders the window out.
 	hide()
 	// close destroys the window; the next open makes a new one.
@@ -120,7 +120,8 @@ type shotPanel interface {
 // ShotRendered is the page's report of a surface drawn and measured.
 type ShotRendered struct {
 	// ContentHeight is the surface's full height in CSS px, its scroll area unrolled.
-	ContentHeight int `json:"contentHeight"`
+	ContentHeight int    `json:"contentHeight"`
+	DocumentID    string `json:"documentId,omitempty"`
 }
 
 // PageChecked is the page's report of a page check (frontend/src/lib/pageCheck.ts
@@ -297,7 +298,7 @@ func (s *ShotService) shoot(ctx context.Context, job shotJob) {
 
 	var pic shotPicture
 	select {
-	case pic = <-s.panel.snapshot(0):
+	case pic = <-s.panel.snapshot(0, got.rendered.DocumentID):
 	case <-jctx.Done():
 		s.abandon(ctx, job, "the snapshot did not finish")
 		return
@@ -327,7 +328,7 @@ func (s *ShotService) checked(jctx, ctx context.Context, job shotJob, got shotAn
 			report.ShotError = "the page was not rendered"
 		} else {
 			select {
-			case pic := <-s.panel.snapshot(got.checked.Height):
+			case pic := <-s.panel.snapshot(got.checked.Height, ""):
 				if pic.err != nil {
 					report.ShotError = "the snapshot failed: " + pic.err.Error()
 				} else {

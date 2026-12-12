@@ -263,7 +263,10 @@ home directory; so must an unpacked release tarball you try):
   its theme, 420 by 900 CSS px, about a pane beside a thread; `--width`, `--height`: try 300). Read the PNG: a valid view can
   still be cramped, cut off or unreadable. A view taller than the shot says which
   `--height` to pass. With the app closed it prints the reason and exits 1; it never
-  opens the app.
+  opens the app. A custom view draws its WebKit page with the host header
+  and controls. A page that fails to render returns an error. The shot waits
+  for the initial data and fonts. It does not wait for arbitrary application
+  timers or capture the current tab's transient state.
 - `code-foundry plugin act <name> <surface> <event> --thread <id>` acts as a click: the
   event name positionally or `--key <element key>`, `tab --key <tab key>` for a tab,
   `--value` for a field's change, `--values '{"field": "…"}'` for a submit. An event goes

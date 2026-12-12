@@ -59,6 +59,7 @@ export interface ShotRendered {
      * ContentHeight is the surface's full height in CSS px, its scroll area unrolled.
      */
     "contentHeight": number;
+    "documentId"?: string;
 }
 
 /**

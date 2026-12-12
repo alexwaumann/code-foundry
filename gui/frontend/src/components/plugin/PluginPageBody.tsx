@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { callFrontend, watchFrontendEvents, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { callFrontend, getFrontendSnapshot, watchFrontendEvents, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
@@ -12,6 +12,7 @@ import { useActiveTheme } from "@/lib/theme";
 import { useShellPane } from "@/shell/paneContext";
 import { actOnElement, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useViewCtx } from "./context";
+import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import client from "./pageClient.js?raw";
 
@@ -38,7 +39,9 @@ ${base ? `<base href="${base}">` : ""}<script type="importmap">${imports}</scrip
 function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & { fail: () => void }) {
   const { instance, watchKey } = useViewCtx();
   const paneId = useShellPane()?.paneId ?? null;
-  const theme = useActiveTheme();
+  const capture = useContext(PageCaptureContext);
+  const active = useActiveTheme();
+  const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
   const handle = useRef<PageHandle | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
   const id = page.preferencesId;
@@ -69,10 +72,11 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
     streams.current.clear();
     for (const call of calls.current.values()) call.abort();
     calls.current.clear();
+    capture?.publish(null);
     handle.current = h;
     // A reconnect can deliver a new package with the same version number.
     if (h) setReady(null);
-  }, []);
+  }, [capture]);
   const lastChord = useRef(-Infinity);
   const srcDoc = useMemo(() => documentSource(page), [page]);
   // A stream of fresh models must not keep a broken document loading forever.
@@ -86,6 +90,7 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
     const tab = tabState(identity);
     ready.post({
       type: "cf:view:snapshot",
+      capture: !!capture,
       instance,
       model: page.model ?? null,
       actions: page.actions ?? [],
@@ -99,7 +104,7 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       draft: tab?.draft ?? null,
       scroll: tab?.scroll,
     }, "*");
-  }, [page, version, theme, ready, loaded, identity, instance]);
+  }, [page, version, theme, ready, loaded, identity, instance, capture]);
 
   function receive({ origin, data }: PageMessage) {
     const port = handle.current;
@@ -114,12 +119,33 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       return;
     }
     if (!loaded || ready !== port) return;
+    if (msg.type === "cf:view:painted") {
+      if (capture && msg.version === version && typeof msg.overflow === "number" &&
+        Number.isSafeInteger(msg.overflow) && msg.overflow >= 0 && msg.overflow < 1_000_000_000) {
+        capture.publish({ documentId: port.id, version, overflow: msg.overflow });
+      }
+      return;
+    }
     if (msg.type === "cf:view:watch" || msg.type === "cf:view:unwatch") {
       const source = msg.source;
       if (typeof source !== "string" || !page.bundle?.events.includes(source)) return;
       if (msg.type === "cf:view:unwatch") {
         streams.current.get(source)?.();
         streams.current.delete(source);
+      } else if (capture && !streams.current.has(source)) {
+        // Send every initial event together, including the empty case. A
+        // live feed has no marker for the end of its initial snapshot.
+        if (!id) {
+          fail();
+          return;
+        }
+        const controller = new AbortController();
+        streams.current.set(source, () => { controller.abort(); });
+        void getFrontendSnapshot(instance, version, id, source, controller.signal).then((events) => {
+          if (!controller.signal.aborted) port.post({ type: "cf:view:events", source, events }, "*");
+        }, () => {
+          if (!controller.signal.aborted) fail();
+        });
       } else if (!streams.current.has(source)) {
         streams.current.set(source, runStream<FrontendEventView>({
           open: (signal) => watchFrontendEvents(instance, version, source, signal),
@@ -138,7 +164,7 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       const allowed = readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       if (!id || !allowed || typeof command !== "string" || !allowed.includes(command) ||
-        (!readOnly && !port.present()) || calls.current.size >= 8 ||
+        (!readOnly && (capture || !port.present())) || calls.current.size >= 8 ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
@@ -150,6 +176,12 @@ function DocumentBody({ page, version, identity, tabId, fail }: PageBodyProps & 
       void callFrontend({ instance, binding: id, version, command, argsJson: JSON.stringify(args), readOnly }, controller.signal)
         .then(respond, (err: unknown) => { respond({ ok: false, error: errorMessage(err) }); })
         .finally(() => { if (calls.current.get(seq) === controller) calls.current.delete(seq); });
+      return;
+    }
+    // The offscreen mount can read settings but cannot edit them, send
+    // shortcuts or dispatch executable actions, even on a forged gesture.
+    if (capture) {
+      if (msg.type === "cf:view:act" && Number.isSafeInteger(msg.id)) port.post({ type: "cf:view:result", id: msg.id, ok: false }, "*");
       return;
     }
     if (msg.type === "cf:view:scroll") {
@@ -231,15 +263,20 @@ export interface PageBodyProps {
 }
 
 /** The switch and fallback live in the shell, so even a stuck document can
- * be dismissed. Shots, settings and hosts without the router use nodes. */
+ * be dismissed. A screenshot must never pass off a fallback as the page. */
 export function PluginPageBody({ page, version, identity, tabId, children }: PageBodyProps & { children: ReactNode }) {
   const available = usePagePortAvailable();
+  const capture = useContext(PageCaptureContext);
   const [mode, setMode] = useState<"custom" | "standard" | "failed">(() => tabState(identity)?.standard ? "standard" : "custom");
   function switchTo(mode: "standard" | "custom") {
     rememberTab(tabId, identity, { standard: mode === "standard" });
     setMode(mode);
   }
   const fail = useCallback(() => { setMode("failed"); }, []);
+  useEffect(() => {
+    if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
+    else if (mode === "failed") capture?.publish({ error: "the custom page failed to load or render" });
+  }, [available, mode, capture]);
   if (!available) return children;
   const custom = mode === "custom";
   // A frontend-only version identifies the package. For an executable
@@ -247,7 +284,7 @@ export function PluginPageBody({ page, version, identity, tabId, children }: Pag
   const frontendOnly = page.bundle && !page.packaged;
   return (
     <>
-      <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider px-4 py-1.5">
+      <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
         <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
           <span className="truncate">{mode === "failed" ? "Retry " : ""}{page.title}</span>
         </Button>

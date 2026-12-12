@@ -5,6 +5,7 @@ import "./nativePage.css";
 
 export type PageMessage = { origin: string; data: unknown };
 export type PageHandle = {
+  id: string;
   post: (data: unknown, target: string) => void;
   present: () => boolean;
   element: HTMLElement;
@@ -114,6 +115,7 @@ export function NativePage(props: ({
     send.current = write;
     let present = false;
     attach({
+      id,
       element: el,
       post: (data, target) => { write({ type: "post", data, target }); },
       present: () => present,

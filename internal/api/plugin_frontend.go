@@ -26,6 +26,22 @@ func assetsToProto(files map[string]pack.Asset) map[string]*v1.FrontendAsset {
 	return out
 }
 
+func (h *Plugin) GetFrontendSnapshot(ctx context.Context, req *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error) {
+	if err := h.needSurfaces(); err != nil {
+		return nil, err
+	}
+	q := req.Msg
+	events, err := h.surfaces.FrontendSnapshot(ctx, q.Instance, q.Version, q.Binding, q.Source)
+	if err != nil {
+		return nil, pluginError(err)
+	}
+	out := &v1.GetFrontendSnapshotResponse{}
+	for _, event := range events {
+		out.EventsJson = append(out.EventsJson, string(event))
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (h *Plugin) WatchFrontendEvents(ctx context.Context, req *connect.Request[v1.WatchFrontendEventsRequest], stream *connect.ServerStream[v1.FrontendEvent]) error {
 	if err := h.needSurfaces(); err != nil {
 		return err

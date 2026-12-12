@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
-import { callFrontend, pagePreferences, watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { callFrontend, getFrontendSnapshot, pagePreferences, watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -15,10 +15,11 @@ import { confirmFirst, daemon, invocationsOf, resetDaemon } from "@/test/daemonF
 import { demoView, type DemoTab } from "@/test/pluginFixtures";
 import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { seedWorld } from "@/test/projectsWorld";
+import { PageCaptureContext, type PageCapture } from "./pageCapture";
 import { PluginSurface } from "./PluginSurface";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -48,7 +49,7 @@ async function tick(): Promise<void> {
 }
 
 /** Thread s-3 selected, a tab linked to it showing the hello demo (the layout's tab), the plugin's first view sent. */
-async function openDemo(view: DemoTab = "overview"): Promise<Tab> {
+async function openDemo(view: DemoTab = "overview", capture: PageCapture | null = null): Promise<Tab> {
   const made = makeTab("plugin.hello.demo", "Hello Demo");
   await act(async () => {
     openTab("current", made);
@@ -56,10 +57,10 @@ async function openDemo(view: DemoTab = "overview"): Promise<Tab> {
   });
   const tab = findTab("current", made.id) as Tab;
   render(
-    <>
+    <PageCaptureContext.Provider value={capture}>
       <PluginSurface tab={tab} />
       <ConfirmDialog />
-    </>,
+    </PageCaptureContext.Provider>,
   );
   await tick();
   await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" }, { kind: "view", instance: INSTANCE, version: 1, view: demoView(view), hostRendered: false });
@@ -381,6 +382,43 @@ describe("custom plugin pages", () => {
     vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
   }
   afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("captures the mounted document with the published theme and read-only state", async () => {
+    enable();
+    const publish = vi.fn();
+    const theme = { id: "day", scheme: "light" as const, vars: { "--cf-surface": "#fafafa" } };
+    await openDemo("overview", { theme, publish });
+    vi.mocked(pagePreferences).mockClear().mockResolvedValue('{"pins":["a"]}');
+    vi.mocked(getFrontendSnapshot).mockResolvedValue([{ id: "a" }, { id: "b" }]);
+    vi.mocked(watchFrontendEvents).mockClear();
+    vi.mocked(callFrontend).mockClear();
+    const page = {
+      key: "ui/index.html", title: "Page", html, preferencesId: "binding", actions: ["click"],
+      bundle: { entry: "ui/index.html", assets: {}, events: ["threads"], commands: ["thread.pin"] },
+    };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await tick();
+    expect(messages.at(-1)?.data).toMatchObject({ capture: true, theme: theme.vars, scheme: "light", state: { pins: ["a"] } });
+    receive(doc, { type: "cf:view:watch", source: "threads" });
+    await tick();
+    expect(watchFrontendEvents).not.toHaveBeenCalled();
+    expect(getFrontendSnapshot).toHaveBeenCalledWith(INSTANCE, 2, "binding", "threads", expect.any(AbortSignal));
+    expect(messages.at(-1)?.data).toMatchObject({ type: "cf:view:events", source: "threads", events: [{ id: "a" }, { id: "b" }] });
+    receive(doc, { type: "cf:view:remember", state: [] }, true);
+    receive(doc, { type: "cf:view:invoke", version: 2, id: 1, command: "thread.pin", args: {} }, true);
+    receive(doc, { type: "cf:view:act", version: 2, id: 2, key: "click" }, true);
+    expect(pagePreferences).toHaveBeenCalledTimes(1);
+    expect(callFrontend).not.toHaveBeenCalled();
+    expect(messages.at(-1)?.data).toMatchObject({ type: "cf:view:result", id: 2, ok: false });
+    publish.mockClear();
+    receive(doc, { type: "cf:view:painted", version: 1, overflow: 3 });
+    receive(doc, { type: "cf:view:painted", version: 2, overflow: -1 });
+    expect(publish).not.toHaveBeenCalled();
+    receive(doc, { type: "cf:view:painted", documentId: "other", version: 2, overflow: 3 });
+    expect(publish).toHaveBeenCalledWith({ documentId: doc, version: 2, overflow: 3 });
+  });
 
   it("starts one feed per granted source, releasing it on unsubscribe and when the page leaves", async () => {
     enable();
