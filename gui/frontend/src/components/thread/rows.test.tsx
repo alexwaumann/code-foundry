@@ -97,6 +97,12 @@ describe("a tool waiting for permission", () => {
     expect(cancelled.querySelector('[data-testid="thread-waiting"]')).toBeNull();
   });
 
+  it.each([["allow_session", "allowed for session"], ["allow", "allowed once"]])("shows the %s decision on the tool row", (decision, expected) => {
+    const items = editWaiting("Bash", { command: "ls" }).map((it) => it.kind === "permission" ? { ...it, request: { ...it.request, state: "allowed" as const, decision } } : it);
+    const c = show(items);
+    expect(c.querySelector('[data-tool="Bash"] .chip.ok')?.textContent).toBe(expected);
+  });
+
   it("a Bash call does not expand (the docked prompt shows the command)", () => {
     const c = show(editWaiting("Bash", { command: "git push" }));
     expect(c.querySelector('[data-waiting="true"]')).not.toBeNull();

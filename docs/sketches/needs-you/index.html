@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Needs you · Request interactions</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; -webkit-font-smoothing: antialiased }
+main {
+  --ink: var(--foreground,light-dark(#1f2328,#e6edf3));
+  --dim: color-mix(in srgb,var(--ink) 65%,var(--background,light-dark(white,#0d1117)));
+  --line: var(--border,light-dark(#d8dee4,#34393f));
+  --fill: var(--secondary,light-dark(#f6f8fa,#21262d));
+  --focus: var(--ring,light-dark(#0969da,#4493f8));
+  font: 13px/1.45 var(--font-sans, -apple-system, system-ui, sans-serif);
+  color: var(--ink); max-width: 920px; margin: auto;
+}
+button, input, textarea { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0 }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; white-space: nowrap; cursor: pointer; font-weight: 500 }
+button:disabled { opacity: .43; cursor: default }
+button:hover:enabled { background: var(--fill); color: var(--ink) }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+svg { flex-shrink: 0; vertical-align: middle }
+b, strong { font-weight: 600 }
+p, h2 { margin: 0 }
+.row { display: flex; align-items: center; gap: 7px; min-width: 0 }
+.grow { flex: 1; min-width: 0 }
+.push { margin-left: auto }
+.dim { color: var(--dim) }
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.mono, code { font: 12px/1.55 var(--font-mono, ui-monospace, 'SF Mono', Menlo, monospace) }
+.controls { margin-bottom: 12px; gap: 5px; color: var(--dim) }
+.modes { display: flex; align-items: center; padding: 3px; border: 1px solid var(--line); border-radius: 10px; gap: 1px }
+.controls button { font-size: 12px; height: 28px; padding: 0 10px }
+.controls button[aria-pressed=true] { background: var(--fill); color: var(--ink); box-shadow: 0 1px 3px #0001 }
+.controls .icon { width: 28px; padding: 0 }
+.switch { display: inline-flex; align-items: center; position: relative; border-radius: 8px; color: var(--ink); border: 1px solid var(--line); padding: 0 10px; height: 34px; font-size: 12px; gap: 8px; margin-right: 4px }
+.switch .dim { font-weight: 400 }
+.switch .down { display: inline-flex; margin-left: auto }
+.switch select { appearance: none; position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font: inherit }
+.switch:focus-within { outline: 2px solid var(--focus); outline-offset: 1px }
+.switch:hover { background: var(--fill) }
+.keys { margin: 10px 0 0; display: flex; gap: 10px 18px; flex-wrap: wrap; font-size: 12px; color: var(--dim) }
+.keys span { display: inline-flex; align-items: center; gap: 5px }
+.keys kbd { color: var(--ink) }
+[hidden] { display: none !important }
+
+/* The app preview uses Code Foundry's GitHub palette in both schemes. */
+#app {
+  --paper: light-dark(#fff,#0d1117); --card-bg: light-dark(#fff,#161b22);
+  --inset: light-dark(#f6f8fa,#0d1117); --rail: light-dark(#f5f6f8,#090d12);
+  --ink: light-dark(#1f2328,#e6edf3); --dim: light-dark(#606b77,#9ca7b4);
+  --sub: light-dark(#404952,#bfC8d2); --line: light-dark(#d8dee4,#383f49);
+  --hair: light-dark(#e7ebef,#292f37); --fill: light-dark(#ebeff3,#252c35);
+  --accent: light-dark(#0969da,#4493f8); --on: light-dark(#fff,#06182b);
+  --focus: var(--accent); --sky: light-dark(#0550ae,#79c0ff);
+  --purple: light-dark(#6639ba,#d2a8ff); --amber: light-dark(#926100,#e3b341);
+  --good: light-dark(#116329,#7ee787); --bad: light-dark(#bc212c,#ffa198);
+  --tint: color-mix(in srgb,var(--accent) 10%,var(--card-bg));
+  --glow: color-mix(in srgb,var(--amber) 39%,var(--line));
+  --shadow: 0 1px 2px #00000008,0 8px 32px #00000008;
+  --floating: 0 16px 48px #0003, 0 2px 8px #0001;
+  color: var(--ink); font: 13px/1.46 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius,12px);
+  isolation: isolate; position: relative; overflow: hidden; height: 616px; display: flex;
+}
+#app[data-theme=dark] { color-scheme: dark }
+#app[data-theme=light] { color-scheme: light }
+#app .icon { color: var(--dim); width: 26px; height: 26px; flex: none }
+#app .icon:hover { color: var(--ink) }
+.green { color: var(--good) }
+.red { color: var(--bad) }
+.sky { color: var(--sky) }
+.thread { display: flex; flex-direction: column; flex: 1; min-width: 0 }
+.top, .crumb { flex: none; height: 43px; border-bottom: 1px solid var(--hair); padding: 0 14px }
+.top .branch { font-size: 11px; gap: 4px }
+.top .branch svg { opacity: .8 }
+.project { color: var(--dim); gap: 5px; font-size: 12px }
+.title { letter-spacing: -.01em; font-weight: 600 }
+.column { width: min(100%,796px); padding: 0 22px 16px; margin: auto; display: flex; flex-direction: column; flex: 1; min-height: 0 }
+.history { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 2px }
+.history.scrolled { mask-image: linear-gradient(transparent, black 16px) }
+.log { min-height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 11px; font-size: 14px; line-height: 1.53 }
+.bubble { max-width: 90%; align-self: flex-end; padding: 8px 12px; border-radius: 12px; background: var(--tint); border: 1px solid color-mix(in srgb,var(--accent) 12%,transparent) }
+.trace, .receipt { gap: 7px; font-size: 12px; color: var(--dim); overflow-wrap: anywhere }
+.trace b, .receipt b { font-weight: 500; color: var(--sub) }
+.receipt { align-items: flex-start }
+.receipt svg { margin-top: 2px }
+.composer { flex: none; border-radius: 10px; border: 1px solid var(--line); background: var(--card-bg); margin-top: 8px; padding: 10px 12px 9px; box-shadow: 0 1px 2px #0001 }
+.composer:focus-within { border-color: var(--focus) }
+.composer input { display: block; width: 100%; font-size: 13px; outline: none }
+input::placeholder { opacity: 1; color: var(--dim) }
+.composebar { font-size: 12px; gap: 13px; margin-top: 7px; color: var(--dim) }
+.composebar span { gap: 4px }
+.send { border-radius: 50%; width: 26px; height: 26px; justify-content: center; background: var(--fill) }
+
+/* The content sizes the request. The composer and the two rows above it keep their positions. */
+.request { background: var(--card-bg); min-height: 0; container-type: inline-size; display: flex; flex-direction: column; flex: 0 1 auto }
+.dock { border: 1px solid var(--glow); border-radius: 10px; box-shadow: var(--shadow); flex: none; overflow: hidden; max-height: calc(100% - 198px) }
+.content { position: relative; display: flex; flex-direction: column; min-height: 0 }
+.content .body { min-height: 0; flex: 0 1 auto }
+.content:has(.read-more:not([hidden])) .body { mask-image: linear-gradient(black calc(100% - 39px), transparent) }
+.read-more { position: absolute; bottom: 3px; align-self: center; padding: 3px 9px; border-radius: 16px; font-size: 11px; color: var(--sub); border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--card-bg) }
+.request > .actions { min-height: 52px; padding-block: 8px }
+.request:focus { outline: 0 }
+.request.solo:focus-visible .subject svg { background: color-mix(in srgb,var(--amber) 12%,transparent) }
+.footer { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; border-top: 1px solid var(--hair); background: color-mix(in srgb,var(--paper) 42%,var(--card-bg)); color: var(--dim); padding: 4px 14px }
+.pager { grid-column: 2; gap: 0; justify-self: center }
+.pager button { height: 28px; width: 28px; outline-offset: -2px }
+.pager .dot { width: 24px; border-radius: 50% }
+.dot span { border-radius: 50%; width: 7px; height: 7px; background: color-mix(in srgb,var(--dim) 60%,transparent) }
+.dot:hover:enabled span { background: var(--ink) }
+.dot[aria-pressed=true] span { background: var(--amber); width: 9px; height: 9px }
+.request:focus-visible .dot[aria-pressed=true] span { box-shadow: 0 0 0 3px color-mix(in srgb,var(--amber) 18%,transparent) }
+.dot:disabled { color: var(--good); opacity: 1 }
+.pager .prev { margin-right: 5px }
+.pager .next { margin-left: 5px }
+.body { padding: 14px 16px 3px; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin }
+.subject { align-items: flex-start; gap: 8px }
+.subject > svg { margin-top: 2px; color: var(--amber) }
+h2 { font-size: 15px; font-weight: 600; letter-spacing: -.016em; line-height: 1.4; flex: 1; overflow-wrap: anywhere }
+.meta { font-size: 11.5px; color: var(--dim); white-space: nowrap; line-height: 20px }
+.command, .diff { margin-top: 11px; background: var(--inset); border: 1px solid var(--line); border-radius: 6px; overflow: hidden }
+.command { padding: 10px 12px; gap: 9px; align-items: flex-start; user-select: text }
+.command code { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 12.5px; tab-size: 2 }
+.command .string { color: var(--good) }
+.command .pipe { color: var(--amber) }
+.command .continuation { color: var(--dim) }
+.command .prompt { color: var(--dim); user-select: none }
+.command .more-lines { display: block; margin-top: 4px; color: var(--dim); font-size: 11.5px }
+.command .flag { color: var(--purple) }
+.diff .file { padding: 7px 10px; gap: 5px; font-size: 11.5px; flex-wrap: wrap; border-bottom: 1px solid var(--hair) }
+.file span:first-child { overflow-wrap: anywhere }
+.diff .line { display: flex; padding: 2px 8px; gap: 9px; overflow-wrap: anywhere; color: var(--ink); white-space: pre-wrap; font-size: 11.5px }
+.line .num { color: var(--dim); width: 2em; text-align: right; user-select: none }
+.removed { background: color-mix(in srgb,var(--bad) 11%,transparent) }
+.added { background: color-mix(in srgb,var(--good) 11%,transparent) }
+.note { color: var(--dim); font-size: 12px; margin-top: 10px; gap: 7px; align-items: flex-start }
+.note svg { margin-top: 2px }
+.note b { color: var(--sub); font-weight: 500 }
+.note code { font-size: 11px }
+.scope { font-size: 12px; color: var(--dim); margin: 7px 0 0 21px }
+.scope code { color: var(--sub); font-size: 11.5px }
+.actions { flex: none; padding: 14px 16px; gap: 8px; flex-wrap: wrap }
+.btn { font-size: 12px; min-height: 31px; padding: 0 11px; border: 1px solid var(--line); background: color-mix(in srgb,var(--ink) 2%,var(--card-bg)); box-shadow: 0 1px 2px #00000008 }
+.btn.primary { border-color: transparent; background: var(--accent); color: var(--on); font-weight: 600 }
+.btn.primary:hover:enabled { background: color-mix(in srgb,var(--accent) 90%,var(--ink)); color: var(--on) }
+.btn.danger { border-color: var(--bad); color: var(--bad) }
+.link { min-height: 26px; font-size: 12px; padding: 0 5px; color: var(--dim) }
+.details { margin-top: 10px; font-size: 12px; color: var(--sub); overflow-wrap: anywhere }
+.details code { color: var(--sky) }
+.field { width: 100%; padding: 7px 9px; border-radius: 6px; background: var(--inset); border: 1px solid var(--line); margin: 9px 0 2px; font-size: 13px; outline-offset: -1px }
+.choices { display: grid; gap: 1px; margin-top: 8px }
+.choice { display: flex; align-items: center; cursor: pointer; gap: 9px; padding: 5px 9px; border-radius: 6px; border: 1px solid transparent; font-size: 13px; line-height: 18px }
+.choice:hover { background: var(--fill) }
+.choice:has(:checked) { background: var(--tint); border-color: color-mix(in srgb,var(--accent) 45%,transparent) }
+.choice input[name=choice] { flex: none; accent-color: var(--accent); width: 15px; height: 15px }
+.choice b { font-weight: 500 }
+.choice small { font-size: 12px; margin-left: 7px; color: var(--dim) }
+kbd { display: inline-block; font: 11px/16px var(--font-mono,ui-monospace,monospace); padding: 0 4px; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 1px 0 var(--line); white-space: nowrap }
+.choice kbd, .btn kbd { min-width: 19px; text-align: center; font-weight: 500; line-height: 17px }
+.btn.primary kbd, .btn.danger kbd { color: inherit; background: color-mix(in srgb,currentColor 7%,transparent); border-color: color-mix(in srgb,currentColor 35%,transparent); box-shadow: none }
+.choice:hover kbd, .choice:has(:checked) kbd, .request:focus-within .btn:not(.primary) kbd { color: var(--ink) }
+.choice:has(:checked) kbd { color: var(--sky); border-color: var(--accent); box-shadow: none }
+.choice .custom { flex: 1; min-width: 0; font-size: inherit; line-height: 18px; outline: none; color: var(--ink) }
+.choice:has(.custom:focus) { border-color: var(--focus) }
+.choice label { display: inline-flex; cursor: pointer; gap: 9px; align-items: center }
+.choice .handle { flex: none }
+.request.question .body { padding-bottom: 5px }
+.question .hint { font-weight: 400; color: var(--dim); font-size: 12px; margin-left: 7px }
+.back { margin-left: -4px }
+.back svg { margin-right: -3px }
+
+/* Hover and dialog share the same origin and request body. */
+.sidebar { flex: none; width: 30%; max-width: 240px; background: var(--rail); border-right: 1px solid var(--line); padding: 0 8px; font-size: 12px }
+.group { padding: 14px 7px 8px; gap: 6px; color: var(--dim); font-size: 11px; letter-spacing: .055em; text-transform: uppercase; font-weight: 500 }
+.side-item { padding: 7px 8px; border-radius: 6px; margin-bottom: 6px }
+.side-item.current { background: var(--fill) }
+.side-item .project { font-size: 11px; gap: 4px }
+.side-item .name { display: block; padding: 3px 0; text-align: left; width: 100%; font-weight: 500; font-size: 13px }
+.side-item .name:hover { text-decoration: underline; background: none }
+.side-list { display: grid; gap: 2px; border-left: 1px solid var(--line); margin: 4px 0 0 1px; padding-left: 5px }
+.side-list button { padding: 4px 5px; justify-content: flex-start; gap: 6px; width: 100%; border-radius: 4px; font-size: 12px; font-weight: 400; min-width: 0 }
+.side-list .hot, .side-list button:hover { background: color-mix(in srgb,var(--amber) 11%,transparent); color: var(--ink) }
+.side-list svg { color: var(--amber) }
+.side-item .status { font-size: 11px }
+.was { color: var(--sub) }
+.away .column { padding: 0 15px 16px }
+.away .composebar .model { display: none }
+.away .log { justify-content: flex-start; padding-top: 24px }
+.preview, .modal { background: var(--card-bg); border-radius: 12px; border: 1px solid var(--line); box-shadow: var(--floating); display: flex; flex-direction: column; overflow: hidden }
+.preview { position: absolute; z-index: 1; top: 68px; left: min(30% + 8px, 248px); width: min(450px,70% - 22px); max-height: calc(100% - 84px) }
+.preview .crumb { height: 36px; font-size: 12px; padding: 0 10px 0 14px }
+.preview .body { padding: 13px 14px 0 }
+.preview .actions { padding: 10px 14px }
+.preview h2 { font-size: 14px }
+.preview .command code { font-size: 11.5px }
+.preview .last-message { border-left: 2px solid var(--line); padding-left: 9px; color: var(--dim); margin: 12px 0 2px; font-size: 12px }
+.preview .question-list { margin-top: 8px; font-size: 12px; color: var(--dim) }
+.preview .question-list p { margin-top: 8px; color: var(--sub); font-weight: 500 }
+/* Measure the opening request with room above and below for a scrollable conversation. */
+.layer { --margin: 78px; position: absolute; inset: 0; z-index: 2; display: flex; justify-content: center; align-items: flex-end; padding: var(--margin) 16px; background: light-dark(#18253638,#0205099c); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px) }
+.modal { width: min(100%,600px); min-width: 0; max-height: 100% }
+.crumb .title { flex: 0 1 auto; font-size: 13px }
+.modal .footer { padding-block: 9px }
+.activity { justify-self: start; min-height: 30px; padding: 0 5px; margin-left: -5px; font-size: 12px }
+.go-thread { color: var(--ink) }
+.footer .go-thread { grid-column: 3; justify-self: end }
+.excerpt { flex: none; max-height: calc(var(--space) - 10px); padding: 11px 16px; border-top: 1px solid var(--hair); overflow-y: auto; overscroll-behavior: contain; color: var(--sub); font-size: 12px; background: var(--paper) }
+.excerpt p { display: grid; grid-template-columns: 46px 1fr; gap: 8px }
+.excerpt b { color: var(--dim); font-weight: 500 }
+.excerpt p+p { margin-top: 7px }
+.return-note { margin: auto 0 4px; border: 1px solid var(--line); color: var(--sub); background: var(--card-bg); padding: 9px; border-radius: 6px; font-size: 12px }
+.empty { color: var(--dim); padding: 7px 8px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+@container (max-width: 490px) {
+  .modal .footer { padding: 4px 12px 9px; row-gap: 4px }
+  .modal .footer .pager { grid-row: 1; grid-column: 1 / -1 }
+  .modal .footer .activity { grid-column: 1 / 3 }
+  .modal .footer .go-thread { grid-column: 3 }
+  .modal .footer:has(.pager) { grid-template-columns: 1fr 0 1fr }
+  .body { padding: 12px 12px 3px }
+  .actions { padding: 12px; gap: 5px }
+  .actions .btn { padding: 0 8px }
+  .choice small { display: block; margin: 2px 0 0 }
+  .choice { padding: 4px 7px }
+  .subject { gap: 4px 6px }
+  .subject h2 { font-size: 14px }
+  .question .subject { flex-wrap: wrap }
+  .question .subject h2 { min-width: 75% }
+  .question .subject .meta { margin-left: 23px }
+  .command code { font-size: 11.5px }
+}
+@container (max-width: 417px) {
+  .preview .actions:has([data-do=allow]) { display: grid; grid-template-columns: 1fr 1fr }
+  .preview .actions:has([data-do=allow]) button { margin: 0 }
+  .preview .actions .go-thread svg { display: none }
+  .actions .btn { font-size: 11.5px; padding: 0 6px; gap: 4px }
+  .session span:first-child { text-transform: capitalize }
+  .actions .btn kbd { font-size: 10.5px; padding: 0 3px; min-width: 16px }
+  .actions .long { display: none }
+  .btn .optional { display: none }
+  .actions .link { font-size: 11.5px; padding: 0 2px }
+  .choice { padding: 3px 7px }
+  .question .hint { white-space: nowrap }
+  .subject { flex-wrap: wrap }
+  .subject h2 { min-width: 74% }
+  .subject .meta { margin-left: 23px }
+}
+@container (max-width: 318px) {
+  .choice { font-size: 12px; line-height: 16px; gap: 6px; padding: 3px 5px }
+  .choice small { font-size: 11px }
+  .actions .btn { font-size: 11px; padding: 0 4px; gap: 3px }
+  .actions .btn kbd { min-width: 14px; padding: 0 2px }
+  .request > .actions { padding-inline: 6px; gap: 4px }
+  .actions .grow { display: none }
+  .actions .btn:last-child { margin-left: auto }
+}
+@media(max-width:704px) {
+  .switch .dim, .controls .reset-text { display: none }
+  .controls .modes svg { display: none }
+}
+@media(max-width:610px) {
+  #app { height: 668px }
+  .keys { gap: 6px 12px; font-size: 11.5px }
+  .column { padding: 0 13px 12px }
+  #app .branch, .controls .modes svg, .top > .project, .crumb > .project, .top > .divider, .crumb > .divider, .composebar .model { display: none }
+  .crumb { gap: 4px; padding: 0 8px }
+  .controls button { padding: 0 7px }
+  .sidebar { width: 100%; max-width: none; border: 0 }
+  .side-item { padding-bottom: 3px }
+  .side-list { display: flex; gap: 4px; margin: 3px 0 0; padding: 0; border: none }
+  .side-list button { width: auto; font-weight: 500; font-size: 11.5px }
+  .away { position: absolute; bottom: 0; width: 100%; height: 100px }
+  .away .top,.away .history { display: none }
+  .preview { top: 136px; left: 10px; width: calc(100% - 20px); max-height: calc(100% - 150px) }
+  .preview .title { font-size: 12px }
+  .preview .body { padding: 10px 12px 0 }
+  .preview .actions { padding: 10px 12px }
+  .layer { --margin: 100px; padding-inline: 8px }
+  .excerpt { padding: 7px 10px; font-size: 11.5px }
+  .excerpt p { display: block }
+  .excerpt b { margin-right: 7px }
+  .excerpt p+p { margin-top: 4px }
+  .log { font-size: 13px }
+  .return-note { margin: 0 0 4px }
+  .away:has(.return-note) { height: 142px }
+}
+@media(max-width:520px) {
+  .controls { flex-wrap: wrap; row-gap: 6px }
+  .switch { order: 2; flex: 0 0 100%; height: 30px; margin: 0 }
+  .switch .dim { display: inline }
+}
+@media(max-width:430px) {
+  .controls { column-gap: 2px }
+  .controls .reset-text, .composebar .effort { display: none }
+  .controls .modes button { font-size: 11.5px; padding: 0 6px }
+  .controls > button { padding: 0 4px }
+  .composer { margin-top: 6px }
+  .log { gap: 7px; padding: 10px 0 11px }
+  .bubble { padding: 6px 10px }
+  .column { padding: 0 9px 9px }
+  .side-list button { padding: 4px; gap: 4px }
+  .side-list button svg { display: none }
+}
+@media(max-width:340px) {
+  .controls .icon, .side-list svg { display: none }
+  .actions [data-do=back] svg { display: none }
+  .footer .go-thread { font-size: 11.5px; padding-inline: 7px }
+  .footer .activity { font-size: 11.5px }
+  .footer .go-thread svg { display: none }
+  .preview .actions { gap: 5px }
+}
+</style>
+</head>
+<body>
+<main id="needs-sketch">
+  <div class="controls row">
+    <div class="modes" role="group" aria-label="Preview location"></div>
+    <span class="grow"></span>
+    <label class="switch">
+      <span class="dim">Mode</span><span id="policy-label" class="row"></span>
+      <span aria-hidden="true" class="down"></span>
+      <select id="policy" aria-label="Permission mode example">
+        <optgroup label="Code Foundry">
+          <option value="supervised">Supervised</option>
+          <option value="edits">Accept Edits</option>
+          <option value="auto">Auto</option>
+        </optgroup>
+        <optgroup label="Concept only">
+          <option value="unattended">Unsupervised</option>
+        </optgroup>
+      </select>
+    </label>
+    <button data-do="theme" class="icon" aria-label="Toggle light or dark appearance" title="Toggle appearance"></button>
+    <button data-do="reset" aria-label="Reset demo" title="Reset demo"></button>
+  </div>
+  <section id="app" aria-label="Code Foundry preview"></section>
+  <div class="keys" aria-label="Keyboard shortcuts"></div>
+  <div id="announcement" role="status" class="sr"></div>
+</main>
+<script>
+(() => {
+const root = document.getElementById('needs-sketch');
+const app = root.querySelector('#app');
+const $ = selector => root.querySelector(selector);
+const paths = {
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  pencil: '<path d="M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1ZM14 5l5 5"/>',
+  shieldCheck: '<path d="M12 2c2.5 2 5.3 3 8 3.5V11c0 5-2 8-8 11-6-3-8-6-8-11V5.5C7 5 10 3.8 12 2Z"/><path d="m8 11 3 3 5-5"/>',
+  publish: '<path d="m6 9 6-6 6 6M12 3v12M4 14v5q0 2 2 2h12q2 0 2-2v-5"/>',
+  thread: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/>',
+  sidebar: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
+  dialog: '<rect x="2" y="3" width="20" height="18" rx="3"/><rect x="6" y="7" width="12" height="10" rx="1.5"/>',
+  reset: '<path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/>',
+  theme: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
+  folder: '<path d="M3 18V6a2 2 0 0 1 2-2h4l2.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/>',
+  branch: '<circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 15V3m0 12c9 0 12-3 12-6"/>',
+  command: '<path d="m4 5 7 7-7 7m9-1h7"/>',
+  question: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 .3c0 2-3 2.4-3 4.2m0 3.3h.01"/>',
+  edit: '<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-7-7Zm0 0v7h7M8 13h8m-8 4h5"/>',
+  shield: '<path d="M12 2c2.5 2 5.3 3 8 3.5V11c0 5-2 8-8 11-6-3-8-6-8-11V5.5C7 5 10 3.8 12 2Z"/><path d="M12 8v4m0 4h.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  back: '<path d="M20 12H4m6-6-6 6 6 6"/>',
+  exit: '<path d="M5 19 19 5M7 5h12v12"/>',
+  x: '<path d="m6 6 12 12M18 6 6 18"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  done: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  read: '<path d="M3 5q6-2 9 1 3-3 9-1v14q-6-2-9 1-3-3-9-1Zm9 1v14"/>',
+  clip: '<path d="m20 11-9 9a6 6 0 0 1-8-8l10-10a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9"/>',
+  mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/>',
+  send: '<path d="M12 20V4m-7 7 7-7 7 7"/>',
+  search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>'
+};
+const icon = (id, size=15, cls='') => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" class="${cls}" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[id]}</svg>`;
+const escape = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const button = (action, label, cls='btn', attrs='') => `<button type="button" data-do="${action}" class="${cls}" ${attrs}>${label}</button>`;
+const iconBtn = (id, action, label) => button(action, icon(id,16), 'icon', `aria-label="${label}" title="${label}"`);
+const modeNames = {thread:'Thread', sidebar:'Sidebar hover', dialog:'Quick dialog'};
+$('.modes').innerHTML = Object.entries(modeNames).map(([id,label]) => button(id,icon(id)+label,'')).join('');
+$('[data-do=theme]').innerHTML = icon('theme',16);
+$('[data-do=reset]').innerHTML = icon('reset',15)+'<span class="reset-text">Reset</span>';
+
+const scenarios = {
+  supervised: {label:'Supervised', glyph:'lock', ids:['long','command','question','edit'], history:''},
+  edits: {label:'Accept Edits', glyph:'pencil', ids:['long','command','question','outside'], history:'Edited poll.go in the project'},
+  auto: {label:'Auto', glyph:'shieldCheck', ids:['publish','long','question'], history:'Edited poll.go and ran the polling tests'},
+  unattended: {label:'Unsupervised', glyph:'shield', ids:['question'], history:'Edited poll.go and ran the polling tests'}
+};
+const pipeline = String.raw`set -o pipefail
+go test ./internal/store/gh \
+  -run 'Test(HotPoll|PollPublishes|PollMoves)' \
+  -race -count=10 -timeout=5m -json |
+jq -r '
+  select(.Action == "fail" and .Test != null)
+  | [.Package, .Test] | @tsv
+' | sort | uniq -c | sort -nr`;
+const requests = {
+  long: {name:'Long Bash', title:'Group polling failures across 10 test runs?', tool:'Bash', text:pipeline, icon:'command'},
+  command: {name:'Run tests', title:'Run the PR polling tests?', tool:'Bash', text:'go test ./internal/store/gh -run TestPoll -count=1', grant:'rule'},
+  question: {name:'Question', title:'What should the badge show during a refresh?', text:'Badge behavior'},
+  edit: {name:'File edit', title:'Include the commit in the cache key?', tool:'Badge worker · Edit', text:'internal/store/gh/poll.go', grant:'mode'},
+  outside: {name:'File edit', title:'Update the shared badge settings?', tool:'Badge worker · Edit', text:'../shared-config/pr-badges.json', icon:'edit'},
+  publish: {name:'Push branch', title:'Push the fix to the remote branch?', tool:'Bash', text:'git push origin fix/pr-badge',
+    decisionReason:'This command updates a shared remote branch.'}
+};
+const policy = () => scenarios[$('#policy').value];
+const requestIcon = id => requests[id].icon || id;
+const key = name => `<kbd aria-hidden="true">${name}</kbd>`;
+const keyButton = (action, number, label, cls='btn', attrs='') =>
+  button(action, label+' '+key(number),cls,`aria-keyshortcuts="${number==='↵'?'Enter':number==='Esc'?'Escape':number}" ${attrs}`);
+const policyLabel = () => icon(policy().glyph,14)+policy().label;
+$('.switch .down').innerHTML=icon('down',13);
+const batches = new Map();
+const questions = [
+  {title: requests.question.title, options: [['Keep the last result','Replace it after the next check.'],['Show a spinner','Hide the old result while waiting.']]},
+  {title:'Where should this apply?', options: [['Sidebar',''],['Thread header','']]}
+];
+const user = 'Fix the PR badge. It still shows the old result after a push.';
+const reply = 'I’ll rerun the polling tests to see which ones fail when a new commit lands.';
+const project = `<span class="project row">${icon('folder',14)}code-foundry</span>${icon('right',13,'dim divider')}`;
+const origin = project+'<span class="title ell">Fix stale PR badge</span>';
+const branch = `<span class="row branch mono dim push">${icon('branch',13)}fix/pr-badge</span>`;
+let state, hoverTimer;
+const current = () => requests[state.id];
+const isQuestion = () => state.id==='question';
+const open = () => state.pending.length>0;
+const announce = message => { $('#announcement').textContent=message; };
+function reset(mode='thread') {
+  const order=policy().ids;
+  state = {mode, id:order[0], pending:[...order], order, page:0, selected:[[],[]], other:['',''],
+    panel:'', reasons:{}, activity:false, hover:true, receipts:[],
+    draft:'', away:'Keep the release notes to one paragraph.', cursor:[0,0], notice:'', logOffset:0};
+  batches.set($('#policy').value,state);
+}
+$('#policy').addEventListener('change',()=>{
+  const {mode,id,activity}=state;
+  const next=batches.get($('#policy').value);
+  if(!next) reset(mode);
+  else {
+    state=next;
+    state.mode=mode==='dialog'&&!open()?'sidebar':mode;
+    state.hover=open();
+    state.panel='';
+  }
+  state.activity=state.mode==='dialog' && activity;
+  // Compare like requests across examples whenever the other mode still asks.
+  if (id) {
+    const same=state.pending.includes(id)?id:state.pending.find(other=>requestIcon(other)===requestIcon(id));
+    if (same) switchTo(same);
+  }
+  draw(state.mode==='sidebar'?null:open()?'.request':'[name=draft]');
+});
+function switchTo(id) {
+  if (!state.pending.includes(id)) return;
+  if (state.id!==id) state.panel='';
+  state.id=id;
+}
+const adjacent=direction=>state.pending[state.pending.indexOf(state.id)+direction];
+const goToThread=()=>button('thread','Go to thread'+icon('exit',14),'btn go-thread');
+function pager() {
+  if (state.order.length<2) return '';
+  const arrow=(direction,action,glyph,label)=>{
+    const id=adjacent(direction);
+    return button(action,icon(glyph,17),action,
+      `aria-label="${label}" title="${label}${id?' · '+requests[id].name:''}" ${id?'':'disabled'}`);
+  };
+  const dot = (id,i) => {
+    const done=!state.pending.includes(id);
+    const label=requests[id].name+(done?' · Answered':'');
+    return button('select',done?icon('done',14):'<span></span>','dot',
+      `data-id="${id}" title="${label}" aria-label="${i+1} of ${state.order.length} · ${label}" aria-pressed="${id===state.id}" ${done?'disabled':''}`);
+  };
+  return `<div class="pager row" role="group" aria-label="Requests">
+    ${arrow(-1,'prev','left','Previous request')}${state.order.map(dot).join('')}${arrow(1,'next','right','Next request')}</div>`;
+}
+function footer() {
+  const dots=pager();
+  if (state.mode==='thread') return dots?`<div class="footer">${dots}</div>`:'';
+  const toggle=button('activity',icon(state.activity?'up':'down',14)+'Recent messages','activity',
+    `aria-expanded="${state.activity}" aria-controls="recent"`);
+  return `<div class="footer">${toggle}${dots}${goToThread()}</div>`;
+}
+function subject(title,meta) {
+  return `<div class="subject row">${icon(isQuestion()?'question':'shield',17)}
+    <h2>${title}</h2><span class="meta">${meta}</span></div>`;
+}
+// Preserve the literal command, including newlines, indentation, pipes and continuations.
+function shell(text) {
+  const tokens=/'[^']*'?|\\|\||(?:^|(?<=\s))(?:set|go test|git push|jq|sort|uniq)(?=\s|$)|(?<=\s)-[\w=-]+/gm;
+  let at=0, out='';
+  for (const m of text.matchAll(tokens)) {
+    const token=m[0];
+    const cls=({"'":'string','|':'pipe','\\':'continuation','-':'flag'})[token[0]]||'sky';
+    out+=escape(text.slice(at,m.index))+`<span class="${cls}">${escape(token)}</span>`;
+    at=m.index+token.length;
+  }
+  return out+escape(text.slice(at));
+}
+function evidence(preview) {
+  if (current().tool==='Bash') {
+    const lines=current().text.split('\n');
+    const shortened=preview && lines.length>3;
+    const shown=shortened?lines.slice(0,3).join('\n'):current().text;
+    return `<div class="command row"><span class="mono prompt" aria-hidden="true">$</span>
+      <code>${shell(shown)}${shortened?`<span class="more-lines">… ${lines.length-3} more lines</span>`:''}</code></div>`;
+  }
+  const outside=state.id==='outside';
+  const num=outside?6:82;
+  return `<div class="diff mono">
+    <div class="row file"><span class="grow">${current().text}</span><span class="green">+1</span><span class="red">−1</span></div>
+    <div class="line removed"><span class="num">${num}</span><b class="red">−</b><span>${outside?'"refreshOnPush": false':'key := pr.Number'}</span></div>
+    <div class="line added"><span class="num">${num}</span><b class="green">+</b><span>${outside?'"refreshOnPush": true':'key := cacheKey(pr.Number, pr.HeadOID)'}</span></div>
+    </div>`;
+}
+function reason() {
+  if ($('#policy').value==='auto') {
+    // Only the simulated push has a decision_reason. A mode alone doesn't explain a particular decision.
+    return current().decisionReason ? 'Example reason from Claude — '+escape(current().decisionReason) : 'Approval requested.';
+  }
+  switch(state.id) {
+    case 'long': return 'This command needs your approval.';
+    case 'command': return $('#policy').value==='edits'?'Project edits run automatically. This command still needs approval.':'This command needs your approval.';
+    case 'edit': return 'The worker needs your approval before editing project files.';
+    case 'outside': return 'This file is outside the project. Approval applies to this edit only.';
+  }
+}
+function permission(preview) {
+  const r=current(), modeChange=r.grant==='mode';
+  const meta=r.tool==='Bash' && r.text.includes('\n')?`Bash · ${r.text.split('\n').length} lines`:r.tool;
+  let body=subject(r.title,meta)+evidence(preview);
+  let actions;
+  if (!preview && state.panel==='session') {
+    body+=`<div class="details">${modeChange?
+      'Switch <b>Badge worker</b> to <b>Accept Edits</b> for this session. It will be able to edit other project files without asking.':
+      'Add <code>Bash(go test:*)</code> to this thread for this session. Other matching <code>go test</code> commands can run without asking.'}</div>`;
+    actions=keyButton('cancel','Esc','Cancel')+keyButton('confirm','↵',modeChange?'Switch mode and edit':'Add rule and run','btn primary push');
+  } else if (!preview && state.panel==='deny') {
+    body+=`<input class="field" name="reason" aria-label="Reason for denying" placeholder="Why, or what to do instead (optional)" value="${escape(state.reasons[state.id]||'')}">`;
+    actions=keyButton('cancel','Esc','Cancel')+keyButton('decline','↵','Send denial','btn danger push');
+  } else {
+    body+=`<div class="note row">${icon(policy().glyph,14)}<span><b>${policy().label}</b> · ${reason()}</span></div>`;
+    if (preview) {
+      actions=state.id==='command'?
+        button('review','Review…','btn push')+button('deny','Deny…')+button('allow',icon('check',15,'optional')+'Allow once','btn primary'):
+        button('review',(state.id==='long'?'Review full command ':r.tool==='Bash'?'Review command ':'Review change ')+icon('arrow',14),'btn primary push');
+    } else {
+      if(r.grant==='rule') body+='<p class="scope">For this session, you can also allow <code>Bash(go test:*)</code>.</p>';
+      const session=r.grant?keyButton('session','2','<span><span class="long">Allow for </span>session…</span>','btn session','aria-label="Allow for session"'):'';
+      actions=keyButton('deny','3','Deny…')+'<span class="grow"></span>'+session+keyButton('allow','1','Allow once','btn primary');
+    }
+  }
+  return {body,actions};
+}
+function answer(page) {
+  const options=[...questions[page].options.map(o=>o[0]),state.other[page].trim()];
+  return options.filter((v,i)=>v && state.selected[page].includes(i)).join(', ');
+}
+function question(preview) {
+  const page=state.page, q=questions[page], multi=page===1;
+  if (preview) {
+    const body=subject(questions[0].title,'2 questions')+
+      `<div class="question-list">${questions[0].options.map(o=>o[0]).join(' · ')}<p>${questions[1].title}</p>${questions[1].options.map(o=>o[0]).join(' · ')}</div>`;
+    return {body,actions:button('review',answer(0)||state.other[0]?'Continue answers '+icon('arrow',14):'Answer questions '+icon('arrow',14),'btn primary push')};
+  }
+  const options=[...q.options,['Write my own answer','']];
+  const chosen=state.selected[page];
+  const body=subject(q.title+(multi?'<span class="hint">Select all that apply.</span>':''),`Question ${page+1} of 2`)+
+    `<div class="choices" role="group" aria-label="${q.title}">${options.map(([label,hint],i)=>
+    `<div class="choice"><input id="choice-${i}" type="${multi?'checkbox':'radio'}" name="choice" value="${i}" aria-label="${label}" aria-keyshortcuts="${i+1}" ${chosen.includes(i)?'checked':''}>
+    ${i===2 && chosen.includes(2)?
+      `<input name="other" class="custom grow" aria-label="Your answer" placeholder="Your answer" value="${escape(state.other[page])}">` :
+      `<label for="choice-${i}" class="grow"><span><b>${label}</b>${hint?`<small>${hint}</small>`:''}</span></label>`}
+    <label for="choice-${i}" class="handle">${key(i+1)}</label></div>`).join('')}</div>`;
+  const actions=(multi?button('back',icon('back',14)+'Back','link back'):'')+
+    button('skip','<span>Skip both<span class="long"> questions</span></span>','link')+
+    keyButton('submit','↵',multi?'Send answers':'Next question','btn primary push',answer(page)?'':'disabled');
+  return {body,actions};
+}
+function request(preview=false) {
+  const {body,actions}=isQuestion()?question(preview):permission(preview);
+  const dock=state.mode==='thread';
+  return `<section class="request ${dock?'dock':''} ${isQuestion()?'question':''} ${!preview&&state.order.length===1?'solo':''}" tabindex="${preview?-1:0}" aria-label="${isQuestion()?'Questions':'Permission request'}">
+    <div class="content">
+      <div class="body">${body}${preview?`<p class="last-message">${reply}</p>`:''}</div>
+      ${button('more', 'Show more'+icon('down',12), 'read-more','hidden')}
+    </div>
+    <div class="row actions">${preview?goToThread():''}${actions}</div>${preview?'':footer()}</section>`;
+}
+function composer(away=false) {
+  return `<div class="composer">
+    <input name="${away?'away':'draft'}" aria-label="${away?'Release notes':'Thread'} draft" placeholder="${open()?'Steer the agent mid-turn…':'Reply or ask anything…'}" value="${escape(away?state.away:state.draft)}">
+    <div class="composebar row" aria-hidden="true">${icon('clip',16)}${icon('mic',16)}<span class="push"></span>
+      <span class="row model">Opus ${icon('down',12)}</span><span class="row effort">High ${icon('down',12)}</span>
+      <span class="row">${away?icon('lock',14)+'Supervised':policyLabel()} ${icon('down',12)}</span><span class="send row">${icon('send',16)}</span>
+    </div></div>`;
+}
+function thread() {
+  const history=policy().history ? `<div class="receipt row">${icon('done',14,'green')}<span>${policy().history} · ${policy().label}</span></div>`:'';
+  const results=state.receipts.map(({id,result})=>`<div class="receipt row">
+    ${icon('done',14,'green')}<span class="ell"><b>${requests[id].name}</b> · ${escape(result)}</span></div>`).join('');
+  return `<section class="thread"><div class="top row">${origin}${branch}</div>
+    <div class="column"><div class="history"><div class="log">
+      <p class="bubble">${user}</p>
+      <div class="trace row">${icon('read',14)}<span>Read <b>3 files</b> · Searched for <b class="mono">HeadOID</b></span>${icon('right',12)}</div>
+      <p>${reply}</p>${history}${results}
+    </div></div>
+    ${open()?request():''}
+    ${composer()}</div></section>`;
+}
+function sidebar() {
+  const item = id => button('review',icon(requestIcon(id),14)+`<span class="ell">${requests[id].name}</span>`,
+    state.hover&&id===state.id?'hot':'',`data-id="${id}" data-anchor aria-label="Review ${requests[id].name}"`);
+  return `<aside class="sidebar">
+    <div class="group row">${icon('down',13)}Needs you <span class="push">${open()?1:0}</span></div>
+    ${open()?`<div class="side-item">
+      <div class="row project">${icon('folder',13)}code-foundry<span class="push">${state.pending.length} pending</span></div>
+      ${button('review','Fix stale PR badge','name ell',`data-id="${state.pending[0]}" data-anchor`)}
+      <div class="side-list">${state.pending.map(item).join('')}</div>
+    </div>`:'<div class="empty">All caught up</div>'}
+    <div class="group row">${icon('down',13)}Active</div>
+    <div class="side-item current"><b>Release notes</b><div class="dim status">code-foundry · main</div></div>
+    <div class="side-item was"><b>Usage chart labels</b><div class="dim status">code-foundry · usage</div></div>
+    </aside>`;
+}
+function otherThread() {
+  return `<section class="thread away"><div class="top row">${project}<b>Release notes</b></div>
+    <div class="column"><div class="history"><div class="log"><div class="bubble">Draft the release notes for this week.</div>
+    <div class="trace row">${icon('read',14)}Read <b>CHANGELOG.md</b></div>
+    <p>This week’s changes focus on faster thread switching and clearer pull request status.</p>
+    </div></div>${state.notice?`<div class="return-note row">${icon('done',15,'green')}<span class="ell">${escape(state.notice)}</span>${button('thread','Go to thread '+icon('exit',13),'link push')}</div>`:''}${composer(true)}</div></section>`;
+}
+function previewCard() {
+  return `<div class="preview"><div class="crumb row">${origin}</div>${request(true)}</div>`;
+}
+function modal() {
+  return `<div class="layer"><section role="dialog" aria-label="Fix stale PR badge" aria-modal="true" class="modal">
+    <div class="crumb row">${origin}<span class="grow"></span>${iconBtn('x','close','Close dialog')}</div>
+    ${request()}
+    <div class="excerpt" id="recent" role="region" aria-label="Recent messages" hidden>
+      <p><b>You</b><span>${user}</span></p><p><b>Claude</b><span>${reply}</span></p>
+    </div>
+    </section></div>`;
+}
+
+function shortcutLegend() {
+  const hint=(shortcut,text)=>`<span>${key(shortcut)} ${text}</span>`;
+  let shortcuts='';
+  if (!open()) shortcuts='All requests answered. Reset to try this mode again.';
+  else if (state.mode==='sidebar') shortcuts=hint('Tab','Focus a request')+hint('↵','Open dialog')+hint('Esc','Dismiss preview');
+  else {
+    if (state.mode==='thread') shortcuts+=hint('⇧ Tab','Focus from composer');
+    if (state.pending.length>1) shortcuts+=hint('← →','Switch request');
+    shortcuts+=hint('1–3','Choose')+hint('↵','Continue')+hint('Esc','Back');
+  }
+  return shortcuts;
+}
+// The sketch has no connection to a thread or daemon. A decision only updates this in-memory example.
+const scrollObserver=new ResizeObserver(updateOverflow);
+function updateOverflow(){
+  const body=$('.body');
+  if (!body) return;
+  $('.read-more').hidden=body.scrollHeight-body.scrollTop<=body.clientHeight+1;
+}
+function trackBody(){
+  scrollObserver.disconnect();
+  const body=$('.body');
+  if (!body) return;
+  body.onscroll=updateOverflow;
+  scrollObserver.observe(body);
+  updateOverflow();
+}
+// Measure once per opening. Each new request ends at the same footer, and
+// expanding the conversation spends only the space below that footer.
+let dialogAnchor=null;
+function positionDialog() {
+  const layer=$('.layer');
+  if (!layer) { dialogAnchor=null; return; }
+  const recent=$('#recent');
+  const width=layer.clientWidth, height=layer.clientHeight;
+  if (dialogAnchor?.width!==width || dialogAnchor.height!==height) {
+    recent.hidden=true;
+    layer.removeAttribute('style');
+    const gap=(height-$('.modal').getBoundingClientRect().height)/2;
+    dialogAnchor={width,height,gap};
+  }
+  const {gap}=dialogAnchor;
+  layer.style.setProperty('--space',gap+'px');
+  layer.style.paddingTop=gap>parseFloat(getComputedStyle(layer).getPropertyValue('--margin'))?'10px':'';
+  recent.hidden=!state.activity;
+  layer.style.paddingBottom=(gap-recent.getBoundingClientRect().height)+'px';
+}
+new ResizeObserver(positionDialog).observe(app);
+function draw(focus) {
+  clearTimeout(hoverTimer);
+  const {mode}=state;
+  $('#policy-label').innerHTML=policyLabel()+($('#policy').value==='unattended'?' (concept)':'');
+  $('.keys').innerHTML=shortcutLegend();
+  $('.modes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.do===mode)));
+  $('[data-do=dialog]').disabled=!open();
+  app.innerHTML=mode==='thread'?thread():sidebar()+otherThread()+
+    (mode==='dialog'?modal():state.hover&&open()?previewCard():'');
+  positionDialog();
+  trackBody();
+  if (mode==='dialog') {
+    $('.sidebar').inert=$('.away').inert=true;
+  }
+  if (mode==='thread') {
+    const log=$('.history');
+    log.scrollTop=log.scrollHeight-log.clientHeight-state.logOffset;
+    log.onscroll=()=>{
+      if (!log.isConnected) return;
+      log.classList.toggle('scrolled',log.scrollTop>1);
+      state.logOffset=log.scrollHeight-log.clientHeight-log.scrollTop;
+    };
+    log.onscroll();
+  }
+  if (focus) {
+    const el=$(focus);
+    el?.focus({preventScroll:true});
+    if (el?.name==='away') el.setSelectionRange(...state.cursor);
+    if (el?.classList.contains('field')) el.scrollIntoView({block:'nearest'});
+  }
+}
+function showPreview(id) {
+  if (state.mode!=='sidebar' || !state.pending.includes(id)) return;
+  state.id=id;
+  state.hover=true;
+  state.panel='';
+  $('.preview')?.remove();
+  $('.side-list')?.querySelectorAll('button').forEach(b=>b.classList.toggle('hot',b.dataset.id===id));
+  app.insertAdjacentHTML('beforeend',previewCard());
+  trackBody();
+}
+function dismissPreview() {
+  scrollObserver.disconnect();
+  state.hover=false;
+  $('.preview')?.remove();
+  $('.side-list .hot')?.classList.remove('hot');
+}
+function leave() {
+  state.mode='sidebar'; state.hover=false; state.panel=''; state.activity=false;
+  draw('[name=away]');
+}
+function finish(result) {
+  const {id,pending}=state;
+  const at=pending.indexOf(id);
+  if (at===-1) return;
+  state.receipts.push({id,result});
+  pending.splice(at,1);
+  state.id=pending[at]||pending[0];
+  state.panel='';
+  const notice=`${requests[id].name} · ${result}`;
+  state.notice=open()?notice:'All requests answered';
+  announce(notice+(open()?'. Next request. '+current().title:'. All requests answered.'));
+  if (state.mode==='sidebar' || (state.mode==='dialog'&&!open())) return leave();
+  draw(open()?'.request':'[name=draft]');
+}
+function choose(i) {
+  const p=state.page;
+  const picked=state.selected[p];
+  state.selected[p]=p===0?[i]:picked.includes(i)?picked.filter(v=>v!==i):[...picked,i];
+  draw(i===2 && state.selected[p].includes(2)?'[name=other]':'.request');
+}
+function submit() {
+  if (!answer(state.page)) return;
+  if (!state.page) { state.page=1; draw('.request'); announce(questions[1].title); }
+  else if(answer(0)) finish(answer(0)+' · '+answer(1));
+}
+function act(action,id) {
+  clearTimeout(hoverTimer);
+  switch(action) {
+    case 'reset': dialogAnchor=null; reset(state.mode); draw(state.mode==='dialog'?'.request':null); break;
+    case 'theme': {
+      const dark=app.dataset.theme?app.dataset.theme==='dark':getComputedStyle(app).colorScheme==='dark'||
+        (getComputedStyle(app).colorScheme!=='light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      app.dataset.theme=dark?'light':'dark';
+      break;
+    }
+    case 'thread': case 'sidebar': case 'dialog': case 'review':
+      if (id) switchTo(id);
+      dialogAnchor=null;
+      state.mode=action==='review'?'dialog':action;
+      state.panel=''; state.activity=false; state.hover=open(); state.notice='';
+      draw(state.mode==='sidebar'?null:open()?'.request':'[name=draft]'); break;
+    case 'close': leave(); break;
+    case 'more': {
+      const body=$('.body');
+      body.scrollTop+=Math.max(60,body.clientHeight-48);
+      updateOverflow();
+      if (state.mode!=='sidebar') $('.request').focus({preventScroll:true});
+      break;
+    }
+    case 'activity': {
+      state.activity=!state.activity;
+      const toggle=$('.activity');
+      toggle.setAttribute('aria-expanded',String(state.activity));
+      toggle.innerHTML=icon(state.activity?'up':'down',14)+'Recent messages';
+      positionDialog();
+      $('.request').focus({preventScroll:true});
+      break;
+    }
+    case 'prev': case 'next': case 'select':
+      switchTo(id||adjacent(action==='prev'?-1:1));
+      draw('.request');
+      announce(current().title);
+      break;
+    case 'allow': finish('Allowed once'); break;
+    case 'session': if(current().grant) { state.panel='session'; draw('.request'); } break;
+    case 'confirm': finish(state.id==='edit'?'Allowed · Badge worker switched to Accept Edits':'Allowed · Added Bash(go test:*) for this session'); break;
+    case 'deny': state.mode=state.mode==='sidebar'?'dialog':state.mode; state.panel='deny'; draw('[name=reason]'); break;
+    case 'decline': finish('Denied'+(state.reasons[state.id]?.trim()?' · '+state.reasons[state.id].trim():'')); break;
+    case 'cancel': state.panel=''; draw('.request'); break;
+    case 'submit': submit(); break;
+    case 'skip': finish('Skipped both questions'); break;
+    case 'back': state.page=0; draw('.request'); break;
+  }
+}
+root.addEventListener('click',e=>{
+  if (e.target.matches('.layer')) return leave();
+  if (e.target.matches('.choice')) return choose(+e.target.querySelector('[name=choice]').value);
+  const b=e.target.closest('button');
+  if (b && !b.disabled && e.detail<2) act(b.dataset.do,b.dataset.id);
+});
+app.addEventListener('change',e=>{ if(e.target.name==='choice') choose(+e.target.value); });
+app.addEventListener('input',e=>{
+  const {name,value}=e.target;
+  if (name==='draft'||name==='away') state[name]=value;
+  if (name==='reason') state.reasons[state.id]=value;
+  if (name==='other') { state.other[state.page]=value; $('[data-do=submit]').disabled=!answer(state.page); }
+});
+app.addEventListener('focusout',e=>{
+  if (e.target.name==='away') state.cursor=[e.target.selectionStart,e.target.selectionEnd];
+});
+app.addEventListener('pointerover',e=>{
+  if (e.pointerType!=='mouse'||state.mode!=='sidebar') return;
+  clearTimeout(hoverTimer);
+  const anchor=e.target.closest('[data-anchor]');
+  if (anchor) hoverTimer=setTimeout(()=>showPreview(anchor.dataset.id),120);
+  else if (state.hover && !e.target.closest('.preview,.side-item:has([data-anchor])')) hoverTimer=setTimeout(dismissPreview,220);
+});
+app.addEventListener('pointerleave',()=>{ clearTimeout(hoverTimer); });
+app.addEventListener('focusin',e=>{
+  if (e.target.matches('[data-anchor]')) showPreview(e.target.dataset.id);
+});
+app.addEventListener('keydown',e=>{
+  if (e.metaKey||e.ctrlKey||e.altKey||e.isComposing) return;
+  const field=e.target.matches('input:not([name=choice])');
+  if (e.key==='Tab' && e.shiftKey && e.target.name==='draft' && $('.dock')) {
+    e.preventDefault();
+    $('.dock').focus();
+    return;
+  }
+  if (e.key==='Escape') {
+    e.preventDefault();
+    if (state.panel) act('cancel');
+    else if (e.target.name==='other') $('.request').focus();
+    else if (state.mode==='dialog') leave();
+    else if (state.mode==='sidebar') dismissPreview();
+    else if (e.target.closest('.request')) $('[name=draft]').focus();
+    return;
+  }
+  if (state.mode==='dialog' && e.key==='Tab') {
+    const tabs=[...$('.modal').querySelectorAll('button:enabled, input, .request')];
+    if (!e.shiftKey && e.target===tabs.at(-1)) {e.preventDefault(); tabs[0].focus();}
+    else if (e.shiftKey && e.target===tabs[0]) {e.preventDefault(); tabs.at(-1).focus();}
+    return;
+  }
+  if (field) {
+    if(e.repeat && e.key==='Enter') { e.preventDefault(); return; }
+    if (e.key==='Enter' && e.target.name==='other') submit();
+    else if (e.key==='Enter' && e.target.name==='reason') act('decline');
+    return;
+  }
+  if (!e.target.closest('.request') || state.mode==='sidebar') return;
+  if (e.key==='PageDown'||e.key==='PageUp') {
+    e.preventDefault();
+    const body=$('.body');
+    body.scrollTop+=(e.key==='PageDown'?1:-1)*Math.max(60,body.clientHeight-48);
+    return;
+  }
+  if(e.repeat && (e.key==='Enter'||e.key===' '||/^[123]$/.test(e.key))) {e.preventDefault();return;}
+  if (/^[123]$/.test(e.key) && !state.panel) {
+    e.preventDefault();
+    if(isQuestion()) choose(+e.key-1);
+    else act({1:'allow',2:'session',3:'deny'}[e.key]);
+    return;
+  }
+  if (e.key==='Enter' && !e.target.closest('button')) {
+    e.preventDefault();
+    if(state.panel==='session') act('confirm');
+    else if(state.panel==='deny') act('decline');
+    else if(isQuestion()) submit();
+    return;
+  }
+  if (e.target.name!=='choice' && ['ArrowLeft','ArrowRight'].includes(e.key)) {
+    const id=adjacent(e.key==='ArrowLeft'?-1:1);
+    if (id) {e.preventDefault();act('select',id);}
+  }
+});
+reset();
+draw();
+})();
+</script>
+</body>
+</html>

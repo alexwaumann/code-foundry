@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import type { ThreadPendingView } from "@/api/thread";
-import { ASK_HYSTERESIS, ASK_MIN_ROOM, askAsStrip, askTarget, contextLine, lastLine, MAX_REQUEST_LINES, nextNeedsThread, reconcileStep, requestLine, requestLines, stepBy, stepKey } from "./needsAsk";
+import { ASK_HYSTERESIS, ASK_MIN_ROOM, askAsStrip, askTarget, contextLine, lastLine, MAX_REQUEST_LINES, nextNeedsThread, quickCommand, reconcileStep, requestLine, requestLines, stepBy, stepKey } from "./needsAsk";
 
 /** The Needs-you inbox's pure parts (docs/notes/shell-17-needs-you.md). */
 
 const base = { parentToolUseId: "", createdAtMs: 1, updatedAtMs: 1, streaming: false };
 const text = (ordinal: number, t: string, o: Partial<{ parentToolUseId: string; apiError: true }> = {}): ThreadItemView => ({ ...base, id: `t-${String(ordinal)}`, ordinal, kind: "text", text: t, ...o });
+
+describe("quickCommand", () => {
+  const bash = { state: "pending", toolName: "Bash", inputJson: JSON.stringify({ command: "make check", description: "Check the tree" }) } as const;
+  it("only permits a pending Bash request with the whole command known", () => {
+    expect(quickCommand(bash)).toBe(true);
+    expect(quickCommand({ ...bash, state: "cancelled" })).toBe(false);
+    expect(quickCommand({ ...bash, toolName: "Other" })).toBe(false);
+    expect(quickCommand({ ...bash, inputJson: "{" })).toBe(false);
+    expect(quickCommand({ ...bash, inputJson: JSON.stringify({ command: "make check", run_in_background: true }) })).toBe(false);
+  });
+
+  it.each(["", "x".repeat(121), "pwd\nls", "make && make check", "pwd | cat", "pwd > log", "echo $(pwd)", "echo \u202eabc"])("requires review for %j", (command) => {
+    expect(quickCommand({ ...bash, inputJson: JSON.stringify({ command }) })).toBe(false);
+  });
+});
 
 describe("askTarget", () => {
   it.each([

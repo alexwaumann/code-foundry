@@ -6,44 +6,52 @@
 import type { ThreadRequestView } from "@/api/thread";
 import { objects, parseObject, relPath, str, type Json } from "./toolSummary";
 
-/** "Bash(git push:*)" for each rule Claude suggests keeping for the session. */
-export function suggestedRules(json: string): string[] {
+const MODE_LABELS: Record<string, string> = { acceptEdits: "Accept Edits", default: "Supervised", auto: "Auto", bypassPermissions: "Full access", dontAsk: "Don't ask" };
+
+/** thread.respond applies every suggestion. Only offer session scope when
+ * we can describe the whole change and it has no persistent destination. */
+export function sessionChanges(json: string): string[] {
   if (!json) return [];
+  let updates: unknown;
   try {
-    const list: unknown = JSON.parse(json);
-    return objects(list).flatMap((s) => {
-      const rules = objects(s.rules);
-      return rules.map((r) => (str(r, "ruleContent") ? `${str(r, "toolName")}(${str(r, "ruleContent")})` : str(r, "toolName"))).filter(Boolean);
-    });
+    updates = JSON.parse(json);
   } catch {
     return [];
   }
-}
-
-/** How many suggestions Claude made: "Allow for session" applies them all (0: no such button). */
-export function suggestionCount(json: string): number {
-  if (!json) return 0;
-  try {
-    const list: unknown = JSON.parse(json);
-    return Array.isArray(list) ? list.length : 0;
-  } catch {
-    return 0;
+  const list = objects(updates);
+  if (!Array.isArray(updates) || list.length !== updates.length) return [];
+  const changes: string[] = [];
+  for (const update of list) {
+    if (update.destination !== undefined && update.destination !== "session") return [];
+    const type = str(update, "type");
+    if (type === "setMode") {
+      const mode = str(update, "mode");
+      if (!Object.hasOwn(MODE_LABELS, mode)) return [];
+      changes.push(`Switch to ${MODE_LABELS[mode] ?? mode}.${mode === "acceptEdits" ? " Other project files can be edited without asking." : ""}`);
+    } else if (type === "addDirectories" || type === "removeDirectories") {
+      const dirs = update.directories;
+      if (!Array.isArray(dirs) || !dirs.length) return [];
+      for (const dir of dirs) {
+        if (typeof dir !== "string" || !dir) return [];
+        changes.push(`${type === "addDirectories" ? "Add" : "Remove"} working directory ${dir}`);
+      }
+    } else if (type === "addRules" || type === "replaceRules" || type === "removeRules") {
+      const rules = objects(update.rules);
+      if (!Array.isArray(update.rules) || !rules.length || rules.length !== update.rules.length) return [];
+      const behavior = str(update, "behavior");
+      if (!["allow", "deny", "ask"].includes(behavior)) return [];
+      const label = type === "replaceRules" ? "Replace" : type === "removeRules" ? "Remove" : "Add";
+      for (const rule of rules) {
+        const tool = str(rule, "toolName");
+        const pattern = str(rule, "ruleContent");
+        if (!tool || (rule.ruleContent !== undefined && typeof rule.ruleContent !== "string")) return [];
+        if (type === "addRules" && behavior === "allow") {
+          changes.push(pattern ? `Allow calls matching ${tool}(${pattern}) without asking again.` : `Allow all ${tool} calls without asking again.`);
+        } else changes.push(`${label} ${behavior} rule ${pattern ? `${tool}(${pattern})` : `for all ${tool} calls`}`);
+      }
+    } else return [];
   }
-}
-
-const MODE_LABELS: Record<string, string> = { acceptEdits: "Accept Edits", default: "Supervised", auto: "Auto", bypassPermissions: "Full access", dontAsk: "Don't ask" };
-
-/** The permission mode a "setMode" suggestion switches the thread to ("Accept Edits"), or "". */
-export function suggestedMode(json: string): string {
-  if (!json) return "";
-  try {
-    const list: unknown = JSON.parse(json);
-    const s = objects(list).find((x) => str(x, "type") === "setMode");
-    const mode = s ? str(s, "mode") : "";
-    return MODE_LABELS[mode] ?? mode;
-  } catch {
-    return "";
-  }
+  return changes;
 }
 
 export interface Question {
@@ -62,7 +70,6 @@ export function questionsOf(inputJson: string): Question[] {
     options: objects(q.options).map((o) => ({ label: str(o, "label"), description: str(o, "description") })),
   }));
 }
-
 
 /** What the user picked for one question: option indexes (one for single-select) and Other. */
 export interface QuestionPick {
@@ -109,54 +116,29 @@ export function answersOf(questions: readonly Question[], picks: readonly Questi
 
 export type PermissionDecision = "allow" | "allow-session" | "deny";
 
-/** The permission buttons in order, numbered from 1: Allow, Allow for session (only with a rule to keep), Deny. */
-export function permissionChoices(sessionRule: boolean): PermissionDecision[] {
-  return sessionRule ? ["allow", "allow-session", "deny"] : ["allow", "deny"];
-}
-
 /** What a key does to a docked prompt. */
 export type PromptKeyAction =
   | { kind: "decide"; decision: PermissionDecision }
   | { kind: "pick"; index: number }
   | { kind: "submit" }
-  | { kind: "skip" }
   | { kind: "editor" };
 
 export type PromptShape = { kind: "permission"; sessionRule: boolean } | { kind: "question"; options: number };
 
-export interface PromptKey {
-  key: string;
-  /** No cmd, ctrl or alt (shift is fine: it is how some layouts type digits). */
-  plain: boolean;
-  /** Where focus is: the prompt itself, or the composer's editor (with whether it is empty). */
-  from: "prompt" | "editor";
-  editorEmpty: boolean;
-}
-
-/**
- * Keyboard routing for the oldest docked prompt (or the one focused). Digits answer a
- * permission (1 Allow, 2 Allow for session or Deny, 3 Deny) or pick a question's option
- * (the last number is Other); Enter submits a question; Escape skips a question or, on a
- * permission, hands focus back to the editor. From the editor only an empty editor's
- * digits and Enter reach a question (a digit typed into a message stays in it), never
- * Escape; a permission takes nothing from the editor (one stray digit, the start of
- * "1. run the tests", ran a command or made a session rule). It is answered with focus in
- * it: a click, the Needs you popup, or Shift+Tab from the editor.
- */
-export function promptKey(shape: PromptShape, k: PromptKey): PromptKeyAction | null {
+/** Only a focused request receives these keys. The editor never forwards keystrokes. */
+export function promptKey(shape: PromptShape, k: { key: string; plain: boolean }): PromptKeyAction | null {
   if (!k.plain) return null;
-  if (k.from === "editor" && (!k.editorEmpty || k.key === "Escape" || shape.kind === "permission")) return null;
+  if (k.key === "Escape") return { kind: "editor" };
   const digit = /^[1-9]$/.test(k.key) ? Number(k.key) : 0;
   if (shape.kind === "permission") {
-    if (digit) {
-      const decision = permissionChoices(shape.sessionRule)[digit - 1];
-      return decision ? { kind: "decide", decision } : null;
-    }
-    return k.key === "Escape" ? { kind: "editor" } : null;
+    if (digit === 1) return { kind: "decide", decision: "allow" };
+    if (digit === 2 && shape.sessionRule) return { kind: "decide", decision: "allow-session" };
+    if (digit === 3) return { kind: "decide", decision: "deny" };
+    return null;
   }
   if (digit) return digit <= shape.options + 1 ? { kind: "pick", index: digit - 1 } : null;
   if (k.key === "Enter") return { kind: "submit" };
-  return k.key === "Escape" ? { kind: "skip" } : null;
+  return null;
 }
 
 const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
@@ -172,7 +154,7 @@ export function modeHint(permissionMode: string, toolName: string): string {
     case "accept-edits":
       return EDIT_TOOLS.has(toolName) ? "Accept Edits asks for files outside the project" : "Accept Edits asks before commands";
     case "auto":
-      return "Auto asks when Claude's classifier is unsure";
+      return "Auto · Approval requested.";
     default:
       return "";
   }

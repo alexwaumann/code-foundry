@@ -13,6 +13,7 @@
  * The EventService `thread` source feeds `pending` for every thread (its snapshot
  * is the pending requests of live threads); its item events are left to the Watch.
  */
+import type { QuestionPick } from "@/lib/threadRequest";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { invalidateOnTransportError } from "@/api/endpoint";
@@ -55,6 +56,14 @@ export interface ThreadLog {
   wakes?: readonly WakeSubscriptionView[];
 }
 
+/** Transient input shared by every view of the same request. */
+export interface RequestDraft {
+  page: number;
+  picks: readonly QuestionPick[];
+  reason: string;
+}
+type ByRequest<T> = Readonly<Record<string, Readonly<Record<string, T>>>>;
+
 export interface ThreadState {
   logs: Readonly<Record<string, ThreadLog>>;
   /** Pending requests per thread from the EventService thread source (badges without a Watch). */
@@ -83,7 +92,8 @@ export interface ThreadState {
    * prompt leaves at once (threadActions respondThread) and comes back if the answer fails.
    * One goes once no pending list has it.
    */
-  answering: Readonly<Record<string, Readonly<Record<string, true>>>>;
+  answering: ByRequest<true>;
+  drafts: ByRequest<RequestDraft>;
   /**
    * The page open in a pane's modal (an inline page's Expand; docs/notes/inline-page-shows.md),
    * by the pane's scope (PaneOverlay: the thread's id for its body, `<thread>/<run>` for a
@@ -112,7 +122,7 @@ export interface ThreadWatchState {
   error: string | null;
 }
 
-export const useThreadStore = create<ThreadState>()(() => ({ logs: {}, pending: {}, watches: {}, synced: {}, folds: {}, setupShown: {}, expanded: {}, deferred: {}, answering: {}, pageModals: {}, pageFlash: {} }));
+export const useThreadStore = create<ThreadState>()(() => ({ logs: {}, pending: {}, watches: {}, synced: {}, folds: {}, setupShown: {}, expanded: {}, deferred: {}, answering: {}, drafts: {}, pageModals: {}, pageFlash: {} }));
 
 function sameArray<T>(a: readonly T[], b: readonly T[], eq: (x: T, y: T) => boolean = Object.is): boolean {
   return a === b || (a.length === b.length && a.every((x, i) => eq(x, b[i] as T)));
@@ -274,14 +284,14 @@ export function applyPendingEvent(prev: Readonly<Record<string, ThreadPendingLis
  * `answering` without the thread's requests that no pending list has any more (their
  * answer landed); the same object when nothing went.
  */
-function withoutAnswered(answering: ThreadState["answering"], threadId: string, ...lists: (readonly ThreadPendingView[] | undefined)[]): ThreadState["answering"] {
+function withoutAnswered<T>(answering: ByRequest<T>, threadId: string, ...lists: (readonly ThreadPendingView[] | undefined)[]): ByRequest<T> {
   const cur = answering[threadId];
   if (!cur) return answering;
-  const ids = Object.keys(cur);
-  const live = ids.filter((id) => lists.some((l) => l?.some((p) => p.requestId === id)));
+  const ids = Object.entries(cur);
+  const live = ids.filter(([id]) => lists.some((l) => l?.some((p) => p.requestId === id)));
   if (live.length === ids.length) return answering;
   const { [threadId]: _gone, ...rest } = answering;
-  return live.length > 0 ? { ...rest, [threadId]: Object.fromEntries(live.map((id) => [id, true as const])) } : rest;
+  return live.length > 0 ? { ...rest, [threadId]: Object.fromEntries(live) } : rest;
 }
 
 /** EventService thread source handler (stores/events.ts). */
@@ -291,7 +301,11 @@ export function applyThreadSourceEvent(ev: ThreadEventView): void {
     if (pending === s.pending) return s;
     let answering = s.answering;
     for (const id of Object.keys(s.answering)) answering = withoutAnswered(answering, id, pending[id]?.pending, s.logs[id]?.pending);
-    return answering === s.answering ? { pending } : { pending, answering };
+    let drafts = s.drafts;
+    for (const id of Object.keys(drafts)) {
+      if (!(id in s.synced)) drafts = withoutAnswered(drafts, id, pending[id]?.pending);
+    }
+    return { pending, answering, drafts };
   });
 }
 
@@ -331,8 +345,9 @@ export function applyWatchBatch(threadId: string, events: readonly ThreadEventVi
     const sync = snapshot && log && !s.synced[threadId] ? { synced: { ...s.synced, [threadId]: true as const } } : undefined;
     if (log === s.logs[threadId] || !log) return sync ?? s;
     const answering = withoutAnswered(s.answering, threadId, log.pending, s.pending[threadId]?.pending);
+    const drafts = withoutAnswered(s.drafts, threadId, log.pending);
     const pageModals = withoutGonePages(s.pageModals, threadId, log);
-    return { logs: { ...s.logs, [threadId]: log }, ...sync, ...(answering !== s.answering ? { answering } : undefined), ...(pageModals !== s.pageModals ? { pageModals } : undefined) };
+    return { logs: { ...s.logs, [threadId]: log }, drafts, ...sync, ...(answering !== s.answering ? { answering } : undefined), ...(pageModals !== s.pageModals ? { pageModals } : undefined) };
   });
 }
 
@@ -862,4 +877,18 @@ export function structOf(it: ThreadItemView): Parameters<typeof timelineKey>[0] 
 export function getThreadItems(threadId: string): ThreadItemView[] {
   const log = useThreadStore.getState().logs[threadId];
   return log ? log.order.flatMap((id) => (log.byId[id] ? [log.byId[id]] : [])) : [];
+}
+
+const BLANK_REQUEST: RequestDraft = { page: 0, picks: [], reason: "" };
+
+/** Keep drafts across view changes and retries. Only the daemon's pending list retires them. */
+export function useRequestDraft(threadId: string, id: string) {
+  const draft = useThreadStore((s) => s.drafts[threadId]?.[id] ?? BLANK_REQUEST);
+  const update = (patch: Partial<RequestDraft>) => {
+    useThreadStore.setState((s) => {
+      const thread = s.drafts[threadId];
+      return { drafts: { ...s.drafts, [threadId]: { ...thread, [id]: { ...(thread?.[id] ?? BLANK_REQUEST), ...patch } } } };
+    });
+  };
+  return [draft, update] as const;
 }

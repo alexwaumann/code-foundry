@@ -250,6 +250,10 @@ function AgentMeta({ run, fallback }: { run: AgentRunView; fallback: string }) {
   );
 }
 
+function approvalLabel(decision: string) {
+  return decision === "allow_session" ? "allowed for session" : "allowed once";
+}
+
 /**
  * A tool call: its row, and when open its detail. Open by default: a file edit waiting for
  * permission. An Agent call stays one line: it never opens by itself, and while its run
@@ -283,6 +287,7 @@ const ToolRow = memo(function ToolRow({ node }: { node: Extract<WorkNode, { type
     <AgentMeta run={run} fallback={s.meta} />
   ) : (
     <>
+      {request?.state === "allowed" && <span className="chip ok">{approvalLabel(request.decision)}</span>}
       {denied && <span className="chip fail">denied</span>}
       {s.chip && !denied && <span className={`chip ${s.chip.tone}`}>{s.chip.text}</span>}
       {(s.added > 0 || s.removed > 0) && (
@@ -533,7 +538,7 @@ const PermissionRow = memo(function PermissionRow({ id }: { id: string }) {
           {r.description && <span className="text-cf-text-muted"> {r.description}</span>}
         </>
       }
-      meta={waiting ? <span className="t-amber">waiting for you</span> : <span className={r.state === "allowed" ? "chip ok" : "chip fail"}>{r.state}</span>}
+      meta={waiting ? <span className="t-amber">waiting for you</span> : <span className={r.state === "allowed" ? "chip ok" : "chip fail"}>{r.state === "allowed" ? approvalLabel(r.decision) : r.state}</span>}
       testId="thread-permission-row"
     />
   );

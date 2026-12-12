@@ -57,12 +57,12 @@ describe("the ask in a short pane", () => {
     expect(screen.queryByTestId("ask-strip")).toBeNull();
   });
 
-  it("too short: the strip (icon, kind, the start of the command, how many more), never the card", () => {
+  it("too short: the strip (icon, kind, the start of the command, no count), never the card", () => {
     render(composer("p-1"));
     expect(screen.queryByTestId("thread-prompts")).toBeNull();
     const strip = screen.getByTestId("ask-strip");
     expect(strip.getAttribute("data-ask")).toBe("permission");
-    expect(strip.textContent).toBe(`Permission${CMD}+1`);
+    expect(strip.textContent).toBe(`Permission${CMD}`);
     expect(screen.getByTestId("ask-strip-text").textContent).toBe(CMD);
   });
 

@@ -6,7 +6,10 @@
  * conversation would keep less than ASK_MIN_ROOM of the body, and back when the pane grows.
  */
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { askAsStrip } from "@/lib/needsAsk";
+import { askAsStrip, ASK_MIN_ROOM } from "@/lib/needsAsk";
+
+// Space for a readable portion of the request plus its actions and navigation.
+const MIN_REQUEST = 224;
 
 export function useAskStrip(on: boolean, bodyEl: RefObject<HTMLElement | null>, dockEl: RefObject<HTMLElement | null>, key: string): boolean {
   const [strip, setStrip] = useState({ key: "", on: false });
@@ -23,12 +26,22 @@ export function useAskStrip(on: boolean, bodyEl: RefObject<HTMLElement | null>, 
     if (!on || !body || !dock) return;
     const measure = () => {
       const stack = dock.querySelector<HTMLElement>('[data-testid="thread-prompts"]');
-      if (stack) card.current = { key, height: stack.offsetHeight };
+      // Switching to a long request must not replace the dots with a strip.
+      // Cap the body first, reserving enough for the heading, actions and footer.
+      const line = dock.querySelector<HTMLElement>('[data-testid="ask-strip"]');
+      const rest = dock.offsetHeight - ((stack ?? line)?.offsetHeight ?? 0);
+      const limit = Math.max(MIN_REQUEST, body.offsetHeight - rest - ASK_MIN_ROOM - 1);
+      dock.style.setProperty("--request-max", `${String(limit)}px`);
+      if (stack) {
+        // Use the same threshold for every step in a queue, even a very short one.
+        const queued = stack.querySelector(".request-steps") !== null;
+        card.current = { key, height: queued ? MIN_REQUEST : Math.min(MIN_REQUEST, stack.offsetHeight) };
+      }
       const next = askAsStrip({
         body: body.offsetHeight,
-        dock: dock.offsetHeight,
+        dock: stack ? rest + card.current.height : dock.offsetHeight,
         card: card.current.key === key ? card.current.height : 0,
-        strip: dock.querySelector<HTMLElement>('[data-testid="ask-strip"]')?.offsetHeight ?? 0,
+        strip: line?.offsetHeight ?? 0,
         showingStrip: showingRef.current,
       });
       if (next !== showingRef.current) {
@@ -41,6 +54,7 @@ export function useAskStrip(on: boolean, bodyEl: RefObject<HTMLElement | null>, 
     ro.observe(dock);
     return () => {
       ro.disconnect();
+      dock.style.removeProperty("--request-max");
     };
   }, [on, key, bodyEl, dockEl]);
   return showing;

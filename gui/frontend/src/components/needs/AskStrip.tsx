@@ -21,7 +21,7 @@ function useAskText(threadId: string, p: ThreadPendingView): string {
 /**
  * The ask as one line above the composer, in a shell pane too short for the full card
  * (docs/notes/shell-model.md, "In a pane"; shell/askStrip.ts decides): its icon, its kind, the
- * start of the command or question, and how many more wait. Hovering or focusing it shows the
+ * start of the command or question. Hovering or focusing it shows the
  * Needs-you hover card; a click opens the popup, which has the full card.
  */
 export function AskStrip({ threadId, pending, paneId }: { threadId: string; pending: readonly ThreadPendingView[]; paneId: string }) {
@@ -35,6 +35,7 @@ export function AskStrip({ threadId, pending, paneId }: { threadId: string; pend
       <button
         type="button"
         className="ask-strip flex h-8 min-w-0 items-center gap-2 px-3 text-left text-body-sm outline-none hover:bg-cf-control-hover focus-visible:ring-1 focus-visible:ring-cf-focus focus-visible:ring-inset"
+        data-compose-stop=""
         data-testid="ask-strip"
         data-ask={first.question ? "question" : "permission"}
         onClick={() => {
@@ -46,7 +47,6 @@ export function AskStrip({ threadId, pending, paneId }: { threadId: string; pend
         <span className={first.question ? "min-w-0 flex-1 truncate" : "min-w-0 flex-1 truncate font-mono text-code"} data-testid="ask-strip-text">
           {text}
         </span>
-        {pending.length > 1 && <span className="shrink-0 text-cf-text-muted tabular-nums">+{pending.length - 1}</span>}
       </button>
     </NeedsHoverCard>
   );

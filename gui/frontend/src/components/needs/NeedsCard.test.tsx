@@ -90,7 +90,7 @@ afterEach(() => {
 });
 
 describe("the hover card's contents", () => {
-  it("a permission: the tool, the whole command, the thread and the last line Claude wrote; Allow, Deny, Go to thread", async () => {
+  it("a long command shows its line count, an excerpt and the preceding message, with review only", async () => {
     waiting("s-1", PERM, [text("t-1", 3, "The poller skipped PRs.\n\nThe fingerprint now includes the **head SHA**."), permItem({ requestId: "req-1", toolName: "Bash", displayName: "Bash", inputJson: JSON.stringify({ command: LONG }) })]);
     render(<NeedsCardBody threadId="s-1" anchor="sidebar:s-1" />);
     const body = screen.getByTestId("needs-card-body");
@@ -99,13 +99,12 @@ describe("the hover card's contents", () => {
       expect(screen.getByTestId("needs-card-target").getAttribute("data-kind")).toBe("command");
     });
     expect(body.textContent).toContain("Allow Claude to run this command?");
-    expect(screen.getByTestId("needs-card-tool").textContent).toBe("Bash");
-    // The whole command, every line of it.
-    expect(screen.getByTestId("needs-card-target").textContent).toBe(`$ ${LONG}`);
+    expect(screen.getByTestId("needs-card-tool").textContent).toBe("Bash · 4 lines");
+    expect(screen.getByTestId("needs-card-target").textContent).toBe(`$ ${LONG.split("\n").slice(0, 3).join("\n")}… 1 more line`);
     expect(screen.getByTestId("needs-card-thread").textContent).toContain("code-foundry");
     expect(screen.getByTestId("needs-card-thread").textContent).toContain("Fix stale PR badge");
     expect(screen.getByTestId("needs-card-context").textContent).toBe("“The fingerprint now includes the head SHA.”");
-    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Allow", "Deny", "Go to thread"]);
+    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Go to thread", "Review full command"]);
     expect(readAskItems).toHaveBeenCalledWith("s-1", "perm-1");
   });
 
@@ -118,14 +117,14 @@ describe("the hover card's contents", () => {
     expect(screen.getByTestId("needs-card-body").textContent).toContain("Allow Claude to write docs/notes.md?");
   });
 
-  it("an edit or a write: Allow comes only with the change on screen, its +/− summary and the diff, as the pane's card has them", async () => {
+  it("an edit or write shows the change and requires review", async () => {
     const input = { file_path: `${CF}/src/app.ts`, old_string: "const a = 1;\n", new_string: "const a = 2;\nconst b = 3;\n" };
     waiting("s-1", { ...PERM, toolName: "Edit", summary: "Edit app.ts" }, [permItem({ requestId: "req-1", toolName: "Edit", displayName: "Edit", inputJson: JSON.stringify(input) })]);
     render(<NeedsCardBody threadId="s-1" anchor="sidebar:s-1" />);
     const diff = await screen.findByTestId("thread-permission-diff");
     expect(diff.textContent).toContain("Hide the change+2−1");
     expect(within(diff).getByTestId("thread-diff").querySelector("diffs-container")).not.toBeNull();
-    expect(screen.getByTestId("needs-card-allow")).toBeTruthy();
+    expect(screen.queryByTestId("needs-card-allow")).toBeNull();
   });
 
   it("a thread whose Watch is open: the ask from its log, nothing read", () => {
@@ -154,7 +153,7 @@ describe("the hover card's contents", () => {
     expect(within(body).queryAllByRole("radio")).toHaveLength(0);
     expect(within(body).queryAllByRole("checkbox")).toHaveLength(0);
     expect(body.querySelector("input, textarea")).toBeNull();
-    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Answer…", "Go to thread"]);
+    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Go to thread", "Answer questions"]);
   });
 
   it("a worker's question passed up: titled with the worker's name, a line saying it was passed up and what the worker assumes", async () => {
@@ -169,7 +168,7 @@ describe("the hover card's contents", () => {
     const body = screen.getByTestId("needs-card-body");
     expect(body.querySelector(".pend-h")?.textContent).toBe("Resize across collapsed panes has a question");
     expect(screen.getByTestId("needs-card-question").textContent).toContain("Should the body drag too?");
-    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Answer…", "Go to thread"]);
+    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Go to thread", "Answer questions"]);
   });
 
   it("a passed-up question-tool prompt: the line says only who passed it up", async () => {
@@ -184,20 +183,19 @@ describe("the hover card's contents", () => {
     expect(screen.getByTestId("needs-card-passed-up").textContent).toBe("Passed up by this thread.");
   });
 
-  it("a worker's permission prompt passed up by the app: its command, a line naming the worker and the app, its paths the worker's; Allow answers it on this thread", async () => {
+  it("a worker's permission prompt passed up by the app: its command, a line naming the worker and the app, its paths the worker's; review opens on the lead", async () => {
     const PASSED: ThreadPendingView = { requestId: "pu-3", itemId: "perm-1", question: false, toolName: "Write", summary: "From Docs: Write README.md", fromThreadId: "s-w" };
     waiting("s-lead", PASSED, [permItem({ requestId: "pu-3", toolName: "Write", displayName: "Write", inputJson: JSON.stringify({ file_path: `${FIX}/README.md`, content: "hi" }),
       passedUp: { threadId: "s-w", name: "Docs", threadAsk: false, assuming: "", byApp: true } })]);
     useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-w": thread("s-w", { name: "Document the resize", createdBy: "s-lead", worktreePath: FIX }) } }));
     render(<NeedsCardBody threadId="s-lead" anchor="sidebar:s-lead" />);
-    const allow = await screen.findByTestId("needs-card-allow");
+    await screen.findByTestId("needs-card-passed-up");
     expect(screen.getByTestId("needs-card-passed-up").textContent).toBe("Document the resize asks. Passed up by the app: this thread did not answer it.");
     expect(screen.getByTestId("needs-card-body").getAttribute("data-ask")).toBe("permission");
     expect(screen.getByTestId("needs-card-target").textContent).toBe("README.md");
-    fireEvent.click(allow);
-    await waitFor(() => {
-      expect(runs).toEqual([{ name: "thread.respond", args: { id: "s-lead", request: "pu-3", decision: "allow" } }]);
-    });
+    fireEvent.click(screen.getByTestId("needs-card-open"));
+    expect(useNeedsStore.getState()).toMatchObject({ popup: "s-lead", popupRequest: "pu-3" });
+    expect(runs).toEqual([]);
   });
 
   it("more than one open request: the oldest, and how many more", async () => {
@@ -221,7 +219,7 @@ describe("the permission's states: Allow and Deny only with the whole request on
     expect(screen.queryByTestId("needs-card-target")).toBeNull();
     expect(screen.queryByTestId("needs-card-allow")).toBeNull();
     expect(screen.queryByTestId("needs-card-deny")).toBeNull();
-    expect(buttons()).toEqual(["Open…", "Go to thread"]);
+    expect(buttons()).toEqual(["Go to thread", "Open…"]);
   });
 
   it("failed: the summary and why, with Open… and Go to thread only; the next open reads again", async () => {
@@ -234,7 +232,7 @@ describe("the permission's states: Allow and Deny only with the whole request on
     expect(screen.getByTestId("needs-card-target").textContent).toBe(PERM.summary);
     expect(screen.getByTestId("needs-card-target").getAttribute("data-kind")).toBe("summary");
     expect(screen.getByTestId("needs-card-unavailable").textContent).toBe("The full request could not be read. Open it to see it whole.");
-    expect(buttons()).toEqual(["Open…", "Go to thread"]);
+    expect(buttons()).toEqual(["Go to thread", "Open…"]);
     expect(readAskItems).toHaveBeenCalledTimes(1);
     unmount();
     // The next open: read again, and this time it lands.
@@ -246,7 +244,7 @@ describe("the permission's states: Allow and Deny only with the whole request on
       expect(state()).toBe("known");
     });
     expect(screen.getByTestId("needs-card-target").textContent).toBe("$ make check");
-    expect(buttons()).toEqual(["Allow", "Deny", "Go to thread"]);
+    expect(buttons()).toEqual(["Go to thread", "Review…", "Deny…", "Allow once"]);
   });
 
   it("not found (not among the thread's last tool items, or another request's item): the summary, Open… and Go to thread only", async () => {
@@ -256,7 +254,7 @@ describe("the permission's states: Allow and Deny only with the whole request on
       expect(state()).toBe("notfound");
     });
     expect(screen.getByTestId("needs-card-unavailable").textContent).toBe("The full request is not among the thread's latest items. Open it to see it whole.");
-    expect(buttons()).toEqual(["Open…", "Go to thread"]);
+    expect(buttons()).toEqual(["Go to thread", "Open…"]);
     cleanup();
     resetNeeds();
     // The item under that id answers another request: not this one's command.
@@ -269,7 +267,7 @@ describe("the permission's states: Allow and Deny only with the whole request on
     expect(screen.queryByTestId("needs-card-allow")).toBeNull();
   });
 
-  it("known: the whole command, then Allow and Deny answer that request with thread.respond, and the card shuts", async () => {
+  it("known: Allow once responds immediately, Deny opens the reason step for this request", async () => {
     waiting("s-1", PERM, [permItem({ requestId: "req-1", toolName: "Bash", inputJson: JSON.stringify({ command: "ls" }) })]);
     const { unmount } = render(<NeedsCardBody threadId="s-1" anchor="sidebar:s-1" />);
     const allow = await screen.findByTestId("needs-card-allow");
@@ -284,9 +282,8 @@ describe("the permission's states: Allow and Deny only with the whole request on
     useThreadStore.setState({ answering: {} });
     render(<NeedsCardBody threadId="s-1" anchor="sidebar:s-1" />);
     fireEvent.click(await screen.findByTestId("needs-card-deny"));
-    await waitFor(() => {
-      expect(runs).toEqual([{ name: "thread.respond", args: { id: "s-1", request: "req-1", decision: "deny" } }]);
-    });
+    expect(runs).toEqual([]);
+    expect(useNeedsStore.getState()).toMatchObject({ popup: "s-1", popupRequest: "req-1", popupDeny: true });
   });
 });
 
@@ -329,7 +326,7 @@ describe("the oldest request changing while the card is open", () => {
     });
   });
 
-  it("a new request ahead of the shown one (from the log): the card shows it, and Deny answers it, not the one shown before", async () => {
+  it("a new request ahead of the shown one (from the log): Deny opens on the newly displayed request", () => {
     waiting("s-1", B, []);
     useThreadStore.setState({
       logs: { "s-1": { seq: 1, byId: { [itemA.id]: itemA, [itemB.id]: itemB }, order: [itemA.id, itemB.id], pending: [B], mcp: null, commands: [], agents: [] } },
@@ -343,9 +340,8 @@ describe("the oldest request changing while the card is open", () => {
     expect(screen.getByTestId("needs-card-target").textContent).toBe("$ make check");
     expect(screen.getByTestId("needs-card-body").getAttribute("data-request-id")).toBe("req-a");
     fireEvent.click(screen.getByTestId("needs-card-deny"));
-    await waitFor(() => {
-      expect(runs).toEqual([{ name: "thread.respond", args: { id: "s-1", request: "req-a", decision: "deny" } }]);
-    });
+    expect(runs).toEqual([]);
+    expect(useNeedsStore.getState()).toMatchObject({ popup: "s-1", popupRequest: "req-a", popupDeny: true });
   });
 
   it("a click on a request that is no longer open sends nothing", () => {

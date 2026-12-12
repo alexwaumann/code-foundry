@@ -23,6 +23,16 @@ export function askTarget(r: Pick<ThreadRequestView, "inputJson">, cwd: string):
   return r.inputJson ? { kind: "input", text: JSON.stringify(input, null, 2) } : null;
 }
 
+/** Reserve one-click hover approval for a short, single command. The dialog
+ * shows everything else, including scripts, nested commands and redirections. */
+export function quickCommand(r: Pick<ThreadRequestView, "toolName" | "state" | "inputJson">): boolean {
+  const input = parseObject(r.inputJson);
+  const command = str(input, "command");
+  return r.toolName === "Bash" && r.state === "pending" && !!command.trim() && command.length <= 120
+    && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp};&|<>$`\\()]/u.test(command)
+    && Object.keys(input).every((key) => key === "command" || key === "description" || key === "timeout");
+}
+
 /** A Markdown text's last line with words: list markers, headings and emphasis stripped. "" for none. */
 export function lastLine(text: string): string {
   const lines = text.split("\n").map((l) => l.trim()).filter((l) => l !== "" && !/^(```|---|\|)/.test(l));

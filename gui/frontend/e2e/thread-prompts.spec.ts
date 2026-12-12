@@ -44,7 +44,7 @@ async function editorFocused(page: Page): Promise<boolean> {
 
 test("keyboard: the editor keeps its digits, Tab walks the card, Shift+Tab reaches the prompt whose digits answer, Escape hands focus back", async ({ page }) => {
   await openThread(page, "permission");
-  const prompt = composer(page).getByTestId("thread-permission");
+  const prompt = page.getByTestId("thread-permission");
   await editor(page).click();
   // A message that starts with a digit stays a message (it once allowed the docked force-push).
   await page.keyboard.type("1. run the tests");
@@ -53,7 +53,7 @@ test("keyboard: the editor keeps its digits, Tab walks the card, Shift+Tab reach
 
   // WebKit skips buttons on Tab: the card's own cycle reaches attach, and Shift+Tab comes back.
   await page.keyboard.press("Tab");
-  await expect(composer(page).getByTestId("thread-attach")).toBeFocused();
+  await expect(page.getByTestId("thread-attach")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect.poll(() => editorFocused(page)).toBe(true);
   for (let i = 0; i < "1. run the tests".length; i++) await page.keyboard.press("Backspace");
@@ -68,14 +68,19 @@ test("keyboard: the editor keeps its digits, Tab walks the card, Shift+Tab reach
   // 3 opens the reason; Escape cancels it and nothing is sent.
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("3");
-  await expect(composer(page).getByTestId("thread-deny-reason")).toBeFocused();
+  await expect(page.getByTestId("thread-deny-reason")).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(composer(page).getByTestId("thread-deny-reason")).toHaveCount(0);
+  await expect(page.getByTestId("thread-deny-reason")).toHaveCount(0);
   await expect(prompt).toBeFocused();
   expect(await responds()).toEqual([]);
 
-  // 2 on the focused prompt: allow for the session, and the editor has the keyboard again.
+  // 2 reviews a session grant. Escape backs out and Enter explicitly confirms.
   await page.keyboard.press("2");
+  await expect(prompt.getByTestId("thread-session-scope")).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(await responds()).toEqual([]);
+  await page.keyboard.press("2");
+  await page.keyboard.press("Enter");
   await expect.poll(responds).toEqual(["respond s-r1 allow-session req-push"]);
   await expect(page.getByTestId("composer-prompt")).toHaveAttribute("data-value", "");
   await expect.poll(() => editorFocused(page)).toBe(true);
@@ -92,7 +97,7 @@ test("a subagent's label cut short by a narrow prompt has a tooltip", async ({ p
   // The compact thread width keeps the prompt's header narrow enough to cut the label short.
   await mockPost("settings/external?appearance.thread_width=compact");
   await openThread(page, "subagent");
-  const chip = composer(page).getByTestId("thread-permission").getByTestId("thread-asking-agent");
+  const chip = page.getByTestId("thread-permission").getByTestId("thread-asking-agent");
   await expect(chip).toHaveText("general-purpose · Write the changelog entry");
   expect(await chip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   await chip.hover();
@@ -101,13 +106,14 @@ test("a subagent's label cut short by a narrow prompt has a tooltip", async ({ p
   await expect(openTooltip(page)).toHaveCount(0);
 });
 
-// The keys' logic (Enter with nothing picked, digits, Enter moving on and submitting) and Escape
-// skipping a focused question: unit-tested in src/components/thread/PendingPrompt.test.tsx.
-// Left here: the keys reaching the prompt from the real editor.
-test("question keyboard from the editor: digits pick, Enter moves on and submits", async ({ page }) => {
+test("the editor keeps digits and Shift+Tab hands the question its keys", async ({ page }) => {
   await openThread(page, "question");
-  const q = composer(page).getByTestId("thread-question");
+  const q = page.getByTestId("thread-question");
   await editor(page).click();
+  await page.keyboard.press("2");
+  await expect(page.getByTestId("composer-prompt")).toHaveAttribute("data-value", "2");
+  await page.keyboard.press("Shift+Tab");
+  await expect(q).toBeFocused();
   await page.keyboard.press("2");
   await expect(q.getByRole("radio").nth(1)).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Enter");
@@ -149,7 +155,8 @@ test("Escape never interrupts a running turn (editor or timeline); the Interrupt
 
 test("fields keep their keys: the Other field and the deny reason take digits and Escape; an open reason ignores 1 and 2", async ({ page }) => {
   await openThread(page, "question");
-  const q = composer(page).getByTestId("thread-question");
+  const q = page.getByTestId("thread-question");
+  await q.getByTestId("thread-question-other").click();
   const other = q.getByLabel("Other answer");
   await other.click();
   await page.keyboard.type("12");
@@ -164,7 +171,7 @@ test("fields keep their keys: the Other field and the deny reason take digits an
   await expect.poll(responds).toEqual(["respond s-r1 deny req-push-q"]);
 
   await openThread(page, "permission");
-  const prompt = composer(page).getByTestId("thread-permission");
+  const prompt = page.getByTestId("thread-permission");
   await prompt.focus();
   await page.keyboard.press("3");
   const reason = prompt.getByTestId("thread-deny-reason");
