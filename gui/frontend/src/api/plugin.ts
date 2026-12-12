@@ -551,7 +551,7 @@ export type ViewNode = { key: string } & Partial<NodeData>;
 /** An optional custom body for a panel, checked by pluginsdk/ui.Page. */
 export interface PluginPage {
   /** Host recovery controls for a UI 2 backend. */
-  details?: { summary?: string; labels: Record<string, string> };
+  details?: { summary?: string; labels: Record<string, string>; requests?: string[] };
   preferencesId?: string;
   packaged?: boolean;
   // Only the daemon can attach a package to a streamed view.
@@ -1005,6 +1005,14 @@ function packagedPage(p: FrontendPage): PluginPage | undefined {
     model: JSON.parse(p.contextJson) as unknown, actions: p.actions,
     bundle: { ...doc.bundle, events: p.events, reads: p.reads, commands: p.commands },
   };
+}
+
+export async function requestPageBackend(req: {
+  instance: string; binding: string; version: number; name: string; inputJson: string;
+}, signal: AbortSignal) {
+  const c = await daemon.client(PluginService);
+  const { dataJson } = await c.requestPageBackend({ ...req, version: BigInt(req.version) }, { signal, timeoutMs: 15000 });
+  return { ok: true, data: JSON.parse(dataJson) as unknown };
 }
 
 export interface FrontendCall {

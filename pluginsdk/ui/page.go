@@ -33,10 +33,11 @@ type Page struct {
 }
 
 // PageDetails is presentation-independent fallback information. Keys
-// are ordered by Page.Actions and resolved by the host.
+// for buttons are ordered by Page.Actions. Only the backend accepts Requests.
 type PageDetails struct {
-	Summary string            `json:"summary,omitempty"`
-	Labels  map[string]string `json:"labels"`
+	Requests []string          `json:"requests,omitempty"`
+	Summary  string            `json:"summary,omitempty"`
+	Labels   map[string]string `json:"labels"`
 }
 
 // NewPage encodes the page model separately from the document. For Go plugins

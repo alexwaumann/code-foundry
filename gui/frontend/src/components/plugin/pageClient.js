@@ -2,7 +2,7 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{instance: string, version: number, model: unknown, state: unknown, draft: unknown, reads: string[], commands: string[], actions: string[], events: string[]}} Snapshot */
+  /** @typedef {{instance: string, version: number, model: unknown, state: unknown, draft: unknown, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
   /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
@@ -49,11 +49,11 @@
   /** @typedef {{ok: boolean, error?: string, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /** @type {Map<number, (result: Reply) => void>} */
   const calls = new Map();
-  /** @param {"read"|"invoke"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
+  /** @param {"read"|"invoke"|"request"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
   function call(type, command, args, signal) {
     const cancelled = type === "read" ? "Read cancelled" : "Action cancelled";
     if (signal?.aborted) return Promise.resolve({ ok: false, error: cancelled, reason: "cancelled" });
-    const allowed = type === "read" ? snapshot?.reads : snapshot?.commands;
+    const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
     if (!snapshot || !allowed?.includes(command) || calls.size >= 8) {
       return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls", reason: "failed" });
     }
@@ -69,11 +69,11 @@
       };
       const abort = () => { stop(cancelled, "cancelled"); };
       // The host bounds the prompt separately from each RPC.
-      const timer = setTimeout(() => { stop("Command timed out", "timeout"); }, type === "read" ? 16000 : 125000);
+      const timer = setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" ? 125000 : 16000);
       calls.set(id, (result) => {
         signal?.removeEventListener("abort", abort);
         clearTimeout(timer);
-        resolve(type === "invoke" && !result.ok && !result.reason ? { ...result, reason: "failed" } : result);
+        resolve(type !== "read" && !result.ok && !result.reason ? { ...result, reason: "failed" } : result);
       });
       signal?.addEventListener("abort", abort, { once: true });
       try {
@@ -156,6 +156,20 @@
     read(command, args = {}, signal) { return call("read", command, args, signal); },
     /** @param {string} command @param {object} [args] @param {AbortSignal} [signal] */
     invoke(command, args = {}, signal) { return call("invoke", command, args, signal); },
+    /** @param {string} name @param {object} input @param {AbortSignal} [signal] */
+    request(name, input, signal) {
+      // Check before postMessage so input exceeding the frame's message
+      // budget gets a useful reply instead of a timeout.
+      try {
+        const json = JSON.stringify(input);
+        if (json.startsWith("{") && new TextEncoder().encode(json).length <= 8192) {
+          return call("request", name, input, signal);
+        }
+      } catch {
+        // Cyclic or otherwise non-JSON input.
+      }
+      return Promise.resolve({ ok: false, reason: "failed", error: "Expected a JSON object up to 8 KiB" });
+    },
     /** @param {() => void} listener */
     observe(listener) {
       observers.add(listener);
@@ -300,7 +314,7 @@
       // A model update can be in flight when the user edits a local value.
       // Only a new document needs the shell's initial state.
       const { state, draft } = snapshot ?? msg;
-      snapshot = { instance: msg.instance, version: msg.version, model: msg.model, actions: msg.actions, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
+      snapshot = { instance: msg.instance, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
       if (initial) for (const [id, sub] of [...resources]) startResource(id, sub);
       for (const listener of listeners) listener(snapshot);
       for (const notify of observers) notify();

@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
 
@@ -87,6 +89,22 @@ func (h *Plugin) PagePreferences(_ context.Context, req *connect.Request[v1.Page
 		return nil, pluginError(err)
 	}
 	return connect.NewResponse(&v1.PagePreferencesResponse{StateJson: state}), nil
+}
+
+// RequestPageBackend uses the binding supplied by the shell. The page
+// cannot address an arbitrary plugin, instance or JSON-RPC method.
+func (h *Plugin) RequestPageBackend(ctx context.Context, req *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error) {
+	if err := h.needSurfaces(); err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	data, err := h.surfaces.RequestPageBackend(ctx, msg.Binding, pluginsdk.PageRequest{
+		Instance: msg.Instance, Version: msg.Version, Name: msg.Name, Input: json.RawMessage(msg.InputJson),
+	})
+	if err != nil {
+		return nil, pluginError(err)
+	}
+	return connect.NewResponse(&v1.RequestPageBackendResponse{DataJson: string(data)}), nil
 }
 
 // CallFrontend uses the plugin's grants and the surface's own context.

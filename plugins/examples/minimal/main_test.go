@@ -93,6 +93,27 @@ func TestStatusSurface(t *testing.T) {
 			t.Errorf("after %s: count = %d, want %d", tt.action, got, tt.want)
 		}
 	}
+	req := pluginsdk.PageRequest{Instance: inst, Version: h.Version(inst), Name: "set-count", Input: json.RawMessage(`{"count":42}`)}
+	var result struct {
+		Previous int `json:"previous"`
+	}
+	if err := h.RequestPage(ctx, req, &result); err != nil || count() != 42 || result.Previous != 0 {
+		t.Fatal(result, err)
+	}
+	if err := h.RequestPage(ctx, req, &result); err == nil {
+		t.Fatal("stale request")
+	}
+	req.Version = 0
+	for _, input := range []string{`{}`, `{"count":null}`, `{"count":-1}`, `{"count":1.1}`, `{"count":2,"extra":true}`} {
+		req.Input = json.RawMessage(input)
+		if err := h.RequestPage(ctx, req, &result); err == nil || count() != 42 {
+			t.Fatalf("accepted %s", input)
+		}
+	}
+	req.Input = json.RawMessage(`{"count":0}`)
+	if err := h.RequestPage(ctx, req, &result); err != nil || count() != 0 || result.Previous != 42 {
+		t.Fatal(result, err)
+	}
 	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Kind: pluginsdk.ActClick, Action: "nope"}); err == nil {
 		t.Error("an unknown action was accepted")
 	}

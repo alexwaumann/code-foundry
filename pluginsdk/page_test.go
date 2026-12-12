@@ -53,6 +53,9 @@ func TestPage(t *testing.T) {
 		{"reserved", func(p *Page) { p.Actions[0].Key = "cf-host" }},
 		{"blank label", func(p *Page) { p.Actions[0].Label = " " }},
 		{"duplicate", func(p *Page) { p.Actions = append(p.Actions, p.Actions[0]) }},
+		{"request and action share key", func(p *Page) { p.Requests = []string{"start"} }},
+		{"reserved request", func(p *Page) { p.Requests = []string{"cf-call"} }},
+		{"duplicate request", func(p *Page) { p.Requests = []string{"ask", "ask"} }},
 		{"too many", func(p *Page) { p.Actions = make([]PageAction, 129) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1401,6 +1401,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   invokes a granted command from a gesture. The app handles confirmations
   in the originating window. Approval is single-use and bound to the
   live page, revision and normalized arguments.
+* **[Page requests](notes/plugin-backend-requests.md).** An executable can
+  publish named requests alongside its UI 2 actions. The host routes JSON
+  input to the current surface and returns the result to the caller.
+  The backend publishes shared changes through the usual model updates.
 * **Package.** A folder `$CONFIG/plugins/<name>` with a `plugin.json` (name, version,
   protocol, permissions, surfaces) and either web assets or an executable. `plugin dev`
   links a folder there (`--watch` reloads pages or rebuilds the executable).

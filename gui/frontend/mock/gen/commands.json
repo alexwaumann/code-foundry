@@ -2958,6 +2958,11 @@
           "description": "Form values as a JSON object, e.g. {\"name\":\"Ada\",\"notify\":true}"
         },
         {
+          "name": "request",
+          "type": "ARG_TYPE_STRING",
+          "description": "Send --args to a request listed by the current executable page and print its JSON reply"
+        },
+        {
           "name": "invoke",
           "type": "ARG_TYPE_STRING",
           "description": "Run one frontend command listed by plugin surface --model and print its result. Confirmation stays with the app."

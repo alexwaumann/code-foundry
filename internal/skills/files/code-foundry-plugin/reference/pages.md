@@ -400,10 +400,57 @@ versions. The same operations work from Details and `plugin act --key`.
 
 Use lowercase names of up to 64 characters for keys. Use letters, numbers
 and single hyphens. Avoid the reserved `cf-` action prefix. A page has up to
-128 unique actions. The optional plain summary can use 1024 characters.
+128 actions and requests combined. Keys must be unique across both lists. The optional plain summary can use 1024 characters.
 The host advertises `view.page.v2`. Each `view/update` carries
 `uiVersion: 2`, `instance` and a `view` with the page fields above.
 The manifest and wire format must agree.
+
+## Send form data to your Go backend
+
+Use fixed actions for simple buttons. For a form, add
+`Requests: []string{"set-count"}` to the page only when
+`h.HasCapability(pluginsdk.PageRequestCapability)`. Omit a name whenever
+that operation is unavailable. Request names follow the action key rules.
+
+Implement `Request(ctx context.Context, req pluginsdk.PageRequest) (any, error)`
+on your surface. Check `req.Name` and decode the input into a struct.
+
+```go
+input, err := pluginsdk.DecodePageInput[struct {
+    Count *int `json:"count"`
+}](req)
+if err != nil {
+    return nil, err
+}
+if input.Count == nil || *input.Count < 0 || *input.Count > 999999 {
+    return nil, fmt.Errorf("enter a count from 0 to 999999")
+}
+```
+
+The pointer distinguishes zero from missing input. Decoding rejects unknown
+fields. Check business rules in Go and use the opened surface for the target.
+Return JSON for the caller and publish changes for everyone with `Host.UpdatePage`.
+Keep secrets out of the model, reply and errors. See the Minimal starter for
+the full handler, including how it updates state under a lock.
+
+```js
+cfView.subscribe(snapshot => {
+  form.hidden = !snapshot.requests?.includes("set-count")
+})
+form.onsubmit = async event => {
+  event.preventDefault()
+  const result = await cfView.request("set-count", { count: field.valueAsNumber })
+  message.textContent = result.ok ? "Previous count " + result.data.previous : result.error
+}
+```
+
+Call directly from a user gesture. With TypeScript, use
+`view.request<{ previous: number }>("set-count", { count: 42 })` from
+`@cf/view`. Supply an optional AbortSignal as the third argument. Input
+is a JSON object up to 8 KiB and replies can use 256 KiB. Honor the Go
+context's 10-second deadline. Disable duplicate submissions while waiting.
+A cancelled request may already have changed state. Check the model before
+retrying. See `testing.md` for headless calls.
 
 ## Migrate an existing plugin
 

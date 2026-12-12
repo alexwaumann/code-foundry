@@ -29,6 +29,7 @@ type inspectedPage struct {
 	Title     string              `json:"title,omitempty"`
 	Model     json.RawMessage     `json:"model"`
 	Actions   []string            `json:"actions,omitempty"`
+	Requests  []string            `json:"requests,omitempty"`
 	Events    []string            `json:"events,omitempty"`
 	Reads     []string            `json:"reads,omitempty"`
 	Commands  []string            `json:"commands,omitempty"`
@@ -41,6 +42,7 @@ type pageReport struct {
 	*inspectedPage
 	Read     string          `json:"read,omitempty"`
 	Invoke   string          `json:"invoke,omitempty"`
+	Request  string          `json:"request,omitempty"`
 	Snapshot string          `json:"snapshot,omitempty"`
 	Data     json.RawMessage `json:"data,omitempty"`
 	Asked    bool            `json:"asked,omitempty"`
@@ -74,6 +76,10 @@ func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
 	}
 	p := body.Page
 	out := &inspectedPage{Kind: "inline", Details: p.Details, Key: p.Key, Title: p.Title, Model: p.Model, Actions: p.Actions}
+	if p.Details != nil {
+		out.Requests = p.Details.Requests
+		out.Details.Requests = nil // expose the names once, alongside actions
+	}
 	if p.Packaged {
 		out.Kind = "packaged"
 		if v.PageAssets != nil {
@@ -84,7 +90,7 @@ func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
 }
 
 // RunPluginPage is the daemon-side implementation of plugin surface's
-// inspection flags and plugin act --invoke. Keep the watch alive until the
+// inspection flags and plugin act --invoke or --request. Keep the watch alive until the
 // request completes, including for a surface no window has ever opened.
 func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest) (command.Result, error) {
 	var out pageReport
@@ -96,6 +102,17 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 			return command.Failed(fmt.Errorf("page version %d is stale (current version %d)", q.Version, v.Version))
 		}
 		out.Instance, out.Version = v.Instance, v.Version
+		if q.Request != "" {
+			out.Request = q.Request
+			data, err := h.surfaces.RequestPageBackend(ctx, v.PreferencesID, pluginsdk.PageRequest{
+				Instance: v.Instance, Version: v.Version, Name: q.Request, Input: json.RawMessage(q.ArgsJSON),
+			})
+			if err != nil {
+				return pluginError(err)
+			}
+			out.Data = data
+			return nil
+		}
 		if q.Read == "" && q.Invoke == "" && q.Snapshot == "" {
 			page, err := inspectPage(v)
 			out.inspectedPage = page

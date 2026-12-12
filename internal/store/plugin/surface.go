@@ -204,6 +204,8 @@ type Surfaces interface {
 	FrontendSnapshot(ctx context.Context, instance string, version uint64, binding, source string) ([]json.RawMessage, error)
 	// WatchFrontendResource shares the live snapshot of an explicitly granted read.
 	WatchFrontendResource(ctx context.Context, req FrontendCall) (<-chan ResourceSnapshot, error)
+	// RequestPageBackend sends one declared request to the page's own executable.
+	RequestPageBackend(ctx context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error)
 	// CallFrontend runs one explicitly granted read or action for a mounted page.
 	CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error)
 	// PagePreferences reads the bound page's saved JSON, or replaces it when state is set.

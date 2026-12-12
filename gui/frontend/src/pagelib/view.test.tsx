@@ -46,6 +46,26 @@ describe("the plugin SDK and injected client", () => {
     expect(counts("unwatchResource")).toBe(2);
   });
 
+  it("uses request names from the latest model and correlates out-of-order replies", async () => {
+    const { view, deliver, counts, post } = await loadSDK();
+    const snapshot = { instance: "counter", version: 2, reads: [], actions: ["count"], commands: [], requests: ["set-count"], events: [], theme: {} };
+    deliver("snapshot", snapshot);
+    expect(view.getSnapshot()?.requests).toEqual(["set-count"]);
+    expect((await view.request("count", {})).ok).toBe(false);
+    expect((await view.request("set-count", [])).ok).toBe(false);
+    expect((await view.request("set-count", { text: "é".repeat(4096) })).ok).toBe(false);
+    const a = view.request<{ previous: number }>("set-count", { count: 0 });
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:request", command: "set-count", id: 1, version: 2, args: { count: 0 } });
+    const b = view.request("set-count", { count: -1 });
+    deliver("snapshot", { ...snapshot, version: 3, requests: [] });
+    expect((await view.request("set-count", {})).ok).toBe(false);
+    expect(counts("request")).toBe(2);
+    deliver("response", { id: 2, result: { ok: false, error: "Out of range" } });
+    deliver("response", { id: 1, result: { ok: true, data: { previous: 4 } } });
+    expect(await a).toEqual({ ok: true, data: { previous: 4 } });
+    expect(await b).toMatchObject({ ok: false, error: "Out of range" });
+  });
+
   it("sends a typed action without host authority and ignores its result after cancellation", async () => {
     const { view, deliver, post } = await loadSDK();
     deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.close"], actions: [], events: [], theme: {} });

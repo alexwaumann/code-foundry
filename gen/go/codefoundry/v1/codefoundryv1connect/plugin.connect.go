@@ -65,6 +65,9 @@ const (
 	// PluginServiceGetFrontendSnapshotProcedure is the fully-qualified name of the PluginService's
 	// GetFrontendSnapshot RPC.
 	PluginServiceGetFrontendSnapshotProcedure = "/codefoundry.v1.PluginService/GetFrontendSnapshot"
+	// PluginServiceRequestPageBackendProcedure is the fully-qualified name of the PluginService's
+	// RequestPageBackend RPC.
+	PluginServiceRequestPageBackendProcedure = "/codefoundry.v1.PluginService/RequestPageBackend"
 	// PluginServiceCallFrontendProcedure is the fully-qualified name of the PluginService's
 	// CallFrontend RPC.
 	PluginServiceCallFrontendProcedure = "/codefoundry.v1.PluginService/CallFrontend"
@@ -134,6 +137,8 @@ type PluginServiceClient interface {
 	// All initial events for a mounted page in a screenshot. A source may have
 	// no initial events, or more than one. This never opens a subscription.
 	GetFrontendSnapshot(context.Context, *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error)
+	// Call an operation published by the current UI 2 executable page.
+	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// Live read-only snapshots. Uses the same page binding, exact grants and
@@ -271,6 +276,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("GetFrontendSnapshot")),
 			connect.WithClientOptions(opts...),
 		),
+		requestPageBackend: connect.NewClient[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse](
+			httpClient,
+			baseURL+PluginServiceRequestPageBackendProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("RequestPageBackend")),
+			connect.WithClientOptions(opts...),
+		),
 		callFrontend: connect.NewClient[v1.CallFrontendRequest, v1.CallFrontendResponse](
 			httpClient,
 			baseURL+PluginServiceCallFrontendProcedure,
@@ -355,6 +366,7 @@ type pluginServiceClient struct {
 	watchSurface          *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
 	watchFrontendEvents   *connect.Client[v1.WatchFrontendEventsRequest, v1.FrontendEvent]
 	getFrontendSnapshot   *connect.Client[v1.GetFrontendSnapshotRequest, v1.GetFrontendSnapshotResponse]
+	requestPageBackend    *connect.Client[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse]
 	callFrontend          *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
 	watchFrontendResource *connect.Client[v1.WatchFrontendResourceRequest, v1.FrontendResource]
 	pagePreferences       *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
@@ -431,6 +443,11 @@ func (c *pluginServiceClient) WatchFrontendEvents(ctx context.Context, req *conn
 // GetFrontendSnapshot calls codefoundry.v1.PluginService.GetFrontendSnapshot.
 func (c *pluginServiceClient) GetFrontendSnapshot(ctx context.Context, req *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error) {
 	return c.getFrontendSnapshot.CallUnary(ctx, req)
+}
+
+// RequestPageBackend calls codefoundry.v1.PluginService.RequestPageBackend.
+func (c *pluginServiceClient) RequestPageBackend(ctx context.Context, req *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error) {
+	return c.requestPageBackend.CallUnary(ctx, req)
 }
 
 // CallFrontend calls codefoundry.v1.PluginService.CallFrontend.
@@ -527,6 +544,8 @@ type PluginServiceHandler interface {
 	// All initial events for a mounted page in a screenshot. A source may have
 	// no initial events, or more than one. This never opens a subscription.
 	GetFrontendSnapshot(context.Context, *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error)
+	// Call an operation published by the current UI 2 executable page.
+	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// Live read-only snapshots. Uses the same page binding, exact grants and
@@ -660,6 +679,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("GetFrontendSnapshot")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServiceRequestPageBackendHandler := connect.NewUnaryHandler(
+		PluginServiceRequestPageBackendProcedure,
+		svc.RequestPageBackend,
+		connect.WithSchema(pluginServiceMethods.ByName("RequestPageBackend")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pluginServiceCallFrontendHandler := connect.NewUnaryHandler(
 		PluginServiceCallFrontendProcedure,
 		svc.CallFrontend,
@@ -754,6 +779,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceWatchFrontendEventsHandler.ServeHTTP(w, r)
 		case PluginServiceGetFrontendSnapshotProcedure:
 			pluginServiceGetFrontendSnapshotHandler.ServeHTTP(w, r)
+		case PluginServiceRequestPageBackendProcedure:
+			pluginServiceRequestPageBackendHandler.ServeHTTP(w, r)
 		case PluginServiceCallFrontendProcedure:
 			pluginServiceCallFrontendHandler.ServeHTTP(w, r)
 		case PluginServiceWatchFrontendResourceProcedure:
@@ -835,6 +862,10 @@ func (UnimplementedPluginServiceHandler) WatchFrontendEvents(context.Context, *c
 
 func (UnimplementedPluginServiceHandler) GetFrontendSnapshot(context.Context, *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.GetFrontendSnapshot is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.RequestPageBackend is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {

@@ -33,7 +33,7 @@ func init() {
 // kinds a GUI renders (view.node.thread and view.node.terminal come with plugin threads
 // and terminals: threads.go, terminals.go).
 var surfaceCapabilities = []string{
-	"surfaces", "view.v1", ui.PageCapability, ui.PackagedPageCapability, pluginsdk.PageCapability, "view.append", "context", "invoke.ask",
+	"surfaces", "view.v1", ui.PageCapability, ui.PackagedPageCapability, pluginsdk.PageCapability, pluginsdk.PageRequestCapability, "view.append", "context", "invoke.ask",
 	"view.node.text", "view.node.markdown", "view.node.pairs", "view.node.list", "view.node.chips",
 	"view.node.log", "view.node.actions", "view.node.progress", "view.node.notice", "view.node.empty",
 	"view.node.section", "view.node.form", "view.node.columns", "view.node.pane", "view.node.container",
@@ -522,6 +522,29 @@ func (e staleVersionError) Error() string {
 
 func (e staleVersionError) Is(target error) bool { return target == ErrFailedPrecondition }
 
+// lockOpen waits for the executable to finish surface/open. On success
+// the caller holds in.mu and can inspect the current revision.
+func (in *instance) lockOpen(ctx context.Context, conn *pluginsdk.Conn) error {
+	in.mu.Lock()
+	if in.openingConn == conn {
+		// The plugin shows its first view before it answers surface/open, and takes no act
+		// until it has: one on that view waits for the answer.
+		opened := in.opened
+		in.mu.Unlock()
+		select {
+		case <-opened:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		in.mu.Lock()
+	}
+	if in.openConn != conn {
+		in.mu.Unlock()
+		return fmt.Errorf("%w: %s is not open (watch it first)", ErrFailedPrecondition, in.key)
+	}
+	return nil
+}
+
 // Act implements Surfaces.
 func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 	key := req.Instance
@@ -544,22 +567,8 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 		_, why := m.whyDown(in.plugin)
 		return 0, fmt.Errorf("%w: %s", ErrFailedPrecondition, why)
 	}
-	in.mu.Lock()
-	if in.openingConn == conn {
-		// The plugin shows its first view before it answers surface/open, and takes no act
-		// until it has: one on that view waits for the answer.
-		opened := in.opened
-		in.mu.Unlock()
-		select {
-		case <-opened:
-		case <-ctx.Done():
-			return 0, ctx.Err()
-		}
-		in.mu.Lock()
-	}
-	if in.openConn != conn {
-		in.mu.Unlock()
-		return 0, fmt.Errorf("%w: %s is not open (watch it first)", ErrFailedPrecondition, key)
+	if err := in.lockOpen(ctx, conn); err != nil {
+		return 0, err
 	}
 	ver := req.Version
 	if ver == 0 {

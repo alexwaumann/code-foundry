@@ -15,7 +15,7 @@ import (
 type CommandFunc func(ctx context.Context, h *Host, req CommandRequest) (CommandResult, error)
 
 // SurfaceFactory opens one instance of a surface (a tab for one thread, say).
-// The surface then pushes views with Host.UpdateView(open.Instance, view).
+// A UI 2 surface publishes models and operations with Host.UpdatePage.
 type SurfaceFactory func(ctx context.Context, h *Host, open SurfaceOpen) (Surface, error)
 
 // Surface is one open surface instance.
@@ -212,6 +212,16 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		return fn(ctx, s.h, req)
 	case MethodSurfaceOpen:
 		return s.openSurface(ctx, params)
+	case MethodPageRequest:
+		var req PageRequest
+		if err := json.Unmarshal(params, &req); err != nil {
+			return nil, NewError(CodeInvalidParams, "surface/request: %v", err)
+		}
+		sf, ok := s.surface(req.Instance)
+		if !ok {
+			return nil, NewError(CodeNotFound, "no open surface %q", req.Instance)
+		}
+		return answerPage(ctx, sf, req)
 	case MethodSurfaceAct:
 		var act SurfaceAct
 		if err := json.Unmarshal(params, &act); err != nil {
