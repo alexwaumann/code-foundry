@@ -225,7 +225,7 @@ func (m *Manager) CopyBundled(ctx context.Context, name, as, parent string) (Plu
 		return Plugin{}, err
 	}
 	if m.bundles[as] != nil || hasRow || recorded || !os.IsNotExist(statErr) || !os.IsNotExist(dataErr) || len(secrets) > 0 || m.ownedThreads(as) > 0 {
-		return Plugin{}, fmt.Errorf("%w: plugin name %q is already in use or has saved data. Choose another name with --as", ErrFailedPrecondition, as)
+		return Plugin{}, fmt.Errorf("%w: plugin name %q is already in use or has saved data. Choose a different plugin ID", ErrFailedPrecondition, as)
 	}
 	if parent == "" {
 		parent = m.opts.Home
@@ -243,7 +243,10 @@ func (m *Manager) CopyBundled(ctx context.Context, name, as, parent string) (Plu
 		return Plugin{}, err
 	}
 	if err := os.Mkdir(dir, 0700); err != nil {
-		return Plugin{}, fmt.Errorf("%w: create editable copy: %v", ErrFailedPrecondition, err)
+		if os.IsExist(err) {
+			return Plugin{}, fmt.Errorf("%w: %s already exists. Choose another plugin ID or parent folder", ErrFailedPrecondition, dir)
+		}
+		return Plugin{}, fmt.Errorf("%w: could not create %s. Check the parent folder and its write permissions", ErrFailedPrecondition, dir)
 	}
 	if err := os.CopyFS(dir, e.bundle.source); err != nil {
 		return Plugin{}, fmt.Errorf("copy to %s: %w", dir, err)

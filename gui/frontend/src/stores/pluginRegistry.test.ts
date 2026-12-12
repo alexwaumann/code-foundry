@@ -6,7 +6,7 @@ const m = vi.hoisted(() => ({ browse: vi.fn(), runCommand: vi.fn(), runCommandFo
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), browsePlugins: m.browse }));
 vi.mock("./commands", () => ({ runCommand: m.runCommand, runCommandForResult: m.runCommandForResult }));
 
-const { applyInstallProgress, dismissInstallFailure, failedProgress, installPlugin, onInstallProgress, onRegistryEpoch, uninstallPlugin, usePluginRegistryStore, dismissPluginFailure, runPluginAction, updatePlugin } = await import("./pluginRegistry");
+const { loadBrowse, applyInstallProgress, dismissInstallFailure, failedProgress, installPlugin, onInstallProgress, onRegistryEpoch, uninstallPlugin, usePluginRegistryStore, dismissPluginFailure, runPluginAction, updatePlugin } = await import("./pluginRegistry");
 
 beforeEach(() => {
   for (const f of Object.values(m)) f.mockReset();
@@ -58,7 +58,29 @@ describe("dismissInstallFailure", () => {
   });
 });
 
+it("ignores the stale installed state when a removal overtakes a catalog read", async () => {
+  let finish!: (value: unknown) => void;
+  const first = new Promise<unknown>((resolve) => {
+    finish = resolve;
+  });
+  const removed = { platform: "", entries: [{ name: "sample", relation: "not-installed" }], registries: [] };
+  m.browse.mockReturnValueOnce(first).mockResolvedValueOnce(removed);
+  const pending = loadBrowse(false, ["sample"]);
+  await loadBrowse(false, []);
+  finish({ ...removed, entries: [{ name: "sample", relation: "installed" }] });
+  await pending;
+  expect(usePluginRegistryStore.getState().browse).toEqual(removed);
+});
+
 describe("installPlugin", () => {
+  it("restores a bundled package without starting it or reusing its consent", async () => {
+    m.runCommandForResult.mockResolvedValue({ message: "", resultJson: JSON.stringify({ kind: "bundled", plugin: { name: "sample" }, changed: true }) });
+    await installPlugin("sample");
+    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.install", { ref: "sample" }, expect.objectContaining({ quiet: true }));
+    expect(m.runCommand).not.toHaveBeenCalled();
+    expect(m.browse).toHaveBeenCalled();
+  });
+
   const installed = (enabled: boolean) => ({ message: "", resultJson: JSON.stringify({ plugin: { name: "gh-actions", enabled }, version: "0.1.0", changed: true }) });
 
   it("runs plugin.install for the ref, clears the row's progress, then enables it (whose consent asks first)", async () => {

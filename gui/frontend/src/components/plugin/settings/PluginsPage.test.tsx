@@ -365,6 +365,77 @@ describe("Settings → Plugins: the switch", () => {
   });
 });
 
+describe("Settings → Plugins: built-in packages", () => {
+  const original = plugin({ name: "sample", displayName: "Sample", enabled: false, state: "disabled", install: { kind: "bundled", source: "Code Foundry", version: "1.0.0", sha256: "", installedAtMs: null } });
+
+  it("copies a disabled package under a fresh ID and shows its folder without enabling", async () => {
+    setPlugins([original]);
+    m.runCommandForResult.mockImplementation(() => {
+      setPlugins([original, plugin({ name: "my-board", dev: true, devPath: "/Users/dev/src/code-foundry-plugin-my-board", enabled: false, state: "disabled" })]);
+      return Promise.resolve({ resultJson: "{}", message: "" });
+    });
+    show();
+    expect(screen.getByTestId("plugin-bundled-pill").textContent).toBe("Built-in");
+    await pick("sample", "plugin-menu-copy");
+    const id = await screen.findByLabelText<HTMLInputElement>("Plugin ID");
+    const button = screen.getByTestId<HTMLButtonElement>("plugin-copy-create");
+    expect(id.value).toBe("my-sample");
+    for (const bad of ["", "../sample", "a--b", "sample"]) {
+      fireEvent.change(id, { target: { value: bad } });
+      expect(button.disabled).toBe(true);
+    }
+    fireEvent.change(id, { target: { value: "my-board" } });
+    const dir = screen.getByLabelText("Parent folder");
+    fireEvent.change(dir, { target: { value: "src" } });
+    expect(button.disabled).toBe(true);
+    fireEvent.change(dir, { target: { value: "~/src" } });
+    expect(screen.getByText("Creates ~/src/code-foundry-plugin-my-board")).toBeTruthy();
+    fireEvent.click(button);
+    await waitFor(() => { expect(screen.queryByTestId("plugin-copy-dialog")).toBeNull(); });
+    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.copy", { name: "sample", as: "my-board", dir: "~/src" }, expect.objectContaining({ quiet: true }));
+    expect(m.runCommand).not.toHaveBeenCalled();
+    expect(installedNames()).toEqual(["my-board"]);
+    expect(within(installed("my-board")).getByTestId("catalog-details").textContent).toContain("/Users/dev/src/code-foundry-plugin-my-board");
+  });
+
+  it("keeps the dialog editable after a folder conflict", async () => {
+    setPlugins([original]);
+    m.runCommandForResult.mockImplementation((_cmd: string, _args: unknown, opts: { onError: (message: string) => void }) => {
+      opts.onError("Folder already exists");
+      return Promise.resolve(null);
+    });
+    show();
+    await pick("sample", "plugin-menu-copy");
+    fireEvent.click(await screen.findByTestId("plugin-copy-create"));
+    expect((await screen.findByRole("alert")).textContent).toBe("Folder already exists");
+    fireEvent.change(screen.getByLabelText("Plugin ID"), { target: { value: "another" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(m.runCommandForResult).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains removal of an app package and offers restore even with no registry", async () => {
+    setPlugins([original]);
+    show();
+    await pick("sample", "plugin-menu-uninstall");
+    expect((await screen.findByTestId("uninstall-dialog")).textContent).toContain("restore it from Browse all");
+    fireEvent.click(screen.getByTestId("uninstall-cancel"));
+    m.load.mockClear();
+    act(() => {
+      setPlugins([]);
+    });
+    expect(m.load).toHaveBeenCalledWith(false, []);
+    act(() => {
+      usePluginRegistryStore.setState({ browse: { platform: "", registries: [], entries: [entry({ name: "sample", bundled: true })] } });
+    });
+    fireEvent.click(screen.getByTestId("plugin-browse-all"));
+    const restore = within(entryRow("sample")).getByTestId("registry-install");
+    expect(restore.textContent).toBe("Restore");
+    fireEvent.click(restore);
+    expect(m.install).toHaveBeenCalledWith("sample");
+  });
+});
+
 describe("Settings → Plugins: a row's menu", () => {
   it("Logs opens the plugin's log tail", async () => {
     show();

@@ -39,7 +39,8 @@ The [UI 2 contract](notes/plugin-ui-contract.md),
 [backend requests](notes/plugin-backend-requests.md) and
 [tab navigation](notes/plugin-navigation.md) document the work through step 4.
 [Bundled package lifecycle and editable copies](notes/plugin-bundles.md)
-start step 5. Settings controls and selecting the default for a view come next.
+start step 5, including copy and restore in Settings. Selecting a default for
+each supported view comes next.
 Both decision points above still apply.
 
 ## Author experience

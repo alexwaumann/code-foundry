@@ -1176,7 +1176,7 @@ export async function actOnSurface(req: ActRequestView, conn: DaemonConnection =
 
 /** Where an installed package came from. */
 export interface PluginInstallView {
-  /** registry, github or path. */
+  /** registry, github, path or bundled. */
   kind: string;
   /** The registry's URL, owner/repo, or the linked folder. */
   source: string;
@@ -1231,6 +1231,8 @@ function toRegistry(r: PluginRegistry): RegistryView {
 
 /** A plugin a registry lists (its latest version) and what is installed of it. */
 export interface IndexEntryView {
+  /** Shipped with this app and restorable without a download. */
+  bundled?: boolean;
   name: string;
   displayName: string;
   description: string;
@@ -1280,6 +1282,7 @@ export function toIndexEntry(e: PluginIndexEntry): IndexEntryView {
     permissions: toPermissions(e.permissions),
     permissionLines: [...e.permissionLines],
     registry: e.registry,
+    bundled: e.bundled,
     available: e.available,
     installedVersion: e.installed ? e.installed.version : null,
     relation: entryRelations[e.relation],
@@ -1307,6 +1310,7 @@ export async function browsePlugins(refresh = false, signal?: AbortSignal, conn:
 
 /** What plugin.install's result JSON (an InstallPluginResponse) says of the plugin now. */
 export interface InstallOutcomeView {
+  bundled: boolean;
   name: string;
   version: string;
   changed: boolean;
@@ -1317,7 +1321,7 @@ export interface InstallOutcomeView {
 export function installOutcome(resultJson: string): InstallOutcomeView | null {
   try {
     const r = fromJsonString(InstallPluginResponseSchema, resultJson, { ignoreUnknownFields: true });
-    return { name: r.plugin?.name ?? "", version: r.version, changed: r.changed, enabled: r.plugin?.enabled ?? false, needsConsent: r.plugin?.needsConsent ?? false };
+    return { bundled: r.kind === "bundled", name: r.plugin?.name ?? "", version: r.version, changed: r.changed, enabled: r.plugin?.enabled ?? false, needsConsent: r.plugin?.needsConsent ?? false };
   } catch {
     return null;
   }

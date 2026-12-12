@@ -115,8 +115,8 @@ export const NOT_AVAILABLE = "Not available for what is selected";
  * Secrets, Reload for a dev link, then Uninstall. Disable and Update are on the row.
  */
 export function pluginMenu(
-  p: Pick<PluginView, "name" | "enabled" | "dev" | "surfaces" | "permissions" | "granted">,
-  o: { available: ReadonlySet<string>; busy: boolean; onSurface: (command: string) => void; onRestart: () => void; onLogs: () => void; onSecrets: () => void; onReload: () => void; onUninstall: () => void },
+  p: Pick<PluginView, "name" | "enabled" | "dev" | "surfaces" | "permissions" | "granted" | "install">,
+  o: { available: ReadonlySet<string>; busy: boolean; onSurface: (command: string) => void; onRestart: () => void; onLogs: () => void; onSecrets: () => void; onReload: () => void; onCopy: () => void; onUninstall: () => void },
 ): OverflowItem[] {
   const items: OverflowItem[] = [];
   if (p.enabled) {
@@ -134,6 +134,7 @@ export function pluginMenu(
     }
     items.push({ label: "Restart", onSelect: o.onRestart, testId: "plugin-menu-restart", disabled: o.busy });
   }
+  if (p.install?.kind === "bundled") items.push({ label: "Create editable copy…", onSelect: o.onCopy, testId: "plugin-menu-copy", disabled: o.busy });
   items.push({ label: "Logs", onSelect: o.onLogs, testId: "plugin-menu-logs" });
   if (keepsSecrets(p)) items.push({ label: "Secrets", onSelect: o.onSecrets, testId: "plugin-menu-secrets" });
   if (p.dev) items.push({ label: "Reload", onSelect: o.onReload, testId: "plugin-menu-reload", disabled: o.busy });

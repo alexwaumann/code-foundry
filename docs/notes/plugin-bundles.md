@@ -27,7 +27,14 @@ page. There are no special data sources or permission grants.
 
 ## Make an editable copy
 
-Run `code-foundry plugin copy NAME` to create
+In Settings → Plugins, open the ⋯ menu on a **Built-in** row and choose
+**Create editable copy**. This works while the original is disabled. Give
+the copy a new plugin ID and choose a parent folder. The dialog shows the
+resulting folder. If that name already exists, the dialog keeps your input
+and lets you try again. On success Settings filters to the new dev plugin
+and expands its details. Copy the folder path to give your agent.
+
+The CLI equivalent is `code-foundry plugin copy NAME`. It creates
 `~/code-foundry-plugin-my-NAME`. Supply `--as NEW-NAME` to pick another id or
 `--dir PARENT` to use an existing folder under your home directory. Both the
 folder and identity must be new. An identity with saved state is occupied.
@@ -38,6 +45,14 @@ folder as a disabled dev package. Enable it independently. Restart it after
 edits or opt into the usual `plugin dev --watch` workflow. App updates leave
 the new folder alone. Uninstalling the copy removes the link and keeps the
 source.
+
+## Restore in Settings
+
+Choose **Browse all** and use **Restore** on the built-in row. Return to the
+installed list to enable it. Settings re-reads the catalog when installed
+names change, including after a CLI operation in another window. An older
+read cannot overwrite a newer result. This matters because restoring an
+app package changes the installed list without touching a registry index.
 
 ## Verification
 

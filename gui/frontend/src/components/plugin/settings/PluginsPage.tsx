@@ -16,6 +16,7 @@ import { loadBrowse, updatePlugin, usePluginRegistryStore } from "@/stores/plugi
 import { loadPluginDirs, usePluginNames, usePluginsStore } from "@/stores/plugins";
 import { useUiStore } from "@/stores/ui";
 import { forgetUpdated, useUpdateRunStore } from "@/stores/updateRun";
+import { CopyPluginDialog } from "./CopyPluginDialog";
 import { pluginsDirWords } from "./dirs";
 import { LogsDialog } from "./LogsDialog";
 import { entryNames, GROUP_LABELS, groupedIds, matchingEntries, registriesSummary, searchedIds, updatablePlugins } from "./model";
@@ -84,7 +85,7 @@ function UpdateAllPlugins() {
  * Settings → Plugins (docs/notes/plugins-page-redesign.md), on the catalog layout Settings →
  * Skills shares. By default the installed plugins, grouped (Needs you, Running, Disabled);
  * typing adds the registries' entries after the installed rows that match (both filtered
- * here: the daemon has no plugin search); Browse all is the registries alone. Enable keeps
+ * here: the daemon has no plugin search); Browse all includes the app catalog and the registries. Enable keeps
  * its consent dialog (plugin.enable's confirm). "Add a dev plugin" runs plugin.dev from the
  * palette (its folder picker). The registries and the page's settings (plugins.registries)
  * are in a dialog from the page's ⋯ menu.
@@ -96,21 +97,28 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [secrets, setSecrets] = useState<ReadonlySet<string>>(new Set());
   const [logsOf, setLogsOf] = useState<string | null>(null);
+  const [copyOf, setCopyOf] = useState<string | null>(null);
   const [uninstallOf, setUninstallOf] = useState<string | null>(null);
   const envs = useEnvironments();
   const logsTitle = usePluginsStore((s) => (logsOf ? (s.byName[logsOf]?.displayName ?? logsOf) : ""));
   const dir = usePluginsStore((s) => pluginsDirWords(s.dirs));
   useEffect(() => {
     void loadPluginDirs();
-    void loadBrowse();
     forgetUpdated("plugins");
   }, []);
 
   const words = useMemo(() => queryWords(text), [text]);
   const searching = words.length > 0;
   const names = usePluginNames();
+  // A CLI or another window can remove or restore a package without
+  // changing the registry index. The daemon owns the catalog relation.
+  useEffect(() => {
+    void loadBrowse(false, names);
+  }, [names]);
   const loaded = usePluginsStore((s) => s.loaded);
   const updated = useUpdateRunStore((s) => s.plugins.updated);
+  const includesBundles = usePluginRegistryStore((s) => s.browse?.entries.some((e) => e.bundled));
+  const catalog = includesBundles ? "the plugin catalog" : "your registries";
   const browseRead = usePluginRegistryStore((s) => s.browse !== null);
   const loading = usePluginRegistryStore((s) => s.loading);
   const error = usePluginRegistryStore((s) => s.error);
@@ -191,7 +199,7 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
           </GroupHeader>
         );
       case "market":
-        return <GroupHeader id="market" label="In your registries" count={browseRead ? it.count : null} note={loading && !browseRead ? "Reading the registries…" : ""} busy={loading} first={first} />;
+        return <GroupHeader id="market" label={includesBundles ? "Plugin catalog" : "In your registries"} count={browseRead ? it.count : null} note={loading && !browseRead ? "Reading the registries…" : ""} busy={loading} first={first} />;
       case "row":
         return (
           <PluginRow
@@ -210,6 +218,9 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
             }}
             onLogs={() => {
               setLogsOf(it.key);
+            }}
+            onCopy={() => {
+              setCopyOf(it.key);
             }}
             onUninstall={() => {
               setUninstallOf(it.key);
@@ -244,13 +255,13 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
           case "none":
             return (
               <CatalogLine first={first} testId="plugin-results-none">
-                Nothing installed or in your registries matches “{text.trim()}”.
+                Nothing installed or in {catalog} matches “{text.trim()}”.
               </CatalogLine>
             );
           case "market-none":
             return searching ? (
               <CatalogLine first={first} testId="plugin-results-none">
-                Nothing in your registries matches “{text.trim()}”.
+                Nothing in {catalog} matches “{text.trim()}”.
               </CatalogLine>
             ) : empty === "no-registry" ? (
               <CatalogLine first={first} testId="registry-none">
@@ -287,7 +298,7 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
       />
       <CatalogToolbar
         testId="plugin"
-        search={{ value: text, placeholder: searchPlaceholder(browse, count, { place: "your registries", browse: "Search the registries" }), label: "Search plugins", onChange: setText }}
+        search={{ value: text, placeholder: searchPlaceholder(browse, count, { place: catalog, browse: includesBundles ? "Search the plugin catalog" : "Search the registries" }), label: "Search plugins", onChange: setText }}
         browse={{
           on: browse,
           count,
@@ -324,6 +335,20 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
           focusField={registries.focusField}
           onClose={() => {
             setRegistries(null);
+          }}
+        />
+      )}
+      {copyOf && (
+        <CopyPluginDialog
+          name={copyOf}
+          onClose={() => {
+            setCopyOf(null);
+          }}
+          onCreated={(id) => {
+            setCopyOf(null);
+            setBrowse(false);
+            setText(id);
+            setOpen((o) => new Set(o).add(id));
           }}
         />
       )}
