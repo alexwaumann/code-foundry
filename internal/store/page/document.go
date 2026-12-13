@@ -12,6 +12,11 @@ const MaxArtifactDocument = 16 << 20
 
 var ErrArtifactTooLarge = errors.New("verified artifact document exceeds 16 MiB")
 
+func (a *Access) setDocument(doc artifactRecord) {
+	a.ArtifactID, a.DocumentID, a.ArtifactSDK = doc.ID, doc.DocumentID, doc.SDK
+	a.DirectPreview = doc.DocumentID != "" && !doc.SDK && doc.Size <= MaxArtifactDocument
+}
+
 // OpenArtifact checks the file once and captures the exact bytes that went
 // into its digest. Never reopen the path to obtain the body after checking it.
 func (s *Store) OpenArtifact(ctx context.Context, path, documentID string) (Access, []byte, error) {
@@ -31,7 +36,7 @@ func (s *Store) OpenArtifact(ctx context.Context, path, documentID string) (Acce
 	if err != nil {
 		return Access{}, nil, err
 	}
-	a.ArtifactID, a.DocumentID, a.ArtifactSDK = doc.ID, doc.DocumentID, doc.SDK
+	a.setDocument(doc)
 	// Present and empty must be distinguishable from a metadata-only reply.
 	if body.Len() == 0 {
 		return a, []byte{}, nil

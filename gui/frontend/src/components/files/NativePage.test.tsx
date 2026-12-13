@@ -6,6 +6,7 @@ import { activeThemeSlots } from "@/lib/theme";
 import { HtmlFrame, HTML_PREVIEW_SANDBOX, THREAD_PAGE_SANDBOX } from "./HtmlFrame";
 import { HtmlPreview } from "./HtmlPreview";
 import { DedicatedHtml } from "./DedicatedHtml";
+import { usePreviewNavigation } from "./usePreviewNavigation";
 import type { PageAccessView } from "@/api/page";
 
 const { documentBytes, invoke } = vi.hoisted(() => ({ documentBytes: vi.fn(), invoke: vi.fn() }));
@@ -53,7 +54,7 @@ afterEach(() => {
 function mountAt(i = 0) {
   const m = messages.filter((m) => m.type === "mount")[i];
   if (!m || typeof m.id !== "string" || typeof m.src !== "string") throw new Error("missing mount");
-  return { id: m.id, nonce: new URL(m.src).searchParams.get("cf-nonce"), sandbox: m.sandbox, background: m.background };
+  return { id: m.id, previewID: m.previewID, src: m.src, nonce: new URL(m.src).searchParams.get("cf-nonce"), sandbox: m.sandbox, background: m.background };
 }
 
 function deliver(id: string, packet: object, present = false) {
@@ -67,7 +68,11 @@ describe("direct artifact documents", () => {
     path: "/real/board.html", artifactId: "a", documentId: "d", artifactSdk: true, ownerThread: "", ownerSource: "",
     consent: "not-asked", answer: "not-asked", owners: [], storagePerFile: true, unavailableReason: "",
   };
-  const tab = (page = access) => <DedicatedHtml name="board" testId="board" url={url} access={page} />;
+  function Tab({ page }: { page: PageAccessView }) {
+    const navigation = usePreviewNavigation(page.documentId, "1");
+    return <DedicatedHtml navigation={navigation} name="board" testId="board" url={url} access={page} />;
+  }
+  const tab = (page = access) => <Tab page={page} />;
   const entry = new TextEncoder().encode("<!-- cf:artifact -->\n<main>Verified entry</main>");
   const ask = { type: "message", origin: "null", json: JSON.stringify({
     type: "cf:view:permissions", id: 3, groups: ["pr.read"], path: "/other", artifactId: "spoof", allow: ["pr.read"],
@@ -111,9 +116,10 @@ describe("direct artifact documents", () => {
       useBackgroundPanes(limit, "");
       const retained = useRetainedPages("pane");
       const counts = useBackgroundCounts(artifactOwner);
+      const navigation = usePreviewNavigation(access.documentId, "1");
       return (
         <ShellPaneContext.Provider value={{ paneId: "pane", tabId: "t-art", background: hidden, focused: !hidden }}>
-          {(!hidden || retained.includes("t-art")) && <DedicatedHtml cacheTabId="t-art" name="board" testId="board" url={url} access={access} />}
+          {(!hidden || retained.includes("t-art")) && <DedicatedHtml navigation={navigation} cacheTabId="t-art" name="board" testId="board" url={url} access={access} />}
           <output>{counts.active}/{counts.waiting}</output>
         </ShellPaneContext.Provider>
       );
@@ -156,11 +162,54 @@ describe("direct artifact documents", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 
-  it("leaves unmarked verified pages on the ordinary preview channel", async () => {
+  it("keeps a verified file sandboxed when the daemon does not offer direct preview", () => {
     render(tab({ ...access, artifactSdk: false }));
-    await screen.findByTestId("board");
     expect(mountAt().sandbox).toBe(HTML_PREVIEW_SANDBOX);
+    expect(mountAt().previewID).toBeUndefined();
+  });
+
+  it("clears an old load failure when the grant catches up to an edit", () => {
+    const page = { ...access, artifactSdk: false, directPreview: true };
+    const view = render(tab(page));
+    deliver(mountAt().id, { type: "failed" });
+    expect(screen.getByTestId("html-view-error")).toBeTruthy();
+    view.rerender(tab({ ...page, documentId: "edited" }));
+    expect(screen.queryByTestId("html-view-error")).toBeNull();
+    expect(mountAt(1).previewID).toBe("edited");
+  });
+
+  it("opens the verified edition directly and retires the channel on an unverified edit", () => {
+    const view = render(tab({ ...access, artifactSdk: false, directPreview: true }));
+    const first = mountAt();
+    expect(first.previewID).toBe("d");
+    expect(first.sandbox).toBeUndefined();
     expect(documentBytes).not.toHaveBeenCalled();
+    deliver(first.id, { type: "load" });
+    expect(messages).toContainEqual(expect.objectContaining({ type: "post", target: origin, data: { type: "cf:ping", seq: 1 } }));
+    view.rerender(tab({ ...access, artifactSdk: false, documentId: "", artifactId: "" }));
+    expect(mountAt(1).sandbox).toBe(HTML_PREVIEW_SANDBOX);
+    expect(mountAt(1).previewID).toBeUndefined();
+    expect(messages).toContainEqual({ type: "close", id: first.id });
+  });
+
+  it("never hands another document the entry's direct view, including a same-grant link", () => {
+    render(tab({ ...access, artifactSdk: false, directPreview: true }));
+    const direct = mountAt();
+    for (const next of ["bad", "https://example.com", origin + "/preview/b/other", origin + "/cf/bridge.js"]) {
+      deliver(direct.id, { type: "navigate", url: next });
+    }
+    expect(messages.filter(m => m.type === "mount")).toHaveLength(1);
+    deliver(direct.id, { type: "navigate", url: origin + "/preview/a/other.html" });
+    const linked = mountAt(1);
+    expect(linked.sandbox).toBe(HTML_PREVIEW_SANDBOX);
+    expect(linked.nonce).not.toBe(direct.nonce);
+    expect(linked.previewID).toBeUndefined();
+    expect(screen.getByRole("button", { name: "Back to original" })).toBeTruthy();
+    deliver(linked.id, { type: "failed" });
+    expect(screen.getByTestId("html-view-error")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to original" }));
+    expect(mountAt(2).previewID).toBe("d");
+    expect(mountAt(2).nonce).not.toBe(direct.nonce);
   });
 });
 

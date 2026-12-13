@@ -3,6 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import type { FileReadView } from "@/api/files";
+import * as bridgeHost from "@/stores/bridgeHost";
 
 const { openFileInPanel } = vi.hoisted(() => ({ openFileInPanel: vi.fn<(target: string, file: object) => boolean>(() => true) }));
 vi.mock("@/stores/filePanel", () => ({ openFileInPanel }));
@@ -29,7 +30,7 @@ vi.mock("@/api/files", async (orig) => {
       disk.there(path)
         ? Promise.resolve({
             url: `http://127.0.0.1:1/preview/g/${path}`, scope: CF, singleFile: false,
-            ...(disk.artifactId && { page: { path: `${CF}/${path}`, artifactId: disk.artifactId, consent: "owned", ownerThread: "s-1", owners: [] } }),
+            ...(disk.artifactId && { page: { path: `${CF}/${path}`, artifactId: disk.artifactId, documentId: "edition", storagePerFile: true, consent: "owned", ownerThread: "s-1", owners: [] } }),
           })
         : Promise.reject(new ConnectError(`${CF}/${path} does not exist`, Code.NotFound)),
   };
@@ -258,6 +259,24 @@ describe("the turn's fold never touches a page", () => {
 });
 
 describe("the open page (Expand)", () => {
+  it("uses the same file storage in the inline card and the expanded page", async () => {
+    disk.artifactId = "verified";
+    const host = vi.spyOn(bridgeHost, "createBridgeHost");
+    try {
+      mount();
+      const inline = within(card("hello.html") as HTMLElement);
+      await inline.findByTestId("thread-html-frame");
+      const file = host.mock.calls.map(([frame]) => frame.storagePath);
+      expect(file).toContainEqual(expect.stringContaining("hello.html"));
+      host.mockClear();
+      fireEvent.click(inline.getByTestId("thread-html-expand"));
+      await screen.findByTestId("thread-html-lightbox-frame");
+      expect(host.mock.calls.map(([frame]) => frame.storagePath)).toContainEqual(expect.stringContaining("hello.html"));
+    } finally {
+      host.mockRestore();
+    }
+  });
+
   it("keeps the permissions control in the expanded page, outside the inline document", async () => {
     disk.artifactId = "verified";
     mount();

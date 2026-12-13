@@ -10,6 +10,7 @@ import { answerPage } from "@/stores/pageAnswers";
 import { useThreadsStore } from "@/stores/threads";
 import { ArtifactPermissions } from "./ArtifactPermissions";
 import { DedicatedHtml } from "./DedicatedHtml";
+import { usePreviewNavigation } from "./usePreviewNavigation";
 import { PageConsentBand } from "./PageConsentBand";
 import { PageErrors } from "./PageErrors";
 import { pageFooterLead } from "./pageFooter";
@@ -71,6 +72,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
     grant.retry();
   }
 
+  const navigation = usePreviewNavigation(access?.documentId, `${String(version)}:${String(reloads)}`);
   // A replacement file cannot inherit the old document's hidden slot.
   if (pane?.background && !access?.artifactSdk) return null;
   if (grant.loading)
@@ -90,7 +92,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
       </div>
     );
   const consent = access?.consent;
-  const asking = !access?.artifactSdk && consent === "not-asked" && access !== null && askedBy === access.path;
+  const asking = !navigation.linked && !access?.artifactSdk && consent === "not-asked" && access !== null && askedBy === access.path;
   const answer = (allow: boolean) => {
     if (!access?.path || answering) return;
     setAnswering(true);
@@ -104,6 +106,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
     <div className="flex min-h-0 flex-1 flex-col" data-testid="file-html">
       {asking && <PageConsentBand busy={answering} onAnswer={answer} />}
       <DedicatedHtml
+        navigation={navigation}
         access={access}
         cacheTabId={pane?.tabId}
         key={`${String(version)}:${String(reloads)}`}
@@ -123,10 +126,11 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
         testId="file-html-frame"
         scrollKey={pageScrollKey("tab", panelKey, path)}
       />
-      <div className="@container/page-footer flex shrink-0 items-center gap-1.5 border-t border-cf-divider px-3 py-1 text-caption-sm" data-testid="file-html-footer" data-consent={consent ?? undefined}>
+      <div className={cn("@container/page-footer flex shrink-0 items-center gap-1.5 border-t border-cf-divider px-3 py-1 text-caption-sm", navigation.linked && "hidden")} data-testid="file-html-footer" data-consent={consent ?? undefined}>
         <ShieldCheck className={cn("size-3 shrink-0", consent === "allowed" && "text-cf-success-text", asking && "text-cf-warning-text")} aria-hidden />
         <span className="min-w-0 truncate">
           <span className={cn(lead.strong && "text-cf-text")} data-testid="file-html-footer-state">
+            {access?.directPreview && "Trusted · "}
             {lead.text}
             {lead.owner && (
               <>

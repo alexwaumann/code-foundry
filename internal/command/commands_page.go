@@ -37,15 +37,16 @@ const pageCategory = "Pages"
 // Answer is the user's own answer, "allowed", "refused" or "not-asked", kept while a
 // thread owns the page.
 type PageView struct {
-	ArtifactID  string          `json:"artifact_id,omitempty"`
-	DocumentID  string          `json:"document_id,omitempty"`
-	ArtifactSDK bool            `json:"artifact_sdk,omitempty"`
-	Path        string          `json:"path"`
-	OwnerThread string          `json:"owner_thread"`
-	OwnerSource string          `json:"owner_source"`
-	Owners      []PageOwnerView `json:"owners"`
-	Consent     string          `json:"consent"`
-	Answer      string          `json:"answer"`
+	ArtifactID    string          `json:"artifact_id,omitempty"`
+	DocumentID    string          `json:"document_id,omitempty"`
+	ArtifactSDK   bool            `json:"artifact_sdk,omitempty"`
+	DirectPreview bool            `json:"direct_preview,omitempty"`
+	Path          string          `json:"path"`
+	OwnerThread   string          `json:"owner_thread"`
+	OwnerSource   string          `json:"owner_source"`
+	Owners        []PageOwnerView `json:"owners"`
+	Consent       string          `json:"consent"`
+	Answer        string          `json:"answer"`
 }
 
 // PageOwnerView is one owner of a page in PageView.
@@ -55,7 +56,7 @@ type PageOwnerView struct {
 }
 
 func pageView(a pagestore.Access) PageView {
-	v := PageView{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID, ArtifactSDK: a.ArtifactSDK, OwnerThread: a.Owner, OwnerSource: a.How(), Owners: []PageOwnerView{}, Answer: consentWord(a.Consent)}
+	v := PageView{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID, ArtifactSDK: a.ArtifactSDK, DirectPreview: a.DirectPreview, OwnerThread: a.Owner, OwnerSource: a.How(), Owners: []PageOwnerView{}, Answer: consentWord(a.Consent)}
 	for _, o := range a.Owners {
 		v.Owners = append(v.Owners, PageOwnerView{Thread: o.Thread, Source: o.How})
 	}

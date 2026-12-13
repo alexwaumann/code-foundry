@@ -5,6 +5,7 @@ import { readFile } from "@/api/files";
 import { ArtifactPermissions } from "@/components/files/ArtifactPermissions";
 import { CodeBody } from "@/components/files/CodeBody";
 import { DedicatedHtml } from "@/components/files/DedicatedHtml";
+import { usePreviewNavigation } from "@/components/files/usePreviewNavigation";
 import { HtmlFrame } from "@/components/files/HtmlFrame";
 import { PageErrors } from "@/components/files/PageErrors";
 import { pageScrollKey } from "@/components/files/pageScroll";
@@ -464,8 +465,9 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
   const [version, setVersion] = useState(0);
   const [errors, setErrors] = useState<readonly PageError[]>([]);
   const reload = useReload(grant, setVersion);
+  const navigation = usePreviewNavigation(grant.preview?.page?.documentId, `${String(version)}:${String(source)}`);
   useFileChanges(page.abs, () => {
-    if (!grant.loading && !grant.preview) grant.retry();
+    if (!grant.loading && (!grant.preview || navigation.linked)) grant.retry();
     setVersion((v) => v + 1);
   });
   const close = () => {
@@ -474,7 +476,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
   return (
     <Lightbox onClose={close} returnFocus={(pane) => pane?.querySelector<HTMLElement>(`[data-testid="thread-html-card"][data-page="${CSS.escape(page.abs)}"] [data-testid="thread-html-expand"]`) ?? null}>
       <Strip page={page} big>
-        <ArtifactPermissions access={grant.preview?.page} filePath={page.abs} compact />
+        {!navigation.linked && <ArtifactPermissions access={grant.preview?.page} filePath={page.abs} compact />}
         <Actions
           threadId={threadId}
           page={page}
@@ -493,7 +495,20 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
         </Button>
       </Strip>
       {grant.preview && !source ? (
-        <DedicatedHtml access={grant.preview.page} key={version} url={grant.preview.url} scope={grantScope(grant)} name={page.title || page.name} thread={threadId} className="min-h-0 flex-1" onPageErrors={setErrors} onKey={close} testId="thread-html-lightbox-frame" />
+        <DedicatedHtml
+          key={version}
+          navigation={navigation}
+          access={grant.preview.page}
+          url={grant.preview.url}
+          scope={grantScope(grant)}
+          name={page.title || page.name}
+          thread={threadId}
+          storagePath={pageStoragePath(grant.preview.page)}
+          className="min-h-0 flex-1"
+          onPageErrors={setErrors}
+          onKey={close}
+          testId="thread-html-lightbox-frame"
+        />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-auto">
           <CardBody threadId={threadId} page={page} grant={grant} source={source} height={2000} version={version} />

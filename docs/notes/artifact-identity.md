@@ -43,7 +43,7 @@ when the current revision matches. The field is also available through
 PageAccess. It grants nothing. Existing bridge behavior, ordinary previews
 and inline cards are unchanged by this step.
 
-A future trust decision must bind to the bytes served and the active
-document. Avoid inferring continued authorization from a cached ID, from a
-path or from a script sending an ID. Carry decisions across verified edits,
-revalidate on navigation or reload and enforce revocation on live calls.
+[Direct rendering](trusted-html-rendering.md) rechecks the document and
+serves the bytes captured during that check. [SDK requests](artifact-requests.md)
+use the host's live binding to the active document. A cached ID, a path
+or a script sending an ID cannot establish trust.

@@ -31,7 +31,7 @@
 // few that only change what the window shows (docs/notes/page-frame-keys.md). No bridge is needed: a page that never loads
 // /cf/bridge.js gets this too.
 (function () {
-  if (window.parent === window || window.__cfFrame) return;
+  if ((window.parent === window && !window.__cfDirect) || window.__cfFrame) return;
   window.__cfFrame = true;
   var parent = window.parent;
   // The lines this script adds to the document (see at()).

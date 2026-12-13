@@ -21,5 +21,6 @@ export function pageFooterLead(page: Pick<PageOf, "thread" | "actsFor" | "access
   if (consent === "allowed") return { text: "Can use Code Foundry", owner: false, strong: true };
   if (asking) return { text: "Asking to use Code Foundry", owner: false, strong: true };
   if (consent === "refused") return { text: "Not allowed to use Code Foundry", owner: false, strong: false };
+  if (page.access?.directPreview) return { text: "No Code Foundry access", owner: false, strong: false };
   return { text: "Sandboxed from Code Foundry", owner: false, strong: false };
 }

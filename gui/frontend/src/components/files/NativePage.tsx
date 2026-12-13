@@ -13,7 +13,7 @@ export type PageHandle = {
   evict: () => void;
 };
 
-type Packet = { type: "ready" | "load" | "failed" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
+type Packet = { type: "navigate"; url: string } | { type: "ready" | "load" | "failed" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
 type Delivery = { id: string; packet: Packet; present: boolean };
 
 function bounds(el: Element) {
@@ -88,10 +88,12 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
 }
 
 /** The shell paints a transparent rectangle. AppKit positions an independent
- * WKWebView below it. SDK documents load directly. Ordinary previews stay in a sandboxed frame. */
+ * WKWebView below it. SDK documents and verified previews load directly. */
 export function NativePage(props: ({
   src: string;
   sandbox: string;
+  previewID?: string | undefined;
+  onNavigate?: ((url: string) => void) | undefined;
   srcDoc?: never;
   packageSession?: never;
   assets?: never;
@@ -100,6 +102,8 @@ export function NativePage(props: ({
   packageSession?: string | undefined;
   assets?: Record<string, { mime: string; data: string }> | undefined;
   src?: never;
+  previewID?: never;
+  onNavigate?: never;
   sandbox?: never;
 }) & {
   attach: (handle: PageHandle | null) => void;
@@ -114,7 +118,7 @@ export function NativePage(props: ({
   onLoad: () => void;
   onFailed: () => void;
 }) {
-  const { attach, src, srcDoc, assets, packageSession, sandbox, scheme, background } = props;
+  const { attach, src, srcDoc, assets, packageSession, sandbox, previewID, scheme, background } = props;
   const slot = useRef<HTMLDivElement>(null);
   const current = useRef(props);
   useLayoutEffect(() => {
@@ -150,6 +154,9 @@ export function NativePage(props: ({
         case "ready":
           clearTimeout(timer);
           break;
+        case "navigate":
+          if (current.current.previewID) current.current.onNavigate?.(packet.url);
+          break;
         case "load":
           current.current.onLoad();
           break;
@@ -176,7 +183,7 @@ export function NativePage(props: ({
     const close = () => { write({ type: "close" }); };
     window.addEventListener("cf-page-view", receive);
     window.addEventListener("pagehide", close);
-    const source = srcDoc === undefined ? { src, sandbox } : {
+    const source = srcDoc === undefined ? (previewID ? { src, previewID, name: current.current.name } : { src, sandbox }) : {
       srcDoc, name: current.current.name, ...(assets && { assets }), ...(packageSession && { packageSession }),
     };
     write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background });
@@ -188,7 +195,7 @@ export function NativePage(props: ({
       send.current = null;
       close();
     };
-  }, [attach, src, srcDoc, assets, packageSession, sandbox]);
+  }, [attach, src, srcDoc, assets, packageSession, sandbox, previewID]);
   useLayoutEffect(() => {
     const el = slot.current;
     const write = send.current;
@@ -200,7 +207,7 @@ export function NativePage(props: ({
       return;
     }
     return watchLayout(el, write, () => current.current.blocked);
-  }, [attach, src, srcDoc, assets, packageSession, sandbox, props.backgrounded]);
+  }, [attach, src, srcDoc, assets, packageSession, sandbox, previewID, props.backgrounded]);
   useLayoutEffect(() => {
     send.current?.({ type: "theme", scheme, background });
   }, [scheme, background]);

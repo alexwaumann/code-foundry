@@ -73,8 +73,9 @@ The SDK loads before author scripts. Use inline CSS and JavaScript, data
 images and optional host SDK imports. The document cannot load adjacent
 files or arbitrary network scripts. A failed load offers Retry.
 
-Unmarked pages retain preview URLs, relative assets and their existing
-bridge behavior. Inline cards still use their normal renderer. Include
+[Unmarked verified pages](trusted-html-rendering.md) load directly at
+their preview URLs with relative assets and their existing bridge
+behavior. Inline cards still use their normal renderer. Include
 an inline fallback as in the example. Installed plugins continue to
 declare their permissions in the manifest.
 
