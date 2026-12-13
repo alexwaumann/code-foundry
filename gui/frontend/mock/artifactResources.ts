@@ -16,7 +16,9 @@ import type { World } from "./world";
 const defaults = { alwaysEmitImplicit: true };
 const invalid = () => new ConnectError("invalid artifact resource", Code.InvalidArgument);
 
-function authorized(world: World, q: ArtifactResourceQuery | undefined, group: string): q is ArtifactResourceQuery {
+export function authorized<T extends Pick<ArtifactResourceQuery, "path" | "artifactId" | "documentId">>(
+  world: World, q: T | undefined, group: string,
+): q is T {
   if (!q?.documentId || !q.artifactId) return false;
   try {
     const page = world.pages.getPage(q.path).page;

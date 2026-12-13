@@ -41,6 +41,8 @@ export interface HubClient {
   replay: SourcedEvent[] | undefined;
   /** The live events from the moment of the join, until the signal aborts or the hub ends it. */
   live: AsyncGenerator<SourcedEvent>;
+  /** Also release a join that ended while still sending its snapshot. */
+  leave: () => void;
 }
 
 export class EventHub {
@@ -137,7 +139,7 @@ export class EventHub {
       }
     }
     if (signal.aborted) leave();
-    return { replay, live: live() };
+    return { replay, live: live(), leave };
   }
 
   /** Hub.subscribe's shape: `initial` first, then every event published, all sources. */

@@ -183,7 +183,8 @@ export interface ViewClient {
   prefetchPullRequest(target: PullRequestTarget | null): void;
   getSnapshot: <Model = ViewContext>() => Snapshot<Model> | null;
   subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
-  on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): () => void;
+  /** Artifact streams report interruption and revocation separately from data. */
+  on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void, onError?: (failure: { error: string; revoked?: boolean }) => void): () => void;
   remember(value: unknown): void;
   rememberDraft(value: unknown): void;
   act(key: string): Promise<boolean>;
@@ -338,16 +339,17 @@ function publish() {
 
 // The bridge applies deltas in wire order. Notify React once per frame,
 // except for a snapshot, which replaces pending changes immediately.
+function resetThreads() {
+  if (frame !== undefined) cancelAnimationFrame(frame);
+  publish();
+}
+
 function readThreads(notify: () => void) {
   readers.add(notify);
   stop ??= view.on("threads", ({ snapshot }) => {
-    if (snapshot) {
-      if (frame !== undefined) cancelAnimationFrame(frame);
-      publish();
-    } else {
-      frame ??= requestAnimationFrame(publish);
-    }
-  });
+    if (snapshot) resetThreads();
+    else frame ??= requestAnimationFrame(publish);
+  }, resetThreads);
   return () => {
     readers.delete(notify);
     if (readers.size) return;

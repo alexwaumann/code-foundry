@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
-import { readArtifactResource, watchArtifactResource } from "@/api/artifactResources";
+import { readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
 import { ArtifactResources } from "./artifactResources";
 import type { PageHandle } from "./NativePage";
 
@@ -8,6 +8,7 @@ vi.mock("@/api/artifactResources", async original => ({
   ...await original<typeof import("@/api/artifactResources")>(),
   readArtifactResource: vi.fn(),
   watchArtifactResource: vi.fn(),
+  watchArtifactEvents: vi.fn(),
 }));
 
 const doc = { path: "/boards/a.html", artifactId: "a", documentId: "d" };
@@ -133,6 +134,59 @@ it("rechecks a denied watch and treats a full subscription pool as an ordinary e
   await vi.waitFor(() => { expect(client.activeGroups.size).toBe(0); });
   expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", id: 2, result: { ok: false, error: "full" } }, "*");
   expect(recheck).toHaveBeenCalledTimes(1);
+});
+
+it("shares one event watch per source and drops old events on revoke, unsubscribe and close", async () => {
+  const { post, client } = open();
+  const events = vi.mocked(watchArtifactEvents);
+  events.mockImplementation(async function* (_, source, signal) {
+    yield { snapshot: true, event: { source } };
+    await new Promise(resolve => { signal.addEventListener("abort", resolve); });
+    yield { snapshot: false, event: { late: true } };
+  });
+  for (const source of ["threads", "threads", "thread", "settings", "terminal", "ui", "__proto__"]) {
+    client.receive({ type: "cf:view:watch", source, path: "/other", group: "pr.read" });
+  }
+  await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(3); });
+  expect(events.mock.calls.map(([identity, source]) => [identity, source])).toEqual([
+    [doc, "threads"], [doc, "thread"], [doc, "settings"],
+  ]);
+  expect(client.activeGroups).toEqual(new Set(["app.read", "threads.read"]));
+  client.setAccess("threads.read", false);
+  expect(events.mock.calls.map(([, , signal]) => signal.aborted)).toEqual([true, true, false]);
+  for (const source of ["threads", "thread"]) {
+    expect(post.mock.calls.map(([message]) => message as unknown)).toContainEqual(expect.objectContaining({ type: "cf:view:eventError", source }));
+  }
+  client.receive({ type: "cf:view:unwatch", source: "thread" });
+  client.setAccess("threads.read", true);
+  await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(6); });
+  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:event", source: "threads", snapshot: true, event: { source: "threads" } }, "*");
+  expect(events).toHaveBeenCalledTimes(4);
+  client.receive({ type: "cf:view:unwatch", source: "settings" });
+  client.close();
+  expect(events.mock.calls.every(([, , signal]) => signal.aborted)).toBe(true);
+  await Promise.resolve();
+  expect(post).toHaveBeenCalledTimes(6);
+});
+
+it("rechecks a stream rejected by the daemon and resumes only after a fresh grant", async () => {
+  const { post, client, recheck } = open();
+  vi.mocked(watchArtifactEvents).mockImplementationOnce(async function* () {
+    yield await Promise.reject(new ConnectError("denied", Code.PermissionDenied));
+  }).mockImplementationOnce(async function* (_, __, signal) {
+    yield { snapshot: true, event: { settings: { snapshot: { revision: "7" } } } };
+    await new Promise(resolve => { signal.addEventListener("abort", resolve); });
+  });
+  client.receive({ type: "cf:view:watch", source: "settings" });
+  await vi.waitFor(() => { expect(recheck).toHaveBeenCalledTimes(1); });
+  expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:eventError", source: "settings", failure: { revoked: true } });
+  client.setAccess("pr.read", true);
+  client.setAccess("app.read", false);
+  expect(watchArtifactEvents).toHaveBeenCalledTimes(1);
+  client.setAccess("app.read", true);
+  await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+  expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:event", source: "settings", snapshot: true });
+  client.close();
 });
 
 it("bounds outstanding reads and aborts them on close", () => {

@@ -270,6 +270,36 @@ describe("the plugin SDK and injected client", () => {
     expect(fresh.result.current).toBeNull();
   });
 
+  it("clears cached artifact rows on interruption and replaces them on the next snapshot", async () => {
+    const tag = document.createElement("script");
+    tag.setAttribute("data-artifact", "");
+    vi.spyOn(document, "currentScript", "get").mockReturnValue(tag);
+    const { deliver, counts, useThread, useThreads, view } = await loadSDK();
+    const raw = vi.fn(), failed = vi.fn();
+    const off = view.on("threads", raw, failed);
+    const rows = renderHook(useThreads);
+    const first = renderHook(() => useThread("first"));
+    deliver("snapshot", { instance: "artifact", version: 1, theme: {}, events: ["threads"] });
+    const list = (id: string) => { deliver("event", { source: "threads", snapshot: true, event: { threadList: { snapshot: { threads: [{ id }] } } } }); };
+    list("first");
+    expect(first.result.current).toEqual({ id: "first" });
+    expect(rows.result.current).toHaveLength(1);
+    const failure = { error: "denied", revoked: true };
+    deliver("eventError", { source: "threads", failure });
+    expect(failed).toHaveBeenCalledWith(failure);
+    expect(raw).toHaveBeenCalledTimes(1);
+    expect(first.result.current).toBeNull();
+    expect(rows.result.current).toBeNull();
+    list("second");
+    expect(first.result.current).toBeUndefined();
+    expect(rows.result.current).toEqual([{ id: "second" }]);
+    expect(counts("watch")).toBe(1);
+    off();
+    first.unmount();
+    rows.unmount();
+    expect(counts("unwatch")).toBe(1);
+  });
+
   it("lets hooks join a large live feed owned by a vanilla listener", async () => {
     const { deliver, counts, useThread, useThreads, view } = await loadSDK();
     const list = (threadList: object) => { deliver("event", { source: "threads", snapshot: "snapshot" in threadList, event: { threadList } }); };

@@ -454,6 +454,134 @@ func (x *GetPageResponse) GetArtifactHtml() []byte {
 	return nil
 }
 
+type WatchArtifactEventsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	ArtifactId    string                 `protobuf:"bytes,2,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
+	DocumentId    string                 `protobuf:"bytes,3,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	Source        string                 `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchArtifactEventsRequest) Reset() {
+	*x = WatchArtifactEventsRequest{}
+	mi := &file_codefoundry_v1_page_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchArtifactEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchArtifactEventsRequest) ProtoMessage() {}
+
+func (x *WatchArtifactEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_page_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchArtifactEventsRequest.ProtoReflect.Descriptor instead.
+func (*WatchArtifactEventsRequest) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *WatchArtifactEventsRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *WatchArtifactEventsRequest) GetArtifactId() string {
+	if x != nil {
+		return x.ArtifactId
+	}
+	return ""
+}
+
+func (x *WatchArtifactEventsRequest) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
+func (x *WatchArtifactEventsRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+type ArtifactEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventJson     string                 `protobuf:"bytes,1,opt,name=event_json,json=eventJson,proto3" json:"event_json,omitempty"`
+	Snapshot      bool                   `protobuf:"varint,2,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	Heartbeat     *StreamHeartbeat       `protobuf:"bytes,3,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ArtifactEvent) Reset() {
+	*x = ArtifactEvent{}
+	mi := &file_codefoundry_v1_page_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ArtifactEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ArtifactEvent) ProtoMessage() {}
+
+func (x *ArtifactEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_page_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ArtifactEvent.ProtoReflect.Descriptor instead.
+func (*ArtifactEvent) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ArtifactEvent) GetEventJson() string {
+	if x != nil {
+		return x.EventJson
+	}
+	return ""
+}
+
+func (x *ArtifactEvent) GetSnapshot() bool {
+	if x != nil {
+		return x.Snapshot
+	}
+	return false
+}
+
+func (x *ArtifactEvent) GetHeartbeat() *StreamHeartbeat {
+	if x != nil {
+		return x.Heartbeat
+	}
+	return nil
+}
+
 type ArtifactResourceQuery struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Canonical path and both IDs supplied by the host, never by HTML.
@@ -468,7 +596,7 @@ type ArtifactResourceQuery struct {
 
 func (x *ArtifactResourceQuery) Reset() {
 	*x = ArtifactResourceQuery{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -480,7 +608,7 @@ func (x *ArtifactResourceQuery) String() string {
 func (*ArtifactResourceQuery) ProtoMessage() {}
 
 func (x *ArtifactResourceQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -493,7 +621,7 @@ func (x *ArtifactResourceQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactResourceQuery.ProtoReflect.Descriptor instead.
 func (*ArtifactResourceQuery) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{4}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ArtifactResourceQuery) GetPath() string {
@@ -540,7 +668,7 @@ type ReadArtifactResourceRequest struct {
 
 func (x *ReadArtifactResourceRequest) Reset() {
 	*x = ReadArtifactResourceRequest{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -552,7 +680,7 @@ func (x *ReadArtifactResourceRequest) String() string {
 func (*ReadArtifactResourceRequest) ProtoMessage() {}
 
 func (x *ReadArtifactResourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -565,7 +693,7 @@ func (x *ReadArtifactResourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadArtifactResourceRequest.ProtoReflect.Descriptor instead.
 func (*ReadArtifactResourceRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{5}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReadArtifactResourceRequest) GetQuery() *ArtifactResourceQuery {
@@ -584,7 +712,7 @@ type ReadArtifactResourceResponse struct {
 
 func (x *ReadArtifactResourceResponse) Reset() {
 	*x = ReadArtifactResourceResponse{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -596,7 +724,7 @@ func (x *ReadArtifactResourceResponse) String() string {
 func (*ReadArtifactResourceResponse) ProtoMessage() {}
 
 func (x *ReadArtifactResourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -609,7 +737,7 @@ func (x *ReadArtifactResourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadArtifactResourceResponse.ProtoReflect.Descriptor instead.
 func (*ReadArtifactResourceResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{6}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReadArtifactResourceResponse) GetDataJson() string {
@@ -628,7 +756,7 @@ type WatchArtifactResourceRequest struct {
 
 func (x *WatchArtifactResourceRequest) Reset() {
 	*x = WatchArtifactResourceRequest{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -640,7 +768,7 @@ func (x *WatchArtifactResourceRequest) String() string {
 func (*WatchArtifactResourceRequest) ProtoMessage() {}
 
 func (x *WatchArtifactResourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -653,7 +781,7 @@ func (x *WatchArtifactResourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchArtifactResourceRequest.ProtoReflect.Descriptor instead.
 func (*WatchArtifactResourceRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WatchArtifactResourceRequest) GetQuery() *ArtifactResourceQuery {
@@ -675,7 +803,7 @@ type ArtifactResource struct {
 
 func (x *ArtifactResource) Reset() {
 	*x = ArtifactResource{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -687,7 +815,7 @@ func (x *ArtifactResource) String() string {
 func (*ArtifactResource) ProtoMessage() {}
 
 func (x *ArtifactResource) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -700,7 +828,7 @@ func (x *ArtifactResource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactResource.ProtoReflect.Descriptor instead.
 func (*ArtifactResource) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{8}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ArtifactResource) GetDataJson() string {
@@ -733,7 +861,7 @@ type PageFileStorageRequest struct {
 
 func (x *PageFileStorageRequest) Reset() {
 	*x = PageFileStorageRequest{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +873,7 @@ func (x *PageFileStorageRequest) String() string {
 func (*PageFileStorageRequest) ProtoMessage() {}
 
 func (x *PageFileStorageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +886,7 @@ func (x *PageFileStorageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageFileStorageRequest.ProtoReflect.Descriptor instead.
 func (*PageFileStorageRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{9}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PageFileStorageRequest) GetPath() string {
@@ -778,7 +906,7 @@ type PageFileStorageResponse struct {
 
 func (x *PageFileStorageResponse) Reset() {
 	*x = PageFileStorageResponse{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -790,7 +918,7 @@ func (x *PageFileStorageResponse) String() string {
 func (*PageFileStorageResponse) ProtoMessage() {}
 
 func (x *PageFileStorageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -803,7 +931,7 @@ func (x *PageFileStorageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageFileStorageResponse.ProtoReflect.Descriptor instead.
 func (*PageFileStorageResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{10}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PageFileStorageResponse) GetValues() map[string]string {
@@ -825,7 +953,7 @@ type SetPageFileStorageRequest struct {
 
 func (x *SetPageFileStorageRequest) Reset() {
 	*x = SetPageFileStorageRequest{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -837,7 +965,7 @@ func (x *SetPageFileStorageRequest) String() string {
 func (*SetPageFileStorageRequest) ProtoMessage() {}
 
 func (x *SetPageFileStorageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -850,7 +978,7 @@ func (x *SetPageFileStorageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPageFileStorageRequest.ProtoReflect.Descriptor instead.
 func (*SetPageFileStorageRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{11}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetPageFileStorageRequest) GetPath() string {
@@ -884,7 +1012,7 @@ type SetPageFileStorageResponse struct {
 
 func (x *SetPageFileStorageResponse) Reset() {
 	*x = SetPageFileStorageResponse{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -896,7 +1024,7 @@ func (x *SetPageFileStorageResponse) String() string {
 func (*SetPageFileStorageResponse) ProtoMessage() {}
 
 func (x *SetPageFileStorageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -909,7 +1037,7 @@ func (x *SetPageFileStorageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPageFileStorageResponse.ProtoReflect.Descriptor instead.
 func (*SetPageFileStorageResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{12}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetPageFileStorageResponse) GetValues() map[string]string {
@@ -938,7 +1066,7 @@ type PageProxyFetchRequest struct {
 
 func (x *PageProxyFetchRequest) Reset() {
 	*x = PageProxyFetchRequest{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -950,7 +1078,7 @@ func (x *PageProxyFetchRequest) String() string {
 func (*PageProxyFetchRequest) ProtoMessage() {}
 
 func (x *PageProxyFetchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -963,7 +1091,7 @@ func (x *PageProxyFetchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageProxyFetchRequest.ProtoReflect.Descriptor instead.
 func (*PageProxyFetchRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{13}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PageProxyFetchRequest) GetPath() string {
@@ -1024,7 +1152,7 @@ type PageProxyFetchResponse struct {
 
 func (x *PageProxyFetchResponse) Reset() {
 	*x = PageProxyFetchResponse{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1036,7 +1164,7 @@ func (x *PageProxyFetchResponse) String() string {
 func (*PageProxyFetchResponse) ProtoMessage() {}
 
 func (x *PageProxyFetchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1049,7 +1177,7 @@ func (x *PageProxyFetchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageProxyFetchResponse.ProtoReflect.Descriptor instead.
 func (*PageProxyFetchResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{14}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PageProxyFetchResponse) GetStatus() uint32 {
@@ -1115,7 +1243,7 @@ type PageEvent struct {
 
 func (x *PageEvent) Reset() {
 	*x = PageEvent{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1127,7 +1255,7 @@ func (x *PageEvent) String() string {
 func (*PageEvent) ProtoMessage() {}
 
 func (x *PageEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1140,7 +1268,7 @@ func (x *PageEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageEvent.ProtoReflect.Descriptor instead.
 func (*PageEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PageEvent) GetPaths() []string {
@@ -1190,7 +1318,7 @@ type CheckPageRequest struct {
 
 func (x *CheckPageRequest) Reset() {
 	*x = CheckPageRequest{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1202,7 +1330,7 @@ func (x *CheckPageRequest) String() string {
 func (*CheckPageRequest) ProtoMessage() {}
 
 func (x *CheckPageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1215,7 +1343,7 @@ func (x *CheckPageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPageRequest.ProtoReflect.Descriptor instead.
 func (*CheckPageRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CheckPageRequest) GetPath() string {
@@ -1270,7 +1398,7 @@ type CheckPageResponse struct {
 
 func (x *CheckPageResponse) Reset() {
 	*x = CheckPageResponse{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1282,7 +1410,7 @@ func (x *CheckPageResponse) String() string {
 func (*CheckPageResponse) ProtoMessage() {}
 
 func (x *CheckPageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1295,7 +1423,7 @@ func (x *CheckPageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPageResponse.ProtoReflect.Descriptor instead.
 func (*CheckPageResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{17}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CheckPageResponse) GetReport() *PageCheckReport {
@@ -1368,7 +1496,7 @@ type PageCheckReport struct {
 
 func (x *PageCheckReport) Reset() {
 	*x = PageCheckReport{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1380,7 +1508,7 @@ func (x *PageCheckReport) String() string {
 func (*PageCheckReport) ProtoMessage() {}
 
 func (x *PageCheckReport) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1393,7 +1521,7 @@ func (x *PageCheckReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageCheckReport.ProtoReflect.Descriptor instead.
 func (*PageCheckReport) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{18}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PageCheckReport) GetLoaded() bool {
@@ -1509,7 +1637,7 @@ type PageCheckProblem struct {
 
 func (x *PageCheckProblem) Reset() {
 	*x = PageCheckProblem{}
-	mi := &file_codefoundry_v1_page_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1521,7 +1649,7 @@ func (x *PageCheckProblem) String() string {
 func (*PageCheckProblem) ProtoMessage() {}
 
 func (x *PageCheckProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_page_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_page_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1534,7 +1662,7 @@ func (x *PageCheckProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageCheckProblem.ProtoReflect.Descriptor instead.
 func (*PageCheckProblem) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{19}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PageCheckProblem) GetKind() string {
@@ -1610,7 +1738,19 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x0fGetPageResponse\x12.\n" +
 	"\x04page\x18\x01 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04page\x12(\n" +
 	"\rartifact_html\x18\x02 \x01(\fH\x00R\fartifactHtml\x88\x01\x01B\x10\n" +
-	"\x0e_artifact_html\"\xa6\x01\n" +
+	"\x0e_artifact_html\"\x8a\x01\n" +
+	"\x1aWatchArtifactEventsRequest\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
+	"\vartifact_id\x18\x02 \x01(\tR\n" +
+	"artifactId\x12\x1f\n" +
+	"\vdocument_id\x18\x03 \x01(\tR\n" +
+	"documentId\x12\x16\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\"\x89\x01\n" +
+	"\rArtifactEvent\x12\x1d\n" +
+	"\n" +
+	"event_json\x18\x01 \x01(\tR\teventJson\x12\x1a\n" +
+	"\bsnapshot\x18\x02 \x01(\bR\bsnapshot\x12=\n" +
+	"\theartbeat\x18\x03 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\"\xa6\x01\n" +
 	"\x15ArtifactResourceQuery\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vartifact_id\x18\x02 \x01(\tR\n" +
@@ -1719,11 +1859,12 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x1dPAGE_OWNER_SOURCE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17PAGE_OWNER_SOURCE_SHOWN\x10\x01\x12\x1d\n" +
 	"\x19PAGE_OWNER_SOURCE_WRITTEN\x10\x02\x12%\n" +
-	"!PAGE_OWNER_SOURCE_PAGES_DIRECTORY\x10\x032\xbd\x05\n" +
+	"!PAGE_OWNER_SOURCE_PAGES_DIRECTORY\x10\x032\xa3\x06\n" +
 	"\vPageService\x12L\n" +
 	"\aGetPage\x12\x1e.codefoundry.v1.GetPageRequest\x1a\x1f.codefoundry.v1.GetPageResponse\"\x00\x12s\n" +
 	"\x14ReadArtifactResource\x12+.codefoundry.v1.ReadArtifactResourceRequest\x1a,.codefoundry.v1.ReadArtifactResourceResponse\"\x00\x12k\n" +
-	"\x15WatchArtifactResource\x12,.codefoundry.v1.WatchArtifactResourceRequest\x1a .codefoundry.v1.ArtifactResource\"\x000\x01\x12`\n" +
+	"\x15WatchArtifactResource\x12,.codefoundry.v1.WatchArtifactResourceRequest\x1a .codefoundry.v1.ArtifactResource\"\x000\x01\x12d\n" +
+	"\x13WatchArtifactEvents\x12*.codefoundry.v1.WatchArtifactEventsRequest\x1a\x1d.codefoundry.v1.ArtifactEvent\"\x000\x01\x12`\n" +
 	"\vPageStorage\x12&.codefoundry.v1.PageFileStorageRequest\x1a'.codefoundry.v1.PageFileStorageResponse\"\x00\x12i\n" +
 	"\x0eSetPageStorage\x12).codefoundry.v1.SetPageFileStorageRequest\x1a*.codefoundry.v1.SetPageFileStorageResponse\"\x00\x12]\n" +
 	"\n" +
@@ -1744,7 +1885,7 @@ func file_codefoundry_v1_page_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_page_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_codefoundry_v1_page_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_codefoundry_v1_page_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_codefoundry_v1_page_proto_goTypes = []any{
 	(PageConsent)(0),                     // 0: codefoundry.v1.PageConsent
 	(PageOwnerSource)(0),                 // 1: codefoundry.v1.PageOwnerSource
@@ -1752,27 +1893,29 @@ var file_codefoundry_v1_page_proto_goTypes = []any{
 	(*PageAccess)(nil),                   // 3: codefoundry.v1.PageAccess
 	(*GetPageRequest)(nil),               // 4: codefoundry.v1.GetPageRequest
 	(*GetPageResponse)(nil),              // 5: codefoundry.v1.GetPageResponse
-	(*ArtifactResourceQuery)(nil),        // 6: codefoundry.v1.ArtifactResourceQuery
-	(*ReadArtifactResourceRequest)(nil),  // 7: codefoundry.v1.ReadArtifactResourceRequest
-	(*ReadArtifactResourceResponse)(nil), // 8: codefoundry.v1.ReadArtifactResourceResponse
-	(*WatchArtifactResourceRequest)(nil), // 9: codefoundry.v1.WatchArtifactResourceRequest
-	(*ArtifactResource)(nil),             // 10: codefoundry.v1.ArtifactResource
-	(*PageFileStorageRequest)(nil),       // 11: codefoundry.v1.PageFileStorageRequest
-	(*PageFileStorageResponse)(nil),      // 12: codefoundry.v1.PageFileStorageResponse
-	(*SetPageFileStorageRequest)(nil),    // 13: codefoundry.v1.SetPageFileStorageRequest
-	(*SetPageFileStorageResponse)(nil),   // 14: codefoundry.v1.SetPageFileStorageResponse
-	(*PageProxyFetchRequest)(nil),        // 15: codefoundry.v1.PageProxyFetchRequest
-	(*PageProxyFetchResponse)(nil),       // 16: codefoundry.v1.PageProxyFetchResponse
-	(*PageEvent)(nil),                    // 17: codefoundry.v1.PageEvent
-	(*CheckPageRequest)(nil),             // 18: codefoundry.v1.CheckPageRequest
-	(*CheckPageResponse)(nil),            // 19: codefoundry.v1.CheckPageResponse
-	(*PageCheckReport)(nil),              // 20: codefoundry.v1.PageCheckReport
-	(*PageCheckProblem)(nil),             // 21: codefoundry.v1.PageCheckProblem
-	nil,                                  // 22: codefoundry.v1.PageFileStorageResponse.ValuesEntry
-	nil,                                  // 23: codefoundry.v1.SetPageFileStorageResponse.ValuesEntry
-	nil,                                  // 24: codefoundry.v1.PageProxyFetchRequest.HeadersEntry
-	nil,                                  // 25: codefoundry.v1.PageProxyFetchResponse.HeadersEntry
-	(*StreamHeartbeat)(nil),              // 26: codefoundry.v1.StreamHeartbeat
+	(*WatchArtifactEventsRequest)(nil),   // 6: codefoundry.v1.WatchArtifactEventsRequest
+	(*ArtifactEvent)(nil),                // 7: codefoundry.v1.ArtifactEvent
+	(*ArtifactResourceQuery)(nil),        // 8: codefoundry.v1.ArtifactResourceQuery
+	(*ReadArtifactResourceRequest)(nil),  // 9: codefoundry.v1.ReadArtifactResourceRequest
+	(*ReadArtifactResourceResponse)(nil), // 10: codefoundry.v1.ReadArtifactResourceResponse
+	(*WatchArtifactResourceRequest)(nil), // 11: codefoundry.v1.WatchArtifactResourceRequest
+	(*ArtifactResource)(nil),             // 12: codefoundry.v1.ArtifactResource
+	(*PageFileStorageRequest)(nil),       // 13: codefoundry.v1.PageFileStorageRequest
+	(*PageFileStorageResponse)(nil),      // 14: codefoundry.v1.PageFileStorageResponse
+	(*SetPageFileStorageRequest)(nil),    // 15: codefoundry.v1.SetPageFileStorageRequest
+	(*SetPageFileStorageResponse)(nil),   // 16: codefoundry.v1.SetPageFileStorageResponse
+	(*PageProxyFetchRequest)(nil),        // 17: codefoundry.v1.PageProxyFetchRequest
+	(*PageProxyFetchResponse)(nil),       // 18: codefoundry.v1.PageProxyFetchResponse
+	(*PageEvent)(nil),                    // 19: codefoundry.v1.PageEvent
+	(*CheckPageRequest)(nil),             // 20: codefoundry.v1.CheckPageRequest
+	(*CheckPageResponse)(nil),            // 21: codefoundry.v1.CheckPageResponse
+	(*PageCheckReport)(nil),              // 22: codefoundry.v1.PageCheckReport
+	(*PageCheckProblem)(nil),             // 23: codefoundry.v1.PageCheckProblem
+	nil,                                  // 24: codefoundry.v1.PageFileStorageResponse.ValuesEntry
+	nil,                                  // 25: codefoundry.v1.SetPageFileStorageResponse.ValuesEntry
+	nil,                                  // 26: codefoundry.v1.PageProxyFetchRequest.HeadersEntry
+	nil,                                  // 27: codefoundry.v1.PageProxyFetchResponse.HeadersEntry
+	(*StreamHeartbeat)(nil),              // 28: codefoundry.v1.StreamHeartbeat
 }
 var file_codefoundry_v1_page_proto_depIdxs = []int32{
 	1,  // 0: codefoundry.v1.PageOwner.source:type_name -> codefoundry.v1.PageOwnerSource
@@ -1781,34 +1924,37 @@ var file_codefoundry_v1_page_proto_depIdxs = []int32{
 	0,  // 3: codefoundry.v1.PageAccess.answer:type_name -> codefoundry.v1.PageConsent
 	2,  // 4: codefoundry.v1.PageAccess.owners:type_name -> codefoundry.v1.PageOwner
 	3,  // 5: codefoundry.v1.GetPageResponse.page:type_name -> codefoundry.v1.PageAccess
-	6,  // 6: codefoundry.v1.ReadArtifactResourceRequest.query:type_name -> codefoundry.v1.ArtifactResourceQuery
-	6,  // 7: codefoundry.v1.WatchArtifactResourceRequest.query:type_name -> codefoundry.v1.ArtifactResourceQuery
-	26, // 8: codefoundry.v1.ArtifactResource.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	22, // 9: codefoundry.v1.PageFileStorageResponse.values:type_name -> codefoundry.v1.PageFileStorageResponse.ValuesEntry
-	23, // 10: codefoundry.v1.SetPageFileStorageResponse.values:type_name -> codefoundry.v1.SetPageFileStorageResponse.ValuesEntry
-	24, // 11: codefoundry.v1.PageProxyFetchRequest.headers:type_name -> codefoundry.v1.PageProxyFetchRequest.HeadersEntry
-	25, // 12: codefoundry.v1.PageProxyFetchResponse.headers:type_name -> codefoundry.v1.PageProxyFetchResponse.HeadersEntry
-	20, // 13: codefoundry.v1.CheckPageResponse.report:type_name -> codefoundry.v1.PageCheckReport
-	21, // 14: codefoundry.v1.PageCheckReport.problems:type_name -> codefoundry.v1.PageCheckProblem
-	4,  // 15: codefoundry.v1.PageService.GetPage:input_type -> codefoundry.v1.GetPageRequest
-	7,  // 16: codefoundry.v1.PageService.ReadArtifactResource:input_type -> codefoundry.v1.ReadArtifactResourceRequest
-	9,  // 17: codefoundry.v1.PageService.WatchArtifactResource:input_type -> codefoundry.v1.WatchArtifactResourceRequest
-	11, // 18: codefoundry.v1.PageService.PageStorage:input_type -> codefoundry.v1.PageFileStorageRequest
-	13, // 19: codefoundry.v1.PageService.SetPageStorage:input_type -> codefoundry.v1.SetPageFileStorageRequest
-	15, // 20: codefoundry.v1.PageService.ProxyFetch:input_type -> codefoundry.v1.PageProxyFetchRequest
-	18, // 21: codefoundry.v1.PageService.CheckPage:input_type -> codefoundry.v1.CheckPageRequest
-	5,  // 22: codefoundry.v1.PageService.GetPage:output_type -> codefoundry.v1.GetPageResponse
-	8,  // 23: codefoundry.v1.PageService.ReadArtifactResource:output_type -> codefoundry.v1.ReadArtifactResourceResponse
-	10, // 24: codefoundry.v1.PageService.WatchArtifactResource:output_type -> codefoundry.v1.ArtifactResource
-	12, // 25: codefoundry.v1.PageService.PageStorage:output_type -> codefoundry.v1.PageFileStorageResponse
-	14, // 26: codefoundry.v1.PageService.SetPageStorage:output_type -> codefoundry.v1.SetPageFileStorageResponse
-	16, // 27: codefoundry.v1.PageService.ProxyFetch:output_type -> codefoundry.v1.PageProxyFetchResponse
-	19, // 28: codefoundry.v1.PageService.CheckPage:output_type -> codefoundry.v1.CheckPageResponse
-	22, // [22:29] is the sub-list for method output_type
-	15, // [15:22] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	28, // 6: codefoundry.v1.ArtifactEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	8,  // 7: codefoundry.v1.ReadArtifactResourceRequest.query:type_name -> codefoundry.v1.ArtifactResourceQuery
+	8,  // 8: codefoundry.v1.WatchArtifactResourceRequest.query:type_name -> codefoundry.v1.ArtifactResourceQuery
+	28, // 9: codefoundry.v1.ArtifactResource.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	24, // 10: codefoundry.v1.PageFileStorageResponse.values:type_name -> codefoundry.v1.PageFileStorageResponse.ValuesEntry
+	25, // 11: codefoundry.v1.SetPageFileStorageResponse.values:type_name -> codefoundry.v1.SetPageFileStorageResponse.ValuesEntry
+	26, // 12: codefoundry.v1.PageProxyFetchRequest.headers:type_name -> codefoundry.v1.PageProxyFetchRequest.HeadersEntry
+	27, // 13: codefoundry.v1.PageProxyFetchResponse.headers:type_name -> codefoundry.v1.PageProxyFetchResponse.HeadersEntry
+	22, // 14: codefoundry.v1.CheckPageResponse.report:type_name -> codefoundry.v1.PageCheckReport
+	23, // 15: codefoundry.v1.PageCheckReport.problems:type_name -> codefoundry.v1.PageCheckProblem
+	4,  // 16: codefoundry.v1.PageService.GetPage:input_type -> codefoundry.v1.GetPageRequest
+	9,  // 17: codefoundry.v1.PageService.ReadArtifactResource:input_type -> codefoundry.v1.ReadArtifactResourceRequest
+	11, // 18: codefoundry.v1.PageService.WatchArtifactResource:input_type -> codefoundry.v1.WatchArtifactResourceRequest
+	6,  // 19: codefoundry.v1.PageService.WatchArtifactEvents:input_type -> codefoundry.v1.WatchArtifactEventsRequest
+	13, // 20: codefoundry.v1.PageService.PageStorage:input_type -> codefoundry.v1.PageFileStorageRequest
+	15, // 21: codefoundry.v1.PageService.SetPageStorage:input_type -> codefoundry.v1.SetPageFileStorageRequest
+	17, // 22: codefoundry.v1.PageService.ProxyFetch:input_type -> codefoundry.v1.PageProxyFetchRequest
+	20, // 23: codefoundry.v1.PageService.CheckPage:input_type -> codefoundry.v1.CheckPageRequest
+	5,  // 24: codefoundry.v1.PageService.GetPage:output_type -> codefoundry.v1.GetPageResponse
+	10, // 25: codefoundry.v1.PageService.ReadArtifactResource:output_type -> codefoundry.v1.ReadArtifactResourceResponse
+	12, // 26: codefoundry.v1.PageService.WatchArtifactResource:output_type -> codefoundry.v1.ArtifactResource
+	7,  // 27: codefoundry.v1.PageService.WatchArtifactEvents:output_type -> codefoundry.v1.ArtifactEvent
+	14, // 28: codefoundry.v1.PageService.PageStorage:output_type -> codefoundry.v1.PageFileStorageResponse
+	16, // 29: codefoundry.v1.PageService.SetPageStorage:output_type -> codefoundry.v1.SetPageFileStorageResponse
+	18, // 30: codefoundry.v1.PageService.ProxyFetch:output_type -> codefoundry.v1.PageProxyFetchResponse
+	21, // 31: codefoundry.v1.PageService.CheckPage:output_type -> codefoundry.v1.CheckPageResponse
+	24, // [24:32] is the sub-list for method output_type
+	16, // [16:24] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_page_proto_init() }
@@ -1818,14 +1964,14 @@ func file_codefoundry_v1_page_proto_init() {
 	}
 	file_codefoundry_v1_heartbeat_proto_init()
 	file_codefoundry_v1_page_proto_msgTypes[3].OneofWrappers = []any{}
-	file_codefoundry_v1_page_proto_msgTypes[11].OneofWrappers = []any{}
+	file_codefoundry_v1_page_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_page_proto_rawDesc), len(file_codefoundry_v1_page_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   24,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

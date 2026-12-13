@@ -41,6 +41,9 @@ const (
 	// PageServiceWatchArtifactResourceProcedure is the fully-qualified name of the PageService's
 	// WatchArtifactResource RPC.
 	PageServiceWatchArtifactResourceProcedure = "/codefoundry.v1.PageService/WatchArtifactResource"
+	// PageServiceWatchArtifactEventsProcedure is the fully-qualified name of the PageService's
+	// WatchArtifactEvents RPC.
+	PageServiceWatchArtifactEventsProcedure = "/codefoundry.v1.PageService/WatchArtifactEvents"
 	// PageServicePageStorageProcedure is the fully-qualified name of the PageService's PageStorage RPC.
 	PageServicePageStorageProcedure = "/codefoundry.v1.PageService/PageStorage"
 	// PageServiceSetPageStorageProcedure is the fully-qualified name of the PageService's
@@ -60,6 +63,8 @@ type PageServiceClient interface {
 	// The daemon checks the corresponding group before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
 	WatchArtifactResource(context.Context, *connect.Request[v1.WatchArtifactResourceRequest]) (*connect.ServerStreamForClient[v1.ArtifactResource], error)
+	// Subscribe to one SDK event source for this verified edition.
+	WatchArtifactEvents(context.Context, *connect.Request[v1.WatchArtifactEventsRequest]) (*connect.ServerStreamForClient[v1.ArtifactEvent], error)
 	// PageStorage is what a page keeps with cf.storage: one JSON object per page file,
 	// whichever thread the page acts for and whether or not a thread owns it
 	// (docs/notes/page-storage-per-file.md), handed back to the page as it loads. Any page
@@ -117,6 +122,12 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(pageServiceMethods.ByName("WatchArtifactResource")),
 			connect.WithClientOptions(opts...),
 		),
+		watchArtifactEvents: connect.NewClient[v1.WatchArtifactEventsRequest, v1.ArtifactEvent](
+			httpClient,
+			baseURL+PageServiceWatchArtifactEventsProcedure,
+			connect.WithSchema(pageServiceMethods.ByName("WatchArtifactEvents")),
+			connect.WithClientOptions(opts...),
+		),
 		pageStorage: connect.NewClient[v1.PageFileStorageRequest, v1.PageFileStorageResponse](
 			httpClient,
 			baseURL+PageServicePageStorageProcedure,
@@ -149,6 +160,7 @@ type pageServiceClient struct {
 	getPage               *connect.Client[v1.GetPageRequest, v1.GetPageResponse]
 	readArtifactResource  *connect.Client[v1.ReadArtifactResourceRequest, v1.ReadArtifactResourceResponse]
 	watchArtifactResource *connect.Client[v1.WatchArtifactResourceRequest, v1.ArtifactResource]
+	watchArtifactEvents   *connect.Client[v1.WatchArtifactEventsRequest, v1.ArtifactEvent]
 	pageStorage           *connect.Client[v1.PageFileStorageRequest, v1.PageFileStorageResponse]
 	setPageStorage        *connect.Client[v1.SetPageFileStorageRequest, v1.SetPageFileStorageResponse]
 	proxyFetch            *connect.Client[v1.PageProxyFetchRequest, v1.PageProxyFetchResponse]
@@ -168,6 +180,11 @@ func (c *pageServiceClient) ReadArtifactResource(ctx context.Context, req *conne
 // WatchArtifactResource calls codefoundry.v1.PageService.WatchArtifactResource.
 func (c *pageServiceClient) WatchArtifactResource(ctx context.Context, req *connect.Request[v1.WatchArtifactResourceRequest]) (*connect.ServerStreamForClient[v1.ArtifactResource], error) {
 	return c.watchArtifactResource.CallServerStream(ctx, req)
+}
+
+// WatchArtifactEvents calls codefoundry.v1.PageService.WatchArtifactEvents.
+func (c *pageServiceClient) WatchArtifactEvents(ctx context.Context, req *connect.Request[v1.WatchArtifactEventsRequest]) (*connect.ServerStreamForClient[v1.ArtifactEvent], error) {
+	return c.watchArtifactEvents.CallServerStream(ctx, req)
 }
 
 // PageStorage calls codefoundry.v1.PageService.PageStorage.
@@ -198,6 +215,8 @@ type PageServiceHandler interface {
 	// The daemon checks the corresponding group before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
 	WatchArtifactResource(context.Context, *connect.Request[v1.WatchArtifactResourceRequest], *connect.ServerStream[v1.ArtifactResource]) error
+	// Subscribe to one SDK event source for this verified edition.
+	WatchArtifactEvents(context.Context, *connect.Request[v1.WatchArtifactEventsRequest], *connect.ServerStream[v1.ArtifactEvent]) error
 	// PageStorage is what a page keeps with cf.storage: one JSON object per page file,
 	// whichever thread the page acts for and whether or not a thread owns it
 	// (docs/notes/page-storage-per-file.md), handed back to the page as it loads. Any page
@@ -251,6 +270,12 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(pageServiceMethods.ByName("WatchArtifactResource")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pageServiceWatchArtifactEventsHandler := connect.NewServerStreamHandler(
+		PageServiceWatchArtifactEventsProcedure,
+		svc.WatchArtifactEvents,
+		connect.WithSchema(pageServiceMethods.ByName("WatchArtifactEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pageServicePageStorageHandler := connect.NewUnaryHandler(
 		PageServicePageStorageProcedure,
 		svc.PageStorage,
@@ -283,6 +308,8 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 			pageServiceReadArtifactResourceHandler.ServeHTTP(w, r)
 		case PageServiceWatchArtifactResourceProcedure:
 			pageServiceWatchArtifactResourceHandler.ServeHTTP(w, r)
+		case PageServiceWatchArtifactEventsProcedure:
+			pageServiceWatchArtifactEventsHandler.ServeHTTP(w, r)
 		case PageServicePageStorageProcedure:
 			pageServicePageStorageHandler.ServeHTTP(w, r)
 		case PageServiceSetPageStorageProcedure:
@@ -310,6 +337,10 @@ func (UnimplementedPageServiceHandler) ReadArtifactResource(context.Context, *co
 
 func (UnimplementedPageServiceHandler) WatchArtifactResource(context.Context, *connect.Request[v1.WatchArtifactResourceRequest], *connect.ServerStream[v1.ArtifactResource]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.WatchArtifactResource is not implemented"))
+}
+
+func (UnimplementedPageServiceHandler) WatchArtifactEvents(context.Context, *connect.Request[v1.WatchArtifactEventsRequest], *connect.ServerStream[v1.ArtifactEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.WatchArtifactEvents is not implemented"))
 }
 
 func (UnimplementedPageServiceHandler) PageStorage(context.Context, *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error) {

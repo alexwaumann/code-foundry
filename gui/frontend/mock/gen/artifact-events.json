@@ -1,0 +1,349 @@
+{
+  "action": {
+    "group": "projects.read",
+    "field": "action",
+    "fields": {
+      "removedId": null,
+      "runFinished": {
+        "actionId": null,
+        "actionName": null,
+        "exitCode": null,
+        "mode": null,
+        "projectId": null,
+        "runId": null,
+        "trigger": null
+      },
+      "runRemovedId": null,
+      "runUpdated": {
+        "actionId": null,
+        "actionName": null,
+        "exitCode": null,
+        "finishedAt": null,
+        "id": null,
+        "mode": null,
+        "projectId": null,
+        "startedAt": null,
+        "state": null,
+        "trigger": null
+      },
+      "snapshot": {
+        "actions": {
+          "icon": null,
+          "id": null,
+          "inTerminal": null,
+          "name": null,
+          "onWorktreeCreate": null,
+          "position": null,
+          "projectId": null
+        },
+        "runs": {
+          "actionId": null,
+          "actionName": null,
+          "exitCode": null,
+          "finishedAt": null,
+          "id": null,
+          "mode": null,
+          "projectId": null,
+          "startedAt": null,
+          "state": null,
+          "trigger": null
+        }
+      },
+      "updated": {
+        "icon": null,
+        "id": null,
+        "inTerminal": null,
+        "name": null,
+        "onWorktreeCreate": null,
+        "position": null,
+        "projectId": null
+      }
+    }
+  },
+  "gh": {
+    "group": "pr.read",
+    "field": "gh",
+    "fields": {
+      "branchPullRequestsUpdated": {
+        "fetchedAt": null,
+        "headRef": null,
+        "repoSlug": null
+      },
+      "dashboardUpdated": {
+        "fetchedAt": null
+      },
+      "polled": {
+        "fetchedAt": null,
+        "projectsFetchedAt": null
+      },
+      "pullRequestChanged": {
+        "changes": {
+          "kind": null
+        },
+        "headRef": null,
+        "number": null,
+        "repoSlug": null,
+        "url": null
+      },
+      "pullRequestDetailUpdated": {
+        "number": null,
+        "repoSlug": null
+      },
+      "repoActivityUpdated": {
+        "fetchedAt": null,
+        "repoSlug": null
+      },
+      "viewerUpdated": {
+        "fetchedAt": null
+      }
+    }
+  },
+  "gitops": {
+    "group": "projects.read",
+    "field": "gitops",
+    "fields": {
+      "finished": {
+        "branch": null,
+        "durationMs": null,
+        "finishedAt": null,
+        "id": null,
+        "kind": null,
+        "projectId": null,
+        "queuedAt": null,
+        "startedAt": null,
+        "state": null,
+        "worktreePath": null
+      },
+      "queued": {
+        "branch": null,
+        "durationMs": null,
+        "finishedAt": null,
+        "id": null,
+        "kind": null,
+        "projectId": null,
+        "queuedAt": null,
+        "startedAt": null,
+        "state": null,
+        "worktreePath": null
+      },
+      "snapshot": {
+        "ops": {
+          "branch": null,
+          "durationMs": null,
+          "finishedAt": null,
+          "id": null,
+          "kind": null,
+          "projectId": null,
+          "queuedAt": null,
+          "startedAt": null,
+          "state": null,
+          "worktreePath": null
+        }
+      },
+      "started": {
+        "branch": null,
+        "durationMs": null,
+        "finishedAt": null,
+        "id": null,
+        "kind": null,
+        "projectId": null,
+        "queuedAt": null,
+        "startedAt": null,
+        "state": null,
+        "worktreePath": null
+      }
+    }
+  },
+  "plugin": {
+    "group": "app.read",
+    "field": "plugin",
+    "fields": {
+      "availabilityEpoch": null,
+      "installProgress": {
+        "bytes": null,
+        "name": null,
+        "phase": null,
+        "version": null
+      },
+      "registryEpoch": null,
+      "removedName": null,
+      "snapshot": {
+        "plugins": {
+          "displayName": null,
+          "enabled": null,
+          "name": null,
+          "needsConsent": null,
+          "state": null,
+          "updateAvailable": null,
+          "updateVersion": null,
+          "version": null
+        }
+      },
+      "updated": {
+        "displayName": null,
+        "enabled": null,
+        "name": null,
+        "needsConsent": null,
+        "state": null,
+        "updateAvailable": null,
+        "updateVersion": null,
+        "version": null
+      }
+    }
+  },
+  "project": {
+    "group": "projects.read",
+    "field": "project",
+    "fields": {
+      "projectRemovedId": null,
+      "projectUpdated": {
+        "githubSlug": null,
+        "id": null,
+        "name": null,
+        "path": null
+      },
+      "snapshot": {
+        "projects": {
+          "githubSlug": null,
+          "id": null,
+          "name": null,
+          "path": null
+        }
+      },
+      "worktreeDetailUpdated": {
+        "computedAt": null,
+        "path": null,
+        "projectId": null
+      },
+      "worktreeFilesChanged": {
+        "path": null,
+        "projectId": null,
+        "truncated": null
+      },
+      "worktreeRemoved": {
+        "path": null,
+        "projectId": null
+      },
+      "worktreeUpdated": {
+        "branch": null,
+        "detached": null,
+        "head": null,
+        "isMain": null,
+        "path": null,
+        "projectId": null
+      }
+    }
+  },
+  "settings": {
+    "group": "app.read",
+    "field": "settings",
+    "fields": {
+      "snapshot": {
+        "restartPending": null,
+        "revision": null
+      }
+    }
+  },
+  "thread": {
+    "group": "threads.read",
+    "field": "thread",
+    "fields": {
+      "pending": {
+        "pending": {
+          "fromThreadId": null,
+          "itemId": null,
+          "question": null,
+          "requestId": null,
+          "toolName": null
+        },
+        "seq": null,
+        "threadId": null
+      },
+      "pendingSnapshot": {
+        "threads": {
+          "pending": {
+            "fromThreadId": null,
+            "itemId": null,
+            "question": null,
+            "requestId": null,
+            "toolName": null
+          },
+          "seq": null,
+          "threadId": null
+        }
+      }
+    }
+  },
+  "threads": {
+    "group": "threads.read",
+    "field": "threadList",
+    "fields": {
+      "removedId": null,
+      "snapshot": {
+        "threads": {
+          "archivedAt": null,
+          "branch": null,
+          "createdAt": null,
+          "id": null,
+          "lastActivityAt": null,
+          "model": null,
+          "name": null,
+          "pinned": null,
+          "projectId": null,
+          "status": null,
+          "statusReason": null
+        }
+      },
+      "updated": {
+        "archivedAt": null,
+        "branch": null,
+        "createdAt": null,
+        "id": null,
+        "lastActivityAt": null,
+        "model": null,
+        "name": null,
+        "pinned": null,
+        "projectId": null,
+        "status": null,
+        "statusReason": null
+      }
+    }
+  },
+  "update": {
+    "group": "app.read",
+    "field": "update",
+    "fields": {
+      "status": {
+        "channel": null,
+        "checking": null,
+        "currentVersion": null,
+        "enabled": null,
+        "lastCheckedAt": null,
+        "latestVersion": null,
+        "state": null,
+        "targetVersion": null
+      }
+    }
+  },
+  "workspace": {
+    "group": "projects.read",
+    "field": "workspace",
+    "fields": {
+      "removedId": null,
+      "snapshot": {
+        "workspaces": {
+          "id": null,
+          "members": null,
+          "name": null,
+          "rootPath": null
+        }
+      },
+      "updated": {
+        "id": null,
+        "members": null,
+        "name": null,
+        "rootPath": null
+      }
+    }
+  }
+}
