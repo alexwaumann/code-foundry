@@ -38,9 +38,10 @@ checking on a real Mac since layout and native frames update asynchronously.
 
 ## Page contract
 
-The dedicated view has a trusted top document (pageframe.html), a separate
+The dedicated file or conversation view has a trusted top document (pageframe.html), a separate
 ephemeral WebKit data store shared by dedicated tabs for the app session,
 and no Wails bindings. Browser storage is separate from the shell.
+[Plugin documents](direct-plugin-webkit.md) load directly with their own store.
 The file still loads at its granted URL inside the same sandbox. The wrapper
 accepts postMessage only from that frame, forwarding its origin with the
 JSON message. Only main documents may talk to their respective native ports.

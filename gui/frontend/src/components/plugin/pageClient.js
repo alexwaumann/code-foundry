@@ -41,9 +41,13 @@
   const observers = new Set();
   /** @type {Map<number, (ok: boolean) => void>} */
   const pending = new Map();
+  // The isolated host world receives this one transfer before author code
+  // runs. Keep replies off the document's public message event stream.
+  const { port1: host, port2 } = new MessageChannel();
+  window.postMessage("cf:view:connect", "*", [port2]);
   /** @param {string} type @param {object} [fields] */
   const send = (type, fields) => {
-    parent.postMessage({ type: "cf:view:" + type, ...fields }, "*");
+    host.postMessage({ type: "cf:view:" + type, ...fields });
   };
 
   /** @typedef {{ok: boolean, error?: string, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
@@ -295,8 +299,7 @@
     if (snapshot) send("scroll", { x: window.scrollX, y: window.scrollY });
   }, { passive: true });
 
-  addEventListener("message", (e) => {
-    if (e.source !== parent) return;
+  host.onmessage = (e) => {
     /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
     const msg = /** @type {Update | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
     if (msg?.type === "cf:view:ping") {
@@ -341,10 +344,10 @@
       for (const notify of observers) notify();
       reportPaint();
     }
-  });
+  };
   addEventListener("keydown", (e) => {
     if (!e.isTrusted || e.isComposing || e.repeat || e.defaultPrevented || !(e.metaKey || e.ctrlKey || e.key === "Escape")) return;
-    parent.postMessage({ type: "cf:chord", key: e.key, code: e.code, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey }, "*");
+    host.postMessage({ type: "cf:chord", key: e.key, code: e.code, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });
   });
   addEventListener("error", () => { send("failed"); });
   addEventListener("unhandledrejection", () => { send("failed"); });
