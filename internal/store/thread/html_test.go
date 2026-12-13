@@ -354,3 +354,34 @@ func TestVisualSnapshots(t *testing.T) {
 		}
 	}
 }
+
+func TestPageCardMetadata(t *testing.T) {
+	e := newEnv(t)
+	s := e.create(CreateOptions{NoProject: true})
+	path := filepath.Join(e.home, "report.html")
+	if err := os.WriteFile(path, []byte("<p>hello</p>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const preview = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	for _, bad := range []ShowHTMLOptions{{Thumbnail: "https://example.org"}, {Thumbnail: preview[:60]}, {Icon: strings.Repeat("x", 65)}, {Description: strings.Repeat("x", 1025)}, {Markup: "<p>test</p>", Icon: "chart"}} {
+		file := path
+		if bad.Markup != "" {
+			file = ""
+		}
+		if _, err := e.m.ShowHTML(e.ctx(), s.ID, file, "", bad); !errors.Is(err, ErrInvalidArgument) {
+			t.Fatalf("invalid metadata: %v", err)
+		}
+	}
+	first, err := e.m.ShowHTML(e.ctx(), s.ID, path, "Release health", ShowHTMLOptions{Thumbnail: preview, Description: " Error rate "})
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamed, err := e.m.ShowHTML(e.ctx(), s.ID, path, "Health", ShowHTMLOptions{})
+	if err != nil || !renamed.Reused || renamed.Item.HTML.Thumbnail != preview || renamed.Item.HTML.Description != "Error rate" {
+		t.Fatalf("rename: %+v %v", renamed, err)
+	}
+	icon, err := e.m.ShowHTML(e.ctx(), s.ID, path, "", ShowHTMLOptions{Icon: " Activity "})
+	if err != nil || icon.Item.ID != first.Item.ID || icon.Item.HTML.Icon != "activity" || icon.Item.HTML.Thumbnail != "" || first.Item.HTML.Thumbnail != preview {
+		t.Fatalf("icon: %+v %v", icon, err)
+	}
+}

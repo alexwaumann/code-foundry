@@ -314,7 +314,7 @@ func (d ViewDeps) inlineCommand() Command {
 		Page:         PageState,
 		NoPalette:    true,
 		Title:        "Show Page Link",
-		Description:  "Add a Page link to a thread. Open launches its dedicated viewer.",
+		Description:  "Add a Page card to the thread.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		// The CLI outside a thread too, so it reaches runInline's "needs a thread" (and
@@ -322,12 +322,15 @@ func (d ViewDeps) inlineCommand() Command {
 		When: hasThreadOrCLI,
 		Args: []ArgSpec{
 			{Name: "path", Type: Path, Required: true, Positional: true,
-				Description: "The .html or .htm file, under the home directory"},
-			{Name: "title", Type: String, Description: "Shown on its row"},
-			{Name: "panel", Type: Bool, Description: "Also open it as a tab beside the thread (view.open.page)"},
-			{Name: "again", Type: Bool, Description: "Add another link to the same Page"},
+				Description: "HTML file under home"},
+			{Name: "title", Type: String, Description: "Page card title"},
+			{Name: "description", Type: String, Description: "Subtitle"},
+			{Name: "icon", Type: String, Description: "activity/chart/dashboard/calendar/checklist/document/table/code/page"},
+			{Name: "thumbnail", Type: String, FileOrStdin: true, Description: "Base64 PNG, 96 KiB, 1024px max" + FileInput},
+			{Name: "panel", Type: Bool, Description: "Also open beside the thread"},
+			{Name: "again", Type: Bool, Description: "Repeat the card"},
 			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID,
-				Description: "Thread to show it in (default: yours)"},
+				Description: "Default: yours"},
 		},
 		Run: d.runInline,
 	}
@@ -347,7 +350,7 @@ func (d ViewDeps) runInline(ctx context.Context, uctx Context, a Args) (Result, 
 		id = cmp.Or(res.Msg.GetThread().GetId(), id)
 		name = cmp.Or(res.Msg.GetThread().GetName(), id)
 	}
-	res, err := d.Inline.ShowHtml(ctx, connect.NewRequest(&v1.ShowThreadHtmlRequest{ThreadId: id, Path: a.Path("path"), Title: a.String("title"),
+	res, err := d.Inline.ShowHtml(ctx, connect.NewRequest(&v1.ShowThreadHtmlRequest{ThreadId: id, Path: a.Path("path"), Title: a.String("title"), Icon: a.String("icon"), Description: a.String("description"), Thumbnail: a.String("thumbnail"),
 		Again: a.Bool("again"), Panel: a.Bool("panel")}))
 	if err != nil {
 		return Result{}, err

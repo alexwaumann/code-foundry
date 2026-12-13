@@ -7545,35 +7545,51 @@
     {
       "name": "view.inline",
       "title": "Show Page Link",
-      "description": "Add a Page link to a thread. Open launches its dedicated viewer.",
+      "description": "Add a Page card to the thread.",
       "category": "Thread",
       "args": [
         {
           "name": "path",
           "type": "ARG_TYPE_PATH",
           "required": true,
-          "description": "The .html or .htm file, under the home directory",
+          "description": "HTML file under home",
           "positional": true
         },
         {
           "name": "title",
           "type": "ARG_TYPE_STRING",
-          "description": "Shown on its row"
+          "description": "Page card title"
+        },
+        {
+          "name": "description",
+          "type": "ARG_TYPE_STRING",
+          "description": "Subtitle"
+        },
+        {
+          "name": "icon",
+          "type": "ARG_TYPE_STRING",
+          "description": "activity/chart/dashboard/calendar/checklist/document/table/code/page"
+        },
+        {
+          "name": "thumbnail",
+          "type": "ARG_TYPE_STRING",
+          "description": "Base64 PNG, 96 KiB, 1024px max (@<path>: read from that file, -: stdin)",
+          "fileOrStdin": true
         },
         {
           "name": "panel",
           "type": "ARG_TYPE_BOOL",
-          "description": "Also open it as a tab beside the thread (view.open.page)"
+          "description": "Also open beside the thread"
         },
         {
           "name": "again",
           "type": "ARG_TYPE_BOOL",
-          "description": "Add another link to the same Page"
+          "description": "Repeat the card"
         },
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread to show it in (default: yours)",
+          "description": "Default: yours (default: the active thread)",
           "id": true,
           "contextBound": true
         }

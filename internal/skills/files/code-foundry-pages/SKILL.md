@@ -119,9 +119,10 @@ pages and their storage (archiving keeps both).
 
 ## Show it, then say what it does
 
-Run `code-foundry view.inline <path> --title "<what it is>"` once per file and fix warnings
-in place: the Page link opens the current file, so never show it again, not even for "show me"
-(`--panel`: beside the thread). Then run
+Run `code-foundry view.inline <path> --title "<name>" --icon dashboard --description "<purpose>"`
+once per file. Optional `--thumbnail -` takes a base64 PNG on stdin (96 KiB, 1024 px max).
+Fix warnings in place. The card opens the latest file (`--panel` opens beside the thread).
+Then run
 `code-foundry page.check <path> --shot "$CODE_FOUNDRY_PAGES/shot.png"` after each edit until clean; look at the shot. Reply in 2-3 sentences: what it shows, what each
 button does, that the app asks before merging or archiving; for "track" or "watch", that it
 updates only when shown (offer a wake). The check clicks nothing: never say a button works.

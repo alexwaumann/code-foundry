@@ -193,7 +193,7 @@ export type ThreadItemView = ItemBase &
     /**
      * An immutable visual (markup) or a Page link (path relative to baseDir or absolute).
      */
-    | { kind: "html"; markup?: string; path: string; title: string; baseDir: string }
+    | { kind: "html"; icon?: string; description?: string; thumbnail?: string; markup?: string; path: string; title: string; baseDir: string }
     /**
      * A theme the thread saved (code-foundry theme save; docs/notes/theme-model-flow.md): the
      * file as saved (null when the GUI's rules refuse it), whether the save changed what a
@@ -393,7 +393,7 @@ export function toThreadItemView(it: ThreadItem): ThreadItemView | null {
     case "note":
       return { ...base, kind: "note", text: p.value.text, createdBy: p.value.createdBy, ...sentOf(p.value.sent) };
     case "html":
-      return { ...base, kind: "html", markup: p.value.markup, path: p.value.path, title: p.value.title, baseDir: p.value.baseDir };
+      return { ...base, kind: "html", markup: p.value.markup, icon: p.value.icon, description: p.value.description, thumbnail: p.value.thumbnail, path: p.value.path, title: p.value.title, baseDir: p.value.baseDir };
     case "theme":
       return { ...base, kind: "theme", theme: p.value.theme ? toUserThemeFile(p.value.theme) : null, applied: p.value.applied, previous: p.value.previous,
         previousVersion: p.value.previousVersion, previousGone: p.value.previousGone };

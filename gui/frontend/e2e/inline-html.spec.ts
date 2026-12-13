@@ -98,6 +98,7 @@ test("expand shows the page over the thread pane's body only; the sidebar and th
   // Close is reachable by keyboard from the strip's other actions, and closes it too. WebKit
   // (like Safari and the Wails window) moves between buttons with Option+Tab.
   await card.getByTestId("thread-html-row").click();
+  await expect(close).toBeFocused();
   await box.getByTestId("thread-html-source-toggle").focus();
   await page.keyboard.press("Alt+Tab");
   await expect(close).toBeFocused();

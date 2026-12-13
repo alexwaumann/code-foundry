@@ -52,12 +52,12 @@ async function showHtml(path: string): Promise<void> {
   expect(res.ok).toBe(true);
 }
 
-test("repeat shows are compact links that each open the current file", async ({ page }) => {
+test("repeat shows are Page cards that each open the current file", async ({ page }) => {
   await openRepeat(page);
   await toStart(page);
   const first = links(page).first();
   await expect(first).toContainText("hello.html");
-  expect((await first.boundingBox())?.height ?? 0).toBeLessThan(40);
+  expect((await first.boundingBox())?.height).toBe((await links(page).last().boundingBox())?.height);
   await expect(links(page).last()).toContainText("Hello, third show");
   await first.focus();
   await page.keyboard.press("Enter");

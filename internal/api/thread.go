@@ -400,7 +400,7 @@ func itemToProto(it thread.Item) *v1.ThreadItem {
 		p.Payload = &v1.ThreadItem_Note{Note: &v1.NoteItem{Text: it.Text, CreatedBy: it.NoteCreatedBy, Sent: sentToProto(it.Sent)}}
 	case thread.KindHTML:
 		if h := it.HTML; h != nil {
-			p.Payload = &v1.ThreadItem_Html{Html: &v1.HtmlItem{Markup: h.Markup, Path: h.Path, Title: h.Title, BaseDir: h.BaseDir}}
+			p.Payload = &v1.ThreadItem_Html{Html: &v1.HtmlItem{Markup: h.Markup, Icon: h.Icon, Description: h.Description, Thumbnail: h.Thumbnail, Path: h.Path, Title: h.Title, BaseDir: h.BaseDir}}
 		}
 	case thread.KindTheme:
 		if c := it.Theme; c != nil {
