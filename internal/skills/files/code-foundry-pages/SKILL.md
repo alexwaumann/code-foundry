@@ -7,10 +7,10 @@ description: "Build an HTML or React page that reads Code Foundry live and acts 
 
 {{cf.provenance}}
 
-A page is one `.html` file in `$CODE_FOUNDRY_PAGES` (this thread's folder, never the repository or
-home folder; read nothing in other threads' folders or the app's home), shown with
-`code-foundry view.inline <path>` in this conversation, in the user's theme. With `/cf/bridge.js`
-it reads the app live and runs the CLI's commands as this thread.
+Use Write for one themed `.html` file in `$CODE_FOUNDRY_PAGES` so the host can verify creation.
+Stay in this thread's folder, outside the repository and home. Never read other threads' folders
+or the app's home. Show it with `code-foundry view.inline <path>`. Use `/cf/bridge.js` to read
+live data and run CLI commands as this thread.
 
 **Read first**, whole: `reference/components.md` (`@cf/ui`) and `reference/react.md`. Grep the
 rest: `sources.md` (sources' fields, storage, `cf.fetch`; contents at the top), `verbs.md`,

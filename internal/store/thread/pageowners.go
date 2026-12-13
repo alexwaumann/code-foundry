@@ -60,7 +60,11 @@ func writtenPage(t *ToolCall) string {
 	if t == nil || t.IsError || t.Status != ToolDone {
 		return ""
 	}
-	switch t.Name {
+	return pageToolPath(t.Name, []byte(t.InputJSON))
+}
+
+func pageToolPath(name string, input []byte) string {
+	switch name {
 	case "Write", "Edit", "MultiEdit":
 	default:
 		return ""
@@ -68,7 +72,7 @@ func writtenPage(t *ToolCall) string {
 	var in struct {
 		FilePath string `json:"file_path"`
 	}
-	if json.Unmarshal([]byte(t.InputJSON), &in) != nil || !filepath.IsAbs(in.FilePath) {
+	if json.Unmarshal(input, &in) != nil || !filepath.IsAbs(in.FilePath) {
 		return ""
 	}
 	switch strings.ToLower(filepath.Ext(in.FilePath)) {

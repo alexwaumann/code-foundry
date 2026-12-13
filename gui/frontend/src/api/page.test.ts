@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 import { PageAccessSchema, PageConsent, PageOwnerSource } from "@/gen/codefoundry/v1/page_pb";
 import { pageAccessFromJson, toPageAccessView } from "./page";
 
+it("carries a verified artifact ID independently of the legacy bridge and owners", () => {
+  const p = create(PageAccessSchema, { path: "/h/a.html", artifactId: "doc", consent: PageConsent.NOT_ASKED });
+  expect(toPageAccessView(p)).toMatchObject({ artifactId: "doc", consent: "not-asked", owners: [] });
+  const command = { path: p.path, artifact_id: p.artifactId, consent: "allowed" };
+  expect(pageAccessFromJson(JSON.stringify(command))?.artifactId).toBe("doc");
+  expect(pageAccessFromJson(JSON.stringify({ ...command, artifact_id: 3 }))?.artifactId).toBeUndefined();
+});
+
 // A page's owners and where its storage is (docs/notes/page-storage-per-file.md), as the GUI
 // reads them from the daemon, and from a daemon that keeps one owner and no storage per file.
 describe("toPageAccessView: owners and storage", () => {

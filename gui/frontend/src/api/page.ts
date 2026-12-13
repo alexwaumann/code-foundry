@@ -26,6 +26,8 @@ export interface PageOwnerView {
 
 /** PageAccess: what the daemon says about one page file. */
 export interface PageAccessView {
+  /** Verified generated revision. An identity alone grants no access. */
+  artifactId?: string;
   /** The file's resolved absolute path: what storage, fetch and the page.* commands are sent. "" with `unavailable`. */
   path: string;
   /** The page's first owner: the thread it acts for where no owner of its own is given (a File tab of another thread); "" for none. */
@@ -73,6 +75,7 @@ export function toPageAccessView(p: PageAccess | undefined): PageAccessView | nu
   const ownerSource = SOURCE[p.ownerSource];
   return {
     path: p.path,
+    ...(p.artifactId && { artifactId: p.artifactId }),
     ownerThread: p.ownerThread,
     ownerSource,
     owners: owners.length > 0 || !p.ownerThread ? owners : [{ thread: p.ownerThread, source: ownerSource || "shown" }],
@@ -141,6 +144,7 @@ export function pageAccessFromJson(json: string): PageAccessView | null {
   const owner = str("owner_thread");
   return {
     path: str("path"),
+    ...(str("artifact_id") && { artifactId: str("artifact_id") }),
     ownerThread: owner,
     ownerSource,
     owners: owners.length > 0 || !owner ? owners : [{ thread: owner, source: ownerSource || "shown" }],

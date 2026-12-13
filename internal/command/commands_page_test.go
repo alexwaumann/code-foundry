@@ -33,7 +33,8 @@ func TestPageCommands(t *testing.T) {
 		"/h/dir.html":   {Path: "/h/dir.html", Owner: "t-2", PagesThread: "t-2", Owners: []page.Owner{{Thread: "t-2", How: page.PagesDirectory}}},
 		"/h/many.html": {Path: "/h/many.html", Owner: "t-2", PagesThread: "t-2",
 			Owners: []page.Owner{{Thread: "t-2", How: page.PagesDirectory}, {Thread: "t-1", How: page.Shown}}},
-		"/h/new.html": {Path: "/h/new.html"},
+		"/h/new.html":       {Path: "/h/new.html"},
+		"/h/generated.html": {Path: "/h/generated.html", ArtifactID: "abc"},
 	}}
 	reg := pageRegistry(t, b)
 	app, cli, pg := command.Context{ActiveView: "thread"}, command.Context{Origin: command.OriginCLI}, command.Context{Origin: command.OriginPage, ActiveThreadID: "t-1"}
@@ -56,6 +57,8 @@ func TestPageCommands(t *testing.T) {
 			want: command.PageView{Path: "/h/many.html", OwnerThread: "t-2", OwnerSource: "pages-directory",
 				Owners: owners("t-2", "pages-directory", "t-1", "shown"), Consent: "owned", Answer: "not-asked"},
 			wantMsg: "owners: thread t-2 (its pages directory), thread t-1 (it showed the page): a view of one of them acts for that thread, any other for t-2"},
+		{name: "generated independently of bridge", uctx: app, verb: "page.get", path: "/h/generated.html",
+			want: command.PageView{Path: "/h/generated.html", ArtifactID: "abc", Consent: "not-asked", Answer: "not-asked"}, wantMsg: "Created in Code Foundry (artifact abc)"},
 		{name: "not asked", uctx: app, verb: "page.get", path: "/h/new.html",
 			want: command.PageView{Path: "/h/new.html", Consent: "not-asked", Answer: "not-asked"}, wantMsg: "answer: not asked: the page gets no bridge"},
 		{name: "a page may read it", uctx: pg, verb: "page.get", path: "/h/new.html",

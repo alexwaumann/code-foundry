@@ -80,7 +80,9 @@ of the future artifact library. These are plans for the public SDK.
    for installations. Pull Requests Preview 0.8 and the Pulse starter use
    them. Frontend-only plugins can request [Keep active while
    open](notes/active-plugin-tabs.md) under a measured, shared budget.
-   Next, support one request for all the groups an artifact needs,
+   [Generated HTML identity](notes/artifact-identity.md) now distinguishes
+   a verified creation from opening a file. Next, support one request for
+   all the groups an artifact needs,
    persistent Allow or Deny decisions and a host-owned Permissions
    control. Include artifacts in the same background budget.
 7. Provide private credentials, explicit sharing and authenticated requests

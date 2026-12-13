@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/skills"
+	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/version"
@@ -52,14 +53,22 @@ func installSkills(ctx context.Context, log *slog.Logger, dir, pagesDir string, 
 // (skills.PlaceWelcome), after the thread store's start-up cleanup of that root, which
 // leaves files alone. A failure is logged: a first run's thread then copies the page from
 // the pages skill instead (reference/welcome.md).
-func placeWelcome(log *slog.Logger, pagesRoot string) {
+func placeWelcome(ctx context.Context, log *slog.Logger, pagesRoot string, pages *page.Store) {
 	wrote, err := skills.PlaceWelcome(pagesRoot)
 	if err != nil {
 		log.Error("no welcome page placed", "dir", pagesRoot, "err", err)
 		return
 	}
 	if wrote {
-		log.Info("welcome page placed", "path", skills.WelcomePath(pagesRoot))
+		path := skills.WelcomePath(pagesRoot)
+		log.Info("welcome page placed", "path", path)
+		content, err := skills.WelcomeHTML()
+		if err == nil {
+			err = pages.RecordGeneration(ctx, path, "", nil, string(content))
+		}
+		if err != nil {
+			log.Warn("welcome page could not be verified", "err", err)
+		}
 	}
 }
 

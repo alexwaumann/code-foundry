@@ -100,6 +100,8 @@ type Owner struct {
 
 // Access is what the daemon says about one page file.
 type Access struct {
+	// ArtifactID is present only for a verified generated revision. It grants no access.
+	ArtifactID string
 	// Path is the file's absolute path, symlinks resolved, spelled as on disk
 	// (fsx.OnDiskPath): the key of everything here.
 	Path string
@@ -400,7 +402,11 @@ func (s *Store) Access(ctx context.Context, path string) (Access, error) {
 	if err != nil {
 		return Access{}, err
 	}
-	return s.access(ctx, real)
+	a, err := s.access(ctx, real)
+	if err == nil {
+		a.ArtifactID = s.generatedID(ctx, real)
+	}
+	return a, err
 }
 
 func (s *Store) access(ctx context.Context, real string) (Access, error) {
@@ -525,7 +531,7 @@ func (s *Store) SetConsent(ctx context.Context, path string, allowed bool) (Acce
 	}); err != nil {
 		return Access{}, fmt.Errorf("page: consent of %s: %w", real, err)
 	}
-	after, err := s.access(ctx, real)
+	after, err := s.Access(ctx, real)
 	if err == nil && after.Consent != before.Consent {
 		s.publish(real)
 	}
@@ -536,7 +542,13 @@ func (s *Store) SetConsent(ctx context.Context, path string, allowed bool) (Acce
 // owns it, or the user allowed it. ErrNotAsked or ErrRefused otherwise, and Resolve's
 // errors.
 func (s *Store) Allow(ctx context.Context, path string) (Access, error) {
-	a, err := s.Access(ctx, path)
+	// Legacy bridge calls do not consume an artifact ID. Avoid hashing
+	// the document on every fetch or storage operation.
+	real, err := s.Resolve(path)
+	if err != nil {
+		return Access{}, err
+	}
+	a, err := s.access(ctx, real)
 	if err != nil {
 		return Access{}, err
 	}

@@ -111,6 +111,9 @@ message PageAccess {
   // page acts for. Set by every daemon that keeps storage per page file; unset (an older
   // daemon), a thread's page keeps it in the thread's (ThreadService.PageStorage).
   bool storage_per_file = 8;
+  // For a verified generated revision only. An opaque identity, never a
+  // permission or evidence that this caller can act for the document.
+  string artifact_id = 9;
 }
 
 message GetPageRequest {
