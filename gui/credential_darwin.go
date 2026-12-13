@@ -4,7 +4,7 @@ package main
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
-extern void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key, bool replace, bool backend, int maxBytes);
+extern void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key, const char *sharing, bool replace, bool backend, int maxBytes);
 extern void cfCancelCredential(uintptr_t token);
 */
 import "C"
@@ -37,11 +37,12 @@ func (s *DaemonService) ConfigurePageCredential(ctx context.Context, pageID, ins
 	if err != nil {
 		return false, errors.New("could not verify the plugin credential")
 	}
-	value, err := promptCredential(ctx, pageID, before.Msg.Plugin, key, before.Msg.UpdatedAtMs != 0, before.Msg.BackendAccess, before.Msg.MaxBytes)
+	value, err := promptCredential(ctx, pageID, before.Msg.Plugin, key, before.Msg.Sharing, before.Msg.UpdatedAtMs != 0, before.Msg.BackendAccess, before.Msg.MaxBytes)
 	if err != nil || value == "" {
 		return false, err
 	}
 	req.ExpectedUpdatedAtMs = before.Msg.UpdatedAtMs
+	req.ExpectedSharingRevision = before.Msg.SharingRevision
 	req.Value = &value
 	if _, err := c.Plugin.PageCredential(ctx, connect.NewRequest(req)); err != nil {
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
@@ -68,7 +69,7 @@ func (s *DaemonService) ConfigureArtifactCredential(ctx context.Context, pageID,
 	}
 	// Quote control characters in filenames, including text direction overrides.
 	owner := fmt.Sprintf("artifact %q", filepath.Base(path))
-	value, err := promptCredential(ctx, pageID, owner, key, before.Msg.Saved, false, before.Msg.MaxBytes)
+	value, err := promptCredential(ctx, pageID, owner, key, "", before.Msg.Saved, false, before.Msg.MaxBytes)
 	if err != nil || value == "" {
 		return false, err
 	}
@@ -83,17 +84,19 @@ func (s *DaemonService) ConfigureArtifactCredential(ctx context.Context, pageID,
 	return true, nil
 }
 
-func promptCredential(ctx context.Context, pageID, owner, key string, replace, backend bool, maxBytes int32) (string, error) {
+func promptCredential(ctx context.Context, pageID, owner, key, sharing string, replace, backend bool, maxBytes int32) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
 	id, name, k := C.CString(pageID), C.CString(owner), C.CString(key)
+	notice := C.CString(sharing)
+	defer C.free(unsafe.Pointer(notice))
 	defer C.free(unsafe.Pointer(id))
 	defer C.free(unsafe.Pointer(name))
 	defer C.free(unsafe.Pointer(k))
 	ch := make(chan string, 1)
 	token := C.uintptr_t(cgo.NewHandle(ch))
-	C.cfEditCredential(token, id, name, k, C.bool(replace), C.bool(backend), C.int(maxBytes))
+	C.cfEditCredential(token, id, name, k, notice, C.bool(replace), C.bool(backend), C.int(maxBytes))
 	select {
 	case <-ctx.Done():
 		C.cfCancelCredential(token)

@@ -262,7 +262,7 @@ list, err := h.Secrets().List(ctx) // names and set times, never values
   `code-foundry-plugin-<hash>` for a `CODE_FOUNDRY_HOME` other than `~/.code-foundry`;
   account `<plugin>/<key>`), namespaced to the plugin by the host. Keys
   `[A-Za-z0-9._-]{1,128}` (anything else, `/` included, is invalid params); values
-  non-empty UTF-8 up to 1800 bytes. Only keys this plugin set through the host are read.
+  non-empty UTF-8 up to 1800 bytes. Private Get reads only this plugin's indexed keys.
 - They belong to the plugin's source (its registry, release repository or dev folder):
   a package of the same name from elsewhere starts without them (`plugin install` /
   `plugin dev --force` deletes them, data dir and consent included). Linking the plugin
@@ -287,6 +287,37 @@ found" rather than caching that it exists. Consent never changes under a running
 when an update asks for more the host stops it until the user consents again, and every
 start hands over what was granted (`h.Granted()`). Test it with plugintest's
 `h.DeleteSecret(key)`.
+
+## Request another plugin's credential
+
+Only a backend with `permissions.secrets` can request another plugin's
+key. Check `h.HasCapability(pluginsdk.SecretSharingCapability)` first.
+Use a known owner plugin ID and a non-sensitive key name. Both plugins
+must be enabled.
+
+```go
+secrets := h.Secrets()
+decision, err := secrets.RequestAccess(ctx, "releases", "tracker-token", pluginsdk.SecretRead)
+if err != nil {
+    return err
+}
+if decision != pluginsdk.SecretAllowed {
+    return fmt.Errorf("credential access is %s. Review Credential sharing in Settings → Plugins", decision)
+}
+token, found, err := secrets.GetShared(ctx, "releases", "tracker-token")
+```
+
+Explain the need in your setup UI. The request returns immediately.
+Check again on user retry. Repeating the same request returns the saved
+decision, including a denial. Never spin on a pending decision. Handle
+revocation on every call. Keep raw values in the backend and out of
+logs, actions and JavaScript.
+
+To rotate an existing key, request `pluginsdk.SecretReplace` separately,
+then call `secrets.ReplaceShared(ctx, owner, key, newValue)`. It cannot
+read, list, create or delete the owner's keys. A read grant exposes the
+value to your backend. Use only the operation you need. Test with
+`plugintest.Options.SharedSecrets` and `h.SetSharedSecret`.
 
 ## Toasts
 

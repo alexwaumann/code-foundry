@@ -43,7 +43,6 @@ with the user's OS privileges.
 [UI 2 plugin pages](page-credentials.md) can check for saved keys and open
 the native editor. [Verified HTML artifacts](artifact-credentials.md) use
 the same interface with a separate Keychain service.
-For sharing, bind each revocable grant to a specific owner, key and recipient.
-Keep permission to authenticate a request to an approved service separate
-from permission to read or replace a credential. Sharing and authenticated
-requests are planned.
+[Credential sharing](credential-sharing.md) binds each revocable grant
+to a specific owner, key, recipient and operation. Permission to authenticate
+a request to an approved service is separate and still planned.

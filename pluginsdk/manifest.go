@@ -80,8 +80,8 @@ type Permissions struct {
 	// SessionEnv lets the plugin add env, PATH entries and --add-dir to new Claude
 	// sessions.
 	SessionEnv bool `json:"sessionEnv,omitempty"`
-	// Secrets gates secret/get, secret/set, secret/delete and secret/list: values in the
-	// user's Keychain, namespaced to the plugin.
+	// Secrets allows access to the backend's own Keychain values. Access to another
+	// plugin's key also requires the user's explicit grant for each operation.
 	Secrets bool `json:"secrets,omitempty"`
 	// Threads lets the plugin create and drive its own Claude threads.
 	Threads bool `json:"threads,omitempty"`

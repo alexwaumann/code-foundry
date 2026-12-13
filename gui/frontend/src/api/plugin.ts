@@ -909,6 +909,33 @@ export async function listPlugins(signal?: AbortSignal, conn: DaemonConnection =
 }
 
 /** A secret a plugin keeps in the Keychain: its name and when it was set; never its value. */
+/** Metadata only. The receiving plugin cannot approve its own request. */
+export interface SecretShareView {
+  id: string;
+  owner: string;
+  key: string;
+  recipient: string;
+  access: "read" | "replace";
+  decision: "pending" | "allowed" | "denied";
+}
+
+export async function listSecretShares(signal: AbortSignal, conn: DaemonConnection = daemon): Promise<SecretShareView[]> {
+  const c = await conn.client(PluginService);
+  const { shares } = await c.listSecretShares({}, { signal, timeoutMs: 15000 });
+  return shares.map(({ id, owner, key, recipient, access, decision }): SecretShareView => {
+    if (!id || !owner || !key || !recipient || (access !== "read" && access !== "replace") ||
+        (decision !== "pending" && decision !== "allowed" && decision !== "denied")) {
+      throw new Error("Unrecognized credential request. Update Code Foundry to review it.");
+    }
+    return { id, owner, key, recipient, access, decision };
+  });
+}
+
+export async function decideSecretShare(id: string, allow: boolean, conn: DaemonConnection = daemon): Promise<void> {
+  const c = await conn.client(PluginService);
+  await c.decideSecretShare({ id, allow }, { timeoutMs: 15000 });
+}
+
 export interface PluginSecretView {
   key: string;
   updatedAtMs: number | null;

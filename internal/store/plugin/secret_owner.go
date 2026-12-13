@@ -106,6 +106,11 @@ func (m *Manager) writeSecretLocked(ctx context.Context, name, key, value string
 	if err != nil {
 		return err
 	}
+	if !recorded {
+		if err := m.forgetShares(name, key); err != nil {
+			return err
+		}
+	}
 	if err := m.opts.Secrets.Set(ctx, name, key, value); err != nil {
 		return err
 	}
@@ -122,6 +127,9 @@ func (m *Manager) writeSecretLocked(ctx context.Context, name, key, value string
 
 // Never read the value to delete it. Also clear an unrecorded Keychain item.
 func (m *Manager) deleteSecretLocked(ctx context.Context, name, key string) (bool, error) {
+	if err := m.forgetShares(name, key); err != nil {
+		return false, err
+	}
 	if err := m.opts.Secrets.Delete(ctx, name, key); err != nil {
 		return false, err
 	}
@@ -136,6 +144,9 @@ func (m *Manager) purgeSecrets(ctx context.Context, name string) (int, error) {
 		return 0, err
 	}
 	defer release()
+	if err := m.forgetShares(name, ""); err != nil {
+		return 0, err
+	}
 	secrets, err := listSecrets(ctx, m.opts.DB, name)
 	if err != nil {
 		return 0, err

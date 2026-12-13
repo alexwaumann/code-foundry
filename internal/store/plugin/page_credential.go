@@ -11,16 +11,18 @@ import (
 // PageCredentialRequest carries the same document binding as preferences.
 // Only a native submission includes a value and the revision it replaces.
 type PageCredentialRequest struct {
-	Instance, Binding, Key string
-	Value                  *string
-	ExpectedUpdatedAtMS    int64
+	Instance, Binding, Key  string
+	Value                   *string
+	ExpectedUpdatedAtMS     int64
+	ExpectedSharingRevision string
 }
 
 // PageCredentialInfo is for the host. The SDK sees only a saved flag.
 type PageCredentialInfo struct {
-	Plugin        string
-	BackendAccess bool
-	UpdatedAtMS   int64
+	Plugin                   string
+	BackendAccess            bool
+	Sharing, SharingRevision string
+	UpdatedAtMS              int64
 }
 
 // PageCredential never reads a Keychain value. All views of the installation
@@ -62,11 +64,15 @@ func (m *Manager) PageCredential(ctx context.Context, req PageCredentialRequest)
 	if err != nil {
 		return PageCredentialInfo{}, err
 	}
-	info := PageCredentialInfo{Plugin: in.plugin, BackendAccess: backend, UpdatedAtMS: at}
+	sharing, revision, err := m.sharingNotice(ctx, in.plugin, req.Key)
+	if err != nil {
+		return PageCredentialInfo{}, err
+	}
+	info := PageCredentialInfo{Plugin: in.plugin, BackendAccess: backend, UpdatedAtMS: at, Sharing: sharing, SharingRevision: revision}
 	if req.Value == nil {
 		return info, nil
 	}
-	if req.ExpectedUpdatedAtMS != at {
+	if req.ExpectedUpdatedAtMS != at || req.ExpectedSharingRevision != revision {
 		return PageCredentialInfo{}, fmt.Errorf("%w: credential changed while the editor was open", ErrFailedPrecondition)
 	}
 	if err := m.writeSecretLocked(ctx, in.plugin, req.Key, *req.Value); err != nil {

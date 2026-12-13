@@ -199,6 +199,7 @@ func (o *Options) defaults() {
 type Manager struct {
 	resources    resourcePool
 	secretOwners secretOwners
+	shareMu      sync.Mutex // serializes the host's credential sharing record
 	opts         Options
 	log          *slog.Logger
 

@@ -475,12 +475,13 @@ extern void cfCredentialResult(uintptr_t token, const char *value, int size);
 
 // Keychain entry stays in AppKit. The document selects a key, never the
 // owner, wording, default value, destination or whether to show the sheet.
-void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key,
+void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key, const char *sharing,
                       bool replace, bool backend, int maxBytes) {
     @autoreleasepool {
         NSString *identifier = [NSString stringWithUTF8String:pageID];
         NSString *owner = [NSString stringWithUTF8String:plugin];
         NSString *account = [NSString stringWithUTF8String:key];
+        NSString *notice = [NSString stringWithUTF8String:sharing];
         dispatch_async(dispatch_get_main_queue(), ^{
             NSWindow *window = NSApp.keyWindow;
             CFPageRouter *router = routerFor(window);
@@ -495,6 +496,7 @@ void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, c
                 replace ? @"Replace" : @"Save", owner];
             NSString *access = backend ? @"The plugin’s backend can read this value." :
                 @"The page can check whether it’s saved. It can’t read the value.";
+            if (notice.length) access = [access stringByAppendingFormat:@"\n\n%@", notice];
             alert.informativeText = [NSString stringWithFormat:@"Code Foundry will %@ “%@” in your login Keychain. %@",
                 replace ? @"replace" : @"save", account, access];
             NSSecureTextField *field = [[[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 26)] autorelease];

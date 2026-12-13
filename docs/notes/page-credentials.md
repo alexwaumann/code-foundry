@@ -26,7 +26,9 @@ The editor is standard for UI 2. A Go executable needs its existing
 `permissions.secrets` grant to read a value via `h.Secrets().Get`. When
 it has that access the sheet tells the user. See the [ownership and
 failure rules](private-credentials.md). A frontend-only plugin can prepare
-credentials now. Making authenticated requests with them is a separate
+credentials now. When the user [shares a plugin key](credential-sharing.md),
+the native editor discloses the additional access before replacement.
+Making authenticated requests with credentials is a separate
 SDK step. There is no raw read method in the page SDK.
 
 **Settings → Plugins → Secrets** lists keys and lets the user delete

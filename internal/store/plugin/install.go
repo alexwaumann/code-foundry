@@ -808,6 +808,17 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 		m.stopActor(e, StateDisabled)
 		m.unregister(name)
 	}
+	// Even when private data is retained, reinstalling requires a new
+	// user decision for cross-plugin access in either direction.
+	release, err := m.secretOwners.acquire(ctx, name)
+	if err != nil {
+		return UninstallResult{}, err
+	}
+	err = m.forgetShares(name, "")
+	release()
+	if err != nil {
+		return UninstallResult{}, err
+	}
 	res.RemovedThreads = m.discard(ctx, name, logs, "the plugin was uninstalled")
 	if (ok && e.bundle != nil) || (!ok && rec.Kind == removedBundle) {
 		if ok {

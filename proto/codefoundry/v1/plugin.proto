@@ -40,6 +40,9 @@ service PluginService {
   rpc ListSecrets(ListPluginSecretsRequest) returns (ListPluginSecretsResponse) {}
   // DeleteSecret removes one of a plugin's secrets from the Keychain.
   rpc DeleteSecret(DeletePluginSecretRequest) returns (DeletePluginSecretResponse) {}
+  // Host settings only. The plugin protocol can request access but cannot decide.
+  rpc ListSecretShares(ListSecretSharesRequest) returns (ListSecretSharesResponse) {}
+  rpc DecideSecretShare(DecideSecretShareRequest) returns (DecideSecretShareResponse) {}
   // WatchSurface holds one surface instance open (docs/notes/plugins-2-surfaces.md): the
   // first watcher opens it in the plugin (surface/open), the last one leaving hides it
   // and, after a grace, closes it. It sends the instance's state first, then its current
@@ -420,6 +423,29 @@ message DeletePluginSecretRequest {
 }
 
 message DeletePluginSecretResponse {}
+
+message ListSecretSharesRequest {}
+
+message PluginSecretShare {
+  // A fresh, opaque id for the exact decision shown in Settings.
+  string id = 1;
+  string owner = 2;
+  string key = 3;
+  string recipient = 4;
+  string access = 5; // read or replace
+  string decision = 6; // pending, allowed or denied
+}
+
+message ListSecretSharesResponse {
+  repeated PluginSecretShare shares = 1;
+}
+
+message DecideSecretShareRequest {
+  string id = 1;
+  bool allow = 2;
+}
+
+message DecideSecretShareResponse {}
 
 message PluginEvent {
   oneof event {
@@ -1031,6 +1057,7 @@ message PageCredentialRequest {
   optional string value = 4;
   // The entry shown by the editor. Zero when adding a new credential.
   int64 expected_updated_at_ms = 5;
+  string expected_sharing_revision = 6;
 }
 
 message PageCredentialResponse {
@@ -1040,4 +1067,8 @@ message PageCredentialResponse {
   int64 updated_at_ms = 3;
   // Maximum UTF-8 input size for the secure field.
   int32 max_bytes = 4;
+  // Disclosure for the native editor, never forwarded to the page.
+  string sharing = 5;
+  // Opaque revision of the grants behind the native disclosure.
+  string sharing_revision = 6;
 }
