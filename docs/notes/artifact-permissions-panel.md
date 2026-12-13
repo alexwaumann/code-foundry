@@ -9,8 +9,9 @@ has a recorded decision. Inline conversation cards stay as they are.
 The control lives in Code Foundry. An HTML file gains no new bridge calls.
 [Saved artifact decisions](artifact-permissions.md) are separate from
 existing access through a thread or the page bridge. Where the bridge
-is available the panel explains that distinction. The SDK request prompt,
-authorization of calls and shutdown of revoked feeds are follow-up work.
+is available the panel explains that distinction. [SDK artifacts](artifact-requests.md)
+can ask for groups and observe saved answers through their private channel.
+Authorization of calls and shutdown of revoked feeds are follow-up work.
 
 ## Updates and replacement
 

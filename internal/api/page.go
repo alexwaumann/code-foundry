@@ -125,7 +125,7 @@ func (h *Page) ProxyFetch(ctx context.Context, req *connect.Request[v1.PageProxy
 
 // PageAccessProto is a page's access as the API says it.
 func PageAccessProto(a page.Access) *v1.PageAccess {
-	out := &v1.PageAccess{Path: a.Path, ArtifactId: a.ArtifactID, DocumentId: a.DocumentID, OwnerThread: a.Owner, OwnerSource: ownerSourceProto(a.How()), Answer: consentProto(a.Consent), StoragePerFile: true}
+	out := &v1.PageAccess{Path: a.Path, ArtifactId: a.ArtifactID, DocumentId: a.DocumentID, ArtifactSdk: a.ArtifactSDK, OwnerThread: a.Owner, OwnerSource: ownerSourceProto(a.How()), Answer: consentProto(a.Consent), StoragePerFile: true}
 	for _, o := range a.Owners {
 		out.Owners = append(out.Owners, &v1.PageOwner{ThreadId: o.Thread, Source: ownerSourceProto(o.How)})
 	}

@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
@@ -27,6 +28,7 @@ type artifactRecord struct {
 	Digest     string          `json:"digest"`
 	Size       int64           `json:"size"`
 	DocumentID string          `json:"document_id,omitempty"`
+	SDK        bool            `json:"sdk,omitempty"`
 	Revision   string          `json:"revision,omitempty"`
 	Decisions  map[string]bool `json:"decisions,omitempty"`
 }
@@ -201,6 +203,9 @@ func (s *Store) recordGeneration(ctx context.Context, real, priorID string, orig
 	if original != nil && (priorID == "" || old.ID != priorID || old.Digest != contentDigest(*original)) {
 		return errors.New("the previous artifact does not match")
 	}
+	// An SDK document is self-contained. Don't change the renderer for
+	// existing HTML that depends on preview-relative assets or /cf/bridge.js.
+	doc.SDK = strings.HasPrefix(strings.TrimLeft(strings.TrimPrefix(content, "\ufeff"), " \t\r\n"), "<!-- cf:artifact -->")
 	doc.DocumentID = rand.Text()
 	doc.Revision = rand.Text()
 	switch {

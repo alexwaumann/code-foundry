@@ -86,7 +86,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
       </div>
     );
   const consent = access?.consent;
-  const asking = consent === "not-asked" && access !== null && askedBy === access.path;
+  const asking = !access?.artifactSdk && consent === "not-asked" && access !== null && askedBy === access.path;
   const answer = (allow: boolean) => {
     if (!access?.path || answering) return;
     setAnswering(true);
@@ -95,11 +95,12 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
     });
   };
   const scope = grant.preview.singleFile ? "loads this file only" : `loads files under ${tildify(grant.preview.scope)}`;
-  const lead = pageFooterLead(page, asking);
+  const lead = access?.artifactSdk ? { text: "Trusted artifact", owner: false, strong: true } : pageFooterLead(page, asking);
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="file-html">
       {asking && <PageConsentBand busy={answering} onAnswer={answer} />}
       <DedicatedHtml
+        access={access}
         key={`${String(version)}:${String(reloads)}`}
         url={grant.preview.url}
         scope={grant.preview.singleFile ? null : grant.preview.scope}
@@ -131,10 +132,10 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
               </>
             )}
           </span>
-          {` · scripts and network on · ${scope}`}
+          {!access?.artifactSdk && ` · scripts and network on · ${scope}`}
         </span>
         <div className="-my-1 ml-auto flex shrink-0 items-center gap-1.5">
-          {(consent === "allowed" || consent === "refused") && (
+          {!access?.artifactSdk && (consent === "allowed" || consent === "refused") && (
             <Button
               variant="link"
               size="xs"

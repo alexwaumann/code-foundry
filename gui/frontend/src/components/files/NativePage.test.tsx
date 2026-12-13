@@ -3,6 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activeThemeSlots } from "@/lib/theme";
 import { HtmlFrame, HTML_PREVIEW_SANDBOX, THREAD_PAGE_SANDBOX } from "./HtmlFrame";
 import { HtmlPreview } from "./HtmlPreview";
+import { DedicatedHtml } from "./DedicatedHtml";
+import type { PageAccessView } from "@/api/page";
+
+const { documentBytes, invoke } = vi.hoisted(() => ({ documentBytes: vi.fn(), invoke: vi.fn() }));
+vi.mock("@/api/page", async (orig) => ({
+  ...(await orig<typeof import("@/api/page")>()),
+  getArtifactDocument: documentBytes,
+}));
+vi.mock("@/api/command", async (orig) => ({
+  ...(await orig<typeof import("@/api/command")>()),
+  invokeCommand: invoke,
+}));
 
 const origin = "http://127.0.0.1:4100";
 const url = origin + "/preview/a/page.html";
@@ -24,6 +36,8 @@ vi.mock("@/api/files", async (orig) => ({
 
 beforeEach(() => {
   messages.length = 0;
+  invoke.mockReset();
+  documentBytes.mockReset();
   received.mockClear();
   vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
 });
@@ -45,6 +59,63 @@ function deliver(id: string, packet: object, present = false) {
     window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present } }));
   });
 }
+
+describe("direct artifact documents", () => {
+  const access: PageAccessView = {
+    path: "/real/board.html", artifactId: "a", documentId: "d", artifactSdk: true, ownerThread: "", ownerSource: "",
+    consent: "not-asked", answer: "not-asked", owners: [], storagePerFile: true, unavailableReason: "",
+  };
+  const tab = (page = access) => <DedicatedHtml name="board" testId="board" url={url} access={page} />;
+  const entry = new TextEncoder().encode("<!-- cf:artifact -->\n<main>Verified entry</main>");
+  const ask = { type: "message", origin: "null", json: JSON.stringify({
+    type: "cf:view:permissions", id: 3, groups: ["pr.read"], path: "/other", artifactId: "spoof", allow: ["pr.read"],
+  }) };
+
+  it("uses only verified bytes and binds requests to the mounted document, even before ready", async () => {
+    documentBytes.mockResolvedValue(entry);
+    invoke.mockResolvedValue({ resultJson: JSON.stringify({
+      path: access.path, artifact_id: "a", document_id: "d", revision: "r",
+      groups: [{ name: "pr.read", decision: "ask", description: "read pull requests" }],
+    }) });
+    const view = render(tab());
+    await screen.findByTestId("board");
+    const mount = messages.find(m => m.type === "mount");
+    if (!mount || typeof mount.id !== "string") throw new Error("missing mount");
+    expect(mount.srcDoc).toContain("<main>Verified entry</main>");
+    expect(mount.src).toBeUndefined();
+    expect(mount.packageSession).toBeUndefined();
+    deliver(mount.id, { ...ask, origin });
+    deliver("retired", ask);
+    expect(invoke).not.toHaveBeenCalled();
+    deliver(mount.id, ask);
+    expect(await screen.findByRole("dialog", { name: "Artifact permissions" })).toBeTruthy();
+    expect(screen.getByText("board.html")).toBeTruthy();
+    expect(invoke.mock.calls[0]?.[2]).toEqual({ path: access.path, request: "pr.read" });
+    view.rerender(tab({ ...access, documentId: "next" }));
+    await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
+    expect(messages).toContainEqual({ type: "close", id: mount.id });
+    deliver(mount.id, ask);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(documentBytes).toHaveBeenCalledTimes(2);
+  });
+
+  it("never switches to the URL or an iframe on a failed or mismatched document", async () => {
+    documentBytes.mockRejectedValueOnce(new Error("stale document")).mockResolvedValueOnce(new TextEncoder().encode("ordinary page"));
+    render(tab());
+    await screen.findByText("stale document");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("This document has changed.");
+    expect(messages).toHaveLength(0);
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("leaves unmarked verified pages on the ordinary preview channel", async () => {
+    render(tab({ ...access, artifactSdk: false }));
+    await screen.findByTestId("board");
+    expect(mountAt().sandbox).toBe(HTML_PREVIEW_SANDBOX);
+    expect(documentBytes).not.toHaveBeenCalled();
+  });
+});
 
 describe("dedicated HTML tabs", () => {
   it("always isolates a file, even with an old opt-out, and retries with a fresh identity", async () => {

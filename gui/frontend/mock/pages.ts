@@ -137,6 +137,7 @@ export class MockPages {
       path: abs,
       artifactId: doc?.id ?? "",
       documentId: doc?.documentId ?? "",
+      artifactSdk: !!doc && /^[ \t\r\n]*<!-- cf:artifact -->/.test(new TextDecoder().decode(doc.bytes)),
       ownerThread: first?.thread ?? "",
       ownerSource: first ? sourceOf(first.how) : PageOwnerSource.UNSPECIFIED,
       owners: owners.map((o) => ({ threadId: o.thread, source: sourceOf(o.how) })),

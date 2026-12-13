@@ -116,6 +116,8 @@ message PageAccess {
   string artifact_id = 9;
   // Names the specific verified entry, independent of permission changes.
   string document_id = 10;
+  // This verified entry opts in to the self-contained view SDK. Grants nothing.
+  bool artifact_sdk = 11;
 }
 
 message GetPageRequest {

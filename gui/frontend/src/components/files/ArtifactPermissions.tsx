@@ -12,22 +12,11 @@ import { runCommandForResult } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
 import { pageAnswered, pageChanges, usePageAnswers } from "@/stores/pageAnswers";
 import { useFileChanges } from "./useTabRead";
-
-const titles: Readonly<Record<string, string>> = {
-  "pr.read": "Read pull requests",
-  "pr.review": "Review pull requests",
-  "pr.manage": "Manage pull requests",
-  "pr.tasks": "Start pull request tasks",
-  "threads.read": "Read threads",
-  "threads.manage": "Manage threads",
-  "projects.read": "Read projects",
-  "app.read": "Read app activity",
-  "background.active": "Keep active while open",
-};
+import { permissionTitles } from "./permissionTitles";
 
 function PermissionRow({ group, busy, change }: { group: ArtifactPermission; busy: boolean; change: (name: string, allow: boolean) => void }) {
   const detail = useId();
-  const title = titles[group.name] ?? group.name;
+  const title = permissionTitles[group.name] ?? group.name;
   const allowed = group.decision === "allow";
   return (
     <li className="flex items-start gap-4 px-4 py-3">
@@ -124,7 +113,7 @@ export function ArtifactPermissions({ access, filePath, compact = false }: { acc
   return (
     <PermissionMenu key={`${access.path}\u0000${access.artifactId}\u0000${access.documentId ?? ""}`}
       path={access.path} artifactId={access.artifactId} documentId={access.documentId}
-      compact={compact} hasBridge={access.consent === "owned" || access.consent === "allowed"} />
+      compact={compact} hasBridge={!access.artifactSdk && (access.consent === "owned" || access.consent === "allowed")} />
   );
 }
 
