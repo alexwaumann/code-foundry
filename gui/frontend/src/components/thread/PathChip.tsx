@@ -1,13 +1,15 @@
-import { useContext, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useContext, useMemo, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { FileText } from "lucide-react";
 import { TAG_ACCENT, tagClass } from "@/components/compose/tagStyle";
 import { Tip } from "@/components/ui/tooltip";
-import { fileName } from "@/lib/filePath";
+import { fileName, normalizePath } from "@/lib/filePath";
 import { chipTarget, type PathMatch, type PathPlace } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
 import { openFileInPanel } from "@/stores/filePanel";
 import { useThreadsStore } from "@/stores/threads";
-import { useViewableFile } from "./useViewableFile";
+import { useFinderCheckouts } from "@/components/palette/useFileFinder";
+import { FileChoices } from "./FileChoices";
+import { useInferredFiles, useViewableFile } from "./useViewableFile";
 import { usePathLabel } from "./usePathLabel";
 import { PathPlaceContext, useThreadCtx } from "./context";
 
@@ -20,12 +22,14 @@ function usePathPlace(path: string): PathPlace | null {
   return place ?? { project, base: cwd };
 }
 
-/** Click (cmd-click too), Enter and Space open the file; the event stops here (a tool row's own toggle is under it). Null when the path is no chip here. */
-function useOpen(path: string, line: number | undefined) {
+function useTarget(path: string, line: number | undefined) {
   const place = usePathPlace(path);
   const target = place && chipTarget({ path, ...(line !== undefined && { line }) }, place);
   const verified = useViewableFile(target?.path ?? null);
-  if (!target || !verified) return null;
+  return { target, verified };
+}
+
+function fileOpen(target: ReturnType<typeof chipTarget>) {
   const open = () => {
     openFileInPanel("current", target);
   };
@@ -49,9 +53,36 @@ function useOpen(path: string, line: number | undefined) {
 
 /** Keep the original markdown visible until the daemon confirms the file. */
 export function PathChip({ match, fallback }: { match: PathMatch; fallback: ReactNode }) {
-  const open = useOpen(match.path, match.line);
-  const label = usePathLabel(open?.resolved, fileName(match.path));
-  if (!open) return <>{fallback}</>;
+  const { target, verified } = useTarget(match.path, match.line);
+  if (target && verified === true) return <ResolvedChip match={match} target={target} />;
+  if (target?.project && verified === "missing" && !match.path.startsWith("/") && !match.path.startsWith("~/") && !match.path.split("/").includes("..")) {
+    return <MissingPath match={match} fallback={fallback} place={target} />;
+  }
+  return <>{fallback}</>;
+}
+
+/** Mount checkout subscriptions only for genuine misses. A standalone File
+ * tab can infer within its own checkout, never an unrelated active thread. */
+function MissingPath({ match, fallback, place }: { match: PathMatch; fallback: ReactNode; place: PathPlace }) {
+  const { threadId } = useThreadCtx();
+  const { checkouts, names } = useFinderCheckouts(threadId);
+  const sources = useMemo(() => {
+    const primary = { projectId: place.project, path: place.base };
+    const members = checkouts[0]?.projectId === primary.projectId ? checkouts.slice(1) : [];
+    return [primary, ...members];
+  }, [checkouts, place.project, place.base]);
+  const path = normalizePath(match.path);
+  const matches = useInferredFiles(path, sources);
+  const first = matches?.[0];
+  if (!first) return <>{fallback}</>;
+  if (matches.length > 1) return <FileChoices key={JSON.stringify([sources, path])} match={match} sources={sources} names={names} />;
+  const target = chipTarget({ path: first.path, ...(match.line !== undefined && { line: match.line }) }, first);
+  return <ResolvedChip match={match} target={target} />;
+}
+
+function ResolvedChip({ match, target }: { match: PathMatch; target: ReturnType<typeof chipTarget> }) {
+  const open = fileOpen(target);
+  const label = usePathLabel(open.resolved, fileName(match.path));
   const suffix = match.text.slice(match.path.length);
   // Find and citations index the original token, independent of verification.
   // Preserve its prefix in the text walk and exclude any added checkout context.
@@ -92,8 +123,9 @@ export function PathChip({ match, fallback }: { match: PathMatch; fallback: Reac
  * it opens the file (at `line`). The rest of the row still expands and collapses it.
  */
 export function ToolPathChip({ path, line, children }: { path: string; line?: number; children: ReactNode }) {
-  const open = useOpen(path, line);
-  if (!open) return <>{children}</>;
+  const { target, verified } = useTarget(path, line);
+  if (!target || verified !== true) return <>{children}</>;
+  const open = fileOpen(target);
   return (
     <span
       role="button"

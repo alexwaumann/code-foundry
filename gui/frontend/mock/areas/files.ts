@@ -21,7 +21,7 @@ import { watchArtifactEvents } from "../artifactEvents";
 import { artifactResource, watchArtifactResource } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
-import { resolveCheckout } from "../filesystem";
+import { resolveCheckout, resolveSources, sourceEntries } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { splitIncludeSetting, suggestIncludeIgnored } from "../includeIgnored";
@@ -390,18 +390,48 @@ export const commands: AreaCommands = (world) => [
 
 // ---- RPCs ----
 
+function probe(world: World, path: string) {
+  try {
+    const f = disk(world).readFile("", path, 1n);
+    if (f.notFound) return "missing";
+    const picture = f.mimeType === "application/pdf" || f.mimeType?.startsWith("image/");
+    if (!f.isDir && (f.media || !f.binary || (picture && (f.size ?? 0n) <= 32n << 20n))) return "viewable";
+  } catch {
+    // Unreadable paths are never eligible for inference.
+  }
+  return "blocked";
+}
+
 export const filesystemService: AreaService<typeof FilesystemService> = (world) => ({
-  viewableFiles: (req) => ({
-    paths: req.paths.filter((path) => {
-      try {
-        const f = disk(world).readFile("", path, 1n);
-        const picture = f.mimeType === "application/pdf" || f.mimeType?.startsWith("image/");
-        return !f.notFound && !f.isDir && (f.media || !f.binary || (picture && (f.size ?? 0n) <= 32n << 20n));
-      } catch {
-        return false;
+  viewableFiles: (req) => {
+    const paths: string[] = [];
+    const missing: string[] = [];
+    for (const path of req.paths) {
+      const result = probe(world, path);
+      if (result === "viewable") paths.push(path);
+      if (result === "missing") missing.push(path);
+    }
+    return { paths, missing };
+  },
+  inferFiles: (req) => {
+    const sources = resolveSources(world.projects, req.sources);
+    const patterns = splitIncludeSetting(world.settings.value("files.include_ignored"));
+    const lists = sources.map((src) => sourceEntries(src, patterns).filter((f) => !f.isDir));
+    const limit = req.choices ? 50 : 2;
+    const results = req.paths.map((path) => {
+      const matches = [];
+      for (const [i, src] of sources.entries()) {
+        if (i === 1 && matches.length) break;
+        for (const file of lists[i] ?? []) {
+          if (file.path !== path && !file.path.endsWith("/" + path)) continue;
+          if (probe(world, src.checkout + "/" + file.path) !== "viewable") continue;
+          matches.push({ ...file, checkout: src.checkout, projectId: src.project.id });
+        }
       }
-    }),
-  }),
+      return { path, matches: matches.slice(req.offset, req.offset + limit), more: req.choices && matches.length > req.offset + limit };
+    });
+    return { results };
+  },
   readFile: (req) => disk(world).readFile(req.baseDir, req.path, req.maxBytes, req.tail),
   writeFile: (req) => disk(world).writeFile(req),
   // With who owns the page and the user's answer (mock/pages.ts).
