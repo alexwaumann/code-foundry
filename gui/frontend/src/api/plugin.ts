@@ -938,11 +938,12 @@ export async function decideSecretShare(id: string, allow: boolean, conn: Daemon
 
 export interface PluginSecretView {
   key: string;
+  serviceOrigin?: string;
   updatedAtMs: number | null;
 }
 
 export function toSecretView(s: PluginSecret): PluginSecretView {
-  return { key: s.key, updatedAtMs: ms(s.updatedAt) };
+  return { key: s.key, updatedAtMs: ms(s.updatedAt), ...(s.serviceOrigin && { serviceOrigin: s.serviceOrigin }) };
 }
 
 /** A plugin's secrets, names only (PluginService.ListSecrets), sorted by name. */

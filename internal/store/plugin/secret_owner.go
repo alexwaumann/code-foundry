@@ -111,6 +111,11 @@ func (m *Manager) writeSecretLocked(ctx context.Context, name, key, value string
 			return err
 		}
 	}
+	// A replacement from any writer (including a shared Go backend)
+	// must never inherit a destination, even if the next index write fails.
+	if err := m.forgetService(ctx, name, key); err != nil {
+		return err
+	}
 	if err := m.opts.Secrets.Set(ctx, name, key, value); err != nil {
 		return err
 	}
@@ -128,6 +133,9 @@ func (m *Manager) writeSecretLocked(ctx context.Context, name, key, value string
 // Never read the value to delete it. Also clear an unrecorded Keychain item.
 func (m *Manager) deleteSecretLocked(ctx context.Context, name, key string) (bool, error) {
 	if err := m.forgetShares(name, key); err != nil {
+		return false, err
+	}
+	if err := m.forgetService(ctx, name, key); err != nil {
 		return false, err
 	}
 	if err := m.opts.Secrets.Delete(ctx, name, key); err != nil {

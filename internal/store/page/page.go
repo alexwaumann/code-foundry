@@ -42,6 +42,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
+	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 )
 
 var (
@@ -158,7 +159,8 @@ func (a Access) Allowed() bool { return a.Owner != "" || a.Consent == Allowed }
 
 // Options configure a Store.
 type Options struct {
-	DB *sql.DB
+	Services proxyfetch.ServiceClient
+	DB       *sql.DB
 	// Home is the user's home directory (fsx.HomeRoot). Pages are under it.
 	Home string
 	// PagesRoot holds a pages directory per thread (paths.Paths.Pages).

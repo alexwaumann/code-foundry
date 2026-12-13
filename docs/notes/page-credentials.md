@@ -9,7 +9,8 @@ dots, underscores or hyphens.
 After the first `cfView` snapshot, call `credentials.status(key)` to check
 for an entry. Call `credentials.configure(key)` directly from a click or
 key press. Both accept an optional `AbortSignal`. A successful result
-contains `{ ok: true, data: { saved: boolean } }`. Cancellation returns
+contains `{ ok: true, data: { saved: boolean } }`. Status also returns
+`data.origin` for a connected service. Cancellation returns
 `ok: false` and leaves the existing entry alone.
 
 The native sheet names the plugin and key. For a replacement the field
@@ -25,11 +26,10 @@ use this API.
 The editor is standard for UI 2. A Go executable needs its existing
 `permissions.secrets` grant to read a value via `h.Secrets().Get`. When
 it has that access the sheet tells the user. See the [ownership and
-failure rules](private-credentials.md). A frontend-only plugin can prepare
-credentials now. When the user [shares a plugin key](credential-sharing.md),
+failure rules](private-credentials.md). A frontend-only plugin can use
+[authenticated JSON requests](credential-services.md). When the user [shares a plugin key](credential-sharing.md),
 the native editor discloses the additional access before replacement.
-Making authenticated requests with credentials is a separate
-SDK step. There is no raw read method in the page SDK.
+There is no raw read method in the page SDK.
 
 **Settings → Plugins → Secrets** lists keys and lets the user delete
 them. The CLI equivalents are `plugin secrets list NAME` and

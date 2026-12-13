@@ -2231,6 +2231,7 @@ type PluginSecret struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ServiceOrigin string                 `protobuf:"bytes,3,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2277,6 +2278,13 @@ func (x *PluginSecret) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *PluginSecret) GetServiceOrigin() string {
+	if x != nil {
+		return x.ServiceOrigin
+	}
+	return ""
 }
 
 type ListPluginSecretsRequest struct {
@@ -6676,8 +6684,11 @@ type PageCredentialRequest struct {
 	// The entry shown by the editor. Zero when adding a new credential.
 	ExpectedUpdatedAtMs     int64  `protobuf:"varint,5,opt,name=expected_updated_at_ms,json=expectedUpdatedAtMs,proto3" json:"expected_updated_at_ms,omitempty"`
 	ExpectedSharingRevision string `protobuf:"bytes,6,opt,name=expected_sharing_revision,json=expectedSharingRevision,proto3" json:"expected_sharing_revision,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Approved when entering a token. A fetch cannot set or change this.
+	ServiceOrigin string  `protobuf:"bytes,7,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
+	FetchUrl      *string `protobuf:"bytes,8,opt,name=fetch_url,json=fetchUrl,proto3,oneof" json:"fetch_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PageCredentialRequest) Reset() {
@@ -6752,6 +6763,20 @@ func (x *PageCredentialRequest) GetExpectedSharingRevision() string {
 	return ""
 }
 
+func (x *PageCredentialRequest) GetServiceOrigin() string {
+	if x != nil {
+		return x.ServiceOrigin
+	}
+	return ""
+}
+
+func (x *PageCredentialRequest) GetFetchUrl() string {
+	if x != nil && x.FetchUrl != nil {
+		return *x.FetchUrl
+	}
+	return ""
+}
+
 type PageCredentialResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Plugin        string                 `protobuf:"bytes,1,opt,name=plugin,proto3" json:"plugin,omitempty"`
@@ -6764,8 +6789,12 @@ type PageCredentialResponse struct {
 	Sharing string `protobuf:"bytes,5,opt,name=sharing,proto3" json:"sharing,omitempty"`
 	// Opaque revision of the grants behind the native disclosure.
 	SharingRevision string `protobuf:"bytes,6,opt,name=sharing_revision,json=sharingRevision,proto3" json:"sharing_revision,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	ServiceOrigin   string `protobuf:"bytes,7,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
+	// Only set on a successful authenticated exchange.
+	HttpStatus    int32  `protobuf:"varint,8,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
+	BodyJson      string `protobuf:"bytes,9,opt,name=body_json,json=bodyJson,proto3" json:"body_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PageCredentialResponse) Reset() {
@@ -6836,6 +6865,27 @@ func (x *PageCredentialResponse) GetSharing() string {
 func (x *PageCredentialResponse) GetSharingRevision() string {
 	if x != nil {
 		return x.SharingRevision
+	}
+	return ""
+}
+
+func (x *PageCredentialResponse) GetServiceOrigin() string {
+	if x != nil {
+		return x.ServiceOrigin
+	}
+	return ""
+}
+
+func (x *PageCredentialResponse) GetHttpStatus() int32 {
+	if x != nil {
+		return x.HttpStatus
+	}
+	return 0
+}
+
+func (x *PageCredentialResponse) GetBodyJson() string {
+	if x != nil {
+		return x.BodyJson
 	}
 	return ""
 }
@@ -6999,11 +7049,12 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"C\n" +
 	"\x17FollowPluginLogsRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05lines\x18\x02 \x01(\x05R\x05lines\"[\n" +
+	"\x05lines\x18\x02 \x01(\x05R\x05lines\"\x82\x01\n" +
 	"\fPluginSecret\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x129\n" +
 	"\n" +
-	"updated_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\".\n" +
+	"updated_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12%\n" +
+	"\x0eservice_origin\x18\x03 \x01(\tR\rserviceOrigin\".\n" +
 	"\x18ListPluginSecretsRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"S\n" +
 	"\x19ListPluginSecretsResponse\x126\n" +
@@ -7337,22 +7388,30 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x06scheme\x18\x01 \x01(\tR\x06scheme\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x04R\aversion\x12\x1d\n" +
 	"\n" +
-	"overflow_x\x18\x03 \x01(\x05R\toverflowX\"\xf5\x01\n" +
+	"overflow_x\x18\x03 \x01(\x05R\toverflowX\"\xcc\x02\n" +
 	"\x15PageCredentialRequest\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\abinding\x18\x02 \x01(\tR\abinding\x12\x10\n" +
 	"\x03key\x18\x03 \x01(\tR\x03key\x12\x19\n" +
 	"\x05value\x18\x04 \x01(\tH\x00R\x05value\x88\x01\x01\x123\n" +
 	"\x16expected_updated_at_ms\x18\x05 \x01(\x03R\x13expectedUpdatedAtMs\x12:\n" +
-	"\x19expected_sharing_revision\x18\x06 \x01(\tR\x17expectedSharingRevisionB\b\n" +
-	"\x06_value\"\xdd\x01\n" +
+	"\x19expected_sharing_revision\x18\x06 \x01(\tR\x17expectedSharingRevision\x12%\n" +
+	"\x0eservice_origin\x18\a \x01(\tR\rserviceOrigin\x12 \n" +
+	"\tfetch_url\x18\b \x01(\tH\x01R\bfetchUrl\x88\x01\x01B\b\n" +
+	"\x06_valueB\f\n" +
+	"\n" +
+	"_fetch_url\"\xc2\x02\n" +
 	"\x16PageCredentialResponse\x12\x16\n" +
 	"\x06plugin\x18\x01 \x01(\tR\x06plugin\x12%\n" +
 	"\x0ebackend_access\x18\x02 \x01(\bR\rbackendAccess\x12\"\n" +
 	"\rupdated_at_ms\x18\x03 \x01(\x03R\vupdatedAtMs\x12\x1b\n" +
 	"\tmax_bytes\x18\x04 \x01(\x05R\bmaxBytes\x12\x18\n" +
 	"\asharing\x18\x05 \x01(\tR\asharing\x12)\n" +
-	"\x10sharing_revision\x18\x06 \x01(\tR\x0fsharingRevision*\xe3\x01\n" +
+	"\x10sharing_revision\x18\x06 \x01(\tR\x0fsharingRevision\x12%\n" +
+	"\x0eservice_origin\x18\a \x01(\tR\rserviceOrigin\x12\x1f\n" +
+	"\vhttp_status\x18\b \x01(\x05R\n" +
+	"httpStatus\x12\x1b\n" +
+	"\tbody_json\x18\t \x01(\tR\bbodyJson*\xe3\x01\n" +
 	"\vPluginState\x12\x1c\n" +
 	"\x18PLUGIN_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PLUGIN_STATE_DISABLED\x10\x01\x12\x19\n" +

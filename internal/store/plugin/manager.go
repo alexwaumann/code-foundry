@@ -23,6 +23,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
@@ -57,6 +58,7 @@ var _ CommandHost = (*command.Registry)(nil)
 
 // Options configures a Manager. DB, Dir, DataDir, LogDir and Commands are required.
 type Options struct {
+	Services proxyfetch.ServiceClient
 	// Bundled is the app's read-only filesystem with one plugin per
 	// bundled/<name>/ directory. Nil omits bundled packages.
 	Bundled   fs.FS

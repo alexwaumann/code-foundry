@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
-import { pageCredential } from "@/api/pageCredential";
+import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { callFrontend, getFrontendSnapshot, pagePreferences, requestPageBackend, watchFrontendEvents, watchFrontendResource, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
@@ -24,7 +24,7 @@ import { DefaultView } from "./DefaultView";
 import { useSettingsStore } from "@/stores/settings";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
-vi.mock("@/api/pageCredential", () => ({ pageCredential: vi.fn() }));
+vi.mock("@/api/pageCredential", () => ({ pageCredential: vi.fn(), credentialFetch: vi.fn() }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
@@ -849,11 +849,20 @@ describe("custom plugin pages", () => {
     expect(edit).not.toHaveBeenCalled();
     receive(doc, { ...msg, type: "cf:view:credentialStatus" });
     await tick();
-    expect(edit).toHaveBeenCalledWith(doc, INSTANCE, "bound", "tracker", false, expect.any(AbortSignal));
-    receive(doc, { ...msg, id: 2 }, true);
+    expect(edit).toHaveBeenCalledWith(doc, INSTANCE, "bound", "tracker", false, expect.any(AbortSignal), undefined);
+    const origin = "https://api.test";
+    receive(doc, { ...msg, id: 2, args: { origin } }, true);
     await tick();
-    expect(edit).toHaveBeenCalledWith(doc, INSTANCE, "bound", "tracker", true, expect.any(AbortSignal));
+    expect(edit).toHaveBeenCalledWith(doc, INSTANCE, "bound", "tracker", true, expect.any(AbortSignal), origin);
+    const get = vi.mocked(credentialFetch).mockReset().mockResolvedValue({ ok: true, data: { body: [], status: 200 } });
     expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 2, result: { ok: true, data: { saved: true } } });
+    const url = origin + "/issues";
+    const read = { ...msg, id: 3, type: "cf:view:credentialFetch", args: { url } };
+    receive(doc, { ...read, args: { url, headers: {} } });
+    expect(get).not.toHaveBeenCalled();
+    receive(doc, read);
+    await tick();
+    expect(get).toHaveBeenCalledWith({ instance: INSTANCE, binding: "bound" }, "tracker", url, expect.any(AbortSignal));
   });
 
   it("binds backend input to the live document and requires a gesture and a declared request", async () => {

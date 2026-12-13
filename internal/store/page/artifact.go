@@ -22,16 +22,22 @@ import (
 // insufficient. The ID is a public identifier, never a bearer credential.
 const artifactFile = "artifact.json"
 
+type artifactService struct {
+	Ref    string `json:"ref"`
+	Origin string `json:"origin"`
+}
+
 type artifactRecord struct {
-	ID          string            `json:"id"`
-	File        string            `json:"file"`
-	Digest      string            `json:"digest"`
-	Size        int64             `json:"size"`
-	DocumentID  string            `json:"document_id,omitempty"`
-	SDK         bool              `json:"sdk,omitempty"`
-	Revision    string            `json:"revision,omitempty"`
-	Decisions   map[string]bool   `json:"decisions,omitempty"`
-	Credentials map[string]string `json:"credentials,omitempty"` // key to immutable Keychain item
+	Services    map[string]artifactService `json:"services,omitempty"`
+	ID          string                     `json:"id"`
+	File        string                     `json:"file"`
+	Digest      string                     `json:"digest"`
+	Size        int64                      `json:"size"`
+	DocumentID  string                     `json:"document_id,omitempty"`
+	SDK         bool                       `json:"sdk,omitempty"`
+	Revision    string                     `json:"revision,omitempty"`
+	Decisions   map[string]bool            `json:"decisions,omitempty"`
+	Credentials map[string]string          `json:"credentials,omitempty"` // key to immutable Keychain item
 }
 
 func contentDigest(content string) string {
@@ -220,7 +226,7 @@ func (s *Store) recordGeneration(ctx context.Context, real, priorID string, orig
 	case old.File == doc.File && old.Digest == doc.Digest:
 		return nil
 	case original != nil:
-		doc.ID, doc.Decisions, doc.Credentials = old.ID, old.Decisions, old.Credentials
+		doc.ID, doc.Decisions, doc.Credentials, doc.Services = old.ID, old.Decisions, old.Credentials, old.Services
 	default:
 		doc.ID = rand.Text()
 	}

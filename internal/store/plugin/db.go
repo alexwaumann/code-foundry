@@ -103,7 +103,8 @@ func saveRow(ctx context.Context, db *sql.DB, r row, now time.Time) error {
 }
 
 func listSecrets(ctx context.Context, db *sql.DB, plugin string) ([]SecretInfo, error) {
-	rows, err := db.QueryContext(ctx, `SELECT key, updated_at FROM plugin_secrets WHERE plugin = ? ORDER BY key`, plugin)
+	rows, err := db.QueryContext(ctx, `SELECT s.key, s.updated_at, coalesce(c.origin, '')
+ FROM plugin_secrets s LEFT JOIN plugin_credential_services c USING (plugin, key) WHERE s.plugin = ? ORDER BY s.key`, plugin)
 	if err != nil {
 		return nil, fmt.Errorf("plugin: list secrets: %w", err)
 	}
@@ -112,7 +113,7 @@ func listSecrets(ctx context.Context, db *sql.DB, plugin string) ([]SecretInfo, 
 	for rows.Next() {
 		var s SecretInfo
 		var at int64
-		if err := rows.Scan(&s.Key, &at); err != nil {
+		if err := rows.Scan(&s.Key, &at, &s.ServiceOrigin); err != nil {
 			return nil, fmt.Errorf("plugin: list secrets: %w", err)
 		}
 		s.UpdatedAt = time.UnixMilli(at)

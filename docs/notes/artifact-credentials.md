@@ -29,11 +29,12 @@ Both methods accept an optional second argument of type `AbortSignal`.
 They require a visible page even with **Keep active while open**.
 Hiding or closing a page cancels pending input.
 
-Only the saved flag returns to the page on success. JavaScript cannot
+Setup returns a saved flag. Status can also include a connected origin. JavaScript cannot
 list, read or delete credentials. Users can review names and remove keys
 in **Permissions**. The host's index can outlive a manual deletion in
 Keychain Access. Replace or remove the entry in Code Foundry to reconcile
-it. Sharing and authenticated requests remain separate work.
+it. Use [authenticated requests](credential-services.md) to read a JSON API
+with a token entered for that service. Artifact keys remain private.
 
 ## Ownership and cleanup
 
@@ -45,7 +46,7 @@ identical HTML. Tabs, WebKit processes and thread ownership have no
 effect on ownership.
 
 The host uses a distinct Keychain service for artifacts in each config
-home. Only an opaque reference and the key name go in the host record.
+home. The host records the key name, opaque reference and any approved origin.
 Each write creates a fresh item and commits the reference only if the
 review still matches. A stale writer discards its own item. The old item
 is retired after a successful replacement or removal.

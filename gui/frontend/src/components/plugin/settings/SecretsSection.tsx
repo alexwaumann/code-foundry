@@ -33,7 +33,10 @@ export function SecretsList({ name }: { name: string }) {
       ) : (
         list.map((s) => (
           <div key={s.key} className="flex min-w-0 items-center gap-2" data-testid="plugin-secret" data-key={s.key}>
-            <span className="min-w-0 truncate font-mono text-caption-sm text-cf-text">{s.key}</span>
+            <div className="min-w-0 py-0.5">
+              <div className="break-all font-mono text-caption-sm text-cf-text">{s.key}</div>
+              {s.serviceOrigin && <div className="break-all text-caption-sm text-cf-text-muted">JSON access to {s.serviceOrigin}</div>}
+            </div>
             <span className="shrink-0 text-caption-sm tabular-nums" data-testid="plugin-secret-set">
               {s.updatedAtMs === null ? "set" : `set ${formatAge(s.updatedAtMs, now, { minutes: true, hours: true, days: true })}`}
             </span>

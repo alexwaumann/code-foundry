@@ -175,10 +175,11 @@ func UnavailablePage(err error) *v1.PageAccess {
 	return &v1.PageAccess{Consent: v1.PageConsent_PAGE_CONSENT_UNAVAILABLE, Answer: v1.PageConsent_PAGE_CONSENT_UNAVAILABLE, UnavailableReason: reason}
 }
 
-// ArtifactCredential returns only host metadata, never a stored value.
+// ArtifactCredential returns only editor metadata or a bounded service response.
 func (h *Page) ArtifactCredential(ctx context.Context, req *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {
 	q := req.Msg
 	status, err := h.store.ArtifactCredential(ctx, page.ArtifactCredentialRequest{
+		ServiceOrigin: q.ServiceOrigin, FetchURL: q.FetchUrl,
 		ArtifactDocument: page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId},
 		Key:              q.Key, Revision: q.Revision, Value: q.Value, Remove: q.Remove,
 	})
@@ -186,6 +187,7 @@ func (h *Page) ArtifactCredential(ctx context.Context, req *connect.Request[v1.A
 		return nil, pageError(err)
 	}
 	return connect.NewResponse(&v1.ArtifactCredentialResponse{
+		ServiceOrigin: status.ServiceOrigin, HttpStatus: int32(status.Response.Status), BodyJson: status.Response.JSON,
 		Revision: status.Revision, Saved: status.Saved, MaxBytes: int32(status.MaxBytes), CleanupPending: status.CleanupPending,
 	}), nil
 }

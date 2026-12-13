@@ -187,7 +187,7 @@ func (h *Plugin) ListSecrets(ctx context.Context, req *connect.Request[v1.ListPl
 	}
 	out := &v1.ListPluginSecretsResponse{}
 	for _, s := range list {
-		out.Secrets = append(out.Secrets, &v1.PluginSecret{Key: s.Key, UpdatedAt: timestamppb.New(s.UpdatedAt)})
+		out.Secrets = append(out.Secrets, &v1.PluginSecret{Key: s.Key, ServiceOrigin: s.ServiceOrigin, UpdatedAt: timestamppb.New(s.UpdatedAt)})
 	}
 	return connect.NewResponse(out), nil
 }

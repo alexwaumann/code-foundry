@@ -7,26 +7,44 @@ import { daemon } from "./endpoint";
 
 // Never accept a page-supplied identity, value, edit revision or dialog text.
 // The native editor reads its own metadata before opening the secure field.
-export async function pageCredential(pageID: string, instance: string, binding: string, key: string, edit: boolean, signal: AbortSignal): Promise<BackendResult<{ saved: boolean }>> {
+export async function pageCredential(pageID: string, instance: string, binding: string, key: string, edit: boolean, signal: AbortSignal, origin = ""): Promise<BackendResult<{ saved: boolean; origin?: string }>> {
   signal.throwIfAborted();
   if (!edit) {
     const client = await daemon.client(PluginService);
     signal.throwIfAborted();
     const info = await client.pageCredential({ instance, binding, key }, { signal, timeoutMs: 15000 });
-    return { ok: true, data: { saved: info.updatedAtMs !== 0n } };
+    return { ok: true, data: { saved: info.updatedAtMs !== 0n, ...(info.serviceOrigin && { origin: info.serviceOrigin }) } };
   }
-  return waitForEditor(ConfigurePageCredential(pageID, instance, binding, key), signal);
+  return waitForEditor(ConfigurePageCredential(pageID, instance, binding, key, origin), signal);
 }
 
-export async function artifactCredential(pageID: string, doc: ArtifactDocument, key: string, edit: boolean, signal: AbortSignal): Promise<BackendResult<{ saved: boolean }>> {
+export async function artifactCredential(pageID: string, doc: ArtifactDocument, key: string, edit: boolean, signal: AbortSignal, origin = ""): Promise<BackendResult<{ saved: boolean; origin?: string }>> {
   signal.throwIfAborted();
   if (!edit) {
     const client = await daemon.client(PageService);
     signal.throwIfAborted();
     const info = await client.artifactCredential({ ...doc, key }, { signal, timeoutMs: 15000 });
-    return { ok: true, data: { saved: info.saved } };
+    return { ok: true, data: { saved: info.saved, ...(info.serviceOrigin && { origin: info.serviceOrigin }) } };
   }
-  return waitForEditor(ConfigureArtifactCredential(pageID, doc.path, doc.artifactId, doc.documentId, key), signal);
+  return waitForEditor(ConfigureArtifactCredential(pageID, doc.path, doc.artifactId, doc.documentId, key, origin), signal);
+}
+
+type ServiceCaller = ArtifactDocument | { instance: string; binding: string };
+
+export async function credentialFetch(caller: ServiceCaller, key: string, fetchUrl: string, signal: AbortSignal): Promise<BackendResult<{ status: number; body: unknown }>> {
+  signal.throwIfAborted();
+  const options = { signal, timeoutMs: 15000 };
+  try {
+    const result = "instance" in caller
+      ? await (await daemon.client(PluginService)).pageCredential({ ...caller, key, fetchUrl }, options)
+      : await (await daemon.client(PageService)).artifactCredential({ ...caller, key, fetchUrl }, options);
+    if (result.httpStatus >= 200 && result.bodyJson) {
+      return { ok: true, data: { status: result.httpStatus, body: JSON.parse(result.bodyJson) as unknown } };
+    }
+  } catch {
+    signal.throwIfAborted();
+  }
+  return { ok: false, reason: "failed", error: "Request failed. Check the connected service and token." };
 }
 
 // Only the shell's Permissions panel calls this. Page scripts have no delete operation.

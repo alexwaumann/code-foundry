@@ -102,9 +102,9 @@ of the future artifact library. These are plans for the public SDK.
    artifacts](notes/artifact-credentials.md) share a native editor and can
    check for their own saved keys. Plugin backends can now [request
    separate read and replacement grants](notes/credential-sharing.md).
-   Next, let the host authenticate requests to an approved service without
-   exposing the credential to JavaScript. Keep service use separate from
-   raw access.
+   Both page types can now [read JSON APIs](notes/credential-services.md)
+   using a token entered for one HTTPS service. Service use is separate
+   from raw access.
 8. Give HTML created in Code Foundry a trusted identity independent of its
    thread. Use direct rendering for trusted full pages once approved.
 9. Keep arbitrary HTML sandboxed. Offer **Trust this page** to give a file

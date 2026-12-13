@@ -167,10 +167,14 @@ export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tas
 export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
 
 export interface ViewClient {
-  /** UI 2 plugin pages and verified artifacts. Values stay in the native editor and the Keychain. */
+  /** UI 2 plugin pages and verified artifacts. The SDK never returns a stored credential. */
   readonly credentials?: {
     /** Checks for a saved entry without reading the secret. */
-    status(key: string, signal?: AbortSignal): Promise<BackendResult<{ saved: boolean }>>;
+    status(key: string, signal?: AbortSignal): Promise<BackendResult<{ saved: boolean; origin?: string }>>;
+    /** Ask the user to enter a bearer token for one HTTPS origin, from a gesture. */
+    connect(key: string, origin: string, signal?: AbortSignal): Promise<BackendResult<{ saved: boolean }>>;
+    /** GET JSON from the service approved at entry. Check the HTTP status on success. */
+    fetch(key: string, url: string, signal?: AbortSignal): Promise<BackendResult<{ status: number; body: unknown }>>;
     /** Opens the host editor from a fresh user gesture. Cancel leaves the key alone. */
     configure(key: string, signal?: AbortSignal): Promise<BackendResult<{ saved: boolean }>>;
   };

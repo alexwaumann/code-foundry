@@ -476,7 +476,7 @@ extern void cfCredentialResult(uintptr_t token, const char *value, int size);
 // Keychain entry stays in AppKit. The document selects a key, never the
 // owner, wording, default value, destination or whether to show the sheet.
 void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key, const char *sharing,
-                      bool replace, bool backend, int maxBytes) {
+                      bool replace, bool backend, bool service, int maxBytes) {
     @autoreleasepool {
         NSString *identifier = [NSString stringWithUTF8String:pageID];
         NSString *owner = [NSString stringWithUTF8String:plugin];
@@ -500,10 +500,10 @@ void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, c
             alert.informativeText = [NSString stringWithFormat:@"Code Foundry will %@ “%@” in your login Keychain. %@",
                 replace ? @"replace" : @"save", account, access];
             NSSecureTextField *field = [[[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 26)] autorelease];
-            field.placeholderString = replace ? @"New credential" : @"Credential";
+            field.placeholderString = service ? @"Bearer token" : (replace ? @"New credential" : @"Credential");
             [field setAccessibilityLabel:field.placeholderString];
             alert.accessoryView = field;
-            NSString *saveTitle = replace ? @"Replace" : @"Save to Keychain";
+            NSString *saveTitle = service ? (replace ? @"Replace and allow" : @"Save and allow") : (replace ? @"Replace" : @"Save to Keychain");
             NSButton *save = [alert addButtonWithTitle:saveTitle];
             [alert addButtonWithTitle:@"Cancel"];
             save.enabled = NO;

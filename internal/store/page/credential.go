@@ -12,23 +12,28 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
+	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 )
 
-// CredentialStore has no raw read operation. Its service is separate from
+// CredentialStore is private to the daemon. Its service is separate from
 // installed plugins, even if a plugin claims an identical account name.
 type CredentialStore interface {
+	Get(ctx context.Context, owner, ref string) (string, bool, error)
 	Set(ctx context.Context, owner, ref, value string) error
 	Delete(ctx context.Context, owner, ref string) error
 }
 
 type ArtifactCredentialRequest struct {
 	ArtifactDocument
-	Key, Revision string
-	Value         *string
-	Remove        bool
+	Key, Revision, ServiceOrigin string
+	FetchURL                     *string
+	Value                        *string
+	Remove                       bool
 }
 
 type CredentialStatus struct {
+	ServiceOrigin  string
+	Response       proxyfetch.ServiceResult
 	Saved          bool
 	Revision       string
 	MaxBytes       int
@@ -40,12 +45,15 @@ const markerPrefix = "credential-"
 var credentialKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 var credentialRef = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// ArtifactCredential checks a named entry, stores a native submission or
-// removes an entry from a reviewed list. Never use a path or thread owner
-// alone. A page whose next verified edit drops the SDK can still have its
-// keys removed through the host's Permissions panel.
+// ArtifactCredential checks, saves, removes or uses a service credential.
+// Never rely on a path or thread owner alone. Users can still remove keys
+// in Permissions after a verified edit drops the SDK.
 func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequest) (CredentialStatus, error) {
 	if !credentialKey.MatchString(q.Key) || (q.Value != nil && (q.Remove || len(*q.Value) == 0 || len(*q.Value) > s.o.CredentialMaxBytes || !utf8.ValidString(*q.Value))) {
+		return CredentialStatus{}, ErrInvalidArgument
+	}
+	if (q.ServiceOrigin != "" && (q.Remove || !proxyfetch.ValidOrigin(q.ServiceOrigin) || q.Value != nil && !proxyfetch.ValidBearer(*q.Value))) ||
+		(q.FetchURL != nil && (q.Remove || q.Value != nil || q.ServiceOrigin != "")) {
 		return CredentialStatus{}, ErrInvalidArgument
 	}
 	if s.o.Credentials == nil || q.DocumentID == "" || q.ArtifactID == "" || s.o.StorageRoot == "" {
@@ -54,6 +62,9 @@ func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequ
 	real, err := s.Resolve(q.Path)
 	if err != nil || real != q.Path {
 		return CredentialStatus{}, ErrRefused
+	}
+	if q.FetchURL != nil {
+		return s.fetchCredential(ctx, q)
 	}
 	s.sweepMu.RLock()
 	defer s.sweepMu.RUnlock()
@@ -66,7 +77,7 @@ func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequ
 	}
 	old := doc.Credentials[q.Key]
 	if q.Value == nil && !q.Remove {
-		return CredentialStatus{Saved: old != "", Revision: doc.Revision, MaxBytes: s.o.CredentialMaxBytes}, nil
+		return CredentialStatus{ServiceOrigin: doc.service(q.Key), Saved: old != "", Revision: doc.Revision, MaxBytes: s.o.CredentialMaxBytes}, nil
 	}
 	if q.Revision != doc.Revision || (q.Remove && old == "") {
 		return CredentialStatus{}, ErrStalePermissions
@@ -102,6 +113,13 @@ func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequ
 	} else {
 		doc.Credentials[q.Key] = ref
 	}
+	delete(doc.Services, q.Key)
+	if q.ServiceOrigin != "" {
+		if doc.Services == nil {
+			doc.Services = make(map[string]artifactService)
+		}
+		doc.Services[q.Key] = artifactService{Ref: ref, Origin: q.ServiceOrigin}
+	}
 	if err := s.commitCredential(ctx, dir, q, doc); err != nil {
 		if ref != "" {
 			s.discardCredential(ctx, dir, ref)
@@ -110,7 +128,47 @@ func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequ
 	}
 	s.publish(real)
 	pending := old != "" && !s.discardCredential(ctx, dir, old)
-	return CredentialStatus{Saved: ref != "", Revision: doc.Revision, MaxBytes: s.o.CredentialMaxBytes, CleanupPending: pending}, nil
+	return CredentialStatus{ServiceOrigin: doc.service(q.Key), Saved: ref != "", Revision: doc.Revision, MaxBytes: s.o.CredentialMaxBytes, CleanupPending: pending}, nil
+}
+
+func (doc artifactRecord) service(key string) string {
+	grant := doc.Services[key]
+	if grant.Ref == "" || doc.Credentials[key] != grant.Ref {
+		return ""
+	}
+	return grant.Origin
+}
+
+func (s *Store) fetchCredential(ctx context.Context, q ArtifactCredentialRequest) (CredentialStatus, error) {
+	verify := func(ctx context.Context) (string, artifactService, error) {
+		dir, doc, err := s.verifiedArtifact(ctx, q.Path, q.DocumentID, nil)
+		if err != nil || doc.ID != q.ArtifactID || !doc.SDK || doc.Size > MaxArtifactDocument || !proxyfetch.ValidTarget(doc.service(q.Key), *q.FetchURL) {
+			return "", artifactService{}, ErrRefused
+		}
+		return dir, doc.Services[q.Key], nil
+	}
+	dir, grant, err := verify(ctx)
+	if err != nil || s.o.Services == nil {
+		return CredentialStatus{}, ErrRefused
+	}
+	current := func(ctx context.Context) bool {
+		d, g, err := verify(ctx)
+		return err == nil && d == dir && g == grant
+	}
+	response, err := s.o.Services.BearerJSON(ctx, "artifact:"+q.ArtifactID, grant.Origin, *q.FetchURL, func(ctx context.Context) (string, error) {
+		value, ok, err := s.o.Credentials.Get(ctx, filepath.Base(dir), grant.Ref)
+		if err != nil || !ok || !current(ctx) {
+			return "", ErrRefused
+		}
+		return value, nil
+	})
+	if err != nil {
+		return CredentialStatus{}, errors.New("authenticated request failed")
+	}
+	if !current(ctx) {
+		return CredentialStatus{}, ErrRefused
+	}
+	return CredentialStatus{Response: response}, nil
 }
 
 func (s *Store) commitCredential(ctx context.Context, dir string, q ArtifactCredentialRequest, doc artifactRecord) error {
