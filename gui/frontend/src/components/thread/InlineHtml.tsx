@@ -1,5 +1,5 @@
 import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Code, FileCode, LoaderCircle, PanelRight, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { Code, FileCode, LoaderCircle, PanelRight, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import type { ThreadItemView } from "@/api/thread";
 import { readFile } from "@/api/files";
 import { ArtifactPermissions } from "@/components/files/ArtifactPermissions";
@@ -31,6 +31,7 @@ import {
 } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import { PaneOverlayContext, useThreadCtx } from "./context";
+import { PageCard } from "./PageCard";
 import { ReplyVisual } from "./ReplyVisual";
 
 /** Only an explicit Open mounts a Page. A visual owns no file or preview grant. */
@@ -40,23 +41,9 @@ export const HtmlRow = memo(function HtmlRow({ node }: { node: HtmlNode }) {
   const item = useThreadItem(threadId, node.id);
   if (item?.kind !== "html") return null;
   if (item.markup) return <ReplyVisual id={item.id} markup={item.markup} label={item.title} />;
-  const page = inlinePage(item);
   return (
     <div data-testid="thread-html" data-item={node.id}>
-      <Tip label={tildify(page.abs)}>
-        <button
-          type="button"
-          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-body text-cf-text hover:bg-cf-control-hover"
-          data-testid="thread-html-row"
-          data-page={page.abs}
-          onClick={() => { if (scope) openPageModal(scope, threadId, node.id, false); }}
-        >
-          <FileCode className="size-4 shrink-0 text-cf-text-muted" aria-hidden />
-          <span className="truncate font-medium">{page.title || page.name}</span>
-          <span className="text-caption text-cf-text-muted">Page</span>
-          <span className="ml-auto flex items-center gap-1 text-link">Open<ChevronRight className="size-3.5" aria-hidden /></span>
-        </button>
-      </Tip>
+      <PageCard item={item} onOpen={() => { if (scope) openPageModal(scope, threadId, node.id, false); }} />
     </div>
   );
 });
@@ -303,6 +290,9 @@ function Lightbox({ onClose, returnFocus, children }: { onClose: () => void; ret
       // Only a press in the pane it covers, or with nothing focused: the bottom terminal, the
       // other panes and a layer opened over the app keep their own Escape.
       const t = e.target;
+      // A tooltip can replay Escape two frames after closing the previous
+      // viewer. Its original target has since lost focus to the new viewer.
+      if (!e.isTrusted && t !== document.activeElement && t instanceof Element && !root.current?.contains(t)) return;
       if (t instanceof Element && t !== document.body && t !== document.documentElement && !pane?.contains(t)) return;
       e.preventDefault();
       e.stopPropagation();

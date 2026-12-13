@@ -2098,10 +2098,10 @@ export class MockThreadLogs {
    * is reused, its title changed in place, instead of a new card; a new card names an older
    * one of the page in `earlier`.
    */
-  showHtml(id: string, path: string, title: string, o: { again?: boolean; panel?: boolean; markup?: string }, fileAt: (abs: string) => "file" | "dir" | undefined): { item: ItemInit; reused: boolean; earlier: string } {
+  showHtml(id: string, path: string, title: string, o: { again?: boolean; panel?: boolean; icon?: string; description?: string; thumbnail?: string; markup?: string }, fileAt: (abs: string) => "file" | "dir" | undefined): { item: ItemInit; reused: boolean; earlier: string } {
     const cwd = this.world.worktreeOf(id) || HOME;
     if (o.markup) {
-      if (path || o.panel || o.again || !o.markup.trim() || new TextEncoder().encode(o.markup).length > 256 * 1024) throw new CommandError("invalid", "invalid visual HTML");
+      if (o.icon || o.description || o.thumbnail || path || o.panel || o.again || !o.markup.trim() || new TextEncoder().encode(o.markup).length > 256 * 1024) throw new CommandError("invalid", "invalid visual HTML");
       return { item: this.append(id, this.item(id, { case: "html", value: { markup: o.markup, title: title.trim() } })), reused: false, earlier: "" };
     }
     if (path === "" || !path.startsWith("/")) throw new CommandError("invalid", `invalid argument: path ${goQuote(path)} is not an absolute path`);
@@ -2117,6 +2117,10 @@ export class MockThreadLogs {
     if (at === undefined) throw new CommandError("notfound", `no file at ${abs}`);
     if (at === "dir") throw new CommandError("invalid", `invalid argument: ${abs} is a directory, not a file: show a page in it by its own path`);
     const t = trimSpace(title);
+    const icon = o.icon?.trim().toLowerCase() || "";
+    const description = o.description?.trim() || "";
+    const thumbnail = o.thumbnail?.trim().replace(/[\r\n]/g, "") || "";
+    if (icon.length > 64 || description.length > 1024 || (thumbnail && (!thumbnail.startsWith("iVBORw0KGgo") || thumbnail.length > 131072))) throw new CommandError("invalid", "invalid Page metadata");
     const l = this.log(id);
     const absOf = (it: ItemInit): string => {
       const v = it.payload?.case === "html" ? it.payload.value : undefined;
@@ -2136,8 +2140,9 @@ export class MockThreadLogs {
     };
     const prev = shown(o.panel === true);
     if (prev && !o.again && prev.payload?.case === "html") {
-      if (t && t !== prev.payload.value.title) {
-        const changed = { ...prev, payload: { case: "html", value: { ...prev.payload.value, title: t } } } as ItemInit;
+      const old = prev.payload.value;
+      if ((t && t !== old.title) || icon || description || thumbnail) {
+        const changed = { ...prev, payload: { case: "html", value: { ...old, title: t || old.title, icon: icon || old.icon, description: description || old.description, thumbnail: icon || thumbnail ? thumbnail : old.thumbnail } } } as ItemInit;
         this.update(id, changed);
         return { item: changed, reused: true, earlier: "" };
       }
@@ -2145,7 +2150,7 @@ export class MockThreadLogs {
     }
     const earlier = shown(true)?.id ?? "";
     const rel = cwd !== HOME && abs.startsWith(`${cwd}/`) ? abs.slice(cwd.length + 1) : abs;
-    return { item: this.append(id, this.item(id, { case: "html", value: { path: rel, title: t, baseDir: cwd } })), reused: false, earlier };
+    return { item: this.append(id, this.item(id, { case: "html", value: { path: rel, title: t, baseDir: cwd, icon, description, thumbnail } })), reused: false, earlier };
   }
 
   /**

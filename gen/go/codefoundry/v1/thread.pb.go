@@ -1044,7 +1044,11 @@ type HtmlItem struct {
 	// The thread's cwd when the item was made: the base a relative path resolves against.
 	BaseDir string `protobuf:"bytes,3,opt,name=base_dir,json=baseDir,proto3" json:"base_dir,omitempty"`
 	// Immutable reply visual. When present, path and base_dir are empty.
-	Markup        string `protobuf:"bytes,4,opt,name=markup,proto3" json:"markup,omitempty"`
+	Markup string `protobuf:"bytes,4,opt,name=markup,proto3" json:"markup,omitempty"`
+	// Optional Page card metadata. Thumbnail is a small base64 PNG, never a URL.
+	Icon          string `protobuf:"bytes,5,opt,name=icon,proto3" json:"icon,omitempty"`
+	Description   string `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
+	Thumbnail     string `protobuf:"bytes,7,opt,name=thumbnail,proto3" json:"thumbnail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1103,6 +1107,27 @@ func (x *HtmlItem) GetBaseDir() string {
 func (x *HtmlItem) GetMarkup() string {
 	if x != nil {
 		return x.Markup
+	}
+	return ""
+}
+
+func (x *HtmlItem) GetIcon() string {
+	if x != nil {
+		return x.Icon
+	}
+	return ""
+}
+
+func (x *HtmlItem) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *HtmlItem) GetThumbnail() string {
+	if x != nil {
+		return x.Thumbnail
 	}
 	return ""
 }
@@ -5717,7 +5742,11 @@ type ShowThreadHtmlRequest struct {
 	// in the thread is reused, not only one since the last user message.
 	Panel bool `protobuf:"varint,5,opt,name=panel,proto3" json:"panel,omitempty"`
 	// Append a fresh reply visual instead of showing a file. Exclusive with path, panel and again.
-	Markup        string `protobuf:"bytes,6,opt,name=markup,proto3" json:"markup,omitempty"`
+	Markup string `protobuf:"bytes,6,opt,name=markup,proto3" json:"markup,omitempty"`
+	// Optional Page card metadata. Thumbnail is a small base64 PNG, never a URL.
+	Icon          string `protobuf:"bytes,7,opt,name=icon,proto3" json:"icon,omitempty"`
+	Description   string `protobuf:"bytes,8,opt,name=description,proto3" json:"description,omitempty"`
+	Thumbnail     string `protobuf:"bytes,9,opt,name=thumbnail,proto3" json:"thumbnail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5790,6 +5819,27 @@ func (x *ShowThreadHtmlRequest) GetPanel() bool {
 func (x *ShowThreadHtmlRequest) GetMarkup() string {
 	if x != nil {
 		return x.Markup
+	}
+	return ""
+}
+
+func (x *ShowThreadHtmlRequest) GetIcon() string {
+	if x != nil {
+		return x.Icon
+	}
+	return ""
+}
+
+func (x *ShowThreadHtmlRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ShowThreadHtmlRequest) GetThumbnail() string {
+	if x != nil {
+		return x.Thumbnail
 	}
 	return ""
 }
@@ -6875,12 +6925,15 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\x04note\x18\x14 \x01(\v2\x18.codefoundry.v1.NoteItemH\x00R\x04note\x12.\n" +
 	"\x04html\x18\x15 \x01(\v2\x18.codefoundry.v1.HtmlItemH\x00R\x04html\x121\n" +
 	"\x05theme\x18\x16 \x01(\v2\x19.codefoundry.v1.ThemeItemH\x00R\x05themeB\t\n" +
-	"\apayload\"g\n" +
+	"\apayload\"\xbb\x01\n" +
 	"\bHtmlItem\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x19\n" +
 	"\bbase_dir\x18\x03 \x01(\tR\abaseDir\x12\x16\n" +
-	"\x06markup\x18\x04 \x01(\tR\x06markup\"\xc2\x01\n" +
+	"\x06markup\x18\x04 \x01(\tR\x06markup\x12\x12\n" +
+	"\x04icon\x18\x05 \x01(\tR\x04icon\x12 \n" +
+	"\vdescription\x18\x06 \x01(\tR\vdescription\x12\x1c\n" +
+	"\tthumbnail\x18\a \x01(\tR\tthumbnail\"\xc2\x01\n" +
 	"\tThemeItem\x12/\n" +
 	"\x05theme\x18\x01 \x01(\v2\x19.codefoundry.v1.UserThemeR\x05theme\x12\x18\n" +
 	"\aapplied\x18\x02 \x01(\bR\aapplied\x12\x1a\n" +
@@ -7239,14 +7292,17 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\x19ThreadSlashCommandsChange\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\x128\n" +
-	"\bcommands\x18\x03 \x03(\v2\x1c.codefoundry.v1.SlashCommandR\bcommands\"\xa2\x01\n" +
+	"\bcommands\x18\x03 \x03(\v2\x1c.codefoundry.v1.SlashCommandR\bcommands\"\xf6\x01\n" +
 	"\x15ShowThreadHtmlRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x14\n" +
 	"\x05again\x18\x04 \x01(\bR\x05again\x12\x14\n" +
 	"\x05panel\x18\x05 \x01(\bR\x05panel\x12\x16\n" +
-	"\x06markup\x18\x06 \x01(\tR\x06markup\"\x88\x01\n" +
+	"\x06markup\x18\x06 \x01(\tR\x06markup\x12\x12\n" +
+	"\x04icon\x18\a \x01(\tR\x04icon\x12 \n" +
+	"\vdescription\x18\b \x01(\tR\vdescription\x12\x1c\n" +
+	"\tthumbnail\x18\t \x01(\tR\tthumbnail\"\x88\x01\n" +
 	"\x16ShowThreadHtmlResponse\x12.\n" +
 	"\x04item\x18\x01 \x01(\v2\x1a.codefoundry.v1.ThreadItemR\x04item\x12\x16\n" +
 	"\x06reused\x18\x02 \x01(\bR\x06reused\x12&\n" +

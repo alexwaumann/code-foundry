@@ -168,7 +168,7 @@ function pageCommands(world: World): CommandEntry[] {
 const PAGE_READ_MAX = 256n << 10n;
 
 /** ThreadService.ShowHtml as the server and the areas serve it (the conversation's). */
-async function showHtml(world: World, req: { threadId: string; path: string; title: string; markup?: string; again: boolean; panel: boolean }): Promise<Partial<ShowThreadHtmlResponse>> {
+async function showHtml(world: World, req: { threadId: string; path: string; title: string; icon?: string; description?: string; thumbnail?: string; markup?: string; again: boolean; panel: boolean }): Promise<Partial<ShowThreadHtmlResponse>> {
   const impl = areaService(ThreadService, world, {}).showHtml;
   if (!impl) throw new CommandError("unavailable", "ShowHtml is not served");
   return (await impl(req as Parameters<typeof impl>[0], {} as HandlerContext)) as Partial<ShowThreadHtmlResponse>;
@@ -186,7 +186,7 @@ function inlineCommand(world: World): CommandEntry {
       const path = a.path ?? "";
       const again = a.again === "true";
       const panel = a.panel === "true";
-      const res = await showHtml(world, { threadId: id, path, title: a.title ?? "", again, panel });
+      const res = await showHtml(world, { threadId: id, path, title: a.title ?? "", icon: a.icon ?? "", description: a.description ?? "", thumbnail: a.thumbnail ?? "", again, panel });
       const html = res.item?.payload.case === "html" ? res.item.payload.value : undefined;
       const out: { thread: string; item: string; path: string; panel?: Record<string, unknown>; reused?: boolean; warnings?: string[] } = {
         thread: id,

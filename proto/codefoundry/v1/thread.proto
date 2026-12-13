@@ -443,6 +443,10 @@ message HtmlItem {
   string base_dir = 3;
   // Immutable reply visual. When present, path and base_dir are empty.
   string markup = 4;
+  // Optional Page card metadata. Thumbnail is a small base64 PNG, never a URL.
+  string icon = 5;
+  string description = 6;
+  string thumbnail = 7;
 }
 
 // A theme the thread saved (code-foundry theme save from the thread;
@@ -1301,6 +1305,10 @@ message ShowThreadHtmlRequest {
   bool panel = 5;
   // Append a fresh reply visual instead of showing a file. Exclusive with path, panel and again.
   string markup = 6;
+  // Optional Page card metadata. Thumbnail is a small base64 PNG, never a URL.
+  string icon = 7;
+  string description = 8;
+  string thumbnail = 9;
 }
 
 message ShowThreadHtmlResponse {

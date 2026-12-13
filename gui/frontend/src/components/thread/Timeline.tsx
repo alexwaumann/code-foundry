@@ -79,7 +79,7 @@ function estimate(r: { type: string; page?: string; lines?: readonly unknown[]; 
     case "system":
       return 46;
     case "html":
-      return r.page ? 36 : 180;
+      return r.page ? 78 : 180;
     case "theme":
       return 132;
     default:

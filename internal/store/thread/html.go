@@ -1,9 +1,13 @@
 package thread
 
 import (
+	"bytes"
+	"cmp"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -20,7 +24,10 @@ const KindHTML ItemKind = "html"
 // HTMLPage is an html item's payload.
 type HTMLPage struct {
 	// Markup holds a fileless snapshot, exclusive with Path and BaseDir.
-	Markup string `json:"markup,omitempty"`
+	Markup      string `json:"markup,omitempty"`
+	Icon        string `json:"icon,omitempty"`
+	Description string `json:"description,omitempty"`
+	Thumbnail   string `json:"thumbnail,omitempty"`
 	// Path is relative to BaseDir when the file is inside it, else absolute.
 	Path  string `json:"path"`
 	Title string `json:"title,omitempty"`
@@ -116,7 +123,8 @@ func (e pageNotFound) Is(target error) bool { return target == ErrNotFound }
 // ShowHTMLOptions selects a snapshot or controls Page link reuse.
 type ShowHTMLOptions struct {
 	// Markup appends a snapshot. All file options must be empty.
-	Markup string
+	Markup                       string
+	Icon, Description, Thumbnail string
 	// Again forces another link even if one was already shown this turn.
 	Again bool
 	// Panel opens a tab too, so a link anywhere in the thread can be reused.
@@ -136,7 +144,7 @@ type ShowHTMLResult struct {
 // a previous item and update its title. Visuals always get a new item ID.
 func (m *Manager) ShowHTML(ctx context.Context, id, path, title string, o ShowHTMLOptions) (ShowHTMLResult, error) {
 	if o.Markup != "" {
-		if path != "" || o.Panel || o.Again || strings.TrimSpace(o.Markup) == "" || len(o.Markup) > 256<<10 {
+		if o.Icon != "" || o.Thumbnail != "" || o.Description != "" || path != "" || o.Panel || o.Again || strings.TrimSpace(o.Markup) == "" || len(o.Markup) > 256<<10 {
 			return ShowHTMLResult{}, fmt.Errorf("%w: supply 1–262144 bytes of nonblank visual HTML without path, panel or again", ErrInvalidArgument)
 		}
 		// Each call goes through the turn writer, bypassing file identity, ownership and reuse.
@@ -144,6 +152,35 @@ func (m *Manager) ShowHTML(ctx context.Context, id, path, title string, o ShowHT
 			return Item{Kind: KindHTML, HTML: &HTMLPage{Markup: o.Markup, Title: strings.TrimSpace(title)}}, nil
 		}, nil)
 		return ShowHTMLResult{Item: it}, err
+	}
+	o.Icon = strings.ToLower(strings.TrimSpace(o.Icon))
+	o.Description = strings.TrimSpace(o.Description)
+	o.Thumbnail = strings.TrimSpace(o.Thumbnail)
+	if len(o.Icon) > 64 || len(o.Description) > 1024 {
+		return ShowHTMLResult{}, fmt.Errorf("%w: Page icon or description too long", ErrInvalidArgument)
+	}
+	if o.Thumbnail != "" {
+		if len(o.Thumbnail) > 136<<10 {
+			return ShowHTMLResult{}, fmt.Errorf("%w: thumbnail too large", ErrInvalidArgument)
+		}
+		data, err := base64.StdEncoding.DecodeString(o.Thumbnail)
+		cfg, configErr := png.DecodeConfig(bytes.NewReader(data))
+		if err != nil || len(data) > 96<<10 || configErr != nil || cfg.Width > 1024 || cfg.Height > 1024 {
+			return ShowHTMLResult{}, fmt.Errorf("%w: thumbnail must be a base64 PNG up to 96 KiB and 1024 px per side", ErrInvalidArgument)
+		}
+		if _, err := png.Decode(bytes.NewReader(data)); err != nil {
+			return ShowHTMLResult{}, fmt.Errorf("%w: invalid thumbnail PNG", ErrInvalidArgument)
+		}
+		o.Thumbnail = base64.StdEncoding.EncodeToString(data)
+	}
+	// Partial updates preserve the other fields. An explicit icon replaces a stale preview.
+	decorate := func(p *HTMLPage) {
+		p.Title = cmp.Or(strings.TrimSpace(title), p.Title)
+		p.Description = cmp.Or(o.Description, p.Description)
+		p.Icon = cmp.Or(o.Icon, p.Icon)
+		if o.Icon != "" || o.Thumbnail != "" {
+			p.Thumbnail = o.Thumbnail
+		}
 	}
 	var abs string
 	var res ShowHTMLResult
@@ -156,6 +193,7 @@ func (m *Manager) ShowHTML(ctx context.Context, id, path, title string, o ShowHT
 		if err != nil {
 			return Item{}, err
 		}
+		decorate(page)
 		abs = filepath.Clean(path)
 		return Item{Kind: KindHTML, HTML: page}, nil
 	}, func(w itemWriter) (Item, bool) {
@@ -167,8 +205,10 @@ func (m *Manager) ShowHTML(ctx context.Context, id, path, title string, o ShowHT
 			return Item{}, false
 		}
 		res.Reused = true
-		if t := strings.TrimSpace(title); t != "" && t != prev.HTML.Title {
-			if got, ok := w.change(prev.ID, func(it *Item) { it.HTML = &HTMLPage{Path: it.HTML.Path, Title: t, BaseDir: it.HTML.BaseDir} }); ok {
+		updated := *prev.HTML
+		decorate(&updated)
+		if updated != *prev.HTML {
+			if got, ok := w.change(prev.ID, func(it *Item) { it.HTML = &updated }); ok {
 				return got, true
 			}
 		}
