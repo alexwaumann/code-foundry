@@ -39,24 +39,19 @@ branch was kept. The status continues to follow the host detail. A
 successful revert can supply the new PR number in the same repository.
 The implementation projects only these fields, so a new field in a command
 response cannot silently expand a page's access. Older hosts can return
-null. Never replay a write on missing data. Opening the new PR needs a
-separate navigation grant and a fresh gesture.
+null. Never replay a write on missing data. When selected as the host PR view, a successful revert follows the
+new number through a separately authorized `pr.show` for the same
+repository. A manual link remains available if navigation fails or the
+plugin runs in a standalone tab.
 
-## Differences to evaluate
+## Merge options
 
-- The original can offer merge while GitHub computes readiness. The
-  preview waits for a known mergeable state before offering an immediate
-  merge. Refresh after a push if the status has not settled.
-- The original preselects deletion when allowed. Deleting the remote
-  branch is opt-in here. The preview also requires a known default
-  branch. Neither path deletes a local branch or worktree.
-- The last successful method is a preference for this PR. The original
-  remembers a repository-wide choice. Page preferences currently follow
-  the page context.
-- Merge options precede the host confirmation. Revert opens a new PR on
-  GitHub, then offers an explicit link in the preview. The original
-  navigates automatically. Workflow approvals still use the PR's GitHub
-  page. Direct links to individual checks remain a follow-up.
+Both providers remember the method immediately per repository. Eligible
+remote branches start checked for deletion, with the branch named in the
+dialog and the host confirmation. Preview requires a known default branch.
+No local branch or worktree is removed. While GitHub computes mergeability
+you can prepare the options. Preview waits for a definite state before
+allowing confirmation and checks the selected head again.
 
 ## Verification
 

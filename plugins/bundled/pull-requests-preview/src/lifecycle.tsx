@@ -25,11 +25,13 @@ function MergeOptions(props: EditorProps & { operation: Operation; done: (outcom
   const [start] = useState(() => ({ detail, login }));
   const pr = start.detail.pullRequest!;
   const allowed = allowedMethods(start.detail.mergeMethodsAllowed);
-  const [preferred, remember] = usePreference<Method | null>("method", null);
+  const [local, remember] = usePreference<Method | null>("method", null);
+  const shared = useView()?.controls?.mergeMethod;
+  const preferred = shared === undefined ? local : shared;
   const [method, setMethod] = useState(() => preferredMethod(allowed, preferred));
-  const [remove, setRemove] = useState(false);
   const auto = operation === "auto";
   const keep = keepBranchReason(start.detail);
+  const [remove, setRemove] = useState(!auto && !keep);
   const problem = mergeGuard(start.detail, detail, operation, method, remove, writable && start.login === login, login);
   const busy = !!actions.busy;
 
@@ -46,7 +48,7 @@ function MergeOptions(props: EditorProps & { operation: Operation; done: (outcom
           pending, warning: kept });
       });
     if (completed) {
-      remember(method);
+      if (shared === undefined) remember(method);
       close();
     }
   }
@@ -57,7 +59,11 @@ function MergeOptions(props: EditorProps & { operation: Operation; done: (outcom
     </div>
     <div className="verdicts" role="group" aria-label="Merge method">
       {allowed.map(key => <button className="control" key={key} aria-pressed={key === method} disabled={busy}
-        onClick={() => setMethod(key)}>{methods[key].title}</button>)}
+        onClick={() => {
+          setMethod(key);
+          if (shared === undefined) remember(key);
+          else view.selectMergeMethod?.(key);
+        }}>{methods[key].title}</button>)}
     </div>
     {method && <p className="hint muted">{methodHint(method, start.detail.commitCount, pr.baseRef)}</p>}
     {auto ? <p className="merge-note">GitHub will merge when required reviews and checks pass.</p> :

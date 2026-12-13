@@ -23,7 +23,7 @@ func Capabilities() []Capability {
 			Commands: []string{"pr.checks", "pr.refresh"},
 			PageOnly: []string{
 				"pr.viewer", "pr.dashboard", "pr.branch", "pr.detail", "pr.reviewers",
-				"pr.diff", "pr.file", "pr.show", "pr.diff.show", "pr.search.open",
+				"pr.diff", "pr.file", "pr.image", "pr.show", "pr.diff.show", "pr.search.open",
 				"pr.github.open", "pr.link.open", "pr.link.copy", "pr.branch.copy",
 			},
 			Events: []string{"gh"},

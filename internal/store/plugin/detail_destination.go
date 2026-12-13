@@ -21,7 +21,7 @@ import (
 // Project only the fields that can supply a browser or clipboard destination.
 // A page can name a candidate, but cannot turn a gesture into an arbitrary
 // external launch or clipboard write.
-type linkedComment struct{ URL, Body string }
+type linkedComment struct{ URL, Body, AuthorAvatarURL string }
 
 type linkedDetail struct {
 	PullRequest struct {
@@ -29,6 +29,7 @@ type linkedDetail struct {
 		Number                     int32
 	}
 	Body          string
+	Reviewers     []struct{ AvatarURL string }
 	Checks        []struct{ URL string }
 	Commits       []struct{ SHA string }
 	Comments      []linkedComment

@@ -21,6 +21,8 @@ function fitHeight(el: HTMLTextAreaElement): void {
 
 interface PanelComposerSubmit {
   label: string;
+  /** A host confirmation must arm even during a recording. */
+  armed?: boolean;
   /** When the visible label alone is ambiguous ("Approve #139"). */
   ariaLabel?: string;
   icon: LucideIcon;
@@ -218,7 +220,8 @@ export function PanelComposer({
         </button>
         <button
           type="button"
-          disabled={submit.disabled && !(dictation.listening && !locked)}
+          data-confirm-answer={submit.armed === undefined ? undefined : ""}
+          disabled={submit.armed === false || (submit.disabled && !(dictation.listening && !locked))}
           aria-busy={submit.busy || undefined}
           aria-label={submit.ariaLabel}
           className={cn(

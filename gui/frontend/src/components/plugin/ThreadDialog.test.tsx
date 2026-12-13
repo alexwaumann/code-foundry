@@ -141,3 +141,18 @@ it("expires a chooser without sending or leaving the slot occupied", async () =>
   expect(result.current.request).toBeNull();
   expect(recheck).not.toHaveBeenCalled();
 });
+
+it("keeps the question after a failed dispatch and rechecks before retry", async () => {
+  services.start.mockResolvedValueOnce(null).mockResolvedValueOnce("new-thread");
+  const { arm, submit, answer, recheck } = mount(ask);
+  arm();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this change?" } });
+  await act(async () => { submit("Ask in new thread"); await Promise.resolve(); });
+  expect(screen.getByRole("alert").textContent).toContain("Try again");
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Why this change?");
+  await act(async () => {
+    submit("Ask in new thread");
+    expect(await answer).toBe("done");
+  });
+  expect(recheck).toHaveBeenCalledTimes(2);
+});

@@ -1,8 +1,10 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import type { TaskItem } from "@/lib/taskItems";
 
 export interface MarkdownProps {
   text: string;
+  /** Opt in to sanitized GitHub HTML and render images through an authorized source. */
+  image?: (src: string, alt: string) => ReactNode;
   /** Receives the original source item and the desired value. No implicit writes. */
   onTask?: (item: TaskItem, checked: boolean) => void;
   /** Checkbox values for this source while waiting for a fresh snapshot. */

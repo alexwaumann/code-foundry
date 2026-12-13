@@ -4,7 +4,7 @@ import type { ThreadOutcome, ThreadPrompt } from "./prWindowAction";
 export interface ThreadRequest {
   intent: Parameters<ThreadPrompt>[0];
   cancel: () => void;
-  accept: (run: () => Promise<boolean>) => void;
+  accept: (run: () => Promise<boolean>, retry?: () => void) => void;
 }
 
 // Each document owns at most one chooser. Navigation, reload and revocation
@@ -35,11 +35,20 @@ export function useThreadPrompt() {
       close();
       resolve(outcome);
     }
-    function accept(run: () => Promise<boolean>) {
+    const isOpen = () => !closed;
+    function accept(run: () => Promise<boolean>, retry?: () => void) {
       if (checking || closed) return;
       checking = true;
       void recheck().then(async () => {
         if (closed) return;
+        if (retry && intent.operation === "ask") {
+          if (await run().catch(() => false)) finish("done");
+          else if (isOpen()) {
+            checking = false;
+            retry();
+          }
+          return;
+        }
         close();
         // A successful command may focus another tab and detach the sender.
         // Never pass the destination, user text or a host error to the page.

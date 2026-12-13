@@ -2,7 +2,7 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{instance: string, inHostTab: boolean, version: number, model: unknown, state: unknown, draft: unknown, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
+  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, state: unknown, draft: unknown, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
   /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
@@ -54,7 +54,7 @@
   /** @typedef {{ok: boolean, error?: string, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /** @type {Map<number, (result: Reply) => void>} */
   const calls = new Map();
-  /** @param {"read"|"invoke"|"request"|"credential"|"credentialStatus"|"credentialFetch"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
+  /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
   function call(type, command, args, signal) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
@@ -64,7 +64,8 @@
     // An artifact may complete a permission request inside its first
     // script, before DOMContentLoaded. The host still checks the operation.
     const startupRead = artifact && type === "read" && !snapshot;
-    const available = credential ? !!snapshot && !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
+    const available = type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
+      : credential ? !!snapshot && !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
       : startupRead || allowed?.includes(command);
     if (!available || calls.size >= 8) {
       return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls", reason: "failed" });
@@ -93,7 +94,7 @@
       };
       const abort = () => { stop(cancelled, "cancelled"); };
       // The host bounds the prompt separately from each RPC.
-      const timer = setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" ? 125000 : 16000);
+      const timer = setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
       calls.set(id, (result) => {
         signal?.removeEventListener("abort", abort);
         clearTimeout(timer);
@@ -199,6 +200,14 @@
 
   window.cfView = Object.freeze({
     ...(artifact && { permissions }),
+    ...(!artifact && {
+      /** @param {AbortSignal} [signal] */
+      dictate(signal) { return call("dictate", "dictate", {}, signal); },
+      /** @param {string} method */
+      selectMergeMethod(method) { send("reviewPreference", { action: "method", method, version: snapshot?.version }); },
+      /** @param {string} login @param {string} kind */
+      forgetReviewer(login, kind) { send("reviewPreference", { action: "forget", login, kind, version: snapshot?.version }); },
+    }),
     credentials: Object.freeze({
       /** @param {string} key @param {AbortSignal} [signal] */
       status(key, signal) { return call("credentialStatus", key, {}, signal); },
@@ -389,7 +398,7 @@
       const root = document.documentElement;
       root.style.colorScheme = msg.scheme;
       for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
-      if (snapshot?.version === msg.version) return;
+      if (snapshot?.version === msg.version && JSON.stringify(snapshot.controls) === JSON.stringify(msg.controls)) return;
       const initial = !snapshot;
       capture = !!msg.capture;
       if (!snapshot) {
@@ -401,7 +410,7 @@
       // A model update can be in flight when the user edits a local value.
       // Only a new document needs the shell's initial state.
       const { state, draft } = snapshot ?? msg;
-      snapshot = { instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
+      snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
       if (initial) for (const [id, sub] of [...resources]) startResource(id, sub);
       for (const listener of listeners) listener(snapshot);
       for (const notify of observers) notify();

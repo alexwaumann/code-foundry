@@ -43,9 +43,11 @@ and includes pending requests. Enter a specific team as `org/slug` in
 the repository's organization. GitHub decides whether it can be requested.
 The picker sends the explicit kind and desired state via
 `pr.review.request`. A successful toggle updates its row in place.
-The detail view remains subscribed to host updates. Recent reviewers
-use the page's ordinary preferences. This scopes them to a PR, whereas
-the original picker shares them across the repository.
+The detail view remains subscribed to host updates. Both providers use the same eight recent reviewers for each repository.
+Only a successful request moves someone to the front. Withdrawing leaves
+the history alone. Forgetting a person or team updates other open views.
+The comment and review editors insert approved text from the host's
+dictation composer at the selection. Recording stays in the host.
 
 ## Verification
 

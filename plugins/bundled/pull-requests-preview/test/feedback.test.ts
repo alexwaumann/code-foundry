@@ -59,11 +59,11 @@ it("keeps teams distinct, deduplicates by login, and only addresses teams of thi
 it("offers re-requests, limits recents, and excludes unrelated suggestions from a search", () => {
   const former = [{ login: "jules", requested: false }, { login: "bot", isBot: true }] as PullRequestReviewer[];
   let recent: Reviewer[] = [];
-  for (const login of ["a", "b", "c", "d", "e", "f", "g", "B"]) recent = rememberReviewer(recent, { login, kind: "user" });
-  expect(recent.map(r => r.login)).toEqual(["B", "g", "f", "e", "d", "c"]);
+  for (const login of ["a", "b", "c", "d", "e", "f", "g", "h", "i", "B"]) recent = rememberReviewer(recent, { login, kind: "user" });
+  expect(recent.map(r => r.login)).toEqual(["B", "i", "h", "g", "f", "e", "d", "c"]);
   const [rows] = reviewers("aria", former, [], recent, "", "");
-  expect(rows[0]).toMatchObject({ label: "Re-request", person: { login: "jules" } });
-  expect(rows).toHaveLength(7);
+  expect(rows.at(-1)).toMatchObject({ label: "Re-request", person: { login: "jules" } });
+  expect(rows).toHaveLength(9);
   const [team] = reviewers("aria", former, [], recent, "org/ui", "org/ui");
   expect(team.map(r => reviewerKey(r.person))).toEqual(["team:org/ui"]);
 });

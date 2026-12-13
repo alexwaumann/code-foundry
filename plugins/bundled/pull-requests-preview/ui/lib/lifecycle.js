@@ -20,11 +20,13 @@ function MergeOptions(props) {
     const [start] = useState(() => ({ detail, login }));
     const pr = start.detail.pullRequest;
     const allowed = allowedMethods(start.detail.mergeMethodsAllowed);
-    const [preferred, remember] = usePreference("method", null);
+    const [local, remember] = usePreference("method", null);
+    const shared = useView()?.controls?.mergeMethod;
+    const preferred = shared === undefined ? local : shared;
     const [method, setMethod] = useState(() => preferredMethod(allowed, preferred));
-    const [remove, setRemove] = useState(false);
     const auto = operation === "auto";
     const keep = keepBranchReason(start.detail);
+    const [remove, setRemove] = useState(!auto && !keep);
     const problem = mergeGuard(start.detail, detail, operation, method, remove, writable && start.login === login, login);
     const busy = !!actions.busy;
     async function submit() {
@@ -40,11 +42,18 @@ function MergeOptions(props) {
                     pending, warning: kept });
             });
         if (completed) {
-            remember(method);
+            if (shared === undefined)
+                remember(method);
             close();
         }
     }
-    return _jsxs(Modal, { ...props, title: auto ? "Set up auto-merge" : "Merge pull request", children: [_jsxs("div", { className: "merge-target", children: [_jsx("strong", { children: pr.headRef }), " at ", _jsx("code", { title: pr.headSha, children: pr.headSha.slice(0, 7) }), " into ", _jsx("strong", { children: pr.baseRef })] }), _jsx("div", { className: "verdicts", role: "group", "aria-label": "Merge method", children: allowed.map(key => _jsx("button", { className: "control", "aria-pressed": key === method, disabled: busy, onClick: () => setMethod(key), children: methods[key].title }, key)) }), method && _jsx("p", { className: "hint muted", children: methodHint(method, start.detail.commitCount, pr.baseRef) }), auto ? _jsx("p", { className: "merge-note", children: "GitHub will merge when required reviews and checks pass." }) :
+    return _jsxs(Modal, { ...props, title: auto ? "Set up auto-merge" : "Merge pull request", children: [_jsxs("div", { className: "merge-target", children: [_jsx("strong", { children: pr.headRef }), " at ", _jsx("code", { title: pr.headSha, children: pr.headSha.slice(0, 7) }), " into ", _jsx("strong", { children: pr.baseRef })] }), _jsx("div", { className: "verdicts", role: "group", "aria-label": "Merge method", children: allowed.map(key => _jsx("button", { className: "control", "aria-pressed": key === method, disabled: busy, onClick: () => {
+                        setMethod(key);
+                        if (shared === undefined)
+                            remember(key);
+                        else
+                            view.selectMergeMethod?.(key);
+                    }, children: methods[key].title }, key)) }), method && _jsx("p", { className: "hint muted", children: methodHint(method, start.detail.commitCount, pr.baseRef) }), auto ? _jsx("p", { className: "merge-note", children: "GitHub will merge when required reviews and checks pass." }) :
                 _jsxs("label", { className: "merge-note", children: [_jsx("input", { type: "checkbox", checked: remove, disabled: busy || !!keep, onChange: e => setRemove(e.target.checked) }), _jsxs("span", { children: ["Delete remote branch after merge", _jsx("small", { children: keep || "Deletes origin/" + pr.headRef + ". Local branches and worktrees stay in place." })] })] }), pr.mergeStateStatus === "MERGE_STATE_STATUS_UNSTABLE" && _jsx("p", { className: "alert warning", children: "Some optional checks have failed." }), problem && _jsx("p", { role: "alert", className: "alert warning", children: problem }), _jsxs("footer", { className: "headline", children: [_jsx("button", { "data-focus": true, className: "control push", disabled: busy, onClick: close, children: "Cancel" }), _jsx("button", { className: "control primary", disabled: busy || !!problem, onClick: () => void submit(), children: busy ? "Waiting for host…" : "Continue to confirmation" })] })] });
 }
 export function Lifecycle(props) {

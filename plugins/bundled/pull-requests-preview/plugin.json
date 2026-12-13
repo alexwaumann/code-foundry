@@ -1,7 +1,7 @@
 {
   "name": "pull-requests-preview",
   "displayName": "Pull Requests Preview",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "protocol": 1,
   "uiVersion": 2,
   "description": "Triage pull requests, check merge readiness, start agent tasks, review changes, manage reviewers, merge, close, reopen and revert.",

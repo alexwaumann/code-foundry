@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useArmed } from "@/components/confirm/useArmed";
 import { detailFresh, type TaskKind } from "@/components/pr/readiness";
@@ -9,7 +9,7 @@ import { links, useSpaceThreads } from "@/components/pr/useSpaceThreads";
 import { useTaskRouting } from "@/components/pr/useTaskRouting";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
+import ComposeDialog from "./ComposeDialog";
 import { pullRequestDetailResource, pullRequestKey, useViewerLogin } from "@/stores/gh";
 import { openThread } from "@/stores/openThread";
 import { linkPullRequestToThread } from "@/stores/prPanel";
@@ -29,8 +29,8 @@ interface Choice {
   run: () => Promise<boolean>;
 }
 
-function Prompt({ request, heading, description, choices, children, warn }: {
-  request: ThreadRequest; heading: string; description: string; choices: Choice[]; children?: ReactNode; warn?: boolean;
+function Prompt({ request, heading, description, choices, warn }: {
+  request: ThreadRequest; heading: string; description: string; choices: Choice[]; warn?: boolean;
 }) {
   const armed = useArmed(true);
   const [selected, select] = useState(request.intent.operation === "link" ? undefined : choices[0]?.id);
@@ -58,14 +58,13 @@ function Prompt({ request, heading, description, choices, children, warn }: {
       onOpenAutoFocus={event => {
         if (!(event.currentTarget instanceof HTMLElement)) return;
         event.preventDefault();
-        event.currentTarget.querySelector<HTMLElement>("textarea, [data-cancel]")?.focus();
+        event.currentTarget.querySelector<HTMLElement>("[data-cancel]")?.focus();
       }}>
       <DialogTitle>{heading}</DialogTitle>
       <DialogDescription className="mt-2 break-words">
         <strong>{pr.slug} #{pr.number}</strong> · Requested by <bdi>{caller}</bdi>
       </DialogDescription>
       <p className="text-body mt-3">{description}</p>
-      {children}
       {choices.some(c => c.label) && <fieldset disabled={busy} className="mt-3 max-h-56 overflow-auto">
         <legend className="sr-only">Destination</legend>
         {choices.map(c => <label key={c.id} className="flex items-center gap-2 py-1.5 text-body">
@@ -142,17 +141,16 @@ const starts = {
 } as const;
 
 export default function ThreadDialog(request: ThreadRequest) {
-  const [question, setQuestion] = useState("");
   const { intent } = request;
   if (intent.operation === "link") return <Link request={request} />;
   if (intent.operation === "task") return <TaskRequest request={request} kind={intent.kind} />;
   const { operation, pr } = intent;
   const [title, description] = starts[operation];
-  const ask = operation === "ask";
+  if (operation === "ask") return <ComposeDialog caller={intent.caller} questionFor={pr.slug + " #" + String(pr.number)}
+    cancel={request.cancel} insert={(text, retry) => {
+      request.accept(async () => await startPrThread("ask", pr, text.trim()) !== null, retry);
+    }} />;
   return <Prompt request={request} heading={title} description={description} warn={operation === "fix"}
-    choices={[{ id: operation, label: "", submit: ask ? "Ask in new thread" : "Start thread",
-      disabled: ask && !question.trim(), run: async () => await startPrThread(operation, pr, question.trim()) !== null }]}>
-    {ask && <Textarea className="mt-3" aria-label="Question" rows={4} value={question}
-      placeholder="What would you like to know?" onChange={e => { setQuestion(e.target.value); }} />}
-  </Prompt>;
+    choices={[{ id: operation, label: "", submit: "Start thread",
+      run: async () => await startPrThread(operation, pr, "") !== null }]} />;
 }

@@ -198,6 +198,10 @@ func (a *actor) invokeCommand(ctx context.Context, p pluginsdk.InvokeParams, mod
 		ActiveTerminalID: p.Context.TerminalID, ActiveWorkspaceID: p.Context.WorkspaceID, ActiveView: p.Context.View,
 		Origin: command.OriginPlugin,
 	}
+	var refreshed func(any)
+	if p.Command == "pr.refresh" {
+		refreshed = a.m.resources.refreshing(p.Args)
+	}
 	res, err := a.m.opts.Commands.Invoke(ctx, uctx, p.Command, p.Args, command.Confirmed(mode == approvedInWindow))
 	if err != nil {
 		var ce *command.ConfirmError
@@ -223,6 +227,9 @@ func (a *actor) invokeCommand(ctx context.Context, p pluginsdk.InvokeParams, mod
 	// A plugin sweeping (gh-actions asks pr.checks every few seconds) would fill the logs.
 	a.m.log.Debug("command invoked", "caller", "plugin:"+a.name, "command", p.Command)
 	a.hostDebug("host/invoke %s", p.Command)
+	if refreshed != nil && res.ExitCode == 0 {
+		refreshed(res.JSON)
+	}
 	out := pluginsdk.CommandResult{Message: res.Message, ExitCode: res.ExitCode}
 	js, err := res.EncodeJSON()
 	if err != nil {

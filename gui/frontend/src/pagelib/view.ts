@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
 import type { PatchFile } from "./patch";
+export { phraseAtCaret } from "@/lib/phraseAtCaret";
 export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { Markdown, type MarkdownProps } from "./Markdown";
@@ -25,6 +26,12 @@ export interface ViewContext {
 
 export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
 export interface Snapshot<Model = ViewContext> {
+  /** Live host controls. Repository preferences require a PR-scoped view with the corresponding grants. */
+  controls?: {
+    dictation?: boolean;
+    recentReviewers?: readonly { login: string; kind: "user" | "team"; name: string; avatarUrl: string }[];
+    mergeMethod?: "merge" | "squash" | "rebase" | null;
+  };
   /** True when selected as the contents of a host tab, false in a standalone plugin tab. */
   inHostTab?: boolean;
   instance: string;
@@ -97,6 +104,8 @@ type ResourceReads = {
 /** Each entry pairs the accepted arguments with the command's JSON result. */
 export interface PageReads extends ResourceReads {
   "pr.diff": [[target: PullRequestRevision & { part?: number; revision?: string }, signal?: AbortSignal], DiffPart];
+  /** A GitHub-hosted raster image from the current PR detail. No general network access. */
+  "pr.image": [[target: PullRequestTarget & { url: string }, signal?: AbortSignal], { mime: string; contents: string }];
   "pr.file": [[target: PullRequestRevision & { path: string }, signal?: AbortSignal], { contents: string; truncated: boolean; binary: boolean; notFound: boolean }];
   "companion.status": [[args: { task: string }], { state: "missing" | "open" | "hidden"; retained: boolean }];
   "thread.list": [[filter?: ThreadFilter, signal?: AbortSignal], { threads?: ThreadSummary[] }];
@@ -167,6 +176,11 @@ export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tas
 export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
 
 export interface ViewClient {
+  /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
+  dictate?(signal?: AbortSignal): Promise<BackendResult<string>>;
+  /** Gesture required. Applies to the current repository in this window. */
+  selectMergeMethod?(method: "merge" | "squash" | "rebase"): void;
+  forgetReviewer?(login: string, kind: "user" | "team"): void;
   /** UI 2 plugin pages and verified artifacts. The SDK never returns a stored credential. */
   readonly credentials?: {
     /** Checks for a saved entry without reading the secret. */

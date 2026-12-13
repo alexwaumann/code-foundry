@@ -52,7 +52,21 @@ export function patchRows(file, split, head) {
     }
     if (head)
         context(old, next, head, next - 1);
-    return { count, at(index) {
+    // Within each contiguous span, either side advances by one until
+    // it runs out. Finding a thread visits blocks, never the whole file.
+    function locate({ side, line }) {
+        for (let i = 0; i < spans.length; i++) {
+            const span = spans[i];
+            const first = span.line(0)[side];
+            if (first === undefined || line < first)
+                continue;
+            const offset = line - first;
+            if (span.start + offset < (spans[i + 1]?.start ?? count) && span.line(offset)[side] === line)
+                return span.start + offset;
+        }
+        return -1;
+    }
+    return { count, locate, at(index) {
             let lo = 0, hi = spans.length;
             while (lo < hi) {
                 const mid = (lo + hi) >>> 1;

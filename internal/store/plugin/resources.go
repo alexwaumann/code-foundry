@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -27,11 +28,11 @@ func validPRPath(path string) bool {
 // ResourceQuery is also the cache key. Only viewer-wide data can be shared
 // without an installation or context in this key. Never put page state here.
 type ResourceQuery struct {
-	Name, Repo, Branch, Query string
-	HeadSHA, Revision, Path   string
-	Part                      int
-	Number                    int32
-	Projects                  bool
+	Name, Repo, Branch, Query    string
+	HeadSHA, Revision, Path, URL string
+	Part                         int
+	Number                       int32
+	Projects                     bool
 }
 
 // ResourceReader reads the same snapshots as the native client.
@@ -48,7 +49,7 @@ type ResourceSnapshot struct {
 func resourceQuery(req FrontendCall, spec pluginsdk.PageCommandSpec) (ResourceQuery, error) {
 	q := ResourceQuery{Name: req.Command}
 	_, err := pageFields(req, spec, map[string]any{
-		"headSha": &q.HeadSHA, "part": &q.Part, "revision": &q.Revision, "path": &q.Path,
+		"headSha": &q.HeadSHA, "part": &q.Part, "revision": &q.Revision, "path": &q.Path, "url": &q.URL,
 		"repo": &q.Repo, "number": &q.Number, "branch": &q.Branch, "projects": &q.Projects, "query": &q.Query,
 	})
 	if err != nil {
@@ -67,7 +68,12 @@ func resourceQuery(req FrontendCall, spec pluginsdk.PageCommandSpec) (ResourceQu
 	if slices.Contains(spec.Args, "branch") && (strings.TrimSpace(q.Branch) == "" || len(q.Branch) > 1024 || strings.ContainsAny(q.Branch, "\x00\r\n")) {
 		return q, fmt.Errorf("%w: expected a branch name", ErrInvalidArgument)
 	}
-	if spec.OneShot {
+	if q.Name == "pr.image" {
+		u, err := url.Parse(q.URL)
+		if err != nil || !githubImage(u) || len(q.URL) > 4096 {
+			return q, fmt.Errorf("%w: expected a GitHub image URL", ErrInvalidArgument)
+		}
+	} else if spec.OneShot {
 		if !gh.IsCommitSHA(q.HeadSHA) {
 			return q, fmt.Errorf("%w: expected the full pull request head SHA", ErrInvalidArgument)
 		}
@@ -100,6 +106,9 @@ func (m *Manager) readResource(ctx context.Context, q ResourceQuery) ResourceSna
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
+	if q.Name == "pr.image" {
+		return resourceResult(m.readPRImage(ctx, q))
+	}
 	return resourceResult(m.opts.Resources.ReadResource(ctx, q))
 }
 
@@ -131,6 +140,7 @@ type resourcePool struct {
 	counts map[resourceOwner]int
 }
 type resourceFeed struct {
+	revision  uint64
 	cancel    context.CancelFunc
 	latest    ResourceSnapshot
 	listeners map[chan ResourceSnapshot]struct{}
@@ -204,9 +214,10 @@ func (m *Manager) watchResource(ctx context.Context, q ResourceQuery, owner reso
 	return ch, nil
 }
 
-func (p *resourcePool) publish(f *resourceFeed, next ResourceSnapshot) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+// Caller holds the pool lock. A completed refresh supersedes a read
+// that started with an older cached value.
+func (f *resourceFeed) publish(next ResourceSnapshot) {
+	f.revision++
 	if next.Err == nil && f.latest.Err == nil && bytes.Equal(next.Data, f.latest.Data) {
 		return
 	}
@@ -258,7 +269,16 @@ func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceF
 		renew = tick.C
 	}
 	for ctx.Err() == nil {
-		m.resources.publish(f, m.readResource(ctx, q))
+		p := &m.resources
+		p.mu.Lock()
+		revision := f.revision
+		p.mu.Unlock()
+		next := m.readResource(ctx, q)
+		p.mu.Lock()
+		if revision == f.revision {
+			f.publish(next)
+		}
+		p.mu.Unlock()
 	wait:
 		for {
 			select {

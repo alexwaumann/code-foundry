@@ -1,12 +1,13 @@
-import { jsxs as _jsxs, jsx as _jsx, Fragment as _Fragment } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, GitCommitHorizontal, GitMerge, GitPullRequest, GitPullRequestClosed } from "@cf/icons";
 import { Markdown, VirtualList, useDraft } from "@cf/view";
+import { Avatar } from "./images.js";
 import { Empty, Time } from "./common.js";
 import { activity, conversation } from "./model.js";
 function Comment({ comment, now, links }) {
     const review = comment.kind === "PULL_REQUEST_COMMENT_KIND_REVIEW";
-    return _jsxs("div", { className: "comment", children: [_jsxs("div", { className: "meta text-caption", children: [_jsxs("strong", { children: ["@", comment.author || "unknown"] }), comment.reviewState === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? _jsx("span", { className: "success", children: "Approved" }) :
+    return _jsxs("div", { className: "comment", children: [_jsxs("div", { className: "meta text-caption", children: [_jsx(Avatar, { login: comment.author, url: comment.authorAvatarUrl }), _jsxs("strong", { children: ["@", comment.author || "unknown"] }), comment.reviewState === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? _jsx("span", { className: "success", children: "Approved" }) :
                         comment.reviewState === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? _jsx("span", { className: "error", children: "Changes requested" }) :
                             comment.reviewState === "PULL_REQUEST_REVIEW_STATE_DISMISSED" ? "Review dismissed" : review ? "Reviewed" : "Commented", _jsx(Time, { value: comment.createdAt, now: now }), comment.url && _jsx("button", { className: "permalink push", title: "Open on GitHub", "aria-label": "Open " + (review ? "review" : "comment") + " by " + comment.author + " on GitHub", onClick: () => links.external(comment.url), children: _jsx(ExternalLink, {}) })] }), comment.body && _jsx("div", { className: "markdown", children: _jsx(Markdown, { ...links.markdown, text: comment.body }) })] });
 }
@@ -50,7 +51,7 @@ export function Discussion({ detail, now, links, timeline = false }) {
     }, [jump]);
     const name = timeline ? "Activity" : "Comments";
     const truncated = detail.commentsTruncated || (timeline ? detail.commitCount > detail.commits.length : detail.reviewThreadsTruncated);
-    return _jsxs("section", { className: "discussion", children: [_jsxs("div", { className: "headline", children: [_jsx("h2", { className: "text-heading", children: timeline ? _jsxs(_Fragment, { children: ["Activity ", _jsx("span", { className: "count", children: count })] }) :
+    return _jsxs("section", { className: timeline ? "discussion timeline" : "discussion", children: [_jsxs("div", { className: "headline", children: [_jsx("h2", { className: "text-heading", children: timeline ? _jsxs(_Fragment, { children: ["Activity ", _jsx("span", { className: "count", children: count })] }) :
                             _jsxs("button", { className: "disclosure", "aria-expanded": !collapsed, onClick: () => setCollapsed(!collapsed), children: ["Comments ", _jsx("span", { className: "count", children: count }), _jsx(ChevronDown, { className: "muted" })] }) }), (timeline || !collapsed) && rows.length > 1 && _jsx("button", { className: "control push", onClick: () => setOldest(!oldest), title: "Show " + (oldest ? "newest" : "oldest") + " first", children: oldest ? "Oldest first" : "Newest first" })] }), (timeline || !collapsed) && _jsxs(_Fragment, { children: [truncated && _jsxs("p", { className: "alert warning", children: ["Showing part of the history. ", _jsx("button", { className: "text-link", onClick: links.github, children: "See all on GitHub" })] }), items.length === 0 && (timeline ? _jsx(Empty, { title: "No activity yet" }) : _jsx("p", { className: "muted", children: "No comments yet." })), _jsx(VirtualList, { label: name, items: items, activeItem: jump ? end : undefined, estimateSize: 106, renderItem: (_, i) => {
                             const row = rows[i];
                             if (!row)
@@ -67,6 +68,6 @@ export function Discussion({ detail, now, links, timeline = false }) {
                             if (row.kind === "comment")
                                 return _jsx("article", { ref: atEnd, tabIndex: -1, children: _jsx(Comment, { comment: row.comment, now: now, links: links }) });
                             const { thread } = row;
-                            return _jsxs("article", { ref: atEnd, tabIndex: -1, children: [_jsxs("div", { className: "meta thread", children: [_jsxs("button", { className: "text-link", onClick: () => links.diff(thread.path), children: [thread.path, thread.line > 0 && ":" + thread.line] }), thread.isResolved && _jsx("span", { className: "success", children: "Resolved" }), thread.isOutdated && _jsx("span", { children: "Outdated" })] }), thread.comments.map(c => _jsx(Comment, { comment: c, now: now, links: links }, c.id)), thread.commentsTruncated && _jsx("button", { className: "text-link", onClick: links.github, children: "More replies on GitHub" })] });
+                            return _jsxs("article", { ref: atEnd, tabIndex: -1, children: [_jsxs("div", { className: "meta thread", children: [_jsxs("button", { className: "text-link", onClick: () => links.thread(thread), children: [thread.path, thread.line > 0 && ":" + thread.line] }), thread.isResolved && _jsx("span", { className: "success", children: "Resolved" }), thread.isOutdated && _jsx("span", { children: "Outdated" })] }), thread.comments.map(c => _jsx(Comment, { comment: c, now: now, links: links }, c.id)), thread.commentsTruncated && _jsx("button", { className: "text-link", onClick: links.github, children: "More replies on GitHub" })] });
                         } })] })] });
 }

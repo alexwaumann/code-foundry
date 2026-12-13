@@ -104,6 +104,8 @@ func PageCommand(name string) (PageCommandSpec, bool) {
 		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number"}}, true
 	case "pr.diff":
 		return PageCommandSpec{Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "headSha", "part", "revision"}}, true
+	case "pr.image":
+		return PageCommandSpec{Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "url"}}, true
 	case "pr.file":
 		return PageCommandSpec{Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "headSha", "path"}}, true
 	case "pr.viewer":
