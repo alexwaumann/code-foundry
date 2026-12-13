@@ -154,7 +154,39 @@
     }
   }
 
+  // Available before DOMContentLoaded so a dashboard can ask for one batch
+  // at startup. The host supplies the identity and checks every name again.
+  const artifact = document.currentScript?.hasAttribute("data-artifact");
+  /** @type {Set<(decisions: Record<string, "allow" | "deny">) => void>} */
+  const permissionListeners = new Set();
+  let asking = false;
+  const permissions = Object.freeze({
+    /** @param {readonly string[]} groups @returns {Promise<Reply>} */
+    request(groups) {
+      if (asking || !Array.isArray(groups) || !groups.length || groups.length > 32 ||
+          !groups.every(name => typeof name === "string" && /^[a-z][a-z0-9.-]{0,63}$/.test(name)) ||
+          new Set(groups).size !== groups.length) {
+        return Promise.resolve({ ok: false, reason: "failed", error: "Invalid or overlapping permission request" });
+      }
+      asking = true;
+      const id = ++seq;
+      return new Promise(resolve => {
+        calls.set(id, result => {
+          asking = false;
+          resolve(result);
+        });
+        send("permissions", { groups, id });
+      });
+    },
+    /** @param {(decisions: Record<string, "allow" | "deny">) => void} listener */
+    subscribe(listener) {
+      permissionListeners.add(listener);
+      return () => permissionListeners.delete(listener);
+    },
+  });
+
   window.cfView = Object.freeze({
+    ...(artifact && { permissions }),
     /** @param {string} name @param {object} args @param {Watch["listener"]} listener */
     watch(name, args, listener) {
       if (resources.size >= 16) {
@@ -301,8 +333,10 @@
 
   host.onmessage = (e) => {
     /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
-    const msg = /** @type {Update | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
-    if (msg?.type === "cf:view:ping") {
+    const msg = /** @type {Update | {type: "cf:view:permissions", decisions: Record<string, "allow" | "deny">} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
+    if (msg?.type === "cf:view:permissions" && artifact) {
+      for (const notify of permissionListeners) notify(msg.decisions);
+    } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id });
     } else if (msg?.type === "cf:view:result") {
       pending.get(msg.id)?.(msg.ok);

@@ -493,7 +493,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
         </Button>
       </Strip>
       {grant.preview && !source ? (
-        <DedicatedHtml key={version} url={grant.preview.url} scope={grantScope(grant)} name={page.title || page.name} thread={threadId} className="min-h-0 flex-1" onPageErrors={setErrors} onKey={close} testId="thread-html-lightbox-frame" />
+        <DedicatedHtml access={grant.preview.page} key={version} url={grant.preview.url} scope={grantScope(grant)} name={page.title || page.name} thread={threadId} className="min-h-0 flex-1" onPageErrors={setErrors} onKey={close} testId="thread-html-lightbox-frame" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-auto">
           <CardBody threadId={threadId} page={page} grant={grant} source={source} height={2000} version={version} />

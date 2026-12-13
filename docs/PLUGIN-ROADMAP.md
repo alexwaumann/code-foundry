@@ -86,9 +86,10 @@ of the future artifact library. These are plans for the public SDK.
    Users can review and edit saved decisions in the [Permissions
    panel](notes/artifact-permissions-panel.md). The host can now read the
    [verified HTML entry](notes/artifact-document.md) by document ID.
-   Next, bind SDK requests to those bytes, prompt once for undecided groups,
-   enforce changes across tabs and include artifacts in the same background
-   budget.
+   [Self-contained SDK artifacts](notes/artifact-requests.md) can request
+   groups in one prompt and observe changes across open views. Next, enforce
+   decisions on data reads, actions and live subscriptions, and include
+   artifacts in the shared background budget.
 7. Provide private credentials, explicit sharing and authenticated requests
    through the host. Keep raw credentials out of JavaScript.
 8. Give HTML created in Code Foundry a trusted identity independent of its

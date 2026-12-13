@@ -31,7 +31,9 @@ alone must never transfer trust to an unrelated replacement.
 
 The [daemon and CLI](artifact-permissions.md) support saved decisions.
 The [Permissions panel](artifact-permissions-panel.md) edits them in the
-app. SDK requests and live enforcement are still planned.
+app. [SDK requests](artifact-requests.md) now return and observe those
+decisions in self-contained HTML. Enforcement on protected operations and
+extended background activity are next.
 
 - A trusted artifact can request all required groups together on first open,
   even across services. Code Foundry presents one list with **Allow** and

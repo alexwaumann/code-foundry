@@ -1,9 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { readArtifactReview } from "./artifactPermissions";
+import { readArtifactReview, validPermissionRequest } from "./artifactPermissions";
 
 const identity = { path: "/Users/me/dashboard.html", artifactId: "a1" };
 const group = { name: "pr.read", decision: "allow", description: "read pull requests" };
 const valid = { path: identity.path, artifact_id: "a1", revision: "r1", groups: [group] };
+
+describe("artifact permission requests", () => {
+  const doc = { ...identity, documentId: "d1" };
+  const ask = { name: "projects.read", decision: "ask", description: "read projects" };
+  const json = JSON.stringify({ ...valid, document_id: "d1", groups: [group, ask] });
+  it("returns only the requested groups with host descriptions", () => {
+    expect(readArtifactReview(json, doc, ["projects.read"])).toEqual({ revision: "r1", groups: [ask] });
+    expect(() => readArtifactReview(json, doc, ["projects.read", "pr.manage"])).toThrow(/verify/);
+    expect(() => readArtifactReview(json, doc, ["pr.read"])).toThrow(/verify/);
+    expect(() => readArtifactReview(json, { ...doc, documentId: "d2" }, ["projects.read"])).toThrow(/verify/);
+  });
+
+  it("rejects malformed or duplicate names before command serialization", () => {
+    expect(validPermissionRequest(["projects.read", "pr.read"])).toBe(true);
+    for (const bad of [null, "pr.read", [], [null], ["pr.read\npr.manage"], ["a".repeat(65)], ["pr.read","pr.read"], Array.from({ length: 33 }, (_,i) => "a" + String(i))]) {
+      expect(validPermissionRequest(bad)).toBe(false);
+    }
+  });
+});
 
 describe("saved artifact decisions", () => {
   it("binds the response to the displayed file and artifact", () => {

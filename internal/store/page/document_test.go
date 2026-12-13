@@ -9,6 +9,44 @@ import (
 	"testing"
 )
 
+func TestArtifactSDKRequiresVerifiedOptIn(t *testing.T) {
+	ctx := t.Context()
+	e := newEnv(t)
+	path := e.file(e.home, "queue.html")
+	const marker = "<!-- cf:artifact -->"
+	var previous *string
+	var id string
+	for _, tc := range []struct {
+		html string
+		sdk  bool
+	}{
+		{marker + "<p>hi</p>", true},
+		{"<!doctype html>" + marker, false},
+		{"\ufeff\n \t" + marker, true},
+		{"<p>ordinary preview</p>", false},
+	} {
+		if err := os.WriteFile(path, []byte(tc.html), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if a := e.access(path); a.ArtifactSDK || a.ArtifactID != "" {
+			t.Fatalf("unverified entry enabled SDK: %+v", a)
+		}
+		if err := e.s.RecordGeneration(ctx, path, id, previous, tc.html); err != nil {
+			t.Fatal(err)
+		}
+		e.open()
+		a := e.access(path)
+		if a.ArtifactSDK != tc.sdk || a.ArtifactID == "" || id != "" && a.ArtifactID != id {
+			t.Fatalf("%q after restart: %+v", tc.html, a)
+		}
+		loaded, data, err := e.s.OpenArtifact(ctx, path, a.DocumentID)
+		if err != nil || loaded.ArtifactSDK != tc.sdk || string(data) != tc.html {
+			t.Fatalf("open: %+v, %v", loaded, err)
+		}
+		id, previous = a.ArtifactID, &tc.html
+	}
+}
+
 func TestArtifactDocumentLifetime(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()

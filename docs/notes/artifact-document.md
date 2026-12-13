@@ -33,7 +33,8 @@ Changing an answer keeps the same edition and refreshes the panel in place.
 ## Scope
 
 This read covers only the entry. It grants no capabilities and vouches for
-no sibling scripts, frames, redirects or later navigations. The renderer
-and legacy page bridge are unchanged. Before exposing SDK operations, the
-host must bind the exact delivered document to a private channel, retire it
-on navigation or replacement, check each call and stop revoked subscriptions.
+no sibling scripts, frames, redirects or later navigations. The host uses
+the delivered entry for [SDK permission requests](artifact-requests.md)
+and retires the channel on replacement. The legacy bridge is unchanged.
+Protected operations will also require checks on each call and cancellation
+of revoked subscriptions.

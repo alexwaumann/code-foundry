@@ -102,14 +102,19 @@ describe("HtmlPreview", () => {
 
   it("gives the frame the app's color-scheme, which WebKit hands the page as prefers-color-scheme", async () => {
     setThemePreference("light");
-    previewFile.mockResolvedValue({ url: "http://127.0.0.1:1/preview/g/a.html", scope: "/Users/me/x", singleFile: false });
+    const grant = Promise.resolve({ url: "http://127.0.0.1:1/preview/g/a.html", scope: "/Users/me/x", singleFile: false });
+    previewFile.mockReturnValue(grant);
     render(<HtmlPreview path="/Users/me/x/a.html" text="x" name="a.html" />);
-    const frame = await screen.findByTestId<HTMLIFrameElement>("file-html-frame");
+    // Settle the frame's subscription inside act. Finding the DOM node alone
+    // can return before React has subscribed to theme changes.
+    await act(async () => { await grant; });
+    const frame = screen.getByTestId<HTMLIFrameElement>("file-html-frame");
     expect(frame.style.colorScheme).toBe("light");
     act(() => {
       setThemePreference("dark");
     });
-    expect(screen.getByTestId<HTMLIFrameElement>("file-html-frame").style.colorScheme).toBe("dark");
+    expect(screen.getByTestId("file-html-frame")).toBe(frame);
+    expect(frame.style.colorScheme).toBe("dark");
   });
 
   /** A load of the frame, its document answering the ping as frame.js does: whether it uses the app's theme. */

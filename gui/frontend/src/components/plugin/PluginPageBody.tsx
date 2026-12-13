@@ -20,27 +20,7 @@ import { actOnElement, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
-import client from "./pageClient.js?raw";
-
-// Resolve host modules inside the dedicated view. The SDK is lazy and its
-// stylesheet is opt-in. It shares no origin or module instance with Wails.
-const imports = JSON.stringify({ imports: {
-  react: "cf-sdk://v1/react.js",
-  "react-dom": "cf-sdk://v1/react-dom.js",
-  "react-dom/client": "cf-sdk://v1/react-dom-client.js",
-  "react/jsx-runtime": "cf-sdk://v1/jsx-runtime.js",
-  "@cf/ui": "cf-sdk://v1/ui.js",
-  "@cf/icons": "cf-sdk://v1/icons.js",
-  "@cf/view": "cf-sdk://v1/view.js",
-} });
-
-function documentSource(html: string, entry?: string) {
-  const pkg = entry ? " cf-package:" : "";
-  const base = entry ? new URL(".", new URL(entry, "cf-package://bundle/")).href : "";
-  return `<!doctype html><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' cf-sdk:${pkg}; style-src 'unsafe-inline' cf-sdk:${pkg}; img-src data: blob:${pkg}; font-src data:${pkg}; base-uri ${base ? "cf-package:" : "'none'"}; form-action 'none'">
-${base ? `<base href="${base}">` : ""}<script type="importmap">${imports}</script><script>${client}</script>${html}`;
-}
+import { documentSource } from "./documentSource";
 
 const ThreadDialog = lazy(() => import("./ThreadDialog"));
 
@@ -114,7 +94,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
   }, [capture, feeds]);
   const lastChord = useRef(-Infinity);
   const assetEntry = page.bundle?.entry;
-  const srcDoc = useMemo(() => documentSource(page.html, assetEntry), [page.html, assetEntry]);
+  const srcDoc = useMemo(() => documentSource(page.html, { entry: assetEntry }), [page.html, assetEntry]);
   // A stream of fresh models must not keep a broken document loading forever.
   useEffect(() => {
     if (ready && loaded) return;

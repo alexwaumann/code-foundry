@@ -1,0 +1,51 @@
+import { expect, it, vi } from "vitest";
+import type { ViewClient } from "@/pagelib/view";
+import { documentSource } from "./documentSource";
+import client from "./pageClient.js?raw";
+import { testPageChannel } from "./testPageChannel";
+
+function load(artifact: boolean) {
+  const channel = testPageChannel();
+  const page = new EventTarget();
+  const bridge = { postMessage: vi.fn() } as unknown as { cfView: ViewClient };
+  const script = document.createElement("script");
+  if (artifact) script.setAttribute("data-artifact", "");
+  // Exercise the shipped SDK in a fresh scope, outside the shell window.
+  // oxlint-disable-next-line typescript/no-implied-eval
+  const run = new Function("window", "MessageChannel", "document", "addEventListener", client) as (...args: unknown[]) => void;
+  run(bridge, channel.Channel, { currentScript: script }, page.addEventListener.bind(page));
+  return { ...channel, sdk: bridge.cfView };
+}
+
+it("only includes the permission interface for self-contained artifact documents", () => {
+  expect(documentSource("<main/>")).not.toContain("<script data-artifact>");
+  expect(load(false).sdk.permissions).toBeUndefined();
+  const src = documentSource("<main/>", { artifact: true });
+  expect(src.indexOf("<script data-artifact>")).toBeGreaterThan(0);
+  expect(src.indexOf("<script data-artifact>")).toBeLessThan(src.indexOf("<main/>"));
+  expect(src).not.toContain("cf-package://");
+});
+
+it("can ask on first script execution and receive decisions on the private port", async () => {
+  const { sdk, post, receive } = load(true);
+  const permissions = sdk.permissions;
+  if (!permissions) throw new Error("expected permissions API");
+  const listen = vi.fn();
+  const stop = permissions.subscribe(listen);
+  const groups = ["pr.read", "projects.read"] as const;
+  const answers = permissions.request(groups);
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:permissions", id: 1, groups });
+  await expect(permissions.request(groups)).resolves.toMatchObject({ ok: false });
+  expect(post).toHaveBeenCalledTimes(1);
+  const result = { ok: true, data: { "pr.read": "allow", "projects.read": "deny" } };
+  receive("response", { id: 1, result });
+  await expect(answers).resolves.toEqual(result);
+  receive("permissions", { decisions: { "pr.read": "deny" } });
+  expect(listen).toHaveBeenCalledWith({ "pr.read": "deny" });
+  stop();
+  receive("permissions", { decisions: {} });
+  expect(listen).toHaveBeenCalledTimes(1);
+  await expect(permissions.request([])).resolves.toMatchObject({ ok: false });
+  await expect(permissions.request(["pr.read","pr.read"])).resolves.toMatchObject({ ok: false });
+  expect(post).toHaveBeenCalledTimes(1);
+});

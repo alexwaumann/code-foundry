@@ -160,7 +160,17 @@ export type HostResult<T> =
 
 export type BackendResult<T> = { ok: true; data: T } | { ok: false; error: string; reason?: "cancelled" | "timeout" | "failed" };
 
+export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tasks" | "threads.read" | "threads.manage" | "projects.read" | "app.read" | "background.active";
+export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
+
 export interface ViewClient {
+  /** Only available in verified SDK artifacts. Installed plugins declare groups in their manifest. */
+  readonly permissions?: {
+    /** Resolves with the saved decision for every requested group, including denials. */
+    request(groups: readonly ArtifactCapability[]): Promise<BackendResult<ArtifactDecisions>>;
+    /** Updates for groups requested by this document. An empty result clears stale decisions. */
+    subscribe(listener: (decisions: ArtifactDecisions) => void): () => void;
+  };
   /** Send an object to a request declared by this revision of the page's own backend. */
   request<T = unknown>(name: string, input: object, signal?: AbortSignal): Promise<BackendResult<T>>;
   /** Subscribe to the current snapshot and subsequent changes. Returns the unsubscribe function. */

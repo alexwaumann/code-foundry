@@ -5,10 +5,12 @@ import type { DaemonConnection } from "./endpoint";
 import { getArtifactDocument, pageAccessFromJson, toPageAccessView } from "./page";
 
 it("carries a verified artifact ID independently of the legacy bridge and owners", () => {
-  const p = create(PageAccessSchema, { path: "/h/a.html", artifactId: "doc", documentId: "d1", consent: PageConsent.NOT_ASKED });
-  expect(toPageAccessView(p)).toMatchObject({ artifactId: "doc", documentId: "d1", consent: "not-asked", owners: [] });
-  const command = { path: p.path, artifact_id: p.artifactId, document_id: p.documentId, consent: "allowed" };
-  expect(pageAccessFromJson(JSON.stringify(command))).toMatchObject({ artifactId: "doc", documentId: "d1" });
+  const p = create(PageAccessSchema, { path: "/h/a.html", artifactId: "doc", documentId: "d1", artifactSdk: true, consent: PageConsent.NOT_ASKED });
+  expect(toPageAccessView(p)).toMatchObject({ artifactId: "doc", documentId: "d1", artifactSdk: true, consent: "not-asked", owners: [] });
+  const command = { path: p.path, artifact_id: p.artifactId, document_id: p.documentId, artifact_sdk: true, consent: "allowed" };
+  expect(pageAccessFromJson(JSON.stringify(command))).toMatchObject({ artifactId: "doc", documentId: "d1", artifactSdk: true });
+  expect(pageAccessFromJson(JSON.stringify({ ...command, document_id: "" }))?.artifactSdk).toBeUndefined();
+  expect(toPageAccessView(create(PageAccessSchema, { ...p, artifactId: "" }))?.artifactSdk).toBeUndefined();
   expect(pageAccessFromJson(JSON.stringify({ ...command, artifact_id: "" }))?.documentId).toBeUndefined();
   expect(pageAccessFromJson(JSON.stringify({ ...command, artifact_id: 3 }))?.artifactId).toBeUndefined();
 });

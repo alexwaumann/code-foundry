@@ -88,7 +88,7 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
 }
 
 /** The shell paints a transparent rectangle. AppKit positions an independent
- * WKWebView below it. Plugin documents load directly. Files stay in a sandboxed frame. */
+ * WKWebView below it. SDK documents load directly. Ordinary previews stay in a sandboxed frame. */
 export function NativePage(props: ({
   src: string;
   sandbox: string;

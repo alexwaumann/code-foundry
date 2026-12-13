@@ -31,7 +31,7 @@ func (s *Store) OpenArtifact(ctx context.Context, path, documentID string) (Acce
 	if err != nil {
 		return Access{}, nil, err
 	}
-	a.ArtifactID, a.DocumentID = doc.ID, doc.DocumentID
+	a.ArtifactID, a.DocumentID, a.ArtifactSDK = doc.ID, doc.DocumentID, doc.SDK
 	// Present and empty must be distinguishable from a metadata-only reply.
 	if body.Len() == 0 {
 		return a, []byte{}, nil
