@@ -372,7 +372,7 @@ import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
 import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting } from "./includeIgnored";
 import { createProject, listPublishOwners } from "./create";
-import { ghEvent } from "./github";
+import { sdkSnapshots } from "./eventSnapshots";
 import { retiredUsage } from "./usage";
 import { ageMcp, keepMcpServers } from "./mcp";
 import { checkPageStorage, pageStorageOf, resetPageStorage, setPageStorage } from "./pageStorage";
@@ -930,18 +930,18 @@ function routes(base: ConnectRouter): void {
     // (mock/eventStream.ts). setClientState is mock/areas/shell.ts's.
     watch: (req, ctx) => {
       const initial = (): SourcedEvent[] => [
-        { source: EventSource.PROJECT, event: { event: { case: "project", value: { event: { case: "snapshot", value: { projects: [...world.projects.values()].map((r) => world.projectMsg(r)) } } } } } },
-        { source: EventSource.WORKSPACE, event: { event: { case: "workspace", value: world.workspaceSnapshot() } } },
+        ...sdkSnapshots.project(world),
+        ...sdkSnapshots.workspace(world),
         ...[...world.terms.values()].map((t) => ({ source: EventSource.TERMINAL, event: { event: { case: "terminal" as const, value: { event: { case: "updated" as const, value: world.terminalMsg(t) } } } } })),
-        { source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: world.threadListSnapshot() } } },
-        { source: EventSource.THREAD, event: { event: { case: "thread", value: world.logs.pendingSnapshot() } } },
-        ...world.gh.snapshotEvents().map(ghEvent),
-        { source: EventSource.GITOPS, event: { event: { case: "gitops", value: world.gitops.snapshot() } } },
+        ...sdkSnapshots.threads(world),
+        ...sdkSnapshots.thread(world),
+        ...sdkSnapshots.gh(world),
+        ...sdkSnapshots.gitops(world),
         { source: EventSource.THEME, event: { event: { case: "theme", value: world.themes.event() } } },
-        { source: EventSource.SETTINGS, event: { event: { case: "settings", value: { event: { case: "snapshot", value: world.settings.snapshot() } } } } },
-        { source: EventSource.UPDATE, event: { event: { case: "update", value: world.update.event() } } },
-        { source: EventSource.ACTION, event: { event: { case: "action", value: world.actions.snapshot() } } },
-        { source: EventSource.PLUGIN, event: { event: { case: "plugin", value: world.plugins.snapshot() } } },
+        ...sdkSnapshots.settings(world),
+        ...sdkSnapshots.update(world),
+        ...sdkSnapshots.action(world),
+        ...sdkSnapshots.plugin(world),
         { source: EventSource.SKILL, event: { event: { case: "skill", value: world.skills.event() } } },
         { source: EventSource.MEMORY, event: { event: { case: "memory", value: world.memory.event() } } },
         { source: EventSource.SEARCH, event: { event: { case: "search", value: world.searches.activity() } } },

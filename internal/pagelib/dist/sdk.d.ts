@@ -1249,7 +1249,11 @@ declare module "@cf/view" {
       prefetchPullRequest(target: PullRequestTarget | null): void;
       getSnapshot: <Model = ViewContext>() => Snapshot<Model> | null;
       subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
-      on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): () => void;
+      /** Artifact streams report interruption and revocation separately from data. */
+      on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void, onError?: (failure: {
+          error: string;
+          revoked?: boolean;
+      }) => void): () => void;
       remember(value: unknown): void;
       rememberDraft(value: unknown): void;
       act(key: string): Promise<boolean>;

@@ -11,6 +11,7 @@ import { useActiveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useShellPane } from "@/shell/paneContext";
 import { ArtifactPromptDialog } from "./ArtifactPromptDialog";
+import { artifactSources } from "./artifactResources";
 import { ArtifactSession, type ArtifactPrompt } from "./artifactSession";
 import { focusOwnPane, forwardFrameChord, replayKey } from "./frameInput";
 import type { HtmlFrame } from "./HtmlFrame";
@@ -57,7 +58,7 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
     ready.post({
       type: "cf:view:snapshot", instance: "artifact", version: 1, model: {},
       theme: theme.slots, scheme: theme.scheme,
-      reads: artifactReads, commands: [], actions: [], requests: [], events: [],
+      reads: artifactReads, commands: [], actions: [], requests: [], events: artifactSources,
     }, "*");
   }, [ready, theme]);
 

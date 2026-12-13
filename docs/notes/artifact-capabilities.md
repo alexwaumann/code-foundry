@@ -32,10 +32,10 @@ alone must never transfer trust to an unrelated replacement.
 The [daemon and CLI](artifact-permissions.md) support saved decisions.
 The [Permissions panel](artifact-permissions-panel.md) edits them in the
 app. [SDK requests](artifact-requests.md) now return and observe those
-decisions in self-contained HTML. [PR resources](artifact-resources.md)
-and [one-time reads](artifact-reads.md) now enforce the saved group for
-each operation. Event streams, actions and extended background activity
-follow.
+decisions in self-contained HTML. [PR resources](artifact-resources.md),
+[one-time reads](artifact-reads.md) and [live events](artifact-events.md)
+enforce the saved group for each operation. Actions and extended
+background activity follow.
 
 - A trusted artifact can request all required groups together on first open,
   even across services. Code Foundry presents one list with **Allow** and

@@ -6,7 +6,8 @@
   /** @type {Snapshot | undefined} */
   let snapshot;
   /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
-  /** @type {Map<string, Set<(value: SourceEvent) => void>>} */
+  /** @typedef {{error: string, revoked?: boolean}} EventFailure */
+  /** @type {Map<string, Map<(value: SourceEvent) => void, ((failure: EventFailure) => void) | undefined>>} */
   const sources = new Map();
   // A vanilla listener can own the feed before the first React component
   // mounts. Keep one index for the lifetime of the source, including captures.
@@ -32,7 +33,7 @@
         rows = undefined;
       }
     }
-    for (const listener of group) listener(msg);
+    for (const listener of group.keys()) listener(msg);
   }
   let seq = 0;
   /** @type {Set<(snapshot: Snapshot) => void>} */
@@ -256,15 +257,15 @@
       if (snapshot) listener(snapshot);
       return () => listeners.delete(listener);
     },
-    /** @param {string} source @param {(value: SourceEvent) => void} listener */
-    on(source, listener) {
+    /** @param {string} source @param {(value: SourceEvent) => void} listener @param {(failure: EventFailure) => void} [onError] */
+    on(source, listener, onError) {
       let group = sources.get(source);
       if (!group) {
-        group = new Set();
+        group = new Map();
         sources.set(source, group);
         if (snapshot?.events.includes(source)) watch(source);
       }
-      group.add(listener);
+      group.set(listener, onError);
       return () => {
         if (!group.delete(listener) || group.size) return;
         sources.delete(source);
@@ -340,7 +341,7 @@
 
   host.onmessage = (e) => {
     /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
-    const msg = /** @type {Update | {type: "cf:view:permissions", decisions: Record<string, "allow" | "deny">} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
+    const msg = /** @type {Update | {type: "cf:view:permissions", decisions: Record<string, "allow" | "deny">} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
     if (msg?.type === "cf:view:permissions" && artifact) {
       for (const notify of permissionListeners) notify(msg.decisions);
     } else if (msg?.type === "cf:view:ping") {
@@ -361,6 +362,13 @@
       loading.delete(msg.source);
       for (const event of msg.events) deliver({ source: msg.source, event, snapshot: true });
       reportPaint();
+    } else if (msg?.type === "cf:view:eventError" && artifact) {
+      if (msg.source === "threads") {
+        threads = undefined;
+        rows = undefined;
+      }
+      const group = sources.get(msg.source);
+      if (group) for (const notify of group.values()) notify?.(msg.failure);
     } else if (msg?.type === "cf:view:event") {
       deliver(msg);
     } else if (msg?.type === "cf:view:snapshot") {

@@ -39,9 +39,9 @@ returned by `subscribe` to stop listening.
 
 An approved `pr.read` lets the artifact [read and watch PR resources](artifact-resources.md).
 Artifacts can also [read thread summaries, project and workspace lists,
-and PR checks](artifact-reads.md). The daemon checks each operation
-independently. Other groups can record decisions but do not yet unlock
-data, actions or extra background time.
+and PR checks](artifact-reads.md) and [subscribe to live events](artifact-events.md).
+The daemon checks each operation independently. Recording a decision for
+actions or extra background time doesn't enable that feature yet.
 
 ## How the prompt works
 

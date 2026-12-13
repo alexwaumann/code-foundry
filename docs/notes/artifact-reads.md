@@ -3,7 +3,8 @@
 A [self-contained HTML artifact](artifact-requests.md) can request several
 groups together, use any that are approved and stay open while the user
 changes their answers. Each operation below uses `cfView.read` and returns
-a snapshot. Also see [PR resources](artifact-resources.md) for live PR data.
+a snapshot. For live data, see [PR resources](artifact-resources.md)
+and [event subscriptions](artifact-events.md).
 
 | Read | Group | Arguments | Data |
 | --- | --- | --- | --- |

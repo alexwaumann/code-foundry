@@ -1,17 +1,30 @@
 import type { ArtifactDocument } from "@/api/artifactPermissions";
 import { artifactReadGroup, type ReadGroup } from "@/api/artifactReads";
-import { artifactAccessLost, artifactWatchUnavailable, readArtifactResource, watchArtifactResource, type ArtifactQuery, type ArtifactResult } from "@/api/artifactResources";
-import { errorMessage, runStream } from "@/api/stream";
+import {
+  artifactAccessLost, artifactWatchUnavailable, readArtifactResource, watchArtifactEvents, watchArtifactResource,
+  type ArtifactEvent, type ArtifactQuery, type ArtifactResult,
+} from "@/api/artifactResources";
+import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
+import type { ArtifactCapability, Source } from "@/pagelib/view";
 import type { PageHandle } from "./NativePage";
 
 const revoked = { ok: false, error: "Access is unavailable. Check Permissions.", revoked: true };
-type Subscription = { group: ReadGroup; query: ArtifactQuery; stop?: () => void };
+const sourceGroups = {
+  threads: "threads.read", thread: "threads.read", gh: "pr.read",
+  project: "projects.read", workspace: "projects.read", action: "projects.read", gitops: "projects.read",
+  settings: "app.read", plugin: "app.read", update: "app.read",
+} satisfies Record<Source, ArtifactCapability>;
+export const artifactSources = Object.keys(sourceGroups);
+
+type Failure = { error: string; revoked?: boolean };
+type Subscription = { group: string; start: () => () => void; fail: (reason: Failure) => void; stop?: () => void };
 
 /** Owned by one mounted native document. Keep subscription intent when
  * access is revoked so a regrant starts a fresh watch with no old data. */
 export class ArtifactResources {
   private readonly pending = new Map<number, { group: ReadGroup; controller: AbortController }>();
-  private readonly watches = new Map<number, Subscription>();
+  private readonly watches = new Map<number | string, Subscription>();
+  private resourceCount = 0;
 
   constructor(private readonly identity: ArtifactDocument, private readonly port: PageHandle, private readonly recheck: () => void) {}
 
@@ -27,11 +40,22 @@ export class ArtifactResources {
   }
 
   receive(msg: Record<string, unknown>) {
-    const { id, command, args, type } = msg;
+    const { id, command, args, type, source } = msg;
+    if (type === "cf:view:watch" || type === "cf:view:unwatch") {
+      if (typeof source !== "string" || !Object.hasOwn(sourceGroups, source)) return;
+      if (type === "cf:view:unwatch") {
+        this.remove(source);
+      } else if (!this.watches.has(source)) {
+        this.listen<ArtifactEvent>(source, sourceGroups[source as Source],
+          signal => watchArtifactEvents(this.identity, source, signal),
+          value => { this.port.post({ type: "cf:view:event", source, ...value }, "*"); },
+          failure => { this.port.post({ type: "cf:view:eventError", source, failure }, "*"); });
+      }
+      return;
+    }
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return;
     if (type === "cf:view:unwatchResource") {
-      this.watches.get(id)?.stop?.();
-      this.watches.delete(id);
+      this.remove(id);
       return;
     }
     if (type === "cf:view:cancelRead") {
@@ -45,15 +69,16 @@ export class ArtifactResources {
     const group = typeof command === "string" && artifactReadGroup(command, watch);
     if (msg.version !== 1 || !group ||
         !args || typeof args !== "object" || Array.isArray(args) ||
-        (watch ? this.watches.size >= 16 : this.pending.size >= 8)) {
+        (watch ? this.resourceCount >= 16 : this.pending.size >= 8)) {
       this.respond(id, watch, { ok: false, error: "Invalid or unavailable artifact resource" });
       return;
     }
     const query = { ...this.identity, resource: command, argsJson: JSON.stringify(args) };
     if (watch) {
-      const sub = { query, group };
-      this.watches.set(id, sub);
-      this.start(id, sub);
+      this.listen<ArtifactResult>(id, group,
+        signal => watchArtifactResource(query, signal),
+        result => { this.respond(id, true, result); },
+        failure => { this.respond(id, true, { ok: false, ...failure }); });
     } else {
       // Even a previously denied caller may have been granted access from
       // another window. The daemon checks again for every one-shot read.
@@ -74,30 +99,34 @@ export class ArtifactResources {
     }
   }
 
-  private start(id: number, sub: Subscription) {
-    sub.stop = runStream<ArtifactResult>({
-      open: signal => watchArtifactResource(sub.query, signal),
-      onEvent: result => { this.respond(id, true, result); },
+  private remove(key: number | string) {
+    this.watches.get(key)?.stop?.();
+    if (this.watches.delete(key) && typeof key === "number") this.resourceCount--;
+  }
+
+  // One event stream per source, separate from the 16 query subscriptions.
+  private listen<T>(key: number | string, group: string, open: StreamHandlers<T>["open"],
+    onEvent: StreamHandlers<T>["onEvent"], fail: Subscription["fail"]) {
+    const start = () => runStream<T>({
+      open, onEvent,
       onError: err => {
         if (artifactAccessLost(err)) {
-          this.setAccess(sub.group, false);
-          // Deny and regrant may have both landed before the old stream
-          // reported its cancellation. Reconcile with the current edition.
+          this.setAccess(group, false);
+          // A regrant may have arrived before the old stream ended.
           this.recheck();
           return;
         }
-        if (artifactWatchUnavailable(err)) {
-          sub.stop?.();
-          this.watches.delete(id);
-        }
-        this.respond(id, true, { ok: false, error: errorMessage(err) });
+        if (artifactWatchUnavailable(err)) this.remove(key);
+        fail({ error: errorMessage(err) });
       },
     });
+    if (typeof key === "number") this.resourceCount++;
+    this.watches.set(key, { group, start, fail, stop: start() });
   }
 
   setAccess(group: string, allowed: boolean) {
     if (allowed) {
-      for (const [id, sub] of this.watches) if (sub.group === group && !sub.stop) this.start(id, sub);
+      for (const sub of this.watches.values()) if (sub.group === group && !sub.stop) sub.stop = sub.start();
       return;
     }
     for (const [id, call] of this.pending) {
@@ -106,11 +135,11 @@ export class ArtifactResources {
       this.pending.delete(id);
       this.respond(id, false, revoked);
     }
-    for (const [id, sub] of this.watches) {
+    for (const sub of this.watches.values()) {
       if (sub.group !== group || !sub.stop) continue;
       sub.stop();
       delete sub.stop;
-      this.respond(id, true, revoked);
+      sub.fail(revoked);
     }
   }
 
@@ -119,5 +148,6 @@ export class ArtifactResources {
     this.pending.clear();
     for (const sub of this.watches.values()) sub.stop?.();
     this.watches.clear();
+    this.resourceCount = 0;
   }
 }
