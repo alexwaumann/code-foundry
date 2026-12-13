@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
+import { pageCredential } from "@/api/pageCredential";
 import { callFrontend, getFrontendSnapshot, pagePreferences, requestPageBackend, watchFrontendEvents, watchFrontendResource, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
@@ -23,6 +24,7 @@ import { DefaultView } from "./DefaultView";
 import { useSettingsStore } from "@/stores/settings";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
+vi.mock("@/api/pageCredential", () => ({ pageCredential: vi.fn() }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
@@ -828,6 +830,32 @@ describe("custom plugin pages", () => {
     }
   });
 
+  it("uses the live binding and a fresh gesture for a secure credential sheet", async () => {
+    enable();
+    await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const edit = vi.mocked(pageCredential).mockReset().mockResolvedValue({ ok: true, data: { saved: true } });
+    const page = { key: "custom", title: "Tracker", html, preferencesId: "bound",
+      bundle: { entry: "ui/index.html", assets: {}, events: [] } };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    const msg = { type: "cf:view:credential", id: 1, command: "tracker", args: {}, version: 2, binding: "forged", instance: "other" };
+    receive(doc, msg);
+    receive(doc, { ...msg, version: 1 }, true);
+    receive(doc, { ...msg, command: "other/key" }, true);
+    receive(doc, { ...msg, args: { value: "from-page" } }, true);
+    expect(edit).not.toHaveBeenCalled();
+    receive(doc, { ...msg, type: "cf:view:credentialStatus" });
+    await tick();
+    expect(edit).toHaveBeenCalledWith(doc, INSTANCE, "bound", "tracker", false, expect.any(AbortSignal));
+    receive(doc, { ...msg, id: 2 }, true);
+    await tick();
+    expect(edit).toHaveBeenCalledWith(doc, INSTANCE, "bound", "tracker", true, expect.any(AbortSignal));
+    expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 2, result: { ok: true, data: { saved: true } } });
+  });
+
   it("binds backend input to the live document and requires a gesture and a declared request", async () => {
     enable();
     await openDemo();
@@ -933,6 +961,9 @@ describe("custom plugin pages", () => {
       expect(messages.filter(m => m.type === "layout").at(-1)).toMatchObject({ id, w: 0, h: 0, blocked: true });
       const api = vi.mocked(callFrontend).mockClear();
       receive(id, { ...msg, type: "cf:view:invoke", command: "thread.pin", id: 7 }, true);
+      vi.mocked(pageCredential).mockClear();
+      receive(id, { ...msg, type: "cf:view:credential", command: "tracker", id: 9 }, true);
+      expect(pageCredential).not.toHaveBeenCalled();
       receive(id, { ...msg, type: "cf:view:read", id: 8 });
       expect(api).not.toHaveBeenCalled();
       expect(watch.mock.calls[0]?.[1].aborted).toBe(false);

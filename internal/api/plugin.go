@@ -230,6 +230,7 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 		NeedsConsent: p.NeedsConsent, Pid: int32(p.PID), StartedAt: timestamp(p.StartedAt),
 		NextRestartAt: timestamp(p.NextRestartAt), Restarts: int32(p.Restarts), Protocol: int32(p.Protocol),
 		Capabilities: p.Capabilities, LogPath: p.LogPath, MinHostVersion: mf.MinHostVersion,
+		PageCredentials: mf.UIVersion == pluginsdk.UIVersion && len(mf.Surfaces) > 0,
 	}
 	if mf.Name != "" {
 		out.ConsentText = plugin.ConsentText(mf)

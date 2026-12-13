@@ -96,6 +96,9 @@ const (
 	PluginServiceUpdateProcedure = "/codefoundry.v1.PluginService/Update"
 	// PluginServiceUninstallProcedure is the fully-qualified name of the PluginService's Uninstall RPC.
 	PluginServiceUninstallProcedure = "/codefoundry.v1.PluginService/Uninstall"
+	// PluginServicePageCredentialProcedure is the fully-qualified name of the PluginService's
+	// PageCredential RPC.
+	PluginServicePageCredentialProcedure = "/codefoundry.v1.PluginService/PageCredential"
 )
 
 // PluginServiceClient is a client for the codefoundry.v1.PluginService service.
@@ -185,6 +188,8 @@ type PluginServiceClient interface {
 	// the folder it points at). purge also deletes its data dir, secrets, logs and the
 	// consent given.
 	Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error)
+	// PageCredential checks one key or saves a value from the native editor.
+	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 }
 
 // NewPluginServiceClient constructs a client for the codefoundry.v1.PluginService service. By
@@ -348,6 +353,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("Uninstall")),
 			connect.WithClientOptions(opts...),
 		),
+		pageCredential: connect.NewClient[v1.PageCredentialRequest, v1.PageCredentialResponse](
+			httpClient,
+			baseURL+PluginServicePageCredentialProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("PageCredential")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -378,6 +389,7 @@ type pluginServiceClient struct {
 	install               *connect.Client[v1.InstallPluginRequest, v1.InstallPluginResponse]
 	update                *connect.Client[v1.UpdatePluginsRequest, v1.UpdatePluginsResponse]
 	uninstall             *connect.Client[v1.UninstallPluginRequest, v1.UninstallPluginResponse]
+	pageCredential        *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
 }
 
 // List calls codefoundry.v1.PluginService.List.
@@ -505,6 +517,11 @@ func (c *pluginServiceClient) Uninstall(ctx context.Context, req *connect.Reques
 	return c.uninstall.CallUnary(ctx, req)
 }
 
+// PageCredential calls codefoundry.v1.PluginService.PageCredential.
+func (c *pluginServiceClient) PageCredential(ctx context.Context, req *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
+	return c.pageCredential.CallUnary(ctx, req)
+}
+
 // PluginServiceHandler is an implementation of the codefoundry.v1.PluginService service.
 type PluginServiceHandler interface {
 	// List returns every plugin found, by name.
@@ -592,6 +609,8 @@ type PluginServiceHandler interface {
 	// the folder it points at). purge also deletes its data dir, secrets, logs and the
 	// consent given.
 	Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error)
+	// PageCredential checks one key or saves a value from the native editor.
+	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 }
 
 // NewPluginServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -751,6 +770,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("Uninstall")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServicePageCredentialHandler := connect.NewUnaryHandler(
+		PluginServicePageCredentialProcedure,
+		svc.PageCredential,
+		connect.WithSchema(pluginServiceMethods.ByName("PageCredential")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/codefoundry.v1.PluginService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PluginServiceListProcedure:
@@ -803,6 +828,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceUpdateHandler.ServeHTTP(w, r)
 		case PluginServiceUninstallProcedure:
 			pluginServiceUninstallHandler.ServeHTTP(w, r)
+		case PluginServicePageCredentialProcedure:
+			pluginServicePageCredentialHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -910,4 +937,8 @@ func (UnimplementedPluginServiceHandler) Update(context.Context, *connect.Reques
 
 func (UnimplementedPluginServiceHandler) Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Uninstall is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.PageCredential is not implemented"))
 }

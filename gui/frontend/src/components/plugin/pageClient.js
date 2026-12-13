@@ -54,15 +54,19 @@
   /** @typedef {{ok: boolean, error?: string, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /** @type {Map<number, (result: Reply) => void>} */
   const calls = new Map();
-  /** @param {"read"|"invoke"|"request"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
+  /** @param {"read"|"invoke"|"request"|"credential"|"credentialStatus"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
   function call(type, command, args, signal) {
-    const cancelled = type === "read" ? "Read cancelled" : "Action cancelled";
+    const read = type === "read" || type === "credentialStatus";
+    const credential = type === "credential" || type === "credentialStatus";
+    const cancelled = read ? "Read cancelled" : "Action cancelled";
     if (signal?.aborted) return Promise.resolve({ ok: false, error: cancelled, reason: "cancelled" });
     const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
     // An artifact may complete a permission request inside its first
     // script, before DOMContentLoaded. The host still checks the operation.
     const startupRead = artifact && type === "read" && !snapshot;
-    if ((!startupRead && !allowed?.includes(command)) || calls.size >= 8) {
+    const available = credential ? !artifact && !!snapshot && !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
+      : startupRead || allowed?.includes(command);
+    if (!available || calls.size >= 8) {
       return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls", reason: "failed" });
     }
     // Fail locally before an oversized request can be dropped by the
@@ -82,14 +86,14 @@
     return new Promise((resolve) => {
       /** @param {string} error @param {string} reason */
       const stop = (error, reason) => {
-        send(type === "read" ? "cancelRead" : "cancelInvoke", { id });
+        send(read ? "cancelRead" : "cancelInvoke", { id });
         calls.get(id)?.({ ok: false, error, reason });
         calls.delete(id);
         reportPaint();
       };
       const abort = () => { stop(cancelled, "cancelled"); };
       // The host bounds the prompt separately from each RPC.
-      const timer = setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" ? 125000 : 16000);
+      const timer = setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" ? 125000 : 16000);
       calls.set(id, (result) => {
         signal?.removeEventListener("abort", abort);
         clearTimeout(timer);
@@ -194,7 +198,12 @@
   });
 
   window.cfView = Object.freeze({
-    ...(artifact && { permissions }),
+    ...(artifact ? { permissions } : { credentials: Object.freeze({
+      /** @param {string} key @param {AbortSignal} [signal] */
+      status(key, signal) { return call("credentialStatus", key, {}, signal); },
+      /** @param {string} key @param {AbortSignal} [signal] */
+      configure(key, signal) { return call("credential", key, {}, signal); },
+    }) }),
     /** @param {string} name @param {object} args @param {Watch["listener"]} listener */
     watch(name, args, listener) {
       if (resources.size >= 16) {

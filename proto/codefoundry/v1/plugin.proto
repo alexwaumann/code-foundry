@@ -100,6 +100,8 @@ service PluginService {
   // the folder it points at). purge also deletes its data dir, secrets, logs and the
   // consent given.
   rpc Uninstall(UninstallPluginRequest) returns (UninstallPluginResponse) {}
+  // PageCredential checks one key or saves a value from the native editor.
+  rpc PageCredential(PageCredentialRequest) returns (PageCredentialResponse) {}
 }
 
 enum PluginState {
@@ -231,6 +233,8 @@ message Plugin {
   // A newer version its source lists that needs a newer Code Foundry than this one: no
   // update (update_available stays false), shown with why instead. Unset when none.
   PluginHostNeed held_update = 35;
+  // Show the host's Keychain management even without executable access.
+  bool page_credentials = 36;
 }
 
 // PluginHostNeed is a plugin version this Code Foundry is too old for
@@ -1016,4 +1020,24 @@ message SurfaceMetrics {
   uint64 version = 2;
   // Horizontal scroll extent beyond the viewport, in CSS pixels.
   int32 overflow_x = 3;
+}
+
+// The shell supplies the binding. Only the key comes from page code.
+message PageCredentialRequest {
+  string instance = 1;
+  string binding = 2;
+  string key = 3;
+  // Set only after confirmation in the native secure text field.
+  optional string value = 4;
+  // The entry shown by the editor. Zero when adding a new credential.
+  int64 expected_updated_at_ms = 5;
+}
+
+message PageCredentialResponse {
+  string plugin = 1;
+  bool backend_access = 2;
+  // Zero if the host has no entry for this key.
+  int64 updated_at_ms = 3;
+  // Maximum UTF-8 input size for the secure field.
+  int32 max_bytes = 4;
 }

@@ -15,6 +15,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * ConfigurePageCredential opens a secure sheet for the mounted document.
+ * Only an accepted/cancelled result crosses the Wails bridge.
+ */
+export function ConfigurePageCredential(pageID: string, instance: string, binding: string, key: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3170590093, pageID, instance, binding, key);
+}
+
+/**
  * GetDaemonEndpoint ensures the daemon is running (starting it if needed) and returns
  * its loopback base URL and bearer token. The frontend calls it at startup and again
  * whenever a request fails, which picks up a restarted daemon's new port and token.

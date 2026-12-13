@@ -111,9 +111,19 @@ static WKContentWorld *pluginWorld(void) {
 @property(retain) CFDirectDocument *source;
 @property BOOL recycled;
 @property NSTimeInterval lastInput;
+@property(assign) NSWindow *credentialSheet;
+@property uintptr_t credentialToken;
+@property BOOL darkScheme;
+- (void)cancelCredential;
 @end
 
 @implementation CFPageView
+- (void)cancelCredential {
+    if (self.credentialSheet.sheetParent) {
+        [self.credentialSheet.sheetParent endSheet:self.credentialSheet returnCode:NSModalResponseCancel];
+    }
+}
+
 // A modal in the shell covers a sibling WKWebView. WebKit exposes a
 // remote accessibility subtree even if the enclosing view is AXHidden.
 - (NSArray *)accessibilityChildren {
@@ -157,6 +167,7 @@ static NSRect boundsOf(NSDictionary *box, CGFloat zoom) {
 
 // Values travel as structured arguments, never concatenated JavaScript.
 static void deliver(CFPageView *view, NSDictionary *packet) {
+    if ([packet[@"type"] isEqual:@"theme"]) view.darkScheme = [packet[@"scheme"] isEqual:@"dark"];
     [view callAsyncJavaScript:@"window.deliver(packet, url)"
                     arguments:@{@"packet": packet, @"url":view.source.documentURL ?: @""}
                       inFrame:nil inContentWorld:(view.direct ? pluginWorld() : WKContentWorld.pageWorld) completionHandler:nil];
@@ -235,6 +246,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 
 - (void)closePage:(CFPageView *)page {
     if (!page) return;
+    [page cancelCredential];
     if (hasKeyboard(page)) [self.window makeFirstResponder:self.shell];
     page.navigationDelegate = nil;
     [page.configuration.userContentController removeScriptMessageHandlerForName:@"pagePort"
@@ -364,6 +376,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     }
     page.exclusions = packet[@"exclude"];
     if (page.hidden || page.blocked) {
+        [page cancelCredential];
         page.lastInput = 0;
         page.entered = NO;
         if (hasKeyboard(page)) [self.window makeFirstResponder:self.shell];
@@ -456,6 +469,75 @@ static CFPageRouter *routerFor(NSWindow *win) {
         if ([child isKindOfClass:CFPageRouter.class]) return (CFPageRouter *)child;
     }
     return nil;
+}
+
+extern void cfCredentialResult(uintptr_t token, const char *value, int size);
+
+// Keychain entry stays in AppKit. The document selects a key, never the
+// owner, wording, default value, destination or whether to show the sheet.
+void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key,
+                      bool replace, bool backend, int maxBytes) {
+    @autoreleasepool {
+        NSString *identifier = [NSString stringWithUTF8String:pageID];
+        NSString *owner = [NSString stringWithUTF8String:plugin];
+        NSString *account = [NSString stringWithUTF8String:key];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSWindow *window = NSApp.keyWindow;
+            CFPageRouter *router = routerFor(window);
+            CFPageView *page = router.pages[identifier];
+            if (!page.direct || router.capture || page.hidden || page.blocked || !page.entered ||
+                window.attachedSheet || page.credentialSheet || !hasKeyboard(page)) {
+                cfCredentialResult(token, NULL, 0);
+                return;
+            }
+            NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+            alert.messageText = [NSString stringWithFormat:@"%@ credential for %@?",
+                replace ? @"Replace" : @"Save", owner];
+            NSString *access = backend ? @"The plugin’s backend can read this value." :
+                @"The plugin page can check whether it’s saved. It can’t read the value.";
+            alert.informativeText = [NSString stringWithFormat:@"Code Foundry will %@ “%@” in your login Keychain. %@",
+                replace ? @"replace" : @"save", account, access];
+            NSSecureTextField *field = [[[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 26)] autorelease];
+            field.placeholderString = replace ? @"New credential" : @"Credential";
+            [field setAccessibilityLabel:field.placeholderString];
+            alert.accessoryView = field;
+            NSString *saveTitle = replace ? @"Replace" : @"Save to Keychain";
+            NSButton *save = [alert addButtonWithTitle:saveTitle];
+            [alert addButtonWithTitle:@"Cancel"];
+            save.enabled = NO;
+            id observer = [NSNotificationCenter.defaultCenter addObserverForName:NSControlTextDidChangeNotification
+                object:field queue:nil usingBlock:^(NSNotification *note) {
+                    NSUInteger length = [field.stringValue lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+                    save.enabled = length > 0 && length <= maxBytes;
+                    save.title = length > maxBytes ? @"Too long" : saveTitle;
+                }];
+            alert.window.appearance = [NSAppearance appearanceNamed:page.darkScheme ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+            alert.window.initialFirstResponder = field;
+            page.credentialToken = token;
+            page.credentialSheet = alert.window;
+            [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
+                [NSNotificationCenter.defaultCenter removeObserver:observer];
+                BOOL current = page.credentialToken == token && router.pages[identifier] == page &&
+                    !page.hidden && !page.blocked && response == NSAlertFirstButtonReturn;
+                page.credentialToken = 0;
+                page.credentialSheet = nil;
+                NSString *value = current ? field.stringValue : nil;
+                NSUInteger length = [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+                cfCredentialResult(token, value.UTF8String, length <= maxBytes ? (int)length : 0);
+                field.stringValue = @"";
+            }];
+        });
+    }
+}
+
+void cfCancelCredential(uintptr_t token) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        for (NSWindow *window in NSApp.windows) {
+            for (CFPageView *page in routerFor(window).pages.allValues) {
+                if (page.credentialToken == token) [page cancelCredential];
+            }
+        }
+    });
 }
 
 // The process owns a single source. Resolve windows at delivery time so

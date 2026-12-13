@@ -30,7 +30,7 @@ export function scopeWords(names: readonly string[], noProject: boolean): string
   return noProject ? `${base} and threads without a project` : base;
 }
 
-/** Whether a plugin may keep secrets (asks for, or was granted, the permission): its row offers the list. */
-export function keepsSecrets(p: Pick<PluginView, "permissions" | "granted">): boolean {
-  return p.permissions.secrets || (p.granted?.secrets ?? false);
+/** Both the host editor and a permissioned executable can create Keychain entries. */
+export function keepsSecrets(p: Pick<PluginView, "permissions" | "granted" | "pageCredentials">): boolean {
+  return !!p.pageCredentials || p.permissions.secrets || !!p.granted?.secrets;
 }

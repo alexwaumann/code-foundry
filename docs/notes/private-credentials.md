@@ -40,9 +40,9 @@ An executable with `permissions.secrets` can still read its own raw values.
 The checks here govern the host API. An installed native executable runs
 with the user's OS privileges.
 
-The next step for plugins and trusted artifacts is host-controlled entry
-and metadata in the shared SDK. Keep the raw value out of page JavaScript.
+[UI 2 plugin pages](page-credentials.md) can check for saved keys and open
+the native editor. Trusted HTML artifacts will get this interface separately.
 For sharing, bind each revocable grant to a specific owner, key and recipient.
 Keep permission to authenticate a request to an approved service separate
-from permission to read or replace a credential. These page and sharing
-APIs are planned.
+from permission to read or replace a credential. Sharing and authenticated
+requests are planned.

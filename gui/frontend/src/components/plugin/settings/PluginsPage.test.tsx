@@ -774,6 +774,14 @@ describe("Settings → Plugins: Update all", () => {
 });
 
 describe("Settings → Plugins: a plugin's secrets", () => {
+  it("offers Keychain management to page owners without granting backend access", async () => {
+    const tracker = plugin({ name: "tracker", displayName: "Tracker", pageCredentials: true });
+    setPlugins([tracker]);
+    show();
+    await pick("tracker", "plugin-menu-secrets");
+    await waitFor(() => { expect(m.secrets).toHaveBeenCalledWith("tracker", expect.anything()); });
+  });
+
   it("only a plugin that keeps secrets has the item; it opens the row on them, by name and when they were set", async () => {
     const now = Date.now();
     m.secrets.mockImplementation((name: string) =>

@@ -725,6 +725,8 @@ export interface PluginSurfaceView {
 }
 
 export interface PluginView {
+  /** An installed UI 2 page can use the native credential editor. */
+  pageCredentials?: boolean;
   name: string;
   displayName: string;
   version: string;
@@ -792,6 +794,7 @@ function toPermissions(p: PluginPermissions | undefined): PluginPermissionsView 
 
 export function toPluginView(p: Plugin): PluginView {
   return {
+    pageCredentials: p.pageCredentials,
     name: p.name,
     displayName: p.displayName || p.name,
     version: p.version,

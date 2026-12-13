@@ -167,6 +167,13 @@ export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tas
 export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
 
 export interface ViewClient {
+  /** UI 2 plugin pages. Values stay in the native editor and the Keychain. */
+  readonly credentials?: {
+    /** Checks for a saved entry without reading the secret. */
+    status(key: string, signal?: AbortSignal): Promise<BackendResult<{ saved: boolean }>>;
+    /** Opens the host editor from a fresh user gesture. Cancel leaves the key alone. */
+    configure(key: string, signal?: AbortSignal): Promise<BackendResult<{ saved: boolean }>>;
+  };
   /** Only available in verified SDK artifacts. Installed plugins declare groups in their manifest. */
   readonly permissions?: {
     /** Resolves with the saved decision for every requested group, including denials. */

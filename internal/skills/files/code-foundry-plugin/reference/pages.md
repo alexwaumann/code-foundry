@@ -279,6 +279,10 @@ Decode the base64 `contents` of each part with a streaming UTF-8 decoder.
 The host caps patches at 4 MiB and files at 1 MiB. Each part is at most
 1 MiB before encoding. The raw "pr.file" result also uses base64.
 
+For UI 2 credentials use `cfView.credentials.status(key)` and open
+`cfView.credentials.configure(key)` from a click. See the Keychain example
+in `host-api.md`. Keep raw values out of the page.
+
 ## Frontend SDK
 
 Both packaged and executable-backed documents can use the host's ES modules.

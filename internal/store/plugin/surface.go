@@ -211,6 +211,8 @@ type Surfaces interface {
 	RequestPageBackend(ctx context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error)
 	// CallFrontend runs one explicitly granted read or action for a mounted page.
 	CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error)
+	// PageCredential looks up metadata or saves a native editor submission.
+	PageCredential(ctx context.Context, req PageCredentialRequest) (PageCredentialInfo, error)
 	// PagePreferences reads the bound page's saved JSON, or replaces it when state is set.
 	PagePreferences(instance, id string, state *string) (string, error)
 	// SurfaceElements lists the acting elements of an instance's view version (0: the

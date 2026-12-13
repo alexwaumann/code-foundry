@@ -390,6 +390,30 @@ func TestFrontendViewAndStream(t *testing.T) {
 	}
 }
 
+func TestPageCredential(t *testing.T) {
+	_, surfaces, c := newSurfaceServer(t)
+	const secret = "fake-value"
+	surfaces.Credential = func(_ context.Context, req plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error) {
+		if req.Binding != "live" || req.Instance != "demo/board/global" || req.Key != "api" || req.Value == nil || *req.Value != secret || req.ExpectedUpdatedAtMS != 12 {
+			return plugin.PageCredentialInfo{}, plugin.ErrFailedPrecondition
+		}
+		return plugin.PageCredentialInfo{Plugin: "demo", BackendAccess: true, UpdatedAtMS: 13}, nil
+	}
+	value := secret
+	req := &v1.PageCredentialRequest{Instance: "demo/board/global", Binding: "live", Key: "api", ExpectedUpdatedAtMs: 12, Value: &value}
+	got, err := c.PageCredential(t.Context(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.Plugin != "demo" || got.Msg.UpdatedAtMs != 13 || !got.Msg.BackendAccess || got.Msg.MaxBytes != plugin.MaxSecretBytes || strings.Contains(got.Msg.String(), secret) {
+		t.Fatal("invalid editor metadata")
+	}
+	req.Binding = "retired"
+	if _, err := c.PageCredential(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatal(err)
+	}
+}
+
 func TestPagePreferences(t *testing.T) {
 	_, surfaces, c := newSurfaceServer(t)
 	const key = "demo/main/global"
