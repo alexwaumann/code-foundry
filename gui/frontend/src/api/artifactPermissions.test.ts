@@ -16,6 +16,15 @@ describe("artifact permission requests", () => {
     expect(() => readArtifactReview(json, { ...doc, documentId: "d2" }, ["projects.read"])).toThrow(/verify/);
   });
 
+  it("shows key names only in the host review and refuses malformed lists", () => {
+    const input = (keys: unknown) => JSON.stringify({ ...valid, document_id: "d1", credential_keys: keys });
+    expect(readArtifactReview(input(["token"]), doc).credentialKeys).toEqual(["token"]);
+    expect(readArtifactReview(input(["token"]), doc, ["pr.read"])).toEqual({ revision: "r1", groups: [group] });
+    for (const bad of [null, "token", [5], ["a", "a"], ["a/b"], [""]]) {
+      expect(() => readArtifactReview(input(bad), doc)).toThrow(/verify/);
+    }
+  });
+
   it("rejects malformed or duplicate names before command serialization", () => {
     expect(validPermissionRequest(["projects.read", "pr.read"])).toBe(true);
     for (const bad of [null, "pr.read", [], [null], ["pr.read\npr.manage"], ["a".repeat(65)], ["pr.read","pr.read"], Array.from({ length: 33 }, (_,i) => "a" + String(i))]) {

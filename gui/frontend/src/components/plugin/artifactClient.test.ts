@@ -27,7 +27,7 @@ it("only includes the permission interface for self-contained artifact documents
 });
 
 it("keeps credential values and plugin identity out of the SDK calls", async () => {
-  expect(load(true).sdk.credentials).toBeUndefined();
+  expect(load(true).sdk.credentials).toBeDefined();
   const { sdk, post, receive } = load(false);
   const credentials = sdk.credentials;
   if (!credentials) throw new Error("Missing credential SDK");

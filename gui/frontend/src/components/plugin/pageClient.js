@@ -64,7 +64,7 @@
     // An artifact may complete a permission request inside its first
     // script, before DOMContentLoaded. The host still checks the operation.
     const startupRead = artifact && type === "read" && !snapshot;
-    const available = credential ? !artifact && !!snapshot && !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
+    const available = credential ? !!snapshot && !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
       : startupRead || allowed?.includes(command);
     if (!available || calls.size >= 8) {
       return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls", reason: "failed" });
@@ -198,12 +198,13 @@
   });
 
   window.cfView = Object.freeze({
-    ...(artifact ? { permissions } : { credentials: Object.freeze({
+    ...(artifact && { permissions }),
+    credentials: Object.freeze({
       /** @param {string} key @param {AbortSignal} [signal] */
       status(key, signal) { return call("credentialStatus", key, {}, signal); },
       /** @param {string} key @param {AbortSignal} [signal] */
       configure(key, signal) { return call("credential", key, {}, signal); },
-    }) }),
+    }),
     /** @param {string} name @param {object} args @param {Watch["listener"]} listener */
     watch(name, args, listener) {
       if (resources.size >= 16) {

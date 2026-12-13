@@ -47,7 +47,10 @@ saved group for each operation.
   affected subscriptions and blocks further calls across all open copies
   of that identity. Return the decision to the SDK. When a required group
   is denied, explain what is unavailable and link to Permissions.
-- The host can authenticate a request for an approved service and account
+- [Private artifact credentials](artifact-credentials.md) use the same
+  native Keychain editor as plugins. The artifact can check for a saved key.
+  Users remove keys from the artifact's Permissions panel.
+- Planned work lets the host authenticate a request for an approved service and account
   without exposing the credential to page code. Sharing another owner's
   credential requires an explicit, revocable grant for that key. Distinguish
   permission to use a credential from permission to read or replace it.

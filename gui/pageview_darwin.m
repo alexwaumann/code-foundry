@@ -494,7 +494,7 @@ void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, c
             alert.messageText = [NSString stringWithFormat:@"%@ credential for %@?",
                 replace ? @"Replace" : @"Save", owner];
             NSString *access = backend ? @"The plugin’s backend can read this value." :
-                @"The plugin page can check whether it’s saved. It can’t read the value.";
+                @"The page can check whether it’s saved. It can’t read the value.";
             alert.informativeText = [NSString stringWithFormat:@"Code Foundry will %@ “%@” in your login Keychain. %@",
                 replace ? @"replace" : @"save", account, access];
             NSSecureTextField *field = [[[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 26)] autorelease];

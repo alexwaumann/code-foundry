@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
@@ -25,11 +26,12 @@ type ArtifactPermission struct {
 
 // PermissionSnapshot is a user-facing review, not an authorization token.
 type PermissionSnapshot struct {
-	Path       string               `json:"path"`
-	ArtifactID string               `json:"artifact_id"`
-	DocumentID string               `json:"document_id"`
-	Revision   string               `json:"revision"`
-	Groups     []ArtifactPermission `json:"groups"`
+	Path           string               `json:"path"`
+	ArtifactID     string               `json:"artifact_id"`
+	DocumentID     string               `json:"document_id"`
+	Revision       string               `json:"revision"`
+	Groups         []ArtifactPermission `json:"groups"`
+	CredentialKeys []string             `json:"credential_keys,omitempty"`
 }
 
 // A new plugin capability must be evaluated separately for artifacts.
@@ -69,6 +71,7 @@ func groupSet(allow, deny []string) (map[string]bool, error) {
 
 func (doc artifactRecord) snapshot(real string, request map[string]bool) PermissionSnapshot {
 	s := PermissionSnapshot{Path: real, ArtifactID: doc.ID, DocumentID: doc.DocumentID, Revision: doc.Revision, Groups: []ArtifactPermission{}}
+	s.CredentialKeys = slices.Sorted(maps.Keys(doc.Credentials))
 	for _, g := range artifactGroups {
 		allowed, decided := doc.Decisions[g.Name]
 		if !decided && !request[g.Name] {

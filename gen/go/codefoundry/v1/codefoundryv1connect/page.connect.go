@@ -59,6 +59,9 @@ const (
 	PageServiceProxyFetchProcedure = "/codefoundry.v1.PageService/ProxyFetch"
 	// PageServiceCheckPageProcedure is the fully-qualified name of the PageService's CheckPage RPC.
 	PageServiceCheckPageProcedure = "/codefoundry.v1.PageService/CheckPage"
+	// PageServiceArtifactCredentialProcedure is the fully-qualified name of the PageService's
+	// ArtifactCredential RPC.
+	PageServiceArtifactCredentialProcedure = "/codefoundry.v1.PageService/ArtifactCredential"
 )
 
 // PageServiceClient is a client for the codefoundry.v1.PageService service.
@@ -100,6 +103,9 @@ type PageServiceClient interface {
 	// message says so) or no thread owns the page and the user has not allowed it; the path
 	// errors of GetPage; DeadlineExceeded when the app did not answer in time.
 	CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error)
+	// The owner and document come from the verified mount. Only the secure
+	// field sends a value. Removal belongs to the host permissions panel.
+	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
 }
 
 // NewPageServiceClient constructs a client for the codefoundry.v1.PageService service. By default,
@@ -173,6 +179,12 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(pageServiceMethods.ByName("CheckPage")),
 			connect.WithClientOptions(opts...),
 		),
+		artifactCredential: connect.NewClient[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse](
+			httpClient,
+			baseURL+PageServiceArtifactCredentialProcedure,
+			connect.WithSchema(pageServiceMethods.ByName("ArtifactCredential")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -188,6 +200,7 @@ type pageServiceClient struct {
 	setPageStorage        *connect.Client[v1.SetPageFileStorageRequest, v1.SetPageFileStorageResponse]
 	proxyFetch            *connect.Client[v1.PageProxyFetchRequest, v1.PageProxyFetchResponse]
 	checkPage             *connect.Client[v1.CheckPageRequest, v1.CheckPageResponse]
+	artifactCredential    *connect.Client[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse]
 }
 
 // GetPage calls codefoundry.v1.PageService.GetPage.
@@ -240,6 +253,11 @@ func (c *pageServiceClient) CheckPage(ctx context.Context, req *connect.Request[
 	return c.checkPage.CallUnary(ctx, req)
 }
 
+// ArtifactCredential calls codefoundry.v1.PageService.ArtifactCredential.
+func (c *pageServiceClient) ArtifactCredential(ctx context.Context, req *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {
+	return c.artifactCredential.CallUnary(ctx, req)
+}
+
 // PageServiceHandler is an implementation of the codefoundry.v1.PageService service.
 type PageServiceHandler interface {
 	// GetPage says who owns the page and whether it may use the bridge.
@@ -279,6 +297,9 @@ type PageServiceHandler interface {
 	// message says so) or no thread owns the page and the user has not allowed it; the path
 	// errors of GetPage; DeadlineExceeded when the app did not answer in time.
 	CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error)
+	// The owner and document come from the verified mount. Only the secure
+	// field sends a value. Removal belongs to the host permissions panel.
+	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
 }
 
 // NewPageServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -348,6 +369,12 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(pageServiceMethods.ByName("CheckPage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pageServiceArtifactCredentialHandler := connect.NewUnaryHandler(
+		PageServiceArtifactCredentialProcedure,
+		svc.ArtifactCredential,
+		connect.WithSchema(pageServiceMethods.ByName("ArtifactCredential")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/codefoundry.v1.PageService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PageServiceGetPageProcedure:
@@ -370,6 +397,8 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 			pageServiceProxyFetchHandler.ServeHTTP(w, r)
 		case PageServiceCheckPageProcedure:
 			pageServiceCheckPageHandler.ServeHTTP(w, r)
+		case PageServiceArtifactCredentialProcedure:
+			pageServiceArtifactCredentialHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -417,4 +446,8 @@ func (UnimplementedPageServiceHandler) ProxyFetch(context.Context, *connect.Requ
 
 func (UnimplementedPageServiceHandler) CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.CheckPage is not implemented"))
+}
+
+func (UnimplementedPageServiceHandler) ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.ArtifactCredential is not implemented"))
 }

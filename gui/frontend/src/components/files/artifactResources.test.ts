@@ -1,10 +1,12 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
 import { readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
+import { artifactCredential } from "@/api/pageCredential";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { ArtifactResources } from "./artifactResources";
 import type { PageHandle } from "./NativePage";
 
+vi.mock("@/api/pageCredential", () => ({ artifactCredential: vi.fn() }));
 vi.mock("@/api/artifactResources", async original => ({
   ...await original<typeof import("@/api/artifactResources")>(),
   readArtifactResource: vi.fn(),
@@ -31,6 +33,30 @@ function open() {
 }
 
 afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
+
+it("checks the credential gesture and cancels the editor even on an active hidden tab", async () => {
+  const present = vi.fn().mockReturnValue(false);
+  const post = vi.fn();
+  const session = new ArtifactResources(doc, { id: "view", post, present } as unknown as PageHandle, vi.fn());
+  const msg = { ...read, type: "cf:view:credential", command: "tracker", artifactId: "forged" };
+  const api = vi.mocked(artifactCredential).mockResolvedValueOnce({ ok: true, data: { saved: false } });
+  session.receive(msg);
+  session.receive({ ...msg, command: "../foreign" });
+  expect(api).not.toHaveBeenCalled();
+  session.receive({ ...msg, type: "cf:view:credentialStatus" });
+  await Promise.resolve();
+  expect(api).toHaveBeenCalledWith("view", doc, "tracker", false, expect.any(AbortSignal));
+  present.mockReturnValue(true);
+  session.receive({ ...msg, id: 3, args: { value: "test" } });
+  session.receive({ ...msg, id: 4 });
+  expect(api).toHaveBeenCalledWith("view", doc, "tracker", true, expect.any(AbortSignal));
+  expect(session.activeGroups.size).toBe(0);
+  session.setHidden(true, true);
+  expect(api.mock.calls[1]?.[4].aborted).toBe(true);
+  session.receive({ ...msg, id: 5 });
+  expect(api).toHaveBeenCalledTimes(2);
+  session.close();
+});
 
 it("uses the mounted identity and discards a late read after cancellation, even with id reuse", async () => {
   const { post, client } = open();

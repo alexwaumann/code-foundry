@@ -35,6 +35,5 @@ them. The CLI equivalents are `plugin secrets list NAME` and
 It cannot detect a value removed directly in macOS Keychain Access.
 Replace the key in the editor or delete its entry in Settings.
 
-This change is for installed plugins. Artifact identity, credential
-sharing and authenticated requests each need their own authorization
-checks before they can use this path.
+[Verified HTML artifacts](artifact-credentials.md) use the same API with
+separate ownership and a removal control in the Permissions panel.

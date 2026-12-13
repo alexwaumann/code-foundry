@@ -14,6 +14,7 @@ export interface ArtifactPermission {
 
 export interface ArtifactReview extends ArtifactIdentity {
   revision: string;
+  credentialKeys?: string[];
   groups: readonly ArtifactPermission[];
 }
 
@@ -62,7 +63,10 @@ export function readArtifactReview(json: string, identity: ArtifactIdentity, req
     // Previously saved decisions outside this batch stay private to the editor.
     return { revision, groups: answers.filter(({ name }) => requested.includes(name)) };
   }
-  return { ...identity, revision, groups: answers };
+  const keys = (raw as Record<string, unknown>).credential_keys;
+  if (keys !== undefined && (!Array.isArray(keys) || keys.length > 64 ||
+    keys.some((key: unknown) => typeof key !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(key)) || new Set(keys).size !== keys.length)) throw invalid;
+  return { ...identity, revision, groups: answers, ...(keys && { credentialKeys: keys as string[] }) };
 }
 
 export async function getArtifactReview(identity: ArtifactIdentity, ctx: UiContextView, signal: AbortSignal): Promise<ArtifactReview> {

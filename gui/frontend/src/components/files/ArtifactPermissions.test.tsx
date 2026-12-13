@@ -11,7 +11,8 @@ function ArtifactPermissions({ access }: { access: PageAccessView | null }) {
 
 vi.mock("@/stores/fileStamps", () => ({ fileWatcher: { watch: () => () => {}, check: () => {} } }));
 
-const { get, run } = vi.hoisted(() => ({ get: vi.fn(), run: vi.fn() }));
+const { get, run, remove } = vi.hoisted(() => ({ get: vi.fn(), run: vi.fn(), remove: vi.fn() }));
+vi.mock("@/api/pageCredential", () => ({ removeArtifactCredential: remove }));
 vi.mock("@/api/artifactPermissions", () => ({ getArtifactReview: get }));
 vi.mock("@/stores/commands", async (orig) => ({
   ...(await orig<typeof import("@/stores/commands")>()),
@@ -42,6 +43,7 @@ afterEach(() => {
   usePageAnswers.setState({ byPath: {}, byThread: {}, all: 0 });
   get.mockReset();
   run.mockReset();
+  remove.mockReset();
 });
 
 describe("artifact permissions in the host", () => {
@@ -52,6 +54,34 @@ describe("artifact permissions in the host", () => {
       expect(screen.queryByTestId("artifact-permissions")).toBeNull();
     }
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it("warns when the key is unlinked but Keychain cleanup is pending", async () => {
+    get.mockResolvedValueOnce({ ...review("r1"), credentialKeys: ["token"] }).mockResolvedValue(review("r2"));
+    remove.mockResolvedValueOnce(true);
+    render(<ArtifactPermissions access={access} />);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove token" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removal of token" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("retry Keychain cleanup");
+    await waitFor(() => { expect(screen.queryByText("token")).toBeNull(); });
+  });
+
+  it("removes a saved key only after confirmation for the same revision", async () => {
+    get.mockResolvedValueOnce({ ...review("r1"), credentialKeys: ["build-token"] })
+      .mockResolvedValueOnce({ ...review("r2"), credentialKeys: ["build-token"] })
+      .mockResolvedValue(review("r3"));
+    render(<ArtifactPermissions access={access} />);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove build-token" }));
+    expect(screen.getByText("Remove from Keychain?")).toBeTruthy();
+    act(() => { pageAnswered(access.path); });
+    await waitFor(() => { expect(screen.queryByText("Remove from Keychain?")).toBeNull(); });
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Remove build-token" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removal of build-token" }));
+    expect(remove).toHaveBeenCalledWith({ path: access.path, artifactId: "a1", documentId: "d1" }, "build-token", "r2");
+    await waitFor(() => { expect(screen.queryByText("build-token")).toBeNull(); });
   });
 
   it("reads on open and records only the selected group with the reviewed identity and revision", async () => {

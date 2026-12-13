@@ -1,5 +1,6 @@
 import { artifactActionGroup, runArtifactAction } from "@/api/artifactActions";
 import type { ArtifactDocument } from "@/api/artifactPermissions";
+import { artifactCredential } from "@/api/pageCredential";
 import { artifactReadGroup } from "@/api/artifactReads";
 import {
   artifactAccessLost, artifactWatchUnavailable, readArtifactResource, watchArtifactEvents, watchArtifactResource,
@@ -27,7 +28,7 @@ type Subscription = { group: string; start: () => () => void; fail: (reason: Fai
 /** Owned by one mounted native document. Keep subscription intent when
  * access is revoked so a regrant starts a fresh watch with no old data. */
 export class ArtifactResources {
-  private readonly pending = new Map<number, { group: string; controller: AbortController; invoke: boolean }>();
+  private readonly pending = new Map<number, { group: string | null; controller: AbortController; invoke: boolean }>();
   private readonly feeds = new PageStreams();
   private active = false;
   private readonly watches = new Map<number | string, Subscription>();
@@ -42,7 +43,7 @@ export class ArtifactResources {
     this.feeds.setHidden(hidden, pageCachePolicy.subscribeMs, active);
     if (!hidden) return;
     for (const [id, call] of this.pending) {
-      if (!call.invoke && active !== false) continue;
+      if (call.group && !call.invoke && active !== false) continue;
       call.controller.abort();
       this.pending.delete(id);
       this.respond(id, false, { ok: false, reason: "cancelled", error: call.invoke ? "Action cancelled" : "Read cancelled" });
@@ -52,7 +53,7 @@ export class ArtifactResources {
   get activeGroups(): Set<string> {
     const groups = new Set<string>();
     for (const sub of this.watches.values()) groups.add(sub.group);
-    for (const call of this.pending.values()) groups.add(call.group);
+    for (const call of this.pending.values()) if (call.group) groups.add(call.group);
     return groups;
   }
 
@@ -84,6 +85,18 @@ export class ArtifactResources {
       this.pending.delete(id);
       return;
     }
+    if (type === "cf:view:credential" || type === "cf:view:credentialStatus") {
+      if (this.watches.has(id) || this.pending.has(id)) return;
+      const edit = type === "cf:view:credential";
+      if (msg.version !== 1 || this.feeds.hidden || this.pending.size >= 8 || (edit && !this.port.present()) ||
+          typeof command !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(command) ||
+          !args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length) {
+        this.respond(id, false, { ok: false, reason: "failed", error: "Credential unavailable for this page or gesture" });
+        return;
+      }
+      void this.call(id, null, edit, signal => artifactCredential(this.port.id, this.identity, command, edit, signal));
+      return;
+    }
     const watch = type === "cf:view:watchResource";
     const invoke = type === "cf:view:invoke";
     if (!watch && !invoke && type !== "cf:view:read") return;
@@ -113,7 +126,7 @@ export class ArtifactResources {
     }
   }
 
-  private async call(id: number, group: string, invoke: boolean, run: (signal: AbortSignal) => Promise<object>) {
+  private async call(id: number, group: string | null, invoke: boolean, run: (signal: AbortSignal) => Promise<object>) {
     const controller = new AbortController();
     this.pending.set(id, { controller, group, invoke });
     try {

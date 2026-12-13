@@ -22,6 +22,7 @@ type PageStore interface {
 	Access(ctx context.Context, path string) (page.Access, error)
 	BeginArtifactUse(context.Context, page.ArtifactDocument, string) (context.Context, func(), error)
 	CheckArtifactUse(context.Context, page.ArtifactDocument, string) error
+	ArtifactCredential(context.Context, page.ArtifactCredentialRequest) (page.CredentialStatus, error)
 	OpenArtifact(ctx context.Context, path, documentID string) (page.Access, []byte, error)
 	Allow(ctx context.Context, path string) (page.Access, error)
 	SetConsent(ctx context.Context, path string, allowed bool) (page.Access, error)
@@ -174,6 +175,21 @@ func UnavailablePage(err error) *v1.PageAccess {
 	return &v1.PageAccess{Consent: v1.PageConsent_PAGE_CONSENT_UNAVAILABLE, Answer: v1.PageConsent_PAGE_CONSENT_UNAVAILABLE, UnavailableReason: reason}
 }
 
+// ArtifactCredential returns only host metadata, never a stored value.
+func (h *Page) ArtifactCredential(ctx context.Context, req *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {
+	q := req.Msg
+	status, err := h.store.ArtifactCredential(ctx, page.ArtifactCredentialRequest{
+		ArtifactDocument: page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId},
+		Key:              q.Key, Revision: q.Revision, Value: q.Value, Remove: q.Remove,
+	})
+	if err != nil {
+		return nil, pageError(err)
+	}
+	return connect.NewResponse(&v1.ArtifactCredentialResponse{
+		Revision: status.Revision, Saved: status.Saved, MaxBytes: int32(status.MaxBytes), CleanupPending: status.CleanupPending,
+	}), nil
+}
+
 // pageError is a page store error as a Connect error.
 func pageError(err error) error {
 	var ce *connect.Error
@@ -190,7 +206,7 @@ func pageError(err error) error {
 		code = connect.CodePermissionDenied
 	case errors.Is(err, page.ErrArtifactTooLarge):
 		code = connect.CodeResourceExhausted
-	case errors.Is(err, page.ErrNotAsked), errors.Is(err, page.ErrUnverifiedArtifact):
+	case errors.Is(err, page.ErrNotAsked), errors.Is(err, page.ErrUnverifiedArtifact), errors.Is(err, page.ErrStalePermissions):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, context.Canceled):
 		code = connect.CodeCanceled
