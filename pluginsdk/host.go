@@ -67,8 +67,8 @@ func (h *Host) HasCapability(c string) bool {
 func (h *Host) Log() *slog.Logger { return h.log }
 
 // Invoke runs a Code Foundry command as the plugin: `thread.send` with
-// UiContext{ThreadID: id} and args {"text": "…"}. The command must match one of the
-// manifest's permissions.commands globs. A command that asks the user first fails with
+// UiContext{ThreadID: id} and args {"text": "…"}. A shared capability or a command glob
+// must grant the operation. A command that asks the user first fails with
 // CodeConfirmationRequired; a plugin never confirms on the user's behalf.
 func (h *Host) Invoke(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
 	var res CommandResult

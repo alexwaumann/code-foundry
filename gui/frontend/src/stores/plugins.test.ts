@@ -16,7 +16,7 @@ function plugin(name: string, surfaces: string[] = []): PluginView {
     dir: "",
     lastError: "",
     issues: [],
-    permissions: { commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false, threads: false, terminals: false, api: false },
+    permissions: { capabilities: [], commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false, threads: false, terminals: false, api: false },
     granted: null,
     consentedAtMs: null,
     needsConsent: false,

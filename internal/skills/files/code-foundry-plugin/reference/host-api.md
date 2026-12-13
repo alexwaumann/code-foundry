@@ -32,7 +32,7 @@ res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": "The deploy f
 	pluginsdk.UiContext{ThreadID: threadID})
 ```
 
-- The command must match a glob in `permissions.commands`; `plugin.<verb>` management
+- A shared capability or a `permissions.commands` glob must cover the command. Host `plugin.<verb>` management
   commands never do. The list of commands and their positional args:
   `reference/host-commands.md` (thread and view ones: `host-commands-thread-view.md`); every
   flag of one: `code-foundry help <command>`.

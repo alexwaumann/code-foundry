@@ -690,6 +690,7 @@ const pluginStates: Record<PluginState, PluginStateView> = {
 
 /** plugin.json's permissions. */
 export interface PluginPermissionsView {
+  capabilities: string[];
   commands: string[];
   events: string[];
   threadStatus: boolean;
@@ -777,6 +778,7 @@ function toHostNeed(n: PluginHostNeed | undefined): HostNeedView | null {
 
 function toPermissions(p: PluginPermissions | undefined): PluginPermissionsView {
   return {
+    capabilities: [...(p?.capabilities ?? [])],
     commands: [...(p?.commands ?? [])],
     events: [...(p?.events ?? [])],
     threadStatus: p?.threadStatus ?? false,

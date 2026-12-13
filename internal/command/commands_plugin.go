@@ -308,6 +308,9 @@ func enabledMessage(p *v1.Plugin) string {
 // permissionSummary is a short list of what a plugin asks for.
 func permissionSummary(p *v1.PluginPermissions) string {
 	var out []string
+	if len(p.GetCapabilities()) > 0 {
+		out = append(out, strings.Join(p.GetCapabilities(), ", "))
+	}
 	if len(p.GetCommands()) > 0 {
 		out = append(out, "commands("+strings.Join(p.GetCommands(), ",")+")")
 	}

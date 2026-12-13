@@ -134,6 +134,8 @@ message PluginPermissions {
   bool api = 8;
   // Posts notifications to the bell (docs/notes/notifications-2-plugins.md).
   bool notifications = 9;
+  // User-approved groups, kept separate from legacy command and event names.
+  repeated string capabilities = 10;
 }
 
 // PluginCommand is one manifest command, registered as name.

@@ -3,7 +3,7 @@ import type { PluginView } from "@/api/plugin";
 import type { OverflowItem } from "@/components/projects/OverflowMenu";
 import { entryNames, groupedIds, hasUpdate, hostNeedSentence, matchesEntry, NOT_AVAILABLE, pluginGroup, pluginMain, pluginMenu, registriesSummary, rowPill, searchedIds, updatablePlugins } from "./model";
 
-const none = { commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false, threads: false, terminals: false, api: false };
+const none = { capabilities: [], commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false, threads: false, terminals: false, api: false };
 
 function plugin(o: Partial<PluginView> & { name: string }): PluginView {
   return {

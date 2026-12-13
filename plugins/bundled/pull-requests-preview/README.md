@@ -4,6 +4,11 @@ This is a standalone UI 2 plugin. It uses only the public page SDK.
 The app supplies GitHub data, the theme, React, icons and Markdown.
 You can run the packaged UI without a build step.
 
+Version 0.8 requests four capability groups to read PRs, submit reviews,
+manage PR state and open dialogs for thread tasks. Upgrading from 0.7
+requires a new approval because the groups also cover branch lookup,
+checks and GitHub events.
+
 Enable the plugin in Settings → Plugins. Open **Show Pull Requests Preview**
 from the command palette to try it separately. In a standalone queue, a
 row opens this package's own Review tab. Choose **Open in app** to go to

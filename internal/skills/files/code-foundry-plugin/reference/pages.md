@@ -41,7 +41,7 @@ public to the package. Keep it to 4 MiB and 256 files and directories including
 Avoid symlinks, hidden files, spaces and escaped paths. Network access is off.
 
 The injected client works from a module or an inline script. For this example,
-ask for `"events": ["threads"]` and `"commands": ["terminal.new"]` inside
+ask for `"capabilities": ["threads.read", "terminals.open"]` inside
 `permissions`. Delete unused grants from the starter.
 
 ```js
@@ -66,8 +66,8 @@ including other threads. See `events.md` for payloads. A feed starts with its
 snapshot where available and can repeat it after reconnecting. Call the returned
 function to stop listening. Leaving the page releases its subscriptions.
 
-The model holds the surface context. On a thread surface, `thread.open` enables
-`cfView.open("thread")` and `terminal.new` enables `cfView.open("terminal")`.
+The model holds the surface context. On a thread surface, `threads.read` enables
+`cfView.open("thread")` and `terminals.open` enables `cfView.open("terminal")`.
 Call from a user gesture and check the returned boolean. The app supplies the
 thread and places the tabs. A terminal starts a normal shell. **Details** shows
 package information, event access, reads and available actions even if the page fails.
@@ -87,13 +87,13 @@ focusing or detaching a companion terminal for a task.
 
 ## Reading and changing application data
 
-A frontend-only page can request **exact** names under `permissions.commands`.
+Choose groups in `permissions.capabilities` from `manifest.md`.
 There are no command globs for frontend-only plugins. The host lists the
 grants that apply to this view in **Details** and in each snapshot's
 `reads` and `commands`. Thread-specific operations only appear in a thread
 view. A global view can read lists without a selected thread.
 
-For example, grant `["thread.list", "thread.get", "thread.pin"]` and import
+For example, grant `["threads.read", "threads.manage"]` and import
 `view` from `@cf/view` or use `window.cfView`. Wait for the first snapshot.
 
 ```js
@@ -162,12 +162,12 @@ escaped JSON). Pass JSON booleans and numbers directly. Use the result of
 
 ## Acting on a pull request
 
-A frontend-only page needs an exact `permissions.commands` grant for
-each action. These actions work with or without a linked thread. Always
+Use "pr.read" for refresh, "pr.review" for comments and reviews, and
+"pr.manage" for state changes. A linked thread is optional. Always
 pass `{ repo, number }` for the PR shown to the user. Additional fields
 belong in the same object.
 
-| Manifest grant | Additional fields |
+| Operation | Additional fields |
 | --- | --- |
 | "pr.refresh" | None. Refresh this PR's detail from GitHub. |
 | "pr.ready", "pr.draft" | None. Change draft status. |
@@ -199,11 +199,9 @@ button.onclick = async () => {
 
 ## Watching pull request data
 
-A frontend-only package can request any of these exact names in
-`permissions.commands`. They work in global and linked views. Check
-`snapshot.reads` for availability. Grant only what the view displays.
+Use "pr.read" in global or linked views. Check `snapshot.reads` for availability.
 
-| Manifest grant | Arguments | Data |
+| Read | Arguments | Data |
 | --- | --- | --- |
 | "pr.viewer" | `{}` | Authentication state, optional viewer, fetch time and last error. |
 | "pr.dashboard" | `{}` or `{ projects: true }` | Viewer, authored and review queues, merged and reviewed PRs, activity, tracked repositories and optional project queues. |

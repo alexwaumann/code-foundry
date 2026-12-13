@@ -247,7 +247,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 		return fmt.Errorf("data dir: %w", err)
 	}
 	a.mu.Lock()
-	a.perms, a.logs, a.ignored, a.removalsLogged = mf.Permissions, info.logs, map[string]bool{}, map[string]bool{}
+	a.perms, a.logs, a.ignored, a.removalsLogged = mf.RuntimePermissions(), info.logs, map[string]bool{}, map[string]bool{}
 	a.mu.Unlock()
 	a.m.update(a.name, a, func(e *entry) { e.state = StateStarting })
 

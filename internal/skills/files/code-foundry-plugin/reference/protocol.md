@@ -104,7 +104,7 @@ first view first. An error from the factory or from `Act` is shown to the user
 | `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) | |
 | `host/invoke` | request | `{command, args, context, confirm: never\|ask}` → `CommandResult` | `Invoke`, `InvokeAsk` | `commands` glob |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `{secrets: [{key, updatedAt}]}` | `h.Secrets()` | `secrets` |
-| `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` | exact operation name in `permissions.commands`, see `pages.md` |
+| `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` | `terminals.open` or the exact operation, see `navigation.md` |
 | `view/update` | request (or notification) | `{instance, view}` → `{version}` | `UpdateView` | |
 | `view/append` | request (or notification) | `{instance, key, text \| lines}` → `{version}` | `AppendLog`, `AppendLogLines` | |
 | `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title; success and description need capability `view.toast.description` (an older host shows success as info, drops description) | `Toast`, `ToastIn`, `ToastWith` | |

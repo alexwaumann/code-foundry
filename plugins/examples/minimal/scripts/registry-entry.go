@@ -23,6 +23,7 @@ import (
 
 // permissions is pluginsdk.Permissions with every key written, as the registry wants.
 type permissions struct {
+	Capabilities []string `json:"capabilities,omitempty"`
 	Commands     []string `json:"commands"`
 	Events       []string `json:"events"`
 	ThreadStatus bool     `json:"threadStatus"`
@@ -86,7 +87,7 @@ func run(manifestPath, sumsPath, repo, out string) error {
 	e := entry{
 		Name: m.Name, DisplayName: m.DisplayNameOr(), Description: m.Description, Repo: repo,
 		Version: m.Version, Protocol: m.Protocol, MinHostVersion: m.MinHostVersion,
-		Permissions: permissions{Commands: orEmpty(p.Commands), Events: orEmpty(p.Events), ThreadStatus: p.ThreadStatus,
+		Permissions: permissions{Capabilities: p.Capabilities, Commands: orEmpty(p.Commands), Events: orEmpty(p.Events), ThreadStatus: p.ThreadStatus,
 			SessionEnv: p.SessionEnv, Secrets: p.Secrets, Threads: p.Threads, Terminals: p.Terminals, API: p.API,
 			Notifications: p.Notifications},
 		Artifacts: map[string]artifact{},

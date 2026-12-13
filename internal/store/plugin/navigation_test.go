@@ -27,7 +27,7 @@ func TestPluginNavigation(t *testing.T) {
 	})
 	const entry = "ui/index.html"
 	pkg := e.install(e.opts.Dir, "demo", "", pluginsdk.Manifest{Name: "demo", Protocol: 1, UIVersion: 2, Version: "1.0.0",
-		Permissions: pluginsdk.Permissions{Commands: []string{"surface.open", "pr.show", "pr.diff.show", "pr.github.open", "pr.link.copy"}},
+		Permissions: pluginsdk.Permissions{Commands: []string{"pr.show", "pr.diff.show", "pr.github.open", "pr.link.copy"}},
 		Surfaces: []pluginsdk.SurfaceSpec{
 			{ID: "board", Title: "Board", Entry: entry, Scope: "global"},
 			{ID: "detail", Title: "Detail", Entry: entry, Scope: "pr"},
@@ -167,7 +167,7 @@ func TestPluginNavigation(t *testing.T) {
 	}
 }
 
-func TestNavigationRequiresGrant(t *testing.T) {
+func TestLegacyNavigationRequiresGrant(t *testing.T) {
 	e := newEnv(t, nil)
 	board, _, _, call := e.frontendCalls("thread.list")
 	call(board, false, "surface.open", `{"surface":"detail"}`, plugin.ErrFailedPrecondition)

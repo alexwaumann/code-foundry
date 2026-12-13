@@ -46,9 +46,9 @@ func (m Manifest) validateFrontend(bad func(string, string, ...any)) {
 		bad("exec", "commands and wakes need an executable")
 	}
 	p := m.Permissions
-	p.Events, p.Commands = nil, nil
+	p.Capabilities, p.Events, p.Commands = nil, nil, nil
 	if !p.Empty() {
-		bad("permissions", "frontend-only plugins can only request events and supported page commands")
+		bad("permissions", "frontend-only plugins can only request capabilities, events and supported page commands")
 	}
 	for i, cmd := range m.Permissions.Commands {
 		if _, ok := PageCommand(cmd); !ok && cmd != "terminal.new" && cmd != "thread.open" {
