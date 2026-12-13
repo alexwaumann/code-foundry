@@ -100,8 +100,11 @@ of the future artifact library. These are plans for the public SDK.
 7. Build on [private plugin credentials](notes/private-credentials.md).
    [UI 2 plugin pages](notes/page-credentials.md) and [verified HTML
    artifacts](notes/artifact-credentials.md) share a native editor and can
-   check for their own saved keys. Next, add revocable sharing and support
-   authenticated requests. Keep raw credentials out of JavaScript.
+   check for their own saved keys. Plugin backends can now [request
+   separate read and replacement grants](notes/credential-sharing.md).
+   Next, let the host authenticate requests to an approved service without
+   exposing the credential to JavaScript. Keep service use separate from
+   raw access.
 8. Give HTML created in Code Foundry a trusted identity independent of its
    thread. Use direct rendering for trusted full pages once approved.
 9. Keep arbitrary HTML sandboxed. Offer **Trust this page** to give a file

@@ -61,10 +61,15 @@ const (
 	MethodLog = "log"
 	// MethodSecretGet, MethodSecretSet, MethodSecretDelete, MethodSecretList (requests)
 	// reach the plugin's own Keychain namespace. Need Permissions.Secrets.
-	MethodSecretGet    = "secret/get"
-	MethodSecretSet    = "secret/set"
-	MethodSecretDelete = "secret/delete"
-	MethodSecretList   = "secret/list"
+	// Requests sent by a backend with permissions.secrets. Only Code
+	// Foundry can grant a request, independently for each operation.
+	MethodSecretRequestAccess = "secret/requestAccess"
+	MethodSecretGetShared     = "secret/getShared"
+	MethodSecretReplaceShared = "secret/replaceShared"
+	MethodSecretGet           = "secret/get"
+	MethodSecretSet           = "secret/set"
+	MethodSecretDelete        = "secret/delete"
+	MethodSecretList          = "secret/list"
 	// A method a host does not support (yet) answers CodeMethodNotFound; the host's
 	// initialize capabilities say what it supports.
 	//
@@ -263,6 +268,41 @@ func (p *LogParams) UnmarshalJSON(b []byte) error {
 	}
 	*p = LogParams(v)
 	return nil
+}
+
+// SecretSharingCapability advertises the backend's cross-plugin credential methods.
+const SecretSharingCapability = "secrets.share.v1"
+
+// SecretAccess is one independently revocable permission on a named key.
+type SecretAccess string
+
+const (
+	SecretRead    SecretAccess = "read"
+	SecretReplace SecretAccess = "replace"
+)
+
+type SecretDecision string
+
+const (
+	SecretPending SecretDecision = "pending"
+	SecretAllowed SecretDecision = "allowed"
+	SecretDenied  SecretDecision = "denied"
+)
+
+type SecretAccessParams struct {
+	Owner  string       `json:"owner"`
+	Key    string       `json:"key"`
+	Access SecretAccess `json:"access"`
+}
+
+type SecretAccessResult struct {
+	Decision SecretDecision `json:"decision"`
+}
+
+type SharedSecretParams struct {
+	Owner string `json:"owner"`
+	Key   string `json:"key"`
+	Value string `json:"value,omitempty"`
 }
 
 // SecretKeyParams names one secret.

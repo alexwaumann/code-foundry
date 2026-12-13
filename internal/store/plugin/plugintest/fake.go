@@ -21,7 +21,8 @@ import (
 type Fake struct {
 	bus *bus.Bus
 	// Err, when set, is returned by every mutation.
-	Err error
+	Err    error
+	Shares []plugin.SecretShare
 	// DevBuildErr, when set, is SetDevWatch's error turning the watch on.
 	DevBuildErr error
 
@@ -267,6 +268,19 @@ func (f *Fake) Secrets(_ context.Context, name string) ([]plugin.SecretInfo, err
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.secrets[name]), nil
+}
+
+func (f *Fake) SecretShares(context.Context) ([]plugin.SecretShare, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.Shares), f.Err
+}
+
+func (f *Fake) DecideSecretShare(_ context.Context, id string, allow bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, fmt.Sprintf("decide-secret %s allow=%t", id, allow))
+	return f.Err
 }
 
 // DeleteSecret implements plugin.Store.

@@ -29,11 +29,14 @@ func secretsGranted(p pluginsdk.Permissions) bool { return p.Secrets }
 // hostMethods are the requests this protocol step serves. Adding a method is a new
 // entry, not a branch.
 var hostMethods = map[string]hostMethod{
-	pluginsdk.MethodHostInvoke:   {handle: (*actor).hostInvoke},
-	pluginsdk.MethodSecretGet:    {perm: secretsGranted, permName: "secrets", handle: (*actor).secretGet},
-	pluginsdk.MethodSecretSet:    {perm: secretsGranted, permName: "secrets", handle: (*actor).secretSet},
-	pluginsdk.MethodSecretDelete: {perm: secretsGranted, permName: "secrets", handle: (*actor).secretDelete},
-	pluginsdk.MethodSecretList:   {perm: secretsGranted, permName: "secrets", handle: (*actor).secretList},
+	pluginsdk.MethodHostInvoke:          {handle: (*actor).hostInvoke},
+	pluginsdk.MethodSecretRequestAccess: {perm: secretsGranted, permName: "secrets", handle: (*actor).requestSecretAccess},
+	pluginsdk.MethodSecretGetShared:     {perm: secretsGranted, permName: "secrets", handle: (*actor).getSharedSecret},
+	pluginsdk.MethodSecretReplaceShared: {perm: secretsGranted, permName: "secrets", handle: (*actor).replaceSharedSecret},
+	pluginsdk.MethodSecretGet:           {perm: secretsGranted, permName: "secrets", handle: (*actor).secretGet},
+	pluginsdk.MethodSecretSet:           {perm: secretsGranted, permName: "secrets", handle: (*actor).secretSet},
+	pluginsdk.MethodSecretDelete:        {perm: secretsGranted, permName: "secrets", handle: (*actor).secretDelete},
+	pluginsdk.MethodSecretList:          {perm: secretsGranted, permName: "secrets", handle: (*actor).secretList},
 }
 
 // hostNotifications are the notifications this protocol step serves.

@@ -12,7 +12,7 @@ import (
 // host passes its own list; an empty one announces none). A test in the host keeps the
 // two lists equal.
 var HostCapabilities = []string{
-	"invoke", "secrets", "log", "sessionEnv", "events", "flags",
+	"invoke", "secrets", pluginsdk.SecretSharingCapability, "log", "sessionEnv", "events", "flags",
 	"surfaces", pluginsdk.CompanionCapability, "view.v1", ui.PageCapability, ui.PackagedPageCapability, pluginsdk.PageCapability, pluginsdk.PageRequestCapability, "view.append", "context", "invoke.ask",
 	"view.node.text", "view.node.markdown", "view.node.pairs", "view.node.list", "view.node.chips",
 	"view.node.log", "view.node.actions", "view.node.progress", "view.node.notice", "view.node.empty",

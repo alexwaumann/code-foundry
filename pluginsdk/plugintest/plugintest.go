@@ -52,6 +52,8 @@ type Options struct {
 	Capabilities []string
 	// Secrets are stored before the plugin starts (so Init can read them).
 	Secrets map[string]string
+	// SharedSecrets simulates other plugins' credentials and host decisions.
+	SharedSecrets []SharedSecret
 	// Flags are the plugin's live flags as initialize reports them (Host.Flags in Init),
 	// for testing that Init reconciles them. Each is also an active notification, as on
 	// the host (flags.go).
@@ -90,6 +92,7 @@ type Host struct {
 	logs        []pluginsdk.LogParams
 	secrets     map[string]pluginsdk.SecretInfo
 	values      map[string]string
+	shared      map[[2]string]SharedSecret
 	flags       []pluginsdk.Flag
 	toasts      []pluginsdk.ToastParams
 	contexts    []pluginsdk.ContextParams
@@ -120,6 +123,10 @@ func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host {
 	}
 	h := &Host{t: t, opts: opts, done: make(chan error, 1), changed: make(chan struct{}),
 		secrets: map[string]pluginsdk.SecretInfo{}, values: map[string]string{}, views: map[string]json.RawMessage{}, versions: map[string]uint64{}}
+	h.shared = make(map[[2]string]SharedSecret)
+	for _, s := range opts.SharedSecrets {
+		h.shared[[2]string{s.Owner, s.Key}] = s
+	}
 	for k, v := range opts.Secrets {
 		h.values[k] = v
 		h.secrets[k] = pluginsdk.SecretInfo{Key: k, UpdatedAt: time.Now()}
@@ -484,6 +491,11 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 			return nil, pluginsdk.NewError(pluginsdk.CodeNotFound, "unknown command %q", p.Command)
 		}
 		return h.opts.Invoke(ctx, p)
+	case pluginsdk.MethodSecretRequestAccess, pluginsdk.MethodSecretGetShared, pluginsdk.MethodSecretReplaceShared:
+		if !g.Secrets {
+			return nil, denied("secrets")
+		}
+		return h.sharedSecret(method, params)
 	case pluginsdk.MethodSecretGet, pluginsdk.MethodSecretSet, pluginsdk.MethodSecretDelete, pluginsdk.MethodSecretList:
 		if !g.Secrets {
 			return nil, denied("secrets")
