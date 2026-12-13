@@ -26,6 +26,25 @@ it("only includes the permission interface for self-contained artifact documents
   expect(src).not.toContain("cf-package://");
 });
 
+it.each([true, false])("uses the credential gesture for setup and read cancellation for service calls (artifact %s)", async artifact => {
+  const { sdk, post, receive } = load(artifact);
+  const credentials = sdk.credentials;
+  if (!credentials) throw new Error("Missing credential SDK");
+  receive("snapshot", { instance: "demo", version: 1, theme: {}, events: [], scheme: "light" });
+  const origin = "https://api.test";
+  const edit = credentials.connect("tracker", origin);
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:credential", id: 1, version: 1, command: "tracker", args: { origin } });
+  receive("response", { id: 1, result: { ok: true, data: { saved: true } } });
+  await expect(edit).resolves.toEqual({ ok: true, data: { saved: true } });
+  const controller = new AbortController();
+  const url = origin + "/issues";
+  const read = credentials.fetch("tracker", url, controller.signal);
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:credentialFetch", id: 2, version: 1, command: "tracker", args: { url } });
+  controller.abort();
+  await expect(read).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:cancelRead", id: 2 });
+});
+
 it("keeps credential values and plugin identity out of the SDK calls", async () => {
   expect(load(true).sdk.credentials).toBeDefined();
   const { sdk, post, receive } = load(false);

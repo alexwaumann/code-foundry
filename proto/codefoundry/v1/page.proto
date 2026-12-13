@@ -371,6 +371,9 @@ message ArtifactCredentialRequest {
   string revision = 5;
   optional string value = 6;
   bool remove = 7;
+  // Approved when entering a token. A fetch cannot set or change this.
+  string service_origin = 8;
+  optional string fetch_url = 9;
 }
 
 message ArtifactCredentialResponse {
@@ -379,4 +382,8 @@ message ArtifactCredentialResponse {
   int32 max_bytes = 3;
   // The key is unlinked. Retry deletion of the retired item on startup.
   bool cleanup_pending = 4;
+  string service_origin = 5;
+  // Only set on a successful authenticated exchange.
+  int32 http_status = 6;
+  string body_json = 7;
 }

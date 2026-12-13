@@ -3,7 +3,8 @@ import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { PageStreams } from "./pageStreams";
 import { DashboardPrefetch } from "./dashboardPrefetch";
 import { pluginDiffWarm } from "./pluginDiffWarm";
-import { pageCredential } from "@/api/pageCredential";
+import { credentialArgs } from "./credentialArgs";
+import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { runFrontendCall } from "./frontendAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
@@ -230,7 +231,8 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       return;
     }
     const backend = msg.type === "cf:view:request";
-    const credential = msg.type === "cf:view:credential" || msg.type === "cf:view:credentialStatus";
+    const service = msg.type === "cf:view:credentialFetch";
+    const credential = service || msg.type === "cf:view:credential" || msg.type === "cf:view:credentialStatus";
     if (credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || msg.type === "cf:view:watchResource") {
       const { id: seq, command, args } = msg;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
@@ -239,17 +241,18 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       const respond = (result: object) => {
         if (handle.current === port) port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id: seq, result }, "*");
       };
-      const readOnly = watch || msg.type === "cf:view:read" || msg.type === "cf:view:credentialStatus";
+      const input = credential ? credentialArgs(msg.type, args) : null;
+      const readOnly = service || watch || msg.type === "cf:view:read" || msg.type === "cf:view:credentialStatus";
       const allowed = backend ? page.details?.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       const permitted = typeof command === "string" && (credential
-        ? !hidden && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
+        ? input && (service || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
         : allowed?.includes(command));
       if (!id || !permitted ||
         (hidden && !watch && !(readOnly && background)) || (!readOnly && (capture || !port.present())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
-        !args || typeof args !== "object" || Array.isArray(args) || (credential && Object.keys(args).length > 0)) {
+        !args || typeof args !== "object" || Array.isArray(args)) {
         respond({ ok: false, error: "Command unavailable for this page or gesture" });
         return;
       }
@@ -277,8 +280,10 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       const cancel = () => { controller.abort(); };
       if (watch) resources.current.set(seq, cancel);
       else calls.current.set(seq, { controller, readOnly });
-      const promise = credential
-        ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal)
+      const promise = input?.url
+        ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
+        : credential
+        ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
         : backend
         ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson }, controller.signal)
         : runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt);

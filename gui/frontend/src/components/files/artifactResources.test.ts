@@ -1,12 +1,12 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
 import { readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
-import { artifactCredential } from "@/api/pageCredential";
+import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { ArtifactResources } from "./artifactResources";
 import type { PageHandle } from "./NativePage";
 
-vi.mock("@/api/pageCredential", () => ({ artifactCredential: vi.fn() }));
+vi.mock("@/api/pageCredential", () => ({ artifactCredential: vi.fn(), credentialFetch: vi.fn() }));
 vi.mock("@/api/artifactResources", async original => ({
   ...await original<typeof import("@/api/artifactResources")>(),
   readArtifactResource: vi.fn(),
@@ -34,6 +34,26 @@ function open() {
 
 afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
 
+it("allows service reads only in view or with a background slot, and aborts on eviction", () => {
+  const { client } = open();
+  const url = "https://api.test/data";
+  const msg = { ...read, command: "tracker", type: "cf:view:credentialFetch", args: { url } };
+  const api = vi.mocked(credentialFetch).mockReturnValue(new Promise(() => {}));
+  client.receive({ ...msg, args: { url, headers: {} } });
+  client.receive({ ...msg, args: { url, origin: "https://other.test" } });
+  client.setHidden(true);
+  client.receive(msg);
+  expect(api).not.toHaveBeenCalled();
+  client.setHidden(true, true);
+  client.receive({ ...msg, artifactId: "forged" });
+  expect(api).toHaveBeenCalledWith(doc, "tracker", url, expect.any(AbortSignal));
+  client.setHidden(true, true);
+  expect(api.mock.calls[0]?.[3].aborted).toBe(false);
+  client.setHidden(true, false);
+  expect(api.mock.calls[0]?.[3].aborted).toBe(true);
+  client.close();
+});
+
 it("checks the credential gesture and cancels the editor even on an active hidden tab", async () => {
   const present = vi.fn().mockReturnValue(false);
   const post = vi.fn();
@@ -45,11 +65,11 @@ it("checks the credential gesture and cancels the editor even on an active hidde
   expect(api).not.toHaveBeenCalled();
   session.receive({ ...msg, type: "cf:view:credentialStatus" });
   await Promise.resolve();
-  expect(api).toHaveBeenCalledWith("view", doc, "tracker", false, expect.any(AbortSignal));
+  expect(api).toHaveBeenCalledWith("view", doc, "tracker", false, expect.any(AbortSignal), undefined);
   present.mockReturnValue(true);
   session.receive({ ...msg, id: 3, args: { value: "test" } });
   session.receive({ ...msg, id: 4 });
-  expect(api).toHaveBeenCalledWith("view", doc, "tracker", true, expect.any(AbortSignal));
+  expect(api).toHaveBeenCalledWith("view", doc, "tracker", true, expect.any(AbortSignal), undefined);
   expect(session.activeGroups.size).toBe(0);
   session.setHidden(true, true);
   expect(api.mock.calls[1]?.[4].aborted).toBe(true);

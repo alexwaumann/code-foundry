@@ -2025,14 +2025,17 @@ func (x *PageCheckProblem) GetCount() int32 {
 }
 
 type ArtifactCredentialRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	ArtifactId    string                 `protobuf:"bytes,2,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
-	DocumentId    string                 `protobuf:"bytes,3,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
-	Key           string                 `protobuf:"bytes,4,opt,name=key,proto3" json:"key,omitempty"`
-	Revision      string                 `protobuf:"bytes,5,opt,name=revision,proto3" json:"revision,omitempty"`
-	Value         *string                `protobuf:"bytes,6,opt,name=value,proto3,oneof" json:"value,omitempty"`
-	Remove        bool                   `protobuf:"varint,7,opt,name=remove,proto3" json:"remove,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Path       string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	ArtifactId string                 `protobuf:"bytes,2,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
+	DocumentId string                 `protobuf:"bytes,3,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	Key        string                 `protobuf:"bytes,4,opt,name=key,proto3" json:"key,omitempty"`
+	Revision   string                 `protobuf:"bytes,5,opt,name=revision,proto3" json:"revision,omitempty"`
+	Value      *string                `protobuf:"bytes,6,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	Remove     bool                   `protobuf:"varint,7,opt,name=remove,proto3" json:"remove,omitempty"`
+	// Approved when entering a token. A fetch cannot set or change this.
+	ServiceOrigin string  `protobuf:"bytes,8,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
+	FetchUrl      *string `protobuf:"bytes,9,opt,name=fetch_url,json=fetchUrl,proto3,oneof" json:"fetch_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2116,15 +2119,33 @@ func (x *ArtifactCredentialRequest) GetRemove() bool {
 	return false
 }
 
+func (x *ArtifactCredentialRequest) GetServiceOrigin() string {
+	if x != nil {
+		return x.ServiceOrigin
+	}
+	return ""
+}
+
+func (x *ArtifactCredentialRequest) GetFetchUrl() string {
+	if x != nil && x.FetchUrl != nil {
+		return *x.FetchUrl
+	}
+	return ""
+}
+
 type ArtifactCredentialResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Saved    bool                   `protobuf:"varint,1,opt,name=saved,proto3" json:"saved,omitempty"`
 	Revision string                 `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
 	MaxBytes int32                  `protobuf:"varint,3,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
 	// The key is unlinked. Retry deletion of the retired item on startup.
-	CleanupPending bool `protobuf:"varint,4,opt,name=cleanup_pending,json=cleanupPending,proto3" json:"cleanup_pending,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	CleanupPending bool   `protobuf:"varint,4,opt,name=cleanup_pending,json=cleanupPending,proto3" json:"cleanup_pending,omitempty"`
+	ServiceOrigin  string `protobuf:"bytes,5,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
+	// Only set on a successful authenticated exchange.
+	HttpStatus    int32  `protobuf:"varint,6,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
+	BodyJson      string `protobuf:"bytes,7,opt,name=body_json,json=bodyJson,proto3" json:"body_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ArtifactCredentialResponse) Reset() {
@@ -2183,6 +2204,27 @@ func (x *ArtifactCredentialResponse) GetCleanupPending() bool {
 		return x.CleanupPending
 	}
 	return false
+}
+
+func (x *ArtifactCredentialResponse) GetServiceOrigin() string {
+	if x != nil {
+		return x.ServiceOrigin
+	}
+	return ""
+}
+
+func (x *ArtifactCredentialResponse) GetHttpStatus() int32 {
+	if x != nil {
+		return x.HttpStatus
+	}
+	return 0
+}
+
+func (x *ArtifactCredentialResponse) GetBodyJson() string {
+	if x != nil {
+		return x.BodyJson
+	}
+	return ""
 }
 
 var File_codefoundry_v1_page_proto protoreflect.FileDescriptor
@@ -2348,7 +2390,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x04code\x18\x03 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12\x14\n" +
 	"\x05where\x18\x05 \x01(\tR\x05where\x12\x14\n" +
-	"\x05count\x18\x06 \x01(\x05R\x05count\"\xdc\x01\n" +
+	"\x05count\x18\x06 \x01(\x05R\x05count\"\xb3\x02\n" +
 	"\x19ArtifactCredentialRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vartifact_id\x18\x02 \x01(\tR\n" +
@@ -2358,13 +2400,21 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x03key\x18\x04 \x01(\tR\x03key\x12\x1a\n" +
 	"\brevision\x18\x05 \x01(\tR\brevision\x12\x19\n" +
 	"\x05value\x18\x06 \x01(\tH\x00R\x05value\x88\x01\x01\x12\x16\n" +
-	"\x06remove\x18\a \x01(\bR\x06removeB\b\n" +
-	"\x06_value\"\x94\x01\n" +
+	"\x06remove\x18\a \x01(\bR\x06remove\x12%\n" +
+	"\x0eservice_origin\x18\b \x01(\tR\rserviceOrigin\x12 \n" +
+	"\tfetch_url\x18\t \x01(\tH\x01R\bfetchUrl\x88\x01\x01B\b\n" +
+	"\x06_valueB\f\n" +
+	"\n" +
+	"_fetch_url\"\xf9\x01\n" +
 	"\x1aArtifactCredentialResponse\x12\x14\n" +
 	"\x05saved\x18\x01 \x01(\bR\x05saved\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevision\x12\x1b\n" +
 	"\tmax_bytes\x18\x03 \x01(\x05R\bmaxBytes\x12'\n" +
-	"\x0fcleanup_pending\x18\x04 \x01(\bR\x0ecleanupPending*\xb1\x01\n" +
+	"\x0fcleanup_pending\x18\x04 \x01(\bR\x0ecleanupPending\x12%\n" +
+	"\x0eservice_origin\x18\x05 \x01(\tR\rserviceOrigin\x12\x1f\n" +
+	"\vhttp_status\x18\x06 \x01(\x05R\n" +
+	"httpStatus\x12\x1b\n" +
+	"\tbody_json\x18\a \x01(\tR\bbodyJson*\xb1\x01\n" +
 	"\vPageConsent\x12\x1c\n" +
 	"\x18PAGE_CONSENT_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12PAGE_CONSENT_OWNED\x10\x01\x12\x18\n" +

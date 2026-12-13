@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { artifactCredential, pageCredential, removeArtifactCredential } from "./pageCredential";
+import { artifactCredential, credentialFetch, pageCredential, removeArtifactCredential } from "./pageCredential";
 
 const mocks = vi.hoisted(() => ({ edit: vi.fn(), metadata: vi.fn(), artifact: vi.fn(), configure: vi.fn() }));
 vi.mock("../../bindings/github.com/alexwaumann/code-foundry/gui/daemonservice", () => ({ ConfigurePageCredential: mocks.edit, ConfigureArtifactCredential: mocks.configure }));
@@ -22,10 +22,24 @@ it("pins artifact operations to the current file edition and limits replies to s
   expect(mocks.artifact.mock.calls[0]?.[0]).toEqual({ ...doc, key: "token" });
   mocks.configure.mockResolvedValueOnce(false);
   await expect(artifactCredential("view", doc, "token", true, signal)).resolves.toMatchObject({ ok: false, reason: "cancelled" });
-  expect(mocks.configure).toHaveBeenCalledWith("view", doc.path, "a", "edition", "token");
+  expect(mocks.configure).toHaveBeenCalledWith("view", doc.path, "a", "edition", "token", "");
   mocks.artifact.mockResolvedValueOnce({ cleanupPending: true });
   await expect(removeArtifactCredential(doc, "token", "r2")).resolves.toBe(true);
   expect(mocks.artifact.mock.calls[1]?.[0]).toEqual({ ...doc, key: "token", remove: true, revision: "r2" });
+});
+
+it("only delivers parsed JSON and HTTP status, even on service errors", async () => {
+  const p = { instance: "test", binding: "live" };
+  const url = "https://api.test/read";
+  const signal = new AbortController().signal;
+  mocks.metadata.mockResolvedValueOnce({ httpStatus: 401, bodyJson: '{"expired":true}', sharing: "private" });
+  await expect(credentialFetch(p, "key", url, signal)).resolves.toEqual({ ok: true, data: { status: 401, body: { expired: true } } });
+  expect(mocks.metadata).toHaveBeenLastCalledWith({ ...p, key: "key", fetchUrl: url }, { signal, timeoutMs: 15000 });
+  const doc = { path: "/a.html", artifactId: "a", documentId: "doc" };
+  mocks.artifact.mockRejectedValueOnce(new Error("private transport detail"));
+  const reply = await credentialFetch(doc, "key", url, signal);
+  expect(reply.ok).toBe(false);
+  expect(JSON.stringify(reply)).not.toContain("private");
 });
 
 it("ties the native prompt to the visible document and cancels pending input", async () => {
@@ -33,7 +47,7 @@ it("ties the native prompt to the visible document and cancels pending input", a
   const edit = () => pageCredential("view", "instance", "binding", "api", true, controller.signal);
   mocks.edit.mockResolvedValueOnce(true);
   await expect(edit()).resolves.toEqual({ ok: true, data: { saved: true } });
-  expect(mocks.edit).toHaveBeenCalledWith("view", "instance", "binding", "api");
+  expect(mocks.edit).toHaveBeenCalledWith("view", "instance", "binding", "api", "");
   const cancel = vi.fn();
   mocks.edit.mockReturnValueOnce(Object.assign(Promise.resolve(false), { cancel }));
   const pending = edit();

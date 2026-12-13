@@ -54,10 +54,10 @@
   /** @typedef {{ok: boolean, error?: string, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /** @type {Map<number, (result: Reply) => void>} */
   const calls = new Map();
-  /** @param {"read"|"invoke"|"request"|"credential"|"credentialStatus"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
+  /** @param {"read"|"invoke"|"request"|"credential"|"credentialStatus"|"credentialFetch"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
   function call(type, command, args, signal) {
-    const read = type === "read" || type === "credentialStatus";
-    const credential = type === "credential" || type === "credentialStatus";
+    const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
+    const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
     const cancelled = read ? "Read cancelled" : "Action cancelled";
     if (signal?.aborted) return Promise.resolve({ ok: false, error: cancelled, reason: "cancelled" });
     const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
@@ -204,6 +204,10 @@
       status(key, signal) { return call("credentialStatus", key, {}, signal); },
       /** @param {string} key @param {AbortSignal} [signal] */
       configure(key, signal) { return call("credential", key, {}, signal); },
+      /** @param {string} key @param {string} origin @param {AbortSignal} [signal] */
+      connect(key, origin, signal) { return call("credential", key, { origin }, signal); },
+      /** @param {string} key @param {string} url @param {AbortSignal} [signal] */
+      fetch(key, url, signal) { return call("credentialFetch", key, { url }, signal); },
     }),
     /** @param {string} name @param {object} args @param {Watch["listener"]} listener */
     watch(name, args, listener) {

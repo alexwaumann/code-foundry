@@ -815,6 +815,9 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 		return UninstallResult{}, err
 	}
 	err = m.forgetShares(name, "")
+	if err == nil {
+		err = m.forgetService(ctx, name, "")
+	}
 	release()
 	if err != nil {
 		return UninstallResult{}, err

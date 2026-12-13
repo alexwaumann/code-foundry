@@ -44,5 +44,5 @@ with the user's OS privileges.
 the native editor. [Verified HTML artifacts](artifact-credentials.md) use
 the same interface with a separate Keychain service.
 [Credential sharing](credential-sharing.md) binds each revocable grant
-to a specific owner, key, recipient and operation. Permission to authenticate
-a request to an approved service is separate and still planned.
+to a specific owner, key, recipient and operation. [JSON service access](credential-services.md)
+requires a separate approval when entering the token.

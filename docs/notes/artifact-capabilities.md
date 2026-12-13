@@ -50,12 +50,9 @@ saved group for each operation.
 - [Private artifact credentials](artifact-credentials.md) use the same
   native Keychain editor as plugins. The artifact can check for a saved key.
   Users remove keys from the artifact's Permissions panel.
-- Planned work lets the host authenticate a request for an approved service and account
-  without exposing the credential to page code. Sharing another owner's
-  credential requires an explicit, revocable grant for that key. Distinguish
-  permission to use a credential from permission to read or replace it.
-  See [private plugin credentials](private-credentials.md) for the current
-  backend boundary and the remaining work for pages.
+- [Host-authenticated JSON reads](credential-services.md) use a bearer
+  token entered for one exact service. An artifact has no access to other
+  owners' keys. [Backend sharing](credential-sharing.md) is independent.
 
 ## While a tab is open
 

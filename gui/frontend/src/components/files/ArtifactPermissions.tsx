@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch";
 import { Tip } from "@/components/ui/tooltip";
 import { basename, tildify } from "@/lib/path";
+import { useShellPane } from "@/shell/paneContext";
 import { runCommandForResult } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
 import { pageAnswered, pageChanges, usePageAnswers } from "@/stores/pageAnswers";
@@ -117,13 +118,16 @@ function PermissionsBody({ path, artifactId, documentId }: ArtifactIdentity) {
         <ul className="min-h-0 divide-y divide-cf-divider overflow-y-auto" aria-busy={stale || saving}>
           {review.groups.map((group) => <PermissionRow key={group.name} group={group} busy={stale || saving} change={(name, on) => { void change(name, on); }} />)}
           {review.credentialKeys?.map(key => {
+            const origin = review.credentialServices && Object.hasOwn(review.credentialServices, key) ? review.credentialServices[key] : undefined;
             const confirm = removing?.revision === review.revision && removing.key === key;
             return (
               <li key={"credential:" + key} className="flex items-center gap-3 px-4 py-3">
                 <KeyRound className="size-4 shrink-0 text-cf-text-muted" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <div className="break-all text-body font-medium text-cf-text">{key}</div>
-                  <p className="mt-0.5 text-caption text-cf-text-muted">{confirm ? "Remove from Keychain?" : "Saved in Keychain"}</p>
+                  <p className="mt-0.5 text-caption wrap-anywhere text-cf-text-muted">
+                    {confirm ? "Remove from Keychain?" : origin ? `JSON access to ${origin}` : "Saved in Keychain"}
+                  </p>
                 </div>
                 {confirm && <Button size="xs" variant="ghost" disabled={saving} onClick={() => { setRemoving(undefined); }}>Cancel</Button>}
                 <Button size="xs" variant={confirm ? "destructive" : "outline"} disabled={stale || saving || !documentId}
@@ -148,7 +152,10 @@ export function ArtifactPermissions({ access, filePath, compact = false }: { acc
   useFileChanges(access?.path ? filePath : "", () => {
     if (access?.path) pageAnswered(access.path);
   }, { gone: true });
-  if (!access?.path || !access.artifactId) return null;
+  // A CLI navigation can hide this tab without an outside click. Unmount
+  // the modal (and any pending removal confirmation) with its trigger.
+  const background = useShellPane()?.background;
+  if (background || !access?.path || !access.artifactId) return null;
   return (
     <PermissionMenu key={`${access.path}\u0000${access.artifactId}\u0000${access.documentId ?? ""}`}
       path={access.path} artifactId={access.artifactId} documentId={access.documentId}

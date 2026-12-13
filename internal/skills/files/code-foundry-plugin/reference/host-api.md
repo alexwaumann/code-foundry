@@ -243,11 +243,39 @@ Settings and logs. Never put a value in the key, page model or request.
 
 Call `configure` directly from the click or key press. Awaiting other work
 first can lose the gesture. Both methods accept an optional second argument
-of type `AbortSignal`. Only the saved flag returns to the page. A Go backend
+of type `AbortSignal`. Status also includes any connected origin. A Go backend
 can use `h.Secrets().Get(ctx, "tracker-token")` with `permissions.secrets`.
 No manifest grant is needed for the editor itself. Users manage saved keys
-under Settings → Plugins → Secrets. Authenticated HTTP from frontend-only
-plugins is still planned.
+under Settings → Plugins → Secrets.
+
+For a JSON API using a bearer token, use `credentials.connect` directly in
+a click handler. The user enters a new token in a native sheet naming the
+exact HTTPS service. Never put the token in HTML, JS, storage or a URL.
+Only use services the user trusts with this token. The host sends it to
+any requested path on the approved origin. A regular `configure` or backend
+replacement drops that approval.
+
+```js
+const origin = "https://api.example.com"
+const c = window.cfView.credentials
+async function refresh() {
+  const r = await c.fetch("tracker-token", origin + "/v1/issues")
+  if (!r.ok) return showError(r.error)
+  if (r.data.status !== 200) return showError("HTTP " + r.data.status)
+  renderIssues(r.data.body)
+}
+button.onclick = async () => {
+  const r = await c.connect("tracker-token", origin)
+  if (r.ok) await refresh()
+  else if (r.reason !== "cancelled") showError(r.error)
+}
+```
+
+After the first snapshot, check `result.data.origin` from a successful
+`status` before refreshing an existing connection. Use lowercase ASCII
+hosts without a trailing slash. GET only, JSON up to 512 KiB, 12 seconds,
+no redirects, headers or cookies from the page. Both calls take an optional
+final `AbortSignal`. Verified SDK artifacts use the same methods.
 
 ## Secrets (permission `secrets`)
 

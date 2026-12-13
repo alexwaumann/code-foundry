@@ -10,12 +10,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/proxyfetch/proxyfetchtest"
 )
 
 type testKeychain struct {
 	values  map[string]string
 	onWrite func()
 	locked  bool
+}
+
+func (k *testKeychain) Get(_ context.Context, owner, ref string) (string, bool, error) {
+	v, ok := k.values[owner+"/"+ref]
+	return v, ok, nil
 }
 
 func (k *testKeychain) Set(_ context.Context, owner, ref, value string) error {
@@ -51,6 +58,75 @@ func credentialFixture(t *testing.T) (*env, *testKeychain, ArtifactCredentialReq
 	}
 	p := e.review(path)
 	return e, k, ArtifactCredentialRequest{ArtifactDocument: ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}, Key: "tracker-token", Revision: p.Revision}
+}
+
+func TestArtifactCredentialService(t *testing.T) {
+	for _, when := range []string{"queued", "in flight", "external edit"} {
+		t.Run(when, func(t *testing.T) {
+			ctx := t.Context()
+			e, k, q := credentialFixture(t)
+			svc := &proxyfetchtest.Service{Owner: "artifact:" + q.ArtifactID, Origin: "https://api.test", Token: "example-token"}
+			q.Value = &svc.Token
+			q.ServiceOrigin = svc.Origin
+			saved, err := e.s.ArtifactCredential(ctx, q)
+			if err != nil || saved.ServiceOrigin != svc.Origin {
+				t.Fatal(err)
+			}
+			e.open()
+			e.s.o.Credentials, e.s.o.CredentialMaxBytes, e.s.o.Services = k, 1800, svc
+			if e.review(q.Path).CredentialServices[q.Key] != svc.Origin {
+				t.Fatal("missing service after restart")
+			}
+			url := svc.Origin + "/items"
+			read := ArtifactCredentialRequest{ArtifactDocument: q.ArtifactDocument, Key: q.Key, FetchURL: &url}
+			deny := func(req ArtifactCredentialRequest) {
+				t.Helper()
+				if result, err := e.s.ArtifactCredential(ctx, req); err == nil || result.Response.JSON != "" {
+					t.Fatal("unauthorized response")
+				}
+			}
+			for _, mutate := range []func(*ArtifactCredentialRequest){
+				func(r *ArtifactCredentialRequest) { r.DocumentID = "other" },
+				func(r *ArtifactCredentialRequest) { r.ArtifactID = "other" },
+				func(r *ArtifactCredentialRequest) { r.Key = "other" },
+				func(r *ArtifactCredentialRequest) { r.Remove = true },
+				func(r *ArtifactCredentialRequest) { r.Value = &svc.Token },
+				func(r *ArtifactCredentialRequest) { u := "https://other.test/items"; r.FetchURL = &u },
+			} {
+				req := read
+				mutate(&req)
+				deny(req)
+			}
+			if svc.Calls != 0 {
+				t.Fatal("invalid request reached service")
+			}
+			if got, err := e.s.ArtifactCredential(ctx, read); err != nil || got.Response.JSON != `{"count":3}` {
+				t.Fatalf("read: %+v %v", got, err)
+			}
+			revoke := func() {
+				if _, err := e.s.ArtifactCredential(ctx, ArtifactCredentialRequest{ArtifactDocument: q.ArtifactDocument, Key: q.Key, Revision: saved.Revision, Remove: true}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch when {
+			case "queued":
+				svc.BeforeRead = revoke
+			case "in flight":
+				svc.BeforeReply = revoke
+			case "external edit":
+				svc.BeforeReply = func() {
+					if err := os.WriteFile(q.Path, []byte(sdkPage+"changed"), 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			deny(read)
+			deny(read)
+			if svc.Calls != 2 {
+				t.Fatal("retired grant reused")
+			}
+		})
+	}
 }
 
 func TestArtifactCredentialOwnership(t *testing.T) {

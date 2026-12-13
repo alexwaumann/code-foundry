@@ -324,8 +324,9 @@ type SecretGetResult struct {
 
 // SecretInfo is one stored secret's name and when it was set; never its value.
 type SecretInfo struct {
-	Key       string    `json:"key"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	ServiceOrigin string    `json:"serviceOrigin,omitempty"`
+	Key           string    `json:"key"`
+	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
 // SecretListResult is secret/list's answer.

@@ -79,20 +79,20 @@ func (h *Plugin) WatchFrontendEvents(ctx context.Context, req *connect.Request[v
 	}
 }
 
-// PageCredential accepts editor input from the native shell. Its response
-// contains only the identity and metadata needed by the editor.
+// PageCredential returns only editor metadata or a bounded service response.
 func (h *Plugin) PageCredential(ctx context.Context, req *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
 	if err := h.needSurfaces(); err != nil {
 		return nil, err
 	}
 	q := req.Msg
 	info, err := h.surfaces.PageCredential(ctx, plugin.PageCredentialRequest{
+		ServiceOrigin: q.ServiceOrigin, FetchURL: q.FetchUrl,
 		Instance: q.Instance, Binding: q.Binding, Key: q.Key, Value: q.Value, ExpectedUpdatedAtMS: q.ExpectedUpdatedAtMs, ExpectedSharingRevision: q.ExpectedSharingRevision,
 	})
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.PageCredentialResponse{Plugin: info.Plugin, BackendAccess: info.BackendAccess, Sharing: info.Sharing, SharingRevision: info.SharingRevision, UpdatedAtMs: info.UpdatedAtMS, MaxBytes: plugin.MaxSecretBytes}), nil
+	return connect.NewResponse(&v1.PageCredentialResponse{ServiceOrigin: info.ServiceOrigin, HttpStatus: int32(info.Response.Status), BodyJson: info.Response.JSON, Plugin: info.Plugin, BackendAccess: info.BackendAccess, Sharing: info.Sharing, SharingRevision: info.SharingRevision, UpdatedAtMs: info.UpdatedAtMS, MaxBytes: plugin.MaxSecretBytes}), nil
 }
 
 // PagePreferences reads or replaces one page's presentation preferences.

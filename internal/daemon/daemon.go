@@ -234,6 +234,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// once from the threads' own. The preview's floor is theirs too: a file the preview
 	// refuses never gets an owner or an answer.
 	pages, err := page.New(ctx, page.Options{
+		Services:    pageFetch,
 		Credentials: plugin.Keychain{Service: pluginKeychainService(p) + "-artifact"}, CredentialMaxBytes: plugin.MaxSecretBytes,
 		DB: st.db, Home: st.home, PagesRoot: p.Pages(), StorageRoot: p.PageFileStorage(), ThreadStorageRoot: p.PageStorage(), Guarded: grants.Guarded,
 		ThreadExists: func(id string) bool { _, ok := st.thread.Snapshot().Thread(id); return ok },
@@ -252,8 +253,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// so a last host/invoke still has a registry and stores behind it.
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
 	plugins, err := plugin.New(plugin.Options{
-		Bundled: packages.Bundled,
-		Dir:     p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
+		Services: pageFetch,
+		Bundled:  packages.Bundled,
+		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version, APIEnv: threadEnv(port, token),
 		Resources: ghAPI, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},

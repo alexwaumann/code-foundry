@@ -407,6 +407,7 @@ message FollowPluginLogsRequest {
 message PluginSecret {
   string key = 1;
   google.protobuf.Timestamp updated_at = 2;
+  string service_origin = 3;
 }
 
 message ListPluginSecretsRequest {
@@ -1058,6 +1059,9 @@ message PageCredentialRequest {
   // The entry shown by the editor. Zero when adding a new credential.
   int64 expected_updated_at_ms = 5;
   string expected_sharing_revision = 6;
+  // Approved when entering a token. A fetch cannot set or change this.
+  string service_origin = 7;
+  optional string fetch_url = 8;
 }
 
 message PageCredentialResponse {
@@ -1071,4 +1075,8 @@ message PageCredentialResponse {
   string sharing = 5;
   // Opaque revision of the grants behind the native disclosure.
   string sharing_revision = 6;
+  string service_origin = 7;
+  // Only set on a successful authenticated exchange.
+  int32 http_status = 8;
+  string body_json = 9;
 }

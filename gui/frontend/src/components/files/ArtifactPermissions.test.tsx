@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArtifactReview } from "@/api/artifactPermissions";
 import type { PageAccessView } from "@/api/page";
+import { ShellPaneContext } from "@/shell/paneContext";
 import { applyPageEvent, pageAnswered, usePageAnswers } from "@/stores/pageAnswers";
 import { ArtifactPermissions as PermissionsControl } from "./ArtifactPermissions";
 
@@ -54,6 +55,24 @@ describe("artifact permissions in the host", () => {
       expect(screen.queryByTestId("artifact-permissions")).toBeNull();
     }
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it("dismisses a connected service review when another tab opens without a pointer event", async () => {
+    get.mockResolvedValue({ ...review("r1"), credentialKeys: ["key"], credentialServices: { key: "https://api.test" } });
+    const tab = (background: boolean) => (
+      <ShellPaneContext.Provider value={{ paneId: "pane", tabId: "tracker", focused: !background, background }}>
+        <ArtifactPermissions access={access} />
+      </ShellPaneContext.Provider>
+    );
+    const { rerender } = render(tab(false));
+    open();
+    expect(await screen.findByText("JSON access to https://api.test")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove key" }));
+    rerender(tab(true));
+    expect(screen.queryByTestId("artifact-permissions-panel")).toBeNull();
+    rerender(tab(false));
+    expect(screen.queryByTestId("artifact-permissions-panel")).toBeNull();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("warns when the key is unlinked but Keychain cleanup is pending", async () => {

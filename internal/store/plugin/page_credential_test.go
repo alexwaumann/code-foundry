@@ -9,9 +9,77 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/proxyfetch/proxyfetchtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
+
+func TestPageCredentialService(t *testing.T) {
+	ctx := t.Context()
+	service := &proxyfetchtest.Service{Owner: "plugin:surf", Origin: "https://api.test", Token: "private"}
+	e := newEnv(t, func(o *plugin.Options) { o.Services = service })
+	mf := pluginsdk.Manifest{Name: "surf", Version: "1.0.0", Protocol: 1, UIVersion: 2, Surfaces: []pluginsdk.SurfaceSpec{{ID: "requests", Title: "Editor", Entry: "ui/index.html", Scope: pluginsdk.ScopeGlobal}}}
+	dir := e.install(e.opts.Dir, "surf", "", mf)
+	if err := os.MkdirAll(filepath.Join(dir, "ui"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ui", "index.html"), []byte("test"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := e.start()
+	if _, err := m.Enable(ctx, "surf", true); err != nil {
+		t.Fatal(err)
+	}
+	e.waitState("surf", plugin.StateRunning)
+	watch := (&surfEnv{env: e}).watch("requests", command.Context{})
+	v := watch.view("credential page", func(v *plugin.SurfaceView) bool { return v.PreferencesID != "" })
+	save := plugin.PageCredentialRequest{Instance: v.Instance, Binding: v.PreferencesID, Key: "token", Value: &service.Token, ServiceOrigin: service.Origin}
+	saved, err := m.PageCredential(ctx, save)
+	if err != nil || saved.ServiceOrigin != service.Origin {
+		t.Fatal(err)
+	}
+	list, err := m.Secrets(ctx, "surf")
+	if err != nil || len(list) != 1 || list[0].ServiceOrigin != service.Origin {
+		t.Fatalf("list: %v %v", list, err)
+	}
+	target := service.Origin + "/items"
+	read := plugin.PageCredentialRequest{Instance: v.Instance, Binding: v.PreferencesID, Key: "token", FetchURL: &target}
+	deny := func(q plugin.PageCredentialRequest) {
+		t.Helper()
+		if got, err := m.PageCredential(ctx, q); err == nil || got.Response.JSON != "" {
+			t.Fatalf("granted: %+v", got)
+		}
+	}
+	for _, mutate := range []func(*plugin.PageCredentialRequest){
+		func(q *plugin.PageCredentialRequest) { other := "https://api.test.fake/items"; q.FetchURL = &other },
+		func(q *plugin.PageCredentialRequest) { q.ServiceOrigin = service.Origin },
+		func(q *plugin.PageCredentialRequest) { q.Value = &service.Token },
+		func(q *plugin.PageCredentialRequest) { q.Binding = "inactive" },
+		func(q *plugin.PageCredentialRequest) { q.Key = "other" },
+	} {
+		q := read
+		mutate(&q)
+		deny(q)
+	}
+	if service.Calls != 0 {
+		t.Fatal("unapproved request reached service")
+	}
+	if out, err := m.PageCredential(ctx, read); err != nil || out.Response.Status != 200 || out.Response.JSON != `{"count":3}` {
+		t.Fatalf("read: %+v %v", out, err)
+	}
+	service.BeforeReply = func() {
+		save.ServiceOrigin = ""
+		save.ExpectedUpdatedAtMS = saved.UpdatedAtMS
+		if _, err := m.PageCredential(ctx, save); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deny(read)
+	deny(read)
+	if service.Calls != 2 {
+		t.Fatal("ordinary replacement retained service grant")
+	}
+}
 
 func TestPageCredential(t *testing.T) {
 	for _, tc := range []struct {
