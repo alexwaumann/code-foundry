@@ -17,8 +17,8 @@ when feeds resume. There is no guaranteed timer frequency.
 
 ## Shared budget
 
-Settings → Plugins shows the active and waiting counts for each eligible
-plugin. Turn off its switch to pause all its hidden feeds or change the
+Settings → Plugins shows the active and waiting counts for
+[HTML artifacts](active-artifact-tabs.md) and each eligible plugin. Turn off its switch to pause all its hidden feeds or change the
 background tab limit (0–5, default 3). Both controls persist as user-only
 settings. Zero pauses all extended activity. Visible tabs do not count.
 
@@ -32,7 +32,7 @@ settings. Zero pauses all extended activity. Visible tabs do not count.
   slot. Reducing the limit keeps the earliest admitted tabs first.
 - The [ordinary cache](preview-webview-cache.md) still holds up to three
   other documents for three minutes, including paused and waiting tabs.
-  Ordinary plugins keep their existing feeds for 15 seconds. After eviction
+  Ordinary tabs keep their existing feeds for 15 seconds. After eviction
   revisit a tab to load it again. The default allows at most six retained
   hidden documents and the maximum allows eight, plus any brief native
   [reuse handoff](plugin-view-reuse.md).

@@ -908,7 +908,7 @@
     {
       "key": "plugins.background_tabs",
       "title": "Background tab limit",
-      "description": "Shared across all plugins and spaces. Set to 0 to pause background updates.",
+      "description": "Shared across all spaces. Set to 0 to pause extended background updates.",
       "group": "plugins",
       "type": "SETTING_TYPE_INT",
       "defaultValue": "3",
@@ -3208,7 +3208,7 @@
         {
           "id": "background",
           "title": "Keep active while open",
-          "description": "Let approved plugins receive updates in hidden tabs. Closing a tab stops its updates. Code Foundry can pause tabs when memory runs low."
+          "description": "Approved plugins and HTML artifacts can receive updates in hidden tabs. Closing a tab stops its updates. Code Foundry can pause tabs when memory runs low."
         },
         {
           "id": "views",

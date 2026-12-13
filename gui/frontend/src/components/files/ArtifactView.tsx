@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { AlertTriangle } from "lucide-react";
 import { artifactActions } from "@/api/artifactActions";
 import type { ArtifactDocument } from "@/api/artifactPermissions";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { frameChordOf } from "@/keys/frameKeys";
 import { useActiveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { artifactOwner, useCacheablePage } from "@/shell/pageCache";
 import { useShellPane } from "@/shell/paneContext";
 import { ArtifactPromptDialog } from "./ArtifactPromptDialog";
 import { artifactSources } from "./artifactResources";
@@ -22,11 +23,11 @@ import { FileEmptyState, FileLoading } from "./states";
 
 const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
 
-type Props = ArtifactDocument & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey">;
+type Props = ArtifactDocument & { cacheTabId?: string | undefined } & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey">;
 
 /** Keyed by the host's verified edition. Never fall back to the preview URL
  * on failure. Every retry creates a separate channel and document. */
-export function ArtifactView({ path, artifactId, documentId, name, testId, className, onKey }: Props) {
+export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, testId, className, onKey }: Props) {
   const pane = useShellPane();
   const { prompt: askThread, request: threadDialog } = useThreadPrompt();
   const hidden = !!pane?.background;
@@ -36,6 +37,11 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
   const [prompt, setPrompt] = useState<ArtifactPrompt | null>(null);
   const session = useRef<ArtifactSession | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
+  const [approved, setApproved] = useState(false);
+  // Only a ready full tab may be retained. An expanded conversation page
+  // has no tab of its own and is disposed with its viewer.
+  const active = useCacheablePage(cacheTabId ?? "", cacheTabId && entry && "source" in entry ? ready?.evict : undefined,
+    approved ? artifactOwner : undefined);
   const lastChord = useRef(0);
   const theme = useActiveTheme();
 
@@ -55,9 +61,13 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
 
   const attach = useCallback((port: PageHandle | null) => {
     session.current?.close();
-    session.current = port ? new ArtifactSession({ path, artifactId, documentId }, port, setPrompt, askThread) : null;
+    setApproved(false);
+    session.current = port ? new ArtifactSession({ path, artifactId, documentId }, port, setPrompt, askThread, setApproved) : null;
     setReady(null);
   }, [path, artifactId, documentId, askThread]);
+  useLayoutEffect(() => {
+    session.current?.setHidden(hidden, active);
+  }, [hidden, active, ready]);
   useEffect(() => {
     if (!ready || session.current?.port !== ready) return;
     ready.post({
@@ -70,7 +80,7 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
   const fail = () => { setEntry({ error: "The artifact stopped. Retry to reload it." }); };
   function receive({ origin, data }: PageMessage) {
     const current = session.current;
-    if (!current || hidden || origin !== "null" || typeof data !== "object" || !data) return;
+    if (!current || origin !== "null" || typeof data !== "object" || !data) return;
     const { port } = current;
     const msg = data as Record<string, unknown>;
     // A script can request its startup batch before DOMContentLoaded.
@@ -79,6 +89,7 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
     else if (msg.type === "cf:view:permissions") current.request(msg.id, msg.groups);
     else {
       current.resources.receive(msg);
+      if (hidden) return;
       const chord = frameChordOf(data);
       if (chord && port.present()) forwardFrameChord(chord, paneId, lastChord, key => {
         port.focusShell();
@@ -93,16 +104,16 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
       <Button variant="outline" size="sm" onClick={() => { setEntry(undefined); setRetry(n => n + 1); }}>Retry</Button>
     </FileEmptyState>
   );
-  if (hidden) return null;
+  if (hidden && (!cacheTabId || !ready)) return null;
   return (
     <div className={cn("relative w-full", className)} data-testid={testId + "-box"}>
       <NativePage
-        srcDoc={entry.source} name={name} testId={testId} blocked={!ready || !!prompt || !!threadDialog}
+        srcDoc={entry.source} name={name} testId={testId} backgrounded={hidden} blocked={!ready || !!prompt || !!threadDialog}
         scheme={theme.scheme} background={theme.slots["--cf-surface"] ?? "Canvas"}
         attach={attach} onMessage={receive} onLoad={() => {}} onEnter={() => { focusOwnPane(paneId); }} onFailed={fail}
       />
-      {threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
-      {prompt && <ArtifactPromptDialog path={path} prompt={prompt} />}
+      {!hidden && threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
+      {!hidden && prompt && <ArtifactPromptDialog path={path} prompt={prompt} />}
     </div>
   );
 }

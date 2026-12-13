@@ -1,5 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { artifactOwner, useBackgroundCounts, useBackgroundPanes, useRetainedPages } from "@/shell/pageCache";
+import { ShellPaneContext } from "@/shell/paneContext";
 import { activeThemeSlots } from "@/lib/theme";
 import { HtmlFrame, HTML_PREVIEW_SANDBOX, THREAD_PAGE_SANDBOX } from "./HtmlFrame";
 import { HtmlPreview } from "./HtmlPreview";
@@ -97,6 +99,51 @@ describe("direct artifact documents", () => {
     deliver(mount.id, ask);
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(documentBytes).toHaveBeenCalledTimes(2);
+  });
+
+  it("retains one verified binding across hide and admission, releasing it under pressure", async () => {
+    documentBytes.mockResolvedValue(entry);
+    invoke.mockResolvedValue({ resultJson: JSON.stringify({
+      path: access.path, artifact_id: "a", document_id: "d", revision: "r",
+      groups: [{ name: "background.active", decision: "allow", description: "keep active" }],
+    }) });
+    function Host({ hidden, limit = "1" }: { hidden: boolean; limit?: string }) {
+      useBackgroundPanes(limit, "");
+      const retained = useRetainedPages("pane");
+      const counts = useBackgroundCounts(artifactOwner);
+      return (
+        <ShellPaneContext.Provider value={{ paneId: "pane", tabId: "t-art", background: hidden, focused: !hidden }}>
+          {(!hidden || retained.includes("t-art")) && <DedicatedHtml cacheTabId="t-art" name="board" testId="board" url={url} access={access} />}
+          <output>{counts.active}/{counts.waiting}</output>
+        </ShellPaneContext.Provider>
+      );
+    }
+    const view = render(<Host hidden={false} />);
+    await screen.findByTestId("board");
+    const id = messages.find(m => m.type === "mount")?.id;
+    if (typeof id !== "string") throw new Error("missing mount");
+    const send = (data: object) => { deliver(id, { type: "message", origin: "null", json: JSON.stringify(data) }, true); };
+    send({ type: "cf:view:ready" });
+    send({ type: "cf:view:permissions", id: 1, groups: ["background.active"] });
+    await waitFor(() => { expect(messages).toContainEqual(expect.objectContaining({ type: "post", data: { type: "cf:view:response", id: 1, result: { ok: true, data: { "background.active": "allow" } } } })); });
+    expect(screen.getByText("0/0")).toBeTruthy();
+    view.rerender(<Host hidden />);
+    expect(screen.getByText("1/0")).toBeTruthy();
+    expect(screen.getByTestId("board").dataset.nativePage).toBeUndefined();
+    expect(messages).toContainEqual({ id, type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
+    send({ type: "cf:view:permissions", id: 2, groups: ["pr.read"] });
+    expect(invoke).toHaveBeenCalledOnce();
+    view.rerender(<Host hidden limit="0" />);
+    expect(screen.getByText("0/1")).toBeTruthy();
+    view.rerender(<Host hidden={false} />);
+    expect(screen.getByTestId("board").dataset.nativePage).toBe("ready");
+    expect(documentBytes).toHaveBeenCalledOnce();
+    expect(messages.filter(m => m.type === "mount")).toHaveLength(1);
+    view.rerender(<Host hidden />);
+    act(() => { window.dispatchEvent(new Event("cf-page-pressure")); });
+    expect(screen.queryByTestId("board")).toBeNull();
+    expect(messages).toContainEqual({ type: "close", id });
+    expect(screen.getByText("0/0")).toBeTruthy();
   });
 
   it("never switches to the URL or an iframe on a failed or mismatched document", async () => {

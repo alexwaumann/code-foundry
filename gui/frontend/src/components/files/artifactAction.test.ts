@@ -70,13 +70,14 @@ it("requires presence and routes only the host identity and the permitted operat
   expect(session.activeGroups.size).toBe(0);
 });
 
-it.each(["revoked", "closed", "cancelled", "declined", "lost"] as const)("withdraws a %s prompt and never retries a write", async reason => {
+it.each(["revoked", "closed", "cancelled", "declined", "lost", "hidden"] as const)("withdraws a %s prompt and never retries a write", async reason => {
   const { session, post } = open();
   const done = prompt();
   session.receive(request);
   await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
   switch (reason) {
     case "closed": session.close(); break;
+    case "hidden": session.setHidden(true, true); break;
     case "cancelled": session.receive({ type: "cf:view:cancelInvoke", id: 1 }); break;
     case "revoked": session.setAccess("pr.manage", false); session.setAccess("pr.manage", true); break;
     case "declined": answerConfirm(false); break;
@@ -87,7 +88,7 @@ it.each(["revoked", "closed", "cancelled", "declined", "lost"] as const)("withdr
   expect(rpc.invokeArtifactAction).toHaveBeenCalledOnce();
   expect(rpc.approveArtifactAction).not.toHaveBeenCalled();
   if (reason === "closed" || reason === "cancelled") expect(post).not.toHaveBeenCalled();
-  else expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: reason === "declined" ? { reason } : { revoked: true } });
+  else expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: reason === "declined" ? { reason } : reason === "hidden" ? { reason: "cancelled" } : { revoked: true } });
 });
 
 it("treats a lost result as an error without replaying the command", async () => {

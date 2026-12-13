@@ -8,6 +8,8 @@ import {
 import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
 import type { ArtifactCapability, Source } from "@/pagelib/view";
 import { confirmAction } from "@/components/plugin/confirmAction";
+import { PageStreams } from "@/components/plugin/pageStreams";
+import { pageCachePolicy } from "@/shell/pageCache";
 import { runPRWindowAction, type ThreadPrompt } from "@/components/plugin/prWindowAction";
 import type { PageHandle } from "./NativePage";
 
@@ -25,11 +27,27 @@ type Subscription = { group: string; start: () => () => void; fail: (reason: Fai
 /** Owned by one mounted native document. Keep subscription intent when
  * access is revoked so a regrant starts a fresh watch with no old data. */
 export class ArtifactResources {
-  private readonly pending = new Map<number, { group: string; controller: AbortController }>();
+  private readonly pending = new Map<number, { group: string; controller: AbortController; invoke: boolean }>();
+  private readonly feeds = new PageStreams();
+  private active = false;
   private readonly watches = new Map<number | string, Subscription>();
   private resourceCount = 0;
 
   constructor(private readonly identity: ArtifactDocument, private readonly port: PageHandle, private readonly recheck: () => void, private readonly askThread?: ThreadPrompt) {}
+
+  // A hidden document can never act on input. During grace only existing
+  // feeds continue. Admission to the shared budget also allows new reads.
+  setHidden(hidden: boolean, active?: boolean) {
+    this.active = hidden && active === true;
+    this.feeds.setHidden(hidden, pageCachePolicy.subscribeMs, active);
+    if (!hidden) return;
+    for (const [id, call] of this.pending) {
+      if (!call.invoke && active !== false) continue;
+      call.controller.abort();
+      this.pending.delete(id);
+      this.respond(id, false, { ok: false, reason: "cancelled", error: call.invoke ? "Action cancelled" : "Read cancelled" });
+    }
+  }
 
   get activeGroups(): Set<string> {
     const groups = new Set<string>();
@@ -71,7 +89,11 @@ export class ArtifactResources {
     if (!watch && !invoke && type !== "cf:view:read") return;
     if (this.watches.has(id) || this.pending.has(id)) return;
     const group = typeof command === "string" && (invoke ? artifactActionGroup(command) : artifactReadGroup(command, watch));
-    if (msg.version !== 1 || !group || (invoke && !this.port.present()) ||
+    if (this.feeds.hidden && !watch && !invoke && !this.active) {
+      this.respond(id, false, { ok: false, error: "Reads are paused while this tab is hidden." });
+      return;
+    }
+    if (msg.version !== 1 || !group || (invoke && (this.feeds.hidden || !this.port.present())) ||
         !args || typeof args !== "object" || Array.isArray(args) ||
         (watch ? this.resourceCount >= 16 : this.pending.size >= 8)) {
       this.respond(id, watch, { ok: false, error: invoke ? "Action unavailable for this page or gesture" : "Invalid or unavailable artifact resource" });
@@ -84,16 +106,16 @@ export class ArtifactResources {
         result => { this.respond(id, true, result); },
         failure => { this.respond(id, true, { ok: false, ...failure }); });
     } else {
-      void this.call(id, group, signal => invoke
+      void this.call(id, group, invoke, signal => invoke
         ? runArtifactAction(this.identity, command, query.argsJson, signal, confirmAction,
           (data, active, check) => runPRWindowAction(command, data, active, check, this.askThread))
         : readArtifactResource(query, signal));
     }
   }
 
-  private async call(id: number, group: string, run: (signal: AbortSignal) => Promise<object>) {
+  private async call(id: number, group: string, invoke: boolean, run: (signal: AbortSignal) => Promise<object>) {
     const controller = new AbortController();
-    this.pending.set(id, { controller, group });
+    this.pending.set(id, { controller, group, invoke });
     try {
       const result = await run(controller.signal);
       if (!controller.signal.aborted) this.respond(id, false, result);
@@ -112,7 +134,7 @@ export class ArtifactResources {
   // One event stream per source, separate from the 16 query subscriptions.
   private listen<T>(key: number | string, group: string, open: StreamHandlers<T>["open"],
     onEvent: StreamHandlers<T>["onEvent"], fail: Subscription["fail"]) {
-    const start = () => runStream<T>({
+    const start = () => this.feeds.subscribe(() => runStream<T>({
       open, onEvent,
       onError: err => {
         if (artifactAccessLost(err)) {
@@ -124,7 +146,7 @@ export class ArtifactResources {
         if (artifactWatchUnavailable(err)) this.remove(key);
         fail({ error: errorMessage(err) });
       },
-    });
+    }));
     if (typeof key === "number") this.resourceCount++;
     this.watches.set(key, { group, start, fail, stop: start() });
   }
@@ -153,6 +175,7 @@ export class ArtifactResources {
     this.pending.clear();
     for (const sub of this.watches.values()) sub.stop?.();
     this.watches.clear();
+    this.feeds.dispose();
     this.resourceCount = 0;
   }
 }

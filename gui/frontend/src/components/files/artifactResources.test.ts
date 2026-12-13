@@ -1,6 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
 import { readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
+import { pageCachePolicy } from "@/shell/pageCache";
 import { ArtifactResources } from "./artifactResources";
 import type { PageHandle } from "./NativePage";
 
@@ -29,7 +30,7 @@ function open() {
   return { post, client, recheck };
 }
 
-afterEach(() => { vi.resetAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
 
 it("uses the mounted identity and discards a late read after cancellation, even with id reuse", async () => {
   const { post, client } = open();
@@ -199,4 +200,80 @@ it("bounds outstanding reads and aborts them on close", () => {
   client.close();
   expect(vi.mocked(readArtifactResource).mock.calls.every(([, signal]) => signal.aborted)).toBe(true);
   expect(client.activeGroups.size).toBe(0);
+});
+
+it("continues existing feeds for 15 seconds and starts deferred watches with fresh snapshots on return", async () => {
+  vi.useFakeTimers();
+  const { post, client } = open();
+  const resources = vi.mocked(watchArtifactResource);
+  const events = vi.mocked(watchArtifactEvents);
+  resources.mockImplementation(async function* (_, signal) {
+    yield { ok: true, data: resources.mock.calls.length };
+    await new Promise(resolve => { signal.addEventListener("abort", resolve); });
+    yield { ok: true, data: "late" };
+  });
+  events.mockImplementation(async function* (_, source, signal) {
+    yield { snapshot: true, event: { source } };
+    await new Promise(resolve => { signal.addEventListener("abort", resolve); });
+  });
+  client.receive(watch);
+  client.receive({ type: "cf:view:watch", source: "threads" });
+  await vi.advanceTimersByTimeAsync(0);
+  client.setHidden(true);
+  client.receive({ type: "cf:view:watch", source: "settings" });
+  client.receive(read);
+  expect(readArtifactResource).not.toHaveBeenCalled();
+  expect(post.mock.lastCall?.[0]).toMatchObject({ result: { ok: false, error: "Reads are paused while this tab is hidden." } });
+  await vi.advanceTimersByTimeAsync(pageCachePolicy.subscribeMs - 1);
+  expect(events).toHaveBeenCalledOnce();
+  expect(resources.mock.calls[0]?.[1].aborted).toBe(false);
+  client.setHidden(true);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(resources.mock.calls[0]?.[1].aborted).toBe(true);
+  expect(events.mock.calls[0]?.[2].aborted).toBe(true);
+  client.receive({ type: "cf:view:unwatch", source: "threads" });
+  client.setHidden(false);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(events.mock.calls.map(([, source]) => source)).toEqual(["threads", "settings"]);
+  expect(resources).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(post.mock.calls)).not.toContain("late");
+  expect(post.mock.calls.map(([message]) => message as unknown)).toContainEqual({
+    type: "cf:view:resource", id: 2, result: { ok: true, data: 2 },
+  });
+  client.close();
+});
+
+it("needs a slot to read in the background and never runs actions even with a stale gesture", async () => {
+  const post = vi.fn(), present = vi.fn(() => true);
+  const client = new ArtifactResources(doc, { post, present } as unknown as PageHandle, vi.fn());
+  const hold = pendingRead();
+  vi.mocked(readArtifactResource).mockReturnValue(hold.promise);
+  const events = vi.mocked(watchArtifactEvents);
+  events.mockImplementation(async function* (_, source, signal) {
+    yield { snapshot: true, event: { source } };
+    await new Promise(resolve => { signal.addEventListener("abort", resolve); });
+  });
+  client.setHidden(true, true);
+  client.receive({ ...read, type: "cf:view:invoke", command: "pr.show", args: { repo: "org/repo", number: 7 } });
+  expect(present).not.toHaveBeenCalled();
+  expect(post.mock.lastCall?.[0]).toMatchObject({ result: { ok: false } });
+  client.receive(read);
+  client.receive({ type: "cf:view:watch", source: "settings" });
+  expect(readArtifactResource).toHaveBeenCalledOnce();
+  expect(events).toHaveBeenCalledOnce();
+  client.setHidden(true, false);
+  expect(vi.mocked(readArtifactResource).mock.calls[0]?.[1].aborted).toBe(true);
+  expect(events.mock.calls[0]?.[2].aborted).toBe(true);
+  expect(post.mock.lastCall?.[0]).toMatchObject({ result: { reason: "cancelled" } });
+  client.setAccess("app.read", false);
+  client.setHidden(true, true);
+  expect(events).toHaveBeenCalledOnce();
+  client.setAccess("app.read", true);
+  expect(events).toHaveBeenCalledTimes(2);
+  hold.resolve(result);
+  await hold.promise;
+  expect(readArtifactResource).toHaveBeenCalledOnce();
+  expect(JSON.stringify(post.mock.calls)).not.toContain("authenticated");
+  client.close();
+  expect(events.mock.calls[1]?.[2].aborted).toBe(true);
 });

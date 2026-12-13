@@ -42,8 +42,9 @@ Artifacts can also [read thread summaries, project and workspace lists,
 and PR checks](artifact-reads.md), [subscribe to live events](artifact-events.md),
 [act on threads and pull requests](artifact-actions.md) and
 [open PR tabs and task dialogs](artifact-navigation.md). The daemon
-checks each operation independently. Extra background time still needs
-host support.
+checks each operation independently. A full tab can also request
+[Keep active while open](active-artifact-tabs.md) for ongoing reads
+and subscriptions.
 
 ## How the prompt works
 

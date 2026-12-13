@@ -36,7 +36,7 @@ decisions in self-contained HTML. [PR resources](artifact-resources.md),
 [one-time reads](artifact-reads.md), [live events](artifact-events.md),
 [thread and PR actions](artifact-actions.md) and
 [PR navigation and task dialogs](artifact-navigation.md) enforce the
-saved group for each operation. Extended background activity follows.
+saved group for each operation.
 
 - A trusted artifact can request all required groups together on first open,
   even across services. Code Foundry presents one list with **Allow** and
@@ -60,9 +60,9 @@ document for three minutes. Pausing feeds does not terminate JavaScript.
 On resume, reconcile with the latest snapshot before relying on old state.
 
 [Keep active while open](active-plugin-tabs.md) lets a frontend-only
-plugin request continued subscriptions and reads while hidden. Trusted
-artifacts should use the same budget and host controls when their grant
-model lands. The grant persists across sessions. Work ends when the tab
+plugin or [verified artifact tab](active-artifact-tabs.md) request continued
+subscriptions and reads while hidden. Both share one budget and host
+controls. The grant persists across sessions. Work ends when the tab
 closes. There is no refresh guarantee during sleep or memory pressure.
 A Go backend remains the path for independent jobs.
 
