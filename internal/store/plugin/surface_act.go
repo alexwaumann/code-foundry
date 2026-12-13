@@ -659,7 +659,7 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 	}
 	// Stored only once the act is known to go out.
 	for store, s := range secrets {
-		if err := m.storeSecret(ctx, in.plugin, store, s); err != nil {
+		if err := m.storeSecret(ctx, conn, in.plugin, store, s); err != nil {
 			return 0, err
 		}
 	}
@@ -684,17 +684,22 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 
 // storeSecret writes a form's secret into the plugin's namespace (a secret input with
 // store).
-func (m *Manager) storeSecret(ctx context.Context, plugin, key, value string) error {
+func (m *Manager) storeSecret(ctx context.Context, conn *pluginsdk.Conn, plugin, key, value string) error {
 	if !secretKeyPattern.MatchString(key) {
 		return fmt.Errorf("%w: secret key %q", ErrInvalidArgument, key)
 	}
 	if len(value) > MaxSecretBytes {
 		return fmt.Errorf("%w: a secret is at most %d bytes", ErrInvalidArgument, MaxSecretBytes)
 	}
-	if err := m.opts.Secrets.Set(ctx, plugin, key, value); err != nil {
+	release, err := m.secretOwners.acquire(ctx, plugin)
+	if err != nil {
 		return err
 	}
-	if err := putSecret(ctx, m.opts.DB, plugin, key, m.opts.Now()); err != nil {
+	defer release()
+	if conn == nil || m.conn(plugin) != conn {
+		return fmt.Errorf("%w: plugin changed while submitting the form", ErrFailedPrecondition)
+	}
+	if err := m.writeSecretLocked(ctx, plugin, key, value); err != nil {
 		return err
 	}
 	m.surfLog(plugin, "secret set from a form: %s", key)

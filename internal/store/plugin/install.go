@@ -786,7 +786,7 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 	rec, hasRec := m.inst.record(name)
 	dataDir := filepath.Join(m.opts.DataDir, name)
 	_, dataErr := os.Stat(dataDir)
-	secrets, err := listSecrets(ctx, m.opts.DB, name)
+	secrets, err := m.Secrets(ctx, name)
 	if err != nil {
 		return UninstallResult{}, err
 	}

@@ -82,7 +82,7 @@ func (m *Manager) inheritance(ctx context.Context, name string, r row) ([]string
 	if r.Granted != nil {
 		what = append(what, "the consent you gave it")
 	}
-	secrets, err := listSecrets(ctx, m.opts.DB, name)
+	secrets, err := m.Secrets(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -232,20 +232,12 @@ func (m *Manager) purgeIdentity(ctx context.Context, name string) ([]string, err
 // no process to tell.
 func (m *Manager) purgeSecretsAndData(ctx context.Context, name string) ([]string, error) {
 	var purged []string
-	secrets, err := listSecrets(ctx, m.opts.DB, name)
+	count, err := m.purgeSecrets(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	for _, s := range secrets {
-		if err := m.opts.Secrets.Delete(ctx, name, s.Key); err != nil {
-			return purged, fmt.Errorf("plugin: purge secret %s: %w", s.Key, err)
-		}
-		if _, err := dropSecret(ctx, m.opts.DB, name, s.Key); err != nil {
-			return purged, err
-		}
-	}
-	if len(secrets) > 0 {
-		purged = append(purged, fmt.Sprintf("%d secret(s) from the Keychain", len(secrets)))
+	if count > 0 {
+		purged = append(purged, fmt.Sprintf("%d secret(s) from the Keychain", count))
 	}
 	dataDir := filepath.Join(m.opts.DataDir, name)
 	if _, err := os.Stat(dataDir); err == nil {

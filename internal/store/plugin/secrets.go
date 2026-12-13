@@ -208,21 +208,14 @@ func (k Keychain) Delete(ctx context.Context, plugin, key string) error {
 	if err != nil {
 		return err
 	}
-	_, stderr, code, err := k.run(ctx, "", "delete-generic-password", "-s", k.service(), "-a", acct)
+	_, _, code, err := k.run(ctx, "", "delete-generic-password", "-s", k.service(), "-a", acct)
 	switch {
 	case err != nil:
 		return fmt.Errorf("keychain: %w", err)
 	case code == errItemNotFound:
 		return nil
 	case code != 0:
-		return fmt.Errorf("keychain: delete %s/%s: %s", plugin, key, firstLine(stderr, code))
+		return fmt.Errorf("keychain: delete %s/%s: exit status %d", plugin, key, code)
 	}
 	return nil
-}
-
-func firstLine(s string, code int) string {
-	if l, _, _ := strings.Cut(strings.TrimSpace(s), "\n"); l != "" {
-		return l
-	}
-	return fmt.Sprintf("exit status %d", code)
 }

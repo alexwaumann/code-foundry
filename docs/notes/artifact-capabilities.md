@@ -51,6 +51,8 @@ saved group for each operation.
   without exposing the credential to page code. Sharing another owner's
   credential requires an explicit, revocable grant for that key. Distinguish
   permission to use a credential from permission to read or replace it.
+  See [private plugin credentials](private-credentials.md) for the current
+  backend boundary and the remaining work for pages.
 
 ## While a tab is open
 
