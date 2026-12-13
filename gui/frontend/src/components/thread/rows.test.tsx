@@ -515,7 +515,7 @@ describe("path chips", () => {
     const chips = [...c.querySelectorAll<HTMLElement>('[data-testid="path-chip"]')];
     expect(chips.map((el) => el.dataset.path)).toEqual(["src/a.ts", "docs/notes/x.md"]);
     expect(chips[0]?.getAttribute("role")).toBe("button");
-    expect(chips[0]?.textContent).toBe("src/a.ts:12");
+    expect(chips[0]?.textContent).toBe("a.ts:12");
     fireEvent.click(chips[0] as HTMLElement);
     expect(openFileInPanel).toHaveBeenCalledWith("current", { project: "", base: "/w", path: "/w/src/a.ts", line: 12 });
     fireEvent.keyDown(chips[1] as HTMLElement, { key: "Enter" });
@@ -567,7 +567,7 @@ describe("path chips", () => {
     ].join("\n");
     const c = show([user, { ...base, id: "a", ordinal: 2, kind: "text", text }], { working: true });
     const chips = [...c.querySelectorAll<HTMLElement>('[data-testid="path-chip"]')];
-    expect(chips.map((el) => el.dataset.path)).toEqual(["docs/my report.pdf", "shots/screen shot.png", "/w/shots/plain shot.png", "src/components/ui", "Button.tsx"]);
+    expect(chips.map((el) => el.dataset.path)).toEqual(["docs/my report.pdf", "shots/screen shot.png", "/w/shots/plain shot.png", "Button.tsx"]);
     fireEvent.click(chips[0] as HTMLElement);
     expect(openFileInPanel).toHaveBeenCalledWith("current", { project: "", base: "/w", path: "/w/docs/my report.pdf" });
   });
@@ -786,3 +786,5 @@ describe("Claude Code's API-error text", () => {
     expect(c.querySelector('[data-testid="thread-error"]')).not.toBeNull();
   });
 });
+
+vi.mock("@/components/thread/useViewableFile", () => ({ useViewableFile: (path: string | null) => path !== null }));

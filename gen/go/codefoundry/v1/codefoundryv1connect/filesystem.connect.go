@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// FilesystemServiceViewableFilesProcedure is the fully-qualified name of the FilesystemService's
+	// ViewableFiles RPC.
+	FilesystemServiceViewableFilesProcedure = "/codefoundry.v1.FilesystemService/ViewableFiles"
 	// FilesystemServiceListDirectoriesProcedure is the fully-qualified name of the FilesystemService's
 	// ListDirectories RPC.
 	FilesystemServiceListDirectoriesProcedure = "/codefoundry.v1.FilesystemService/ListDirectories"
@@ -64,6 +67,9 @@ const (
 
 // FilesystemServiceClient is a client for the codefoundry.v1.FilesystemService service.
 type FilesystemServiceClient interface {
+	// ViewableFiles checks up to 64 paths using the viewer's read permissions and
+	// file type detection. Missing or inaccessible entries are silently omitted.
+	ViewableFiles(context.Context, *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error)
 	// ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
 	// directories it could name. The prefix's last segment is matched case-insensitively
 	// against the entries of its parent directory; a prefix ending in "/" lists that
@@ -232,6 +238,12 @@ func NewFilesystemServiceClient(httpClient connect.HTTPClient, baseURL string, o
 	baseURL = strings.TrimRight(baseURL, "/")
 	filesystemServiceMethods := v1.File_codefoundry_v1_filesystem_proto.Services().ByName("FilesystemService").Methods()
 	return &filesystemServiceClient{
+		viewableFiles: connect.NewClient[v1.ViewableFilesRequest, v1.ViewableFilesResponse](
+			httpClient,
+			baseURL+FilesystemServiceViewableFilesProcedure,
+			connect.WithSchema(filesystemServiceMethods.ByName("ViewableFiles")),
+			connect.WithClientOptions(opts...),
+		),
 		listDirectories: connect.NewClient[v1.ListDirectoriesRequest, v1.ListDirectoriesResponse](
 			httpClient,
 			baseURL+FilesystemServiceListDirectoriesProcedure,
@@ -291,6 +303,7 @@ func NewFilesystemServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // filesystemServiceClient implements FilesystemServiceClient.
 type filesystemServiceClient struct {
+	viewableFiles         *connect.Client[v1.ViewableFilesRequest, v1.ViewableFilesResponse]
 	listDirectories       *connect.Client[v1.ListDirectoriesRequest, v1.ListDirectoriesResponse]
 	listSkills            *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
 	searchFiles           *connect.Client[v1.SearchFilesRequest, v1.SearchFilesResponse]
@@ -300,6 +313,11 @@ type filesystemServiceClient struct {
 	writeFile             *connect.Client[v1.WriteFileRequest, v1.WriteFileResponse]
 	previewFile           *connect.Client[v1.PreviewFileRequest, v1.PreviewFileResponse]
 	streamFile            *connect.Client[v1.StreamFileRequest, v1.StreamFileResponse]
+}
+
+// ViewableFiles calls codefoundry.v1.FilesystemService.ViewableFiles.
+func (c *filesystemServiceClient) ViewableFiles(ctx context.Context, req *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error) {
+	return c.viewableFiles.CallUnary(ctx, req)
 }
 
 // ListDirectories calls codefoundry.v1.FilesystemService.ListDirectories.
@@ -349,6 +367,9 @@ func (c *filesystemServiceClient) StreamFile(ctx context.Context, req *connect.R
 
 // FilesystemServiceHandler is an implementation of the codefoundry.v1.FilesystemService service.
 type FilesystemServiceHandler interface {
+	// ViewableFiles checks up to 64 paths using the viewer's read permissions and
+	// file type detection. Missing or inaccessible entries are silently omitted.
+	ViewableFiles(context.Context, *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error)
 	// ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
 	// directories it could name. The prefix's last segment is matched case-insensitively
 	// against the entries of its parent directory; a prefix ending in "/" lists that
@@ -513,6 +534,12 @@ type FilesystemServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewFilesystemServiceHandler(svc FilesystemServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	filesystemServiceMethods := v1.File_codefoundry_v1_filesystem_proto.Services().ByName("FilesystemService").Methods()
+	filesystemServiceViewableFilesHandler := connect.NewUnaryHandler(
+		FilesystemServiceViewableFilesProcedure,
+		svc.ViewableFiles,
+		connect.WithSchema(filesystemServiceMethods.ByName("ViewableFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
 	filesystemServiceListDirectoriesHandler := connect.NewUnaryHandler(
 		FilesystemServiceListDirectoriesProcedure,
 		svc.ListDirectories,
@@ -569,6 +596,8 @@ func NewFilesystemServiceHandler(svc FilesystemServiceHandler, opts ...connect.H
 	)
 	return "/codefoundry.v1.FilesystemService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case FilesystemServiceViewableFilesProcedure:
+			filesystemServiceViewableFilesHandler.ServeHTTP(w, r)
 		case FilesystemServiceListDirectoriesProcedure:
 			filesystemServiceListDirectoriesHandler.ServeHTTP(w, r)
 		case FilesystemServiceListSkillsProcedure:
@@ -595,6 +624,10 @@ func NewFilesystemServiceHandler(svc FilesystemServiceHandler, opts ...connect.H
 
 // UnimplementedFilesystemServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedFilesystemServiceHandler struct{}
+
+func (UnimplementedFilesystemServiceHandler) ViewableFiles(context.Context, *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.ViewableFiles is not implemented"))
+}
 
 func (UnimplementedFilesystemServiceHandler) ListDirectories(context.Context, *connect.Request[v1.ListDirectoriesRequest]) (*connect.Response[v1.ListDirectoriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.ListDirectories is not implemented"))

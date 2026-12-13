@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -119,4 +121,77 @@ func TestReadFileErrorCodes(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestViewableFiles(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &Filesystem{root: root}
+	for name, body := range map[string]string{"a.ts": "hello", "b.pdf": "%PDF-1.4\x00", "c.png": "\x00", "movie.mp4": "\x00", "bad.ts": "x\x00", "archive.zip": "PK", "big.pdf": ""} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Truncate(filepath.Join(root, "big.pdf"), fsx.MaxBinaryReadBytes+1); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "secret.txt")
+	if err := os.WriteFile(outside, []byte("private"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "link.txt")); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"~/a.ts", "~/b.pdf", "~/c.png", "~/movie.mp4"}
+	paths := append([]string{}, want...)
+	paths = append(paths, root, "~/bad.ts", "~/archive.zip", "~/big.pdf", "~/missing.md", "~/link.txt", outside)
+	res, err := h.ViewableFiles(t.Context(), connect.NewRequest(&v1.ViewableFilesRequest{Paths: paths}))
+	if err != nil || !slices.Equal(res.Msg.Paths, want) {
+		t.Fatalf("got %v, %v", res, err)
+	}
+	if _, err := h.ViewableFiles(t.Context(), connect.NewRequest(&v1.ViewableFilesRequest{Paths: make([]string, 65)})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("oversize batch: %v", err)
+	}
+}
+
+func BenchmarkViewableFiles(b *testing.B) {
+	root, err := filepath.EvalSymlinks(b.TempDir())
+	if err != nil {
+		b.Fatal(err)
+	}
+	_, handler := codefoundryv1connect.NewFilesystemServiceHandler(&Filesystem{root: root})
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := codefoundryv1connect.NewFilesystemServiceClient(server.Client(), server.URL)
+	var paths []string
+	for i := range 64 {
+		p := filepath.Join(root, fmt.Sprintf("file%d.ts", i))
+		paths = append(paths, p)
+		if i%4 != 3 {
+			if err := os.WriteFile(p, []byte(strings.Repeat("x", 16384)), 0600); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+	for _, n := range []int{1, 16, 64} {
+		b.Run(fmt.Sprintf("batch-%d", n), func(b *testing.B) {
+			for b.Loop() {
+				res, err := client.ViewableFiles(b.Context(), connect.NewRequest(&v1.ViewableFilesRequest{Paths: paths[:n]}))
+				if err != nil || len(res.Msg.Paths) != n-n/4 {
+					b.Fatalf("unexpected result %v %v", res, err)
+				}
+			}
+		})
+	}
+	b.Run("individual-16", func(b *testing.B) {
+		for b.Loop() {
+			for _, p := range paths[:16] {
+				if _, err := client.ViewableFiles(b.Context(), connect.NewRequest(&v1.ViewableFilesRequest{Paths: []string{p}})); err != nil {
+					b.Fatal(err)
+				}
+			}
+		}
+	})
 }

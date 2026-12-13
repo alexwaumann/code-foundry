@@ -33,3 +33,5 @@ describe("a rendered markdown file's local images", () => {
     expect(container.textContent).toContain("progress");
   });
 });
+
+vi.mock("@/components/thread/useViewableFile", () => ({ useViewableFile: (path: string | null) => path !== null }));

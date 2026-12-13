@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useAttachmentUrl } from "@/stores/attachments";
 import { CodeHeader } from "./CodeActions";
 import { CodeRunContext, type CodeRunCtx } from "./codeContext";
+import { PathLabels } from "@/components/thread/PathLabels";
 import { PathChip } from "./PathChip";
 
 /** One line's tokens as spans. */
@@ -69,12 +70,13 @@ const threadExtras: MarkdownExtras = {
   html: false,
   code: (lang, code) => <CodeBlock lang={lang} code={code} />,
   // File paths open the File tab, relative ones against the thread's checkout (PathChip).
-  pathChip: (m) => <PathChip match={m} />,
+  pathChip: (m, fallback) => <PathChip match={m} fallback={fallback} />,
   // A relative link (`[main.go](src/main.go)`) is a file too: a chip when its target reads
   // as a path, else its text (it is no github.com page).
   link: (href, children) => {
     const m = linkPath(href);
-    return m ? <PathChip match={m} /> : <span data-testid="link-plain">{children}</span>;
+    const fallback = <span data-testid="link-plain">{m?.text ?? children}</span>;
+    return m ? <PathChip match={m} fallback={fallback} /> : fallback;
   },
   // A GitHub pull request link opens in a tab (cmd+click: the browser).
   openLink: openPullRequestLinkInCurrentPanel,
@@ -94,9 +96,11 @@ const toolExtras: MarkdownExtras = toolExtrasRest;
 /** Markdown as the thread shows it: the PR surface's renderer with highlighted code, attachment images and path chips. */
 export function ThreadMarkdown({ children, className, browserLinks = false }: { children: string; className?: string; browserLinks?: boolean }) {
   return (
-    <Markdown className={className} extras={browserLinks ? toolExtras : threadExtras}>
-      {children}
-    </Markdown>
+    <PathLabels>
+      <Markdown className={className} extras={browserLinks ? toolExtras : threadExtras}>
+        {children}
+      </Markdown>
+    </PathLabels>
   );
 }
 
@@ -116,11 +120,13 @@ export function StreamingMarkdown({ text, threadId, className }: { text: string;
   const live = useMemo<CodeRunCtx>(() => ({ threadId, text: tail, streaming: true }), [threadId, tail]);
   return (
     <div className={cn("cf-markdown cf-streaming", className)}>
-      {blocks.map((b, i) => (
-        <CodeRunContext.Provider key={i} value={i === last ? live : done}>
-          <MarkdownContent extras={threadExtras}>{b}</MarkdownContent>
-        </CodeRunContext.Provider>
-      ))}
+      <PathLabels>
+        {blocks.map((b, i) => (
+          <CodeRunContext.Provider key={i} value={i === last ? live : done}>
+            <MarkdownContent extras={threadExtras}>{b}</MarkdownContent>
+          </CodeRunContext.Provider>
+        ))}
+      </PathLabels>
     </div>
   );
 }

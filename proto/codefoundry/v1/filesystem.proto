@@ -8,6 +8,10 @@ import "codefoundry/v1/page.proto";
 // (the frontend has no filesystem access). Every path it accepts or returns is under
 // the user's home directory.
 service FilesystemService {
+  // ViewableFiles checks up to 64 paths using the viewer's read permissions and
+  // file type detection. Missing or inaccessible entries are silently omitted.
+  rpc ViewableFiles(ViewableFilesRequest) returns (ViewableFilesResponse) {}
+
   // ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
   // directories it could name. The prefix's last segment is matched case-insensitively
   // against the entries of its parent directory; a prefix ending in "/" lists that
@@ -580,4 +584,13 @@ message PreviewFileResponse {
   // right from the start. UNAVAILABLE for a file that is not such a page. Unset from an
   // older daemon: page_thread alone then.
   PageAccess page = 5;
+}
+
+message ViewableFilesRequest {
+  repeated string paths = 1;
+}
+
+message ViewableFilesResponse {
+  // As supplied, without file contents or resolved symlink targets.
+  repeated string paths = 1;
 }

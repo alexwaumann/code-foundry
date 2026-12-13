@@ -8,25 +8,25 @@ import (
 	"unicode/utf8"
 )
 
-// Path chips as the GUI reads them (gui/frontend/src/lib/pathChips.ts), for renderedText:
-// a relative link whose target reads as a path shows the path, and an inline code span
-// that reads as one shows it trimmed. Only the code strictness is here: a prose path's chip
-// shows the word as it is, so it does not change the text. The lists are pathChips.ts's
-// (TestPathChipListsMatchTheGUI reads them from there).
+// Search indexes full candidate paths even when the UI shortens their labels.
+// Mirror the GUI's syntax checks without probing the filesystem for historical
+// messages. TestPathChipListsMatchTheGUI checks the lists against pathChips.ts.
 
 var pathExtensions = setOf(
 	// code
 	"ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "go", "py", "pyi", "rb", "rs", "java", "kt", "kts", "scala", "swift",
 	"c", "h", "cc", "cpp", "cxx", "hpp", "hh", "cs", "fs", "lua", "pl", "php", "dart", "ex", "exs", "erl", "hs", "ml", "clj",
-	"elm", "zig", "nim", "sh", "bash", "zsh", "fish", "ps1", "sql", "proto", "graphql", "gql", "vue", "svelte", "astro", "wasm",
+	"elm", "zig", "nim", "sh", "bash", "zsh", "fish", "ps1", "sql", "proto", "graphql", "gql", "vue", "svelte", "astro",
 	"ipynb", "tmpl", "gotmpl", "tf", "hcl", "nix", "gradle", "mk", "cmake",
 	// web and config
 	"html", "htm", "css", "scss", "sass", "less", "json", "jsonc", "json5", "yaml", "yml", "toml", "ini", "cfg", "conf", "env",
 	"xml", "plist", "lock", "mod", "sum", "csv", "tsv", "patch", "diff",
 	// prose
 	"md", "mdx", "markdown", "txt", "rst", "adoc",
-	// media and archives
-	"png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "icns", "pdf", "zip", "gz", "tgz", "tar", "dmg",
+	// viewer previews
+	"png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "avif", "bmp", "tif", "tiff", "heic", "pdf",
+	"mp4", "m4v", "mov", "webm", "mp3", "wav", "m4a", "aac", "ogg", "flac",
+	"jsonl", "ndjson", "log", "mmd", "mermaid", "ansi", "out",
 )
 
 // pathNames are file names without a (known) extension that are files all the same.
@@ -35,12 +35,6 @@ var pathNames = setOf(
 	".gitignore", ".gitattributes", ".gitmodules", ".editorconfig", ".npmrc", ".nvmrc", ".env", ".envrc", ".zshrc", ".bashrc",
 	".profile", ".prettierrc", ".eslintrc",
 )
-
-// refHeads start a one-slash token that is a git ref, not a folder.
-var refHeads = setOf("origin", "upstream", "refs", "heads", "remotes", "tags", "cf", "feat", "fix", "chore")
-
-// mimeHeads are MIME top-level types.
-var mimeHeads = setOf("application", "text", "image", "audio", "video", "font", "multipart", "message")
 
 func setOf(s ...string) map[string]bool {
 	m := make(map[string]bool, len(s))
@@ -58,8 +52,6 @@ var (
 	pathSpaces2  = regexp.MustCompile(`[ \x{00a0}\x{202f}]{2}`)
 	pathLetter   = regexp.MustCompile(`\p{L}`)
 	pathDomain   = regexp.MustCompile(`(?i)^[a-z0-9-]+(\.[a-z0-9-]+)+$`)
-	jsName       = regexp.MustCompile(`^[A-Z][^.]*\.js$`)
-	dotsSegment  = regexp.MustCompile(`^\.{3,}$`)
 	spacedHead   = regexp.MustCompile(`^(/|~/|\.\.?/)`)
 	spacedWord   = regexp.MustCompile(`^[-/~$@]`)
 	urlScheme    = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.\-]*:`)
@@ -164,43 +156,16 @@ func isCodePath(token string) bool {
 	if path == "~" || path == "." || path == ".." || strings.Trim(path, "/") == "" {
 		return false
 	}
-	dir := strings.HasSuffix(path, "/")
-	var segments []string
-	for _, s := range strings.Split(path, "/") {
-		if s != "" {
-			segments = append(segments, s)
-		}
-	}
-	if len(segments) == 0 {
+	if !hasKnownExtension(afterSlash(path)) || path == "console.log" || path == "Node.js" {
 		return false
 	}
-	for _, s := range segments {
-		if dotsSegment.MatchString(s) || s != ".." && strings.Contains(s, "..") {
+	for _, segment := range strings.Split(path, "/") {
+		if segment != ".." && strings.Contains(segment, "..") {
 			return false
 		}
 	}
-	name := segments[len(segments)-1]
-	known := !dir && hasKnownExtension(name)
-	if strings.HasPrefix(path, "~/") || strings.HasPrefix(path, "./") || strings.HasPrefix(path, "../") {
-		return len(segments) > 1
-	}
-	if strings.HasPrefix(path, "/") {
-		return len(segments) >= 2 || known
-	}
-	head := segments[0]
-	if len(segments) > 1 && strings.Contains(head, ".") && pathDomain.MatchString(head) && !hasKnownExtension(head) {
-		return false
-	}
-	if !strings.Contains(path, "/") {
-		return known && !jsName.MatchString(name)
-	}
-	if known || dir {
-		return true
-	}
-	if len(segments) == 2 && (refHeads[head] || mimeHeads[head]) {
-		return false
-	}
-	return true
+	head, _, slash := strings.Cut(path, "/")
+	return !slash || !pathDomain.MatchString(head) || hasKnownExtension(head)
 }
 
 // linkPath is pathChips.ts linkPath: the path chip's text for a markdown link's target,

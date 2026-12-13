@@ -296,3 +296,9 @@ export async function streamFile(baseDir: string, path: string, conn: DaemonConn
     throw orOutdatedDaemon(err);
   }
 }
+
+/** Resolved candidate paths that the daemon can open in the File tab. */
+export async function viewableFiles(paths: string[]): Promise<string[]> {
+  const client = await daemon.client(FilesystemService);
+  return (await client.viewableFiles({ paths })).paths;
+}

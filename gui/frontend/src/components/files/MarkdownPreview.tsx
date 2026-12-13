@@ -6,6 +6,7 @@ import { MermaidFence } from "@/components/mermaid/MermaidFence";
 import { Markdown, type MarkdownExtras } from "@/components/pr/Markdown";
 import { CodeBlock } from "@/components/thread/Code";
 import { PathPlaceContext } from "@/components/thread/context";
+import { PathLabels } from "@/components/thread/PathLabels";
 import { PathChip } from "@/components/thread/PathChip";
 import { Tip } from "@/components/ui/tooltip";
 import { useMarkdownFind } from "./useFileFind";
@@ -74,7 +75,7 @@ export function MarkdownPreview({ text, dir, project, base, findKey }: { text: s
       // A ```mermaid fence is the diagram, as GitHub draws it (components/mermaid).
       code: (lang, code) => (isMermaidFence(lang) ? <MermaidFence code={code} /> : <CodeBlock lang={lang} code={code} />),
       image: (src, alt) => <LocalImage dir={dir} src={src} alt={alt} />,
-      pathChip: (m) => <PathChip match={m} />,
+      pathChip: (m, fallback) => <PathChip match={m} fallback={fallback} />,
       table: (rows) => (
         <div className="cf-table">
           <table>{rows}</table>
@@ -87,7 +88,7 @@ export function MarkdownPreview({ text, dir, project, base, findKey }: { text: s
     <div ref={scroller} tabIndex={findKey !== undefined ? -1 : undefined} className="min-h-0 flex-1 overflow-auto outline-none" data-testid="file-markdown">
       <div ref={content} className="cf-thread cf-file-md mx-auto max-w-3xl px-5 py-4">
         <PathPlaceContext.Provider value={place}>
-          <Markdown extras={extras}>{text}</Markdown>
+          <PathLabels><Markdown extras={extras}>{text}</Markdown></PathLabels>
         </PathPlaceContext.Provider>
       </div>
     </div>

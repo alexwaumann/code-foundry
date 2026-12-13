@@ -207,7 +207,7 @@ describe("path chips (s-r1, idle)", () => {
   it("the last answer's prose and code paths are chips that open the File tab, relative ones against the thread's checkout, at their line", () => {
     mount(fixStalePrBadge("idle").items, false);
     const chips = within(finals().at(-1) as HTMLElement).getAllByTestId("path-chip");
-    expect(chips.map((c) => c.textContent)).toEqual(["README.md", "src/app.ts:12"]);
+    expect(chips.map((c) => c.textContent)).toEqual(["README.md", "app.ts:12"]);
     fireEvent.click(chips[1] as HTMLElement);
     expect(openFileInPanel).toHaveBeenLastCalledWith("current", { project: "repo-cf", base: CF, path: `${CF}/src/app.ts`, line: 12 });
     // Keyboard: focus and Enter.
@@ -293,3 +293,5 @@ describe("a claude that did not start (s-r1, crashed)", () => {
     expect(screen.getByTestId("thread-error")).toBeTruthy();
   });
 });
+
+vi.mock("@/components/thread/useViewableFile", () => ({ useViewableFile: (path: string | null) => path !== null }));
