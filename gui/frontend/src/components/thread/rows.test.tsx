@@ -484,27 +484,13 @@ describe("an inline page (docs/notes/thread-fold-5-text-and-html.md)", () => {
     ["folds by default at its end", () => undefined],
     ["the reader folded", () => true],
     ["the reader unfolded", () => false],
-  ])("a finished turn %s: the row is there and the card open, with no folded word", (_, fold) => {
+  ])("a finished turn %s: the Page link stays visible", (_, fold) => {
     const c = show(turn, { fold });
-    expect(row(c)?.getAttribute("aria-expanded")).toBe("true");
-    expect(row(c)?.textContent).toBe("Showed hello.html docsHello");
-    expect(card(c)).not.toBeNull();
+    expect(row(c)?.textContent).toBe("HelloPageOpen");
+    expect(card(c)).toBeNull();
     expect(c.querySelectorAll('[data-testid="thread-turn-header"][data-folded]')).toHaveLength(fold() === false ? 0 : 1);
   });
 
-  it("only its row closes the card, and the choice holds across the turn's fold", () => {
-    const c = show(turn);
-    const r = row(c);
-    if (!r) throw new Error("no row");
-    fireEvent.click(r);
-    expect(card(c)).toBeNull();
-    expect(r.getAttribute("aria-expanded")).toBe("false");
-    cleanup();
-    // Same thread, the turn now unfolded by the reader: still closed.
-    const again = show(turn, { fold: () => false });
-    expect(card(again)).toBeNull();
-    expect(row(again)?.textContent).not.toContain("folded");
-  });
 });
 
 describe("path chips", () => {

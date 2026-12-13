@@ -12,8 +12,8 @@ test.beforeEach(async () => {
   await resetMock();
 });
 
-const card = (page: Page) => page.getByTestId("thread-html").filter({ hasText: "bridge.html" }).getByTestId("thread-html-card");
-const doc = (page: Page) => card(page).frameLocator('[data-testid="thread-html-frame"]');
+const card = (page: Page) => page.getByTestId("thread-html-lightbox");
+const doc = (page: Page) => card(page).frameLocator('[data-testid="thread-html-lightbox-frame"]');
 const dialog = (page: Page) => page.getByTestId("confirm-dialog");
 
 async function openBridgeThread(page: Page): Promise<void> {
@@ -26,6 +26,7 @@ async function openBridgeThread(page: Page): Promise<void> {
   await mockPost("thread/hold?id=s-1");
   await openApp(page);
   await row(page, "s:s-r1").click();
+  await page.getByTestId("thread-html-row").first().click();
   await expect(card(page)).toBeVisible();
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "1");
 }
@@ -127,10 +128,10 @@ test("the question stays readable under any theme", async ({ page }) => {
   for (const [text, under] of colours) expect(contrast(text, under)).toBeGreaterThan(4.5);
 });
 
-test("a call while the user is in the composer opens nothing, even if the page takes the focus", async ({ page }) => {
+test("a call while the user is on the viewer toolbar opens nothing, even if the page takes the focus", async ({ page }) => {
   await openBridgeThread(page);
-  await page.getByTestId("composer-input").click();
-  await page.keyboard.type("hello");
+  await page.getByTestId("thread-html-close").hover();
+  await page.getByTestId("thread-html-close").focus();
   await callFromPage(page);
   await page.waitForTimeout(400);
   await expect(dialog(page)).toHaveCount(0);

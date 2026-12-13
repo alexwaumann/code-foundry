@@ -12,8 +12,8 @@ test.beforeEach(async () => {
   await resetMock();
 });
 
-const card = (page: Page) => page.getByTestId("thread-html").filter({ hasText: "bridge.html" }).getByTestId("thread-html-card");
-const doc = (page: Page) => card(page).frameLocator('[data-testid="thread-html-frame"]');
+const card = (page: Page) => page.getByTestId("thread-html-lightbox");
+const doc = (page: Page) => card(page).frameLocator('[data-testid="thread-html-lightbox-frame"]');
 
 async function openBridgeThread(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 900 });
@@ -25,6 +25,7 @@ async function openBridgeThread(page: Page): Promise<void> {
   await mockPost("thread/hold?id=s-1");
   await openApp(page);
   await row(page, "s:s-r1").click();
+  await page.getByTestId("thread-html-row").first().click();
   await expect(card(page)).toBeVisible();
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "1");
 }
@@ -98,7 +99,7 @@ test("a subscription delivers the snapshot, then every change; closing the card 
   await expect(rows).toHaveText(String(before + 2));
   await expect.poll(async () => (await bridgeCounters(page)).subscriptions).toBe(1);
   // Close the card: its frame goes, and its host stops.
-  await page.getByTestId("thread-html").filter({ hasText: "bridge.html" }).getByTestId("thread-html-row").click();
+  await page.getByTestId("thread-html-close").click();
   await expect(card(page)).toHaveCount(0);
   await expect.poll(async () => bridgeCounters(page)).toMatchObject({ hosts: 0, subscriptions: 0 });
   const posts = (await bridgeCounters(page)).posts;
@@ -136,6 +137,7 @@ test("storage is the daemon's: a fresh browser profile reads what the page store
     // The layout is the daemon's: the new window opens on the thread's tab the first one opened.
     await again.setViewportSize({ width: 1300, height: 900 });
     await openApp(again);
+    await again.getByTestId("thread-html-row").click();
     await expect(doc(again).locator("#visits")).toHaveText("2");
   } finally {
     await fresh.close();
@@ -146,8 +148,8 @@ test("storage survives a reload; a theme switch reaches the page without one", a
   await openBridgeThread(page);
   await expect(doc(page).locator("#visits")).toHaveText("1");
   // Closing and opening the card loads the page again.
-  const pageRow = page.getByTestId("thread-html").filter({ hasText: "bridge.html" }).getByTestId("thread-html-row");
-  await pageRow.click();
+  const pageRow = page.getByTestId("thread-html-row");
+  await page.getByTestId("thread-html-close").click();
   await expect(card(page)).toHaveCount(0);
   await pageRow.click();
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "1");
@@ -183,8 +185,7 @@ test("a page's errors show on its strip; Ask Claude's text lands in the thread's
   const prompt = page.getByTestId("thread-composer").getByTestId("composer-prompt");
   await expect(prompt).toHaveAttribute("data-value", /^The page Bridge check \(.*bridge\.html\) got these errors from Code Foundry/);
   // A reload of the page clears them.
-  const pageRow = page.getByTestId("thread-html").filter({ hasText: "bridge.html" }).getByTestId("thread-html-row");
-  await pageRow.click();
+  const pageRow = page.getByTestId("thread-html-row");
   await pageRow.click();
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "1");
   await expect(card(page).getByTestId("page-errors")).toHaveCount(0);
@@ -256,7 +257,7 @@ test("a frame led to another grant's page, or to its own without its nonce, has 
   const before = await bridgeCounters(page);
   // Another grant is another host, so the page cannot go there itself (frame.js stops it, as
   // the daemon's pages do): the frame is led there from outside.
-  await card(page).locator('[data-testid="thread-html-frame"]').evaluate((f: HTMLIFrameElement, url) => {
+  await card(page).locator('[data-testid="thread-html-lightbox-frame"]').evaluate((f: HTMLIFrameElement, url) => {
     f.src = url as string;
   }, other);
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "no");
@@ -278,10 +279,10 @@ test("a frame led to another grant's page, or to its own without its nonce, has 
   expect(after.subscriptions).toBe(before.subscriptions - 1);
   // The bridge page itself, without its nonce, loaded by the app's document rather than by
   // the page: the same.
-  await page.getByTestId("thread-html").filter({ hasText: "bridge.html" }).getByTestId("thread-html-row").click();
-  await page.getByTestId("thread-html").filter({ hasText: "bridge.html" }).getByTestId("thread-html-row").click();
+  await page.getByTestId("thread-html-close").click();
+  await page.getByTestId("thread-html-row").click();
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "1");
-  await card(page).locator('[data-testid="thread-html-frame"]').evaluate((f: HTMLIFrameElement) => {
+  await card(page).locator('[data-testid="thread-html-lightbox-frame"]').evaluate((f: HTMLIFrameElement) => {
     f.src = f.src.replace(/[?&]cf-nonce=[^&#]*/, "");
   });
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "no");
@@ -294,7 +295,7 @@ test("a frame led to another grant's page, or to its own without its nonce, has 
  * frame to commit the new one (its URL), then for that document's data-ready.
  */
 async function cardFrame(page: Page): Promise<Frame> {
-  const frame = await card(page).locator('[data-testid="thread-html-frame"]').elementHandle().then((h) => h.contentFrame());
+  const frame = await card(page).locator('[data-testid="thread-html-lightbox-frame"]').elementHandle().then((h) => h.contentFrame());
   if (!frame) throw new Error("the card has no frame");
   return frame;
 }
@@ -358,7 +359,7 @@ test("a File tab page with no thread is opaque: it cannot reach a thread's page 
   await page.evaluate(`__cfModule("/src/stores/filePanel.ts").then((m) => m.openFileInPanel("current", ${target}))`);
   const probe = page.getByTestId("file-html-frame");
   await expect(probe).not.toHaveAttribute("sandbox", /allow-same-origin/);
-  await expect(card(page).getByTestId("thread-html-frame")).toHaveAttribute("sandbox", /allow-same-origin/);
+  await expect(card(page).getByTestId("thread-html-lightbox-frame")).toHaveAttribute("sandbox", /allow-same-origin/);
   // Every sibling (the thread's inline page at least) throws on access.
   await expect(page.frameLocator('[data-testid="file-html-frame"]').locator("body")).toHaveAttribute("data-probe", /^blocked(,blocked)*$/);
 });
@@ -410,7 +411,9 @@ test("a run id already in flight is refused, and a page's cancel or reload abort
 test("the lightbox's copy of a page has its thread's bridge, under a nonce of its own", async ({ page }) => {
   await openBridgeThread(page);
   const cardNonce = await doc(page).locator("body").evaluate(NONCE);
-  await card(page).getByTestId("thread-html-expand").click();
+  await page.getByTestId("thread-html-close").click();
+  await page.getByTestId("thread-html-row").click();
+
   const box = page.getByTestId("thread-html-lightbox");
   const inner = box.frameLocator('[data-testid="thread-html-lightbox-frame"]');
   await expect(inner.locator("body")).toHaveAttribute("data-ready", "1");
@@ -426,7 +429,7 @@ test("the lightbox's copy of a page has its thread's bridge, under a nonce of it
 // (cf:key with the frame's nonce), and only the lightbox closes on it (page-library-fixes-b).
 test("Escape inside the lightbox's page closes the lightbox unless the page consumed it; the card stays", async ({ page }) => {
   await openBridgeThread(page);
-  await card(page).getByTestId("thread-html-expand").click();
+
   const box = page.getByTestId("thread-html-lightbox");
   const inner = box.frameLocator('[data-testid="thread-html-lightbox-frame"]');
   await expect(inner.locator("body")).toHaveAttribute("data-ready", "1");
@@ -451,70 +454,12 @@ test("Escape inside the lightbox's page closes the lightbox unless the page cons
   await inner.locator("body").evaluate(() => {
     parent.postMessage({ type: "cf:key", key: "Escape", cf: 1 }, "*");
   });
-  await expect(card(page).getByTestId("thread-html-frame")).toHaveCount(0);
-  await expect(card(page).getByTestId("thread-html-covered")).toBeVisible();
   await page.waitForTimeout(300);
   await expect(box).toBeVisible();
   // Escape nothing consumed closes the lightbox, and only it.
   await page.keyboard.press("Escape");
   await expect(box).toHaveCount(0);
-  await expect(card(page)).toBeVisible();
-  await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "1");
-  // In the card's frame, Escape does nothing to the card.
-  await doc(page).locator("#task").click();
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(300);
-  await expect(card(page)).toBeVisible();
-  await expect(card(page).getByTestId("thread-html-frame")).toBeVisible();
-});
-
-// The timeline follows its bottom; a card resizing under the pointer keeps its top instead
-// (a filtered list shrinking slid the card ~130 px under the pointer: page-library-fixes-b).
-test("a card that shrinks under the pointer keeps its top; without the pointer the timeline keeps its bottom", async ({ page }) => {
-  await openBridgeThread(page);
-  // The card's height is capped by the pane's: room for the 300 px block under the window shell's top bar and tab strip.
-  await page.setViewportSize({ width: 1300, height: 1000 });
-  const top = async () => (await card(page).boundingBox())?.y ?? NaN;
-  const height = async () => (await card(page).boundingBox())?.height ?? NaN;
-  const short = await height();
-  // A 300 px block the page adds or drops from a script, or drops with a click on Shrink.
-  const block = (add: boolean) =>
-    doc(page)
-      .locator("body")
-      .evaluate((body, add) => {
-        if (!add) document.getElementById("tall")?.remove();
-        else if (!document.getElementById("tall")) {
-          const tall = document.createElement("div");
-          tall.id = "tall";
-          tall.style.height = "300px";
-          body.appendChild(tall);
-        }
-        if (!document.getElementById("shrink")) {
-          const b = document.createElement("button");
-          b.id = "shrink";
-          b.textContent = "Shrink";
-          b.onclick = () => document.getElementById("tall")?.remove();
-          body.prepend(b);
-        }
-      }, add);
-  // The pointer elsewhere: the timeline keeps its bottom, so a shrink moves the card down.
-  await page.mouse.move(5, 450);
-  await block(true);
-  await expect.poll(height).toBeGreaterThan(short + 100);
-  const tall = await height();
-  const grownTop = await top();
-  await block(false);
-  await expect.poll(height).toBeLessThan(tall - 100);
-  await expect.poll(top).toBeGreaterThan(grownTop + 50);
-  // The pointer in the page: the same shrink keeps the card's top.
-  await block(true);
-  await expect.poll(height).toBeGreaterThan(tall - 2);
-  await expect.poll(top).toBeLessThan(grownTop + 2);
-  const before = await top();
-  await doc(page).locator("#shrink").click();
-  await expect.poll(height).toBeLessThan(tall - 100);
-  await page.waitForTimeout(500);
-  expect(Math.abs((await top()) - before)).toBeLessThan(2);
+  await expect(page.getByTestId("thread-html-row")).toBeVisible();
 });
 
 const mockFetchList = async (): Promise<{ url: string; method: string; headers: Record<string, string>; aborted: boolean }[]> =>

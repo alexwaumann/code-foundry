@@ -16,10 +16,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
-// view.inline: an HTML page shown inline in a thread's conversation
-// (docs/notes/inline-html.md). The daemon appends an html item at the thread's current
-// position (ThreadService.ShowHtml); the GUI renders it as a sandboxed frame, the File
-// tab's. --panel also opens the file as a tab beside the thread (view.open.file's tab).
+// view.inline adds a link to a file-backed Page. Only opening the link or a
+// separate tab (--panel) loads the document. See view.visual for reply HTML.
 
 // HTMLShower appends an html item to a thread (ThreadService.ShowHtml).
 type HTMLShower interface {
@@ -55,8 +53,8 @@ const (
 		"--cf-text-muted, --cf-accent, --cf-border, …), not fixed colors or prefers-color-scheme"
 	// WarnNoResize points at the bridge, not a hand-posted cf:resize: models that read the
 	// old wording wrote the pre-bridge workaround (docs/notes/page-library-fixes-b.md).
-	WarnNoResize = "page does not load /cf/bridge.js, so its card keeps the default height; add " +
-		`<script src="/cf/bridge.js"></script>` + " (it sizes the card); the code-foundry-pages skill says how pages are made"
+	WarnNoResize = "page does not load /cf/bridge.js; for app integration add " +
+		`<script src="/cf/bridge.js"></script>` + "; the code-foundry-pages skill says how pages are made"
 	// WarnNoBridge: the page calls window.cf without the script that defines it
 	// (docs/notes/bridge-3-skill.md). It replaces WarnNoResize: the script sizes the card.
 	WarnNoBridge = "page uses cf.* but does not load /cf/bridge.js, so window.cf is undefined; add " +
@@ -78,8 +76,7 @@ const (
 	WarnCDN = "page loads React, Babel or Tailwind from the internet: use the app's own, /cf/jsx.js (React, @cf/ui, " +
 		"@cf/icons, TSX) and /cf/tailwind.js, which work offline and match the app"
 	// WarnShownBefore takes the earlier card's item id.
-	WarnShownBefore = "this page was already shown in this thread (%s), and that card reloaded with your edit: " +
-		"this second card runs the page again; after an edit, do not run view.inline for the same file"
+	WarnShownBefore = "this page was already shown in this thread (%s), and both links open the current file; after an edit, do not run view.inline for the same file"
 )
 
 var (
@@ -316,8 +313,8 @@ func (d ViewDeps) inlineCommand() Command {
 		Name:         "view.inline",
 		Page:         PageState,
 		NoPalette:    true,
-		Title:        "Show HTML Page Inline",
-		Description:  "Show an HTML page inline in a thread's conversation; with /cf/bridge.js it can call Code Foundry.",
+		Title:        "Show Page Link",
+		Description:  "Add a Page link to a thread. Open launches its dedicated viewer.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		// The CLI outside a thread too, so it reaches runInline's "needs a thread" (and
@@ -328,7 +325,7 @@ func (d ViewDeps) inlineCommand() Command {
 				Description: "The .html or .htm file, under the home directory"},
 			{Name: "title", Type: String, Description: "Shown on its row"},
 			{Name: "panel", Type: Bool, Description: "Also open it as a tab beside the thread (view.open.page)"},
-			{Name: "again", Type: Bool, Description: "A second card though one is live (if the user asked)"},
+			{Name: "again", Type: Bool, Description: "Add another link to the same Page"},
 			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID,
 				Description: "Thread to show it in (default: yours)"},
 		},
@@ -359,15 +356,11 @@ func (d ViewDeps) runInline(ctx context.Context, uctx Context, a Args) (Result, 
 	out := InlineResult{Thread: id, Item: it.GetId(), Path: cmp.Or(it.GetHtml().GetPath(), a.Path("path")), Reused: res.Msg.GetReused()}
 	out.Warnings = d.pageWarnings(ctx, it.GetHtml().GetBaseDir(), a.Path("path"))
 	if e := res.Msg.GetEarlierItemId(); e != "" && !a.Bool("again") {
-		// Shown in an earlier turn: that card reloaded with the edit too, and both run the
-		// page now (docs/notes/bridge-fix-c-daemon.md).
 		out.Warnings = append(out.Warnings, fmt.Sprintf(WarnShownBefore, e))
 	}
 	msg := fmt.Sprintf("shown %s in thread %s", out.Path, name)
 	if out.Reused {
-		// The edit already reloaded that card (docs/notes/bridge-fix-c-daemon.md).
-		msg = fmt.Sprintf("updated the page already shown in thread %s (%s): its card reloads after every edit, so the user sees "+
-			"the change there and no card was added; run view.inline only for a new file", name, out.Path)
+		msg = fmt.Sprintf("updated the page already shown in thread %s (%s): its link opens the latest file and no new link was added; run view.inline only for a new file", name, out.Path)
 	}
 	if a.Bool("panel") {
 		pr, err := d.showItem(ctx, uctx, a, id, tabFile, d.fileCheck)
@@ -377,7 +370,7 @@ func (d ViewDeps) runInline(ctx context.Context, uctx Context, a Args) (Result, 
 		if p, ok := pr.JSON.(PanelResult); ok {
 			out.Panel = &p
 			if out.Reused {
-				msg = fmt.Sprintf("opened %s in tab %s beside thread %s; it was shown inline before, so no card was added", out.Path, p.Tab, name)
+				msg = fmt.Sprintf("opened %s in tab %s beside thread %s; the thread already has a link to it", out.Path, p.Tab, name)
 			} else {
 				msg += fmt.Sprintf(" and in tab %s beside it", p.Tab)
 			}

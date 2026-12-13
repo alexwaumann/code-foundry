@@ -109,7 +109,7 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"pr.refresh", false},
 		{"app.update.check", false},
 		// They move the user's screen.
-		{"view.inline", false},
+		{"view.inline", false}, {"view.visual", false},
 		{"view.panel.file", false},
 		{"view.panel.page", false},
 		{"view.panel.gallery", false},
@@ -148,7 +148,7 @@ func TestPageContextIsTheThreadsCLI(t *testing.T) {
 		{"thread.get", true},
 		{"thread.send", true},
 		{"thread.archive", true},
-		{"view.inline", true},
+		{"view.inline", true}, {"view.visual", true},
 		{"view.panel.file", true},
 		{"view.panel.page", true},
 		{"view.panel.gallery", true},

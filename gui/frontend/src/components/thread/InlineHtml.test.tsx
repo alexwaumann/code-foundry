@@ -38,7 +38,7 @@ vi.mock("@/api/files", async (orig) => {
 });
 
 const { buildRows, buildTurns, decodeTimelineKey, timelineKey } = await import("@/lib/threadTimeline");
-const { forgetTurnView, structOf, useThreadStore } = await import("@/stores/thread");
+const { structOf, useThreadStore } = await import("@/stores/thread");
 const { useThreadsStore } = await import("@/stores/threads");
 const { thread } = await import("@/test/projectsWorld");
 const { ThreadContext } = await import("./context");
@@ -60,28 +60,6 @@ const TURN: ThreadItemView[] = [
   { ...base, id: "h2", ordinal: 5, kind: "html", path: "docs/gone.html", title: "An older page", baseDir: CF },
   { ...base, id: "t2", ordinal: 6, kind: "text", text: "That second one was deleted since, so it cannot be shown." },
 ];
-const END: ThreadItemView = {
-  ...base,
-  id: "e",
-  ordinal: 7,
-  kind: "turnEnd",
-  subtype: "success",
-  isError: false,
-  interrupted: false,
-  stopReason: "",
-  terminalReason: "",
-  durationMs: 3000,
-  numTurns: 1,
-  costUsd: 0,
-  turnCostUsd: null,
-  model: "",
-  inputTokens: 0,
-  outputTokens: 0,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-  errors: [],
-};
-
 /** The thread's rows in the pane's overlay scope, as ThreadBody renders them. */
 function Pane({ items, working }: { items: ThreadItemView[]; working: boolean }) {
   const folds = useThreadStore((s) => s.folds["s-r1"]);
@@ -115,9 +93,10 @@ const page = (name: string) => {
   if (!el) throw new Error(`no ${name}`);
   return el;
 };
-const card = (name: string) => within(page(name)).queryByTestId("thread-html-card");
-const rowOf = (name: string) => within(page(name)).getByTestId("thread-html-row");
-const header = () => screen.getByTestId("thread-turn-header");
+function viewer(name: string) {
+  if (!screen.queryByTestId("thread-html-lightbox")) fireEvent.click(within(page(name)).getByTestId("thread-html-row"));
+  return screen.getByTestId("thread-html-lightbox");
+}
 
 beforeEach(() => {
   useThreadsStore.setState({ byId: { "s-r1": thread("s-r1", { state: "connected", status: "busy" }) }, order: ["s-r1"] });
@@ -133,15 +112,21 @@ afterEach(() => {
   useThreadStore.setState({ logs: {}, expanded: {}, folds: {}, pageModals: {} });
 });
 
-describe("an inline page's card", () => {
+describe("Page links", () => {
+  it("keeps every show clickable without mounting a preview", () => {
+    mount();
+    expect(screen.getAllByTestId("thread-html-row").map(el => el.textContent)).toEqual(["hello.htmlPageOpen", "An older pagePageOpen"]);
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(screen.queryByTestId("thread-html-lightbox")).toBeNull();
+  });
   it("renders the page in its frame; Source swaps the frame for the file's code and back", async () => {
     mount();
-    const c = () => card("hello.html") as HTMLElement;
-    expect(await within(c()).findByTestId("thread-html-frame")).toBeTruthy();
+    const c = () => viewer("hello.html");
+    expect(await within(c()).findByTestId("thread-html-lightbox-frame")).toBeTruthy();
     const toggle = within(c()).getByTestId("thread-html-source-toggle");
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(toggle);
-    expect(within(c()).queryByTestId("thread-html-frame")).toBeNull();
+    expect(within(c()).queryByTestId("thread-html-lightbox-frame")).toBeNull();
     const source = within(c()).getByTestId("thread-html-source");
     // The file's code view (its lines render in @pierre/diffs' shadow root: e2e/file-tabs.spec.ts).
     await vi.waitFor(() => {
@@ -151,17 +136,16 @@ describe("an inline page's card", () => {
     expect(toggle.getAttribute("aria-label")).toBe("Show page");
     fireEvent.click(toggle);
     expect(within(c()).queryByTestId("thread-html-source")).toBeNull();
-    expect(within(c()).getByTestId("thread-html-frame")).toBeTruthy();
+    expect(within(c()).getByTestId("thread-html-lightbox-frame")).toBeTruthy();
   });
 
   it("a page that cannot be rendered says so and why, never a blank box; its source cannot be read either", async () => {
     mount();
-    expect(rowOf("gone.html").textContent).toContain("An older page");
-    const c = card("gone.html") as HTMLElement;
+    const c = viewer("An older page");
     const failed = await within(c).findByTestId("thread-html-failed");
     expect(failed.textContent).toContain("Could not render this page.");
     expect(failed.textContent).toContain("does not exist");
-    expect(within(c).queryByTestId("thread-html-frame")).toBeNull();
+    expect(within(c).queryByTestId("thread-html-lightbox-frame")).toBeNull();
     expect((await within(c).findByText(/The source cannot be read either/)).textContent).toContain("no file at");
     // Source has nothing to switch to.
     expect(within(c).getByTestId("thread-html-source-toggle").getAttribute("aria-disabled")).toBe("true");
@@ -169,13 +153,13 @@ describe("an inline page's card", () => {
 
   it("Reload asks for the page again and loads it as written; there is nothing to reload behind the source", async () => {
     mount();
-    const c = () => card("hello.html") as HTMLElement;
-    const first = await within(c()).findByTestId("thread-html-frame");
+    const c = () => viewer("hello.html");
+    const first = await within(c()).findByTestId("thread-html-lightbox-frame");
     fireEvent.click(within(c()).getByTestId("thread-html-reload"));
     // The frame up stays until the daemon answered.
-    expect(within(c()).getByTestId("thread-html-frame")).toBe(first);
+    expect(within(c()).getByTestId("thread-html-lightbox-frame")).toBe(first);
     await vi.waitFor(() => {
-      expect(within(c()).getByTestId("thread-html-frame")).not.toBe(first);
+      expect(within(c()).getByTestId("thread-html-lightbox-frame")).not.toBe(first);
     });
     fireEvent.click(within(c()).getByTestId("thread-html-source-toggle"));
     expect(within(c()).getByTestId("thread-html-reload").getAttribute("aria-disabled")).toBe("true");
@@ -183,95 +167,49 @@ describe("an inline page's card", () => {
 
   it("Reload on a page whose file was deleted says it cannot render it, not the preview's bare 404", async () => {
     mount();
-    const c = () => card("hello.html") as HTMLElement;
-    await within(c()).findByTestId("thread-html-frame");
+    const c = () => viewer("hello.html");
+    await within(c()).findByTestId("thread-html-lightbox-frame");
     disk.files.delete("hello.html");
     fireEvent.click(within(c()).getByTestId("thread-html-reload"));
     const failed = await within(c()).findByTestId("thread-html-failed");
     expect(failed.textContent).toContain("does not exist");
-    expect(within(c()).queryByTestId("thread-html-frame")).toBeNull();
+    expect(within(c()).queryByTestId("thread-html-lightbox-frame")).toBeNull();
   });
 
   it("a page that could not render renders once its file is back: on Reload", async () => {
     mount();
-    const c = () => card("gone.html") as HTMLElement;
+    const c = () => viewer("An older page");
     await within(c()).findByTestId("thread-html-failed");
     expect(within(c()).getByTestId("thread-html-reload").getAttribute("aria-disabled")).toBeNull();
     disk.files.add("gone.html");
     fireEvent.click(within(c()).getByTestId("thread-html-reload"));
-    expect(await within(c()).findByTestId("thread-html-frame")).toBeTruthy();
+    expect(await within(c()).findByTestId("thread-html-lightbox-frame")).toBeTruthy();
     expect(within(c()).queryByTestId("thread-html-failed")).toBeNull();
   });
 
   it("a page that could not render renders once its file is back: by itself, when the file is written", async () => {
     mount();
-    const c = () => card("gone.html") as HTMLElement;
+    const c = () => viewer("An older page");
     await within(c()).findByTestId("thread-html-failed");
     disk.files.add("gone.html");
     // The card's watch reads the file's stamp every second (stores/fileStamps.ts).
-    expect(await within(c()).findByTestId("thread-html-frame", {}, { timeout: 3000 })).toBeTruthy();
+    expect(await within(c()).findByTestId("thread-html-lightbox-frame", {}, { timeout: 3000 })).toBeTruthy();
   });
 
   it("open in side panel opens the file in the thread's own panel", () => {
     mount();
-    fireEvent.click(within(card("hello.html") as HTMLElement).getByTestId("thread-html-panel"));
+    fireEvent.click(within(viewer("hello.html")).getByTestId("thread-html-panel"));
     expect(openFileInPanel).toHaveBeenCalledWith("thread:s-r1", { project: "repo-cf", base: CF, path: `${CF}/docs/hello.html` });
   });
 });
 
-describe("the turn's fold never touches a page", () => {
-  it("the turn ends while the reader watches: folded, both cards open; the fold keeps them; only the row closes and opens one; leaving the thread forgets that", () => {
-    const view = mount();
-    expect(screen.getAllByTestId("thread-html-card")).toHaveLength(2);
-    // The turn ends.
-    act(() => {
-      publish([...TURN, END]);
-    });
-    view.rerender(<Pane items={[...TURN, END]} working={false} />);
-    expect(header().getAttribute("data-folded")).toBe("true");
-    expect(screen.getAllByTestId("thread-html")).toHaveLength(2);
-    expect(screen.getAllByTestId("thread-html-card")).toHaveLength(2);
-    // Unfold, fold: the cards stay open, no row says folded.
-    fireEvent.click(screen.getByRole("button", { name: "Show this turn's work" }));
-    expect(screen.getAllByTestId("thread-html-card")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "Hide this turn's work" }));
-    expect(screen.getAllByTestId("thread-html-card")).toHaveLength(2);
-    expect(rowOf("hello.html").getAttribute("aria-expanded")).toBe("true");
-    expect(rowOf("hello.html").textContent).not.toContain("folded");
-    // The row closes it; the turn's fold does not open it again.
-    fireEvent.click(rowOf("hello.html"));
-    expect(card("hello.html")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show this turn's work" }));
-    expect(card("hello.html")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Hide this turn's work" }));
-    expect(card("hello.html")).toBeNull();
-    fireEvent.click(rowOf("hello.html"));
-    expect(card("hello.html")).not.toBeNull();
-    fireEvent.click(rowOf("hello.html"));
-    expect(card("hello.html")).toBeNull();
-    // Leaving the thread (ThreadPane's WatchedThread) forgets the choice: open again on return.
-    view.unmount();
-    act(() => {
-      forgetTurnView("s-r1");
-    });
-    mount([...TURN, END], false);
-    expect(header().getAttribute("data-folded")).toBe("true");
-    expect(screen.getAllByTestId("thread-html-card")).toHaveLength(2);
-  });
-});
-
 describe("the open page (Expand)", () => {
-  it("uses the same file storage in the inline card and the expanded page", async () => {
+  it("uses file storage in the dedicated viewer", async () => {
     disk.artifactId = "verified";
     const host = vi.spyOn(bridgeHost, "createBridgeHost");
     try {
       mount();
-      const inline = within(card("hello.html") as HTMLElement);
-      await inline.findByTestId("thread-html-frame");
-      const file = host.mock.calls.map(([frame]) => frame.storagePath);
-      expect(file).toContainEqual(expect.stringContaining("hello.html"));
-      host.mockClear();
-      fireEvent.click(inline.getByTestId("thread-html-expand"));
+      viewer("hello.html");
       await screen.findByTestId("thread-html-lightbox-frame");
       expect(host.mock.calls.map(([frame]) => frame.storagePath)).toContainEqual(expect.stringContaining("hello.html"));
     } finally {
@@ -284,13 +222,10 @@ describe("the open page (Expand)", () => {
     const host = vi.spyOn(bridgeHost, "createBridgeHost");
     try {
       mount();
-      const inline = within(card("hello.html") as HTMLElement);
-      await inline.findByTestId("thread-html-frame");
-      expect(inline.queryByTestId("page-trust")).toBeNull();
-      fireEvent.click(inline.getByTestId("thread-html-expand"));
+      viewer("hello.html");
       await screen.findByTestId("thread-html-lightbox-frame");
       expect(screen.getByTestId("page-trust")).toBeTruthy();
-      expect(host.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(host.mock.calls.length).toBeGreaterThanOrEqual(1);
       for (const [frame] of host.mock.calls) {
         expect(frame.threadId).toBeNull();
         expect(frame.storagePath).toBeUndefined();
@@ -303,22 +238,17 @@ describe("the open page (Expand)", () => {
   it("keeps the permissions control in the expanded page, outside the inline document", async () => {
     disk.artifactId = "verified";
     mount();
-    const inline = within(card("hello.html") as HTMLElement);
-    await inline.findByTestId("thread-html-frame");
-    expect(inline.queryByTestId("artifact-permissions")).toBeNull();
-    fireEvent.click(inline.getByTestId("thread-html-expand"));
+    viewer("hello.html");
     const panel = await screen.findByTestId("thread-html-lightbox");
     expect(await within(panel).findByRole("button", { name: "Permissions" })).toBeTruthy();
   });
 
-  it("keeps inline cards in the timeline and grants input only to the expanded document under its own dialog", async () => {
+  it("mounts native WebKit only on Open and blocks input behind menus", async () => {
     const messages: Record<string, unknown>[] = [];
     vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
     mount();
-    const inline = () => within(card("hello.html") as HTMLElement);
-    expect((await inline().findByTestId("thread-html-frame")).tagName).toBe("IFRAME");
     expect(messages).toHaveLength(0);
-    fireEvent.click(inline().getByTestId("thread-html-expand"));
+    viewer("hello.html");
     const frame = await screen.findByTestId("thread-html-lightbox-frame");
     expect(frame.dataset.nativePage).toBe("blocked");
     const id = messages.find(m => m.type === "mount")?.id;
@@ -337,12 +267,12 @@ describe("the open page (Expand)", () => {
     expect(screen.getByTestId("html-view-error")).toBeTruthy();
     expect(messages).toContainEqual({ type: "close", id });
     fireEvent.click(screen.getByTestId("thread-html-close"));
-    expect((await inline().findByTestId("thread-html-frame")).tagName).toBe("IFRAME");
+    expect(document.querySelector("iframe")).toBeNull();
   });
 
   it("is kept per pane scope: away and back it is up again as it was, Close focused, the card under it without a frame; closing forgets it", async () => {
     const view = mount();
-    fireEvent.click(within(card("hello.html") as HTMLElement).getByTestId("thread-html-expand"));
+    viewer("hello.html");
     const box = () => screen.getByTestId("thread-html-lightbox");
     expect(document.activeElement).toBe(within(box()).getByTestId("thread-html-close"));
     expect(await within(box()).findByTestId("thread-html-lightbox-frame")).toBeTruthy();
@@ -359,8 +289,7 @@ describe("the open page (Expand)", () => {
     fireEvent.click(within(box()).getByTestId("thread-html-source-toggle"));
     expect(await within(box()).findByTestId("thread-html-lightbox-frame")).toBeTruthy();
     // The modal's frame is the file's one: the card has none.
-    expect(within(card("hello.html") as HTMLElement).getByTestId("thread-html-covered")).toBeTruthy();
-    expect(screen.queryByTestId("thread-html-frame")).toBeNull();
+    expect(page("hello.html").querySelector("iframe")).toBeNull();
     // Escape closes it, and closing forgets it: away and back, no modal.
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByTestId("thread-html-lightbox")).toBeNull();
@@ -384,7 +313,7 @@ describe("the open page (Expand)", () => {
         />
       </>,
     );
-    fireEvent.click(within(card("hello.html") as HTMLElement).getByTestId("thread-html-expand"));
+    viewer("hello.html");
     const field = screen.getByTestId("outside");
     field.focus();
     fireEvent.keyDown(field, { key: "Escape" });

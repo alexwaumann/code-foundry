@@ -15,7 +15,7 @@ code-foundry view.open.page "<the path>" --title "Welcome"
 ```
 
 It opens as a tab beside this conversation, not as an inline card (never
-`view.inline`): the user learns tabs first; later pages they ask for show inline. Never clone or read the app's
+`view.inline`): the user learns tabs first; later pages open from a Page link. Never clone or read the app's
 source for this, and read no other skill first.
 
 Then reply with exactly these two lines and nothing else:

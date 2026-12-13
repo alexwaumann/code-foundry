@@ -14,8 +14,14 @@ test.beforeEach(async () => {
   await infoCardOff();
 });
 
-const card = (page: Page, file: string) => page.getByTestId("thread-html").filter({ hasText: `${file}.html` }).getByTestId("thread-html-card");
-const doc = (page: Page, file: string) => card(page, file).frameLocator('[data-testid="thread-html-frame"]');
+const card = (page: Page, file: string) => page.getByTestId("thread-html-lightbox").filter({ hasText: `${file}.html` });
+const doc = (page: Page, file: string) => card(page, file).frameLocator('[data-testid="thread-html-lightbox-frame"]');
+
+async function openViewer(page: Page, file: string) {
+  const close = page.getByTestId("thread-html-close");
+  if (await close.isVisible()) await close.click();
+  await page.locator(`[data-testid="thread-html-row"][data-page$="/${file}.html"]`).click();
+}
 
 async function openPages(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 1000 });
@@ -35,7 +41,7 @@ test("a React page with @cf/ui renders its Tabs, Table, Dialog and icons from th
   await page.emulateMedia({ colorScheme: "dark" });
   await openPages(page);
   const board = doc(page, "board");
-  await card(page, "board").scrollIntoViewIfNeeded();
+  await openViewer(page, "board");
   await expect(board.locator("html")).toHaveAttribute("data-cf-jsx", "ready");
   // The Table, filled by cf.on("thread-list") inside a React effect.
   await expect(board.getByTestId("count")).toHaveText(/^\d+ open$/);
@@ -70,9 +76,7 @@ test("a Tailwind-runtime page styles itself with the app's tokens, arbitrary val
   await openPages(page);
   const tw = doc(page, "tailwind");
   const box = tw.locator("#box");
-  // Rows near the viewport's edge remount while the timeline measures and pins to the bottom,
-  // and a remounted card's frame loads again: in view, and a poll that rides a detach.
-  await expect(() => card(page, "tailwind").scrollIntoViewIfNeeded({ timeout: 1000 })).toPass();
+  await openViewer(page, "tailwind");
   await expect.poll(() => box.evaluate((el) => getComputedStyle(el).width).catch(() => "detached")).toBe("217px");
   expect(await box.evaluate((el) => getComputedStyle(el).padding)).toBe("13px");
   expect(await box.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("12px");
@@ -88,6 +92,7 @@ test("a Tailwind-runtime page styles itself with the app's tokens, arbitrary val
 
 test("a mockup with its own CSS and no theme.css renders its own look, React and icons", async ({ page }) => {
   await openPages(page);
+  await openViewer(page, "mockup");
   const mockup = doc(page, "mockup");
   await expect(mockup.locator("html")).toHaveAttribute("data-cf-jsx", "ready");
   await expect(mockup.getByText("Meditate")).toBeVisible();
@@ -99,7 +104,7 @@ test("a mockup with its own CSS and no theme.css renders its own look, React and
 
 /** A card's page, scrolled into view and run (its frame loads only on screen). */
 async function shown(page: Page, file: string, jsx: "ready" | "error" | null = "ready") {
-  await card(page, file).scrollIntoViewIfNeeded();
+  await openViewer(page, file);
   if (jsx) await expect(doc(page, file).locator("html")).toHaveAttribute("data-cf-jsx", jsx);
   return doc(page, file);
 }
@@ -147,7 +152,7 @@ test("the card shows a margin around the page's only child, and the error box wh
   await openPages(page);
   // A frame is as tall as its page asks (the bridge's cf:resize).
   const fits = async (file: string, selector: string) => {
-    const frame = card(page, file).getByTestId("thread-html-frame");
+    const frame = card(page, file).getByTestId("thread-html-lightbox-frame");
     const height = await frame.evaluate((el) => el.getBoundingClientRect().height);
     const bottom = await doc(page, file).locator(selector).first().evaluate((el) => el.getBoundingClientRect().bottom + parseFloat(getComputedStyle(el).marginBottom));
     return height - bottom;

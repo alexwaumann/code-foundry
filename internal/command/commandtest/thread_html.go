@@ -18,6 +18,9 @@ func (s *Thread) ShowHtml(_ context.Context, r *connect.Request[v1.ShowThreadHtm
 	if err := s.do(r.Msg); err != nil {
 		return nil, err
 	}
+	if r.Msg.GetMarkup() != "" {
+		return connect.NewResponse(&v1.ShowThreadHtmlResponse{Item: &v1.ThreadItem{Id: "html-1", Payload: &v1.ThreadItem_Html{Html: &v1.HtmlItem{Markup: r.Msg.GetMarkup(), Title: r.Msg.GetTitle()}}}}), nil
+	}
 	p := r.Msg.GetPath()
 	if ext := strings.ToLower(filepath.Ext(p)); ext != ".html" && ext != ".htm" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, nil)

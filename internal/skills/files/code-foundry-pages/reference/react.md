@@ -12,7 +12,7 @@ served by Code Foundry under `/cf/`, offline: never a CDN, never npm.
 |---|---|
 | `<link rel="stylesheet" href="/cf/theme.css">` | the user's theme: `--cf-*` variables, type roles; follows theme switches |
 | `<link rel="stylesheet" href="/cf/ui.css">` | the components' styles and the app's Tailwind utilities, after theme.css |
-| `<script src="/cf/bridge.js"></script>` | `window.cf`; sizes the card to the page |
+| `<script src="/cf/bridge.js"></script>` | `window.cf`; keeps the viewer themed |
 | `<script src="/cf/jsx.js"></script>` | the import map below, then compiles and runs every `text/tsx` script |
 | `<script src="/cf/tailwind.js"></script>` | optional: any Tailwind utility, generated in the page |
 
@@ -30,8 +30,7 @@ Imports (`/cf/jsx.js` maps them; nothing else resolves, no other package exists)
   not checked); each script runs as a module, in document order, top-level `await` allowed.
   Scripts share no variables: write the app as one script.
 - A syntax error, a failed import (a name `@cf/ui` does not export) or an uncaught error
-  shows in a red box at the top of the page and in the console. The card shows it to the
-  user too: fix the file, the card reloads.
+  shows in a red box at the top of the page and in the console. Fix the file and the viewer reloads.
 - No charting or other library: draw charts as SVG in JSX (`<rect>`, `<path>`), coloured
   with `var(--cf-chart-1)` … `var(--cf-chart-6)`.
 - `/cf/ui.css` is a fixed set, not all of Tailwind: the components' own classes and everyday

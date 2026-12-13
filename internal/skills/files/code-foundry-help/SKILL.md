@@ -79,8 +79,8 @@ the code-foundry-pages skill's reference/welcome.md.
   `view.open.diff [<path>…]`, `view.open.pr <number> [--repo-slug o/r]`, `view.open.mcp`; every surface, a
   plugin's too: `code-foundry daemon.capabilities --group panel`); `--focus` only when they ask
   to be taken there. A secret goes in by `view.open.file --edit`.
-- A page you make: the code-foundry-pages skill (`view.inline`, with `/cf/theme.css`, and
-  `/cf/bridge.js`, which sizes its card).
+- For charts and explanations, pipe HTML to `view.visual --html -`. For a durable Page, use
+  the code-foundry-pages skill (`view.inline`, with `/cf/theme.css` and `/cf/bridge.js`).
 - Something worth seeing you did on your own (a page, a PR): open it beside you too unless a
   preference says not to, and say so. Do not `ui.notify`: your turn's end alerts the user;
   `ui.presence --json` only to mention a window in the background. Page verbs (`view.projects`…)

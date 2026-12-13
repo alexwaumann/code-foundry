@@ -118,16 +118,8 @@ export type WorkNode =
    * (lib/peerLines), which the grouping reads as an exchange's line.
    */
   | { type: "system"; key: string; id: string; sent?: string; at?: number }
-  /**
-   * An HTML page the model showed inline (code-foundry view.inline): its "Showed <file>" row
-   * and, while open, its card with the page. The turn's fold never touches it: its row and
-   * card stay as they are, folded or not (only the row opens and closes the card). It is no
-   * step and breaks a strip's run (docs/notes/inline-html.md, thread-fold-5-text-and-html.md).
-   * `page` is its absolute path. `later` is the row key of the latest show of the same page
-   * when this is an older one (linkRepeatShows): it renders as a one-line link to that card,
-   * with no card and no frame; "" for the latest show (docs/notes/inline-page-shows.md).
-   */
-  | { type: "html"; key: string; id: string; page: string; later: string }
+  /** A Page link or fileless reply visual (empty page). Both survive folding. */
+  | { type: "html"; key: string; id: string; page: string }
   /**
    * A theme the thread saved (code-foundry theme save; docs/notes/theme-model-flow.md): its
    * card. Like a page it stays in a folded turn, is no step and breaks a strip's run.
@@ -365,7 +357,7 @@ export function workNodes(list: readonly TimelineItem[], children: ReadonlyMap<s
         out.push({ type: "system", key: it.id, id: it.id, ...(it.sent ? { sent: it.sent, ...(it.at !== undefined ? { at: it.at } : {}) } : {}) });
         break;
       case "html":
-        out.push({ type: "html", key: it.id, id: it.id, page: it.page ?? "", later: "" });
+        out.push({ type: "html", key: it.id, id: it.id, page: it.page ?? "" });
         break;
       case "theme":
         out.push({ type: "theme", key: it.id, id: it.id });
@@ -742,7 +734,7 @@ export function buildRows(turns: readonly TimelineTurn[], opts: TimelineOptions)
   }
   // Working with no turn to head (an empty thread starting, a fork's note): a live header alone.
   if (working && (!last || isNoteTurn(last))) rows.push({ type: "header", key: "h:", id: "", turn: "", folded: false, steps: 0, foldable: false, finals: [], since: "", live: true });
-  return linkRepeatShows(rows);
+  return rows;
 }
 
 /**
@@ -773,39 +765,6 @@ export function rowTurns(rows: readonly TimelineRow[]): string[] {
     }
   });
   return out;
-}
-
-/**
- * One live card per page: of the html rows showing the same page (by absolute path), the
- * last keeps its card and every earlier one gets `later`, the row key of that last one, and
- * renders as a link row to it (docs/notes/inline-page-shows.md). Only top-level rows count
- * (a page nested under a subagent's Agent row keeps its card). Rows that change are
- * copied; the rest keep their identity, as does the list when none changes. An html row
- * with no page stays a card.
- */
-export function linkRepeatShows<R extends { type: string; key: string }>(rows: R[]): R[] {
-  const last = new Map<string, string>();
-  for (const r of rows) {
-    const h = asHtml(r);
-    if (h?.page) last.set(h.page, h.key);
-  }
-  let out: R[] | null = null;
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    const h = r ? asHtml(r) : null;
-    if (!r || !h) continue;
-    const latest = h.page ? (last.get(h.page) ?? h.key) : h.key;
-    const later = latest === h.key ? "" : latest;
-    if (later === h.later) continue;
-    out ??= [...rows];
-    out[i] = { ...r, later };
-  }
-  return out ?? rows;
-}
-
-/** The html node a row is, or null. */
-function asHtml(r: { type: string }): HtmlNode | null {
-  return r.type === "html" ? (r as unknown as HtmlNode) : null;
 }
 
 /** A page's row (WorkNode "html"). */

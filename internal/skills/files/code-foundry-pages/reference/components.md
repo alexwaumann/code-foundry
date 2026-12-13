@@ -79,11 +79,11 @@ import { Archive } from "@cf/icons";
 
 ## Overlays
 
-These draw inside the page's card, never over the app: give the page room for a dialog or a long menu with a root `min-h-112` (448px; sizes go in 4px steps, `min-h-96` is 384px). An arbitrary value (`min-h-[420px]`) does nothing without `/cf/tailwind.js`.
+These draw inside the page's viewer, never over the app: give the page room for a dialog or a long menu with a root `min-h-112` (448px; sizes go in 4px steps, `min-h-96` is 384px). An arbitrary value (`min-h-[420px]`) does nothing without `/cf/tailwind.js`.
 
 - `Dialog`: `open` + `onOpenChange`, or a `DialogTrigger` inside it.
 - `DialogTrigger`: what opens it (`asChild` around a `Button`).
-- `DialogContent`: the panel, no padding of its own: `className="max-w-md p-5 flex flex-col gap-4"`. In a page it stops at the card's bottom edge and scrolls, so a long one keeps its buttons in reach.
+- `DialogContent`: the panel, no padding of its own: `className="max-w-md p-5 flex flex-col gap-4"`. In a page it stops at the viewer's bottom edge and scrolls, so a long one keeps its buttons in reach.
 - `DialogHeader`: title and description, stacked.
 - `DialogTitle`: required for accessibility.
 - `DialogDescription`: muted text under the title.

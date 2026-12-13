@@ -99,18 +99,13 @@ export interface ThreadState {
   answering: ByRequest<true>;
   drafts: ByRequest<RequestDraft>;
   /**
-   * The page open in a pane's modal (an inline page's Expand; docs/notes/inline-page-shows.md),
+   * The page open in a pane's dedicated viewer,
    * by the pane's scope (PaneOverlay: the thread's id for its body, `<thread>/<run>` for a
    * subagent view). Not forgotten when the reader leaves the thread (forgetTurnView), so the
    * modal is up again on return; closing it, the thread going or being archived
    * (prunePageModals) and its item leaving the log (applyWatchBatch) clear it. Session only.
    */
   pageModals: Readonly<Record<string, PageModalState>>;
-  /**
-   * The card an earlier show's link row last pointed at, by thread: its item id and when
-   * (epoch ms). The card rings for a moment once it is on screen (PAGE_FLASH_MS).
-   */
-  pageFlash: Readonly<Record<string, { id: string; at: number }>>;
 }
 
 /** A pane's open page modal: the thread, the html item it shows, and whether it shows the source. */
@@ -126,7 +121,7 @@ export interface ThreadWatchState {
   error: string | null;
 }
 
-export const useThreadStore = create<ThreadState>()(() => ({ logs: {}, pending: {}, watches: {}, synced: {}, folds: {}, setupShown: {}, expanded: {}, deferred: {}, answering: {}, drafts: {}, pageModals: {}, pageFlash: {} }));
+export const useThreadStore = create<ThreadState>()(() => ({ logs: {}, pending: {}, watches: {}, synced: {}, folds: {}, setupShown: {}, expanded: {}, deferred: {}, answering: {}, drafts: {}, pageModals: {} }));
 
 function sameArray<T>(a: readonly T[], b: readonly T[], eq: (x: T, y: T) => boolean = Object.is): boolean {
   return a === b || (a.length === b.length && a.every((x, i) => eq(x, b[i] as T)));
@@ -703,40 +698,13 @@ export function setPageModalSource(scope: string, source: boolean): void {
 export function prunePageModals(keep: (threadId: string) => boolean): void {
   useThreadStore.setState((s) => {
     const kept = Object.entries(s.pageModals).filter(([, m]) => keep(m.thread));
-    const flashes = Object.entries(s.pageFlash).filter(([id]) => keep(id));
-    const same = kept.length === Object.keys(s.pageModals).length && flashes.length === Object.keys(s.pageFlash).length;
-    return same ? s : { pageModals: Object.fromEntries(kept), pageFlash: Object.fromEntries(flashes) };
+    return kept.length === Object.keys(s.pageModals).length ? s : { pageModals: Object.fromEntries(kept) };
   });
 }
 
 /** A pane's open page modal; null when none. */
 export function usePageModal(scope: string | null): PageModalState | null {
   return useThreadStore((s) => (scope === null ? null : (s.pageModals[scope] ?? null)));
-}
-
-/** The absolute path of the page open in a pane's modal; "" when none (or its item is not in the log). */
-export function usePageModalPath(scope: string | null): string {
-  return useThreadStore((s) => {
-    const m = scope === null ? undefined : s.pageModals[scope];
-    const it = m ? s.logs[m.thread]?.byId[m.id] : undefined;
-    return it?.kind === "html" ? inlinePage(it).abs : "";
-  });
-}
-
-/** How long (ms) a card a link row pointed at keeps its ring. */
-export const PAGE_FLASH_MS = 1000;
-
-/** Rings a page's card a moment (an earlier show's link row was clicked). */
-export function flashPage(threadId: string, itemId: string, at = Date.now()): void {
-  useThreadStore.setState((s) => ({ pageFlash: { ...s.pageFlash, [threadId]: { id: itemId, at } } }));
-}
-
-/** When the card of this item was last pointed at (epoch ms); 0 when it was not. */
-export function usePageFlash(threadId: string, itemId: string): number {
-  return useThreadStore((s) => {
-    const f = s.pageFlash[threadId];
-    return f?.id === itemId ? f.at : 0;
-  });
 }
 
 /** The turn_end item ids of a log. */
@@ -916,7 +884,7 @@ export function structOf(it: ThreadItemView): Parameters<typeof timelineKey>[0] 
     toolStatus: it.kind === "tool" ? it.status : "",
     requestState: req?.state ?? "",
     streaming: it.streaming,
-    page: it.kind === "html" ? inlinePage(it).abs : "",
+    page: it.kind === "html" && it.path ? inlinePage(it).abs : "",
     ...(it.kind === "user"
       ? { from: senderOf(it), ...(it.createdAtMs !== null ? { at: it.createdAtMs } : {}), ...(it.delivery ? { delivery: it.delivery } : {}), ...(it.readAtMs !== undefined ? { readAt: it.readAtMs } : {}) }
       : {}),

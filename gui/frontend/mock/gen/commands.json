@@ -7544,8 +7544,8 @@
     },
     {
       "name": "view.inline",
-      "title": "Show HTML Page Inline",
-      "description": "Show an HTML page inline in a thread's conversation; with /cf/bridge.js it can call Code Foundry.",
+      "title": "Show Page Link",
+      "description": "Add a Page link to a thread. Open launches its dedicated viewer.",
       "category": "Thread",
       "args": [
         {
@@ -7568,12 +7568,40 @@
         {
           "name": "again",
           "type": "ARG_TYPE_BOOL",
-          "description": "A second card though one is live (if the user asked)"
+          "description": "Add another link to the same Page"
         },
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
           "description": "Thread to show it in (default: yours)",
+          "id": true,
+          "contextBound": true
+        }
+      ],
+      "noPalette": true
+    },
+    {
+      "name": "view.visual",
+      "title": "Show Reply Visual",
+      "description": "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
+      "category": "Thread",
+      "args": [
+        {
+          "name": "html",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "HTML fragment, up to 256 KiB (@<path>: read from that file, -: stdin)",
+          "fileOrStdin": true
+        },
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "description": "Accessible label"
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Default: yours (default: the active thread)",
           "id": true,
           "contextBound": true
         }
@@ -8641,7 +8669,7 @@
     {
       "name": "view.open.page",
       "title": "Open HTML Page Tab",
-      "description": "Open an HTML page in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no card in the conversation, run with the thread's /cf/bridge.js as view.inline --panel's is.",
+      "description": "Open an HTML page in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no link in the conversation, run with the thread's /cf/bridge.js as view.inline --panel's is.",
       "category": "View",
       "args": [
         {
@@ -8680,7 +8708,7 @@
     {
       "name": "view.panel.page",
       "title": "Open HTML Page Tab",
-      "description": "The old name of view.open.page, kept for one stable release. Open an HTML page in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no card in the conversation, run with the thread's /cf/bridge.js as view.inline --panel's is.",
+      "description": "The old name of view.open.page, kept for one stable release. Open an HTML page in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no link in the conversation, run with the thread's /cf/bridge.js as view.inline --panel's is.",
       "category": "View",
       "args": [
         {

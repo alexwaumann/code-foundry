@@ -57,7 +57,7 @@ function measurements(v: { getTotalSize(): number; measurementsCache: VirtualIte
 }
 
 /** A first guess of a row's height before it is measured. */
-function estimate(r: { type: string; later?: string; lines?: readonly unknown[]; folded?: boolean } | undefined): number {
+function estimate(r: { type: string; page?: string; lines?: readonly unknown[]; folded?: boolean } | undefined): number {
   switch (r?.type) {
     case "user":
       return 72;
@@ -79,8 +79,7 @@ function estimate(r: { type: string; later?: string; lines?: readonly unknown[];
     case "system":
       return 46;
     case "html":
-      // An earlier show of a page shown again is a one-line link row (lib/threadTimeline linkRepeatShows).
-      return r.later ? 26 : 470;
+      return r.page ? 36 : 180;
     case "theme":
       return 132;
     default:

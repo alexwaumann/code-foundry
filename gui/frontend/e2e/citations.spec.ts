@@ -325,3 +325,28 @@ test("with the thread info card shown, the Cite button and popover hang left of 
   expect(pop).not.toBeNull();
   if (pop) expect(pop.x + pop.width).toBeLessThanOrEqual(card.x);
 });
+
+test("Cite returns to text in a visual's closed disclosure and inactive tab", async ({ page }) => {
+  await mockPost("thread?state=visual");
+  await openApp(page);
+  await row(page, "s:s-r1").click();
+  const visual = page.locator("[data-reply-visual]");
+  await visual.getByText("Detail").click();
+  await visual.getByText("Speed").click();
+  const quote = visual.locator("p");
+  await dragSelect(page, quote, "Latency fell by half");
+  await citeButton(page).click();
+  await comment(page).fill("Why?");
+  await page.keyboard.press("Enter");
+  await expect(chips(page)).toHaveCount(1);
+  await visual.getByText("Speed").click();
+  await visual.getByText("Summary").click();
+  await expect(quote).toBeHidden();
+  await prompt(page).click();
+  await page.keyboard.press("Enter");
+  await page.getByTestId("thread-user").last().locator('[data-tag-kind="cite"]').click();
+  await expect(page.getByTestId("cite-source-quote")).toHaveText("Latency fell by half");
+  await page.getByTestId("cite-go-to-source").click();
+  await expect(quote).toBeVisible();
+  await expect.poll(() => hasHighlight(page, "cf-cite-mark")).toBe(true);
+});

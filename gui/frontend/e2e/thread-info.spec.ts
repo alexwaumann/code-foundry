@@ -516,7 +516,7 @@ async function openLongWithCard(page: Page): Promise<void> {
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-r1");
   await toggle(page).click();
   await expect(card(page)).toBeVisible();
-  await expect(page.getByTestId("thread-html-frame")).toHaveAttribute("data-shown", "true");
+  await expect(page.getByTestId("thread-html-row")).toBeVisible();
   await expect(page.getByTestId("thread-timeline")).toHaveAttribute("data-at-bottom", "true");
 }
 
@@ -718,7 +718,7 @@ test("a wheel over a menu of the card leaves the conversation where it is", asyn
 test("a page's Expand covers the conversation, not the card beside it", async ({ page }) => {
   await openLongWithCard(page);
   const c = await box(card(page));
-  await page.getByTestId("thread-html-expand").last().click();
+  await page.getByTestId("thread-html-row").last().click();
   const lightbox = page.getByTestId("thread-html-lightbox");
   await expect(lightbox).toBeVisible();
   const l = await box(lightbox);

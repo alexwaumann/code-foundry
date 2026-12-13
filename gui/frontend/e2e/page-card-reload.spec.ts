@@ -14,14 +14,15 @@ test.beforeEach(async () => {
 });
 
 const FILE = `${CF}/docs/hello.html`;
-const card = (page: Page) => page.getByTestId("thread-html").filter({ hasText: "hello.html" }).getByTestId("thread-html-card");
-const doc = (page: Page) => card(page).frameLocator('[data-testid="thread-html-frame"]');
+const card = (page: Page) => page.getByTestId("thread-html-lightbox");
+const doc = (page: Page) => card(page).frameLocator('[data-testid="thread-html-lightbox-frame"]');
 
 async function openHtmlThread(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 900 });
   await mockPost("thread?state=html");
   await openApp(page);
   await row(page, "s:s-r1").click();
+  await page.getByTestId("thread-html-row").first().click();
   await expect(doc(page).locator("#hello")).toHaveText("Hello");
 }
 
@@ -76,13 +77,4 @@ test("a page that errored on load reloads when it is fixed, and when it is only 
   // Fixed (cp of the corrected file over it).
   await write(healthy("Fixed"));
   await expect(box).toHaveText("Fixed");
-});
-
-test("the expanded page reloads on a write too", async ({ page }) => {
-  await openHtmlThread(page);
-  await card(page).getByTestId("thread-html-expand").click();
-  const big = page.getByTestId("thread-html-lightbox").frameLocator('[data-testid="thread-html-lightbox-frame"]');
-  await expect(big.locator("#hello")).toHaveText("Hello");
-  await write(healthy("Edited"));
-  await expect(big.locator("#hello")).toHaveText("Edited");
 });

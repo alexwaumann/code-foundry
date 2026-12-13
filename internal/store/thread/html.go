@@ -13,17 +13,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 )
 
-// Inline HTML pages (docs/notes/inline-html.md): `code-foundry view.inline <path>` puts
-// an html item in a thread's conversation, which the GUI renders as a sandboxed frame
-// served from disk (FilesystemService.PreviewFile), so a restart re-renders it. The item
-// holds the path (relative to the thread's cwd when inside it), the caller's title and
-// the cwd it was relative to; never the page's content.
-
-// KindHTML is an HTML page shown inline (ShowHTML): Item.HTML says which.
+// KindHTML represents both Page links and immutable, fileless visual snapshots.
+// Only a file-backed item participates in Page identity, ownership or reuse.
 const KindHTML ItemKind = "html"
 
 // HTMLPage is an html item's payload.
 type HTMLPage struct {
+	// Markup holds a fileless snapshot, exclusive with Path and BaseDir.
+	Markup string `json:"markup,omitempty"`
 	// Path is relative to BaseDir when the file is inside it, else absolute.
 	Path  string `json:"path"`
 	Title string `json:"title,omitempty"`
@@ -116,34 +113,38 @@ func (e pageNotFound) Error() string { return string(e) }
 // Is makes errors.Is(err, ErrNotFound) hold.
 func (e pageNotFound) Is(target error) bool { return target == ErrNotFound }
 
-// ShowHTMLOptions are ShowHTML's choices about a page shown before.
+// ShowHTMLOptions selects a snapshot or controls Page link reuse.
 type ShowHTMLOptions struct {
-	// Again adds a card even when the page's card is still live.
+	// Markup appends a snapshot. All file options must be empty.
+	Markup string
+	// Again forces another link even if one was already shown this turn.
 	Again bool
-	// Panel: the page also opens as a tab beside the thread, so a card of it anywhere in the
-	// thread is enough, not only one since the last user message.
+	// Panel opens a tab too, so a link anywhere in the thread can be reused.
 	Panel bool
 }
 
 // ShowHTMLResult is what ShowHTML did.
 type ShowHTMLResult struct {
-	// Item is the card added, or the one reused.
 	Item Item
-	// Reused: the page's card was still live, so none was added.
+	// Reused identifies an existing Page link, possibly retitled.
 	Reused bool
-	// Earlier is, when a card was added, the id of an older card of the same page (shown
-	// before the user's last message); "" when none.
+	// Earlier is the ID of an older link to the same file, if any.
 	Earlier string
 }
 
-// ShowHTML implements Store: it appends an html item for path to thread id, on the
-// runner's goroutine while it runs (inside the running turn: the model calls it from a
-// tool), else straight onto the stopped thread's log. Unless o.Again, a page already
-// shown since the thread's last user message (with o.Panel, at all) is not shown twice:
-// that card (shownHTML) is the result's, with Reused set, its title changed when title is
-// given, and the GUI has already reloaded it for the edit
-// (docs/notes/bridge-fix-c-daemon.md).
+// ShowHTML serializes the append with the running turn. Only a Page may reuse
+// a previous item and update its title. Visuals always get a new item ID.
 func (m *Manager) ShowHTML(ctx context.Context, id, path, title string, o ShowHTMLOptions) (ShowHTMLResult, error) {
+	if o.Markup != "" {
+		if path != "" || o.Panel || o.Again || strings.TrimSpace(o.Markup) == "" || len(o.Markup) > 256<<10 {
+			return ShowHTMLResult{}, fmt.Errorf("%w: supply 1–262144 bytes of nonblank visual HTML without path, panel or again", ErrInvalidArgument)
+		}
+		// Each call goes through the turn writer, bypassing file identity, ownership and reuse.
+		it, err := m.verbItem(ctx, id, func(Thread) (Item, error) {
+			return Item{Kind: KindHTML, HTML: &HTMLPage{Markup: o.Markup, Title: strings.TrimSpace(title)}}, nil
+		}, nil)
+		return ShowHTMLResult{Item: it}, err
+	}
 	var abs string
 	var res ShowHTMLResult
 	it, err := m.verbItem(ctx, id, func(s Thread) (Item, error) {
@@ -219,7 +220,7 @@ func (t *threadLog) htmlItems(anywhere bool) []Item {
 		switch {
 		case it.Kind == KindUserMessage && !it.Queued && !it.Unsent && !anywhere:
 			return out
-		case it.Kind == KindHTML && it.HTML != nil:
+		case it.Kind == KindHTML && it.HTML != nil && it.HTML.Path != "":
 			out = append(out, cloneItem(it))
 		}
 	}

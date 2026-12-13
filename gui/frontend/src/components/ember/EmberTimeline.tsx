@@ -98,7 +98,7 @@ function estimate(r: ConversationRow | undefined): number {
     case "system":
       return 46;
     case "html":
-      return r.later ? 26 : 470;
+      return r.page ? 36 : 180;
     case "theme":
       return 132;
     case "restart":

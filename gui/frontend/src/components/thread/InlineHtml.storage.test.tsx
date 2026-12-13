@@ -1,16 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { fireEvent, cleanup, render, screen } from "@testing-library/react";
 import { create } from "@bufbuild/protobuf";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import { PageAccessSchema, PageConsent, PageOwnerSource } from "@/gen/codefoundry/v1/page_pb";
 
-/**
- * A thread's card acts for its thread and keeps the page's cf.storage for its file, as the
- * daemon's grant says (docs/notes/page-storage-per-file.md), so the card and the File tab opened
- * from it are one page with one storage (thread-pages fuzz #1, author-docs #1). The frame is
- * HtmlFrame's to test; here only what the card hands it.
- */
-
+/** The dedicated viewer keeps the owning thread and per-file storage rules. */
 const CF = "/Users/dev/src/code-foundry";
 const PAGE = `${CF}/docs/hello.html`;
 
@@ -75,7 +69,7 @@ const owned = (over: object = {}) =>
     ...over,
   });
 
-describe("an inline page's card: whom it acts for and its storage", () => {
+describe("Page viewer ownership and storage", () => {
   it.each([
     ["a generated page uses its own thread and the file's storage", owned({ artifactId: "generated" }), "s-r1", PAGE],
     ["an older daemon uses its thread's own storage", owned({ storagePerFile: false }), "s-r1", ""],
@@ -86,7 +80,8 @@ describe("an inline page's card: whom it acts for and its storage", () => {
   ])("%s", async (_name, page, thread, storage) => {
     grantPage.page = page;
     mount();
-    const frame = await screen.findByTestId("thread-html-frame");
+    fireEvent.click(screen.getByTestId("thread-html-row"));
+    const frame = await screen.findByTestId("thread-html-lightbox-frame");
     expect(frame.dataset.thread).toBe(thread);
     expect(frame.dataset.storage).toBe(storage);
   });

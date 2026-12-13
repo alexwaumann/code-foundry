@@ -4,6 +4,18 @@ import { messageFoldKey, setRowExpanded, useThreadStore } from "@/stores/thread"
 import { foldHides } from "../foldDom";
 import { lineRects, plainText, quoteItemSelector, type PlainText } from "./citeDom";
 
+/** Hidden panels stay in the citation text so offsets survive tab changes and remounts. */
+export function revealVisualText(root: Element, node: Node) {
+  if (!root.hasAttribute("data-reply-visual")) return;
+  for (let el = node.parentElement; el && el !== root; el = el.parentElement) {
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    if (el.hidden && el.hasAttribute("data-tab") && el.parentElement) {
+      const panels = Array.from(el.parentElement.querySelectorAll(":scope > [data-tab]"));
+      el.parentElement.querySelectorAll<HTMLButtonElement>(":scope > .visual-switch > button")[panels.indexOf(el)]?.click();
+    }
+  }
+}
+
 /** The next animation frame. */
 export function frame(): Promise<void> {
   return new Promise((resolve) => {
@@ -138,6 +150,11 @@ export async function revealQuote(threadId: string, pane: HTMLElement, cite: Cit
       const pt = plainText(root);
       const at = locateQuote(pt.text, cite);
       if (!at) return null;
+      if (root.hasAttribute("data-reply-visual")) {
+        const first = pt.segments.find(s => s.at + s.node.length > at.start);
+        if (first) revealVisualText(root, first.node);
+        await frame();
+      }
       if (foldHides(root, lineRects(pt, at.start, at.end))) {
         setRowExpanded(threadId, messageFoldKey(cite.itemId), true);
         await frame();

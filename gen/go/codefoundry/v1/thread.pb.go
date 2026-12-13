@@ -999,7 +999,7 @@ type ThreadItem_Note struct {
 }
 
 type ThreadItem_Html struct {
-	// An HTML page shown inline (ThreadService.ShowHtml).
+	// A Page link or visual (ThreadService.ShowHtml).
 	Html *HtmlItem `protobuf:"bytes,21,opt,name=html,proto3,oneof"`
 }
 
@@ -1034,8 +1034,7 @@ func (*ThreadItem_Html) isThreadItem_Payload() {}
 
 func (*ThreadItem_Theme) isThreadItem_Payload() {}
 
-// An HTML page the model showed inline (code-foundry view.inline). The GUI renders the
-// file live in a sandboxed frame (FilesystemService.PreviewFile), from disk each time.
+// A Page link (view.inline) or an immutable reply visual (view.visual).
 type HtmlItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Relative to the thread's cwd when the file is inside it, else absolute.
@@ -1043,7 +1042,9 @@ type HtmlItem struct {
 	// The page's title as the caller gave it; empty: the GUI shows the file name.
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// The thread's cwd when the item was made: the base a relative path resolves against.
-	BaseDir       string `protobuf:"bytes,3,opt,name=base_dir,json=baseDir,proto3" json:"base_dir,omitempty"`
+	BaseDir string `protobuf:"bytes,3,opt,name=base_dir,json=baseDir,proto3" json:"base_dir,omitempty"`
+	// Immutable reply visual. When present, path and base_dir are empty.
+	Markup        string `protobuf:"bytes,4,opt,name=markup,proto3" json:"markup,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1095,6 +1096,13 @@ func (x *HtmlItem) GetTitle() string {
 func (x *HtmlItem) GetBaseDir() string {
 	if x != nil {
 		return x.BaseDir
+	}
+	return ""
+}
+
+func (x *HtmlItem) GetMarkup() string {
+	if x != nil {
+		return x.Markup
 	}
 	return ""
 }
@@ -5703,11 +5711,13 @@ type ShowThreadHtmlRequest struct {
 	// Absolute (the CLI resolves a relative path against its own directory).
 	Path  string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	// A second card even when this page's card is still live (see reused).
+	// Add a second Page link even if one could be reused.
 	Again bool `protobuf:"varint,4,opt,name=again,proto3" json:"again,omitempty"`
-	// The page also opens as a tab beside the thread (view.inline --panel): a card of it anywhere
+	// The page also opens as a tab beside the thread (view.inline --panel): a link to it anywhere
 	// in the thread is reused, not only one since the last user message.
-	Panel         bool `protobuf:"varint,5,opt,name=panel,proto3" json:"panel,omitempty"`
+	Panel bool `protobuf:"varint,5,opt,name=panel,proto3" json:"panel,omitempty"`
+	// Append a fresh reply visual instead of showing a file. Exclusive with path, panel and again.
+	Markup        string `protobuf:"bytes,6,opt,name=markup,proto3" json:"markup,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5777,15 +5787,19 @@ func (x *ShowThreadHtmlRequest) GetPanel() bool {
 	return false
 }
 
+func (x *ShowThreadHtmlRequest) GetMarkup() string {
+	if x != nil {
+		return x.Markup
+	}
+	return ""
+}
+
 type ShowThreadHtmlResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Item  *ThreadItem            `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
-	// The page was already shown in this thread since its last user message (with panel,
-	// at all), so no card was added: item is that card (its title updated when one was
-	// given). The GUI reloads a page's card when its file changes.
+	// An existing Page link was reused, updating its title if supplied.
 	Reused bool `protobuf:"varint,2,opt,name=reused,proto3" json:"reused,omitempty"`
-	// When a card was added: an older card of the same page in the thread (shown before
-	// the last user message), which reloaded with the edit too; "" when none.
+	// An older link to the same page, if one exists. Always empty for visuals.
 	EarlierItemId string `protobuf:"bytes,3,opt,name=earlier_item_id,json=earlierItemId,proto3" json:"earlier_item_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6861,11 +6875,12 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\x04note\x18\x14 \x01(\v2\x18.codefoundry.v1.NoteItemH\x00R\x04note\x12.\n" +
 	"\x04html\x18\x15 \x01(\v2\x18.codefoundry.v1.HtmlItemH\x00R\x04html\x121\n" +
 	"\x05theme\x18\x16 \x01(\v2\x19.codefoundry.v1.ThemeItemH\x00R\x05themeB\t\n" +
-	"\apayload\"O\n" +
+	"\apayload\"g\n" +
 	"\bHtmlItem\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x19\n" +
-	"\bbase_dir\x18\x03 \x01(\tR\abaseDir\"\xc2\x01\n" +
+	"\bbase_dir\x18\x03 \x01(\tR\abaseDir\x12\x16\n" +
+	"\x06markup\x18\x04 \x01(\tR\x06markup\"\xc2\x01\n" +
 	"\tThemeItem\x12/\n" +
 	"\x05theme\x18\x01 \x01(\v2\x19.codefoundry.v1.UserThemeR\x05theme\x12\x18\n" +
 	"\aapplied\x18\x02 \x01(\bR\aapplied\x12\x1a\n" +
@@ -7224,13 +7239,14 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\x19ThreadSlashCommandsChange\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\x128\n" +
-	"\bcommands\x18\x03 \x03(\v2\x1c.codefoundry.v1.SlashCommandR\bcommands\"\x8a\x01\n" +
+	"\bcommands\x18\x03 \x03(\v2\x1c.codefoundry.v1.SlashCommandR\bcommands\"\xa2\x01\n" +
 	"\x15ShowThreadHtmlRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x14\n" +
 	"\x05again\x18\x04 \x01(\bR\x05again\x12\x14\n" +
-	"\x05panel\x18\x05 \x01(\bR\x05panel\"\x88\x01\n" +
+	"\x05panel\x18\x05 \x01(\bR\x05panel\x12\x16\n" +
+	"\x06markup\x18\x06 \x01(\tR\x06markup\"\x88\x01\n" +
 	"\x16ShowThreadHtmlResponse\x12.\n" +
 	"\x04item\x18\x01 \x01(\v2\x1a.codefoundry.v1.ThreadItemR\x04item\x12\x16\n" +
 	"\x06reused\x18\x02 \x01(\bR\x06reused\x12&\n" +
