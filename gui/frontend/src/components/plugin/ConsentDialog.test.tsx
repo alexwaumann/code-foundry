@@ -9,7 +9,7 @@ import { ConsentDialog } from "./ConsentDialog";
 const ACME = [
   "Enable Acme Data 1.2.0? It runs bin/acme-data as you and may:",
   "  - run Code Foundry commands: thread.send",
-  "  - add environment variables to new Claude threads",
+  "  - add environment variables, PATH entries and directories to new Claude sessions",
   "  - keep secrets in your Keychain (its own, under code-foundry-plugin)",
 ].join("\n");
 
@@ -32,19 +32,26 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ConsentDialog", () => {
-  it("plugin.enable's confirm asks here: the title and each permission in the daemon's words", () => {
+  it("shows the executable, version and three permissions without group labels", () => {
     render(<ConsentDialog />);
     expect(screen.queryByTestId("consent-dialog")).toBeNull();
     void askEnable(ACME);
     const dialog = within(screen.getByTestId("consent-dialog"));
-    expect(dialog.getByTestId("consent-title").textContent).toBe("Enable Acme Data 1.2.0?");
-    expect(screen.getByTestId("consent-dialog").textContent).toContain("It runs bin/acme-data as you and may:");
-    expect(dialog.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "•run Code Foundry commands: thread.send",
-      "•add environment variables to new Claude threads",
-      "•keep secrets in your Keychain (its own, under code-foundry-plugin)",
-    ]);
+    expect(dialog.getByTestId("consent-title").textContent).toBe("Enable Acme Data?");
+    expect(dialog.getByText(/Plugin v1.2.0/).textContent).toContain("Runs bin/acme-data as you");
+    expect(dialog.getAllByRole("listitem")).toHaveLength(3);
+    expect(dialog.queryByRole("heading", { level: 3 })).toBeNull();
+    expect(dialog.getByText("thread.send")).toBeTruthy();
+    expect(dialog.getByText("Change how new Claude sessions start")).toBeTruthy();
+    expect(dialog.getByText("code-foundry-plugin")).toBeTruthy();
     expect(dialog.queryByTestId("consent-grew")).toBeNull();
+  });
+
+  it("keeps takeover warnings and unrecognized grants visible", () => {
+    render(<ConsentDialog />);
+    void askEnable(ACME + "\n  - new access\nIt replaces a plugin and removes 2 threads.");
+    expect(screen.getByText(/It replaces a plugin and removes 2 threads/)).toBeTruthy();
+    expect(screen.getByText("new access")).toBeTruthy();
   });
 
   it.each([
@@ -61,7 +68,8 @@ describe("ConsentDialog", () => {
   it("a plugin that asks for nothing says so", () => {
     render(<ConsentDialog />);
     void askEnable("Enable Crasher 0.0.1? It runs bin/crasher as you and asks for no permissions.", "crasher");
-    expect(screen.getByTestId("consent-title").textContent).toBe("Enable Crasher 0.0.1?");
+    expect(screen.getByTestId("consent-title").textContent).toBe("Enable Crasher?");
+    expect(screen.getByText(/No permissions requested/)).toBeTruthy();
     expect(screen.queryByTestId("consent-permissions")).toBeNull();
   });
 });

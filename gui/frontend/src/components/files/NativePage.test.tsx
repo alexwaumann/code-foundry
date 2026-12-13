@@ -95,7 +95,7 @@ describe("direct artifact documents", () => {
     deliver("retired", ask);
     expect(invoke).not.toHaveBeenCalled();
     deliver(mount.id, ask);
-    expect(await screen.findByRole("dialog", { name: "Artifact permissions" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: /Let board.html access Code Foundry/ })).toBeTruthy();
     expect(screen.getByText("board.html")).toBeTruthy();
     expect(invoke.mock.calls[0]?.[2]).toEqual({ path: access.path, request: "pr.read" });
     view.rerender(tab({ ...access, documentId: "next" }));
