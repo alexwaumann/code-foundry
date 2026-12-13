@@ -530,11 +530,8 @@ type ThreadServiceClient interface {
 	// they could not be read. Skills and project commands are not in it
 	// (FilesystemService.ListSkills).
 	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
-	// ShowHtml shows an HTML page inline in a thread's conversation: an `html` item at the
-	// thread's current position (inside the running turn when one is live, else after the
-	// last item), which the GUI renders as a sandboxed frame (code-foundry view.inline;
-	// docs/notes/inline-html.md). The file must be a regular .html or .htm file under the
-	// home directory (InvalidArgument otherwise, NotFound when missing).
+	// ShowHtml appends a reply visual or a Page link at the current thread position.
+	// Files are checked under home or the Pages root. Markup never grants file access.
 	ShowHtml(context.Context, *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error)
 	// ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
 	// current position, as ShowHtml places a page. code-foundry theme save adds one when it
@@ -1693,11 +1690,8 @@ type ThreadServiceHandler interface {
 	// they could not be read. Skills and project commands are not in it
 	// (FilesystemService.ListSkills).
 	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
-	// ShowHtml shows an HTML page inline in a thread's conversation: an `html` item at the
-	// thread's current position (inside the running turn when one is live, else after the
-	// last item), which the GUI renders as a sandboxed frame (code-foundry view.inline;
-	// docs/notes/inline-html.md). The file must be a regular .html or .htm file under the
-	// home directory (InvalidArgument otherwise, NotFound when missing).
+	// ShowHtml appends a reply visual or a Page link at the current thread position.
+	// Files are checked under home or the Pages root. Markup never grants file access.
 	ShowHtml(context.Context, *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error)
 	// ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
 	// current position, as ShowHtml places a page. code-foundry theme save adds one when it

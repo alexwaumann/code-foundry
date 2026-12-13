@@ -1,16 +1,16 @@
 ---
 name: code-foundry-pages
-description: "Build an HTML or React page that reads Code Foundry live and acts on it through /cf/bridge.js: merge PRs, archive or start threads. Use when the user wants a page, dashboard, board, tracker, form, chart or tool; a checklist or to-do to tick off; to see what's running, what's going on or their work (threads, PRs: not the Mac's processes); something as UI or a mockup; or a page of yours misbehaves."
+description: "Build an HTML or React page that reads Code Foundry live and acts on it through /cf/bridge.js: merge PRs, archive or start threads. Use when the user wants a page, dashboard, board, tracker, form or tool; a checklist or to-do to tick off; to see what's running, what's going on or their work (threads, PRs: not the Mac's processes); something as UI or a mockup; or a page of yours misbehaves."
 ---
 
 # Pages that use Code Foundry
 
 {{cf.provenance}}
 
-Use Write for one themed `.html` file in `$CODE_FOUNDRY_PAGES` so the host can verify creation.
-Stay in this thread's folder, outside the repository and home. Never read other threads' folders
-or the app's home. Show it with `code-foundry view.inline <path>`. Use `/cf/bridge.js` to read
-live data and run CLI commands as this thread.
+Reply visuals: `view.visual --html -`. For a Page, use Write for one themed `.html` file in
+`$CODE_FOUNDRY_PAGES` so the host can verify creation. Stay in this thread's folder, outside
+the repository and home. Never read other threads' folders or the app's home. Use
+`/cf/bridge.js` for live data and CLI commands.
 
 **Read first**, whole: `reference/components.md` (`@cf/ui`) and `reference/react.md`. Grep the
 rest: `sources.md` (sources' fields, storage, `cf.fetch`; contents at the top), `verbs.md`,
@@ -52,7 +52,7 @@ Only the components `reference/components.md` names; icons from `@cf/icons` (luc
 <meta charset="utf-8">
 <link rel="stylesheet" href="/cf/theme.css">
 <link rel="stylesheet" href="/cf/ui.css">
-<script src="/cf/bridge.js"></script> <!-- follows theme switches, sizes the card: no code for either -->
+<script src="/cf/bridge.js"></script> <!-- follows theme switches -->
 <script src="/cf/jsx.js"></script> <!-- runs text/tsx scripts, shows errors -->
 <body class="text-body"><div id="root"></div>
 <script type="text/tsx">
@@ -109,7 +109,7 @@ click or while nothing is hovered; a button acts on the id its row was drawn wit
 ## State
 
 `cf.storage("<page name>")` (`get`, `set`, `remove`, `keys`, `clear`) keeps what the user
-chose across restarts, one per page file, shared by its card and tabs; 256 KiB in all, any value
+chose across restarts, one per page file, shared by its viewer and tabs; 256 KiB in all, any value
 size within that (1 KiB caps a key's name). Draw from it in a `draw()` called after each `set`
 and passed to `s.onChange(draw)` (now, and on another copy's change). A hidden page (another tab
 or space in front) is unloaded and loads afresh when shown: keep there what should survive. Fetched data: store the last good result and its time, show it at once and
@@ -120,7 +120,7 @@ pages and their storage (archiving keeps both).
 ## Show it, then say what it does
 
 Run `code-foundry view.inline <path> --title "<what it is>"` once per file and fix warnings
-in place: the card reloads on each edit, so never show it again, not even for "show me"
+in place: the Page link opens the current file, so never show it again, not even for "show me"
 (`--panel`: beside the thread). Then run
 `code-foundry page.check <path> --shot "$CODE_FOUNDRY_PAGES/shot.png"` after each edit until clean; look at the shot. Reply in 2-3 sentences: what it shows, what each
 button does, that the app asks before merging or archiving; for "track" or "watch", that it

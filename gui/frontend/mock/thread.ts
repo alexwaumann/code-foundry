@@ -357,8 +357,8 @@ function isTimerWake(json: string): boolean {
   }
 }
 
-export type ThreadState = "permission" | "question" | "streaming" | "idle" | "multi" | "subagent" | "agents" | "waiting" | "servers" | "crashed" | "html" | "html-idle" | "html-scroll" | "long" | "short-turns" | "html-repeat" | "theme" | "bridge" | "pagelib" | "replies";
-export const THREAD_STATES: readonly ThreadState[] = ["permission", "question", "streaming", "idle", "multi", "subagent", "agents", "waiting", "servers", "crashed", "html", "html-idle", "html-scroll", "long", "short-turns", "html-repeat", "theme", "bridge", "pagelib", "replies"];
+export type ThreadState = "permission" | "question" | "streaming" | "idle" | "multi" | "subagent" | "agents" | "waiting" | "servers" | "crashed" | "visual" | "html" | "html-idle" | "html-scroll" | "long" | "short-turns" | "html-repeat" | "theme" | "bridge" | "pagelib" | "replies";
+export const THREAD_STATES: readonly ThreadState[] = ["permission", "question", "streaming", "idle", "multi", "subagent", "agents", "waiting", "servers", "crashed", "visual", "html", "html-idle", "html-scroll", "long", "short-turns", "html-repeat", "theme", "bridge", "pagelib", "replies"];
 
 /** The stderr line of the "crashed" state's claude (Thread.last_error). */
 export const CRASH_STDERR = "error: unknown option '--bogus'";
@@ -1521,6 +1521,12 @@ export class MockThreadLogs {
       this.world.agentsChanged(id);
       return;
     }
+    if (state === "visual") {
+      it({ case: "html", value: { title: "Results", markup: '<div data-tabs><section data-tab="Summary">All runs</section><section data-tab="Detail"><details><summary>Speed</summary><p>Latency fell by half</p></details></section></div>' } }, { at: ago(0, 48) });
+      l.seq = l.items.length;
+      this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
+      return;
+    }
     if (state === "html") {
       // Inline pages (docs/notes/inline-html.md), the turn still working so the cards show
       // open: one that renders (mock/files.ts INLINE_PAGE_HTML, themed, asks for its height)
@@ -2071,7 +2077,7 @@ export class MockThreadLogs {
     const out = new Map<string, number>();
     for (const [id, l] of this.logs) {
       for (const it of l.items) {
-        if (it.payload?.case !== "html") continue;
+        if (it.payload?.case !== "html" || !it.payload.value.path) continue;
         const v = it.payload.value;
         const path = v.path ?? "";
         const full = path.startsWith("/") ? path : `${v.baseDir ?? ""}/${path}`;
@@ -2092,8 +2098,12 @@ export class MockThreadLogs {
    * is reused, its title changed in place, instead of a new card; a new card names an older
    * one of the page in `earlier`.
    */
-  showHtml(id: string, path: string, title: string, o: { again?: boolean; panel?: boolean }, fileAt: (abs: string) => "file" | "dir" | undefined): { item: ItemInit; reused: boolean; earlier: string } {
+  showHtml(id: string, path: string, title: string, o: { again?: boolean; panel?: boolean; markup?: string }, fileAt: (abs: string) => "file" | "dir" | undefined): { item: ItemInit; reused: boolean; earlier: string } {
     const cwd = this.world.worktreeOf(id) || HOME;
+    if (o.markup) {
+      if (path || o.panel || o.again || !o.markup.trim() || new TextEncoder().encode(o.markup).length > 256 * 1024) throw new CommandError("invalid", "invalid visual HTML");
+      return { item: this.append(id, this.item(id, { case: "html", value: { markup: o.markup, title: title.trim() } })), reused: false, earlier: "" };
+    }
     if (path === "" || !path.startsWith("/")) throw new CommandError("invalid", `invalid argument: path ${goQuote(path)} is not an absolute path`);
     const abs = cleanAbs(path);
     if (!/\.html?$/i.test(abs)) throw new CommandError("invalid", `invalid argument: ${abs} is not an .html or .htm file: view.inline shows pages; view.open.file shows any other file in a tab`);

@@ -3844,6 +3844,22 @@
     "view.usage": {
       "page": "state"
     },
+    "view.visual": {
+      "page": "state",
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "html": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
     "workspace.add-project": {
       "page": "state",
       "args": {

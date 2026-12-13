@@ -11,9 +11,7 @@ import {
   applyWatchBatch,
   closePageModal,
   deferTurnFolds,
-  flashPage,
   openPageModal,
-  PAGE_FLASH_MS,
   prunePageModals,
   resetThreadView,
   setAnswering,
@@ -603,7 +601,7 @@ describe("turns left open while scrolled up (deferTurnFolds, watchTurnEnds)", ()
 
 describe("page modals (inline-page-shows)", () => {
   beforeEach(() => {
-    useThreadStore.setState({ logs: {}, folds: {}, expanded: {}, deferred: {}, pageModals: {}, pageFlash: {} });
+    useThreadStore.setState({ logs: {}, folds: {}, expanded: {}, deferred: {}, pageModals: {} });
   });
 
   it("are kept per scope, survive leaving the thread, and close on Close, a removed or archived thread", () => {
@@ -630,11 +628,8 @@ describe("page modals (inline-page-shows)", () => {
     closePageModal("t");
     expect(Object.keys(useThreadStore.getState().pageModals)).toEqual(["s", "s/run"]);
     // The thread goes (or is archived): every scope of it closes, with its flash.
-    flashPage("s", "h3", 5);
-    flashPage("u", "x", 5);
     prunePageModals((id) => id !== "s");
     expect(useThreadStore.getState().pageModals).toEqual({});
-    expect(useThreadStore.getState().pageFlash).toEqual({ u: { id: "x", at: 5 } });
     const same = useThreadStore.getState();
     prunePageModals(() => true);
     expect(useThreadStore.getState()).toBe(same);
@@ -669,10 +664,5 @@ describe("page modals (inline-page-shows)", () => {
     expect(useThreadStore.getState().pageModals.s).toEqual({ thread: "s", id: "h1", source: false });
   });
 
-  it("flashPage marks the card a link row pointed at, one per thread", () => {
-    flashPage("s", "a", 100);
-    flashPage("s", "b", 200);
-    expect(useThreadStore.getState().pageFlash).toEqual({ s: { id: "b", at: 200 } });
-    expect(PAGE_FLASH_MS).toBe(1000);
-  });
+
 });

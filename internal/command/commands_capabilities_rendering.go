@@ -43,8 +43,8 @@ var renderings = []Rendering{
 		"(.text-body…); /cf/theme.json has the same for scripts, and the frame is posted {type: \"cf:theme\", id, scheme, vars} " +
 		"on load and on every theme change; a page that applies it replies {type: \"cf:theme:ack\"} and keeps its state, any other " +
 		"reloads 300 ms later. The frame's prefers-color-scheme is the app's scheme, but paint with the variables, not fixed colors " +
-		"or prefers-color-scheme blocks. view.inline shows a page inline in the conversation instead, in the same frame; " +
-		"it may post {type: \"cf:resize\", height} (measure document.body, not the document, so it can shrink), or load the bridge, which does it."},
+		"or prefers-color-scheme blocks. view.inline adds a Page link that opens the dedicated viewer."},
+	{"visual", "Proactively illustrate comparisons, trends and explanations with code-foundry view.visual --html - (stdin, 256 KiB). Each call saves a separate immutable reply snapshot. Supply a responsive HTML fragment with inline layout and color styles, var(--cf-text), var(--cf-accent), var(--cf-border), SVG charts with viewBox, details/summary, or <div data-tabs><section data-tab='A'>…</section><section data-tab='B'>…</section></div>. No scripts, style sheets, links, images, forms, network, storage or app calls. Use a Page for those."},
 	{"bridge", "A page shown with view.inline can call Code Foundry: <script src=\"/cf/bridge.js\"></script> gives window.cf. " +
 		"await cf.ready, then cf.thread is {id, name} and cf.theme {id, scheme, vars}. " +
 		"cf.run(verb, {arg: value}) runs a command as your thread's CLI would (the same verbs and args; values are strings, numbers " +

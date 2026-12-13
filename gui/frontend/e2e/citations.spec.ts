@@ -39,14 +39,23 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
   await openThread(page);
   const end = await dragSelect(page, answer(page), "the branch is pushed");
   await expect(citeButton(page)).toBeVisible();
-  // 6px under the selection's last line, centred where the pointer let go.
+  // The single-line quote sits near the dock. Use the actual space left
+  // after wrapping to check which side can fit the button and its 12px inset.
   const btn = await citeButton(page).boundingBox();
-  const line = await textPoints(answer(page), "pushed");
+  const { top, bottom, floor } = await pane(page).evaluate(root => {
+    const range = window.getSelection()?.getRangeAt(0).getBoundingClientRect();
+    if (!range) throw new Error("Missing quote");
+    const dock = Array.from(root.querySelectorAll(".dock > *"), el => el.getBoundingClientRect()).filter(r => r.height > 0);
+    return { top: range.top, bottom: range.bottom, floor: Math.min(...dock.map(r => r.top), root.getBoundingClientRect().bottom) };
+  });
+  const surface = await page.getByTestId("cite-button-surface").boundingBox();
+  if (!surface) throw new Error("Missing Cite surface");
   expect(btn).not.toBeNull();
   if (btn) {
     expect(Math.abs(btn.x + btn.width / 2 - end.x)).toBeLessThan(3);
-    expect(btn.y).toBeGreaterThan(line.to.y);
-    expect(btn.y - line.to.y).toBeLessThan(20);
+    const below = bottom + 6 + surface.height <= floor - 12;
+    const gap = below ? surface.y - bottom : top - (surface.y + surface.height);
+    expect(Math.abs(gap - 6)).toBeLessThan(2);
   }
 
   await citeButton(page).click();
@@ -324,4 +333,29 @@ test("with the thread info card shown, the Cite button and popover hang left of 
   const pop = await popover(page).boundingBox();
   expect(pop).not.toBeNull();
   if (pop) expect(pop.x + pop.width).toBeLessThanOrEqual(card.x);
+});
+
+test("Cite returns to text in a visual's closed disclosure and inactive tab", async ({ page }) => {
+  await mockPost("thread?state=visual");
+  await openApp(page);
+  await row(page, "s:s-r1").click();
+  const visual = page.locator("[data-reply-visual]");
+  await visual.getByText("Detail").click();
+  await visual.getByText("Speed").click();
+  const quote = visual.locator("p");
+  await dragSelect(page, quote, "Latency fell by half");
+  await citeButton(page).click();
+  await comment(page).fill("Why?");
+  await page.keyboard.press("Enter");
+  await expect(chips(page)).toHaveCount(1);
+  await visual.getByText("Speed").click();
+  await visual.getByText("Summary").click();
+  await expect(quote).toBeHidden();
+  await prompt(page).click();
+  await page.keyboard.press("Enter");
+  await page.getByTestId("thread-user").last().locator('[data-tag-kind="cite"]').click();
+  await expect(page.getByTestId("cite-source-quote")).toHaveText("Latency fell by half");
+  await page.getByTestId("cite-go-to-source").click();
+  await expect(quote).toBeVisible();
+  await expect.poll(() => hasHighlight(page, "cf-cite-mark")).toBe(true);
 });

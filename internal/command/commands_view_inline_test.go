@@ -133,14 +133,13 @@ func TestViewInline(t *testing.T) {
 			wantMsg:  "shown docs/page.html in thread Usage week"},
 		{name: "a page still live: no second card", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1, shown: true,
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
-			wantMsg: "updated the page already shown in thread Usage week (docs/page.html): its card reloads after every edit, so the user sees " +
-				"the change there and no card was added; run view.inline only for a new file"},
+			wantMsg: "updated the page already shown in thread Usage week (docs/page.html): its link opens the latest file and no new link was added; run view.inline only for a new file"},
 		{name: "--again: a second card", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html", "again": "true"}, windows: 1, shown: true,
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html", Again: true},
 			wantMsg: "shown docs/page.html in thread Usage week"},
 		{name: "--panel on a page shown before: the panel only", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html", "panel": "true"}, windows: 1, shown: true,
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html", Panel: true},
-			wantMsg: "opened docs/page.html in tab t-n1 beside thread Usage week; it was shown inline before, so no card was added", wantPanel: true},
+			wantMsg: "opened docs/page.html in tab t-n1 beside thread Usage week; the thread already has a link to it", wantPanel: true},
 		{name: "shown in an earlier turn: a card, and a warning", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1, earlier: "html-0",
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
 			wantMsg: "shown docs/page.html in thread Usage week", wantWarn: []string{fmt.Sprintf(command.WarnShownBefore, "html-0")}},
@@ -149,7 +148,7 @@ func TestViewInline(t *testing.T) {
 			wantMsg: "shown docs/page.html in thread Usage week"},
 		{name: "--panel on a page shown before, no window", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html", "panel": "true"}, windows: 0, shown: true,
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html", Panel: true},
-			wantMsg: "opened docs/page.html in tab t-n1 beside thread Usage week; it was shown inline before, so no card was added; no app window is open", wantPanel: true},
+			wantMsg: "opened docs/page.html in tab t-n1 beside thread Usage week; the thread already has a link to it; no app window is open", wantPanel: true},
 		{name: "the CLI outside a thread", uctx: command.Context{}, args: map[string]string{"path": "/wt/docs/page.html"}, argErr: "thread"},
 		{name: "the caller's thread", uctx: inThread, args: map[string]string{"path": "/wt/docs/page.html"}, windows: 1,
 			wantReq: &v1.ShowThreadHtmlRequest{ThreadId: "s-aaaaaaaaaaa1", Path: "/wt/docs/page.html"},
@@ -211,4 +210,20 @@ func TestViewInline(t *testing.T) {
 	if _, err := reg.Invoke(context.Background(), command.Context{ActiveView: "projects"}, "view.inline", map[string]string{"path": "/wt/a.html"}); !errors.Is(err, command.ErrUnavailable) {
 		t.Errorf("in the app outside a thread: err = %v, want ErrUnavailable", err)
 	}
+}
+
+func TestViewVisual(t *testing.T) {
+	th := &commandtest.Thread{}
+	reg, emit := panelRegistry(t, th)
+	const html = "<details><summary>Steps</summary>1</details>"
+	ctx := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
+	res, err := reg.Invoke(context.Background(), ctx, "view.visual", map[string]string{"html": html, "title": "Plan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := th.Requests()
+	if len(req) != 1 || fmt.Sprint(req[0]) != (&v1.ShowThreadHtmlRequest{ThreadId: ctx.ActiveThreadID, Markup: html, Title: "Plan"}).String() || !strings.Contains(res.Message, "html-1") {
+		t.Fatalf("requests %v, response %+v", req, res)
+	}
+	sameIntents(t, emit.Intents(), nil)
 }

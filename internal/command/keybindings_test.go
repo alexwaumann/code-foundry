@@ -36,7 +36,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.checkouts", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.items", "thread.list", "thread.look", "thread.mcp", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.placement.check", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.clear", "thread.snooze.events", "thread.stop-waiting",
 		"thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait", "thread.flags", "thread.flag.clear",
 		"ui.focus.project", "ui.focus.terminal", "ui.notify", "ui.palette.open", "ui.presence",
-		"usage.show", "view.inline", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.page", "view.open.pr", "view.open.url",
+		"usage.show", "view.inline", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.page", "view.open.pr", "view.open.url",
 		"view.panel.diff", "view.panel.file", "view.panel.gallery", "view.panel.page", "view.panel.pr",
 		"workspace.list", "worktree.editors",
 		"layout.show", "layout.threads-open-as.preview", "pane.focus", "pane.move", "pane.resize", "space.list", "space.move", "space.rename", "space.switch", "tab.closes-with-thread", "tab.focus", "tab.keep", "tab.list", "tab.move", "thread.open", "thread.space.move",

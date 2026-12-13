@@ -104,6 +104,9 @@ func TestShowHTMLRecordsThePage(t *testing.T) {
 	if _, err := e.m.ShowHTML(e.ctx(), s.ID, filepath.Join(e.home, "nope.html"), "", ShowHTMLOptions{}); err == nil {
 		t.Fatal("a missing page was shown")
 	}
+	if _, err := e.m.ShowHTML(e.ctx(), s.ID, "", "Hello", ShowHTMLOptions{Markup: "<p>hello</p>"}); err != nil {
+		t.Fatal(err)
+	}
 	want := []pagetest.Record{{Thread: s.ID, Path: page, How: pageShown}, {Thread: s.ID, Path: page, How: pageShown}}
 	if got := rec.Records(); !slices.Equal(got, want) {
 		t.Fatalf("records %+v, want %+v", got, want)

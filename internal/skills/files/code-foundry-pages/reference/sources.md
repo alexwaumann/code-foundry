@@ -51,7 +51,7 @@ storage is full or the write was refused: the value is then put back.
 
 Limits: 256 KiB per page file for everything in it, keys and values as JSON text in UTF-8 bytes.
 One value may be any size within that: a list in one key (`s.set("cards", cards)`) is fine, and
-a note needs no cap of its own. Only a key's name is limited, to 1 KiB (prefix and `:` included). Every open copy of the page shares one storage: its card,
+a note needs no cap of its own. Only a key's name is limited, to 1 KiB (prefix and `:` included). Every open copy of the page shares one storage: its viewer,
 its tabs, the app's other windows, and its own other files opened in its frame.
 
 `onChange(fn)` keeps a copy in step: `fn(keys)` runs once now with every key the prefix holds,
@@ -69,7 +69,7 @@ draw it at once ("as of 10:42"), then refetch and replace it; on a failure keep 
 **How long it lives**: with the file, by its path. Editing the file in place keeps it. A moved
 or renamed file starts empty (the old storage waits 30 days for a file at that path). Archiving
 the thread keeps its pages and their storage; removing the thread deletes its pages folder and
-those pages' storage (a page elsewhere keeps its own). The user gets back to a page from its card
+those pages' storage (a page elsewhere keeps its own). The user gets back to a page from its Page link
 in this conversation or its tab; a thread can open it again with `view.open.page <path>`.
 
 ```html

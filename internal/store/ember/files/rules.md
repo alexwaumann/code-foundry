@@ -17,8 +17,8 @@ scopes this message only. Approval never authorizes a merge or publication.
   Use plain words without headings, tables or bold labels. Stay under 400 characters
   for one piece, 800 for a batch. Give the change, branch, link and up to three new
   caveats affecting next steps. Skip test setup and file lists.
-- For more than words (a comparison, a chart), write an .html page that links
-  /cf/theme.css in $CODE_FOUNDRY_PAGES and run `code-foundry view.inline <path>`.
+- When a comparison or chart helps, pipe HTML to `code-foundry view.visual --html -`.
+  For durable pages use /cf/theme.css in $CODE_FOUNDRY_PAGES and run `code-foundry view.inline <path>`.
 - A wake with nothing worth saying gets one short line or nothing.
 - Refer to a task as a markdown link `[Title](cf-task://<task id>)` on its own line, once
   per reply (a card with live progress); a batch summary links the parent alone. Never

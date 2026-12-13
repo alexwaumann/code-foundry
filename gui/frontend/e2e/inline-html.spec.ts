@@ -24,29 +24,21 @@ async function openHtmlThread(page: Page): Promise<void> {
   await row(page, "s:s-r1").click();
   await expect(page.getByTestId("thread-pane")).toBeVisible();
   await expect(items(page)).toHaveCount(2);
-  // The page loads, then asks for its height and the log keeps its bottom in view: clicks
-  // wait until the layout stops moving, or one can land where a button was.
-  const card = hello(page).getByTestId("thread-html-card");
-  await expect(card.frameLocator('[data-testid="thread-html-frame"]').locator("#hello")).toHaveText("Hello");
-  await expect.poll(async () => (await card.getByTestId("thread-html-frame").boundingBox())?.height ?? 0).toBeLessThan(300);
+  await expect(items(page).locator("iframe")).toHaveCount(0);
 }
 
-test("an inline page renders in its card, follows cf:resize, and its frame runs scripts", async ({ page }) => {
+test("Open loads a page only in its dedicated viewer", async ({ page }) => {
   await openHtmlThread(page);
-  const card = hello(page).getByTestId("thread-html-card");
-  await expect(hello(page).getByTestId("thread-html-row")).toHaveAttribute("aria-expanded", "true");
-  await expect(hello(page).getByTestId("thread-html-row")).toContainText("Showed hello.html docs");
-  await expect(card.getByTestId("thread-html-path")).toHaveText("docs/hello.html");
-  const frame = card.getByTestId("thread-html-frame");
+  await hello(page).getByTestId("thread-html-row").click();
+  const card = page.getByTestId("thread-html-lightbox");
+  const frame = card.getByTestId("thread-html-lightbox-frame");
   await expect(frame).toBeVisible();
   await expect(frame).toHaveAttribute("sandbox", /allow-scripts/);
-  await expect(frame).toHaveAttribute("sandbox", /allow-same-origin/);
-  const doc = card.frameLocator('[data-testid="thread-html-frame"]');
+  await expect(frame).not.toHaveAttribute("sandbox", /allow-same-origin/);
+  const doc = card.frameLocator('[data-testid="thread-html-lightbox-frame"]');
   await expect(doc.locator("#hello")).toHaveText("Hello");
   await doc.locator("#wave").click();
   await expect(doc.locator("#hello")).toHaveText("Hello x1");
-  // The page asked for its own height (a short page): smaller than the 420px default.
-  await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeLessThan(300);
   // The page paints with the published theme (/cf/theme.css), not the frame's white.
   const bg = await doc.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(bg).not.toBe("rgb(255, 255, 255)");
@@ -58,11 +50,13 @@ test("an inline page renders in its card, follows cf:resize, and its frame runs 
 test("expand shows the page over the thread pane's body only; the sidebar and the pane beside stay usable; Close has focus; Esc closes it", async ({ page }) => {
   await openHtmlThread(page);
   // The page open as a tab in a pane beside the thread too: the modal stays clear of it (inline-page-shows).
-  await hello(page).getByTestId("thread-html-panel").click();
+  await hello(page).getByTestId("thread-html-row").click();
+  await page.getByTestId("thread-html-panel").click();
+  await page.getByTestId("thread-html-close").click();
   const side = paneWith(page, "file");
   await expect(side).toBeVisible();
-  const card = hello(page).getByTestId("thread-html-card");
-  await card.getByTestId("thread-html-expand").click();
+  const card = hello(page);
+  await card.getByTestId("thread-html-row").click();
   const box = page.getByTestId("thread-html-lightbox");
   await expect(box).toBeVisible();
   await expect(box.getByTestId("thread-html-path")).toHaveText("docs/hello.html");
@@ -86,10 +80,7 @@ test("expand shows the page over the thread pane's body only; the sidebar and th
     expect(scrim.y + scrim.height - (inner.y + inner.height)).toBeCloseTo(12, 0);
     expect(inner.x + inner.width).toBeLessThan(panel.x);
   }
-  // One frame per file: the card keeps its row and strip, its frame gives way to the surface.
-  await expect(card.getByTestId("thread-html-strip")).toBeVisible();
-  await expect(card.getByTestId("thread-html-frame")).toHaveCount(0);
-  await expect(card.getByTestId("thread-html-covered")).toBeVisible();
+  await expect(card.locator("iframe")).toHaveCount(0);
   // Focus is on Close, not in the frame (whose keys the app never sees), so Esc works at once.
   const close = box.getByTestId("thread-html-close");
   await expect(close).toBeVisible();
@@ -101,19 +92,19 @@ test("expand shows the page over the thread pane's body only; the sidebar and th
   await page.keyboard.press("Escape");
   await expect(box).toHaveCount(0);
   await expect(page.getByTestId("thread-html-lightbox-frame")).toHaveCount(0);
-  await expect(card.getByTestId("thread-html-frame")).toBeVisible();
+  await expect(card.locator("iframe")).toHaveCount(0);
   // Focus goes back to Expand.
-  await expect(card.getByTestId("thread-html-expand")).toBeFocused();
+  await expect(card.getByTestId("thread-html-row")).toBeFocused();
   // Close is reachable by keyboard from the strip's other actions, and closes it too. WebKit
   // (like Safari and the Wails window) moves between buttons with Option+Tab.
-  await card.getByTestId("thread-html-expand").click();
+  await card.getByTestId("thread-html-row").click();
   await box.getByTestId("thread-html-source-toggle").focus();
   await page.keyboard.press("Alt+Tab");
   await expect(close).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("thread-html-lightbox")).toHaveCount(0);
   // A click on the dimmed edge closes it too.
-  await card.getByTestId("thread-html-expand").click();
+  await card.getByTestId("thread-html-row").click();
   const edge = await box.boundingBox();
   if (edge) await page.mouse.click(edge.x + 4, edge.y + edge.height / 2);
   await expect(page.getByTestId("thread-html-lightbox")).toHaveCount(0);
@@ -124,7 +115,7 @@ test("expand shows the page over the thread pane's body only; the sidebar and th
 // sidebar working while the modal is up, and the modal's frame loading the page again on return.
 test("the open page is kept per thread: the sidebar works while it is up, and its page loads again on return", async ({ page }) => {
   await openHtmlThread(page);
-  await hello(page).getByTestId("thread-html-card").getByTestId("thread-html-expand").click();
+  await hello(page).getByTestId("thread-html-row").click();
   const box = page.getByTestId("thread-html-lightbox");
   await expect(box).toBeVisible();
   // The sidebar is outside the modal: another thread opens (a tab in the same pane), with no modal of its own.
@@ -148,33 +139,28 @@ async function openIdlePages(page: Page): Promise<void> {
 
 // Pages shown between turns arriving open, outside the turn's fold, the row still closing one: src/lib/threadTimeline.test.ts ("shown between turns: no turn, no header, never folded") and src/components/thread/rows.test.tsx ("a finished turn …: the row is there and the card open…", "only its row closes the card…").
 
-test("a theme switch keeps a page that acks cf:theme and reloads one that only links the stylesheet", async ({ page }) => {
+test("a theme switch reloads a page that only links the stylesheet", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openIdlePages(page);
-  const listen = items(page).filter({ hasText: "hello.html" });
-  const plain = items(page).filter({ hasText: "plain.html" });
-  const listenDoc = listen.frameLocator('[data-testid="thread-html-frame"]');
-  const plainDoc = plain.frameLocator('[data-testid="thread-html-frame"]');
-  await listenDoc.locator("#wave").click();
-  await expect(listenDoc.locator("#hello")).toHaveText("Hello x1");
+  await items(page).filter({ hasText: "plain.html" }).getByTestId("thread-html-row").click();
+  const plain = page.getByTestId("thread-html-lightbox");
+  const plainDoc = plain.frameLocator('[data-testid="thread-html-lightbox-frame"]');
   await plainDoc.locator("#tick").click();
   await expect(plainDoc.locator("#plain")).toHaveText("Ticked 1");
   const darkBg = await plainDoc.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
   await page.emulateMedia({ colorScheme: "light" });
   // The stylesheet-only page reloads (its count starts again) and repaints in the new theme.
-  await expect(plain.getByTestId("thread-html-frame")).toHaveAttribute("data-load", "1");
+  await expect(plain.getByTestId("thread-html-lightbox-frame")).toHaveAttribute("data-load", "1");
   await expect(plainDoc.locator("#plain")).toHaveText("Stylesheet only");
   await expect(plainDoc.locator("body")).not.toHaveCSS("background-color", darkBg);
-  // The listening page acked: same load, state kept, repainted by the message.
-  await expect(listen.getByTestId("thread-html-frame")).toHaveAttribute("data-load", "0");
-  await expect(listenDoc.locator("#hello")).toHaveText("Hello x1");
   await page.emulateMedia({ colorScheme: null });
 });
 
 test("a page's prefers-color-scheme is the app's scheme, not the system's", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openIdlePages(page);
-  const doc = items(page).filter({ hasText: "scheme.html" }).frameLocator('[data-testid="thread-html-frame"]');
+  await items(page).filter({ hasText: "scheme.html" }).getByTestId("thread-html-row").click();
+  const doc = page.frameLocator('[data-testid="thread-html-lightbox-frame"]');
   await expect(doc.locator("#scheme")).toHaveText("sees dark");
   // The app pinned to light while the system stays dark.
   await mockPost("settings/external?appearance.theme=light");

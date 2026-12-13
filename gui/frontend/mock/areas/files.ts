@@ -168,7 +168,7 @@ function pageCommands(world: World): CommandEntry[] {
 const PAGE_READ_MAX = 256n << 10n;
 
 /** ThreadService.ShowHtml as the server and the areas serve it (the conversation's). */
-async function showHtml(world: World, req: { threadId: string; path: string; title: string; again: boolean; panel: boolean }): Promise<Partial<ShowThreadHtmlResponse>> {
+async function showHtml(world: World, req: { threadId: string; path: string; title: string; markup?: string; again: boolean; panel: boolean }): Promise<Partial<ShowThreadHtmlResponse>> {
   const impl = areaService(ThreadService, world, {}).showHtml;
   if (!impl) throw new CommandError("unavailable", "ShowHtml is not served");
   return (await impl(req as Parameters<typeof impl>[0], {} as HandlerContext)) as Partial<ShowThreadHtmlResponse>;
@@ -205,7 +205,7 @@ function inlineCommand(world: World): CommandEntry {
       if (res.earlierItemId && !again) warnings.push(WARN_SHOWN_BEFORE.replace("%s", res.earlierItemId));
       let msg = `shown ${out.path} in thread ${name}`;
       if (out.reused) {
-        msg = `updated the page already shown in thread ${name} (${out.path}): its card reloads after every edit, so the user sees the change there and no card was added; run view.inline only for a new file`;
+        msg = `updated the page already shown in thread ${name} (${out.path}): its link opens the latest file and no new link was added; run view.inline only for a new file`;
       }
       if (panel) {
         // view.open.file's tab beside the thread (showItem with fileCheck).
@@ -218,7 +218,7 @@ function inlineCommand(world: World): CommandEntry {
         }
         const p = JSON.parse(placed.resultJson) as { windows: number; tab?: string };
         out.panel = p;
-        msg = out.reused ? `opened ${out.path} in tab ${p.tab ?? ""} beside thread ${name}; it was shown inline before, so no card was added` : `${msg} and in tab ${p.tab ?? ""} beside it`;
+        msg = out.reused ? `opened ${out.path} in tab ${p.tab ?? ""} beside thread ${name}; the thread already has a link to it` : `${msg} and in tab ${p.tab ?? ""} beside it`;
         if (p.windows === 0) msg += "; no app window is open";
       }
       if (warnings.length > 0) out.warnings = warnings;
@@ -375,6 +375,17 @@ export const commands: AreaCommands = (world) => [
   exportCommand(world),
   ...pageCommands(world),
   inlineCommand(world),
+  verb("view.visual", {
+    when: (c) => !c?.activeView || Boolean(c.activeThreadId),
+    run: async (_ctx, a) => {
+      const thread = a.thread ?? "";
+      if (!thread || !a.html?.trim()) throw new CommandError("invalid", "needs a thread and HTML");
+      world.thread(thread);
+      const res = await showHtml(world, { threadId: thread, path: "", title: a.title ?? "", markup: a.html, again: false, panel: false });
+      const item = res.item?.id ?? "";
+      return { message: `shown visual ${item} in thread ${thread}`, resultJson: JSON.stringify({ thread, item }) };
+    },
+  }),
 ];
 
 // ---- RPCs ----

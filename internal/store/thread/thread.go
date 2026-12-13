@@ -929,12 +929,8 @@ type Store interface {
 	// BuiltinSlashCommands returns Claude Code's own slash commands, for a composer whose
 	// thread has no list yet (builtincommands.go). Empty when they were never read.
 	BuiltinSlashCommands(ctx context.Context) (BuiltinCommands, error)
-	// ShowHTML shows an HTML page inline in the conversation (html.go): an html item at
-	// the thread's current position, inside the running turn when one is live. path must
-	// be an absolute path to a regular .html or .htm file under home
-	// (ErrInvalidArgument; ErrNotFound when missing). A page shown since the thread's
-	// last user message is not added twice (ShowHTMLOptions): Reused, and the item is
-	// that card's.
+	// ShowHTML appends a visual snapshot (Markup) or a link to an absolute HTML
+	// file. A recent link to the same Page can be reused (ShowHTMLOptions).
 	ShowHTML(ctx context.Context, id, path, title string, o ShowHTMLOptions) (ShowHTMLResult, error)
 	// AddNote puts a note item in the conversation at the thread's current position
 	// (note.go): no turn starts. ErrInvalidArgument for empty text.

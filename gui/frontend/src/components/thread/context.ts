@@ -26,10 +26,8 @@ export function useThreadCtx(): ThreadCtx {
 export const KeepRowContext = createContext<(rowKey: string) => void>(() => undefined);
 
 /**
- * Holds an element's top where it is on screen while it resizes (lib/timelineHold.ts): a page
- * card calls it with itself just before it takes a new height its frame asked for while the
- * pointer or focus is in that frame, so the card does not slide under the pointer as the
- * timeline follows its bottom (docs/notes/page-library-fixes-b.md). A no-op outside a Timeline.
+ * Holds an element's top while its content resizes (lib/timelineHold.ts).
+ * A visual uses this when a tab or disclosure changes the row's height.
  */
 export const HoldTopContext = createContext<(el: HTMLElement) => void>(() => undefined);
 
@@ -60,9 +58,7 @@ export const TextMarkdownContext = createContext<((text: string) => ReactNode) |
 
 /**
  * The scope of the page modal of the pane body a row is in (InlineHtml PaneOverlay): the
- * thread's id in its body and Ember's, `<thread>/<run>` in a subagent view. A card's Expand
- * opens the page there, and the card drops its frame while that modal shows its file. Null
- * outside such a body: no Expand.
+ * thread's id in its body and Ember's, `<thread>/<run>` in a subagent view. Each Page link opens the dedicated viewer in that scope.
  */
 export const PaneOverlayContext = createContext<string | null>(null);
 

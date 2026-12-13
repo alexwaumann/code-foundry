@@ -94,9 +94,10 @@ test("a space switch from a thread's inline page", async ({ page }) => {
     { id: "sp-two", root: pane("p-9", [thread("s-2")]), focus: "p-9" },
   ]);
   await openShell(page);
-  const card = page.getByTestId("thread-html-card");
-  await expect(card.getByTestId("thread-html-frame")).toHaveAttribute("data-shown", "true");
-  await card.frameLocator('[data-testid="thread-html-frame"]').locator("#tall").click();
+  await page.getByTestId("thread-html-row").click();
+  const card = page.getByTestId("thread-html-lightbox");
+  await expect(card.getByTestId("thread-html-lightbox-frame")).toHaveAttribute("data-shown", "true");
+  await card.frameLocator('[data-testid="thread-html-lightbox-frame"]').locator("#tall").click();
   await page.keyboard.press("Control+Meta+2");
   await expect(paneEl(page, "p-9")).toBeVisible();
   await expect(paneEl(page, "p-1")).toHaveCount(0);

@@ -67,7 +67,7 @@ export const threadService: AreaService<typeof ThreadService> = (world) => {
     // code-foundry view.inline's RPC (internal/store/thread html.go).
     showHtml: (req) =>
       rpc(() => {
-        const r = world.logs.showHtml(req.threadId, req.path, req.title, { again: req.again, panel: req.panel }, (abs) => fileAt(world, abs));
+        const r = world.logs.showHtml(req.threadId, req.path, req.title, { again: req.again, panel: req.panel, markup: req.markup }, (abs) => fileAt(world, abs));
         // The thread owns the page now: a new owner is announced, as the daemon's Record does.
         world.pages.shown(req.path, req.threadId);
         return { item: r.item, reused: r.reused, earlierItemId: r.earlier };

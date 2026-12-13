@@ -743,6 +743,9 @@ func FormatThreadItems(snap *v1.ThreadItemsSnapshot, full bool) string {
 		case it.GetHtml() != nil:
 			h := it.GetHtml()
 			body = "page: " + h.GetPath()
+			if h.GetMarkup() != "" {
+				body = "visual"
+			}
 			if h.GetTitle() != "" {
 				body += " (" + line(h.GetTitle()) + ")"
 			}

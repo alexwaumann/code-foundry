@@ -18,9 +18,9 @@ export const WARN_NO_THEME_CSS =
   `<link rel="stylesheet" href="/cf/theme.css"> and use --cf-* variables (--cf-surface, --cf-text, ` +
   "--cf-text-muted, --cf-accent, --cf-border, …), not fixed colors or prefers-color-scheme";
 export const WARN_NO_RESIZE =
-  "page does not load /cf/bridge.js, so its card keeps the default height; add " +
+  "page does not load /cf/bridge.js; for app integration add " +
   `<script src="/cf/bridge.js"></script>` +
-  " (it sizes the card); the code-foundry-pages skill says how pages are made";
+  "; the code-foundry-pages skill says how pages are made";
 export const WARN_NO_BRIDGE = "page uses cf.* but does not load /cf/bridge.js, so window.cf is undefined; add " + `<script src="/cf/bridge.js"></script> before your own scripts`;
 const WARN_POLLING =
   "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.on(source, fn) for live data " +
@@ -47,7 +47,7 @@ const WARN_UNKNOWN_CLASS =
   `a style attribute or a rule in the page's own <style>, or add <script src="/cf/tailwind.js"></script> for any utility`;
 /** WarnShownBefore, with the earlier card's item id for %s. */
 export const WARN_SHOWN_BEFORE =
-  "this page was already shown in this thread (%s), and that card reloaded with your edit: " + "this second card runs the page again; after an edit, do not run view.inline for the same file";
+  "this page was already shown in this thread (%s), and both links open the current file; after an edit, do not run view.inline for the same file";
 
 const bridgeCall = /\bcf\.(run|on|ready|storage|thread)\b/;
 const confirmCall = /(?:^|[^\w.$]|window\.)confirm\s*\(/;

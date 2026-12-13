@@ -29,7 +29,7 @@ func (d ViewDeps) panelPageCommand() Command {
 		NoPalette: true,
 		Title:     "Open HTML Page Tab",
 		Description: "Open an HTML page in a File tab " + openLead +
-			"the page alone, no card in the conversation, run with the thread's /cf/bridge.js as view.inline --panel's is.",
+			"the page alone, no link in the conversation, run with the thread's /cf/bridge.js as view.inline --panel's is.",
 		Category:     "View",
 		NoKeybinding: true,
 		When:         hasThread,

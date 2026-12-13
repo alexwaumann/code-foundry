@@ -310,3 +310,47 @@ func TestShowHTMLReusesTheLiveCard(t *testing.T) {
 		})
 	}
 }
+
+func TestVisualSnapshots(t *testing.T) {
+	e := newEnv(t)
+	s := e.connected(CreateOptions{NoProject: true})
+	for _, o := range []ShowHTMLOptions{{Markup: " "}, {Markup: "x", Panel: true}, {Markup: "x", Again: true}, {Markup: strings.Repeat("x", 256<<10+1)}} {
+		if _, err := e.m.ShowHTML(e.ctx(), s.ID, "", "", o); !errors.Is(err, ErrInvalidArgument) {
+			t.Fatalf("invalid visual: %v", err)
+		}
+	}
+	if _, err := e.m.ShowHTML(e.ctx(), s.ID, "/file.html", "", ShowHTMLOptions{Markup: "x"}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("mixed visual: %v", err)
+	}
+	revisions := []string{"<p>A</p>", "<p>A</p>", "<p>B</p>"}
+	var ids []string
+	for i, html := range revisions {
+		if i == 2 {
+			e.restart()
+		}
+		r, err := e.m.ShowHTML(e.ctx(), s.ID, "", "Chart", ShowHTMLOptions{Markup: html})
+		if err != nil || r.Reused || r.Earlier != "" {
+			t.Fatalf("append: %+v %v", r, err)
+		}
+		ids = append(ids, r.Item.ID)
+	}
+	e.restart()
+	snap, err := e.m.Items(e.ctx(), s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []Item
+	for _, it := range snap.Items {
+		if it.Kind == KindHTML {
+			got = append(got, it)
+		}
+	}
+	if len(got) != 3 || ids[0] == ids[1] {
+		t.Fatalf("lost revision: %+v", got)
+	}
+	for i, it := range got {
+		if it.ID != ids[i] || *it.HTML != (HTMLPage{Title: "Chart", Markup: revisions[i]}) {
+			t.Errorf("revision %d: %+v", i, it)
+		}
+	}
+}

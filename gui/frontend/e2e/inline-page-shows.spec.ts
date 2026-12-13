@@ -2,27 +2,19 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MOCK_TOKEN } from "../playwright.config";
 import { mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
 
-/**
- * One live card per page (docs/notes/inline-page-shows.md) over the mock's "html-repeat"
- * state: docs/hello.html shown in three turns. The last show is the card; the two before it
- * are link rows that bring it into view and ring it.
- */
-
 test.beforeEach(async () => {
   await resetMock();
 });
 
 const timeline = (page: Page) => page.getByTestId("thread-timeline");
-const earlier = (page: Page) => page.getByTestId("thread-html-earlier");
-const card = (page: Page) => page.getByTestId("thread-html-card");
-
+const links = (page: Page) => page.getByTestId("thread-html-row");
 async function openRepeat(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 900 });
   await mockPost("thread?state=html-repeat");
   await openApp(page);
   await row(page, "s:s-r1").click();
   await expect(page.getByTestId("thread-pane")).toBeVisible();
-  await expect(card(page)).toHaveCount(1);
+  await expect(links(page)).toHaveCount(3);
 }
 
 /** Whether an element is wholly inside the timeline's viewport, clear of the composer floating over its bottom. */
@@ -60,57 +52,33 @@ async function showHtml(path: string): Promise<void> {
   expect(res.ok).toBe(true);
 }
 
-test("the same page shown three times: one card, two link rows; a link row brings the card into view and rings it", async ({ page }) => {
+test("repeat shows are compact links that each open the current file", async ({ page }) => {
   await openRepeat(page);
   await toStart(page);
-  await expect(earlier(page)).toHaveCount(2);
-  await expect(page.getByTestId("thread-html")).toHaveCount(3);
-  // One frame for the file: the card's.
-  await expect(page.getByTestId("thread-html-frame")).toHaveCount(1);
-  const first = earlier(page).first();
-  await expect(first).toContainText("Showed hello.html docs");
-  await expect(first).toContainText("Shown again below");
-  // A link row is one line: no chevron, never a card, not expandable.
-  await expect(first.locator(".chev")).toHaveCount(0);
-  await expect(first).not.toHaveAttribute("aria-expanded");
+  const first = links(page).first();
+  await expect(first).toContainText("hello.html");
   expect((await first.boundingBox())?.height ?? 0).toBeLessThan(40);
-  // The card is the last show (its title is the third's).
-  await expect(page.getByTestId("thread-html-row")).toContainText("Hello, third show");
-  await expect.poll(() => inView(page, card(page))).toBe(false);
-  await first.click();
-  // The ring lasts a second from the click: check it before the scroll settles.
-  await expect(card(page)).toHaveAttribute("data-flash", "", { timeout: 900 });
-  await expect.poll(() => inView(page, card(page))).toBe(true);
-  // The ring goes after about a second.
-  await expect(card(page)).not.toHaveAttribute("data-flash", "", { timeout: 2500 });
-  // By keyboard: Enter on the second link row does the same.
-  await toStart(page);
-  await expect.poll(() => inView(page, card(page))).toBe(false);
-  await earlier(page).nth(1).focus();
+  await expect(links(page).last()).toContainText("Hello, third show");
+  await first.focus();
   await page.keyboard.press("Enter");
-  // The ring lasts a second from the click: check it before the scroll settles.
-  await expect(card(page)).toHaveAttribute("data-flash", "", { timeout: 900 });
-  await expect.poll(() => inView(page, card(page))).toBe(true);
+  await expect(page.frameLocator('[data-testid="thread-html-lightbox-frame"]').locator("#hello")).toHaveText("Hello");
+  await page.getByTestId("thread-html-close").click();
+  await expect(first).toBeFocused();
 });
 
-test("a page shown again turns the card into a link row: pinned, the list follows; scrolled up, the reader keeps their place", async ({ page }) => {
+test("another show follows the bottom or preserves the reader's place", async ({ page }) => {
   await openRepeat(page);
-  // Pinned at the bottom: the new show's card arrives and the list follows it.
-  await expect(timeline(page)).toHaveAttribute("data-at-bottom", "true");
   await showHtml("/Users/dev/src/code-foundry/docs/hello.html");
-  await expect(earlier(page)).toHaveCount(3);
-  await expect(card(page)).toHaveCount(1);
-  await expect(page.getByTestId("thread-html-frame")).toHaveCount(1);
-  await expect.poll(() => inView(page, card(page))).toBe(true);
-  await expect(timeline(page)).toHaveAttribute("data-at-bottom", "true");
+  await expect(links(page)).toHaveCount(4);
+  await expect.poll(() => inView(page, links(page).last())).toBe(true);
   // Scrolled up to the start: another show changes nothing on screen.
   await toStart(page);
   await expect(timeline(page)).not.toHaveAttribute("data-at-bottom", "true");
-  const first = earlier(page).first();
+  const first = links(page).first();
   await expect(first).toBeVisible();
   const before = (await first.boundingBox())?.y ?? 0;
   await showHtml("/Users/dev/src/code-foundry/docs/hello.html");
-  await expect(earlier(page)).toHaveCount(4);
+  await expect(links(page)).toHaveCount(5);
   await page.waitForTimeout(300);
   expect(Math.abs(((await first.boundingBox())?.y ?? 0) - before)).toBeLessThan(2);
   await expect(timeline(page)).not.toHaveAttribute("data-at-bottom", "true");
