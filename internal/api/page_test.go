@@ -70,6 +70,23 @@ func newPageEnv(t *testing.T) pageEnv {
 	return pageEnv{root: root, store: s}
 }
 
+func TestPageGeneratedID(t *testing.T) {
+	e := newPageEnv(t)
+	p := filepath.Join(e.root, "new.html")
+	ctx := t.Context()
+	if err := e.store.RecordGeneration(ctx, p, "", nil, "<p>x</p>"); err != nil {
+		t.Fatal(err)
+	}
+	h := NewPage(e.store, e.root, nil)
+	r, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: p}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Msg.Page; got.ArtifactId == "" || got.Consent != v1.PageConsent_PAGE_CONSENT_NOT_ASKED {
+		t.Fatalf("generated: %v", got)
+	}
+}
+
 // PreviewFile answers who owns the page and whether it may use the bridge with the grant;
 // without a page store it leaves page unset, as an older daemon.
 func TestFilesystemPreviewFilePage(t *testing.T) {

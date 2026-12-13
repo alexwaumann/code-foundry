@@ -35,6 +35,7 @@ const pageCategory = "Pages"
 // Answer is the user's own answer, "allowed", "refused" or "not-asked", kept while a
 // thread owns the page.
 type PageView struct {
+	ArtifactID  string          `json:"artifact_id,omitempty"`
 	Path        string          `json:"path"`
 	OwnerThread string          `json:"owner_thread"`
 	OwnerSource string          `json:"owner_source"`
@@ -50,7 +51,7 @@ type PageOwnerView struct {
 }
 
 func pageView(a pagestore.Access) PageView {
-	v := PageView{Path: a.Path, OwnerThread: a.Owner, OwnerSource: a.How(), Owners: []PageOwnerView{}, Answer: consentWord(a.Consent)}
+	v := PageView{Path: a.Path, ArtifactID: a.ArtifactID, OwnerThread: a.Owner, OwnerSource: a.How(), Owners: []PageOwnerView{}, Answer: consentWord(a.Consent)}
 	for _, o := range a.Owners {
 		v.Owners = append(v.Owners, PageOwnerView{Thread: o.Thread, Source: o.How})
 	}
@@ -80,6 +81,9 @@ func consentWord(c pagestore.Consent) string {
 func pageMessage(a pagestore.Access) string {
 	var b strings.Builder
 	b.WriteString(a.Path + "\n")
+	if a.ArtifactID != "" {
+		fmt.Fprintf(&b, "Created in Code Foundry (artifact %s)\n", a.ArtifactID)
+	}
 	switch len(a.Owners) {
 	case 0:
 		b.WriteString("owner: none")

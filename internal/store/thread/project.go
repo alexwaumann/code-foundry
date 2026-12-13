@@ -92,6 +92,7 @@ type projector struct {
 	// wrotePage is told the HTML file a Write, Edit or MultiEdit call wrote, when its
 	// result says it succeeded (pageowners.go); nil: no one.
 	wrotePage func(path string)
+	artifacts *artifactWrites // only the live process, never transcript reconstruction
 }
 
 type openBlock struct {
@@ -348,6 +349,9 @@ func (p *projector) assistant(e *claudestream.Assistant) {
 	apiErr := e.APIError()
 	for _, b := range e.Message.Content {
 		kind := blockKind(b.Type)
+		if kind == KindToolCall && p.artifacts != nil && !e.Aborted && !apiErr {
+			p.artifacts.begin(b.ID, b.Name, b.Input)
+		}
 		if kind == "" {
 			continue
 		}
@@ -425,6 +429,9 @@ func (p *projector) user(e *claudestream.User) {
 				p.async[it.ID] = true
 			}
 		})
+		if p.artifacts != nil {
+			p.artifacts.finish(b.ToolUseID, done.Tool, e.ToolUseResult, ok && !b.IsError && !e.IsReplay && !e.IsSynthetic && len(blocks) == 1)
+		}
 		if path := writtenPage(done.Tool); ok && path != "" && p.wrotePage != nil {
 			p.wrotePage(path)
 		}

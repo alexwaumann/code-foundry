@@ -412,7 +412,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	})()
 	commandAPI := api.NewCommand(commands).WithPages(pages, st.home)
 	installSkills(ctx, log.With("component", "skills"), p.Claude(), p.Pages(), opts.Version, commandAPI, settingsAPI, st.settings)
-	placeWelcome(log.With("component", "skills"), p.Pages())
+	placeWelcome(ctx, log.With("component", "skills"), p.Pages(), pages)
 	routes := []api.Route{
 		api.NewHealth(started, opts.Version, skills.WelcomePath(p.Pages())).Route(),
 		commandAPI.Route(),

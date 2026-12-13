@@ -1,0 +1,178 @@
+package page
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"syscall"
+
+	"github.com/alexwaumann/code-foundry/internal/pagestorage"
+)
+
+// The host keeps creation evidence beside, and outside, the page's own
+// cf.storage. An owner, a path, an old consent or a directory name is
+// insufficient. The ID is a public identifier, never a bearer credential.
+const artifactFile = "artifact.json"
+
+type artifactRecord struct {
+	ID     string `json:"id"`
+	File   string `json:"file"`
+	Digest string `json:"digest"`
+	Size   int64  `json:"size"`
+}
+
+func contentDigest(content string) string {
+	sum := sha256.Sum256([]byte(content))
+	return hex.EncodeToString(sum[:])
+}
+
+// Identify the same regular file and bytes. A replacement with identical
+// contents is still a different document. Validate an open descriptor and
+// check its name again after reading to reject a concurrent replacement.
+func fingerprint(ctx context.Context, real string, size int64) (artifactRecord, error) {
+	if err := ctx.Err(); err != nil {
+		return artifactRecord{}, err
+	}
+	f, err := os.OpenFile(real, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return artifactRecord{}, err
+	}
+	defer func() { _ = f.Close() }()
+	fi, err := f.Stat()
+	if err != nil {
+		return artifactRecord{}, err
+	}
+	sys, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok || !fi.Mode().IsRegular() || fi.Size() != size {
+		return artifactRecord{}, ErrInvalidArgument
+	}
+	sum := sha256.New()
+	// An external replacement may be arbitrarily large. Read no more
+	// than the observed size and stop if the caller has gone away.
+	for left := fi.Size(); left > 0; {
+		if err := ctx.Err(); err != nil {
+			return artifactRecord{}, err
+		}
+		n, err := io.CopyN(sum, f, min(left, 256<<10))
+		if err != nil {
+			return artifactRecord{}, err
+		}
+		left -= n
+	}
+	after, err := os.Lstat(real)
+	if err != nil {
+		return artifactRecord{}, err
+	}
+	if !os.SameFile(fi, after) || after.Size() != fi.Size() || !after.ModTime().Equal(fi.ModTime()) {
+		return artifactRecord{}, errors.New("page changed while checking its identity")
+	}
+	return artifactRecord{Size: size, File: fmt.Sprintf("%d:%d:%d:%d", sys.Dev, sys.Ino, sys.Birthtimespec.Sec, sys.Birthtimespec.Nsec), Digest: hex.EncodeToString(sum.Sum(nil))}, nil
+}
+
+func readArtifact(dir string) (artifactRecord, error) {
+	var doc artifactRecord
+	b, err := os.ReadFile(filepath.Join(dir, artifactFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return doc, nil
+	}
+	if err != nil {
+		return doc, err
+	}
+	if err := json.Unmarshal(b, &doc); err != nil || doc.ID == "" || doc.Digest == "" || doc.File == "" {
+		return artifactRecord{}, errors.New("invalid artifact record")
+	}
+	return doc, nil
+}
+
+// GeneratedID returns an ID only for a verified revision. It deliberately
+// ignores the thread ledger, whose entries can change after every show.
+func (s *Store) GeneratedID(ctx context.Context, path string) string {
+	if s.o.StorageRoot == "" {
+		return ""
+	}
+	real, err := s.Resolve(path)
+	if err != nil {
+		return ""
+	}
+	return s.generatedID(ctx, real)
+}
+
+func (s *Store) generatedID(ctx context.Context, real string) string {
+	s.storeMu.Lock()
+	dir, _ := s.storageOf(real)
+	s.storeMu.Unlock()
+	if dir == "" {
+		return ""
+	}
+	doc, err := readArtifact(dir)
+	if err != nil || doc.ID == "" {
+		return ""
+	}
+	got, err := fingerprint(ctx, real, doc.Size)
+	if err != nil || doc.File != got.File || doc.Digest != got.Digest {
+		return ""
+	}
+	return doc.ID
+}
+
+// RecordGeneration accepts only an observed creation, or an edit of an
+// identified artifact. For an edit the live tool must have seen the same
+// ID at start and the same previous bytes. This also handles atomic saves.
+// Never call this from a show command, a page request or transcript replay.
+func (s *Store) RecordGeneration(ctx context.Context, path, priorID string, original *string, content string) error {
+	real, err := s.Resolve(path)
+	if err != nil {
+		return err
+	}
+	if s.o.StorageRoot == "" {
+		return errors.New("page: no artifact storage")
+	}
+	if err := s.recordGeneration(ctx, real, priorID, original, content); err != nil {
+		return fmt.Errorf("page: record artifact %s: %w", real, err)
+	}
+	s.publish(real)
+	return nil
+}
+
+func (s *Store) recordGeneration(ctx context.Context, real, priorID string, original *string, content string) error {
+	doc, err := fingerprint(ctx, real, int64(len(content)))
+	if err != nil {
+		return err
+	}
+	if doc.Digest != contentDigest(content) {
+		return errors.New("the page does not match the write result")
+	}
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
+	dir, keptAs := s.storageOf(real)
+	old, err := readArtifact(dir)
+	if err != nil {
+		return err
+	}
+	if original != nil && (priorID == "" || old.ID != priorID || old.Digest != contentDigest(*original)) {
+		return errors.New("the previous artifact does not match")
+	}
+	if original != nil || (old.File == doc.File && old.Digest == doc.Digest) {
+		doc.ID = old.ID
+	} else {
+		doc.ID = rand.Text()
+	}
+	b, err := json.Marshal(doc)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := pagestorage.WriteAtomic(filepath.Join(dir, pathFile), []byte(keptAs)); err != nil {
+		return err
+	}
+	return pagestorage.WriteAtomic(filepath.Join(dir, artifactFile), b)
+}

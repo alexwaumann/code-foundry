@@ -23,8 +23,8 @@ An executable [runs as the user](plugins-8-secrets-hardening.md#threat-model).
 
 ## Trust and permissions
 
-Show **Trusted** or **Untrusted**. Code Foundry records when it creates a
-page. An external file starts untrusted even if an agent opened it in a
+Show **Trusted** or **Untrusted**. Code Foundry now records
+[verified HTML creation](artifact-identity.md) separately from ownership. An external file starts untrusted even if an agent opened it in a
 thread. **Trust this page** grants only the standard baseline. Preserve
 identity across tabs, threads, app restarts and WebKit replacements. A path
 alone must never transfer trust to an unrelated replacement.

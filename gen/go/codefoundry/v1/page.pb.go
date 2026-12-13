@@ -228,8 +228,11 @@ type PageAccess struct {
 	// page acts for. Set by every daemon that keeps storage per page file; unset (an older
 	// daemon), a thread's page keeps it in the thread's (ThreadService.PageStorage).
 	StoragePerFile bool `protobuf:"varint,8,opt,name=storage_per_file,json=storagePerFile,proto3" json:"storage_per_file,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// For a verified generated revision only. An opaque identity, never a
+	// permission or evidence that this caller can act for the document.
+	ArtifactId    string `protobuf:"bytes,9,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PageAccess) Reset() {
@@ -316,6 +319,13 @@ func (x *PageAccess) GetStoragePerFile() bool {
 		return x.StoragePerFile
 	}
 	return false
+}
+
+func (x *PageAccess) GetArtifactId() string {
+	if x != nil {
+		return x.ArtifactId
+	}
+	return ""
 }
 
 type GetPageRequest struct {
@@ -1268,7 +1278,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x19codefoundry/v1/page.proto\x12\x0ecodefoundry.v1\"a\n" +
 	"\tPageOwner\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x127\n" +
-	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xff\x02\n" +
+	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xa0\x03\n" +
 	"\n" +
 	"PageAccess\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
@@ -1278,7 +1288,9 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x06answer\x18\x05 \x01(\x0e2\x1b.codefoundry.v1.PageConsentR\x06answer\x12-\n" +
 	"\x12unavailable_reason\x18\x06 \x01(\tR\x11unavailableReason\x121\n" +
 	"\x06owners\x18\a \x03(\v2\x19.codefoundry.v1.PageOwnerR\x06owners\x12(\n" +
-	"\x10storage_per_file\x18\b \x01(\bR\x0estoragePerFile\"$\n" +
+	"\x10storage_per_file\x18\b \x01(\bR\x0estoragePerFile\x12\x1f\n" +
+	"\vartifact_id\x18\t \x01(\tR\n" +
+	"artifactId\"$\n" +
 	"\x0eGetPageRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"A\n" +
 	"\x0fGetPageResponse\x12.\n" +
