@@ -50,13 +50,15 @@ keeps existing data feeds for 15 seconds after hiding and can retain the
 document for three minutes. Pausing feeds does not terminate JavaScript.
 On resume, reconcile with the latest snapshot before relying on old state.
 
-**Open proposal — Keep active while open.** Let a trusted artifact or
-frontend plugin request continued work while its tab is hidden. Show when
-it is active or paused and let the user stop it. The grant persists, but
-work ends on closing the last tab. Keep one bounded budget across plugins
-and artifacts. Decide how to handle full capacity, inactive spaces, sleep,
-memory pressure and recovery before promising this behavior. Test with
-active workloads. A Go backend remains the path for independent jobs.
+**Planned permission — Keep active while open.** Let a trusted artifact or
+frontend plugin request continued subscriptions and refreshes beyond the
+normal grace period while hidden. Show when it is active or paused and
+let the user stop it. The grant persists across sessions. Work ends on
+closing the last tab. Use one bounded budget shared by plugins and artifacts
+across windows. Measure live dashboards under load to size the budget.
+Cover capacity, inactive spaces, sleep, memory pressure, recovery and
+catch-up before promising a refresh interval. A Go backend remains the
+path for independent jobs.
 
 ## Future artifact library
 

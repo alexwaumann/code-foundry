@@ -3000,16 +3000,19 @@ func (x *PagePreferencesResponse) GetStateJson() string {
 }
 
 type FrontendPage struct {
-	state         protoimpl.MessageState    `protogen:"open.v1"`
-	Entry         string                    `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
-	Files         map[string]*FrontendAsset `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	ContextJson   string                    `protobuf:"bytes,3,opt,name=context_json,json=contextJson,proto3" json:"context_json,omitempty"`
-	Events        []string                  `protobuf:"bytes,4,rep,name=events,proto3" json:"events,omitempty"`
-	Actions       []string                  `protobuf:"bytes,5,rep,name=actions,proto3" json:"actions,omitempty"`
-	Reads         []string                  `protobuf:"bytes,6,rep,name=reads,proto3" json:"reads,omitempty"`
-	Commands      []string                  `protobuf:"bytes,7,rep,name=commands,proto3" json:"commands,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState    `protogen:"open.v1"`
+	Entry       string                    `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
+	Files       map[string]*FrontendAsset `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	ContextJson string                    `protobuf:"bytes,3,opt,name=context_json,json=contextJson,proto3" json:"context_json,omitempty"`
+	Events      []string                  `protobuf:"bytes,4,rep,name=events,proto3" json:"events,omitempty"`
+	Actions     []string                  `protobuf:"bytes,5,rep,name=actions,proto3" json:"actions,omitempty"`
+	Reads       []string                  `protobuf:"bytes,6,rep,name=reads,proto3" json:"reads,omitempty"`
+	Commands    []string                  `protobuf:"bytes,7,rep,name=commands,proto3" json:"commands,omitempty"`
+	// Host-only identity of this running installation and immutable package.
+	// Empty disables native view reuse. Never a substitute for a page binding.
+	PackageSession string `protobuf:"bytes,8,opt,name=package_session,json=packageSession,proto3" json:"package_session,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *FrontendPage) Reset() {
@@ -3089,6 +3092,13 @@ func (x *FrontendPage) GetCommands() []string {
 		return x.Commands
 	}
 	return nil
+}
+
+func (x *FrontendPage) GetPackageSession() string {
+	if x != nil {
+		return x.PackageSession
+	}
+	return ""
 }
 
 type RequestPageBackendRequest struct {
@@ -6582,7 +6592,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\v_state_json\"8\n" +
 	"\x17PagePreferencesResponse\x12\x1d\n" +
 	"\n" +
-	"state_json\x18\x01 \x01(\tR\tstateJson\"\xc3\x02\n" +
+	"state_json\x18\x01 \x01(\tR\tstateJson\"\xec\x02\n" +
 	"\fFrontendPage\x12\x14\n" +
 	"\x05entry\x18\x01 \x01(\tR\x05entry\x12=\n" +
 	"\x05files\x18\x02 \x03(\v2'.codefoundry.v1.FrontendPage.FilesEntryR\x05files\x12!\n" +
@@ -6590,7 +6600,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x06events\x18\x04 \x03(\tR\x06events\x12\x18\n" +
 	"\aactions\x18\x05 \x03(\tR\aactions\x12\x14\n" +
 	"\x05reads\x18\x06 \x03(\tR\x05reads\x12\x1a\n" +
-	"\bcommands\x18\a \x03(\tR\bcommands\x1aW\n" +
+	"\bcommands\x18\a \x03(\tR\bcommands\x12'\n" +
+	"\x0fpackage_session\x18\b \x01(\tR\x0epackageSession\x1aW\n" +
 	"\n" +
 	"FilesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +

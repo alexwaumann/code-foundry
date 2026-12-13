@@ -82,7 +82,8 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
   const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean }>());
   const [dashboard] = useState(() => new DashboardPrefetch());
   const [feeds] = useState(() => new PageStreams());
-  useCacheablePage(tabId, !!(ready && loaded && !capture && id && page.bundle && !page.packaged));
+  const cacheable = loaded && !capture && id && page.bundle && !page.packaged;
+  useCacheablePage(tabId, cacheable ? ready?.evict : undefined);
   useLayoutEffect(() => {
     feeds.setHidden(hidden, pageCachePolicy.subscribeMs);
     if (!hidden) return;
@@ -368,6 +369,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       <NativePage
         srcDoc={srcDoc}
         assets={page.bundle?.assets}
+        packageSession={!capture && id && !page.packaged ? page.bundle?.packageSession : undefined}
         scheme={theme.scheme}
         background={theme.slots["--cf-surface"] ?? "Canvas"}
         name={provider ?? page.title}

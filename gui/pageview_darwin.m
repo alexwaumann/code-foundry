@@ -12,26 +12,27 @@ BOOL cfIgnoreOcclusion(WKWebView *view) {
 
 extern void *cfPluginAsset(const char *path, size_t *size);
 
-// Impose an opaque origin on the main document with a response header.
-// A meta element cannot apply sandbox. The SDK adds its resource CSP.
-static NSString *const pluginURL = @"cf-document://plugin/index.html";
 static WKContentWorld *pluginWorld(void) {
     return [WKContentWorld worldWithName:@"CFPluginHost"];
 }
 
+// Impose an opaque origin on the main document with a response header.
+// A meta element cannot apply sandbox. The SDK adds its resource CSP.
 @interface CFDirectDocument : NSObject <WKURLSchemeHandler>
 @property(copy) NSString *html;
+@property(copy) NSString *documentURL;
 @end
 
 @implementation CFDirectDocument
 - (void)dealloc {
     [_html release];
+    [_documentURL release];
     [super dealloc];
 }
 
 - (void)webView:(WKWebView *)view startURLSchemeTask:(id<WKURLSchemeTask>)task {
     NSURL *url = task.request.URL;
-    if (![url.absoluteString isEqual:pluginURL] || !self.html) {
+    if (![url.absoluteString isEqual:self.documentURL] || !self.html) {
         [task didFailWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorFileDoesNotExist userInfo:nil]];
         return;
     }
@@ -106,6 +107,9 @@ static WKContentWorld *pluginWorld(void) {
 @property BOOL entered;
 @property BOOL direct;
 @property BOOL allowInitialLoad;
+@property(copy) NSString *packageSession;
+@property(retain) CFDirectDocument *source;
+@property BOOL recycled;
 @property NSTimeInterval lastInput;
 @end
 
@@ -118,6 +122,8 @@ static WKContentWorld *pluginWorld(void) {
 
 - (void)dealloc {
     [_pageID release];
+    [_packageSession release];
+    [_source release];
     [_mount release];
     [_exclusions release];
     [super dealloc];
@@ -132,6 +138,7 @@ static WKContentWorld *pluginWorld(void) {
 @property(copy) NSString *document;
 @property(copy) NSString *directScript;
 @property(retain) NSMutableDictionary<NSString *, CFPageView *> *pages;
+@property(retain) CFPageView *handoff;
 @property(retain) id monitor;
 @property(retain) WKWebsiteDataStore *pageStore;
 @property NSTimeInterval tabAt;
@@ -150,7 +157,8 @@ static NSRect boundsOf(NSDictionary *box, CGFloat zoom) {
 
 // Values travel as structured arguments, never concatenated JavaScript.
 static void deliver(CFPageView *view, NSDictionary *packet) {
-    [view callAsyncJavaScript:@"window.deliver(packet)" arguments:@{@"packet": packet}
+    [view callAsyncJavaScript:@"window.deliver(packet, url)"
+                    arguments:@{@"packet": packet, @"url":view.source.documentURL ?: @""}
                       inFrame:nil inContentWorld:(view.direct ? pluginWorld() : WKContentWorld.pageWorld) completionHandler:nil];
 }
 
@@ -158,6 +166,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 - (void)dealloc {
     if (_monitor) [NSEvent removeMonitor:_monitor];
     [_monitor release];
+    [_handoff release];
     [_pageStore release];
     [_pages release];
     [_document release];
@@ -240,32 +249,67 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     }
 }
 
-- (void)mountPage:(NSDictionary *)packet {
+// A capacity eviction can arrive just before the replacement surface
+// finishes opening. Retire its mount now. Hold at most one detached view
+// per window for the next mount only, with no bridge, input or subscriptions.
+- (void)evictPage:(CFPageView *)page {
+    // Limit the memory a process can accumulate across navigations.
+    if (!page.hidden || !page.packageSession.length || self.capture || page.mount ||
+        page.loading || page.recycled) return;
+    self.handoff = page;
+    [self closePage:page];
+    NSString *key = page.pageID;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        if ([self.handoff.pageID isEqual:key]) self.handoff = nil;
+    });
+}
+
+- (CFPageView *)newViewForPacket:(NSDictionary *)packet {
     BOOL direct = packet[@"srcDoc"] != nil;
     WKWebViewConfiguration *config = [[[WKWebViewConfiguration alloc] init] autorelease];
-    if (!self.capture && !self.monitor) [self watchInput];
-    if (!self.pageStore) self.pageStore = [WKWebsiteDataStore nonPersistentDataStore];
-    config.websiteDataStore = self.pageStore;
+    CFDirectDocument *source = nil;
     if (direct) {
         CFPackageFiles *handler = [[[CFPackageFiles alloc] init] autorelease];
         handler.files = packet[@"assets"];
         [config setURLSchemeHandler:handler forURLScheme:@"cf-sdk"];
         if (handler.files) [config setURLSchemeHandler:handler forURLScheme:@"cf-package"];
         config.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
-        CFDirectDocument *source = [[[CFDirectDocument alloc] init] autorelease];
-        source.html = packet[@"srcDoc"];
+        source = [[[CFDirectDocument alloc] init] autorelease];
         [config setURLSchemeHandler:source forURLScheme:@"cf-document"];
         WKUserScript *bridge = [[[WKUserScript alloc] initWithSource:self.directScript
             injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES
             inContentWorld:pluginWorld()] autorelease];
         [config.userContentController addUserScript:bridge];
-        [config.userContentController addScriptMessageHandler:self contentWorld:pluginWorld() name:@"pagePort"];
     } else {
-        [config.userContentController addScriptMessageHandler:self name:@"pagePort"];
+        if (!self.pageStore) self.pageStore = [WKWebsiteDataStore nonPersistentDataStore];
+        config.websiteDataStore = self.pageStore;
     }
-    CFPageView *page = [[[CFPageView alloc] initWithFrame:NSZeroRect configuration:config] autorelease];
-    page.pageID = packet[@"id"];
+    CFPageView *page = [[CFPageView alloc] initWithFrame:NSZeroRect configuration:config];
+    page.source = source;
     page.direct = direct;
+    if (direct && !self.capture) page.packageSession = packet[@"packageSession"];
+    return page;
+}
+
+- (void)mountPage:(NSDictionary *)packet {
+    if (!self.capture && !self.monitor) [self watchInput];
+    // A session refers to one immutable package in one daemon actor. An
+    // update, restart, disable or reinstall always gives a different one.
+    CFPageView *page = nil;
+    if (packet[@"srcDoc"] && [self.handoff.packageSession isEqual:packet[@"packageSession"]]) {
+        page = [[self.handoff retain] autorelease];
+        page.recycled = YES;
+    }
+    self.handoff = nil;
+    if (!page) page = [[self newViewForPacket:packet] autorelease];
+    BOOL direct = page.direct;
+    [page.configuration.userContentController addScriptMessageHandler:self
+        contentWorld:(direct ? pluginWorld() : WKContentWorld.pageWorld) name:@"pagePort"];
+    page.lastInput = 0;
+    page.entered = NO;
+    page.blocked = YES;
+    page.exclusions = nil;
+    page.pageID = packet[@"id"];
     page.mount = direct ? @{@"type":@"theme", @"scheme":packet[@"scheme"], @"background":packet[@"background"]} : packet;
     if (direct) page.accessibilityLabel = packet[@"name"];
     page.hidden = YES;
@@ -277,8 +321,25 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         return;
     }
     if (direct) {
+        page.source.documentURL = [NSString stringWithFormat:@"cf-document://plugin/%@/index.html", NSUUID.UUID.UUIDString];
+        page.source.html = packet[@"srcDoc"];
         page.allowInitialLoad = YES;
-        [page loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:pluginURL]]];
+        if (!page.recycled) {
+            [page loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:page.source.documentURL]]];
+        } else {
+            // Do not show pixels from the previous document during navigation.
+            page.alphaValue = 0;
+            // Replace the outgoing history item. An old document that no
+            // longer services JS must not prevent the new tab from loading.
+            [page callAsyncJavaScript:@"location.replace(url)" arguments:@{@"url":page.source.documentURL}
+                              inFrame:nil inContentWorld:pluginWorld() completionHandler:nil];
+            NSString *key = page.pageID;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+                CFPageView *pending = self.pages[key];
+                if (!pending.allowInitialLoad) return;
+                [pending loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:pending.source.documentURL]]];
+            });
+        }
     } else {
         [page loadHTMLString:self.document baseURL:nil];
     }
@@ -324,6 +385,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             if (!self.capture || packet[@"srcDoc"]) [self mountPage:packet];
         } else if (page) {
             if ([type isEqual:@"close"]) [self closePage:page];
+            else if ([type isEqual:@"evict"]) [self evictPage:page];
             else if ([type isEqual:@"layout"]) [self layoutPage:page packet:packet];
             else if ([type isEqual:@"shell"] && hasKeyboard(page)) {
                 page.entered = NO;
@@ -343,13 +405,15 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     if (![message.webView isKindOfClass:CFPageView.class]) return;
     CFPageView *page = (CFPageView *)message.webView;
     if (self.pages[page.pageID] != page) return;
-    if (page.direct && ![message.world isEqual:pluginWorld()]) return;
+    if (page.direct && (![message.world isEqual:pluginWorld()] ||
+        ![page.source.documentURL isEqual:packet[@"documentURL"]])) return;
     if ([type isEqual:@"leave"]) {
         if (!hasKeyboard(page) || page.blocked || page.hidden) return;
         page.entered = NO;
         page.lastInput = 0;
         [self.window makeFirstResponder:self.shell];
     } else if ([type isEqual:@"ready"] && page.mount) {
+        page.alphaValue = 1;
         deliver(page, page.mount);
         page.mount = nil;
     }
@@ -361,7 +425,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     CFPageView *page = (CFPageView *)webView;
     NSString *url = action.request.URL.absoluteString;
     if (page.direct) {
-        BOOL initial = page.allowInitialLoad && action.targetFrame.mainFrame && [url isEqual:pluginURL];
+        BOOL initial = page.allowInitialLoad && action.targetFrame.mainFrame && [url isEqual:page.source.documentURL];
         if (initial) page.allowInitialLoad = NO;
         decide(initial ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
         return;
@@ -399,6 +463,7 @@ static CFPageRouter *routerFor(NSWindow *win) {
 static void releaseParkedPages(void) {
     for (NSWindow *window in NSApp.windows) {
         CFPageRouter *router = routerFor(window);
+        router.handoff = nil;
         if (router.capture || !router.pages.count) continue;
         [router.shell evaluateJavaScript:@"window.dispatchEvent(new Event('cf-page-pressure'))" completionHandler:nil];
     }

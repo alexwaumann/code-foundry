@@ -61,6 +61,7 @@ func (m *Manager) frontend(name string) *frontendPackage {
 // FrontendPage accompanies a standard details view. It can only be produced
 // by the daemon, never by decoding a plugin's view/update.
 type FrontendPage struct {
+	PackageSession  string
 	Entry           string
 	Files           map[string]pack.Asset
 	Context         json.RawMessage
@@ -107,7 +108,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	spec := m.Surfaces[i]
 	contextJSON, _ := json.Marshal(in.pctx)
 	perms := m.Permissions.Normalize()
-	pg := &FrontendPage{owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: perms.Events}
+	pg := &FrontendPage{PackageSession: pkg.pageSession, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: perms.Events}
 	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
 	if len(pg.Events) > 0 {
 		details = append(details, ui.NewPair("events", "Event access", ui.Plain(strings.Join(pg.Events, ", "))))

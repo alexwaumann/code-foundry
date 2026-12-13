@@ -10,6 +10,7 @@ export type PageHandle = {
   present: () => boolean;
   element: HTMLElement;
   focusShell: () => void;
+  evict: () => void;
 };
 
 type Packet = { type: "ready" | "load" | "failed" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
@@ -92,9 +93,11 @@ export function NativePage(props: ({
   src: string;
   sandbox: string;
   srcDoc?: never;
+  packageSession?: never;
   assets?: never;
 } | {
   srcDoc: string;
+  packageSession?: string | undefined;
   assets?: Record<string, { mime: string; data: string }> | undefined;
   src?: never;
   sandbox?: never;
@@ -111,7 +114,7 @@ export function NativePage(props: ({
   onLoad: () => void;
   onFailed: () => void;
 }) {
-  const { attach, src, srcDoc, assets, sandbox, scheme, background } = props;
+  const { attach, src, srcDoc, assets, packageSession, sandbox, scheme, background } = props;
   const slot = useRef<HTMLDivElement>(null);
   const current = useRef(props);
   useLayoutEffect(() => {
@@ -135,6 +138,7 @@ export function NativePage(props: ({
       post: (data, target) => { write({ type: "post", data, target }); },
       present: () => present,
       focusShell: () => { write({ type: "shell" }); },
+      evict: () => { if (packageSession) write({ type: "evict" }); },
     });
     // Time out the native bridge only. The file can take as long as it needs.
     const timer = setTimeout(() => { current.current.onFailed(); }, 4000);
@@ -172,7 +176,10 @@ export function NativePage(props: ({
     const close = () => { write({ type: "close" }); };
     window.addEventListener("cf-page-view", receive);
     window.addEventListener("pagehide", close);
-    write({ type: "mount", ...(srcDoc === undefined ? { src, sandbox } : { srcDoc, name: current.current.name, ...(assets && { assets }) }), scheme: current.current.scheme, background: current.current.background });
+    const source = srcDoc === undefined ? { src, sandbox } : {
+      srcDoc, name: current.current.name, ...(assets && { assets }), ...(packageSession && { packageSession }),
+    };
+    write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background });
     return () => {
       clearTimeout(timer);
       window.removeEventListener("cf-page-view", receive);
@@ -181,7 +188,7 @@ export function NativePage(props: ({
       send.current = null;
       close();
     };
-  }, [attach, src, srcDoc, assets, sandbox]);
+  }, [attach, src, srcDoc, assets, packageSession, sandbox]);
   useLayoutEffect(() => {
     const el = slot.current;
     const write = send.current;
@@ -193,7 +200,7 @@ export function NativePage(props: ({
       return;
     }
     return watchLayout(el, write, () => current.current.blocked);
-  }, [attach, src, srcDoc, assets, sandbox, props.backgrounded]);
+  }, [attach, src, srcDoc, assets, packageSession, sandbox, props.backgrounded]);
   useLayoutEffect(() => {
     send.current?.({ type: "theme", scheme, background });
   }, [scheme, background]);

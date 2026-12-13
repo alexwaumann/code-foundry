@@ -126,6 +126,9 @@ func TestFrontendLifecycle(t *testing.T) {
 	}
 	closed(evs)
 	second := w.view("reloaded page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil && v.Version != first.Version })
+	if pg.PackageSession == "" || second.Frontend.PackageSession == "" || pg.PackageSession == second.Frontend.PackageSession {
+		t.Fatal("a restart must invalidate the old package session")
+	}
 	if string(second.Frontend.Files[pg.Entry].Data) != "second" {
 		t.Fatal("old assets")
 	}

@@ -61,7 +61,7 @@ Moving any other feature still needs a separate decision.
 ## Shared SDK and rendering roadmap
 
 The [artifact and plugin design](notes/artifact-capabilities.md) records the
-agreed experience, the open question about background work and the scope
+agreed experience, the planned background permission and the scope
 of the future artifact library. These are plans for the public SDK.
 
 1. Document two rendering modes and one capability model for trusted HTML
@@ -73,13 +73,14 @@ of the future artifact library. These are plans for the public SDK.
 4. **Adopted for plugins.** The [native readiness pass](notes/direct-plugin-webkit.md)
    covers the private channel, accessibility, keyboard, input methods, recovery
    and repeat timings. The default PR provider remains a separate decision.
-5. Recycle a compatible WebKit view on a cache miss. Prefer keeping the
-   exact document alive. Share the existing three hidden slots across all
-   plugins in a window. Reuse only within the same installation and package
-   version, with a fresh document binding. Verify cleanup and isolation.
+5. [Compatible WebKit reuse](notes/plugin-view-reuse.md) preserves the
+   three shared hidden slots. A displaced view can load one more document
+   from the same running frontend installation with a new binding.
 6. Replace per-operation declarations with capability groups. Support one
    request for all the groups an artifact needs, persistent Allow or Deny
-   decisions and a host-owned Permissions control.
+   decisions and a host-owned Permissions control. Include **Keep active while
+   open** for continued subscriptions under a shared resource budget. Size
+   that budget with active workloads separately from view reuse.
 7. Provide private credentials, explicit sharing and authenticated requests
    through the host. Keep raw credentials out of JavaScript.
 8. Give HTML created in Code Foundry a trusted identity independent of its
